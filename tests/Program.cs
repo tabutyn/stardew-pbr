@@ -1,4 +1,5 @@
 using StardewPBR;
+using System.Numerics;
 
 static void Check(bool ok, string label)
 {
@@ -79,6 +80,71 @@ for(int y=23;y<55;y++)
 for(int x=50;x<54;x++)treeFrame.Owner[y*w+x]=1;
 var grove=new Scene(treeFrame);
 Check(grove.Blockers.All(b=>b==0),"tree never becomes a flat canopy wall");
+var grass=grove.Pick(54,34);
+var leaves=grove.Pick(52,26);
+var bark=grove.Pick(52,50);
+Check(grass.Form==Form.Plane && grass.Normal==Vector3.UnitZ && grass.Light.Z==Contact.StandOff &&
+    grass.Light.Y==grass.Point.Y,"transparent gap hits the ground and lifts lantern vertically");
+Check(leaves.Form==Form.Cutout && bark.Point.Y==leaves.Point.Y && bark.Point.Y==55 &&
+    leaves.Point.Z-bark.Point.Z==24 && leaves.Normal==Vector3.UnitY &&
+    leaves.Light==leaves.Point+Vector3.UnitY*Contact.StandOff,"one upright plane and outward light on stump and crown");
+Check(leaves.Screen==new Vector2(52.5f,26.5f) && grass.Screen==new Vector2(54.5f,34.5f),
+    "projected contact stays under pointer across silhouette boundary");
+var lid=map.Pick(50,37);
+Check(lid.Form==Form.Arch && lid.Normal.Z>.6f && map.Pick(52,50).Normal==Vector3.UnitY &&
+    map.Pick(55,37).Normal==lid.Normal,"arched lid and vertical face ignore painted stripes");
+var barn=Proxy.Fit(new Sprite(Kind.Barn,7,5,64,82,87,48));
+var roof=barn.Intersect(36,24);
+float back=87-24-roof.Z;
+Check(roof.Normal.Z>0 && roof.Normal.Y>0 && Math.Abs(roof.Normal.Length()-1)<.001f &&
+    Math.Abs(barn.Roof(36,back)-roof.Z)<.15f && barn.Intersect(36,72).Normal==Vector3.UnitY,
+    "roof and wall contacts agree with front gable and footprint");
+var blocker=new byte[n];var ids=new int[n];
+barn.Rasterize(3,w,h,blocker,ids);
+Check(ids.Count(i=>i==3)==64*48 && blocker[63*w+30]>blocker[86*w+30] && blocker[38*w+30]==0,
+    "shadow blockers cover the building floor and rise at the ridge");
+var drum=Proxy.Fit(new Sprite(Kind.Drum,30,41,18,27));
+Check(drum.Intersect(31,56).Normal.X<0 && drum.Intersect(47,56).Normal.X>0 &&
+    drum.Limits(31).Near>drum.Limits(39).Near,"cylinder has rounded silhouette and opposite side normals");
+foreach(var kind in Enum.GetValues<Kind>())
+{
+    var test=Proxy.Fit(new Sprite(kind,14,9,18,32));
+    for(int y=9;y<41;y++)
+    for(int x=14;x<32;x++)
+    {
+        var hit=test.Intersect(x+.5f,y+.5f);
+        if(!(hit.Z>=0&&Math.Abs(hit.Normal.Length()-1)<.0001f))throw new Exception(kind.ToString());
+    }
+}
+Check(true,"all proxy families have finite heights and unit normals");
+var debug=new LightWindow(w,h);
+foreach(var mode in new[]{DisplayMode.Geometry,DisplayMode.SurfaceNormals})
+{
+    debug.View=new(0,0,w,h,25,36,mode);
+    engine.RenderLive(debug);
+    var layer=mode==DisplayMode.Geometry?Layer.Geometry:Layer.SurfaceNormals;
+    var fixture=Draw(layer,64,40,options);
+    var plain=new Lighting(new Scene(frame with {Rgb=new byte[n*3]}));
+    var noArt=new uint[n];
+    plain.Render(noArt,17,44,layer,Options.Default);
+    Check(debug.Emit.SequenceEqual(fixture)&&fixture.SequenceEqual(noArt),
+        "live and inspector "+mode+" match with no artwork or lighting contribution");
+}
+uint[] SurveyView(Scene scene,Orbit view)
+{
+    var data=new uint[n];
+    new Survey(w,h,view,true,data).Draw(scene);
+    return data;
+}
+var cam=new Orbit(0,35);
+var emptyScene=new Scene(treeFrame with {Trees=null});
+var edgeOn=cam.Rotate(90,0);
+Check(!SurveyView(grove,cam).SequenceEqual(SurveyView(emptyScene,cam)) &&
+    SurveyView(grove,edgeOn).SequenceEqual(SurveyView(emptyScene,edgeOn)),
+    "tree sheet rotates to zero thickness in 3D inspector");
+Check(!SurveyView(map,edgeOn).SequenceEqual(SurveyView(emptyScene,edgeOn)) &&
+    cam.Rotate(-15,-60)==new Orbit(345,15) && cam.Rotate(360,80)==new Orbit(0,85),
+    "solids keep their depth edge-on and camera angles stay bounded");
 var treeLight=new Lighting(grove);
 var withShadows=new uint[n];var withoutShadows=new uint[n];
 treeLight.Render(withShadows,52,1,Layer.Lit,options);
@@ -129,8 +195,18 @@ var clear=active.Scale.ToArray();
 active.Actors=new[]{actorA};
 moving.RenderLive(active);
 var standing=active.Scale.ToArray();
-Check(standing[67*w+57]!=clear[67*w+57] && standing[54*w+57]==clear[54*w+57],
-    "actor shadow starts at the feet without self-shadow");
+Check(standing[67*w+57]!=clear[67*w+57] && standing[54*w+57]!=clear[54*w+57],
+    "actor shadow starts at the feet and upright front receives its own illumination");
+var head=moving.Scene.Pick(57,38,active.Actors);
+Check(head.Owner<0 && head.Point.Y==59 && head.Point.Z==20.5f && head.Normal==Vector3.UnitY,
+    "moving actor and static cutouts use the same outward-facing lamp");
+var reviewActor=new LightWindow(w,h){View=active.View with {Mode=DisplayMode.SurfaceNormals},Actors=active.Actors};
+moving.RenderLive(reviewActor);
+Check(reviewActor.Emit[54*w+57]!=reviewActor.Emit[54*w+76],"live normals include animated actor mask");
+reviewActor.Actors=new[]{actorB};
+moving.RenderLive(reviewActor);
+Check(reviewActor.Emit[54*w+57]==reviewActor.Emit[54*w+40] && reviewActor.Emit[54*w+57]!=reviewActor.Emit[54*w+76],
+    "previous actor sheet clears from the inspection view");
 active.Actors=new[]{actorB};
 moving.RenderLive(active);
 Check(active.Scale[67*w+57]==clear[67*w+57] && !active.Scale.SequenceEqual(clear),
@@ -144,3 +220,12 @@ var torchOnly=active.Scale[69*w+57];
 active.Actors=new[]{actorA};
 moving.RenderLive(active);
 Check(active.Scale[69*w+57]!=torchOnly,"fixed torch casts a moving shadow away from the lantern");
+var solo=new Lighting(new Scene(field with {Torches=Array.Empty<Vector2>()}));
+active.View=active.View with {LampY=73};
+solo.RenderLive(active);
+var lower=active.Scale[57*w+57];
+var shortActor=new Cutout(57,59,16,24);
+shortActor.Paint(57,57);
+active.Actors=new[]{shortActor};
+solo.RenderLive(active);
+Check(lower==active.Scale[57*w+57],"a sheet cannot project a shadow on its own feet");

@@ -23,6 +23,7 @@ internal sealed class LiveLighting
         AlphaSourceBlend=Blend.Zero,AlphaDestinationBlend=Blend.One
     };
     bool enabled=true;
+    DisplayMode mode=DisplayMode.Lit;
     int delay=12;
     Farm? farm;
     int w,h;
@@ -40,6 +41,7 @@ internal sealed class LiveLighting
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
         events.Display.RenderingWorld+=(_,_)=>{
+            SurfaceCursor.Active=false;
             actors.End();
             if(enabled && Available() && farm==Game1.currentLocation && shown!=null &&
                 !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu is not PreviewMenu)
@@ -54,9 +56,19 @@ internal sealed class LiveLighting
         events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.Input.ButtonPressed+=(_,e)=>{
+            if(e.Button==SButton.F6 && enabled && Context.IsPlayerFree && Available())
+            {
+                helper.Input.Suppress(e.Button);
+                mode=(DisplayMode)(((int)mode+1)%3);
+                Game1.addHUDMessage(new HUDMessage(mode switch {
+                    DisplayMode.Geometry=>"Proxy geometry",DisplayMode.SurfaceNormals=>"Surface normals",_=>"Live lighting"
+                },2));
+                return;
+            }
             if(e.Button!=SButton.F8 || !Context.IsPlayerFree || !Available())return;
             helper.Input.Suppress(e.Button);
             enabled=!enabled;
+            mode=DisplayMode.Lit;
             Reset();
             Game1.addHUDMessage(new HUDMessage(enabled?"Mouse lantern on":"Mouse lantern off",2));
         };
@@ -70,6 +82,7 @@ internal sealed class LiveLighting
     }
     void Reset()
     {
+        SurfaceCursor.Active=false;
         actors.End();
         actors=new();
         displayedActors=null;
@@ -109,7 +122,7 @@ internal sealed class LiveLighting
         var p=helper.Input.GetCursorPosition().AbsolutePixels;
         int width=Math.Min(w,area.Width/4+66),height=Math.Min(h,area.Height/4+66);
         int x=Math.Clamp(area.X/4-32,0,w-width),y=Math.Clamp(area.Y/4-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp((int)(p.X/4),0,w-1),Math.Clamp((int)(p.Y/4),0,h-1));
+        return new(x,y,width,height,Math.Clamp((int)(p.X/4),0,w-1),Math.Clamp((int)(p.Y/4),0,h-1),mode);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -143,7 +156,17 @@ internal sealed class LiveLighting
                     pending=Task.Run(()=>renderer.RenderLive(target));
                 }
             }
-            if(shown is View last)Composite(e.SpriteBatch,last);
+            if(shown is View last)
+            {
+                Composite(e.SpriteBatch,last);
+                if(Game1.activeClickableMenu==null && Context.IsPlayerFree && !Game1.fadeToBlack)
+                {
+                    var cursor=Current();
+                    SurfaceCursor.Draw(batch,build.Result.Scene,cursor.LampX,cursor.LampY,
+                        new Vector2(-Game1.viewport.X,-Game1.viewport.Y),4,last.Mode!=DisplayMode.Lit,shapes);
+                    SurfaceCursor.Active=true;
+                }
+            }
         }
         catch(Exception ex){Fail(ex);}
     }
@@ -175,8 +198,21 @@ internal sealed class LiveLighting
         b.End();
         try
         {
-            Pass(scale!,multiply);
-            Pass(emit!,add);
+            if(v.Mode==DisplayMode.Lit)
+            {
+                Pass(scale!,multiply);
+                Pass(emit!,add);
+            }
+            else
+            {
+                b.Begin(SpriteSortMode.Deferred,BlendState.Opaque,SamplerState.PointClamp);
+                try
+                {
+                    b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.viewport.Width,Game1.viewport.Height),new Color(23,28,34));
+                    b.Draw(emit!,at,null,Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+                }
+                finally { b.End(); }
+            }
         }
         finally { b.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp); }
     }

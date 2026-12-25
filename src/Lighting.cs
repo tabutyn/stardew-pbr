@@ -4,7 +4,7 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
-internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce }
+internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals }
 internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
     float Daylight, float Radius, float Metal, float Roughness)
 {
@@ -16,6 +16,7 @@ internal readonly record struct Options(bool Torches, bool Shadows, bool Normals
 internal sealed class Lighting
 {
     readonly Scene map;
+    public Scene Scene=>map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
     readonly float[] fixedShade, shade, sheetShade;
@@ -81,51 +82,61 @@ internal sealed class Lighting
     }
     void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false)
     {
-        float altitude=torch?13:36;
+        var lightPosition=torch?new Vector3(px+.5f,py+13.5f,13):map.Pick(px,py,live?actors:null).Light;
+        float altitude=lightPosition.Z;
+        float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
         int radius=torch?76:133;
         var tint=torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f);
-        // Aim the gameplay light at the tile under the mouse. Torches and
-        // the preview's lifted lantern icon are positioned at flame height.
-        int groundY=live&&!torch?py:py+(int)altitude;
-        int top=Math.Max(0,groundY-radius-90),bottom=Math.Min(h-1,groundY+radius);
+        // Bound the work by the projected light sphere. Even an elevated
+        // source can light the ground or a neighbouring roof.
+        int midX=(int)Round(lampX);
+        int top=Math.Max(0,(int)Floor(groundY-altitude-radius*1.415f));
+        int bottom=Math.Min(h-1,(int)Ceiling(groundY+radius));
         Torch? patch=null;
         if(torch&&live)
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
-            int t=Math.Max(0,groundY-radius-2);
-            patch=new Torch(px,groundY,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
+            int t=Math.Max(0,(int)groundY-radius-2);
+            patch=new Torch(px,(int)groundY,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
             torches.Add(patch);
         }
         if(o.Shadows)
         {
             Array.Clear(sheetShade,top*w,(bottom-top+1)*w);
-            foreach(var sheet in map.Sheets)sheet.Project(sheetShade,w,h,px,groundY,altitude,radius,o.Radius);
+            foreach(var sheet in map.Sheets)sheet.Project(sheetShade,w,h,lampX,groundY,altitude,radius,o.Radius);
             if(live&&!torch)
-                foreach(var actor in actors)actor.Project(sheetShade,w,h,px,groundY,altitude,radius,o.Radius);
+                foreach(var actor in actors)actor.Project(sheetShade,w,h,lampX,groundY,altitude,radius,o.Radius);
         }
         for(int y=top;y<=bottom;y++)
-        for(int x=Math.Max(0,px-radius);x<=Math.Min(w-1,px+radius);x++)
+        for(int x=Math.Max(0,midX-radius);x<=Math.Min(w-1,midX+radius);x++)
         {
             int i=y*w+x,id=map.Frame.Owner[i];
             float z=map.Height[i];
-            var ray=new Vector3(px-x,groundY-y-z,altitude-z);
+            if(live && !torch && occupied[i])
+            {
+                var hit=map.Pick(x,y,actors);
+                z=hit.Point.Z;
+                id=hit.Owner;
+            }
+            var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
             float d2=ray.LengthSquared(),fall=1-d2/(radius*radius);
             if(fall<=0 || d2<.0001f)continue;
             var l=ray/Sqrt(d2);
-            var normal=o.Normals?map.Normal[i]:Vector3.UnitZ;
+            var normal=id<0?Vector3.UnitY:o.Normals?map.Normal[i]:map.SurfaceNormal[i];
             float nl=Max(0,Vector3.Dot(normal,l));
             float visible=o.Shadows?Visibility(id,x,y+z,z,ray,torch?o.Radius*.6f:o.Radius):1;
             if(o.Shadows && map.Ground[i] && (!live||torch||!occupied[i]))visible*=1-sheetShade[i];
             shadow[i]=Max(shadow[i],(1-visible)*fall);
-            var m=map.Materials[i];
+            var m=id<0?new Material(0,.82f):map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
-            float energy=(torch?2.5f:2.9f)*visible*fall*fall/(1+d2/(torch?930:2520));
+            float energy=(torch?2.5f:2.15f)*visible*fall*fall/(1+d2/(torch?930:2520));
             var half=l+Eye;
             float nh=Max(0,Vector3.Dot(normal,half)/Sqrt(Max(.001f,half.LengthSquared())));
             float alpha=rough*rough, a2=alpha*alpha+.006f;
             float den=1+(a2-1)*nh*nh;
             float spec=Min(5,a2/(den*den)*(.017f+.69f*metal)*nl);
-            float halo=Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:260f));
+            float halo=Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
+            if(!torch)halo*=visible*Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
             float diffuse=(.10f+nl*(.94f-.45f*metal))*energy;
             float shine=128*spec*energy+halo*halo*(live&&!torch?35:89);
             if(live)
@@ -186,6 +197,24 @@ internal sealed class Lighting
     bool live;
     public void RenderLive(LightWindow window)
     {
+        var region=window.View;
+        if(!ReferenceEquals(actors,window.Actors))
+        {
+            foreach(var actor in actors)actor.Stamp(occupied,w,h,false);
+            actors=window.Actors;
+            foreach(var actor in actors)actor.Stamp(occupied,w,h,true);
+        }
+        if(region.Mode!=DisplayMode.Lit)
+        {
+            int k=0;
+            for(int row=region.Y;row<region.Y+region.Height;row++)
+            for(int col=region.X;col<region.X+region.Width;col++)
+            {
+                int i=row*w+col;
+                window.Emit[k++]=Pack(map.Review(i,region.Mode,occupied[i]?actors:null),255);
+            }
+            return;
+        }
         var o=Options.Default;
         if(!live)
         {
@@ -195,13 +224,6 @@ internal sealed class Lighting
             Array.Clear(fixedLight);Array.Clear(fixedBounce);
             foreach(var t in map.Frame.Torches)
                 Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade,true);
-        }
-        var region=window.View;
-        if(!ReferenceEquals(actors,window.Actors))
-        {
-            foreach(var actor in actors)actor.Stamp(occupied,w,h,false);
-            actors=window.Actors;
-            foreach(var actor in actors)actor.Stamp(occupied,w,h,true);
         }
         MovingShadows(region);
         int x=region.LampX,y=region.LampY;
@@ -213,8 +235,9 @@ internal sealed class Lighting
                 Array.Clear(reflected,row*w+prior.Left,prior.Width);
             }
         }
-        int left=Math.Max(0,x-230);
-        previous=(left,Math.Min(w,x+231)-left,Math.Max(0,y-270),Math.Min(h,y+235));
+        int left=Math.Max(0,x-242);
+        int sourceRow=(int)Ceiling(map.Pick(x,y,actors).Light.Y);
+        previous=(left,Math.Min(w,x+243)-left,Math.Max(0,Math.Min(y-216,sourceRow-230)),Math.Min(h,sourceRow+232));
         Illuminate(x,y,false,o,direct,reflected,shade,true);
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
         Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
@@ -262,6 +285,8 @@ internal sealed class Lighting
                 Layer.Original => baseColor,
                 Layer.Height => new(255*Sqrt(Min(1,map.Height[i]/110))),
                 Layer.Normals => new Vector3(127.5f)+map.Normal[i]*new Vector3(127,-127,127),
+                Layer.Geometry=>map.Review(i,DisplayMode.Geometry),
+                Layer.SurfaceNormals=>map.Review(i,DisplayMode.SurfaceNormals),
                 Layer.Metalness => new(255*m.Metal*o.Metal),
                 Layer.Roughness => new(255*Sat(m.Rough+(m.Metal>.1f?o.Roughness:0))),
                 Layer.Shadows => Vector3.Lerp(new(231,205,165),new(28,26,55),Max(fixedShade[i],shade[i])),
@@ -273,7 +298,7 @@ internal sealed class Lighting
     }
 }
 
-internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY);
+internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY,DisplayMode Mode=DisplayMode.Lit);
 
 internal sealed class LightWindow
 {

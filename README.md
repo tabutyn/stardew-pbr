@@ -4,12 +4,13 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting to the outdoor farm in single-player. The mouse aims the light at the ground. Try pointing just to the side of a mature tree so its trunk and leaves cast a shadow across an open patch of ground.
+This experimental SMAPI mod adds live lighting to the outdoor farm in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
-4. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive full-farm snapshot. Close it with Escape or F9 to resume playing.
+4. Press **F6** to cycle between the lit game, a geometry-only view and the surface normals. The inspection views show a gold cross at the light and a dotted line back to the contact ring. The two marks can overlap if the light points directly toward the camera.
+5. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive full-farm snapshot. Close it with Escape or F9 to resume playing.
 
 ### Full-farm inspector controls
 
@@ -23,15 +24,26 @@ The following controls apply only inside the inspector. During gameplay all mous
 | Right drag | Pan |
 | Home | Fit the whole farm |
 | 1 / 2 | Lit scene / original artwork |
-| 3 / 4 | Height / normals |
+| 3 / 4 | Height / detailed lighting normals including the texture relief |
 | 5 / 6 | Metalness / roughness |
 | 7 / 8 | Shadows / reflected light |
-| T / N / S / B | Toggle farm torches, normals, shadows or metal reflections |
+| 9 / 0 | Proxy geometry / geometric surface normals without texture detail |
+| Arrow keys in 9 or 0 | Orbit left or right in 15° steps, tilt up or down in 10° steps |
+| R | Return from orbit to the game's projection |
+| T / N / S / B | Toggle farm torches, normal map detail, shadows or metal reflections |
 | Escape or F9 | Return to the game |
+
+### Checking the shapes
+
+Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
+
+Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
 
 ## How it works
 
 The mod asks the game to render a map at one pixel per source texel. It routes its own PNG into memory and records the corresponding sprite draws. Alpha coverage and draw order identify the visible sprite at each pixel. A per-surface estimator combines that silhouette, the sprite category and local colour gradients to infer height, normals, metalness and roughness.
+
+The camera projects world coordinates to (X, Y − Z). At each visible pixel the mod finds the front surface of the matching shape. Buildings use their farm footprints and pitched roofs. Chests have arched lids, drums and silos have rounded sides, and fences use shallow blocks. The shadow pass samples the height across each footprint. The orbit view draws the same solids and upright cutouts with a depth buffer, without using the scene colours.
 
 The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
 
@@ -43,7 +55,7 @@ In live mode a worker computes colour multipliers and highlights for a window ar
 
 ### Limits of the alpha
 
-* These are estimates. Hidden geometry, lighting baked into the original artwork, recolours and custom tile sheets can give misleading results. Unknown sprites use a generic shape. The ground and cliff rules are tuned for the standard farm.
+* These are estimates. Hidden geometry, lighting baked into the original artwork, recolours and custom tile sheets can give misleading results. The proxies approximate the overall shape. Flat details such as doors share the building surface. Unknown sprites use a cutout. The ground and cliff rules are tuned for the standard farm.
 * Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. Upright shadows are projected onto ground surfaces, with bounded length for low lights. Moving shadows may trail fast movement by a frame or more on slower machines.
 * The animated mask uses the standard farmer layers and animal texture paths. Additional tools, custom texture paths and sprites drawn by other mods can fall outside those masks. The full-farm inspector freezes the pose at capture time.
 * Terrain changes can briefly interrupt rendering while the map rebuilds. A change within a sprite, such as a tree becoming a stump, can need a manual refresh. Toggle F8 off and on to recapture the farm. Interiors, other maps, multiplayer and split-screen are outside this version.
@@ -60,7 +72,7 @@ The project targets Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows, macOS and 
 
 GamePath should contain StardewModdingAPI.dll and smapi-internal. On macOS point it at the directory inside the game bundle containing those files. Copy StardewPBR.dll and manifest.json from src/bin/Release/net6.0 into a folder named StardewPBR. Include LICENSE and README.md when packaging.
 
-Tests use synthetic pixels and run independently of Stardew Valley. They cover material bounds, normals, occlusion, tree silhouettes, reflection onto the ground, moving lights, viewport alignment, cache invalidation and all eight layers.
+Tests use synthetic pixels and run independently of Stardew Valley. They cover material bounds, normals, occlusion, tree silhouettes, reflection onto the ground, moving lights, viewport alignment, cache invalidation surface picking, camera rotation and all ten layers.
 
 ## License
 

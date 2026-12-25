@@ -6,10 +6,11 @@ internal enum Kind
 {
     Ground, Paving, Water, Grass, Rock, Machine, Prop, Chest, Torch, Tree, Bush, Barn,
     Glasshouse, Silo, House, Stable, Windmill, Farmer, Animal, Fence, Ridge, Seedling,
-    Decor, Shed, Leaf, Mailbox, Plant, Canopy
+    Decor, Shed, Leaf, Mailbox, Plant, Canopy, Box, Drum, Post
 }
 
-internal readonly record struct Sprite(Kind Kind, int X, int Y, int Width, int Height);
+internal readonly record struct Sprite(Kind Kind, int X, int Y, int Width, int Height,
+    int BaseY=0,int Depth=0);
 internal readonly record struct Material(float Metal, float Rough);
 
 internal static class Surface
@@ -26,7 +27,7 @@ internal static class Surface
         float steel = Sat((.37f - chroma) * 6) * Sat((blue - red + 14) / 14f) * Sat((light - .055f) * 9);
         float metal = kind switch {
             Kind.Chest => .96f * steel,
-            Kind.Machine => Max(.87f * steel, .64f * Sat((red-green)/52f) * Sat((green-blue-18)/52f)),
+            Kind.Machine or Kind.Drum or Kind.Post => Max(.87f * steel, .64f * Sat((red-green)/52f) * Sat((green-blue-18)/52f)),
             Kind.Mailbox or Kind.Silo or Kind.Windmill => .72f * steel,
             Kind.Barn or Kind.Shed or Kind.House or Kind.Stable => .35f * steel,
             Kind.Prop or Kind.Fence or Kind.Torch => .5f * steel,

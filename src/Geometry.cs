@@ -1,0 +1,133 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace StardewPBR;
+
+internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence }
+internal enum DisplayMode { Lit, Geometry, SurfaceNormals }
+
+// World units are source pixels. Orthographic projection is (X, Y-Z).
+// The geometric normal drives picking. Texture detail only affects shading.
+internal readonly record struct Contact(Vector3 Point,Vector3 Normal,Form Form,int Owner)
+{
+    public const float StandOff=12;
+    public Vector3 Light=>Point+Normal*StandOff;
+    public Vector2 Screen=>new(Point.X,Point.Y-Point.Z);
+}
+
+internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Depth)
+{
+    public static Proxy Fit(Sprite s)
+    {
+        var form=s.Kind switch {
+            Kind.Ground or Kind.Paving or Kind.Water or Kind.Leaf or Kind.Grass => Form.Plane,
+            Kind.Barn or Kind.House or Kind.Stable or Kind.Windmill or Kind.Shed or Kind.Glasshouse => Form.Gable,
+            Kind.Silo or Kind.Drum or Kind.Post => Form.Cylinder,
+            Kind.Chest => Form.Arch,
+            Kind.Rock => Form.Stone,
+            Kind.Machine or Kind.Box => Form.Box,
+            Kind.Fence or Kind.Ridge or Kind.Canopy => Form.Fence,
+            _=>Form.Cutout
+        };
+        float front=s.BaseY>0?s.BaseY:s.Y+s.Height;
+        float depth=form switch {
+            Form.Gable=>s.Depth>0?s.Depth:s.Height*.50f,
+            Form.Arch=>s.Height*.49f,
+            Form.Box=>Min(s.Width,s.Height*.41f),
+            Form.Cylinder=>Min(s.Width,s.Height*.54f),
+            Form.Stone=>s.Height*.64f,
+            Form.Fence=>Min(4,s.Height*.22f),
+            _=>0
+        };
+        return new(s,form,front,Min(depth,Max(1,(front-s.Y)*.8f)));
+    }
+    public bool Solid=>Depth>0;
+    public float Width=>Art.Width;
+    public float Span=>Max(1,Front-Art.Y);
+    public float U(float x)=>Math.Clamp((x-Art.X)*2/Max(1,Width)-1,-1,1);
+
+    // Each horizontal column is a closed solid from z=0 to Roof(). This
+    // same cross-section supplies camera intersections and shadow blockers.
+    public (float Near,float Far) Limits(float x)
+    {
+        if(Form!=Form.Cylinder && Form!=Form.Stone)return (0,Depth);
+        float u=U(x),half=Depth*.5f;
+        float reach=half*Sqrt(Max(0,1-u*u));
+        return (half-reach,half+reach);
+    }
+    public float Roof(float x,float d)
+    {
+        float h=Span,t=d/Depth,u=U(x);
+        switch(Form)
+        {
+            case Form.Gable:
+                // Ridge runs along the building's X axis, midway between
+                // eaves. Front slope projects from the eave to the sprite top.
+                float peak=h-Depth*.5f;
+                // Keep the far eave below the ridge in the game's projection.
+                float eave=Min(h-Depth,Min(peak*.78f,h*.42f));
+                return peak-(peak-eave)*Abs(2*t-1);
+            case Form.Arch:
+                float side=2*t-1;
+                return h-Depth+Depth*.23f*(1-side*side);
+            case Form.Cylinder:
+                float radial=Sqrt(u*u+(2*t-1)*(2*t-1));
+                return h-Depth+(Art.Kind==Kind.Silo?.55f:.18f)*Depth*Max(0,1-radial);
+            case Form.Stone:
+                return h-Depth+Depth*.52f*Max(0,1-u*u-(2*t-1)*(2*t-1));
+            default:return Max(.5f,h-Depth);
+        }
+    }
+    public Vector3 RoofNormal(float x,float d)
+    {
+        const float delta=.125f;
+        float dx=Roof(x+delta,d)-Roof(x-delta,d);
+        float dd=Roof(x,d+delta)-Roof(x,d-delta);
+        return Vector3.Normalize(new(-dx,dd,delta*2));
+    }
+    public (float Z,Vector3 Normal) Intersect(float x,float y)
+    {
+        if(Form==Form.Plane)return (0,Vector3.UnitZ);
+        float above=Max(0,Front-y);
+        if(Form==Form.Cutout)return (above,Vector3.UnitY);
+        var (a,b)=Limits(x);
+        if(above<=a+Roof(x,a))
+        {
+            float u=U(x);
+            var normal=Form is Form.Cylinder or Form.Stone ?
+                Vector3.Normalize(new Vector3(u*Depth/Max(1,Width),Sqrt(Max(.0001f,1-u*u)),0)):Vector3.UnitY;
+            return (Max(0,above-a),normal);
+        }
+        // The nearest hit is the frontmost roof intersection. In profile
+        // a gable or dome can hide its rear half.
+        if(Form==Form.Gable)b=Depth*.5f;
+        if(Form==Form.Cylinder && Art.Kind==Kind.Silo)b=Depth*.5f;
+        if(Form==Form.Stone)b=Min(b,Depth*.74f);
+        for(int j=0;j<9;j++)
+        {
+            float mid=(a+b)*.5f;
+            if(mid+Roof(x,mid)<above)a=mid;
+            else b=mid;
+        }
+        return (Max(0,above-b),RoofNormal(x,b));
+    }
+
+    public void Rasterize(int id,int w,int h,byte[] heights,int[] owners)
+    {
+        if(!Solid || Art.Width<=0 || Art.Height<=0)return;
+        for(int x=Math.Max(0,Art.X);x<Math.Min(w,Art.X+Art.Width);x++)
+        {
+            var (a,b)=Limits(x+.5f);
+            int start=Math.Max(0,(int)Floor(Front-b));
+            int end=Math.Min(h-1,(int)Ceiling(Front-a)-1);
+            for(int y=start;y<=end;y++)
+            {
+                int i=y*w+x;
+                float z=Roof(x+.5f,Math.Clamp(Front-y-.5f,a,b));
+                if(z<=heights[i])continue;
+                heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
+                owners[i]=id;
+            }
+        }
+    }
+}

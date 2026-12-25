@@ -27,6 +27,23 @@ internal sealed class Cutout
         alpha[v*Width+u]=1;
         Top=Math.Max(Top,v+1);
     }
+    public bool Covers(int x,int y)
+    {
+        int u=x-X+Width/2,v=Y-y-1;
+        return (uint)u<Width && (uint)v<Top && alpha[v*Width+u]!=0;
+    }
+    // Horizontal spans keep the true holes between leaves in oblique views.
+    public IEnumerable<(int Left,int Right,int Z)> Rows()
+    {
+        for(int v=0;v<Top;v++)
+        for(int u=0;u<Width;)
+        {
+            if(alpha[v*Width+u]==0){u++;continue;}
+            int start=u;
+            while(u<Width && alpha[v*Width+u]!=0)u++;
+            yield return (X-Width/2+start,X-Width/2+u,v);
+        }
+    }
     public void Stamp(bool[] mask,int w,int h,bool value)
     {
         for(int v=0;v<Top;v++)
@@ -49,7 +66,7 @@ internal sealed class Cutout
     {
         float dx=X-lightX,dy=Y-lightY,dist=Sqrt(dx*dx+dy*dy);
         if(Top==0 || dist>=radius)return;
-        float scale=1/Max(altitude,dist*Max(.65f,Top/82f));
+        float scale=1/Max(1,Max(altitude,dist*Max(.65f,Top/82f)));
         float sx=dx*scale,sy=dy*scale;
         int samples=Math.Max(1,(int)Ceiling(Max(Abs(sx),Abs(sy))));
         int origin=X-Width/2;
@@ -87,6 +104,51 @@ internal sealed class Cutout
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    public readonly Proxy[] Proxies;
+    public readonly Vector3[] SurfaceNormal;
+    public Contact Pick(int x,int y,Cutout[]? actors=null)
+    {
+        x=Math.Clamp(x,0,W-1);y=Math.Clamp(y,0,H-1);
+        int i=x+y*W,id=Frame.Owner[i];
+        float z=Height[i];
+        if(actors!=null)
+        {
+            // A moving sheet in front of a wall wins. A sheet hidden by a
+            // nearer trunk or roof must not pull the cursor off that surface.
+            for(int j=0;j<actors.Length;j++)
+            {
+                var actor=actors[j];
+                float height=actor.Y-y-.5f;
+                if(height>z && actor.Covers(x,y)){id=-1-j;z=height;}
+            }
+        }
+        var p=new Vector3(x+.5f,y+.5f+z,z);
+        return id<0?new(p,Vector3.UnitY,Form.Cutout,id):new(p,SurfaceNormal[i],Proxies[id].Form,id);
+    }
+    public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
+    {
+        if(actors!=null)
+        {
+            var actor=Pick(i%W,i/W,actors);
+            if(actor.Owner<0)
+            {
+                if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(actor.Normal);
+                float shade=121+actor.Point.Z;
+                return new(shade*.78f,shade*1.08f,shade*1.12f);
+            }
+        }
+        var n=SurfaceNormal[i];
+        if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(n);
+        int x=i%W,y=i/W,id=Frame.Owner[i];
+        bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i])) ||
+            (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]));
+        float value=Ground[i]? (x%16==0||y%16==0?61:49):
+            80+95*MathF.Max(0,Vector3.Dot(n,new Vector3(-.42f,.42f,.8f)))+MathF.Min(35,Height[i]*.6f);
+        if(!Ground[i] && Height[i]>=8 && (int)Height[i]%8==0 && y>0 && (int)Height[i]!=(int)Height[i-W])value-=18;
+        if(edge)value*=.56f;
+        return new Vector3(value*.91f,value*.98f,value*1.06f);
+    }
+    public static Vector3 EncodeNormal(Vector3 n)=>new Vector3(127.5f)+n*new Vector3(127,-127,127);
     public readonly Cutout[] Sheets;
     public readonly bool[] Ground;
     public readonly float[] Height;
@@ -110,13 +172,16 @@ internal sealed class Scene
         Clearance = new byte[count];
         BlockerOwner = new int[count];
         Ground=new bool[count];
+        SurfaceNormal=new Vector3[count];
+        Proxies=Array.ConvertAll(frame.Sprites,Proxy.Fit);
         var sheets=new Cutout?[frame.Sprites.Length];
         for(int id=0;id<sheets.Length;id++)
         {
             var s=frame.Sprites[id];
-            if(s.Width<=0||s.Height<=0||s.Width>128||s.Height>192)continue;
-            if(s.Kind is Kind.Prop or Kind.Seedling or Kind.Decor or Kind.Plant or Kind.Mailbox
-                or Kind.Animal or Kind.Farmer or Kind.Bush)
+            if(s.Width<=0||s.Height<=0)continue;
+            Proxies[id].Rasterize(id,W,H,Blockers,BlockerOwner);
+            if(s.Width>128||s.Height>192)continue;
+            if(Proxies[id].Form==Form.Cutout && s.Kind!=Kind.Tree)
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
         }
         Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(sheets.OfType<Cutout>()).ToArray();
@@ -136,62 +201,19 @@ internal sealed class Scene
             float dy = Delta(i,-W) - Delta(i,W);
             var m = Estimate(s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
             Materials[i] = m;
-            float u = 2*(x-s.X+.5f)/s.Width-1, v = (y-s.Y+.5f)/s.Height;
-            float above = Max(0,s.Y+s.Height-y-.5f);
-            float nx=0, ny=0, nz=1, z=0, relief=1.35f;
-            switch (s.Kind)
-            {
-                case Kind.Ground: case Kind.Paving: case Kind.Water:
-                    z = s.Kind==Kind.Water ? 0 : .9f*luma[i];
-                    relief = s.Kind==Kind.Paving ? 2.6f : 1.55f;
-                    break;
-                case Kind.Ridge: case Kind.Fence: case Kind.Canopy:
-                    z = (s.Kind==Kind.Ridge?18:s.Kind==Kind.Fence?8:22)*(.65f+.35f*luma[i]);
-                    ny=.6f;
-                    break;
-                case Kind.Chest: case Kind.Machine: case Kind.Prop: case Kind.Rock:
-                    // Fit an arched cap to the occupied sprite. Preserve the
-                    // front plane below its seam, including the metal straps.
-                    float cap = s.Kind==Kind.Chest?.51f:.36f;
-                    float arc = Sat(v/cap);
-                    z = Min(above,s.Height*(1-cap*.47f));
-                    nx = .22f*u + (m.Metal>.32f ? .14f*Math.Sign(dx) : 0);
-                    ny = Sin(arc*1.57f); nz = Cos(arc*1.57f) + .10f*m.Metal;
-                    relief = m.Metal>.32f?.4f:.83f;
-                    break;
-                case Kind.Barn: case Kind.House: case Kind.Shed: case Kind.Glasshouse:
-                case Kind.Stable: case Kind.Silo: case Kind.Windmill:
-                    float roof = s.Kind==Kind.Silo?.26f:.5f;
-                    bool wall = v>=roof;
-                    z=Min(above,s.Height*(1-roof*.58f));
-                    nx=s.Kind==Kind.Silo?u:wall?0:u*.83f;
-                    ny=wall?1:.27f; nz=wall?.13f:1;
-                    relief=.62f;
-                    break;
-                case Kind.Leaf: z=2; break;
-                case Kind.Tree:
-                    z=above*.8f;
-                    nx=u*(v>.63f?2.2f:1);ny=.72f;nz=.98f-.72f*v;
-                    relief=.92f;
-                    break;
-                default:
-                    float fraction = s.Kind==Kind.Grass?.45f:.86f;
-                    z=Min(above,s.Height*fraction);
-                    nx=u; ny=.72f; nz=1.1f-v;
-                    break;
-            }
-            Normal[i]=Vector3.Normalize(new Vector3(nx+relief*dx,ny+relief*dy,Max(.03f,nz)));
-            Height[i]=z;
-            if (z<2 || sheets[id]!=null || s.Kind is Kind.Leaf or Kind.Torch or Kind.Tree) continue;
-            // Ground footprint derived from the painted columns. Do not turn
-            // every transparent pixel of a tree or arch into a solid wall.
-            int row = Math.Min(H-1,y+(int)z);
-            int depth = Math.Clamp((int)(z*.18f),1,12);
-            for (int j=row; j>=Math.Max(0,row-depth); --j)
-            {
-                int a = j*W+x;
-                if (z > Blockers[a]) { Blockers[a]=(byte)Min(z,255); BlockerOwner[a]=id; }
-            }
+            var proxy=Proxies[id];
+            var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
+            Height[i]=z;SurfaceNormal[i]=normal;
+            float relief=s.Kind switch {
+                Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
+                _ when Ground[i]=>1.55f,_ when m.Metal>.32f=>.42f,_=>.79f
+            };
+            // Use a tangent-space gradient for detail. It cannot change
+            // where the mouse or a shadow ray intersects the solid.
+            Vector3 tangent=Vector3.Normalize(Vector3.Cross(new Vector3(0,1,-1),normal));
+            if(!float.IsFinite(tangent.X))tangent=Vector3.UnitX;
+            var detail=dx*tangent+dy*Vector3.Cross(normal,tangent);
+            Normal[i]=Vector3.Normalize(normal+detail*relief);
         }
         // Chebyshev distance to the nearest occupied column. An empty field
         // can be crossed in a single step without skipping any thin fences.

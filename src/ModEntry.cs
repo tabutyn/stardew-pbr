@@ -13,7 +13,12 @@ public sealed class ModEntry : Mod
     LiveLighting? live;
     public override void Entry(IModHelper helper)
     {
-        try { Capture.Hook(new Harmony(ModManifest.UniqueID)); }
+        try
+        {
+            var harmony=new Harmony(ModManifest.UniqueID);
+            Capture.Hook(harmony);
+            SurfaceCursor.Hook(harmony);
+        }
         catch(Exception e)
         {
             Monitor.Log($"Farm preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
@@ -53,7 +58,7 @@ public sealed class ModEntry : Mod
 
 internal sealed class PreviewMenu : IClickableMenu, IDisposable
 {
-    readonly record struct Request(int X,int Y,Layer Layer,Options Options);
+    readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
     readonly int w,h;
     readonly Texture2D screen;
     readonly IMonitor log;
@@ -63,6 +68,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     Request? submitted,displayed;
     Options options=Options.Default;
     Layer layer;
+    Orbit orbit;
+    System.Numerics.Vector3 focus;
     float zoom=1;
     Vector2 center;
     Point lamp,last;
@@ -102,6 +109,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     }
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
+        if(orbit.Active)return;
         var p=World(new(x,y));
         if(p.X<0||p.Y<0||p.X>=w||p.Y>=h)return;
         lamp=p.ToPoint(); pinned=!pinned;
@@ -110,6 +118,20 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     {
         if(key is Keys.Escape or Keys.F9) { exitThisMenu(false); return; }
         if(key is >=Keys.D1 and <=Keys.D8)layer=(Layer)(key-Keys.D1);
+        if(key==Keys.D9)layer=Layer.Geometry;
+        if(key==Keys.D0)layer=Layer.SurfaceNormals;
+        if(layer is Layer.Geometry or Layer.SurfaceNormals &&
+            key is Keys.Left or Keys.Right or Keys.Up or Keys.Down && renderer.IsCompletedSuccessfully)
+        {
+            if(!orbit.Active)focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
+            orbit=orbit.Rotate(key==Keys.Left?-15:key==Keys.Right?15:0,key==Keys.Down?-10:key==Keys.Up?10:0);
+        }
+        if(orbit.Active && (key==Keys.R || layer is not (Layer.Geometry or Layer.SurfaceNormals)))
+        {
+            orbit=default;
+            center=new Vector2(focus.X,focus.Y-focus.Z);
+            Clamp();
+        }
         if(key==Keys.Home){zoom=1;Clamp();}
         if(key==Keys.T)options=options with {Torches=!options.Torches};
         if(key==Keys.N)options=options with {Normals=!options.Normals};
@@ -125,7 +147,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var p=MousePoint();
         bool pan=Panning();
         if(pan&&drag){center+=(last.ToVector2()-p.ToVector2())/Scale;Clamp();}
-        if(!pinned&&!pan&&(p!=last||submitted==null))
+        if(!orbit.Active&&!pinned&&!pan)
         {
             var a=World(p);
             if(a.X>=0&&a.Y>=0&&a.X<w&&a.Y<h)lamp=a.ToPoint();
@@ -142,16 +164,36 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         }
         if(render!=null)
         {
+            if(submitted is Request done && done.View.Active && displayed?.View!=done.View && done.View==orbit)
+            {
+                var p3=survey!.Project(focus);
+                center=new Vector2(p3.X,p3.Y);
+                Clamp();
+            }
             screen.SetData(buffer);
             displayed=submitted;
             render=null;
         }
-        var next=new Request(lamp.X,lamp.Y,layer,options);
+        var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
         if(next==submitted)return;
+        if(layer is Layer.Geometry or Layer.SurfaceNormals && displayed is Request old &&
+            old.Layer==layer && old.View==orbit)
+        {
+            // The inspection texture is independent of the pointer.
+            displayed=submitted=next;
+            return;
+        }
         submitted=next;
         var engine=renderer.Result;
-        render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options));
+        if(orbit.Active)
+        {
+            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer);
+            survey=camera;
+            render=Task.Run(()=>camera.Draw(engine.Scene));
+        }
+        else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options));
     }
+    Survey? survey;
 
     static void Label(SpriteBatch b,string text,int y,Color color)
     {
@@ -171,20 +213,34 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             Clamp();
             var pos=Mid-center*Scale;
             b.Draw(screen,pos,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
-            if(image.Layer==Layer.Lit)
+            if(!image.View.Active && image.Layer is Layer.Lit or Layer.Geometry or Layer.SurfaceNormals)
             {
-                var spot=pos+new Vector2(image.X+.5f,image.Y+.5f)*Scale;
-                b.Draw(Game1.staminaRect,new Rectangle((int)spot.X-4,(int)spot.Y-5,8,10),new Color(82,45,29));
-                b.Draw(Game1.staminaRect,new Rectangle((int)spot.X-2,(int)spot.Y-3,4,6),new Color(255,248,183));
+                SurfaceCursor.Draw(b,renderer.Result.Scene,image.X,image.Y,pos,Scale,image.Layer!=Layer.Lit);
             }
         }
         Bar(0,31);Bar(Height-58,58);
-        string mode=displayed==null?"Building surface maps...":$"{displayed.Value.Layer}   {zoom:0.0}x   {(pinned?"Pinned":"Follow mouse")}";
-        Label(b,$"Stardew PBR    /    {mode}    /    1-8 Layers    Esc Close",3,Color.Wheat);
-        Label(b,"Wheel Zoom     Right drag Pan     Click Pin / release     Home Fit",Height-56,Color.White);
+        string state=displayed is Request view && view.View.Active?
+            $"Yaw {view.View.Yaw}°   Elevation {view.View.Elevation}°":pinned?"Pinned":"Follow mouse";
+        string mode=displayed==null?"Building surface maps...":$"{displayed.Value.Layer}   {zoom:0.0}x   {state}";
+        Label(b,$"Stardew PBR    /    {mode}    /    1-8 Layers    9 Geometry    0 Surface normals    Esc Close",3,Color.Wheat);
+        bool reviewing=displayed?.Layer is Layer.Geometry or Layer.SurfaceNormals;
+        Label(b,reviewing?"Arrows Rotate / tilt     R Game view     Wheel Zoom     Right drag Pan     Home Fit":
+            "Wheel Zoom     Right drag Pan     Click Pin / release     Home Fit",Height-56,Color.White);
         static string State(bool on)=>on?"on":"off";
-        Label(b,$"T Torches {State(options.Torches)}     N Normals {State(options.Normals)}     S Shadows {State(options.Shadows)}     B Bounce {State(options.Bounce)}",Height-30,Color.Wheat);
-        drawMouse(b);
+        if(displayed is Request rotated && rotated.View.Active)
+            Label(b,rotated.Layer==Layer.Geometry?"3D proxies   /   Upright silhouettes and solid footprints":
+                "World normals   /   Red X     Green -Y     Blue Z",Height-30,Color.Wheat);
+        else if(displayed is Request r && r.Layer is Layer.Geometry or Layer.SurfaceNormals)
+        {
+            var hit=renderer.Result.Scene.Pick(r.X,r.Y);
+            var n=hit.Normal;
+            Label(b,$"{renderer.Result.Scene.Frame.Sprites[hit.Owner].Kind}   /   {hit.Form}    Height {hit.Point.Z:0.0} px    Normal ({n.X:0.00}, {n.Y:0.00}, {n.Z:0.00})    Gold mark = light",Height-30,Color.Wheat);
+        }
+        else Label(b,$"T Torches {State(options.Torches)}     N Normals {State(options.Normals)}     S Shadows {State(options.Shadows)}     B Bounce {State(options.Bounce)}",Height-30,Color.Wheat);
+        var mouse=World(MousePoint());
+        if((!reviewing && displayed?.Layer!=Layer.Lit) || pinned || drag || orbit.Active ||
+            mouse.X<0 || mouse.X>=w || mouse.Y<0 || mouse.Y>=h)
+            drawMouse(b);
     }
     public void Dispose()
     {

@@ -213,6 +213,8 @@ internal sealed class Capture
     readonly List<Kind> kinds=new(){Kind.Ground};
     readonly Dictionary<Texture2D,(string name,byte[]? alpha)> masks=new();
     readonly Dictionary<(Kind,int,int),int> parts=new();
+    readonly Dictionary<int,(int Base,int Depth)> anchors=new();
+    readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new();
     readonly bool live;
     readonly bool[]? actors;
@@ -265,7 +267,7 @@ internal sealed class Capture
             if(name.Contains("cabin")||name.Contains("houses"))return Kind.House;
             return name[10..] switch {
                 "greenhouse"=>u==112?null:Kind.Glasshouse,"silo"=>Kind.Silo,"stable"=>Kind.Stable,
-                "mill"=>Kind.Windmill,"mailbox"=>Kind.Mailbox,_=>Kind.Prop
+                "mill"=>height<=32?Kind.Prop:Kind.Windmill,"mailbox"=>Kind.Mailbox,_=>Kind.Prop
             };
         }
         return name switch {
@@ -273,9 +275,13 @@ internal sealed class Capture
             "terrainfeatures/hoedirt"=>Kind.Ground,"terrainfeatures/grass"=>Kind.Grass,
             "tilesheets/crops"=>Kind.Plant,"tilesheets/bushes"=>Kind.Bush,
             "tilesheets/craftables"=>item is StardewValley.Objects.Chest || v is 512 or 672 or 704 or 725 or 1216
-                ? Kind.Chest : item?.Name is "Oil Maker" or "Cheese Press" or "Furnace" or "Lightning Rod"
-                or "Mayonnaise Machine" or "Recycling Machine" or "Charcoal Kiln" or "Seed Maker" or "Dehydrator"
-                ? Kind.Machine : Kind.Prop,
+                ? Kind.Chest : item?.Name switch {
+                    "Oil Maker" or "Furnace" or "Keg" or "Cask" or "Mayonnaise Machine" or "Charcoal Kiln"=>Kind.Drum,
+                    "Lightning Rod" or "Lamp Post" or "Iron Lamp-post" or "Wood Lamp-post"=>Kind.Post,
+                    "Cheese Press" or "Recycling Machine" or "Seed Maker" or "Dehydrator" or "Bee House" or "Loom"=>Kind.Machine,
+                    _ when item?.Name.Contains("Cane")==true => Kind.Prop,
+                    _=>height>16?Kind.Box:Kind.Prop
+                },
             "maps/springobjects"=>item?.Name switch {
                 "Stone" or "Stone Owl"=>Kind.Rock, "Weeds"=>Kind.Plant, "Torch"=>Kind.Torch,
                 _=>v is >=53 and <=56 && u>=330 ? Kind.Torch : Kind.Prop
@@ -311,6 +317,7 @@ internal sealed class Capture
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         farm.objects.TryGetValue(new Vector2(tx,ty),out var item);
+        int anchor=0,depth=0;
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(!kind.HasValue)return;
         var k=kind.Value;
@@ -319,17 +326,21 @@ internal sealed class Capture
         {
             k=Kind.Tree;
             (tx,ty)=Root(q);
+            anchor=shape.Y;
         }
         // Combine layered farmer clothing, lids, and building attachments.
-        if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Ridge or Kind.Water or Kind.Canopy or Kind.Fence)tx=ty=0;
+        if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
         else if(data.name.StartsWith("buildings/"))
         {
             float center=(lo.X+hi.X)/32;
+            float nearest=3.01f;
             foreach(var b in farm.buildings)
             {
                 int end=b.tileY.Value+b.tilesHigh.Value;
-                if(center<b.tileX.Value || center>b.tileX.Value+b.tilesWide.Value || Math.Abs(end-hi.Y/16)>3)continue;
-                tx=b.tileX.Value;ty=end;break;
+                float diff=Math.Abs(end-hi.Y/16);
+                if(center<b.tileX.Value || center>b.tileX.Value+b.tilesWide.Value || diff>=nearest)continue;
+                tx=b.tileX.Value;ty=end;nearest=diff;
+                anchor=end*16;depth=b.tilesHigh.Value*16;
             }
         }
         else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree)){tx=(int)lo.X;ty=(int)lo.Y;}
@@ -337,6 +348,10 @@ internal sealed class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
+        if(anchor>0)anchors[id]=(anchor,depth);
+        bool preserve=k is Kind.Tree or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+            or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
+        int lx=right,rx=left,uy=bottom,by=top;
         for(int y=top;y<bottom;y++)
         for(int x=left;x<right;x++)
         {
@@ -347,6 +362,7 @@ internal sealed class Capture
             if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
             int i=y*w+x;
             if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
+            if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             shape?.Paint(x,y);
             // Live actors will move. Do not stamp their silhouettes into
             // the stationary light field or leave a cutout in the floor.
@@ -356,6 +372,11 @@ internal sealed class Capture
                 if(actors[i])continue;
             }
             owner[i]=id;
+        }
+        if(preserve && rx>lx && by>uy)
+        {
+            var bounds=new Rectangle(lx,uy,rx-lx,by-uy);
+            silhouettes[id]=silhouettes.TryGetValue(id,out var prior)?Rectangle.Union(prior,bounds):bounds;
         }
     }
 
@@ -373,6 +394,13 @@ internal sealed class Capture
             ref var s=ref sprites[owner[i]];
             int l=Math.Min(s.X,x),t=Math.Min(s.Y,y);
             s=new(s.Kind,l,t,Math.Max(s.Width==0?0:s.X+s.Width,x+1)-l,Math.Max(s.Height==0?0:s.Y+s.Height,y+1)-t);
+        }
+        // Retain the back of a roof or trunk even when another sprite
+        // overlaps it in the rendered map.
+        foreach(var (id,b) in silhouettes)
+        {
+            var a=anchors.GetValueOrDefault(id);
+            sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth);
         }
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8,16*p.Key.Y+12)).ToArray();
