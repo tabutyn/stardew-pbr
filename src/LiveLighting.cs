@@ -1,0 +1,162 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+
+namespace StardewPBR;
+
+// Cache stationary geometry on entry. Only the visible light field is
+// uploaded. The actual game renders movement, water, tools and effects.
+internal sealed class LiveLighting
+{
+    readonly IModHelper helper;
+    readonly IMonitor log;
+    readonly BlendState multiply=new()
+    {
+        ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.SourceAlpha,
+        AlphaSourceBlend=Blend.Zero,AlphaDestinationBlend=Blend.One
+    };
+    readonly BlendState add=new()
+    {
+        ColorSourceBlend=Blend.One, ColorDestinationBlend=Blend.One,
+        AlphaSourceBlend=Blend.Zero,AlphaDestinationBlend=Blend.One
+    };
+    bool enabled=true;
+    int delay=12;
+    Farm? farm;
+    int w,h;
+    Task<Lighting>? build;
+    Task? pending;
+    LightWindow? work;
+    Texture2D? scale,emit;
+    View? shown;
+
+    public LiveLighting(IModHelper helper,IMonitor log)
+    {
+        this.helper=helper;this.log=log;
+        var events=helper.Events;
+        events.GameLoop.UpdateTicked+=Tick;
+        events.Display.RenderedWorld+=Draw;
+        events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
+        events.GameLoop.DayStarted+=(_,_)=>Reset();
+        events.Player.Warped+=(_,e)=>{if(e.IsLocalPlayer)Reset();};
+        events.World.ObjectListChanged+=(_,e)=>Invalidate(e.Location);
+        events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
+        events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
+        events.Input.ButtonPressed+=(_,e)=>{
+            if(e.Button!=SButton.F8 || !Context.IsPlayerFree || !Available())return;
+            helper.Input.Suppress(e.Button);
+            enabled=!enabled;
+            Reset();
+            Game1.addHUDMessage(new HUDMessage(enabled?"Mouse lantern on":"Mouse lantern off",2));
+        };
+    }
+
+    static bool Available()=>Context.IsWorldReady && Game1.currentLocation is Farm &&
+        !Context.IsMultiplayer && !Context.IsSplitScreen;
+    void Invalidate(GameLocation location)
+    {
+        if(farm==location)delay=45;
+    }
+    void Reset()
+    {
+        scale?.Dispose();emit?.Dispose();
+        scale=null;emit=null;farm=null;build=null;pending=null;shown=null;work=null;
+        delay=12;
+    }
+    void Fail(Exception error)
+    {
+        enabled=false;
+        Reset();
+        log.Log($"Live lighting was disabled. Press F8 to retry. {error}",LogLevel.Error);
+    }
+    void Tick(object? sender,UpdateTickedEventArgs e)
+    {
+        if(!enabled || !Available() || !Context.IsPlayerFree || Game1.eventUp || Game1.fadeToBlack)return;
+        try
+        {
+            if(delay<=0||--delay>0)return;
+            if(build is {IsCompleted:false} || pending is {IsCompleted:false}){delay=5;return;}
+            farm=(Farm)Game1.currentLocation;
+            var frame=Capture.Take(farm,true);
+            w=frame.Width;h=frame.Height;
+            pending=null;
+            shown=null;
+            work=new LightWindow(0,0);
+            build=Task.Run(()=>new Lighting(new Scene(frame)));
+            log.Log($"Building live lighting for {w} x {h} pixels, {frame.Trees?.Length} trees and {frame.Torches.Length} torches.",LogLevel.Trace);
+        }
+        catch(Exception ex){Fail(ex);}
+    }
+
+    View Current()
+    {
+        var area=Game1.viewport;
+        var p=helper.Input.GetCursorPosition().AbsolutePixels;
+        int width=Math.Min(w,area.Width/4+66),height=Math.Min(h,area.Height/4+66);
+        int x=Math.Clamp(area.X/4-32,0,w-width),y=Math.Clamp(area.Y/4-32,0,h-height);
+        return new(x,y,width,height,Math.Clamp((int)(p.X/4),0,w-1),Math.Clamp((int)(p.Y/4),0,h-1));
+    }
+    void Draw(object? sender,RenderedWorldEventArgs e)
+    {
+        if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
+            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu ||
+            build is not {IsCompleted:true} || work==null)return;
+        try
+        {
+            if(build.Exception!=null)throw build.Exception;
+            if(pending is {IsCompleted:true})
+            {
+                if(pending.Exception!=null)throw pending.Exception;
+                Upload(work);
+                pending=null;
+            }
+            if(pending==null)
+            {
+                var v=Current();
+                if(shown!=v)
+                {
+                    if(work.Scale.Length<v.Width*v.Height)work=new LightWindow(v.Width,v.Height);
+                    work.View=v;
+                    var target=work;var renderer=build.Result;
+                    pending=Task.Run(()=>renderer.RenderLive(target));
+                }
+            }
+            if(shown is View last)Composite(e.SpriteBatch,last);
+        }
+        catch(Exception ex){Fail(ex);}
+    }
+    void Upload(LightWindow result)
+    {
+        var v=result.View;
+        if(scale==null || scale.Width!=v.Width || scale.Height!=v.Height)
+        {
+            scale?.Dispose();emit?.Dispose();
+            var device=Game1.graphics.GraphicsDevice;
+            scale=new Texture2D(device,v.Width,v.Height);
+            emit=new Texture2D(device,v.Width,v.Height);
+        }
+        scale.SetData(result.Scale,0,v.Width*v.Height);
+        emit!.SetData(result.Emit,0,v.Width*v.Height);
+        if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
+        shown=v;
+    }
+    void Composite(SpriteBatch b,View v)
+    {
+        var at=new Vector2(v.X*4-Game1.viewport.X,v.Y*4-Game1.viewport.Y);
+        void Pass(Texture2D tex,BlendState blend)
+        {
+            b.Begin(SpriteSortMode.Deferred,blend,SamplerState.PointClamp);
+            try { b.Draw(tex,at,null,Color.White,0,Vector2.Zero,4,SpriteEffects.None,0); }
+            finally { b.End(); }
+        }
+        b.End();
+        try
+        {
+            Pass(scale!,multiply);
+            Pass(emit!,add);
+        }
+        finally { b.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp); }
+    }
+}

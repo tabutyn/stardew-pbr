@@ -65,7 +65,7 @@ internal sealed class Capture
         }
     }
 
-    public static Frame Take(Farm farm)
+    public static Frame Take(Farm farm,bool live=false)
     {
         const int limit=4096000;
         if((long)farm.Map.DisplayWidth*farm.Map.DisplayHeight/16>limit)
@@ -84,7 +84,8 @@ internal sealed class Capture
                 throw new InvalidOperationException("Map capture unavailable.");
             var pixels=new Color[tex.Width*tex.Height];
             tex.GetData(pixels);
-            var builder=new Capture(farm,tex.Width,tex.Height,pixels);
+            var builder=new Capture(farm,tex.Width,tex.Height,pixels,live);
+            foreach(var q in quads)builder.FindTree(q);
             foreach(var q in quads)builder.Paint(q);
             return builder.Finish(farm);
         }
@@ -98,9 +99,27 @@ internal sealed class Capture
     readonly List<Kind> kinds=new(){Kind.Ground};
     readonly Dictionary<Texture2D,(string name,byte[]? alpha)> masks=new();
     readonly Dictionary<(Kind,int,int),int> parts=new();
-    Capture(Farm farm,int w,int h,Color[] pixels)
+    readonly Dictionary<(int,int),TreeShape> trees=new();
+    readonly bool live;
+    readonly bool[]? actors;
+    Capture(Farm farm,int w,int h,Color[] pixels,bool live)
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];
+        this.live=live;
+        if(live)actors=new bool[w*h];
+    }
+
+    // The tall sprite and its separate 16-pixel stump share a tile anchor.
+    // Collect anchors first since the stump can be drawn before the crown.
+    static (int x,int y) Root(Quad q) =>
+        ((int)MathF.Round((q.Origin.X+q.Right.X*.5f-8)/16),
+         (int)MathF.Round((q.Origin.Y+q.Down.Y)/16)-1);
+
+    void FindTree(Quad q)
+    {
+        if(q.Down.Y<40 || q.Texture.Name?.Replace((char)92,'/').StartsWith("TerrainFeatures/tree",StringComparison.OrdinalIgnoreCase)!=true)return;
+        var root=Root(q);
+        if(!trees.ContainsKey(root))trees[root]=new TreeShape(root.x*16+8,root.y*16+16);
     }
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,StardewValley.Object? item)
@@ -181,6 +200,12 @@ internal sealed class Capture
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(!kind.HasValue)return;
         var k=kind.Value;
+        TreeShape? shape=null;
+        if(k is Kind.Seedling or Kind.Tree && trees.TryGetValue(Root(q),out shape))
+        {
+            k=Kind.Tree;
+            (tx,ty)=Root(q);
+        }
         // Combine layered farmer clothing, lids, and building attachments.
         if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Ridge or Kind.Water or Kind.Canopy or Kind.Fence)tx=ty=0;
         else if(data.name.StartsWith("buildings/"))
@@ -193,7 +218,7 @@ internal sealed class Capture
                 tx=b.tileX.Value;ty=end;break;
             }
         }
-        else if(k!=Kind.Chest && k!=Kind.Machine){tx=(int)lo.X;ty=(int)lo.Y;}
+        else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree)){tx=(int)lo.X;ty=(int)lo.Y;}
         if(!parts.TryGetValue((k,tx,ty),out int id))
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
@@ -208,6 +233,14 @@ internal sealed class Capture
             if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
             int i=y*w+x;
             if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
+            shape?.Paint(x,y);
+            // Live actors will move. Do not stamp their silhouettes into
+            // the stationary light field or leave a cutout in the floor.
+            if(actors!=null)
+            {
+                actors[i]=k is Kind.Animal or Kind.Farmer;
+                if(actors[i])continue;
+            }
             owner[i]=id;
         }
     }
@@ -220,6 +253,7 @@ internal sealed class Capture
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
+            if(live && actors![i])c=new Color(140,120,100);
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
             if(kinds[owner[i]]==Kind.Ground && c.B>c.R+12 && c.B>c.G && location.isWaterTile(x/16,y/16))owner[i]=water;
             ref var s=ref sprites[owner[i]];
@@ -228,6 +262,6 @@ internal sealed class Capture
         }
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8,16*p.Key.Y+12)).ToArray();
-        return new(w,h,rgb,owner,sprites,lights);
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.ToArray());
     }
 }

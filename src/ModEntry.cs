@@ -10,6 +10,7 @@ namespace StardewPBR;
 
 public sealed class ModEntry : Mod
 {
+    LiveLighting? live;
     public override void Entry(IModHelper helper)
     {
         try { Capture.Hook(new Harmony(ModManifest.UniqueID)); }
@@ -18,6 +19,7 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Farm preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
+        live=new LiveLighting(helper,Monitor);
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(e.Button!=SButton.F9 || !Context.IsPlayerFree)return;
             if(Game1.currentLocation is not Farm || Context.IsMultiplayer || Context.IsSplitScreen)

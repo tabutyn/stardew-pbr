@@ -4,12 +4,16 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This is an experimental SMAPI mod. It opens an interactive snapshot of the outdoor farm in single-player. Reopen the preview to capture changes. Normal gameplay keeps its existing lighting.
+This experimental SMAPI mod adds live lighting to the outdoor farm in single-player. The mouse aims the light at the ground. Try pointing just to the side of a mature tree so its trunk and leaves cast a shadow across an open patch of ground.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
-3. Launch through SMAPI. Go outdoors on your farm and press **F9**. Allow a moment for the first render.
-4. Move the mouse across a chest or a barn. Click to pin the lantern, then zoom in on the shadow or reflected light.
+3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
+4. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive full-farm snapshot. Close it with Escape or F9 to resume playing.
+
+### Full-farm inspector controls
+
+The following controls apply only inside the inspector. During gameplay all mouse buttons and the scroll wheel retain their usual functions.
 
 | Input | Action |
 | --- | --- |
@@ -29,12 +33,15 @@ This is an experimental SMAPI mod. It opens an interactive snapshot of the outdo
 
 The mod asks the game to render a map at one pixel per source texel. It routes its own PNG into memory and records the corresponding sprite draws. Alpha coverage and draw order identify the visible sprite at each pixel. A per-surface estimator combines that silhouette, the sprite category and local colour gradients to infer height, normals, metalness and roughness.
 
-The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce. The game thread uploads finished frames and handles input.
+The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce. The stump and upper tree sprite share a tile anchor. The renderer projects the combined alpha mask away from each light, preserving gaps between branches and a narrow shadow at the roots.
+
+In live mode a worker computes colour multipliers and highlights for a window around the camera. Two blend passes apply them to the current game scene before the HUD. The world keeps animating between light updates. Farm entry, changes to object or terrain lists, and re-enabling the effect rebuild the cached geometry.
 
 ### Limits of the alpha
 
 * These are estimates. Hidden geometry, lighting baked into the original artwork, recolours and custom tile sheets can give misleading results. Unknown sprites use a generic shape. The ground and cliff rules are tuned for the standard farm.
-* The preview recognizes placed torches and the movable lantern. Other light types, live world lighting, interiors, multiplayer and split-screen are outside this version.
+* Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. The farmer and animals receive light but do not cast their own moving shadows.
+* Terrain changes can briefly interrupt rendering while the map rebuilds. A change within a sprite, such as a tree becoming a stump, can need a manual refresh. Toggle F8 off and on to recapture the farm. Interiors, other maps, multiplayer and split-screen are outside this version.
 * Large custom maps above 4,096,000 source pixels are skipped to limit memory use. Performance depends on map size, torch count and CPU speed.
 * Capture relies on specific game and MonoGame internals. If the hooks are incompatible the mod logs an error and leaves the preview disabled.
 * The mod keeps the snapshot local in memory. It has no network or save-writing features. Close the game and remove Mods/StardewPBR to uninstall.
@@ -48,7 +55,7 @@ The project targets Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows, macOS and 
 
 GamePath should contain StardewModdingAPI.dll and smapi-internal. On macOS point it at the directory inside the game bundle containing those files. Copy StardewPBR.dll and manifest.json from src/bin/Release/net6.0 into a folder named StardewPBR. Include LICENSE and README.md when packaging.
 
-Tests use synthetic pixels and run independently of Stardew Valley. They cover material bounds, normals, occlusion, reflection onto the ground, moving lights, cache invalidation and all eight layers.
+Tests use synthetic pixels and run independently of Stardew Valley. They cover material bounds, normals, occlusion, tree silhouettes, reflection onto the ground, moving lights, viewport alignment, cache invalidation and all eight layers.
 
 ## License
 

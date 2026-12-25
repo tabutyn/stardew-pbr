@@ -5,7 +5,58 @@ using static StardewPBR.Surface;
 namespace StardewPBR;
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
-    Sprite[] Sprites, Vector2[] Torches);
+    Sprite[] Sprites, Vector2[] Torches,TreeShape[]? Trees=null);
+
+// The silhouette belongs to the complete sprite, even if an overlapping
+// foreground tree hides some of its pixels in the final colour buffer.
+internal sealed class TreeShape
+{
+    public readonly int X,Y;
+    const int Width=64, Height=112;
+    readonly byte[] alpha=new byte[Width*Height];
+    public int Top {get;private set;}
+    public TreeShape(int x,int y){X=x;Y=y;}
+    public void Paint(int x,int y)
+    {
+        int u=x-X+Width/2,v=Y-y-1;
+        if((uint)u>=Width || (uint)v>=Height)return;
+        alpha[v*Width+u]=1;
+        Top=Math.Max(Top,v+1);
+    }
+    int Sample(float x,int y)
+    {
+        int u=(int)Floor(x+Width/2);
+        return (uint)u<Width ? alpha[y*Width+u] : 0;
+    }
+
+    // Inverse-map the ground into the upright mask. This keeps gaps between
+    // branches and a narrow contact shadow at the foot of the trunk.
+    public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness)
+    {
+        float dx=X-lightX,dy=Y-lightY,dist=Sqrt(dx*dx+dy*dy);
+        if(Top==0 || dist<1 || dist>=radius)return;
+        dx/=dist;dy/=dist;
+        float stretch=Math.Clamp(.3f+.48f*dist/altitude,.42f,1.35f);
+        float length=Top*stretch;
+        float endX=X+dx*length,endY=Y+dy*length;
+        int left=Math.Max(0,(int)Min(X,endX)-40),right=Math.Min(w-1,(int)Max(X,endX)+40);
+        int top=Math.Max(0,(int)Min(Y,endY)-40),bottom=Math.Min(h-1,(int)Max(Y,endY)+40);
+        for(int y=top;y<=bottom;y++)
+        for(int x=left;x<=right;x++)
+        {
+            float ax=x+.5f-X,ay=y+.5f-Y;
+            float along=ax*dx+ay*dy;
+            if(along<0 || along>=length)continue;
+            int v=Math.Min(Top-1,(int)(along/stretch));
+            float across=(ay*dx-ax*dy)/(1+.17f*along/length);
+            float penumbra=softness*Min(1,along/(dist+12))*.65f;
+            float cover=Sample(across,v);
+            if(penumbra>.25f)cover=(2*cover+Sample(across-penumbra,v)+Sample(across+penumbra,v))*.25f;
+            int i=y*w+x;
+            buffer[i]=Max(buffer[i],cover*(.97f-.17f*along/length));
+        }
+    }
+}
 
 // One texel per pixel of source artwork. World y = screen y + elevation.
 internal sealed class Scene
@@ -15,6 +66,7 @@ internal sealed class Scene
     public readonly Vector3[] Normal;
     public readonly Material[] Materials;
     public readonly byte[] Blockers;
+    public readonly byte[] Clearance;
     public readonly int[] BlockerOwner;
     public readonly int W, H;
 
@@ -28,6 +80,7 @@ internal sealed class Scene
         Normal = new Vector3[count];
         Materials = new Material[count];
         Blockers = new byte[count];
+        Clearance = new byte[count];
         BlockerOwner = new int[count];
         var luma = new float[count];
         var rgb = frame.Rgb;
@@ -76,6 +129,11 @@ internal sealed class Scene
                     relief=.62f;
                     break;
                 case Kind.Leaf: z=2; break;
+                case Kind.Tree:
+                    z=above*.8f;
+                    nx=u*(v>.63f?2.2f:1);ny=.72f;nz=.98f-.72f*v;
+                    relief=.92f;
+                    break;
                 default:
                     float fraction = s.Kind==Kind.Grass?.45f:.86f;
                     z=Min(above,s.Height*fraction);
@@ -84,16 +142,35 @@ internal sealed class Scene
             }
             Normal[i]=Vector3.Normalize(new Vector3(nx+relief*dx,ny+relief*dy,Max(.03f,nz)));
             Height[i]=z;
-            if (z<2 || s.Kind is Kind.Leaf or Kind.Torch) continue;
+            if (z<2 || s.Kind is Kind.Leaf or Kind.Torch or Kind.Tree) continue;
             // Ground footprint derived from the painted columns. Do not turn
             // every transparent pixel of a tree or arch into a solid wall.
             int row = Math.Min(H-1,y+(int)z);
-            int depth = s.Kind==Kind.Tree ? 3 : Math.Clamp((int)(z*.18f),1,12);
+            int depth = Math.Clamp((int)(z*.18f),1,12);
             for (int j=row; j>=Math.Max(0,row-depth); --j)
             {
                 int a = j*W+x;
                 if (z > Blockers[a]) { Blockers[a]=(byte)Min(z,255); BlockerOwner[a]=id; }
             }
+        }
+        // Chebyshev distance to the nearest occupied column. An empty field
+        // can be crossed in a single step without skipping any thin fences.
+        for(int i=0;i<count;i++)Clearance[i]=Blockers[i]>0?(byte)0:(byte)254;
+        for(int pass=0;pass<2;pass++)
+        for(int j=0;j<count;j++)
+        {
+            int i=pass==0?j:count-j-1;
+            int dir=pass==0?-1:1;
+            int best=Clearance[i];
+            int prev=i+dir*W;
+            if((uint)prev<count)
+            {
+                best=Math.Min(best,Clearance[prev]+1);
+                if(i%W>0)best=Math.Min(best,Clearance[prev-1]+1);
+                if(i%W<W-1)best=Math.Min(best,Clearance[prev+1]+1);
+            }
+            if(dir<0?i%W>0:i%W<W-1)best=Math.Min(best,Clearance[i+dir]+1);
+            Clearance[i]=(byte)best;
         }
     }
 }

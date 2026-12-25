@@ -18,7 +18,7 @@ internal sealed class Lighting
     readonly Scene map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
-    readonly float[] fixedShade, shade;
+    readonly float[] fixedShade, shade, treeShade;
     Options? cache;
     static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
     public Lighting(Scene scene)
@@ -27,18 +27,20 @@ internal sealed class Lighting
         int n=w*h;
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
         direct=new Vector3[n]; reflected=new Vector3[n];
-        fixedShade=new float[n]; shade=new float[n];
+        fixedShade=new float[n]; shade=new float[n];treeShade=new float[n];
     }
     float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius)
     {
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<=3)return 1;
+        if((uint)(int)y<h && (uint)(int)x<w && map.Clearance[(int)y*w+(int)x]>dist+radius+2)return 1;
         int samples=radius<.1f?1:3;
         int steps=(int)Ceiling(dist/1.9f),lit=samples;
         for(int a=0;a<samples;a++)
         {
             float d=(a==0?0:a==1?.72f:-.72f)*radius/dist;
             float du=(ray.X-ray.Y*d)/steps,dv=(ray.Y+ray.X*d)/steps,dz=ray.Z/steps;
+            float stride=1/Max(Abs(du),Abs(dv));
             float u=x+.5f,v=y+.5f,t=z+1;
             for(int j=1;j<steps;j++)
             {
@@ -46,6 +48,8 @@ internal sealed class Lighting
                 if(u<0||u>=w||v<0||v>=h)break;
                 int i=(int)v*w+(int)u;
                 if(map.Blockers[i]>t && map.BlockerOwner[i]!=owner){lit--;break;}
+                int skip=(int)((map.Clearance[i]-1)*stride);
+                if(skip>0){u+=du*skip;v+=dv*skip;t+=dz*skip;j+=skip;}
             }
         }
         return (float)lit/samples;
@@ -70,24 +74,33 @@ internal sealed class Lighting
             target[b]+=energy*(fall*fall*inv);
         }
     }
-    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow)
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false)
     {
         float altitude=torch?13:36;
         int radius=torch?76:133;
         var tint=torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f);
-        int top=Math.Max(0,py-radius-55),bottom=Math.Min(h-1,py+radius+38);
+        // Aim the gameplay light at the tile under the mouse. Torches and
+        // the preview's lifted lantern icon are positioned at flame height.
+        int groundY=live&&!torch?py:py+(int)altitude;
+        int top=Math.Max(0,groundY-radius-90),bottom=Math.Min(h-1,groundY+radius);
+        if(o.Shadows && map.Frame.Trees is {Length:>0} trees)
+        {
+            Array.Clear(treeShade,top*w,(bottom-top+1)*w);
+            foreach(var tree in trees)tree.Project(treeShade,w,h,px,groundY,altitude,radius,o.Radius);
+        }
         for(int y=top;y<=bottom;y++)
         for(int x=Math.Max(0,px-radius);x<=Math.Min(w-1,px+radius);x++)
         {
             int i=y*w+x,id=map.Frame.Owner[i];
             float z=map.Height[i];
-            var ray=new Vector3(px-x,py+altitude-y-z,altitude-z);
+            var ray=new Vector3(px-x,groundY-y-z,altitude-z);
             float d2=ray.LengthSquared(),fall=1-d2/(radius*radius);
             if(fall<=0 || d2<.0001f)continue;
             var l=ray/Sqrt(d2);
             var normal=o.Normals?map.Normal[i]:Vector3.UnitZ;
             float nl=Max(0,Vector3.Dot(normal,l));
             float visible=o.Shadows?Visibility(id,x,y+z,z,ray,torch?o.Radius*.6f:o.Radius):1;
+            if(o.Shadows && z<2 && map.Frame.Sprites[id].Kind!=Kind.Tree)visible*=1-treeShade[i];
             shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
@@ -97,10 +110,20 @@ internal sealed class Lighting
             float alpha=rough*rough, a2=alpha*alpha+.006f;
             float den=1+(a2-1)*nh*nh;
             float spec=Min(5,a2/(den*den)*(.017f+.69f*metal)*nl);
-            var rgb=map.Frame.Rgb;
-            Vector3 color=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
             float halo=Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:260f));
-            light[i]+=tint*((color*(.10f+nl*(.94f-.45f*metal))+new Vector3(128*spec))*energy+new Vector3(halo*halo*89));
+            float diffuse=(.10f+nl*(.94f-.45f*metal))*energy;
+            float shine=128*spec*energy+halo*halo*(live&&!torch?35:89);
+            if(live)
+            {
+                light[i]+=tint*diffuse;
+                bounce[i]+=tint*shine;
+            }
+            else
+            {
+                var rgb=map.Frame.Rgb;
+                Vector3 color=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
+                light[i]+=tint*(color*diffuse+new Vector3(shine));
+            }
             if(o.Bounce&&metal>.15f&&nl>0&&energy>.01f)
             {
                 Vector3 reflectedRay=2*nl*normal-l;
@@ -108,8 +131,57 @@ internal sealed class Lighting
             }
         }
     }
+    // The live compositor uses the current game framebuffer as its albedo.
+    // No captured RGB values are drawn over a character or animation.
+    bool live;
+    public void RenderLive(LightWindow window)
+    {
+        var o=Options.Default;
+        if(!live)
+        {
+            live=true;
+            Array.Clear(direct);Array.Clear(reflected);
+            Array.Clear(fixedLight);Array.Clear(fixedBounce);
+            foreach(var t in map.Frame.Torches)
+                Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade,true);
+        }
+        var region=window.View;
+        int x=region.LampX,y=region.LampY;
+        if(previous is { } prior)
+        {
+            for(int row=prior.Top;row<prior.Bottom;row++)
+            {
+                Array.Clear(direct,row*w+prior.Left,prior.Width);
+                Array.Clear(reflected,row*w+prior.Left,prior.Width);
+            }
+        }
+        int left=Math.Max(0,x-230);
+        previous=(left,Math.Min(w,x+231)-left,Math.Max(0,y-270),Math.Min(h,y+235));
+        Illuminate(x,y,false,o,direct,reflected,shade,true);
+        Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
+        Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
+        int j=0;
+        for(int row=region.Y;row<region.Y+region.Height;row++)
+        for(int col=region.X;col<region.X+region.Width;col++,j++)
+        {
+            int i=row*w+col;
+            var factor=ambient+fixedLight[i]+direct[i];
+            // Destination * (source RGB + source alpha) allows gains up to
+            // two without reading a render target back from the graphics card.
+            float common=Min(1,Min(factor.X,Min(factor.Y,factor.Z)));
+            var extra=factor-new Vector3(common);
+            var bloom=Vector3.Max(Vector3.Zero,extra-Vector3.One)*80;
+            window.Scale[j]=Pack(extra*255,common*255);
+            window.Emit[j]=Pack(sky+fixedBounce[i]+reflected[i]+bloom,255);
+        }
+    }
+    (int Left,int Width,int Top,int Bottom)? previous;
+    static uint Pack(Vector3 v,float a)=>
+        (uint)Min(255,v.X)|((uint)Min(255,v.Y)<<8)|((uint)Min(255,v.Z)<<16)|((uint)a<<24);
+
     public void Render(uint[] pixels, int px,int py,Layer layer,Options o)
     {
+        if(live){cache=null;live=false;previous=null;}
         if(pixels.Length!=w*h)throw new ArgumentException("Unexpected output dimensions.");
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
         if(lit){
@@ -140,5 +212,18 @@ internal sealed class Lighting
             };
             pixels[i]=0xff000000u | (uint)Min(255,color.X) | ((uint)Min(255,color.Y)<<8) | ((uint)Min(255,color.Z)<<16);
         }
+    }
+}
+
+internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY);
+
+internal sealed class LightWindow
+{
+    public View View;
+    public readonly uint[] Scale,Emit;
+    public LightWindow(int width,int height)
+    {
+        Scale=new uint[width*height];
+        Emit=new uint[Scale.Length];
     }
 }
