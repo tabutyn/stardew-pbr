@@ -33,14 +33,19 @@ The following controls apply only inside the inspector. During gameplay all mous
 
 The mod asks the game to render a map at one pixel per source texel. It routes its own PNG into memory and records the corresponding sprite draws. Alpha coverage and draw order identify the visible sprite at each pixel. A per-surface estimator combines that silhouette, the sprite category and local colour gradients to infer height, normals, metalness and roughness.
 
-The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce. The stump and upper tree sprite share a tile anchor. The renderer projects the combined alpha mask away from each light, preserving gaps between branches and a narrow shadow at the roots.
+The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
+
+Trees, tall decorations and characters cast shadows as upright cutouts. The horizontal axis stays fixed as the light moves. Place the lantern level with the roots for a thin shadow, then move above or below them to see the branches. The stump and crown share a tile anchor.
+
+During gameplay the mod reads the animated sprite layers drawn for the farmer and animals. Clothing and hats contribute to the farmer silhouette. Their shadows move under both the lantern and nearby torches, even with a stationary mouse. Live lighting replaces the farmer's usual oval shadow. Switching it off restores the oval.
 
 In live mode a worker computes colour multipliers and highlights for a window around the camera. Two blend passes apply them to the current game scene before the HUD. The world keeps animating between light updates. Farm entry, changes to object or terrain lists, and re-enabling the effect rebuild the cached geometry.
 
 ### Limits of the alpha
 
 * These are estimates. Hidden geometry, lighting baked into the original artwork, recolours and custom tile sheets can give misleading results. Unknown sprites use a generic shape. The ground and cliff rules are tuned for the standard farm.
-* Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. The farmer and animals receive light but do not cast their own moving shadows.
+* Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. Upright shadows are projected onto ground surfaces, with bounded length for low lights. Moving shadows may trail fast movement by a frame or more on slower machines.
+* The animated mask uses the standard farmer layers and animal texture paths. Additional tools, custom texture paths and sprites drawn by other mods can fall outside those masks. The full-farm inspector freezes the pose at capture time.
 * Terrain changes can briefly interrupt rendering while the map rebuilds. A change within a sprite, such as a tree becoming a stump, can need a manual refresh. Toggle F8 off and on to recapture the farm. Interiors, other maps, multiplayer and split-screen are outside this version.
 * Large custom maps above 4,096,000 source pixels are skipped to limit memory use. Performance depends on map size, torch count and CPU speed.
 * Capture relies on specific game and MonoGame internals. If the hooks are incompatible the mod logs an error and leaves the preview disabled.

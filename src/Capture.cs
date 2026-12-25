@@ -8,13 +8,14 @@ using V2 = System.Numerics.Vector2;
 
 namespace StardewPBR;
 
-// Record only the quads drawn by a single map screenshot. Replay their alpha
-// coverage to distinguish objects which happen to share the same palette.
+// Record the quads of a map screenshot, or just actors during live drawing.
+// Alpha coverage distinguishes objects sharing the same palette.
 internal sealed class Capture
 {
-    readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
+    internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
         Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span);
     [ThreadStatic] static List<Quad>? recording;
+    [ThreadStatic] static ActorPass? actorPass;
     [ThreadStatic] static MemoryStream? output;
     [ThreadStatic] static string? filename;
 
@@ -23,6 +24,8 @@ internal sealed class Capture
         var type=typeof(SpriteBatch).Assembly.GetType("Microsoft.Xna.Framework.Graphics.SpriteBatcher",true);
         harmony.Patch(AccessTools.Method(type,"FlushVertexArray"),
             prefix:new HarmonyMethod(typeof(Capture),nameof(Record)));
+        harmony.Patch(AccessTools.Method(typeof(Farmer),"DrawShadow",new[]{typeof(SpriteBatch)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepShadow)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"takeMapScreenshot",
             new[]{typeof(GameLocation),typeof(float),typeof(string),typeof(Action)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteScreenshot)));
@@ -48,20 +51,131 @@ internal sealed class Capture
     static Stream OpenStream(string path,FileMode mode) =>
         output!=null && Path.GetFileName(path)==filename ? output : new FileStream(path,mode);
 
+    // Only suppress the vanilla farmer oval during our own capture and
+    // world pass. F8 off, other locations, and normal screenshots keep it.
+    static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
+
+    static bool IsFarmer(string name)=>name.StartsWith("@FarmerRenderer",StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("Characters/Farmer/",StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith(@"Characters\Farmer\",StringComparison.OrdinalIgnoreCase);
+    static bool IsAnimal(string name)=>name.StartsWith("Animals/",StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith(@"Animals\",StringComparison.OrdinalIgnoreCase);
     static void Record(int __0,int __1,Texture __3,VertexPositionColorTexture[] ____vertexArray)
     {
-        if(recording is null || __3 is not Texture2D tex || tex is RenderTarget2D)return;
+        if((recording==null&&actorPass==null) || __3 is not Texture2D tex || tex is RenderTarget2D)return;
+        var list=recording;
+        if(list==null)
+        {
+            var name=tex.Name??"";
+            if(!IsFarmer(name)&&!IsAnimal(name))return;
+            list=actorPass!.Quads;
+        }
         var v=Game1.viewport;
-        var clip=new Rectangle(v.X/4,v.Y/4,v.Width/4,v.Height/4);
+        var clip=recording==null?default:new Rectangle(v.X/4,v.Y/4,v.Width/4,v.Height/4);
         var size=new Vector2(tex.Width,tex.Height);
         for(int i=__0;i+3<__1;i+=4)
         {
             var a=____vertexArray[i]; var b=____vertexArray[i+1]; var d=____vertexArray[i+2];
             if(a.Color.A<70 || !float.IsFinite(a.Position.X) || !float.IsFinite(a.Position.Y))continue;
             var r=b.Position-a.Position; var s=d.Position-a.Position;
-            recording.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4,
+            // Several animal batches include every animal on the map.
+            // Preserve a shadow-length margin beyond the visible viewport.
+            if(recording==null && (a.Position.X < -640 || a.Position.Y < -640 ||
+                a.Position.X>v.Width+640 || a.Position.Y>v.Height+640))continue;
+            list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4,
                 new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,a.TextureCoordinate*size,
                 new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size));
+        }
+    }
+
+    // Record the batches the game already chose for this animation frame,
+    // including flipped UVs, body layers, hats and animation offsets.
+    internal sealed class ActorPass
+    {
+        internal readonly List<Quad> Quads=new();
+        readonly List<Quad> last=new();
+        readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D,byte[]> cache=new();
+        Cutout[] result=Array.Empty<Cutout>();
+        internal bool HasFarmer {get;private set;}
+        internal void Begin()
+        {
+            Quads.Clear();
+            actorPass=this;
+        }
+        internal void End()
+        {
+            if(actorPass==this)actorPass=null;
+        }
+        static byte[] Alpha(Texture2D tex)
+        {
+            if(tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>16777216)return Array.Empty<byte>();
+            var pixels=new Color[tex.Width*tex.Height];
+            tex.GetData(pixels);
+            return Array.ConvertAll(pixels,p=>p.A);
+        }
+
+        // Trim transparent padding to the actual feet. Single-player farmer
+        // layers share one sheet. Each animal body has its own ground line.
+        readonly List<Point> points=new();
+        readonly List<Cutout> sheets=new();
+        void AddPixels(Quad q)
+        {
+            var tex=q.Texture;
+            if(tex.IsDisposed)return;
+            byte[] mask=cache.GetValue(tex,Alpha);
+            if(mask.Length==0)return;
+            var a=q.Origin; var r=q.Right;var d=q.Down;
+            float det=r.X*d.Y-r.Y*d.X;
+            if(Math.Abs(det)<.001f)return;
+            var lo=a+Vector2.Min(Vector2.Zero,r)+Vector2.Min(Vector2.Zero,d);
+            var hi=a+Vector2.Max(Vector2.Zero,r)+Vector2.Max(Vector2.Zero,d);
+            if(hi.X-lo.X>128||hi.Y-lo.Y>128)return;
+            for(int y=(int)MathF.Floor(lo.Y);y<hi.Y;y++)
+            for(int x=(int)MathF.Floor(lo.X);x<hi.X;x++)
+            {
+                float dx=x+.5f-a.X,dy=y+.5f-a.Y;
+                float u=(dx*d.Y-dy*d.X)/det,v=(dy*r.X-dx*r.Y)/det;
+                if(u<0||u>=1||v<0||v>=1)continue;
+                int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
+                if((uint)px<tex.Width && (uint)py<tex.Height && mask[py*tex.Width+px]>=128)
+                    points.Add(new Point(x,y));
+            }
+        }
+        void FinishSheet()
+        {
+            if(points.Count==0)return;
+            int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
+            foreach(var p in points)
+            {
+                l=Math.Min(l,p.X);r=Math.Max(r,p.X);
+                t=Math.Min(t,p.Y);b=Math.Max(b,p.Y);
+            }
+            if(r-l<128 && b-t<128)
+            {
+                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1);
+                foreach(var p in points)sheet.Paint(p.X,p.Y);
+                sheets.Add(sheet);
+            }
+            points.Clear();
+        }
+        internal Cutout[] Collect()
+        {
+            if(Quads.SequenceEqual(last))return result;
+            last.Clear();last.AddRange(Quads);
+            sheets.Clear();points.Clear();
+            foreach(var q in Quads)
+            {
+                if(!IsAnimal(q.Texture.Name??""))continue;
+                AddPixels(q);
+                FinishSheet();
+            }
+            foreach(var q in Quads)
+                if(IsFarmer(q.Texture.Name??""))AddPixels(q);
+            HasFarmer=points.Count>0;
+            FinishSheet();
+            // The worker keeps the previous array until its upload completes.
+            result=sheets.ToArray();
+            return result;
         }
     }
 
@@ -99,7 +213,7 @@ internal sealed class Capture
     readonly List<Kind> kinds=new(){Kind.Ground};
     readonly Dictionary<Texture2D,(string name,byte[]? alpha)> masks=new();
     readonly Dictionary<(Kind,int,int),int> parts=new();
-    readonly Dictionary<(int,int),TreeShape> trees=new();
+    readonly Dictionary<(int,int),Cutout> trees=new();
     readonly bool live;
     readonly bool[]? actors;
     Capture(Farm farm,int w,int h,Color[] pixels,bool live)
@@ -119,7 +233,7 @@ internal sealed class Capture
     {
         if(q.Down.Y<40 || q.Texture.Name?.Replace((char)92,'/').StartsWith("TerrainFeatures/tree",StringComparison.OrdinalIgnoreCase)!=true)return;
         var root=Root(q);
-        if(!trees.ContainsKey(root))trees[root]=new TreeShape(root.x*16+8,root.y*16+16);
+        if(!trees.ContainsKey(root))trees[root]=new Cutout(root.x*16+8,root.y*16+16);
     }
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,StardewValley.Object? item)
@@ -200,7 +314,7 @@ internal sealed class Capture
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(!kind.HasValue)return;
         var k=kind.Value;
-        TreeShape? shape=null;
+        Cutout? shape=null;
         if(k is Kind.Seedling or Kind.Tree && trees.TryGetValue(Root(q),out shape))
         {
             k=Kind.Tree;

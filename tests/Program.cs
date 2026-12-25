@@ -57,7 +57,7 @@ Check(noMetal.SequenceEqual(Draw(Layer.Bounce,56,39,options with {Bounce=false})
 foreach(var layer in Enum.GetValues<Layer>())
     Check(Draw(layer,0,0,options).All(v=>v>>24==255),"opaque edges in "+layer);
 
-var tree=new TreeShape(52,55);
+var tree=new Cutout(52,55);
 for(int y=0;y<32;y++)
 {
     int half=y<13?2:y<24?10:6;
@@ -67,11 +67,12 @@ for(int y=0;y<32;y++)
 var mask=new float[n];
 tree.Project(mask,w,h,52,20,24,120,0);
 int SpanAt(int y)=>Enumerable.Range(0,w).Count(x=>mask[y*w+x]>0);
-Check(SpanAt(56)<=5 && SpanAt(56)>0 && SpanAt(72)>=18,"project narrow trunk and broad crown");
-Check(SpanAt(85)<SpanAt(72) && SpanAt(51)==0,"shadow tapers and points away from the lantern");
+Check(SpanAt(56)<=5 && SpanAt(56)>0 && SpanAt(78)>=18,"project narrow trunk and broad crown");
+Check(SpanAt(94)<SpanAt(78) && SpanAt(51)==0,"shadow tapers and points away from the lantern");
 Array.Clear(mask);
 tree.Project(mask,w,h,17,55,24,120,4);
-Check(mask[55*w+70]>0 && mask[55*w+37]==0 && mask.Any(x=>x>0&&x<.6f),"sideways projection with soft silhouette edges");
+Check(mask[55*w+70]>0 && mask[55*w+37]==0 && Enumerable.Range(0,h).Count(y=>SpanAt(y)>0)==1,
+    "edge-on sheet collapses to one ground row");
 var treeFrame=new Frame(w,h,rgb,owner.Select(x=>0).ToArray(),
     new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Tree,42,23,20,32)},Array.Empty<System.Numerics.Vector2>(),new[]{tree});
 for(int y=23;y<55;y++)
@@ -98,3 +99,48 @@ var patch=new LightWindow(25,18){View=new View(13,20,25,18,8,23)};
 engine.RenderLive(patch);
 Check(Enumerable.Range(0,25*18).All(i=>patch.Scale[i]==window.Scale[(i/25+20)*w+13+i%25] &&
     patch.Emit[i]==window.Emit[(i/25+20)*w+13+i%25]),"lighting stays anchored while camera scrolls");
+
+// Front-on the asymmetric hook remains open and the stem stays narrow.
+var hook=new Cutout(55,50,12,30);
+for(int j=0;j<30;j++)hook.Paint(50,49-j);
+for(int j=50;j<=59;j++)hook.Paint(j,20);
+for(int j=20;j<=24;j++)hook.Paint(59,j);
+Array.Clear(mask);
+hook.Project(mask,w,h,55,14,36,120,0);
+Check(mask[70*w+50]>.5f && mask[70*w+56]==0 && mask[79*w+55]>.5f &&
+    mask[76*w+59]>.5f && mask[76*w+55]==0,"asymmetric upright hook retains its gap");
+Array.Clear(mask);
+hook.Project(mask,w,h,19,50,36,120,0);
+Check(Enumerable.Range(0,h).Count(y=>SpanAt(y)>0)==1 && SpanAt(50)>28,
+    "side light shears the hook instead of rotating its face");
+var actorA=new Cutout(57,59,16,24);
+var actorB=new Cutout(76,59,16,24);
+for(int j=0;j<23;j++)for(int k=-3;k<=3;k++)
+{
+    actorA.Paint(57+k,58-j);
+    actorB.Paint(76+k,58-j);
+}
+var field=new Frame(w,h,rgb,new int[n],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+    new[]{new System.Numerics.Vector2(57,28)});
+var moving=new Lighting(new Scene(field));
+var active=new LightWindow(w,h){ View=new View(0,0,w,h,57,35) };
+moving.RenderLive(active);
+var clear=active.Scale.ToArray();
+active.Actors=new[]{actorA};
+moving.RenderLive(active);
+var standing=active.Scale.ToArray();
+Check(standing[67*w+57]!=clear[67*w+57] && standing[54*w+57]==clear[54*w+57],
+    "actor shadow starts at the feet without self-shadow");
+active.Actors=new[]{actorB};
+moving.RenderLive(active);
+Check(active.Scale[67*w+57]==clear[67*w+57] && !active.Scale.SequenceEqual(clear),
+    "moving actor updates even when lantern stays put");
+active.Actors=Array.Empty<Cutout>();
+moving.RenderLive(active);
+Check(active.Scale.SequenceEqual(clear),"actor leaving the view restores lighting");
+active.View=active.View with { LampY=96 };
+moving.RenderLive(active);
+var torchOnly=active.Scale[69*w+57];
+active.Actors=new[]{actorA};
+moving.RenderLive(active);
+Check(active.Scale[69*w+57]!=torchOnly,"fixed torch casts a moving shadow away from the lantern");

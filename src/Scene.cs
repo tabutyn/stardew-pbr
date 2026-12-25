@@ -5,17 +5,21 @@ using static StardewPBR.Surface;
 namespace StardewPBR;
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
-    Sprite[] Sprites, Vector2[] Torches,TreeShape[]? Trees=null);
+    Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null);
 
 // The silhouette belongs to the complete sprite, even if an overlapping
 // foreground tree hides some of its pixels in the final colour buffer.
-internal sealed class TreeShape
+internal sealed class Cutout
 {
     public readonly int X,Y;
-    const int Width=64, Height=112;
-    readonly byte[] alpha=new byte[Width*Height];
+    public readonly int Width,Height;
+    readonly byte[] alpha;
     public int Top {get;private set;}
-    public TreeShape(int x,int y){X=x;Y=y;}
+    public Cutout(int x,int y,int width=64,int height=112)
+    {
+        X=x;Y=y;Width=width;Height=height;
+        alpha=new byte[width*height];
+    }
     public void Paint(int x,int y)
     {
         int u=x-X+Width/2,v=Y-y-1;
@@ -23,37 +27,58 @@ internal sealed class TreeShape
         alpha[v*Width+u]=1;
         Top=Math.Max(Top,v+1);
     }
-    int Sample(float x,int y)
+    public void Stamp(bool[] mask,int w,int h,bool value)
     {
-        int u=(int)Floor(x+Width/2);
-        return (uint)u<Width ? alpha[y*Width+u] : 0;
+        for(int v=0;v<Top;v++)
+        {
+            int y=Y-v-1;
+            if((uint)y>=h)continue;
+            for(int u=0;u<Width;u++)
+            {
+                int x=X-Width/2+u;
+                if((uint)x<w && alpha[v*Width+u]!=0)mask[y*w+x]=value;
+            }
+        }
     }
 
-    // Inverse-map the ground into the upright mask. This keeps gaps between
-    // branches and a narrow contact shadow at the foot of the trunk.
+    // The sheet stands in the world X/Z plane. Its horizontal axis stays
+    // fixed. Project each row away from the emitter, anchored at the feet.
+    // A bounded shear avoids infinite projections above a low point light.
+    // Forward mapping stays defined when the whole sheet is edge-on.
     public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness)
     {
         float dx=X-lightX,dy=Y-lightY,dist=Sqrt(dx*dx+dy*dy);
-        if(Top==0 || dist<1 || dist>=radius)return;
-        dx/=dist;dy/=dist;
-        float stretch=Math.Clamp(.3f+.48f*dist/altitude,.42f,1.35f);
-        float length=Top*stretch;
-        float endX=X+dx*length,endY=Y+dy*length;
-        int left=Math.Max(0,(int)Min(X,endX)-40),right=Math.Min(w-1,(int)Max(X,endX)+40);
-        int top=Math.Max(0,(int)Min(Y,endY)-40),bottom=Math.Min(h-1,(int)Max(Y,endY)+40);
-        for(int y=top;y<=bottom;y++)
-        for(int x=left;x<=right;x++)
+        if(Top==0 || dist>=radius)return;
+        float scale=1/Max(altitude,dist*Max(.65f,Top/82f));
+        float sx=dx*scale,sy=dy*scale;
+        int samples=Math.Max(1,(int)Ceiling(Max(Abs(sx),Abs(sy))));
+        int origin=X-Width/2;
+        for(int v=0;v<Top;v++)
         {
-            float ax=x+.5f-X,ay=y+.5f-Y;
-            float along=ax*dx+ay*dy;
-            if(along<0 || along>=length)continue;
-            int v=Math.Min(Top-1,(int)(along/stretch));
-            float across=(ay*dx-ax*dy)/(1+.17f*along/length);
-            float penumbra=softness*Min(1,along/(dist+12))*.65f;
-            float cover=Sample(across,v);
-            if(penumbra>.25f)cover=(2*cover+Sample(across-penumbra,v)+Sample(across+penumbra,v))*.25f;
-            int i=y*w+x;
-            buffer[i]=Max(buffer[i],cover*(.97f-.17f*along/length));
+            float amount=(.97f-.16f*v/Top);
+            float blur=Min(1,softness*v*scale*.33f);
+            for(int j=0;j<samples;j++)
+            {
+                float z=v+(j+.5f)/samples;
+                int row=Y+(int)Floor(z*sy);
+                if((uint)row>=h)continue;
+                int left=origin+(int)Floor(z*sx+.5f);
+                int start=Math.Max(0,-left),end=Math.Min(Width,w-left);
+                for(int u=start;u<end;u++)
+                {
+                    if(alpha[v*Width+u]==0)continue;
+                    int i=row*w+left+u;
+                    buffer[i]=Max(buffer[i],amount);
+                    if(blur<=.01f)continue;
+                    float edge=amount*blur*.46f;
+                    if(left+u>0)buffer[i-1]=Max(buffer[i-1],edge);
+                    if(left+u+1<w)buffer[i+1]=Max(buffer[i+1],edge);
+                    // At grazing incidence keep contact one source pixel wide.
+                    edge*=Min(1,Abs(sy)*3);
+                    if(row>0)buffer[i-w]=Max(buffer[i-w],edge);
+                    if(row<h-1)buffer[i+w]=Max(buffer[i+w],edge);
+                }
+            }
         }
     }
 }
@@ -62,6 +87,8 @@ internal sealed class TreeShape
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    public readonly Cutout[] Sheets;
+    public readonly bool[] Ground;
     public readonly float[] Height;
     public readonly Vector3[] Normal;
     public readonly Material[] Materials;
@@ -82,6 +109,17 @@ internal sealed class Scene
         Blockers = new byte[count];
         Clearance = new byte[count];
         BlockerOwner = new int[count];
+        Ground=new bool[count];
+        var sheets=new Cutout?[frame.Sprites.Length];
+        for(int id=0;id<sheets.Length;id++)
+        {
+            var s=frame.Sprites[id];
+            if(s.Width<=0||s.Height<=0||s.Width>128||s.Height>192)continue;
+            if(s.Kind is Kind.Prop or Kind.Seedling or Kind.Decor or Kind.Plant or Kind.Mailbox
+                or Kind.Animal or Kind.Farmer or Kind.Bush)
+                sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
+        }
+        Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(sheets.OfType<Cutout>()).ToArray();
         var luma = new float[count];
         var rgb = frame.Rgb;
         for (int i = 0; i < count; ++i)
@@ -92,6 +130,8 @@ internal sealed class Scene
         {
             int x = i % W, y = i / W, id = frame.Owner[i];
             Sprite s = frame.Sprites[id];
+            Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Water or Kind.Leaf or Kind.Grass;
+            sheets[id]?.Paint(x,y);
             float dx = (x>0?Delta(i,-1):0) - (x+1<W?Delta(i,1):0);
             float dy = Delta(i,-W) - Delta(i,W);
             var m = Estimate(s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
@@ -142,7 +182,7 @@ internal sealed class Scene
             }
             Normal[i]=Vector3.Normalize(new Vector3(nx+relief*dx,ny+relief*dy,Max(.03f,nz)));
             Height[i]=z;
-            if (z<2 || s.Kind is Kind.Leaf or Kind.Torch or Kind.Tree) continue;
+            if (z<2 || sheets[id]!=null || s.Kind is Kind.Leaf or Kind.Torch or Kind.Tree) continue;
             // Ground footprint derived from the painted columns. Do not turn
             // every transparent pixel of a tree or arch into a solid wall.
             int row = Math.Min(H-1,y+(int)z);

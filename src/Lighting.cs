@@ -18,16 +18,21 @@ internal sealed class Lighting
     readonly Scene map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
-    readonly float[] fixedShade, shade, treeShade;
+    readonly float[] fixedShade, shade, sheetShade;
+    readonly bool[] occupied;
+    Cutout[] actors=Array.Empty<Cutout>();
+    sealed record Torch(int X,int Y,int Left,int Top,int Right,int Bottom,float[] Diffuse);
+    readonly List<Torch> torches=new();
     Options? cache;
     static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
     public Lighting(Scene scene)
     {
         map=scene; w=map.W; h=map.H;
         int n=w*h;
+        occupied=new bool[n];
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
         direct=new Vector3[n]; reflected=new Vector3[n];
-        fixedShade=new float[n]; shade=new float[n];treeShade=new float[n];
+        fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
     }
     float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius)
     {
@@ -83,10 +88,20 @@ internal sealed class Lighting
         // the preview's lifted lantern icon are positioned at flame height.
         int groundY=live&&!torch?py:py+(int)altitude;
         int top=Math.Max(0,groundY-radius-90),bottom=Math.Min(h-1,groundY+radius);
-        if(o.Shadows && map.Frame.Trees is {Length:>0} trees)
+        Torch? patch=null;
+        if(torch&&live)
         {
-            Array.Clear(treeShade,top*w,(bottom-top+1)*w);
-            foreach(var tree in trees)tree.Project(treeShade,w,h,px,groundY,altitude,radius,o.Radius);
+            int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
+            int t=Math.Max(0,groundY-radius-2);
+            patch=new Torch(px,groundY,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
+            torches.Add(patch);
+        }
+        if(o.Shadows)
+        {
+            Array.Clear(sheetShade,top*w,(bottom-top+1)*w);
+            foreach(var sheet in map.Sheets)sheet.Project(sheetShade,w,h,px,groundY,altitude,radius,o.Radius);
+            if(live&&!torch)
+                foreach(var actor in actors)actor.Project(sheetShade,w,h,px,groundY,altitude,radius,o.Radius);
         }
         for(int y=top;y<=bottom;y++)
         for(int x=Math.Max(0,px-radius);x<=Math.Min(w-1,px+radius);x++)
@@ -100,7 +115,7 @@ internal sealed class Lighting
             var normal=o.Normals?map.Normal[i]:Vector3.UnitZ;
             float nl=Max(0,Vector3.Dot(normal,l));
             float visible=o.Shadows?Visibility(id,x,y+z,z,ray,torch?o.Radius*.6f:o.Radius):1;
-            if(o.Shadows && z<2 && map.Frame.Sprites[id].Kind!=Kind.Tree)visible*=1-treeShade[i];
+            if(o.Shadows && map.Ground[i] && (!live||torch||!occupied[i]))visible*=1-sheetShade[i];
             shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
@@ -115,6 +130,8 @@ internal sealed class Lighting
             float shine=128*spec*energy+halo*halo*(live&&!torch?35:89);
             if(live)
             {
+                if(patch!=null && y>=patch.Top && map.Ground[i])
+                    patch.Diffuse[(y-patch.Top)*(patch.Right-patch.Left)+x-patch.Left]=diffuse;
                 light[i]+=tint*diffuse;
                 bounce[i]+=tint*shine;
             }
@@ -131,6 +148,39 @@ internal sealed class Lighting
             }
         }
     }
+    // A walking animal can cross a torch beam without moving the lantern.
+    // Subtract only the occluded torch's own direct contribution. Overlapping
+    // actors share a coverage mask instead of subtracting the light twice.
+    void MovingShadows(View region)
+    {
+        for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(fixedShade,y*w+region.X,region.Width);
+        foreach(var t in torches)
+        {
+            int left=Math.Max(t.Left,region.X),right=Math.Min(t.Right,region.X+region.Width);
+            int top=Math.Max(t.Top,region.Y),bottom=Math.Min(t.Bottom,region.Y+region.Height);
+            if(left>=right||top>=bottom)continue;
+            bool active=false;
+            foreach(var actor in actors)
+            {
+                if(Abs(actor.X-t.X)>76 || Abs(actor.Y-t.Y)>76)continue;
+                if(!active)
+                {
+                    for(int y=top;y<bottom;y++)Array.Clear(sheetShade,y*w+left,right-left);
+                    active=true;
+                }
+                actor.Project(sheetShade,w,h,t.X,t.Y,13,76,3);
+            }
+            if(!active)continue;
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+            {
+                int i=y*w+x;
+                if(sheetShade[i]>0 && !occupied[i])
+                    fixedShade[i]+=sheetShade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
+            }
+        }
+    }
+
     // The live compositor uses the current game framebuffer as its albedo.
     // No captured RGB values are drawn over a character or animation.
     bool live;
@@ -140,12 +190,20 @@ internal sealed class Lighting
         if(!live)
         {
             live=true;
+            torches.Clear();
             Array.Clear(direct);Array.Clear(reflected);
             Array.Clear(fixedLight);Array.Clear(fixedBounce);
             foreach(var t in map.Frame.Torches)
                 Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade,true);
         }
         var region=window.View;
+        if(!ReferenceEquals(actors,window.Actors))
+        {
+            foreach(var actor in actors)actor.Stamp(occupied,w,h,false);
+            actors=window.Actors;
+            foreach(var actor in actors)actor.Stamp(occupied,w,h,true);
+        }
+        MovingShadows(region);
         int x=region.LampX,y=region.LampY;
         if(previous is { } prior)
         {
@@ -165,7 +223,7 @@ internal sealed class Lighting
         for(int col=region.X;col<region.X+region.Width;col++,j++)
         {
             int i=row*w+col;
-            var factor=ambient+fixedLight[i]+direct[i];
+            var factor=ambient+fixedLight[i]+direct[i]-new Vector3(1,.57f,.24f)*fixedShade[i];
             // Destination * (source RGB + source alpha) allows gains up to
             // two without reading a render target back from the graphics card.
             float common=Min(1,Min(factor.X,Min(factor.Y,factor.Z)));
@@ -220,6 +278,7 @@ internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,
 internal sealed class LightWindow
 {
     public View View;
+    public Cutout[] Actors=Array.Empty<Cutout>();
     public readonly uint[] Scale,Emit;
     public LightWindow(int width,int height)
     {

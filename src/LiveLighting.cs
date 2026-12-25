@@ -31,13 +31,22 @@ internal sealed class LiveLighting
     LightWindow? work;
     Texture2D? scale,emit;
     View? shown;
+    Capture.ActorPass actors=new();
+    Cutout[]? displayedActors;
 
     public LiveLighting(IModHelper helper,IMonitor log)
     {
         this.helper=helper;this.log=log;
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
+        events.Display.RenderingWorld+=(_,_)=>{
+            actors.End();
+            if(enabled && Available() && farm==Game1.currentLocation && shown!=null &&
+                !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu is not PreviewMenu)
+                actors.Begin();
+        };
         events.Display.RenderedWorld+=Draw;
+        events.Display.Rendered+=(_,_)=>actors.End();
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.GameLoop.DayStarted+=(_,_)=>Reset();
         events.Player.Warped+=(_,e)=>{if(e.IsLocalPlayer)Reset();};
@@ -61,6 +70,9 @@ internal sealed class LiveLighting
     }
     void Reset()
     {
+        actors.End();
+        actors=new();
+        displayedActors=null;
         scale?.Dispose();emit?.Dispose();
         scale=null;emit=null;farm=null;build=null;pending=null;shown=null;work=null;
         delay=12;
@@ -83,6 +95,7 @@ internal sealed class LiveLighting
             w=frame.Width;h=frame.Height;
             pending=null;
             shown=null;
+            displayedActors=null;
             work=new LightWindow(0,0);
             build=Task.Run(()=>new Lighting(new Scene(frame)));
             log.Log($"Building live lighting for {w} x {h} pixels, {frame.Trees?.Length} trees and {frame.Torches.Length} torches.",LogLevel.Trace);
@@ -102,9 +115,15 @@ internal sealed class LiveLighting
     {
         if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu ||
-            build is not {IsCompleted:true} || work==null)return;
+            build is not {IsCompleted:true} || work==null){actors.End();return;}
         try
         {
+            // Flush deferred world sprites before reading this frame's UVs.
+            var batch=e.SpriteBatch;
+            batch.End();
+            actors.End();
+            batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
+            var shapes=actors.Collect();
             if(build.Exception!=null)throw build.Exception;
             if(pending is {IsCompleted:true})
             {
@@ -115,10 +134,11 @@ internal sealed class LiveLighting
             if(pending==null)
             {
                 var v=Current();
-                if(shown!=v)
+                if(shown!=v || !ReferenceEquals(displayedActors,shapes))
                 {
                     if(work.Scale.Length<v.Width*v.Height)work=new LightWindow(v.Width,v.Height);
                     work.View=v;
+                    work.Actors=shapes;
                     var target=work;var renderer=build.Result;
                     pending=Task.Run(()=>renderer.RenderLive(target));
                 }
@@ -140,6 +160,7 @@ internal sealed class LiveLighting
         scale.SetData(result.Scale,0,v.Width*v.Height);
         emit!.SetData(result.Emit,0,v.Width*v.Height);
         if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
+        displayedActors=result.Actors;
         shown=v;
     }
     void Composite(SpriteBatch b,View v)
