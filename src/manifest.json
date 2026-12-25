@@ -1,0 +1,10 @@
+{
+  "Name": "Stardew Physically Based Rendering",
+  "Author": "BallRoller Games",
+  "Version": "0.1.0-alpha.1",
+  "Description": "Explore your farm with pixel lighting, generated surface maps, shadows and reflections.",
+  "UniqueID": "BallRoller.StardewPBR",
+  "EntryDll": "StardewPBR.dll",
+  "MinimumApiVersion": "4.5.2",
+  "UpdateKeys": []
+}

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0-alpha.1</Version>
+    <EnableModDeploy>false</EnableModDeploy>
+  </PropertyGroup>
+  <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GamePath)/StardewModdingAPI.dll')" Text="Set GamePath to your game folder containing SMAPI." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="Stardew Valley;StardewValley.GameData;MonoGame.Framework;xTile;StardewModdingAPI">
+      <HintPath>$(GamePath)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony;SMAPI.Toolkit.CoreInterfaces">
+      <HintPath>$(GamePath)/smapi-internal/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
