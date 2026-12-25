@@ -1,0 +1,144 @@
+using System.Numerics;
+using static System.MathF;
+using static StardewPBR.Surface;
+
+namespace StardewPBR;
+
+internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce }
+internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
+    float Daylight, float Radius, float Metal, float Roughness)
+{
+    public static Options Default => new(true,true,true,true,.22f,5,1,0);
+}
+
+// Keep fixed illumination cached while the cursor moves. No GPU objects or
+// game state are accessed by this renderer.
+internal sealed class Lighting
+{
+    readonly Scene map;
+    readonly int w,h;
+    readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
+    readonly float[] fixedShade, shade;
+    Options? cache;
+    static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
+    public Lighting(Scene scene)
+    {
+        map=scene; w=map.W; h=map.H;
+        int n=w*h;
+        fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
+        direct=new Vector3[n]; reflected=new Vector3[n];
+        fixedShade=new float[n]; shade=new float[n];
+    }
+    float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius)
+    {
+        float dist=Max(Abs(ray.X),Abs(ray.Y));
+        if(dist<=3)return 1;
+        int samples=radius<.1f?1:3;
+        int steps=(int)Ceiling(dist/1.9f),lit=samples;
+        for(int a=0;a<samples;a++)
+        {
+            float d=(a==0?0:a==1?.72f:-.72f)*radius/dist;
+            float du=(ray.X-ray.Y*d)/steps,dv=(ray.Y+ray.X*d)/steps,dz=ray.Z/steps;
+            float u=x+.5f,v=y+.5f,t=z+1;
+            for(int j=1;j<steps;j++)
+            {
+                u+=du; v+=dv; t+=dz;
+                if(u<0||u>=w||v<0||v>=h)break;
+                int i=(int)v*w+(int)u;
+                if(map.Blockers[i]>t && map.BlockerOwner[i]!=owner){lit--;break;}
+            }
+        }
+        return (float)lit/samples;
+    }
+    void Cast(int x,int y,float z,Vector3 ray,Vector3 energy,float rough,Vector3[] target,int owner,bool occlusion)
+    {
+        if(ray.Z>-.12f || z<1)return;
+        float t=-z/ray.Z;
+        if(t>80)return;
+        int cx=(int)Round(x+ray.X*t),cy=(int)Round(y+ray.Y*t);
+        if((uint)cx>=w||(uint)cy>=h)return;
+        if(occlusion&&Visibility(owner,x,y,z,ray*t,0)==0)return;
+        float radius=1.3f+t*(.05f+.31f*rough*rough);
+        int r=Math.Min(12,(int)Ceiling(radius));
+        float inv=1/(radius*radius);
+        for(int yy=Math.Max(0,cy-r);yy<=Math.Min(h-1,cy+r);yy++)
+        for(int xx=Math.Max(0,cx-r);xx<=Math.Min(w-1,cx+r);xx++)
+        {
+            int b=yy*w+xx;
+            if(map.Height[b]>1 || map.Frame.Sprites[map.Frame.Owner[b]].Kind is not (Kind.Ground or Kind.Paving or Kind.Water))continue;
+            float fall=Max(0,1-((xx-cx)*(xx-cx)+(yy-cy)*(yy-cy))*inv);
+            target[b]+=energy*(fall*fall*inv);
+        }
+    }
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow)
+    {
+        float altitude=torch?13:36;
+        int radius=torch?76:133;
+        var tint=torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f);
+        int top=Math.Max(0,py-radius-55),bottom=Math.Min(h-1,py+radius+38);
+        for(int y=top;y<=bottom;y++)
+        for(int x=Math.Max(0,px-radius);x<=Math.Min(w-1,px+radius);x++)
+        {
+            int i=y*w+x,id=map.Frame.Owner[i];
+            float z=map.Height[i];
+            var ray=new Vector3(px-x,py+altitude-y-z,altitude-z);
+            float d2=ray.LengthSquared(),fall=1-d2/(radius*radius);
+            if(fall<=0 || d2<.0001f)continue;
+            var l=ray/Sqrt(d2);
+            var normal=o.Normals?map.Normal[i]:Vector3.UnitZ;
+            float nl=Max(0,Vector3.Dot(normal,l));
+            float visible=o.Shadows?Visibility(id,x,y+z,z,ray,torch?o.Radius*.6f:o.Radius):1;
+            shadow[i]=Max(shadow[i],(1-visible)*fall);
+            var m=map.Materials[i];
+            float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
+            float energy=(torch?2.5f:2.9f)*visible*fall*fall/(1+d2/(torch?930:2520));
+            var half=l+Eye;
+            float nh=Max(0,Vector3.Dot(normal,half)/Sqrt(Max(.001f,half.LengthSquared())));
+            float alpha=rough*rough, a2=alpha*alpha+.006f;
+            float den=1+(a2-1)*nh*nh;
+            float spec=Min(5,a2/(den*den)*(.017f+.69f*metal)*nl);
+            var rgb=map.Frame.Rgb;
+            Vector3 color=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
+            float halo=Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:260f));
+            light[i]+=tint*((color*(.10f+nl*(.94f-.45f*metal))+new Vector3(128*spec))*energy+new Vector3(halo*halo*89));
+            if(o.Bounce&&metal>.15f&&nl>0&&energy>.01f)
+            {
+                Vector3 reflectedRay=2*nl*normal-l;
+                Cast(x,y+(int)z,z,reflectedRay,tint*(370*nl*energy*metal*(1-.5f*rough)),rough,bounce,id,o.Shadows);
+            }
+        }
+    }
+    public void Render(uint[] pixels, int px,int py,Layer layer,Options o)
+    {
+        if(pixels.Length!=w*h)throw new ArgumentException("Unexpected output dimensions.");
+        bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
+        if(lit){
+            if(cache!=o){
+                Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
+                if(o.Torches)foreach(var t in map.Frame.Torches)
+                    Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade);
+                cache=o;
+            }
+            Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);
+            Illuminate(px,py,false,o,direct,reflected,shade);
+        }
+        var rgb=map.Frame.Rgb;
+        Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
+        Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
+        for(int i=0;i<pixels.Length;i++){
+            Vector3 baseColor=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
+            var m=map.Materials[i];
+            Vector3 color=layer switch {
+                Layer.Original => baseColor,
+                Layer.Height => new(255*Sqrt(Min(1,map.Height[i]/110))),
+                Layer.Normals => new Vector3(127.5f)+map.Normal[i]*new Vector3(127,-127,127),
+                Layer.Metalness => new(255*m.Metal*o.Metal),
+                Layer.Roughness => new(255*Sat(m.Rough+(m.Metal>.1f?o.Roughness:0))),
+                Layer.Shadows => Vector3.Lerp(new(231,205,165),new(28,26,55),Max(fixedShade[i],shade[i])),
+                Layer.Bounce => baseColor*.095f+(fixedBounce[i]+reflected[i])*2,
+                _ => baseColor*ambient+sky+direct[i]+fixedLight[i]+(reflected[i]+fixedBounce[i])*(baseColor/240+new Vector3(.4f))
+            };
+            pixels[i]=0xff000000u | (uint)Min(255,color.X) | ((uint)Min(255,color.Y)<<8) | ((uint)Min(255,color.Z)<<16);
+        }
+    }
+}

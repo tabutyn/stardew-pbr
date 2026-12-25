@@ -14,6 +14,12 @@ dist/
 *.jpg
 *.deflate
 *.bin
+*.rgb
+*.idx
+frame.json
+calls.json
+tiles.json
+*.xnb.orig
 config.json
 captures/
 Saves/

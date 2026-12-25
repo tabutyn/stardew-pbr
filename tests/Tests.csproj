@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Surface.cs" />
+    <Compile Include="../src/Scene.cs" />
+    <Compile Include="../src/Lighting.cs" />
   </ItemGroup>
 </Project>

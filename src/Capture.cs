@@ -1,0 +1,233 @@
+using HarmonyLib;
+using System.Reflection;
+using System.Reflection.Emit;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using V2 = System.Numerics.Vector2;
+
+namespace StardewPBR;
+
+// Record only the quads drawn by a single map screenshot. Replay their alpha
+// coverage to distinguish objects which happen to share the same palette.
+internal sealed class Capture
+{
+    readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
+        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span);
+    [ThreadStatic] static List<Quad>? recording;
+    [ThreadStatic] static MemoryStream? output;
+    [ThreadStatic] static string? filename;
+
+    public static void Hook(Harmony harmony)
+    {
+        var type=typeof(SpriteBatch).Assembly.GetType("Microsoft.Xna.Framework.Graphics.SpriteBatcher",true);
+        harmony.Patch(AccessTools.Method(type,"FlushVertexArray"),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(Record)));
+        harmony.Patch(AccessTools.Method(typeof(Game1),"takeMapScreenshot",
+            new[]{typeof(GameLocation),typeof(float),typeof(string),typeof(Action)}),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteScreenshot)));
+    }
+
+    // 1.6.15 writes the encoded image straight to a newly opened stream.
+    // Divert only our own request into memory. Preserve the normal screenshot
+    // path and fail closed if the game's call site changes.
+    static IEnumerable<CodeInstruction> RouteScreenshot(IEnumerable<CodeInstruction> instructions)
+    {
+        var code=instructions.ToList();
+        var ctor=typeof(FileStream).GetConstructor(new[]{typeof(string),typeof(FileMode)});
+        int i=code.FindIndex(c=>c.opcode==OpCodes.Newobj && Equals(c.operand,ctor));
+        if(i<0 || i+1>=code.Count || code[i+1].operand is not MethodInfo target ||
+            target.Name!="SaveTo" || target.GetParameters().Length!=1 ||
+            target.GetParameters()[0].ParameterType!=typeof(Stream))
+            throw new NotSupportedException("Unsupported map screenshot implementation.");
+        code[i].opcode=OpCodes.Call;
+        code[i].operand=AccessTools.Method(typeof(Capture),nameof(OpenStream));
+        return code;
+    }
+
+    static Stream OpenStream(string path,FileMode mode) =>
+        output!=null && Path.GetFileName(path)==filename ? output : new FileStream(path,mode);
+
+    static void Record(int __0,int __1,Texture __3,VertexPositionColorTexture[] ____vertexArray)
+    {
+        if(recording is null || __3 is not Texture2D tex || tex is RenderTarget2D)return;
+        var v=Game1.viewport;
+        var clip=new Rectangle(v.X/4,v.Y/4,v.Width/4,v.Height/4);
+        var size=new Vector2(tex.Width,tex.Height);
+        for(int i=__0;i+3<__1;i+=4)
+        {
+            var a=____vertexArray[i]; var b=____vertexArray[i+1]; var d=____vertexArray[i+2];
+            if(a.Color.A<70 || !float.IsFinite(a.Position.X) || !float.IsFinite(a.Position.Y))continue;
+            var r=b.Position-a.Position; var s=d.Position-a.Position;
+            recording.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4,
+                new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,a.TextureCoordinate*size,
+                new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size));
+        }
+    }
+
+    public static Frame Take(Farm farm)
+    {
+        const int limit=4096000;
+        if((long)farm.Map.DisplayWidth*farm.Map.DisplayHeight/16>limit)
+            throw new InvalidOperationException("This farm exceeds the preview memory budget.");
+        var file="StardewPBR-"+Guid.NewGuid().ToString("N");
+        var quads=new List<Quad>();
+        using var reader=new MemoryStream();
+        try
+        {
+            recording=quads; output=reader; filename=file+".png";
+            try { Game1.game1.takeMapScreenshot(.25f,file,null); }
+            finally { recording=null; output=null; filename=null; }
+            reader.Position=0;
+            using var tex=Texture2D.FromStream(Game1.graphics.GraphicsDevice,reader);
+            if(tex.Width*tex.Height>limit || quads.Count==0)
+                throw new InvalidOperationException("Map capture unavailable.");
+            var pixels=new Color[tex.Width*tex.Height];
+            tex.GetData(pixels);
+            var builder=new Capture(farm,tex.Width,tex.Height,pixels);
+            foreach(var q in quads)builder.Paint(q);
+            return builder.Finish(farm);
+        }
+        finally { quads.Clear(); }
+    }
+
+    readonly Farm farm;
+    readonly int w,h;
+    readonly Color[] pixels;
+    readonly int[] owner;
+    readonly List<Kind> kinds=new(){Kind.Ground};
+    readonly Dictionary<Texture2D,(string name,byte[]? alpha)> masks=new();
+    readonly Dictionary<(Kind,int,int),int> parts=new();
+    Capture(Farm farm,int w,int h,Color[] pixels)
+    {
+        this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];
+    }
+
+    Kind? Classify(string name,int u,int v,float height,int x,int y,StardewValley.Object? item)
+    {
+        if(name.StartsWith("maps/") && name.Contains("outdoor"))
+        {
+            int tile=u/16+25*(v/16);
+            if(!name.EndsWith("outdoorstilesheet"))return Kind.Ground;
+            if(tile is >=358 and <=361 or >=383 and <=386)return Kind.Fence;
+            // Cliff graphics share tile ranges with flat soil variants.
+            if((tile is >=460 and <=565 && y>=4 && y<8 && x>2 && x<w/32+1)
+                || (tile is >=1906 and <=1958 && x<11))return Kind.Ridge;
+            if(tile<=146 && tile is not (16 or 21 or 125 or 126)
+                && (y<7||x<5||x>w/16-6||y>=h/16-4))return Kind.Canopy;
+            return tile is 838 or 839 or >=1964 ? Kind.Paving : Kind.Ground;
+        }
+        if(name.StartsWith("loosesprites/cursors"))
+            return v switch {1011 or 1779=>null, >=2064=>Kind.Water, 394=>Kind.Ground,
+                1216=>Kind.Leaf,1965=>Kind.Torch,_=>Kind.Decor};
+        if(name.StartsWith("terrainfeatures/tree"))return height>=40?Kind.Tree:Kind.Seedling;
+        if(name.StartsWith("characters/farmer") || name.StartsWith("@farmerrenderer"))return Kind.Farmer;
+        if(name.StartsWith("animals/"))return Kind.Animal;
+        if(name.StartsWith("loosesprites/fence"))return Kind.Fence;
+        if(name.StartsWith("characters/"))return Kind.Animal;
+        if(name.StartsWith("buildings/"))
+        {
+            if(name.Contains("barn"))return Kind.Barn;
+            if(name.Contains("coop")||name.Contains("shed"))return Kind.Shed;
+            if(name.Contains("cabin")||name.Contains("houses"))return Kind.House;
+            return name[10..] switch {
+                "greenhouse"=>u==112?null:Kind.Glasshouse,"silo"=>Kind.Silo,"stable"=>Kind.Stable,
+                "mill"=>Kind.Windmill,"mailbox"=>Kind.Mailbox,_=>Kind.Prop
+            };
+        }
+        return name switch {
+            "loosesprites/shadow"=>null, "terrainfeatures/flooring"=>Kind.Paving,
+            "terrainfeatures/hoedirt"=>Kind.Ground,"terrainfeatures/grass"=>Kind.Grass,
+            "tilesheets/crops"=>Kind.Plant,"tilesheets/bushes"=>Kind.Bush,
+            "tilesheets/craftables"=>item is StardewValley.Objects.Chest || v is 512 or 672 or 704 or 725 or 1216
+                ? Kind.Chest : item?.Name is "Oil Maker" or "Cheese Press" or "Furnace" or "Lightning Rod"
+                or "Mayonnaise Machine" or "Recycling Machine" or "Charcoal Kiln" or "Seed Maker" or "Dehydrator"
+                ? Kind.Machine : Kind.Prop,
+            "maps/springobjects"=>item?.Name switch {
+                "Stone" or "Stone Owl"=>Kind.Rock, "Weeds"=>Kind.Plant, "Torch"=>Kind.Torch,
+                _=>v is >=53 and <=56 && u>=330 ? Kind.Torch : Kind.Prop
+            },
+            _=>Kind.Decor
+        };
+    }
+
+    void Paint(Quad q)
+    {
+        var tex=q.Texture;
+        if(tex.IsDisposed)return;
+        if(!masks.TryGetValue(tex,out var data))
+        {
+            byte[]? alpha=null;
+            if(tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
+            {
+                var colors=new Color[tex.Width*tex.Height]; tex.GetData(colors);
+                alpha=Array.ConvertAll(colors,c=>c.A);
+            }
+            masks.Add(tex,data=((tex.Name??"").Replace((char)92,'/').ToLowerInvariant(),alpha));
+        }
+        var a=q.Origin; var r=q.Right; var s=q.Down;
+        float det=r.X*s.Y-r.Y*s.X;
+        if(Math.Abs(det)<.001f)return;
+        var lo=a+Vector2.Min(Vector2.Zero,r)+Vector2.Min(Vector2.Zero,s);
+        var hi=a+Vector2.Max(Vector2.Zero,r)+Vector2.Max(Vector2.Zero,s);
+        int left=Math.Max(0,Math.Max(q.Clip.Left,(int)MathF.Floor(lo.X)));
+        int top=Math.Max(0,Math.Max(q.Clip.Top,(int)MathF.Floor(lo.Y)));
+        int right=Math.Min(w,Math.Min(q.Clip.Right,(int)MathF.Ceiling(hi.X)));
+        int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
+        if(left>=right||top>=bottom)return;
+        var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
+        farm.objects.TryGetValue(new Vector2(tx,ty),out var item);
+        var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
+        if(!kind.HasValue)return;
+        var k=kind.Value;
+        // Combine layered farmer clothing, lids, and building attachments.
+        if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Ridge or Kind.Water or Kind.Canopy or Kind.Fence)tx=ty=0;
+        else if(data.name.StartsWith("buildings/"))
+        {
+            float center=(lo.X+hi.X)/32;
+            foreach(var b in farm.buildings)
+            {
+                int end=b.tileY.Value+b.tilesHigh.Value;
+                if(center<b.tileX.Value || center>b.tileX.Value+b.tilesWide.Value || Math.Abs(end-hi.Y/16)>3)continue;
+                tx=b.tileX.Value;ty=end;break;
+            }
+        }
+        else if(k!=Kind.Chest && k!=Kind.Machine){tx=(int)lo.X;ty=(int)lo.Y;}
+        if(!parts.TryGetValue((k,tx,ty),out int id))
+        {
+            parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
+        }
+        for(int y=top;y<bottom;y++)
+        for(int x=left;x<right;x++)
+        {
+            float dx=x+.5f-a.X,dy=y+.5f-a.Y;
+            float u=(dx*s.Y-dy*s.X)/det,v=(dy*r.X-dx*r.Y)/det;
+            if(u<0||v<0||u>=1||v>=1)continue;
+            int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
+            if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
+            int i=y*w+x;
+            if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
+            owner[i]=id;
+        }
+    }
+
+    Frame Finish(Farm location)
+    {
+        var rgb=new byte[w*h*3];
+        int water=kinds.Count;kinds.Add(Kind.Water);
+        var sprites=kinds.Select(k=>new Sprite(k,w,h,0,0)).ToArray();
+        for(int i=0;i<owner.Length;i++)
+        {
+            var c=pixels[i]; int x=i%w,y=i/w;
+            rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
+            if(kinds[owner[i]]==Kind.Ground && c.B>c.R+12 && c.B>c.G && location.isWaterTile(x/16,y/16))owner[i]=water;
+            ref var s=ref sprites[owner[i]];
+            int l=Math.Min(s.X,x),t=Math.Min(s.Y,y);
+            s=new(s.Kind,l,t,Math.Max(s.Width==0?0:s.X+s.Width,x+1)-l,Math.Max(s.Height==0?0:s.Y+s.Height,y+1)-t);
+        }
+        var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
+            .Select(p=>new V2(16*p.Key.X+8,16*p.Key.Y+12)).ToArray();
+        return new(w,h,rgb,owner,sprites,lights);
+    }
+}
