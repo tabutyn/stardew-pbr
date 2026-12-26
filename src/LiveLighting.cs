@@ -49,6 +49,7 @@ internal sealed class LiveLighting
     Task<OrbitMesh>? orbitMesh;
     OrbitMenu? orbit;
     internal bool Orbiting=>orbit!=null;
+    internal Point? OrbitToolAim()=>orbit?.ToolAim();
     void CloseOrbit()
     {
         orbit?.Dispose();
@@ -183,7 +184,9 @@ internal sealed class LiveLighting
                 if(e.Button==SButton.F8 && !orbit.Editing)CloseOrbit();
                 else
                 {
-                    if(e.Button is SButton.MouseLeft or SButton.MouseRight)
+                    if(e.Button==SButton.MouseRight ||
+                        e.Button==SButton.MouseLeft && (orbit.Editing ||
+                        helper.Input.IsDown(SButton.LeftAlt) || helper.Input.IsDown(SButton.RightAlt)))
                     {
                         helper.Input.Suppress(e.Button);
                         if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());

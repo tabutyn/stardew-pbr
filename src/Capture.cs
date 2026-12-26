@@ -776,6 +776,8 @@ internal sealed partial class Capture
     readonly PlacedFurniture furniture;
     readonly IndoorWallpaper? wallpaper;
     readonly Dictionary<IndoorWall.Span,int> roomWalls=new();
+    readonly Dictionary<(int X,int Y),int> roomTrimOwners=new();
+    readonly Dictionary<int,IndoorWall.Span> wallMounts=new();
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
     readonly bool live;
@@ -828,6 +830,9 @@ internal sealed partial class Capture
         {
             wallpaper=new(farm);
             world.OrbitMatte=new bool[w*h];
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+                world.OrbitMatte[y*w+x]=wallpaper.IsVoid((x+region.X)/16,(y+region.Y)/16);
         }
         if(mapBuildings.RailStation)
             stationReference=Pixels(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet")).Art;
@@ -1475,6 +1480,16 @@ internal sealed partial class Capture
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f &&
             MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
             ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
+        var border=wallSpan==null && wallpaper!=null && landmark==null && furnishing==null &&
+            sign<0 && placed<0 && r==new Vector2(16,0) && s==new Vector2(0,16) &&
+            MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f && MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
+            ?wallpaper.Border(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):default;
+        if(border.Underlay)
+        {
+            k=border.Trim.HasValue?Kind.Prop:Kind.Ground;
+            model=Design.None;
+            tx=(int)MathF.Round(lo.X);ty=(int)MathF.Round(lo.Y);
+        }
         if(wallSpan is { } wall)
         {
             k=Kind.Prop;model=Design.RoomWall;
@@ -1482,7 +1497,19 @@ internal sealed partial class Capture
             depth=1;
         }
         int id=sign>=0?sign:placed;
-        if(wallSpan is { } wallKey)
+        if(border.Trim is { } cap)
+        {
+            if(!roomTrimOwners.TryGetValue((tx,ty),out id))
+            {
+                roomTrimOwners.Add((tx,ty),id=kinds.Count);
+                kinds.Add(k);
+                world.RoomTrim[id]=cap;
+                silhouettes[id]=new Rectangle(tx,ty,16,16);
+                world.Paint[id]=new Cutout(tx+8,ty+16,16,16);
+            }
+            shape=world.Paint[id];
+        }
+        else if(wallSpan is { } wallKey)
         {
             if(!roomWalls.TryGetValue(wallKey,out id))
             {
@@ -1513,6 +1540,9 @@ internal sealed partial class Capture
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;
+            if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
+                decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
+                wallMounts[id]=mount;
             if(!world.Paint.TryGetValue(id,out shape))
             {
                 var draw=decorated.Draw;
@@ -1752,7 +1782,9 @@ internal sealed partial class Capture
             owner[i]=mineVoid?0:id;
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(shoreLip)world.OrbitMatte![i]=false;
-            else if(wallSpan.HasValue && world.OrbitMatte is { } wallMatte)wallMatte[i]=true;
+            else if(world.OrbitMatte is { } wallMatte &&
+                (wallSpan.HasValue || border.Trim.HasValue ||
+                 wallpaper?.IsVoid((x+region.X)/16,(y+region.Y)/16)==true))wallMatte[i]=true;
             else if(locationName!="IslandNorth" && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || AnimalRoomArt.Back(model) || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
@@ -1961,7 +1993,9 @@ internal sealed partial class Capture
             var a=anchors.GetValueOrDefault(id);
             var model=designs.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
-                model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,Level:TransportArt.Lift(model),
+                model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
+                Level:wallMounts.TryGetValue(id,out var wallMount)
+                    ?IndoorWall.MountLift(wallMount,b.Bottom,region.Y):TransportArt.Lift(model),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;

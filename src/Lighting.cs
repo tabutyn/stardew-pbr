@@ -277,7 +277,7 @@ internal sealed class Lighting
             bool active=false;
             foreach(var actor in actors)
             {
-                float offset=t.BaseZ-(map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0);
+                float offset=t.BaseZ-map.ActorSupport(actor);
                 if(Abs(actor.X-t.X)>76 || Abs(actor.AnchorY-t.Y-offset)>76)continue;
                 if(!active)
                 {
@@ -568,7 +568,7 @@ internal sealed class Lighting
         }
         foreach(var actor in current)
         {
-            float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+            float support=map.ActorSupport(actor);
             actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius,lampStamps);
         }
     }

@@ -8,6 +8,10 @@ internal static class IndoorWall
 {
     internal readonly record struct Column(string Room,int X,int Top,int Bottom);
     internal readonly record struct Span(int Left,int Top,int Right,int Bottom);
+    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false)
+    {
+        internal int PaintShift=>Rear?0:Height;
+    }
 
     internal static Dictionary<(string Room,int X,int Top),Span> Join(IEnumerable<Column> columns)
     {
@@ -35,6 +39,44 @@ internal static class IndoorWall
     // Only the front is painted by the game. The narrow cap and the
     // reverse and end faces have no sampled artwork.
     internal static bool Unpainted(Vector3 normal)=>normal.Y<-.5f || MathF.Abs(normal.X)>.5f || normal.Z>.5f;
+
+    internal static bool TrimTile(int id)=>id is 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167;
+
+    internal static Structure Cap(int width,int depth,Trim trim)
+    {
+        var visible=new List<Facet>();
+        var physical=new List<Facet>();
+        float height=trim.Height;
+        void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal)
+        {
+            faces.Add(new(a,b,c,normal));
+            faces.Add(new(c,d,a,normal));
+        }
+        void Top(List<Facet> faces,float front)
+        {
+            var a=new Vector3(0,front-depth,height);
+            var b=new Vector3(width,front-depth,height);
+            Quad(faces,a,b,b+Vector3.UnitY*depth,a+Vector3.UnitY*depth,Vector3.UnitZ);
+        }
+        Top(visible,height);
+        if(trim.Cutaway)return new(visible.ToArray(),width,depth,depth,physicalFaces:Array.Empty<Facet>());
+        float end=trim.Rear?height:0;
+        Top(physical,end);
+        var a=new Vector3(0,end-depth,0);
+        var b=new Vector3(width,end-depth,0);
+        var c=b+Vector3.UnitY*depth;
+        var d=a+Vector3.UnitY*depth;
+        var up=Vector3.UnitZ*height;
+        Quad(physical,a,b,b+up,a+up,-Vector3.UnitY);
+        Quad(physical,b,c,c+up,b+up,Vector3.UnitX);
+        Quad(physical,c,d,d+up,c+up,Vector3.UnitY);
+        Quad(physical,d,a,a+up,d+up,-Vector3.UnitX);
+        return new(visible.ToArray(),width,depth,depth,forwardDepth:trim.Rear?trim.Height:0,
+            physicalFaces:physical.ToArray());
+    }
+
+    internal static int MountLift(Span wall,int artBottom,int originY)=>
+        wall.Bottom-originY+3-artBottom;
 
     internal static Structure Build(int width,int height)
     {
