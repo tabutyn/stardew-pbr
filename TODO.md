@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Local proxy review viewer | In progress | Linux | main at 070c718 | Restore game references, edge comparisons and multiple 3D views for all 500 catalog entries. Keep native game imagery local. Viewer work is separate from runtime changes. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
