@@ -104,7 +104,7 @@ internal sealed class LiveLighting
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
     internal DisplayMode InspectionMode=>enabled && Available() && farm==Game1.currentLocation?mode:DisplayMode.Lit;
-    DisplayMode VisibleMode=>InspectionMode is var inspection && shown?.Mode==inspection?inspection:DisplayMode.Lit;
+    DisplayMode VisibleMode=>shown is {Mode:var presented} && presented==InspectionMode?presented:DisplayMode.Lit;
 
     // Called after the world pass. Geometry is immutable after the build,
     // and cursorActors belongs to this draw, not the previous light upload.
@@ -119,7 +119,7 @@ internal sealed class LiveLighting
     }
 
     internal bool BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y,bool elevation=false,
-        bool annotate=false)
+        bool annotate=false,bool released=false)
     {
         if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
             Renderer==null || emit is not {IsDisposed:false})return false;
@@ -143,6 +143,7 @@ internal sealed class LiveLighting
                     if(farm==location)delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote);
+            if(released)orbit.releaseLeftClick(x,y);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;

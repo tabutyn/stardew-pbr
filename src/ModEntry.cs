@@ -36,7 +36,7 @@ public sealed class ModEntry : Mod
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
-        (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location)? grab=null;
+        (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location,Point? Release)? grab=null;
         (Point Hit,DisplayMode Mode,GameLocation Location)? note=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)return;
@@ -48,7 +48,7 @@ public sealed class ModEntry : Mod
                 int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
                 var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
                 if(e.Button==SButton.MouseLeft)
-                    grab=(new(default,x,y),hit,mode,Game1.currentLocation);
+                    grab=(new(default,x,y),hit,mode,Game1.currentLocation,null);
                 else if(e.Button==SButton.MouseRight)
                     note=(hit,mode,Game1.currentLocation);
                 else live.BeginOrbit(new(default,x,y),hit,mode,x,y);
@@ -64,7 +64,9 @@ public sealed class ModEntry : Mod
             Open();
         };
         helper.Events.Input.ButtonReleased+=(_,e)=>{
-            if(e.Button==SButton.MouseLeft)grab=null;
+            if(e.Button!=SButton.MouseLeft || grab is not { } g)return;
+            var end=new Point(Game1.getMouseX(true),Game1.getMouseY(true));
+            grab=g.Press.Moved(end.X,end.Y)?(g.Press,g.Hit,g.Mode,g.Location,end):null;
         };
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)
@@ -79,13 +81,13 @@ public sealed class ModEntry : Mod
                     live.BeginOrbit(new(default,x,y),n.Hit,n.Mode,x,y,annotate:true))note=null;
             }
             if(grab is not { } g)return;
-            if(g.Location!=Game1.currentLocation || g.Mode!=live.InspectionMode ||
-                Mouse.GetState().LeftButton!=ButtonState.Pressed)
+            if(g.Location!=Game1.currentLocation || g.Mode!=live.InspectionMode || !Game1.game1.IsActive)
             {
                 grab=null;
                 return;
             }
-            if(g.Press.Moved(x,y) && live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y))grab=null;
+            if(g.Release is Point end){x=end.X;y=end.Y;}
+            if(g.Press.Moved(x,y) && live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y,released:g.Release.HasValue))grab=null;
         };
         helper.Events.Display.MenuChanged+=(_,e)=>{
             if(e.OldMenu is PreviewMenu previous)previous.Dispose();
