@@ -21,7 +21,7 @@ internal static class SurfaceCursor
     static void Before(out float? __state)
     {
         __state=null;
-        if(!Active || Game1.activeClickableMenu!=null || Game1.eventUp)return;
+        if(!Active || Game1.activeClickableMenu!=null || !LiveLighting.Available())return;
         __state=Game1.mouseCursorTransparency;
         Game1.mouseCursorTransparency=0;
     }

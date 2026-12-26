@@ -31,8 +31,7 @@ internal sealed class Aperture
         };
     }
 
-    static bool Available() => Context.IsWorldReady && Game1.currentLocation?.Map!=null
-        && !Context.IsMultiplayer && !Context.IsSplitScreen;
+    static bool Available() => LiveLighting.Available();
 
     Exception? failed;
     FocusView Focus(Scene scene,Cutout[] actors)

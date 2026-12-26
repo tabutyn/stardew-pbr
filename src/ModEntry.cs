@@ -41,7 +41,7 @@ public sealed class ModEntry : Mod
                     (e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode);
                 return;
             }
-            if(e.Button!=SButton.F9 || !Context.IsPlayerFree)return;
+            if(e.Button!=SButton.F9 || !Context.IsPlayerFree || !LiveLighting.WorldCamera())return;
             if(Game1.currentLocation?.IsOutdoors!=true || Context.IsMultiplayer || Context.IsSplitScreen)
             {
                 Game1.showRedMessage("Open the lighting preview outdoors in single-player.");

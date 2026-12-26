@@ -82,6 +82,16 @@ internal static class ContinuityTests
         check(aim.Read(-15,-79,417,221,123,201,true)==(208,110),
             "a menu opened before the first world draw starts at the new viewport center");
 
+        check(!SceneExposure.WorldCamera(false,false,true,false),
+            "a scripted camera shot keeps the game's own lighting and focus");
+        check(SceneExposure.WorldCamera(false,false,false,false) &&
+              SceneExposure.WorldCamera(false,false,true,true),
+            "ordinary gameplay and player-controlled festival sequences retain the world view");
+        check(!SceneExposure.WorldCamera(true,false,true,true) &&
+              !SceneExposure.WorldCamera(true,false,false,false) &&
+              !SceneExposure.WorldCamera(false,true,false,true),
+            "minigames and overnight scenes retain control even when the farmer is free");
+
         var transition=new SceneExposure();
         var gains=Enumerable.Range(0,20).Select(i=>transition.Advance(60+i/60d)).ToArray();
         check(gains[0]==0 && Math.Abs(gains[6]-.5f)<.0001f && gains[^1]==1 &&

@@ -36,6 +36,11 @@ internal struct WorldPointer
 // A normal refresh never drops the old view and must not restart the fade.
 internal struct SceneExposure
 {
+    // During a script the event director owns the viewport and lighting.
+    // Control sequences (including walking around a festival) give it back.
+    public static bool WorldCamera(bool minigame,bool overnight,bool scripted,bool playerControl)=>
+        !minigame && !overnight && (!scripted || playerControl);
+
     const double Duration=.20;
     double elapsed,last;
     bool started;

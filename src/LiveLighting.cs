@@ -105,8 +105,14 @@ internal sealed class LiveLighting
             SurfaceCursor.Active=false;
             Strength=0;
             actors.End();
-            if(!enabled || !Available() || farm!=Game1.currentLocation ||
-                Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
+            if(!enabled || Game1.game1.takingMapScreenshot ||
+                Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
+            if(!Available())
+            {
+                if(farm!=null)SuspendWorld();
+                return;
+            }
+            if(farm!=Game1.currentLocation)return;
             // Keep the old pass fully live through the last frame of a refresh.
             // Swap before capturing any UVs, including on a section boundary.
             try
@@ -150,7 +156,7 @@ internal sealed class LiveLighting
         events.Display.Rendered+=(_,e)=>{
             actors.End();
             if(orbit==null || Game1.game1.takingMapScreenshot)return;
-            if(Game1.activeClickableMenu!=null || Game1.eventUp || !Available()){CloseOrbit();return;}
+            if(Game1.activeClickableMenu!=null || !Available()){CloseOrbit();return;}
             orbit.draw(e.SpriteBatch);
         };
         events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
@@ -179,6 +185,7 @@ internal sealed class LiveLighting
         events.Input.ButtonPressed+=(_,e)=>{
             if(orbit!=null)
             {
+                if(!Available()){CloseOrbit();return;}
                 if(e.Button==SButton.F8)CloseOrbit();
                 else
                 {
@@ -214,8 +221,24 @@ internal sealed class LiveLighting
         };
     }
 
-    static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.Map!=null &&
-        !Context.IsMultiplayer && !Context.IsSplitScreen;
+    internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,
+        Game1.farmEvent!=null,Game1.eventUp,Game1.CurrentEvent?.playerControlSequence==true);
+
+    internal static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.Map!=null &&
+        !Context.IsMultiplayer && !Context.IsSplitScreen && WorldCamera();
+
+    // Some minigames never draw the world. Release the cursor and suspend
+    // the lens from the update event as well, keeping the local geometry
+    // and its object observers alive until a real location change.
+    void SuspendWorld()
+    {
+        if(orbit!=null)CloseOrbit();
+        actors.End();
+        SurfaceCursor.Active=false;
+        exposure=default;
+        pointer=default;
+        Strength=0;
+    }
     void SyncFurniture(GameLocation location)
     {
         bool structural=objects?.Furniture.Sync()==true;
@@ -310,8 +333,13 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
-        if(!enabled || !Available() || Game1.game1.takingMapScreenshot ||
+        if(!enabled || Game1.game1.takingMapScreenshot ||
             Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
+        if(!Available())
+        {
+            if(farm!=null)SuspendWorld();
+            return;
+        }
         try
         {
             var location=Game1.currentLocation;
@@ -333,8 +361,7 @@ internal sealed class LiveLighting
             bool entering=Renderer==null;
             // Start on the first update in the destination, including the
             // loading fade. Never recapture during a pickup pose or menu.
-            if(!entering && (!Context.IsPlayerFree || Game1.eventUp ||
-                Game1.fadeToBlack || Game1.player.UsingTool))return;
+            if(!entering && (!Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool))return;
             if(!entering && delay<=0 && e.IsMultipleOf(12) &&
                 (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay))delay=1;
             if(!entering && delay<=0)
@@ -419,7 +446,7 @@ internal sealed class LiveLighting
             }
             if(orbit!=null)
             {
-                if(Game1.activeClickableMenu==null && !Game1.eventUp)
+                if(Game1.activeClickableMenu==null)
                 {
                     bool fallback=false;
                     var soil=objects?.Crops.Snapshot(out fallback);
@@ -482,7 +509,7 @@ internal sealed class LiveLighting
     [EventPriority(EventPriority.Low)]
     internal void DrawCursor(object? sender,RenderedWorldEventArgs e)
     {
-        if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
+        if(!enabled || !Available() || farm!=Game1.currentLocation ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null || !Context.IsPlayerFree ||
             Game1.fadeToBlack || shown is not View last || Renderer==null)return;
         if(Orbiting)return;
