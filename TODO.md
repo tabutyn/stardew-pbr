@@ -11,7 +11,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Calibrate the reconstruction to 30 degrees, refit stairs to 60 degrees, and add an elevation review view | In progress | macOS | mac/elevation-review, 1dff217 | Preserve game-angle sprite registration and existing viewer note coordinates. Verify native stair landings and height bands. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
@@ -19,6 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| 30° reconstruction, 60° front stairs, and top-down elevation review | [e4e4bee](https://github.com/tabutyn/stardew-pbr/commit/e4e4beefe0851931b9684b95d2d7c21208741f8d) | macOS Release passed 1,307 checks with zero build warnings or errors. All five native Hill-top flights measured 59.53° and met both landings exactly. The same native sample rendered five height bands. Press H in F6 to review the elevation map. |
 | F6 note status, multiline editor, flat playable ground and vertical farm banks | [dc3e2c7](https://github.com/tabutyn/stardew-pbr/commit/dc3e2c795eafc450e1ff247bfef3e6bed553e978), [d1c1c98](https://github.com/tabutyn/stardew-pbr/commit/d1c1c982d5ec44970a25205fef6870263a07299d) | Windows Release build passed with zero warnings and errors and 1,302 checks. Fixed notes remain visible in green with their resolution and source commit. In-game visual confirmation remains available in the viewer. |
 | Connected painted Hill-top cliff rim and stair-side slope | [474660c](https://github.com/tabutyn/stardew-pbr/commit/474660c9e54e98a60338b28d5d5fe53d4fd0f574) | macOS passed 1,291 Release checks. Native front rim is continuous over 160 columns, 4,524 wall joins matched, the new shoulder rises east and all five stair runs match. The two notes are retained for playtest. |
 | Hill-top cliff and elevation follow-ups plus the Standard Farm cave | [56c8b34](https://github.com/tabutyn/stardew-pbr/commit/56c8b34079d4c6d1d956ba1eae2d71e59454d5e0) | macOS passed 1,287 Release checks. Native captures verified the five Hill-top notes and all five stair runs, including the earlier stair and wall fixes. Standard Farm static samples outside the cave matched baseline. The native two-tile lintel retained its outline and left the passage open. Viewer notes retained for playtest. |
