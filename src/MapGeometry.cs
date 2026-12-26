@@ -406,12 +406,17 @@ internal sealed partial class MapGeometry
             // elevation. Keep its model and shadow footprint translated together.
             int column=x*16+8,row=Math.Clamp(end*16-1,0,h-1);
             int foundation=column<west[row] || w-column<=east[row]?Lift:0;
-            var prev=segments.LastOrDefault(s=>s.X==x-1 && s.Top==y && s.End==end &&
-                terrain[s.Id].Level==foundation);
+            // The mine mouth's middle cap hangs between its two full
+            // columns. It must not become a short pillar on the cave floor.
+            bool lintel=cliffs[(x,y)]==1634 && end==y+1 &&
+                cliffs.GetValueOrDefault((x-1,y))==1633 && cliffs.GetValueOrDefault((x+1,y))==1635 &&
+                cliffs.GetValueOrDefault((x-1,y+1))==1658 && cliffs.GetValueOrDefault((x+1,y+1))==1660;
+            var prev=lintel?default:segments.LastOrDefault(s=>s.X==x-1 && s.Top==y && s.End==end &&
+                !terrain[s.Id].CliffLintel && terrain[s.Id].Level==foundation);
             int id=prev.Id;
             if(id==0)id=Add(Kind.Ridge,x*16,y*16,16,(end-y)*16);
             else terrain[id]=terrain[id] with {Width=terrain[id].Width+16};
-            terrain[id]=terrain[id] with {Level=foundation};
+            terrain[id]=terrain[id] with {Level=foundation,CliffLintel=lintel};
             segments.Add((x,y,end,id));
             bool course=drops.Any(d=>column>=d.Left && column<d.Right && d.Top==y*16);
             for(int j=Math.Max(0,y*16);j<Math.Min(h,end*16);j++)

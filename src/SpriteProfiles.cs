@@ -383,7 +383,7 @@ internal sealed class SpriteProfiles
         if(p.Diagonal && (s.Depth<1 || s.Depth>s.Width || p.Depth<s.Depth+Proxy.FaceRun))
             return null;
         if(cliffMeshes.TryGetValue(s,out var prior))return prior;
-        return cliffMeshes[s]=p.Diagonal?Cliff(p):Straight(p);
+        return cliffMeshes[s]=s.CliffLintel?Lintel(p):p.Diagonal?Cliff(p):Straight(p);
     }
 
     // Stencil the two exposed sides independently at each art row.
@@ -402,8 +402,6 @@ internal sealed class SpriteProfiles
             while(b>a && Sample(s.X+b-1,s.Y+y)==0)b--;
             left[y]=a;right[y]=b;
         }
-        // A sparse or cropped capture cannot establish the shape of a
-        // whole wall. Require at least one connected column through it.
         int measured=0;
         var faces=new List<Facet>();
         for(int x=0;x<w;x++)
@@ -424,39 +422,58 @@ internal sealed class SpriteProfiles
                 int start=row++;
                 while(row<h && Inside(row))row++;
                 int stop=row;
-                // A thin tip needs a little depth to have a top surface.
                 float rise=Min(h-p.Depth,stop-start-.5f);
-                float back=start+rise-h,toe=stop-h;
-                int cap=Lip(s.X+x,s.Y+start,s.Y+Math.Min(stop,start+10),s.Y+start)-s.Y;
-                float rim=Min(toe,cap+rise-h);
-                float core=Math.Clamp(-p.Depth*.5f,rim,toe);
-                // Horizontal cross sections make the two edge cuts plumb.
-                // Only the shoulder and footing vary with the artwork.
+                float back=start+rise-h,front=stop-h;
+                // The source silhouette cuts the cap on both sides. The
+                // face below it is plumb at the measured toe, at every Z.
                 var a=new Vector3(x,back,rise);
+                var b=new Vector3(x,front,rise);
+                var c=new Vector3(x,front,0);
+                var d=new Vector3(x,back,0);
                 var dx=Vector3.UnitX;
-                void Band(float depth,float z)
-                {
-                    var b=new Vector3(x,depth,z);
-                    Quad(faces,a,a+dx,b+dx,b);
-                    var c=new Vector3(x,back,z);
-                    var d=new Vector3(x,back,a.Z);
-                    Quad(faces,d,a,b,c);
-                    Quad(faces,c+dx,b+dx,a+dx,d+dx);
-                    a=b;
-                }
-                Band(rim,rise);
-                Band(rim,rise*.94f);
-                Band(core+(rim-core)*.25f,rise*.79f);
-                Band(core,rise*.64f);
-                Band(core,rise*.20f);
-                Band(core+(toe-core)*.25f,rise*.10f);
-                Band(toe,0);
-                var rear=new Vector3(x,back,0);
-                Quad(faces,a,a+dx,rear+dx,rear);
-                Quad(faces,rear,rear+dx,rear+dx+rise*Vector3.UnitZ,rear+rise*Vector3.UnitZ);
+                Quad(faces,a,a+dx,b+dx,b);
+                Quad(faces,b,b+dx,c+dx,c);
+                Quad(faces,d,c,c+dx,d+dx);
+                Quad(faces,d,d+dx,a+dx,a);
+                Quad(faces,d,a,b,c);
+                Quad(faces,c+dx,b+dx,a+dx,d+dx);
             }
         }
         return measured==0?null:new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
+    }
+
+    Structure? Lintel(Proxy p)
+    {
+        var s=p.Art;
+        var faces=new List<Facet>();
+        int count=0;
+        for(int x=0;x<s.Width;x++)
+        {
+            int row=0;
+            while(row<s.Height)
+            {
+                if(Sample(s.X+x,s.Y+row)==0){row++;continue;}
+                int start=row++;
+                while(row<s.Height && Sample(s.X+x,s.Y+row)!=0)row++;
+                // The cap is supported by the adjacent full columns. Its
+                // underside stays above the passage and lets light through.
+                float top=MapGeometry.Lift,bottom=top-(row-start);
+                float front=start+top-s.Height,back=front-16;
+                var a=new Vector3(x,back,top);
+                var b=new Vector3(x,front,top);
+                var c=new Vector3(x,front,bottom);
+                var d=new Vector3(x,back,bottom);
+                var dx=Vector3.UnitX;
+                Quad(faces,a,a+dx,b+dx,b);
+                Quad(faces,b,b+dx,c+dx,c);
+                Quad(faces,d,c,c+dx,d+dx);
+                Quad(faces,d,d+dx,a+dx,a);
+                Quad(faces,d,a,b,c);
+                Quad(faces,c+dx,b+dx,a+dx,d+dx);
+                count++;
+            }
+        }
+        return count==0?null:new(faces.ToArray(),s.Width,s.Height,0,raisedParts:true,forwardDepth:32);
     }
 
     Structure? Cliff(Proxy p)
@@ -468,9 +485,8 @@ internal sealed class SpriteProfiles
         float rise=h-p.Depth;
         var faces=new List<Facet>();
         int measured=0;
-        const int bands=12;
-        var previous=new Vector3[bands+1];
-        var next=new Vector3[bands+1];
+        var previous=new Vector3[3];
+        var next=new Vector3[3];
         int cap=Math.Min(w,((s.X+s.Depth+15)/16)*16-s.X);
         // The end tile may have a fully transparent outer column. It
         // contributes neither a tall rectangle in orbit nor a shadow.
@@ -511,30 +527,17 @@ internal sealed class SpriteProfiles
             float toe=u==0?0:Max(front-2.75f,(toes[l]+toes[r])*.5f);
             float back=Math.Min(front-Proxy.FaceRun,(starts[l]+starts[r])*.5f);
             next[0]=new(u,back,rise);
-            for(int k=1;k<=bands;k++)
+            next[1]=new(u,toe,rise);
+            next[2]=new(u,toe,0);
+            if (u>0)
             {
-                float t=(k-1f)/(bands-1);
-                // Bevel the lip and round the toe. Fade measured
-                // displacement in toward the ground so the central
-                // plane has the same normal throughout the entire run.
-                float bend=Math.Clamp((t-.75f)*4,0,1);
-                bend*=bend;
-                float d=front-Proxy.FaceRun*(1-t)+bend*(toe-front);
-                next[k]=new(u,d,rise*(1-t*t*(3-2*t)));
-            }
-            if(u>0)
-            {
-                for(int j=0;j<bands;j++)Quad(faces,previous[j],next[j],next[j+1],previous[j+1]);
+                Quad(faces,previous[0],next[0],next[1],previous[1]);
+                Quad(faces,previous[1],next[1],next[2],previous[2]);
+                Quad(faces,previous[0] with {Z=0},previous[2],next[2],next[0] with {Z=0});
                 Quad(faces,previous[0] with {Z=0},next[0] with {Z=0},next[0],previous[0]);
-                Quad(faces,previous[bands],next[bands],next[0] with {Z=0},previous[0] with {Z=0});
             }
-            if(u==0 || u==extent)
-                for(int j=0;j<bands;j++)
-                {
-                    var a=next[j];var b=next[j+1];
-                    if(u==extent)(a,b)=(b,a);
-                    Quad(faces,a,b,b with {Z=0},a with {Z=0});
-                }
+            if(u==0)Quad(faces,next[0] with {Z=0},next[0],next[1],next[2]);
+            if(u==extent)Quad(faces,next[2],next[1],next[0],next[0] with {Z=0});
             (previous,next)=(next,previous);
         }
         return measured==0?null:new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));

@@ -190,9 +190,11 @@ internal static class CliffTests
         })),"standard cliff coverage and projected mesh agree down to the toe");
         check(Enumerable.Range(46,42).All(x=>{
             var hit=scene.Pick(x,153-x);
-            return hit.Normal.X>.5f && hit.Normal.Y>.5f && hit.Normal.Z>0 &&
-                Math.Abs(hit.Point.Z-16)<1.2f && scene.Blockers[(163-x)*w*2+x]==32;
-        }),"striped art cannot reverse the 45 degree face or disconnect the shelf shadow");
+            var below=scene.Pick(x,154-x);
+            return hit.Normal.Y>0 && hit.Normal.Z==0 && below.Normal.Z==0 &&
+                Math.Abs(hit.Point.Y-below.Point.Y)<.001f &&
+                Math.Abs(hit.Point.Z-below.Point.Z-1)<.001f && scene.Blockers[(163-x)*w*2+x]==32;
+        }),"striped art leaves the diagonal cliff plumb without disconnecting its shelf shadow");
         // Game-camera picking, rotated geometry and shadow casting
         // must use the same fitted outline, including bare ground
         // through notches and opaque pebbles beyond the wall.

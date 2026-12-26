@@ -19,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Standard Farm vertical cliff faces, stenciled edges and cave lintel from six F6 notes | [abad9d3](https://github.com/tabutyn/stardew-pbr/commit/abad9d34e3d4bbeaf304d29b9f16303446cafd9a) | Windows Release build and 1,281 checks passed, including vertical faces and open cave clearance. Notes retained for playtest. |
 | Hill-top stair incline from the F6 note | [7edfeeb](https://github.com/tabutyn/stardew-pbr/commit/7edfeeb) | macOS passed 1,279 Release checks. The native marked flight measured 45.81 degrees with connected upper and lower landings. |
 | Standard Farm interior cliff shelf at the F6 note | [8d27bef](https://github.com/tabutyn/stardew-pbr/commit/8d27befa7b02e8de009e21eea4206e116270929f) | Windows Release build and 1,276 checks passed. The native Farm map now places X 630, Y 50 on the 32-pixel shelf; the adjacent valley stays at zero. Original note retained for playtest. |
 | Damped lantern motion and scenery collision | [40f35a4](https://github.com/tabutyn/stardew-pbr/commit/40f35a41452a51e99c93bde587ff6dfad2376886) | macOS passed 1,274 Release checks. The River Test lamp stayed clear on 12 farmhouse and 12 tree collision paths. |
