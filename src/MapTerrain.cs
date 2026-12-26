@@ -62,7 +62,8 @@ internal static class MapTerrain
                 top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase))
             {
                 int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
-                if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2)))foot=top.TileIndex;
+                if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
+                    y>=3 && (top.TileIndex is 371 or 396 or 443)?Above(3):-1))foot=top.TileIndex;
             }
             // Stairs are on Back. Their open, walkable center has no
             // Buildings tiles, so it cannot be inferred from rock alone.

@@ -252,9 +252,19 @@ internal sealed class Survey
                     x++;
                     if(face)
                     {
+                        // All rows on this vertical strip have identical
+                        // XY edges. Emit the full face once, including a
+                        // break if an override interrupts the stack.
+                        float slope=land.Slope(i);
+                        if(y>0 && land.IsFace(i-w) && slope==land.Slope(i-w) &&
+                            land.Level(first,y-1)==land.Level(first,y)+1)continue;
+                        int bottom=y;
+                        while(bottom+1<h && land.IsFace((bottom+1)*w+first) &&
+                            land.Slope((bottom+1)*w+first)==slope &&
+                            land.Level(first,bottom+1)==land.Level(first,bottom)-1)bottom++;
                         var (a,b)=Edge(i);
-                        float low=land.Level(first,y);
-                        Quad(new(first,a,low),new(x,b,low),new(x,b,low+1),new(first,a,low+1),land.FaceNormal(i));
+                        float low=land.Level(first,bottom),high=land.Level(first,y)+1;
+                        Quad(new(first,a,low),new(x,b,low),new(x,b,high),new(first,a,high),land.FaceNormal(i));
                     }
                     else
                     {
@@ -361,7 +371,7 @@ internal sealed class Survey
             if(x>0 && !land.IsRamp(i-1))
             {
                 float other=land.Height(i-1);
-                if(other!=z || land.Traced(i) || land.Traced(i-1))
+                if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1))
                 {
                     bool pair=land.Traced(i) && land.Traced(i-1);
                     if(pair && y%Terrain.Strip!=0 && land.Traced(i-w) && land.Traced(i-w-1))continue;
@@ -374,7 +384,10 @@ internal sealed class Survey
                         b=Edge((end-1)*w+x-1,x,end-1,.5f).bottom;
                         d=Edge((end-1)*w+x,x,end-1,-.5f).bottom;
                     }
-                    if(a!=c || b!=d)Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX);
+                    // Two diagonal strips already share a vertical line.
+                    // Different row cuts on that line have no side area.
+                    if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
+                        Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX);
                 }
             }
             // A rear edge (for example at the far side of water) has

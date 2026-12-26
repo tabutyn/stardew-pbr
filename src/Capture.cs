@@ -638,7 +638,7 @@ internal sealed class Capture
             if(parts.TryGetValue((Kind.Tree,root.Item1,root.Item2),out var id))
                 anchors[id]=(tree.Y+tree.Lift,0);
         }
-        terrain.Join(owner,kinds,merged,forest.Values);
+        terrain.Join(owner,kinds,merged,forest.Values,profiles);
         var tiles=MapTerrain.Read(location,w,h,region.X/16,region.Y/16,warn);
         var materials=new Dictionary<Kind,int>();
         foreach(var kind in new[]{Kind.Water,Kind.Paving,Kind.Ground,Kind.Wood,Kind.Ridge})

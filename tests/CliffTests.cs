@@ -1,0 +1,109 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class CliffTests
+{
+    public static void Run(Action<bool,string> check)
+    {
+        check(Terrain.CliffStack(371,346,321,296) && Terrain.CliffStack(396,346,321,296) &&
+              Terrain.CliffStack(443,346,321,296) && Terrain.CliffStack(443,418,393),
+              "full diagonal stacks, short caps and the mixed Hill-top transition");
+        check(!Terrain.CliffStack(396,346,321) && !Terrain.CliffStack(371,346,320,296) &&
+              !Terrain.CliffStack(443,346,321,295),"isolated trim and mismatched cliff columns stay flat");
+
+        const int w=160,h=192;
+        var tiles=new TileInfo[w*h/256];
+        void Foot(int x,int y,int id)=>tiles[y*w/16+x]=new(false,CliffFoot:id);
+        Foot(1,7,371);Foot(2,6,371);Foot(3,5,396);
+        Foot(5,6,539);Foot(6,7,540);Foot(7,7,442);Foot(8,6,443);
+        var profiles=new SpriteProfiles(w,h);
+        // Strong false edges deliberately cross the tile boundaries.
+        for(int x=16;x<144;x++)
+        for(int y=20+(x%5);y<145-(x%7);y++)
+            profiles.Stone(x,y,(byte)(x%2==0?12:244));
+        var f=new Frame(w,h,new byte[3*w*h],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles){Profiles=profiles};
+        var map=new Scene(f);
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(31,112,32));
+        var pixels=new uint[w*h];
+        var cache=Survey.Prepare(map);
+        check(!cache.Ground.Any(q=>q.A.X==q.B.X && q.A.X==q.C.X && q.A.X==q.D.X &&
+            q.A.Y==q.B.Y && q.A.Y==q.C.Y && q.A.Y==q.D.Y),
+            "adjacent diagonal strips do not duplicate a shared line as a wall");
+        var original=new Survey(w,h,new(0,45),false,pixels,null,lens,cache);
+        original.Draw(map);
+        foreach(var (start,count,slope,edge) in new[]{(16,40,-1f,128),(80,32,.5f,108),(112,32,-.5f,124)})
+        {
+            var cols=Enumerable.Range(start,count);
+            float Edge(int x)=>edge+(x-start+.5f)*slope;
+            var n=Vector3.Normalize(new Vector3(-slope,1,0));
+            check(cols.All(x=>Enumerable.Range(1,59).All(k=>{
+                int y=(int)MathF.Floor(Edge(x))-k;
+                var hit=map.Pick(x,y);
+                return Math.Abs(hit.Point.Y-Edge(x))<.001f && Vector3.Distance(hit.Normal,n)<.001f &&
+                    Vector3.Distance(hit.Light,hit.Point+12*n)<.001f &&
+                    original.SurfaceAt(x,y) is Vector3 q && Vector3.Distance(q,hit.Point)<.002f;
+            })),$"profiled diagonal {slope} keeps a continuous plane and lantern across tile seams");
+            // The last world cell whose center lies on or behind the toe.
+            check(cols.All(x=>map.Pick(x,(int)Edge(x)-63).Point.Z==60 &&
+                map.Pick(x,(int)Edge(x)+1).Point.Z==0 &&
+                map.Blockers[((int)MathF.Floor(Edge(x)-.5f))*w+x]==60),
+                $"shadow wall follows the {slope} diagonal between the same two levels");
+            var turned=new Survey(w,h,new(slope<0?24:-24,42),false,pixels,null,lens,cache);
+            turned.Draw(map);
+            check(cols.Skip(2).Take(count-4).All(x=>{
+                var v=turned.Project(new(x+.5f,Edge(x),28));
+                return turned.SurfaceAt((int)v.X,(int)v.Y) is Vector3 q &&
+                    Math.Abs(q.Y-edge-(q.X-start)*slope)<.01f;
+            }),$"angled F6 orbit never stair-steps along diagonal {slope}");
+        }
+        check(map.Pick(56,70).Normal==Vector3.UnitY && map.Pick(63,70).Point.Y==88,
+            "short end cap becomes level after eight columns");
+        var custom=(TileInfo[])tiles.Clone();
+        custom[5*w/16+1]=new(false,SurfaceZ:19);
+        check(new Scene(f with {Tiles=custom}).Pick(20,84).Point.Z==19,
+            "authored heights interrupt automatic 45 degree reconstruction");
+
+        // A three-column standard bend, a rounded end and a foreground fence.
+        var ridge=new MapGeometry(w*2,h);
+        for(int j=0;j<4;j++)
+        {
+            for(int i=0;i<3;i++)ridge.Register(i==2&&j==3?396:296+j*25,i+3,4-i+j);
+            ridge.Register(469+j*25,6,2+j);
+            ridge.Register(294+j*25,2,5+j);
+        }
+        ridge.TraceCorners();
+        var art=new SpriteProfiles(w*2,h);
+        for(int x=46;x<111;x++)
+        {
+            int toe=130-Math.Min(x-46,42)+Math.Min(x-46,x%5);
+            for(int y=32;y<toe;y++)art.Stone(x,y,(byte)(x%2==0?4:250));
+        }
+        var owner=new int[w*2*h];
+        var items=new List<Kind>{Kind.Ground,Kind.Ridge,Kind.Fence};
+        var solids=new Dictionary<int,Sprite>();
+        for(int y=32;y<96;y++)Array.Fill(owner,1,y*w*2+96,15);
+        owner[72*w*2+70]=2;
+        ridge.Join(owner,items,solids,profiles:art);
+        var sprites=items.Select((k,i)=>solids.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray();
+        var scene=new Scene(new Frame(w*2,h,new byte[6*w*h],owner,sprites,Array.Empty<Vector2>(),
+            FarmCliffs:true){Profiles=art});
+        int id=Array.FindIndex(sprites,s=>s.Kind==Kind.DiagonalRidge);
+        var p=scene.Proxies[id];
+        check(p.Mesh!=null && owner[72*w*2+70]==2 && owner[68*w*2+111]==0,
+            "rounded cap trim and the foreground fence survive mesh fitting");
+        check(Enumerable.Range(0,p.Art.Width).All(x=>Enumerable.Range(0,p.Art.Height).All(y=>{
+            int actual=owner[(y+p.Art.Y)*w*2+x+p.Art.X];
+            return actual==2 || (actual==id)==p.Mesh!.Hit(x,y,out _,out _);
+        })),"standard cliff coverage and projected mesh agree down to the toe");
+        check(Enumerable.Range(46,42).All(x=>{
+            var hit=scene.Pick(x,153-x);
+            return hit.Normal.X>.5f && hit.Normal.Y>.5f && hit.Normal.Z>0 &&
+                Math.Abs(hit.Point.Z-16)<1.2f && scene.Blockers[(163-x)*w*2+x]==32;
+        }),"striped art cannot reverse the 45 degree face or disconnect the shelf shadow");
+        var straight=Proxy.Fit(new(Kind.Ridge,0,0,16,64));
+        check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
+            "four-tile straight wall meets the 32-unit diagonal shelf");
+    }
+}

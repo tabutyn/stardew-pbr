@@ -156,7 +156,7 @@ internal sealed class MapGeometry
     // Gather adjacent vertical stacks with matching contours into a single
     // solid. Keep openings, steps and the two sides of an exit distinct.
     public void Join(int[] owner,List<Kind> kinds,Dictionary<int,Sprite> terrain,
-        IEnumerable<Cutout>? trees=null)
+        IEnumerable<Cutout>? trees=null,SpriteProfiles? profiles=null)
     {
         int Add(Kind kind,int x,int y,int width,int height)
         {
@@ -171,17 +171,29 @@ internal sealed class MapGeometry
             int id=kinds.Count;
             kinds.Add(s.Kind);
             terrain[id]=s;
+            var measured=profiles?.Diagonal(p);
             for(int x=Math.Max(0,s.X);x<Math.Min(w,s.X+s.Width);x++)
             {
                 float toe=p.Front-p.Limits(x+.5f).Near;
                 bool cap=x>=(s.X+s.Depth+15)/16*16;
-                int end=cap?s.Y+64:(int)MathF.Floor(toe);
+                int end=measured!=null?s.Y+s.Height:cap?s.Y+64:(int)MathF.Floor(toe);
                 for(int y=Math.Max(0,s.Y);y<Math.Min(h,end);y++)
                 {
                     int i=y*w+x;
                     // Respect the end cap's transparent edge and leave
                     // foreground fences, trees and placed objects alone.
                     var kind=kinds[owner[i]];
+                    if(measured!=null)
+                    {
+                        // Use the same 45 degree coverage as the shadow
+                        // solid, including its rounded corner and low toe.
+                        if(kind==Kind.Ground || cap && kind==Kind.Ridge)
+                        {
+                            if(measured.Hit(x-s.X,y-s.Y,out _,out _))owner[i]=id;
+                            else if(kind==Kind.Ridge)owner[i]=0;
+                        }
+                        continue;
+                    }
                     if(cap && kind==Kind.Ridge)owner[i]=y+.5f<toe?id:0;
                     if(!cap && kind is Kind.Ground or Kind.Grass or Kind.Leaf)owner[i]=id;
                 }

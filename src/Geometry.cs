@@ -38,6 +38,9 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
         if(form==Form.Plateau)return new(s,form,front+MapGeometry.Lift,s.Height);
         if(s.Kind==Kind.DiagonalRidge)return new(s,form,front,s.Height-MapGeometry.Lift);
         float depth=form switch {
+            // Four-cell standard rock stacks meet the same grass shelf
+            // as the diagonal run. A proportional rise leaves a 7px step.
+            Form.Cliff when s.Height==64=>s.Height-MapGeometry.Lift,
             Form.Cliff=>s.Height*.39f,
             Form.Gable=>s.Depth>0?s.Depth:s.Height*.50f,
             Form.Arch=>s.Height*.49f,

@@ -11,6 +11,7 @@ internal sealed class SpriteProfiles
     readonly int width,height;
     byte[]? stone;
     readonly Dictionary<int,Stamp> shapes=new();
+    readonly Dictionary<Sprite,Structure?> diagonals=new();
     internal SpriteProfiles(int width,int height)=>(this.width,this.height)=(width,height);
 
     internal static bool RockTile(int tile)
@@ -82,7 +83,7 @@ internal sealed class SpriteProfiles
             if(s.Width<1 || s.Height<1 || p.Mesh!=null)continue;
             if(farmCliffs && p.Form==Form.Cliff && stone!=null)
             {
-                if(Cliff(p) is Structure cliff)proxies[id]=p with { Mesh=cliff };
+                if((p.Diagonal?Diagonal(p):Cliff(p)) is Structure cliff)proxies[id]=p with { Mesh=cliff };
                 continue;
             }
             if(!shapes.TryGetValue(id,out var stamp) || s.X<stamp.Left || s.Y<stamp.Top ||
@@ -163,6 +164,19 @@ internal sealed class SpriteProfiles
         Tri(a,b,c);Tri(a,c,d);
     }
 
+    // A 296 stack retreats exactly one unit per column. Its opaque
+    // top tile includes flat grass. Looking for a luminance break here
+    // turns the grass and the dark lines between rocks into extra slopes.
+    // Fit one continuous plane, reserving the measured outline for the toe.
+    internal Structure? Diagonal(Proxy p)
+    {
+        var s=p.Art;
+        if(stone==null || !p.Diagonal || s.Depth<1 || s.Depth>s.Width ||
+            p.Depth<s.Depth+Proxy.FaceRun || s.Height>256 || s.Width>1536)return null;
+        if(diagonals.TryGetValue(s,out var prior))return prior;
+        return diagonals[s]=Cliff(p);
+    }
+
     // Standard Farm solids have a fixed-height shelf. Trace the toe
     // at every column, then vary the shoulder and rock face independently.
     Structure? Cliff(Proxy p)
@@ -176,22 +190,78 @@ internal sealed class SpriteProfiles
         const int bands=12;
         var previous=new Vector3[bands+1];
         var next=new Vector3[bands+1];
-        for(int u=0;u<=w;u++)
+        int cap=p.Diagonal?Math.Min(w,((s.X+s.Depth+15)/16)*16-s.X):w;
+        // The end tile may have a fully transparent outer column. It
+        // contributes neither a tall rectangle in orbit nor a shadow.
+        bool Empty(int col)
         {
-            int x=s.X+Math.Min(u,w-1);
-            int end=s.Y+h-(p.Diagonal?Math.Min(u,s.Depth):0);
-            int start=p.Diagonal?end-44:s.Y;
-            if(Trace(x,start,end,out int lip,out int foot))measured++;
-            foot=Math.Min(end+(p.Diagonal?4:0),foot);
-            float toe=foot-s.Y-h;
-            float shoulder=Math.Min(toe-1,Math.Clamp(lip-s.Y-h+rise,-p.Depth,0)+(p.Diagonal?0:p.Depth*.27f));
-            next[0]=new(u,-p.Depth,rise);
-            for(int k=1;k<=bands;k++)
+            for(int row=s.Y;row<s.Y+h-s.Depth;row++)
+                if(Sample(s.X+col,row)!=0)return false;
+            return true;
+        }
+        int extent=w;
+        if(p.Diagonal)
+            while(extent>cap && s.X+extent<=width && Empty(extent-1))extent--;
+        var toes=p.Diagonal?new float[extent]:Array.Empty<float>();
+        var starts=p.Diagonal?new float[extent]:Array.Empty<float>();
+        if(p.Diagonal)
+        {
+            for(int u=0;u<extent;u++)
             {
-                float t=(k-1f)/(bands-1);
-                int y=(int)Round(lip+(foot-lip-1)*t);
-                float relief=(Sample(x,y)-128)/128f*4*t*(1-t);
-                next[k]=new(u,shoulder+(toe-shoulder)*t+relief,rise*(1-t));
+                int x=s.X+u;
+                float expected=p.Front-Min(u+.5f,s.Depth);
+                int end=(int)Ceiling(expected);
+                toes[u]=expected-p.Front;
+                starts[u]=-p.Depth;
+                if(!Trace(x,end-MapGeometry.Lift-(int)Proxy.FaceRun,end,out _,out int foot))continue;
+                measured++;
+                // Limit alpha noise at the bend. Adjacent tiles can share
+                // opaque pixels above or below the actual cliff.
+                toes[u]=Math.Min(0,Math.Clamp(foot-expected,-4,6)+expected-p.Front);
+                if(u<cap)continue;
+                int row=s.Y;
+                while(row<end-20 && Sample(x,row)==0)row++;
+                starts[u]=row-s.Y-p.Depth;
+            }
+        }
+        for(int u=0;u<=extent;u++)
+        {
+            int x=s.X+Math.Min(u,extent-1);
+            if(p.Diagonal)
+            {
+                // Interpolate the two texel centers at their shared edge.
+                // No jump at an atlas boundary or the end of the run.
+                int l=Math.Max(0,u-1),r=Math.Min(extent-1,u);
+                float front=-Math.Min(u,s.Depth);
+                // Retain positive ground run even for a chipped toe.
+                float toe=u==0?0:Max(front-2.75f,(toes[l]+toes[r])*.5f);
+                float back=Math.Min(front-Proxy.FaceRun,(starts[l]+starts[r])*.5f);
+                next[0]=new(u,back,rise);
+                for(int k=1;k<=bands;k++)
+                {
+                    float t=(k-1f)/(bands-1);
+                    // Bevel the lip and round the toe. Fade measured
+                    // displacement in toward the ground so the central
+                    // plane has the same normal throughout the entire run.
+                    float bend=t*t*t*t;
+                    float d=front-Proxy.FaceRun*(1-t)+bend*(toe-front);
+                    next[k]=new(u,d,rise*(1-t*t*(3-2*t)));
+                }
+            }
+            else
+            {
+                int end=s.Y+h;
+                if(Trace(x,s.Y,end,out int lip,out int foot))measured++;
+                float toe=Math.Min(end,foot)-s.Y-h;
+                float shoulder=Math.Min(toe-1,Math.Clamp(lip-s.Y-h+rise,-p.Depth,0)+p.Depth*.27f);
+                next[0]=new(u,-p.Depth,rise);
+                for(int k=1;k<=bands;k++)
+                {
+                    float t=(k-1f)/(bands-1);
+                    int y=(int)Round(lip+(foot-lip-1)*t);
+                    float relief=(Sample(x,y)-128)/128f*4*t*(1-t);
+                    next[k]=new(u,shoulder+(toe-shoulder)*t+relief,rise*(1-t));
+                }
             }
             if(u>0)
             {
@@ -199,11 +269,11 @@ internal sealed class SpriteProfiles
                 Quad(faces,previous[0] with {Z=0},next[0] with {Z=0},next[0],previous[0]);
                 Quad(faces,previous[bands],next[bands],next[0] with {Z=0},previous[0] with {Z=0});
             }
-            if(u==0 || u==w)
+            if(u==0 || u==extent)
                 for(int j=0;j<bands;j++)
                 {
                     var a=next[j];var b=next[j+1];
-                    if(u==w)(a,b)=(b,a);
+                    if(u==extent)(a,b)=(b,a);
                     Quad(faces,a,b,b with {Z=0},a with {Z=0});
                 }
             (previous,next)=(next,previous);

@@ -22,7 +22,8 @@ internal sealed class Terrain
     readonly TileInfo[] tiles;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6/7 inclined ground at
-    // fractional height .25/.75. Keep the per-pixel storage bounded.
+    // fractional height .25/.75. 8 denotes traced rock. A 1:1
+    // diagonal (9) puts the boundary exactly on a pixel center.
     readonly byte[] face;
     public readonly List<GroundRamp> Ramps=new();
     readonly byte[] distance;
@@ -96,8 +97,11 @@ internal sealed class Terrain
                Asset(texture).Equals(Asset(sheet),StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static bool CliffStack(int foot,int lower,int upper)=>
-        foot is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544 &&
+    // The 1:1 stacks share individual tiles with trim on other maps.
+    // Require the entire four-cell run before assigning a diagonal.
+    internal static bool CliffStack(int foot,int lower,int upper,int crown=-1)=>
+        (crown==296 && upper==321 && lower==346 && foot is 371 or 396 or 443) ||
+        (foot is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544) &&
         (lower==foot-25 || lower==448 && foot==542) &&
         (upper==foot-50 || upper==447 && foot is 542 or 543);
 
@@ -106,7 +110,8 @@ internal sealed class Terrain
     // the rim shifts eight rows per column. The last four rows of the
     // standard foot are mostly transparent soil beneath the rocks.
     internal static float FootY(int foot,int bottom,float u)=>bottom-4+(foot switch {
-        442=>-u*.5f,443=>8-u*.5f,539=>u*.5f,540=>u*.5f-8,_=>0
+        442=>-u*.5f,443=>8-u*.5f,539=>u*.5f,540=>u*.5f-8,
+        371=>4-u,396=>4-MathF.Min(u,8),_=>0
     });
 
     public static int? ParseHeight(string? value)
@@ -229,7 +234,9 @@ internal sealed class Terrain
             int low=bottom<h?elevation[bottom*w+x]:0;
             int high=Math.Min(240,low+rise);
             int top=bottom-(high-low);
-            byte code=slope==0?(byte)1:(byte)((slope<0?2:4)+(offset>0?1:0));
+            byte code=slope switch {
+                -2=>9,-1=>(byte)(offset>0?3:2),1=>(byte)(offset>0?5:4),_=>1
+            };
             for(int row=Math.Min(bottom,h)-1;row>=Math.Max(top,0);row--)
             {
                 int j=row*w+x;
@@ -255,9 +262,14 @@ internal sealed class Terrain
                 int foot=Tile(x,y).CliffFoot;
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
-                    float edge=FootY(foot,y+1,x%16+.5f);
-                    int end=(int)MathF.Round(edge);
-                    Wall(x,end,60,edge-end,foot is 442 or 443?-1:foot is 539 or 540?1:0);
+                    float u=x%16+.5f,edge=FootY(foot,y+1,u);
+                    int slope=foot switch {
+                        371=>-2,396 when u<8=>-2,442 or 443=>-1,539 or 540=>1,_=>0
+                    };
+                    // Use the same half-open side of every exact 45° edge.
+                    // Rounding ties to even alternates ownership and creates steps.
+                    int end=slope==-2?(int)MathF.Floor(edge):(int)MathF.Round(edge);
+                    Wall(x,end,60,edge-end,slope);
                     continue;
                 }
                 // Manual cliff hints can also describe short or irregular runs.
@@ -339,7 +351,10 @@ internal sealed class Terrain
         for(int x=0;x<w;x++)
         {
             int foot=Tile(x,y).CliffFoot;
-            if(foot==0)continue;
+            // The shared fractional edge is the geometry on a diagonal.
+            // Replacing it by independent vertical traces creates a stair
+            // at every column. Fine rock relief is still sampled in Apply.
+            if(foot is 0 or 371 or 396 or 442 or 443 or 539 or 540)continue;
             int end=(int)MathF.Round(FootY(foot,y+1,x%16+.5f)),start=end-60;
             if(start<=0 || end>=h || !art.Trace(x,start,end,out int lip,out int toe))continue;
             int low=Level(x,end),high=Level(x,start-1);
@@ -388,16 +403,16 @@ internal sealed class Terrain
         }
     }
 
-    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8;
+    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9;
     public bool IsRamp(int i)=>face[i] is 6 or 7;
-    public float Height(int i)=>Traced(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0=>0,1=>.5f,2 or 4 or 6=>.25f,_=>.75f});
+    public float Height(int i)=>Traced(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0=>0,1=>.5f,2 or 4 or 6=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
         return IsRamp(i)?Height(i)-.25f:elevation[i];
     }
-    public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,_=>0};
+    public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};
     public Vector3 FaceNormal(int i)
     {
         if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
@@ -430,7 +445,7 @@ internal sealed class Terrain
                 }
                 else
                 {
-                    int baseY=y+1+elevation[i];
+                    int baseY=y+1+elevation[i]+(face[i]==9?1:0);
                     if((uint)(baseY-1)<h)
                     {
                         int edge=(baseY-1)*w+x;

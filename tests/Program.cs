@@ -4,6 +4,7 @@ using System.Numerics;
 GeometryTests.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);
+CliffTests.Run(Check);
 OrbitColorTests.Run(Check);
 
 static void Check(bool ok, string label)
