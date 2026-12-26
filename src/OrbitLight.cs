@@ -3,7 +3,7 @@ using static System.MathF;
 
 namespace StardewPBR;
 
-// Each moving sprite is a vertical sheet at a fixed world Y. Put sheets
+// Index moving sheets and the front edge of each single-tile volume
 // into tile-high bands once per immutable pose, so every lighting ray can
 // skip sheets outside its depth range. No game state is read by workers.
 internal sealed class ActorRays
@@ -11,7 +11,9 @@ internal sealed class ActorRays
     readonly record struct Plane(Cutout Art,float Y,int Next);
     readonly Plane[] planes;
     readonly int[] heads;
-    readonly int start;
+    readonly int start,extraBands;
+    // -1 is scenery and -2 is a sign. Resource owners start below them.
+    internal static int Owner(int i)=>-3-i;
     static int Band(float y)=>(int)Floor(y/16);
 
     public ActorRays(Scene scene,Cutout[] pose)
@@ -23,6 +25,7 @@ internal sealed class ActorRays
             var a=pose[i];
             float y=a.AnchorY+(scene.Terrain?.Support(a.AnchorX,a.AnchorY)??0);
             planes[i]=new(a,y,-1);
+            if(a.Prop!=null)extraBands=Math.Max(extraBands,(a.Prop.Depth+15)/16);
             int band=Band(y);
             first=Math.Min(first,band);
             last=Math.Max(last,band);
@@ -47,28 +50,34 @@ internal sealed class ActorRays
 
     static bool Hit(in Plane plane,Vector3 p,Vector3 ray)
     {
+        var a=plane.Art;
+        if(a.Prop is { } volume)
+        {
+            if(Max(p.X,p.X+ray.X)<a.Left || Min(p.X,p.X+ray.X)>=a.Left+a.Width)return false;
+            return volume.Blocks(p-new Vector3(a.Left,plane.Y,plane.Y-a.AnchorY),ray);
+        }
+        if(Abs(ray.Y)<=.001f)return false;
         float t=(plane.Y-p.Y)/ray.Y;
         if(t<=0 || t>=1)return false;
         int x=(int)Floor(p.X+t*ray.X);
-        var a=plane.Art;
         return (uint)(x-a.X+a.Width/2)<a.Width &&
             a.Covers(x,(int)Floor(plane.Y-p.Z-t*ray.Z));
     }
 
-    public bool Blocked(Vector3 p,Vector3 ray)
+    public bool Blocked(Vector3 p,Vector3 ray,int except=-1)
     {
-        if(Abs(ray.Y)<=.001f)return false;
+        if(extraBands==0 && Abs(ray.Y)<=.001f)return false;
         if(heads.Length==0)
         {
             for(int i=0;i<planes.Length;i++)
-                if(Hit(planes[i],p,ray))return true;
+                if(Owner(i)!=except && Hit(planes[i],p,ray))return true;
             return false;
         }
         int from=Band(p.Y)-start,to=Band(p.Y+ray.Y)-start;
-        int lo=Math.Max(0,Math.Min(from,to)), hi=Math.Min(heads.Length-1,Math.Max(from,to));
+        int lo=Math.Max(0,Math.Min(from,to)), hi=Math.Min(heads.Length-1,Math.Max(from,to)+extraBands);
         for(int b=lo;b<=hi;b++)
         for(int i=heads[b];i>=0;i=planes[i].Next)
-            if(Hit(planes[i],p,ray))return true;
+            if(Owner(i)!=except && Hit(planes[i],p,ray))return true;
         return false;
     }
 }
@@ -122,7 +131,7 @@ internal sealed class OrbitLight
     {
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
-        if(rays?.Blocked(p,ray)==true)return true;
+        if(rays?.Blocked(p,ray,id)==true)return true;
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<1)return false;
         var d=ray/dist;

@@ -66,6 +66,14 @@ internal static class RenderBench
             Measure("compose",i=>lighting.ComposeLive(window,Pose(i)),window.Scale);
             window.View=view with {Mode=DisplayMode.Geometry};
             Measure("geometry",i=>lighting.ComposeLive(window,Pose(i)),window.Emit);
+            var focus=new ApertureMap(view.Width*4,view.Height*4);
+            var subject=new FocusView(4*view.X,4*view.Y,new(240,160,16));
+            var lensStats=new uint[2];
+            Measure("aperture",i=>{
+                focus.Update(scene,Pose(i),subject);
+                lensStats[0]=(uint)focus.Count;
+                lensStats[1]=BitConverter.SingleToUInt32Bits(focus.Range);
+            },lensStats);
             Measure("orbit",i=>{
                 var camera=new Survey(w,h,new(25,45),false,pixels,depth,lens,mesh);
                 camera.Reuse(scratch);

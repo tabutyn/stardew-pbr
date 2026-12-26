@@ -353,12 +353,13 @@ internal sealed class Lighting
                 // Never apply reflected floor highlights or an old shadow to clothing.
                 var ray=source-point;
                 float d2=ray.LengthSquared(),fall=Max(0,1-d2/(133*133));
-                float nl=Max(0,ray.Y/Sqrt(Max(.001f,d2)));
+                var normal=current[-1-owner].LocalNormal(col,row);
+                float nl=Max(0,Vector3.Dot(normal,ray)/Sqrt(Max(.001f,d2)));
                 float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
                 if(light>0)light*=Visibility(owner,col,row+point.Z,point.Z,ray,o.Radius);
                 factor=ambient+tint*light;
                 if(window.Sky is Sky daylight)
-                    factor+=daylight.Beam*Max(0,daylight.Direction.Y);
+                    factor+=daylight.Beam*Max(0,Vector3.Dot(normal,daylight.Direction));
                 foreach(var t in torches)
                 {
                     if(col<t.Left || col>=t.Right || Math.Abs(t.Y-point.Y)>76)continue;
@@ -366,7 +367,7 @@ internal sealed class Lighting
                     float d=tr.LengthSquared();
                     if(d>=76*76)continue;
                     float f=1-d/(76*76);
-                    float facing=Max(0,tr.Y/Sqrt(Max(.001f,d)));
+                    float facing=Max(0,Vector3.Dot(normal,tr)/Sqrt(Max(.001f,d)));
                     float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
                     factor+=torchTint*(power*Visibility(owner,col,row+point.Z,point.Z,tr,3));
                 }

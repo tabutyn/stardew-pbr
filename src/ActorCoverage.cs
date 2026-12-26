@@ -36,12 +36,13 @@ internal sealed class ActorCoverage
             float floor=scene.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
             for(int y=top;y<bottom;y++)
             {
-                float z=actor.AnchorY-y-.5f+floor;
                 int k=(y-view.Y)*view.Width+left-view.X;
                 int i=y*scene.W+left;
                 for(int x=left;x<right;x++,k++,i++)
                 {
-                    if(!actor.Covers(x,y) || z<=(Owners[k]<0?Heights[k]:scene.Height[i]))continue;
+                    if(!actor.Covers(x,y))continue;
+                    float z=actor.LocalHeight(x,y)+floor;
+                    if(z<=(Owners[k]<0?Heights[k]:scene.Height[i]))continue;
                     Owners[k]=-1-j;
                     Heights[k]=z;
                 }

@@ -50,7 +50,7 @@ internal static class ActorCoverageChecks
         coverage.Build(area,pair);
         int pixel=48*w+54;
         check(coverage.Owners[pixel]==-1,"equal sheets keep the first visible actor");
-        scene.Height[pixel]=scene.ActorHeight(first,48);
+        scene.Height[pixel]=scene.ActorHeight(first,54,48);
         coverage.Build(area,new[]{first,second});
         check(coverage.Owners[pixel]==0,"a static surface wins equal actor depth");
 

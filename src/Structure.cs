@@ -119,6 +119,8 @@ internal sealed class Structure
         }
     }
 
+    internal float Column(int x,int y)=>(uint)x<Width && (uint)y<Depth?above[y*Width+x]:0;
+
     public bool Hit(int x,int y,out float z,out Vector3 normal)
     {
         z=0;normal=default;

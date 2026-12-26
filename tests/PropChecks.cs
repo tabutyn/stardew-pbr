@@ -1,0 +1,102 @@
+using StardewPBR;
+using System.Numerics;
+
+internal static class PropChecks
+{
+    internal static uint[] Pixels()
+    {
+        var rgb=new uint[256];
+        for(int y=2;y<15;y++)
+        for(int x=1;x<14;x++)
+            if((x-7)*(x-7)+(y-9)*(y-9)<46 && !(x<5 && y<8))
+                rgb[x+y*16]=0xffbc5800u+(uint)x;
+        return rgb;
+    }
+
+    public static void Run(Action<bool,string> check)
+    {
+        var ink=Pixels();
+        var shape=PropShape.Make(Kind.Rock,ink,false)!;
+        var rock=shape.Place(48,32);
+        var pair=shape.Place(64,32);
+        var flipped=PropShape.Make(Kind.Rock,ink,true)!.Place(48,32);
+        check(ReferenceEquals(shape.At(rock).Mesh,shape.At(pair).Mesh) &&
+            rock.Pixel(53,42)==pair.Pixel(69,42) && shape.At(pair).Art.X==shape.At(rock).Art.X+16,
+            "separate tiles share immutable item art and triangles without moving the model");
+        check(Enumerable.Range(0,256).All(i=>rock.Pixel(48+i%16,32+i/16)==ink[i] &&
+            flipped.Pixel(63-i%16,32+i/16)==ink[i]),"flipped resources follow item texels and alpha");
+        check(PropShape.Make(Kind.Rock,new uint[256],false)==null &&
+            PropShape.Make(Kind.Twig,new uint[255],false)==null && PropShape.Make(Kind.Chest,ink,false)==null,
+            "unsupported and empty art stays outside the resource layer");
+        const int w=112,h=96;
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
+        var layer=new ObjectSheets();
+        layer.Replace(new[]{rock});
+        var actors=Array.Empty<Cutout>();
+        var placed=layer.Include(actors);
+        var live=new Lighting(scene);
+        var window=new LightWindow(w,h){View=new View(0,0,w,h,28,38),Actors=actors};
+        live.RenderLive(window);
+        var baseScale=window.Scale.ToArray();
+        var baseGlow=window.Emit.ToArray();
+        var coverage=new ActorCoverage(scene);
+        var projector=OrbitLens.FromGame(w,h,Vector2.Zero,new(55,42,4));
+        var buffer=new uint[w*h];
+        var ground=Survey.Prepare(scene);
+        var survey=new Survey(w,h,new(0,45),false,buffer,lens:projector,mesh:ground);
+        foreach(var kind in new[]{Kind.Rock,Kind.Twig,Kind.Brush})
+        {
+            var s=PropShape.Make(kind,ink,false)!;
+            var a=s.Place(48,32);
+            var pose=new[]{a};
+            coverage.Build(window.View,pose);
+            survey.Draw(scene,pose);
+            bool match=true;
+            for(int y=32;y<48;y++)
+            for(int x=48;x<64;x++)
+            {
+                int i=y*w+x;
+                var pick=scene.Pick(x,y,pose);
+                int span=4;
+                var sample=FocusView.Sample(scene,pose,x*4,y*4,ref span);
+                var hit=survey.SurfaceAt(x,y);
+                if(hit==null || Math.Abs(hit.Value.Z-pick.Point.Z)>.002f ||
+                    Math.Abs(sample.Height-pick.Point.Z)>.0001f || coverage.Owners[i]!=pick.Owner ||
+                    (a.Covers(x,y) && (pick.Form!=s.Form || pick.Normal.LengthSquared()<.98f)))match=false;
+            }
+            check(match,$"{kind} depth agrees across orbit, lighting, aperture and cursor through transparent holes");
+        }
+
+        var rays=new ActorRays(scene,placed);
+        Vector3 src=new(38.5f,43.5f,.5f),dir=new(32,0,0);
+        check(rays.Blocked(src,dir) && !rays.Blocked(src,dir,ActorRays.Owner(0)) &&
+            !rays.Blocked(src+Vector3.UnitZ*24,dir),
+            "a horizontal ray hits the volume, skips itself and clears the roof");
+        var more=Enumerable.Range(0,40).Select(i=>shape.Place(80,10+i)).Prepend(rock).ToArray();
+        check(new ActorRays(scene,more).Blocked(src,dir),"a dense ray index includes the recessed side of a resource");
+        var mask=new float[w*h];
+        rock.Project(mask,w,h,36,43,10,120,0);
+        check(mask.Any(v=>v>.5f) && Enumerable.Range(32,16).Count(y=>Enumerable.Range(y*w,w).Any(k=>mask[k]>0))>2,
+            "a sideways lantern casts a volumetric footprint");
+
+        var oblique=new Survey(w,h,new(110,32),false,buffer,lens:projector,mesh:ground);
+        oblique.Draw(scene,actors);
+        var baseline=buffer.ToArray();
+        oblique.Draw(scene,placed);
+        live.ComposeLive(window,placed);
+        check(!buffer.SequenceEqual(baseline) && !window.Scale.SequenceEqual(baseScale),
+            "inserting a resource changes the cached orbit and live view");
+        layer.Replace(Array.Empty<Cutout>());
+        var removed=layer.Include(actors);
+        oblique.Draw(scene,removed);
+        live.ComposeLive(window,removed);
+        check(buffer.SequenceEqual(baseline) && window.Scale.SequenceEqual(baseScale) &&
+            window.Emit.SequenceEqual(baseGlow) && scene.Pick(55,42,removed).Owner==0 &&
+            !new ActorRays(scene,removed).Blocked(src,dir) && scene.Frame.Owner.All(v=>v==0),
+            "breaking the rock restores the floor, cursor, light and shadow with the same terrain");
+        layer.Replace(new[]{flipped});
+        check(layer.Include(actors).Single()==flipped && placed.Single()==rock && removed.Length==0,
+            "replacement on the same tile cannot mutate an in-flight pose");
+    }
+}

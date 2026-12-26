@@ -62,7 +62,7 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject)
 
     // Also return the distance to the next actor texel boundary. A single
     // source pixel can straddle two frame pixels as an actor moves.
-    internal static (float Height,float Row) Sample(Scene scene,Cutout[] actors,int px,int py,ref int span)
+    internal static (float Height,float Row) Sample(Scene scene,ReadOnlySpan<Cutout> actors,int px,int py,ref int span)
     {
         float z=scene.Height[(py>>2)*scene.W+(px>>2)], row=(py>>2)+.5f;
         foreach(var actor in actors)
@@ -72,7 +72,7 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject)
             int ax=px-actor.OffsetX;
             span=Math.Min(span,4-(ax&3));
             if(!actor.Covers(ax>>2,ay))continue;
-            float height=scene.ActorHeight(actor,ay);
+            float height=scene.ActorHeight(actor,ax>>2,ay);
             if(height<=z)continue;
             z=height;
             row=ay+.5f+actor.OffsetY*.25f;
@@ -93,6 +93,7 @@ internal sealed class ApertureMap
     Run[] previous, current;
     Scene? lastScene;
     Cutout[]? lastActors;
+    Cutout[] onRow=Array.Empty<Cutout>();
     FocusView lastView;
     LensVertex[] vertices = new LensVertex[16384];
     public int Count { get; private set; }
@@ -121,21 +122,28 @@ internal sealed class ApertureMap
         Range = 1;
         float focus = CameraFocus.Depth(view.Subject);
         previous[0] = new Run(width,0);
+        if(onRow.Length<actors.Length)onRow=new Cutout[Math.Max(actors.Length,2*onRow.Length)];
+        int filled=0;
         for (int top = 0; top < height;)
         {
             int screenY = top + view.Y;
             int y = screenY >> 2;
             int bottom = Math.Min(height, top + 4 - (screenY & 3));
-            int first = width, last = 0;
+            // Only this row's actors can affect depth or introduce a
+            // subpixel boundary. Preserve source order for equal hits.
+            int first = width, last = 0, count = 0;
             foreach (var a in actors)
             {
                 int local = screenY - a.OffsetY - (a.Y - a.Top) * 4;
                 if (local >= 4 * a.Top || local <= -4) continue;
                 bottom = Math.Min(bottom,top + 4 - (local & 3));
-                int left = (a.X - a.Width / 2) * 4 + a.OffsetX - view.X;
+                onRow[count++]=a;
+                int left = a.Left * 4 + a.OffsetX - view.X;
                 first = Math.Min(first,left);
                 last = Math.Max(last,left + 4*a.Width);
             }
+            filled=Math.Max(filled,count);
+            var candidates=onRow.AsSpan(0,count);
             int n = 0;
             for (int left = 0; left < width;)
             {
@@ -150,7 +158,7 @@ internal sealed class ApertureMap
                     if (left >= first && left < last)
                     {
                         int span=right-left;
-                        (z,row)=FocusView.Sample(scene,actors,screenX,screenY,ref span);
+                        (z,row)=FocusView.Sample(scene,candidates,screenX,screenY,ref span);
                         right=left+span;
                     }
                     else
@@ -188,6 +196,7 @@ internal sealed class ApertureMap
             (previous,current) = (current,previous);
             top = bottom;
         }
+        Array.Clear(onRow,0,filled);
         current[0] = new Run(width,0);
         Join(previous,current,height);
         lastScene = scene;

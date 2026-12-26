@@ -34,6 +34,21 @@ internal sealed class Cutout
     }
     public uint Pixel(int x,int y)=>color!=null && Covers(x,y)?color[(Y-y-1)*Width+x-X+Width/2]:0;
     public int Top {get;private set;}
+    internal int Left=>X-Width/2;
+    internal PropShape? Prop {get;}
+    internal Cutout(Cutout art,int left,int top,PropShape prop)
+    {
+        AnchorX=X=left+art.X;
+        AnchorY=Y=top+art.Y;
+        Width=art.Width;Height=art.Height;Top=art.Top;
+        alpha=art.alpha;color=art.color;
+        Prop=prop;
+    }
+
+    // Call only for covered texels. Flat animated layers keep their anchor
+    // plane, while a placed resource has a distinct depth at every pixel.
+    public float LocalHeight(int x,int y)=>Prop?.Height(x-Left,y-Y+Height)??(AnchorY-y-.5f);
+    public Vector3 LocalNormal(int x,int y)=>Prop?.Normal(x-Left,y-Y+Height)??Vector3.UnitY;
     public Cutout(int x,int y,int width=64,int height=112,int lift=0,int dx=0,int dy=0)
     {
         X=x;Y=y;AnchorX=x;AnchorY=y;Width=width;Height=height;Lift=lift;
@@ -42,6 +57,7 @@ internal sealed class Cutout
     }
     public void Paint(int x,int y)
     {
+        if(Prop!=null)throw new InvalidOperationException("Shared item textures are immutable.");
         int u=x-X+Width/2,v=Y-y-1;
         if((uint)u>=Width || (uint)v>=Height)return;
         alpha[v*Width+u]=1;
@@ -75,6 +91,11 @@ internal sealed class Cutout
         if(Top==0 || dist>=radius)return;
         float scale=1/Max(1,Max(altitude,dist*Max(.65f,Top/82f)));
         float sx=dx*scale,sy=dy*scale;
+        if(Prop!=null)
+        {
+            Prop.Project(buffer,w,h,this,sx,sy,softness*scale*.16f);
+            return;
+        }
         int samples=Math.Max(1,(int)Ceiling(Max(Abs(sx),Abs(sy))));
         int origin=X-Width/2;
         for(int v=0;v<Top;v++)
@@ -151,8 +172,8 @@ internal sealed class Scene
     public readonly Proxy[] Proxies;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
-    internal float ActorHeight(Cutout actor, int y) =>
-        actor.AnchorY - y - .5f + (Terrain?.Support(actor.AnchorX, actor.AnchorY) ?? 0);
+    internal float ActorHeight(Cutout actor,int x,int y)=>
+        actor.LocalHeight(x,y) + (Terrain?.Support(actor.AnchorX, actor.AnchorY) ?? 0);
 
     public Contact Pick(int x,int y,Cutout[]? actors=null)
     {
@@ -167,12 +188,16 @@ internal sealed class Scene
             {
                 var actor=actors[j];
                 if(!actor.Covers(x,y))continue;
-                float height=ActorHeight(actor,y);
+                float height=ActorHeight(actor,x,y);
                 if(height>z){id=-1-j;z=height;}
             }
         }
         var p=new Vector3(x+.5f,y+.5f+z,z);
-        if(id<0)return new(p,Vector3.UnitY,Form.Cutout,id);
+        if(id<0)
+        {
+            var a=actors![-1-id];
+            return new(p,a.LocalNormal(x,y),a.Prop?.Form??Form.Cutout,id);
+        }
         Form form=Proxies[id].Form;
         if(Terrain?.Bank(i)==true && !Ground[i] && form==Form.Plane)form=Form.Bank;
         else if(z<0 && (Terrain==null || Terrain.Tile(x,y).Water || Terrain.IsFace(i)))form=Terrain?.IsFace(i)==true || Terrain==null && z!=-Shoreline.Drop?Form.Bank:Form.Water;
@@ -180,8 +205,11 @@ internal sealed class Scene
         else if(form==Form.Plane && Terrain?.IsFace(i)==true)form=Form.Fence;
         return new(p,SurfaceNormal[i],form,id);
     }
-    internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode)=>
-        mode==DisplayMode.SurfaceNormals?EncodeNormal(Vector3.UnitY):OrbitArt.Tint(actor.Pixel(x,y),Vector3.UnitY);
+    internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode)
+    {
+        var n=actor.LocalNormal(x,y);
+        return mode==DisplayMode.SurfaceNormals?EncodeNormal(n):OrbitArt.Tint(actor.Pixel(x,y),n);
+    }
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
     {
         if(actors!=null)

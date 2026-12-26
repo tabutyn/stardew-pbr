@@ -282,8 +282,10 @@ internal sealed class LiveLighting
             plants=observed;
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
-            var frame=Capture.Take(location,true,m=>log.Log(m,LogLevel.Warn));
-            stagedObjects=new LiveObjects(location,frame);
+            var layer=new LiveObjects(location,Capture.Window(location));
+            var frame=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
+            layer.Bind(frame);
+            stagedObjects=layer;
             var initial=Current(frame.Area);
             var shapes=frame.Area==area?cursorActors:Array.Empty<Cutout>();
             var sky=LocalSky.Read(location);

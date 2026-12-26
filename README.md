@@ -97,7 +97,9 @@ The geometry view shows ponds in blue. The water plane sits eight source pixels 
 
 During gameplay the mod reads the animated sprite layers drawn for the farmer and animals. Clothing and hats contribute to the farmer silhouette. Their shadows move under both the lantern and nearby torches, even with a stationary mouse. Live lighting replaces the farmer's usual oval shadow. Switching it off restores the oval.
 
-In live mode the mod captures the landscape without the farmer, farm animals or equipped tools. A background worker computes stationary lighting for the visible area. The game then applies the current frame's silhouettes, shadows and highlights before drawing the HUD. Loose forage and truffles have individual proxies keyed to their game tiles. Collection and spawning update those proxies in place. Machine indicators follow the held item and harvest flag every four game ticks. Both changes reuse the terrain, buildings and stationary light field.
+In live mode the mod captures the landscape without the farmer, farm animals or equipped tools. A background worker computes stationary lighting for the visible area. The game then applies the current frame's silhouettes, shadows and highlights before drawing the HUD. Loose forage, truffles, breakable stones, twigs and weeds have individual proxies keyed to their game tiles. Stardew's object list events update those proxies in batches. Single-tile resources share shapes derived from the actual item sprite and its flip state. Collecting or breaking them leaves the terrain and stationary light field in place. Machine indicators follow the held item and harvest flag every four game ticks.
+
+Multi-tile resource clumps, large structures, unsupported custom object art and changes to terrain features can still require a fresh capture. Stumps, logs and giant crops use their own sprite profiles when the mod can match them to the location's resource list.
 
 Trees use their terrain feature tile for depth, so a mushroom cap shares its stem’s root. On the standard farm the mod matches upper and lower fence tiles into upright panels and builds the receding rails between rows. The shrinking courses of rock at the end of a ridge form a slope back to ground level.
 
@@ -145,7 +147,7 @@ Tests use synthetic pixels and run independently of Stardew Valley. They cover m
 
 ### Measuring crowded views
 
-Run `dotnet run --project tests -c Release -- --render-bench` to compare lighting, geometry and rotated views with 1 to 512 synthetic sprites. A quarter of the sprites move between two poses. The benchmark reports median and 95th percentile times, allocations on the calling thread and an output checksum for each pass. These timings exclude game updates, GPU uploads and display costs. Compare runs on the same machine.
+Run `dotnet run --project tests -c Release -- --render-bench` to compare lighting, geometry, aperture preparation and rotated views with 1 to 512 synthetic sprites. A quarter of the sprites move between two poses. The benchmark reports median and 95th percentile times, allocations on the calling thread and an output checksum for each pass. These timings exclude game updates, GPU uploads and display costs. Compare runs on the same machine.
 
 ## License
 

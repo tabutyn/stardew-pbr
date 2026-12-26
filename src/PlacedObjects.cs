@@ -52,6 +52,7 @@ internal sealed partial class Capture
         }
         foreach(var (tile,obj) in farm.objects.Pairs)
         {
+            if(detached?.Owns(tile)==true)continue;
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
             int left=x*16,top=y*16;
             if(left<0 || top<0 || left>=w || top>=h)continue;
@@ -162,8 +163,8 @@ internal sealed partial class Capture
     {
         if(!masks.TryGetValue(tex,out var data))
         {
-            Color[]? art=null;
-            if(tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
+            Color[]? art=detached?.Atlas(tex);
+            if(art==null && tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
             {
                 art=new Color[tex.Width*tex.Height];tex.GetData(art);
             }

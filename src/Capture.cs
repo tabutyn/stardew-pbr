@@ -16,6 +16,7 @@ internal sealed partial class Capture
         Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint);
     [ThreadStatic] static List<Quad>? recording;
     [ThreadStatic] static bool backgroundOnly;
+    [ThreadStatic] static LiveObjects? detached;
     [ThreadStatic] static ActorPass? actorPass;
     [ThreadStatic] static MemoryStream? output;
     [ThreadStatic] static string? filename;
@@ -33,6 +34,9 @@ internal sealed partial class Capture
     {
         // Suppress moving drops before SpriteBatch enqueues them. Filtering
         // later leaves their colour in the static RGB and reflection maps.
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawDebris",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(TemporaryAnimatedSprite),"draw",
@@ -120,6 +124,10 @@ internal sealed partial class Capture
         (recording==null && (actorPass==null || Game1.game1.takingMapScreenshot)) ||
         __instance.buildingType.Value!="Mill";
 
+    // The normal game still draws every object. Only our background
+    // capture omits the entries already represented in the live layer.
+    static bool KeepPlaced(int __1,int __2)=>
+        !backgroundOnly || detached?.Owns(new Vector2(__1,__2))!=true;
     static bool KeepActor()=>!backgroundOnly;
     static bool KeepTransient()=>recording==null;
 
@@ -328,11 +336,23 @@ internal sealed partial class Capture
         }
     }
 
-    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)
+    internal static MapWindow Window(GameLocation location)
     {
         var view=Game1.viewport;
-        region=MapWindow.Around(farm.Map.DisplayWidth/4,farm.Map.DisplayHeight/4,
+        return MapWindow.Around(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
             (view.X+view.Width/2)/4,(view.Y+view.Height/2)/4);
+    }
+
+    internal static Frame TakeLive(GameLocation location,LiveObjects objects,Action<string> warn)
+    {
+        detached=objects;
+        try { return Take(location,true,warn); }
+        finally { detached=null; }
+    }
+
+    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)
+    {
+        region=Window(farm);
         var file="StardewPBR-"+Guid.NewGuid().ToString("N");
         var quads=new List<Quad>();
         using var reader=new MemoryStream();
@@ -481,7 +501,9 @@ internal sealed partial class Capture
         if(left>=right||top>=bottom)return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
-        farm.objects.TryGetValue(new Vector2(tx+region.X/16,ty+region.Y/16),out var item);
+        var cellTile=new Vector2(tx+region.X/16,ty+region.Y/16);
+        farm.objects.TryGetValue(cellTile,out var item);
+        if(item!=null && detached?.Owns(cellTile)==true)item=null;
         int anchor=0,depth=0;
         int placed=-1;
         int sign=Sign(q,lo,hi);

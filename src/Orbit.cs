@@ -206,7 +206,12 @@ internal sealed class Survey
         foreach(var part in scene.Fences.Parts)Bar(part);
         timber=default;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
-        if(actors!=null)foreach(var s in actors)Panel(s);
+        if(actors!=null)
+        for(int i=0;i<actors.Length;i++)
+        {
+            owner=ActorRays.Owner(i);
+            Panel(actors[i]);
+        }
         owner=-2; // output markers are UI and cannot cast shadows
         foreach(var sign in scene.Signs)Panel(sign);
         sheet=null;
@@ -247,6 +252,16 @@ internal sealed class Survey
         sheet=s;
         float support=s.Lift+(scene.Terrain?.Support(s.AnchorX,s.AnchorY)??0);
         float y=s.AnchorY+support,offset=y-s.Y;
+        if(s.Prop is { } volume)
+        {
+            var center=Project(new(s.X,y,support));
+            float extent=s.Width+s.Height+volume.Depth;
+            if(center.X < -scale*extent || center.X>rw+scale*extent ||
+               center.Y < -vertical*extent || center.Y>rh+vertical*extent)return;
+            foundation=support;
+            Solid(volume.At(s),support);
+            return;
+        }
         var p=Project(new(s.X,y,offset+s.Top*.5f));
         float dx=Abs(cos)*s.Width*scale*.5f;
         float dy=(Abs(sin)*s.Width*up+forward*s.Top)*vertical*.5f;
@@ -539,7 +554,7 @@ internal sealed class Survey
         {
             float level=p.Lift+baseZ;
             var offset=new Vector3(p.Art.X,p.Front+level,level);
-            bool closed=p.Form is Form.Branch or Form.Shrub;
+            bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             var eye=new Vector3(sin*forward,cos*forward,up);
             foreach(var f in p.Mesh.Faces)

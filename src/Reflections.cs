@@ -54,6 +54,22 @@ internal sealed class Reflections
             foreach(var (left,right,v) in actor.Rows())
             {
                 int y=actor.Y-1-v;
+                if(actor.Prop!=null)
+                {
+                    for(int x=Math.Max(0,left);x<Math.Min(w,right);x++)
+                    {
+                        float dz=actor.LocalHeight(x,y)+ground;
+                        foreach(int level in planes)
+                        {
+                            if(!WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+dz,dz),level,out float mirror))continue;
+                            int sample=(int)Floor(mirror);
+                            if((uint)sample>=h)continue;
+                            int i=x+w*sample;
+                            if(Receiver(i) && map.Height[i]==level)moving[i]=actor.Pixel(x,y);
+                        }
+                    }
+                    continue;
+                }
                 float z=anchor-y-.5f+ground;
                 foreach(int level in planes)
                 {

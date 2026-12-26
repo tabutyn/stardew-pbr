@@ -1,0 +1,116 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace StardewPBR;
+
+// One per item art variant in a location. Instances share their immutable
+// source pixels, triangle mesh, front hits and overhead shadow columns.
+internal sealed class PropShape
+{
+    readonly Cutout art;
+    readonly Proxy model;
+    readonly Structure mesh;
+    public Form Form=>model.Form;
+    public int Depth=>mesh.Depth;
+
+    PropShape(Cutout art,Proxy model)
+    {
+        this.art=art;
+        this.model=model;
+        mesh=model.Mesh!;
+    }
+
+    public static PropShape? Make(Kind kind,uint[] pixels,bool flip)
+    {
+        if(pixels.Length!=256 || kind is not (Kind.Twig or Kind.Rock or Kind.Brush))return null;
+        var profiles=new SpriteProfiles(16,16);
+        var stamp=profiles.Shape(0,0,0,16,16)!;
+        int l=16,r=0,t=16,b=0;
+        uint At(int x,int y)=>pixels[y*16+(flip?15-x:x)];
+        for(int y=0;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            uint c=At(x,y);
+            if(c>>24<128)continue;
+            stamp.Set(x,y,(byte)Max(1,((c&255)+2*((c>>8)&255)+((c>>16)&255))/4));
+            l=Math.Min(x,l);r=Math.Max(x+1,r);t=Math.Min(y,t);b=Math.Max(y+1,b);
+        }
+        if(l>=r)return null;
+        var sprite=new Sprite(kind,l,t,r-l,b-t);
+        var proxies=new[]{Proxy.Fit(sprite)};
+        profiles.Fit(proxies,false);
+        if(proxies[0].Mesh==null)return null;
+        var art=new Cutout(l+sprite.Width/2,b,sprite.Width,sprite.Height);
+        for(int y=t;y<b;y++)
+        for(int x=l;x<r;x++)
+            if(At(x,y)>>24>=128)art.Paint(x,y,At(x,y));
+        return new(art,proxies[0]);
+    }
+
+    public Cutout Place(int left,int top)=>new(art,left,top,this);
+    public Proxy At(Cutout item)=>model with {
+        Art=model.Art with {X=item.Left,Y=item.Y-item.Height},Front=item.Y
+    };
+
+    public float Height(int x,int y)
+    {
+        mesh.Hit(x,y,out float z,out _);
+        return z;
+    }
+    public Vector3 Normal(int x,int y)=>
+        mesh.Hit(x,y,out _,out var n)?n:Vector3.UnitZ;
+
+    // Clip the ray to the object's tile before consulting the overhead
+    // columns. Cast from all directions, including exactly along a row.
+    public bool Blocks(Vector3 p,Vector3 d)
+    {
+        float lo=0,hi=1;
+        static bool Slab(float a,float b,int size,ref float lo,ref float hi)
+        {
+            if(Abs(b)<1e-6f)return a>=0 && a<size;
+            float enter=-a/b,exit=(size-a)/b;
+            lo=Max(lo,Min(enter,exit));
+            hi=Min(hi,Max(enter,exit));
+            return lo<hi;
+        }
+        p.Y+=mesh.Depth;
+        if(!Slab(p.X,d.X,mesh.Width,ref lo,ref hi) ||
+           !Slab(p.Y,d.Y,mesh.Depth,ref lo,ref hi) ||
+           !Slab(p.Z,d.Z,mesh.Height,ref lo,ref hi))return false;
+        int count=Math.Max(1,(int)Ceiling((hi-lo)*Max(Abs(d.X),Abs(d.Y))*2));
+        float step=(hi-lo)/count;
+        for(int k=0;k<count;k++)
+        {
+            float a=lo+k*step;
+            var q=p+d*(a+.5f*step);
+            float low=p.Z+d.Z*(d.Z<0?a+step:a);
+            if(mesh.Column((int)Floor(q.X),(int)Floor(q.Y))>Max(0,low))return true;
+        }
+        return false;
+    }
+
+    public void Project(float[] mask,int w,int h,Cutout item,float sx,float sy,float penumbra)
+    {
+        for(int y=0;y<mesh.Depth;y++)
+        for(int x=0;x<mesh.Width;x++)
+        {
+            float roof=mesh.Column(x,y);
+            if(roof<=0)continue;
+            int steps=(int)Ceiling(roof*Max(Abs(sx),Abs(sy)));
+            for(int j=0;j<=steps;j++)
+            {
+                float z=j==0?0:roof*j/steps;
+                int u=item.Left+x+(int)Round(z*sx),v=item.Y-mesh.Depth+y+(int)Round(z*sy);
+                if((uint)u>=w || (uint)v>=h)continue;
+                int i=v*w+u;
+                mask[i]=Max(mask[i],.96f-.16f*z/roof);
+                float edge=Min(.38f,penumbra*z);
+                if(edge<=.01f)continue;
+                if(u>0)mask[i-1]=Max(mask[i-1],edge);
+                if(u+1<w)mask[i+1]=Max(mask[i+1],edge);
+                if(v>0)mask[i-w]=Max(mask[i-w],edge);
+                if(v+1<h)mask[i+w]=Max(mask[i+w],edge);
+            }
+        }
+    }
+}

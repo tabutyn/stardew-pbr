@@ -14,6 +14,9 @@ internal sealed class LiveObjects
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
     readonly Dictionary<string,Color[]> art=new();
+    readonly Dictionary<Texture2D,Color[]> atlases=new();
+    readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
+    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile);
     readonly List<(Fence Fence,bool Gate,bool Open,bool Intact)> fences=new();
     readonly ObjectSheets sheets=new();
     Cutout[]? signs;
@@ -29,18 +32,23 @@ internal sealed class LiveObjects
     public static bool Loose(ItemObject obj)=>!obj.bigCraftable.Value && obj is not Fence &&
         (obj.isSpawnedObject.Value || obj.QualifiedItemId=="(O)430") && !obj.IsBreakableStone();
 
-    public LiveObjects(GameLocation location,Frame frame)
+    public LiveObjects(GameLocation location,MapWindow window)
     {
-        area=frame.Area;
+        area=window;
         foreach(var (tile,obj) in location.objects.Pairs)
         {
             if(!Inside(tile))continue;
             if(obj is Fence fence)
                 fences.Add((fence,fence.isGate.Value,fence.gatePosition.Value==Fence.gateOpenedPosition,fence.health.Value>0));
             else if(obj.bigCraftable.Value)machines[tile]=new(obj);
-            else if(Loose(obj))Add(tile,obj);
+            else Add(tile,obj);
         }
         sheets.Replace(pickups.Values);
+    }
+
+    public void Bind(Frame frame)
+    {
+        if(frame.Area!=area)throw new InvalidOperationException("Mismatched object window.");
         // Keep the original layered tint for already finished products.
         foreach(var group in frame.World.Signs.Values.GroupBy(s=>new Vector2(
             (area.X+s.AnchorX)/16,(area.Y+s.AnchorY)/16)))
@@ -53,9 +61,21 @@ internal sealed class LiveObjects
     bool Inside(Vector2 tile)=> (uint)((int)tile.X*16-area.X)<area.Width &&
         (uint)((int)tile.Y*16-area.Y)<area.Height;
 
-    // Never read back a whole atlas when an item spawns. Cache the local
-    // source rectangle once per item type and per location.
-    Cutout? Picture(string id,int x,int bottom,bool bubble=false)
+    // MonoGame can read the entire texture even for a subrectangle.
+    // Share the stock item atlas with the background capture and extract
+    // later additions from it on the CPU. Keep custom art bounded.
+    internal Color[]? Atlas(Texture2D texture)
+    {
+        if((texture!=Game1.objectSpriteSheet && texture!=Game1.objectSpriteSheet_2) ||
+            texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
+            (long)texture.Width*texture.Height>4_194_304)return null;
+        if(atlases.TryGetValue(texture,out var data))return data;
+        data=new Color[texture.Width*texture.Height];
+        texture.GetData(data);
+        atlases.Add(texture,data);
+        return data;
+    }
+    Color[]? Pixels(string id,bool bubble)
     {
         int w=bubble?20:16,h=bubble?24:16;
         if(!art.TryGetValue(id,out var pixels))
@@ -72,9 +92,21 @@ internal sealed class LiveObjects
             if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color || !texture.Bounds.Contains(rect) ||
                 rect.Width!=w || rect.Height!=h)return null;
             pixels=new Color[w*h];
-            texture.GetData(0,rect,pixels,0,pixels.Length);
+            if(Atlas(texture) is { } source)
+            {
+                for(int j=0;j<h;j++)
+                    Array.Copy(source,(rect.Y+j)*texture.Width+rect.X,pixels,j*w,w);
+            }
+            else texture.GetData(0,rect,pixels,0,pixels.Length);
             art[id]=pixels;
         }
+        return pixels;
+    }
+    Cutout? Picture(string id,int x,int bottom,bool bubble=false)
+    {
+        var pixels=Pixels(id,bubble);
+        if(pixels==null)return null;
+        int w=bubble?20:16,h=bubble?24:16;
         var layer=new Cutout(x,bottom,w,h);
         for(int j=0;j<h;j++)
         for(int i=0;i<w;i++)
@@ -85,24 +117,57 @@ internal sealed class LiveObjects
         return layer;
     }
 
-    void Add(Vector2 tile,ItemObject obj)
+    bool Add(Vector2 tile,ItemObject obj)
     {
-        if(Picture(obj.QualifiedItemId,(int)tile.X*16+8-area.X,(int)tile.Y*16+16-area.Y) is { } sheet)
-            pickups[tile]=sheet;
+        if(obj.bigCraftable.Value || obj is Fence)return false;
+        int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
+        string id=obj.QualifiedItemId;
+        Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
+        Cutout? sheet;
+        if(kind is Kind resource)
+        {
+            // Use the game's current texture and orientation. Leave custom
+            // draw overrides and unsupported sprite sizes on the capture path.
+            if(obj.GetType()!=typeof(ItemObject) || obj.showNextIndex.Value)return false;
+            var key=(id,resource,obj.flipped.Value);
+            if(!models.TryGetValue(key,out var shape))
+            {
+                var pixels=Pixels(id,false);
+                if(pixels==null)return false;
+                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3);
+                if(model==null)return false;
+                models.Add(key,shape=model);
+            }
+            sheet=shape.Place(left,top);
+        }
+        else
+        {
+            if(!Loose(obj))return false;
+            sheet=Picture(id,left+8,top+16);
+            if(sheet==null)return false;
+        }
+        pickups[tile]=sheet;
+        return true;
     }
 
+    // A replacement can remove and add at the same tile in one event.
+    // Publish one final snapshot, and ignore changes outside this window.
     public bool Apply(ObjectListChangedEventArgs e)
     {
-        bool structural=false;
-        foreach(var (tile,obj) in e.Removed)
-            if(Inside(tile) && !pickups.Remove(tile) && !Loose(obj))structural=true;
+        bool structural=false,changed=false;
+        foreach(var (tile,_) in e.Removed)
+        {
+            if(!Inside(tile))continue;
+            if(pickups.Remove(tile))changed=true;
+            else structural=true;
+        }
         foreach(var (tile,obj) in e.Added)
         {
             if(!Inside(tile))continue;
-            if(Loose(obj))Add(tile,obj);
+            if(Add(tile,obj))changed=true;
             else structural=true;
         }
-        sheets.Replace(pickups.Values);
+        if(changed)sheets.Replace(pickups.Values);
         return structural;
     }
 
