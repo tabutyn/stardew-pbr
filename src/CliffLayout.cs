@@ -9,6 +9,9 @@ internal sealed class CliffLayout
     internal readonly record struct Side(CliffEdge Front,bool RaisedPositive,bool LevelGround=false);
     readonly record struct Anchor(Vertex Point,CliffFront Front,bool LeftEnd);
     internal ElevationEdits Edits {get;}
+    internal ElevationEdits Geometry {get;}
+    internal IReadOnlySet<CliffEdge> Pending {get;}
+    internal IReadOnlySet<(int X,int Y)> OpenEnds {get;}
     internal IReadOnlyDictionary<CliffEdge,Side> Returns {get;}
     readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
     readonly Dictionary<CliffEdge,CliffEdge> source;
@@ -18,10 +21,27 @@ internal sealed class CliffLayout
     const int Cell=ElevationEdits.Cell;
 
     CliffLayout(ElevationEdits edits,Dictionary<CliffEdge,Side> returns,
-        Dictionary<(CliffEdge,bool),CliffFront> neighbors,Dictionary<CliffEdge,CliffEdge> source)
+        Dictionary<(CliffEdge,bool),CliffFront> neighbors,Dictionary<CliffEdge,CliffEdge> source,
+        bool requireClosed)
     {
         Edits=edits;
         Returns=returns;
+        var closed=requireClosed?CliffTracing.ClosedOutlines(edits.Edges):edits.Edges.ToHashSet();
+        Pending=edits.Edges.Where(e=>!closed.Contains(e)).ToHashSet();
+        var degree=new Dictionary<(int,int),int>();
+        foreach(var edge in edits.Edges)
+        foreach(var point in new[]{(edge.X,edge.Y),edge.Next})
+            degree[point]=degree.GetValueOrDefault(point)+1;
+        OpenEnds=degree.Where(p=>p.Value==1).Select(p=>p.Key).ToHashSet();
+        if(Pending.Count==0)Geometry=edits;
+        else
+        {
+            var keep=Enumerable.Range(0,edits.Edges.Length).Where(i=>closed.Contains(edits.Edges[i])).ToArray();
+            Geometry=edits with {Edges=keep.Select(i=>edits.Edges[i]).ToArray(),
+                CliffGuideHeights=keep.Select(edits.GuideHeight).ToArray(),
+                Fronts=edits.Fronts.Where(f=>closed.Contains(f.Edge)).ToArray(),
+                SingleEdges=edits.SingleEdges.Where(closed.Contains).ToArray()};
+        }
         this.neighbors=neighbors;
         this.source=source;
     }
@@ -31,17 +51,18 @@ internal sealed class CliffLayout
         var returns=new Dictionary<CliffEdge,Side>();
         var neighbors=new Dictionary<(CliffEdge,bool),CliffFront>();
         var source=new Dictionary<CliffEdge,CliffEdge>();
+        bool requireClosed=raw.Fronts.Length!=0 || raw.SingleEdges.Length!=0;
         if(raw.Fronts.Length==0)
         {
-            if(raw.Edges.Length<4)return new(raw,returns,neighbors,source);
+            if(raw.Edges.Length<4)return new(raw,returns,neighbors,source,requireClosed);
             var keep=raw.Edges.ToHashSet();
             var sides=raw.SingleEdges.ToHashSet();
             CliffTracing.Trim(keep,e=>sides.Contains(e)?1:0);
             var indices=Enumerable.Range(0,raw.Edges.Length).Where(i=>keep.Contains(raw.Edges[i])).ToArray();
-            if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source);
+            if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source,requireClosed);
             return new(raw with {Edges=indices.Select(i=>raw.Edges[i]).ToArray(),
                 CliffGuideHeights=indices.Select(raw.GuideHeight).ToArray(),
-                SingleEdges=raw.SingleEdges.Where(keep.Contains).ToArray()},returns,neighbors,source);
+                SingleEdges=raw.SingleEdges.Where(keep.Contains).ToArray()},returns,neighbors,source,requireClosed);
         }
 
         var guides=new Dictionary<CliffEdge,float?>();
@@ -197,7 +218,7 @@ internal sealed class CliffLayout
             guides.Remove(stray);single.Remove(stray);returns.Remove(stray);
         }
         return new(raw with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
-            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray()},returns,neighbors,source);
+            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray()},returns,neighbors,source,requireClosed);
 
         float? Height(CliffFront front)=>front.TargetHeight is float target?target/zScale:DrawnHeight(front);
 
@@ -232,6 +253,31 @@ internal sealed class CliffLayout
             }
             return best;
         }
+    }
+
+    internal Dictionary<CliffEdge,int> Brush(IReadOnlySet<CliffEdge> selected,CliffLine role,int pixels)
+    {
+        const int reach=5;
+        var distance=new Dictionary<CliffEdge,int>();
+        var queue=new Queue<CliffEdge>();
+        foreach(var front in Edits.Fronts)
+        {
+            if(front.Anchor(role)==null || !selected.Contains(Source(front.Edge)))continue;
+            if(distance.TryAdd(front.Edge,0))queue.Enqueue(front.Edge);
+        }
+        var result=new Dictionary<CliffEdge,int>();
+        while(queue.TryDequeue(out var edge))
+        {
+            int steps=distance[edge];
+            float t=1-steps/(float)reach;
+            int offset=(int)MathF.Round(pixels*t*t*(3-2*t));
+            if(offset!=0)result[Source(edge)]=offset;
+            if(steps+1>=reach)continue;
+            foreach(bool after in new[]{false,true})
+                if(NextGuide(edge,after) is CliffFront next && next.Anchor(role).HasValue &&
+                    distance.TryAdd(next.Edge,steps+1))queue.Enqueue(next.Edge);
+        }
+        return result;
     }
 
     static CliffFront[] FitRun(List<CliffFront> run,float zScale)

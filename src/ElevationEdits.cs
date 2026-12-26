@@ -144,9 +144,14 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         Fronts.AsSpan().SequenceEqual(other.Fronts) && SingleEdges.AsSpan().SequenceEqual(other.SingleEdges) &&
         (Surfaces==null?other.Surfaces==null:Surfaces.SameGeometry(other.Surfaces));
 
-    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step)=>this with {
-        Fronts=Fronts.Select(front=>selection.Contains(front.Edge)?front.Nudge(line,step):front).ToArray()
-    };
+    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step,CliffLayout? layout=null)
+    {
+        var brush=layout?.Brush(selection,line,step);
+        return this with {Fronts=Fronts.Select(front=>{
+            int move=brush?.GetValueOrDefault(front.Edge)??(selection.Contains(front.Edge)?step:0);
+            return move==0?front:front.Nudge(line,move);
+        }).ToArray()};
+    }
 
     internal ElevationEdits MoveSides(IReadOnlySet<CliffEdge> selection,int dx,int dy)
     {

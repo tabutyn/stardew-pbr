@@ -25,7 +25,8 @@ internal sealed partial class Terrain
         var area=frame.Area;
         float zScale=frame.Reconstruction.ZScale;
         var layout=CliffLayout.Fit(edits,zScale);
-        edits=layout.Edits;
+        edits=layout.Geometry;
+        if(!edits.HasEdits)return;
         int left=Grid(area.X),top=Grid(area.Y),right=Grid(area.X+w-1),bottom=Grid(area.Y+h-1)+256/cell;
         int x0=right+1,y0=bottom+1,x1=left-1,y1=top-1;
         foreach(var pin in edits.Pins)Include(pin.X,pin.Y);
