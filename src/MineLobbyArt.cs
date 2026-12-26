@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal static class MineLobbyArt
 {
     const string Atlas="maps/mines/mine";
-    internal const byte Rock=1,Void=2;
+    internal const byte Rock=1,Void=2,Floor=3;
 
     internal static bool WallTile(int index)=>index is >=7 and <=15 or >=23 and <=31 or >=39 and <=47 or >=55 and <=63 or
         65 or 66 or >=68 and <=79 or 81 or 82 or >=84 and <=95 or

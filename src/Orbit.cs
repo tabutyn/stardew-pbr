@@ -656,6 +656,10 @@ internal sealed class Survey
             if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
+            // The generated mine courses already share their corners with
+            // the floor. Closing them to a different cell invents rock in
+            // the unpainted gaps between caves and fills open passages.
+            if(land.DungeonWallField && (land.GradedCourse(i) || land.GradedCourse(i-w)))continue;
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
                 var (_,b)=Edge(i-w,x,y-1,-.5f);

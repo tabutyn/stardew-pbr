@@ -1,0 +1,53 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class DungeonChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        check(new[]{"mine","mine_dark","mine_frost","mine_lava","mine_lava_dark","mine_desert"}
+                .All(name=>DungeonArt.Sheet("Maps\\Mines\\"+name)) &&
+              !DungeonArt.Sheet("Mods/Custom/mine_frost") && !DungeonArt.Sheet("Maps/Mines/mine_extra"),
+            "the six generated mine palettes use their verified common tile layout");
+        check(DungeonArt.Surface(69)==Kind.Ridge && DungeonArt.Surface(77)==Kind.Ridge &&
+              DungeonArt.Surface(115)==Kind.Ridge && DungeonArt.Surface(226)==Kind.Paving &&
+              DungeonArt.Surface(138)==Kind.Ground && MineLobbyArt.VoidInk(5,3,4) &&
+              !MineLobbyArt.VoidInk(16,17,15),
+            "mine darkness, stone courses, rail beds and painted floor are distinct");
+
+        check(DungeonArt.Tile(Design.MapDungeonLadder,2,99) &&
+              !DungeonArt.Tile(Design.MapDungeonLadder,2,115) &&
+              DungeonArt.Ink(Design.MapDungeonLadder,3*16+8,4*16+7) &&
+              !DungeonArt.Ink(Design.MapDungeonLadder,3*16+8,4*16+10),
+            "the four native ladder courses retain both rails and leave exposed stone between rungs");
+        var ladder=Builder.Make(Design.MapDungeonLadder,16,64,6);
+        check(ladder.Column(2,2)>42 && ladder.Column(8,0)==0 && ladder.Underside(8,3)>0,
+            "the ladder has load-bearing rails and raised rungs with space below");
+
+        const int width=32,height=32;
+        var paint=new byte[width*height];
+        var owners=new int[paint.Length];
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            int i=y*width+x;
+            paint[i]=y<6?MineLobbyArt.Void:y<19?MineLobbyArt.Rock:MineLobbyArt.Floor;
+            if(paint[i]==MineLobbyArt.Rock)owners[i]=1;
+        }
+        var frame=new Frame(width,height,new byte[paint.Length*3],owners,
+            new[]{new Sprite(Kind.Ground,0,19,width,13),new Sprite(Kind.Ridge,0,6,width,13)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[4]);
+        frame.World.MineWallPaint=paint;
+        var scene=new Scene(frame);
+        var view=new Survey(width,height,new Orbit(0,45),false,new uint[paint.Length],null,
+            OrbitLens.FromGame(width,height,default,default));
+        view.Draw(scene);
+        var wall=scene.Pick(12,8);
+        check(wall.Point.Z>8 && wall.Normal.Y>.9f && scene.Pick(12,19).Point.Z==0 &&
+              view.SurfaceAt(12,8) is Vector3 surface && Vector3.Distance(surface,wall.Point)<.003f,
+            "an unlit mine wall keeps its native projection and meets the authored floor at its foot");
+        check(view.SurfaceAt(12,3)==null && view.SurfaceAt(12,22) is {Z:0},
+            "the camera removes matte darkness and retains even a pitch-black physical cave floor");
+    }
+}

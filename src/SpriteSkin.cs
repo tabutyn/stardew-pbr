@@ -22,7 +22,7 @@ internal static class SpriteSkin
             bool treehouse=sprite.Design==Design.MapIslandTreehouse;
             bool pier=BeachPierArt.Model(sprite.Design);
             bool fishShop=sprite.Design==Design.MapFishShop;
-            bool mine=MineLobbyArt.Model(sprite.Design) || sprite.Design==Design.MapMinePortal;
+            bool mine=MineLobbyArt.Model(sprite.Design) || DungeonArt.Model(sprite.Design) || sprite.Design==Design.MapMinePortal;
             bool sewer=SewerArt.Model(sprite.Design);
             bool guild=GuildArt.Model(sprite.Design);
             bool summit=SummitArt.Model(sprite.Design);

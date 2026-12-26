@@ -77,6 +77,7 @@ internal sealed partial class Builder
         Design.MapSummitStump or Design.MapSummitBoulder or Design.MapSummitLimbLeft or Design.MapSummitLimbRight=>(16,14),
         Design.MapSewerGrate or Design.MapSewerIdol=>(32,17),
         Design.MapSewerArch=>(48,18), Design.MapSewerLadder or Design.MapSewerSconce=>(16,10), Design.MapSewerCap=>(16,12),
+        Design.MapDungeonLadder=>(16,6), Design.MapDungeonElevator=>(16,14),
         Design.MapMineElevator=>(32,21), Design.MapMineHoist=>(64,19), Design.MapMineBoarded=>(32,15),
         Design.MapMineCart=>(32,18), Design.MapMineHatch=>(16,16),
         Design.MapMineSupply or Design.MapMineCrate or Design.MapMineCoal=>(16,15),
@@ -290,6 +291,8 @@ internal sealed partial class Builder
             case Design.MapSewerLadder: MapSewerLadder();break;
             case Design.MapSewerSconce: MapSewerSconce();break;
             case Design.MapSewerCap: MapSewerCap();break;
+            case Design.MapDungeonLadder: MapDungeonLadder();break;
+            case Design.MapDungeonElevator: MapDungeonElevator();break;
             case Design.MapMineElevator: MapMineElevator();break;
             case Design.MapMineHoist: MapMineHoist();break;
             case Design.MapMineBoarded: MapMineBoarded();break;

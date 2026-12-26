@@ -27,7 +27,8 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit"))return;
+        bool dungeon=location is StardewValley.Locations.MineShaft;
+        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -50,6 +51,12 @@ internal sealed class MapBuildings
             if(map.GetLayer("Back") is { } summitFloor &&
                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SummitArt.Columns && SummitArt.Sheet(s.ImageSource)) is { } summit)
                 RegisterSummit(walls,summitFloor,layers,summit);
+            return;
+        }
+        if(dungeon)
+        {
+            if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource)) is { } sheet)
+                RegisterDungeon(walls,layers,sheet);
             return;
         }
         if(location.Name=="Mine")
@@ -586,6 +593,21 @@ internal sealed class MapBuildings
         }
     }
 
+    void RegisterDungeon(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+            int rows=tile.TileIndex switch {67=>4,80=>3,173=>1,_=>0};
+            if(rows==0 || y+rows>walls.LayerHeight)continue;
+            if(!Enumerable.Range(0,rows).All(row=>Matches(walls,sheet,tile.TileIndex+16*row,x,y+row)))continue;
+            var design=tile.TileIndex switch {67=>Design.MapDungeonLadder,80=>Design.MapDungeonElevator,_=>Design.MapMineHatch};
+            RegisterPart(new(design,x*16,y*16,(x+1)*16,(y+rows)*16),layers,sheet,
+                (u,v,index)=>u==0 && (design==Design.MapMineHatch?index==173:DungeonArt.Tile(design,v,index)));
+        }
+    }
+
     bool RegisterSewer(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
@@ -720,7 +742,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || SummitArt.Model(site.Design) || GuildArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
@@ -771,6 +793,8 @@ internal sealed class MapBuildings
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
         _ when SummitArt.Model(site.Design)=>SummitArt.Ink(site.Design,ink.R,ink.G,ink.B),
         _ when SewerArt.Model(site.Design)=>SewerArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
+        _ when DungeonArt.Model(site.Design)=>DungeonArt.Ink(site.Design,u,v) &&
+            !MineLobbyArt.VoidInk(ink.R,ink.G,ink.B),
         _ when MineLobbyArt.Model(site.Design)=>MineLobbyArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MarketArt.IsBoat(site.Design)=>MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),
         _=>true

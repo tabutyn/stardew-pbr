@@ -5,6 +5,7 @@ internal sealed partial class Terrain
     readonly byte[]? minePaint;
 
     byte[]? mineRgb;
+    internal bool DungeonWallField {get;private set;}
 
     internal bool OrbitBackdropAt(int x,int y)
     {
@@ -21,6 +22,12 @@ internal sealed partial class Terrain
     {
         if(minePaint==null)return;
         mineRgb=frame.Rgb;
+        DungeonWallField=Array.IndexOf(minePaint,MineLobbyArt.Floor)>=0;
+        if(DungeonWallField)
+        {
+            FitDungeonWalls(minePaint);
+            return;
+        }
         var bases=new int[w*h];
         var slopes=new float[w*h];
         for(int x=0;x<w;x++)

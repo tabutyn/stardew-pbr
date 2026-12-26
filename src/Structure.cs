@@ -361,6 +361,6 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
-        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool);
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool);
     }
 }

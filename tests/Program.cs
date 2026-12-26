@@ -15,6 +15,7 @@ PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
 ShadowGapChecks.Run(Check);
 MineLobbyChecks.Run(Check);
+DungeonChecks.Run(Check);
 BeachPierChecks.Run(Check);
 SewerChecks.Run(Check);
 GuildChecks.Run(Check);

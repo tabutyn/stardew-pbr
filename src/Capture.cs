@@ -600,7 +600,7 @@ internal sealed partial class Capture
     readonly V2[] lights;
     readonly TileInfo[] tileData;
     readonly string locationName;
-    readonly bool outdoorsMap,Standard;
+    readonly bool outdoorsMap,Standard,generatedMine;
     readonly MapWindow region;
     readonly List<Draw> draws;
     internal MapWindow Area=>region;
@@ -635,6 +635,8 @@ internal sealed partial class Capture
         locationName=farm.Name;
         Standard=farm is Farm && Game1.whichFarm==0;
         outdoorsMap=farm.IsOutdoors;
+        generatedMine=farm is StardewValley.Locations.MineShaft && farm.Map.TileSheets.Any(
+            s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource));
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
@@ -657,7 +659,7 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
-        if(mapBuildings.MineLobby)world.MineWallPaint=new byte[w*h];
+        if(mapBuildings.MineLobby || generatedMine)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Guild)
         {
             world.OrbitMatte=new bool[w*h];
@@ -775,6 +777,8 @@ internal sealed partial class Capture
             if(SewerArt.Masonry(tile))return Kind.Ridge;
             if(SewerArt.Channel(tile) || tile==0)return Kind.Ground;
         }
+        if(generatedMine && DungeonArt.Sheet(name))
+            return DungeonArt.Surface(u/16+DungeonArt.Columns*(v/16));
         if(mapBuildings.MineLobby && MineLobbyArt.Sheet(name))
         {
             int cover=u/16+16*(v/16);
@@ -967,7 +971,7 @@ internal sealed partial class Capture
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
         var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) ||
-            mapBuildings.Sewer && k==Kind.Ridge) &&
+            (mapBuildings.Sewer || generatedMine) && k==Kind.Ridge) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
@@ -978,7 +982,7 @@ internal sealed partial class Capture
                 Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast or Design.MapLimousine or Design.MapMarketVan=>Kind.Transport,
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
-                _ when MineLobbyArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
@@ -1231,7 +1235,8 @@ internal sealed partial class Capture
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
-        bool mineWall=world.MineWallPaint!=null && k==Kind.Ridge && MineLobbyArt.Sheet(tex.Name);
+        bool dungeonTile=generatedMine && DungeonArt.Sheet(tex.Name) && tex.Width==DungeonArt.Columns*16;
+        bool mineWall=k==Kind.Ridge && (dungeonTile || mapBuildings.MineLobby && MineLobbyArt.Sheet(tex.Name));
         if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
         {
             world.Rock=new uint[16*32];
@@ -1256,7 +1261,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !summitTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1327,14 +1332,14 @@ internal sealed partial class Capture
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))
             {
-                if(!MineLobbyArt.MixedWall(mapSite.Design))continue;
+                if(!(MineLobbyArt.MixedWall(mapSite.Design) || DungeonArt.Model(mapSite.Design)))continue;
                 caveStone=true;
             }
             if(portalTile && x>=left && x<right && y>=top && y<bottom &&
                 sample is Color beam && PaintMinePortal(x,y,beam,q.Tint))continue;
             if(grassEdge)profiles.GrassEdge(x,y);
             bool desertStone=desertFace && sample is Color stone && DesertCliff.Stone(stone.R,stone.G,stone.B);
-            bool mineVoid=(mineWall || caveStone) && sample is Color caveInk && MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B);
+            bool mineVoid=(dungeonTile || mineWall || caveStone) && sample is Color caveInk && MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B);
             if((rock || desertStone || (mineWall || caveStone) && !mineVoid || stamp!=null) && tex.Art!=null)
             {
                 var source=tex.Art[px+py*tex.Width];
@@ -1352,9 +1357,9 @@ internal sealed partial class Capture
             }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
-            if((mineWall || caveStone) && world.MineWallPaint is { } mine)
+            if((dungeonTile || mineWall || caveStone) && world.MineWallPaint is { } mine)
             {
-                mine[i]=mineVoid?MineLobbyArt.Void:MineLobbyArt.Rock;
+                mine[i]=mineVoid?MineLobbyArt.Void:mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;
                 if(caveStone && sample is Color baseInk)
                 {
                     var light=q.Tint;
