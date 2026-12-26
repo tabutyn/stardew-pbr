@@ -796,7 +796,8 @@ internal sealed class Survey
         // The game's rope pass overlays the bank at the posts. Keep
         // that authored coverage where the camera matches the sprite;
         // rotated views still resolve actual terrain and rope depth.
-        bool suspensionMask=artAngle && scene.Frame.Suspensions.Length!=0 && owner<0 && sheet==null;
+        bool bridgeMask=artAngle && (scene.Frame.Suspensions.Length!=0 || scene.Frame.World.GorgeSpans.Length!=0) &&
+            owner<0 && sheet==null;
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -835,14 +836,14 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
-                if(suspensionMask)
+                if(bridgeMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                     int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
                     if((uint)sx<w && (uint)sy<h)
                     {
                         var prop=scene.Proxies[scene.Frame.Owner[sy*w+sx]];
-                        if(prop.Art.Design==Design.IslandSuspension && prop.Mesh!=null)continue;
+                        if((prop.Art.Design==Design.IslandSuspension || GorgeBridge.Model(prop.Art.Design)) && prop.Mesh!=null)continue;
                     }
                 }
                 depth[i]=z;

@@ -24,7 +24,8 @@ internal enum Design
     MarketSubmarine, MarketPlantBoat, MarketCoffeeBoat, MarketMermaidShip,
     MarketRedBoat, MarketPurpleBoat, MarketGreenBoat, MarketDinghy, MarketFloatLantern,
     MapResortBar, MapResortCabana, MapResortUmbrella, MapResortSeat, MapResortStool, MapResortTable,
-    MapTownFountain, MapWoodsShrine, MapWoodsColumn, MapWoodsBrokenColumn, MapWoodsFallenColumn
+    MapTownFountain, MapWoodsShrine, MapWoodsColumn, MapWoodsBrokenColumn, MapWoodsFallenColumn,
+    MapGorgeWest, MapGorgeEast
 }
 
 internal static class Designs

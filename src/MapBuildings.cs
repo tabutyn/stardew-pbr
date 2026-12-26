@@ -17,6 +17,9 @@ internal sealed class MapBuildings
     readonly Dictionary<(int X,int Y),List<Cell>> parts=new();
     readonly Dictionary<(int X,int Y),Cell> waterPaint=new();
 
+    internal bool Gorge {get;}
+    readonly Dictionary<int,bool[]> gorgeInk=new();
+
     internal MapBuildings(GameLocation location)
     {
         if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth"))return;
@@ -54,6 +57,23 @@ internal sealed class MapBuildings
                         (ruin.Y+ruin.Height)*16),layers,woods,ruin.Match);
                 }
             return;
+        }
+        if(location.Name=="Mountain" && map.GetLayer("Back") is { } back &&
+            map.GetLayer("Front") is { } front && back.LayerWidth>89 && back.LayerHeight>26 &&
+            back.Tiles[89,26] is { } board &&
+            board.TileSheet is {SheetWidth:25} gorgeSheet &&
+            gorgeSheet.ImageSource.Replace((char)92,'/').EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+        {
+            int Art(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+                layer.Tiles[x,y] is { } tile && tile.TileSheet==gorgeSheet?tile.TileIndex:-1;
+            Gorge=GorgeBridge.Broken((x,y)=>Art(back,x,y),(x,y)=>Art(walls,x,y),(x,y)=>Art(front,x,y));
+            if(Gorge)
+            {
+                var bridgeLayers=new[]{back}.Concat(layers).ToArray();
+                foreach(var span in GorgeBridge.Spans)
+                    RegisterPart(new(span.Model,span.Left,span.Top,span.Right,span.Bottom),bridgeLayers,gorgeSheet,
+                        (x,y,tile)=>GorgeBridge.Part(x+span.Left/16,y+span.Top/16,tile));
+            }
         }
         if(location.Name=="Caldera")
         {
@@ -318,16 +338,37 @@ internal sealed class MapBuildings
         }
     }
 
+    // The four native sheets share bridge silhouettes, but recolouring
+    // can give winter snow or fall soil the same colour as the wood.
+    // Read the mixed lower tiles from the canonical spring sheet once.
+    internal void ReadGorgeInk(Color[] atlas,int width)
+    {
+        if(width!=400 || atlas.Length<width*76*16)return;
+        foreach(int tile in parts.Values.SelectMany(cells=>cells).Where(cell=>
+            GorgeBridge.Model(cell.Site.Design) && cell.Index>=1825).Select(cell=>cell.Index).Distinct())
+        {
+            int u=tile%25*16,v=tile/25*16;
+            var mask=new bool[16*16];
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+                mask[y*16+x]=GorgeBridge.Timber(atlas[(v+y)*width+u+x].PackedValue);
+            gorgeInk.Add(tile,mask);
+        }
+    }
+
+    internal bool GorgeWood(int tile,int x,int y)=>
+        !gorgeInk.TryGetValue(tile,out var mask) || mask[y*16+x];
+
     internal (Cutout Art,Rectangle Bounds) Paint(Site site,MapWindow area,Color[] sheet,int textureWidth)
     {
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
-        bool tent=site.Design==Design.MapIslandTent;
-        bool fixedBounds=tent || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool tent=site.Design==Design.MapIslandTent,gorge=GorgeBridge.Model(site.Design);
+        bool fixedBounds=gorge || tent || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=gorge || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||
@@ -348,7 +389,8 @@ internal sealed class MapBuildings
                     !Owns(site,u+x,v+y,sheet[i]) ||
                     ResortArt.PaintOnly(site.Design,sheet[i].R,sheet[i].G,sheet[i].B))continue;
                 uint ink=sheet[i].PackedValue;
-                if(tent && !IslandArt.TentCanvas(dx-left,dy-top,ink))continue;
+                if(tent && !IslandArt.TentCanvas(dx-left,dy-top,ink) ||
+                    gorge && !GorgeWood(cell.Index,x,y))continue;
                 art.Paint(dx,dy,ink);
                 l=Math.Min(l,dx);r=Math.Max(r,dx+1);
                 t=Math.Min(t,dy);b=Math.Max(b,dy+1);

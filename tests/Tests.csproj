@@ -40,6 +40,7 @@
     <Compile Include="../src/TransportGeometry.cs" />
     <Compile Include="../src/RailGeometry.cs" />
     <Compile Include="../src/SuspensionDeck.cs" />
+    <Compile Include="../src/GorgeBridge.cs" />
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/RimApproaches.cs" />

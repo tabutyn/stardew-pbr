@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false,bool GorgeBed=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -636,6 +636,10 @@ internal sealed partial class Terrain
         }
         suspensions=Array.ConvertAll(f.Suspensions,span=>new SuspensionGrade(span,
             BareSupport(span.Left-1,span.Top+span.Depth/2),BareSupport(span.Right,span.Top+span.Depth/2)));
+        gorgeDecks=Array.ConvertAll(f.World.GorgeSpans,span=>(span,
+            (uint)span.Bank<w && span.LaneCenter>0 && span.LaneCenter<=h
+                ?BareSupport(span.Bank,span.LaneCenter):span.NativeLanding));
+        FitGorgeFloor(f.Area);
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
         for(int i=0;i<n;i++)
@@ -1014,7 +1018,18 @@ internal sealed partial class Terrain
     {
         foreach(var bridge in suspensions)
             if(bridge.Span.ContainsFoot(x,foot))return bridge.Deck(x+.5f);
+        foreach(var (span,height) in gorgeDecks)
+            if(span.IncludesFoot(x,foot))return height;
         return BareSupport(x,foot);
+    }
+
+    readonly (GorgeSpan Span,float Height)[] gorgeDecks=Array.Empty<(GorgeSpan,float)>();
+    internal float? GorgeFoundation(int left,int front)
+    {
+        foreach(var (span,height) in gorgeDecks)
+            if(span.Left==left && span.Bottom==front)
+                return height-GorgeBridge.BoardTop;
+        return null;
     }
 
     readonly SuspensionGrade[] suspensions=Array.Empty<SuspensionGrade>();

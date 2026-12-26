@@ -3,9 +3,55 @@ using StardewPBR;
 
 internal static class GeometryTests
 {
+    static void Gorge(Action<bool,string> check)
+    {
+        int Back(int x,int y)=>x is 95 or 96?1648:
+            x is 94 or 97?-1:1725+25*(y-24)+x-89;
+        int Buildings(int x,int y)=>x is 95 or 96?1648:
+            x is 94 or 97 || y is 25 or 28?1725+25*(y-24)+x-89:-1;
+        int Front(int x,int y)=>x is 95 or 96?-1:
+            y==24?1725+x-89:y==27?(x is 94 or 97?1850:1875)+x-89:-1;
+        check(GorgeBridge.Broken(Back,Buildings,Front) &&
+            !GorgeBridge.Broken(Back,(x,y)=>x==95 && y==26?1781:Buildings(x,y),Front) &&
+            !GorgeBridge.Broken(Back,Buildings,(x,y)=>x==105 && y==24?-1:Front(x,y)),
+            "both original broken bridge parts and their open center are required");
+        check(GorgeBridge.BedTile(92,26,1778,-1) && GorgeBridge.BedTile(95,26,1648,1648) &&
+            !GorgeBridge.BedTile(103,30,1648,1648) && !GorgeBridge.BedTile(100,25,1648,541) &&
+            !GorgeBridge.BedTile(89,26,1775,-1),
+            "the gorge floor excludes the retaining walls and land beyond the broken span");
+
+        const int w=320,h=128;
+        var area=new MapWindow(88*16,24*16,w,h);
+        var spans=Array.ConvertAll(GorgeBridge.Spans,span=>span.Local(area));
+        var tiles=new TileInfo[w/16*(h/16)];
+        for(int y=0;y<6;y++)
+        for(int x=3;x<16;x++)
+            tiles[y*w/16+x]=new(false,SurfaceZ:0,GorgeBed:true);
+        tiles[2*w/16+18]=tiles[3*w/16+18]=new(false,SurfaceZ:60);
+        var land=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area)
+            {World=new WorldGeometry{GorgeSpans=spans}}).Terrain!;
+        check(land.Support(80,48)==0 && land.Support(180,48)==60 &&
+            land.Support(120,48)==GorgeBridge.Bed && land.Height(48*w+180)==GorgeBridge.Bed &&
+            land.GorgeFoundation(16,96)==-8 && land.GorgeFoundation(144,96)==52,
+            "broken decks use their own landings while the opening and lower rock keep their own heights");
+        check(Enumerable.Range(0,h-1).All(y=>land.Height((y+1)*w+120)-land.Height(y*w+120)>-1) &&
+            land.Height(120)>-.1f && land.Height(96*w+120)==0,
+            "the gorge bed rises to the adjoining rock without folding its projected rows");
+
+        check(spans.All(span=>
+        {
+            Structure body=Builder.Make(span.Model,span.Width,GorgeSpan.Height,72);
+            return body.Hit(16,44,out float height,out Vector3 normal) && height==GorgeBridge.BoardTop &&
+                normal==Vector3.UnitZ && body.Underside(16,body.Depth-40)==4 &&
+                body.Column(16,body.Depth-40)==GorgeBridge.BoardTop;
+        }),"separate bridge boards have a flat walking plane and light clearance below");
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Architecture(check);
+        Gorge(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));
