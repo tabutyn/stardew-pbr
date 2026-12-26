@@ -25,6 +25,7 @@ internal sealed partial class Terrain
     readonly int w,h,columns;
     readonly TileInfo[] tiles;
     internal readonly bool HasOrbitBackdrop;
+    readonly bool[]? orbitMatte;
     readonly RimApproaches? rim;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
@@ -363,7 +364,8 @@ internal sealed partial class Terrain
         w=f.Width; h=f.Height; columns=(w+15)/16;
         this.tiles=tiles;
         minePaint=f.World.MineWallPaint;
-        HasOrbitBackdrop=minePaint!=null || tiles.Any(t=>t.OrbitBackdrop);
+        orbitMatte=f.World.OrbitMatte;
+        HasOrbitBackdrop=minePaint!=null || orbitMatte!=null || tiles.Any(t=>t.OrbitBackdrop);
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;

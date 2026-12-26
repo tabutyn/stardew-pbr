@@ -658,6 +658,11 @@ internal sealed partial class Capture
         terrain=new(w,h);
         mapBuildings=new(farm);
         if(mapBuildings.MineLobby)world.MineWallPaint=new byte[w*h];
+        if(mapBuildings.Guild)
+        {
+            world.OrbitMatte=new bool[w*h];
+            Array.Fill(world.OrbitMatte,true);
+        }
         if(mapBuildings.Gorge)
         {
             world.GorgeSpans=Array.ConvertAll(GorgeBridge.Spans,span=>span.Local(region));
@@ -974,7 +979,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -997,6 +1002,8 @@ internal sealed partial class Capture
             CalderaArt.MoltenTile(tex.Name,(int)MathF.Floor(xy.X/16),(int)MathF.Floor(xy.Y/16)))
             k=Kind.Ground;
         bool gorgeDeck=landmark is { } deckSite && GorgeBridge.Model(deckSite.Design);
+        bool guildMatteTile=mapBuildings.Guild && GuildArt.Sheet(tex.Name) && xy.X<1 && xy.Y<1;
+        var guildSide=landmark is { } rimSite && GuildArt.Side(rimSite.Design)?rimSite.Design:Design.None;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
@@ -1282,6 +1289,18 @@ internal sealed partial class Capture
             if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
                 profiles.SewerWet(x,y);
             if(transparent)continue;
+            if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
+                guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B))
+            {
+                if(x>=left && x<right && y>=top && y<bottom)
+                {
+                    int index=y*w+x;
+                    world.OrbitMatte![index]=true;
+                    owner[index]=0;
+                    if(actors!=null)actors[index]=false;
+                }
+                continue;
+            }
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))
             {
@@ -1371,6 +1390,7 @@ internal sealed partial class Capture
                 if(actors[i])continue;
             }
             owner[i]=mineVoid?0:id;
+            if(world.OrbitMatte is { } matte)matte[i]=false;
         }
         if(preserve && rx>lx && by>uy)
         {

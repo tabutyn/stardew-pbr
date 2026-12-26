@@ -20,12 +20,13 @@ internal sealed class MapBuildings
 
     internal bool Gorge {get;}
     internal bool MineLobby {get;}
+    internal bool Guild {get;private set;}
     internal bool Sewer {get;}
     readonly Dictionary<int,bool[]> gorgeInk=new();
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer"))return;
+        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -35,6 +36,12 @@ internal sealed class MapBuildings
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SewerArt.Columns && SewerArt.Sheet(s.ImageSource)) is { } sewer)
                 Sewer=RegisterSewer(walls,layers,sewer);
+            return;
+        }
+        if(location.Name=="AdventureGuild")
+        {
+            if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==GuildArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } guild)
+                RegisterGuild(walls,layers,guild);
             return;
         }
         if(location.Name=="Mine")
@@ -522,6 +529,36 @@ internal sealed class MapBuildings
             Model(Design.MapLeoTreehouse,13,1,7);
     }
 
+    void RegisterGuild(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
+            walls.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        if(!GuildArt.Native(Wall))return;
+        Guild=true;
+        void Fit(Design design,int x,int y,int width,int height)
+        {
+            var site=new Site(design,x*16,y*16,(x+width)*16,(y+height)*16);
+            RegisterPart(site,layers,sheet,(u,v,index)=>GuildArt.Tile(design,u,v,index));
+        }
+        foreach(var (x,index,side) in new[]{(0,64,Design.MapGuildLeftWall),(walls.LayerWidth-1,68,Design.MapGuildRightWall)})
+        for(int y=1;y<walls.LayerHeight;)
+        {
+            int top=y++;
+            if(Wall(x,top)!=index)continue;
+            while(y<walls.LayerHeight && Wall(x,y)==index)y++;
+            if(y-top>=3)Fit(side,x,top,1,y-top);
+        }
+        Fit(Design.MapGuildHearth,9,7,2,5);
+        Fit(Design.MapGuildCounter,2,11,5,2);
+        Fit(Design.MapGuildCabinet,5,3,2,2);
+        Fit(Design.MapGuildShelf,7,2,3,3);
+        foreach(var (x,y) in new[]{(11,14),(1,16)})Fit(Design.MapGuildBarrel,x,y,2,2);
+        foreach(var (x,y) in new[]{(12,13),(1,15)})Fit(Design.MapGuildKeg,x,y,1,1);
+        foreach(var (x,y) in new[]{(2,4),(2,13),(11,16),(9,17),(11,18)})
+            Fit(Design.MapGuildStool,x,y,1,1);
+        Fit(Design.MapGuildTable,10,16,2,2);
+    }
+
     bool RegisterSewer(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
@@ -656,7 +693,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || GuildArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
@@ -704,6 +741,7 @@ internal sealed class MapBuildings
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
+        _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
         _ when SewerArt.Model(site.Design)=>SewerArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MineLobbyArt.Model(site.Design)=>MineLobbyArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MarketArt.IsBoat(site.Design)=>MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),

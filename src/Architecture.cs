@@ -80,6 +80,10 @@ internal sealed partial class Builder
         Design.MapMineSupply or Design.MapMineCrate or Design.MapMineCoal=>(16,15),
         Design.MapPierLeft or Design.MapPierRight or Design.MapPierPiling or Design.MapPierFascia=>(16,14),
         Design.MapPierBench=>(48,15), Design.MapPierLamp=>(16,12), Design.MapPierBarrel=>(16,14),
+        Design.MapGuildHearth=>(32,26), Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
+        Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
+        Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
+        Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _=>default
     };
@@ -263,6 +267,16 @@ internal sealed partial class Builder
             case Design.MapWitchShrineLeft: MapWitchShrine(false,false);break;
             case Design.MapWitchShrineCenter: MapWitchShrine(true,false);break;
             case Design.MapWitchShrineRight: MapWitchShrine(false,true);break;
+            case Design.MapGuildLeftWall: GuildSide(true);break;
+            case Design.MapGuildRightWall: GuildSide(false);break;
+            case Design.MapGuildHearth: MapGuildHearth();break;
+            case Design.MapGuildCounter: MapGuildCounter();break;
+            case Design.MapGuildCabinet: MapGuildCabinet();break;
+            case Design.MapGuildShelf: MapGuildShelf();break;
+            case Design.MapGuildBarrel: MapGuildBarrel(false);break;
+            case Design.MapGuildKeg: MapGuildBarrel(true);break;
+            case Design.MapGuildTable: MapGuildTable();break;
+            case Design.MapGuildStool: MapGuildStool();break;
             case Design.MapSewerGrate: MapSewerGrate();break;
             case Design.MapSewerIdol: MapSewerIdol();break;
             case Design.MapSewerArch: MapSewerArch();break;

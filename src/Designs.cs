@@ -35,7 +35,9 @@ internal enum Design
     MapRaccoonStump, MapRaccoonHouse, MapLeoTreehouse,
     MapMineElevator, MapMineHoist, MapMineBoarded, MapMineCart, MapMineHatch, MapMineSupply, MapMineCrate, MapMineCoal,
     MapPierLeft, MapPierRight, MapPierPiling, MapPierFascia, MapPierBench, MapPierLamp, MapPierBarrel,
-    MapSewerGrate, MapSewerIdol, MapSewerArch, MapSewerLadder, MapSewerSconce, MapSewerCap
+    MapSewerGrate, MapSewerIdol, MapSewerArch, MapSewerLadder, MapSewerSconce, MapSewerCap,
+    MapGuildHearth, MapGuildCounter, MapGuildCabinet, MapGuildShelf, MapGuildBarrel, MapGuildKeg, MapGuildTable, MapGuildStool,
+    MapGuildLeftWall, MapGuildRightWall
 }
 
 internal static class Designs
@@ -124,6 +126,7 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        if(GuildArt.Side(design))return GuildArt.WallDepth(h);
         if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
         if(Builder.FurnitureModel(design))
         {
