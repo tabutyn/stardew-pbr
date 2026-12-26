@@ -4,15 +4,15 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting to the outdoor locations in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
+This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
 4. Press **F6** to cycle between the lit game, a color geometry view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
 5. In either **F6** inspection view, left-drag a roof, sprite or cliff to orbit that point. The scene freezes at the current gameplay scale and starts at the same 45° angle. Drag sideways to turn, up or down to tilt. Release and drag a different surface to change the pivot. Right-drag to pan and use the wheel to zoom. **C** switches between color and unpainted geometry. **9** shows color and **0** shows normals. **R** returns to the original framing. **Esc** resumes the live view.
-6. Press **F7** to toggle depth of field. Walk past a tree or a fence with the lantern on. The farmer stays sharp while an out-of-focus silhouette softens across the ground behind it. The cursor and interface stay sharp. The effect pauses during inspection, while lighting is off and while the scene rebuilds.
-7. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
+6. Press **F7** to toggle depth of field. Walk past a tree or a fence with the lantern on. The farmer stays sharp while an out-of-focus silhouette softens across the ground behind it. The cursor and interface stay sharp. Depth of field stays on during pickups, menus and location fades. It pauses during inspection and when lighting is off.
+7. Press **F8** to switch live lighting off or back on. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
 
 ### How the aperture works
 
@@ -116,11 +116,11 @@ Set Deck to true and Height to 12 on a bridge to raise the planks independently 
 
 ### Limits of the alpha
 
-* The effect runs in outdoor solo locations. Interiors, split-screen and multiplayer are excluded. The inspector and live view capture at most 1536 × 1280 source pixels each. New sections can take a moment to build. Opening the inspector uses extra memory.
+* Live effects run in solo locations. Rooms keep the lantern and torch lighting under neutral ambient light. Sun, moon and weather are outdoors only. Split-screen and multiplayer are excluded. The inspector and live view capture at most 1536 × 1280 source pixels each. New sections can take a moment to build. Opening the inspector uses extra memory.
 * Hidden faces, overhanging scenery and painted detail are estimates. Shoreline and cliff recognition depends on tile conventions, sprite colours and visible geometry. Directional shadows have a finite range. Custom art, irregular cliffs, occluded banks and submerged objects need further testing.
 * Water samples the captured scenery and current visible actors. The game supplies its own underlying day and night tint. Differences between snapshots and gameplay are possible. The preview cannot reconstruct every hidden surface or offscreen character.
 * Standard farmer layers, character, animal and critter textures are sampled. Unusual texture names, mixed sheets and custom draw effects can be missed. Actor anchors are estimates. A fast pose change can lead the worker by a frame or more. The inspector freezes the pose at capture time.
-* Warps, changes to object, terrain or building lists and beach bridge repair trigger a recapture. Toggle F8 twice to refresh other edits, such as changing a tile in place.
+* A new location prepares its first lit view during loading, which can extend the transition. When objects, terrain or buildings change, the existing lighting stays active until the replacement is ready. A collected item can briefly leave a shadow during this update. Toggle F8 twice to refresh other edits, such as changing a tile in place.
 * Capture relies on specific game and MonoGame internals. If the hooks are incompatible the mod logs an error and leaves the preview disabled.
 * The mod keeps the snapshot local in memory. It has no network or save-writing features. Close the game and remove Mods/StardewPBR to uninstall.
 

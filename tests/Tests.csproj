@@ -12,6 +12,7 @@
     <Compile Include="../src/SpriteProfiles.cs" />
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
+    <Compile Include="../src/LiveScene.cs" />
     <Compile Include="../src/Geometry.cs" />
     <Compile Include="../src/Structure.cs" />
     <Compile Include="../src/Designs.cs" />

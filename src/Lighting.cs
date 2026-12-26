@@ -244,7 +244,7 @@ internal sealed class Lighting
             // Lift the dark channels without tinting an inspector snapshot.
             ambient=day.Ambient+new Vector3(.47f,.38f,.05f)*day.Night;
             sky=day.Horizon*.022f+new Vector3(10,13,17)*day.Night;
-            sun.Project(region,day,window.Actors,sheetShade);
+            if(day.Beam!=Vector3.Zero)sun.Project(region,day,window.Actors,sheetShade);
         }
         window.Ambient=ambient;
         map.Water?.UpdateActors(window.Actors);
@@ -258,10 +258,13 @@ internal sealed class Lighting
             float exposure=1;
             if(window.Sky is Sky daylight)
             {
-                exposure=sun.Visibility(i,daylight);
                 glow+=(direct[i]+fixedLight[i])*daylight.Night*24;
-                if(map.Ground[i])exposure*=1-sheetShade[i];
-                factor+=daylight.Beam*(Max(0,Vector3.Dot(daylight.Direction,map.Normal[i]))*exposure);
+                if(daylight.Beam!=Vector3.Zero)
+                {
+                    exposure=sun.Visibility(i,daylight);
+                    if(map.Ground[i])exposure*=1-sheetShade[i];
+                    factor+=daylight.Beam*(Max(0,Vector3.Dot(daylight.Direction,map.Normal[i]))*exposure);
+                }
             }
             if(!window.Fishing && map.Water?.Receiver(i)==true)
                 map.Water.Shade(i,window.Seconds,window.Sky,exposure,ambient,direct,fixedLight,reflected,fixedBounce,ref factor,ref glow);

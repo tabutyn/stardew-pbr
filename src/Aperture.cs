@@ -20,7 +20,6 @@ internal sealed class Aperture
         var events = helper.Events;
         events.Display.RenderedWorld += Draw;
         events.GameLoop.ReturnedToTitle += (_, _) => Reset();
-        events.Player.Warped += (_, e) => { if (e.IsLocalPlayer) Reset(); };
         events.Input.ButtonPressed += (_, e) =>
         {
             if (e.Button != SButton.F7 || !Context.IsPlayerFree || !Available()) return;
@@ -31,7 +30,7 @@ internal sealed class Aperture
         };
     }
 
-    static bool Available() => Context.IsWorldReady && Game1.currentLocation?.IsOutdoors==true
+    static bool Available() => Context.IsWorldReady && Game1.currentLocation?.Map!=null
         && !Context.IsMultiplayer && !Context.IsSplitScreen;
 
     void Reset()
@@ -46,16 +45,17 @@ internal sealed class Aperture
     [EventPriority(EventPriority.Low)]
     void Draw(object? sender, RenderedWorldEventArgs e)
     {
-        if (!enabled || lighting.Inspecting || !Available() || Game1.eventUp || Game1.fadeToBlack
-            || Game1.game1.takingMapScreenshot || Game1.activeClickableMenu != null) return;
+        if (!lighting.Enabled)
+        {
+            if (renderer != null) Reset();
+            return;
+        }
+        if (!enabled || lighting.Inspecting || !Available()
+            || Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu) return;
         try
         {
             var scene = lighting.FocusScene(out var actors);
-            if (scene == null)
-            {
-                if (renderer != null) Reset();
-                return;
-            }
+            if (scene == null) return;
             var batch = e.SpriteBatch;
             var device = batch.GraphicsDevice;
             if (device.RenderTargetCount != 1) return;
@@ -66,7 +66,12 @@ internal sealed class Aperture
 
             var area=scene.Frame.Area;
             if(!FocusView.TryTrack(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
-                world.Width,world.Height,out var view))return;
+                world.Width,world.Height,out var view))
+            {
+                var bounds=Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox();
+                if(!FocusView.TryAnchor(scene,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
+                    bounds.Center.X/4-area.X,bounds.Bottom/4-area.Y,out view))return;
+            }
             if (renderer == null || !renderer.Matches(world))
             {
                 Reset();

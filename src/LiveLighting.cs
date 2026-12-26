@@ -24,17 +24,18 @@ internal sealed class LiveLighting
     };
     bool enabled=true;
     DisplayMode mode=DisplayMode.Lit;
-    int delay=12;
+    int delay=1;
     GameLocation? farm;
     MapWindow area;
     Task? retiring;
     GameLocation? failed;
+    internal bool Enabled=>enabled;
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
-    int w,h;
     bool repaired;
     bool lastFishing;
     Cutout[] cursorActors=Array.Empty<Cutout>();
-    Task<Lighting>? build;
+    readonly SceneSwap scenes=new();
+    Lighting? Renderer=>scenes.Active?.Renderer;
     Task<OrbitMesh>? orbitMesh;
     Task? pending;
     LightWindow? work,ready;
@@ -53,18 +54,18 @@ internal sealed class LiveLighting
     internal Scene? FocusScene(out Cutout[] shapes)
     {
         shapes = cursorActors;
-        return enabled && actors.HasFarmer && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
-            shown is { Mode: DisplayMode.Lit } && build is { IsCompletedSuccessfully: true }
-            ? build.Result.Scene : null;
+        return enabled && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
+            shown is { Mode: DisplayMode.Lit }
+            ? Renderer?.Scene : null;
     }
 
     internal void BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y)
     {
         if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
-            build is not {IsCompletedSuccessfully:true} || emit is not {IsDisposed:false})return;
+            Renderer==null || emit is not {IsDisposed:false})return;
         try
         {
-            var scene=build.Result.Scene;
+            var scene=Renderer.Scene;
             var shapes=displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             Game1.activeClickableMenu=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
@@ -81,15 +82,39 @@ internal sealed class LiveLighting
         events.Display.RenderingWorld+=(_,_)=>{
             SurfaceCursor.Active=false;
             actors.End();
-            if(enabled && Available() && farm==Game1.currentLocation && build is {IsCompletedSuccessfully:true} &&
-                !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu is not (PreviewMenu or OrbitMenu))
-                actors.Begin();
+            if(!enabled || !Available() || farm!=Game1.currentLocation ||
+                Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
+            // Keep the old pass fully live through the last frame of a refresh.
+            // Swap before capturing any UVs, including on a section boundary.
+            try
+            {
+                if(pending is not {IsCompleted:false} && scenes.Present())
+                {
+                    var live=scenes.Active!;
+                    var next=live.Renderer.Scene.Frame.Area;
+                    if(area!=next)actors=new Capture.ActorPass{Area=next};
+                    area=next;
+                    ready=live.First;
+                    work=new LightWindow(0,0);
+                    pending=null;
+                    orbitMesh=null;
+                    lastFishing=ready.Fishing;
+                    displayedActors=null;
+                    shown=null;
+                }
+            }
+            catch(Exception error){RefreshFailed(error);}
+            if(Renderer!=null)actors.Begin();
         };
         events.Display.RenderedWorld+=Draw;
         events.Display.Rendered+=(_,_)=>actors.End();
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.GameLoop.DayStarted+=(_,_)=>Reset();
-        events.Player.Warped+=(_,e)=>{if(e.IsLocalPlayer)Reset();};
+        // Warped can arrive a tick after the destination was drawn. Tick
+        // already notices a new location before rendering its first frame.
+        events.Player.Warped+=(_,e)=>{
+            if(e.IsLocalPlayer && farm!=e.NewLocation)Reset();
+        };
         events.World.ObjectListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
@@ -112,17 +137,18 @@ internal sealed class LiveLighting
         };
     }
 
-    static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.IsOutdoors==true &&
+    static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.Map!=null &&
         !Context.IsMultiplayer && !Context.IsSplitScreen;
     void Invalidate(GameLocation location)
     {
-        if(farm==location)delay=45;
+        if(farm==location && delay<=0)delay=12;
     }
     void Reset()
     {
         SurfaceCursor.Active=false;
-        if(pending is {IsCompleted:false})retiring=pending;
-        else if(build is {IsCompleted:false})retiring=build;
+        var building=scenes.Clear();
+        var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
+        retiring=jobs.Length==0?null:Task.WhenAll(jobs);
         failed=null;orbitMesh=null;
         actors.End();
         actors=new();
@@ -131,8 +157,8 @@ internal sealed class LiveLighting
         scale?.Dispose();emit?.Dispose();
         patchScale?.Dispose();patchEmit?.Dispose();
         patchScale=patchEmit=null;patchBounds=default;
-        scale=null;emit=null;farm=null;build=null;pending=null;shown=null;work=ready=null;
-        delay=12;
+        scale=null;emit=null;farm=null;area=default;pending=null;shown=null;work=ready=null;
+        delay=1;
     }
     void Fail(Exception error)
     {
@@ -140,55 +166,82 @@ internal sealed class LiveLighting
         failed=Game1.currentLocation;
         log.Log($"Lighting skipped this location. Change locations or toggle F8 to retry. {error}",LogLevel.Error);
     }
+    void RefreshFailed(Exception error)
+    {
+        if(Renderer==null){Fail(error);return;}
+        delay=120;
+        log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
+    }
+    bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
     int worldState;
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
-        if(!enabled || !Available() || !Context.IsPlayerFree || Game1.eventUp || Game1.fadeToBlack)return;
+        if(!enabled || !Available() || Game1.game1.takingMapScreenshot ||
+            Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
         try
         {
-            if(failed==Game1.currentLocation || retiring is {IsCompleted:false})return;
-            retiring=null;
-            if(farm!=null && delay<=0)
+            var location=Game1.currentLocation;
+            if(farm!=null && farm!=location)Reset();
+            if(failed==location || scenes.Building)return;
+            bool entering=Renderer==null;
+            // Start on the first update in the destination, including the
+            // loading fade. Never recapture during a pickup pose or menu.
+            if(!entering && (!Context.IsPlayerFree || Game1.eventUp ||
+                Game1.fadeToBlack || Game1.player.UsingTool))return;
+            if(!entering && delay<=0)
             {
                 var v=Game1.viewport;
-                if((e.IsMultipleOf(12) && Capture.State(farm)!=worldState) ||
-                    (farm is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) || area.NeedsRefresh(farm.Map.DisplayWidth/4,farm.Map.DisplayHeight/4,
+                if((e.IsMultipleOf(12) && Capture.State(location)!=worldState) ||
+                    (location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
+                    area.NeedsRefresh(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
-            if(delay<=0||Game1.player.UsingTool||--delay>0)return;
-            if(build is {IsCompleted:false} || pending is {IsCompleted:false}){delay=5;return;}
-            farm=Game1.currentLocation;
-            repaired=farm is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
-            worldState=Capture.State(farm);
-            var frame=Capture.Take(farm,true,m=>log.Log(m,LogLevel.Warn));
-            w=frame.Width;h=frame.Height;
-            area=frame.Area;
-            actors=new Capture.ActorPass{Area=area};
-            pending=null;
-            shown=null;
-            displayedActors=null;
-            ready=null;
-            work=new LightWindow(0,0);
-            orbitMesh=null;
-            build=Task.Run(()=>new Lighting(new Scene(frame)));
-            log.Log($"Building live lighting for {w} x {h} pixels, {frame.Trees?.Length} trees and {frame.Torches.Length} torches.",LogLevel.Trace);
+            if(delay<=0 || --delay>0)return;
+            farm=location;
+            repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
+            worldState=Capture.State(location);
+            var frame=Capture.Take(location,true,m=>log.Log(m,LogLevel.Warn));
+            var initial=Current(frame.Area);
+            var shapes=frame.Area==area?cursorActors:Array.Empty<Cutout>();
+            var sky=LocalSky.Read(location);
+            float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
+            bool fishing=Fishing();
+            LiveScene Prepare()=>LiveScene.Prepare(frame,initial,sky,seconds,fishing,shapes);
+            // A destination has no valid old image. Pay the initial cost
+            // once during loading, never inside a draw or a pickup refresh.
+            if(entering)
+            {
+                if(retiring!=null)
+                {
+                    try { retiring.GetAwaiter().GetResult(); }
+                    catch(Exception error){log.Log($"Retired scene failed. {error}",LogLevel.Trace);}
+                    retiring=null;
+                }
+                scenes.Stage(Task.FromResult(Prepare()));
+            }
+            else scenes.Stage(Task.Run(Prepare));
+            log.Log($"Prepared capture for {location.Name} at {frame.Width} x {frame.Height}.",LogLevel.Trace);
         }
-        catch(Exception ex){Fail(ex);}
+        catch(Exception ex){RefreshFailed(ex);}
     }
 
-    View Current()
+    View Current()=>Current(area);
+    View Current(MapWindow area)
     {
+        int w=area.Width,h=area.Height;
         var view=Game1.viewport;
-        var p=helper.Input.GetCursorPosition().AbsolutePixels;
+        // SMAPI's absolute position may still reference the previous
+        // viewport on the first tick through a door.
+        var p=helper.Input.GetCursorPosition().ScreenPixels+new Vector2(view.X,view.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
         return new(x,y,width,height,Math.Clamp((int)(p.X/4)-area.X,0,w-1),Math.Clamp((int)(p.Y/4)-area.Y,0,h-1),mode);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
-        if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
+        if(!enabled || !Available() || farm!=Game1.currentLocation ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu ||
-            build is not {IsCompleted:true} || work==null){actors.End();return;}
+            Renderer is not { } renderer || work==null){actors.End();return;}
         try
         {
             // Flush deferred world sprites before reading this frame's UVs.
@@ -198,8 +251,6 @@ internal sealed class LiveLighting
             batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
             var shapes=actors.Collect();
             cursorActors=shapes;
-            if(build.Exception!=null)throw build.Exception;
-            var renderer=build.Result;
             bool fresh=false;
             if(pending is {IsCompleted:true})
             {
@@ -208,11 +259,11 @@ internal sealed class LiveLighting
                 fresh=true;
                 pending=null;
             }
-            if(pending==null)
+            if(pending==null && !scenes.Ready)
             {
                 var v=Current();
                 float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
-                bool fishing=Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
+                bool fishing=Fishing();
                 if(fishing!=lastFishing || ready==null || ready.View!=v || (mode==DisplayMode.Lit &&
                     (seconds-ready.Seconds>=(renderer.Scene.Water!=null?1f/20:.25f) || renderer.Scene.Pick(v.LampX,v.LampY,shapes).Light!=ready.Source)))
                 {
@@ -231,11 +282,7 @@ internal sealed class LiveLighting
                 renderer.ComposeLive(ready,shapes);
                 Upload(ready);
             }
-            if(shown is View last)
-            {
-                Composite(e.SpriteBatch,last);
-
-            }
+            if(shown is View last)Composite(e.SpriteBatch,last);
         }
         catch(Exception ex){Fail(ex);}
     }
@@ -244,9 +291,9 @@ internal sealed class LiveLighting
     {
         if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null || !Context.IsPlayerFree ||
-            Game1.fadeToBlack || shown is not View last || build is not {IsCompletedSuccessfully:true})return;
+            Game1.fadeToBlack || shown is not View last || Renderer==null)return;
         var cursor=Current();
-        SurfaceCursor.Draw(e.SpriteBatch,build.Result.Scene,cursor.LampX,cursor.LampY,
+        SurfaceCursor.Draw(e.SpriteBatch,Renderer.Scene,cursor.LampX,cursor.LampY,
             new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y),4,cursorActors);
         SurfaceCursor.Active=true;
     }
@@ -281,9 +328,9 @@ internal sealed class LiveLighting
             patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
         }
         if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
-        if(v.Mode!=DisplayMode.Lit && orbitMesh==null && build is {IsCompletedSuccessfully:true})
+        if(v.Mode!=DisplayMode.Lit && orbitMesh==null && Renderer!=null)
         {
-            var scene=build.Result.Scene;
+            var scene=Renderer.Scene;
             orbitMesh=Task.Run(()=>Survey.Prepare(scene));
         }
         displayedActors=result.Actors;

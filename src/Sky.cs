@@ -9,6 +9,9 @@ namespace StardewPBR;
 internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 Beam,
     Vector3 Horizon, float Rain, float Night=0)
 {
+    // Indoor art already carries the room tint. Keep the lantern and
+    // local lights without projecting weather or a sun through the roof.
+    internal static Sky Interior=>new(Vector3.UnitZ,new Vector3(.84f),Vector3.Zero,Vector3.Zero,0);
     internal static float Minutes(int time)=>time/100*60+time%100;
 
     public static Sky At(float minutes,float dusk,float dark,float cloud,float rain)

@@ -50,6 +50,17 @@ internal static class CameraFocus
 // sub-texel camera movement instead of snapping the viewport to a tile.
 internal readonly record struct FocusView(int X, int Y, Vector3 Subject, Cutout? Farmer=null)
 {
+    // Some pickup and transition poses emit no farmer quad. Continue to
+    // focus on the actual feet, without inventing an opaque silhouette.
+    public static bool TryAnchor(Scene scene,int x,int y,int fx,int fy,out FocusView view)
+    {
+        view=default;
+        if((uint)fx>=scene.W || fy<1 || fy>scene.H)return false;
+        float z=scene.Terrain?.Support(fx,fy)??0;
+        view=new(x,y,new Vector3(fx,fy+z,z+14));
+        return true;
+    }
+
     public static bool TryTrack(Scene scene, Cutout[] actors, int x, int y, int width, int height, out FocusView view)
     {
         view=default;
@@ -59,8 +70,8 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject, Cutout?
             int fx=actor.AnchorX, fy=actor.AnchorY;
             if((uint)fx>=scene.W || fy<1 || fy>scene.H || fx*4<x || fx*4>=x+width ||
                 actor.Y*4<=y || (actor.Y-actor.Top)*4>=y+height)continue;
-            float z=scene.Terrain?.Support(fx,fy)??0;
-            view=new(x,y,new Vector3(fx,fy+z,z+14),actor);
+            if(!TryAnchor(scene,x,y,fx,fy,out view))continue;
+            view=view with { Farmer=actor };
             return true;
         }
         return false;
