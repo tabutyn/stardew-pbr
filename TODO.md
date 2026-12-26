@@ -14,6 +14,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
+| Correct indoor wall reconstruction and tabletop object seating | In progress | macOS | main at 070c718 | Treat painted wall tops as continuous edges, keep back-wall upper art out of ground, use grey for unseen faces, and preserve tabletop height for shadows. Coordinate with any Capture, Scene, Structure or indoor model changes. |
+
 ## Recently merged
 
 | Work | Commit | Verification |
