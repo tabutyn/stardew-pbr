@@ -42,7 +42,7 @@ internal sealed partial class Capture
         foreach(var (tile,feature) in farm.terrainFeatures.Pairs)
         {
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
-            if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} &&
+            if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} && detached?.Crops.Owns(tile,crop)!=true &&
                 x>=-2 && y>=-1 && x*16<w+16 && y*16<h+48)
                 crops[(x,y)]=(crop.overrideTexturePath.Value,crop.raisedSeeds.Value);
             if(feature is not StardewValley.TerrainFeatures.Tree)continue;

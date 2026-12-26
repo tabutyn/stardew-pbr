@@ -23,14 +23,30 @@ internal sealed class PropShape
         if(model.Art.Kind==Kind.Transport)spans=sharedSpans.GetValue(mesh,shape=>new(shape));
     }
 
+    // At a half-pixel placement a point sample can lie exactly between two
+    // texels. MonoGame insets the UVs towards the middle of each frame.
+    // Work in unmirrored atlas coordinates. Make applies the flip later.
+    internal static int CropTexel(int pixel,int middle,bool half,bool flipped=false)
+    {
+        if(!half)return pixel;
+        if(flipped)return pixel<middle?pixel+1:pixel;
+        return pixel>middle?pixel-1:pixel;
+    }
+
     public static PropShape? Make(Kind kind,uint[] pixels,bool flip)
     {
-        if(pixels.Length!=256 || kind is not (Kind.Twig or Kind.Rock or Kind.Brush))return null;
-        var profiles=new SpriteProfiles(16,16);
-        var stamp=profiles.Shape(0,0,0,16,16)!;
-        int l=16,r=0,t=16,b=0;
+        int rows=kind switch
+        {
+            Kind.Plant or Kind.Trellis=>32,
+            Kind.Twig or Kind.Rock or Kind.Brush=>16,
+            _=>0
+        };
+        if(rows==0 || pixels.Length!=16*rows)return null;
+        var profiles=new SpriteProfiles(16,rows);
+        var stamp=profiles.Shape(0,0,0,16,rows)!;
+        int l=16,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*16+(flip?15-x:x)];
-        for(int y=0;y<16;y++)
+        for(int y=0;y<rows;y++)
         for(int x=0;x<16;x++)
         {
             uint c=At(x,y);

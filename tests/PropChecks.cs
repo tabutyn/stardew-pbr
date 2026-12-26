@@ -71,15 +71,39 @@ internal static class PropChecks
         var buffer=new uint[w*h];
         var ground=Survey.Prepare(scene);
         var survey=new Survey(w,h,new(0,45),false,buffer,lens:projector,mesh:ground);
-        foreach(var kind in new[]{Kind.Rock,Kind.Twig,Kind.Brush})
+        check(Enumerable.Range(0,16).Select(x=>PropShape.CropTexel(x,8,true)).SequenceEqual(
+                new[]{0,1,2,3,4,5,6,7,8,8,9,10,11,12,13,14}) &&
+            Enumerable.Range(0,16).Select(x=>PropShape.CropTexel(15-x,8,true,true)).SequenceEqual(
+                new[]{15,14,13,12,11,10,9,8,8,7,6,5,4,3,2,1}),
+            "half-pixel crop draws follow the atlas inset on both orientations");
+        check(Enumerable.Range(0,32).All(y=>PropShape.CropTexel(y,16,false)==y &&
+            PropShape.CropTexel(y,16,true)==(int)(.001f+y*(31.998f/32))),
+            "seed offsets preserve the native centre and last row");
+        var stalk=new uint[512];
+        for(int row=2;row<30;row++)
         {
-            var s=PropShape.Make(kind,ink,false)!;
+            stalk[row*16+7]=0xff00aa44;
+            if(row%5<=2)
+                for(int u=3;u<=10;u++)stalk[row*16+u]=0xff44aa99;
+        }
+        check(PropShape.Make(Kind.Plant,ink,false)==null && PropShape.Make(Kind.Brush,stalk,false)==null &&
+            PropShape.Make(Kind.Trellis,new uint[512],false)==null,"crop and resource frame sizes are bounded independently");
+        var vine=PropShape.Make(Kind.Trellis,stalk,true)!;
+        var leaf=vine.Place(48,32);
+        check(Enumerable.Range(0,512).All(i=>leaf.Pixel(63-i%16,32+i/16)==stalk[i]),
+            "the trellis preserves its whole 16 by 32 frame and mirrored leaf gaps");
+        check(Equivalent(new[]{leaf,vine.Place(32,32),vine.Place(16,-14)},dawn),
+            "shared and clipped trellis shadows agree with an independent projection");
+        foreach(var kind in new[]{Kind.Rock,Kind.Twig,Kind.Brush,Kind.Plant,Kind.Trellis})
+        {
+            bool crop=kind is Kind.Plant or Kind.Trellis;
+            var s=PropShape.Make(kind,crop?stalk:ink,false)!;
             var a=s.Place(48,32);
             var pose=new[]{a};
             coverage.Build(window.View,pose);
             survey.Draw(scene,pose);
             bool match=true;
-            for(int y=32;y<48;y++)
+            for(int y=32;y<(crop?64:48);y++)
             for(int x=48;x<64;x++)
             {
                 int i=y*w+x;
@@ -121,6 +145,18 @@ internal static class PropChecks
             window.Emit.SequenceEqual(baseGlow) && scene.Pick(55,42,removed).Owner==0 &&
             !new ActorRays(scene,removed).Blocked(src,dir) && scene.Frame.Owner.All(v=>v==0),
             "breaking the rock restores the floor, cursor, light and shadow with the same terrain");
+        layer.Replace(new[]{leaf});
+        var ripe=layer.Include(actors);
+        live.ComposeLive(window,ripe);
+        oblique.Draw(scene,ripe);
+        check(!buffer.SequenceEqual(baseline) && !window.Scale.SequenceEqual(baseScale),
+            "a mature crop participates in the same lighting and orbit scene");
+        layer.Replace(Array.Empty<Cutout>());
+        live.ComposeLive(window,layer.Include(actors));
+        oblique.Draw(scene,layer.Include(actors));
+        check(window.Scale.SequenceEqual(baseScale) && window.Emit.SequenceEqual(baseGlow) &&
+            buffer.SequenceEqual(baseline) && ripe.Single()==leaf && scene.Frame.Owner.All(v=>v==0),
+            "harvest restores open soil without disturbing the earlier crop pose");
         layer.Replace(new[]{flipped});
         check(layer.Include(actors).Single()==flipped && placed.Single()==rock && removed.Length==0,
             "replacement on the same tile cannot mutate an in-flight pose");

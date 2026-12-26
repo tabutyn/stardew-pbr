@@ -12,6 +12,7 @@ internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
     public readonly LiveFurniture Furniture;
+    public readonly LiveCrops Crops;
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
     readonly Dictionary<string,Color[]> art=new();
@@ -38,6 +39,7 @@ internal sealed partial class LiveObjects
     {
         area=window;
         Furniture=new(location,area);
+        Crops=new(location,area);
         foreach(var (tile,obj) in location.objects.Pairs)
         {
             if(!Inside(tile))continue;
@@ -228,7 +230,7 @@ internal sealed partial class LiveObjects
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        var pose=Furniture.Include(sheets.Include(actors,view),view);
+        var pose=Crops.Include(Furniture.Include(sheets.Include(actors,view),view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }
 }

@@ -41,6 +41,9 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.Furniture),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepFurniture)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Crop),"draw",
+            new[]{typeof(SpriteBatch),typeof(Vector2),typeof(Color),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepCrop)));
         harmony.Patch(AccessTools.Method(typeof(Fence),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
@@ -196,6 +199,8 @@ internal sealed partial class Capture
         !backgroundOnly || detached?.Owns(new Vector2(__1,__2))!=true;
     static bool KeepFurniture(StardewValley.Objects.Furniture __instance)=>
         !backgroundOnly || detached?.Furniture.Owns(__instance)!=true;
+    static bool KeepCrop(StardewValley.Crop __instance,Vector2 __1)=>
+        !backgroundOnly || detached?.Crops.Owns(__1,__instance)!=true;
     static bool KeepActor()=>!backgroundOnly;
     static bool KeepTransient()=>recording==null;
 
