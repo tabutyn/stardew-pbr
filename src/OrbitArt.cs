@@ -81,6 +81,21 @@ internal static class OrbitArt
         }
         return new(x,p.Front+level-point.Z);
     }
+    // Exposed cliff sides are edge-on in the art camera. Map a whole
+    // stone course along the side in world units. Its normals follow the
+    // same texels, including at the seam where the course repeats.
+    public static (uint Ink,Vector3 Normal) RockSide(uint[] rock,Vector3 point,Vector3 normal)
+    {
+        int u=(int)MathF.Floor(point.Y);
+        int v=31-(int)MathF.Floor(point.Z);
+        uint Pixel(int x,int y)=>rock[(x&15)+16*(y&31)];
+        static float Tone(uint color)=>
+            ((color&255)+2*(color>>8&255)+(color>>16&255))*(1f/1020);
+        float dy=Tone(Pixel(u-1,v))-Tone(Pixel(u+1,v));
+        float dz=Tone(Pixel(u,v+1))-Tone(Pixel(u,v-1));
+        return (Pixel(u,v),Vector3.Normalize(normal+dy*Vector3.UnitY+dz*Vector3.UnitZ));
+    }
+
     public static uint Sample(Scene scene,int owner,Cutout? sheet,int x,int y)
     {
         if(sheet!=null)
