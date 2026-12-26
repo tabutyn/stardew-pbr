@@ -566,7 +566,7 @@ internal sealed class Survey
                 }
             }
             DrawDeck(land);
-            JoinGround(land);
+            JoinGround(land,scene.Frame.Area);
         }
         else if(scene.Shore.Spans.Count==0)
             Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
@@ -594,7 +594,7 @@ internal sealed class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
-    void JoinGround(Terrain land)
+    void JoinGround(Terrain land,MapWindow area)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
@@ -674,7 +674,9 @@ internal sealed class Survey
                 var (d,_)=Edge(i,x,y,-.5f);
                 var (e,_)=Edge(i,x+1,y,.5f);
                 if(b==d && c==e)continue;
-                if(land.OutletGrade(i) || land.OutletGrade(i-w))
+                if(land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                    land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
+                    land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing)
                 {
                     // Cap the exposed joint on its shared projected row.
                     // A horizontal shelf here would cover upstream rock
@@ -692,8 +694,12 @@ internal sealed class Survey
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;
-            if(land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
-                land.CutGround(i) || land.CutGround(i-w))
+            // A narrow part of the painted tent return meets the lower
+            // sand on this very row. A forward cap would extend over it.
+            bool sandTurn=land.Tile(x,y).IslandSandCrossing &&
+                IslandSandCrossing.TurnRow(x+area.X,y+area.Y);
+            if(!sandTurn && (land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
+                land.CutGround(i) || land.CutGround(i-w)))
             {
                 var a=new Vector3(x,y+low,low);
                 var b=new Vector3(x,y+high,high);

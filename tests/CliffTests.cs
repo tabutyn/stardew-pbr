@@ -43,6 +43,7 @@ internal static class CliffTests
         IslandOutletBank(check);
         IslandJungleForeground(check);
         IslandTrailWall(check);
+        IslandSandGrades(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -365,6 +366,52 @@ internal static class CliffTests
         check(near is Vector3 overlap && view.SurfaceAt(16,16) is Vector3 foreground &&
             overlap.Z>foreground.Z && Vector3.Distance(foreground,twoProps.Pick(16,16).Point)<.001f,
             "the original camera follows the native foreground order through intersecting volumes");
+    }
+
+    static void IslandSandGrades(Action<bool,string> check)
+    {
+        int Tile(int x,int y)=>y switch
+        {
+            28 when x is >=37 and <=43=>new[]{66,65,67,39,64,66,98}[x-37],
+            32 when x==39=>99,
+            32 when x==41=>96,
+            _=>72
+        };
+        check(IslandSandCrossing.Native(Tile,(_,_)=>true) &&
+            !IslandSandCrossing.Native(Tile,(x,y)=>(x,y)!=(39,29)) &&
+            !IslandSandCrossing.Native((x,y)=>(x,y)==(38,28)?72:Tile(x,y),(_,_)=>true) &&
+            !IslandSandCrossing.Ground(38,31,351) && !IslandSandCrossing.Ground(38,38,72),
+            "only the native open sand crossing receives the grade");
+
+        const int row=29*16;
+        int[] joins={592,624,688};
+        var height=IslandSandCrossing.Height;
+        check(joins.All(x=>height(x,row,IslandSandCrossing.Level(x-1))==
+                           height(x,row,IslandSandCrossing.Level(x))) &&
+            height(560,row,180)==180 && height(656,row,60)==60 && height(720,row,120)==120 &&
+            joins.All(x=>height(x,38*16,IslandSandCrossing.Level(x))==IslandSandCrossing.Level(x)),
+            "the sand slopes connect across the former steps and meet the existing landings");
+
+        float minProjectedStep=float.MaxValue;
+        for(int x=560;x<=720;x++)
+        for(int y=368;y<608;y++)
+        {
+            int west=IslandSandCrossing.Level(x-1),east=IslandSandCrossing.Level(x);
+            minProjectedStep=Math.Min(minProjectedStep,1+height(x,y+1,west)-height(x,y,west));
+            minProjectedStep=Math.Min(minProjectedStep,1+height(x,y+1,east)-height(x,y,east));
+        }
+        check(minProjectedStep>.29f,"all approach grades preserve the order of source rows");
+        const int w=16,h=32;
+        var tiles=new TileInfo[]{new(false,SurfaceZ:80),new(false,SurfaceZ:20,IslandSandCrossing:true)};
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+            Tiles:tiles,Area:new(688,624,w,h)));
+        var mesh=Survey.Prepare(scene);
+        check(IslandSandCrossing.TurnRow(688,640) && IslandSandCrossing.TurnRow(703,640) &&
+            !IslandSandCrossing.TurnRow(704,640) && !IslandSandCrossing.TurnRow(688,641) &&
+            mesh.Ground.Any(q=>q.A.Y-q.A.Z==16 && q.B.Y-q.B.Z==16 &&
+                q.C.Y-q.C.Z==16 && q.D.Y-q.D.Z==16 && q.A.Z!=q.D.Z),
+            "the prepared orbit mesh uses the capture origin for the painted return lip");
     }
 
     static void IslandTrailWall(Action<bool,string> check)
