@@ -61,6 +61,12 @@ internal static class RiverbankChecks
 
     internal static void Run(Action<bool, string> check)
     {
+        check(WaterSurface.Foam(163,Kind.Ground,new(true)) && WaterSurface.Foam(163,Kind.Water,new(true)) &&
+              !WaterSurface.Foam(255,Kind.Ground,new(true)) && !WaterSurface.Foam(163,Kind.Ground,new(false)),
+            "animated foam preserves the substrate on both sides of a mixed bank tile");
+        check(!WaterSurface.Foam(163,Kind.Wood,new(true)) && !WaterSurface.Foam(163,Kind.Ground,new(true,true)) &&
+              !WaterSurface.Foam(163,Kind.Ground,new(true,Material:Kind.Ridge)),
+            "bridge decks, foreground objects and material overrides keep their own coverage");
         check(!WaterSurface.UnderWave(0xff154e8e) && !WaterSurface.UnderWave(0xff113778),
             "the wave sheet leaves warm bank art dry");
         check(WaterSurface.UnderWave(0) && WaterSurface.UnderWave(0xff5d6977) &&

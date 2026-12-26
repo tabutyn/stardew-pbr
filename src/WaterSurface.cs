@@ -20,6 +20,12 @@ internal static class WaterSurface
         return b>r+12 && b>g;
     }
 
+    // A translucent layer of foam is painted after the shore. Its frame
+    // can change on each visit. Keep the opaque floor or water below it.
+    internal static bool Foam(byte alpha,Kind below,TileInfo tile)=>
+        alpha<255 && below is Kind.Ground or Kind.Water &&
+        tile is {Water:true,Deck:false,Material:null};
+
     // Mirror the source point through the water plane before projection
     // (x, y - z). Keep subpixel positions until the final sample.
     internal static bool TryMirror(Vector3 point, float waterZ, out float row)

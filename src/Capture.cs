@@ -693,6 +693,9 @@ internal sealed partial class Capture
         name=="tilesheets/crops" || (!string.IsNullOrEmpty(customTexture) &&
             string.Equals(name,customTexture.Replace((char)92,'/'),StringComparison.OrdinalIgnoreCase));
 
+    bool Foam(int i,byte alpha)=>alpha<255 && underlay[i]!=0 &&
+        WaterSurface.Foam(alpha,kinds[owner[i]],tileData[i/w/16*((w+15)/16)+i%w/16]);
+
     // Integer-aligned 16px floor draws cover a single atlas tile. With
     // MonoGame's tiny UV inset, each pixel centre still samples the same
     // texel. Keep transformed, flipped and mixed geometry on the full path.
@@ -714,7 +717,7 @@ internal sealed partial class Capture
             for(int x=left;x<right;x++,src++,dst++)
             {
                 var c=art[src];
-                if(c.A<128)continue;
+                if(c.A<128 || Foam(dst,c.A))continue;
                 underlay[dst]=tint==Color.White?c.PackedValue|0xff000000u:
                     new Color(c.R*tint.R/255,c.G*tint.G/255,c.B*tint.B/255).PackedValue;
                 if(actors!=null)actors[dst]=false;
@@ -1137,6 +1140,7 @@ internal sealed partial class Capture
             }
             if(rim)terrain.Rim(x,y);
             if(side)terrain.Side(tile,x,y);
+            if(k is Kind.Ground or Kind.Paving && sample is Color coat && Foam(i,coat.A))continue;
             if(k==Kind.Water && !WaterSurface.UnderWave(underlay[i]))continue;
             // Keep the lower layer where a tree, building or actor covers
             // it. Otherwise the foreground would also be painted on the floor.
