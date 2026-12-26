@@ -16,6 +16,7 @@ LandmarkChecks.Run(Check);
 ShadowGapChecks.Run(Check);
 MineLobbyChecks.Run(Check);
 BeachPierChecks.Run(Check);
+SewerChecks.Run(Check);
 TownFormChecks.Run(Check);
 TheaterChecks.Run(Check);
 TownUpgradeChecks.Run(Check);

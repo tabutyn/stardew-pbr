@@ -695,6 +695,13 @@ internal sealed partial class Capture
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
         if(MapGeometry.Transient(name) || MapGeometry.PaintOnly(name))return null;
+        if(mapBuildings.Sewer && name=="loosesprites/steamanimation")return null;
+        if(mapBuildings.Sewer && SewerArt.Sheet(name))
+        {
+            int tile=u/16+SewerArt.Columns*(v/16);
+            if(SewerArt.Masonry(tile))return Kind.Ridge;
+            if(SewerArt.Channel(tile) || tile==0)return Kind.Ground;
+        }
         if(mapBuildings.MineLobby && MineLobbyArt.Sheet(name))
         {
             int cover=u/16+16*(v/16);
@@ -886,7 +893,8 @@ internal sealed partial class Capture
             k=Kind.Ground;
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
-        var landmark=k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) &&
+        var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) ||
+            mapBuildings.Sewer && k==Kind.Ridge) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
@@ -899,6 +907,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -933,6 +942,10 @@ internal sealed partial class Capture
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16;
         bool desertAtlas=desertTileDraw && DesertCliff.Sheet(tex.Name);
         var desertTile=desertTileDraw?tileData[ty*tileColumns+tx]:default;
+        bool sewerWater=mapBuildings.Sewer && tex.Art!=null && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
+            tileData[ty*tileColumns+tx].SewerChannel && floors[ty*tileColumns+tx] is {Columns:SewerArt.Columns} floorSewer &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0 &&
+            Terrain.MatchesBack(tex.Name,floorSewer.Sheet,floorSewer.Columns,floorSewer.Tile,lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y);
         bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(desertIndex) ||
             desertTile.DesertNorth && (DesertCliff.NorthRock(desertIndex) ||
                 tx+region.X/16<10 && DesertCliff.WestRock(desertIndex)) ||
@@ -1166,7 +1179,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1199,6 +1212,8 @@ internal sealed partial class Capture
                 profiles.DeckSample(x,y,!transparent && BeachPierArt.BoardInk(index,ink.R,ink.G,ink.B,ink.A),
                     !transparent && BeachPierArt.SandInk(index,ink.R,ink.G,ink.B,ink.A));
             }
+            if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
+                profiles.SewerWet(x,y);
             if(transparent)continue;
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))
@@ -1373,6 +1388,11 @@ internal sealed partial class Capture
                     bool board=profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water);
                     bool dryLip=tile.BeachPier && profiles.PierSand(x,y);
                     owner[i]=board?materials[Kind.Wood]:dryLip?materials[Kind.Ground]:water;
+                }
+                else if(tile.SewerChannel)
+                {
+                    if(profiles.SewerWetAt(x,y) && kinds[owner[i]]!=Kind.Ridge)owner[i]=water;
+                    else if(kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
                 }
                 else if(tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];

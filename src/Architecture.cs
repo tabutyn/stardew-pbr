@@ -73,6 +73,8 @@ internal sealed partial class Builder
         Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
         Design.MapSwampHut=>(112,69), Design.MapSwampTree=>(32,25), Design.MapSwampSapling=>(16,10),
         Design.MapWitchShrineLeft or Design.MapWitchShrineRight=>(32,20),
+        Design.MapSewerGrate or Design.MapSewerIdol=>(32,17),
+        Design.MapSewerArch=>(48,18), Design.MapSewerLadder or Design.MapSewerSconce=>(16,10), Design.MapSewerCap=>(16,12),
         Design.MapMineElevator=>(32,21), Design.MapMineHoist=>(64,19), Design.MapMineBoarded=>(32,15),
         Design.MapMineCart=>(32,18), Design.MapMineHatch=>(16,16),
         Design.MapMineSupply or Design.MapMineCrate or Design.MapMineCoal=>(16,15),
@@ -261,6 +263,12 @@ internal sealed partial class Builder
             case Design.MapWitchShrineLeft: MapWitchShrine(false,false);break;
             case Design.MapWitchShrineCenter: MapWitchShrine(true,false);break;
             case Design.MapWitchShrineRight: MapWitchShrine(false,true);break;
+            case Design.MapSewerGrate: MapSewerGrate();break;
+            case Design.MapSewerIdol: MapSewerIdol();break;
+            case Design.MapSewerArch: MapSewerArch();break;
+            case Design.MapSewerLadder: MapSewerLadder();break;
+            case Design.MapSewerSconce: MapSewerSconce();break;
+            case Design.MapSewerCap: MapSewerCap();break;
             case Design.MapMineElevator: MapMineElevator();break;
             case Design.MapMineHoist: MapMineHoist();break;
             case Design.MapMineBoarded: MapMineBoarded();break;

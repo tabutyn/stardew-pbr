@@ -20,16 +20,23 @@ internal sealed class MapBuildings
 
     internal bool Gorge {get;}
     internal bool MineLobby {get;}
+    internal bool Sewer {get;}
     readonly Dictionary<int,bool[]> gorgeInk=new();
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine"))return;
+        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(location.Name=="Sewer")
+        {
+            if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SewerArt.Columns && SewerArt.Sheet(s.ImageSource)) is { } sewer)
+                Sewer=RegisterSewer(walls,layers,sewer);
+            return;
+        }
         if(location.Name=="Mine")
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && MineLobbyArt.Sheet(s.ImageSource)) is { } mine &&
@@ -515,6 +522,25 @@ internal sealed class MapBuildings
             Model(Design.MapLeoTreehouse,13,1,7);
     }
 
+    bool RegisterSewer(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
+            walls.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        if(!SewerArt.Native(Wall))return false;
+        void Fit(Design design,int x,int y,int width,int height)=>
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,index)=>SewerArt.Tile(design,u,v,index));
+        Fit(Design.MapSewerGrate,7,1,2,2);
+        Fit(Design.MapSewerGrate,36,2,2,2);
+        Fit(Design.MapSewerIdol,7,19,2,2);
+        Fit(Design.MapSewerArch,2,16,3,4);
+        Fit(Design.MapSewerLadder,16,8,1,3);
+        Fit(Design.MapSewerSconce,24,18,1,1);
+        foreach(var (x,y) in new[]{(29,14),(33,14),(29,18),(33,18)})
+            Fit(Design.MapSewerCap,x,y,1,2);
+        return true;
+    }
+
     void RegisterMineLobby(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         void Fit(Design design,int x,int y,int width,int height)=>
@@ -630,7 +656,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || BeachPierArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
@@ -678,6 +704,7 @@ internal sealed class MapBuildings
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
+        _ when SewerArt.Model(site.Design)=>SewerArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MineLobbyArt.Model(site.Design)=>MineLobbyArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MarketArt.IsBoat(site.Design)=>MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),
         _=>true

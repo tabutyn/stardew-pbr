@@ -34,7 +34,12 @@ internal sealed class SpriteProfiles
     }
     // A covered plank still casts a shadow. The water/ground draw order
     // alone can't distinguish an open seam from a hidden part of a board.
-    readonly HashSet<int> plankPixels=new(),deckTiles=new(),pierSand=new();
+    readonly HashSet<int> plankPixels=new(),deckTiles=new(),sewerWater=new(),pierSand=new();
+    internal void SewerWet(int x,int y)
+    {
+        if((uint)x<width && (uint)y<height)sewerWater.Add(y*width+x);
+    }
+    internal bool SewerWetAt(int x,int y)=>sewerWater.Contains(y*width+x);
     internal bool PierSand(int x,int y)=>pierSand.Contains(y*width+x);
     internal void DeckSample(int x,int y,bool opaque,bool sand=false)
     {

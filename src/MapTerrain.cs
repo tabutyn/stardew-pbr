@@ -78,6 +78,9 @@ internal static class MapTerrain
         int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
             BeachPierArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool beach=location.Name=="Beach" && BeachPierArt.Native(BeachBack);
+        int SewerTile(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is {TileSheet:{SheetWidth:SewerArt.Columns} sheet} cell &&
+            SewerArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
+        bool sewer=location.Name=="Sewer" && SewerArt.Native((x,y)=>SewerTile(buildings,x,y));
         bool islandEast=location.Name=="IslandEast";
         bool treehouse=islandEast && buildings!=null && buildings.LayerWidth>24 && buildings.LayerHeight>13 &&
             buildings.Tiles[19,6] is {TileIndex:782} crown && IslandArt.IsSheet(crown.TileSheet.ImageSource) &&
@@ -160,7 +163,8 @@ internal static class MapTerrain
                 if(material==null)Bad("StardewPBR.Material");
             }
             bool beachPier=beach && material==null && BeachPierArt.Board(BeachBack(x,y));
-            bool water=beachPier || location.isWaterTile(x,y)||material==Kind.Water || desert && material==null &&
+            bool sewerChannel=sewer && material==null && SewerArt.Channel(SewerTile(back,x,y));
+            bool water=beachPier || sewerChannel || location.isWaterTile(x,y)||material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
             bool deck=beachPier || water && top!=null && Terrain.BridgeTile(top.TileIndex)
@@ -260,7 +264,9 @@ internal static class MapTerrain
                     longStair && IslandTreehouseArt.LowerStep(x,y,floor.TileIndex));
             bool treehouseWall=longStair && dry && top!=null && IslandArt.IsSheet(top.TileSheet.ImageSource) &&
                 IslandTreehouseArt.StairWall(x,y,top.TileIndex);
-            bool orbitBackdrop=islandEast && dry && (floor==null ||
+            bool sewerBackdrop=sewer && (SewerTile(front,x,y)==0 ||
+                SewerTile(back,x,y)==0 && SewerTile(buildings,x,y)<1 && SewerTile(front,x,y)<1);
+            bool orbitBackdrop=sewerBackdrop || islandEast && dry && (floor==null ||
                 longStair && !walkable && IslandArt.IsSheet(floor.TileSheet.ImageSource) &&
                 IslandTreehouseArt.BackdropTile(x,y,floor.TileIndex));
             bool mineOpening=nativeCliff && mineWall && walkable && MinePortal.Opening(x,y);
@@ -277,7 +283,7 @@ internal static class MapTerrain
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
-                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,BeachPier:beachPier && deck);
+                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,BeachPier:beachPier && deck,SewerChannel:sewerChannel);
         }
         return tiles;
     }

@@ -69,6 +69,7 @@ internal sealed class Structure
     readonly float[] above;
     readonly float[]? underside;
     readonly ShadowGap[]? gaps;
+    internal bool SeparateShadowParts=>gaps!=null;
     readonly int rearDepth;
 
     public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null,
@@ -360,6 +361,6 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
-        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape==Design.Well);
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapSewerGrate);
     }
 }
