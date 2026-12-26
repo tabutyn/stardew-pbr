@@ -52,8 +52,9 @@ internal static class ArtCamera
     }
 }
 
-// Closed solids in local source pixels. The front edge is y=0, the rear
-// extends towards -Y. Geometry is shared for identical models in one scene.
+// Closed solids in local source pixels. Ground placement uses y=0.
+// The rear extends towards -Y. A canopy can also reach forward without
+// moving its trunk. Identical models share geometry within one scene.
 internal sealed class Structure
 {
     public readonly Facet[] Faces;
@@ -62,16 +63,18 @@ internal sealed class Structure
     readonly float[] visible;
     readonly float[] above;
     readonly float[]? underside;
+    readonly int rearDepth;
 
-    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false)
+    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0)
     {
-        (Faces, Width, Height, Depth) = (faces,width,height,depth);
+        (Faces, Width, Height, Depth) = (faces,width,height,depth+forwardDepth);
+        rearDepth=depth;
         normals = new Vector3[width*height];
         visible = new float[width*height];
-        above = new float[width*depth];
+        above = new float[width*Depth];
         if(raisedParts)
         {
-            underside=new float[width*depth];
+            underside=new float[width*Depth];
             Array.Fill(underside,float.PositiveInfinity);
         }
         Array.Fill(visible, float.NegativeInfinity);
@@ -86,7 +89,7 @@ internal sealed class Structure
     // and through a top-down camera for the shadow height field.
     void Raster(Facet face,bool overhead)
     {
-        Vector2 Project(Vector3 p) => overhead ? new(p.X,p.Y+Depth) :
+        Vector2 Project(Vector3 p) => overhead ? new(p.X,p.Y+rearDepth) :
             ArtCamera.Project(p)+new Vector2(0,Height);
         var a=Project(face.A);var b=Project(face.B);var c=Project(face.C);
         var lo=Vector2.Min(a,Vector2.Min(b,c));var hi=Vector2.Max(a,Vector2.Max(b,c));
@@ -130,7 +133,7 @@ internal sealed class Structure
     {
         // Round only the footprint cell. Keep the ramp's fractional elevation
         // for the top of the shadow column, as for the visible surface.
-        int y0=front+(int)Floor(lift+.5f)-Depth;
+        int y0=front+(int)Floor(lift+.5f)-rearDepth;
         for(int y=Math.Max(0,-y0);y<Math.Min(Depth,h-y0);y++)
         for(int x=Math.Max(0,-left);x<Math.Min(Width,w-left);x++)
         {

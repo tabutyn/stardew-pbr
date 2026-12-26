@@ -335,6 +335,7 @@ internal sealed class MapGeometry
         foreach(var shelf in shelves)
         {
             int id=Add(Kind.Ledge,shelf.Left,shelf.Start,shelf.Right-shelf.Left,shelf.End-shelf.Start);
+            terrain[id]=terrain[id] with {OpenShelfEnds=true};
             for(int y=shelf.Start;y<Math.Min(h,shelf.End);y++)
             for(int x=Math.Max(0,shelf.Left);x<Math.Min(w,shelf.Right);x++)
             {
@@ -452,18 +453,15 @@ internal sealed class MapGeometry
                     return w;
                 }
                 int start=y,width=edge[y],limit=Limit(y);
-                // Ignore single-pixel blades of grass for shadow tracing so
-                // that adjacent cells don't produce a comb of narrow shadows.
+                // Give every row the same coverage in the game view,
+                // the inspector and the shadow geometry.
                 do {y++;}
-                while(y<h && edge[y]>0 && Limit(y)==limit && Math.Abs(width-edge[y])<=3 && (right || !westJoints.Contains(y)));
-                int sum=0;
-                for(int row=start;row<y;row++)sum+=edge[row];
-                width=(int)Math.Round(sum/(double)(y-start));
+                while(y<h && edge[y]==width && Limit(y)==limit && (right || !westJoints.Contains(y)));
                 int left=right?w-width:0;
                 width=Math.Min(width,limit-left);
                 if(width<=0)continue;
                 int id=Add(Kind.Ledge,left,start,width,y-start);
-                terrain[id]=terrain[id] with {Level=level};
+                terrain[id]=terrain[id] with {Level=level,OpenShelfEnds=true};
                 for(int row=start;row<y;row++)
                 for(int col=right?w-limit:0;col<edge[row];col++)
                 {
@@ -481,7 +479,7 @@ internal sealed class MapGeometry
         {
             if(rim[x]==h){x++;continue;}
             int start=x,top=rim[x];
-            while(x<w && rim[x]<h && Math.Abs(rim[x]-top)<=6)x++;
+            while(x<w && rim[x]==top)x++;
             // In the orbit view the cropped crowns continue to their roots
             // beyond the map. Continue the rock beneath those roots too.
             int end=h;
@@ -490,6 +488,7 @@ internal sealed class MapGeometry
                     if(tree.Lift>0 && tree.X>=start && tree.X<x && tree.Y>=h)
                         end=Math.Max(end,tree.Y+4);
             int id=Add(Kind.Ledge,start,top,x-start,end-top);
+            terrain[id]=terrain[id] with {OpenShelfEnds=true};
             for(int i=start;i<x;i++)
             for(int y=rim[i];y<h;y++)
             {

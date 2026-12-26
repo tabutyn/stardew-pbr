@@ -169,6 +169,7 @@ internal sealed class SpriteProfiles
     static Structure Foliage(int w,int h,byte[] pixels,Kind shape)
     {
         bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
+        bool fruitTree=shape==Kind.FruitTree;
         var faces=new List<Facet>();
         int stride=w+1;
         var front=new Vector3[stride*(h+1)];
@@ -184,6 +185,7 @@ internal sealed class SpriteProfiles
             if(At(x,y)!=0 && At(x-1,y)!=0 && At(x,y-1)!=0 && At(x-1,y-1)!=0)
                 distance[i]=1+Math.Min(distance[i-1],distance[i-stride]);
         }
+        const int crownLimit=18;
         for(int y=h;y>=0;y--)
         for(int x=w;x>=0;x--)
         {
@@ -206,7 +208,19 @@ internal sealed class SpriteProfiles
                 trellis?Min(1.6f,.38f+radius*.35f):
                 grass?Min(1.7f,.26f+radius*.56f):
                 crop?Min(h*.25f,.45f+Sqrt(radius)*1.3f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
-            float z=Min(-row,center+thickness*toneFactor);
+            if(fruitTree)
+            {
+                // Keep the lower trunk near the roots. Crown thickness
+                // follows nearby gaps so branches and small saplings stay lean.
+                float crown=Math.Clamp((-row/h-.19f)*4,0,1);
+                float stem=Min(2.6f,.35f+radius*.5f);
+                float canopy=Min(w*.30f,.8f+Sqrt(radius)*3.8f);
+                thickness=Min(crownLimit,Min(-row*.55f,stem+(canopy-stem)*crown));
+                center=-row;
+            }
+            // A canopy spreads forward of the trunk as well as behind it.
+            // Shifting Z and Y by the same amount retains the painted view.
+            float z=Min(-row+(fruitTree?crownLimit:0),center+thickness*toneFactor);
             front[i]=ArtCamera.Surface(x,row,z);
             back[i]=ArtCamera.Surface(x,row,Max(0,center-thickness));
         }
@@ -223,7 +237,9 @@ internal sealed class SpriteProfiles
             if(At(x,y+1)==0)Edge(c,d);
             if(At(x-1,y)==0)Edge(d,a);
         }
-        return new(faces.ToArray(),w,h,h,crop || trellis || grass);
+        return fruitTree
+            ? new Structure(faces.ToArray(),w,h,Math.Min(h,crownLimit),true,crownLimit)
+            : new Structure(faces.ToArray(),w,h,h,crop || trellis || grass);
     }
 
     static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d)

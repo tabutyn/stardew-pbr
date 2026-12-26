@@ -7,6 +7,7 @@ internal static class ProfileChecks
     internal static void Run(Action<bool,string> check)
     {
         CropShapes(check);
+        OrchardShape(check);
         const int w=64,h=128;
         var tiles=new TileInfo[w*h/256];
         tiles[6*4+1]=new(false,CliffFoot:542);
@@ -215,5 +216,35 @@ internal static class ProfileChecks
         check(openings.Count>0 && openings.All(p=>p.Value.Bottom>0 && p.Value.Bottom<shadow[p.Key]) &&
             Enumerable.Range(38*64,64).All(i=>shadow[i]==0),
             "crop shadows leave clear space under the raised leaves and stay behind the roots");
+    }
+
+    private static void OrchardShape(Action<bool,string> check)
+    {
+        const int width=40,height=62;
+        var profiles=new SpriteProfiles(80,80);
+        var sprites=Proxy.Build(new[]{new Sprite(Kind.FruitTree,5,6,width,height)});
+        var stamp=profiles.Shape(0,5,6,width,height)!;
+        bool Paint(int x,int y)=>(x-19)*(x-19)+(y-19)*(y-19)<361 && !(x==13 && y==17) ||
+            x>=18 && x<=21 && y>=29;
+        for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+                if(Paint(x,y))stamp.Set(5+x,6+y,170);
+        profiles.Fit(sprites,false);
+        var mesh=sprites[0].Mesh!;
+        bool Covers(int i)=>mesh.Hit(i%width,i/width,out _,out _);
+        check(Enumerable.Range(0,width*height).All(i=>Covers(i)==Paint(i%width,i/width)),
+            "the orchard volume follows the crown outline, branch gaps and narrow roots");
+        var points=mesh.Faces.SelectMany(f=>new[]{f.A,f.B,f.C}).ToArray();
+        check(points.Where(p=>p.Z>30).Min(p=>p.Y)<-11.5f &&
+            points.Where(p=>p.Z>30).Max(p=>p.Y)>10 &&
+            points.Where(p=>p.Z<6).All(p=>Math.Abs(p.Y)<6),
+            "the crown spreads on both sides of a slender trunk");
+        var top=new byte[80*80];
+        var owner=new int[top.Length];
+        var gaps=new Dictionary<int,(int Owner,float Bottom)>();
+        mesh.Stamp(1,5,68,0,80,80,top,owner,gaps);
+        check(gaps.Keys.Any(i=>i/80>68 && top[i]>28 && gaps[i].Bottom>13) &&
+            top[67*80+25]>0,
+            "the canopy casts at height without putting an invisible wall around the trunk");
     }
 }

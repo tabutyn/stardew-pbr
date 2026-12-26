@@ -577,8 +577,11 @@ internal sealed class Survey
             var a=At(i,j);var b=At(i+1,j);var c=At(i+1,j+1);var d=At(i,j+1);
             var mid=(a+b+c+d)*.25f;
             Quad(a,b,c,d,p.RoofNormal(mid.X,p.Front+baseZ-mid.Y));
-            if(j==0)Wall(a,b,Vector3.Normalize(new Vector3(a.Y-b.Y,b.X-a.X,0)));
-            if(j==ny-1)Wall(d,c,Vector3.Normalize(new Vector3(c.Y-d.Y,d.X-c.X,0)));
+            // Continuous shelf pieces meet other shelf pieces or an
+            // authored cliff. Their internal ends do not draw rock over
+            // the painted rock profile or lower land.
+            if(j==0 && !p.Art.OpenShelfEnds)Wall(a,b,Vector3.Normalize(new Vector3(a.Y-b.Y,b.X-a.X,0)));
+            if(j==ny-1 && !p.Art.OpenShelfEnds)Wall(d,c,Vector3.Normalize(new Vector3(c.Y-d.Y,d.X-c.X,0)));
             if(!round && i==0)Wall(a,d,-Vector3.UnitX);
             if(!round && i==nx-1)Wall(b,c,Vector3.UnitX);
         }
