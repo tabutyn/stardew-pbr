@@ -44,6 +44,7 @@ internal static class CliffTests
         IslandJungleForeground(check);
         IslandTrailWall(check);
         IslandSandGrades(check);
+        IslandCavernWall(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -366,6 +367,64 @@ internal static class CliffTests
         check(near is Vector3 overlap && view.SurfaceAt(16,16) is Vector3 foreground &&
             overlap.Z>foreground.Z && Vector3.Distance(foreground,twoProps.Pick(16,16).Point)<.001f,
             "the original camera follows the native foreground order through intersecting volumes");
+        world.Jungle[i]=JunglePaint.None;
+        world.CavernShrubs=new() {2};
+        view.Draw(twoProps);
+        check(view.SurfaceAt(16,16) is Vector3 belowShrub &&
+            Vector3.Distance(belowShrub,twoProps.Pick(16,16).Point)<.001f,
+            "a rooted cliff shrub cannot obscure a neighbouring pixel painted on the rock");
+    }
+
+    static void IslandCavernWall(Action<bool,string> check)
+    {
+        int Back(int x,int y)=>(x,y) switch {(40,20)=>1107,(40,24)=>1212,_=>-1};
+        int Wall(int x,int y)=>(x,y) switch {(38,20)=>1082,(43,20)=>1087,(38,23)=>541,(43,23)=>538,_=>-1};
+        int Front(int x,int y)=>(x,y) switch {(39,19)=>1043,(42,19)=>1046,(39,20)=>1075,(42,20)=>1078,_=>-1};
+        check(IslandCavern.Native(Back,Wall,Front) && !IslandCavern.Native(Back,Wall,(_,_)=>-1) &&
+            IslandCavern.Stone(475) && IslandCavern.Stone(1043) && !IslandCavern.Stone(1107) &&
+            !IslandCavern.Stone(301) && IslandCavern.Attached(600),
+            "the native cliff, lintel, dark floor and loose plants have different roles");
+        int ShrubFront(int x,int y)=>y==24 && x is 37 or 38?269+x-37:-1;
+        int ShrubBase(int x,int y)=>y==25 && x is 37 or 38?301+x-37:-1;
+        check(IslandCavern.ShrubTile(37,24,ShrubFront,ShrubBase) &&
+            IslandCavern.ShrubTile(38,25,ShrubFront,ShrubBase) &&
+            !IslandCavern.ShrubTile(38,25,ShrubFront,(_,_)=>-1) &&
+            IslandCavern.Shrub(269,37,24)==IslandCavern.Shrub(302,38,25),
+            "the four matched shrub tiles share one rooted silhouette without merging nearby plant paint");
+
+        const int w=96,h=128,ox=38*16,oy=17*16;
+        var world=new WorldGeometry {CavernPaint=new bool[w*h]};
+        var owners=new int[w*h];
+        var tiles=new TileInfo[w*h/256];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            bool portal=x>=16 && x<80;
+            bool stone=y<(portal?42:98);
+            tiles[y/16*(w/16)+x/16]=new(false,CliffOpening:portal && y>=32,IslandCavern:true);
+            owners[i]=stone?1:0;
+            world.CavernPaint[i]=stone;
+        }
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Ridge,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles,Area:new(ox,oy,w,h)){World=world});
+        var land=scene.Terrain!;
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(48,64,35)),Survey.Prepare(scene));
+        view.Draw(scene);
+        var wall=scene.Pick(48,40).Point;
+        var door=scene.Pick(48,52).Point;
+        check(wall.Z>30 && door.Z==0 && land.CavernCourse(40*w+48) && land.CutGround(52*w+48) &&
+            view.SurfaceAt(48,40) is Vector3 rock && Vector3.Distance(rock,wall)<.009f &&
+            view.SurfaceAt(48,52) is Vector3 floor && Vector3.Distance(floor,door)<.009f,
+            "the continuous stone lintel keeps native projection and leaves the opening beneath it clear");
+        check(Enumerable.Range(0,w*h).Where(land.CavernCourse).All(i=>
+        {
+            var c=land.Corners(i);
+            return c.B<=1+c.C+.001f && c.A<=1+c.D+.001f;
+        }) && IslandCavern.RockHeight(600,180)<240,
+            "the photographed rock fits a single bounded surface without reversing rows");
     }
 
     static void IslandSandGrades(Action<bool,string> check)
