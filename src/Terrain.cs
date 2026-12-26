@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -532,7 +532,8 @@ internal sealed partial class Terrain
                 int foot=cell.CliffFoot;
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
-                    if(AttachedSide(x,y,foot,out _))continue;
+                    if(AttachedSide(x,y,foot,out _) ||
+                       terraceRise==WalkLevels.HilltopRise && HilltopShelfReturn(f.Area,x,y,foot))continue;
                     // At the west end of a diagonal the 369 tile can be
                     // the side of a shelf already raised by a lower wall.
                     // Only skip the rise if the two bases prove it exists.
@@ -627,6 +628,11 @@ internal sealed partial class Terrain
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
+        if(terraceRise==WalkLevels.HilltopRise && f.Profiles!=null)
+        {
+            FitHilltopNorthShelf(f.Profiles,f.Area);
+            FitHilltopEastShelf(f.Profiles,f.Area);
+        }
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
         if(!f.FarmCliffs)

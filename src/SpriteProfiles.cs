@@ -473,7 +473,10 @@ internal sealed class SpriteProfiles
                 count++;
             }
         }
-        return count==0?null:new(faces.ToArray(),s.Width,s.Height,0,raisedParts:true,forwardDepth:32);
+        // The lower foreground tile shifts the sprite's anchor
+        // forward. Include the lintel's rear footprint in shadow space.
+        int rearDepth=Math.Max(0,s.Height-MapGeometry.Lift+16);
+        return count==0?null:new(faces.ToArray(),s.Width,s.Height,rearDepth,raisedParts:true,forwardDepth:32);
     }
 
     Structure? Cliff(Proxy p)

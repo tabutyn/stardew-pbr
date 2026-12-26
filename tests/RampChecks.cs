@@ -61,9 +61,9 @@ internal static class RampChecks
     {
         const int offsetX=960,offsetY=256;
         var ink=new SpriteProfiles(W,H);
-        for(int x=80;x<112;x++)
+        for(int x=80;x<W;x++)
         {
-            int rim=108+(x%3),toe=170+x%2;
+            int rim=108+(x%3),toe=x<112?170+x%2:168-(x-112)/2;
             for(int y=88;y<toe;y++)
                 ink.Stone(x,y,90,grass:y<rim || y>=rim+3 && y<rim+7);
         }
@@ -72,6 +72,7 @@ internal static class RampChecks
         tiles[10*C+1]=new(false,CliffFoot:543);
         tiles[10*C+5]=new(false,CliffFoot:541);
         tiles[10*C+6]=new(false,CliffFoot:542);
+        tiles[10*C+7]=new(false,CliffFoot:442);
         for(int x=3;x<=4;x++)
         {
             tiles[5*C+x]=new(false,Stair:x==3?736:737);
@@ -90,6 +91,11 @@ internal static class RampChecks
             }) && Near(land.Support(x,rim),toe-rim) &&
                 Enumerable.Range(toe,7).All(y=>land.Support(x,y)==0 && land.FloorAt(y*W+x)==0);
         }),"the painted Hill-top wall drops vertically from its jagged crest to level ground");
+        check(Enumerable.Range(112,16).All(x=>{
+            int rim=108+x%3,toe=168-(x-112)/2;
+            return Near(scene.Pick(x,rim+3).Point.Y,toe) &&
+                Near(scene.Pick(x,toe-2).Point.Y,toe) && scene.Pick(x,toe).Point.Z==0;
+        }),"the Hill-top crest and toe stencil continue around the diagonal beyond the stair cheeks");
         var ramp=land.Ramps.Single();
         check(ramp.High==36 && ramp.Low==0 && Near(land.Support(64,115),ramp.Z(115)) &&
               land.IsRamp(100*W+91) && land.Height(100*W+91)>36,
@@ -100,6 +106,39 @@ internal static class RampChecks
         check(Enumerable.Range(82,28).All(x=>Enumerable.Range(112,54).All(y=>
             view.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,scene.Pick(x,y).Point)<.008f)),
             "the rotated terrain mesh and live cliff picks share the painted wall depth");
+
+        var joinedInk=new SpriteProfiles(W,H);
+        for(int x=80;x<W;x++)
+        {
+            int rim=x<96?108:96+x%2;
+            int toe=x>=112?168-(x-112)/2:170+x%2;
+            for(int y=rim;y<toe;y++)joinedInk.Stone(x,y,110,grass:y<rim+4);
+            if(x>=82 && x<96)
+                for(int y=70;y<96;y++)joinedInk.Stone(x,y,130,grass:y<74);
+        }
+        var joinedTiles=(TileInfo[])tiles.Clone();
+        joinedTiles[4*C+5]=new(false,HilltopShoulder:true);
+        var connected=new Scene(scene.Frame with {Tiles=joinedTiles,Profiles=joinedInk});
+        var course=connected.Terrain!;
+        check(Enumerable.Range(96,31).All(x=>Enumerable.Range(105,52).All(y=>{
+            int i=y*W+x;
+            var a=course.Corners(i);
+            var b=course.Corners(i+1);
+            return course.IsFace(i) && course.IsFace(i+1) &&
+                a.B==b.A && a.C==b.D && Near(a.A-a.D,1) && Near(a.B-a.C,1);
+        })),"neighboring Hill-top columns share their world edges through the vertical cliff");
+        check(Enumerable.Range(96,32).All(x=>course.IsFace((96+x%2)*W+x)) &&
+              Enumerable.Range(96,32).All(x=>course.Height(180*W+x)==0),
+            "the Hill-top cliff starts at the painted edge and meets flat lower ground");
+        check(course.IsFace(73*W+87) && !course.IsFace(68*W+87) &&
+              course.Height(66*W+100)>course.Height(66*W+84) &&
+              Near(course.Support(64,115),ramp.Z(115)),
+            "the stair-side lip drops at the painted edge beside a slope that rises east");
+        var connectedView=new Survey(W,H,new Orbit(0,45),false,new uint[W*H],null,lens);
+        connectedView.Draw(connected);
+        check(Enumerable.Range(96,30).All(x=>Enumerable.Range(98,60).All(y=>
+            connectedView.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,connected.Pick(x,y).Point)<.008f)),
+            "the continuous orbit surface preserves the game camera's cliff contacts");
     }
 
     static void ShortTimberStair(Action<bool,string> check)

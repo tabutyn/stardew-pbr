@@ -408,7 +408,8 @@ internal sealed partial class MapGeometry
             int foundation=column<west[row] || w-column<=east[row]?Lift:0;
             // The mine mouth's middle cap hangs between its two full
             // columns. It must not become a short pillar on the cave floor.
-            bool lintel=cliffs[(x,y)]==1634 && end==y+1 &&
+            bool lintel=cliffs[(x,y)]==1634 &&
+                (end==y+1 || end==y+2 && cliffs.GetValueOrDefault((x,y+1))==1659) &&
                 cliffs.GetValueOrDefault((x-1,y))==1633 && cliffs.GetValueOrDefault((x+1,y))==1635 &&
                 cliffs.GetValueOrDefault((x-1,y+1))==1658 && cliffs.GetValueOrDefault((x+1,y+1))==1660;
             var prev=lintel?default:segments.LastOrDefault(s=>s.X==x-1 && s.Top==y && s.End==end &&
