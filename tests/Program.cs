@@ -1,6 +1,9 @@
 using StardewPBR;
 using System.Numerics;
 
+GeometryTests.Run(Check);
+CombinedChecks.Run(Check);
+
 static void Check(bool ok, string label)
 {
     if (!ok) throw new Exception(label);

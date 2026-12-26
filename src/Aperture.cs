@@ -64,19 +64,14 @@ internal sealed class Aperture
                 || world.RenderTargetUsage != RenderTargetUsage.PreserveContents
                 || world.Bounds != device.Viewport.Bounds) return;
 
+            var area=scene.Frame.Area;
+            if(!FocusView.TryTrack(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
+                world.Width,world.Height,out var view))return;
             if (renderer == null || !renderer.Matches(world))
             {
                 Reset();
                 renderer = new ApertureRenderer(device, world.Width, world.Height);
             }
-            // Aim at the farmer's torso above a stable foot position.
-            // A tree covering the farmer must not steal focus.
-            var feet = Game1.player.mount?.GetBoundingBox() ?? Game1.player.GetBoundingBox();
-            var area = scene.Frame.Area;
-            float x = feet.Center.X / 4f - area.X, y = feet.Bottom / 4f - area.Y;
-            float z = scene.Terrain?.Level((int)x, (int)y - 1) ?? 0;
-            var view = new FocusView(Game1.viewport.X - area.X * 4, Game1.viewport.Y - area.Y * 4,
-                new System.Numerics.Vector3(x, y + z, z + 14));
             batch.End();
             try { renderer.Apply(world, scene, actors, view, (float)Game1.currentGameTime.ElapsedGameTime.TotalSeconds); }
             finally { batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp); }

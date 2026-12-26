@@ -4,7 +4,7 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
-internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals }
+internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals, Compare }
 internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
     float Daylight, float Radius, float Metal, float Roughness)
 {
@@ -181,7 +181,7 @@ internal sealed class Lighting
             bool active=false;
             foreach(var actor in actors)
             {
-                float offset=t.BaseZ-(map.Terrain?.Support(actor.X,actor.AnchorY)??0);
+                float offset=t.BaseZ-(map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0);
                 if(Abs(actor.X-t.X)>76 || Abs(actor.AnchorY-t.Y-offset)>76)continue;
                 if(!active)
                 {
@@ -302,7 +302,7 @@ internal sealed class Lighting
         var source=window.Source;
         foreach(var actor in current)
         {
-            float support=map.Terrain?.Support(actor.X,actor.AnchorY)??0;
+            float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
             actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius);
         }
         var o=Options.Default;
@@ -380,6 +380,7 @@ internal sealed class Lighting
     {
         if(live){cache=null;live=false;previous=null;map.Water?.UpdateActors(Array.Empty<Cutout>());actors=Array.Empty<Cutout>();Array.Clear(occupied);}
         if(pixels.Length!=w*h)throw new ArgumentException("Unexpected output dimensions.");
+        if(layer==Layer.Compare){ArtCamera.Compare(map,pixels);return;}
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
         if(lit){
             if(cache!=o){

@@ -30,6 +30,7 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 | 3 / 4 | Height / detailed lighting normals including the texture relief |
 | 5 / 6 | Metalness / roughness |
 | 7 / 8 | Shadows / reflected light |
+| P | Toggle the 45° proxy comparison and original art at the same zoom |
 | 9 / 0 | Proxy geometry / surface normals including tree relief |
 | Arrow keys in 9 or 0 | Orbit left or right in 15° steps, tilt up or down in 10° steps |
 | R | Return from orbit to the game's projection |
@@ -50,7 +51,9 @@ On the standard farm, the western cliff bends at 45 degrees. Move the lantern fr
 
 The mod asks the game to render a map at one pixel per source texel. It routes its own PNG into memory and records the corresponding sprite draws. Alpha coverage and draw order identify the visible sprite at each pixel. A per-surface estimator combines that silhouette, the sprite category and local colour gradients to infer height, normals, metalness and roughness.
 
-The camera projects world coordinates to (X, Y − Z). At each visible pixel the mod finds the front surface of the matching shape. Buildings use their farm footprints and pitched roofs. Chests have arched lids, drums and silos have rounded sides, and fences use shallow blocks. The shadow pass samples the height across each footprint. The orbit view draws the same solids and upright cutouts with a depth buffer, without using the scene colours.
+The orthographic art camera looks down at 45°. Its vertical scale matches the game projection (X, Y − Z). Press **F9**, then **P**. Cyan marks edges and changes of slope. Gold shows visible art missed by the model. Pink shows geometry spilling onto exposed ground. Foreground objects hide occluded areas. Press **P** again for the unchanged art. Use **9** and drag to inspect the volume from another direction.
+
+Buildings use fitted roof sections, eaves, wall openings and projecting details. Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. Picking, the orbit view and shadow heights sample the same solids. The original analytic shapes still estimate lighting for any visible pixels the fit misses. Hidden walls, painted variants, animated parts and unusual custom art remain approximate.
 
 The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
 
@@ -58,7 +61,7 @@ Trees, tall grass, decorations and characters cast shadows as upright cutouts. D
 
 Along the southern edge of the standard farm, the mod joins the painted tree tiles into upright silhouettes. The cliff uses a continuous rock face with a rounded lip. The raised grass sits two tiles above the path. A lantern on the lower ground cannot cast the farmer's shadow onto that upper surface. Drag in the geometry view to see where the trunks meet the ledge.
 
-On the west and east edges, move the lantern across a raised grass bank to see its shadow lengthen as the light moves back from the lip. The side profile comes from the visible edge of the outdoor tiles. Fences and paths keep their own geometry.
+On the west and east edges, move the lantern across a raised grass bank to see its shadow lengthen as the light moves back from the lip. The mod traces the complete grass edge before placing trees on the upper shelf. The inspector keeps the ground beneath the trees and buildings as you rotate. Fences and paths keep their own geometry.
 
 The geometry view shows ponds in blue. The water plane sits eight source pixels below the surrounding dirt. Rotate around a pond to see the bank on the far side and how it meets the water. This drop is an estimate for lighting and picking. Water tiles and the captured shoreline supply the outline.
 
@@ -106,7 +109,7 @@ The project targets Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows, macOS and 
 
 GamePath should contain StardewModdingAPI.dll and smapi-internal. On macOS point it at the directory inside the game bundle containing those files. Copy StardewPBR.dll and manifest.json from src/bin/Release/net6.0 into a folder named StardewPBR. Include LICENSE and README.md when packaging.
 
-Tests use synthetic pixels and run independently of Stardew Valley. They cover materials, tree normals, cliff shadows, pond elevation, occlusion, moving lights, actor alignment, cache invalidation, surface picking, camera rotation and all ten layers.
+Tests use synthetic pixels and run independently of Stardew Valley. They cover materials, tree normals, cliff shadows, pond elevation, occlusion, moving lights, actor alignment, cache invalidation, surface picking, camera rotation and all eleven layers.
 
 ## License
 

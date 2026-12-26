@@ -205,11 +205,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     public override void receiveKeyPress(Keys key)
     {
         if(key is Keys.Escape or Keys.F9) { exitThisMenu(false); return; }
-        if(key is >=Keys.D0 and <=Keys.D9 or Keys.R or Keys.Home or Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+        if(key is >=Keys.D0 and <=Keys.D9 or Keys.P or Keys.R or Keys.Home or Keys.Left or Keys.Right or Keys.Up or Keys.Down)
         {
             press=null;rotating=false;
         }
         if(key is >=Keys.D1 and <=Keys.D8)layer=(Layer)(key-Keys.D1);
+        if(key==Keys.P)layer=layer==Layer.Compare?Layer.Original:Layer.Compare;
         if(key==Keys.D9)layer=Layer.Geometry;
         if(key==Keys.D0)layer=Layer.SurfaceNormals;
         if(Reviewing &&
@@ -304,7 +305,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         }
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
         if(next==submitted)return;
-        if(layer is Layer.Geometry or Layer.SurfaceNormals && displayed is Request old &&
+        if(layer is Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare && displayed is Request old &&
             old.Layer==layer && old.View==orbit)
         {
             // The inspection texture is independent of the pointer.
@@ -349,19 +350,23 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         string state=displayed is Request view && view.View.Active?
             $"Yaw {view.View.Yaw:0.#}°   Elevation {view.View.Elevation:0.#}°":pinned?"Pinned":"Follow mouse";
         string mode=displayed==null?"Building surface maps...":$"{displayed.Value.Layer}   {zoom:0.0}x   {state}";
-        Label(b,$"Stardew PBR    /    {mode}    /    1-8 Layers    9 Geometry    0 Surface normals    Esc Close",3,Color.Wheat);
+        Label(b,$"Stardew PBR    /    {mode}    /    1-8 Layers    9 Geometry    0 Normals    P Compare    Esc Close",3,Color.Wheat);
         bool reviewing=displayed?.Layer is Layer.Geometry or Layer.SurfaceNormals;
         Label(b,reviewing?"Left drag Rotate / tilt     Right drag Pan     Wheel Zoom     R Game view     Home Fit":
             "Wheel Zoom     Right drag Pan     Click Pin / release     Home Fit",Height-56,Color.White);
         static string State(bool on)=>on?"on":"off";
-        if(displayed is Request rotated && rotated.View.Active)
+        if(displayed?.Layer==Layer.Compare)
+            Label(b,"45° fit    /    Cyan edges    Gold missing    Pink excess    P Original",Height-30,Color.Wheat);
+        else if(displayed is Request rotated && rotated.View.Active)
             Label(b,rotated.Layer==Layer.Geometry?"3D proxies   /   Upright silhouettes and solid footprints":
                 "World normals   /   Red X     Green -Y     Blue Z",Height-30,Color.Wheat);
         else if(displayed is Request r && r.Layer is Layer.Geometry or Layer.SurfaceNormals)
         {
             var hit=renderer.Result.Scene.Pick(r.X,r.Y);
             var n=hit.Normal;
-            Label(b,$"{renderer.Result.Scene.Frame.Sprites[hit.Owner].Kind}   /   {hit.Form}    Height {hit.Point.Z:0.0} px    Normal ({n.X:0.00}, {n.Y:0.00}, {n.Z:0.00})    Gold mark = light",Height-30,Color.Wheat);
+            var art=renderer.Result.Scene.Frame.Sprites[hit.Owner];
+            var model=art.Design==Design.None?hit.Form.ToString():art.Design.ToString();
+            Label(b,$"{renderer.Result.Scene.Frame.Sprites[hit.Owner].Kind}   /   {model}    Height {hit.Point.Z:0.0} px    Normal ({n.X:0.00}, {n.Y:0.00}, {n.Z:0.00})    Gold mark = light",Height-30,Color.Wheat);
         }
         else Label(b,$"T Torches {State(options.Torches)}     N Normals {State(options.Normals)}     S Shadows {State(options.Shadows)}     B Bounce {State(options.Bounce)}",Height-30,Color.Wheat);
         var mouse=World(MousePoint());

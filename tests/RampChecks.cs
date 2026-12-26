@@ -72,6 +72,38 @@ internal static class RampChecks
         check(scene.Review(111*W+Mid,DisplayMode.Geometry)!=scene.Review(180*W+Mid,DisplayMode.Geometry) &&
               scene.Review(111*W+Mid,DisplayMode.SurfaceNormals)==Scene.EncodeNormal(normal),
               "F6 distinguishes inclined ground from a level path");
+        var player=new Cutout(Mid+1,113,16,32){IsFarmer=true,AnchorX=Mid};
+        for(int y=81;y<113;y++)player.Paint(Mid,y);
+        var actors=new[]{player};
+        check(!FocusView.TryTrack(scene,Array.Empty<Cutout>(),0,0,512,704,out _) &&
+              !FocusView.TryTrack(scene,new[]{actor},0,0,512,704,out _) &&
+              !FocusView.TryTrack(scene,actors,300,0,512,704,out _),
+              "no startup blur until the local farmer is on screen");
+        check(FocusView.TryTrack(scene,actors,0,0,512,704,out var view) &&
+              view.Subject==new Vector3(Mid,142.5f,43.5f),
+              "a fractional stair contact sets the farmer focus distance");
+        check(Enumerable.Range(81,32).All(y=>{
+            var hit=scene.Pick(Mid,y,actors);
+            return hit.Owner<0 && hit.Point.Y==view.Subject.Y && hit.Point.Z>scene.Height[y*W+Mid];
+        }),"the farmer stands above the sloped ground from head to boots");
+        var mask=new ApertureMap(512,704);
+        mask.Update(scene,actors,view,0);
+        bool Sharp(int x,int y)=>Enumerable.Range(0,mask.Levels).All(i=>
+            mask.Mask[(i*mask.Rows+y+1)*mask.Columns+x+1]==0);
+        check(Enumerable.Range(81,32).All(y=>Sharp(Mid,y) && Sharp(Mid-1,y) && Sharp(Mid+1,y))
+              && !Sharp(Mid,3) && !Sharp(Mid,170),
+              "the whole farmer stays sharp on the first frame while nearer and farther ground blur");
+        check(!mask.Update(scene,actors,view,1f/60),"a stationary farmer reuses the mask");
+        var eye=CameraFocus.At(64,88,704,view.Subject,29.5f);
+        Vector3 shift=new(0,120,120);
+        var raised=CameraFocus.At(64,88,704,view.Subject+shift,149.5f);
+        check(raised.Distance==eye.Distance && raised.Eye==eye.Eye+shift,
+              "climbing to an upper terrace preserves lens distance");
+        check(Enumerable.Range(185,35).Select(y=>scene.Review(y*W+Mid,DisplayMode.Geometry)).Distinct().Count()==1,
+              "flat geometry stays free of repeating grid bars");
+        check(scene.Review(105*W+Mid,DisplayMode.Geometry,actors).X>240 &&
+              scene.Review(105*W+Mid,DisplayMode.Geometry).X<180,
+              "F6 separates the farmer from the ramp");
         var wide=Make(3).Terrain!;
         check(wide.Ramps.Single().Right==96 && wide.Support(84,112)==30,
               "wider staircase includes its middle strip and right lane");

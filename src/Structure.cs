@@ -1,0 +1,271 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace StardewPBR;
+
+internal readonly record struct Facet(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal);
+
+// The 45-degree camera has right=(1,0,0), down=(0,1,-1)/sqrt(2).
+// Stardew artwork uses sqrt(2) times as many vertical samples. Apply this
+// aspect conversion once so a source pixel is also a comparison pixel.
+internal static class ArtCamera
+{
+    public static Vector2 Project(Vector3 p) => new(p.X, p.Y-p.Z);
+    public static Vector3 Surface(float x,float row,float z) => new(x,row+z,z);
+
+    // Render an independent projection over the captured colors. Only flag
+    // excess geometry against ground; another owner may hide a valid face.
+    public static void Compare(Scene scene,uint[] pixels)
+    {
+        var frame=scene.Frame;
+        var rgb=frame.Rgb;
+        for(int i=0;i<pixels.Length;i++)
+            pixels[i]=0xff000000u | (uint)(rgb[i*3] | rgb[i*3+1]<<8 | rgb[i*3+2]<<16);
+        for(int id=0;id<scene.Proxies.Length;id++)
+        {
+            var proxy=scene.Proxies[id];
+            if(proxy.Mesh is not Structure m)continue;
+            var s=proxy.Art;
+            for(int y=Math.Max(0,-s.Y);y<Math.Min(m.Height,frame.Height-s.Y);y++)
+            for(int x=Math.Max(0,-s.X);x<Math.Min(m.Width,frame.Width-s.X);x++)
+            {
+                int i=(s.Y+y)*frame.Width+s.X+x;
+                bool hit=m.Hit(x,y,out float z,out var n);
+                if(frame.Owner[i]!=id)
+                {
+                    if(hit && scene.Ground[i])pixels[i]=0xff8552fc;
+                    continue;
+                }
+                if(!hit){pixels[i]=0xff18bdff;continue;}
+                bool Edge(int u,int v)=>!m.Hit(u,v,out float adjacent,out var other) ||
+                    MathF.Abs(z-adjacent)>2 || Vector3.Dot(n,other)<.95f;
+                if(Edge(x-1,y)||Edge(x,y-1)||x+1==m.Width||y+1==m.Height)
+                    pixels[i]=0xfffff038;
+                else
+                {
+                    float shade=Math.Clamp(.48f+.35f*n.Z+.2f*n.Y-.25f*n.X,.1f,1);
+                    pixels[i]=0xff000000u | (uint)(.55f*rgb[i*3]+30*shade) |
+                        (uint)(.55f*rgb[i*3+1]+95*shade)<<8 | (uint)(.55f*rgb[i*3+2]+112*shade)<<16;
+                }
+            }
+        }
+    }
+}
+
+// Closed solids in local source pixels. The front edge is y=0, the rear
+// extends towards -Y. Geometry is shared for identical models in one scene.
+internal sealed class Structure
+{
+    public readonly Facet[] Faces;
+    public readonly int Width, Height, Depth;
+    readonly Vector3[] normals;
+    readonly float[] visible;
+    readonly float[] above;
+
+    public Structure(Facet[] faces, int width, int height, int depth)
+    {
+        (Faces, Width, Height, Depth) = (faces,width,height,depth);
+        normals = new Vector3[width*height];
+        visible = new float[width*height];
+        above = new float[width*depth];
+        Array.Fill(visible, float.NegativeInfinity);
+        foreach (var f in faces)
+        {
+            Raster(f,false);
+            if (f.Normal.Z > 0) Raster(f,true);
+        }
+    }
+
+    // Rasterize the same triangles through the art camera for contacts
+    // and through a top-down camera for the shadow height field.
+    void Raster(Facet face,bool overhead)
+    {
+        Vector2 Project(Vector3 p) => overhead ? new(p.X,p.Y+Depth) :
+            ArtCamera.Project(p)+new Vector2(0,Height);
+        var a=Project(face.A);var b=Project(face.B);var c=Project(face.C);
+        var lo=Vector2.Min(a,Vector2.Min(b,c));var hi=Vector2.Max(a,Vector2.Max(b,c));
+        b-=a;c-=a;
+        float det=b.X*c.Y-b.Y*c.X;
+        if(Abs(det)<.00001f)return;
+        int l=Math.Max(0,(int)Floor(lo.X)),r=Math.Min(Width,(int)Ceiling(hi.X));
+        int top=Math.Max(0,(int)Floor(lo.Y)),end=Math.Min(overhead?Depth:Height,(int)Ceiling(hi.Y));
+        for(int y=top;y<end;y++)
+        for(int x=l;x<r;x++)
+        {
+            float dx=x+.5f-a.X,dy=y+.5f-a.Y;
+            float u=(dx*c.Y-dy*c.X)/det,v=(dy*b.X-dx*b.Y)/det;
+            if(u<-.00001f||v<-.00001f||u+v>1.00001f)continue;
+            float z=Max(0,face.A.Z+u*(face.B.Z-face.A.Z)+v*(face.C.Z-face.A.Z));
+            int i=y*Width+x;
+            if(overhead)above[i]=Max(above[i],z);
+            else if(z>visible[i])
+            {
+                visible[i]=z;
+                normals[i]=face.Normal;
+            }
+        }
+    }
+
+    public bool Hit(int x,int y,out float z,out Vector3 normal)
+    {
+        z=0;normal=default;
+        if((uint)x>=Width || (uint)y>=Height)return false;
+        int i=y*Width+x;
+        if(!float.IsFinite(visible[i]))return false;
+        z=visible[i];normal=normals[i];return true;
+    }
+
+    public void Stamp(int id,int left,int front,float lift,int w,int h,byte[] heights,int[] owners)
+    {
+        // Round only the footprint cell. Keep the ramp's fractional elevation
+        // for the top of the shadow column, as for the visible surface.
+        int y0=front+(int)Floor(lift+.5f)-Depth;
+        for(int y=Math.Max(0,-y0);y<Math.Min(Depth,h-y0);y++)
+        for(int x=Math.Max(0,-left);x<Math.Min(Width,w-left);x++)
+        {
+            float local=above[y*Width+x];
+            if(local<=0)continue;
+            int i=(y+y0)*w+left+x;
+            float z=local+lift;
+            if(z<=heights[i])continue;
+            heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
+            owners[i]=id;
+        }
+    }
+}
+
+// Design coordinates are percentages of width, ground depth and height.
+// All components are modelled in 3D before fitting their projected extent.
+// In particular a chimney is narrowed in world space, not painted on a roof.
+internal sealed partial class Builder
+{
+    readonly List<(Vector3 A,Vector3 B,Vector3 C,Vector3 Out)> faces=new();
+    void Tri(Vector3 a,Vector3 b,Vector3 c,Vector3 outside)=>faces.Add((a,b,c,outside));
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 outside)
+    {
+        Tri(a,b,c,outside);Tri(c,d,a,outside);
+    }
+    static Vector3 P(float x,float d,float z)=>new(x,-d,z);
+    void Box(float l,float r,float front,float back,float bottom,float top) =>
+        Roof(front,back,bottom,(l,top),(r,top));
+
+    // Extrude a piecewise roof section from the front gable to the back.
+    // Slopes, eaves, soffits and the end walls participate in every view.
+    void Roof(float front,float back,float bottom,params (float X,float Z)[] profile) =>
+        Extrude(front,back,bottom,0,profile);
+
+    // A thin roof follows both sides of the ridge. Filling its gable
+    // would seal off the recessed wall, loft windows and projecting trim.
+    void Eaves(float front,float back,float thickness,params (float X,float Z)[] profile) =>
+        Extrude(front,back,0,thickness,profile);
+
+    // Carry every change of pitch into the wall below it. Interpolate
+    // the two inset corners so the gable meets the soffit along its span.
+    void Gable(float wallFront,float wallBack,float floor,float inset,float roofFront,
+        float roofBack,float thickness,params (float X,float Z)[] outer)
+    {
+        var wall=outer.Select(v=>(v.X,Z:v.Z-thickness)).ToArray();
+        (float X,float Z) Inset(int i,int toward)
+        {
+            var a=wall[i];var b=wall[toward];
+            float t=inset/Abs(b.X-a.X);
+            return (a.X+(b.X-a.X)*t,a.Z+(b.Z-a.Z)*t);
+        }
+        wall[0]=Inset(0,1);
+        wall[^1]=Inset(wall.Length-1,wall.Length-2);
+        Roof(wallFront,wallBack,floor,wall);
+        Eaves(roofFront,roofBack,thickness,outer);
+    }
+
+    void Extrude(float front,float back,float bottom,float thickness,(float X,float Z)[] profile)
+    {
+        for(int i=1;i<profile.Length;i++)
+        {
+            var (l,low)=profile[i-1];var (r,high)=profile[i];
+            var a=P(l,front,low);var b=P(r,front,high);
+            var c=P(r,back,high);var d=P(l,back,low);
+            float z0=thickness>0?low-thickness:bottom,z1=thickness>0?high-thickness:bottom;
+            var e=P(l,front,z0);var f=P(r,front,z1);
+            var g=P(r,back,z1);var h=P(l,back,z0);
+            Quad(a,b,c,d,Vector3.UnitZ);Quad(e,f,g,h,-Vector3.UnitZ);
+            Quad(e,f,b,a,Vector3.UnitY);Quad(h,g,c,d,-Vector3.UnitY);
+            if(i==1)Quad(e,a,d,h,-Vector3.UnitX);
+            if(i==profile.Length-1)Quad(f,b,c,g,Vector3.UnitX);
+        }
+    }
+
+    // Front-to-back section extruded across X, for arched lids,
+    // lean-to roofs and tilted plates. Reflect the axes and normals together.
+    void Across(float l,float r,float bottom,params (float D,float Z)[] section)
+    {
+        int start=faces.Count;
+        Roof(l,r,bottom,section);
+        static Vector3 Swap(Vector3 v)=>new(-v.Y,-v.X,v.Z);
+        for(int i=start;i<faces.Count;i++)
+        {
+            var (a,b,c,n)=faces[i];
+            faces[i]=(Swap(a),Swap(b),Swap(c),Swap(n));
+        }
+    }
+
+    // Rings also describe tapered bases, shoulders and narrow necks.
+    void Turn(float cx,float cd,float rx,float rd,int count,params (float Z,float Radius)[] rings)
+    {
+        for(int i=0;i<count;i++)
+        {
+            Vector3 At(int j,int k)
+            {
+                float angle=2*PI*j/count;
+                var (z,r)=rings[k];
+                return P(cx+rx*r*Cos(angle),cd+rd*r*Sin(angle),z);
+            }
+            for(int k=1;k<rings.Length;k++)
+            {
+                var a=At(i,k-1);var b=At(i+1,k-1);
+                var c=At(i+1,k);var d=At(i,k);
+                var outward=(a+b+c+d)*.25f-P(cx,cd,(a.Z+c.Z)*.5f);
+                if(a.Z==c.Z)outward=(rings[k].Radius<rings[k-1].Radius?1:-1)*Vector3.UnitZ;
+                Quad(a,b,c,d,outward);
+            }
+            int last=rings.Length-1;
+            Tri(P(cx,cd,rings[0].Z),At(i,0),At(i+1,0),-Vector3.UnitZ);
+            Tri(P(cx,cd,rings[last].Z),At(i,last),At(i+1,last),Vector3.UnitZ);
+        }
+    }
+
+    internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default)
+    {
+        var b=new Builder();
+        if(sections!=default && Sections.Useful(shape))
+        {
+            b.Loft(sections,width,height,depth);
+            if(shape==Design.Scarecrow)
+            {
+                b.Box(43,57,37,63,0,65);
+                b.Box(3,97,53,74,51,60);
+                b.Turn(50,50,47,47,12,(81,1),(84,1),(85,.7f),(93,.55f));
+            }
+        }
+        else b.Build(shape);
+        // Find the largest vertical scale for which every projected vertex
+        // is within the sprite. This preserves actual footprint depth.
+        float zScale=float.PositiveInfinity;
+        float dx=width/100f,dy=depth/100f;
+        foreach(var (a,c,d,_) in b.faces){Fit(a);Fit(c);Fit(d);}
+        void Fit(Vector3 p)
+        {
+            if(p.Z>0)zScale=Min(zScale,(height+p.Y*dy)/p.Z);
+        }
+        var scale=new Vector3(dx,dy,zScale);
+        var triangles=new List<Facet>(b.faces.Count);
+        foreach(var (a,c,d,outside) in b.faces)
+        {
+            var cross=Vector3.Cross((c-a)*scale,(d-a)*scale);
+            if(cross.LengthSquared()<1e-10f)continue;
+            var n=Vector3.Normalize(cross);
+            if(Vector3.Dot(n,outside)<0)n=-n;
+            triangles.Add(new(a*scale,c*scale,d*scale,n));
+        }
+        return new(triangles.ToArray(),width,height,depth);
+    }
+}

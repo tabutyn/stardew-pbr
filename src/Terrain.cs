@@ -30,6 +30,48 @@ internal sealed class Terrain
     public readonly List<int> WaterPixels = new();
     public bool HasWater => WaterPixels.Count!=0;
     public const int DefaultWater = -8;
+
+    // The standard pond draws a narrow blue foam stripe on the rock face,
+    // separated from the water by several rows of brown pixels. A stripe
+    // must not start a second wall. Keep authored surfaces and deck gaps.
+    internal static void RemoveFoam(int w,int h,int[] owners,List<Kind> kinds,
+        TileInfo[] tiles,int ground)
+    {
+        int columns=(w+15)/16;
+        bool Automatic(int x,int y)=>tiles[y/16*columns+x/16] is
+            {Water:true,Deck:false,Material:null,WaterZ:null,SurfaceZ:null};
+        for(int x=0;x<w;x++)
+        {
+            int last=-1,start=-1;
+            for(int y=0;y<h;y++)
+            {
+                var kind=kinds[owners[y*w+x]];
+                if(kind is not (Kind.Water or Kind.Ground) || !Automatic(x,y))
+                {
+                    start=last=-1;
+                    continue;
+                }
+                if(kind!=Kind.Water)continue;
+                if(last>=0 && y>last+1)
+                {
+                    if(last-start<5 && y-last<=32)
+                        for(int row=start;row<=last;row++)owners[row*w+x]=ground;
+                    else if(last-start>=5 && y-last<=9)
+                    {
+                        // Small brown highlights and moving leaf pixels on
+                        // open water are not dry islands. Only bridge a gap
+                        // in the inferred ground, never a foreground owner.
+                        for(int row=last+1;row<y;row++)owners[row*w+x]=owners[last*w+x];
+                        last=y;
+                        continue;
+                    }
+                    start=y;
+                }
+                if(start<0)start=y;
+                last=y;
+            }
+        }
+    }
     // Back tiles and foreground art can have the same numeric index.
     // Accept an exact, unscaled tile from the actual map sheet only.
     internal static bool MatchesBack(string texture,string sheet,int columns,int tile,

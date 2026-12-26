@@ -40,7 +40,10 @@ internal sealed class MapGeometry
 {
     public const int Lift=32;
     public static bool Transient(string name)=>name is "tilesheets/weapons" or "tilesheets/tools"
-        or "loosesprites/animations" or "tilesheets/animations" or "loosesprites/tools";
+        or "loosesprites/animations" or "tilesheets/animations" or "loosesprites/tools"
+        or "loosesprites/rain" or "loosesprites/snow" or "loosesprites/weather";
+    public static bool ScreenFill(float du,float dv,float width,float height)=>
+        MathF.Abs(du)<=1.01f && MathF.Abs(dv)<=1.01f && width>=16 && height>=16;
     readonly int w,h;
     readonly int[] rim,west,east;
     readonly List<(int X,int Top,int End,int Id)> segments=new();
@@ -135,6 +138,9 @@ internal sealed class MapGeometry
         if(tile is 394 or 419 or 444 && x<w/5)west[y]=Math.Max(west[y],x+1);
         if(tile is 391 or 416 && x>=w-w/5)east[y]=Math.Max(east[y],w-x);
     }
+    // The crown may be drawn before the cliff. Resolve its height from the
+    // complete set of rim samples, leaving the projected foot unchanged.
+    public void Seat(Cutout tree)=>tree.Lift=Base(tree.X,tree.Y);
     public int Base(int x,int y)
     {
         x=Math.Clamp(x,0,w-1);

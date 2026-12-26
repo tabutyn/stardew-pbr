@@ -17,6 +17,8 @@ internal sealed class Cutout
     public int Lift {get;internal set;}
     readonly byte[] alpha;
     uint[]? color;
+    public bool IsFarmer {get;set;}
+    public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     public void Paint(int x,int y,uint rgba)
     {
@@ -29,7 +31,7 @@ internal sealed class Cutout
     public int Top {get;private set;}
     public Cutout(int x,int y,int width=64,int height=112,int lift=0,int dx=0,int dy=0)
     {
-        X=x;Y=y;AnchorY=y;Width=width;Height=height;Lift=lift;
+        X=x;Y=y;AnchorX=x;AnchorY=y;Width=width;Height=height;Lift=lift;
         OffsetX=dx;OffsetY=dy;
         alpha=new byte[width*height];
     }
@@ -124,7 +126,7 @@ internal sealed class Scene
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
     internal float ActorHeight(Cutout actor, int y) =>
-        actor.AnchorY - y - .5f + (Terrain?.Support(actor.X, actor.AnchorY) ?? 0);
+        actor.AnchorY - y - .5f + (Terrain?.Support(actor.AnchorX, actor.AnchorY) ?? 0);
 
     public Contact Pick(int x,int y,Cutout[]? actors=null)
     {
@@ -158,6 +160,7 @@ internal sealed class Scene
             if(actor.Owner<0)
             {
                 if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(actor.Normal);
+                if(actors[-1-actor.Owner].IsFarmer)return new Vector3(251,208,118);
                 float shade=121+actor.Point.Z;
                 return new(shade*.78f,shade*1.08f,shade*1.12f);
             }
@@ -165,7 +168,7 @@ internal sealed class Scene
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)
             return EncodeNormal(TreeRelief.IsTree(Frame.Sprites[Frame.Owner[i]].Kind)?Normal[i]:n);
-        if(Height[i]==-Shoreline.Drop)return Shoreline.WaterColor;
+        if(Water?.Receiver(i)==true || Terrain==null && Height[i]==-Shoreline.Drop)return Shoreline.WaterColor;
         if(Height[i]<0)return new Vector3(126,138,148)*(1+Height[i]*.045f);
         int x=i%W,y=i/W,id=Frame.Owner[i];
         // A wide crown can repeat its middle pair of tiles. There is no
@@ -180,14 +183,13 @@ internal sealed class Scene
         }
         bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i]) && !Join(i-1)) ||
             (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]) && !Join(i-W));
-        float value=Ground[i]? (x%16==0||y%16==0?61:49):
+        float value=Ground[i]? 76:
             80+95*MathF.Max(0,Vector3.Dot(n,new Vector3(-.42f,.42f,.8f)))+MathF.Min(35,Height[i]*.6f);
         if(Ground[i] && Terrain!=null)
         {
             value+=Math.Clamp(Height[i],0,96)*.55f;
             if(Terrain.IsRamp(i))value+=38;
         }
-        if(Proxies[id].Solid && Height[i]>=8 && (int)Height[i]%8==0 && y>0 && (int)Height[i]!=(int)Height[i-W])value-=18;
         if(edge)value*=.56f;
         return new Vector3(value*.91f,value*.98f,value*1.06f);
     }
@@ -217,7 +219,7 @@ internal sealed class Scene
         BlockerOwner = new int[count];
         Ground=new bool[count];
         SurfaceNormal=new Vector3[count];
-        Proxies=Array.ConvertAll(frame.Sprites,Proxy.Fit);
+        Proxies=Proxy.Build(frame.Sprites);
         var sheets=new Cutout?[frame.Sprites.Length];
         for(int id=0;id<sheets.Length;id++)
         {

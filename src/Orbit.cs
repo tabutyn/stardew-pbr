@@ -134,9 +134,10 @@ internal sealed class Survey
                     }
                     continue;
                 }
-                bool water=land.Visible(i) && !land.Tile(first,y).Deck;
+                bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
+                bool water=IsWater(i);
                 while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x)
-                    && !land.IsRamp(y*w+x) && (land.Visible(y*w+x) && !land.Tile(x,y).Deck)==water){}
+                    && !land.IsRamp(y*w+x) && IsWater(y*w+x)==water){}
                 float row=y+z;
                 if(face)
                     Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
@@ -146,6 +147,19 @@ internal sealed class Survey
                         water && !normals?Pack(Shoreline.WaterColor):null);
             }
             foreach(var ramp in land.Ramps)DrawRamp(ramp);
+            // A deck is a second surface. Continue the water beneath its
+            // footprint, even when the planks hide it in the game projection.
+            for(int y=0;y<h;y+=16)
+            for(int x=0;x<w;x+=16)
+            {
+                var tile=land.Tile(x,y);
+                if(!tile.Deck || !tile.Water)continue;
+                float z=tile.WaterZ??Terrain.DefaultWater;
+                if(z>=(tile.SurfaceZ??0))continue;
+                int end=Math.Min(w,x+16),bottom=Math.Min(h,y+16);
+                Quad(new(x,y+z,z),new(end,y+z,z),new(end,bottom+z,z),new(x,bottom+z,z),
+                    Vector3.UnitZ,normals?null:Pack(Shoreline.WaterColor));
+            }
             JoinGround(land);
         }
         else if(bands<2 || w*h<250000)Ground(0,h);
@@ -258,6 +272,15 @@ internal sealed class Survey
     // Include side and rear walls hidden from the game view.
     void Solid(Proxy p,float baseZ)
     {
+        if(p.Mesh!=null)
+        {
+            float level=p.Lift+baseZ;
+            var offset=new Vector3(p.Art.X,p.Front+level,level);
+            foreach(var f in p.Mesh.Faces)
+                Triangle(Project(f.A+offset),Project(f.B+offset),Project(f.C+offset),
+                    Shade(f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level));
+            return;
+        }
         bool round=p.Form is Form.Cylinder or Form.Stone;
         int nx=p.Form==Form.Cliff?Math.Max(1,p.Art.Width/4):round?20:1;
         int ny=p.Form switch {Form.Cliff=>10,Form.Gable=>2,Form.Arch=>8,_=>round?12:1};

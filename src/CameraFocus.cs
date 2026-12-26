@@ -9,9 +9,9 @@ internal readonly record struct CameraFocus(Vector3 Eye, float Distance, float L
 {
     public static float MaxBlur(int height) => Math.Clamp(height / 64f, 4f, 24f);
 
-    public static CameraFocus At(float centerX, float centerY, int height, Vector3 subject)
+    public static CameraFocus At(float centerX, float centerY, int height, Vector3 subject, float groundZ=0)
     {
-        float lift = Math.Max(128, height / 4f);
+        float lift = groundZ + Math.Max(128, height / 4f);
         var eye = new Vector3(centerX, centerY + lift, lift);
         return new(eye, Math.Max(1, Vector3.Distance(eye, subject)), MaxBlur(height));
     }
@@ -38,7 +38,24 @@ internal readonly record struct CameraFocus(Vector3 Eye, float Distance, float L
 
 // View origin in game pixels relative to the captured map section. Keep
 // sub-texel camera movement instead of snapping the viewport to a tile.
-internal readonly record struct FocusView(int X, int Y, Vector3 Subject);
+internal readonly record struct FocusView(int X, int Y, Vector3 Subject, Cutout? Farmer=null)
+{
+    public static bool TryTrack(Scene scene, Cutout[] actors, int x, int y, int width, int height, out FocusView view)
+    {
+        view=default;
+        foreach(var actor in actors)
+        {
+            if(!actor.IsFarmer || actor.Top==0)continue;
+            int fx=actor.AnchorX, fy=actor.AnchorY;
+            if((uint)fx>=scene.W || fy<1 || fy>scene.H || fx*4<x || fx*4>=x+width ||
+                actor.Y*4<=y || (actor.Y-actor.Top)*4>=y+height)continue;
+            float z=scene.Terrain?.Support(fx,fy)??0;
+            view=new(x,y,new Vector3(fx,fy+z,z+14),actor);
+            return true;
+        }
+        return false;
+    }
+}
 
 internal sealed class ApertureMap
 {
@@ -92,12 +109,13 @@ internal sealed class ApertureMap
     public bool Update(Scene scene, Cutout[] actors, FocusView view, float seconds)
     {
         float left = view.X / 4f, top = view.Y / 4f;
-        var lens = CameraFocus.At(left + width / 8f, top + height / 8f, height, view.Subject);
+        var lens = CameraFocus.At(left + width / 8f, top + height / 8f, height, view.Subject,
+            view.Farmer==null ? 0 : view.Subject.Z-14);
         bool same = ReferenceEquals(scene, lastScene);
         float previous = focus;
         // Smooth changes in the focus distance at steps. Never blend depth
         // maps between frames or leave an old moving silhouette behind.
-        if (!same || Math.Abs(lens.Distance - focus) < .02f) focus = lens.Distance;
+        if (view.Farmer!=null || !same || Math.Abs(lens.Distance - focus) < .02f) focus = lens.Distance;
         else focus += (lens.Distance - focus) * (1 - MathF.Exp(-14 * Math.Clamp(seconds, 0, .25f)));
         if (same && ReferenceEquals(lastActors, actors) && view == lastView && previous == focus)
             return false;
@@ -117,6 +135,20 @@ internal sealed class ApertureMap
             float px = x0 + (x + .5f) * Pitch, py = y0 + (y + .5f) * Pitch;
             widths[i] = float.IsFinite(z)
                 ? (int)(lens.Blur(new Vector3(px, py + z, z)) * Steps + .5f) : 0;
+        }
+        // Keep both sides of the bilinear filter sharp at the outline,
+        // including hats and moving boots. Never sharpen a whole screen row.
+        if(view.Farmer is { } farmer)
+        {
+            foreach(var (startX,right,v) in farmer.Rows())
+            {
+                int row=(farmer.Y-1-v-y0)/Pitch;
+                int first=Math.Max(0,(startX-x0)/Pitch-1);
+                int end=Math.Min(Columns,(right-1-x0)/Pitch+2);
+                if(first>=end)continue;
+                for(int j=Math.Max(0,row-1);j<=Math.Min(Rows-1,row+1);j++)
+                    Array.Clear(widths,j*Columns+first,end-first);
+            }
         }
         for (int level = 0; level < Levels; level++)
         {

@@ -15,7 +15,7 @@ internal readonly record struct Contact(Vector3 Point,Vector3 Normal,Form Form,i
     public Vector2 Screen=>new(Point.X,Point.Y-Point.Z);
 }
 
-internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Depth)
+internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Depth,Structure? Mesh=null,int Lift=0)
 {
     public bool Diagonal=>Art.Kind==Kind.DiagonalRidge;
     // The visible rock spans 44 rows: 32 of rise and 12 of ground run.
@@ -50,6 +50,26 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
         return new(s,form,front,Min(depth,Max(1,(front-s.Y)*.8f)));
     }
     public bool Solid=>Depth>0;
+
+    public static Proxy[] Build(Sprite[] sprites, Func<int,int,int>? level=null)
+    {
+        var cache=new Dictionary<(Design,int,int,int,Sections),Structure>();
+        var proxies=Array.ConvertAll(sprites,Fit);
+        for(int i=0;i<sprites.Length;i++)
+        {
+            var s=sprites[i];
+            if(s.Design==Design.None || s.Width is <2 or >512 || s.Height is <2 or >512)continue;
+            int depth=Designs.Depth(s.Design,s.Width,s.Height,s.Depth);
+            var key=(s.Design,s.Width,s.Height,depth,s.Sections);
+            if(!cache.TryGetValue(key,out var mesh))
+                cache[key]=mesh=Builder.Make(s.Design,s.Width,s.Height,depth,s.Sections);
+            int front=s.Y+s.Height;
+            int lift=level?.Invoke(s.X+s.Width/2,(int)proxies[i].Front-1)??0;
+            proxies[i]=proxies[i] with { Mesh=mesh,Depth=depth,Front=front,Lift=lift,
+                Form=proxies[i].Form==Form.Cutout?Form.Box:proxies[i].Form };
+        }
+        return proxies;
+    }
     public float Width=>Art.Width;
     public float Span=>Max(1,Front-Art.Y);
     public float U(float x)=>Math.Clamp((x-Art.X)*2/Max(1,Width)-1,-1,1);
@@ -109,6 +129,8 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     }
     public (float Z,Vector3 Normal) Intersect(float x,float y)
     {
+        if(Mesh!=null && Mesh.Hit((int)Floor(x-Art.X),(int)Floor(y-Art.Y),out var meshHeight,out var meshNormal))
+            return (meshHeight,meshNormal);
         if(Form==Form.Plane)return (0,Vector3.UnitZ);
         if(Form==Form.Plateau)return (MapGeometry.Lift,Vector3.UnitZ);
         float above=Max(0,Front-y);
@@ -144,6 +166,11 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     public void Rasterize(int id,int w,int h,byte[] heights,int[] owners,float support=0)
     {
         if(!Solid || Art.Width<=0 || Art.Height<=0)return;
+        if(Mesh!=null)
+        {
+            Mesh.Stamp(id,Art.X,(int)Front,Lift+support,w,h,heights,owners);
+            return;
+        }
         for(int x=Math.Max(0,Art.X);x<Math.Min(w,Art.X+Art.Width);x++)
         {
             var (a,b)=Limits(x+.5f);

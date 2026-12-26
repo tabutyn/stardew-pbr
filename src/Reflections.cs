@@ -50,7 +50,7 @@ internal sealed class Reflections
         foreach(var actor in actors)
         {
             int anchor=actor.AnchorY;
-            float ground=land.Support(actor.X,anchor);
+            float ground=land.Support(actor.AnchorX,anchor);
             foreach(var (left,right,v) in actor.Rows())
             {
                 int y=actor.Y-1-v;

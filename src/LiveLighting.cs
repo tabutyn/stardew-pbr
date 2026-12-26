@@ -52,7 +52,7 @@ internal sealed class LiveLighting
     internal Scene? FocusScene(out Cutout[] shapes)
     {
         shapes = cursorActors;
-        return enabled && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
+        return enabled && actors.HasFarmer && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
             shown is { Mode: DisplayMode.Lit } && build is { IsCompletedSuccessfully: true }
             ? build.Result.Scene : null;
     }
@@ -65,7 +65,7 @@ internal sealed class LiveLighting
         events.Display.RenderingWorld+=(_,_)=>{
             SurfaceCursor.Active=false;
             actors.End();
-            if(enabled && Available() && farm==Game1.currentLocation && shown!=null &&
+            if(enabled && Available() && farm==Game1.currentLocation && build is {IsCompletedSuccessfully:true} &&
                 !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu is not PreviewMenu)
                 actors.Begin();
         };
