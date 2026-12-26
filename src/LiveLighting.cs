@@ -229,11 +229,6 @@ internal sealed class LiveLighting
             var p=OrbitPointer(helper.Input.GetCursorPosition());
             orbit.UpdatePointer(p.X,p.Y);
         };
-        events.Input.ButtonReleased+=(_,e)=>{
-            if(e.Button!=SButton.MouseLeft || orbit==null)return;
-            var p=OrbitPointer(e.Cursor);
-            orbit.ReleasePointer(p.X,p.Y);
-        };
         events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.GameLoop.DayStarted+=(_,_)=>Reset();

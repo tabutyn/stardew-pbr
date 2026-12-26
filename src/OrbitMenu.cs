@@ -41,6 +41,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float[]? spare;
     Task<Survey>? render;
     OrbitDrag? drag,press;
+    bool settleClick;
     V2? pan;
     bool disposed,discard,returning;
     float returnTime;
@@ -146,12 +147,20 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             press=null;drag=null;
             return;
         }
+        if(Mouse.GetState().LeftButton!=ButtonState.Pressed)
+        {
+            if(press is OrbitDrag pending && !pending.Moved(x,y) && !settleClick)
+            {
+                settleClick=true;
+                return;
+            }
+            ReleasePointer(x,y);
+            return;
+        }
         if(drag is OrbitDrag d)target=target with {View=d.At(x,y)};
         else StartDrag(x,y);
     }
 
-    // Suppression hides the gameplay click. Only the input release event
-    // ends the gesture, including a short drag between two updates.
     bool StartDrag(int x,int y)
     {
         if(press is not OrbitDrag pending || !pending.Moved(x,y))return false;
@@ -162,13 +171,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         return true;
     }
 
-    internal void ReleasePointer(int x,int y)
+    void ReleasePointer(int x,int y)
     {
-        if(disposed || returning || ElevationReview || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
-        {
-            press=null;drag=null;
-            return;
-        }
         if(drag!=null || StartDrag(x,y))
         {
             releaseLeftClick(x,y);
@@ -198,6 +202,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(Editing){NoteClick(x,y);return;}
         if(returning || drag!=null)return;
         if(ElevationReview){BeginTerrainStroke(x,y);return;}
+        settleClick=false;
         press=new(current.View,x,y);
     }
     public override void releaseLeftClick(int x,int y)
