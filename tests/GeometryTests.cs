@@ -185,6 +185,66 @@ internal static class GeometryTests
         }),"the fitted incline and stone toe retain the same unfolded surface in the game camera and scrolled view");
     }
 
+    static void ForestFarmCliff(Action<bool,string> check)
+    {
+        var bands=new (int Col,int First,int[] Stones)[]{
+            (73,0,new[]{441,445,491,516,541}),(74,2,new[]{324,514,539}),
+            (75,3,new[]{489,514,541}),(76,4,new[]{490,515,540}),(77,4,new[]{489,448,539}),
+            (78,5,new[]{490,515,540}),(79,5,new[]{315,340,365}),(80,6,new[]{391,416,441})};
+        var atlas=new Dictionary<(int,int),int>{{(80,12),541}};
+        foreach(var (x,top,stones) in bands)
+        for(int k=0;k<stones.Length;k++)atlas[(x,top+k)]=stones[k];
+        int Rock(int x,int y)=>atlas.GetValueOrDefault((x,y),-1);
+        int[] trail={5,5,6,7,7,8,8};
+        bool Walk(int x,int y)=>(x,y)==(72,4) || x>=73 && x<80 && y==trail[x-73];
+        check(ForestFarmRim.Matches(Rock,Walk) && !ForestFarmRim.Matches(Rock,(_,_)=>true) &&
+              !ForestFarmRim.Matches((x,y)=>(x,y)==(77,5)?514:Rock(x,y),Walk),
+            "the Forest farm trail is matched from the interleaved native rock course and its grounded path");
+
+        const int w=176,h=176;
+        Scene View(int ox,int oy,bool custom=false)
+        {
+            var tiles=new TileInfo[w*h/256];
+            var art=new SpriteProfiles(w,h);
+            for(int i=0;i<tiles.Length;i++)
+            {
+                int x=i%(w/16)+ox/16,y=i/(w/16)+oy/16;
+                int? authored=custom && (x,y)==(75,2)?17:null;
+                tiles[i]=new(false,SurfaceZ:authored,ForestFarmRim:ForestFarmRim.Covers(x,y));
+            }
+            for(int x=Math.Max(ForestFarmRim.Left,ox);x<Math.Min(ForestFarmRim.Right,ox+w);x++)
+            {
+                int toe=(int)ForestFarmRim.Toe(x);
+                for(int y=toe-62;y<toe;y++)
+                    art.Stone(x-ox,y-oy,(byte)(35+y%8*22),grass:y<toe-60);
+            }
+            return new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,
+                Area:new MapWindow(ox,oy,w,h)){Profiles=art});
+        }
+        var a=View(71*16,0);
+        var b=View(72*16,16);
+        var c=View(71*16,0,custom:true);
+        float Z(Scene scene,int x,int y)=>scene.Pick(x-scene.Frame.Area.X,y-scene.Frame.Area.Y).Point.Z;
+        check(Enumerable.Range(73,7).All(x=>Z(a,x*16+8,8)==60 &&
+                  Enumerable.Range(0,16).All(u=>Z(a,x*16+u,trail[x-73]*16)==0)) &&
+              Z(a,72*16+8,45)==0 && Z(c,75*16+8,41)==17,
+            "the entire Forest cliff reaches a shared high shelf while the trail and authored override keep their height");
+        var land=a.Terrain!;
+        var samples=Enumerable.Range(0,w*h).Where(land.GradedCourse).ToArray();
+        var survey=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(88,88,0)),Survey.Prepare(a));
+        survey.Draw(a);
+        check(samples.Length>6000 && samples.All(i=>
+        {
+            var cell=land.Corners(i);
+            int x=i%w,y=i/w;
+            return cell.C+1>=cell.B-.0001f && cell.D+1>=cell.A-.0001f &&
+                survey.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,a.Pick(x,y).Point)<.009f &&
+                (y<16 || Math.Abs(p.Z-Z(b,x+71*16,y))<.001f);
+        }),"the connected Forest face has no folded corners and fits the game camera after scrolling");
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Architecture(check);
@@ -192,6 +252,7 @@ internal static class GeometryTests
         Quarry(check);
         WestGorge(check);
         EastQuarryShoulder(check);
+        ForestFarmCliff(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));

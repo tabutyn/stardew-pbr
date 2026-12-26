@@ -61,7 +61,7 @@ internal sealed partial class Terrain
                 if(!cheek && worldX<20*tile && y+area.Y>=42*tile)continue;
                 var cell=cheek?new BankCell(a.Z(y),b.Z(y),b.Z(y+1),a.Z(y+1)):
                     new BankCell(high,high,high,high);
-                SetWestCell(i,cell);
+                SetRockCourseCell(i,cell);
             }
         }
         // Join both ledges at the inside of the return. Native brush
@@ -86,23 +86,11 @@ internal sealed partial class Terrain
             for(int y=Math.Max(0,IslandWestLanding.Top*tile-area.Y);y<Math.Min(h,IslandWestLanding.InnerBottom*tile-area.Y);y++)
             {
                 int i=y*w+x;
-                if(CanFit(x,y,i))SetWestCell(i,new(Z(a,c,y),Z(b,d,y),Z(b,d,y+1),Z(a,c,y+1)));
+                if(CanFit(x,y,i))SetRockCourseCell(i,new(Z(a,c,y),Z(b,d,y),Z(b,d,y+1),Z(a,c,y+1)));
             }
         }
 
         bool CanFit(int x,int y,int i)=>Tile(x,y) is {IslandWestLanding:true,Water:false,
             Deck:false,SurfaceZ:null,Material:null} && !IsRamp(i);
-    }
-
-    void SetWestCell(int i,BankCell cell)
-    {
-        traced.Remove(i);
-        crossGrades.Remove(i);
-        gradedCourses.Remove(i);
-        face[i]=0;
-        elevation[i]=(short)MathF.Floor(cell.Center);
-        if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)return;
-        face[i]=16;
-        gradedCourses[i]=cell;
     }
 }

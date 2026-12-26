@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -637,6 +637,7 @@ internal sealed partial class Terrain
         if(quarry)FitQuarryRim(f);
         if(westGorge)FitWestGorgeSlope(f);
         if(tiles.Any(t=>t.IslandWestLanding))FitIslandWestLanding(f);
+        if(tiles.Any(t=>t.ForestFarmRim))FitForestFarmRim(f);
         if(f.Profiles!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
@@ -1022,6 +1023,18 @@ internal sealed partial class Terrain
     public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12 or 16;
     // Share exact row boundaries between the light field, actor anchors
     // and the rotated mesh. Only actual stair pixels need fractional storage.
+    void SetRockCourseCell(int i,BankCell cell)
+    {
+        traced.Remove(i);
+        crossGrades.Remove(i);
+        gradedCourses.Remove(i);
+        face[i]=0;
+        elevation[i]=(short)MathF.Floor(cell.Center);
+        if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)return;
+        face[i]=16;
+        gradedCourses[i]=cell;
+    }
+
     void SetIncline(int i,float a,float b)
     {
         traced[i]=(a,b);
