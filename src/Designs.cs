@@ -20,7 +20,7 @@ internal enum Design
     IslandSuspension,
     MapRanchSilo, MapRanchWing, MapRanchStable, MapLeahAnnex, MapMinePortal, MapWreck, MapIslandRuins, MapIslandCabin, MapIslandTent,
     MapCactusLow, MapCactusTall, MapDesertPillar, MapDesertRibHigh, MapDesertRibLow, MapDesertSkull,
-    MapDesertBench, MapDesertStop, MapCactusFlower, MapDesertPalm, MapCalderaForge, MapIslandTreehouse
+    MapDesertBench, MapDesertStop, MapCactusFlower, MapDesertPalm, MapCalderaForge, MapIslandTreehouse, MapDesertCavern
 }
 
 internal static class Designs

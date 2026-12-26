@@ -52,6 +52,7 @@ internal sealed partial class Builder
         Design.MapIslandRuins=>(112,60), Design.MapIslandCabin=>(112,75), Design.MapIslandTent=>(96,TentDepth),
         Design.MapCalderaForge=>(128,57),
         Design.MapIslandTreehouse=>(128,70),
+        Design.MapDesertCavern=>(48,29),
         _=>default
     };
 
@@ -204,6 +205,7 @@ internal sealed partial class Builder
             case Design.MapCactusTall: MapDesertCactus(true);break;
             case Design.MapDesertPillar: MapDesertPillar();break;
             case Design.MapDesertPalm: MapDesertPalm();break;
+            case Design.MapDesertCavern: MapDesertCavern();break;
             case Design.MapCactusFlower: MapCactusFlower();break;
             case Design.MapDesertRibHigh: MapDesertRib(true);break;
             case Design.MapDesertRibLow: MapDesertRib(false);break;

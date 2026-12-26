@@ -119,6 +119,23 @@ internal sealed class MapBuildings
 
     void RegisterDesert(MapLayer walls,MapLayer[] layers)
     {
+        if(walls.LayerWidth>9 && walls.LayerHeight>6 &&
+            walls.Tiles[7,3] is {TileIndex:221} crown && crown.TileSheet.SheetWidth==16 &&
+            DesertCliff.Sheet(crown.TileSheet.ImageSource))
+        {
+            var sheet=crown.TileSheet;
+            bool complete=true;
+            for(int y=0;y<4;y++)
+            for(int x=0;x<3;x++)
+            {
+                int index=221+x+16*y;
+                if(DesertArt.CavernTile(x,y,index) && !Matches(walls,sheet,index,7+x,3+y))
+                    complete=false;
+            }
+            if(complete)
+                RegisterPart(new(Design.MapDesertCavern,7*16,3*16,10*16,7*16),
+                    layers,sheet,DesertArt.CavernTile);
+        }
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
         {
@@ -268,7 +285,7 @@ internal sealed class MapBuildings
             }
         }
         // Keep the tent's footing fixed when a side is partially covered.
-        var bounds=l<r && t<b && !fixedBounds
+        var bounds=l<r && t<b && !fixedBounds && site.Design!=Design.MapDesertCavern
             ?new Rectangle(l,t,r-l,b-t)
             :new Rectangle(left,top,right-left,bottom-top);
         return (art,bounds);

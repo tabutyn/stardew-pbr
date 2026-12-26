@@ -24,10 +24,13 @@ internal static class DesertArt
         _=>null
     };
 
+    internal static bool CavernTile(int x,int y,int index)=>
+        (uint)x<3 && (uint)y<4 && (x!=1 || y==0) && index==221+x+y*16;
+
     internal static bool IsModel(Design design) => design is
         Design.MapCactusLow or Design.MapCactusTall or Design.MapDesertPillar or
         Design.MapDesertRibHigh or Design.MapDesertRibLow or Design.MapDesertSkull or
-        Design.MapDesertBench or Design.MapDesertStop or Design.MapDesertPalm or Design.MapCactusFlower;
+        Design.MapDesertBench or Design.MapDesertStop or Design.MapDesertPalm or Design.MapCactusFlower or Design.MapDesertCavern;
 
     internal static bool SolidInk(byte r,byte g,byte b,byte a) =>
         a>=128 && !(a==167 && r==60 && g==20 && b==33);
@@ -35,6 +38,17 @@ internal static class DesertArt
 
 internal sealed partial class Builder
 {
+    void MapDesertCavern()
+    {
+        // The two carved cheeks extend into the cliff. The lintel spans
+        // the mouth without filling the tunnel or the painted threshold.
+        Roof(1,29,0,(0,28),(4,38),(9,44),(13,37),(15,24));
+        Roof(1,29,0,(33,24),(35,37),(39,44),(44,38),(48,28));
+        Eaves(1,25,10,(5,37),(12,44),(19,49),(29,49),(36,44),(43,37));
+        Box(3,14,0,22,0,4);
+        Box(34,45,0,22,0,4);
+    }
+
     void MapDesertCactus(bool tall)
     {
         float x=tall?6:9;

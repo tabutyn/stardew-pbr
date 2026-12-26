@@ -18,6 +18,14 @@ internal static class DesertArchitectureChecks
         check(DesertArt.SolidInk(252,243,236,254) && DesertArt.SolidInk(41,12,25,255) &&
             !DesertArt.SolidInk(41,12,25,105) && !DesertArt.SolidInk(60,20,33,167),
             "translucent desert contact shadows do not become geometry");
+        check(DesertArt.CavernTile(1,0,222) && DesertArt.CavernTile(0,3,269) &&
+            !DesertArt.CavernTile(1,2,254) && !DesertArt.CavernTile(2,3,270),
+            "the desert cavern groups its native arch and leaves the entrance corridor clear");
+        var cavern=Build(Design.MapDesertCavern,48,64);
+        check(cavern.Hit(8,51,out _,out _) && cavern.Hit(40,51,out _,out _) &&
+            !cavern.Hit(24,51,out _,out _) &&
+            Enumerable.Range(0,cavern.Depth).Count(y=>cavern.Underside(24,y)>20)>8,
+            "the desert cavern has two grounded sides and passes low light below its lintel");
         var palm=Build(Design.MapDesertPalm,48,78);
         check(palm.Hit(24,73,out var root,out _) && root<8 &&
             palm.Faces.Any(p=>p.A.X<7 && p.A.Z>30) &&
