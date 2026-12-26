@@ -171,6 +171,19 @@ internal sealed class Structure
         return samples;
     }
 
+    // Keep the measured contact and normal for native art that already
+    // intersects the physical feature. Only the silhouette corrections
+    // use the fitted contact surface.
+    internal void CopyPaintedContacts(Structure original,byte[] mask)
+    {
+        for(int i=0;i<mask.Length;i++)
+        {
+            if(mask[i]==0 || !float.IsFinite(original.visible[i]))continue;
+            visible[i]=original.visible[i];
+            normals[i]=original.normals[i];
+        }
+    }
+
     public bool Hit(int x,int y,out float z,out Vector3 normal)
     {
         z=0;normal=default;
@@ -260,7 +273,8 @@ internal sealed partial class Builder
     }
 
     void Extrude(float front,float back,float bottom,float thickness,(float X,float Z)[] profile,Func<float,float>? frontAt=null,
-        Func<float,float>? backAt=null,(float X,float Z)[]? underside=null)
+        Func<float,float>? backAt=null,(float X,float Z)[]? underside=null,
+        Func<float,float>? rearRise=null)
     {
         for(int i=1;i<profile.Length;i++)
         {
@@ -268,11 +282,12 @@ internal sealed partial class Builder
             float leftFront=frontAt?.Invoke(l)??front,rightFront=frontAt?.Invoke(r)??front;
             var a=P(l,leftFront,low);var b=P(r,rightFront,high);
             float leftBack=backAt?.Invoke(l)??back,rightBack=backAt?.Invoke(r)??back;
-            var c=P(r,rightBack,high);var d=P(l,leftBack,low);
+            float leftRise=rearRise?.Invoke(l)??0,rightRise=rearRise?.Invoke(r)??0;
+            var c=P(r,rightBack,high+rightRise);var d=P(l,leftBack,low+leftRise);
             float z0=underside?[i-1].Z??(thickness>0?low-thickness:bottom);
             float z1=underside?[i].Z??(thickness>0?high-thickness:bottom);
             var e=P(l,leftFront,z0);var f=P(r,rightFront,z1);
-            var g=P(r,rightBack,z1);var h=P(l,leftBack,z0);
+            var g=P(r,rightBack,z1+rightRise);var h=P(l,leftBack,z0+leftRise);
             Quad(a,b,c,d,Vector3.UnitZ);Quad(e,f,g,h,-Vector3.UnitZ);
             Quad(e,f,b,a,Vector3.UnitY);Quad(h,g,c,d,-Vector3.UnitY);
             if(i==1)Quad(e,a,d,h,-Vector3.UnitX);
@@ -323,7 +338,7 @@ internal sealed partial class Builder
         }
     }
 
-    internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0)
+    internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0,bool closedDoor=false)
     {
         if(shape==Design.RoomWall)return IndoorWall.Build(width,height);
         if(shape==Design.MapWreck)return Wreck(width,height);
@@ -334,7 +349,7 @@ internal sealed partial class Builder
         var shell=Shell(shape);
         if(shape==Design.MapAnimalTrough)b.MapAnimalTrough(width);
         else if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
-        else if(shell.Width>0)b.Architecture(shape);
+        else if(shell.Width>0)b.Architecture(shape,height,closedDoor);
         else if(sections!=default && Sections.Useful(shape))
         {
             b.Loft(sections,width,height,depth);

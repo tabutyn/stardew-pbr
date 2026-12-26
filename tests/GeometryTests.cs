@@ -406,7 +406,8 @@ internal static class GeometryTests
             Design.Barn,Design.LargeBarn,Design.DeluxeBarn,Design.Coop,Design.BigCoop,Design.DeluxeCoop,
             Design.Shed,Design.BigShed})
         {
-            var triangles=Builder.Make(d,100,150,50).Faces;
+            int frameHeight=d switch {Design.Barn=>107,Design.LargeBarn=>104,Design.DeluxeBarn=>112,_=>150};
+            var triangles=Builder.Make(d,100,frameHeight,50).Faces;
             // The two internal knots of a flat ridge must be supported
             // separately. A single triangular wall would leave open corners.
             foreach(var a in triangles.Where(f=>f.Normal.Z<-.1f)
@@ -521,9 +522,13 @@ internal static class GeometryTests
         check(Flat(bigBarn,100,20,62,1) && !bigBarn.Hit(80,100,out _,out _) &&
             Flat(deluxeBarn,100,20,62,1) && !deluxeBarn.Hit(80,100,out _,out _),
             "upgraded barn doors use the native tile and do not cast a solid wall");
-        check(Flat(bigBarn,70,40,72,1) && bigBarn.Hit(56,50,out _,out var bigRoof) && bigRoof.Z>.5f &&
-            Flat(deluxeBarn,62,40,72,1) && deluxeBarn.Hit(56,42,out _,out var deluxeRoof) && deluxeRoof.Z>.5f,
-            "upgraded barn fascia follows the native flat crown");
+        var nativeBigBarn=Fit(Design.LargeBarn,112,104,64);
+        check(Flat(nativeBigBarn,53,40,72,0) && Flat(nativeBigBarn,68,6,7,1) &&
+            Flat(deluxeBarn,53,40,72,0) && deluxeBarn.Hit(56,42,out _,out var deluxeRoof) && deluxeRoof.Z>.5f,
+            "upgraded barn fascia meets the painted center stripe and leaves the red siding below the sloping trim");
+        check(nativeBigBarn.Faces.Any(f=>f.Normal.Y<-.9f &&
+            new[]{f.A,f.B,f.C}.Any(p=>p.X==38 && MathF.Abs(p.Z-48.875f)<.001f)),
+            "the measured rear barn wall reaches the underside of the raised shingle course");
 
         static bool Upright(Structure mesh,int x,int y)=>mesh.Hit(x,y,out _,out var normal) && normal.Y>.95f;
         var bigShed=Fit(Design.BigShed,112,128,48);
@@ -535,7 +540,7 @@ internal static class GeometryTests
 
         var cabin=Fit(Designs.Building("stone cabin"),80,112,48);
         check(Upright(cabin,23,94) && cabin.Hit(64,105,out float cabinDeck,out var deckNormal) &&
-            cabinDeck==4 && deckNormal.Z==1 && Upright(cabin,73,89) && Upright(cabin,63,14),
+            cabinDeck==4 && deckNormal.Z==1 && Upright(cabin,73,89) && Upright(cabin,63,20),
             "stone cabin separates its shallow deck, mailbox and chimney front");
         check(Upright(Fit(Design.Coop,96,112,48),18,68) &&
             Upright(Fit(Design.BigCoop,96,112,48),23,63),
@@ -548,25 +553,42 @@ internal static class GeometryTests
             bigShed.Column(20,45)>0 && bigShed.Column(90,9)>0,
             "the big shed shadow respects the clipped roof corners");
         var deluxeCoop=Fit(Design.DeluxeCoop,96,111,48);
-        check(deluxeCoop.Hit(6,104,out float leftPanel,out _) && deluxeCoop.Hit(56,104,out float rightPanel,out _) &&
-            deluxeCoop.Hit(14,104,out float door,out _) && leftPanel<door-2 && rightPanel<door-2 &&
-            !deluxeCoop.Hit(40,105,out _,out _),
-            "deluxe coop side panels recede below the trim and leave the middle opening clear");
+        check(deluxeCoop.Hit(8,103,out float leftPanel,out _) && deluxeCoop.Hit(74,103,out float rightPanel,out _) &&
+            deluxeCoop.Hit(6,103,out float post,out _) && leftPanel<post-2 && rightPanel<post-2 &&
+            !deluxeCoop.Hit(32,105,out _,out _),
+            "the two painted deluxe coop panels recede behind the posts and leave the animal opening clear");
 
-        var earthObelisk=Fit(Designs.Building("earth obelisk"),48,128,32);
-        var shaft=earthObelisk.Faces.Where(f=>f.A.Z is >2 and <4 && f.C.Z is >92 and <95 &&
-            MathF.Abs(f.Normal.Z)<.01f).ToArray();
-        check(earthObelisk.Column(24,16)<earthObelisk.Column(24,3)-4 &&
-            shaft.Select(f=>f.Normal).Distinct().Count()>=40,
-            "earth obelisk has a recessed center and a finely rounded shaft");
+        foreach(var design in new[]{Design.EarthObelisk,Design.DesertObelisk})
+        {
+            var obelisk=Fit(design,44,128,32);
+            check(obelisk.Hit(0,109,out _,out var leftShaft) && leftShaft.X<-.9f &&
+                obelisk.Hit(43,91,out _,out var rightShaft) && rightShaft.X>.65f &&
+                obelisk.Hit(21,127,out _,out _) && !obelisk.Hit(0,126,out _,out _),
+                $"{design} reaches the native shaft sides and rounds inward at the painted toe");
+            check(obelisk.Hit(21,16,out float center,out _) && MathF.Abs(center-94.5f)<.02f &&
+                obelisk.Hit(21,3,out float goldLip,out _) && goldLip>center+1,
+                $"{design} seats the painted center below the measured gold rim");
+        }
+        var nativePond=Fit(Design.Pond,80,80,80);
+        check(nativePond.Hit(71,59,out float bucketRim,out var bucketTop) && bucketRim>13 && bucketTop.Z>.9f &&
+            nativePond.Hit(14,41,out float nearStone,out _) && nearStone>7 &&
+            nativePond.Hit(42,50,out float water,out var waterTop) && water==Builder.PondWaterZ && waterTop==Vector3.UnitZ,
+            "the marked pond bucket and side stone meet the native art without raising the central water plane");
 
-        var desertObelisk=Fit(Designs.Building("desert obelisk"),48,128,32);
-        check(desertObelisk.Column(24,16)+3<desertObelisk.Column(24,2),
-            "desert obelisk has a lower center inside its gold rim");
+        var doorSprite=new Sprite(Kind.Barn,0,0,112,104,Design:Design.LargeBarn);
+        var doorPaint=new byte[112*104];
+        check(!SpriteSkin.ClosedAnimalDoor(doorSprite,doorPaint),"an empty draw keeps the native animal opening clear");
+        for(int y=82;y<104;y++)Array.Fill(doorPaint,(byte)1,y*112+64,32);
+        var closed=Builder.Make(Design.LargeBarn,112,104,48,closedDoor:true);
+        check(SpriteSkin.ClosedAnimalDoor(doorSprite,doorPaint) && closed.Hit(80,95,out _,out var shut) && shut.Y>.99f &&
+            !nativeBigBarn.Hit(80,95,out _,out _),
+            "the captured closed Barn panel restores a caster only when the native draw covers its opening");
+
         var farmhouse=Fit(Design.House,144,144,80);
-        check(farmhouse.Column(82,70)<farmhouse.Column(82,65) &&
-            farmhouse.Column(82,65)<farmhouse.Column(82,59) && Upright(farmhouse,110,12),
-            "farmhouse steps rise through three treads and the brickwork under the cap stays vertical");
+        check(farmhouse.Column(82,71)==2.25f && farmhouse.Column(82,68)==6.75f &&
+            farmhouse.Column(82,64)==9 && farmhouse.Hit(22,63,out _,out var leanTo) && leanTo.Y>.18f &&
+            Upright(farmhouse,110,12),
+            "farmhouse treads rise to the landing and the lean-to follows a shallow pitch");
 
         var ruin=Fit(Designs.Building("greenhouse",0),112,126,96);
         var glass=Fit(Designs.Building("greenhouse",160),112,160,96);
@@ -579,7 +601,7 @@ internal static class GeometryTests
             "the ruined greenhouse casts low shadows between tall posts");
 
         var coop=Fit(Design.Coop,96,109,48);
-        check(coop.Hit(78,71,out float pen,out var n) && n.Z>.99f && MathF.Abs(pen-8)<.001f &&
+        check(coop.Hit(78,71,out float pen,out var n) && n.Z>.99f && MathF.Abs(pen-5)<.001f &&
             !coop.Hit(78,28,out _,out _),"the open chicken pen exposes straw instead of a second roof");
         var big=Fit(Design.BigCoop,96,111,48);
         check(big.Hit(9,16,out _,out _) && !big.Hit(7,16,out _,out _) &&

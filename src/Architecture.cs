@@ -13,7 +13,7 @@ internal sealed partial class Builder
         Design.House or Design.Cottage=>(144,72),
         Design.Manor=>(145,54),
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
-        Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock=>(48,32), Design.Pond=>(80,72),
+        Design.DesertObelisk or Design.EarthObelisk=>(44,32), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
         Design.Hut=>(48,36), Design.ShippingBin=>(32,16),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
@@ -147,40 +147,45 @@ internal sealed partial class Builder
         _=>default
     };
 
-    // The native building frame ends at row 112. Rows 112–127 of the
-    // texture are separate animal-door animation frames. The doorway is
-    // open in the base art and starts at the native AnimalDoor tile.
-    void BarnShell(int width,int depth,int peak,int doorLeft,bool deluxe=false)
+    void BarnShell(int width,int depth,int height,int doorLeft)
     {
-        (float X,float Z)[] roof={(0,peak-22),(16,peak-6),(32,peak-1),
-            (40,peak),(72,peak),(80,peak-1),(96,peak-6),(112,peak-22)};
-        if(deluxe)roof=new[]{(0f,45f),(6f,51f),(16f,57f),(32f,61f),(40f,62f),
-            (72f,62f),(80f,61f),(96f,57f),(106f,51f),(112f,45f)};
-        (float X,float Z)[] wall;
-        if(width==96)
-        {
-            // Measured in the 112px frame. The sloping white edge is
-            // thin at each end, while the trim spans seven rows in the
-            // center. Fit the soffit independently of the shingle edge.
-            (float X,int Top,int Bottom)[] trim={(0,78,80),(17,63,65),(35,58,65),
-                (61,58,65),(80,63,65),(96,78,80)};
-            roof=trim.Select(p=>(p.X,Z:112f-p.Top)).ToArray();
-            wall=trim.Select(p=>(p.X,Z:112f-p.Bottom)).ToArray();
-            Extrude(0,depth,0,0,roof,underside:wall);
-        }
-        else
-        {
-            wall=roof.Select(p=>(p.X,Z:p.Z-4)).ToArray();
-            Eaves(0,depth,4,roof);
-        }
-        // Recess the siding under the fascia and leave the doorway open.
-        Roof(1,3,22,wall);
+        // The rows describe the upper and lower painted edges of the
+        // fascia. Upgraded barns share the roof frame; their visible
+        // foundation rows differ by eight pixels below the animal door.
+        (float X,int Top,int Bottom)[] trim=width==96
+            ?new[]{(0f,78,80),(17f,63,65),(35f,58,65),(61f,58,65),(80f,63,65),(96f,78,80)}
+            :new[]{(0f,71,73),(15f,56,58),(38f,50,57),(76f,50,57),(96f,56,58),(112f,71,73)};
+        var roof=trim.Select(p=>(p.X,Z:height-(float)p.Top)).ToArray();
+        var underside=trim.Select(p=>(p.X,Z:height-(float)p.Bottom)).ToArray();
+        // The native fascia tips finish sooner than the siding. The
+        // arch at the back reaches the first painted shingle pixels.
+        float Tip(float x)=>Math.Max(0,9-2*Math.Min(x,width-x));
+        float Back(float x)=>depth-Math.Max(0,3-.25f*Math.Min(x,width-x));
+        float Rise(float x)=>Math.Clamp((Math.Min(x,width-x)-23)/8,0,2);
+        if(width==96)Extrude(0,depth,0,0,roof,underside:underside);
+        else Extrude(0,depth,0,0,roof,Tip,Back,underside,Rise);
+        Roof(1,3,22,underside);
         Box(1,doorLeft,1,3,0,22);
         Box(doorLeft+32,width-1,1,3,0,22);
-        Box(1,3,3,depth-3,0,peak-26);
-        Box(width-3,width-1,3,depth-3,0,peak-26);
-        Roof(depth-3,depth-1,0,wall);
+        Box(1,3,3,depth-3,0,height-trim[0].Bottom);
+        Box(width-3,width-1,3,depth-3,0,height-trim[^1].Bottom);
+        if(width==96)Roof(depth-3,depth-1,0,underside);
+        else Extrude(depth-3,depth-1,0,0,
+            underside.Select(p=>(p.X,p.Z+Rise(p.X))).ToArray(),x=>Back(x)-3,x=>Back(x)-1);
     }
+
+    internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
+        Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.BigShed or
+        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond;
+
+    internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
+    {
+        Design.Barn=>(48,32,22),
+        Design.LargeBarn or Design.DeluxeBarn=>(64,32,22),
+        Design.Coop=>(32,16,16),
+        Design.DeluxeCoop=>(25,16,16),
+        _=>default
+    };
 
     // The mill's separate 32px sail quad turns about a hub 17 rows
     // below the crown. Place its plane one unit ahead of the cap.
@@ -305,14 +310,18 @@ internal sealed partial class Builder
         }
     }
 
-    void Architecture(Design shape)
+    void Architecture(Design shape,int frameHeight,bool closedDoor)
     {
         if(MarketArt.IsBoat(shape)){MarketBoat(shape);return;}
+        if(closedDoor)
+        {
+            var door=AnimalDoor(shape);
+            if(door.Width>0)Box(door.Left,door.Left+door.Width,1,3,0,door.Height);
+        }
         switch(shape)
         {
             case Design.StoneCabin: StoneCabin();break;
-            case Design.DesertObelisk: DesertObelisk();break;
-            case Design.EarthObelisk: EarthObelisk();break;
+            case Design.DesertObelisk: case Design.EarthObelisk: ObeliskShaft();break;
             case Design.GoldClock: GoldClock();break;
             case Design.Hut: JunimoHut();break;
             case Design.ShippingBin: ShippingBin();break;
@@ -550,7 +559,8 @@ internal sealed partial class Builder
                 if(!wide)
                 {
                     Box(0,left+3,21,48,10,46);
-                    Box(0,left+4,21,48,46,52);
+                    if(shape==Design.House)Across(0,left+4,46,(21,46),(48,52));
+                    else Box(0,left+4,21,48,46,52);
                     // Leave the slot between the cabin and the right rail open.
                     Box(128,134,front,31,0,10);
                     Box(128,134,17,31,10,17);
@@ -580,27 +590,28 @@ internal sealed partial class Builder
                 Roof(5,44,9,(0,39),(8,47),(72,47),(80,39));
                 break;
             case Design.Barn:
-                BarnShell(96,52,54,48);
+                BarnShell(96,52,frameHeight,48);
                 // The two low hay stacks sit beside the barn.
                 Box(96,112,1,24,0,10);
                 Box(96,112,25,52,0,12);
                 break;
             case Design.LargeBarn: case Design.DeluxeBarn:
-                BarnShell(112,48,shape==Design.DeluxeBarn?62:54,64,shape==Design.DeluxeBarn);
+                BarnShell(112,48,frameHeight,64);
                 if(shape==Design.DeluxeBarn)BarnVent();
                 break;
             case Design.Coop: case Design.BigCoop: case Design.DeluxeCoop:
             {
-                int end=shape==Design.Coop?64:shape==Design.BigCoop?80:96;
+                int end=shape==Design.Coop?61:shape==Design.BigCoop?80:96;
                 CoopShell(shape,end);
                 if(end<96)
                 {
                     // The pen is uncovered. Its fence is low enough to
                     // see the straw from above, even beside the large coop.
-                    Box(end,96,1,48,0,8);
-                    Box(end,96,1,3,8,16);
-                    Box(end,96,45,48,8,16);
-                    Box(93,96,3,45,8,16);
+                    int bed=shape==Design.Coop?5:8;
+                    Box(end,96,1,48,0,bed);
+                    Box(end,96,1,3,bed,16);
+                    Box(end,96,45,48,bed,16);
+                    Box(93,96,3,45,bed,16);
                 }
                 if(shape!=Design.Coop)
                 {
