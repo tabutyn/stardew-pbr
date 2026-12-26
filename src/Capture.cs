@@ -743,6 +743,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),(string? Sheet,bool Raised)> crops=new();
     readonly Floor[] floors;
     readonly Building[] buildings;
+    readonly Rectangle[] ponds;
     readonly V2[] lights;
     readonly TileInfo[] tileData;
     readonly bool railBluff;
@@ -888,6 +889,8 @@ internal sealed partial class Capture
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
         buildings=farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
+        ponds=buildings.Where(b=>b.Type=="Fish Pond" && b.Width==5 && b.Height==5)
+            .Select(b=>new Rectangle(b.X*16-region.X,b.Y*16-region.Y,80,80)).ToArray();
 
         floors=new Floor[tileData.Length];
         if(farm.Map.GetLayer("Back") is { } back)
@@ -1089,6 +1092,23 @@ internal sealed partial class Capture
         return true;
     }
 
+    Rectangle? PondLayer(string name,Vector2 face,Vector2 offset,Vector2 end)
+    {
+        bool core=name=="buildings/fish pond" && MathF.Abs(face.X)<.01f &&
+            (MathF.Abs(face.Y)<.01f || MathF.Abs(face.Y-80)<.01f);
+        bool waves=name.StartsWith("loosesprites/cursors",StringComparison.Ordinal) && face.Y>=2063.99f &&
+            end.X-offset.X<=16.01f && end.Y-offset.Y<=16.01f;
+        if(!core && !waves)return null;
+        foreach(var pond in ponds)
+        {
+            if(core && MathF.Abs(offset.X-pond.X)<.01f && MathF.Abs(offset.Y-pond.Y)<.01f &&
+                MathF.Abs(end.X-pond.Right)<.01f && MathF.Abs(end.Y-pond.Bottom)<.01f)return pond;
+            if(waves && offset.X>=pond.X-.01f && end.X<=pond.Right+.01f &&
+                offset.Y>=pond.Y-.01f && end.Y<=pond.Bottom+.01f)return pond;
+        }
+        return null;
+    }
+
     void Paint(Draw q)
     {
         var tex=q.Texture;
@@ -1175,7 +1195,8 @@ internal sealed partial class Capture
             if(matches)kind=clump.Kind;
         }
         if(!kind.HasValue || mapBuildings.Summit && item==null && placed<0 && SummitArt.Overlay(tex.Name))return;
-        var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
+        var pondLayer=PondLayer(tex.Name,xy,lo,hi);
+        var k=pondLayer.HasValue?Kind.Prop:sign>=0?Kind.Decor:placed>=0?kinds[placed]:
             transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:exhibit.Design!=Design.None?Kind.Prop:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
         if(furnishing is { } placedFurniture)
@@ -1430,12 +1451,20 @@ internal sealed partial class Capture
         // both footprint and placement before assigning architecture.
         bool painted=k==Kind.Decor && tex.Name.Length==0 && hi.X-lo.X>=32 && hi.Y-lo.Y>=32;
         // Combine layered farmer clothing, lids, and building attachments.
-        if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
+        if(pondLayer is { } basin)
+        {
+            model=Design.Pond;
+            tx=basin.Left;
+            ty=basin.Top;
+            anchor=basin.Bottom;
+            depth=basin.Height;
+        }
+        else if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
         else if(painted || tex.Name.StartsWith("buildings/"))
         {
             // Door panels use the same texture as the building. The mill
             // rotor and the farmhouse mailbox have independent draw calls.
-            if(!painted && (k!=Kind.Prop || tex.Name!="buildings/mill"))
+            if(!painted && tex.Name!="buildings/fish pond" && (k!=Kind.Prop || tex.Name!="buildings/mill"))
                 model=Designs.Building(tex.Name[10..],(int)MathF.Round(xy.Y));
             float center=(lo.X+hi.X)/32+region.X/16;
             float nearest=3.01f;
@@ -1532,6 +1561,12 @@ internal sealed partial class Capture
         else if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
+        }
+        if(pondLayer is { } pondBounds)
+        {
+            if(!world.Paint.TryGetValue(id,out shape))
+                world.Paint[id]=shape=new Cutout(pondBounds.Center.X,pondBounds.Bottom,80,80);
+            silhouettes[id]=pondBounds;
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
         if(wallSpan.HasValue && !world.Paint.TryGetValue(id,out shape))
@@ -1766,7 +1801,14 @@ internal sealed partial class Capture
             {
                 var c=tex.Art[px+py*tex.Width];var t=q.Tint;
                 uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
-                if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
+                if(pondLayer.HasValue && shape!=null)
+                {
+                    // Use the composite so tinted water and translucent
+                    // waves are sampled with the same colors as the game.
+                    var pondColor=pixels[i];
+                    shape.Paint(x,y,new Color(pondColor.R,pondColor.G,pondColor.B).PackedValue);
+                }
+                else if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
                 else if(shape==null)
                 {
                     underlay[i]=rgba;

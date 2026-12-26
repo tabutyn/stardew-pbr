@@ -66,10 +66,14 @@ internal sealed class ReviewYard
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>Walk();
         helper.Events.Player.Warped+=(_,e)=>{
             if(!e.IsLocalPlayer)return;
-            crossing=false;
-            editor.Close();
-            if(Active)Reload();
-            else if(yard!=null)Clear();
+            if(ReferenceEquals(e.NewLocation,yard))
+            {
+                crossing=false;
+                editor.Close();
+                Reload();
+            }
+            else if(!crossing || ReferenceEquals(e.NewLocation,origin))
+                Clear();
         };
         helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Clear();
     }
@@ -108,7 +112,7 @@ internal sealed class ReviewYard
             helper.Input.Suppress(e.Button);
             Reload();
             var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
-            var existing=markers.LastOrDefault(n=>Vector2.DistanceSquared(Screen(n),mouse)<144);
+            var existing=markers.LastOrDefault(n=>TryScreen(n,out var point) && Vector2.DistanceSquared(point,mouse)<144);
             if(existing!=null){editor.Open(existing,true,Reload);return;}
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
             if(live.ReviewPick(pixel) is not V3 contact)
@@ -145,8 +149,7 @@ internal sealed class ReviewYard
                     sections.AddRange(group.Chunk(ExhibitsPerSection));
             if(index<0 || index>=sections.Count)
             {
-                log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({sections[index][0].Category}), {sections.Sum(page=>page.Length)} catalog entries.",LogLevel.Trace);
-            Hint($"Review yard sections run from 1 to {sections.Count}.");
+                Hint($"Review yard sections run from 1 to {sections.Count}.");
                 return;
             }
             if(origin==null)
@@ -157,9 +160,10 @@ internal sealed class ReviewYard
                 originClock=Game1.gameTimeInterval;
             }
 
+            var exhibits=sections[index];
             var placements=new List<(Station Station,Installation Placement)>();
             int next=7;
-            foreach(var item in sections[index])
+            foreach(var item in exhibits)
             {
                 try
                 {
@@ -181,6 +185,7 @@ internal sealed class ReviewYard
             location.waterTiles=new WaterTiles(wet);
 
             stations.Clear();
+            markers.Clear();
             foreach(var (station,placement) in placements)
             {
                 try {placement.Place(location);stations.Add(station);}
@@ -190,9 +195,9 @@ internal sealed class ReviewYard
             section=index;
             width=newWidth;
             crossing=true;
+            log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({exhibits[0].Category}), {sections.Sum(page=>page.Length)} catalog entries.",LogLevel.Trace);
             Warp(location,new Point(fromRight?width-RightMargin:LeftStart,WalkRow),fromRight?3:1);
-            log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({sections[index][0].Category}), {sections.Sum(page=>page.Length)} catalog entries.",LogLevel.Trace);
-            Hint($"Review yard  {index+1}/{sections.Count}  ·  {sections[index][0].Category}  ·  Right-click to note  ·  F10 to leave");
+            Hint($"Review yard  {index+1}/{sections.Count}  ·  {exhibits[0].Category}  ·  Right-click to note  ·  F10 to leave");
         }
         catch(Exception error)
         {
@@ -294,7 +299,8 @@ internal sealed class ReviewYard
         {
             if(string.IsNullOrEmpty(data.Texture) || data.Size.X<=0 || data.Size.Y is <1 or >8)continue;
             yield return new($"building:{id}",id,"Buildings",x=>{
-                var model=new Building(id,new Vector2(x,WaterStart-data.Size.Y));
+                var tile=new Vector2(x,WaterStart-data.Size.Y);
+                Building model=id=="Fish Pond"?new FishPond(tile){nettingStyle={Value=3}}:new Building(id,tile);
                 // Model fixtures never need a real building interior.
                 model.indoors.Value=null;
                 model.daysOfConstructionLeft.Value=0;
@@ -391,13 +397,16 @@ internal sealed class ReviewYard
         catch(Exception error){log.Log($"Couldn't read review notes. {error.Message}",LogLevel.Warn);}
     }
 
-    Vector2 Screen(WorldNote n)
+    bool TryScreen(WorldNote n,out Vector2 screen)
     {
-        var area=stations.First(s=>s.Exhibit.Id==n.ModelId);
+        screen=default;
+        var area=stations.FirstOrDefault(s=>s.Exhibit.Id==n.ModelId);
+        if(area==null)return false;
         var p=new V3(n.ModelX??0,n.ModelY??0,n.ModelZ??0)+area.Anchor;
         float sx=Game1.uiViewport.Width/(float)Game1.viewport.Width;
         float sy=Game1.uiViewport.Height/(float)Game1.viewport.Height;
-        return new((p.X*4-Game1.viewport.X)*sx,((p.Y-p.Z)*4-Game1.viewport.Y)*sy);
+        screen=new((p.X*4-Game1.viewport.X)*sx,((p.Y-p.Z)*4-Game1.viewport.Y)*sy);
+        return true;
     }
 
     void Draw(SpriteBatch b)
@@ -408,7 +417,8 @@ internal sealed class ReviewYard
         string label=$"Review yard {section+1}/{sections.Count}   [ ] Sections   F10 Exit";
         if(station!=null)label+=$"   ·   {station.Exhibit.Name}";
         Utility.drawTextWithShadow(b,label,Game1.smallFont,new Vector2(18,22),Color.White);
-        foreach(var note in markers)WorldNoteEditor.Marker(b,Screen(note));
+        foreach(var note in markers)
+            if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point);
         editor.Draw(b);
     }
 }

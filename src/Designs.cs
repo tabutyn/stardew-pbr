@@ -66,7 +66,7 @@ internal enum Design
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
-    RoomWall
+    RoomWall, StoneCabin, DesertObelisk
 }
 
 internal static class Designs
@@ -88,6 +88,7 @@ internal static class Designs
         "well"=>Design.Well, "shipping bin"=>Design.Bin, "fish pond"=>Design.Pond,
         "slime hutch"=>Design.Hutch, "mailbox"=>Design.Mailbox,
         "log cabin" or "neighbor cabin"=>Design.Lodge, "trailer cabin"=>Design.Trailer,
+        "cabin" or "stone cabin"=>Design.StoneCabin, "desert obelisk"=>Design.DesertObelisk,
         _ when asset.EndsWith("pet bowl",StringComparison.Ordinal)=>Design.Bowl,
         _ when asset.EndsWith("obelisk",StringComparison.Ordinal)=>Design.Obelisk,
         _ when asset.EndsWith("cabin",StringComparison.Ordinal)=>Design.Cabin,
@@ -156,6 +157,7 @@ internal static class Designs
     internal static int Depth(Design design,int w,int h,int footprint)
     {
         if(design==Design.RoomWall)return 1;
+        if(design==Design.Pond)return Math.Clamp(footprint>0?footprint:72,1,Math.Max(1,Math.Min(72,h-9)));
         if(design==Design.MapMazeAlong)return Math.Max(1,h-15);
         if(design is Design.MapAnimalLeft or Design.MapAnimalRight)return Math.Max(1,h-13);
         if(MuseumArt.Case(design))return Math.Min(Builder.Shell(design).Depth,Math.Max(1,h-MuseumArt.TableTop));
@@ -179,7 +181,7 @@ internal static class Designs
         }
         float size=design switch
         {
-            Design.Pond or Design.Bowl=>h*.83f, Design.Bin=>h*.56f,
+            Design.Bowl=>h*.83f, Design.Bin=>h*.56f,
             Design.Post or Design.Lamp or Design.Rod or Design.Cane or Design.Canes=>Math.Min(w*.46f,h*.22f),
             Design.Figure or Design.Tapper or Design.Plant or Design.Brazier or Design.Sprinkler=>h*.27f,
             Design.Jar or Design.Vase=>h*.32f,
@@ -211,12 +213,6 @@ internal sealed partial class Builder
                 Roof(10,89,91,(12,93),(30,100),(70,100),(88,93));break;
             case Design.Hut:
                 Turn(50,50,50,50,12,(0,1),(38,1),(45,1),(70,.78f),(100,.33f));break;
-            case Design.Pond:
-                // The open basin belongs to the water, never a solid floor.
-                Box(0,17,0,100,0,83);Box(83,100,0,100,0,83);
-                Box(17,83,0,10,0,72);Box(17,83,91,100,0,82);
-                foreach(int x in new[]{1,92})foreach(int d in new[]{1,92})Box(x,x+7,d,d+8,70,100);
-                break;
             default: BuildItem(shape);break;
         }
     }

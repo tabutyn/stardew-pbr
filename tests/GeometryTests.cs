@@ -437,8 +437,9 @@ internal static class GeometryTests
         var pond=Builder.Make(Design.Pond,80,80,66);
         var basin=new byte[80*80];
         pond.Stamp(2,0,80,0,80,80,basin,new int[basin.Length]);
-        check(!pond.Hit(40,40,out _,out _) && basin[40*80+40]==0 && basin[40*80+3]>0,
-            "fish pond leaves an opening in the projection and shadow field");
+        check(pond.Hit(40,40,out float pool,out var poolNormal) && poolNormal.Z>.999f &&
+            pool>0 && pool<Builder.PondWaterZ+.01f && basin[40*80+40]==0 && basin[40*80+3]>0,
+            "fish pond water is flat and pickable without filling its shadow field");
 
         var measure=new Sections.Measure();
         for(int y=0;y<24;y++)
@@ -520,6 +521,33 @@ internal static class GeometryTests
         check(Flat(bigBarn,70,40,72,1) && bigBarn.Hit(56,50,out _,out var bigRoof) && bigRoof.Z>.5f &&
             Flat(deluxeBarn,62,40,72,1) && deluxeBarn.Hit(56,42,out _,out var deluxeRoof) && deluxeRoof.Z>.5f,
             "upgraded barn fascia follows the native flat crown");
+
+        static bool Upright(Structure mesh,int x,int y)=>mesh.Hit(x,y,out _,out var normal) && normal.Y>.95f;
+        var bigShed=Fit(Design.BigShed,112,128,48);
+        check(bigShed.Hit(3,105,out _,out var shedLeft) && bigShed.Hit(108,105,out _,out var shedRight) &&
+            shedLeft.X<-.5f && shedRight.X>.5f && Upright(bigShed,27,64),
+            "big shed front joins mirrored 45-degree corners below the roof");
+        check(bigShed.Column(86,12)>bigShed.Column(86,9),
+            "big shed flue has a recessed mouth behind its front lip");
+
+        var cabin=Fit(Designs.Building("stone cabin"),80,112,48);
+        check(Upright(cabin,23,94) && cabin.Hit(64,105,out float cabinDeck,out var deckNormal) &&
+            cabinDeck==4 && deckNormal.Z==1 && Upright(cabin,73,89) && Upright(cabin,63,14),
+            "stone cabin separates its shallow deck, mailbox and chimney front");
+        check(Upright(Fit(Design.Coop,96,112,48),18,68) &&
+            Upright(Fit(Design.BigCoop,96,112,48),23,63),
+            "coop fronts stay upright at the two marked patches of siding");
+
+        check(deluxeBarn.Faces.Where(f=>f.A.Z>=69 && MathF.Abs(f.Normal.Z)<.01f)
+                .Select(f=>f.Normal).Distinct().Count()>=8,
+            "deluxe barn vent has a round side wall");
+        var desertObelisk=Fit(Designs.Building("desert obelisk"),48,128,32);
+        check(desertObelisk.Column(24,16)+3<desertObelisk.Column(24,2),
+            "desert obelisk has a lower center inside its gold rim");
+        var farmhouse=Fit(Design.House,144,144,80);
+        check(farmhouse.Column(82,70)<farmhouse.Column(82,65) &&
+            farmhouse.Column(82,65)<farmhouse.Column(82,59) && Upright(farmhouse,110,12),
+            "farmhouse steps rise through three treads and the brickwork under the cap stays vertical");
 
         var ruin=Fit(Designs.Building("greenhouse",0),112,126,96);
         var glass=Fit(Designs.Building("greenhouse",160),112,160,96);

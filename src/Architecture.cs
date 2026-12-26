@@ -12,7 +12,8 @@ internal sealed partial class Builder
     {
         Design.House or Design.Cottage=>(144,72),
         Design.Manor=>(145,54),
-        Design.Cabin or Design.Lodge=>(80,40),
+        Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
+        Design.DesertObelisk=>(48,32), Design.Pond=>(80,72),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
         Design.LargeBarn or Design.DeluxeBarn=>(112,48),
@@ -294,6 +295,9 @@ internal sealed partial class Builder
         if(MarketArt.IsBoat(shape)){MarketBoat(shape);return;}
         switch(shape)
         {
+            case Design.StoneCabin: StoneCabin();break;
+            case Design.DesertObelisk: DesertObelisk();break;
+            case Design.Pond: PondRim();break;
             case Design.MarketFloatLantern: MarketFloatLantern();break;
             case Design.MapResortBar: ResortCabana(false);break;
             case Design.MapResortCabana: ResortCabana(true);break;
@@ -517,9 +521,13 @@ internal sealed partial class Builder
                 int front=wide?1:2;
                 // The front eave and rear ridge are 32 rows apart.
                 // The porch is exposed between the wall and the steps.
-                Box(wide?1:0,wide?144:128,front,52,0,10);
-                Box(1,wide?144:128,7,52,10,12);
-                Box(63,112,0,20,0,12);
+                if(shape==Design.House)HousePorch();
+                else
+                {
+                    Box(wide?1:0,wide?144:128,front,52,0,10);
+                    Box(1,wide?144:128,7,52,10,12);
+                    Box(63,112,0,20,0,12);
+                }
                 if(!wide)
                 {
                     Box(0,left+3,21,48,10,46);
@@ -538,7 +546,8 @@ internal sealed partial class Builder
                 Gable(24,52,8,2,22,54,5,(left,49),(a,90),(b,90),(right,49));
                 // The painted brickwork sits directly on the right slope.
                 int flue=wide?119:103;
-                Box(flue,flue+14,34,48,49,92);
+                if(shape==Design.House)HollowFlue(103,117,48,54,45,86,2,5);
+                else Box(flue,flue+14,34,48,49,92);
                 break;
             }
             case Design.Cabin: case Design.Lodge:
@@ -559,12 +568,13 @@ internal sealed partial class Builder
                 break;
             case Design.LargeBarn: case Design.DeluxeBarn:
                 BarnShell(112,48,shape==Design.DeluxeBarn?62:54,64);
-                if(shape==Design.DeluxeBarn)Box(88,94,29,35,46,70);
+                if(shape==Design.DeluxeBarn)Turn(91,32,2.5f,2.25f,12,(53,.84f),(69,.84f),(69,1),(70,1));
                 break;
             case Design.Coop: case Design.BigCoop: case Design.DeluxeCoop:
             {
                 int end=shape==Design.Coop?64:shape==Design.BigCoop?80:96;
-                Gable(0,46,0,2,0,48,5,(0,31),(30,61),(end-30,61),(end,31));
+                if(shape==Design.DeluxeCoop)Gable(0,46,0,2,0,48,5,(0,31),(30,61),(end-30,61),(end,31));
+                else CoopShell(shape,end);
                 if(end<96)
                 {
                     // The pen is uncovered. Its fence is low enough to
@@ -583,14 +593,13 @@ internal sealed partial class Builder
                 }
                 break;
             }
-            case Design.Shed: case Design.BigShed:
+            case Design.BigShed: BigShed();break;
+            case Design.Shed:
                 // Set the outer tips back where the shingled corners turn up.
                 Gable(1,46,0,1,0,48,6,(2,33),(38,69),(55,77),(57,77),(74,69),(110,33));
-                int corner=shape==Design.BigShed?30:20;
+                const int corner=20;
                 Eaves(corner,48,6,(0,31),(2,33));
                 Eaves(corner,48,6,(110,33),(112,31));
-                if(shape==Design.BigShed)
-                    Box(79,94,30,46,39,81);
                 break;
             case Design.Greenhouse:
                 Gable(0,94,0,2,0,96,3,(0,31),(33,64),(79,64),(112,31));
