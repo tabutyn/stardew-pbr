@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false,bool GorgeBed=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -588,13 +588,16 @@ internal sealed partial class Terrain
             }
         }
         BuildDesertCliffs(f);
-        if(tiles.Any(t=>t.TreehouseTread))
+        if(tiles.Any(t=>t.TreehouseTread || t.TreehouseWall))
             for(int y=0;y<h;y++)
             for(int x=0;x<w;x++)
             {
-                if(!Tile(x,y).TreehouseTread)continue;
+                var tile=Tile(x,y);
+                if(!tile.TreehouseTread && !tile.TreehouseWall)continue;
                 int row=y+f.Area.Y;
-                SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
+                if(tile.TreehouseLong || tile.TreehouseWall)
+                    SetIncline(y*w+x,IslandTreehouseArt.ConnectedHeight(row),IslandTreehouseArt.ConnectedHeight(row+1));
+                else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
         // Resolve the whole shoreline where map layers are available.

@@ -866,6 +866,30 @@ internal sealed partial class Capture
             }
             k=Kind.Ground;
         }
+        if(locationName=="IslandEast" && landmark==null && tex.Art!=null && r.X==16 && s.Y==16 &&
+            r.Y==0 && s.X==0 && IslandArt.IsSheet(tex.Name) &&
+            (uint)tx<tileColumns && (uint)ty<(h+15)/16)
+        {
+            var step=tileData[ty*tileColumns+tx];
+            int mapX=tx+region.X/16,mapY=ty+region.Y/16;
+            int index=(int)MathF.Round(xy.X/16)+32*(int)MathF.Round(xy.Y/16);
+            if(step.TreehouseTread && (IslandTreehouseArt.LowerStep(mapX,mapY,index) ||
+                IslandTreehouseArt.Step(mapX,mapY,index) || index==125+mapX-21))
+                k=Kind.Wood;
+            else if(step.TreehouseWall && IslandTreehouseArt.StairWall(mapX,mapY,index))
+            {
+                if(world.Rock==null && tex.Width==512 && tex.Height>=96)
+                {
+                    world.Rock=new uint[16*32];
+                    // The two complete brick courses omit the two clear
+                    // edge pixels from the exposed retaining material.
+                    for(int row=0;row<32;row++)
+                    for(int col=0;col<16;col++)
+                        world.Rock[row*16+col]=tex.Art[(64+row)*tex.Width+450+col*14/16].PackedValue;
+                }
+                k=Kind.Ground;
+            }
+        }
         bool outdoorSheet=tex.Name.StartsWith("maps/") && tex.Name.EndsWith("outdoorstilesheet");
         bool outdoors=Standard && outdoorSheet;
         if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)

@@ -387,13 +387,14 @@ internal sealed class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
+            bool BackdropAt(int x,int y)=>backdrop && land.Tile(x,y).OrbitBackdrop;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
             for(int y=0;y<h;y++)
             for(int x=0;x<w;)
             {
                 int first=x,i=y*w+x;
-                if(land.ExistingShelf(i) || backdrop && land.Tile(x,y).OrbitBackdrop){x++;continue;}
+                if(land.ExistingShelf(i) || BackdropAt(x,y)){x++;continue;}
                 if(land.HasCorners(i))
                 {
                     var cell=land.Corners(i);
@@ -403,7 +404,7 @@ internal sealed class Survey
                     if(across)
                     {
                         float change=cell.B-cell.A;
-                        while(x<w && land.CrossGrade(y*w+x))
+                        while(x<w && !BackdropAt(x,y) && land.CrossGrade(y*w+x))
                         {
                             var next=land.Corners(y*w+x);
                             if(next.A!=topRight || next.A!=next.D || next.B!=next.C ||
@@ -432,7 +433,7 @@ internal sealed class Survey
                     {
                         // A longitudinal slope or a plumb course is
                         // one strip wherever the two row heights agree.
-                        while(x<w && (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
+                        while(x<w && !BackdropAt(x,y) && (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
                             land.Corners(y*w+x)==cell)x++;
                     }
                     Quad(new(first,y+cell.A,cell.A),new(x,y+topRight,topRight),
@@ -444,14 +445,14 @@ internal sealed class Survey
                 if(land.IsRamp(i))
                 {
                     var (a,b)=land.Edges(i);
-                    while(++x<w && land.IsRamp(y*w+x) && land.Edges(y*w+x)==(a,b)){}
+                    while(++x<w && !BackdropAt(x,y) && land.IsRamp(y*w+x) && land.Edges(y*w+x)==(a,b)){}
                     Quad(new(first,y+a,a),new(x,y+a,a),new(x,y+1+b,b),new(first,y+1+b,b),land.RampNormal(i));
                     continue;
                 }
                 if(land.Plank(i))
                 {
                     float waterZ=land.Bed(i);
-                    while(++x<w && land.Plank(y*w+x) && land.Bed(y*w+x)==waterZ){}
+                    while(++x<w && !BackdropAt(x,y) && land.Plank(y*w+x) && land.Bed(y*w+x)==waterZ){}
                     Quad(new(first,y+waterZ,waterZ),new(x,y+waterZ,waterZ),
                         new(x,y+1+waterZ,waterZ),new(first,y+1+waterZ,waterZ),Vector3.UnitZ,true);
                     continue;
@@ -509,7 +510,7 @@ internal sealed class Survey
                 }
                 bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
                 bool water=IsWater(i);
-                while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
+                while(++x<w && !BackdropAt(x,y) && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
                     && !land.IsRamp(y*w+x) && !land.HasCorners(y*w+x) && !land.Plank(y*w+x) &&
                     !land.ExistingShelf(y*w+x) && IsWater(y*w+x)==water){}
                 float row=y+z;

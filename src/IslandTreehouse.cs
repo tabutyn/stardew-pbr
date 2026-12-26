@@ -9,11 +9,72 @@ internal static class IslandTreehouseArt
     internal static bool Tile(int x,int y,int index)=>
         (uint)x<8 && (uint)y<8 && index==780+y*32+x;
 
+    // The map duplicates these bark pixels in Back beneath the carved
+    // trunk. Keep that paint in the original angle, without a second
+    // ground surface underneath the elevated treehouse.
+    internal static bool BackdropTile(int x,int y,int index)=>Tile(x-17,y-6,index);
+
     internal static bool Step(int x,int y,int index) =>
         x is 21 or 22 && (y==11 && index==944+x-21 ||
                          y is 12 or 13 && index==976+x-21);
 
+    internal const int LowerRise=63;
+    internal const int LowerTop=240,LowerBottom=464;
+    const int LandingTop=288,LandingLip=349,LandingBottom=352,LandingZ=45;
+
+    internal static bool LongSite(Func<int,int,int> floor,Func<int,int,int> walls)=>
+        floor(21,15)==221 && floor(22,15)==222 && floor(21,18)==157 && floor(22,18)==158 &&
+        floor(21,21)==189 && floor(22,21)==190 && floor(21,28)==253 && floor(22,28)==254 &&
+        walls(20,14)==156 && walls(23,14)==159 && walls(20,28)==252 && walls(23,28)==255;
+
+    internal static bool LowerStep(int x,int y,int index)
+    {
+        if(x is not (21 or 22))return false;
+        int column=x-21;
+        return y switch
+        {
+            14=>index==(column==0?1018:29),
+            >=15 and <=17 or >=22 and <=27=>index==221+column,
+            >=18 and <=20=>index==157+column,
+            21=>index==189+column,
+            28=>index==253+column,
+            _=>false
+        };
+    }
+
+    internal static bool StairWall(int x,int y,int index)
+    {
+        if(x is not (20 or 23))return false;
+        int side=x-20;
+        return y switch
+        {
+            >=14 and <=19=>index==156+side,
+            20=>index==188+side,
+            >=21 and <=27=>index==220+side,
+            28=>index==252+side,
+            _=>false
+        };
+    }
+
     internal static float Height(float row)=>Math.Clamp((224-row)*.5f,0,24);
+
+    // The three dark rows at the front of each stair project a real
+    // three-unit riser. The long plain boards at atlas 157/158 are a
+    // level landing. Its painted lip adds one riser above the lower run.
+    internal static float ConnectedHeight(float row)
+    {
+        if(row<=LowerTop)return LowerRise+Height(row);
+        if(row>=LandingBottom)return Flight(Math.Max(0,LowerBottom-row));
+        if(row>=LandingLip)return LandingZ-(row-LandingLip);
+        if(row>=LandingTop)return LandingZ;
+        return LandingZ+Flight(LandingTop-row);
+
+        static float Flight(float rise)
+        {
+            float steps=MathF.Floor(rise/8);
+            return steps*3+Math.Min(rise-steps*8,3);
+        }
+    }
 
     // Only the front of the trunk has a window and entrance. Map bark
     // and leafy parts from their own swatches onto the hidden surfaces.

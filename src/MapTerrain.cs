@@ -79,6 +79,10 @@ internal static class MapTerrain
         bool treehouse=islandEast && buildings!=null && buildings.LayerWidth>24 && buildings.LayerHeight>13 &&
             buildings.Tiles[19,6] is {TileIndex:782} crown && IslandArt.IsSheet(crown.TileSheet.ImageSource) &&
             buildings.Tiles[24,13] is {TileIndex:1011} edge && edge.TileSheet==crown.TileSheet;
+        int IslandEastTile(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is { } t &&
+            IslandArt.IsSheet(t.TileSheet.ImageSource)?t.TileIndex:-1;
+        bool longStair=treehouse && IslandTreehouseArt.LongSite(
+            (x,y)=>IslandEastTile(back,x,y),(x,y)=>IslandEastTile(buildings,x,y));
         int DesertTile(int x,int y)=>buildings!=null && (uint)x<buildings.LayerWidth && (uint)y<buildings.LayerHeight &&
             buildings.Tiles[x,y] is { } stone && stone.TileSheet.SheetWidth==16 &&
             DesertCliff.Sheet(stone.TileSheet.ImageSource)?stone.TileIndex:-1;
@@ -214,15 +218,21 @@ internal static class MapTerrain
             bool desertSouth=south && dry && DesertCliff.SouthRim(x,y);
             bool desertMesa=mesa && dry && DesertCliff.MesaTile(x,y);
             bool treehouseTread=treehouse && dry && walkable && floor!=null &&
-                IslandArt.IsSheet(floor.TileSheet.ImageSource) && IslandTreehouseArt.Step(x,y,floor.TileIndex);
-            bool orbitBackdrop=islandEast && floor==null && dry;
+                IslandArt.IsSheet(floor.TileSheet.ImageSource) && (IslandTreehouseArt.Step(x,y,floor.TileIndex) ||
+                    longStair && IslandTreehouseArt.LowerStep(x,y,floor.TileIndex));
+            bool treehouseWall=longStair && dry && top!=null && IslandArt.IsSheet(top.TileSheet.ImageSource) &&
+                IslandTreehouseArt.StairWall(x,y,top.TileIndex);
+            bool orbitBackdrop=islandEast && dry && (floor==null ||
+                longStair && !walkable && IslandArt.IsSheet(floor.TileSheet.ImageSource) &&
+                IslandTreehouseArt.BackdropTile(x,y,floor.TileIndex));
             bool gorgeBed=gorge && dry && GorgeBridge.BedTile(x,y,Stone(floor),Stone(top));
             if(gorgeBed)surfaceZ=0;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
-                DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop,GorgeBed:gorgeBed);
+                DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
+                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed);
         }
         return tiles;
     }
