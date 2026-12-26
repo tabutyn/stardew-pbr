@@ -11,7 +11,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Shared per-map terrain model | In progress | Windows | `main` from `a3b1f59` | Move authored terrain to durable map files and preserve old elevation edits. Scope is terrain storage, rebuild inputs and editor saves. |
 | Stabilize freehand cliff strokes in the terrain editor | In progress | macOS | mac/cliff-stroke, a3b1f59 | Keep the guide on its starting projection and preserve the terrain solver and existing edits. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
@@ -20,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Persistent terrain corrections per map layout | [6f4df39](https://github.com/tabutyn/stardew-pbr/commit/6f4df39af55530f8138ff4f1150b5de072a0f553), [6d2ba5d](https://github.com/tabutyn/stardew-pbr/commit/6d2ba5d0562d71297a77a9e3f5e3833e968ecb39) | Windows Release passed 1,327 checks. A disposable Farm session saved two height pins and seven cliff edges from F6. A second installation rebuilt the same 28 wall sections and foot support in live mode and F9. Legacy imports, concurrent strokes and undo are covered by automated checks. |
 | Game-angle elevation tint on native sprites and compact editor tools | [7e15f64](https://github.com/tabutyn/stardew-pbr/commit/7e15f64) | macOS Release passed 1,321 checks with zero build warnings or errors. River Test matched all 1,331,200 source map texels, verified independently toggled tools and tint, and drew and undid a cliff at the game angle. |
 | Player-following F6 terrain editor with height pins and authored cliff cuts | [6629329](https://github.com/tabutyn/stardew-pbr/commit/6629329) | macOS merged Release passed 1,319 checks with zero build warnings or errors. River Test verified live farmer tracking, a height edit, a painted cliff stroke and undo without leaving the location. |
 | North Farm cliff crest, orchard fruit, mailbox indicator and Backspace | [a426ec0](https://github.com/tabutyn/stardew-pbr/commit/a426ec07c0542e7db6a0120870736f2d6264401d), [2f892d5](https://github.com/tabutyn/stardew-pbr/commit/2f892d543c1810ed075bd38e0e8b74d94e58dbd1) | Windows Release build and 1,310 checks passed. Offline Standard Farm replay confirmed the vertical face at the pin, three attached orchard fruit sprites and both mail panels at the mailbox. |
