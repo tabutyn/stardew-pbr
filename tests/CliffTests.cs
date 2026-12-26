@@ -40,6 +40,7 @@ internal static class CliffTests
         GrassApproach(check);
         JoinedReturns(check);
         WaterfallArch(check);
+        IslandOutletBank(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -234,6 +235,68 @@ internal static class CliffTests
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");
     }
+    static void IslandOutletBank(Action<bool,string> check)
+    {
+        var rock=new Dictionary<(int,int),int>
+        {
+            [(30,51)]=443,[(31,51)]=1817,[(34,51)]=1820,[(35,51)]=542,
+            [(31,52)]=758,[(34,52)]=760,[(31,53)]=779,[(34,53)]=782,
+            [(32,56)]=302,[(33,56)]=303
+        };
+        for(int x=31;x<=34;x++)
+        for(int y=48;y<=50;y++)rock[(x,y)]=1742+x-31+25*(y-48);
+        int Rock(int x,int y)=>rock.GetValueOrDefault((x,y),-1);
+        int Ground(int x,int y)=>x is 31 or 34 && y is 52 or 56?1246:-1;
+        int Board(int x,int y)=>y==53 && x is 32 or 33?937+x-32:-1;
+        check(IslandOutlet.Native(Rock,Ground,Board) &&
+              !IslandOutlet.Native(Rock,Ground,(_,_)=>-1) &&
+              !IslandOutlet.Native((x,y)=>(x,y)==(33,56)?302:Rock(x,y),Ground,Board),
+            "the outlet bank requires the native arch, dock sides, and split southern end");
+
+        const int w=224,h=224;
+        Scene View(int ox,int oy,bool fit)
+        {
+            var tiles=new TileInfo[w*h/256];
+            var owners=new int[w*h];
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                int u=(x+ox)/16,v=(y+oy)/16;
+                bool wet=u is >=31 and <=34 && (v is >=52 and <=55 || v==56 && u is 31 or 34);
+                int? height=(u,v)==(28,54)?17:null;
+                tiles[y/16*(w/16)+x/16]=new(wet,SurfaceZ:height,
+                    QuarryLanding:!wet && height==null,IslandOutlet:fit && IslandOutlet.Covers(u,v));
+                if(wet)owners[y*w+x]=1;
+            }
+            return new(new Frame(w,h,new byte[3*w*h],owners,
+                new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new MapWindow(ox,oy,w,h)){Profiles=new(w,h)});
+        }
+        var original=View(416,736,false);
+        var shaped=View(416,736,true);
+        var shifted=View(448,768,true);
+        float Z(Scene s,int x,int y)=>s.Pick(x-s.Frame.Area.X,y-s.Frame.Area.Y).Point.Z;
+        check(Z(original,495,864)==60 && Z(shaped,495,864)<0 &&
+            Z(shaped,470,864)>Z(shaped,495,864) && Z(shaped,438,864)==60 &&
+            Z(shaped,528,864)==-8 && Z(shaped,528,899)<10 && Z(shaped,528,940)==60 &&
+            Z(shaped,450,866)==17 &&
+            shaped.Terrain!.WaterPixels.SequenceEqual(original.Terrain!.WaterPixels),
+            "both outlet banks and the southern tongue meet the stream without moving its water or custom ground");
+        var land=shaped.Terrain!;
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(112,128,30));
+        var orbit=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(shaped));
+        orbit.Draw(shaped);
+        var grades=Enumerable.Range(0,w*h).Where(land.OutletGrade).ToArray();
+        check(grades.Length>5000 && grades.All(i=>
+        {
+            int x=i%w,y=i/w;
+            var c=land.Corners(i);
+            return c.C+1>=c.B-.001f && c.D+1>=c.A-.001f &&
+                orbit.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(shaped.Pick(x,y).Point,p)<.009f &&
+                (x<32 || y<32 || Math.Abs(p.Z-Z(shifted,x+416,y+736))<.001f);
+        }),"the outlet slopes keep their depth and game-camera projection across capture origins");
+    }
+
     static void WaterfallArch(Action<bool,string> check)
     {
         const int w=144,h=192,c=w/16,row=8,start=3;

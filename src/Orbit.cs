@@ -667,6 +667,15 @@ internal sealed class Survey
                 var (d,_)=Edge(i,x,y,-.5f);
                 var (e,_)=Edge(i,x+1,y,.5f);
                 if(b==d && c==e)continue;
+                if(land.OutletGrade(i) || land.OutletGrade(i-w))
+                {
+                    // Cap the exposed joint on its shared projected row.
+                    // A horizontal shelf here would cover upstream rock
+                    // and open water in the original view.
+                    Vector3 n=Vector3.Normalize(new Vector3(0,1,-1));
+                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n);
+                    continue;
+                }
                 var f=new Vector3(d.X,d.Y,b.Z);
                 var g=new Vector3(e.X,e.Y,c.Z);
                 Quad(b,c,g,f,Vector3.UnitZ);
