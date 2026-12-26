@@ -277,6 +277,8 @@ internal static class OrbitArt
         var f=scene.Frame;
         x=Math.Clamp(x,0,w-1);y=Math.Clamp(y,0,h-1);
         int i=y*w+x;
+        if(owner<0 && f.World.Jungle?[i]==JunglePaint.Matte && f.Underlay?[i] is uint floorInk && floorInk!=0)
+            return floorInk;
         if(sheet!=null || owner==f.Owner[i])return Rgb(f,i);
         // The same shelf can be covered by several overlapping pieces
         // at one height. Whichever triangle wins, the ground art is the

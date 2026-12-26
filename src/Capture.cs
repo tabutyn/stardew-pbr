@@ -618,6 +618,7 @@ internal sealed partial class Capture
     readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new(),railings=new();
     readonly Dictionary<MapTree,Cutout> forest=new();
+    readonly Dictionary<(int X,int Y),int>? jungle;
     readonly Dictionary<uint,uint> rockPalette=new();
     readonly Dictionary<Atlas,byte[]> treeAlpha=new();
     readonly MapGeometry terrain;
@@ -660,6 +661,14 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
+        if(farm is StardewValley.Locations.IslandNorth && farm.Map.GetLayer("AlwaysFront") is { } front)
+        {
+            jungle=IslandJungleArt.Foreground((x,y)=>
+                (uint)x<front.LayerWidth && (uint)y<front.LayerHeight &&
+                front.Tiles[x,y] is {TileSheet:{SheetWidth:32} sheet} tile && IslandArt.IsSheet(sheet.ImageSource)
+                    ?tile.TileIndex:-1);
+            if(jungle!=null)world.Jungle=new JunglePaint[w*h];
+        }
         if(mapBuildings.MineLobby || generatedMine)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Guild || mapBuildings.FieldOffice)
         {
@@ -879,6 +888,7 @@ internal sealed partial class Capture
                     WaterSurface.Reference(shore[src].PackedValue):default;
                 if(actors!=null)actors[dst]=false;
                 owner[dst]=id;
+                if(world.Jungle is { } junglePaint)junglePaint[dst]=JunglePaint.None;
             }
         }
         return true;
@@ -899,6 +909,7 @@ internal sealed partial class Capture
         int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
         if(left>=right||top>=bottom)return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        if(jungle!=null && PaintJungle(q,left,top,right,bottom))return;
         SuspensionSpan? bridgeSpan=null;
         if(tex.Name=="loosesprites/suspensionbridge" && r.Y==0 && s.X==0)
             foreach(var span in spans)
@@ -1443,6 +1454,7 @@ internal sealed partial class Capture
                 if(actors[i])continue;
             }
             owner[i]=mineVoid?0:id;
+            if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y);
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
@@ -1462,6 +1474,65 @@ internal sealed partial class Capture
             var bounds=new Rectangle(lx,uy,rx-lx,by-uy);
             silhouettes[id]=silhouettes.TryGetValue(id,out var prior)?Rectangle.Union(prior,bounds):bounds;
         }
+    }
+
+    bool PaintJungle(in Draw q,int left,int top,int right,int bottom)
+    {
+        var tex=q.Texture;
+        if(tex.Width!=32*16 || !IslandArt.IsSheet(tex.Name) || tex.Art is not { } art ||
+            q.Right!=new Vector2(16,0) || q.Down!=new Vector2(0,16) ||
+            q.Origin.X!=(int)q.Origin.X || q.Origin.Y!=(int)q.Origin.Y ||
+            MathF.Abs(q.Span.X-16)>.004f || MathF.Abs(q.Span.Y-16)>.004f)return false;
+        int u=(int)MathF.Round(q.Uv.X),v=(int)MathF.Round(q.Uv.Y);
+        if(MathF.Abs(q.Uv.X-u)>.004f || MathF.Abs(q.Uv.Y-v)>.004f || u<0 || u>tex.Width-16 ||
+            v<0 || v>tex.Height-16 || u%16!=0 || v%16!=0)return false;
+        int wx=(int)q.Origin.X+region.X,wy=(int)q.Origin.Y+region.Y;
+        if(wx%16!=0 || wy%16!=0 || !jungle!.TryGetValue((wx/16,wy/16),out int tile) ||
+            tile!=u/16+32*(v/16))return false;
+
+        Cutout? crown=null;
+        int id=-1;
+        if(tile!=17)
+        {
+            var group=IslandJungleArt.Crown(tile,wx/16,wy/16);
+            group=group with {X=group.X-region.X/16,Y=group.Y-region.Y/16};
+            if(!forest.TryGetValue(group,out crown))
+                forest.Add(group,crown=group.Make(h,0,null,tex.Width));
+            var key=(Kind.Canopy,crown.X,crown.Y);
+            if(!parts.TryGetValue(key,out id))
+            {
+                parts.Add(key,id=kinds.Count);
+                kinds.Add(Kind.Canopy);
+            }
+            crown.ProxyOwner=id;
+        }
+        int x0=right,y0=bottom,x1=left,y1=top;
+        var layer=world.Jungle!;
+        var tint=q.Tint;
+        for(int y=top;y<bottom;y++)
+        for(int x=left;x<right;x++)
+        {
+            var raw=art[(v+y-(int)q.Origin.Y)*tex.Width+u+x-(int)q.Origin.X];
+            if(raw.A<128)continue;
+            int i=y*w+x;
+            if(actors!=null)actors[i]=false;
+            if(tile==17 || IslandJungleArt.Matte(raw.R,raw.G,raw.B))
+            {
+                layer[i]=JunglePaint.Matte;
+                continue;
+            }
+            var color=new Color(raw.R*tint.R/255,raw.G*tint.G/255,raw.B*tint.B/255);
+            crown!.Paint(x,y,color.PackedValue);
+            owner[i]=id;
+            layer[i]=JunglePaint.Crown;
+            x0=Math.Min(x0,x);x1=Math.Max(x1,x+1);y0=Math.Min(y0,y);y1=Math.Max(y1,y+1);
+        }
+        if(x0<x1 && y0<y1)
+        {
+            var bounds=new Rectangle(x0,y0,x1-x0,y1-y0);
+            silhouettes[id]=silhouettes.TryGetValue(id,out var prior)?Rectangle.Union(prior,bounds):bounds;
+        }
+        return true;
     }
 
     bool PaintMinePortal(int x,int y,Color beam,Color tint)

@@ -41,6 +41,7 @@ internal static class CliffTests
         JoinedReturns(check);
         WaterfallArch(check);
         IslandOutletBank(check);
+        IslandJungleForeground(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -295,6 +296,57 @@ internal static class CliffTests
                 orbit.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(shaped.Pick(x,y).Point,p)<.009f &&
                 (x<32 || y<32 || Math.Abs(p.Z-Z(shifted,x+416,y+736))<.001f);
         }),"the outlet slopes keep their depth and game-camera projection across capture origins");
+    }
+
+    static void IslandJungleForeground(Action<bool,string> check)
+    {
+        var tiles=new Dictionary<(int,int),int>
+        {
+            [(28,57)]=19,[(29,57)]=20,[(30,57)]=21,[(31,57)]=22,
+            [(30,58)]=53,[(31,58)]=54,[(31,59)]=86,[(32,59)]=85,[(32,60)]=17,
+            [(34,60)]=17,[(32,61)]=194
+        };
+        int Tile(int x,int y)=>tiles.GetValueOrDefault((x,y),-1);
+        var border=IslandJungleArt.Foreground(Tile);
+        check(border is {Count:9} && !border.ContainsKey((34,60)) && !border.ContainsKey((32,61)) &&
+            IslandJungleArt.Foreground((x,y)=>(x,y)==(31,58)?52:Tile(x,y))==null,
+            "the foreground fit follows the connected native jungle border and leaves other palms alone");
+        var crown=IslandJungleArt.Crown(19,28,57);
+        check(crown==IslandJungleArt.Crown(54,31,58) && crown==IslandJungleArt.Crown(86,31,59) &&
+            IslandJungleArt.Matte(30,30,30) && !IslandJungleArt.Matte(24,43,22),
+            "the three painted rows share one crown and the neutral fill has no shape");
+
+        const int w=32,h=32,i=16*w+16;
+        var rgb=new byte[w*h*3];
+        Array.Fill(rgb,(byte)30,i*3,3);
+        var underlay=new uint[w*h];
+        underlay[i]=0xff306820;
+        var world=new WorldGeometry {Jungle=new JunglePaint[w*h]};
+        world.Jungle[i]=JunglePaint.Matte;
+        var frame=new Frame(w,h,rgb,new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[4],Underlay:underlay){World=world};
+        var scene=new Scene(frame);
+        var pixels=new uint[w*h];
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(16,16,0));
+        var view=new Survey(w,h,new(0,45),false,pixels,null,lens,Survey.Prepare(scene));
+        view.Draw(scene);
+        check(pixels[i]==0xff1e1e1e && scene.Blockers[i]==0 && view.SurfaceAt(16,16) is Vector3 projected && Math.Abs(projected.Z)<.001f &&
+            OrbitArt.Sample(scene,-1,null,16,16)==underlay[i],
+            "the matte keeps the original camera color while the orbit uses the ground beneath it");
+
+        var owners=new int[w*h];
+        owners[i]=1;
+        var low=new Sprite(Kind.Box,8,8,16,16);
+        var twoProps=new Scene(frame with {Owner=owners,Sprites=new[]{frame.Sprites[0],low,low with {Level=8}}});
+        view=new Survey(w,h,new(0,45),false,pixels,null,lens,Survey.Prepare(twoProps));
+        world.Jungle[i]=JunglePaint.None;
+        view.Draw(twoProps);
+        var near=view.SurfaceAt(16,16);
+        world.Jungle[i]=JunglePaint.Crown;
+        view.Draw(twoProps);
+        check(near is Vector3 overlap && view.SurfaceAt(16,16) is Vector3 foreground &&
+            overlap.Z>foreground.Z && Vector3.Distance(foreground,twoProps.Pick(16,16).Point)<.001f,
+            "the original camera follows the native foreground order through intersecting volumes");
     }
 
     static void WaterfallArch(Action<bool,string> check)
