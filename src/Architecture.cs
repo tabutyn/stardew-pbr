@@ -56,6 +56,7 @@ internal sealed partial class Builder
         Design.MarketSubmarine=>(165,64), Design.MarketPlantBoat=>(131,52), Design.MarketCoffeeBoat=>(108,43),
         Design.MarketMermaidShip=>(271,62), Design.MarketRedBoat=>(143,45), Design.MarketPurpleBoat=>(216,56),
         Design.MarketGreenBoat=>(233,44), Design.MarketDinghy=>(56,57),
+        Design.MarketFloatLantern=>(16,10),
         _=>default
     };
 
@@ -184,6 +185,7 @@ internal sealed partial class Builder
         if(MarketArt.IsBoat(shape)){MarketBoat(shape);return;}
         switch(shape)
         {
+            case Design.MarketFloatLantern: MarketFloatLantern();break;
             case Design.MapSaloon: MapSaloon();break;
             case Design.MapMarket: MapMarket();break;
             case Design.MapFishShop: MapFishShop();break;

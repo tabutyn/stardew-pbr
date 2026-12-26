@@ -23,6 +23,15 @@ internal static class MarketChecks
                 mesh.Faces.Any(f=>f.Normal.X<-.25f) && mesh.Faces.Any(f=>f.Normal.Z>.5f),
                 $"{part.Model} exposes curved sides and a deck to dynamic light");
         }
+        check(MarketArt.LanternTile(1,1,926) && MarketArt.LanternTile(1,1,929) &&
+            !MarketArt.LanternTile(1,2,1001) && !MarketArt.LanternTile(1,1,782) &&
+            MarketArt.LanternInk(1048,194,255) && MarketArt.LanternInk(1000,194,255) && !MarketArt.LanternInk(1000,194,143) &&
+            !MarketArt.LanternInk(991,194,255),
+            "market floating lanterns group the authored lamp but leave the light spill on the water");
+        var lamp=Builder.Make(Design.MarketFloatLantern,16,19,10);
+        check(lamp.Hit(8,12,out float lampZ,out _) && lampZ>2 &&
+            lamp.Faces.Any(f=>f.Normal.X>.4f) && lamp.Faces.Any(f=>f.Normal.Y<-.4f),
+            "the floating lantern has a rounded platform and a raised globe");
         var hull=Builder.Make(Design.MarketMermaidShip,270,111,62);
         check(hull.Faces.Any(f=>f.A.X>219 && f.A.Z<16) &&
             hull.Faces.Where(f=>f.A.X>200).Max(f=>f.A.Z)<20,

@@ -817,6 +817,7 @@ internal sealed partial class Capture
             {
                 Design.MapWreck=>Kind.Transport,
                 Design.MapCalderaForge=>Kind.Machine,
+                Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,

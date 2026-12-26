@@ -131,6 +131,17 @@ internal sealed class MapBuildings
             RegisterPart(new(part.Model,part.Left/16*16,(part.Top/16+MarketArt.MapTop)*16,
                 (part.Right+15)/16*16,((part.Bottom+15)/16+MarketArt.MapTop)*16),layers,sheet,part.Match);
         }
+
+        var walls=layers[0];
+        for(int y=0;y<walls.LayerHeight-1;y++)
+        for(int x=0;x<walls.LayerWidth-2;x++)
+        {
+            bool Lamp(int dx,int dy)=>walls.Tiles[x+dx,y+dy] is { } t && t.TileSheet==sheet &&
+                MarketArt.LanternTile(dx,dy,t.TileIndex);
+            if(!Lamp(0,0) || !Lamp(1,0) || !Lamp(1,1))continue;
+            RegisterPart(new(Design.MarketFloatLantern,x*16,y*16,(x+3)*16,(y+3)*16),
+                layers,sheet,MarketArt.LanternTile);
+        }
     }
 
     void RegisterDesert(MapLayer walls,MapLayer[] layers)
@@ -279,7 +290,7 @@ internal sealed class MapBuildings
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
-            MarketArt.IsBoat(site.Design) ||
+            MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge or Design.MapIslandTreehouse
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
@@ -314,8 +325,12 @@ internal sealed class MapBuildings
     internal static byte AlphaFloor(Site site,int mapY) =>
         site.Design==Design.MapSpa && mapY-site.Top<8*16?(byte)12:(byte)128;
 
-    internal static bool Owns(Site site,int u,int v,Color ink)=>!MarketArt.IsBoat(site.Design) ||
-        MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A);
+    internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
+    {
+        Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
+        _ when MarketArt.IsBoat(site.Design)=>MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),
+        _=>true
+    };
 
     internal static bool SolidInk(Site site,int mapY,Color ink)
     {

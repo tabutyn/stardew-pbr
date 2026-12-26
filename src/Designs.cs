@@ -22,7 +22,7 @@ internal enum Design
     MapCactusLow, MapCactusTall, MapDesertPillar, MapDesertRibHigh, MapDesertRibLow, MapDesertSkull,
     MapDesertBench, MapDesertStop, MapCactusFlower, MapDesertPalm, MapCalderaForge, MapIslandTreehouse, MapDesertCavern,
     MarketSubmarine, MarketPlantBoat, MarketCoffeeBoat, MarketMermaidShip,
-    MarketRedBoat, MarketPurpleBoat, MarketGreenBoat, MarketDinghy
+    MarketRedBoat, MarketPurpleBoat, MarketGreenBoat, MarketDinghy, MarketFloatLantern
 }
 
 internal static class Designs

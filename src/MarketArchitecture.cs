@@ -35,6 +35,17 @@ internal static class MarketArt
     internal static bool IsBoat(Design design)=>
         design is >=Design.MarketSubmarine and <=Design.MarketDinghy;
 
+    internal const int LanternTop=853;
+    internal static bool LanternTile(int x,int y,int index)
+    {
+        if((uint)x>=3 || (uint)y>=3)return false;
+        int first=LanternTop+x+TextureColumns*y;
+        return index==first || y<2 && index==first+3;
+    }
+
+    internal static bool LanternInk(int x,int y,byte alpha)=>
+        (x is >=993 and <1009 or >=1041 and <1057) && y is >=184 and <203 && alpha>=248;
+
     internal static bool Ink(Design design,int x,int y,byte r,byte g,byte b,byte a)
     {
         if(a<248)return false;
@@ -100,6 +111,12 @@ internal static class MarketArt
 
 internal sealed partial class Builder
 {
+    void MarketFloatLantern()
+    {
+        Turn(8,5,8,5,16,(0,.68f),(2,1),(5,.88f),(7,.56f));
+        Turn(8,5,4.6f,3.6f,12,(6,.96f),(8,1),(12,.72f),(14,.24f));
+    }
+
     void MarketBoat(Design design)
     {
         switch(design)
