@@ -144,5 +144,23 @@ internal static class OrbitWalkTests
         check(solids.Values.Any(s=>s.Kind==Kind.Ridge && s.Width==112 && s.Height==64 && s.Level==0) &&
             Enumerable.Range(64,112).All(x=>map.Base(x,180)==0 && owner[180*w+x]==0),
             "complete rock courses include both ends and stop above the lower shore");
+
+        // The Standard Farm's interior bend has a side strip above the
+        // right end of the wall. A broken strip must not raise a valley.
+        var bend=new MapGeometry(w,h);
+        int[] side={419,394,419,444,469,494,519,544};
+        for(int y=0;y<side.Length;y++)
+        {
+            bend.Register(side[y],10,y);
+            if(y!=2)bend.Register(side[y],14,y);
+        }
+        bend.TraceCorners();
+        var bendOwner=new int[w*h];
+        var bendKinds=new List<Kind>{Kind.Ground};
+        bend.Join(bendOwner,bendKinds,new Dictionary<int,Sprite>());
+        check(bend.Base(166,50)==32 && bendKinds[bendOwner[49*w+166]]==Kind.Ledge &&
+            bend.Base(182,50)==0 && bend.Base(166,145)==0,
+            "interior side corner carries the upper shelf without raising the adjoining valley");
+        check(bend.Base(230,50)==0,"an interrupted side strip cannot raise an isolated shelf");
     }
 }

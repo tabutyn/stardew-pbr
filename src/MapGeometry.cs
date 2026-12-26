@@ -194,8 +194,14 @@ internal sealed partial class MapGeometry
             while(cliffs.ContainsKey((x,end)))end++;
             if(end-y<4 && cliffs[(x,y)]!=1634)continue;
             int start=y;
+            // A 444 side corner joins the right end of a 469 cliff.
+            // Its side tiles are part of the upper shelf, even when this
+            // bend lies well inside the farm rather than at the map edge.
+            bool sideJoin=cliffs[(x,y)]==469 && corners.GetValueOrDefault((x,y-1))==444 &&
+                SideTile(corners.GetValueOrDefault((x,y-2)));
             while(start>0 && !cliffs.ContainsKey((x,start-1)) &&
-                !corners.ContainsKey((x,start-1)))start--;
+                (!corners.ContainsKey((x,start-1)) ||
+                 sideJoin && corners.GetValueOrDefault((x,start-1)) is 394 or 419 or 444))start--;
             // A disconnected upper stack cannot raise a valley or a path
             // between terraces. Only continue a shelf open to the map edge.
             if(start!=0 || y>Math.Max(4,end-y+1))continue;
