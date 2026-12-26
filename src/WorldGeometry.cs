@@ -8,6 +8,7 @@ internal sealed class WorldGeometry
 {
     public uint[]? Rock, RockPaint, RailPaint;
     internal byte[]? MineWallPaint;
+    internal bool CenterWarehouse;
     internal bool[]? OrbitMatte;
     internal JunglePaint[]? Jungle;
     internal byte[]? SummitPaint;

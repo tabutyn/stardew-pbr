@@ -1,0 +1,69 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class CenterRoomChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        static CenterRoomArt.Layout Layout(int tank,int vault,int boiler,int crate)
+        {
+            int Wall(int x,int y)=>(x,y) switch
+            {
+                (34,8)=>1529,(62,12)=>boiler,(53,5)=>crate==2098?2007:-1,(54,5)=>vault,(39,9)=>crate,_=>-1
+            };
+            int Front(int x,int y)=>(x,y) switch
+            {
+                (31,4)=>1398,(38,7)=>tank,(39,7)=>crate==2098?2066:-1,_=>-1
+            };
+            return CenterRoomArt.Resolve(Wall,Front);
+        }
+        check(Layout(1747,1792,1809,0)==CenterRoomArt.Layout.Ruins &&
+            Layout(1651,1632,1647,0)==CenterRoomArt.Layout.Restored &&
+            Layout(-1,2008,1809,2098)==CenterRoomArt.Layout.Warehouse &&
+            Layout(1651,1792,1647,0)==CenterRoomArt.Layout.Unrecognized,
+            "community hall fixtures follow each authenticated ruins, restoration or warehouse layout");
+        check(CenterRoomArt.Tile(Design.MapCenterTank,1815,CenterRoomArt.Layout.Ruins) &&
+            CenterRoomArt.Tile(Design.MapCenterTank,1719,CenterRoomArt.Layout.Restored) &&
+            !CenterRoomArt.Tile(Design.MapCenterTank,1719,CenterRoomArt.Layout.Ruins) &&
+            !CenterRoomArt.Tile(Design.MapCenterTank,1657,CenterRoomArt.Layout.Restored),
+            "aquarium glass uses the selected layout without claiming the adjacent wall");
+        var tank=Builder.Make(Design.MapCenterTank,96,48,28);
+        var gaps=new Dictionary<int,(int Owner,ShadowGap Gap)>();
+        tank.Stamp(1,0,52,0,128,100,new byte[128*100],new int[128*100],openings:gaps);
+        check(tank.SeparateShadowParts && gaps.TryGetValue(34*128+48,out var glass) &&
+            glass.Gap.Contains(12) && !gaps.ContainsKey(49*128+2),
+            "aquarium rims and corner posts cast shadows while light passes between the panes");
+        var boiler=Builder.Make(Design.MapCenterBoiler,32,64,25);
+        check(boiler.Column(16,12)>boiler.Column(4,12) &&
+            boiler.Underside(16,12)>1 && boiler.SeparateShadowParts,
+            "boiler shell and steam pipe sit on feet with clear space under the center");
+        var vault=Builder.Make(Design.MapCenterVault,64,80,26);
+        check(vault.Column(30,13)==50 && vault.Underside(0,25)==45 && vault.Underside(30,13)==0,
+            "vault door and casing have volume without spreading across the floor");
+        check(CenterRoomArt.CrateTop(2067) && !CenterRoomArt.CrateTop(2099) &&
+            CenterRoomArt.Paired(1975,1976) && !CenterRoomArt.Paired(1975,2067),
+            "warehouse crate tops join only their matching halves");
+        const int w=80,h=80,x=35,y=47;
+        var owners=new int[w*h];
+        owners[y*w+x]=2;
+        var world=new WorldGeometry();
+        var frame=new Frame(w,h,new byte[w*h*3],owners,new[]
+        {
+            new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Prop,16,16,32,54,Design:Design.MapCenterRear),
+            new Sprite(Kind.Prop,18,36,32,22,Design:Design.MapCenterPallet)
+        },Array.Empty<Vector2>()){World=world};
+        var scene=new Scene(frame);
+        var lens=OrbitLens.FromGame(w,h,default,default);
+        var camera=new Survey(w,h,new Orbit(0,45),false,new uint[w*h],null,lens);
+        camera.Draw(scene);
+        var unobstructed=camera.SurfaceAt(x,y);
+        world.CenterWarehouse=true;
+        camera.Draw(scene);
+        check(unobstructed is { } before && camera.SurfaceAt(x,y) is { } after &&
+            before.Z>after.Z+1 && Vector3.Distance(after,scene.Pick(x,y).Point)<.004f,
+            "native crate paint wins over the wall at 45 degrees while other angles retain depth");
+
+    }
+}

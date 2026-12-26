@@ -18,6 +18,7 @@ internal sealed partial class Builder
         Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves or
         Design.MapClinicCurtain or Design.MapClinicCurtainSide or Design.MapClinicBed or Design.MapClinicSeat or
         Design.MapShopGondola or Design.MapShopShelf or
+        Design.MapCenterHearth or Design.MapCenterTank or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.MapCenterVault or
         Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildTable or Design.MapGuildStool or
         Design.MapStationCanopy or Design.MapStationBench or Design.MapStationChair or
         Design.MapSummitSeat or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapSewerArch or

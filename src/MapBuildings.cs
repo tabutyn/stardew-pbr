@@ -26,6 +26,8 @@ internal sealed class MapBuildings
     internal bool Museum {get;private set;}
     internal bool Saloon {get;private set;}
     internal bool ShopRoom {get;private set;}
+    internal CenterRoomArt.Layout Center {get;private set;}
+    internal bool CenterRoom=>Center!=CenterRoomArt.Layout.Unrecognized;
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -34,7 +36,7 @@ internal sealed class MapBuildings
     internal MapBuildings(GameLocation location)
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
-        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital"))return;
+        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -46,6 +48,13 @@ internal sealed class MapBuildings
                 s.SheetWidth==ShopRoomArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } shop)
                 RegisterShopRoom(location.Name=="Hospital",map.GetLayer("Back"),walls,shopFront,layers,shop,
                     map.TileSheets.FirstOrDefault(s=>s.SheetWidth==ShopRoomArt.Columns && ShopRoomArt.Secondary(s.ImageSource)));
+            return;
+        }
+        if(location.Name=="CommunityCenter")
+        {
+            if(map.GetLayer("Front") is { } centerFront && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==CenterRoomArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } center)
+                RegisterCenterRoom(map.GetLayer("Back"),walls,centerFront,layers,center);
             return;
         }
         if(location.Name=="Sewer")
@@ -698,6 +707,45 @@ internal sealed class MapBuildings
             if(y-first<2)continue;
             var kind=id==left?Design.MapGuildLeftWall:Design.MapGuildRightWall;
             RegisterPart(new(kind,x*16,first*16,(x+1)*16,y*16),layers,sheet,(_,_,index)=>index==id);
+        }
+    }
+
+    void RegisterCenterRoom(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        int Wall(int x,int y)=>Tile(walls,x,y);
+        int Front(int x,int y)=>Tile(front,x,y);
+        var layout=CenterRoomArt.Resolve(Wall,Front);
+        if(layout==CenterRoomArt.Layout.Unrecognized)return;
+        Center=layout;
+        var backdrop=back==null?layers:new[]{back}.Concat(layers).ToArray();
+        var sites=layout==CenterRoomArt.Layout.Warehouse
+            ?CenterRoomArt.Common:CenterRoomArt.Common.Concat(CenterRoomArt.HallFurniture);
+        foreach(var part in sites)
+        {
+            var site=new Site(part.Model,part.X*16,part.Y*16,(part.X+part.W)*16,(part.Y+part.H)*16);
+            RegisterPart(site,part.Model==Design.MapCenterRear?backdrop:layers,
+                sheet,(_,_,index)=>CenterRoomArt.Tile(part.Model,index,layout));
+        }
+        if(layout!=CenterRoomArt.Layout.Warehouse)return;
+        int CrateArt(int x,int y)
+        {
+            int a=Front(x,y);
+            return CenterRoomArt.CrateTop(a)?a:Wall(x,y);
+        }
+        bool Base(int x,int y,int tile)=>Wall(x,y+1)==tile+32 || Front(x,y+1)==tile+32;
+        for(int y=0;y<front.LayerHeight-1;y++)
+        for(int x=0;x<front.LayerWidth;x++)
+        {
+            int a=CrateArt(x,y);
+            if(!CenterRoomArt.CrateTop(a) || !Base(x,y,a))continue;
+            int b=CrateArt(x+1,y);
+            bool wide=CenterRoomArt.Paired(a,b) && Base(x+1,y,b);
+            var model=wide?Design.MapCenterPallet:Design.MapCenterCrate;
+            RegisterPart(new(model,x*16,y*16,(x+(wide?2:1))*16,(y+2)*16),
+                layers,sheet,(u,v,index)=>index==(u==0?a:b)+v*32);
+            if(wide)x++;
         }
     }
 

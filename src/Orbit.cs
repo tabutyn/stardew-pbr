@@ -852,6 +852,9 @@ internal sealed class Survey
             owner<0 && sheet==null;
         var jungle=scene.Frame.World.Jungle;
         bool jungleMask=artAngle && jungle!=null && owner!=-2;
+        // The warehouse's painted crates overlap in several layers.
+        // Match their native order only at the original game angle.
+        bool warehouseMask=artAngle && scene.Frame.World.CenterWarehouse && owner>=0 && sheet==null;
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -890,7 +893,7 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
-                if(bridgeMask || jungleMask)
+                if(bridgeMask || jungleMask || warehouseMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                     int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
@@ -901,6 +904,8 @@ internal sealed class Survey
                         // depth in the game camera. The fitted crowns
                         // use actual depth once the camera rotates.
                         if(jungleMask && jungle![source]==JunglePaint.Crown && visibleOwner!=owner)continue;
+                        if(warehouseMask && visibleOwner!=owner && CenterRoomArt.Box(scene.Proxies[visibleOwner].Art.Design))
+                            continue;
                         if(bridgeMask)
                         {
                             var prop=scene.Proxies[visibleOwner];

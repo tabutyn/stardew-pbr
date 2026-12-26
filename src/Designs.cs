@@ -52,7 +52,9 @@ internal enum Design
     MapSaloonArcade, MapSaloonVendor, MapSaloonPool, MapSaloonStool, MapSaloonBear,
     MapShopRear, MapShopCheckout, MapShopShelf, MapShopGondola, MapShopProduce, MapShopProduceStand, MapShopShrine,
     MapClinicRear, MapClinicDesk, MapClinicBed, MapClinicCurtain, MapClinicCurtainSide, MapClinicCabinet,
-    MapClinicLab, MapClinicSeat
+    MapClinicLab, MapClinicSeat,
+    MapCenterRear, MapCenterHearth, MapCenterBoiler, MapCenterPipe, MapCenterFloorPipe, MapCenterTank,
+    MapCenterVault, MapCenterNotice, MapCenterCrate, MapCenterPallet
 }
 
 internal static class Designs

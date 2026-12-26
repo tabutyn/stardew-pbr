@@ -94,6 +94,10 @@ internal sealed partial class Builder
         Design.MapShopGondola=>(32,86), Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
         Design.MapClinicBed=>(32,32), Design.MapClinicCurtain=>(64,20), Design.MapClinicCurtainSide=>(16,39),
         Design.MapClinicCabinet or Design.MapClinicSeat=>(16,14), Design.MapClinicLab=>(32,20),
+        Design.MapCenterRear=>(128,7), Design.MapCenterHearth=>(64,27),
+        Design.MapCenterBoiler=>(32,25), Design.MapCenterPipe=>(32,16), Design.MapCenterFloorPipe=>(16,80),
+        Design.MapCenterTank=>(96,28), Design.MapCenterNotice=>(64,7),
+        Design.MapCenterVault=>(64,26), Design.MapCenterCrate=>(32,18), Design.MapCenterPallet=>(64,18),
         Design.MapMuseumBackWall=>(256,13), Design.MapMuseumDivider=>(32,256),
         Design.MapMuseumCase=>(160,53), Design.MapMuseumCornerCase=>(160,83),
         Design.MapMuseumEndCase=>(16,69), Design.MapMuseumLongCase=>(16,133),
@@ -316,6 +320,15 @@ internal sealed partial class Builder
             case Design.MapClinicCurtain or Design.MapClinicCurtainSide: MapClinicCurtain(shape==Design.MapClinicCurtainSide);break;
             case Design.MapClinicLab or Design.MapClinicCabinet: MapClinicStorage(shape==Design.MapClinicCabinet);break;
             case Design.MapClinicSeat: MapClinicSeat();break;
+            case Design.MapCenterRear: MapCenterRear();break;
+            case Design.MapCenterHearth: MapCenterHearth();break;
+            case Design.MapCenterBoiler: MapCenterBoiler();break;
+            case Design.MapCenterPipe: MapCenterPipe();break;
+            case Design.MapCenterFloorPipe: MapCenterFloorPipe();break;
+            case Design.MapCenterTank: MapCenterTank();break;
+            case Design.MapCenterVault: MapCenterVault();break;
+            case Design.MapCenterNotice: MapCenterNotice();break;
+            case Design.MapCenterCrate or Design.MapCenterPallet: MapCenterBox(shape==Design.MapCenterPallet);break;
             case Design.MapMuseumBackWall or Design.MapMuseumDivider:
                 MapMuseumWall(shape==Design.MapMuseumDivider);break;
             case Design.MapMuseumCase or Design.MapMuseumCornerCase or Design.MapMuseumEndCase or Design.MapMuseumLongCase:
