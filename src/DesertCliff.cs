@@ -59,6 +59,18 @@ internal static class DesertCliff
 
     internal static bool NorthRim(int x,int y)=>x is >=10 and <=45 && y is >=0 and <9;
 
+    internal static bool WestSite(Func<int,int,int> tile) =>
+        CompleteCourse(0,23,tile) && CompleteCourse(1,23,tile) &&
+        tile(1,19)==106 && tile(3,8)==104 && tile(6,6)==105 &&
+        tile(7,3)==221 && tile(8,3)==222 && tile(9,3)==223;
+
+    internal static bool WestRim(int x,int y)=>
+        y>=0 && (x is >=0 and <2 && y<24 || x is >=2 and <=6 && y<10 ||
+            x is >=7 and <=9 && y<3);
+
+    internal static bool WestRock(int tile)=>NorthRock(tile) ||
+        tile is 10 or 11 or 26 or 27 or 42 or 74 or 90 or 106;
+
     internal static bool NorthRock(int tile)=>Course(tile) ||
         tile is 40 or 57 or 56 or 73 or 58 or 72 or 88 or 89 or 104 or 105 or
             117 or 118 or 133 or 134 or 149 or 150 or 165 or 166;
@@ -84,7 +96,14 @@ internal static class DesertCliff
         (455,916),(466,844),(558,844),(582,860),(610,876),(623,876),(639,952),(654,956),(752,956)
     };
 
-    internal static float NorthToe(float x)=>Toe(x,northToe);
+    // The west shelf runs along the outside of the map then turns
+    // into the diagonal above the cavern. The left strip has its own
+    // toe and a real side face at the edge of the upper sand.
+    static readonly (int X,int Y)[] westToe={
+        (32,142),(44,140),(58,133),(75,125),(90,117),(109,108),(160,108)
+    };
+    internal const int WestLipX=32;
+    internal static float NorthToe(float x)=>x<WestLipX?380:x<160?Toe(x,westToe):Toe(x,northToe);
     internal static float SouthToe(float x)=>Toe(x,southToe);
 
     static float Toe(float x,(int X,int Y)[] path)
@@ -199,7 +218,11 @@ internal sealed partial class Terrain
         {
             int worldX=u+area.X;
             float left=south?DesertCliff.SouthToe(worldX):DesertCliff.NorthToe(worldX);
-            float right=south?DesertCliff.SouthToe(worldX+1):DesertCliff.NorthToe(worldX+1);
+            // Let the edge join the two independent shelf heights
+            // vertically. Interpolating across this boundary would smear
+            // the sand texture across the entire east-facing rock wall.
+            float right=south?DesertCliff.SouthToe(worldX+1):
+                worldX+1==DesertCliff.WestLipX?left:DesertCliff.NorthToe(worldX+1);
             float Z(float end,int row)=>south?DesertCliff.SouthHeight(end,row):
                 Math.Clamp(end-row,0,DesertCliff.FossilRise);
             for(int v=y;v<Math.Min(y+16,h);v++)

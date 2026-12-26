@@ -84,6 +84,7 @@ internal static class MapTerrain
             DesertCliff.Sheet(stone.TileSheet.ImageSource)?stone.TileIndex:-1;
         bool fossils=desert && DesertCliff.FossilSite(DesertTile);
         bool north=desert && DesertCliff.NorthSite(DesertTile);
+        bool west=north && DesertCliff.WestSite(DesertTile);
         bool south=desert && DesertCliff.SouthSite(DesertTile);
         bool mesa=desert && DesertCliff.MesaSite(DesertTile);
         int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
@@ -208,7 +209,8 @@ internal static class MapTerrain
             int desertToe=fossils && dry && DesertCliff.FossilWall(x,y)?DesertCliff.FossilFoot:0;
             bool desertGrade=fossils && dry && DesertCliff.FossilGrade(x,y);
             bool desertRim=fossils && dry && DesertCliff.FossilRim(x,y,DesertTile(x,y));
-            bool desertNorth=north && dry && DesertCliff.NorthRim(x,y);
+            bool desertNorth=north && dry && (DesertCliff.NorthRim(x,y) ||
+                west && DesertCliff.WestRim(x,y));
             bool desertSouth=south && dry && DesertCliff.SouthRim(x,y);
             bool desertMesa=mesa && dry && DesertCliff.MesaTile(x,y);
             bool treehouseTread=treehouse && dry && walkable && floor!=null &&

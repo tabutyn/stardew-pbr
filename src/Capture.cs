@@ -838,7 +838,8 @@ internal sealed partial class Capture
         bool desertAtlas=desertTileDraw && DesertCliff.Sheet(tex.Name);
         var desertTile=desertTileDraw?tileData[ty*tileColumns+tx]:default;
         bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(desertIndex) ||
-            desertTile.DesertNorth && DesertCliff.NorthRock(desertIndex) ||
+            desertTile.DesertNorth && (DesertCliff.NorthRock(desertIndex) ||
+                tx+region.X/16<10 && DesertCliff.WestRock(desertIndex)) ||
             desertTile.DesertSouth && DesertCliff.SouthRock(desertIndex) ||
             desertTile.DesertMesa && DesertCliff.MesaRock(desertIndex));
         if(desertTile.DesertMesa && tex.Name=="maps/deserttiles_extended" &&

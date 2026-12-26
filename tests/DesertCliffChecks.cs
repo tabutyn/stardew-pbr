@@ -47,6 +47,7 @@ internal static class DesertCliffChecks
             wall.Z>25 && wall.Z<40 && broad.Blockers.Any(v=>v>=59),
             "fossil face agrees in pick, original-angle survey and light blockers");
         North(check);
+        West(check);
         South(check);
         Mesa(check);
     }
@@ -91,6 +92,44 @@ internal static class DesertCliffChecks
             return scene.Blockers[(toe-1)*w+x]>30 || scene.Blockers[toe*w+x]>30;
         }),
             "the restored bends cast continuous terrain shadows");
+    }
+
+    static void West(Action<bool,string> check)
+    {
+        var atlas=new Dictionary<(int,int),int>{{(1,19),106},{(3,8),104},{(6,6),105},
+            {(7,3),221},{(8,3),222},{(9,3),223}};
+        for(int x=0;x<2;x++)
+        for(int row=0;row<4;row++)
+            atlas[(x,20+row)]=121+x+row*16;
+        int Tile(int x,int y)=>atlas.GetValueOrDefault((x,y),-1);
+        check(DesertCliff.WestSite(Tile) && !DesertCliff.WestRim(8,4) &&
+            DesertCliff.WestRock(11) && !DesertCliff.WestRock(17),
+            "the desert west shelf recognizes both end courses but leaves the cavern opening independent");
+        atlas[(0,22)]=0;
+        check(!DesertCliff.WestSite(Tile),"an unrelated sand tile cannot activate the long west shelf");
+
+        const int w=192,h=400,columns=w/16;
+        var tiles=new TileInfo[w*h/256];
+        for(int i=0;i<tiles.Length;i++)
+            tiles[i]=new(false,DesertNorth:DesertCliff.NorthRim(i%columns,i/columns) ||
+                DesertCliff.WestRim(i%columns,i/columns));
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h)));
+        float Z(int x,int y)=>scene.Pick(x,y).Point.Z;
+        check(Z(16,230)==60 && Z(48,230)==0 && Z(16,349)>25 && Z(16,392)==0 &&
+            Z(123,25)==60 && Z(134,95)==0 && Z(80,75)>30,
+            "the left shelf turns into a diagonal above the cave with the tunnel and forecourt still low");
+        var geometry=Survey.Prepare(scene);
+        check(geometry.Ground.Any(face=>face.N.X>.98f && MathF.Abs(face.A.Z-face.B.Z)>40) &&
+            scene.Blockers.Count(value=>value>40)>100,
+            "the long plateau edge has a vertical wall and casts continuous shadows");
+        var camera=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(80,180,25)),geometry);
+        camera.Draw(scene);
+        check(Enumerable.Range(0,w*h).Where(i=>scene.Terrain!.IsFace(i) && i%w>=32).All(i=>
+            camera.SurfaceAt(i%w,i/w) is Vector3 p &&
+            Vector3.Distance(p,scene.Pick(i%w,i/w).Point)<.004f),
+            "the game camera and picking agree on the west slanted rock courses");
     }
 
     static void South(Action<bool,string> check)
