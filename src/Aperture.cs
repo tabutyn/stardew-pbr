@@ -8,6 +8,7 @@ namespace StardewPBR;
 internal sealed class Aperture
 {
     readonly IMonitor log;
+    readonly IInputHelper input;
     readonly LiveLighting lighting;
     readonly RenderTargetBinding[] binding = new RenderTargetBinding[1];
     ApertureRenderer? renderer;
@@ -16,6 +17,7 @@ internal sealed class Aperture
     internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting)
     {
         this.lighting=lighting;
+        input=helper.Input;
         this.log = log;
         var events = helper.Events;
         events.Display.RenderedWorld += Draw;
@@ -65,13 +67,9 @@ internal sealed class Aperture
                 || world.Bounds != device.Viewport.Bounds) return;
 
             var area=scene.Frame.Area;
-            if(!FocusView.TryTrack(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
-                world.Width,world.Height,out var view))
-            {
-                var bounds=Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox();
-                if(!FocusView.TryAnchor(scene,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
-                    bounds.Center.X/4-area.X,bounds.Bottom/4-area.Y,out view))return;
-            }
+            var mouse=input.GetCursorPosition().ScreenPixels;
+            var view=FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
+                (int)mouse.X,(int)mouse.Y);
             if (renderer == null || !renderer.Matches(world))
             {
                 Reset();

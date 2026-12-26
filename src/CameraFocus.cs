@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-// Project onto the plane through the farmer perpendicular to the central
+// Project onto the plane through the cursor hit perpendicular to the central
 // ray (0,1,1). In screen coordinates y = Y-Z, depth = (Y+Z)/sqrt(2).
 // Build the aperture in lens space before the art camera's sqrt(2)
 // vertical stretch.
@@ -48,33 +48,36 @@ internal static class CameraFocus
 
 // View origin in game pixels relative to the captured map section. Keep
 // sub-texel camera movement instead of snapping the viewport to a tile.
-internal readonly record struct FocusView(int X, int Y, Vector3 Subject, Cutout? Farmer=null)
+internal readonly record struct FocusView(int X, int Y, Vector3 Subject)
 {
-    // Some pickup and transition poses emit no farmer quad. Continue to
-    // focus on the actual feet, without inventing an opaque silhouette.
-    public static bool TryAnchor(Scene scene,int x,int y,int fx,int fy,out FocusView view)
+    // Reuse the exact sprite offsets, occlusion and height at the lens sample.
+    // The cursor is in game pixels. X and Y already include the capture origin.
+    public static FocusView AtCursor(Scene scene,Cutout[] actors,int x,int y,int mouseX,int mouseY)
     {
-        view=default;
-        if((uint)fx>=scene.W || fy<1 || fy>scene.H)return false;
-        float z=scene.Terrain?.Support(fx,fy)??0;
-        view=new(x,y,new Vector3(fx,fy+z,z+14));
-        return true;
+        int px=Math.Clamp(x+mouseX,0,scene.W*4-1),py=Math.Clamp(y+mouseY,0,scene.H*4-1);
+        int end=4;
+        var (z,row)=Sample(scene,actors,px,py,ref end);
+        return new(x,y,new Vector3((px>>2)+.5f,row+z,z));
     }
 
-    public static bool TryTrack(Scene scene, Cutout[] actors, int x, int y, int width, int height, out FocusView view)
+    // Also return the distance to the next actor texel boundary. A single
+    // source pixel can straddle two frame pixels as an actor moves.
+    internal static (float Height,float Row) Sample(Scene scene,Cutout[] actors,int px,int py,ref int span)
     {
-        view=default;
+        float z=scene.Height[(py>>2)*scene.W+(px>>2)], row=(py>>2)+.5f;
         foreach(var actor in actors)
         {
-            if(!actor.IsFarmer || actor.Top==0)continue;
-            int fx=actor.AnchorX, fy=actor.AnchorY;
-            if((uint)fx>=scene.W || fy<1 || fy>scene.H || fx*4<x || fx*4>=x+width ||
-                actor.Y*4<=y || (actor.Y-actor.Top)*4>=y+height)continue;
-            if(!TryAnchor(scene,x,y,fx,fy,out view))continue;
-            view=view with { Farmer=actor };
-            return true;
+            int ay=(py-actor.OffsetY)>>2;
+            if((uint)(actor.Y-ay-1)>=actor.Top)continue;
+            int ax=px-actor.OffsetX;
+            span=Math.Min(span,4-(ax&3));
+            if(!actor.Covers(ax>>2,ay))continue;
+            float height=scene.ActorHeight(actor,ay);
+            if(height<=z)continue;
+            z=height;
+            row=ay+.5f+actor.OffsetY*.25f;
         }
-        return false;
+        return (z,row);
     }
 }
 
@@ -111,7 +114,8 @@ internal sealed class ApertureMap
     // at moving sprite edges, even between two of the 4x4 source pixels.
     public bool Update(Scene scene, Cutout[] actors, FocusView view)
     {
-        if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView==view)
+        if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView.X==view.X && lastView.Y==view.Y &&
+            CameraFocus.Depth(lastView.Subject)==CameraFocus.Depth(view.Subject))
             return false;
         Count = 0;
         Range = 1;
@@ -141,27 +145,20 @@ internal sealed class ApertureMap
                 float d = 0;
                 if ((uint)x < scene.W && (uint)y < scene.H)
                 {
-                    float z = scene.Height[x + y * scene.W];
-                    bool farmer = false;
+                    float z, row;
                     if (left < first) right = Math.Min(right,first);
-                    else if (left < last)
+                    if (left >= first && left < last)
                     {
-                        foreach (var a in actors)
-                        {
-                            int ay = (screenY - a.OffsetY) >> 2;
-                            if ((uint)(a.Y - ay - 1) >= a.Top) continue;
-                            int ax = screenX - a.OffsetX;
-                            right = Math.Min(right, left + 4 - (ax & 3));
-                            if (!a.Covers(ax >> 2,ay)) continue;
-                            float h = scene.ActorHeight(a,ay);
-                            if (h <= z) continue;
-                            z = h;
-                            farmer = a.IsFarmer;
-                        }
+                        int span=right-left;
+                        (z,row)=FocusView.Sample(scene,actors,screenX,screenY,ref span);
+                        right=left+span;
                     }
-                    // Keep only visible farmer pixels on the convergence
-                    // plane. An intervening canopy still moves across them.
-                    if (!farmer) d = y * 4 + 2 + 8 * z - focus;
+                    else
+                    {
+                        z=scene.Height[x+y*scene.W];
+                        row=y+.5f;
+                    }
+                    d = 4*((row+z)+z) - focus;
                 }
                 // Merge adjacent samples whose projected edges would
                 // differ by less than 1/16 of a screen pixel. Never widen

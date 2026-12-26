@@ -33,17 +33,15 @@ internal static class ContinuityTests
             if(queue.Present() || queue.Active!=a){continuous=false;break;}
             var scene=queue.Active.Renderer.Scene;
             var pose=i%2==0?actors:Array.Empty<Cutout>();
-            if(!FocusView.TryTrack(scene,pose,0,0,w*4,h*4,out var focus) &&
-                !FocusView.TryAnchor(scene,0,0,20,46,out focus))continuous=false;
+            var focus=FocusView.AtCursor(scene,pose,0,0,36*4,24*4);
             lens.Update(scene,pose,focus);
             a.Renderer.ComposeLive(a.First,pose);
-            continuous &= lens.Count>0 && focus.Subject==new Vector3(20,46,14) &&
-                (focus.Farmer==null)==(pose.Length==0) && a.First.Lamp.Max()>0;
+            continuous &= lens.Count>0 && focus.Subject==scene.Pick(36,24).Point && a.First.Lamp.Max()>0;
         }
         check(continuous && queue.Building,"a pickup can hide and restore the farmer without losing lens depth or the live lamp");
-        check(!FocusView.TryAnchor(a.Renderer.Scene,0,0,-1,46,out _) &&
-              !FocusView.TryAnchor(a.Renderer.Scene,0,0,20,h+1,out _),
-            "a missing pose cannot focus on an invalid location in the previous map");
+        check(FocusView.AtCursor(a.Renderer.Scene,actors,-12,24,1,999).Subject==
+              a.Renderer.Scene.Pick(0,h-1).Point,
+            "during a transition an off-map cursor stays on the current scene boundary");
         var b=Make(frame with {Torches=new[]{new Vector2(10,34)}},sky);
         refresh.SetResult(b);
         check(queue.Active==a && queue.Present() && queue.Active==b && !queue.Present(),

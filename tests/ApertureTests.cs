@@ -61,7 +61,7 @@ internal static class ApertureTests
               "comparison grid has four rows and four columns at the same RMS radius");
         var subject = new Vector3(16,16.5f,0);
         check(CameraFocus.Depth(subject)==CameraFocus.Depth(subject+new Vector3(19,-12,12)),
-            "an entire plane through the farmer remains registered regardless of lateral distance");
+            "an entire plane through the cursor remains registered regardless of lateral distance");
         check(CameraFocus.Coverage(0)==0 && CameraFocus.Coverage(1)>0 &&
             CameraFocus.Coverage(64)==CameraFocus.Coverage(-64) && CameraFocus.Coverage(300)==uint.MaxValue,
             "subpixel shifts blend continuously and preserve the full resolution centre");
@@ -100,16 +100,36 @@ internal static class ApertureTests
         var actor=new Cutout(21,26,6,24,dx:2,dy:-1){IsFarmer=true};
         actor.Paint(20,13);
         var actors=new[]{actor};
-        map.Update(scene,actors,view with {Farmer=actor});
+        var onActor=FocusView.AtCursor(scene,actors,0,0,83,52);
+        map.Update(scene,actors,view);
+        check(Front(map,82,52)>0 && Front(map,16,64)==0,
+            "the farmer can go out of focus while the cursor rests on the ground");
+        map.Update(scene,actors,onActor);
         check(Front(map,81,52)!=0 && Front(map,82,51)==0 && Front(map,85,54)==0 &&
             Front(map,86,52)!=0 && Front(map,83,55)!=0,
-            "the farmer convergence plane follows subpixel animation without a sharpened border");
+            "a cursor hit follows an offset actor without a sharpened border");
         check(cameras.All(i=>Hit(map,i,new(83.5f,52.5f)).tint==0),
             "all sixteen views agree inside the current farmer silhouette");
+        var near=FocusView.AtCursor(scene,actors,0,0,44,64);
+        var water=FocusView.AtCursor(scene,actors,0,0,114,64);
+        map.Update(scene,actors,near);
+        check(Front(map,44,64)==0 && Front(map,114,64)<0 && near.Subject==scene.Pick(11,16).Point,
+            "a cliff at the cursor wins over the ground on the same row");
+        check(!map.Update(scene,actors,FocusView.AtCursor(scene,actors,0,0,48,64)),
+            "moving the cursor across one focal plane reuses the lens mesh");
+        map.Update(scene,actors,water);
+        check(Front(map,114,64)==0 && Front(map,44,64)>0 && water.Subject.Z==-8,
+            "moving the cursor to water refocuses without moving the player");
+        var crop=FocusView.AtCursor(scene,actors,-3,5,86,47);
+        check(crop.Subject==onActor.Subject && FocusView.AtCursor(scene,actors,0,0,81,52).Subject.Z==0,
+            "cropped views and a one-pixel miss respect the visible actor edge");
         map.Update(scene,empty,view);
         check(Front(map,82,51)<0,"moving away leaves no old focus patch");
         var animal=new Cutout(20,25,24,24);
         animal.Paint(20,13);animal.Paint(14,13);
+        check(FocusView.AtCursor(scene,new[]{animal},0,0,57,52).Subject.Z==48 &&
+              FocusView.AtCursor(scene,new[]{animal},0,0,81,52).Subject.Z>0,
+            "a hidden animal cannot drag focus through rock");
         map.Update(scene,new[]{animal},view);
         check(Front(map,81,52)>0 && Front(map,82,52)==Front(map,81,52) &&
             Front(map,57,52)==372,"animals contribute their current depth only above visible terrain");
@@ -118,6 +138,6 @@ internal static class ApertureTests
         check(Front(odd,0,59)==0 && Front(odd,35,59)==384 && Front(odd,34,59)==0,
             "odd crops and a negative viewport keep texture and depth aligned");
         check(map.Range>=384 && CameraFocus.Depth(view.Subject+new Vector3(0,0,1))>CameraFocus.Depth(view.Subject),
-            "the depth buffer spans the entire visible scene around the farmer");
+            "the depth buffer spans the entire visible scene around the cursor");
     }
 }

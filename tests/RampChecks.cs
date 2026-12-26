@@ -77,13 +77,11 @@ internal static class RampChecks
         var player=new Cutout(Mid+1,113,16,32){IsFarmer=true,AnchorX=Mid};
         for(int y=81;y<113;y++)player.Paint(Mid,y,0xff76d0fb);
         var actors=new[]{player};
-        check(!FocusView.TryTrack(scene,Array.Empty<Cutout>(),0,0,512,704,out _) &&
-              !FocusView.TryTrack(scene,new[]{actor},0,0,512,704,out _) &&
-              !FocusView.TryTrack(scene,actors,300,0,512,704,out _),
-              "no startup blur until the local farmer is on screen");
-        check(FocusView.TryTrack(scene,actors,0,0,512,704,out var view) &&
-              Vector3.Distance(view.Subject,new Vector3(Mid,113+Z(113),14+Z(113)))<.001f,
-              "a fractional stair contact sets the farmer focus distance");
+        var view=FocusView.AtCursor(scene,actors,0,0,Mid*4,99*4);
+        check(FocusView.AtCursor(scene,Array.Empty<Cutout>(),0,0,Mid*4,110*4).Subject==scene.Pick(Mid,110).Point,
+              "a cursor on the stair focuses on the fractional tread height without a farmer");
+        check(view.Subject==scene.Pick(Mid,99,actors).Point && Near(view.Subject.Y,113+Z(113)),
+              "the cursor focuses on a visible actor standing on an incline");
         check(Enumerable.Range(81,32).All(y=>{
             var hit=scene.Pick(Mid,y,actors);
             return hit.Owner<0 && Near(hit.Point.Y,view.Subject.Y) && hit.Point.Z>scene.Height[y*W+Mid];
@@ -91,9 +89,9 @@ internal static class RampChecks
         var lens=new ApertureMap(512,880);
         lens.Update(scene,actors,view);
         float At(int x,int y)=>ApertureTests.Front(lens,x*4+2,y*4+2);
-        check(Enumerable.Range(81,32).All(y=>At(Mid,y)==0) && At(Mid,3)<0 && At(Mid,170)<0 && At(Mid,212)>0,
-              "the farmer stays registered while nearer and farther ground shift in opposite directions");
-        check(!lens.Update(scene,actors,view),"a stationary farmer reuses the projection mesh");
+        check(Near(At(Mid,99),0) && At(Mid,81)>0 && At(Mid,112)<0 && At(Mid,3)<0 && At(Mid,170)<0 && At(Mid,212)>0,
+              "only the cursor depth stays registered across the farmer and ramp");
+        check(!lens.Update(scene,actors,view),"stationary focus reuses the projection mesh");
         Vector3 shift=new(0,120,120);
         var point = new Vector3(64,141,55);
         float Delta(Vector3 offset)=>CameraFocus.Depth(point+offset)-CameraFocus.Depth(view.Subject+offset);
