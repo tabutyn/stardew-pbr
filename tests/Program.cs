@@ -32,6 +32,7 @@ TransportChecks.Run(Check);
 RailChecks.Run(Check);
 IslandBridgeChecks.Run(Check);
 LiveRayChecks.Run(Check);
+PlotChecks.Run(Check);
 ReadbackChecks.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);

@@ -8,7 +8,7 @@ namespace StardewPBR;
 // HoeDirt persists through harvesting and replanting. The crop occupying
 // it may change in place (regrowth, death, harvest tint) or be replaced
 // without a terrain list event. Track those slots on the game thread.
-internal sealed class LiveCrops
+internal sealed partial class LiveCrops
 {
     readonly MapWindow area;
     readonly Dictionary<Vector2,Slot> slots=new();
@@ -24,7 +24,12 @@ internal sealed class LiveCrops
         public Crop? Crop;
         public Pose Last;
         public Cutout? Sheet;
-        public Slot(HoeDirt soil)=>Soil=soil;
+        public bool Dynamic;
+        public Slot(HoeDirt soil)
+        {
+            Soil=soil;
+            Dynamic=soilAvailable && soil.GetType()==typeof(HoeDirt);
+        }
     }
 
     readonly record struct Pose(Rectangle Frame,Rectangle ColorFrame,Vector2 Position,
@@ -54,17 +59,26 @@ internal sealed class LiveCrops
 
     public Cutout[] Include(Cutout[] actors,View view)=>layer.Include(actors,view);
 
-    public void Remove(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
+    public bool Apply(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
     {
-        bool changed=false;
+        bool changed=false,structural=false;
         foreach(var (tile,feature) in e.Removed)
         {
-            if(feature is not HoeDirt || !slots.TryGetValue(tile,out var slot) ||
-                !ReferenceEquals(slot.Soil,feature))continue;
+            if(feature is not HoeDirt || !Inside(tile))continue;
+            if(!slots.TryGetValue(tile,out var slot) || !ReferenceEquals(slot.Soil,feature))continue;
+            structural|=!slot.Dynamic || slot.Crop!=null && slot.Sheet==null;
             slots.Remove(tile);
+            Paint(tile,null);
             changed|=slot.Sheet!=null;
         }
+        foreach(var (tile,feature) in e.Added)
+        {
+            if(feature is not HoeDirt dirt || !Inside(tile))continue;
+            var slot=slots[tile]=new(dirt);
+            structural|=!slot.Dynamic;
+        }
         if(changed)Publish();
+        return structural;
     }
 
     public bool Sync()

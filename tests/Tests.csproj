@@ -9,6 +9,7 @@
     <Compile Include="../src/WorldGeometry.cs" />
     <Compile Include="../src/GateBody.cs" />
     <Compile Include="../src/OrbitLight.cs" />
+    <Compile Include="../src/SoilPaint.cs" />
     <Compile Include="../src/Surface.cs" />
     <Compile Include="../src/SpriteProfiles.cs" />
     <Compile Include="../src/BoulderRelief.cs" />

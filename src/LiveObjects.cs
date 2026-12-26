@@ -233,8 +233,7 @@ internal sealed partial class LiveObjects
 
     public bool TerrainChanged(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
     {
-        Crops.Remove(e);
-        return Pasture.Apply(e);
+        return Crops.Apply(e) | Pasture.Apply(e);
     }
 
     public Cutout[] Compose(Scene scene,Cutout[] actors,View view,out bool indicatorsChanged)

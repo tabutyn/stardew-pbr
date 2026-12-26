@@ -19,6 +19,7 @@ public sealed class ModEntry : Mod
             var harmony=new Harmony(ModManifest.UniqueID);
             Capture.Hook(harmony);
             LiveGrass.Hook(harmony,Monitor);
+            LiveCrops.Hook(harmony,Monitor);
             SurfaceCursor.Hook(harmony);
         }
         catch(Exception e)

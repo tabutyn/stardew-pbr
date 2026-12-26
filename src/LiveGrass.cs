@@ -106,13 +106,13 @@ internal sealed class LiveGrass
         return patch.Tracked;
     }
 
-    // Only other terrain types (e.g. the dirt beneath a new plot) or
-    // unsupported draw paths need to invalidate the captured background.
+    // LiveCrops manages tilled ground and seeds independently.
     public bool Apply(TerrainFeatureListChangedEventArgs e)
     {
         bool structural=false;
         foreach(var (tile,feature) in e.Removed)
         {
+            if(feature is HoeDirt)continue;
             if(feature is not Grass tuft){structural=true;continue;}
             if(!Inside(tile))continue;
             if(patches.Remove(tuft,out var patch) && patch.Tracked)dirty=true;
@@ -120,6 +120,7 @@ internal sealed class LiveGrass
         }
         foreach(var (tile,feature) in e.Added)
         {
+            if(feature is HoeDirt)continue;
             if(feature is not Grass tuft){structural=true;continue;}
             if(Inside(tile) && !Add(tuft))structural=true;
         }

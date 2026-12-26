@@ -381,7 +381,10 @@ internal sealed class LiveLighting
             {
                 if(Game1.activeClickableMenu==null && !Game1.eventUp)
                 {
-                    orbit.Follow(shapes,changed);
+                    bool fallback=false;
+                    var soil=objects?.Crops.Snapshot(out fallback);
+                    if(fallback)Invalidate(Game1.currentLocation);
+                    orbit.Follow(shapes,changed,soil);
                     orbit.update(Game1.currentGameTime);
                     if(!orbit.Closed)return;
                 }

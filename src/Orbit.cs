@@ -75,6 +75,7 @@ internal sealed class Survey
     readonly uint[] pixels;
     readonly float sin,cos,up,forward,scale,vertical;
     readonly bool normals,paint,artAngle;
+    internal SoilPaint? Soil {get;init;}
     readonly Vector3 pivot;
     readonly Vector2 anchor;
     readonly OrbitMesh? mesh;
@@ -899,6 +900,8 @@ internal sealed class Survey
                             exposedStone?rockInk:
                             shoreRock?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
+                        if(Soil!=null && owner<0 && sheet==null && normal.Z>.7f && !underDeck)
+                            ink=Soil.Sample(sx,sy,ink);
                         if(fragmentNormal!=null)
                         {
                             fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;

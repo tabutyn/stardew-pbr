@@ -84,9 +84,11 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         dirty=true;discard=render!=null;
     }
 
-    internal void Follow(Cutout[] shapes,bool changed)
+    SoilPaint? soil;
+    internal void Follow(Cutout[] shapes,bool changed,SoilPaint? ground)
     {
-        dirty|=changed || !ReferenceEquals(actors,shapes);
+        dirty|=changed || !ReferenceEquals(actors,shapes) || !ReferenceEquals(soil,ground);
+        soil=ground;
         actors=shapes;
         var player=Foot();
         if(player==feet || returning)return;
@@ -216,7 +218,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         var next=target with {View=current.View.Approach(target.View,.56f),
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
-        var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint);
+        var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint){Soil=soil};
         spare=null;
         camera.Reuse(scratch);
         var source=scene;
