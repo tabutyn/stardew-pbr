@@ -467,7 +467,7 @@ internal sealed class LiveLighting
             // geometry and the first light field on the same worker path
             // for both initial entry and in-place refreshes.
             var edits=ElevationFor(location);
-            scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish() with {ElevationEdits=edits},
+            scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(edits),
                 initial,sky,seconds,fishing,shapes)));
             log.Log($"Prepared capture for {location.Name} at {capture.Area.Width} x {capture.Area.Height}.",LogLevel.Trace);
         }

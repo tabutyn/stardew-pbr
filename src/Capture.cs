@@ -698,8 +698,8 @@ internal sealed partial class Capture
         finally { detached=null; }
     }
 
-    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)=>
-        RecordMap(farm,live,warn).Finish();
+    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null,ElevationEdits? edits=null)=>
+        RecordMap(farm,live,warn).Finish(edits);
 
     static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn)
     {
@@ -1968,7 +1968,7 @@ internal sealed partial class Capture
         return true;
     }
 
-    internal Frame Finish()
+    internal Frame Finish(ElevationEdits? edits=null)
     {
         if(tileData.Any(t=>t.IslandShore))
         {
@@ -2013,8 +2013,9 @@ internal sealed partial class Capture
                 icons.TryGetValue((id,0),out int backdrop))world.FitBackdrop(backdrop);
         var merged=new Dictionary<int,Sprite>();
         var tiles=tileData;
+        terrain.SetCorrections(edits?.Surfaces,region);
         foreach(var tree in forest.Values)terrain.Seat(tree);
-        terrain.Join(owner,kinds,merged,forest.Values,profiles);
+        terrain.Join(owner,kinds,merged,forest.Values,profiles,world.ShelfApproaches);
         world.Rim=Standard?terrain.Approaches(tiles,merged.Values):null;
         // The last wall tiles can arrive after a tree's first crown tile.
         // Set both the drawn surface and its orbit sheet from the final rim.
@@ -2065,6 +2066,28 @@ internal sealed partial class Capture
             }
         }
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground]);
+        if(edits?.Surfaces is { } corrections)
+            foreach(var recess in corrections.Backdrops)
+            {
+                int id=kinds.Count;
+                bool painted=false;
+                var box=recess.Source;
+                for(int y=Math.Max(0,box.Y-region.Y);y<Math.Min(h,box.Y+box.Height-region.Y);y++)
+                for(int x=Math.Max(0,box.X-region.X);x<Math.Min(w,box.X+box.Width-region.X);x++)
+                {
+                    int i=y*w+x;
+                    var ink=pixels[i];
+                    if(kinds[owner[i]]!=Kind.Ground || ink.R>=51 || ink.G>=24 || ink.B>=50)continue;
+                    owner[i]=id;
+                    painted=true;
+                }
+                if(painted)
+                {
+                    kinds.Add(Kind.Decor);
+                    anchors[id]=(recess.Foot-region.Y,0);
+                    silhouettes[id]=new Rectangle(box.X-region.X,box.Y-region.Y,box.Width,box.Height);
+                }
+            }
         var sprites=WorldGeometry.Bounds(w,h,owner,kinds);
         // Retain the back of a roof or trunk even when another sprite
         // overlaps it in the rendered map.
@@ -2087,6 +2110,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,ReviewChannel=ReviewYard.IsReviewMap(locationName),TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,ReviewChannel=ReviewYard.IsReviewMap(locationName),TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

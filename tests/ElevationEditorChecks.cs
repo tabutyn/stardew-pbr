@@ -214,6 +214,24 @@ internal static class ElevationEditorChecks
                 undoneGuide.Pins.Length==1,
                 "front profile updates and undo survive concurrent changes elsewhere in the shared model");
 
+            var source=new MapRegion(12,24,32,16);
+            var surfaceEdits=new MapSurfaceEdits(new[]{new CliffCourse(source,0,32)},
+                new[]{new RaisedShelf(source,32)},new[]{source},new[]{source},
+                new[]{new RecessedBackdrop(source,44)});
+            var model=new {Version=1,Map=map.Value,Pins=Array.Empty<HeightPin>(),Edges=Array.Empty<CliffEdge>(),
+                Surfaces=surfaceEdits};
+            File.WriteAllText(Path.Combine(shared,map.FileName),System.Text.Json.JsonSerializer.Serialize(model));
+            var editsBefore=installed.Read(map,"1","Farm");
+            var withPin=installed.Update(map,"1","Farm",editsBefore,pinEdges);
+            var surfaces=restarted.Read(map,"2","Farm").Surfaces;
+            check(surfaces!=null && surfaces.Cliffs.SequenceEqual(surfaceEdits.Cliffs) &&
+                surfaces.Shelves.SequenceEqual(surfaceEdits.Shelves) &&
+                surfaces.LowGround.SequenceEqual(surfaceEdits.LowGround) &&
+                surfaces.PondBanks.SequenceEqual(surfaceEdits.PondBanks) &&
+                surfaces.Backdrops.SequenceEqual(surfaceEdits.Backdrops) && withPin.HasEdits &&
+                restarted.Read(hilltop,"2","Farm").Surfaces==null,
+                "editing height pins preserves the layout's saved cliffs, terrain, banks and backdrops");
+
             string future=Path.Combine(shared,hilltop.FileName);
             const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";
             File.WriteAllText(future,unsupported);

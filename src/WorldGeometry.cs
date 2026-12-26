@@ -16,6 +16,7 @@ internal sealed class WorldGeometry
     internal HashSet<int>? CavernPlants;
     internal byte[]? SummitPaint;
     public RimApproaches? Rim;
+    internal readonly List<(int Left,int Right,int Start,int Rise)> ShelfApproaches=new();
     internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();
     public readonly Dictionary<int,Cutout> Paint = new();
     internal readonly Dictionary<int,IndoorWall.Trim> RoomTrim=new();

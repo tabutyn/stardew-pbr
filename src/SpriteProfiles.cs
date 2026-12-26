@@ -432,6 +432,15 @@ internal sealed class SpriteProfiles
             left[y]=a;right[y]=b;
         }
         var faces=new List<Facet>();
+        var toes=s.PlumbCourse?new int[w]:null;
+        if(toes!=null)
+            for(int x=0;x<w;x++)
+            {
+                int last=h;
+                while(last>0 && Sample(s.X+x,s.Y+last-1)==0)last--;
+                if(Trace(s.X+x,s.Y,s.Y+h,out _,out int foot))last=Math.Min(last,foot-s.Y);
+                toes[x]=last;
+            }
         for(int x=0;x<w;x++)
         {
             int first=0,last=h;
@@ -451,7 +460,8 @@ internal sealed class SpriteProfiles
                 int start=row++;
                 while(row<h && Inside(row))row++;
                 int stop=row;
-                float rise=s.CliffRise>0?Min(s.CliffRise+6,stop-Math.Clamp(rim,start,stop-1)):
+                float rise=s.PlumbCourse?Min(s.CliffRise,stop-start):
+                    s.CliffRise>0?Min(s.CliffRise+6,stop-Math.Clamp(rim,start,stop-1)):
                     Min(h-p.Depth,stop-start-.5f);
                 float back=start+rise-h,front=stop-h;
                 // The source silhouette cuts the cap on both sides. The
@@ -461,12 +471,26 @@ internal sealed class SpriteProfiles
                 var c=new Vector3(x,front,0);
                 var d=new Vector3(x,back,0);
                 var dx=Vector3.UnitX;
-                Quad(faces,a,a+dx,b+dx,b);
-                Quad(faces,b,b+dx,c+dx,c);
-                Quad(faces,d,c,c+dx,d+dx);
+                // Adjacent silhouettes can end on different rows. Share
+                // the wall plane at their seam while retaining each paint row.
+                float Shift(int neighbour)
+                {
+                    if(toes==null || (uint)neighbour>=w || toes[neighbour]==0 ||
+                        Math.Abs(toes[neighbour]-stop)>8)return 0;
+                    return (toes[neighbour]-stop)*.5f;
+                }
+                var leftShift=Shift(x-1)*new Vector3(0,1,1);
+                var rightShift=Shift(x+1)*new Vector3(0,1,1);
+                var b0=b+leftShift;
+                var b1=b+dx+rightShift;
+                var c0=c+leftShift;
+                var c1=c+dx+rightShift;
+                Quad(faces,a,a+dx,b1,b0);
+                Quad(faces,b0,b1,c1,c0);
+                Quad(faces,d,c0,c1,d+dx);
                 Quad(faces,d,d+dx,a+dx,a);
-                Quad(faces,d,a,b,c);
-                Quad(faces,c+dx,b+dx,a+dx,d+dx);
+                Quad(faces,d,a,b0,c0);
+                Quad(faces,c1,b1,a+dx,d+dx);
             }
         }
         return faces.Count==0?Plumb(p):new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
@@ -525,7 +549,7 @@ internal sealed class SpriteProfiles
         var s=p.Art;
         int w=s.Width,h=s.Height;
         if(h<16 || h>256 || w>1536)return null;
-        if(!p.Diagonal)return Straight(p);
+        if(!p.Diagonal || s.PlumbCourse)return Straight(p);
         float rise=h-p.Depth;
         var faces=new List<Facet>();
         int measured=0;

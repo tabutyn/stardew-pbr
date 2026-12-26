@@ -55,6 +55,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
     // plan coordinates and the terrain still fits their height from the art.
     public float?[]? CliffGuideHeights {get;init;}
     public CliffFront[] Fronts {get;init;}=Array.Empty<CliffFront>();
+    public MapSurfaceEdits? Surfaces {get;init;}
     public CliffEdge[] SingleEdges {get;init;}=Array.Empty<CliffEdge>();
     internal float? GuideHeight(int edge)=>CliffGuideHeights is { } guides &&
         (uint)edge<guides.Length?guides[edge]:null;

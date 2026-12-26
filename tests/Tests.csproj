@@ -111,6 +111,7 @@
     <Compile Include="../src/ElevationEdits.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/ElevationFiles.cs" />
+    <Compile Include="../src/MapSurfaceEdits.cs" />
     <Compile Include="../src/ElevationField.cs" />
     <Compile Include="../src/Reconstruction.cs" />
     <Compile Include="../src/ElevationScale.cs" />
