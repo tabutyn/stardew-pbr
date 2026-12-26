@@ -97,6 +97,9 @@ internal sealed partial class Builder
         Design.MapAnimalBasin=>(32,15), Design.MapAnimalBucket=>(16,10),
         Design.MapAnimalWood or Design.MapAnimalHopper or Design.MapAnimalFeed=>(16,13),
         Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,7),
+        Design.MapScienceWalls=>(100,5), Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
+        Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14), Design.MapScienceBed=>(32,30),
+        Design.MapScienceShelf or Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
         Design.MapShopRear or Design.MapClinicRear=>(128,6),
         Design.MapShopCheckout or Design.MapClinicDesk=>(128,22), Design.MapShopShelf=>(96,17),
         Design.MapShopGondola=>(32,86), Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
@@ -323,6 +326,13 @@ internal sealed partial class Builder
             case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
                  Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalPen:
                 MapAnimalFixture(shape);break;
+            case Design.MapScienceWalls: MapScienceWall();break;
+            case Design.MapScienceCounter or Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench:
+                MapScienceCounter(shape);break;
+            case Design.MapScienceBed: MapScienceBed();break;
+            case Design.MapScienceShelf or Design.MapScienceTall: MapScienceStore(shape==Design.MapScienceTall);break;
+            case Design.MapScienceTable: MapScienceTable();break;
+            case Design.MapScienceSeat: MapClinicSeat();break;
             case Design.MapShopRear or Design.MapClinicRear: MapShopBackWall();break;
             case Design.MapShopCheckout or Design.MapClinicDesk: MapShopCounter(shape==Design.MapClinicDesk);break;
             case Design.MapShopShelf or Design.MapShopProduceStand: MapShopShelf(shape==Design.MapShopProduceStand);break;
