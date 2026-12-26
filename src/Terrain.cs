@@ -5,7 +5,7 @@ namespace StardewPBR;
 // The map's water footprint can extend under a deck. Only visible water
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
-    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0);
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -465,7 +465,11 @@ internal sealed partial class Terrain
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
-        if(!f.FarmCliffs)BuildRearApproaches();
+        if(!f.FarmCliffs)
+        {
+            BuildRearApproaches();
+            BuildGrassTurns(f.Profiles);
+        }
         if(rim!=null)
         {
             foreach(int i in rim.Landings)

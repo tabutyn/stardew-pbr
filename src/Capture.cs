@@ -670,6 +670,8 @@ internal sealed partial class Capture
         }
         bool rim=outdoors && tile is 412 or 413 or 414 or 415 or 438 or 439;
         bool side=outdoors && MapGeometry.SideTile(tile);
+        bool grassEdge=data.art!=null && !Standard && outdoors && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
+            r.Y==0 && s.X==0;
         if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))
@@ -809,6 +811,7 @@ internal sealed partial class Capture
             bool transparent=data.art?[px+py*tex.Width].A<128;
             if(bridge)profiles.DeckSample(x,y,!transparent);
             if(transparent)continue;
+            if(grassEdge)profiles.GrassEdge(x,y);
             if((rock || stamp!=null) && data.art!=null)
             {
                 var sample=data.art[px+py*tex.Width];

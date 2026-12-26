@@ -115,8 +115,12 @@ internal static class MapTerrain
                     buildings.Tiles[col,row] is { } cell && cell.TileSheet==top.TileSheet ?cell.TileIndex:-1;
                 taper=CliffTaper.Foot(top.TileIndex,x,y,At);
             }
+            byte rim=front!=null && x<front.LayerWidth && y<front.LayerHeight &&
+                front.Tiles[x,y] is { } trim && trim.TileSheet.SheetWidth==25 &&
+                trim.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
+                ?GrassTurn.Mark(trim.TileIndex):(byte)0;
             tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),
-                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper);
+                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim);
         }
         return tiles;
     }

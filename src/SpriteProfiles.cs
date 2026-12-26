@@ -14,6 +14,15 @@ internal sealed class SpriteProfiles
     readonly Dictionary<Sprite,Structure?> cliffMeshes=new();
     internal SpriteProfiles(int width,int height)=>(this.width,this.height)=(width,height);
 
+    readonly Dictionary<int,int> grassRim=new();
+    internal void GrassEdge(int x,int y)
+    {
+        if((uint)x>=width || (uint)y>=height)return;
+        int key=y/16*width+x;
+        if(!grassRim.TryGetValue(key,out int earlier) || y<earlier)grassRim[key]=y;
+    }
+    internal int GrassEdge(int x,int tileRow,int fallback)=>grassRim.GetValueOrDefault(tileRow*width+x,fallback);
+
     internal static bool RockTile(int tile)
     {
         if(MapGeometry.IsCliff(tile) || CliffTaper.IsRock(tile) || tile is 291 or 316 or 341 or 296 or 321 or 346 or 371 or 396 or 391 or 394 or 445 or 447 or 448
