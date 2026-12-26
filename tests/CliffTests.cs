@@ -16,6 +16,16 @@ internal static class CliffTests
               !Terrain.CliffStack(539,518,493,465) && !Terrain.CliffStack(443,448,393,369),
             "only complete west Forest transition courses restore the missing diagonal columns");
 
+        uint[] rawColors={0xff0c2351,0xff142a60,0xff194180,0xff0c2351};
+        uint[] duskColors={0xff55203a,0xff5b2745,0xff5f405e,0xff55203a};
+        var palette=new Dictionary<uint,uint>();
+        OrbitArt.ObserveRockColors(rawColors,duskColors,palette);
+        check(palette.Count==3 && rawColors.Select(color=>palette[color]).SequenceEqual(duskColors),
+            "a clean stone course transfers its captured lighting to all exposed sides");
+        OrbitArt.ObserveRockColors(rawColors,new uint[]{0xff55203a,0xff5b2745,0xff5f405e,0xff458373},palette);
+        check(palette.Count==3 && rawColors.Select(color=>palette[color]).SequenceEqual(duskColors),
+            "foreground paint cannot replace a measured stone color");
+
         check(Terrain.SewerStack(1391,1366,1341,492,467) &&
               Terrain.SewerStack(1394,1369,1344,493,468) &&
               Terrain.SewerStack(1393,1368,1343,492,446) &&
@@ -194,6 +204,10 @@ internal static class CliffTests
         check(side.Ink==atlas[16*15+3] && side.Normal.Y>.25f && side.Normal.Z>0 &&
             side==OrbitArt.RockSide(atlas,new Vector3(8,19.5f,48.5f),normal),
             "side wall normals follow the repeating stone texture along height and depth");
+        var painted=atlas.Select(p=>p^0x00757575u).ToArray();
+        var litSide=OrbitArt.RockSide(atlas,new Vector3(8,3.5f,16.5f),normal,painted);
+        check(litSide.Ink==(side.Ink^0x00757575u) && litSide.Normal==side.Normal,
+            "the measured palette preserves the authored stone relief normal");
         var straight=Proxy.Fit(new(Kind.Ridge,0,0,16,64));
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");

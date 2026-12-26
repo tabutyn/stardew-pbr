@@ -22,14 +22,14 @@ internal static class TransportArt
 
     internal static bool IsModel(Design design) => design is Design.Bus or Design.IslandBoat or Design.TunnelBoat or
         Design.EastGangway or Design.SouthGangway or Design.ParrotStation or Design.TicketMachine or
-        Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight;
+        Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight or Design.IslandSuspension;
 
     internal static (int Width,int Height) Size(Design design) => design switch
     {
         Design.Bus or Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight=>(128,64),
         Design.IslandBoat=>(96,208), Design.TunnelBoat=>(156,122),
         Design.EastGangway=>(32,16), Design.SouthGangway=>(16,32), Design.TicketMachine=>(17,33),
-        Design.ParrotStation=>(48,68), _=>default
+        Design.ParrotStation=>(48,68), Design.IslandSuspension=>(96,48), _=>default
     };
 
     internal static int Lift(Design design) =>
@@ -75,6 +75,8 @@ internal sealed partial class Builder
         {
             case Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight:
                 return RailBody(design);
+            case Design.IslandSuspension:
+                return SuspensionBridge();
             case Design.Bus:
                 Roof(4,19,6,(0,37),(4,44),(124,45),(128,43));
                 Roof(4,18,43,(0,39),(4,44),(8,46),(125,46),(128,43));

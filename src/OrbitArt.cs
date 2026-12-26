@@ -193,10 +193,27 @@ internal static class OrbitArt
         return new(sprite.X+x,sprite.Y+row);
     }
 
+    // A fully visible atlas tile has one rendered value per source
+    // color. Reject mixed colors left by foreground art and shadows.
+    internal static void ObserveRockColors(ReadOnlySpan<uint> source,ReadOnlySpan<uint> rendered,
+        Dictionary<uint,uint> palette)
+    {
+        var colors=new Dictionary<uint,uint>();
+        for(int i=0;i<source.Length;i++)
+        {
+            uint ink=rendered[i];
+            if((colors.TryGetValue(source[i],out uint prior) || palette.TryGetValue(source[i],out prior)) &&
+                ink!=prior)return;
+            colors[source[i]]=ink;
+        }
+        if(colors.Values.Distinct().Count()<3)return;
+        foreach(var (key,ink) in colors)palette[key]=ink;
+    }
+
     // Exposed cliff sides are edge-on in the art camera. Map a whole
     // stone course along the side in world units. Its normals follow the
     // same texels, including at the seam where the course repeats.
-    public static (uint Ink,Vector3 Normal) RockSide(uint[] rock,Vector3 point,Vector3 normal)
+    public static (uint Ink,Vector3 Normal) RockSide(uint[] rock,Vector3 point,Vector3 normal,uint[]? paint=null)
     {
         int u=(int)MathF.Floor(point.Y);
         int v=31-(int)MathF.Floor(point.Z);
@@ -205,7 +222,7 @@ internal static class OrbitArt
             ((color&255)+2*(color>>8&255)+(color>>16&255))*(1f/1020);
         float dy=Tone(Pixel(u-1,v))-Tone(Pixel(u+1,v));
         float dz=Tone(Pixel(u,v+1))-Tone(Pixel(u,v-1));
-        return (Pixel(u,v),Vector3.Normalize(normal+dy*Vector3.UnitY+dz*Vector3.UnitZ));
+        return ((paint??rock)[(u&15)+16*(v&31)],Vector3.Normalize(normal+dy*Vector3.UnitY+dz*Vector3.UnitZ));
     }
 
     public static uint Sample(Scene scene,int owner,Cutout? sheet,int x,int y)

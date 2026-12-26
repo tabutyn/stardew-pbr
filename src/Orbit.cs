@@ -74,7 +74,7 @@ internal sealed class Survey
     readonly float[] depth;
     readonly uint[] pixels;
     readonly float sin,cos,up,forward,scale,vertical;
-    readonly bool normals,paint;
+    readonly bool normals,paint,artAngle;
     readonly Vector3 pivot;
     readonly Vector2 anchor;
     readonly OrbitMesh? mesh;
@@ -95,6 +95,7 @@ internal sealed class Survey
     {
         this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;this.mesh=mesh;
         this.paint=paint && !normals;
+        artAngle=view.Yaw==0 && view.Elevation==45;
         rw=lens?.Width??w;rh=lens?.Height??h;
         depth=reuse??new float[rw*rh];
         sin=Sin(view.Yaw*PI/180);cos=Cos(view.Yaw*PI/180);
@@ -761,12 +762,17 @@ internal sealed class Survey
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
+        var stonePaint=scene.Frame.World.RockPaint??rock;
         // Only invent rock paint where the original game camera
         // cannot see the slope. Preserve the visible bank's own texels.
         bool shoreRock=rock!=null && owner<0 && sheet==null && height<0 &&
             normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0;
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
+        // The game's rope pass overlays the bank at the posts. Keep
+        // that authored coverage where the camera matches the sprite;
+        // rotated views still resolve actual terrain and rope depth.
+        bool suspensionMask=artAngle && scene.Frame.Suspensions.Length!=0 && owner<0 && sheet==null;
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -805,6 +811,16 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
+                if(suspensionMask)
+                {
+                    int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
+                    int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
+                    if((uint)sx<w && (uint)sy<h)
+                    {
+                        var prop=scene.Proxies[scene.Frame.Owner[sy*w+sx]];
+                        if(prop.Art.Design==Design.IslandSuspension && prop.Mesh!=null)continue;
+                    }
+                }
                 depth[i]=z;
                 if(paint || rockLight || normals && sideRock)
                 {
@@ -822,7 +838,7 @@ internal sealed class Survey
                             lightNormal=scene.Normal[j];
                     }
                     uint rockInk=0;
-                    if(sideRock)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal);
+                    if(sideRock)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
                     if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
                     else
                     {
@@ -831,7 +847,7 @@ internal sealed class Survey
                             timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             sideRock?rockInk:
-                            shoreRock?rock![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
+                            shoreRock?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(fragmentNormal!=null)
                         {
