@@ -90,7 +90,7 @@ internal sealed partial class Terrain
         var singles=edits.SingleEdges.ToHashSet();
         float? VisibleRise(CliffEdge edge)
         {
-            if(fronts.TryGetValue(edge,out var front) && front.Rise is float paired)return paired;
+            if(fronts.TryGetValue(edge,out var front))return front.Rise;
             if(!edge.AlongX || singles.Contains(edge))return null;
             int row=edge.Y-y0,col=edge.X-x0;
             float rise=0;
@@ -104,10 +104,16 @@ internal sealed partial class Terrain
             return rise>=4?rise:null;
         }
 
+        float? HeightAtGuide(CliffEdge edge,bool crest)
+        {
+            if(!fronts.TryGetValue(edge,out var front))return null;
+            var row=crest?front.CrestGuide:front.ToeGuide;
+            return row.HasValue?edge.Y*cell-row.Value:null;
+        }
+
         var field=new ElevationField(x0,y0,columns,rows,stock,locked,edits,
             frame.Reconstruction.ZScale,VisibleRise,
-            edge=>fronts.TryGetValue(edge,out var front) && front.Rise.HasValue && front.Toe is float toe
-                ?edge.Y*cell-toe:null);
+            paintedToe:edge=>HeightAtGuide(edge,false),paintedCrest:edge=>HeightAtGuide(edge,true));
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

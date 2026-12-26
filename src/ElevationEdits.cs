@@ -97,22 +97,19 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             if(fronts.ContainsKey(mark.Edge))return mark.Edge;
             float best=float.PositiveInfinity;
             var edge=mark.Edge;
+            // A crest never searches for an existing base. A user can
+            // explicitly add the base later, even if stock depth put it
+            // on a slightly different plan row from the crest.
+            if(!mark.ToeDrawn)return edge;
             foreach(var candidate in Fronts)
             {
-                if(candidate.Edge.X!=mark.Edge.X || !candidate.Edge.AlongX ||
-                    mark.CrestDrawn && !candidate.ToeDrawn || mark.ToeDrawn && !candidate.CrestDrawn)continue;
+                if(candidate.Edge.X!=edge.X || !candidate.Edge.AlongX ||
+                    !candidate.CrestDrawn || candidate.ToeDrawn)continue;
                 var pair=candidate.Add(mark);
                 if(pair.Rise is not float rise || rise>192)continue;
                 float distance=Math.Abs(candidate.Edge.Y-mark.Edge.Y);
-                float common=mark.CrestDrawn && mark.Toe is float toe && candidate.Toe is float oldToe
-                    ?Math.Abs(toe-oldToe):mark.ToeDrawn && mark.Crest is float crest && candidate.Crest is float oldCrest
-                    ?Math.Abs(crest-oldCrest):float.PositiveInfinity;
-                // Matching painted contours can pair even when the stock
-                // fit put the two input strokes on different plan rows.
-                float score=common<=CliffContours.SnapRadius*2?common*.15f:distance+4;
-                bool manualPair=!float.IsFinite(common) && distance*Cell<=rise+16;
-                if(distance>6 && common>CliffContours.SnapRadius*2 && !manualPair || score>=best)continue;
-                best=score;
+                if(distance*Cell>rise+16 || distance>=best)continue;
+                best=distance;
                 edge=candidate.Edge;
             }
             return edge;

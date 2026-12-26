@@ -38,7 +38,7 @@ internal sealed partial class OrbitMenu
     Scene? elevationRequested;
     Task<ElevationImage>? elevationWork;
     ElevationImage? elevationImage;
-    readonly Dictionary<(int X,int Y,CliffLine Role),CliffContours.Course?> contourCache=new();
+    readonly Dictionary<(int X,int Y,CliffLine Role),int?> contourCache=new();
     Texture2D? elevationTexture,elevationGray,cliffRamp,farmerTexture;
     bool showTerrainTools=true,showGrayElevation=true,farmerGray;
     Cutout? farmerDrawn;
@@ -148,11 +148,16 @@ internal sealed partial class OrbitMenu
     void ExtendTerrainStroke(int x,int y)
     {
         var art=Canvas().World(x,y);
-        if(elevationImage is not ElevationImage image || At(image,art) is not V3 hit)return;
+        if(elevationImage is not ElevationImage image)return;
         var area=image.Scene.Frame.Area;
+        if(art.X<area.X || art.X>=area.X+image.Scene.W || art.Y<area.Y || art.Y>=area.Y+image.Scene.H)return;
         if(terrainTool==TerrainTool.Cliff)
         {
-            cliffGuideHeight??=hit.Y+area.Y-art.Y;
+            if(!cliffGuideHeight.HasValue)
+            {
+                if(At(image,art) is not V3 start)return;
+                cliffGuideHeight=start.Y+area.Y-art.Y;
+            }
             bool snap=!Keyboard.GetState().IsKeyDown(Keys.LeftShift) && !Keyboard.GetState().IsKeyDown(Keys.RightShift);
             if(cliffLine==CliffLine.Single && snap)
             {
@@ -169,10 +174,8 @@ internal sealed partial class OrbitMenu
                     float t=cursor.X==prior.X?.5f:Math.Clamp(
                         (edge.X+.5f-prior.X)/(cursor.X-prior.X),0,1);
                     float row=previousCliffRow+(art.Y-previousCliffRow)*t;
-                    var course=snap?FindFront(image,(int)sourceX,row,cliffLine):null;
-                    bool crest=cliffLine==CliffLine.Crest;
-                    strokeFronts![edge]=new(edge,(float?)course?.Crest??(crest?row:null),
-                        (float?)course?.Toe??(!crest?row:null),crest,!crest,course.HasValue,course.HasValue);
+                    var edgeRow=snap?SnapFrontRow(image,(int)sourceX,row,cliffLine):null;
+                    strokeFronts![edge]=CliffFront.Trace(edge,cliffLine,row,edgeRow);
                 }
             if(previousStroke!=cursor && strokeEdges is {Count:>0})
                 strokePreview=mapEdits.WithCliffStroke(strokeEdges,cliffGuideHeight.Value,
@@ -182,6 +185,7 @@ internal sealed partial class OrbitMenu
             return;
         }
 
+        if(At(image,art) is not V3 hit)return;
         var tile=image.Scene.Terrain?.Tile((int)hit.X,
             Math.Clamp((int)MathF.Floor(hit.Y-hit.Z),0,image.Scene.H-1));
         if(terrainTool==TerrainTool.Height && (tile?.Water==true || tile?.Deck==true))
@@ -308,11 +312,11 @@ internal sealed partial class OrbitMenu
         return pixels!=null && pixels.Sample(x-area.X,y-area.Y)!=0 && !pixels.Turf(x-area.X,y-area.Y);
     }
 
-    CliffContours.Course? FindFront(ElevationImage image,int x,float y,CliffLine role)
+    int? SnapFrontRow(ElevationImage image,int x,float y,CliffLine role)
     {
         var key=(X:x,Y:(int)MathF.Round(y),Role:role);
-        if(contourCache.TryGetValue(key,out var course))return course;
-        return contourCache[key]=CliffContours.Find(row=>Stone(image,x,row),key.Y,role);
+        if(contourCache.TryGetValue(key,out var row))return row;
+        return contourCache[key]=CliffContours.SnapRow(sample=>Stone(image,x,sample),key.Y,role);
     }
 
     static float PlanHeight(ElevationImage image,float x,float y)
@@ -327,7 +331,7 @@ internal sealed partial class OrbitMenu
     };
 
     static readonly (Keys Key,string Text)[] CliffButtons={
-        (Keys.T,"T Crest"),(Keys.B,"B Toe"),(Keys.E,"E Side/back")
+        (Keys.T,"T Crest"),(Keys.B,"B Base"),(Keys.E,"E Side/back")
     };
 
     static string HeightLabel(float height)=>FormattableString.Invariant($"{height:0.#}");
@@ -413,8 +417,8 @@ internal sealed partial class OrbitMenu
         void DrawFront(CliffFront front,bool preview,ElevationImage image)
         {
             int start=front.Edge.X*ElevationEdits.Cell;
-            if((front.Crest??front.Toe) is not float top)return;
-            float bottom=front.Toe??top;
+            if((front.CrestGuide??front.ToeGuide) is not float top)return;
+            float bottom=front.ToeGuide??top;
             var a=cam.At(start,top);
             var b=cam.At(start+ElevationEdits.Cell,bottom);
             float slack=CliffContours.SnapRadius*cam.Scale+2;
@@ -424,10 +428,10 @@ internal sealed partial class OrbitMenu
             Span<float> toe=stackalloc float[ElevationEdits.Cell+1];
             for(int i=0;i<crest.Length;i++)
             {
-                crest[i]=CourseRow(front.Crest,CliffLine.Crest,front.CrestSnap,start+i);
-                toe[i]=CourseRow(front.Toe,CliffLine.Toe,front.ToeSnap,start+i);
+                crest[i]=CourseRow(front.CrestGuide,CliffLine.Crest,front.CrestSnap,start+i);
+                toe[i]=CourseRow(front.ToeGuide,CliffLine.Toe,front.ToeSnap,start+i);
             }
-            if(front.Crest.HasValue && front.Toe.HasValue)
+            if(front.Rise.HasValue)
             {
                 float worldY=front.Edge.Y*ElevationEdits.Cell;
                 float scale=image.Scene.Frame.Reconstruction.ZScale;
@@ -444,17 +448,16 @@ internal sealed partial class OrbitMenu
                     ShadeFace(batch,region,face,image.Range,preview);
                 }
             }
-            if(front.Crest.HasValue)
+            if(front.CrestGuide.HasValue)
                 DrawCourse(crest,preview && cliffLine==CliffLine.Crest || showGrayElevation?Color.White:new Color(255,201,94));
-            if(front.Toe.HasValue)
+            if(front.ToeGuide.HasValue)
                 DrawCourse(toe,preview && cliffLine==CliffLine.Toe?Color.White:
                     showGrayElevation?new Color(185,185,185):new Color(113,218,244));
 
             float CourseRow(float? guide,CliffLine role,bool snap,int x)
             {
                 if(guide is not float row)return 0;
-                var course=snap?FindFront(image,x,row,role):null;
-                return course is { } paint?(role==CliffLine.Crest?paint.Crest:paint.Toe):row;
+                return snap?SnapFrontRow(image,x,row,role)??row:row;
             }
 
             void DrawCourse(ReadOnlySpan<float> rows,Color color)

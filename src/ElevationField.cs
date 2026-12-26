@@ -17,7 +17,7 @@ internal sealed class ElevationField
 
     internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
         ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
-        Func<CliffEdge,float?>? paintedToe=null)
+        Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -46,16 +46,37 @@ internal sealed class ElevationField
         foreach(var edge in cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX))
         {
             int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
-            if(locked[a] || locked[b])continue;
-            Seed(a);Seed(b);
-            if(visibleRise(edge) is not float rise || rise<=0)continue;
-            // Keep the front's measured drop even when a pin changes the
-            // elevation datum. A toe pin controls both sides of the face.
-            float toe=manual.TryGetValue(b,out float lower)?lower:
-                manual.TryGetValue(a,out float upper)?upper-rise:paintedToe?.Invoke(edge)??native[b];
-            fixedHeights[a]=fixedHeights[b]=true;
-            heights[b]=toe;
-            heights[a]=toe+rise;
+            float? crest=paintedCrest?.Invoke(edge),baseHeight=paintedToe?.Invoke(edge);
+            if(!locked[a] && !locked[b] && visibleRise(edge) is float rise && rise>0)
+            {
+                Seed(a);Seed(b);
+                // An explicit base pin can shift a paired front without
+                // changing the drop measured between the two strokes.
+                float toe=manual.TryGetValue(b,out float lower)?lower:
+                    manual.TryGetValue(a,out float upper)?upper-rise:baseHeight??native[b];
+                fixedHeights[a]=fixedHeights[b]=true;
+                heights[b]=toe;
+                heights[a]=toe+rise;
+            }
+            else if(crest.HasValue!=baseHeight.HasValue || (locked[a] || locked[b]) && crest.HasValue && baseHeight.HasValue)
+            {
+                // One guide fixes its own height. Keep the other side
+                // on its existing terrain, including any explicit pin.
+                Hold(a,crest??native[a]);
+                Hold(b,baseHeight??native[b]);
+            }
+            else if(!locked[a] && !locked[b])
+            {
+                Seed(a);Seed(b);
+            }
+
+            void Hold(int i,float z)
+            {
+                if(locked[i] || fixedHeights[i])return;
+                Seed(i);
+                fixedHeights[i]=true;
+                heights[i]=z;
+            }
         }
         HasChanges=queue.Count!=0;
         if(!HasChanges){corners=Array.Empty<float>();return;}

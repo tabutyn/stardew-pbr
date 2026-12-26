@@ -4,13 +4,25 @@ internal enum CliffLine { Crest,Toe,Single }
 
 internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? Toe,bool CrestDrawn,bool ToeDrawn,bool CrestSnap=false,bool ToeSnap=false)
 {
-    internal float? Rise=>Crest is float a && Toe is float b && b-a>=2?b-a:null;
+    // Older files can contain a guessed opposite row. Only strokes the
+    // user drew count as guides for the overlay or the terrain solver.
+    internal float? CrestGuide=>CrestDrawn?Crest:null;
+    internal float? ToeGuide=>ToeDrawn?Toe:null;
+    internal float? Rise=>CrestGuide is float a && ToeGuide is float b && b-a>=2?b-a:null;
+
+    internal static CliffFront Trace(CliffEdge edge,CliffLine line,float row,int? snapped)
+    {
+        float guide=snapped??row;
+        bool snap=snapped.HasValue;
+        return line==CliffLine.Crest?new(edge,guide,null,true,false,snap):
+            new(edge,null,guide,false,true,false,snap);
+    }
 
     internal CliffFront Add(CliffFront next)=>this with {
-        Crest=next.CrestDrawn || !CrestDrawn?next.Crest??Crest:Crest,
-        Toe=next.ToeDrawn || !ToeDrawn?next.Toe??Toe:Toe,
-        CrestSnap=next.CrestDrawn || !CrestDrawn && next.Crest.HasValue?next.CrestSnap:CrestSnap,
-        ToeSnap=next.ToeDrawn || !ToeDrawn && next.Toe.HasValue?next.ToeSnap:ToeSnap,
+        Crest=next.CrestGuide??CrestGuide,
+        Toe=next.ToeGuide??ToeGuide,
+        CrestSnap=next.CrestDrawn?next.CrestSnap:CrestDrawn && CrestSnap,
+        ToeSnap=next.ToeDrawn?next.ToeSnap:ToeDrawn && ToeSnap,
         CrestDrawn=CrestDrawn || next.CrestDrawn,ToeDrawn=ToeDrawn || next.ToeDrawn
     };
 }
@@ -18,35 +30,25 @@ internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? To
 internal static class CliffContours
 {
     internal const int SnapRadius=5;
-    internal readonly record struct Course(int Crest,int Toe);
 
-    // Trace only plausible front faces. Isolated grass/stone noise can
-    // interrupt the paint for two rows without creating another course.
-    internal static Course? Find(Func<int,bool> stone,float row,CliffLine side)
+    // Verify the transition close to the cursor. The other end of the
+    // face can be hidden by scenery, darkness, or the capture boundary.
+    internal static int? SnapRow(Func<int,bool> stone,float row,CliffLine side)
     {
         int center=(int)MathF.Round(row);
+        int direction=side==CliffLine.Crest?1:-1;
         for(int offset=0;offset<=SnapRadius;offset++)
         {
-            if(Try(center-offset,out var first))return first;
-            if(offset>0 && Try(center+offset,out var second))return second;
+            if(IsEdge(center-offset))return center-offset;
+            if(offset>0 && IsEdge(center+offset))return center+offset;
         }
         return null;
 
-        bool Try(int edge,out Course course)
+        bool IsEdge(int edge)
         {
-            course=default;
             int inside=side==CliffLine.Crest?edge:edge-1;
-            int direction=side==CliffLine.Crest?1:-1;
-            if(!stone(inside) || stone(inside-direction) || stone(inside-2*direction))return false;
-            int end=inside,gap=0,count=0;
-            for(int i=inside;Math.Abs(i-inside)<192;i+=direction)
-            {
-                if(stone(i) && (gap==0 || stone(i+direction))){end=i;gap=0;count++;}
-                else if(++gap>2)break;
-            }
-            if(count<7 || count*3<2*(Math.Abs(end-inside)+1))return false;
-            course=side==CliffLine.Crest?new(edge,end+1):new(end,edge);
-            return true;
+            return stone(inside) && (stone(inside+direction) || stone(inside+2*direction)) &&
+                !stone(inside-direction) && !stone(inside-2*direction);
         }
     }
 

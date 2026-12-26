@@ -48,18 +48,29 @@ internal static class ElevationEditorChecks
             "erasing one segment keeps the remaining guides aligned to the original art row");
 
         bool Painted(int y)=>(y>=80 && y<116 && y!=94) || y==77;
-        var crest=CliffContours.Find(Painted,83,CliffLine.Crest);
-        var toe=CliffContours.Find(Painted,114,CliffLine.Toe);
-        check(crest==new CliffContours.Course(80,116) && toe==crest &&
-            CliffContours.Find(Painted,90,CliffLine.Crest)==null,
-            "sprite snap finds the front crest and toe through small paint gaps and ignores distant contours");
+        int? crest=CliffContours.SnapRow(Painted,83,CliffLine.Crest);
+        int? toe=CliffContours.SnapRow(Painted,114,CliffLine.Toe);
+        check(crest==80 && toe==116 && CliffContours.SnapRow(Painted,90,CliffLine.Crest)==null,
+            "sprite snap finds only the chosen front edge and ignores distant paint");
+        int? hiddenCrest=CliffContours.SnapRow(y=>y is >=80 and <=83,82,CliffLine.Crest);
+        check(hiddenCrest==80,"a short exposed strip is enough to snap a crest with the base hidden");
 
         var plan=new CliffEdge(18,29,true);
-        var fromTop=new CliffFront(plan,80,116,true,false,true,true);
-        var fromToe=new CliffFront(plan with {Y=27},80,119,false,true,true,true);
-        var matched=ElevationEdits.Empty.WithCliffStroke(new[]{plan},36,
+        var fromTop=CliffFront.Trace(plan,CliffLine.Crest,82,hiddenCrest);
+        var fromToe=CliffFront.Trace(plan with {Y=27},CliffLine.Toe,119,null);
+        var crestOnly=ElevationEdits.Empty.WithCliffStroke(new[]{plan},36,
             new Dictionary<CliffEdge,CliffFront>{{plan,fromTop}});
-        matched=matched.WithCliffStroke(new[]{fromToe.Edge},0,
+        var legacyGuess=fromTop with {Toe=116,ToeSnap=true};
+        check(fromTop.Toe==null && fromTop.Rise==null && fromTop.CrestSnap &&
+            legacyGuess.ToeGuide==null && legacyGuess.Rise==null,
+            "a crest stroke stores only the crest and an old guessed base cannot change the wall rise");
+        var previousToe=ElevationEdits.Empty.WithCliffStroke(new[]{fromToe.Edge},0,
+            new Dictionary<CliffEdge,CliffFront>{{fromToe.Edge,fromToe}});
+        var independentEdges=previousToe.WithCliffStroke(new[]{plan},36,
+            new Dictionary<CliffEdge,CliffFront>{{plan,fromTop}});
+        check(independentEdges.Fronts.Length==2 && independentEdges.Fronts.All(front=>front.Rise==null),
+            "drawing a crest beside an existing base does not join the two");
+        var matched=crestOnly.WithCliffStroke(new[]{fromToe.Edge},0,
             new Dictionary<CliffEdge,CliffFront>{{fromToe.Edge,fromToe}});
         var paired=matched.Fronts.Single();
         check(matched.Edges.SequenceEqual(new[]{plan}) && paired.Crest==80 && paired.Toe==119 && paired.Rise==39 &&
@@ -77,6 +88,24 @@ internal static class ElevationEditorChecks
         var frame=new Frame(W,H,new byte[3*W*H],new int[W*H],
             new[]{new Sprite(Kind.Ground,0,0,W,H)},Array.Empty<Vector2>(),
             Tiles:new TileInfo[W/16*(H/16)]){Reconstruction=z,Area=new(0,0,W,H)};
+        var rim=CliffEdge.Trace((9,plan.Y),(32,plan.Y)).ToArray();
+        var rimGuides=rim.Select(edge=>fromTop with {Edge=edge}).ToArray();
+        var standaloneEdits=new ElevationEdits(Array.Empty<HeightPin>(),rim){Fronts=rimGuides};
+        var standalone=new Scene(frame with {ElevationEdits=standaloneEdits});
+        var rebuiltCrest=standalone.Terrain!.AuthoredWalls
+            .Where(wall=>wall.A.X>=plan.X*C && wall.A.X<plan.Next.X*C).ToArray();
+        check(rebuiltCrest.Length==C && rebuiltCrest.All(wall=>wall.A.Z==36 && wall.B.Z==36 &&
+                wall.C.Z==0 && wall.D.Z==0 && wall.A.Y-wall.A.Z==fromTop.CrestGuide),
+            "rebuilding a crest-only wall uses the drawn top and leaves the native lower ground at its height");
+
+        var obscured=(bool[])locked.Clone();
+        obscured[plan.Y*Cells+plan.X]=true;
+        var cropped=new ElevationField(0,0,Cells,Cells,native,obscured,crestOnly,z.ZScale,_=>null,
+            paintedCrest:_=>36);
+        check(cropped.Changed(plan.X,plan.Y-1) && !cropped.Changed(plan.X,plan.Y) &&
+            cropped.Sample(plan.X,plan.Y-1,.5f,.5f)==36,
+            "the upper shelf still saves its height when the lower shelf is outside the drawable terrain");
+
         var scene=new Scene(frame with {ElevationEdits=new(new[]{new HeightPin(17,18,16)},Array.Empty<CliffEdge>())});
         bool NoFaces(Terrain map)=>Enumerable.Range(0,W*H).All(i=>!map.IsFace(i));
         check(scene.Terrain!.HasElevationEdits && NoFaces(scene.Terrain) &&
@@ -231,6 +260,13 @@ internal static class ElevationEditorChecks
                 surfaces.Backdrops.SequenceEqual(surfaceEdits.Backdrops) && withPin.HasEdits &&
                 restarted.Read(hilltop,"2","Farm").Surfaces==null,
                 "editing height pins preserves the layout's saved cliffs, terrain, banks and backdrops");
+
+            var crestOnly=guides.Fronts.Single() with {Toe=null,ToeDrawn=false,ToeSnap=false};
+            installed.Update(nextSection,"1","StardewPBR_ReviewYard_2",ElevationEdits.Empty,
+                new ElevationEdits(Array.Empty<HeightPin>(),new[]{crestOnly.Edge}){Fronts=new[]{crestOnly}});
+            var savedCrest=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2").Fronts.Single();
+            check(savedCrest==crestOnly && savedCrest.ToeGuide==null && savedCrest.Rise==null,
+                "a saved crest reloads with no base across installations and saves");
 
             string future=Path.Combine(shared,hilltop.FileName);
             const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";
