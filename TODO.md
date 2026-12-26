@@ -20,7 +20,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Work | Commit | Verification |
 | --- | --- | --- |
 | Cliff lip, wall and toe shadows | [7be69a8](https://github.com/tabutyn/stardew-pbr/commit/7be69a8db667020a38d09a98f1a4d0ada446541b) | macOS passed 1,263 Release checks. In the native Hill-top Farm check, 13,328 of 13,846 sampled front rays reached the lamp and all reverse rays were blocked. |
-| Persistent F6 world notes | Pending this commit | Release build and JSON persistence checks. |
+| Persistent F6 world notes | [560b8f9](https://github.com/tabutyn/stardew-pbr/commit/560b8f942c4f7e8346d71ade022b078838d84b60) | Release build and JSON persistence checks. Windows rebuilt the latest shared revision with 1,263 passing checks and launched the offline viewer with the repo notes file configured. |
 
 | Work | Commit | Verification |
 | --- | --- | --- |
