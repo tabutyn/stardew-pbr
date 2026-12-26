@@ -13,6 +13,7 @@ internal sealed partial class LiveObjects
     readonly MapWindow area;
     public readonly LiveFurniture Furniture;
     public readonly LiveCrops Crops;
+    public readonly LiveGrass Pasture;
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
     readonly Dictionary<string,Color[]> art=new();
@@ -40,6 +41,7 @@ internal sealed partial class LiveObjects
         area=window;
         Furniture=new(location,area);
         Crops=new(location,area);
+        Pasture=new(location,area);
         foreach(var (tile,obj) in location.objects.Pairs)
         {
             if(!Inside(tile))continue;
@@ -226,11 +228,21 @@ internal sealed partial class LiveObjects
         return false;
     }
 
+    // Always refresh both layers, even when one needs a new background.
+    public bool SyncPlants()=>Crops.Sync() | Pasture.Sync();
+
+    public bool TerrainChanged(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
+    {
+        Crops.Remove(e);
+        return Pasture.Apply(e);
+    }
+
     public Cutout[] Compose(Scene scene,Cutout[] actors,View view,out bool indicatorsChanged)
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        var pose=Crops.Include(Furniture.Include(sheets.Include(actors,view),view),view);
+        var props=Furniture.Include(sheets.Include(actors,view),view);
+        var pose=Pasture.Include(Crops.Include(props,view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }
 }

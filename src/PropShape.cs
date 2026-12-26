@@ -38,17 +38,19 @@ internal sealed class PropShape
     {
         int rows=kind switch
         {
+            Kind.Grass=>20,
             Kind.Plant or Kind.Trellis=>32,
             Kind.Twig or Kind.Rock or Kind.Brush=>16,
             _=>0
         };
-        if(rows==0 || pixels.Length!=16*rows)return null;
-        var profiles=new SpriteProfiles(16,rows);
-        var stamp=profiles.Shape(0,0,0,16,rows)!;
-        int l=16,r=0,t=rows,b=0;
-        uint At(int x,int y)=>pixels[y*16+(flip?15-x:x)];
+        int width=kind==Kind.Grass?15:16;
+        if(rows==0 || pixels.Length!=width*rows)return null;
+        var profiles=new SpriteProfiles(width,rows);
+        var stamp=profiles.Shape(0,0,0,width,rows)!;
+        int l=width,r=0,t=rows,b=0;
+        uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         for(int y=0;y<rows;y++)
-        for(int x=0;x<16;x++)
+        for(int x=0;x<width;x++)
         {
             uint c=At(x,y);
             if(c>>24<128)continue;
@@ -71,7 +73,9 @@ internal sealed class PropShape
         new(art,new Proxy(new Sprite(Kind.Transport,art.Left,art.Y-art.Height,art.Width,art.Height,Design:design),
             Form.Box,art.Y,geometry.Depth,geometry));
 
-    public Cutout Place(int left,int top)=>new(art,left,top,this);
+    public Cutout Place(int left,int top,Cutout? previous=null)=>
+        previous!=null && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y?
+            previous:new(art,left,top,this);
     public Proxy At(Cutout item)=>model with {
         Art=model.Art with {X=item.Left,Y=item.Y-item.Height,
             BaseY=model.Art.BaseY==0?0:item.Y+(model.Art.BaseY-art.Y)},Front=item.Y

@@ -124,8 +124,8 @@ internal sealed class LiveLighting
                 // Rotation is an in-place change. Resolve it after the
                 // game update, on the same draw that uses the new frame.
                 SyncFurniture(Game1.currentLocation);
-                bool structural=objects?.Crops.Sync()==true;
-                if(stagedObjects?.Crops.Sync()??structural)Invalidate(Game1.currentLocation);
+                bool structural=objects?.SyncPlants()==true;
+                if(stagedObjects?.SyncPlants()??structural)Invalidate(Game1.currentLocation);
             }
             catch(Exception error){RefreshFailed(error);}
             if(Renderer!=null)actors.Begin(objects);
@@ -158,11 +158,12 @@ internal sealed class LiveLighting
         };
         events.World.TerrainFeatureListChanged+=(_,e)=>{
             if(e.Location!=farm)return;
-            // The underlying soil and its tiling still belong to the map.
-            // Drop its crop now even if the next capture is deferred.
-            objects?.Crops.Remove(e);
-            stagedObjects?.Crops.Remove(e);
-            Invalidate(e.Location);
+            try
+            {
+                bool structural=objects?.TerrainChanged(e)??false;
+                if(stagedObjects?.TerrainChanged(e)??structural)Invalidate(e.Location);
+            }
+            catch(Exception error){RefreshFailed(error);}
         };
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.FurnitureListChanged+=(_,e)=>{
@@ -254,26 +255,23 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
-    (TreeState Trees,int Grass,int Orchard,int Clumps) plants;
-    // A partial grass cut or stump can change the world without
-    // adding or removing a terrain feature.
-    static (TreeState Trees,int Grass,int Orchard,int Clumps) ReadPlants(GameLocation location)
+    (TreeState Trees,int Orchard,int Clumps) plants;
+    // A stump can change the world without a terrain list event.
+    static (TreeState Trees,int Orchard,int Clumps) ReadPlants(GameLocation location)
     {
         var trees=new TreeState();
-        int grass=0,orchard=0,clumps=0;
+        int orchard=0,clumps=0;
         foreach(var (tile,feature) in location.terrainFeatures.Pairs)
         {
             if(feature is StardewValley.TerrainFeatures.Tree tree)
                 trees.Add((int)tile.X,(int)tile.Y,tree.stump.Value,tree.falling.Value);
-            else if(feature is StardewValley.TerrainFeatures.Grass tuft)
-                grass^=HashCode.Combine(tile,tuft.numberOfWeeds.Value,tuft.grassType.Value);
             else if(feature is StardewValley.TerrainFeatures.FruitTree fruit)
                 orchard^=HashCode.Combine(tile,fruit.treeId.Value,fruit.growthStage.Value,fruit.fruit.Count,fruit.stump.Value);
         }
         foreach(var clump in location.resourceClumps)
             clumps^=HashCode.Combine(clump.Tile,clump.parentSheetIndex.Value,clump.width.Value,clump.height.Value,
                 (clump as StardewValley.TerrainFeatures.GiantCrop)?.Id);
-        return (trees,grass,orchard,clumps);
+        return (trees,orchard,clumps);
     }
     void Tick(object? sender,UpdateTickedEventArgs e)
     {

@@ -48,6 +48,25 @@ internal static class PropChecks
         var mixed=new[]{rock,pair,flipped,shape.Place(0,0),tuft.Place(34,21),tuft.Place(33,21),
             twig.Place(80,40),twig.Place(96,80),shape.Place(48,40)};
         var dawn=Sky.At(427,1100,1220,0,0);
+        check(Enumerable.Range(0,15).All(x=>PropShape.CropTexel(x,7,true)==(int)(.001f+x*(14.998f/15)) &&
+            PropShape.CropTexel(14-x,7,true,true)==(int)(14.999f-x*(14.998f/15))),
+            "odd-width grass UVs mirror around their centre without a one-texel seam");
+        var grassArt=new uint[15*20];
+        for(int y=1;y<20;y++)
+        for(int x=0;x<15;x++)
+            if(y>16 || (x+y)%4<2)grassArt[x+y*15]=0xff009100u+(uint)(x+16*y);
+        var pasture=PropShape.Make(Kind.Grass,grassArt,false)!;
+        var stem=pasture.Place(18,36);
+        var backwardGrass=PropShape.Make(Kind.Grass,grassArt,true)!.Place(18,36);
+        check(Enumerable.Range(0,300).All(i=>stem.Pixel(18+i%15,36+i/15)==grassArt[i] &&
+            backwardGrass.Pixel(32-i%15,36+i/15)==grassArt[i]),"native 15 by 20 grass frames keep forks and mirrored edge pixels");
+        check(ReferenceEquals(stem,pasture.Place(18,36,stem)) && pasture.Place(19,36,stem)!=stem &&
+            pasture.Place(18,35,stem)!=stem && pasture.Place(18,36,backwardGrass)!=backwardGrass,
+            "grazing retains unchanged blades without moving or repainting published ones");
+        check(PropShape.Make(Kind.Grass,new uint[16*20],false)==null && pasture.Form==Form.Shrub,
+            "native grass volume rejects wider decorative frames");
+        check(Equivalent(new[]{stem,backwardGrass,pasture.Place(18,38)},dawn) &&
+              Equivalent(new[]{backwardGrass},dawn),"clipped grass shadows track both full and partially cut patches");
         check(Equivalent(mixed,dawn) && Equivalent(mixed.Reverse().ToArray(),dawn) &&
               Equivalent(new[]{pair},dawn) && Equivalent(Array.Empty<Cutout>(),dawn),
             "overlapping and clipped resource shadows match independent projection after removal");
