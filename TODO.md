@@ -23,6 +23,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Cliff crests that can be drawn without a visible base | [9acaca9](https://github.com/tabutyn/stardew-pbr/commit/9acaca9943e326e21adcddf2ee8c813703c740fc) | Windows Release 1,365 checks and clean build. Six saved crest guides rebuilt in the offline farm with their bases unset. The base can be drawn later. |
 | Native Riverland banks in the review yard | [15dc347](https://github.com/tabutyn/stardew-pbr/commit/15dc3475e43a3a2e706635837fbb3592c63ea079) | Debian Release 1,359 checks and clean mod build. Native Fish Pond review confirmed 16 plumb rows, water at Z=-16, 59 dry lip pixels, and connected banks from the game and orbit angles. |
 | Standard Farm permanent terrain and 11 viewer notes | [d2d1c30](https://github.com/tabutyn/stardew-pbr/commit/d2d1c3031be914b278f959959a35f3dec4b01f54) | Windows Release 1,356 checks. Two native offline rebuilds returned identical geometry. The three marked paths are flat, the cave backdrop and five cliff courses stand upright, and all 18,870 visible pond samples use one plane. |
 | Normalized grayscale elevations and shaded cliff fronts | [624f0bb](https://github.com/tabutyn/stardew-pbr/commit/624f0bb) | macOS Release passed 1,355 checks with zero build warnings or errors. Native River Test verified black-to-white elevation, the art toggle, crest-to-toe preview fill, and reopening the F10 yard editor. Terrain drafts were preserved. |
