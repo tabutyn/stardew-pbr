@@ -8,8 +8,13 @@ namespace StardewPBR;
 internal readonly record struct Orbit(float Yaw,float Elevation)
 {
     public bool Active=>Elevation!=0;
+    public Orbit Approach(Orbit target,float fraction)
+    {
+        float yaw=(target.Yaw-Yaw+540)%360-180,pitch=target.Elevation-Elevation;
+        return Max(Abs(yaw),Abs(pitch))<.04f?target:Rotate(yaw*fraction,pitch*fraction);
+    }
     public Orbit Rotate(float yaw,float pitch)=>new(((Yaw+yaw)%360+360)%360,
-        Math.Clamp((Active?Elevation:35)+pitch,15,85));
+        Math.Clamp((Active?Elevation:45)+pitch,15,85));
 }
 
 // Measure from mouse-down, not from the most recently rendered frame.
@@ -20,42 +25,68 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
     public Orbit At(int x,int y)=>Start.Rotate((X-x)*.32f,(y-Y)*.25f);
 }
 
+// Only immutable map geometry belongs here. One inspector owns the
+// cache and its single render worker. Reuse it for every camera pose.
+internal sealed class OrbitMesh
+{
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck);
+    internal readonly List<Patch> Ground=new();
+    internal Scene? Source;
+}
+
 internal sealed class Survey
 {
-    readonly int w,h;
+    readonly int w,h,rw,rh;
     readonly float[] depth;
     readonly uint[] pixels;
-    readonly float sin,cos,up,forward,scale;
-    readonly bool normals;
+    readonly float sin,cos,up,forward,scale,vertical;
+    readonly bool normals,paint;
+    readonly Vector3 pivot;
+    readonly Vector2 anchor;
+    readonly OrbitMesh? mesh;
+    Scene scene=null!;
+    Cutout? sheet;
+    int owner=-1;
+    float foundation;
+    bool collecting;
 
     public float Scale=>scale;
     public float[] Depth=>depth;
 
-    public Survey(int w,int h,Orbit view,bool normals,uint[] pixels,float[]? reuse=null)
+    public Survey(int w,int h,Orbit view,bool normals,uint[] pixels,float[]? reuse=null,
+        OrbitLens? lens=null,OrbitMesh? mesh=null,bool paint=true)
     {
-        this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;
-        depth=reuse??new float[w*h];
+        this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;this.mesh=mesh;
+        this.paint=paint && !normals;
+        rw=lens?.Width??w;rh=lens?.Height??h;
+        depth=reuse??new float[rw*rh];
         sin=Sin(view.Yaw*PI/180);cos=Cos(view.Yaw*PI/180);
         up=Sin(view.Elevation*PI/180);forward=Cos(view.Elevation*PI/180);
-        scale=Min(w,h)/(Sqrt((float)w*w+(float)h*h)+32);
+        scale=lens?.Zoom??Min(w,h)/(Sqrt((float)w*w+(float)h*h)+32);
+        vertical=scale*Sqrt(2);
+        pivot=lens?.Pivot??new(w*.5f,h*.5f,0);
+        anchor=lens?.Anchor??new(w*.5f,h*.5f);
     }
 
     public Vector3 Project(Vector3 p)
     {
-        float x=p.X-w*.5f,y=p.Y-h*.5f,d=x*sin+y*cos;
-        return new(w*.5f+scale*(x*cos-y*sin),h*.5f+scale*(d*up-p.Z*forward),d*forward+p.Z*up);
+        var v=p-pivot;
+        float d=v.X*sin+v.Y*cos;
+        return new(anchor.X+scale*(v.X*cos-v.Y*sin),anchor.Y+vertical*(d*up-v.Z*forward),d*forward+v.Z*up);
     }
 
-    // Invert the projection using the frontmost point in the *visible*
-    // depth buffer. A new drag can pivot on a roof, a wall or a cutout.
+    Vector3 Unproject(int x,int y,float z)
+    {
+        float a=(x+.5f-anchor.X)/scale,b=(y+.5f-anchor.Y)/vertical;
+        float d=b*up+z*forward;
+        return pivot+new Vector3(a*cos+d*sin,d*cos-a*sin,z*up-b*forward);
+    }
+
     public Vector3? SurfaceAt(int x,int y)
     {
-        if((uint)x>=w || (uint)y>=h)return null;
-        float z=depth[y*w+x];
-        if(!float.IsFinite(z))return null;
-        float a=(x+.5f-w*.5f)/scale,b=(y+.5f-h*.5f)/scale;
-        float d=b*up+z*forward;
-        return new Vector3(a*cos+d*sin+w*.5f,d*cos-a*sin+h*.5f,z*up-b*forward);
+        if((uint)x>=rw || (uint)y>=rh)return null;
+        float z=depth[y*rw+x];
+        return float.IsFinite(z)?Unproject(x,y,z):null;
     }
 
     static uint Pack(Vector3 c)=>0xff000000u|(uint)c.X|((uint)c.Y<<8)|((uint)c.Z<<16);
@@ -66,40 +97,90 @@ internal sealed class Survey
         return Pack(new(v*.91f,v*.98f,v*1.06f));
     }
 
-    public void Draw(Scene scene)
+    // Start this on entering F6 inspection, before the first drag. Only
+    // the stationary terrain is cached. No graphics resources are touched.
+    public static OrbitMesh Prepare(Scene scene)
     {
-        // Invert the camera once per ground pixel. The grid is in farm
-        // coordinates, and is deliberately absent from the normal pass.
-        uint floor=normals?Pack(Scene.EncodeNormal(Vector3.UnitZ)):0xff342f2b;
-        void Ground(int start,int end)
+        var mesh=new OrbitMesh();
+        var setup=new Survey(scene.W,scene.H,new Orbit(0,45),false,Array.Empty<uint>(),
+            Array.Empty<float>(),mesh:mesh);
+        setup.collecting=true;
+        setup.BuildGround(scene);
+        mesh.Source=scene;
+        return mesh;
+    }
+
+    public void Draw(Scene scene,Cutout[]? actors=null)
+    {
+        this.scene=scene;owner=-1;sheet=null;
+        Array.Fill(depth,float.NegativeInfinity);
+        Array.Fill(pixels,0xff221c17u);
+        if(mesh==null || mesh.Source!=scene)
         {
-            float inv=1/scale;
-            for(int y=start;y<end;y++)
-            {
-                float b=(y+.5f-h*.5f)/(scale*up);
-                float u0=b*sin+w*.5f,v0=b*cos+h*.5f;
-                for(int x=0;x<w;x++)
-                {
-                    int i=y*w+x;
-                    float a=(x+.5f-w*.5f)*inv;
-                    float u=a*cos+u0,v=v0-a*sin;
-                    if(u<0||v<0||u>=w||v>=h || scene.Shore.Basin[(int)v*w+(int)u])
-                    {
-                        depth[i]=float.NegativeInfinity;pixels[i]=0xff20140f;
-                        continue;
-                    }
-                    depth[i]=b*forward;
-                    pixels[i]=!normals && (u-16*Floor(u/16)<1.25f||v-16*Floor(v/16)<1.25f)?0xff493f38:floor;
-                }
-            }
+            collecting=mesh!=null;
+            mesh?.Ground.Clear();
+            BuildGround(scene);
+            collecting=false;
+            if(mesh!=null)mesh.Source=scene;
         }
-        // Ground rows do not share any pixels. Finish the disjoint bands
-        // before drawing the depth-tested solids and cutouts.
-        int bands=Math.Min(4,Environment.ProcessorCount/2);
+        if(mesh!=null)
+            foreach(var p in mesh.Ground)Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck);
+        for(int id=0;id<scene.Proxies.Length;id++)
+        {
+            var p=scene.Proxies[id];
+            if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
+            int mid=p.Art.X+p.Art.Width/2;
+            float support=scene.Terrain?.Support(mid,(int)p.Front)??0;
+            var center=Project(new(mid,p.Front+support,support));
+            float extent=p.Width+p.Span+p.Depth+p.Lift+8;
+            if(center.X < -scale*extent || center.X>rw+scale*extent ||
+               center.Y < -vertical*extent || center.Y>rh+vertical*extent)continue;
+            owner=id;foundation=support+p.Lift;
+            Solid(p,support);
+        }
+        owner=-1;
+        foreach(var s in scene.Sheets)Panel(s);
+        if(actors!=null)foreach(var s in actors)Panel(s);
+        sheet=null;
+    }
+
+    void Panel(Cutout s)
+    {
+        sheet=s;
+        float support=s.Lift+(scene.Terrain?.Support(s.AnchorX,s.AnchorY)??0);
+        float y=s.AnchorY+support,offset=y-s.Y;
+        var p=Project(new(s.X,y,offset+s.Top*.5f));
+        float dx=Abs(cos)*s.Width*scale*.5f;
+        float dy=(Abs(sin)*s.Width*up+forward*s.Top)*vertical*.5f;
+        if(p.X+dx<0 || p.X-dx>rw || p.Y+dy<0 || p.Y-dy>rh)return;
+        bool tree=normals && scene.Frame.Trees!=null && Array.IndexOf(scene.Frame.Trees,s)>=0;
+        var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
+        foreach(var (l,r,row) in s.Rows())
+        {
+            float z=row+offset;
+            if(tree)
+            {
+                int sy=s.Y-row-1;
+                for(int x=l;x<r;x++)
+                {
+                    var n=normal;
+                    if((uint)x<w && (uint)sy<h && TreeRelief.IsTree(scene.Frame.Sprites[scene.Frame.Owner[sy*w+x]].Kind))
+                    {
+                        n=scene.Normal[sy*w+x];
+                        if(cos<0)n.Y=-n.Y;
+                    }
+                    Quad(new(x,y,z),new(x+1,y,z),new(x+1,y,z+1),new(x,y,z+1),n);
+                }
+                continue;
+            }
+            Quad(new(l,y,z),new(r,y,z),new(r,y,z+1),new(l,y,z+1),normal);
+        }
+    }
+
+    void BuildGround(Scene scene)
+    {
         if(scene.Terrain is Terrain land)
         {
-            Array.Fill(depth,float.NegativeInfinity);
-            Array.Fill(pixels,0xff20140fu);
             // Only the diagonal and its two touching ground strips need
             // fractional edges. Flat runs remain batched across the map.
             bool Diagonal(int i)=>land.Slope(i)!=0 ||
@@ -109,6 +190,9 @@ internal sealed class Survey
                 float center=i/w+.5f+land.Height(i),half=land.Slope(i)*.5f;
                 return (center-half,center+half);
             }
+            // A flat plateau can span hundreds of rows. Its artwork is
+            // indexed in world space, so combining adjacent strips is exact.
+            var runs=new Dictionary<(int,int,float,bool),int>();
             for(int y=0;y<h;y++)
             for(int x=0;x<w;)
             {
@@ -143,8 +227,20 @@ internal sealed class Survey
                     Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
                         new(x,row+.5f,z+.5f),new(first,row+.5f,z+.5f),Vector3.UnitY);
                 else
-                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ,
-                        water && !normals?Pack(Shoreline.WaterColor):null);
+                {
+                    var key=(first,x,z,water);
+                    if(collecting && runs.TryGetValue(key,out int previous))
+                    {
+                        var strip=mesh!.Ground[previous];
+                        if(strip.D.Y==row)
+                        {
+                            mesh.Ground[previous]=strip with {C=new(x,row+1,z),D=new(first,row+1,z)};
+                            continue;
+                        }
+                    }
+                    if(collecting)runs[key]=mesh!.Ground.Count;
+                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
+                }
             }
             foreach(var ramp in land.Ramps)DrawRamp(ramp);
             // A deck is a second surface. Continue the water beneath its
@@ -158,51 +254,31 @@ internal sealed class Survey
                 if(z>=(tile.SurfaceZ??0))continue;
                 int end=Math.Min(w,x+16),bottom=Math.Min(h,y+16);
                 Quad(new(x,y+z,z),new(end,y+z,z),new(end,bottom+z,z),new(x,bottom+z,z),
-                    Vector3.UnitZ,normals?null:Pack(Shoreline.WaterColor));
+                    Vector3.UnitZ,true);
             }
             JoinGround(land);
         }
-        else if(bands<2 || w*h<250000)Ground(0,h);
-        else Parallel.For(0,bands,i=>Ground(i*h/bands,(i+1)*h/bands));
+        else if(scene.Shore.Spans.Count==0)
+            Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
+        else
+        {
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;)
+            {
+                if(scene.Shore.Basin[y*w+x]){x++;continue;}
+                int first=x;
+                while(++x<w && !scene.Shore.Basin[y*w+x]){}
+                Quad(new(first,y,0),new(x,y,0),new(x,y+1,0),new(first,y+1,0),Vector3.UnitZ);
+            }
+        }
         foreach(var (x,y,end) in scene.Shore.Spans)
         {
             const float z=-Shoreline.Drop;
-            Quad(new(x,y,z),new(end,y,z),new(end,y+1,z),new(x,y+1,z),Vector3.UnitZ,
-                normals?null:Pack(Shoreline.WaterColor));
+            Quad(new(x,y,z),new(end,y,z),new(end,y+1,z),new(x,y+1,z),Vector3.UnitZ);
         }
         foreach(var (x,y,dx,dy) in scene.Shore.Walls)
             Quad(new(x,y,0),new(x+dx,y+dy,0),new(x+dx,y+dy,-Shoreline.Drop),
                 new(x,y,-Shoreline.Drop),new(-dy,dx,0));
-        foreach(var p in scene.Proxies)
-            if(p.Solid && p.Width>0 && p.Art.Height>0 && (scene.Terrain==null || scene.Frame.FarmCliffs || p.Art.Kind!=Kind.Ridge))
-                Solid(p,scene.Terrain?.Support(p.Art.X+p.Art.Width/2,(int)p.Front)??0);
-        foreach(var sheet in scene.Sheets)
-        {
-            float elevation=sheet.Lift+(scene.Terrain?.Support(sheet.X,sheet.Y)??0);
-            float y=sheet.Y+elevation;
-            bool tree=normals && scene.Frame.Trees!=null && Array.IndexOf(scene.Frame.Trees,sheet)>=0;
-            var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
-            foreach(var (l,r,row) in sheet.Rows())
-            {
-                float z=row+elevation;
-                if(tree)
-                {
-                    int sy=sheet.Y-row-1;
-                    for(int x=l;x<r;x++)
-                    {
-                        var n=normal;
-                        if((uint)x<w && (uint)sy<h && TreeRelief.IsTree(scene.Frame.Sprites[scene.Frame.Owner[sy*w+x]].Kind))
-                        {
-                            n=scene.Normal[sy*w+x];
-                            if(cos<0)n.Y=-n.Y;
-                        }
-                        Quad(new(x,y,z),new(x+1,y,z),new(x+1,y,z+1),new(x,y,z+1),n);
-                    }
-                    continue;
-                }
-                Quad(new(l,y,z),new(r,y,z),new(r,y,z+1),new(l,y,z+1),normal);
-            }
-        }
     }
 
     // Side walls are edge-on in gameplay. Join the surface boundaries
@@ -278,7 +354,7 @@ internal sealed class Survey
             var offset=new Vector3(p.Art.X,p.Front+level,level);
             foreach(var f in p.Mesh.Faces)
                 Triangle(Project(f.A+offset),Project(f.B+offset),Project(f.C+offset),
-                    Shade(f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level));
+                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level);
             return;
         }
         bool round=p.Form is Form.Cylinder or Form.Stone;
@@ -310,17 +386,26 @@ internal sealed class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,uint? tint=null)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false)
     {
-        uint color=tint??Shade(normal,(a.Z+b.Z+c.Z+d.Z)*.25f);
+        if(collecting)
+        {
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck));
+            return;
+        }
+        float height=(a.Z+b.Z+c.Z+d.Z)*.25f;
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
-        Triangle(a,b,c,color);Triangle(a,c,d,color);
+        Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
     }
 
-    void Triangle(Vector3 a,Vector3 b,Vector3 c,uint color)
+    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false)
     {
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
+        if(max.X<0 || min.X>=rw || max.Y<0 || min.Y>=rh)return;
+        bool wall=paint && owner>=0 && scene.Proxies[owner].Mesh!=null &&
+            MathF.Abs(normal.Z)<.01f && (MathF.Abs(normal.X)>.99f || normal.Y<-.99f);
+        uint color=paint?(underDeck?Pack(Shoreline.WaterColor):0):Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
         if(Abs(det)<.0001f)return;
@@ -331,16 +416,43 @@ internal sealed class Survey
         float pad=.00025f*Abs(inv);
         float uPad=pad*(Abs(c.X)+Abs(c.Y)),vPad=pad*(Abs(b.X)+Abs(b.Y));
         float sumPad=pad*(Abs(b.X-c.X)+Abs(b.Y-c.Y));
-        for(int y=Math.Max(0,(int)min.Y);y<=Math.Min(h-1,(int)max.Y);y++)
-        for(int x=Math.Max(0,(int)min.X);x<=Math.Min(w-1,(int)max.X);x++)
+        // Clip the three half-planes on each scanline. Long diagonal
+        // ground strips cover only a few samples of their bounding box.
+        static void Clip(float slope,float bias,ref float l,ref float r)
         {
-            float dx=x+.5f-a.X,dy=y+.5f-a.Y;
-            float u=(dx*c.Y-dy*c.X)*inv,v=(dy*b.X-dx*b.Y)*inv;
-            if(u < -uPad || v < -vPad || u+v>1+sumPad)continue;
-            float z=a.Z+u*b.Z+v*c.Z;
-            int i=y*w+x;
-            if(z<=depth[i])continue;
-            depth[i]=z;pixels[i]=color;
+            if(slope>0)l=Max(l,-bias/slope);
+            if(slope<0)r=Min(r,-bias/slope);
+        }
+        for(int y=Math.Max(0,(int)min.Y);y<=Math.Min(rh-1,(int)max.Y);y++)
+        {
+            float l=min.X,r=max.X;
+            if(max.X-min.X>12)
+            {
+                float t=y+.5f-a.Y;
+                l-=a.X;r-=a.X;
+                Clip(c.Y*inv,uPad-t*c.X*inv,ref l,ref r);
+                Clip(-b.Y*inv,vPad+t*b.X*inv,ref l,ref r);
+                Clip((b.Y-c.Y)*inv,1+sumPad+t*(c.X-b.X)*inv,ref l,ref r);
+                l+=a.X;r+=a.X;
+            }
+            for(int x=Math.Max(0,(int)l);x<=Math.Min(rw-1,(int)r);x++)
+            {
+                float dx=x+.5f-a.X,dy=y+.5f-a.Y;
+                float u=(dx*c.Y-dy*c.X)*inv,v=(dy*b.X-dx*b.Y)*inv;
+                if(u < -uPad || v < -vPad || u+v>1+sumPad)continue;
+                float z=a.Z+u*b.Z+v*c.Z;
+                int i=y*rw+x;
+                if(z<=depth[i])continue;
+                depth[i]=z;
+                if(paint && !underDeck)
+                {
+                    var p=Unproject(x,y,z);
+                    var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation):ArtCamera.Project(p);
+                    uint ink=OrbitArt.Sample(scene,owner,sheet,(int)Floor(uv.X),(int)Floor(uv.Y));
+                    color=Pack(OrbitArt.Tint(ink,normal));
+                }
+                pixels[i]=color;
+            }
         }
     }
 }

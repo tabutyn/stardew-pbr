@@ -1,0 +1,98 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class OrbitColorTests
+{
+    static uint Pack(Vector3 c)=>0xff000000u|(uint)c.X|((uint)c.Y<<8)|((uint)c.Z<<16);
+    internal static void Run(Action<bool,string> check)
+    {
+        const int w=112,h=144,rw=79,rh=65;
+        var rgb=new byte[w*h*3];
+        var tiles=new TileInfo[7*9];
+        foreach(var (x,y,id) in new[]{(0,6,542),(1,6,539),(2,7,540),
+            (3,7,543),(4,7,442),(5,6,443),(6,6,542)})
+            tiles[y*7+x]=new(false,CliffFoot:id);
+        var owner=new int[w*h];
+        var floor=new uint[w*h];
+        for(int i=0;i<owner.Length;i++)
+        {
+            rgb[3*i]=(byte)(20+i%w);
+            rgb[3*i+1]=(byte)(100+i/w);
+            rgb[3*i+2]=32;
+            floor[i]=0xff20942a;
+        }
+        var chest=new Sprite(Kind.Chest,39,22,16,22,44,0,Design.Chest);
+        var shape=Proxy.Build(new[]{chest})[0].Mesh!;
+        for(int y=0;y<22;y++)
+        for(int x=0;x<16;x++)
+        {
+            if(!shape.Hit(x,y,out _,out _))continue;
+            int i=(y+22)*w+x+39;
+            owner[i]=1;
+            rgb[3*i]=240;rgb[3*i+1]=26;rgb[3*i+2]=18;
+        }
+        var actor=new Cutout(66,49,12,24){AnchorY=52};
+        for(int y=29;y<49;y++)
+        for(int x=62;x<70;x++)if(x!=65)actor.Paint(x,y,0xfff0100a);
+        var actors=new[]{actor};
+        var f=new Frame(w,h,rgb,owner,new[]{new Sprite(Kind.Ground,0,0,w,h),chest},
+            Array.Empty<Vector2>(),null,tiles,new(384,192,w,h),Underlay:floor);
+        var scene=new Scene(f);
+        var focus=scene.Pick(32,78).Point;
+        var corner=new Vector2(401,211)-new Vector2(f.Area.X,f.Area.Y);
+        var lens=OrbitLens.FromGame(rw,rh,corner,focus);
+        var pixels=new uint[rw*rh];
+        var mesh=Survey.Prepare(scene);
+        var game=new Orbit(0,45);
+        var cam=new Survey(w,h,game,false,pixels,null,lens,mesh);
+        cam.Draw(scene,actors);
+        int At(int x,int y)=>(y-19)*rw+x-17;
+        bool Same(int x,int y)=>pixels[At(x,y)]==Pack(scene.Review(y*w+x,DisplayMode.Geometry,actors));
+        check(Enumerable.Range(0,rw*rh).All(i=>{
+            var p=scene.Pick(i%rw+17,i/rw+19,actors).Point;
+            var v=cam.Project(p);
+            return Math.Abs(v.X-i%rw-.5f)<.001f && Math.Abs(v.Y-i/rw-.5f)<.001f;
+        }),"all cropped F6 sample centers survive the first 45 degree projection");
+        check(Enumerable.Range(20,12).All(x=>Same(x,26) && Same(x,78)) && Same(80,78),
+            "raised ground and both diagonal cliff faces retain their painted colors");
+        check(Same(64,36) && Same(65,36) && (pixels[At(64,36)]>>16&255)>180 &&
+            (pixels[At(65,36)]>>8&255)>100,"actor paint, the gap between spans and the ground below stay distinct");
+        var boot=cam.SurfaceAt(64-17,36-19);
+        check(boot!=null && Vector3.Distance(boot.Value,scene.Pick(64,36,actors).Point)<.002f,
+            "hovering sprite depth uses its foot anchor and raised support once");
+        check((pixels[At(47,33)]&255)>160 && OrbitArt.Sample(scene,-1,null,47,33)==floor[33*w+47],
+            "a colored raised chest exposes its own ground layer when rotated");
+        check(cam.Depth.All(float.IsFinite),"game-angle crop contains no unfilled raster samples");
+        var hit=cam.SurfaceAt(47-17,33-19)!.Value;
+        var held=lens.Recenter(hit,cam);
+        var turned=new Survey(w,h,new Orbit(22,54),false,pixels,null,held,mesh);
+        turned.Draw(scene,actors);
+        var v=turned.Project(hit);
+        check(Vector2.Distance(new(v.X,v.Y),new(30.5f,14.5f))<.001f && (pixels[14*rw+30]&255)>150,
+            "regrabbing the raised chest keeps its paint and off-center pivot fixed");
+        var cliff=new Survey(w,h,new Orbit(16,47),false,pixels,null,lens,mesh);
+        cliff.Draw(scene,actors);
+        var c=cliff.SurfaceAt(15,59);
+        check(c!=null && Vector3.Distance(c.Value,focus)<.02f && Same(32,78),
+            "tilted camera still samples the original cliff at its contact point");
+        var flat=new Survey(w,h,game,false,pixels,null,lens,mesh,false);
+        flat.Draw(scene,actors);
+        check(!Same(25,26) && !Same(64,36),"clay inspection omits paint without removing the actor");
+        var normals=new Survey(w,h,game,true,pixels,null,lens,mesh);
+        normals.Draw(scene,actors);
+        check(pixels[At(64,36)]==Pack(Scene.EncodeNormal(Vector3.UnitY)) &&
+              pixels[At(25,26)]==Pack(Scene.EncodeNormal(Vector3.UnitZ)),
+            "normal inspection preserves geometric directions independently of paint");
+        cam.Draw(scene);
+        check((pixels[At(64,36)]>>16&255)==32,"rotating without the actor cannot leave paint behind");
+        var proxy=scene.Proxies[1];
+        var wall=OrbitArt.Wall(proxy,new(39,proxy.Front+60-3,67),-Vector3.UnitX,60);
+        var back=OrbitArt.Wall(proxy,new(45,proxy.Front+60-6,67),-Vector3.UnitY,60);
+        check(wall==new Vector2(42,37) && back==new Vector2(45,37),
+            "side and rear paint follow the facade at the same height on raised foundations");
+        var small=new Orbit(359,40).Approach(new Orbit(1,50),.5f);
+        check(small==game && game.Approach(new Orbit(.01f,45),.5f)==new Orbit(.01f,45),
+            "camera easing crosses north by the short arc and settles exactly");
+    }
+}

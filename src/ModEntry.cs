@@ -57,11 +57,11 @@ public sealed class ModEntry : Mod
             int x=Game1.getMouseX(),y=Game1.getMouseY();
             if(!g.Press.Moved(x,y))return;
             grab=null;
-            Open();
-            if(Game1.activeClickableMenu is PreviewMenu menu)menu.FromLive(g.Press,g.Hit-menu.Origin,g.Mode,x,y);
+            live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y);
         };
         helper.Events.Display.MenuChanged+=(_,e)=>{
             if(e.OldMenu is PreviewMenu previous)previous.Dispose();
+            if(e.OldMenu is OrbitMenu orbit)orbit.Dispose();
         };
     }
 
@@ -87,7 +87,6 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     readonly int w,h;
     readonly Sky sky;
     readonly float seconds;
-    internal Point Origin {get;}
     readonly Texture2D screen;
     readonly IMonitor log;
     readonly uint[] buffer;
@@ -110,14 +109,13 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     float[]? spareDepth;
     float beforeOrbitZoom;
     bool resolveFocus;
-    Point? liveAnchor;
+    readonly OrbitMesh mesh=new();
 
     internal PreviewMenu(Frame frame,IMonitor monitor)
     {
         log=monitor;
         sky=LocalSky.Read(Game1.currentLocation);
         seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
-        Origin=new Point(frame.Area.X,frame.Area.Y);
         w=frame.Width; h=frame.Height;
         center=new(w/2,h/2);
         lamp=new(w/2,h/2);
@@ -162,17 +160,6 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         press=new(orbit,x,y);
         pressedPixel=new((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y));
         rotating=false;
-    }
-
-    internal void FromLive(OrbitDrag start,Point hit,DisplayMode mode,int x,int y)
-    {
-        layer=mode==DisplayMode.Geometry?Layer.Geometry:Layer.SurfaceNormals;
-        // Map capture can leave a temporary tile viewport in place for
-        // this tick. Measure the UI when the first frame is presented.
-        liveAnchor=new Point(start.X,start.Y);
-        lamp=pressedPixel=hit;
-        press=start;
-        ContinueDrag(x,y);
     }
 
     void ContinueDrag(int x,int y)
@@ -224,7 +211,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         if(orbit.Active && (key==Keys.R || !Reviewing))
         {
             orbit=default;
-            resolveFocus=false;liveAnchor=null;
+            resolveFocus=false;
         }
         if(key==Keys.Home){zoom=1;center=new(w*.5f,h*.5f);Clamp();}
         if(key==Keys.T)options=options with {Torches=!options.Torches};
@@ -278,14 +265,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
                 var anchor=(Project(visibleCamera)-center)*Scale;
                 if(visibleCamera==null && renderCamera!=null)
                 {
-                    if(liveAnchor is Point start)
-                    {
-                        anchor=start.ToVector2()-Mid;
-                        zoom=Math.Clamp(4f*Width/Game1.viewport.Width*zoom/Scale,1,32);
-                        liveAnchor=null;
-                    }
                     beforeOrbitZoom=zoom;
-                    if(zoom>1)zoom=Math.Min(32,zoom/renderCamera.Scale);
+                    zoom=Math.Min(32,zoom/renderCamera.Scale);
                 }
                 else if(renderCamera==null)zoom=beforeOrbitZoom;
                 center=Project(renderCamera)-anchor/Scale;
@@ -316,7 +297,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var engine=renderer.Result;
         if(orbit.Active)
         {
-            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth);
+            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:mesh);
             spareDepth=null;
             renderCamera=camera;
             render=Task.Run(()=>camera.Draw(engine.Scene));

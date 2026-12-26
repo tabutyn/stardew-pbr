@@ -341,7 +341,8 @@ internal sealed class Capture
     readonly Color[] pixels;
     readonly int[] owner;
     readonly List<Kind> kinds=new(){Kind.Ground};
-    readonly Dictionary<Texture2D,(string name,byte[]? alpha)> masks=new();
+    readonly Dictionary<Texture2D,(string name,Color[]? art)> masks=new();
+    readonly uint[] underlay;
     readonly Dictionary<(Kind,int,int),int> parts=new();
     readonly Dictionary<int,(int Base,int Depth)> anchors=new();
     readonly Dictionary<int,Design> designs=new();
@@ -349,13 +350,14 @@ internal sealed class Capture
     readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new();
     readonly Dictionary<MapTree,Cutout> forest=new();
+    readonly Dictionary<Texture2D,byte[]> treeAlpha=new();
     bool Standard=>farm is Farm && Game1.whichFarm==0;
     readonly MapGeometry terrain;
     readonly bool live;
     readonly bool[]? actors;
     Capture(GameLocation farm,int w,int h,Color[] pixels,bool live)
     {
-        this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];
+        this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
         terrain=new(w,h);
         if(live)actors=new bool[w*h];
@@ -441,13 +443,12 @@ internal sealed class Capture
         if(tex.IsDisposed)return;
         if(!masks.TryGetValue(tex,out var data))
         {
-            byte[]? alpha=null;
+            Color[]? art=null;
             if(tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
             {
-                var colors=new Color[tex.Width*tex.Height]; tex.GetData(colors);
-                alpha=Array.ConvertAll(colors,c=>c.A);
+                art=new Color[tex.Width*tex.Height];tex.GetData(art);
             }
-            masks.Add(tex,data=((tex.Name??"").Replace((char)92,'/').ToLowerInvariant(),alpha));
+            masks.Add(tex,data=((tex.Name??"").Replace((char)92,'/').ToLowerInvariant(),art));
         }
         var a=q.Origin; var r=q.Right; var s=q.Down;
         float det=r.X*s.Y-r.Y*s.X;
@@ -488,7 +489,9 @@ internal sealed class Capture
         {
             if(!forest.TryGetValue(group,out shape))
             {
-                forest.Add(group,shape=group.Make(h,0,data.alpha,tex.Width));
+                if(!treeAlpha.TryGetValue(tex,out var alpha) && data.art!=null)
+                    treeAlpha[tex]=alpha=Array.ConvertAll(data.art,c=>c.A);
+                forest.Add(group,shape=group.Make(h,0,alpha,tex.Width));
             }
             tx=shape.X;ty=shape.Y;
             anchor=shape.Y;
@@ -567,7 +570,7 @@ internal sealed class Capture
             float u=(dx*s.Y-dy*s.X)/det,v=(dy*r.X-dx*r.Y)/det;
             if(u<0||v<0||u>=1||v>=1)continue;
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
-            if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
+            if((uint)px>=tex.Width || (uint)py>=tex.Height || data.art?[px+py*tex.Width].A<128)continue;
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
@@ -575,7 +578,16 @@ internal sealed class Capture
             if(rim)terrain.Rim(x,y);
             if(side)terrain.Side(tile,x,y);
             if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
-            shape?.Paint(x,y);
+            // Keep the lower layer where a tree, building or actor covers
+            // it. Otherwise the foreground would also be painted on the floor.
+            if(data.art!=null && (shape!=null || k is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge or Kind.Leaf))
+            {
+                var c=data.art[px+py*tex.Width];var t=q.Tint;
+                uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
+                if(shape!=null)shape.Paint(x,y,rgba);
+                else underlay[i]=rgba;
+            }
+            else shape?.Paint(x,y);
             // Live actors will move. Do not stamp their silhouettes into
             // the stationary light field or leave a cutout in the floor.
             if(actors!=null)
@@ -620,7 +632,8 @@ internal sealed class Capture
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
-            if(live && actors![i])c=new Color(140,120,100);
+            if(live && actors![i])
+                c=underlay[i]!=0?new Color{PackedValue=underlay[i]}:new Color(140,120,100);
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
@@ -651,6 +664,6 @@ internal sealed class Capture
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard);
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard,underlay);
     }
 }

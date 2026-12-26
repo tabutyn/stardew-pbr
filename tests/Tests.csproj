@@ -18,6 +18,7 @@
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/PixelPatch.cs" />
     <Compile Include="../src/Orbit.cs" />
+    <Compile Include="../src/OrbitArt.cs" />
     <Compile Include="../src/CameraFocus.cs" />
     <Compile Include="../src/Terrain.cs" />
     <Compile Include="../src/WaterSurface.cs" />

@@ -1,0 +1,82 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// The live and rotated views share one art camera. The extra vertical
+// magnification preserves the game's Y-Z pixels at 45 degrees.
+internal readonly record struct OrbitLens(int Width,int Height,Vector3 Pivot,Vector2 Anchor,float Zoom=1)
+{
+    public static OrbitLens FromGame(int width,int height,Vector2 origin,Vector3 pivot)=>
+        new(width,height,pivot,new Vector2(pivot.X,pivot.Y-pivot.Z)-origin);
+    public OrbitLens Approach(OrbitLens target,float fraction)
+    {
+        if(Pivot!=target.Pivot || Vector2.DistanceSquared(Anchor,target.Anchor)<.0001f &&
+            MathF.Abs(Zoom-target.Zoom)<.0001f)return target;
+        return this with {Anchor=Vector2.Lerp(Anchor,target.Anchor,fraction),Zoom=Zoom+(target.Zoom-Zoom)*fraction};
+    }
+    public OrbitLens Recenter(Vector3 hit,Survey camera)
+    {
+        var screen=camera.Project(hit);
+        return this with { Pivot=hit,Anchor=new(screen.X,screen.Y) };
+    }
+}
+
+internal static class OrbitArt
+{
+    public static uint Rgb(Frame f,int i)
+    {
+        var rgb=f.Rgb;
+        return 0xff000000u | rgb[i*3] | (uint)rgb[i*3+1]<<8 | (uint)rgb[i*3+2]<<16;
+    }
+    // Preserve the painted colours on level ground. A soft key light
+    // separates differently facing walls without drawing contours.
+    public static Vector3 Tint(uint color,Vector3 n)
+    {
+        var rgb=new Vector3(color&255,(color>>8)&255,(color>>16)&255);
+        float light=Math.Clamp(.72f-.24f*n.X+.17f*n.Y+.28f*n.Z,.47f,1.08f);
+        return Vector3.Min(new Vector3(255),rgb*light+new Vector3(MathF.Max(0,light-1)*32));
+    }
+    // A side wall is edge-on in the game's view. Fold a narrow strip
+    // of the facade around that corner instead of stretching one column.
+    public static Vector2 Wall(Proxy p,Vector3 point,Vector3 normal,float level)
+    {
+        float x=point.X;
+        if(MathF.Abs(normal.X)>.99f)
+        {
+            float width=MathF.Max(1,MathF.Min(p.Width*.32f,12));
+            float t=MathF.Abs(p.Front+level-point.Y)%(2*width);
+            float inset=MathF.Min(t,2*width-t);
+            x=p.Art.X+(normal.X<0?inset:p.Width-inset);
+        }
+        return new(x,p.Front+level-point.Z);
+    }
+    public static uint Sample(Scene scene,int owner,Cutout? sheet,int x,int y)
+    {
+        if(sheet!=null)
+        {
+            uint rgba=sheet.Pixel(x,y);
+            if(rgba!=0)return rgba;
+        }
+        int w=scene.W,h=scene.H;
+        var f=scene.Frame;
+        x=Math.Clamp(x,0,w-1);y=Math.Clamp(y,0,h-1);
+        int i=y*w+x;
+        if(sheet!=null || owner==f.Owner[i])return Rgb(f,i);
+        if(owner<0)
+        {
+            if(scene.Proxies[f.Owner[i]].Form==Form.Plane || f.Sprites[f.Owner[i]].Kind==Kind.Ridge)return Rgb(f,i);
+            if(f.Underlay?[i] is uint ground && ground!=0)return ground;
+            return 0xff53776c;
+        }
+        // A previously hidden face has no unique source texels. Extend
+        // only this object's own paint, never the sky or another sprite.
+        for(int step=1;step<=32;step*=2)
+        {
+            if(x>=step && f.Owner[i-step]==owner)return Rgb(f,i-step);
+            if(x+step<w && f.Owner[i+step]==owner)return Rgb(f,i+step);
+            if(y>=step && f.Owner[i-step*w]==owner)return Rgb(f,i-step*w);
+            if(y+step<h && f.Owner[i+step*w]==owner)return Rgb(f,i+step*w);
+        }
+        return 0xff647a91;
+    }
+}

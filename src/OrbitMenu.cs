@@ -1,0 +1,202 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.Menus;
+using V2=System.Numerics.Vector2;
+using V3=System.Numerics.Vector3;
+
+namespace StardewPBR;
+
+// The F6 drag starts in the current viewport. F9 remains the full map
+// inspector. No second capture or change of scale on the first mouse move.
+internal sealed class OrbitMenu : IClickableMenu,IDisposable
+{
+    readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint);
+    readonly Scene scene;
+    readonly Cutout[] actors;
+    readonly Texture2D first,screen;
+    readonly IMonitor log;
+    readonly Task<OrbitMesh> mesh;
+    readonly uint[] buffer;
+    readonly V2 origin,inset,firstAt;
+    readonly int worldWidth,worldHeight;
+    readonly Pose home;
+    Pose target,current;
+    Pose? submitted;
+    Survey? visible;
+    float[]? spare;
+    Task<Survey>? render;
+    OrbitDrag? drag;
+    V2? pan;
+    bool disposed,discard,returning;
+    float returnTime;
+
+    public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
+        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log)
+    {
+        this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;
+        var v=Game1.viewport;
+        worldWidth=v.Width;worldHeight=v.Height;
+        var corner=new V2(v.X/4f-scene.Frame.Area.X,v.Y/4f-scene.Frame.Area.Y);
+        origin=new(MathF.Floor(corner.X),MathF.Floor(corner.Y));
+        inset=origin-corner;
+        firstAt=new V2(view.X,view.Y)-corner;
+        var lens=OrbitLens.FromGame((worldWidth+3)/4+1,(worldHeight+3)/4+1,origin,focus);
+        home=current=new(new Orbit(0,45),lens,view.Mode==DisplayMode.SurfaceNormals,true);
+        drag=start;
+        target=current with {View=start.At(x,y)};
+        buffer=new uint[lens.Width*lens.Height];
+        screen=new Texture2D(first.GraphicsDevice,lens.Width,lens.Height);
+    }
+
+    // Keep the sub-texel viewport translation separate from the raster.
+    // UI zoom and the world's zoom may be different.
+    Vector2 Scale=>new(4f*Game1.uiViewport.Width/worldWidth,4f*Game1.uiViewport.Height/worldHeight);
+    V2 Pixel(int x,int y)=>new V2(x/Scale.X,y/Scale.Y)-inset;
+    void Pivot(int x,int y)
+    {
+        if(visible==null)return;
+        var p=Pixel(x,y);
+        if(visible.SurfaceAt((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y)) is not V3 hit)return;
+        // A queued pose belongs to the previous pivot. If the player
+        // regrabs mid-turn, do not present it after the new pick.
+        discard=render!=null;
+        var lens=current.Lens.Recenter(hit,visible);
+        current=current with {Lens=lens};
+        target=target with {Lens=lens,View=current.View};
+    }
+    public override void receiveLeftClick(int x,int y,bool playSound=true)
+    {
+        if(returning || drag!=null)return;
+        Pivot(x,y);
+        drag=new(current.View,x,y);
+    }
+    public override void releaseLeftClick(int x,int y)
+    {
+        if(drag is OrbitDrag d)target=target with {View=d.At(x,y)};
+        drag=null;
+    }
+    public override void receiveScrollWheelAction(int direction)
+    {
+        if(returning)return;
+        float zoom=Math.Clamp(target.Lens.Zoom*MathF.Pow(1.2f,Math.Sign(direction)),.25f,8);
+        if(drag==null)Pivot(Game1.getMouseX(),Game1.getMouseY());
+        target=target with {Lens=target.Lens with {Zoom=zoom}};
+    }
+    public override void receiveKeyPress(Keys key)
+    {
+        if(key is Keys.Escape or Keys.F6 or Keys.F9)
+        {
+            if(returning || visible==null){exitThisMenu(false);return;}
+            returning=true;
+            target=home;
+            key=Keys.R;
+        }
+        else if(returning)return;
+        if(key==Keys.C)target=target with {Normals=false,Paint=target.Normals || !target.Paint};
+        if(key==Keys.D9)target=target with {Normals=false,Paint=true};
+        if(key==Keys.D0)target=target with {Normals=true};
+        if(key is Keys.R or Keys.Home)
+        {
+            drag=null;pan=null;
+            var lens=OrbitLens.FromGame(home.Lens.Width,home.Lens.Height,origin,current.Lens.Pivot);
+            target=target with {View=home.View,Lens=lens};
+        }
+        if(key is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+        {
+            drag=null;
+            target=target with {View=target.View.Rotate(key==Keys.Left?-15:key==Keys.Right?15:0,
+                key==Keys.Down?-10:key==Keys.Up?10:0)};
+        }
+    }
+
+    public override void update(GameTime time)
+    {
+        if(disposed)return;
+        int x=Game1.getMouseX(),y=Game1.getMouseY();
+        var mouse=Mouse.GetState();
+        if(returning)
+        {
+            returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
+            if(returnTime>.32f || current==target){exitThisMenu(false);return;}
+        }
+        else if(!Game1.game1.IsActive){drag=null;pan=null;}
+        else if(drag is OrbitDrag d)
+        {
+            target=target with {View=d.At(x,y)};
+            if(mouse.LeftButton!=ButtonState.Pressed)drag=null;
+            pan=null;
+        }
+        else if(mouse.RightButton==ButtonState.Pressed)
+        {
+            var p=Pixel(x,y);
+            if(pan is V2 last)
+                target=target with {Lens=target.Lens with {Anchor=target.Lens.Anchor+p-last}};
+            pan=p;
+        }
+        else pan=null;
+
+        // Present colour and depth together. One worker consumes only the
+        // latest request. No graphics-device calls leave the game thread.
+        if(!mesh.IsCompleted || render is {IsCompleted:false})return;
+        if(mesh.Exception!=null)
+        {
+            log.Log($"Orbit terrain failed. {mesh.Exception}",LogLevel.Error);
+            exitThisMenu(false);return;
+        }
+        if(render!=null)
+        {
+            if(render.Exception!=null)
+            {
+                log.Log($"Orbit render failed. {render.Exception}",LogLevel.Error);
+                exitThisMenu(false);return;
+            }
+            if(discard)
+            {
+                spare=render.Result.Depth;
+                discard=false;
+            }
+            else
+            {
+                screen.SetData(buffer);
+                spare=visible?.Depth;
+                visible=render.Result;
+                current=submitted!.Value;
+            }
+            render=null;
+        }
+        if(current==target && visible!=null)return;
+        var next=target with {View=current.View.Approach(target.View,.56f),
+            Lens=current.Lens.Approach(target.Lens,.56f)};
+        submitted=next;
+        var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint);
+        spare=null;
+        render=Task.Run(()=>{camera.Draw(scene,actors);return camera;});
+    }
+    public override void draw(SpriteBatch b)
+    {
+        if(disposed)return;
+        var at=visible==null?firstAt:inset;
+        var texture=visible==null?first:screen;
+        if(visible==null)
+            b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),new Color(23,28,34));
+        if(!texture.IsDisposed)
+            b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
+        if(!returning && drag==null && pan==null)
+        {
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    C Color / clay    0 Normals    R Reset    Esc Back";
+            var pos=new Vector2(16,Game1.uiViewport.Height-42);
+            b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
+            b.DrawString(Game1.smallFont,info,pos,Color.White);
+        }
+        drawMouse(b);
+    }
+    public void Dispose()
+    {
+        if(disposed)return;
+        disposed=true;
+        screen.Dispose(); // first is borrowed from LiveLighting
+    }
+}
