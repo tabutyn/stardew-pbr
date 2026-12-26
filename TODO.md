@@ -11,7 +11,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Join the painted Hill-top cliff rim and slope the stair-side shoulder | In progress | macOS | mac/hilltop-rim, fcbb1e5 | Two new F6 notes at source X 1045 and 1128. Fit a continuous upper edge and keep the adjacent ground sloped. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
@@ -19,6 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Connected painted Hill-top cliff rim and stair-side slope | [474660c](https://github.com/tabutyn/stardew-pbr/commit/474660c9e54e98a60338b28d5d5fe53d4fd0f574) | macOS passed 1,291 Release checks. Native front rim is continuous over 160 columns, 4,524 wall joins matched, the new shoulder rises east and all five stair runs match. The two notes are retained for playtest. |
 | Hill-top cliff and elevation follow-ups plus the Standard Farm cave | [56c8b34](https://github.com/tabutyn/stardew-pbr/commit/56c8b34079d4c6d1d956ba1eae2d71e59454d5e0) | macOS passed 1,287 Release checks. Native captures verified the five Hill-top notes and all five stair runs, including the earlier stair and wall fixes. Standard Farm static samples outside the cave matched baseline. The native two-tile lintel retained its outline and left the passage open. Viewer notes retained for playtest. |
 | Vertical painted cliff at the eastern Hill-top stair | [8daac70](https://github.com/tabutyn/stardew-pbr/commit/8daac70fe735d20305695aea2f217a9c2b749427) | macOS passed 1,284 Release checks. River Test verified the marked column is vertical across all 64 painted rock pixels, the ground beneath is flat, and the stairs are still 45.81 degrees. |
 | Standard Farm vertical cliff faces, stenciled edges and cave lintel from six F6 notes | [abad9d3](https://github.com/tabutyn/stardew-pbr/commit/abad9d34e3d4bbeaf304d29b9f16303446cafd9a) | Windows Release build and 1,281 checks passed, including vertical faces and open cave clearance. Notes retained for playtest. |

@@ -118,5 +118,25 @@
     "Z": 94.92967,
     "Text": "This is incorrectly double high ground",
     "UpdatedUtc": "2026-12-26T15:30:50.11251Z"
+  },
+  {
+    "Id": "a762b4d9c78e425b948fd1411e7cbca9",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1045,
+    "Y": 367.23535,
+    "Z": 41.955925,
+    "Text": "This area needs more work. This should be inclined left to right, there is a horizontal edge that defines the cliff which isnt in the geometry",
+    "UpdatedUtc": "2026-12-26T15:51:25.034309Z"
+  },
+  {
+    "Id": "803a501282bd4162963ebac920b019cf",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1128.4796,
+    "Y": 406.31766,
+    "Z": 53.699223,
+    "Text": "this cliff edge will not do. it is disconnected many times, this needs to be a continuous edge",
+    "UpdatedUtc": "2026-12-26T15:51:48.484244Z"
   }
 ]
