@@ -25,7 +25,16 @@ public sealed class ModEntry : Mod
             return;
         }
         live=new LiveLighting(helper,Monitor);
+        (OrbitDrag Press,Point Hit,DisplayMode Mode)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
+            if(e.Button==SButton.MouseLeft && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
+            {
+                // A geometry drag must not swing a tool underneath the inspector.
+                helper.Input.Suppress(e.Button);
+                grab=(new(default,Game1.getMouseX(),Game1.getMouseY()),
+                    (e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode);
+                return;
+            }
             if(e.Button!=SButton.F9 || !Context.IsPlayerFree)return;
             if(Game1.currentLocation is not Farm || Context.IsMultiplayer || Context.IsSplitScreen)
             {
@@ -34,6 +43,19 @@ public sealed class ModEntry : Mod
             }
             helper.Input.Suppress(e.Button);
             Open();
+        };
+        helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
+            if(grab is not { } g)return;
+            if(!Context.IsPlayerFree || g.Mode!=live.VisibleMode || Mouse.GetState().LeftButton!=ButtonState.Pressed)
+            {
+                grab=null;
+                return;
+            }
+            int x=Game1.getMouseX(),y=Game1.getMouseY();
+            if(!g.Press.Moved(x,y))return;
+            grab=null;
+            Open();
+            if(Game1.activeClickableMenu is PreviewMenu menu)menu.FromLive(g.Press,g.Hit,g.Mode,x,y);
         };
         helper.Events.Display.MenuChanged+=(_,e)=>{
             if(e.OldMenu is PreviewMenu previous)previous.Dispose();
@@ -74,6 +96,15 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     Vector2 center;
     Point lamp,last;
     bool pinned,drag,disposed;
+    bool Reviewing=>layer is Layer.Geometry or Layer.SurfaceNormals;
+    OrbitDrag? press;
+    bool rotating;
+    Point pressedPixel;
+    Survey? visibleCamera,renderCamera;
+    float[]? spareDepth;
+    float beforeOrbitZoom;
+    bool resolveFocus;
+    Point? liveAnchor;
 
     internal PreviewMenu(Frame frame,IMonitor monitor)
     {
@@ -98,6 +129,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     {
         var extent=new Vector2(w,h);
         var half=Vector2.Min(extent,new Vector2(Width-16,Height-92)/Scale)/2;
+        if(visibleCamera!=null)
+        {
+            // Allow margins while rotating near a corner of the farm.
+            center=Vector2.Clamp(center,-half*.8f,extent+half*.8f);
+            return;
+        }
         center=Vector2.Clamp(center,half,extent-half);
     }
     public override void receiveScrollWheelAction(int direction)
@@ -109,30 +146,77 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     }
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
-        if(orbit.Active)return;
+        if(press!=null || drag || y<31 || y>=Height-58)return;
         var p=World(new(x,y));
-        if(p.X<0||p.Y<0||p.X>=w||p.Y>=h)return;
-        lamp=p.ToPoint(); pinned=!pinned;
+        if(!orbit.Active && (p.X<0||p.Y<0||p.X>=w||p.Y>=h))return;
+        if(!Reviewing){lamp=p.ToPoint();pinned=!pinned;return;}
+        press=new(orbit,x,y);
+        pressedPixel=new((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y));
+        rotating=false;
+    }
+
+    internal void FromLive(OrbitDrag start,Point hit,DisplayMode mode,int x,int y)
+    {
+        layer=mode==DisplayMode.Geometry?Layer.Geometry:Layer.SurfaceNormals;
+        // Map capture can leave a temporary tile viewport in place for
+        // this tick. Measure the UI when the first frame is presented.
+        liveAnchor=new Point(start.X,start.Y);
+        lamp=pressedPixel=hit;
+        press=start;
+        ContinueDrag(x,y);
+    }
+
+    void ContinueDrag(int x,int y)
+    {
+        if(press is not OrbitDrag start || !Reviewing)return;
+        if(!rotating)
+        {
+            if(!start.Moved(x,y))return;
+            rotating=true;
+            if(visibleCamera!=null)
+                focus=visibleCamera.SurfaceAt(pressedPixel.X,pressedPixel.Y)??focus;
+            else
+            {
+                lamp=pressedPixel;
+                resolveFocus=true;
+            }
+        }
+        orbit=start.At(x,y);
+    }
+
+    public override void leftClickHeld(int x,int y)=>ContinueDrag(x,y);
+    public override void releaseLeftClick(int x,int y)
+    {
+        if(press==null)return;
+        ContinueDrag(x,y);
+        if(!rotating && !orbit.Active){lamp=pressedPixel;pinned=!pinned;}
+        press=null;
+        rotating=false;
     }
     public override void receiveKeyPress(Keys key)
     {
         if(key is Keys.Escape or Keys.F9) { exitThisMenu(false); return; }
+        if(key is >=Keys.D0 and <=Keys.D9 or Keys.R or Keys.Home or Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+        {
+            press=null;rotating=false;
+        }
         if(key is >=Keys.D1 and <=Keys.D8)layer=(Layer)(key-Keys.D1);
         if(key==Keys.D9)layer=Layer.Geometry;
         if(key==Keys.D0)layer=Layer.SurfaceNormals;
-        if(layer is Layer.Geometry or Layer.SurfaceNormals &&
+        if(Reviewing &&
             key is Keys.Left or Keys.Right or Keys.Up or Keys.Down && renderer.IsCompletedSuccessfully)
         {
             if(!orbit.Active)focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
+            else if(visibleCamera!=null && zoom>1)
+                focus=visibleCamera.SurfaceAt((int)center.X,(int)center.Y)??focus;
             orbit=orbit.Rotate(key==Keys.Left?-15:key==Keys.Right?15:0,key==Keys.Down?-10:key==Keys.Up?10:0);
         }
-        if(orbit.Active && (key==Keys.R || layer is not (Layer.Geometry or Layer.SurfaceNormals)))
+        if(orbit.Active && (key==Keys.R || !Reviewing))
         {
             orbit=default;
-            center=new Vector2(focus.X,focus.Y-focus.Z);
-            Clamp();
+            resolveFocus=false;liveAnchor=null;
         }
-        if(key==Keys.Home){zoom=1;Clamp();}
+        if(key==Keys.Home){zoom=1;center=new(w*.5f,h*.5f);Clamp();}
         if(key==Keys.T)options=options with {Torches=!options.Torches};
         if(key==Keys.N)options=options with {Normals=!options.Normals};
         if(key==Keys.S)options=options with {Shadows=!options.Shadows};
@@ -145,9 +229,15 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     {
         if(disposed)return;
         var p=MousePoint();
-        bool pan=Panning();
+        if(press!=null)
+        {
+            if(!Game1.game1.IsActive){press=null;rotating=false;}
+            else if(Mouse.GetState().LeftButton==ButtonState.Pressed)ContinueDrag(p.X,p.Y);
+            else releaseLeftClick(p.X,p.Y);
+        }
+        bool pan=press==null && Panning();
         if(pan&&drag){center+=(last.ToVector2()-p.ToVector2())/Scale;Clamp();}
-        if(!orbit.Active&&!pinned&&!pan)
+        if(!orbit.Active&&!pinned&&!pan&&press==null && visibleCamera==null)
         {
             var a=World(p);
             if(a.X>=0&&a.Y>=0&&a.X<w&&a.Y<h)lamp=a.ToPoint();
@@ -164,15 +254,44 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         }
         if(render!=null)
         {
-            if(submitted is Request done && done.View.Active && displayed?.View!=done.View && done.View==orbit)
+            // Present the image and its depth together. Reproject the grabbed
+            // point even when a newer mouse event arrived during rendering.
+            if(submitted is Request done && done.View!=displayed?.View &&
+                (visibleCamera!=null || renderCamera!=null))
             {
-                var p3=survey!.Project(focus);
-                center=new Vector2(p3.X,p3.Y);
-                Clamp();
+                Vector2 Project(Survey? camera)
+                {
+                    if(camera==null)return new(focus.X,focus.Y-focus.Z);
+                    var v=camera.Project(focus);
+                    return new(v.X,v.Y);
+                }
+                var anchor=(Project(visibleCamera)-center)*Scale;
+                if(visibleCamera==null && renderCamera!=null)
+                {
+                    if(liveAnchor is Point start)
+                    {
+                        anchor=start.ToVector2()-Mid;
+                        zoom=Math.Clamp(4f*Width/Game1.viewport.Width*zoom/Scale,1,32);
+                        liveAnchor=null;
+                    }
+                    beforeOrbitZoom=zoom;
+                    if(zoom>1)zoom=Math.Min(32,zoom/renderCamera.Scale);
+                }
+                else if(renderCamera==null)zoom=beforeOrbitZoom;
+                center=Project(renderCamera)-anchor/Scale;
             }
+            if(visibleCamera!=null)spareDepth=visibleCamera.Depth;
+            visibleCamera=renderCamera;
+            renderCamera=null;
+            Clamp();
             screen.SetData(buffer);
             displayed=submitted;
             render=null;
+        }
+        if(resolveFocus)
+        {
+            focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
+            resolveFocus=false;
         }
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
         if(next==submitted)return;
@@ -187,14 +306,13 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var engine=renderer.Result;
         if(orbit.Active)
         {
-            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer);
-            survey=camera;
+            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth);
+            spareDepth=null;
+            renderCamera=camera;
             render=Task.Run(()=>camera.Draw(engine.Scene));
         }
         else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options));
     }
-    Survey? survey;
-
     static void Label(SpriteBatch b,string text,int y,Color color)
     {
         var font=Game1.smallFont;
@@ -215,16 +333,16 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             b.Draw(screen,pos,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
             if(!image.View.Active && image.Layer is Layer.Lit or Layer.Geometry or Layer.SurfaceNormals)
             {
-                SurfaceCursor.Draw(b,renderer.Result.Scene,image.X,image.Y,pos,Scale,image.Layer!=Layer.Lit);
+                SurfaceCursor.Draw(b,renderer.Result.Scene,image.X,image.Y,pos,Scale);
             }
         }
         Bar(0,31);Bar(Height-58,58);
         string state=displayed is Request view && view.View.Active?
-            $"Yaw {view.View.Yaw}°   Elevation {view.View.Elevation}°":pinned?"Pinned":"Follow mouse";
+            $"Yaw {view.View.Yaw:0.#}°   Elevation {view.View.Elevation:0.#}°":pinned?"Pinned":"Follow mouse";
         string mode=displayed==null?"Building surface maps...":$"{displayed.Value.Layer}   {zoom:0.0}x   {state}";
         Label(b,$"Stardew PBR    /    {mode}    /    1-8 Layers    9 Geometry    0 Surface normals    Esc Close",3,Color.Wheat);
         bool reviewing=displayed?.Layer is Layer.Geometry or Layer.SurfaceNormals;
-        Label(b,reviewing?"Arrows Rotate / tilt     R Game view     Wheel Zoom     Right drag Pan     Home Fit":
+        Label(b,reviewing?"Left drag Rotate / tilt     Right drag Pan     Wheel Zoom     R Game view     Home Fit":
             "Wheel Zoom     Right drag Pan     Click Pin / release     Home Fit",Height-56,Color.White);
         static string State(bool on)=>on?"on":"off";
         if(displayed is Request rotated && rotated.View.Active)

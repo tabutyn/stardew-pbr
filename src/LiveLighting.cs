@@ -34,6 +34,8 @@ internal sealed class LiveLighting
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
+    internal DisplayMode VisibleMode=>enabled && Available() && farm==Game1.currentLocation &&
+        shown?.Mode==mode ? mode : DisplayMode.Lit;
 
     public LiveLighting(IModHelper helper,IMonitor log)
     {
@@ -61,7 +63,8 @@ internal sealed class LiveLighting
                 helper.Input.Suppress(e.Button);
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Proxy geometry",DisplayMode.SurfaceNormals=>"Surface normals",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Proxy geometry · Left drag to rotate",
+                    DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate",_=>"Live lighting"
                 },2));
                 return;
             }
@@ -163,7 +166,7 @@ internal sealed class LiveLighting
                 {
                     var cursor=Current();
                     SurfaceCursor.Draw(batch,build.Result.Scene,cursor.LampX,cursor.LampY,
-                        new Vector2(-Game1.viewport.X,-Game1.viewport.Y),4,last.Mode!=DisplayMode.Lit,shapes);
+                        new Vector2(-Game1.viewport.X,-Game1.viewport.Y),4,shapes);
                     SurfaceCursor.Active=true;
                 }
             }

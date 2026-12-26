@@ -145,6 +145,34 @@ Check(!SurveyView(grove,cam).SequenceEqual(SurveyView(emptyScene,cam)) &&
 Check(!SurveyView(map,edgeOn).SequenceEqual(SurveyView(emptyScene,edgeOn)) &&
     cam.Rotate(-15,-60)==new Orbit(345,15) && cam.Rotate(360,80)==new Orbit(0,85),
     "solids keep their depth edge-on and camera angles stay bounded");
+var grab=new OrbitDrag(default,460,260);
+Check(!grab.Moved(463,257) && grab.Moved(464,260) && grab.Moved(460,256),
+    "click jitter pins the lantern and a four-pixel movement starts a drag");
+var tilt=grab.At(360,300);
+Check(tilt==new Orbit(32,45) && grab.At(560,220)==new Orbit(328,25),
+    "drag turns horizontally and tilts vertically relative to the initial press");
+var continued=new OrbitDrag(tilt,110,70);
+Check(continued.At(110,70)==tilt && continued.At(210,30)==new Orbit(0,35) &&
+    continued.At(4110,-900).Elevation==15 && continued.At(-3000,1100).Elevation==85 &&
+    continued.At(4110,70).Yaw is >=0 and <360,
+    "regrabbing continues the displayed orientation and handles multiple revolutions");
+var survey=new Survey(w,h,tilt,false,new uint[n]);
+survey.Draw(map);
+var points=new List<(int X,int Y,Vector3 World)>();
+for(int y=0;y<h;y++)
+for(int x=0;x<w;x++)
+    if(survey.SurfaceAt(x,y) is Vector3 p)points.Add((x,y,p));
+Check(points.Any(p=>p.World.Z>6) && points.Any(p=>Math.Abs(p.World.Z)<.001f) &&
+    points.All(p=>Vector2.Distance(new Vector2(p.X+.5f,p.Y+.5f),
+        new Vector2(survey.Project(p.World).X,survey.Project(p.World).Y))<.001f),
+    "drag pivot unprojects onto both solid and ground and reprojects to the grabbed pixel");
+Check(survey.SurfaceAt(0,0)==null && survey.SurfaceAt(-1,h/2)==null && survey.SurfaceAt(w,h)==null,
+    "background and outside clicks never return invalid pivots");
+var recycled=new Survey(w,h,edgeOn,true,new uint[n],survey.Depth);
+recycled.Draw(emptyScene);
+var cleanDepth=new Survey(w,h,edgeOn,true,new uint[n]);
+cleanDepth.Draw(emptyScene);
+Check(recycled.Depth.SequenceEqual(cleanDepth.Depth),"reused depth storage never retains old drag hits");
 var treeLight=new Lighting(grove);
 var withShadows=new uint[n];var withoutShadows=new uint[n];
 treeLight.Render(withShadows,52,1,Layer.Lit,options);

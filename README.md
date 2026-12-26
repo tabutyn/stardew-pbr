@@ -9,17 +9,19 @@ This experimental SMAPI mod adds live lighting to the outdoor farm in single-pla
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
-4. Press **F6** to cycle between the lit game, a geometry-only view and the surface normals. The inspection views show a gold cross at the light and a dotted line back to the contact ring. The two marks can overlap if the light points directly toward the camera.
-5. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive full-farm snapshot. Close it with Escape or F9 to resume playing.
+4. Press **F6** to cycle between the lit game, a geometry-only view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
+5. In either **F6** inspection view, hold the left mouse button on a surface and drag to open the rotating inspector directly at that spot. Drag sideways to turn, up or down to tilt. Release to keep the angle. Escape returns to the live view.
+6. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive full-farm snapshot. Close it with Escape or F9 to resume playing.
 
 ### Full-farm inspector controls
 
-The following controls apply only inside the inspector. During gameplay all mouse buttons and the scroll wheel retain their usual functions.
+The following controls apply only inside the inspector. Normal lit gameplay keeps the usual mouse controls. In the two live F6 diagnostic views the left button is reserved for entering the inspector.
 
 | Input | Action |
 | --- | --- |
 | Mouse | Move the lantern |
-| Left click | Set the light position and switch between pinned and following |
+| Left click | Pin or release the light in the game projection |
+| Left drag in 9 or 0 | Rotate and tilt around the surface where you started dragging |
 | Wheel or + / − | Zoom around the cursor, up to 32× |
 | Right drag | Pan |
 | Home | Fit the whole farm |
@@ -35,7 +37,7 @@ The following controls apply only inside the inspector. During gameplay all mous
 
 ### Checking the shapes
 
-Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
+Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the whole farm at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
 
 Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
 

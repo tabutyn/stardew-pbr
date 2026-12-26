@@ -31,7 +31,7 @@ internal static class SurfaceCursor
         Active=false;
     }
 
-    public static void Draw(SpriteBatch batch,Scene scene,int x,int y,Vector2 origin,float scale,bool debug,Cutout[]? actors=null)
+    public static void Draw(SpriteBatch batch,Scene scene,int x,int y,Vector2 origin,float scale,Cutout[]? actors=null)
     {
         var hit=scene.Pick(x,y,actors);
         void Pixel(int u,int v,Color color)
@@ -40,17 +40,18 @@ internal static class SurfaceCursor
             int r=(int)MathF.Round(origin.X+(u+1)*scale),b=(int)MathF.Round(origin.Y+(v+1)*scale);
             batch.Draw(Game1.staminaRect,new Rectangle(l,t,Math.Max(1,r-l),Math.Max(1,b-t)),color);
         }
-        if(debug)
+        // Project the same source that illuminates the scene. Give it a
+        // dark rim to keep the gold marker legible over the lit hotspot.
         {
             var n=hit.Normal;
-            for(int j=2;j<=Contact.StandOff;j+=2)
-                Pixel(x+(int)MathF.Round(j*n.X),y+(int)MathF.Round(j*(n.Y-n.Z)),new Color(25,43,52));
+            for(int j=6;j<Contact.StandOff;j+=2)
+                Pixel(x+(int)MathF.Round(j*n.X),y+(int)MathF.Round(j*(n.Y-n.Z)),new Color(42,31,24));
             var p=hit.Light;
             int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y-p.Z);
-            for(int i=-1;i<=1;i++)
-            {
-                Pixel(u+i,v,new Color(255,161,58));Pixel(u,v+i,new Color(255,161,58));
-            }
+            for(int j=-2;j<=2;j++)
+            for(int i=-2;i<=2;i++)
+                if(Math.Abs(i)+Math.Abs(j)<=2)
+                    Pixel(u+i,v+j,Math.Abs(i)+Math.Abs(j)==2?new Color(61,37,22):new Color(255,172,57));
         }
         // Intersect a small circle with the picked surface. Sampling the
         // proxy avoids painting a second half-ring onto distant background.

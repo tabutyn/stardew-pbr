@@ -5,11 +5,19 @@ namespace StardewPBR;
 
 // Orthographic inspection camera. Keep a constant pixel scale while orbiting
 // so edge-on sheets and the depth of the footprint can be compared directly.
-internal readonly record struct Orbit(int Yaw,int Elevation)
+internal readonly record struct Orbit(float Yaw,float Elevation)
 {
     public bool Active=>Elevation!=0;
-    public Orbit Rotate(int yaw,int pitch)=>new((Yaw+yaw+360)%360,
+    public Orbit Rotate(float yaw,float pitch)=>new(((Yaw+yaw)%360+360)%360,
         Math.Clamp((Active?Elevation:35)+pitch,15,85));
+}
+
+// Measure from mouse-down, not from the most recently rendered frame.
+// A slow render can skip intermediate poses without losing mouse travel.
+internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
+{
+    public bool Moved(int x,int y)=>Abs(x-X)>=4 || Abs(y-Y)>=4;
+    public Orbit At(int x,int y)=>Start.Rotate((X-x)*.32f,(y-Y)*.25f);
 }
 
 internal sealed class Survey
@@ -20,10 +28,13 @@ internal sealed class Survey
     readonly float sin,cos,up,forward,scale;
     readonly bool normals;
 
-    public Survey(int w,int h,Orbit view,bool normals,uint[] pixels)
+    public float Scale=>scale;
+    public float[] Depth=>depth;
+
+    public Survey(int w,int h,Orbit view,bool normals,uint[] pixels,float[]? reuse=null)
     {
         this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;
-        depth=new float[w*h];
+        depth=reuse??new float[w*h];
         sin=Sin(view.Yaw*PI/180);cos=Cos(view.Yaw*PI/180);
         up=Sin(view.Elevation*PI/180);forward=Cos(view.Elevation*PI/180);
         scale=Min(w,h)/(Sqrt((float)w*w+(float)h*h)+32);
@@ -33,6 +44,18 @@ internal sealed class Survey
     {
         float x=p.X-w*.5f,y=p.Y-h*.5f,d=x*sin+y*cos;
         return new(w*.5f+scale*(x*cos-y*sin),h*.5f+scale*(d*up-p.Z*forward),d*forward+p.Z*up);
+    }
+
+    // Invert the projection using the frontmost point in the *visible*
+    // depth buffer. A new drag can pivot on a roof, a wall or a cutout.
+    public Vector3? SurfaceAt(int x,int y)
+    {
+        if((uint)x>=w || (uint)y>=h)return null;
+        float z=depth[y*w+x];
+        if(!float.IsFinite(z))return null;
+        float a=(x+.5f-w*.5f)/scale,b=(y+.5f-h*.5f)/scale;
+        float d=b*up+z*forward;
+        return new Vector3(a*cos+d*sin+w*.5f,d*cos-a*sin+h*.5f,z*up-b*forward);
     }
 
     static uint Pack(Vector3 c)=>0xff000000u|(uint)c.X|((uint)c.Y<<8)|((uint)c.Z<<16);
@@ -48,20 +71,33 @@ internal sealed class Survey
         // Invert the camera once per ground pixel. The grid is in farm
         // coordinates, and is deliberately absent from the normal pass.
         uint floor=normals?Pack(Scene.EncodeNormal(Vector3.UnitZ)):0xff342f2b;
-        for(int y=0;y<h;y++)
-        for(int x=0;x<w;x++)
+        void Ground(int start,int end)
         {
-            int i=y*w+x;
-            float a=(x+.5f-w*.5f)/scale,b=(y+.5f-h*.5f)/(scale*up);
-            float u=a*cos+b*sin+w*.5f,v=b*cos-a*sin+h*.5f;
-            if(u<0||v<0||u>=w||v>=h)
+            float inv=1/scale;
+            for(int y=start;y<end;y++)
             {
-                depth[i]=float.NegativeInfinity;pixels[i]=0xff20140f;
-                continue;
+                float b=(y+.5f-h*.5f)/(scale*up);
+                float u0=b*sin+w*.5f,v0=b*cos+h*.5f;
+                for(int x=0;x<w;x++)
+                {
+                    int i=y*w+x;
+                    float a=(x+.5f-w*.5f)*inv;
+                    float u=a*cos+u0,v=v0-a*sin;
+                    if(u<0||v<0||u>=w||v>=h)
+                    {
+                        depth[i]=float.NegativeInfinity;pixels[i]=0xff20140f;
+                        continue;
+                    }
+                    depth[i]=b*forward;
+                    pixels[i]=!normals && (u-16*Floor(u/16)<1.25f||v-16*Floor(v/16)<1.25f)?0xff493f38:floor;
+                }
             }
-            depth[i]=b*forward;
-            pixels[i]=!normals && (u%16<1.25f||v%16<1.25f)?0xff493f38:floor;
         }
+        // Ground rows do not share any pixels. Finish the disjoint bands
+        // before drawing the depth-tested solids and cutouts.
+        int bands=Math.Min(4,Environment.ProcessorCount/2);
+        if(bands<2 || w*h<250000)Ground(0,h);
+        else Parallel.For(0,bands,i=>Ground(i*h/bands,(i+1)*h/bands));
         foreach(var p in scene.Proxies)
             if(p.Solid&&p.Width>0&&p.Art.Height>0)Solid(p);
         foreach(var sheet in scene.Sheets)

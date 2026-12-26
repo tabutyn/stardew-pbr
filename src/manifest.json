@@ -1,7 +1,7 @@
 {
   "Name": "Stardew Physically Based Rendering",
   "Author": "BallRoller Games",
-  "Version": "0.1.0-alpha.4",
+  "Version": "0.1.0-alpha.5",
   "Description": "Light the farm as you play with a mouse lantern, generated surface maps, soft shadows and reflections.",
   "UniqueID": "BallRoller.StardewPBR",
   "EntryDll": "StardewPBR.dll",
