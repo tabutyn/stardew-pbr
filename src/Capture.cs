@@ -33,6 +33,7 @@ internal sealed partial class Capture
 
     public static void Hook(Harmony harmony)
     {
+        HookIslandActors(harmony);
         // Suppress moving drops before SpriteBatch enqueues them. Filtering
         // later leaves their colour in the static RGB and reflection maps.
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
@@ -226,7 +227,7 @@ internal sealed partial class Capture
         {
             var name=tex.Name??"";
             railway=actorPass!.TrackTrain && TrainCapture.Atlas(name);
-            if(!railway && !IsFarmer(name) && !IsAnimal(name))return;
+            if(!railway && !IsFarmer(name) && !IsAnimal(name) && !actorPass.HasIslandActor(tex))return;
             list=actorPass.Quads;
         }
         var v=Game1.viewport;
@@ -252,7 +253,7 @@ internal sealed partial class Capture
 
     // Record the batches the game already chose for this animation frame,
     // including flipped UVs, body layers, hats and animation offsets.
-    internal sealed class ActorPass
+    internal sealed partial class ActorPass
     {
         internal readonly List<Quad> Quads=new();
         readonly List<Quad> last=new();
@@ -267,6 +268,7 @@ internal sealed partial class Capture
         {
             Objects=objects;
             Quads.Clear();
+            islandAnchors.Clear();
             TrackTrain=Game1.currentLocation is StardewValley.Locations.Railroad rail && rail.train.Value!=null;
             actorPass=this;
         }
@@ -343,7 +345,7 @@ internal sealed partial class Capture
                 }
         }
 
-        void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0)
+        void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -357,7 +359,12 @@ internal sealed partial class Capture
                 var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY);
                 // Reuse the standing anchor across the walk cycle, even
                 // when the last opaque texel rises with the boot.
-                if(body==null)
+                if(island is IslandPose pose)
+                {
+                    sheet.AnchorX=pose.X;
+                    sheet.AnchorY=pose.ClipAtFoot?Math.Max(pose.Y,sheet.Y):pose.Y;
+                }
+                else if(body==null)
                 {
                     var mount=Game1.player.mount;
                     var bounds=mount?.GetBoundingBox()??Game1.player.GetBoundingBox();
@@ -392,10 +399,12 @@ internal sealed partial class Capture
         {
             ReadAnchors();
             int foot=(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom;
-            if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors))return result;
+            if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors) &&
+                islandAnchors.SequenceEqual(previousIslandAnchors))return result;
             lastFoot=foot;
             priorAnchors.Clear();priorAnchors.AddRange(anchors);
             last.Clear();last.AddRange(Quads);
+            previousIslandAnchors.Clear();previousIslandAnchors.AddRange(islandAnchors);
             sheets.Clear();points.Clear();
             foreach(var q in Quads)
             {
@@ -403,6 +412,7 @@ internal sealed partial class Capture
                 AddPixels(q);
                 FinishSheet(q.Texture);
             }
+            CollectIslandActors();
             int dx=0,dy=0;
             foreach(var q in Quads)
             {

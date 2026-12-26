@@ -93,5 +93,42 @@ internal static class ActorVolumeChecks
         coverage.Build(viewport,Array.Empty<Cutout>());
         check(coverage.Owners.Take(1600).All(owner=>owner==0),
             "the moving volume disappears with its retired pose");
+        FlyingPose(check,scene,viewport);
+    }
+
+    static void FlyingPose(Action<bool,string> check,Scene scene,View viewport)
+    {
+        const int x=47,foot=62;
+        Cutout Flight(int lift)
+        {
+            var pose=new Cutout(x,foot-lift,18,14){AnchorY=foot};
+            for(int y=0;y<14;y++)
+            for(int u=-9;u<9;u++)
+                if(Math.Abs(u)<=(y is >=4 and <=7?7:3))
+                    pose.Paint(x+u,pose.Y-1-y,0xff509cde);
+            pose.Volume=new ActorVolume(pose,.18f);
+            return pose;
+        }
+        var landed=Flight(0);
+        var flying=Flight(16);
+        var low=scene.Pick(x,landed.Y-6,new[]{landed});
+        var high=scene.Pick(x,flying.Y-6,new[]{flying});
+        check(high.Owner==-1 && low.Owner==-1 && Math.Abs(high.Point.Y-low.Point.Y)<2 &&
+            high.Point.Z-low.Point.Z>15 && high.Point.Z-low.Point.Z<18 &&
+            high.Point.Y-high.Point.Z==flying.Y-5.5f,
+            "a flying pose retains its ground anchor and exact painted projection");
+        var rays=new ActorRays(scene,new[]{flying});
+        var direction=new Vector3(32,0,0);
+        check(rays.Blocked(new Vector3(x-16,foot,22),direction) &&
+            !rays.Blocked(new Vector3(x-16,foot,4),direction),
+            "flight casts a lifted shadow with open space below the bird");
+        var coverage=new ActorCoverage(scene);
+        coverage.Build(viewport,new[]{landed});
+        int old=(landed.Y-6-viewport.Y)*viewport.Width+x-viewport.X;
+        int now=(flying.Y-6-viewport.Y)*viewport.Width+x-viewport.X;
+        bool grounded=coverage.Owners[old]<0 && coverage.Owners[now]>=0;
+        coverage.Build(viewport,new[]{flying});
+        check(grounded && coverage.Owners[old]>=0 && coverage.Owners[now]<0,
+            "takeoff replaces the old flight pose immediately in live coverage");
     }
 }
