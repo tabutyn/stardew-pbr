@@ -46,7 +46,7 @@ internal sealed class Sunlight
     public Sunlight(Scene scene){map=scene;w=scene.W;h=scene.H;}
 
     // A direction shared by every cutout, independent of the cursor.
-    public void Project(View view, Sky sky, Cutout[] actors, float[] mask)
+    public void Project(View view, Sky sky, Cutout[] actors, float[] mask,bool includeStatic=true)
     {
         for(int y=view.Y;y<view.Y+view.Height;y++)
             Array.Clear(mask,y*w+view.X,view.Width);
@@ -59,14 +59,41 @@ internal sealed class Sunlight
             sheet.Project(mask,w,h,sheet.X+10000*d.X,sheet.AnchorY+10000*d.Y,
                 rise*10000,20000,65);
         }
-        foreach(var sheet in map.Sheets)Cast(sheet);
+        if(includeStatic)foreach(var sheet in map.Sheets)Cast(sheet);
         foreach(var actor in actors)Cast(actor);
     }
 
-    // A bounded world-space ray skips open cells using the clearance map.
-    public float Visibility(int i,Sky sky)
+    // The worker traces immutable terrain only. Cache in world coordinates
+    // across pans. Quantize slopes rather than clock time so the end of
+    // the longest ray moves by at most 160/1024 texel on each axis. Sky
+    // colour, light strength, surface normals and moving sheets stay exact.
+    Vector3 slope;
+    byte[] exposure=Array.Empty<byte>();
+    internal static Vector3 RaySlope(Vector3 d)
     {
-        var dir=sky.Direction;
+        float steps=512/Max(.01f,Max(Abs(d.X),Abs(d.Y)));
+        return new Vector3(Round(d.X*steps),Round(d.Y*steps),Round(d.Z*steps))/512;
+    }
+
+    public void BeginLive(Sky sky)
+    {
+        var next=RaySlope(sky.Direction);
+        if(exposure.Length==0)exposure=new byte[w*h];
+        else if(next!=slope)Array.Clear(exposure);
+        slope=next;
+    }
+
+    public float CachedVisibility(int i)
+    {
+        byte cell=exposure[i];
+        if(cell==0)exposure[i]=cell=(byte)(1+Trace(i,slope));
+        return cell-1;
+    }
+
+    // A bounded world-space ray skips open cells using the clearance map.
+    public float Visibility(int i,Sky sky)=>Trace(i,sky.Direction);
+    float Trace(int i,Vector3 dir)
+    {
         float z=map.Height[i]+.8f,x=i%w+.5f,y=i/w+.5f+map.Height[i];
         int owner=map.Frame.Owner[i];
         float stride=1/Max(.01f,Max(Abs(dir.X),Abs(dir.Y)));

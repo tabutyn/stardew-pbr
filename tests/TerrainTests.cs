@@ -122,6 +122,11 @@ internal static class TerrainTests
         var d=Sample(40,72,2,new[]{pose});
         var bare=Sample(40,72,2);
         check(d.Emit[62*w+48]!=bare.Emit[62*w+48] && bare.Emit.SequenceEqual(c.Emit),"moving reflection clears immediately when actor leaves");
+        l.ComposeLive(d,Array.Empty<Cutout>());
+        check(d.Emit.SequenceEqual(bare.Emit) && d.Scale.SequenceEqual(bare.Scale),
+            "removing a prop clears its reflection without waiting for new water lighting");
+        l.ComposeLive(d,new[]{pose});
+        check(d.Emit[62*w+48]!=bare.Emit[62*w+48],"restoring a prop reflects it on the same frame");
         var wave=Reflections.Waves(83,97,1.112f);
         check(Math.Abs(wave.Normal.Length()-1)<.001f && wave!=Reflections.Waves(83,97,2),
             "directional waves keep moving with unit normals");

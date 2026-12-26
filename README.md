@@ -103,6 +103,8 @@ Multi-tile resource clumps, large structures, unsupported custom object art and 
 
 Trees use their terrain feature tile for depth, so a mushroom cap shares its stem’s root. On the standard farm the mod matches upper and lower fence tiles into upright panels and builds the receding rails between rows. The shrinking courses of rock at the end of a ridge form a slope back to ground level.
 
+The lighting worker reuses the lantern field while both the cursor and its 3D hit stay still. It caches sun visibility in map coordinates, rounding the ray slope to keep the largest shift under a sixth of a source pixel per axis. The current draw supplies moving shadows and reflected sprites, so picking up an item can clear both before the next wave update.
+
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 
 ### Water and elevation preview

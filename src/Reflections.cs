@@ -12,7 +12,6 @@ internal sealed class Reflections
     readonly int[] source;
     readonly int w,h;
     readonly int[] planes;
-    readonly Dictionary<int,uint> moving=new();
 
     public Reflections(Scene scene)
     {
@@ -44,7 +43,7 @@ internal sealed class Reflections
         WaterSurface.Receives(land.Visible(i),false,false);
     internal int Source(int i)=>source[i]-1;
 
-    public void UpdateActors(Cutout[] actors)
+    public void UpdateActors(Cutout[] actors,Dictionary<int,uint> moving)
     {
         moving.Clear();
         foreach(var actor in actors)
@@ -101,6 +100,35 @@ internal sealed class Reflections
     public void Shade(int i,float seconds,Sky? sky,float exposure,Vector3 ambient,Vector3[] direct,Vector3[] torches,
         Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false)
     {
+        Prepare(i,seconds,sky,ambient,direct,torches,shine,glints,snapshot)
+            .Apply(null,exposure,ref factor,ref emission);
+    }
+
+    // Keep the displacement, static reflection and incident light together
+    // in the worker's window. The render thread resolves the mirrored texel
+    // against this draw's sprites, even between ripple updates.
+    internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
+        Vector3 Incident,float Mix,float ActorMix,float Crest)
+    {
+        public void Apply(Dictionary<int,uint>? moving,float exposure,ref Vector3 factor,ref Vector3 emission)
+        {
+            float mix=Mix;
+            Vector3 color;
+            if(moving!=null && moving.TryGetValue(Mirror,out uint a))
+            {
+                color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*Incident;
+                mix=ActorMix;
+            }
+            else color=Still+Sun*exposure;
+            factor*=Tint;
+            factor*=1-mix;
+            emission+=color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Crest;
+        }
+    }
+
+    internal Sample Prepare(int i,float seconds,Sky? sky,Vector3 ambient,Vector3[] direct,Vector3[] torches,
+        Vector3[] shine,Vector3[] glints,bool snapshot=false)
+    {
         int x=i%w,y=i/w;
         var (swell,dx,n)=Waves(x+map.Frame.Area.X,y+map.Frame.Area.Y,seconds);
         float depth=Math.Min(1,land.ShoreDistance(i)/16f);
@@ -109,22 +137,16 @@ internal sealed class Reflections
         if(!Receiver(j)||map.Height[i]!=map.Height[j])j=i;
         int s=Source(j);
         var waterTint=Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),depth);
-        factor*=waterTint;
-        Vector3 color;
-        float mix;
-        if(moving.TryGetValue(j,out uint a))
-        {
-            color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*(ambient+direct[i]+torches[i]);
-            mix=.60f;
-        }
-        else if(s>=0)
+        Vector3 color,sun=Vector3.Zero;
+        float mix,actorMix=.60f;
+        if(s>=0)
         {
             var rgb=map.Frame.Rgb;
             var albedo=new Vector3(rgb[3*s],rgb[3*s+1],rgb[3*s+2]);
             var local=direct[s]+torches[s];
             color=albedo*ambient+(snapshot?local:albedo*local)+shine[s]+glints[s];
             if(sky is Sky light)
-                color+=albedo*light.Beam*(Max(0,Vector3.Dot(map.Normal[s],light.Direction))*exposure);
+                sun=albedo*light.Beam*Max(0,Vector3.Dot(map.Normal[s],light.Direction));
             mix=.66f/(1+Math.Abs(y-s/w)*.009f);
         }
         else
@@ -137,8 +159,8 @@ internal sealed class Reflections
             var eye=Vector3.Normalize(new Vector3(0,1,1));
             float fresnel=.02f+.98f*Pow(1-Max(0,Vector3.Dot(eye,n)),5);
             mix=Min(.82f,mix+fresnel);
+            actorMix=Min(.82f,actorMix+fresnel);
         }
-        factor*=1-mix;
-        emission+=color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Max(0,swell);
+        return new(j,waterTint,color,sun,ambient+direct[i]+torches[i],mix,actorMix,Max(0,swell));
     }
 }

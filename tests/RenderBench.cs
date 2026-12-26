@@ -63,6 +63,23 @@ internal static class RenderBench
                 Console.WriteLine(FormattableString.Invariant(
                     $"{count,4} {name,-9} median {samples[11],8:F2} ms  p95 {samples[22],8:F2} ms  caller {delta/runs,7} B  {digest:x8}"));
             }
+            if(count==1)
+            {
+                void Prepare(int i,View v,Sky daylight)
+                {
+                    window.View=v;
+                    window.Sky=daylight;
+                    window.Seconds=i/20f;
+                    lighting.PrepareLive(window);
+                    lighting.ComposeLive(window,active);
+                }
+                Measure("repeat",i=>Prepare(i,view,sky),window.Scale);
+                Measure("pan",i=>Prepare(i,view with { X=view.X+i },
+                    Sky.At(570+i/14f,1080,1200,0,0)),window.Scale);
+                Measure("cursor",i=>Prepare(i,view with { LampX=view.LampX+i*3 },sky),window.Scale);
+                Measure("time",i=>Prepare(i,view,Sky.At(570+25*i,1080,1200,0,0)),window.Scale);
+                Prepare(0,view,sky);
+            }
             Measure("compose",i=>lighting.ComposeLive(window,Pose(i)),window.Scale);
             window.View=view with {Mode=DisplayMode.Geometry};
             Measure("geometry",i=>lighting.ComposeLive(window,Pose(i)),window.Emit);

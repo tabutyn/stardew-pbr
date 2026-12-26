@@ -47,6 +47,20 @@ internal static class BridgeChecks
         float Sun(int x,Vector3 dir)=>sun.Visibility(70*w+x,sky with {Direction=Vector3.Normalize(dir)});
         check(Sun(47,new(0,-1,1))==0 && Sun(48,new(0,-1,1))==1 &&
               Sun(47,new(0,-1,.08f))==1,"sunlight falls through the gap and travels beneath the bridge");
+        float Under(Vector3 dir,int x=47)
+        {
+            sun.BeginLive(sky with {Direction=Vector3.Normalize(dir)});
+            return sun.CachedVisibility(70*w+x);
+        }
+        check(Under(new(0,-1,1))==0 && Under(new(0,-1,1),48)==1 &&
+              Under(new(0,-1,.08f))==1 && Under(new(0,-1,1))==0,
+              "cached terrain rays distinguish adjacent bridge gaps and reset as the sun moves");
+        check(Enumerable.Range(360,1200).All(t=>{
+            var dir=Sky.At(t,1140,1200,0,0).Direction;
+            var slope=dir/Math.Max(Math.Abs(dir.X),Math.Abs(dir.Y));
+            var delta=Vector3.Abs(Sunlight.RaySlope(dir)-slope)*160;
+            return Math.Max(Math.Max(delta.X,delta.Y),delta.Z)<.157f;
+        }),"the maximum shadow-ray endpoint error stays below a sixth of a texel all day");
         var lit=new Lighting(scene);
         float Ray(int x,Vector3 delta)=>lit.Visibility(0,x,62,-8,delta,0);
         check(Ray(47,new(0,-22,22))==0 && Ray(48,new(0,-22,22))==1 &&

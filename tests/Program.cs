@@ -300,6 +300,35 @@ Check(lag.Scale.SequenceEqual(instant.Scale) && lag.Emit.SequenceEqual(instant.E
     "late background lighting uses the current pose for both light passes");
 moving.ComposeLive(lag,Array.Empty<Cutout>());
 Check(lag.Scale.SequenceEqual(clear),"leaving a pending frame clears moving shadows without another light update");
+var afternoon=Sky.At(950,1140,1200,0,0);
+lag.Sky=afternoon;
+lag.Actors=new[]{actorA};
+moving.PrepareLive(lag);
+moving.ComposeLive(lag,Array.Empty<Cutout>());
+var sunshine=new LightWindow(w,h){View=lag.View,Sky=afternoon};
+new Lighting(new Scene(field)).RenderLive(sunshine);
+Check(lag.Scale.SequenceEqual(sunshine.Scale) && lag.Emit.SequenceEqual(sunshine.Emit),
+    "removal clears sunlight as well as torch and cursor shadows on a pending frame");
+moving.ComposeLive(lag,new[]{actorB});
+sunshine.Actors=new[]{actorB};
+new Lighting(new Scene(field)).RenderLive(sunshine);
+Check(lag.Scale.SequenceEqual(sunshine.Scale) && lag.Emit.SequenceEqual(sunshine.Emit),
+    "a moving actor casts its new sun shadow before the worker catches up");
+var crossing=new LightWindow(w,h){View=new(0,0,w,h,57,49),Sky=afternoon};
+moving.RenderLive(crossing);
+var groundEmitter=crossing.Source;
+var unoccupied=crossing.Scale.ToArray();
+crossing.Actors=new[]{actorA};
+moving.RenderLive(crossing);
+var freshEmitter=new LightWindow(w,h){View=crossing.View,Sky=afternoon,Actors=crossing.Actors};
+new Lighting(new Scene(field)).RenderLive(freshEmitter);
+Check(crossing.Source!=groundEmitter && crossing.Scale.SequenceEqual(freshEmitter.Scale)
+    && crossing.Emit.SequenceEqual(freshEmitter.Emit),
+    "a stationary cursor follows an arriving sprite onto a different emitting surface");
+crossing.Actors=Array.Empty<Cutout>();
+moving.RenderLive(crossing);
+Check(crossing.Source==groundEmitter && crossing.Scale.SequenceEqual(unoccupied),
+    "removing the sprite restores the exact ground lighting at the same cursor");
 Check(MapGeometry.Transient("tilesheets/weapons") && MapGeometry.Transient("tilesheets/tools") &&
       MapGeometry.Transient("loosesprites/animations") && !MapGeometry.Transient("tilesheets/craftables"),
       "weapons, tools and swing effects never become map items");
