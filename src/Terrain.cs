@@ -5,7 +5,7 @@ namespace StardewPBR;
 // The map's water footprint can extend under a deck. Only visible water
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
-    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0);
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -189,6 +189,25 @@ internal sealed partial class Terrain
         (foot,lower,upper,first,cap) is (1391,1366,1341,492,467) or (1394,1369,1344,493,468)
             or (1393,1368,1343,492,446) or (523,493,492,465,470);
 
+    // The southern Island North waterfall has a continuous course of
+    // stone over a cutout in the foot. Match the stacked map artwork.
+    internal static byte WaterfallArch(int x,int y,Func<int,int,int> tile)
+    {
+        int col=tile(x,y-1)-1792;
+        if((uint)col>=4)
+        {
+            if(tile(x,y)!=443 || tile(x+1,y-1)!=1792)return 0;
+            col=-1;
+        }
+        int start=x-col;
+        if(tile(start-1,y)!=443 || tile(start+4,y)!=542 ||
+            tile(start,y)!=1817 || tile(start+3,y)!=1820)return 0;
+        for(int u=0;u<4;u++)
+            if(tile(start+u,y-3)!=1742+u || tile(start+u,y-2)!=1767+u ||
+                tile(start+u,y-1)!=1792+u)return 0;
+        return (byte)(col+2);
+    }
+
     internal static bool OverlaidStairCheek(int trim,int middle,int upper,int side,int crown)=>
         (trim,middle,upper,side,crown)==(562,491,445,441,439);
 
@@ -354,6 +373,37 @@ internal sealed partial class Terrain
                 elevation[j]=(short)high;
             }
         }
+        void Arch(int x,int row,byte column)
+        {
+            int start=x-x%16-16*(column-1),right=start+80;
+            int toe=column==1?(int)MathF.Round(FootY(443,row+1,x%16+.5f)):row-3;
+            if(start<1 || right>=w || toe<WalkLevels.Rise || row+16>=h ||
+                Tile(start-1,row+16).CliffFoot!=442 || Tile(right,row).CliffFoot!=542)return;
+            int low=Level(start-1,row+16);
+            if(low!=Level(right,row) || low>=240)return;
+            int high=Math.Min(240,low+WalkLevels.Rise),lip=toe-(high-low);
+            bool Dry(int i)
+            {
+                var tile=Tile(i%w,i/w);
+                return distance[i]==0 && !tile.Deck && tile.SurfaceZ==null && tile.Material==null;
+            }
+            for(int y=lip;y<toe;y++)
+            {
+                int i=y*w+x;
+                if(!Dry(i) || f.Profiles?.Sample(x,y)==0)continue;
+                elevation[i]=(short)(low+toe-y-1);
+                face[i]=1;
+            }
+            // Carry the arch's shelf to the next authored course.
+            // Its foot will use this landing when it is solved farther up.
+            for(int y=lip-1;y>=Math.Max(0,lip-80);y--)
+            {
+                int i=y*w+x;
+                if(!Dry(i) || Ridge(x,y))break;
+                elevation[i]=(short)high;
+                if(y%16==0 && Tile(x,y).CliffFoot!=0)break;
+            }
+        }
         // Solve each terrace across the map before the next one uphill.
         // A ramp's upper landing can itself support another cliff or ramp.
         for(int y=h-1;y>=0;y--)
@@ -369,6 +419,11 @@ internal sealed partial class Terrain
                     var left=CourseFromArt(f.Profiles,x,bottom,low,CliffTaper.Rise(across),x-across);
                     var right=CourseFromArt(f.Profiles,x+1,bottom,low,CliffTaper.Rise(across+1),x-across);
                     PutCourse(x,left,right,Datum);
+                    continue;
+                }
+                if(!f.FarmCliffs && cell.ArchFoot!=0 && y%16==15)
+                {
+                    Arch(x,y,cell.ArchFoot);
                     continue;
                 }
                 int foot=cell.CliffFoot;
