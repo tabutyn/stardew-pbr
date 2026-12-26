@@ -15,6 +15,7 @@ internal sealed class LiveLighting
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
     internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
+    internal Func<WorldNote,System.Numerics.Vector3?>? ReviewNotePosition;
     internal Func<bool>? ReviewEditing;
     internal bool EditingNote=>ReviewEditing?.Invoke()==true || orbit?.Editing==true;
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
@@ -146,7 +147,8 @@ internal sealed class LiveLighting
                     var saved=elevationFiles.Update(map,save,name,before,after);
                     if(farm==location)delay=1;
                     return saved;
-                },lanternPosition,elevation,ReviewNote,dragging);
+                },lanternPosition,elevation,ReviewNote,dragging,
+                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
@@ -229,7 +231,7 @@ internal sealed class LiveLighting
         };
         events.GameLoop.UpdateTicked+=(_,_)=>{
             if(orbit==null)return;
-            var p=OrbitPointer(helper.Input.GetCursorPosition());
+            var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(helper.Input.GetCursorPosition());
             orbit.UpdatePointer(p.X,p.Y);
         };
         events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
@@ -259,12 +261,12 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         if(e.Button==SButton.MouseLeft)
                         {
-                            var p=OrbitPointer(e.Cursor);
+                            var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(e.Cursor);
                             orbit.receiveLeftClick(p.X,p.Y);
                         }
                         else if(orbit.ElevationReview)
                         {
-                            var p=OrbitPointer(e.Cursor);
+                            var p=TerrainPointer();
                             orbit.SampleElevation(p.X,p.Y);
                         }
                         else orbit.receiveRightClick(Game1.getMouseX(true),Game1.getMouseY(true));
@@ -277,7 +279,7 @@ internal sealed class LiveLighting
                     else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.N ||
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.N or SButton.I or SButton.Enter ||
                         orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E or SButton.P) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {
@@ -319,6 +321,8 @@ internal sealed class LiveLighting
             Game1.addHUDMessage(new HUDMessage(enabled?"Mouse lantern on":"Mouse lantern off",2));
         };
     }
+
+    internal static Point TerrainPointer()=>new(Game1.getMouseX(true),Game1.getMouseY(true));
 
     internal static Point OrbitPointer(ICursorPosition cursor)
     {

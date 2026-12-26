@@ -81,17 +81,17 @@ internal static class CliffContours
 
     // A single side/rear line can catch nearby exposed stone without
     // inferring or adding a second line. Ties keep the gesture centred.
-    internal static (float X,float Y) SnapSingle(Func<int,int,bool> stone,float x,float y)
+    internal static (float X,float Y) SnapSingle(Func<int,int,bool> stone,float x,float y,bool? alongX=null)
     {
         int col=(int)MathF.Floor(x),row=(int)MathF.Floor(y);
-        float best=10;
+        float best=alongX.HasValue?18:10;
         (float X,float Y) result=(x,y);
-        for(int v=row-3;v<=row+3;v++)
-        for(int u=col-3;u<=col+3;u++)
+        for(int v=row-4;v<=row+4;v++)
+        for(int u=col-4;u<=col+4;u++)
         {
             bool a=stone(u,v),b=stone(u-1,v),c=stone(u,v-1);
-            if(a!=b && stone(u,v+1)!=stone(u-1,v+1))Test(u,v+.5f);
-            if(a!=c && stone(u+1,v)!=stone(u+1,v-1))Test(u+.5f,v);
+            if(alongX!=true && a!=b && stone(u,v+1)!=stone(u-1,v+1))Test(u,v+.5f);
+            if(alongX!=false && a!=c && stone(u+1,v)!=stone(u+1,v-1))Test(u+.5f,v);
         }
         return result;
 

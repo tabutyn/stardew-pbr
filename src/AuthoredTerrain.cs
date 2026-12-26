@@ -110,10 +110,11 @@ internal sealed partial class Terrain
         foreach(var (edge,mark) in fronts)
         {
             if(!edge.AlongX || mark.TargetHeight is not float target || mark.CrestGuide is not float crest)continue;
-            float amount=crest+target/zScale-edge.Y*cell;
-            Add(edge.X);Add(edge.X+1);
-            void Add(int x)
+            Add(edge.X,0);Add(edge.X+1,1);
+            void Add(int x,float u)
             {
+                float row=layout.FrontRow(mark,CliffLine.Crest,u)??crest;
+                float amount=row+target/zScale-edge.Y*cell;
                 var key=(x,edge.Y);
                 var old=offsets.GetValueOrDefault(key);
                 offsets[key]=(old.Total+amount,old.Count+1);
@@ -124,7 +125,13 @@ internal sealed partial class Terrain
         float EdgeOffset(int x,int y,float u)
         {
             float a=Offset(x,y),b=Offset(x+1,y);
-            return a+(b-a)*u;
+            if(fronts.TryGetValue(new(x,y,true),out var mark) && mark.TargetHeight is float target &&
+                mark.CrestGuide is float crest)
+            {
+                float mid=crest+target/zScale-y*cell;
+                return u<=.5f?Mix(a,mid,u*2):Mix(mid,b,u*2-1);
+            }
+            return Mix(a,b,u);
         }
         var singles=edits.SingleEdges.ToHashSet();
         float? VisibleRise(CliffEdge edge)

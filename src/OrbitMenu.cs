@@ -27,6 +27,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly WorldNotes notes;
     readonly WorldNoteEditor noteEditor;
     readonly Func<V3,WorldNote?>? reviewNote;
+    readonly Func<WorldNote,V3?>? reviewNotePosition;
     Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
@@ -50,12 +51,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
-        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false)
+        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
+        this.reviewNotePosition=reviewNotePosition;
         noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;
@@ -234,6 +236,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void receiveKeyPress(Keys key)
     {
         if(Editing){NoteKey(key);return;}
+        if(ElevationReview && key==Keys.Escape && CancelAutomaticGuides())return;
         if(key is Keys.Escape or Keys.F6 or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}
@@ -352,7 +355,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void draw(SpriteBatch b)
     {
         if(disposed)return;
-        if(ElevationReview){DrawElevation(b);drawMouse(b);return;}
+        if(ElevationReview)
+        {
+            DrawElevation(b);
+            if(!TerrainEraseVisible())drawMouse(b);
+            return;
+        }
         var at=visible==null?firstAt:inset;
         var texture=visible==null?first:screen;
         if(visible==null)

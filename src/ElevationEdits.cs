@@ -98,13 +98,28 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
 
         CliffEdge Pair(CliffFront mark)
         {
-            if(fronts.ContainsKey(mark.Edge))return mark.Edge;
             float best=float.PositiveInfinity;
             var edge=mark.Edge;
-            // A crest never searches for an existing base. A user can
-            // explicitly add the base later, even if stock depth put it
-            // on a slightly different plan row from the crest.
+            // A second trace along the same painted crest revises that
+            // course even when its height puts it on another plan row.
+            if(mark.CrestDrawn && mark.CrestGuide is float newCrest)
+            {
+                foreach(var candidate in Fronts)
+                {
+                    if(candidate.Edge.X!=edge.X || candidate.CrestGuide is not float oldCrest)continue;
+                    float delta=Math.Abs(newCrest-oldCrest);
+                    if(delta>CliffContours.SnapRadius || delta>=best)continue;
+                    best=delta;
+                    edge=candidate.Edge;
+                }
+                return edge;
+            }
+            // A base can be added later, even if the native surface put
+            // its rough stroke on a different plan row from the crest.
             if(mark.ToeGuide is not float newToe)return edge;
+            if(fronts.TryGetValue(edge,out var anchor) && anchor.Add(mark).Rise.HasValue &&
+                (anchor.ToeGuide is not float oldBase || Math.Abs(oldBase-newToe)<=CliffContours.SnapRadius))
+                return edge;
             foreach(var candidate in Fronts)
             {
                 if(candidate.Edge.X!=edge.X || !candidate.Edge.AlongX ||
@@ -157,6 +172,63 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         if(NativeGuides.Length==0)return this;
         var native=NativeGuides.ToHashSet();
         return Keep(Pins,Enumerable.Range(0,Edges.Length).Where(i=>!native.Contains(Edges[i])).ToArray());
+    }
+
+    internal ElevationEdits MoveSides(IReadOnlySet<CliffEdge> selection,int dx,int dy)
+    {
+        if(dx==0 && dy==0)return this;
+        var moving=SingleEdges.Where(selection.Contains).ToHashSet();
+        if(moving.Count==0)return this;
+        var singles=SingleEdges.Where(e=>!moving.Contains(e)).ToHashSet();
+        var guards=new HashSet<(int,int)>();
+        var guides=new Dictionary<CliffEdge,float?>();
+        for(int i=0;i<Edges.Length;i++)
+        {
+            var edge=Edges[i];
+            if(moving.Contains(edge))continue;
+            guides[edge]=GuideHeight(i);
+            guards.Add((edge.X,edge.Y));guards.Add(edge.Next);
+        }
+        for(int i=0;i<Edges.Length;i++)
+        {
+            var edge=Edges[i];
+            if(!moving.Contains(edge))continue;
+            float? z=GuideHeight(i);
+            Add(edge with {X=edge.X+dx,Y=edge.Y+dy},z);
+            foreach(var endpoint in new[]{(edge.X,edge.Y),edge.Next})
+            {
+                if(!guards.Contains(endpoint))continue;
+                foreach(var join in CliffEdge.Trace(endpoint,(endpoint.Item1+dx,endpoint.Item2+dy)))Add(join,z);
+            }
+        }
+        return this with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
+            SingleEdges=singles.ToArray(),NativeGuides=NativeGuides.Where(e=>!moving.Contains(e)).ToArray()};
+
+        void Add(CliffEdge edge,float? height)
+        {
+            if(guides.TryAdd(edge,height))singles.Add(edge);
+        }
+    }
+
+    internal ElevationEdits EraseInk(IReadOnlySet<TerrainGuidePart> marks,IReadOnlySet<(int X,int Y)> points)
+    {
+        var remaining=new List<CliffFront>(Fronts.Length);
+        var removed=new HashSet<CliffEdge>();
+        foreach(var part in marks)
+            if(part.Line==CliffLine.Single)removed.Add(part.Edge);
+        foreach(var front in Fronts)
+        {
+            bool crest=marks.Contains(new(front.Edge,CliffLine.Crest));
+            bool toe=marks.Contains(new(front.Edge,CliffLine.Toe));
+            var kept=front;
+            if(crest)kept=kept with {Crest=null,CrestDrawn=false,CrestSnap=false,CrestNudge=0,TargetHeight=null};
+            if(toe)kept=kept with {Toe=null,ToeDrawn=false,ToeSnap=false,ToeNudge=0};
+            if(!crest && !toe || kept.CrestDrawn || kept.ToeDrawn)remaining.Add(kept);
+            else removed.Add(front.Edge);
+        }
+        return Keep(Pins.Where(pin=>!points.Contains((pin.X,pin.Y))).ToArray(),
+            Enumerable.Range(0,Edges.Length).Where(i=>!removed.Contains(Edges[i])).ToArray())
+            with {Fronts=remaining.ToArray()};
     }
 
     internal ElevationEdits Erase(Func<int,int,bool> hit)

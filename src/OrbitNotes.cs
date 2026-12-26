@@ -11,7 +11,7 @@ namespace StardewPBR;
 
 internal sealed partial class OrbitMenu
 {
-    List<WorldNote> markers=new();
+    readonly List<(WorldNote Note,V3 Point)> markers=new();
     string noteError="";
     internal bool Editing=>noteEditor.Editing;
     string Map=>Game1.currentLocation.NameOrUniqueName;
@@ -21,8 +21,16 @@ internal sealed partial class OrbitMenu
     {
         try
         {
-            markers=notes.Load().Where(n=>n.Map==Map && n.Save==SaveId &&
-                float.IsFinite(n.X) && float.IsFinite(n.Y) && float.IsFinite(n.Z)).ToList();
+            var saved=notes.Load();
+            markers.Clear();
+            foreach(var note in saved)
+            {
+                if(note.Save!=SaveId)continue;
+                V3? point=reviewNotePosition!=null?reviewNotePosition(note):
+                    note.Map==Map?new V3(note.X,note.Y,note.Z):null;
+                if(point is V3 p && float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z))
+                    markers.Add((note,p));
+            }
             noteError="";
         }
         catch(Exception ex)
@@ -32,9 +40,9 @@ internal sealed partial class OrbitMenu
         }
     }
 
-    Vector2 NoteScreen(WorldNote note)
+    Vector2 NoteScreen(V3 point)
     {
-        var projected=visible!.Project(new V3(note.X-visibleArea.X,note.Y-visibleArea.Y,note.Z));
+        var projected=visible!.Project(point-new V3(visibleArea.X,visibleArea.Y,0));
         return new Vector2(projected.X+inset.X,projected.Y+inset.Y)*Scale;
     }
 
@@ -42,9 +50,9 @@ internal sealed partial class OrbitMenu
     {
         WorldNote? closest=null;
         float distance=18*18;
-        foreach(var note in markers)
+        foreach(var (note,point) in markers)
         {
-            float d=Vector2.DistanceSquared(NoteScreen(note),new Vector2(x,y));
+            float d=Vector2.DistanceSquared(NoteScreen(point),new Vector2(x,y));
             if(d<distance){distance=d;closest=note;}
         }
         return closest;
@@ -87,7 +95,7 @@ internal sealed partial class OrbitMenu
     void DrawNotes(SpriteBatch b)
     {
         if(visible!=null)
-            foreach(var note in markers)WorldNoteEditor.Marker(b,NoteScreen(note),note.Resolved);
+            foreach(var (note,point) in markers)WorldNoteEditor.Marker(b,NoteScreen(point),note.Resolved);
         if(noteError.Length!=0)b.DrawString(Game1.smallFont,noteError,new Vector2(16,16),Color.OrangeRed);
         noteEditor.Draw(b);
     }
