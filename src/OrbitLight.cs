@@ -148,7 +148,7 @@ internal sealed class ActorRays
         float phaseY=a.Volume!=null?a.OffsetY*.25f:0;
         float depth=a.Volume?.Reach??0;
         float y0=plane.Y-depth-(a.Prop?.Depth??0),y1=plane.Y+depth;
-        float low=a.Prop!=null?plane.Y-a.AnchorY:plane.Y-phaseY-a.Y;
+        float low=plane.Y-phaseY-a.Y;
         var min=new Vector3(a.Left+phaseX,y0,low-depth);
         var max=new Vector3(a.Left+phaseX+a.Width,y1,low+a.Top+depth);
         return (min,max);
@@ -209,7 +209,7 @@ internal sealed class ActorRays
         {
             if(Max(p.X,p.X+ray.X)<a.Left || Min(p.X,p.X+ray.X)>=a.Left+a.Width ||
                Max(p.Y,p.Y+ray.Y)<plane.Y-resource.Depth || Min(p.Y,p.Y+ray.Y)>plane.Y)return false;
-            return resource.Blocks(p-new Vector3(a.Left,plane.Y,plane.Y-a.AnchorY),ray);
+            return resource.Blocks(p-new Vector3(a.Left,plane.Y,plane.Y-a.Y),ray);
         }
         var volume=a.Volume;
         const float first=.00001f,last=.99999f;

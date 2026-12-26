@@ -88,9 +88,27 @@ internal sealed class PropShape
         new(art,new Proxy(new Sprite(Kind.Transport,art.Left,art.Y-art.Height,art.Width,art.Height,Design:design),
             Form.Box,art.Y,geometry.Depth,geometry));
 
-    public Cutout Place(int left,int top,Cutout? previous=null)=>
-        previous!=null && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y?
-            previous:new(art,left,top,this);
+    // The same opaque lid may appear in many colors. Retain the exact
+    // mesh only if the replacement has identical coverage, including holes.
+    internal PropShape? Repaint(ReadOnlySpan<uint> pixels,int width,int height)
+    {
+        if(width<=0 || height<=0 || pixels.Length!=width*height || art.Left<0 || art.Y>height ||
+            art.Left+art.Width>width || art.Y<art.Height)return null;
+        var painted=new Cutout(art.X,art.Y,art.Width,art.Height);
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            uint color=pixels[y*width+x];
+            bool solid=(color>>24)>=128;
+            if(solid!=art.Covers(x,y))return null;
+            if(solid)painted.Paint(x,y,color|0xff000000u);
+        }
+        return new(painted,model);
+    }
+
+    public Cutout Place(int left,int top,Cutout? previous=null,int rise=0)=>
+        previous!=null && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y &&
+            previous.AnchorY==top+art.Y+rise?previous:new(art,left,top,this){AnchorY=top+art.Y+rise};
     public Proxy At(Cutout item)=>model with {
         Art=model.Art with {X=item.Left,Y=item.Y-item.Height,
             BaseY=model.Art.BaseY==0?0:item.Y+(model.Art.BaseY-art.Y)},Front=item.Y
@@ -239,7 +257,7 @@ internal sealed class PropShape
         }
     }
 
-    internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra)
+    internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra,int rise=0)
     {
         if(spans!=null)
         {
@@ -257,11 +275,11 @@ internal sealed class PropShape
             for(int j=0;j<=steps;j++)
             {
                 float z=j==0?bottom:bottom+(roof-bottom)*j/steps;
-                int u=left+x+(int)Round(z*sx),v=top+y+(int)Round(z*sy);
+                int u=left+x+(int)Round((z+rise)*sx),v=top+y+(int)Round((z+rise)*sy);
                 if((uint)u>=w || (uint)v>=h)continue;
                 int i=v*w+u;
                 mask[i]=Max(mask[i],.96f-.16f*z/roof);
-                float edge=Min(.38f,penumbra*z);
+                float edge=Min(.38f,penumbra*(z+rise));
                 if(edge<=.01f)continue;
                 if(u>0)mask[i-1]=Max(mask[i-1],edge);
                 if(u+1<w)mask[i+1]=Max(mask[i+1],edge);

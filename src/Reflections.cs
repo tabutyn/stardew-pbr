@@ -60,7 +60,7 @@ internal sealed class Reflections
         if(actor.Prop is not { } shape)return true;
         int l=Math.Max(0,actor.Left)>>4, r=Math.Min(w-1,actor.Left+actor.Width-1)>>4;
         int first=Math.Max(0,actor.Y-actor.Top-1)>>4;
-        int last=Math.Min(h-1,actor.Y+1+(int)Ceiling(2*(ground+shape.Top-lowest)))>>4;
+        int last=Math.Min(h-1,actor.Y+1+(int)Ceiling(2*(ground+(actor.AnchorY-actor.Y)+shape.Top-lowest)))>>4;
         for(int y=first;y<=last;y++)
         for(int x=l;x<=r;x++)
             if(wet[y*columns+x])return true;

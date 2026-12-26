@@ -20,7 +20,7 @@ internal sealed partial class LiveObjects
     readonly Dictionary<(string Id,int Offset,int? Index),Color[]> art=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
     readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
-    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || gates.ContainsKey(tile) ||
+    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || chests.ContainsKey(tile) || gates.ContainsKey(tile) ||
         machines.TryGetValue(tile,out var machine) && machine.Body!=null;
     readonly List<(Fence Fence,bool Gate,bool Open,bool Intact,bool Attached)> fences=new();
     readonly ObjectSheets sheets=new();
@@ -146,6 +146,7 @@ internal sealed partial class LiveObjects
     bool Add(Vector2 tile,ItemObject obj)
     {
         if(obj is Fence)return false;
+        if(obj is StardewValley.Objects.Chest chest && AddChest(tile,chest))return true;
         if(obj.bigCraftable.Value)return AddMachine(tile,obj);
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
@@ -194,6 +195,7 @@ internal sealed partial class LiveObjects
                 placed.Remove(tile);
                 if(gates.Remove(tile))gatesDirty=true;
                 bool live=pickups.Remove(tile);
+                live|=chests.Remove(tile);
                 if(machines.Remove(tile,out var machine))
                 {
                     live|=machine.Body!=null;

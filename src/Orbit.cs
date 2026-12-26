@@ -366,6 +366,7 @@ internal sealed class Survey
         }
         if(s.Prop is { } volume)
         {
+            support+=s.AnchorY-s.Y;
             var p3=volume.At(s);
             var solid=p3.Mesh!;
             float level=p3.Lift+support;

@@ -125,6 +125,7 @@ internal sealed partial class LiveObjects
             MakeSign(tile,machine);
             products=true;
         }
+        structural|=SyncChests(ref bodies);
         if(bodies)sheets.Replace(pickups.Values);
         if(products || signsDirty)PublishSigns();
         return structural;

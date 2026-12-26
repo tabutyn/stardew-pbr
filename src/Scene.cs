@@ -58,7 +58,7 @@ internal sealed class Cutout
     // Call only for covered texels. Resources and moving bodies share the
     // same art-camera projection while supplying their own local surfaces.
     public float LocalHeight(int x,int y)=>
-        Gate?.Height(x,y,out _)??Prop?.Height(x-Left,y-Y+Height)??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
+        Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
     public Vector3 LocalNormal(int x,int y)
     {
         if(Gate is { } gate){gate.Height(x,y,out var normal);return normal;}
@@ -117,9 +117,9 @@ internal sealed class Cutout
         if(Prop!=null)
         {
             float edge=softness*scale*.16f;
-            int top=Y-Prop.Depth;
-            if(stamps==null || !stamps.TryCast(Prop,buffer,h,Left,top,sx,sy,edge))
-                Prop.Project(buffer,w,h,Left,top,sx,sy,edge);
+            int rise=AnchorY-Y,top=AnchorY-Prop.Depth;
+            if(rise!=0 || stamps==null || !stamps.TryCast(Prop,buffer,h,Left,top,sx,sy,edge))
+                Prop.Project(buffer,w,h,Left,top,sx,sy,edge,rise);
             return;
         }
         int samples=Math.Max(1,(int)Ceiling(Max(Abs(sx),Abs(sy))));

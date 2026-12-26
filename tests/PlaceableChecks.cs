@@ -157,6 +157,59 @@ internal static class PlaceableChecks
             keg.Faces.Any(face=>face.Normal.Z>.4f && Math.Abs(face.Normal.Y)<.001f),
             "a keg has a forward-facing barrel end and a curved horizontal body");
         DynamicMachine(check);
+        MovingChest(check);
+    }
+
+
+    static void MovingChest(Action<bool,string> check)
+    {
+        const int w=80,h=72,rise=8;
+        var pixels=new uint[512];
+        for(int y=10;y<32;y++)
+        for(int x=1;x<15;x++)
+            if(y>12 || x is >2 and <13)pixels[y*16+x]=0xff384451;
+        var shape=PlacedShape.Fit(Kind.Chest,Design.Chest,0,0,16,32,false,pixels)!;
+        var ground=shape.Place(24,20);
+        int center=16*25+8;
+        pixels[center]=0xffcc44aa;
+        var dyed=shape.Repaint(pixels,16,32)!;
+        var colored=dyed.Place(24,20);
+        check(ReferenceEquals(shape.At(ground).Mesh,dyed.At(colored).Mesh) &&
+            colored.Pixel(32,45)==pixels[center] && ground.Pixel(32,45)==0xff384451,
+            "changing a chest dye keeps the mesh and leaves existing color snapshots intact");
+        pixels[center]=0;
+        check(shape.Repaint(pixels,16,32)==null,"a new hole in the lid requires a new solid");
+        pixels[center]=0xffcc44aa;
+        pixels[0]=0xffff00ff;
+        check(shape.Repaint(pixels,16,32)==null,"a raised lid outside the old silhouette invalidates the mesh");
+        var lifted=shape.Place(24,20-rise,ground,rise);
+        var landed=shape.Place(24,20-rise,lifted);
+        check(lifted.Y==ground.Y-rise && lifted.AnchorY==ground.Y && landed.Y==lifted.Y &&
+            landed.AnchorY==landed.Y && lifted.AnchorY!=landed.AnchorY && shape.Place(24,20-rise,lifted,rise)==lifted,
+            "an airborne chest and a settled one may project onto the same row without sharing an anchor");
+        check(Math.Abs(lifted.LocalHeight(32,37)-ground.LocalHeight(32,37+rise)-rise)<.001f &&
+            lifted.Pixel(32,37)==ground.Pixel(32,37+rise) && ground.AnchorY==ground.Y,
+            "the projected lid keeps its ink while moving above a stable footprint");
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
+        var camera=new Survey(w,h,new Orbit(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0)));
+        camera.Draw(scene,new[]{lifted});
+        check(camera.SurfaceAt(32,37) is { } p && Math.Abs(p.Z-lifted.LocalHeight(32,37))<.01f,
+            "a hopping chest keeps the same height in the inspector and live view");
+        var sky=new Sky(Vector3.UnitZ,Vector3.Zero,Vector3.Zero,Vector3.Zero,0);
+        var light=new OrbitLight(scene,sky,Vector3.Zero,new[]{lifted});
+        var ray=new Vector3(32,0,0);
+        var origin=new Vector3(16,ground.Y-shape.Depth/2f,3);
+        check(!light.Blocked(origin,ray,-1) && light.Blocked(origin+Vector3.UnitZ*rise,ray,-1),
+            "orbit rays pass below a moving chest but stop inside the lifted box");
+        var mask=new float[w*h];
+        ground.Project(mask,w,h,-10000,ground.Y,10000,20000,0);
+        int start=Array.FindIndex(mask,v=>v>0);
+        Array.Clear(mask);
+        lifted.Project(mask,w,h,-10000,lifted.AnchorY,10000,20000,0);
+        check(start>0 && Array.FindIndex(mask,v=>v>0)==start+rise,
+            "directional shadows start at the projected height of the airborne chest");
     }
 
     static void DynamicMachine(Action<bool,string> check)
