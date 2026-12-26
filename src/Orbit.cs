@@ -267,20 +267,26 @@ internal sealed class Survey
             owner=ActorRays.Owner(i);
             Panel(actors[i]);
         }
-        owner=-2; // output markers are UI and cannot cast shadows
-        foreach(var sign in signs)Panel(sign);
         sheet=null;
-        if(artAngle && paint && scene.Terrain is {HasOrbitBackdrop:true} land)
+        var land=scene.Terrain;
+        var jungle=scene.Frame.World.Jungle;
+        if(artAngle && paint && (land?.HasOrbitBackdrop==true || jungle!=null))
             for(int y=firstRow;y<endRow;y++)
             for(int x=0;x<rw;x++)
             {
                 int i=y*rw+x;
-                if(float.IsFinite(depth[i]))continue;
                 int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                 int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
-                if((uint)sx<w && (uint)sy<h && land.OrbitBackdropAt(sx,sy))
-                    pixels[i]=OrbitArt.Rgb(scene.Frame,sy*w+sx);
+                if((uint)sx>=w || (uint)sy>=h)continue;
+                int source=sy*w+sx;
+                bool overlay=jungle?[source]==JunglePaint.Matte;
+                if(!overlay && (float.IsFinite(depth[i]) || land?.OrbitBackdropAt(sx,sy)!=true))continue;
+                pixels[i]=OrbitArt.Rgb(scene.Frame,source);
+                if(overlay && fragmentOwner!=null)fragmentOwner[i]=-2;
             }
+        owner=-2; // output markers are UI and cannot cast shadows
+        foreach(var sign in signs)Panel(sign);
+        sheet=null;
     }
 
     void Bar(Timber bar)
@@ -837,6 +843,8 @@ internal sealed class Survey
         // rotated views still resolve actual terrain and rope depth.
         bool bridgeMask=artAngle && (scene.Frame.Suspensions.Length!=0 || scene.Frame.World.GorgeSpans.Length!=0) &&
             owner<0 && sheet==null;
+        var jungle=scene.Frame.World.Jungle;
+        bool jungleMask=artAngle && jungle!=null && owner!=-2;
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -875,14 +883,22 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
-                if(bridgeMask)
+                if(bridgeMask || jungleMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                     int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
                     if((uint)sx<w && (uint)sy<h)
                     {
-                        var prop=scene.Proxies[scene.Frame.Owner[sy*w+sx]];
-                        if((prop.Art.Design==Design.IslandSuspension || GorgeBridge.Model(prop.Art.Design)) && prop.Mesh!=null)continue;
+                        int source=sy*w+sx,visibleOwner=scene.Frame.Owner[source];
+                        // The native AlwaysFront border draws over scene
+                        // depth in the game camera. The fitted crowns
+                        // use actual depth once the camera rotates.
+                        if(jungleMask && jungle![source]==JunglePaint.Crown && visibleOwner!=owner)continue;
+                        if(bridgeMask)
+                        {
+                            var prop=scene.Proxies[visibleOwner];
+                            if((prop.Art.Design==Design.IslandSuspension || GorgeBridge.Model(prop.Art.Design)) && prop.Mesh!=null)continue;
+                        }
                     }
                 }
                 depth[i]=z;
