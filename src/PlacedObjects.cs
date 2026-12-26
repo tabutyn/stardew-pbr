@@ -14,6 +14,24 @@ internal sealed partial class Capture
     readonly record struct ClumpArt(Kind Kind,int Width,int Height,int Tile,string? Asset=null,Point Source=default);
     readonly Dictionary<(int X,int Y),ClumpArt> resourceClumps=new();
 
+    internal static FenceCell PlacedFence(GameLocation farm,Vector2 tile,Fence fence,int id,int left,int top)
+    {
+        bool gate=fence.isGate.Value;
+        Links links=Links.None;
+        void Connect(int dx,int dy,Links bit)
+        {
+            if(farm.objects.TryGetValue(tile+new Vector2(dx,dy),out var next) &&
+               next is Fence peer && peer.health.Value>0 && fence.health.Value>0 &&
+               (gate || peer.isGate.Value || peer.ItemId==fence.ItemId || peer.countsForDrawing(fence.ItemId)))links|=bit;
+        }
+        Connect(-1,0,Links.West);Connect(1,0,Links.East);
+        Connect(0,-1,Links.North);Connect(0,1,Links.South);
+        uint ink=fence.ItemId switch {
+            "323"=>0xff878792u,"324"=>0xff937d71u,"298"=>0xff426098u,_=>0xff3a527fu
+        };
+        return new(id,left+8,top+9,links,gate,fence.gatePosition.Value==Fence.gateOpenedPosition,ink);
+    }
+
     // Read the actual placed entities before considering their draw calls.
     // Keep local atlas pixels so a rock revealed from the side never reads
     // the overlapping tree's paint from the composited map.
@@ -66,20 +84,7 @@ internal sealed partial class Capture
             if(obj is Fence fence)
             {
                 int id=Add(Kind.Fence);
-                bool gate=fence.isGate.Value;
-                Links links=Links.None;
-                void Connect(int dx,int dy,Links bit)
-                {
-                    if(farm.objects.TryGetValue(tile+new Vector2(dx,dy),out var next) &&
-                       next is Fence peer && peer.health.Value>0 && fence.health.Value>0 &&
-                       (gate || peer.isGate.Value || peer.ItemId==fence.ItemId || peer.countsForDrawing(fence.ItemId)))links|=bit;
-                }
-                Connect(-1,0,Links.West);Connect(1,0,Links.East);
-                Connect(0,-1,Links.North);Connect(0,1,Links.South);
-                uint ink=fence.ItemId switch {
-                    "323"=>0xff878792u,"324"=>0xff937d71u,"298"=>0xff426098u,_=>0xff3a527fu
-                };
-                world.Fence(new(id,left+8,top+9,links,gate,fence.gatePosition.Value==Fence.gateOpenedPosition,ink));
+                world.Fence(PlacedFence(farm,tile,fence,id,left,top));
                 silhouettes[id]=new Rectangle(left,top-5,16,16);
                 continue;
             }

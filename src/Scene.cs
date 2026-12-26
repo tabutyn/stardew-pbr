@@ -23,6 +23,7 @@ internal sealed class Cutout
     readonly byte[] alpha;
     uint[]? color;
     public bool IsFarmer {get;set;}
+    internal GateBody? Gate;
     internal ActorVolume? Volume {get;set;}
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
@@ -50,9 +51,12 @@ internal sealed class Cutout
     // Call only for covered texels. Resources and moving bodies share the
     // same art-camera projection while supplying their own local surfaces.
     public float LocalHeight(int x,int y)=>
-        Prop?.Height(x-Left,y-Y+Height)??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
-    public Vector3 LocalNormal(int x,int y)=>
-        Prop?.Normal(x-Left,y-Y+Height)??Volume?.NormalAt(x,y)??Vector3.UnitY;
+        Gate?.Height(x,y,out _)??Prop?.Height(x-Left,y-Y+Height)??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
+    public Vector3 LocalNormal(int x,int y)
+    {
+        if(Gate is { } gate){gate.Height(x,y,out var normal);return normal;}
+        return Prop?.Normal(x-Left,y-Y+Height)??Volume?.NormalAt(x,y)??Vector3.UnitY;
+    }
     public Cutout(int x,int y,int width=64,int height=112,int lift=0,int dx=0,int dy=0)
     {
         X=x;Y=y;AnchorX=x;AnchorY=y;Width=width;Height=height;Lift=lift;
@@ -92,10 +96,17 @@ internal sealed class Cutout
         PropShape.Shadows? stamps=null)
     {
         if(altitude<=Lift)return;
-        float dx=X-lightX,dy=AnchorY+Lift-lightY,dist=Sqrt(dx*dx+dy*dy);
+        // The same hinge can have several sprite centres. Its shadow
+        // must remain stable when the gate enters or leaves the viewport.
+        float dx=(Gate!=null?AnchorX:X)-lightX,dy=AnchorY+Lift-lightY,dist=Sqrt(dx*dx+dy*dy);
         if(Top==0 || dist>=radius)return;
-        float scale=1/Max(1,Max(altitude,dist*Max(.65f,Top/82f)));
+        float scale=1/Max(1,Max(altitude,dist*(Gate!=null?.65f:Max(.65f,Top/82f))));
         float sx=dx*scale,sy=dy*scale;
+        if(Gate!=null)
+        {
+            Gate.Project(buffer,w,h,sx,sy,softness*scale*.16f);
+            return;
+        }
         if(Prop!=null)
         {
             float edge=softness*scale*.16f;
@@ -229,7 +240,7 @@ internal sealed class Scene
         if(id<0)
         {
             var a=actors![-1-id];
-            return new(p,a.LocalNormal(x,y),a.Prop?.Form??Form.Cutout,id);
+            return new(p,a.LocalNormal(x,y),a.Gate!=null?Form.Fence:a.Prop?.Form??Form.Cutout,id);
         }
         Form form=Proxies[id].Form;
         if(Terrain?.Bank(i)==true && !Ground[i] && form==Form.Plane)form=Form.Bank;

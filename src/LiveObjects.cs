@@ -8,7 +8,7 @@ namespace StardewPBR;
 
 // Owned by the game thread, paired with one capture window. Workers get
 // immutable arrays of cutouts, never game objects or mutable dictionaries.
-internal sealed class LiveObjects
+internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
     readonly Dictionary<Vector2,Cutout> pickups=new();
@@ -16,8 +16,8 @@ internal sealed class LiveObjects
     readonly Dictionary<string,Color[]> art=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
     readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
-    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile);
-    readonly List<(Fence Fence,bool Gate,bool Open,bool Intact)> fences=new();
+    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || gates.ContainsKey(tile);
+    readonly List<(Fence Fence,bool Gate,bool Open,bool Intact,bool Attached)> fences=new();
     readonly ObjectSheets sheets=new();
     Cutout[]? signs;
     sealed class Machine
@@ -39,7 +39,11 @@ internal sealed class LiveObjects
         {
             if(!Inside(tile))continue;
             if(obj is Fence fence)
-                fences.Add((fence,fence.isGate.Value,fence.gatePosition.Value==Fence.gateOpenedPosition,fence.health.Value>0));
+            {
+                TrackGate(location,tile,fence);
+                fences.Add((fence,fence.isGate.Value,fence.gatePosition.Value==Fence.gateOpenedPosition,
+                    fence.health.Value>0,fence.heldObject.Value!=null));
+            }
             else if(obj.bigCraftable.Value)machines[tile]=new(obj);
             else Add(tile,obj);
         }
@@ -158,6 +162,7 @@ internal sealed class LiveObjects
         foreach(var (tile,_) in e.Removed)
         {
             if(!Inside(tile))continue;
+            if(gates.Remove(tile)){gatesDirty=true;structural=true;}
             if(pickups.Remove(tile))changed=true;
             else structural=true;
         }
@@ -202,9 +207,9 @@ internal sealed class LiveObjects
             dirty=true;
         }
         if(dirty)PublishSigns();
-        foreach(var (f,gate,open,intact) in fences)
-            if(gate!=f.isGate.Value || open!=(f.gatePosition.Value==Fence.gateOpenedPosition) ||
-                intact!=(f.health.Value>0))return true;
+        foreach(var (f,gate,open,intact,attached) in fences)
+            if(gate!=f.isGate.Value || intact!=(f.health.Value>0) || attached!=(f.heldObject.Value!=null) ||
+                (open!=(f.gatePosition.Value==Fence.gateOpenedPosition) && !gates.ContainsKey(f.TileLocation)))return true;
         return false;
     }
 
@@ -212,6 +217,7 @@ internal sealed class LiveObjects
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        return sheets.Include(actors,view);
+        var pose=sheets.Include(actors,view);
+        return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }
 }

@@ -312,6 +312,15 @@ internal sealed class Survey
         sheet=s;
         float support=s.Lift+(scene.Terrain?.Support(s.AnchorX,s.AnchorY)??0);
         float y=s.AnchorY+support,offset=y-s.Y;
+        if(s.Gate is { } gate)
+        {
+            int id=owner;
+            var offset3=new Vector3(0,support,support);
+            void Rail(in Timber b)=>Bar(b with {Owner=id,Lo=b.Lo+offset3,Hi=b.Hi+offset3});
+            foreach(var part in gate.Parts)Rail(part);
+            timber=default;
+            return;
+        }
         if(s.Prop is { } volume)
         {
             var center=Project(new(s.X,y,support));
@@ -817,7 +826,9 @@ internal sealed class Survey
                     if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
                     else
                     {
-                        uint ink=spriteInk!=0?spriteInk:timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
+                        uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
+                        uint ink=spriteInk!=0?spriteInk:gateInk!=0?gateInk:
+                            timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             sideRock?rockInk:
                             shoreRock?rock![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:

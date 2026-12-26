@@ -25,6 +25,7 @@ CliffTests.Run(Check);
 GrassTurnChecks.Run(Check);
 ContourChecks.Run(Check);
 WorldChecks.Run(Check);
+GateChecks.Run(Check);
 ContinuityTests.Run(Check);
 TreeChecks.Run(Check);
 OrbitColorTests.Run(Check);

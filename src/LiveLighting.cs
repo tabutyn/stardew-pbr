@@ -122,7 +122,7 @@ internal sealed class LiveLighting
                 }
             }
             catch(Exception error){RefreshFailed(error);}
-            if(Renderer!=null)actors.Begin();
+            if(Renderer!=null)actors.Begin(objects);
         };
         events.Display.RenderedWorld+=Draw;
         // Keep the simulation and native movement controls running. Only

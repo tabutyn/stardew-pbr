@@ -85,7 +85,11 @@ internal sealed class ObjectSheets
 
 [Flags]
 internal enum Links { None=0, West=1, East=2, North=4, South=8 }
-internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0);
+internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0)
+{
+    // The footprint sits four pixels south of the centre of the rails.
+    public int SupportY=>Y+4;
+}
 internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1)
 {
     // Turn the horizontal outdoor sprite through 90 degrees. The first
@@ -117,7 +121,7 @@ internal sealed class FenceGeometry
         foreach(var cell in data.Fences.Values)
         {
             int x=cell.X,y=cell.Y;
-            float z=land?.Support(x,y+4)??0;
+            float z=land?.Support(x,cell.SupportY)??0;
             void Box(int ax,int ay,int bx,int by,int low,int high,uint ink)
             {
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);
@@ -133,11 +137,11 @@ internal sealed class FenceGeometry
                     list.Add(id);
                 }
             }
-            void Rail(int ax,int ay,int bx,int by,bool gate)
+            void Rail(int ax,int ay,int bx,int by)
             {
                 int dx=ax==bx?1:0,dy=ay==by?1:0;
                 Box(ax-dx,ay-dy,bx+dx,by+dy,8,11,cell.Ink);
-                if(!gate)Box(ax-dx,ay-dy,bx+dx,by+dy,3,5,cell.Ink);
+                Box(ax-dx,ay-dy,bx+dx,by+dy,3,5,cell.Ink);
             }
             if(cell.ReturnLength>0)
             {
@@ -150,21 +154,13 @@ internal sealed class FenceGeometry
             }
             if(cell.Gate && cell.Links!=Links.None)
             {
-                // The end posts belong to the adjoining fence tiles.
-                bool alongX=(cell.Links&(Links.West|Links.East))!=0;
-                int dx=alongX?1:0,dy=1-dx;
-                bool first=(cell.Links&(alongX?Links.West:Links.North))!=0;
-                bool last=(cell.Links&(alongX?Links.East:Links.South))!=0;
-                bool pairedStart=data.Fences.TryGetValue((x-16*dx,y-16*dy),out var a) && a.Gate;
-                bool pairedEnd=data.Fences.TryGetValue((x+16*dx,y+16*dy),out var b) && b.Gate;
-                int side=first && !pairedStart?-1:1;
-                int ax=x+side*14*dx,ay=y+side*14*dy;
-                // For double gates, hinge on the two OUTSIDE posts. Both
-                // leaves end at their shared boundary when closed.
-                int span=pairedStart || pairedEnd?22:first && last?28:16;
-                int bx=ax+(cell.Open?dy:-side*dx)*span,by=ay+(cell.Open?dx:-side*dy)*span;
-                Rail(ax,ay,bx,by,true);
-                Box(bx-1,by-1,bx+1,by+1,7,12,0xffaeada7u);
+                int dx=(cell.Links&(Links.West|Links.East))!=0?16:0,dy=16-dx;
+                var gate=new GateBody(cell,
+                    data.Fences.TryGetValue((x-dx,y-dy),out var a) && a.Gate,
+                    data.Fences.TryGetValue((x+dx,y+dy),out var b) && b.Gate);
+                void Add(in Timber part)=>Box((int)part.Lo.X,(int)part.Lo.Y,(int)part.Hi.X,(int)part.Hi.Y,
+                    (int)part.Lo.Z,(int)part.Hi.Z,part.Ink);
+                foreach(var part in gate.Parts)Add(part);
                 continue;
             }
             Box(x-2,y-2,x+2,y+2,0,14,cell.Ink);
@@ -173,7 +169,7 @@ internal sealed class FenceGeometry
             {
                 if((cell.Links&dir)==0 ||
                     !data.Fences.TryGetValue((x+dx*16,y+dy*16),out var other) || other.Gate)return;
-                Rail(x+dx*2,y+dy*2,x+dx*8,y+dy*8,false);
+                Rail(x+dx*2,y+dy*2,x+dx*8,y+dy*8);
             }
             Link(Links.West,-1,0);Link(Links.East,1,0);
             Link(Links.North,0,-1);Link(Links.South,0,1);

@@ -38,6 +38,10 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
+        harmony.Patch(AccessTools.Method(typeof(Fence),"draw",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(GateDraw)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawDebris",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(TemporaryAnimatedSprite),"draw",
@@ -239,14 +243,17 @@ internal sealed partial class Capture
         Cutout[] result=Array.Empty<Cutout>();
         internal bool HasFarmer {get;private set;}
         internal MapWindow Area;
-        internal void Begin()
+        internal LiveObjects? Objects;
+        internal void Begin(LiveObjects? objects)
         {
+            Objects=objects;
             Quads.Clear();
             actorPass=this;
         }
         internal void End()
         {
             if(actorPass==this)actorPass=null;
+            Objects=null;
         }
         static Color[] Alpha(Texture2D tex)
         {

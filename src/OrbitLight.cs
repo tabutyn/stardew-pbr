@@ -22,7 +22,7 @@ internal sealed class ActorRays
 
     public ActorRays(Scene scene,Cutout[] pose,Vector3? sunlight=null,Vector3? lantern=null)
     {
-        bool shaped=pose.Any(a=>a.Volume!=null);
+        bool shaped=pose.Any(a=>a.Volume!=null || a.Gate!=null);
         if(sunlight is { } ray && ray.LengthSquared()>0 && shaped)
         {
             var direction=Vector3.Normalize(ray);
@@ -45,7 +45,7 @@ internal sealed class ActorRays
             {
                 y+=a.OffsetY*.25f;
                 extraBands=Math.Max(1,extraBands);
-                forwardBands=1;
+                forwardBands=Math.Max(1,forwardBands);
             }
             planes[i]=new(a,y,-1);
             if(sunCells!=null || lanternCells!=null)
@@ -53,6 +53,11 @@ internal sealed class ActorRays
                 var (min,max)=Bounds(planes[i]);
                 if(sunCells!=null)IndexSun(i,min,max);
                 if(lanternCells!=null)IndexLantern(i,min,max);
+            }
+            if(a.Gate is { } gate)
+            {
+                extraBands=Math.Max(extraBands,(int)Ceiling((a.AnchorY-gate.MinPoint.Y)/16));
+                forwardBands=Math.Max(forwardBands,(int)Ceiling((gate.MaxPoint.Y-a.AnchorY)/16));
             }
             if(a.Prop!=null)extraBands=Math.Max(extraBands,(a.Prop.Depth+15)/16);
             int band=Band(y);
@@ -80,6 +85,12 @@ internal sealed class ActorRays
     static (Vector3 Min,Vector3 Max) Bounds(Plane plane)
     {
         var a=plane.Art;
+        if(a.Gate is { } gate)
+        {
+            float z=plane.Y-a.AnchorY;
+            var lift=new Vector3(0,z,z);
+            return (gate.MinPoint+lift,gate.MaxPoint+lift);
+        }
         float phaseX=a.Volume!=null?a.OffsetX*.25f:0;
         float phaseY=a.Volume!=null?a.OffsetY*.25f:0;
         float depth=a.Volume?.Reach??0;
@@ -144,6 +155,11 @@ internal sealed class ActorRays
     static bool Hit(in Plane plane,Vector3 p,Vector3 ray)
     {
         var a=plane.Art;
+        if(a.Gate is { } gate)
+        {
+            float z=plane.Y-a.AnchorY;
+            return gate.Blocks(p-new Vector3(0,z,z),ray);
+        }
         if(a.Prop is { } resource)
         {
             if(Max(p.X,p.X+ray.X)<a.Left || Min(p.X,p.X+ray.X)>=a.Left+a.Width)return false;
@@ -184,7 +200,7 @@ internal sealed class ActorRays
             float angle=Atan2(p.Y-lanternPosition.Y,p.X-lanternPosition.X);
             return HitNearby(lanternCells[Sector(angle)&(LanternSectors-1)],p,ray,except);
         }
-        if(extraBands==0 && Abs(ray.Y)<=.001f)return false;
+        if(extraBands==0 && forwardBands==0 && Abs(ray.Y)<=.001f)return false;
         if(heads.Length==0)
         {
             for(int i=0;i<planes.Length;i++)
