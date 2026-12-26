@@ -13,7 +13,7 @@ namespace StardewPBR;
 // inspector. No second capture or change of scale on the first mouse move.
 internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
-    readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint);
+    readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint,bool Elevation=false);
     Scene scene;
     OrbitLight lighting;
     readonly OrbitBuffers scratch;
@@ -31,7 +31,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly int worldWidth,worldHeight;
     readonly Pose home;
     Pose target,current;
-    Pose? submitted;
+    Pose? submitted, beforeElevation;
+    internal bool ElevationReview=>target.Elevation || current.Elevation;
     Survey? visible;
     MapWindow visibleArea,submittedArea;
     float[]? spare;
@@ -42,7 +43,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
 
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
-        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,V3? lantern=null)
+        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,V3? lantern=null,bool elevation=false)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
@@ -56,12 +57,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         inset=origin-corner;
         firstAt=new V2(view.X,view.Y)-corner;
         var lens=OrbitLens.FromGame((worldWidth+3)/4+1,(worldHeight+3)/4+1,origin,focus);
-        home=current=new(new Orbit(0,45),lens,view.Mode==DisplayMode.SurfaceNormals,true);
-        drag=start;
-        target=current with {View=start.At(x,y)};
+        home=current=new(new Orbit(0,scene.Frame.Reconstruction.Pitch),lens,view.Mode==DisplayMode.SurfaceNormals,true);
+        drag=start with {Start=home.View};
+        target=current with {View=drag.Value.At(x,y)};
         buffer=new uint[lens.Width*lens.Height];
         scratch=new OrbitBuffers(buffer.Length);
         screen=new Texture2D(first.GraphicsDevice,lens.Width,lens.Height);
+        if(elevation)ToggleElevation();
     }
 
     V3 Foot()
@@ -83,6 +85,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var delta=new V3(area.X-other.X,area.Y-other.Y,0);
         feet+=delta;
         target=target with {Lens=target.Lens.Follow(default,delta)};
+        if(beforeElevation is Pose original)
+        {
+            beforeElevation=original with {Lens=original.Lens.Follow(default,delta)};
+            target=target with {Lens=ElevationLens(target.Lens.Width,target.Lens.Height,next)};
+        }
         scene=next;mesh=nextMesh;
         lighting=lighting.Refresh(next,delta);
         dirty=true;discard=render!=null;
@@ -91,11 +98,18 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     SoilPaint? soil;
     internal void Follow(Cutout[] shapes,bool changed,SoilPaint? ground)
     {
-        dirty|=changed || !ReferenceEquals(actors,shapes) || !ReferenceEquals(soil,ground);
+        dirty|=!target.Elevation && (changed || !ReferenceEquals(actors,shapes) || !ReferenceEquals(soil,ground));
         soil=ground;
         actors=shapes;
         var player=Foot();
         if(player==feet || returning)return;
+        if(ElevationReview)
+        {
+            if(beforeElevation is Pose original)
+                beforeElevation=original with {Lens=original.Lens.Follow(feet,player)};
+            feet=player;
+            return;
+        }
         target=target with {Lens=target.Lens.Follow(feet,player)};
         feet=player;
         origin=new(Game1.viewport.X/4f-scene.Frame.Area.X,Game1.viewport.Y/4f-scene.Frame.Area.Y);
@@ -107,7 +121,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     V2 Pixel(int x,int y)=>new V2(x/Scale.X,y/Scale.Y)-inset;
     internal Point? ToolAim()
     {
-        if(Editing || returning || drag!=null || visible==null)return null;
+        if(Editing || returning || ElevationReview || drag!=null || visible==null)return null;
         var p=Pixel(Game1.getMouseX(true),Game1.getMouseY(true));
         if(visible.SurfaceAt((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y)) is not V3 hit)return null;
         var position=ArtCamera.Project(hit)+new V2(visibleArea.X,visibleArea.Y);
@@ -128,7 +142,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
         if(Editing){NoteClick(x,y);return;}
-        if(returning || drag!=null)return;
+        if(returning || ElevationReview || drag!=null)return;
         Pivot(x,y);
         drag=new(current.View,x,y);
     }
@@ -156,6 +170,17 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             key=Keys.R;
         }
         else if(returning)return;
+        if(key==Keys.H)
+        {
+            ToggleElevation();
+            return;
+        }
+        if(target.Elevation)
+        {
+            if(key is Keys.R or Keys.Home)
+                target=target with {Lens=ElevationLens(target.Lens.Width,target.Lens.Height,scene)};
+            return;
+        }
         if(key==Keys.C)target=target with {Normals=false,Paint=target.Normals || !target.Paint};
         if(key==Keys.D9)target=target with {Normals=false,Paint=true};
         if(key==Keys.D0)target=target with {Normals=true};
@@ -232,17 +257,19 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         if(!dirty && current==target && visible!=null)return;
         dirty=false;
-        var next=target with {View=current.View.Approach(target.View,.56f),
-            Lens=current.Lens.Approach(target.Lens,.56f)};
+        var next=current.Elevation!=target.Elevation?target:
+            target with {View=target.Elevation?target.View:current.View.Approach(target.View,.56f),
+                Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
         submittedArea=scene.Frame.Area;
-        var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint){Soil=soil};
+        var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint,
+            scene.Frame.Reconstruction,next.Elevation){Soil=soil};
         spare=null;
-        camera.Reuse(scratch);
+        if(!next.Elevation)camera.Reuse(scratch);
         var source=scene;
         var snapshot=actors;
-        lighting=lighting.WithActors(snapshot);
-        var light=lighting;
+        if(!next.Elevation)lighting=lighting.WithActors(snapshot);
+        var light=next.Elevation?null:lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }
     public override void draw(SpriteBatch b)
@@ -254,14 +281,15 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),new Color(23,28,34));
         if(!texture.IsDisposed)
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
-        if(!returning && drag==null && pan==null)
+        if(current.Elevation && visible!=null)DrawElevationLegend(b);
+        else if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    LMB Use    Alt+drag Orbit    RMB Note    MMB Pan    WASD Walk    Esc Back";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    LMB Use    Alt+drag Orbit    RMB Note    H Elevation    MMB Pan    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);
         }
-        DrawNotes(b);
+        if(!current.Elevation)DrawNotes(b);
         drawMouse(b);
     }
     public void Dispose()

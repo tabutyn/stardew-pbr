@@ -11,7 +11,8 @@ internal enum DisplayMode { Lit, Geometry, SurfaceNormals }
 internal readonly record struct Contact(Vector3 Point,Vector3 Normal,Form Form,int Owner)
 {
     public const float StandOff=12;
-    public Vector3 Light=>Point+Normal*StandOff;
+    internal Reconstruction Calibration { get; init; }=default;
+    public Vector3 Light=>Point+Calibration.Stored(Calibration.Normal(Normal)*StandOff);
     public Vector2 Screen=>new(Point.X,Point.Y-Point.Z);
 }
 

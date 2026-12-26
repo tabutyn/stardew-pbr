@@ -154,7 +154,7 @@ internal sealed class ApertureRenderer : IDisposable
             int w=atlas.Width/CameraFocus.Side,h=atlas.Height/CameraFocus.Side;
             for (int i=0; i<CameraFocus.Views; i++)
             {
-                var slope = CameraFocus.Slope(i,square);
+                var slope = CameraFocus.Slope(i,square,scene.Frame.Reconstruction);
                 var shear = Matrix.Identity;
                 shear.M31 = slope.X;
                 shear.M32 = slope.Y;

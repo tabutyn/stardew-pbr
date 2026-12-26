@@ -11,7 +11,7 @@ internal static class RampChecks
     static float Z(float y)=>(160-y)*60/71;
     static bool Near(float a,float b)=>Math.Abs(a-b)<.001f;
     static Scene Make(int width=2,bool stacked=false,bool staggered=false,
-        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null,bool foreground=true,int rise=WalkLevels.Rise)
+        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null,bool foreground=true,int rise=WalkLevels.Rise,Reconstruction reconstruction=default)
     {
         var tiles=new TileInfo[C*H/16];
         void Add(int col,int row,int size,bool offset)
@@ -34,7 +34,7 @@ internal static class RampChecks
         int[] owners=new int[W*H];
         if(foreground)owners[103*W+50]=1;
         var sprites=new[]{new Sprite(Kind.Ground,0,0,W,H),new Sprite(Kind.Grass,50,103,1,10)};
-        return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles,TerraceRise=rise});
+        return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles,TerraceRise=rise,Reconstruction=reconstruction});
     }
 
     static void CalibratedStair(Action<bool,string> check)
@@ -55,6 +55,50 @@ internal static class RampChecks
         var normal=land.RampNormal((ramp.Top+10)*W+64);
         check(Math.Abs(normal.Y-normal.Z)<.03f && normal.Y>0,
             "the calibrated stair lights as a 45 degree surface");
+    }
+
+    static void PhysicalStairAndElevation(Action<bool,string> check)
+    {
+        var calibration=Reconstruction.Game;
+        var scene=Make(rise:36,reconstruction:calibration,foreground:false);
+        var land=scene.Terrain!;
+        var ramp=land.Ramps.Single();
+        float rise=calibration.Physical(new(0,0,ramp.High-ramp.Low)).Z;
+        float run=ramp.Bottom+ramp.Low-ramp.Top-ramp.High;
+        float angle=MathF.Atan2(rise,run)*180/MathF.PI;
+        check(calibration.Pitch==30 && Near(64*calibration.ZScale,36.9504f) && Math.Abs(angle-60)<.5f,
+            "the 30 degree art calibration gives shorter walls and the front stair follows a 60 degree grade");
+        check(land.Support(Mid,ramp.Top)==ramp.High && land.Support(Mid,ramp.Bottom)==ramp.Low &&
+            land.Support(Mid,ramp.Top-1)<ramp.High && land.Support(Mid,ramp.Top-49)==36 &&
+            land.Support(Mid,ramp.Bottom+1)==ramp.Low,
+            "the 60 degree grade stops at each painted end and joins a short upper approach and flat toe");
+
+        var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,128,36));
+        var photo=new Survey(W,H,new(0,30),false,new uint[W*H],null,lens,Survey.Prepare(scene),
+            calibration:calibration);
+        photo.Draw(scene);
+        check(Enumerable.Range(ramp.Top,ramp.Bottom-ramp.Top).All(y=>{
+            var pick=scene.Pick(Mid,y).Point;
+            return photo.SurfaceAt(Mid,y) is Vector3 p && Vector3.Distance(p,pick)<.008f &&
+                Near(photo.Project(pick).Y,y+.5f);
+        }),"the 30 degree projection and inverse keep all original front stair texels aligned");
+
+        var elevation=new uint[W*H];
+        var topLens=new OrbitLens(W,H,Vector3.Zero,Vector2.Zero,1);
+        var top=new Survey(W,H,new(0,90),false,elevation,null,topLens,Survey.Prepare(scene),
+            calibration:calibration,elevationMap:true);
+        top.Draw(scene);
+        int upper=ramp.Top+ramp.High-1,lower=ramp.Bottom+ramp.Low;
+        check(top.SurfaceAt(Mid,upper) is Vector3 high && top.SurfaceAt(Mid,lower) is Vector3 low &&
+            Near(high.Y,upper+.5f) && high.Z>low.Z && Near(low.Z,ramp.Low) &&
+            elevation[upper*W+Mid]==ElevationScale.Color(high.Z*calibration.ZScale) &&
+            elevation[lower*W+Mid]==ElevationScale.Color(low.Z*calibration.ZScale) &&
+            elevation[upper*W+Mid]!=elevation[lower*W+Mid],
+            "the top-down review raster reports world XY and physical elevation bands");
+        var contact=scene.Pick(Mid,ramp.Top+10);
+        check(Near(calibration.Physical(contact.Light-contact.Point).Length(),Contact.StandOff) &&
+            Near(CameraFocus.Depth(contact.Point,calibration),CameraFocus.SourceDepth(contact.Screen.Y,contact.Point.Z,calibration)),
+            "lantern standoff and cursor aperture focus share the calibrated world basis");
     }
 
     static void HilltopCliff(Action<bool,string> check)
@@ -181,6 +225,7 @@ internal static class RampChecks
         FlushStair(check);
         ShortTimberStair(check);
         CalibratedStair(check);
+        PhysicalStairAndElevation(check);
         HilltopCliff(check);
         var scene=Make();
         var t=scene.Terrain!;

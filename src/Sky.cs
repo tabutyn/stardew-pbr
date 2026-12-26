@@ -51,7 +51,7 @@ internal sealed class Sunlight
     {
         for(int y=view.Y;y<view.Y+view.Height;y++)
             Array.Clear(mask,y*w+view.X,view.Width);
-        var d=sky.Direction;
+        var d=map.Frame.Reconstruction.Stored(sky.Direction);
         var stamps=includeStatic?null:resources;
         stamps?.Begin(d);
         void Cast(Cutout sheet)
@@ -80,7 +80,7 @@ internal sealed class Sunlight
 
     public bool BeginLive(Sky sky)
     {
-        var next=RaySlope(sky.Direction);
+        var next=RaySlope(map.Frame.Reconstruction.Stored(sky.Direction));
         if(exposure.Length==0)exposure=new byte[w*h];
         else if(next==slope)return false;
         else Array.Clear(exposure);
@@ -110,7 +110,7 @@ internal sealed class Sunlight
     }
 
     // A bounded world-space ray skips open cells using the clearance map.
-    public float Visibility(int i,Sky sky)=>Trace(i,sky.Direction);
+    public float Visibility(int i,Sky sky)=>Trace(i,map.Frame.Reconstruction.Stored(sky.Direction));
     float Trace(int i,Vector3 dir)
     {
         bool cliff=map.CliffFace(i);

@@ -2,10 +2,8 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-// Project onto the plane through the cursor hit perpendicular to the central
-// ray (0,1,1). In screen coordinates y = Y-Z, depth = (Y+Z)/sqrt(2).
-// Build the aperture in lens space before the art camera's sqrt(2)
-// vertical stretch.
+// Project onto the plane through the cursor hit perpendicular to the
+// central ray. Use lens space before the art camera's vertical stretch.
 // Off-axis parallel projection keeps the entire focal plane registered.
 internal static class CameraFocus
 {
@@ -33,7 +31,12 @@ internal static class CameraFocus
         return result;
     }
 
-    public static Vector2 Slope(int index, bool square = false) => (square ? grid : ring)[index];
+    public static Vector2 Slope(int index, bool square = false, Reconstruction calibration=default)
+    {
+        var slope=(square?grid:ring)[index];
+        if(calibration.Calibrated)slope.Y*=MathF.Sqrt(2);
+        return slope;
+    }
 
     // For displacements smaller than one source sample (two game pixels),
     // mix in the full-resolution centre pixel. Carry this amount with the
@@ -43,7 +46,11 @@ internal static class CameraFocus
         float t = MathF.Min(1,MathF.Abs(depth) * (Radius / 2f));
         return (uint)(255f * t + .5f) * 0x01010101u;
     }
-    public static float Depth(Vector3 p) => 4 * (p.Y + p.Z);
+    public static float Depth(Vector3 p,Reconstruction calibration=default)=>calibration.Calibrated
+        ?4*1.22474487139f*(p.Y+p.Z/3):4*(p.Y+p.Z);
+
+    internal static float SourceDepth(float row,float height,Reconstruction calibration)=>
+        calibration.Calibrated?4*1.22474487139f*(row+height*(4f/3)):4*((row+height)+height);
 
     // Use one depth when the source surfaces project to virtually
     // the same place in every camera. Compare to the original run,
@@ -206,12 +213,13 @@ internal sealed class ApertureMap
     // at moving sprite edges, even between two of the 4x4 source pixels.
     public bool Update(Scene scene, Cutout[] actors, FocusView view, ActorCoverage? coverage=null)
     {
+        var calibration=scene.Frame.Reconstruction;
         if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView.X==view.X && lastView.Y==view.Y &&
-            CameraFocus.Depth(lastView.Subject)==CameraFocus.Depth(view.Subject))
+            CameraFocus.Depth(lastView.Subject,calibration)==CameraFocus.Depth(view.Subject,calibration))
             return false;
         Count = 0;
         Range = 1;
-        float focus = CameraFocus.Depth(view.Subject);
+        float focus = CameraFocus.Depth(view.Subject,calibration);
         previous[0] = new Run(width,0);
         for (int top = 0; top < height;)
         {
@@ -235,12 +243,12 @@ internal sealed class ApertureMap
                     int end=x-start+1;
                     while(end<aligned.Length && aligned[end]==z)end++;
                     right=Math.Min(width,(end+start)*4-view.X);
-                    d=4*((y+.5f+z)+z)-focus;
+                    d=CameraFocus.SourceDepth(y+.5f,z,calibration)-focus;
                 }
                 else if ((uint)x < scene.W && (uint)y < scene.H)
                 {
                     var (z,row) = sprites.Surface(scene,x,y,view.X,left,ref right);
-                    d = 4*((row+z)+z) - focus;
+                    d = CameraFocus.SourceDepth(row,z,calibration)-focus;
                 }
                 // Keep focus and depth discontinuities. At full blur the
                 // ring offsets may differ by under 1/4 of a game pixel.

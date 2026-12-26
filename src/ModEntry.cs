@@ -164,7 +164,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var p=World(new(x,y));
         if(!orbit.Active && (p.X<0||p.Y<0||p.X>=w||p.Y>=h))return;
         if(!Reviewing){lamp=p.ToPoint();pinned=!pinned;return;}
-        press=new(orbit,x,y);
+        press=new(orbit.Active?orbit:new Orbit(0,renderer.IsCompletedSuccessfully
+            ?renderer.Result.Scene.Frame.Reconstruction.Pitch:Reconstruction.Game.Pitch),x,y);
         pressedPixel=new((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y));
         rotating=false;
     }
@@ -210,7 +211,11 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         if(Reviewing &&
             key is Keys.Left or Keys.Right or Keys.Up or Keys.Down && renderer.IsCompletedSuccessfully)
         {
-            if(!orbit.Active)focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
+            if(!orbit.Active)
+            {
+                focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
+                orbit=new(0,renderer.Result.Scene.Frame.Reconstruction.Pitch);
+            }
             else if(visibleCamera!=null && zoom>1)
                 focus=visibleCamera.SurfaceAt((int)center.X,(int)center.Y)??focus;
             orbit=orbit.Rotate(key==Keys.Left?-15:key==Keys.Right?15:0,key==Keys.Down?-10:key==Keys.Up?10:0);
@@ -304,12 +309,13 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var engine=renderer.Result;
         if(orbit.Active)
         {
-            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:mesh);
+            var map=engine.Scene;
+            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:mesh,
+                calibration:map.Frame.Reconstruction);
             spareDepth=null;
             renderCamera=camera;
             render=Task.Run(()=>
             {
-                var map=engine.Scene;
                 var source=map.Pick(next.X,next.Y).Light;
                 camera.Draw(map,null,new OrbitLight(map,sky,source,null,next.Options));
             });
@@ -349,17 +355,19 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             "Wheel Zoom     Right drag Pan     Click Pin / release     Home Fit",Height-56,Color.White);
         static string State(bool on)=>on?"on":"off";
         if(displayed?.Layer==Layer.Compare)
-            Label(b,"45° fit    /    Cyan edges    Gold missing    Pink excess    P Original",Height-30,Color.Wheat);
+            Label(b,"Art fit    /    Cyan edges    Gold missing    Pink excess    P Original",Height-30,Color.Wheat);
         else if(displayed is Request rotated && rotated.View.Active)
             Label(b,rotated.Layer==Layer.Geometry?"3D proxies   /   Upright silhouettes and solid footprints":
                 "World normals   /   Red X     Green -Y     Blue Z",Height-30,Color.Wheat);
         else if(displayed is Request r && r.Layer is Layer.Geometry or Layer.SurfaceNormals)
         {
             var hit=renderer.Result.Scene.Pick(r.X,r.Y);
-            var n=hit.Normal;
+            var calibration=renderer.Result.Scene.Frame.Reconstruction;
+            var n=calibration.Normal(hit.Normal);
+            float height=calibration.Physical(hit.Point).Z;
             var art=renderer.Result.Scene.Frame.Sprites[hit.Owner];
             var model=art.Design==Design.None?hit.Form.ToString():art.Design.ToString();
-            Label(b,$"{renderer.Result.Scene.Frame.Sprites[hit.Owner].Kind}   /   {model}    Height {hit.Point.Z:0.0} px    Normal ({n.X:0.00}, {n.Y:0.00}, {n.Z:0.00})    Gold mark = light",Height-30,Color.Wheat);
+            Label(b,$"{renderer.Result.Scene.Frame.Sprites[hit.Owner].Kind}   /   {model}    Height {height:0.0} px    Normal ({n.X:0.00}, {n.Y:0.00}, {n.Z:0.00})    Gold mark = light",Height-30,Color.Wheat);
         }
         else Label(b,$"T Torches {State(options.Torches)}     N Normals {State(options.Normals)}     S Shadows {State(options.Shadows)}     B Bounce {State(options.Bounce)}",Height-30,Color.Wheat);
         var mouse=World(MousePoint());

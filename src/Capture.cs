@@ -789,8 +789,8 @@ internal sealed partial class Capture
         w=area.Width;h=area.Height;
         locationName=farm.Name;
         Standard=farm is Farm && Game1.whichFarm==0;
-        // Hill-top's 71-pixel painted flight has a 36-pixel rise at
-        // roughly 45 degrees in world space (35 pixels of ground run).
+        // Native Hill-top ledge courses use a 36-texel step. Terrain
+        // measures the stair and landing separately from that course.
         Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
         generatedMine=farm is StardewValley.Locations.MineShaft && farm.Map.TileSheets.Any(
@@ -2010,6 +2010,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }
