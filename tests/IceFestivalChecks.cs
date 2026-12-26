@@ -6,6 +6,10 @@ internal static class IceFestivalChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        check(FestivalArt.Temporary("Temp",true) && !FestivalArt.Temporary("Temp",false) &&
+            !FestivalArt.Temporary("Farm",true) && FestivalArt.EventSheet(@"Maps\Festivals") &&
+            !FestivalArt.EventSheet("Maps/Festivals_backup"),
+            "native temporary festivals use their event sheet and unrelated temporary scenes stay unclaimed");
         check(IceFestivalArt.Native(true,877,1006) && !IceFestivalArt.Native(false,877,1006) &&
             IceFestivalArt.Tile(Design.MapIceDome,3,3,803) &&
             IceFestivalArt.Tile(Design.MapIceStand,1,0,980) &&

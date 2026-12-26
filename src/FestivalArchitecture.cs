@@ -9,7 +9,9 @@ internal static class FestivalArt
     internal static bool Sheet(string name)=>
         name.Replace((char)92,'/').Equals("Maps/desert_festival_tilesheet",StringComparison.OrdinalIgnoreCase);
 
-    internal static bool ForestSheet(string name)=>
+    internal static bool Temporary(string location,bool festival)=>festival && location=="Temp";
+
+    internal static bool EventSheet(string name)=>
         name.Replace((char)92,'/').Equals("Maps/Festivals",StringComparison.OrdinalIgnoreCase);
 
     internal static bool Model(Design design)=>design is

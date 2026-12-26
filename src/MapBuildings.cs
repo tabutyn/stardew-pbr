@@ -43,7 +43,8 @@ internal sealed class MapBuildings
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
         bool animalHouse=location is AnimalHouse;
-        if(!dungeon && !animalHouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse"))return;
+        bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
+        if(!dungeon && !animalHouse && !festivalMap && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -195,13 +196,21 @@ internal sealed class MapBuildings
             RegisterSwamp(walls,layers,map.GetLayer("Back"),map.TileSheets);
             return;
         }
-        if(location.Name=="Forest" && map.GetLayer("Front") is { } iceFront &&
-            map.GetLayer("AlwaysFront") is { } iceUpper && map.TileSheets.FirstOrDefault(s=>
-                s.SheetWidth==32 && FestivalArt.ForestSheet(s.ImageSource)) is { } ice)
+        // During normal festival entry the game switches to a temporary
+        // location. Authenticate the layout from its layers and shop action.
+        if((festivalMap || location.Name is "Forest" or "Town") && map.GetLayer("Front") is { } festivalFront &&
+            map.GetLayer("AlwaysFront") is { } eventUpper && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==32 && FestivalArt.EventSheet(s.ImageSource)) is { } eventSheet)
         {
-            RegisterIceFestival(walls,iceFront,iceUpper,layers,ice);
-            RegisterFlowerFestival(walls,iceFront,iceUpper,layers,ice);
+            if(festivalMap || location.Name=="Forest")
+            {
+                RegisterIceFestival(walls,festivalFront,eventUpper,layers,eventSheet);
+                RegisterFlowerFestival(walls,festivalFront,eventUpper,layers,eventSheet);
+            }
+            if((festivalMap || location.Name=="Town") && map.GetLayer("Back") is { } mazeBack)
+                RegisterMaze(walls,festivalFront,eventUpper,mazeBack,layers,eventSheet);
         }
+        if(festivalMap)return;
         if(location.Name=="Desert")
         {
             RegisterDesert(walls,layers);
@@ -217,11 +226,6 @@ internal sealed class MapBuildings
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
                 s.ImageSource.Equals(MarketArt.Atlas,StringComparison.OrdinalIgnoreCase)) is { } market)
             RegisterMarket(layers,market);
-        if(location.Name=="Town" && map.GetLayer("Front") is { } mazeFront &&
-            map.GetLayer("AlwaysFront") is { } mazeUpper && map.GetLayer("Back") is { } mazeBack &&
-            map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 &&
-                s.ImageSource.Replace((char)92,'/').Equals("Maps/Festivals",StringComparison.OrdinalIgnoreCase)) is { } maze)
-            RegisterMaze(walls,mazeFront,mazeUpper,mazeBack,layers,maze);
         if(location.Name=="Town" && walls.LayerWidth>28 && walls.LayerHeight>28 &&
             walls.Tiles[24,28] is {TileIndex:1168,TileSheet:{SheetWidth:32} town} &&
             town.ImageSource.EndsWith("_town",StringComparison.OrdinalIgnoreCase) &&
