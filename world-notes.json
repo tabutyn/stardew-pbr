@@ -1180,5 +1180,24 @@
     "Resolution": "Kept the yellow sand flat and dropped vertically at the painted edge. Checked the flat sand normal, dirt texture relief, and water plane in SMAPI on the yard and Forest.",
     "ResolutionCommit": "d6662864a2b4d06865fb297b242f88327c469830",
     "ResolvedUtc": "2026-12-26T18:29:28Z"
+  },
+  {
+    "Id": "8af0e9571c4746479e67bc7fdc5fbe58",
+    "Save": "394507221",
+    "Map": "StardewPBR_ReviewYard_1",
+    "X": 122.5,
+    "Y": 208,
+    "Z": 39.5,
+    "Text": "still this top trim in not aligned with the sprite",
+    "ModelId": "building:Barn",
+    "ModelName": "Barn",
+    "ModelX": 10.5,
+    "ModelY": 0,
+    "ModelZ": 39.5,
+    "UpdatedUtc": "2026-12-26T18:39:31.1113887Z",
+    "Resolved": true,
+    "Resolution": "Fitted the top and lower edges of the fascia separately. The sloping trim is thin, the center fascia follows the second stripe, and the marked texel is on the recessed siding.",
+    "ResolutionCommit": "b2f824cc6286cce66d5cda6d28797c4f945d47d5",
+    "ResolvedUtc": "2026-12-26T18:55:10Z"
   }
 ]
