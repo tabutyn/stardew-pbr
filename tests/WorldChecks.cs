@@ -21,9 +21,15 @@ internal static class WorldChecks
         terrain.Register(358,1,6);terrain.Register(383,1,7);
         check(terrain.FenceReturn(411,1,5)==(3,7) && terrain.FenceFoot(358,1,6)==7,
             "a receding fence meets the crossing panel behind the last tile");
-        var rails=new WorldGeometry();
+        var rails=new WorldGeometry{RailPaint=new uint[16*32]};
         rails.Fence(new(1,24,78,Links.None,false,false,0xff62441a,48));
         var turn=new FenceGeometry(w,h,rails,null);
+        var beam=turn.Parts.First(t=>t.AtlasRow==10);
+        rails.RailPaint[10*16+10]=0xff714224;
+        var edge=new Vector3(beam.Lo.X,beam.Lo.Y+2,beam.Hi.Z);
+        check(beam.Sample(rails.RailPaint,edge,Vector3.UnitX)==0xff714224 &&
+            beam.Sample(rails.RailPaint,edge+Vector3.UnitY,Vector3.UnitX)==beam.Ink,
+            "a return rail keeps its rotated texels and fills transparent samples with timber");
         check(turn.Blocks(102*w+24,8,0) && turn.Blocks(102*w+24,16,0) &&
             !turn.Blocks(102*w+24,2,0) && !turn.Blocks(102*w+24,13,0),
             "the fence return casts from both rails with air beneath and between them");

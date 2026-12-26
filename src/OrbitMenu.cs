@@ -221,7 +221,8 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         camera.Reuse(scratch);
         var source=scene;
         var snapshot=actors;
-        var light=lighting.WithActors(snapshot);
+        lighting=lighting.WithActors(snapshot);
+        var light=lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }
     public override void draw(SpriteBatch b)

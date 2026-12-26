@@ -1,0 +1,86 @@
+using System.Numerics;
+using StardewPBR;
+
+internal static class ActorCoverageChecks
+{
+    public static void Run(Action<bool,string> check)
+    {
+        const int w=128,h=96;
+        var tiles=Enumerable.Range(0,w*h/256).Select(i=>new TileInfo(false,SurfaceZ:i%8*4-12)).ToArray();
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles));
+        var random=new Random(32405);
+        var all=new Cutout[180];
+        for(int j=0;j<all.Length;j++)
+        {
+            var a=new Cutout(random.Next(-8,w+8),random.Next(-8,h+16),random.Next(3,29),random.Next(3,35));
+            a.AnchorX+=random.Next(-5,6);
+            a.AnchorY+=random.Next(-3,8);
+            for(int y=a.Y-a.Height;y<a.Y;y++)
+            for(int x=a.X-a.Width/2;x<a.X-a.Width/2+a.Width;x++)
+                if(random.Next(5)!=0)a.Paint(x,y,0xff285300u+(uint)j);
+            all[j]=a;
+        }
+        var coverage=new ActorCoverage(scene);
+        bool Matches(View view,Cutout[] pose)
+        {
+            coverage.Build(view,pose);
+            int k=0;
+            for(int y=view.Y;y<view.Y+view.Height;y++)
+            for(int x=view.X;x<view.X+view.Width;x++,k++)
+            {
+                var hit=scene.Pick(x,y,pose);
+                if(coverage.Owners[k]!=Math.Min(0,hit.Owner))return false;
+                if(hit.Owner<0 && coverage.Heights[k]!=hit.Point.Z)return false;
+            }
+            return true;
+        }
+        var area=new View(0,0,w,h,10,20);
+        var crop=new View(13,9,56,48,15,15);
+        check(Matches(crop,all) && Matches(crop with {X=54,Y=32},all) && Matches(area,all),
+            "dense cropped and scrolled coverage agrees with individual depth picks");
+        check(Matches(area,all.Reverse().ToArray()) && Matches(area,all[..4]) &&
+            Matches(crop,Array.Empty<Cutout>()) && Matches(area,all),
+            "reordering, despawning and respawning retain no previous coverage");
+        var first=new Cutout(54,52);
+        first.Paint(54,48);
+        var second=new Cutout(54,52);
+        second.Paint(54,48);
+        var pair=new[]{first,second};
+        coverage.Build(area,pair);
+        int pixel=48*w+54;
+        check(coverage.Owners[pixel]==-1,"equal sheets keep the first visible actor");
+        scene.Height[pixel]=scene.ActorHeight(first,48);
+        coverage.Build(area,new[]{first,second});
+        check(coverage.Owners[pixel]==0,"a static surface wins equal actor depth");
+
+        bool Rays(Cutout[] pose)
+        {
+            var index=new ActorRays(scene,pose);
+            for(int n=0;n<4096;n++)
+            {
+                float Coord(int size)=>random.Next(-32,size+32)+random.NextSingle();
+                var p=new Vector3(Coord(w),Coord(h),Coord(24));
+                var d=new Vector3(Coord(w),Coord(h),Coord(24))-p;
+                if(n%7==0)d.Y=16*(n%8)-p.Y;
+                if(n%19==0)d.Y=.001f;
+                bool expected=false;
+                if(MathF.Abs(d.Y)>.001f)
+                foreach(var a in pose)
+                {
+                    float y=a.AnchorY+scene.Terrain!.Support(a.AnchorX,a.AnchorY);
+                    float t=(y-p.Y)/d.Y;
+                    if(t>0 && t<1 && a.Covers((int)MathF.Floor(p.X+t*d.X),(int)MathF.Floor(y-p.Z-t*d.Z)))
+                    {expected=true;break;}
+                }
+                if(expected!=index.Blocked(p,d))return false;
+            }
+            return true;
+        }
+        check(Rays(all) && Rays(all[..12]),"dense shadow bands agree with complete forward and reverse ray scans");
+        check(Rays(all[..11]) && Rays(Array.Empty<Cutout>()),"sparse shadow paths preserve empty and grazing rays");
+        var far=all[..14];
+        far[2]=new Cutout(65,1_000_000);
+        check(Rays(far),"isolated remote sprites bound shadow index storage");
+    }
+}

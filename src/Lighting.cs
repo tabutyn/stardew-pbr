@@ -21,8 +21,7 @@ internal sealed class Lighting
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
     readonly float[] fixedShade, shade, sheetShade;
-    readonly bool[] occupied;
-    Cutout[] actors=Array.Empty<Cutout>();
+    readonly ActorCoverage coverage;
     sealed record Torch(int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
     readonly List<Torch> torches=new();
     Options? cache;
@@ -31,7 +30,7 @@ internal sealed class Lighting
     {
         map=scene; sun=new Sunlight(scene); w=map.W; h=map.H;
         int n=w*h;
-        occupied=new bool[n];
+        coverage=new ActorCoverage(scene);
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
         direct=new Vector3[n]; reflected=new Vector3[n];
         fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
@@ -174,7 +173,7 @@ internal sealed class Lighting
     // A walking animal can cross a torch beam without moving the lantern.
     // Subtract only the occluded torch's own direct contribution. Overlapping
     // actors share a coverage mask instead of subtracting the light twice.
-    void MovingShadows(View region)
+    void MovingShadows(View region,Cutout[] actors)
     {
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(fixedShade,y*w+region.X,region.Width);
         foreach(var t in torches)
@@ -280,18 +279,13 @@ internal sealed class Lighting
         ComposeLive(window,window.Actors);
     }
 
-    // Only the render thread owns occupied, actors, fixedShade and shade in
+    // Only the render thread owns coverage, fixedShade and shade in
     // live mode. The worker writes into a separate window and sheetShade.
     public void ComposeLive(LightWindow window,Cutout[] current)
     {
         var region=window.View;
         window.Actors=current;
-        if(!ReferenceEquals(actors,current))
-        {
-            foreach(var actor in actors)actor.Stamp(occupied,w,h,false);
-            actors=current;
-            foreach(var actor in actors)actor.Stamp(occupied,w,h,true);
-        }
+        coverage.Build(region,current);
         if(region.Mode!=DisplayMode.Lit)
         {
             int k=0;
@@ -299,7 +293,9 @@ internal sealed class Lighting
             for(int col=region.X;col<region.X+region.Width;col++)
             {
                 int i=row*w+col;
-                window.Emit[k++]=Pack(map.Review(i,region.Mode,occupied[i]?actors:null),255);
+                int owner=coverage.Owners[k];
+                window.Emit[k++]=Pack(owner<0?Scene.ReviewActor(current[-1-owner],col,row,region.Mode):
+                    map.Review(i,region.Mode),255);
             }
             // Indicators are overlays. They cast no shadows and never
             // displace the surface underneath the machine's output.
@@ -318,7 +314,7 @@ internal sealed class Lighting
             return;
         }
         window.Patch.Begin(region,current);
-        MovingShadows(region);
+        MovingShadows(region,current);
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
         var source=window.Source;
         foreach(var actor in current)
@@ -343,41 +339,40 @@ internal sealed class Lighting
                 factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
                 factor=Vector3.Max(map.Water?.Receiver(i)==true?Vector3.Zero:ambient,factor);
             }
-            if(occupied[i])
+            int owner=coverage.Owners[j];
+            if(owner<0)
             {
-                var hit=map.Pick(col,row,current);
-                if(hit.Owner<0)
+                float z=coverage.Heights[j];
+                var point=new Vector3(col+.5f,row+.5f+z,z);
+                if(owner==window.Patch.Owner)
                 {
-                    if(hit.Owner==window.Patch.Owner)
-                    {
-                        Encode(factor,glow,false,out uint baseScale,out uint baseEmit);
-                        window.Patch.Remember(col-region.X,row-region.Y,baseScale,baseEmit);
-                    }
-                    actorPixel=true;
-                    // Never apply reflected floor highlights or an old shadow to clothing.
-                    var ray=source-hit.Point;
-                    float d2=ray.LengthSquared(),fall=Max(0,1-d2/(133*133));
-                    float nl=Max(0,ray.Y/Sqrt(Max(.001f,d2)));
-                    float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
-                    if(light>0)light*=Visibility(hit.Owner,col,row+hit.Point.Z,hit.Point.Z,ray,o.Radius);
-                    factor=ambient+tint*light;
-                    if(window.Sky is Sky daylight)
-                        factor+=daylight.Beam*Max(0,daylight.Direction.Y);
-                    foreach(var t in torches)
-                    {
-                        if(col<t.Left || col>=t.Right || Math.Abs(t.Y-hit.Point.Y)>76)continue;
-                        var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,13+t.BaseZ)-hit.Point;
-                        float d=tr.LengthSquared();
-                        if(d>=76*76)continue;
-                        float f=1-d/(76*76);
-                        float facing=Max(0,tr.Y/Sqrt(Max(.001f,d)));
-                        float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
-                        factor+=torchTint*(power*Visibility(hit.Owner,col,row+hit.Point.Z,hit.Point.Z,tr,3));
-                    }
-                    // The dark sprite outline is ink. Light it only by
-                    // multiplication, with no additive rim or sky glow.
-                    glow=Vector3.Zero;
+                    Encode(factor,glow,false,out uint baseScale,out uint baseEmit);
+                    window.Patch.Remember(col-region.X,row-region.Y,baseScale,baseEmit);
                 }
+                actorPixel=true;
+                // Never apply reflected floor highlights or an old shadow to clothing.
+                var ray=source-point;
+                float d2=ray.LengthSquared(),fall=Max(0,1-d2/(133*133));
+                float nl=Max(0,ray.Y/Sqrt(Max(.001f,d2)));
+                float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
+                if(light>0)light*=Visibility(owner,col,row+point.Z,point.Z,ray,o.Radius);
+                factor=ambient+tint*light;
+                if(window.Sky is Sky daylight)
+                    factor+=daylight.Beam*Max(0,daylight.Direction.Y);
+                foreach(var t in torches)
+                {
+                    if(col<t.Left || col>=t.Right || Math.Abs(t.Y-point.Y)>76)continue;
+                    var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,13+t.BaseZ)-point;
+                    float d=tr.LengthSquared();
+                    if(d>=76*76)continue;
+                    float f=1-d/(76*76);
+                    float facing=Max(0,tr.Y/Sqrt(Max(.001f,d)));
+                    float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
+                    factor+=torchTint*(power*Visibility(owner,col,row+point.Z,point.Z,tr,3));
+                }
+                // The dark sprite outline is ink. Light it only by
+                // multiplication, with no additive rim or sky glow.
+                glow=Vector3.Zero;
             }
             Encode(factor,glow,actorPixel,out window.Scale[j],out window.Emit[j]);
         }
@@ -399,7 +394,7 @@ internal sealed class Lighting
 
     public void Render(uint[] pixels, int px,int py,Layer layer,Options o,Sky? outdoor=null,float seconds=0)
     {
-        if(live){cache=null;live=false;previous=null;map.Water?.UpdateActors(Array.Empty<Cutout>());actors=Array.Empty<Cutout>();Array.Clear(occupied);}
+        if(live){cache=null;live=false;previous=null;map.Water?.UpdateActors(Array.Empty<Cutout>());}
         if(pixels.Length!=w*h)throw new ArgumentException("Unexpected output dimensions.");
         if(layer==Layer.Compare){ArtCamera.Compare(map,pixels);return;}
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;

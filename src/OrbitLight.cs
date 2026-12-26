@@ -3,6 +3,76 @@ using static System.MathF;
 
 namespace StardewPBR;
 
+// Each moving sprite is a vertical sheet at a fixed world Y. Put sheets
+// into tile-high bands once per immutable pose, so every lighting ray can
+// skip sheets outside its depth range. No game state is read by workers.
+internal sealed class ActorRays
+{
+    readonly record struct Plane(Cutout Art,float Y,int Next);
+    readonly Plane[] planes;
+    readonly int[] heads;
+    readonly int start;
+    static int Band(float y)=>(int)Floor(y/16);
+
+    public ActorRays(Scene scene,Cutout[] pose)
+    {
+        planes=new Plane[pose.Length];
+        int first=int.MaxValue,last=int.MinValue;
+        for(int i=0;i<pose.Length;i++)
+        {
+            var a=pose[i];
+            float y=a.AnchorY+(scene.Terrain?.Support(a.AnchorX,a.AnchorY)??0);
+            planes[i]=new(a,y,-1);
+            int band=Band(y);
+            first=Math.Min(first,band);
+            last=Math.Max(last,band);
+        }
+        // Short poses cost less to test directly. Keep pathological outliers
+        // on the same path so allocation is bounded by the actor count.
+        if(pose.Length<12 || last-first>pose.Length*8)
+        {
+            heads=Array.Empty<int>();
+            return;
+        }
+        start=first;
+        heads=new int[last-first+1];
+        Array.Fill(heads,-1);
+        for(int i=0;i<planes.Length;i++)
+        {
+            int b=Band(planes[i].Y)-start;
+            planes[i]=planes[i] with {Next=heads[b]};
+            heads[b]=i;
+        }
+    }
+
+    static bool Hit(in Plane plane,Vector3 p,Vector3 ray)
+    {
+        float t=(plane.Y-p.Y)/ray.Y;
+        if(t<=0 || t>=1)return false;
+        int x=(int)Floor(p.X+t*ray.X);
+        var a=plane.Art;
+        return (uint)(x-a.X+a.Width/2)<a.Width &&
+            a.Covers(x,(int)Floor(plane.Y-p.Z-t*ray.Z));
+    }
+
+    public bool Blocked(Vector3 p,Vector3 ray)
+    {
+        if(Abs(ray.Y)<=.001f)return false;
+        if(heads.Length==0)
+        {
+            for(int i=0;i<planes.Length;i++)
+                if(Hit(planes[i],p,ray))return true;
+            return false;
+        }
+        int from=Band(p.Y)-start,to=Band(p.Y+ray.Y)-start;
+        int lo=Math.Max(0,Math.Min(from,to)), hi=Math.Min(heads.Length-1,Math.Max(from,to));
+        for(int b=lo;b<=hi;b++)
+        for(int i=heads[b];i>=0;i=planes[i].Next)
+            if(Hit(planes[i],p,ray))return true;
+        return false;
+    }
+}
+
 // The inspector can see a different surface on every ray after a turn.
 // Light the winning fragments in world space, never with the exposure
 // of the frontmost sprite at the same art-camera coordinates.
@@ -11,7 +81,8 @@ internal sealed class OrbitLight
     readonly Scene scene;
     readonly Sky sky;
     readonly Vector3 lamp;
-    readonly Dictionary<(int,int),List<Vector3>> near=new();
+    readonly Dictionary<(int,int),List<Vector3>> near;
+    readonly ActorRays? rays;
     readonly Cutout[] moving;
     readonly Options options;
 
@@ -19,6 +90,7 @@ internal sealed class OrbitLight
     {
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;options=source.options;moving=actors;
+        if(options.Shadows && moving.Length!=0)rays=new(scene,moving);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
     public OrbitLight WithActors(Cutout[] actors)=>ReferenceEquals(actors,moving)?this:new(this,actors);
@@ -30,6 +102,8 @@ internal sealed class OrbitLight
     {
         this.options=options;
         this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
+        if(options.Shadows && moving.Length!=0)rays=new(scene,moving);
+        near=new();
         if(!options.Torches)return;
         foreach(var t in scene.Frame.Torches)
         {
@@ -48,15 +122,7 @@ internal sealed class OrbitLight
     {
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
-        if(Abs(ray.Y)>.001f)
-        {
-            foreach(var actor in moving)
-            {
-                float y=actor.AnchorY+(terrain?.Support(actor.AnchorX,actor.AnchorY)??0);
-                float t=(y-p.Y)/ray.Y;
-                if(t>0 && t<1 && actor.Covers((int)Floor(p.X+t*ray.X),(int)Floor(y-p.Z-t*ray.Z)))return true;
-            }
-        }
+        if(rays?.Blocked(p,ray)==true)return true;
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<1)return false;
         var d=ray/dist;

@@ -1,6 +1,13 @@
 using StardewPBR;
 using System.Numerics;
 
+if(args.Contains("--render-bench"))
+{
+    RenderBench.Run();
+    return;
+}
+
+ActorCoverageChecks.Run(Check);
 GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 CombinedChecks.Run(Check);

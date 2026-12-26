@@ -64,20 +64,6 @@ internal sealed class Cutout
             yield return (X-Width/2+start,X-Width/2+u,v);
         }
     }
-    public void Stamp(bool[] mask,int w,int h,bool value)
-    {
-        for(int v=0;v<Top;v++)
-        {
-            int y=Y-v-1;
-            if((uint)y>=h)continue;
-            for(int u=0;u<Width;u++)
-            {
-                int x=X-Width/2+u;
-                if((uint)x<w && alpha[v*Width+u]!=0)mask[y*w+x]=value;
-            }
-        }
-    }
-
     // The sheet stands in the world X/Z plane. Its horizontal axis stays
     // fixed. Project each row away from the emitter, anchored at the feet.
     // A bounded shear avoids infinite projections above a low point light.
@@ -168,8 +154,9 @@ internal sealed class Scene
             for(int j=0;j<actors.Length;j++)
             {
                 var actor=actors[j];
+                if(!actor.Covers(x,y))continue;
                 float height=ActorHeight(actor,y);
-                if(height>z && actor.Covers(x,y)){id=-1-j;z=height;}
+                if(height>z){id=-1-j;z=height;}
             }
         }
         var p=new Vector3(x+.5f,y+.5f+z,z);
@@ -181,18 +168,14 @@ internal sealed class Scene
         else if(form==Form.Plane && Terrain?.IsFace(i)==true)form=Form.Fence;
         return new(p,SurfaceNormal[i],form,id);
     }
+    internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode)=>
+        mode==DisplayMode.SurfaceNormals?EncodeNormal(Vector3.UnitY):OrbitArt.Tint(actor.Pixel(x,y),Vector3.UnitY);
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
     {
         if(actors!=null)
         {
             var actor=Pick(i%W,i/W,actors);
-            if(actor.Owner<0)
-            {
-                if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(actor.Normal);
-                var sprite=actors[-1-actor.Owner];
-                var rgba=sprite.Pixel(i%W,i/W);
-                return OrbitArt.Tint(rgba,actor.Normal);
-            }
+            if(actor.Owner<0)return ReviewActor(actors[-1-actor.Owner],i%W,i/W,mode);
         }
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)
