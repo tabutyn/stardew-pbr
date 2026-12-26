@@ -74,7 +74,7 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || stableInterior || trades || greenhouse || center || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:FieldOfficeArt.Support(sprite.Design));
             }
             proxies[id]=proxy with { Mesh=skin };

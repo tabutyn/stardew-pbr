@@ -62,7 +62,9 @@ internal enum Design
     MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
     MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose,
     MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, MapTradeCupboard, MapTradeBed,
-    MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack
+    MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack,
+    MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
+    MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch
 }
 
 internal static class Designs

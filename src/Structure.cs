@@ -349,7 +349,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape))zScale=Min(1,zScale);
+        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
@@ -367,6 +367,8 @@ internal sealed partial class Builder
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf
             or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
+            or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
+            or Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic
             or Design.MapAnimalTrough or Design.MapAnimalBasin or Design.MapAnimalPen
             or Design.MapClinicBed or Design.MapShopGondola or Design.MapShopShelf or Design.MapClinicSeat or Design.MapCenterHearth or Design.MapCenterTank
             or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe);

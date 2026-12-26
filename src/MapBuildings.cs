@@ -194,6 +194,13 @@ internal sealed class MapBuildings
             RegisterSwamp(walls,layers,map.GetLayer("Back"),map.TileSheets);
             return;
         }
+        if(location.Name=="Forest" && map.GetLayer("Front") is { } iceFront &&
+            map.GetLayer("AlwaysFront") is { } iceUpper && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==32 && FestivalArt.ForestSheet(s.ImageSource)) is { } ice)
+        {
+            RegisterIceFestival(walls,iceFront,iceUpper,layers,ice);
+            RegisterFlowerFestival(walls,iceFront,iceUpper,layers,ice);
+        }
         if(location.Name=="Desert")
         {
             RegisterDesert(walls,layers);
@@ -572,6 +579,86 @@ internal sealed class MapBuildings
     internal bool FestivalGround(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)=>
         festivalGround.TryGetValue((tileX,tileY),out var cell) &&
         Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
+
+    void RegisterIceFestival(MapLayer walls,MapLayer front,MapLayer upper,MapLayer[] layers,TileSheet sheet)
+    {
+        void Fit(Design shape,int x,int y,int width,int height)=>
+            RegisterPart(new(shape,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,id)=>IceFestivalArt.Tile(shape,u,v,id));
+        for(int y=4;y<walls.LayerHeight;y++)
+        for(int x=1;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not {TileIndex:1006} counter || counter.TileSheet!=sheet ||
+                !IceFestivalArt.Native(counter.Properties.TryGetValue("Action",out var action) &&
+                    action?.ToString()==IceFestivalArt.Merchant,Matches(upper,sheet,877,x-1,y-4)?877:-1,counter.TileIndex))
+                continue;
+            Fit(Design.MapIceMerchant,x-1,y-4,4,5);
+            if(Matches(front,sheet,980,x+3,y-1) && Matches(walls,sheet,1013,x+4,y))
+                Fit(Design.MapIceStand,x+2,y-1,3,2);
+            FitProps();
+            return;
+        }
+        void FitProps()
+        {
+            for(int y=0;y<front.LayerHeight;y++)
+            for(int x=0;x<front.LayerWidth;x++)
+            {
+                if(front.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+                int index=tile.TileIndex;
+                if(index==704 && Matches(front,sheet,707,x+3,y) && Matches(walls,sheet,803,x+3,y+3))
+                    Fit(Design.MapIceDome,x,y,4,4);
+                if(index is 708 or 710 or 712 && Matches(walls,sheet,index+65,x+1,y+2))
+                    Fit(index==708?Design.MapIceMermaid:index==710?Design.MapIceWizard:Design.MapIceCastle,x,y,2,3);
+                if(index is >=804 and <=807 && Matches(walls,sheet,index+32,x,y+1))
+                    Fit(index==806?Design.MapIceSnowPile:Design.MapIceSnowman,x,y,1,2);
+            }
+            // The four pieces above each fishing hole are floor paint,
+            // even though xTile draws them from its Buildings layer.
+            for(int y=0;y<walls.LayerHeight;y++)
+            for(int x=0;x<walls.LayerWidth;x++)
+                if(walls.Tiles[x,y] is { } tile && tile.TileSheet==sheet && IceFestivalArt.FishingSurface(tile.TileIndex))
+                    festivalGround[(x,y)]=new(default,sheet.ImageSource,sheet.SheetWidth,tile.TileIndex);
+        }
+    }
+
+    void RegisterFlowerFestival(MapLayer walls,MapLayer front,MapLayer upper,MapLayer[] layers,TileSheet sheet)
+    {
+        void Fit(Design shape,int x,int y,int width,int height)=>
+            RegisterPart(new(shape,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,id)=>FlowerFestivalArt.Tile(shape,u,v,id));
+        for(int y=4;y<walls.LayerHeight;y++)
+        for(int x=1;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not {TileIndex:140} counter || counter.TileSheet!=sheet ||
+                !FlowerFestivalArt.Native(counter.Properties.TryGetValue("Action",out var action) &&
+                    action?.ToString()==FlowerFestivalArt.Merchant,Matches(upper,sheet,12,x,y-4)?12:-1,counter.TileIndex))
+                continue;
+            Fit(Design.MapFlowerStall,x-1,y-4,4,5);
+            FitProps();
+            return;
+        }
+        void FitProps()
+        {
+            for(int y=0;y<front.LayerHeight;y++)
+            for(int x=0;x<front.LayerWidth;x++)
+            {
+                if(front.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+                int id=tile.TileIndex;
+                if(id==170 && Matches(front,sheet,174,x+4,y) && Matches(walls,sheet,270,x+4,y+3))
+                    Fit(Design.MapFlowerBanquet,x,y,5,4);
+                if(id==8 && Matches(front,sheet,10,x+2,y) && Matches(walls,sheet,42,x+2,y+1))
+                    Fit(Design.MapFlowerPicnic,x,y,3,2);
+                if(id==167 && Matches(walls,sheet,199,x,y+1))
+                    Fit(Design.MapFlowerBarrel,x,y,1,2);
+                if(id==702 && Matches(front,sheet,703,x+1,y) && Matches(walls,sheet,767,x+1,y+2))
+                    Fit(Design.MapFlowerTub,x,y,2,3);
+            }
+            for(int y=0;y<walls.LayerHeight;y++)
+            for(int x=0;x<walls.LayerWidth;x++)
+                if(Matches(walls,sheet,106,x,y))
+                    Fit(Design.MapFlowerBunch,x,y,1,1);
+        }
+    }
 
     void RegisterFestival(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {

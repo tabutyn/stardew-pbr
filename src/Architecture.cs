@@ -95,6 +95,11 @@ internal sealed partial class Builder
         Design.MapTradeCounter=>(80,23), Design.MapTradeCupboard=>(32,17), Design.MapTradeBed=>(32,30),
         Design.MapTradeTable=>(48,23), Design.MapTradeTank=>(32,14), Design.MapTradeRodRack=>(16,10),
         Design.MapTradeLeftRack or Design.MapTradeRightRack=>(16,28),
+        Design.MapIceDome or Design.MapIceMerchant=>(64,53),
+        Design.MapIceMermaid or Design.MapIceWizard or Design.MapIceCastle=>(32,20),
+        Design.MapIceSnowman or Design.MapIceSnowPile=>(16,12), Design.MapIceStand=>(32,13),
+        Design.MapFlowerStall=>(64,36), Design.MapFlowerBanquet=>(80,35), Design.MapFlowerPicnic=>(48,16),
+        Design.MapFlowerBarrel or Design.MapFlowerBunch=>(16,11), Design.MapFlowerTub=>(32,20),
         Design.MapAnimalRear=>(100,5),
         Design.MapAnimalLeft or Design.MapAnimalRight=>(16,100),
         Design.MapAnimalThreshold=>(100,7),
@@ -337,6 +342,14 @@ internal sealed partial class Builder
             case Design.MapTradeTable: MapFieldTable();break;
             case Design.MapTradeCupboard or Design.MapTradeTank or Design.MapTradeRodRack or
                  Design.MapTradeLeftRack or Design.MapTradeRightRack: MapTradeDisplay(shape);break;
+            case Design.MapIceDome or Design.MapIceMerchant: MapIceDome(shape==Design.MapIceMerchant);break;
+            case Design.MapIceMermaid or Design.MapIceWizard or Design.MapIceCastle: MapIceSculpture(shape);break;
+            case Design.MapIceSnowman or Design.MapIceSnowPile: MapIceSnowman(shape==Design.MapIceSnowPile);break;
+            case Design.MapIceStand: MapIceStand();break;
+            case Design.MapFlowerStall: MapFlowerStall();break;
+            case Design.MapFlowerBanquet: MapFlowerBanquet();break;
+            case Design.MapFlowerPicnic: MapFlowerPicnic();break;
+            case Design.MapFlowerBarrel or Design.MapFlowerTub or Design.MapFlowerBunch: MapFlowerPlant(shape);break;
             case Design.MapAnimalRear or Design.MapAnimalLeft or Design.MapAnimalRight or Design.MapAnimalThreshold:
                 MapAnimalWall(shape);break;
             case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
