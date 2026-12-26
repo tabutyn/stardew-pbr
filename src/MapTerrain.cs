@@ -95,6 +95,23 @@ internal static class MapTerrain
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
+        var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
+            ?QuarryLanding.Measure(QuarryWalkable,QuarrySand):null;
+        bool QuarrySand(int x,int y)=>
+            QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.isWaterTile(x,y);
+        bool QuarryWalkable(int x,int y)
+        {
+            var tile=Cell(back,x,y);
+            int atlas=Stone(tile);
+            if(atlas<0 || atlas is 312 or 338 or 339 or 322 or 347 or 397 ||
+                tile!.Properties.ContainsKey("StardewPBR.Height") ||
+                tile.Properties.ContainsKey("StardewPBR.Material"))return false;
+            var wall=Cell(buildings,x,y);
+            if(wall!=null && (wall.Properties.ContainsKey("StardewPBR.Height") ||
+                wall.Properties.ContainsKey("StardewPBR.Material")))return false;
+            return !location.isWaterTile(x,y) &&
+                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+        }
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
         {
@@ -226,13 +243,16 @@ internal static class MapTerrain
                 longStair && !walkable && IslandArt.IsSheet(floor.TileSheet.ImageSource) &&
                 IslandTreehouseArt.BackdropTile(x,y,floor.TileIndex));
             bool gorgeBed=gorge && dry && GorgeBridge.BedTile(x,y,Stone(floor),Stone(top));
+            bool quarryLanding=quarry!=null && dry && !gorgeBed && foot==0 && stair==0 &&
+                quarry.Contains((x,y));
             if(gorgeBed)surfaceZ=0;
+            if(quarryLanding)surfaceZ=WalkLevels.Rise;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
-                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed);
+                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding);
         }
         return tiles;
     }
