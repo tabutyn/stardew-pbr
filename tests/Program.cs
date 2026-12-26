@@ -14,6 +14,7 @@ GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
 LiveRayChecks.Run(Check);
+ReadbackChecks.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);
 CliffTests.Run(Check);

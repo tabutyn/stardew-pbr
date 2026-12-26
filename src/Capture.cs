@@ -19,6 +19,7 @@ internal sealed partial class Capture
     [ThreadStatic] static LiveObjects? detached;
     [ThreadStatic] static ActorPass? actorPass;
     [ThreadStatic] static MemoryStream? output;
+    [ThreadStatic] static MapReadback<Color>? tiles;
     [ThreadStatic] static string? filename;
     [ThreadStatic] static MapWindow region;
 
@@ -97,7 +98,7 @@ internal sealed partial class Capture
     // 1.6.15 writes the encoded image straight to a newly opened stream.
     // Divert only our own request into memory. Preserve the normal screenshot
     // path and fail closed if the game's call site changes.
-    static IEnumerable<CodeInstruction> RouteScreenshot(IEnumerable<CodeInstruction> instructions)
+    static IEnumerable<CodeInstruction> RouteScreenshot(IEnumerable<CodeInstruction> instructions,ILGenerator generator)
     {
         var code=instructions.ToList();
         var ctor=typeof(FileStream).GetConstructor(new[]{typeof(string),typeof(FileMode)});
@@ -108,8 +109,63 @@ internal sealed partial class Capture
             throw new NotSupportedException("Unsupported map screenshot implementation.");
         code[i].opcode=OpCodes.Call;
         code[i].operand=AccessTools.Method(typeof(Capture),nameof(OpenStream));
+        RouteTiles(code,i,generator);
         return code;
     }
+
+    // Tap the managed colour array Stardew reads from each render target.
+    // If this game build's method layout changes, keep the PNG stream
+    // above. All code paths still run the game's graphics cleanup.
+    static void RouteTiles(List<CodeInstruction> code,int stream,ILGenerator generator)
+    {
+        static bool Local(CodeInstruction c)=>c.opcode==OpCodes.Ldloc || c.opcode==OpCodes.Ldloc_S ||
+            c.opcode==OpCodes.Ldloc_0 || c.opcode==OpCodes.Ldloc_1 || c.opcode==OpCodes.Ldloc_2 || c.opcode==OpCodes.Ldloc_3;
+        static CodeInstruction Copy(CodeInstruction c)=>new(c.opcode,c.operand);
+        int read=code.FindIndex(c=>c.operand is MethodInfo m && m.Name=="GetData" &&
+            m.DeclaringType==typeof(Texture2D) && m.IsGenericMethod && m.GetGenericArguments()[0]==typeof(Color)
+            && m.GetParameters().Length==1);
+        int save=stream-7;
+        if(read<1 || read+2>=save || stream+3>=code.Count ||
+            !Local(code[read-1]) || !Local(code[read+1]) ||
+            !Equals(code[read+2].operand,typeof(Rectangle).GetField(nameof(Rectangle.Width))) ||
+            !Local(code[save]) || !Local(code[stream-2]) || !Local(code[stream+2]) ||
+            code[save].opcode!=code[stream+2].opcode || !Equals(code[save].operand,code[stream+2].operand) ||
+            code[save+1].operand is not MethodInfo {Name:"Snapshot",DeclaringType.FullName:"SkiaSharp.SKSurface"} ||
+            code[stream-3].operand is not MethodInfo {Name:"Encode",DeclaringType.FullName:"SkiaSharp.SKImage"} ||
+            code[stream+1].operand is not MethodInfo {Name:"SaveTo",DeclaringType.FullName:"SkiaSharp.SKData"} ||
+            code[stream+3].operand is not MethodInfo {Name:"Dispose"} ||
+            code[save].labels.Count!=0 || code[save].blocks.Count!=0)return;
+        var cleanup=generator.DefineLabel();
+        code[stream+2].labels.Add(cleanup);
+        code.InsertRange(save,new[]{
+            Copy(code[stream-2]),
+            new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Capture),nameof(HaveTiles))),
+            new CodeInstruction(OpCodes.Brtrue,cleanup)
+        });
+        code.InsertRange(read+1,new[]{
+            new CodeInstruction(OpCodes.Ldarg_3),
+            Copy(code[read-1]),Copy(code[read+1]),
+            new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Capture),nameof(CopyTile)))
+        });
+    }
+
+    static void CopyTile(string name,Color[] data,Rectangle bounds)
+    {
+        if(output==null || name+".png"!=filename)return;
+        tiles??=new MapReadback<Color>(region.Width,region.Height);
+        // The screenshot writer always emits opaque pixels, including
+        // transparent padding outside an interior. Keep that convention
+        // without altering the buffer owned by the game's drawing code.
+        tiles.Copy(bounds.X,bounds.Y,bounds.Width,bounds.Height,data);
+        if(tiles.Complete)
+        {
+            var pixels=tiles.Pixels;
+            for(int i=0;i<pixels.Length;i++)pixels[i].A=255;
+        }
+    }
+
+    static bool HaveTiles(string path)=>output!=null && tiles?.Complete==true &&
+        Path.GetFileName(path)==filename;
 
     static Stream OpenStream(string path,FileMode mode) =>
         output!=null && Path.GetFileName(path)==filename ? output : new FileStream(path,mode);
@@ -364,13 +420,20 @@ internal sealed partial class Capture
             recording=quads; output=reader; filename=file+".png";backgroundOnly=live;
             try { Game1.game1.takeMapScreenshot(.25f,file,null); }
             finally { recording=null; output=null; filename=null; backgroundOnly=false; }
-            reader.Position=0;
-            using var tex=Texture2D.FromStream(Game1.graphics.GraphicsDevice,reader);
-            if(tex.Width!=region.Width || tex.Height!=region.Height || quads.Count==0)
-                throw new InvalidOperationException("Map capture unavailable.");
-            var pixels=new Color[tex.Width*tex.Height];
-            tex.GetData(pixels);
-            var builder=new Capture(farm,tex.Width,tex.Height,pixels,live);
+            if(quads.Count==0)throw new InvalidOperationException("Map capture unavailable.");
+            Color[] pixels;
+            if(tiles is {Complete:true} copied && reader.Length==0)
+                pixels=copied.Pixels;
+            else
+            {
+                reader.Position=0;
+                using var tex=Texture2D.FromStream(Game1.graphics.GraphicsDevice,reader);
+                if(tex.Width!=region.Width || tex.Height!=region.Height)
+                    throw new InvalidOperationException("Unexpected map capture size.");
+                pixels=new Color[tex.Width*tex.Height];
+                tex.GetData(pixels);
+            }
+            var builder=new Capture(farm,region.Width,region.Height,pixels,live);
             builder.ReadObjects();
             if(builder.Standard)builder.terrain.ReadTiles(farm,region);
             foreach(var q in quads){builder.FindFeatures(q);builder.LocateBubble(q);}
@@ -378,7 +441,7 @@ internal sealed partial class Capture
             foreach(var q in quads)builder.Paint(q);
             return builder.Finish(farm,warn);
         }
-        finally { quads.Clear(); }
+        finally { tiles=null;quads.Clear(); }
     }
 
     readonly GameLocation farm;
