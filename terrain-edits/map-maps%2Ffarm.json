@@ -1,0 +1,128 @@
+{
+  "Version": 1,
+  "Map": "maps/farm",
+  "Pins": [],
+  "Edges": [],
+  "Surfaces": {
+    "Cliffs": [
+      {
+        "Source": {
+          "X": 46,
+          "Y": 64,
+          "Width": 2,
+          "Height": 2
+        },
+        "Foundation": 0,
+        "Crest": 59
+      },
+      {
+        "Source": {
+          "X": 672,
+          "Y": 64,
+          "Width": 2,
+          "Height": 2
+        },
+        "Foundation": 0,
+        "Crest": 59
+      },
+      {
+        "Source": {
+          "X": 0,
+          "Y": 256,
+          "Width": 2,
+          "Height": 2
+        },
+        "Foundation": 0,
+        "Crest": 64
+      },
+      {
+        "Source": {
+          "X": 46,
+          "Y": 480,
+          "Width": 2,
+          "Height": 2
+        },
+        "Foundation": 0,
+        "Crest": 59
+      },
+      {
+        "Source": {
+          "X": 0,
+          "Y": 560,
+          "Width": 2,
+          "Height": 2
+        },
+        "Foundation": 0,
+        "Crest": 64
+      }
+    ],
+    "Shelves": [
+      {
+        "Source": {
+          "X": 46,
+          "Y": 0,
+          "Width": 34,
+          "Height": 64
+        },
+        "Height": 59
+      },
+      {
+        "Source": {
+          "X": 672,
+          "Y": 0,
+          "Width": 64,
+          "Height": 64
+        },
+        "Height": 59
+      },
+      {
+        "Source": {
+          "X": 46,
+          "Y": 448,
+          "Width": 66,
+          "Height": 32
+        },
+        "Height": 59
+      }
+    ],
+    "LowGround": [
+      {
+        "X": 1168,
+        "Y": 884,
+        "Width": 36,
+        "Height": 18
+      },
+      {
+        "X": 1104,
+        "Y": 928,
+        "Width": 64,
+        "Height": 16
+      },
+      {
+        "X": 672,
+        "Y": 976,
+        "Width": 256,
+        "Height": 16
+      }
+    ],
+    "PondBanks": [
+      {
+        "X": 496,
+        "Y": 758,
+        "Width": 289,
+        "Height": 216
+      }
+    ],
+    "Backdrops": [
+      {
+        "Source": {
+          "X": 540,
+          "Y": 79,
+          "Width": 26,
+          "Height": 31
+        },
+        "Foot": 110
+      }
+    ]
+  }
+}

@@ -765,6 +765,7 @@ internal sealed class Lighting
         if(live){cache=null;live=false;previous=null;mirroredPose=null;mirrors.Clear();}
         if(pixels.Length!=w*h)throw new ArgumentException("Unexpected output dimensions.");
         if(layer==Layer.Compare){ArtCamera.Compare(map,pixels);return;}
+        if(layer==Layer.Height){TerrainOverlay.DrawHeight(map,pixels,visibleSurfaces:true);return;}
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
         if(lit){
             if(cache!=o){
@@ -790,7 +791,6 @@ internal sealed class Lighting
             var m=map.Materials[i];
             Vector3 color=layer switch {
                 Layer.Original => baseColor,
-                Layer.Height => new(255*Sqrt(Math.Clamp((map.Height[i]+Shoreline.Drop)/(110+Shoreline.Drop),0,1))),
                 Layer.Normals => Scene.EncodeNormal(calibration.Normal(map.Normal[i])),
                 Layer.Geometry=>map.Review(i,DisplayMode.Geometry),
                 Layer.SurfaceNormals=>map.Review(i,DisplayMode.SurfaceNormals),

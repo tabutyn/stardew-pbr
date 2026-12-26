@@ -578,6 +578,12 @@ internal sealed class Survey
                     Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
                 }
             }
+            foreach(var (left,right,start,rise) in scene.Frame.World.ShelfApproaches)
+            {
+                int back=start+rise;
+                Quad(new(left,start,0),new(right,start,0),new(right,back,0),new(left,back,0),Vector3.UnitZ);
+                Quad(new(right,back,0),new(left,back,0),new(left,back,rise),new(right,back,rise),-Vector3.UnitY);
+            }
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);

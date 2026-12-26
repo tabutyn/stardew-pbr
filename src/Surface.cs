@@ -11,7 +11,7 @@ internal enum Kind
 
 internal readonly record struct Sprite(Kind Kind, int X, int Y, int Width, int Height,
     int BaseY=0,int Depth=0,Design Design=Design.None,Sections Sections=default,int Level=0,bool OpenShelfEnds=false,int Turn=0,
-    bool CliffLintel=false,int CliffRise=0);
+    bool CliffLintel=false,int CliffRise=0,bool PlumbCourse=false);
 internal readonly record struct Material(float Metal, float Rough);
 
 internal static class Surface

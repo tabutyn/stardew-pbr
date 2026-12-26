@@ -22,7 +22,7 @@ internal sealed class ElevationFiles
 {
     const int Version=1;
     sealed record MapFile(int Version,string Map,HeightPin[] Pins,CliffEdge[] Edges,
-        float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null);
+        float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null,MapSurfaceEdits? Surfaces=null);
     readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single);
 
     readonly string root;
@@ -114,7 +114,7 @@ internal sealed class ElevationFiles
             throw new InvalidDataException("The terrain model has an unsupported version or belongs to another map.");
         return Normalize(new ElevationEdits(data.Pins,data.Edges){
             CliffGuideHeights=data.CliffGuideHeights,Fronts=data.Fronts??Array.Empty<CliffFront>(),
-            SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>()});
+            SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>(),Surfaces=data.Surfaces});
     }
 
     ElevationEdits? ReadLegacy(string save,string location)
@@ -149,7 +149,7 @@ internal sealed class ElevationFiles
     static void WriteMap(string path,TerrainMapKey map,ElevationEdits edits)
     {
         var data=new MapFile(Version,map.Value,edits.Pins,edits.Edges,
-            edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges);
+            edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges,edits.Surfaces);
         string temporary=Path.Combine(Path.GetDirectoryName(path)!,".terrain-model-"+Guid.NewGuid().ToString("N")+".tmp");
         try
         {
@@ -163,7 +163,7 @@ internal sealed class ElevationFiles
     {
         static bool Coordinate(int n)=>n>int.MinValue/16 && n<int.MaxValue/16;
 
-        if(edits.Pins==null || edits.Edges==null ||
+        if(edits.Pins==null || edits.Edges==null || edits.Surfaces is {Valid:false} ||
            edits.Pins.Any(pin=>!Coordinate(pin.X) || !Coordinate(pin.Y) || !float.IsFinite(pin.Height) ||
                pin.Height<ElevationEdits.Lowest || pin.Height>ElevationEdits.Highest) ||
            edits.Edges.Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
@@ -174,7 +174,7 @@ internal sealed class ElevationFiles
 
         var pins=edits.Pins.GroupBy(pin=>(pin.X,pin.Y)).Select(group=>group.Last())
             .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
-        return WithEdges(pins,ReadEdges(edits));
+        return WithEdges(pins,ReadEdges(edits)) with {Surfaces=edits.Surfaces};
     }
 
     static Dictionary<CliffEdge,EdgeEdit> ReadEdges(ElevationEdits edits)
@@ -235,6 +235,6 @@ internal sealed class ElevationFiles
         }
         var pins=currentPins.Select(pair=>new HeightPin(pair.Key.X,pair.Key.Y,pair.Value!.Value))
             .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
-        return WithEdges(pins,edges);
+        return WithEdges(pins,edges) with {Surfaces=latest.Surfaces};
     }
 }

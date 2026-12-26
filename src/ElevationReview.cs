@@ -10,7 +10,7 @@ namespace StardewPBR;
 internal sealed partial class OrbitMenu
 {
     enum TerrainTool { Height,Cliff,Erase }
-    readonly record struct ElevationImage(Scene Scene,Survey Survey,uint[] Art,uint[] Tint);
+    readonly record struct ElevationImage(Scene Scene,Survey Survey,uint[] Art,uint[] Gray,TerrainHeightRange Range);
     readonly record struct ElevationCanvas(Vector2 Origin,float Scale)
     {
         public Vector2 At(float x,float y)=>Origin+new Vector2(x,y)*Scale;
@@ -25,6 +25,7 @@ internal sealed partial class OrbitMenu
     float? cliffGuideHeight;
     CliffLine cliffLine;
     Dictionary<CliffEdge,CliffFront>? strokeFronts;
+    ElevationEdits? strokePreview;
     float previousCliffRow;
     internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
     HashSet<(int X,int Y)>? strokeCells;
@@ -37,8 +38,9 @@ internal sealed partial class OrbitMenu
     Scene? elevationRequested;
     Task<ElevationImage>? elevationWork;
     ElevationImage? elevationImage;
-    Texture2D? elevationTexture,elevationTint,farmerTexture;
-    bool showTerrainTools=true,showElevationTint=true;
+    readonly Dictionary<(int X,int Y,CliffLine Role),CliffContours.Course?> contourCache=new();
+    Texture2D? elevationTexture,elevationGray,cliffRamp,farmerTexture;
+    bool showTerrainTools=true,showGrayElevation=true,farmerGray;
     Cutout? farmerDrawn;
     readonly uint[] farmerPixels=new uint[FarmerWidth*FarmerHeight];
 
@@ -82,13 +84,14 @@ internal sealed partial class OrbitMenu
                 if(elevationTexture==null || elevationTexture.Width!=w || elevationTexture.Height!=h)
                 {
                     elevationTexture?.Dispose();
-                    elevationTint?.Dispose();
+                    elevationGray?.Dispose();
                     elevationTexture=new Texture2D(first.GraphicsDevice,w,h);
-                    elevationTint=new Texture2D(first.GraphicsDevice,w,h);
+                    elevationGray=new Texture2D(first.GraphicsDevice,w,h);
                 }
                 elevationTexture.SetData(ready.Art);
-                elevationTint!.SetData(ready.Tint);
+                elevationGray!.SetData(ready.Gray);
                 elevationImage=ready;
+                contourCache.Clear();
                 var shownEdits=ready.Scene.Frame.ElevationEdits??ElevationEdits.Empty;
                 mapRebuilding=!shownEdits.Pins.SequenceEqual(mapEdits.Pins) ||
                     !shownEdits.Edges.SequenceEqual(mapEdits.Edges) ||
@@ -108,7 +111,7 @@ internal sealed partial class OrbitMenu
             var prepared=mesh;
             elevationWork=Task.Run(async()=>
             {
-                var (art,tint)=TerrainOverlay.Build(source);
+                var (art,gray,range)=TerrainOverlay.Build(source);
                 var ground=await prepared.ConfigureAwait(false);
                 int w=source.W,h=source.H+256;
                 var pixels=new uint[w*h];
@@ -116,7 +119,7 @@ internal sealed partial class OrbitMenu
                 var camera=new Survey(source.W,source.H,new(0,90),false,pixels,
                     lens:lens,mesh:ground,paint:false,calibration:source.Frame.Reconstruction,elevationMap:true);
                 camera.Draw(source);
-                return new ElevationImage(source,camera,art,tint);
+                return new ElevationImage(source,camera,art,gray,range);
             });
         }
         if(!editingStroke)return;
@@ -171,6 +174,9 @@ internal sealed partial class OrbitMenu
                     strokeFronts![edge]=new(edge,(float?)course?.Crest??(crest?row:null),
                         (float?)course?.Toe??(!crest?row:null),crest,!crest,course.HasValue,course.HasValue);
                 }
+            if(previousStroke!=cursor && strokeEdges is {Count:>0})
+                strokePreview=mapEdits.WithCliffStroke(strokeEdges,cliffGuideHeight.Value,
+                    cliffLine==CliffLine.Single?null:strokeFronts,cliffLine==CliffLine.Single);
             previousCliffRow=art.Y;
             previousStroke=cursor;
             return;
@@ -204,6 +210,7 @@ internal sealed partial class OrbitMenu
         previousStroke=null;
         strokeEdges=null;
         strokeFronts=null;
+        strokePreview=null;
         strokeCells=null;
         cliffGuideHeight=null;
     }
@@ -214,9 +221,7 @@ internal sealed partial class OrbitMenu
         switch(terrainTool)
         {
             case TerrainTool.Cliff:
-                if(cliffGuideHeight is float guide && strokeEdges is {Count:>0})
-                    updated=mapEdits.WithCliffStroke(strokeEdges,guide,
-                        cliffLine==CliffLine.Single?null:strokeFronts,cliffLine==CliffLine.Single);
+                updated=strokePreview??mapEdits;
                 break;
             case TerrainTool.Height:
                 var cells=strokeCells!;
@@ -272,7 +277,7 @@ internal sealed partial class OrbitMenu
                 if(undoEdits.TryPeek(out var stroke) && SaveTerrain(stroke.After,stroke.Before))undoEdits.Pop();
                 break;
             case Keys.G:showTerrainTools=!showTerrainTools;break;
-            case Keys.V:showElevationTint=!showElevationTint;break;
+            case Keys.V:showGrayElevation=!showGrayElevation;break;
             case Keys.R:
             case Keys.Home:mapZoom=DefaultMapZoom;break;
             default:return false;
@@ -303,8 +308,12 @@ internal sealed partial class OrbitMenu
         return pixels!=null && pixels.Sample(x-area.X,y-area.Y)!=0 && !pixels.Turf(x-area.X,y-area.Y);
     }
 
-    static CliffContours.Course? FindFront(ElevationImage image,int x,float y,CliffLine role)=>
-        CliffContours.Find(row=>Stone(image,x,row),y,role);
+    CliffContours.Course? FindFront(ElevationImage image,int x,float y,CliffLine role)
+    {
+        var key=(X:x,Y:(int)MathF.Round(y),Role:role);
+        if(contourCache.TryGetValue(key,out var course))return course;
+        return contourCache[key]=CliffContours.Find(row=>Stone(image,x,row),key.Y,role);
+    }
 
     static float PlanHeight(ElevationImage image,float x,float y)
     {
@@ -314,7 +323,7 @@ internal sealed partial class OrbitMenu
 
     static readonly (Keys Key,string Text)[] TerrainButtons={
         (Keys.D1,"1 Height"),(Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.OemOpenBrackets,"−"),
-        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V Tint"),(Keys.G,"G Hide")
+        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View"),(Keys.G,"G Hide")
     };
 
     static readonly (Keys Key,string Text)[] CliffButtons={
@@ -359,25 +368,27 @@ internal sealed partial class OrbitMenu
     void DrawElevation(SpriteBatch batch)
     {
         int height=Game1.uiViewport.Height,width=Game1.uiViewport.Width;
+        int mouseX=Game1.getMouseX(),mouseY=Game1.getMouseY();
+        float? faceRise=null;
         var cam=Canvas();
-        batch.Draw(Game1.staminaRect,new Rectangle(0,0,width,height),new Color(23,28,34));
+        batch.Draw(Game1.staminaRect,new Rectangle(0,0,width,height),new Color(24,24,24));
         if(elevationTexture!=null && elevationImage is ElevationImage image)
         {
             var area=image.Scene.Frame.Area;
             var origin=cam.At(area.X,area.Y);
-            batch.Draw(elevationTexture,origin,null,Color.White,0,Vector2.Zero,cam.Scale,SpriteEffects.None,0);
-            if(showElevationTint)
-                batch.Draw(elevationTint!,origin,null,Color.White*.30f,0,Vector2.Zero,cam.Scale,SpriteEffects.None,0);
+            batch.Draw(showGrayElevation?elevationGray!:elevationTexture,origin,null,Color.White,0,
+                Vector2.Zero,cam.Scale,SpriteEffects.None,0);
+            Color line=showGrayElevation?Color.White:new(255,201,94);
+            Color pin=showGrayElevation?Color.White:new(133,237,252);
+            var displayed=strokePreview??mapEdits;
+            var fronts=displayed.Fronts.Select(mark=>mark.Edge).ToHashSet();
 
-            Color line=new(255,201,94),pin=new(133,237,252);
-            var fronts=mapEdits.Fronts.Select(mark=>mark.Edge).ToHashSet();
-            for(int i=0;i<mapEdits.Edges.Length;i++)
-                if(!fronts.Contains(mapEdits.Edges[i]))DrawEdge(mapEdits.Edges[i],line,mapEdits.GuideHeight(i));
-            foreach(var front in mapEdits.Fronts)DrawFront(front,false);
-            if(strokeEdges!=null)
-                foreach(var edge in strokeEdges)
-                    if(strokeFronts?.TryGetValue(edge,out var front)==true)DrawFront(front,true);
-                    else DrawEdge(edge,Color.White,cliffGuideHeight);
+            foreach(var front in displayed.Fronts)
+                DrawFront(front,strokePreview!=null && !mapEdits.Fronts.Contains(front),image);
+            for(int i=0;i<displayed.Edges.Length;i++)
+                if(!fronts.Contains(displayed.Edges[i]))
+                    DrawEdge(displayed.Edges[i],strokeEdges?.Contains(displayed.Edges[i])==true?Color.White:line,
+                        displayed.GuideHeight(i));
             foreach(var p in mapEdits.Pins)
             {
                 var pos=Mark(p.X,p.Y);
@@ -389,38 +400,78 @@ internal sealed partial class OrbitMenu
             }
             if(strokeCells!=null)
                 foreach(var (x,y) in strokeCells)
-                    Square(batch,Mark(x,y),6,terrainTool==TerrainTool.Erase?Color.Salmon:Color.White);
+                    Square(batch,Mark(x,y),6,terrainTool==TerrainTool.Erase && !showGrayElevation?Color.Salmon:Color.White);
         }
         DrawLiveFarmer(batch,new(width*.5f,height*.5f));
-        DrawTerrainTools(batch);
+        DrawTerrainTools(batch,faceRise);
 
         Vector2 Mark(int x,int y)
         {
             float wx=(x+.5f)*ElevationEdits.Cell,wy=(y+.5f)*ElevationEdits.Cell;
             return cam.At(wx,wy-PlanHeight(elevationImage!.Value,wx,wy));
         }
-        void DrawFront(CliffFront front,bool preview)
+        void DrawFront(CliffFront front,bool preview,ElevationImage image)
         {
-            DrawCourse(front.Crest,CliffLine.Crest,front.CrestSnap,preview && front.CrestDrawn?Color.White:new Color(255,201,94));
-            DrawCourse(front.Toe,CliffLine.Toe,front.ToeSnap,preview && front.ToeDrawn?Color.White:new Color(113,218,244));
-            void DrawCourse(float? guide,CliffLine role,bool snap,Color color)
+            int start=front.Edge.X*ElevationEdits.Cell;
+            if((front.Crest??front.Toe) is not float top)return;
+            float bottom=front.Toe??top;
+            var a=cam.At(start,top);
+            var b=cam.At(start+ElevationEdits.Cell,bottom);
+            float slack=CliffContours.SnapRadius*cam.Scale+2;
+            if(b.X<0 || a.X>width || a.Y>height+slack || b.Y<-slack)return;
+
+            Span<float> crest=stackalloc float[ElevationEdits.Cell+1];
+            Span<float> toe=stackalloc float[ElevationEdits.Cell+1];
+            for(int i=0;i<crest.Length;i++)
             {
-                if(guide is not float row)return;
-                int start=front.Edge.X*ElevationEdits.Cell;
-                var a=cam.At(start,row);
-                if(a.X<-40 || a.X>width+40 || a.Y<-24 || a.Y>height+24)return;
-                Vector2? previous=null;
-                for(int x=start;x<=start+ElevationEdits.Cell;x++)
+                crest[i]=CourseRow(front.Crest,CliffLine.Crest,front.CrestSnap,start+i);
+                toe[i]=CourseRow(front.Toe,CliffLine.Toe,front.ToeSnap,start+i);
+            }
+            if(front.Crest.HasValue && front.Toe.HasValue)
+            {
+                float worldY=front.Edge.Y*ElevationEdits.Cell;
+                float scale=image.Scene.Frame.Reconstruction.ZScale;
+                for(int i=0;i<ElevationEdits.Cell;i++)
                 {
-                    var course=snap?FindFront(elevationImage!.Value,x,row,role):null;
-                    float y=course is { } paint?(role==CliffLine.Crest?paint.Crest:paint.Toe):row;
-                    var b=cam.At(x,y);
-                    if(previous is Vector2 p)
+                    if(CliffFaceColumn.Between(worldY,crest[i],toe[i],scale) is not { } face)continue;
+                    var startPixel=cam.At(start+i,face.Crest);
+                    var endPixel=cam.At(start+i+1,face.Toe);
+                    int left=(int)MathF.Round(startPixel.X),right=(int)MathF.Round(endPixel.X);
+                    int high=(int)MathF.Round(startPixel.Y),low=(int)MathF.Round(endPixel.Y);
+                    if(right<=left || low<=high || right<=0 || left>=width || low<=0 || high>=height)continue;
+                    var region=new Rectangle(left,high,right-left,low-high);
+                    if(region.Contains(mouseX,mouseY))faceRise=face.Rise;
+                    ShadeFace(batch,region,face,image.Range,preview);
+                }
+            }
+            if(front.Crest.HasValue)
+                DrawCourse(crest,preview && cliffLine==CliffLine.Crest || showGrayElevation?Color.White:new Color(255,201,94));
+            if(front.Toe.HasValue)
+                DrawCourse(toe,preview && cliffLine==CliffLine.Toe?Color.White:
+                    showGrayElevation?new Color(185,185,185):new Color(113,218,244));
+
+            float CourseRow(float? guide,CliffLine role,bool snap,int x)
+            {
+                if(guide is not float row)return 0;
+                var course=snap?FindFront(image,x,row,role):null;
+                return course is { } paint?(role==CliffLine.Crest?paint.Crest:paint.Toe):row;
+            }
+
+            void DrawCourse(ReadOnlySpan<float> rows,Color color)
+            {
+                var point=cam.At(start,rows[0]);
+                for(int i=1;i<rows.Length;i++)
+                {
+                    var next=cam.At(start+i,rows[i]);
+                    var corner=new Vector2(next.X,point.Y);
+                    Line(batch,point,corner,Color.Black,3.5f);
+                    Line(batch,point,corner,color,1.75f);
+                    if(corner.Y!=next.Y)
                     {
-                        Line(batch,p,b,Color.Black,3.5f);
-                        Line(batch,p,b,color,1.75f);
+                        Line(batch,corner,next,Color.Black,3.5f);
+                        Line(batch,corner,next,color,1.75f);
                     }
-                    previous=b;
+                    point=next;
                 }
             }
         }
@@ -446,11 +497,26 @@ internal sealed partial class OrbitMenu
         }
     }
 
-    void DrawTerrainTools(SpriteBatch batch)
+    void ShadeFace(SpriteBatch batch,Rectangle region,CliffFaceColumn face,TerrainHeightRange range,bool preview)
+    {
+        if(cliffRamp==null)
+        {
+            cliffRamp=new Texture2D(first.GraphicsDevice,1,256);
+            var pixels=new uint[256];
+            for(int i=0;i<pixels.Length;i++)pixels[i]=TerrainHeightRange.Gray(255-i);
+            cliffRamp.SetData(pixels);
+        }
+        int top=range.Shade(face.CrestZ),bottom=range.Shade(face.ToeZ);
+        int contrastRow=top+bottom<255?0:255;
+        batch.Draw(cliffRamp,region,new Rectangle(0,contrastRow,1,1),Color.White*(preview ? .34f : .25f));
+        batch.Draw(cliffRamp,region,new Rectangle(0,255-top,1,top-bottom+1),Color.White*.47f);
+    }
+
+    void DrawTerrainTools(SpriteBatch batch,float? faceRise)
     {
         if(!showTerrainTools)return;
         var bounds=ToolBounds();
-        var shade=new Color(12,18,24,202);
+        var shade=showGrayElevation?new Color(18,18,18,202):new Color(12,18,24,202);
         DrawButtons(bounds,false);
         if(CliffEditing)DrawButtons(CliffToolBounds(),true);
         void DrawButtons(Rectangle bar,bool cliff)
@@ -461,7 +527,7 @@ internal sealed partial class OrbitMenu
             {
                 int width=ButtonWidth(i,cliff);
                 if(i==(cliff?(int)cliffLine:(int)terrainTool))
-                    batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),new Color(53,82,88));
+                    batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),showGrayElevation?new Color(74,74,74):new Color(53,82,88));
                 batch.DrawString(Game1.smallFont,cliff?CliffButtons[i].Text:ButtonLabel(i),
                     new Vector2(x+7,bar.Y+2),Color.White);
                 x+=width;
@@ -474,6 +540,10 @@ internal sealed partial class OrbitMenu
             float z=hit.Z*map.Scene.Frame.Reconstruction.ZScale;
             status=status.Length==0?$"Z {HeightLabel(z)}":$"Z {HeightLabel(z)}  ·  {status}";
         }
+        if(faceRise is float rise)Append($"Wall rise {HeightLabel(rise)}");
+        if(showGrayElevation && elevationImage is ElevationImage view)
+            Append($"Range {HeightLabel(view.Range.Min)} to {HeightLabel(view.Range.Max)}");
+        void Append(string value)=>status=status.Length==0?value:status+"  ·  "+value;
         if(status.Length==0)return;
         var size=Game1.smallFont.MeasureString(status);
         int y=Game1.uiViewport.Height-(int)size.Y-14;
@@ -487,14 +557,22 @@ internal sealed partial class OrbitMenu
         Square(batch,at,7,Color.White);
         var farmer=Array.Find(actors,a=>a.IsFarmer);
         if(farmer==null)return;
-        if(farmerDrawn!=farmer)
+        if(farmerDrawn!=farmer || farmerGray!=showGrayElevation)
         {
             farmerTexture??=new Texture2D(first.GraphicsDevice,FarmerWidth,FarmerHeight);
             for(int y=0;y<FarmerHeight;y++)
             for(int x=0;x<FarmerWidth;x++)
-                farmerPixels[y*FarmerWidth+x]=farmer.Pixel(farmer.AnchorX+x-FarmerWidth/2,
-                    farmer.AnchorY+y-FarmerHeight+4);
+            {
+                uint pixel=farmer.Pixel(farmer.AnchorX+x-FarmerWidth/2,farmer.AnchorY+y-FarmerHeight+4);
+                if(showGrayElevation)
+                {
+                    uint gray=((pixel&255)*77+((pixel>>8)&255)*150+((pixel>>16)&255)*29)>>8;
+                    pixel=(pixel&0xff000000u)|gray*0x00010101u;
+                }
+                farmerPixels[y*FarmerWidth+x]=pixel;
+            }
             farmerTexture.SetData(farmerPixels);
+            farmerGray=showGrayElevation;
             farmerDrawn=farmer;
         }
         batch.Draw(farmerTexture!,at,null,Color.White,0,new(FarmerWidth/2,FarmerHeight-4),

@@ -305,7 +305,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         disposed=true;
         EndNote();
         elevationTexture?.Dispose();
-        elevationTint?.Dispose();
+        elevationGray?.Dispose();
+        cliffRamp?.Dispose();
         farmerTexture?.Dispose();
         screen.Dispose(); // first is borrowed from LiveLighting
     }
