@@ -777,6 +777,8 @@ internal sealed class Survey
             (Abs(normal.X)>.48f || normal.Y<-.2f);
         bool islandThatch=paint && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandCabin &&
             normal.Z>.03f && normal.Y+normal.Z<.23f && height>foundation+53;
+        bool fountainWall=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapTownFountain &&
+            normal.Y+normal.Z<.08f && Abs(normal.Z)<.4f && height<foundation+scene.Proxies[owner].Art.Height*.29f;
         bool transportWall=paint && owner>=0 && scene.Proxies[owner].Art.Kind==Kind.Transport &&
             normal.Y+normal.Z<.15f && normal.Z>-.4f;
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
@@ -851,6 +853,7 @@ internal sealed class Survey
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
                     if(treehouse)uv=IslandTreehouseArt.HiddenPaint(scene.Proxies[owner],p,foundation);
+                    if(fountainWall)uv=PublicScenery.FountainWall(scene.Proxies[owner],p,foundation);
                     if(islandThatch)uv=IslandArt.CabinRoof(scene.Proxies[owner],p,foundation);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);

@@ -29,6 +29,7 @@
     <Compile Include="../src/CalderaForge.cs" />
     <Compile Include="../src/MarketArchitecture.cs" />
     <Compile Include="../src/ResortArchitecture.cs" />
+    <Compile Include="../src/PublicScenery.cs" />
     <Compile Include="../src/TownArchitecture.cs" />
     <Compile Include="../src/RanchGeometry.cs" />
     <Compile Include="../src/RegionalArchitecture.cs" />

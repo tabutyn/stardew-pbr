@@ -19,7 +19,7 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth"))return;
+        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -30,6 +30,31 @@ internal sealed class MapBuildings
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
                 s.ImageSource.Equals(MarketArt.Atlas,StringComparison.OrdinalIgnoreCase)) is { } market)
             RegisterMarket(layers,market);
+        if(location.Name=="Town" && walls.LayerWidth>28 && walls.LayerHeight>28 &&
+            walls.Tiles[24,28] is {TileIndex:1168,TileSheet:{SheetWidth:32} town} &&
+            town.ImageSource.EndsWith("_town",StringComparison.OrdinalIgnoreCase) &&
+            Matches(walls,town,1172,28,28) && Matches(walls,town,1072,24,25))
+        {
+            // The animated droplets overlay three blue Back tiles that
+            // are part of the pool, not the ground under the basin.
+            var terrain=map.GetLayer("Back");
+            var fountain=terrain==null?layers:new[]{terrain}.Concat(layers).ToArray();
+            RegisterPart(new(Design.MapTownFountain,24*16,23*16,29*16,29*16),fountain,town,PublicScenery.FountainTile);
+        }
+        if(location.Name=="Woods")
+        {
+            if(walls.LayerWidth>9 && walls.LayerHeight>13 &&
+                walls.Tiles[8,7] is {TileIndex:1140,TileSheet:{SheetWidth:25} woods} &&
+                woods.ImageSource.EndsWith("outdoorstilesheet",StringComparison.OrdinalIgnoreCase) &&
+                Matches(walls,woods,1141,9,7))
+                foreach(var ruin in PublicScenery.Ruins)
+                {
+                    if(!layers.Any(layer=>Matches(layer,woods,ruin.First,ruin.X,ruin.Y)))continue;
+                    RegisterPart(new(ruin.Design,ruin.X*16,ruin.Y*16,(ruin.X+ruin.Width)*16,
+                        (ruin.Y+ruin.Height)*16),layers,woods,ruin.Match);
+                }
+            return;
+        }
         if(location.Name=="Caldera")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==9 && CalderaArt.Sheet(s.ImageSource));
@@ -305,6 +330,7 @@ internal sealed class MapBuildings
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
+            PublicScenery.IsModel(site.Design) ||
             site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge or Design.MapIslandTreehouse
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));

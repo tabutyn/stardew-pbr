@@ -261,6 +261,18 @@ internal static class OrbitArt
         {
             if(scene.Proxies[f.Owner[i]].Form==Form.Plane || f.Sprites[f.Owner[i]].Kind==Kind.Ridge)return Rgb(f,i);
             if(f.Underlay?[i] is uint ground && ground!=0)return ground;
+            if(f.Sprites[f.Owner[i]].Design==Design.MapTownFountain && f.Underlay is { } floor)
+            {
+                // The basin's painted water replaces its Back tiles.
+                // Extend the neighboring dirt beneath that small gap.
+                for(int step=8;step<=32;step*=2)
+                {
+                    if(x>=step && floor[i-step]!=0)return floor[i-step];
+                    if(x+step<w && floor[i+step]!=0)return floor[i+step];
+                    if(y>=step && floor[i-step*w]!=0)return floor[i-step*w];
+                    if(y+step<h && floor[i+step*w]!=0)return floor[i+step*w];
+                }
+            }
             return 0xff53776c;
         }
         // A previously hidden face has no unique source texels. Extend

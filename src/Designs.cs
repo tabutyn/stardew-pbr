@@ -23,7 +23,8 @@ internal enum Design
     MapDesertBench, MapDesertStop, MapCactusFlower, MapDesertPalm, MapCalderaForge, MapIslandTreehouse, MapDesertCavern,
     MarketSubmarine, MarketPlantBoat, MarketCoffeeBoat, MarketMermaidShip,
     MarketRedBoat, MarketPurpleBoat, MarketGreenBoat, MarketDinghy, MarketFloatLantern,
-    MapResortBar, MapResortCabana, MapResortUmbrella, MapResortSeat, MapResortStool, MapResortTable
+    MapResortBar, MapResortCabana, MapResortUmbrella, MapResortSeat, MapResortStool, MapResortTable,
+    MapTownFountain, MapWoodsShrine, MapWoodsColumn, MapWoodsBrokenColumn, MapWoodsFallenColumn
 }
 
 internal static class Designs
