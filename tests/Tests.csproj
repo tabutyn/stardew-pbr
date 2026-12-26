@@ -62,6 +62,7 @@
     <Compile Include="../src/FestivalArchitecture.cs" />
     <Compile Include="../src/IceFestivalArt.cs" />
     <Compile Include="../src/FlowerFestivalArt.cs" />
+    <Compile Include="../src/MazeArt.cs" />
     <Compile Include="../src/FestivalStreet.cs" />
     <Compile Include="../src/TownUpgrades.cs" />
     <Compile Include="../src/WoodlandHomes.cs" />

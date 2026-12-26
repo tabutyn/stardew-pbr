@@ -843,6 +843,7 @@ internal sealed partial class Capture
                     MuseumArt.Family(kind,data.InternalName));
             }
         world.CenterWarehouse=mapBuildings.Center==CenterRoomArt.Layout.Warehouse;
+        world.Maze=mapBuildings.Maze;
         if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom || mapBuildings.TradeRoom || mapBuildings.GlassRoom || mapBuildings.ScienceRoom)
         {
             world.OrbitMatte=new bool[w*h];
@@ -1203,6 +1204,7 @@ internal sealed partial class Capture
                 Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
                 Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
                 _ when IceFestivalArt.Model(siteModel.Design) || FlowerFestivalArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when MazeArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapFestivalWagon=>Kind.Transport,
                 Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront=>Kind.Prop,
                 Design.MapPamPlanter or Design.MapPamChair or Design.MapMarketBin or
@@ -1458,7 +1460,7 @@ internal sealed partial class Capture
         }
         if(bridgeSpan is { } seat){tx=seat.Left;ty=seat.ArtTop;anchor=seat.Bottom;}
         int id=sign>=0?sign:placed;
-        if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || GlassRoomArt.Model(model) || ScienceRoomArt.Model(model))
+        if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || GlassRoomArt.Model(model) || ScienceRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {

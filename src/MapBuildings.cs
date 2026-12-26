@@ -27,6 +27,7 @@ internal sealed class MapBuildings
     internal bool Saloon {get;private set;}
     internal bool ShopRoom {get;private set;}
     internal CenterRoomArt.Layout Center {get;private set;}
+    internal bool Maze {get;private set;}
     internal bool CenterRoom=>Center!=CenterRoomArt.Layout.Unrecognized;
     internal bool AnimalRoom {get;private set;}
     internal bool ScienceRoom {get;private set;}
@@ -216,6 +217,11 @@ internal sealed class MapBuildings
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
                 s.ImageSource.Equals(MarketArt.Atlas,StringComparison.OrdinalIgnoreCase)) is { } market)
             RegisterMarket(layers,market);
+        if(location.Name=="Town" && map.GetLayer("Front") is { } mazeFront &&
+            map.GetLayer("AlwaysFront") is { } mazeUpper && map.GetLayer("Back") is { } mazeBack &&
+            map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 &&
+                s.ImageSource.Replace((char)92,'/').Equals("Maps/Festivals",StringComparison.OrdinalIgnoreCase)) is { } maze)
+            RegisterMaze(walls,mazeFront,mazeUpper,mazeBack,layers,maze);
         if(location.Name=="Town" && walls.LayerWidth>28 && walls.LayerHeight>28 &&
             walls.Tiles[24,28] is {TileIndex:1168,TileSheet:{SheetWidth:32} town} &&
             town.ImageSource.EndsWith("_town",StringComparison.OrdinalIgnoreCase) &&
@@ -658,6 +664,47 @@ internal sealed class MapBuildings
                 if(Matches(walls,sheet,106,x,y))
                     Fit(Design.MapFlowerBunch,x,y,1,1);
         }
+    }
+
+    void RegisterMaze(MapLayer walls,MapLayer front,MapLayer upper,MapLayer back,MapLayer[] layers,TileSheet sheet)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        int Solid(int x,int y)=>Tile(walls,x,y);
+        int Front(int x,int y)=>Tile(front,x,y);
+        int Upper(int x,int y)=>Tile(upper,x,y);
+        bool shop=false;
+        var tower=(-1,-1);
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(Solid(x,y)==849 && Upper(x-3,y-6)==654)tower=(x-3,y-7);
+            if(Solid(x,y)==140 && walls.Tiles[x,y].Properties.TryGetValue("Action",out var action) &&
+                action?.ToString()=="Shop shop")shop=true;
+        }
+        if(tower.Item1<0 || !MazeArt.Native(shop,Upper(tower.Item1,tower.Item2+1),Solid(tower.Item1+3,tower.Item2+7)))
+            return;
+        Maze=true;
+        var modeled=new bool[walls.LayerWidth*walls.LayerHeight];
+        foreach(var span in MazeArt.Trace(walls.LayerWidth,walls.LayerHeight,Solid,Front,Upper))
+        {
+            Fit(span.Model,span.X,span.Y,span.Width,span.Height);
+            for(int row=0;row<span.Height;row++)
+                Array.Fill(modeled,true,(span.Y+row)*walls.LayerWidth+span.X,span.Width);
+        }
+        Fit(Design.MapMazeTower,tower.Item1,tower.Item2,4,8);
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if((Solid(x,y)==528 || Upper(x,y)==528) && layers.Any(layer=>Matches(layer,sheet,561,x+1,y+1)))
+                Fit(Design.MapMazeHands,x,y,2,2);
+            if(modeled[y*walls.LayerWidth+x] || !MazeArt.Leaf(Tile(back,x,y)))continue;
+            int overlay=MazeArt.Leaf(Upper(x,y))?Upper(x,y):Front(x,y);
+            if(MazeArt.Leaf(overlay))festivalGround[(x,y)]=new(default,sheet.ImageSource,sheet.SheetWidth,overlay);
+        }
+        void Fit(Design shape,int x,int y,int width,int height)=>
+            RegisterPart(new(shape,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,id)=>MazeArt.Tile(shape,u,v,id));
     }
 
     void RegisterFestival(MapLayer walls,MapLayer[] layers,TileSheet sheet)
@@ -1320,7 +1367,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);

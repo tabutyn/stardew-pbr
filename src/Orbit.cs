@@ -861,6 +861,10 @@ internal sealed class Survey
         // The warehouse's painted crates overlap in several layers.
         // Match their native order only at the original game angle.
         bool warehouseMask=artAngle && scene.Frame.World.CenterWarehouse && owner>=0 && sheet==null;
+        // Native hedge crowns and foreground props overlap across the
+        // maze lanes. Preserve their paint order at the game angle.
+        bool mazeMask=artAngle && scene.Frame.World.Maze && owner>=-1 && sheet==null;
+        bool mazePart=mazeMask && owner>=0 && MazeArt.Model(scene.Proxies[owner].Art.Design);
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -899,7 +903,7 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
-                if(bridgeMask || jungleMask || warehouseMask || shrubMask)
+                if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                     int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
@@ -914,6 +918,8 @@ internal sealed class Survey
                         // at game pitch and physical depth in orbit.
                         if(shrubMask && visibleOwner!=owner &&
                             (cavernShrub || cavernPlants!.Contains(visibleOwner)))continue;
+                        if(mazeMask && visibleOwner!=owner &&
+                            (mazePart || MazeArt.Model(scene.Proxies[visibleOwner].Art.Design)))continue;
                         if(warehouseMask && visibleOwner!=owner && CenterRoomArt.Box(scene.Proxies[visibleOwner].Art.Design))
                             continue;
                         if(bridgeMask)
@@ -941,6 +947,8 @@ internal sealed class Survey
                         uv=SwampArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && FestivalArt.Model(scene.Proxies[owner].Art.Design))
                         uv=FestivalArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
+                    if(paint && !artAngle && owner>=0 && scene.Frame.World.Maze)
+                        uv=MazeArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && TownUpgradeArt.Model(scene.Proxies[owner].Art.Design))
                         uv=TownUpgradeArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && WoodlandArt.Model(scene.Proxies[owner].Art.Design))
