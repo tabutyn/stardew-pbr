@@ -175,9 +175,10 @@ internal sealed partial class Terrain
     }
 
     // The 1:1 stacks share individual tiles with trim on other maps.
-    // Require the entire four-cell run before assigning a diagonal.
+    // Require the entire four-cell run for diagonals with mixed stone courses.
     internal static bool CliffStack(int foot,int lower,int upper,int crown=-1)=>
         (crown==296 && upper==321 && lower==346 && foot is 371 or 396 or 443) ||
+        (foot,lower,upper,crown) is (539,518,493,464) or (443,448,393,368) ||
         (foot is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544) &&
         (lower==foot-25 || lower==448 && foot==542) &&
         (upper==foot-50 || upper==447 && foot is 542 or 543);

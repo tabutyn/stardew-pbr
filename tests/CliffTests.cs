@@ -12,6 +12,10 @@ internal static class CliffTests
         check(!Terrain.CliffStack(396,346,321) && !Terrain.CliffStack(371,346,320,296) &&
               !Terrain.CliffStack(443,346,321,295),"isolated trim and mismatched cliff columns stay flat");
 
+        check(Terrain.CliffStack(539,518,493,464) && Terrain.CliffStack(443,448,393,368) &&
+              !Terrain.CliffStack(539,518,493,465) && !Terrain.CliffStack(443,448,393,369),
+            "only complete west Forest transition courses restore the missing diagonal columns");
+
         check(Terrain.SewerStack(1391,1366,1341,492,467) &&
               Terrain.SewerStack(1394,1369,1344,493,468) &&
               Terrain.SewerStack(1393,1368,1343,492,446) &&
@@ -94,6 +98,23 @@ internal static class CliffTests
         var lower=new Scene(f with {Tiles=corner,Profiles=null}).Terrain!;
         check(lower.Level(24,24)==60 && lower.IsFace(92*w+24) && lower.Level(24,112)==0,
               "an unraised 369 stack still joins the diagonal at full height");
+
+        var shoulder=new TileInfo[tiles.Length];
+        void Shoulder(int x,int y,TileInfo tile)=>shoulder[y*w/16+x]=tile;
+        Shoulder(1,9,new(false,CliffFoot:544));
+        Shoulder(2,9,new(false,CliffFoot:544));
+        Shoulder(2,4,new(false,CliffFoot:369));
+        Shoulder(2,5,new(false,Side:-1));
+        Shoulder(3,4,new(false,CliffFoot:543));
+        Shoulder(3,5,new(false,Walkable:true));
+        var terrace=new Scene(f with {Tiles=shoulder,Profiles=null}).Terrain!;
+        check(terrace.Level(24,5)==60 && terrace.Level(40,5)==60 && terrace.Level(56,5)==60 &&
+              !terrace.IsFace(66*w+40) && terrace.IsFace(66*w+56),
+            "a side continuation and the neighbor's lower landing keep the shared upper shelf level");
+        Shoulder(3,5,default);
+        terrace=new Scene(f with {Tiles=shoulder,Profiles=null}).Terrain!;
+        check(terrace.Level(40,5)==120 && terrace.IsFace(66*w+40),
+            "an unresolved landing does not suppress an independently raised cliff course");
 
         // A three-column standard bend, a rounded end and a foreground fence.
         var ridge=new MapGeometry(w*2,h);

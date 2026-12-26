@@ -18,7 +18,12 @@ internal sealed partial class Terrain
         if(next is >=541 and <=544)
         {
             rows=(y,y);
-            return Level(x,y)==Level(outer,y);
+            // A straight foot can end beside a pre-raised shelf. A
+            // matching inner shelf and a walkable lower landing pin
+            // the two elevations before the adjacent wall is written.
+            int local=Level(x,y),adjacent=Level(outer,y);
+            return local==adjacent ||
+                (local==adjacent+WalkLevels.Rise && Level(inner,y)==local && Tile(outer,y+16).Walkable);
         }
         // The diagonal is one tile higher and the wider course turns
         // the other way. Confirm that end against the same side strip.
