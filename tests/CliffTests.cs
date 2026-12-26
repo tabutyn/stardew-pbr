@@ -331,6 +331,14 @@ internal static class CliffTests
             !east.ContainsKey((54,43)) &&
             !IslandJungleArt.Foreground((x,y)=>(x,y)==(52,33)?-1:Tile(x,y))!.ContainsKey((54,42)),
             "the attached canopy above the tent has its own native layer signature and stops above the tent");
+        tiles[(69,8)]=49;tiles[(68,9)]=49;tiles[(67,10)]=49;tiles[(67,12)]=113;tiles[(67,14)]=177;
+        tiles[(69,27)]=17;tiles[(68,29)]=17;tiles[(69,57)]=115;tiles[(69,75)]=179;
+        tiles[(68,56)]=115;tiles[(63,56)]=115;tiles[(68,80)]=115;
+        var fringe=IslandJungleArt.Foreground(Tile)!;
+        check(fringe.GetValueOrDefault((68,56))==115 && fringe.GetValueOrDefault((69,27))==17 &&
+            !fringe.ContainsKey((63,56)) && !fringe.ContainsKey((68,80)) &&
+            !IslandJungleArt.Foreground((x,y)=>(x,y)==(69,75)?-1:Tile(x,y))!.ContainsKey((68,56)),
+            "the east jungle edge uses native brush volume and keeps the dark fill out of terrain");
         check(IslandJungleArt.Crown(19,54,32)==IslandJungleArt.Crown(83,54,34),
             "the three rows of the tent's island-atlas foliage share a crown");
         var crown=IslandJungleArt.Crown(19,28,57);

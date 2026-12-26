@@ -14,7 +14,8 @@ internal static class IslandJungleArt
         bool tent=(tile(54,32),tile(54,33),tile(54,34),tile(55,33),tile(54,38),tile(52,33))==
             (19,51,83,52,17,49);
         bool shore=(tile(69,8),tile(68,9),tile(67,10),tile(67,12),tile(67,14))==(49,49,49,113,177);
-        if(!southern && !tent && !shore)return null;
+        bool east= (tile(69,27),tile(68,29),tile(69,57),tile(69,75))==(17,17,115,179);
+        if(!southern && !tent && !shore && !east)return null;
 
         var result=new Dictionary<(int X,int Y),int>();
         void AddBorder(int x,int y,bool east)
@@ -39,18 +40,20 @@ internal static class IslandJungleArt
         }
         if(southern)AddBorder(28,57,false);
         if(tent)AddBorder(54,32,true);
-        if(shore)
-            for(int y=8;y<24;y++)
+        if(shore || east)
+            for(int y=shore?8:24;y<(east?80:24);y++)
             for(int x=64;x<70;x++)
             {
                 int part=tile(x,y);
-                if(part is 49 or 50 or 81 or 82 or 83 or 109 or 110 or >=113 and <=115 or
-                    >=145 and <=147 or >=177 and <=179 or >=194 and <=196 or
-                    >=226 and <=228 or >=258 and <=260 or >=290 and <=292)
+                if(ShorePart(part) || east && (Part(part) || TentPart(part)))
                     result.TryAdd((x,y),part);
             }
         return result;
     }
+
+    static bool ShorePart(int tile)=>tile is 49 or 50 or 81 or 82 or 83 or 109 or 110 or >=113 and <=115 or
+        >=145 and <=147 or >=177 and <=179 or >=194 and <=196 or >=226 and <=228 or
+        >=258 and <=260 or >=290 and <=292;
 
     static bool TentPart(int tile)=>tile is 59 or 60 or 77 or 78 or 80 or 109 or >=113 and <=116 or
         >=141 and <=142 or >=145 and <=148 or 177 or 178 or 209 or 210;
