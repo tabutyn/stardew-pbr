@@ -75,6 +75,10 @@ internal sealed partial class Capture
             harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteTreeShadows)));
+        harmony.Patch(AccessTools.Method(typeof(Game1),"drawWeather",new[]{typeof(GameTime),typeof(RenderTarget2D)}),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteWeather)));
+        harmony.Patch(AccessTools.Method(typeof(WeatherDebris),"draw",new[]{typeof(SpriteBatch)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"takeMapScreenshot",
             new[]{typeof(GameLocation),typeof(float),typeof(string),typeof(Action)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteScreenshot)));
@@ -82,11 +86,25 @@ internal sealed partial class Capture
 
     // Limit the hook to Tree.draw. Both leafy and bare trees use the
     // cursor atlas, which also contains unrelated world art and UI.
-    static IEnumerable<CodeInstruction> RouteTreeShadows(IEnumerable<CodeInstruction> instructions)
+    static IEnumerable<CodeInstruction> RouteTreeShadows(IEnumerable<CodeInstruction> instructions)=>
+        RouteLayers(instructions,nameof(TreeLayer));
+
+    // The weather pass also opens/closes its batch and dispatches mod
+    // hooks. Exclude just its rain and snow quads during our private draw.
+    static IEnumerable<CodeInstruction> RouteWeather(IEnumerable<CodeInstruction> instructions)=>
+        RouteLayers(instructions,nameof(WeatherLayer));
+
+    static void WeatherLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,
+        Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
+    {
+        if(recording==null)batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
+    }
+
+    static IEnumerable<CodeInstruction> RouteLayers(IEnumerable<CodeInstruction> instructions,string method)
     {
         var draw=AccessTools.Method(typeof(SpriteBatch),"Draw",new[]{typeof(Texture2D),typeof(Vector2),
             typeof(Rectangle?),typeof(Color),typeof(float),typeof(Vector2),typeof(float),typeof(SpriteEffects),typeof(float)});
-        var route=AccessTools.Method(typeof(Capture),nameof(TreeLayer));
+        var route=AccessTools.Method(typeof(Capture),method);
         foreach(var op in instructions)
         {
             if(op.opcode==OpCodes.Callvirt && Equals(op.operand,draw))
