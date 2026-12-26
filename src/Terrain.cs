@@ -22,7 +22,7 @@ internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom
 internal sealed partial class Terrain
 {
     internal const int ShadowOwner=-100000;
-    readonly int w,h,columns;
+    readonly int w,h,columns,terraceRise;
     readonly TileInfo[] tiles;
     internal readonly bool HasOrbitBackdrop;
     readonly bool[]? orbitMatte;
@@ -339,7 +339,7 @@ internal sealed partial class Terrain
             int left=col*16,right=left+32;
             int leftToe=(row+1)*16-4,rightToe=leftToe+16;
             int low=Level(left,bottom),high=Level(left-1,top-1);
-            if(high!=low+WalkLevels.Rise || Level(left-1,leftToe)!=low ||
+            if(high!=low+terraceRise || Level(left-1,leftToe)!=low ||
                Level(right,rightToe)!=low || Level(right-1,bottom)!=low)continue;
             // This cheek is hidden by native atlas art. Keep that paint on
             // its original owner and do not synthesize a rock face there.
@@ -363,6 +363,7 @@ internal sealed partial class Terrain
     public Terrain(Frame f, TileInfo[] tiles)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
+        terraceRise=f.TerraceRise is >0 and <=WalkLevels.Rise?f.TerraceRise:WalkLevels.Rise;
         this.tiles=tiles;
         minePaint=f.World.MineWallPaint;
         summitPaint=f.World.SummitPaint;
@@ -374,7 +375,7 @@ internal sealed partial class Terrain
         elevation=new short[n];floor=new short[n];
         face=new byte[n];
         distance=new byte[n];
-        var walk=f.FarmCliffs?null:WalkLevels.Solve(tiles,columns);
+        var walk=f.FarmCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);
@@ -384,11 +385,11 @@ internal sealed partial class Terrain
             if(quarry || westGorge || upperQuarry)
             {
                 var t=Tile(x,y);
-                if(t.QuarryLanding)return WalkLevels.Rise;
+                if(t.QuarryLanding)return terraceRise;
                 if(t.WestGorgeLanding || t.QuarryUpperToe || t.BackwoodsBand==BackwoodsTrail.Foot)return 0;
-                if(t.BackwoodsBand==BackwoodsTrail.Landing)return WalkLevels.Rise;
+                if(t.BackwoodsBand==BackwoodsTrail.Landing)return terraceRise;
             }
-            if(Tile(x,y).RailBluffBand==RailBluff.Ledge)return WalkLevels.Rise;
+            if(Tile(x,y).RailBluffBand==RailBluff.Ledge)return terraceRise;
             return walk?[y/16*columns+x/16]??-1;
         }
         Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
@@ -539,7 +540,7 @@ internal sealed partial class Terrain
                     {
                         int east=x-x%16+16;
                         if(east<w && (Tile(east,y-16).CliffFoot is 371 or 396 or 443) &&
-                            Level(x,y)==Level(east,y)+60)continue;
+                            Level(x,y)==Level(east,y)+terraceRise)continue;
                     }
                     // A side return can end just above another wall. If
                     // the adjacent walkable plateau already meets this
@@ -557,7 +558,7 @@ internal sealed partial class Terrain
                     // Use the same half-open side of every exact 45° edge.
                     // Rounding ties to even alternates ownership and creates steps.
                     int end=slope==-2?(int)MathF.Floor(edge):(int)MathF.Round(edge);
-                    Wall(x,end,60,edge-end,slope);
+                    Wall(x,end,terraceRise,edge-end,slope);
                     continue;
                 }
                 // Manual cliff hints can also describe short or irregular runs.
@@ -587,11 +588,11 @@ internal sealed partial class Terrain
                         if(face[v*w+u]==0)elevation[v*w+u]=walk[i];
                 }
                 int length=WalkLevels.RearLength(tiles,columns,i);
-                if(length==0 || walk[i-columns]<0 || walk[i+length*columns]-walk[i-columns]!=WalkLevels.Rise)
+                if(length==0 || walk[i-columns]<0 || walk[i+length*columns]-walk[i-columns]!=terraceRise)
                     continue;
                 int span=Math.Min(h-y,length*16);
                 int low=walk[i-columns];
-                float grade=WalkLevels.Rise/(length*16f);
+                float grade=terraceRise/(length*16f);
                 for(int v=0;v<span;v++)
                 for(int u=x;u<Math.Min(w,x+16);u++)
                     SetIncline((y+v)*w+u,low+v*grade,low+(v+1)*grade);
@@ -801,15 +802,15 @@ internal sealed partial class Terrain
             if(foot==0)continue;
             float edge=FootY(foot,y+1,x%16+.5f);
             int end=foot is 371 or 396?(int)MathF.Floor(edge):(int)MathF.Round(edge);
-            int start=end-60;
+            int start=end-terraceRise;
             if(start<=0 || end>=h || !art.Trace(x,start,end,out int lip,out int toe))continue;
-            float slope=Slope((end-30)*w+x);
+            float slope=Slope((end-terraceRise/2)*w+x);
             // An opaque strip continuing into unrelated tiles provides no
             // contour evidence. Retain the exact authored diagonal there.
             if(slope!=0 && (art.Sample(x,toe)!=0 ||
                 art.Sample(x,lip-1)!=0 && !art.Turf(x,lip-1)))continue;
             int low=Level(x,end),high=Level(x,start-1);
-            if(high-low!=60 || lip<=0 || toe>=h)continue;
+            if(high-low!=terraceRise || lip<=0 || toe>=h)continue;
             int first=Math.Min(lip,start),last=Math.Max(toe,end);
             bool safe=true;
             for(int j=first;j<last;j++)
@@ -863,7 +864,7 @@ internal sealed partial class Terrain
         for(int row=4;row<h/16;row++)
         for(int col=0;col<w/16;col++)
         {
-            int bottom=(row+1)*16,top=bottom-80;
+            int bottom=(row+1)*16,span=terraceRise+20,top=bottom-span;
             int step=Tile(col*16,bottom-1).CliffFoot switch {541=>1,544=>-1,_=>0};
             if(step==0 || top<1)continue;
             int edge=col*16+(step==1?0:15),outer=edge-step;
@@ -877,7 +878,7 @@ internal sealed partial class Terrain
                     t.SurfaceZ.HasValue || Level(outer,y+8)!=low){open=false;break;}
             }
             if(!open)continue;
-            var margin=new int[80];
+            var margin=new int[span];
             int support=0;
             for(int y=top;y<bottom;y++)
             {
@@ -885,11 +886,11 @@ internal sealed partial class Terrain
                 margin[y-top]=d;
                 if(d<=8)support++;
             }
-            if(support<48)continue;
+            if(support<span*3/5)continue;
             for(int d=0;d<16;d++)
             {
                 int x=edge+step*d;
-                if(Level(x,top-1)!=low+60 || Level(x,bottom-1)!=low)continue;
+                if(Level(x,top-1)!=low+terraceRise || Level(x,bottom-1)!=low)continue;
                 bool safe=true;
                 for(int y=top;y<bottom;y+=16)
                 {
@@ -902,7 +903,7 @@ internal sealed partial class Terrain
                 // separate outcrop seated on the low path. Never extrude
                 // the upper shelf across the gap.
                 int first=Array.FindIndex(margin,v=>v>d);
-                if(first<0 || first>=64)continue;
+                if(first<0 || first>=span*4/5)continue;
                 // A one-texel hole on the inside of a row can still
                 // be open to the ground when approached from below.
                 int toe=bottom;
@@ -918,14 +919,14 @@ internal sealed partial class Terrain
                     // On a long return fade only the last few rows into
                     // its painted toe, leaving the middle flush with the wall.
                     int plane=bottom-4;
-                    int rise=Math.Min(60,stop-y);
+                    int rise=Math.Min(terraceRise,stop-y);
                     var side=new Rock(y,stop,low+rise,low,plane+low);
                     bool flush=stop-y>=24 && stop<=plane && stop>=bottom-16 && side.Shoulder<side.Base;
                     for(int v=y;v<stop;v++)
                     {
                         int j=v*w+x;
                         if(flush)StoneRow(j,side,v);
-                        else if(stop-v>60){face[j]=0;elevation[j]=(short)(low+60);traced.Remove(j);}
+                        else if(stop-v>terraceRise){face[j]=0;elevation[j]=(short)(low+terraceRise);traced.Remove(j);}
                         else SetSpur(j,low+stop-v);
                     }
                     y=stop-1;

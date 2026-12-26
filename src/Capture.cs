@@ -747,7 +747,7 @@ internal sealed partial class Capture
     readonly TileInfo[] tileData;
     readonly bool railBluff;
     readonly string locationName;
-    readonly bool outdoorsMap,Standard,generatedMine;
+    readonly bool outdoorsMap,Standard,generatedMine,Hilltop;
     readonly MapWindow region;
     readonly List<Draw> draws;
     internal MapWindow Area=>region;
@@ -789,6 +789,9 @@ internal sealed partial class Capture
         w=area.Width;h=area.Height;
         locationName=farm.Name;
         Standard=farm is Farm && Game1.whichFarm==0;
+        // Hill-top's 71-pixel painted flight has a 36-pixel rise at
+        // roughly 45 degrees in world space (35 pixels of ground run).
+        Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
         generatedMine=farm is StardewValley.Locations.MineShaft && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource));
@@ -2007,6 +2010,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){TerraceRise=Hilltop?36:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

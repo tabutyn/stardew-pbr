@@ -8,6 +8,8 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
     bool FarmCliffs=false,uint[]? Underlay=null)
 {
+    // Inferred vertical distance between adjacent walkable terraces.
+    public int TerraceRise { get; init; }=WalkLevels.Rise;
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }

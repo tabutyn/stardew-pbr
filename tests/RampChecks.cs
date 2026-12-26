@@ -11,7 +11,7 @@ internal static class RampChecks
     static float Z(float y)=>(160-y)*60/71;
     static bool Near(float a,float b)=>Math.Abs(a-b)<.001f;
     static Scene Make(int width=2,bool stacked=false,bool staggered=false,
-        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null,bool foreground=true)
+        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null,bool foreground=true,int rise=WalkLevels.Rise)
     {
         var tiles=new TileInfo[C*H/16];
         void Add(int col,int row,int size,bool offset)
@@ -34,7 +34,27 @@ internal static class RampChecks
         int[] owners=new int[W*H];
         if(foreground)owners[103*W+50]=1;
         var sprites=new[]{new Sprite(Kind.Ground,0,0,W,H),new Sprite(Kind.Grass,50,103,1,10)};
-        return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles});
+        return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles,TerraceRise=rise});
+    }
+
+    static void CalibratedStair(Action<bool,string> check)
+    {
+        var scene=Make(rise:36);
+        var land=scene.Terrain!;
+        var ramp=land.Ramps.Single();
+        float run=(ramp.Bottom+ramp.Low)-(ramp.Top+ramp.High);
+        float rise=ramp.High-ramp.Low;
+        check(rise==36 && Math.Abs(rise/run-1)<.04f,
+            "the Hill-top terrace calibration gives the painted flight a near 45 degree world incline");
+        check(land.Support(64,ramp.Top)==ramp.High && land.Support(64,ramp.Bottom)==ramp.Low &&
+            Enumerable.Range(ramp.Top,ramp.Bottom-ramp.Top).All(y=>{
+                var p=scene.Pick(64,y).Point;
+                return Math.Abs(p.Y-p.Z-y-.5f)<.001f &&
+                    Math.Abs(p.Z-ramp.Z(y+.5f))<.001f;
+            }),"the calibrated flight meets both landings and retains the game-camera projection");
+        var normal=land.RampNormal((ramp.Top+10)*W+64);
+        check(Math.Abs(normal.Y-normal.Z)<.03f && normal.Y>0,
+            "the calibrated stair lights as a 45 degree surface");
     }
 
     static void ShortTimberStair(Action<bool,string> check)
@@ -76,6 +96,7 @@ internal static class RampChecks
         RearApproach(check);
         FlushStair(check);
         ShortTimberStair(check);
+        CalibratedStair(check);
         var scene=Make();
         var t=scene.Terrain!;
         check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,Foot,Foot),

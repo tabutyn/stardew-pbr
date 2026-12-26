@@ -40,9 +40,9 @@ internal sealed partial class Terrain
                 Enumerable.Range(left+1,right-left-1).All(x=>Dry(x,y))))continue;
             float Rise(int y)
             {
-                if(y<landing*16)return (y-row*16)*WalkLevels.Rise/(length*16f);
+                if(y<landing*16)return (y-row*16)*terraceRise/(length*16f);
                 int fallStart=(landing+1)*16;
-                return y<fallStart?WalkLevels.Rise:(end*16-y)*WalkLevels.Rise/(end*16f-fallStart);
+                return y<fallStart?terraceRise:(end*16-y)*terraceRise/(end*16f-fallStart);
             }
             int x0=(left+1)*16,x1=right*16;
             float Z(int x,int y)

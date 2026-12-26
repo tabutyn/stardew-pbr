@@ -20,6 +20,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Hill-top stair incline from the F6 note | [7edfeeb](https://github.com/tabutyn/stardew-pbr/commit/7edfeeb) | macOS passed 1,279 Release checks. The native marked flight measured 45.81 degrees with connected upper and lower landings. |
+| Standard Farm interior cliff shelf at the F6 note | [8d27bef](https://github.com/tabutyn/stardew-pbr/commit/8d27befa7b02e8de009e21eea4206e116270929f) | Windows Release build and 1,276 checks passed. The native Farm map now places X 630, Y 50 on the 32-pixel shelf; the adjacent valley stays at zero. Original note retained for playtest. |
 | Damped lantern motion and scenery collision | [40f35a4](https://github.com/tabutyn/stardew-pbr/commit/40f35a41452a51e99c93bde587ff6dfad2376886) | macOS passed 1,274 Release checks. The River Test lamp stayed clear on 12 farmhouse and 12 tree collision paths. |
 | Room walls, wall-mounted and tabletop furniture, porch footing and orbit item use | [edb9031](https://github.com/tabutyn/stardew-pbr/commit/edb9031e183018199b2ce57b0e0c324bb21246bf) | macOS passed 1,268 Release checks. River Test verified the native wall and tabletop mounts, porch elevation, and registration of the tool-targeting hook. |
 | Cliff lip, wall and toe shadows | [7be69a8](https://github.com/tabutyn/stardew-pbr/commit/7be69a8db667020a38d09a98f1a4d0ada446541b) | macOS passed 1,263 Release checks. In the native Hill-top Farm check, 13,328 of 13,846 sampled front rays reached the lamp and all reverse rays were blocked. |
