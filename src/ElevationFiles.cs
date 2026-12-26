@@ -131,7 +131,13 @@ internal sealed class ElevationFiles
 
     static string? TryRead(string path)
     {
-        try {return File.ReadAllText(path);}
+        try
+        {
+            // An already open reader can finish the old snapshot while a
+            // writer replaces the path with the complete next revision.
+            using var reader=new StreamReader(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete));
+            return reader.ReadToEnd();
+        }
         catch(FileNotFoundException){return null;}
         catch(DirectoryNotFoundException){return null;}
     }

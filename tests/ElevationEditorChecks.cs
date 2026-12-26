@@ -132,6 +132,15 @@ internal static class ElevationEditorChecks
             installed.Update(map,"1","Farm",undone,ElevationEdits.Empty);
             check(!installed.Read(map,"1","Farm").HasEdits,
                 "erasing the shared model does not reimport the legacy strokes");
+
+            string future=Path.Combine(shared,hilltop.FileName);
+            const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";
+            File.WriteAllText(future,unsupported);
+            bool refused=false;
+            try {installed.Update(hilltop,"1","Farm",ElevationEdits.Empty,pinEdges);}
+            catch(InvalidDataException){refused=true;}
+            check(refused && File.ReadAllText(future)==unsupported,
+                "an unsupported terrain file remains intact when an older editor tries to save");
         }
         finally {Directory.Delete(root,true);}
     }
