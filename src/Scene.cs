@@ -225,7 +225,7 @@ internal sealed class Scene
 
     internal float SheetSupport(Cutout panel)=>
         panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
-            ?root+.5f:panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);
+            ?root+.5f:panel.Lift+ActorSupport(panel);
 
     internal float TerrainSupport(Proxy p)
     {
@@ -251,6 +251,27 @@ internal sealed class Scene
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
     internal readonly bool HasCliffFaces;
+    readonly Proxy[] porches;
+    internal float ActorSupport(Cutout actor)=>actor.IsFarmer
+        ?FootSupport(actor.AnchorX,actor.AnchorY)
+        :Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+
+    internal float FootSupport(int x,int foot)
+    {
+        float floor=Terrain?.Support(x,foot)??0;
+        foreach(var porch in porches)
+        {
+            var art=porch.Art;
+            int u=x-art.X,v=foot-1-art.Y;
+            var mesh=porch.Mesh!;
+            // The exposed landing and first step are the low, upward
+            // surfaces of the house mesh. Eaves and roofs cannot seat feet.
+            if(mesh.Hit(u,v,out float z,out var normal) && normal.Z>.7f &&
+                z>0 && z<=MathF.Min(18,mesh.Center.Z*.45f))
+                floor=MathF.Max(floor,Support(porch)+z);
+        }
+        return floor;
+    }
     internal bool CliffFace(int i)
     {
         if(Ground[i])return false;
@@ -258,7 +279,7 @@ internal sealed class Scene
         return proxy.Form==Form.Cliff || proxy.Form==Form.Plane && Terrain?.IsFace(i)==true;
     }
     internal float ActorHeight(Cutout actor,int x,int y)=>
-        actor.LocalHeight(x,y) + (Terrain?.Support(actor.AnchorX, actor.AnchorY) ?? 0);
+        actor.LocalHeight(x,y) + ActorSupport(actor);
 
     public Contact Pick(int x,int y,Cutout[]? actors=null)
     {
@@ -339,8 +360,19 @@ internal sealed class Scene
         Ground=new bool[count];
         SurfaceNormal=new Vector3[count];
         Proxies=Proxy.Build(frame.Sprites);
+        var roomCaps=new Dictionary<(int Width,int Depth,IndoorWall.Trim Trim),Structure>();
+        foreach(var (id,trim) in frame.World.RoomTrim)
+        {
+            var proxy=Proxies[id];
+            var key=(proxy.Art.Width,proxy.Art.Height,trim);
+            if(!roomCaps.TryGetValue(key,out var cap))
+                roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
+            Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
+        }
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
         SpriteSkin.Fit(frame,Proxies);
+        porches=Proxies.Where(p=>p.Mesh!=null &&
+            p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge).ToArray();
         if(Terrain!=null && frame.Trees!=null)
             foreach(var tree in frame.Trees)
             {

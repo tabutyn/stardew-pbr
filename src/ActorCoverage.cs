@@ -62,7 +62,7 @@ internal sealed class ActorCoverage
             int left=Math.Max(view.X,x0), right=Math.Min(view.X+view.Width,x0+actor.Width);
             int top=Math.Max(view.Y,actor.Y-actor.Top), bottom=Math.Min(view.Y+view.Height,actor.Y);
             if(left>=right || top>=bottom)continue;
-            float floor=scene.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+            float floor=scene.ActorSupport(actor);
             if(share && (actor.RailArt?.Depth ?? (actor.AnchorY==actor.Y?actor.Prop?.DepthStamp:null)) is { } stamp)
             {
                 for(int y=top;y<bottom;y++)

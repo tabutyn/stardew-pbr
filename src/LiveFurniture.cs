@@ -19,19 +19,21 @@ internal sealed class LiveFurniture
     readonly Queue<Variant> insertionOrder=new();
     readonly Dictionary<Variant,PropShape?> models=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
-    readonly Dictionary<(Texture2D,Rectangle),Cutout> displays=new();
+    readonly Dictionary<(Texture2D Texture,Rectangle Source,bool Flip),PropShape?> displays=new();
     readonly ObjectSheets layer=new();
     int generation;
 
     readonly record struct Variant(Texture2D Texture,Rectangle Source,int Depth,int Turn,bool Flip,Design Design);
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
-        string? Held,bool HeldLow,int Top,int Middle,int Bottom)
+        string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,int Top,int Middle,int Bottom)
     {
         public static Pose Read(Furniture item)
         {
             var plant=item as RandomizedPlantFurniture;
+            var display=item.heldObject.Value as Furniture;
             return new(item.TileLocation,item.GetBoundingBox(),Eligible(item)?item.sourceRect.Value:default,
                 item.currentRotation.Value,item.flipped.Value,item.heldObject.Value?.QualifiedItemId,item.drawHeldObjectLow.Value,
+                display?.sourceRect.Value??default,display?.flipped.Value==true,
                 plant?.topIndex.Value??0,plant?.middleIndex.Value??0,plant?.bottomIndex.Value??0);
         }
     }
@@ -58,14 +60,15 @@ internal sealed class LiveFurniture
     public bool Owns(Furniture item)=>entries.TryGetValue(item,out var state) && state.Sheet!=null;
     public Cutout[] Include(Cutout[] actors,View view)=>layer.Include(actors,view);
 
-    // Beds, lit pieces, displays and nested items have additional drawing
-    // rules. Keep them registered with the background capture for now.
+    // Ordinary objects and furniture on a table have their own painted
+    // frame and use the same support regardless of the item's type.
     static bool Eligible(Furniture item)=>item.GetType()==typeof(Furniture) &&
         (item.heldObject.Value==null && item.furniture_type.Value is Furniture.chair or Furniture.bench or
             Furniture.armchair or Furniture.couch or Furniture.table or Furniture.longTable ||
          item.furniture_type.Value is Furniture.table or Furniture.longTable &&
-            item.heldObject.Value?.GetType()==typeof(StardewValley.Object) &&
-            !item.heldObject.Value.bigCraftable.Value);
+            item.heldObject.Value is { } held &&
+            (held.GetType()==typeof(Furniture) ||
+             held.GetType()==typeof(StardewValley.Object) && !held.bigCraftable.Value));
 
     Cutout? Place(Furniture item,Pose pose)
     {
@@ -73,7 +76,8 @@ internal sealed class LiveFurniture
         var bounds=pose.Bounds;
         var source=pose.Source;
         if(source.Width is <2 or >128 || source.Height is <2 or >128 || bounds.Height<=0)return null;
-        int left=bounds.Left/4-area.X,top=bounds.Bottom/4-area.Y-source.Height;
+        var native=PlacedFurniture.Position(item,bounds,source);
+        int left=(int)MathF.Round(native.X)-area.X,top=(int)MathF.Round(native.Y)-area.Y;
         if(left>=area.Width || top>=area.Height || left+source.Width<=0 || top+source.Height<=0)return null;
         var texture=ItemRegistry.GetData(item.QualifiedItemId)?.GetTexture();
         if(texture==null || texture.IsDisposed || !texture.Bounds.Contains(source) ||
@@ -99,24 +103,27 @@ internal sealed class LiveFurniture
         var data=ItemRegistry.GetData(held.QualifiedItemId);
         if(data==null)return null;
         var texture=data.GetTexture();
-        var source=data.GetSourceRect();
+        var furniture=held as Furniture;
+        var source=furniture?.sourceRect.Value??data.GetSourceRect();
         if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
-            source.Width!=16 || source.Height!=16 || !texture.Bounds.Contains(source))return null;
-        var key=(texture,source);
-        if(!displays.TryGetValue(key,out var art))
+            source.Width is <2 or >64 || source.Height is <2 or >64 || !texture.Bounds.Contains(source))return null;
+        bool flip=furniture?.flipped.Value==true;
+        var key=(texture,source,flip);
+        if(!displays.TryGetValue(key,out var display))
         {
-            var pixels=new Color[256];
+            Art.Track(texture.Name);
+            var pixels=new Color[source.Width*source.Height];
             texture.GetData(0,source,pixels,0,pixels.Length);
-            art=new Cutout(8,16,16,16);
-            for(int y=0;y<16;y++)
-            for(int x=0;x<16;x++)
-                if(pixels[y*16+x].A>=128)art.Paint(x,y,pixels[y*16+x].PackedValue);
+            display=PlacedShape.Fit(Kind.Furniture,Design.FurniturePlant,
+                Math.Max(2,Math.Min(source.Width,source.Height)/2),0,source.Width,source.Height,
+                flip,Array.ConvertAll(pixels,pixel=>pixel.PackedValue));
             if(displays.Count>=CacheLimit)displays.Clear();
-            displays[key]=art;
+            displays[key]=display;
         }
         var center=pose.Bounds.Center;
-        var p=TabletopPlacement.At(center.X,center.Y,pose.HeldLow,area.X,area.Y,table.Prop.Top);
-        return new Cutout(art,p.Left,p.Top,null){AnchorY=p.AnchorY};
+        var p=TabletopPlacement.At(center.X,center.Y,pose.HeldLow,area.X,area.Y,table.Prop.Top,
+            source.Height,furniture!=null);
+        return display?.Place(p.Left,p.Top,rise:p.AnchorY-p.Top-source.Height);
     }
 
     PropShape? Build(Variant key)

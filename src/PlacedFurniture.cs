@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
 using StardewValley.Objects;
+using System.Reflection;
 
 namespace StardewPBR;
 
@@ -10,6 +11,12 @@ internal sealed class PlacedFurniture
     internal readonly record struct Layer(Rectangle Source,Point Draw);
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
+    static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
+        BindingFlags.Instance|BindingFlags.NonPublic);
+
+    internal static Vector2 Position(Furniture furniture,Rectangle bounds,Rectangle source)=>
+        DrawOrigin?.GetValue(furniture) is Netcode.NetVector2 native
+            ?native.Value/4:new Vector2(bounds.X/4f,bounds.Bottom/4f-source.Height);
 
     internal PlacedFurniture(GameLocation location,MapWindow area,Func<Texture2D,Capture.Atlas> pixelsFor,LiveFurniture? dynamicLayer=null)
     {
@@ -24,7 +31,8 @@ internal sealed class PlacedFurniture
 
             var bounds=furniture.GetBoundingBox();
             int depth=bounds.Height/4;
-            int left=bounds.X/4-area.X,top=bounds.Bottom/4-area.Y-source.Height;
+            var position=Position(furniture,bounds,source);
+            int left=(int)MathF.Round(position.X)-area.X,top=(int)MathF.Round(position.Y)-area.Y;
             var draw=new Rectangle(left,top,source.Width,source.Height);
             var atlas=pixelsFor(texture);
             if(!textures.TryGetValue(atlas,out var pieces))textures[atlas]=pieces=new();

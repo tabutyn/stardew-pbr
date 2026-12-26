@@ -33,6 +33,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     Pose target,current;
     Pose? submitted;
     Survey? visible;
+    MapWindow visibleArea,submittedArea;
     float[]? spare;
     Task<Survey>? render;
     OrbitDrag? drag;
@@ -67,7 +68,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         var bounds=Game1.player.GetBoundingBox();
         float x=bounds.Center.X/4f-scene.Frame.Area.X,y=bounds.Bottom/4f-scene.Frame.Area.Y;
-        float z=scene.Terrain?.Support((int)x,(int)y)??0;
+        float z=scene.FootSupport((int)x,(int)y);
         return new(x,y+z,z);
     }
 
@@ -104,6 +105,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     // UI zoom and the world's zoom may be different.
     Vector2 Scale=>new(4f*Game1.uiViewport.Width/worldWidth,4f*Game1.uiViewport.Height/worldHeight);
     V2 Pixel(int x,int y)=>new V2(x/Scale.X,y/Scale.Y)-inset;
+    internal Point? ToolAim()
+    {
+        if(Editing || returning || drag!=null || visible==null)return null;
+        var p=Pixel(Game1.getMouseX(true),Game1.getMouseY(true));
+        if(visible.SurfaceAt((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y)) is not V3 hit)return null;
+        var position=ArtCamera.Project(hit)+new V2(visibleArea.X,visibleArea.Y);
+        return new Point((int)MathF.Floor(position.X*4),(int)MathF.Floor(position.Y*4));
+    }
     void Pivot(int x,int y)
     {
         if(visible==null)return;
@@ -219,6 +228,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 screen.SetData(buffer);
                 spare=visible?.Depth;
                 visible=render.Result;
+                visibleArea=submittedArea;
                 noteFrameReady=true;
                 current=submitted!.Value;
             }
@@ -229,6 +239,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var next=target with {View=current.View.Approach(target.View,.56f),
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
+        submittedArea=scene.Frame.Area;
         var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint){Soil=soil};
         spare=null;
         camera.Reuse(scratch);
@@ -249,7 +260,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    RMB Note    MMB Pan    WASD Walk    C Color / clay    0 Normals    R Reset    Esc Back";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    LMB Use    Alt+drag Orbit    RMB Note    MMB Pan    WASD Walk    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);

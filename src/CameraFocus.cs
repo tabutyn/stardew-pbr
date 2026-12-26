@@ -137,7 +137,7 @@ internal sealed class ApertureMap
                 last=Math.Max(last,Math.Min(heights.Length,right));
                 int ay=(y-a.OffsetY)>>2;
                 float row=ay+.5f+a.OffsetY*.25f;
-                float support=scene.Terrain?.Support(a.AnchorX,a.AnchorY)??0;
+                float support=scene.ActorSupport(a);
                 for(int start=left,ax=a.Left;start<right;start+=4,ax++)
                 {
                     if(!a.Covers(ax,ay))continue;

@@ -95,7 +95,7 @@ internal sealed class ActorRays
         for(int i=0;i<pose.Length;i++)
         {
             var a=pose[i];
-            float y=a.AnchorY+(scene.Terrain?.Support(a.AnchorX,a.AnchorY)??0);
+            float y=a.AnchorY+scene.ActorSupport(a);
             if(a.Volume!=null)
             {
                 y+=a.OffsetY*.25f;

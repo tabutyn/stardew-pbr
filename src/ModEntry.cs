@@ -31,6 +31,7 @@ public sealed class ModEntry : Mod
             return;
         }
         live=new LiveLighting(helper,Monitor);
+        OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),live.OrbitToolAim,Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         (OrbitDrag Press,Point Hit,DisplayMode Mode)? grab=null;

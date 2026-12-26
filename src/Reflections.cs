@@ -76,7 +76,7 @@ internal sealed class Reflections
         foreach(var actor in actors)
         {
             int anchor=actor.AnchorY;
-            float ground=land.Support(actor.AnchorX,anchor);
+            float ground=map.ActorSupport(actor);
             if(!CanReflect(actor,ground))continue;
             foreach(var (left,right,v) in actor.Rows())
             {
