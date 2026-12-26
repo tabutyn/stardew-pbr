@@ -269,6 +269,7 @@ internal sealed class Terrain
             }
             if(y%16==15)ConnectRamps(y/16);
         }
+        if(!f.FarmCliffs && f.Profiles!=null)TraceCliffs(f.Profiles);
         // The last span of dry artwork above exposed water is the bank.
         // A bridge edge and foreground occlusion must not create a new bank.
         foreach(int i in WaterPixels)
@@ -324,9 +325,62 @@ internal sealed class Terrain
         return (x>0 && floor[i-1]!=floor[i]) || (x<w-1 && floor[i+1]!=floor[i]) ||
                (i>=w && floor[i-w]!=floor[i]) || (i+w<floor.Length && floor[i+w]!=floor[i]);
     }
-    public bool IsFace(int i)=>face[i] is >=1 and <=5;
-    public bool IsRamp(int i)=>face[i]>=6;
-    public float Height(int i)=>elevation[i]+(face[i] switch {0=>0,1=>.5f,2 or 4 or 6=>.25f,_=>.75f});
+    // Fit after the landings have been solved. The two rock contours
+    // may move, while the two surrounding ground levels must not.
+    readonly Dictionary<int,(float Top,float Bottom)> traced=new();
+    public bool Traced(int i)=>face[i]==8;
+    public (float Top,float Bottom) Edges(int i)=>traced[i];
+    void TraceCliffs(SpriteProfiles art)
+    {
+        for(int y=15;y<h;y+=16)
+        for(int x=0;x<w;x++)
+        {
+            int foot=Tile(x,y).CliffFoot;
+            if(foot==0)continue;
+            int end=(int)MathF.Round(FootY(foot,y+1,x%16+.5f)),start=end-60;
+            if(start<=0 || end>=h || !art.Trace(x,start,end,out int lip,out int toe))continue;
+            int low=Level(x,end),high=Level(x,start-1);
+            if(high-low!=60 || lip<=0 || toe>=h)continue;
+            int first=Math.Min(lip,start),last=Math.Max(toe,end);
+            bool safe=true;
+            for(int j=first;j<last;j++)
+            {
+                int i=j*w+x;
+                var tile=Tile(x,j);
+                if(tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.Material!=null ||
+                    Traced(i) || IsRamp(i) || IsFace(i)!=(j>=start && j<end)){safe=false;break;}
+            }
+            if(!safe)continue;
+            // Sample a short, filtered strip of unlit rock at each edge.
+            // Bound the perturbation so the surface never folds back on
+            // itself, even when the art has a hard ink outline.
+            float Edge(int row)
+            {
+                if(row<=lip)return high;
+                if(row>=toe)return low;
+                float t=(row-lip)/(float)(toe-lip);
+                float tone=(art.Sample(x,row-1)+art.Sample(x,row)-256)/256f;
+                return high-(high-low)*t+tone*4*t*(1-t)*.55f;
+            }
+            float a=high;
+            for(int j=first;j<last;j++)
+            {
+                int i=j*w+x;
+                float b=Edge(j+1);
+                if(j<lip || j>=toe){face[i]=0;elevation[i]=(short)(j<lip?high:low);}
+                else
+                {
+                    face[i]=8;traced[i]=(a,b);
+                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
+                }
+                a=b;
+            }
+        }
+    }
+
+    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8;
+    public bool IsRamp(int i)=>face[i] is 6 or 7;
+    public float Height(int i)=>Traced(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0=>0,1=>.5f,2 or 4 or 6=>.25f,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
@@ -334,7 +388,14 @@ internal sealed class Terrain
         return IsRamp(i)?Height(i)-.25f:elevation[i];
     }
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,_=>0};
-    public Vector3 FaceNormal(int i)=>Vector3.Normalize(new Vector3(-Slope(i),1,0));
+    public Vector3 FaceNormal(int i)
+    {
+        if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
+        var (a,b)=Edges(i);
+        float left=i%w>0 && IsFace(i-1)?Height(i-1):Height(i);
+        float right=i%w<w-1 && IsFace(i+1)?Height(i+1):Height(i);
+        return Vector3.Normalize(new Vector3((left-right)*.5f,a-b,1+b-a));
+    }
     public int ShoreDistance(int i)=>distance[i];
     public bool Visible(int i)=>distance[i]>0 && Tile(i%w,i/w).Water;
     public void Apply(Scene s)
@@ -345,6 +406,20 @@ internal sealed class Terrain
             int x=i%w,y=i/w;
             if(IsFace(i))
             {
+                if(Traced(i))
+                {
+                    var (a,b)=Edges(i);
+                    int u=(int)MathF.Floor(y+a),v=(int)MathF.Floor(y+1+b);
+                    for(int row=Math.Max(0,Math.Min(u,v)-1);row<=Math.Min(h-1,Math.Max(u,v));row++)
+                    {
+                        int edge=row*w+x;
+                        if(a>s.Blockers[edge]){
+                            s.Blockers[edge]=(byte)MathF.Ceiling(a);s.BlockerOwner[edge]=-100000;
+                        }
+                    }
+                }
+                else
+                {
                 int baseY=y+1+elevation[i];
                 if((uint)(baseY-1)<h)
                 {
@@ -353,6 +428,7 @@ internal sealed class Terrain
                         s.Blockers[edge]=(byte)MathF.Ceiling(Height(i));s.BlockerOwner[edge]=-100000;
                     }
                 }
+            }
             }
             if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))
             {

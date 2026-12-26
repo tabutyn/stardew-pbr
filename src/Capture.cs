@@ -351,13 +351,14 @@ internal sealed class Capture
     readonly Dictionary<MapTree,Cutout> forest=new();
     bool Standard=>farm is Farm && Game1.whichFarm==0;
     readonly MapGeometry terrain;
+    readonly SpriteProfiles profiles;
     readonly bool live;
     readonly bool[]? actors;
     Capture(GameLocation farm,int w,int h,Color[] pixels,bool live)
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];
         this.live=live;
-        terrain=new(w,h);
+        terrain=new(w,h);profiles=new(w,h);
         if(live)actors=new bool[w*h];
     }
 
@@ -418,7 +419,7 @@ internal sealed class Capture
         return name switch {
             "loosesprites/shadow"=>null, "terrainfeatures/flooring"=>Kind.Paving,
             "terrainfeatures/hoedirt"=>Kind.Ground,"terrainfeatures/grass"=>Kind.Grass,
-            "tilesheets/crops"=>Kind.Plant,"tilesheets/bushes"=>Kind.Bush,
+            "tilesheets/crops"=>Kind.Plant,"tilesheets/bushes" or "terrainfeatures/bushes"=>Kind.Bush,
             "tilesheets/craftables"=>item is StardewValley.Objects.Chest || v is 512 or 672 or 704 or 725 or 1216
                 ? Kind.Chest : item?.Name switch {
                     "Oil Maker" or "Furnace" or "Keg" or "Cask" or "Mayonnaise Machine" or "Charcoal Kiln"=>Kind.Drum,
@@ -427,8 +428,10 @@ internal sealed class Capture
                     _ when item?.Name.Contains("Cane")==true => Kind.Prop,
                     _=>height>16?Kind.Box:Kind.Prop
                 },
+            "maps/springobjects" when item?.QualifiedItemId is "(O)294" or "(O)295" =>Kind.Twig,
             "maps/springobjects"=>item?.Name switch {
-                "Stone" or "Stone Owl"=>Kind.Rock, "Weeds"=>Kind.Plant, "Torch"=>Kind.Torch,
+                "Twig" or "Stick"=>Kind.Twig,
+                "Stone" or "Stone Owl"=>Kind.Rock, "Weeds"=>Kind.Brush, "Torch"=>Kind.Torch,
                 _=>v is >=53 and <=56 && u>=330 ? Kind.Torch : Kind.Prop
             },
             _=>Kind.Decor
@@ -445,7 +448,9 @@ internal sealed class Capture
             if(tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
             {
                 var colors=new Color[tex.Width*tex.Height]; tex.GetData(colors);
-                alpha=Array.ConvertAll(colors,c=>c.A);
+                // The high bit records coverage. The low seven bits carry
+                // unlit paint for profiling, at no additional texture cost.
+                alpha=Array.ConvertAll(colors,c=>c.A<128?(byte)0:(byte)(128+((c.R+2*c.G+c.B)>>3)));
             }
             masks.Add(tex,data=((tex.Name??"").Replace((char)92,'/').ToLowerInvariant(),alpha));
         }
@@ -550,7 +555,13 @@ internal sealed class Capture
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
-        bool preserve=model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool rock=data.name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+            Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
+        var stamp=k is Kind.Bush or Kind.Twig or Kind.Brush
+            ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
+                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y))
+            :null;
+        bool preserve=stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -568,6 +579,12 @@ internal sealed class Capture
             if(u<0||v<0||u>=1||v>=1)continue;
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
             if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
+            if((rock || stamp!=null) && data.alpha!=null)
+            {
+                byte tone=(byte)(1+2*(data.alpha[px+py*tex.Width]&127));
+                if(rock)profiles.Stone(x,y,tone);
+                stamp?.Set(x,y,tone);
+            }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
@@ -651,6 +668,6 @@ internal sealed class Capture
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard);
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard){Profiles=profiles};
     }
 }

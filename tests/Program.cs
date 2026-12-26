@@ -3,6 +3,7 @@ using System.Numerics;
 
 GeometryTests.Run(Check);
 CombinedChecks.Run(Check);
+ProfileChecks.Run(Check);
 
 static void Check(bool ok, string label)
 {

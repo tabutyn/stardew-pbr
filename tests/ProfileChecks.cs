@@ -1,0 +1,79 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class ProfileChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        const int w=64,h=128;
+        var tiles=new TileInfo[w*h/256];
+        tiles[6*4+1]=new(false,CliffFoot:542);
+        var art=new SpriteProfiles(w,h);
+        int Top(int x)=>48+x%5;
+        int End(int x)=>104+x%7;
+        for(int x=16;x<32;x++)
+        for(int y=Top(x);y<End(x);y++)art.Stone(x,y,(byte)(x%2==0?60:160));
+        var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Twig,4,72,11,11),
+            new Sprite(Kind.Bush,34,72,11,11),new Sprite(Kind.Brush,48,72,11,11)};
+        var owner=new int[w*h];
+        bool Painted(int x,int y,bool twig)=>twig?Math.Abs(x-y)<2 || x+y==10:
+            (x-5)*(x-5)+(y-5)*(y-5)<=25 && (x!=6 || y!=4);
+        for(int k=1;k<=3;k++)
+        {
+            var s=sprites[k];
+            var stamp=art.Shape(k,s.X,s.Y,11,11)!;
+            for(int y=0;y<11;y++)
+            for(int x=0;x<11;x++)
+                if(Painted(x,y,k==1)){
+                    stamp.Set(s.X+x,s.Y+y,145);
+                    if(x!=3)owner[(y+s.Y)*w+x+s.X]=k;
+                }
+        }
+        var frame=new Frame(w,h,new byte[3*w*h],owner,sprites,Array.Empty<Vector2>(),Tiles:tiles){Profiles=art};
+        var scene=new Scene(frame);
+        var t=scene.Terrain!;
+        var cols=Enumerable.Range(16,16);
+        check(cols.All(x=>!t.IsFace((Top(x)-1)*w+x) && t.Traced(Top(x)*w+x)
+            && t.Traced((End(x)-1)*w+x) && !t.IsFace(End(x)*w+x)),
+            "cliff lip and toe follow independent opaque sprite edges at every column");
+        check(cols.All(x=>t.Height(42*w+x)==60 && t.Height(114*w+x)==0),
+            "jagged contour leaves levels unchanged on both sides");
+        check(cols.All(x=>Enumerable.Range(Top(x),End(x)-Top(x)).All(y=>{
+            int i=y*w+x;
+            var e=t.Edges(i);
+            var pt=scene.Pick(x,y);
+            return e.Top>e.Bottom && (y+1==End(x)||e.Bottom==t.Edges(i+w).Top) &&
+                Math.Abs(pt.Screen.Y-y-.5f)<.001f && Math.Abs(pt.Normal.Length()-1)<.001f;
+        })),"vertical profiles share vertices, unit normals and the art projection");
+        check(cols.Select(x=>scene.Pick(x,78).Point.Y).Distinct().Count()>6,
+            "cliff front is not a single sprite-wide plane");
+        check(cols.All(x=>scene.Blockers[(Top(x)+59)*w+x]==60),"cliff blockers track each column at the rim");
+        var custom=(TileInfo[])tiles.Clone();
+        custom[4*4+1]=new(false,SurfaceZ:17);
+        var authored=new Scene(frame with {Tiles=custom});
+        check(authored.Height[68*w+17]==17 && !authored.Terrain!.Traced(68*w+17),
+            "sprite profiling preserves a custom height override");
+        for(int k=1;k<=3;k++)
+        {
+            var proxy=scene.Proxies[k];
+            var m=proxy.Mesh!;
+            check(proxy.Solid && !scene.Sheets.Any() && m!=null,$"{proxy.Art.Kind} has a solid proxy");
+            check(Enumerable.Range(0,121).All(i=>m!.Hit(i%11,i/11,out _,out _)==Painted(i%11,i/11,k==1)),
+                $"{proxy.Art.Kind} preserves forks, holes and pixels behind an occluder");
+            check(m!.Faces.All(f=>Math.Abs(f.Normal.Length()-1)<.001f) &&
+                m.Faces.Any(f=>f.Normal.Y+f.Normal.Z<-.1f) && m.Faces.Any(f=>f.Normal.Y+f.Normal.Z>.1f),
+                $"{proxy.Art.Kind} has finite outward faces on both sides");
+            check(Enumerable.Range(0,w*h).Count(i=>scene.BlockerOwner[i]==k)>10,
+                $"{proxy.Art.Kind} casts a shadow from a footprint with depth");
+        }
+        check(scene.Pick(9,77).Point.Z<scene.Pick(39,77).Point.Z,
+            "fallen branches hug the floor below the bush canopy");
+        var cliff=Proxy.Fit(new Sprite(Kind.Ridge,16,48,16,64));
+        var solids=new[]{cliff};
+        art.Fit(solids,true);
+        check(solids[0].Mesh is { } rock && rock.Faces.Select(f=>f.A.X).Distinct().Count()==17 &&
+            rock.Faces.Where(f=>f.A.Z==0).Select(f=>f.A.Y).Distinct().Count()>4,
+            "standard farm solid samples more than one toe per tile");
+    }
+}

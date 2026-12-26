@@ -6,7 +6,10 @@ namespace StardewPBR;
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
-    bool FarmCliffs=false);
+    bool FarmCliffs=false)
+{
+    public SpriteProfiles? Profiles { get; init; }
+}
 
 // The silhouette belongs to the complete sprite, even if an overlapping
 // foreground tree hides some of its pixels in the final colour buffer.
@@ -220,6 +223,7 @@ internal sealed class Scene
         Ground=new bool[count];
         SurfaceNormal=new Vector3[count];
         Proxies=Proxy.Build(frame.Sprites);
+        frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
         var sheets=new Cutout?[frame.Sprites.Length];
         for(int id=0;id<sheets.Length;id++)
         {
