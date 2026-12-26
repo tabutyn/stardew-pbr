@@ -76,7 +76,7 @@ internal sealed class Survey
     readonly float sin,cos,up,forward,scale,vertical;
     readonly bool normals,paint,artAngle;
     internal SoilPaint? Soil {get;init;}
-    readonly Vector3 pivot;
+    readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
     readonly OrbitMesh? mesh;
     Scene scene=null!;
@@ -103,6 +103,8 @@ internal sealed class Survey
         up=Sin(view.Elevation*PI/180);forward=Cos(view.Elevation*PI/180);
         scale=lens?.Zoom??Min(w,h)/(Sqrt((float)w*w+(float)h*h)+32);
         vertical=scale*Sqrt(2);
+        horizontal=Vector3.Abs(new Vector3(cos,-sin,0))*scale;
+        down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward))*vertical;
         pivot=lens?.Pivot??new(w*.5f,h*.5f,0);
         anchor=lens?.Anchor??new(w*.5f,h*.5f);
     }
@@ -156,9 +158,17 @@ internal sealed class Survey
         fragmentOwner=scratch.Owners;
     }
 
+    int firstRow,endRow;
+    static readonly ParallelOptions lightWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-4,2,8)};
     public void Draw(Scene scene,Cutout[]? actors=null,OrbitLight? light=null)
     {
-        this.scene=scene;owner=-1;sheet=null;
+        int bands=mesh!=null && rw*rh>=32768 ? Math.Clamp(Environment.ProcessorCount-3,1,4) : 1;
+        DrawBands(scene,actors,light,bands);
+    }
+
+    internal void DrawBands(Scene scene,Cutout[]? actors,OrbitLight? light,int bands)
+    {
+        this.scene=scene;owner=-1;sheet=null;firstRow=0;endRow=rh;
         if(paint && light!=null)
         {
             fragmentNormal??=new Vector3[rw*rh];
@@ -175,14 +185,44 @@ internal sealed class Survey
             collecting=false;
             if(mesh!=null)mesh.Finish(scene);
         }
-        var horizontal=Vector3.Abs(new Vector3(cos,-sin,0))*scale;
-        var down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward))*vertical;
-        bool InView(Vector3 point,Vector3 radius)
+        // Split the screen, not the scene. Each strip traverses the same
+        // primitives in the same order. The mutable drawing cursor stays
+        // private and only this strip can write its color and depth rows.
+        var signs=scene.Signs;
+        if(bands==1)Raster(actors,signs);
+        else Parallel.For(0,bands,new ParallelOptions{MaxDegreeOfParallelism=bands},i=>{
+            var strip=(Survey)MemberwiseClone();
+            strip.firstRow=rh*i/bands;
+            strip.endRow=rh*(i+1)/bands;
+            strip.Raster(actors,signs);
+        });
+        if(fragmentNormal==null || light==null)return;
+        // Lighting runs only once per pixel after depth testing. Discarded
+        // faces and buried terrain cost no shadow rays.
+        Parallel.For(0,rh,lightWorkers,y=>
         {
-            var center=Project(point);
-            float dx=Vector3.Dot(horizontal,radius)+1,dy=Vector3.Dot(down,radius)+1;
-            return center.X>=-dx && center.X<=rw+dx && center.Y>=-dy && center.Y<=rh+dy;
-        }
+            for(int x=0;x<rw;x++)
+            {
+                int i=y*rw+x;
+                if(!float.IsFinite(depth[i]) || fragmentOwner![i]==-2)continue;
+                var point=Unproject(x,y,depth[i]);
+                uint color=pixels[i];
+                var rgb=new Vector3(color&255,color>>8&255,color>>16&255);
+                var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
+                pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor));
+            }
+        });
+    }
+
+    bool InView(Vector3 point,Vector3 radius)
+    {
+        var center=Project(point);
+        float dx=Vector3.Dot(horizontal,radius)+1,dy=Vector3.Dot(down,radius)+1;
+        return center.X>=-dx && center.X<=rw+dx && center.Y>=firstRow-dy && center.Y<=endRow+dy;
+    }
+
+    void Raster(Cutout[]? actors,Cutout[] signs)
+    {
         if(mesh!=null)
         {
             foreach(var batch in mesh.Batches)
@@ -213,7 +253,7 @@ internal sealed class Survey
                 var center=Project(new(mid,p.Front+support,support));
                 float extent=p.Width+p.Span+p.Depth+p.Lift+8;
                 if(center.X < -scale*extent || center.X>rw+scale*extent ||
-                   center.Y < -vertical*extent || center.Y>rh+vertical*extent)continue;
+                   center.Y < firstRow-vertical*extent || center.Y>endRow+vertical*extent)continue;
             }
             owner=id;foundation=level;
             Solid(p,support);
@@ -228,10 +268,10 @@ internal sealed class Survey
             Panel(actors[i]);
         }
         owner=-2; // output markers are UI and cannot cast shadows
-        foreach(var sign in scene.Signs)Panel(sign);
+        foreach(var sign in signs)Panel(sign);
         sheet=null;
         if(artAngle && paint && scene.Terrain is {HasOrbitBackdrop:true} land)
-            for(int y=0;y<rh;y++)
+            for(int y=firstRow;y<endRow;y++)
             for(int x=0;x<rw;x++)
             {
                 int i=y*rw+x;
@@ -241,22 +281,6 @@ internal sealed class Survey
                 if((uint)sx<w && (uint)sy<h && land.OrbitBackdropAt(sx,sy))
                     pixels[i]=OrbitArt.Rgb(scene.Frame,sy*w+sx);
             }
-        if(fragmentNormal==null || light==null)return;
-        // Lighting runs only once per pixel after depth testing. Discarded
-        // faces and buried terrain cost no shadow rays.
-        Parallel.For(0,rh,new ParallelOptions{MaxDegreeOfParallelism=4},y=>
-        {
-            for(int x=0;x<rw;x++)
-            {
-                int i=y*rw+x;
-                if(!float.IsFinite(depth[i]) || fragmentOwner![i]==-2)continue;
-                var point=Unproject(x,y,depth[i]);
-                uint color=pixels[i];
-                var rgb=new Vector3(color&255,color>>8&255,color>>16&255);
-                var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
-                pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor));
-            }
-        });
     }
 
     void Bar(Timber bar)
@@ -279,10 +303,10 @@ internal sealed class Survey
         float support=scene.Terrain?.Support(art.AnchorX,art.AnchorY)??0;
         float front=art.AnchorY+support;
         var phase=new Vector3(art.OffsetX*.25f,art.OffsetY*.25f,0);
-        var center=Project(new Vector3(art.X,front,front-art.Y+art.Top*.5f)+phase);
+        var center=Project(new Vector3(art.Left+art.Width*.5f,front,front-art.Y+art.Top*.5f)+phase);
         float dx=(Abs(cos)*art.Width*.5f+Abs(sin)*volume.Reach)*scale;
         float dy=(Abs(sin)*art.Width*.5f*up+forward*art.Top*.5f+(up+forward)*volume.Reach)*vertical;
-        if(center.X+dx<0 || center.X-dx>rw || center.Y+dy<0 || center.Y-dy>rh)return;
+        if(center.X+dx<0 || center.X-dx>rw || center.Y+dy<firstRow || center.Y-dy>endRow)return;
         var eye=new Vector3(sin*forward,cos*forward,up);
         uint ink=0;
         void Face(Vector3 a,Vector3 b,Vector3 c)
@@ -336,18 +360,18 @@ internal sealed class Survey
         }
         if(s.Prop is { } volume)
         {
-            var center=Project(new(s.X,y,support));
-            float extent=s.Width+s.Height+volume.Depth;
-            if(center.X < -scale*extent || center.X>rw+scale*extent ||
-               center.Y < -vertical*extent || center.Y>rh+vertical*extent)return;
+            var p3=volume.At(s);
+            var solid=p3.Mesh!;
+            float level=p3.Lift+support;
+            if(!InView(solid.Center+new Vector3(p3.Art.X,p3.Front+level,level),solid.Radius))return;
             foundation=support;
-            Solid(volume.At(s),support);
+            Solid(p3,support);
             return;
         }
-        var p=Project(new(s.X,y,offset+s.Top*.5f));
+        var p=Project(new(s.Left+s.Width*.5f,y,offset+s.Top*.5f));
         float dx=Abs(cos)*s.Width*scale*.5f;
         float dy=(Abs(sin)*s.Width*up+forward*s.Top)*vertical*.5f;
-        if(p.X+dx<0 || p.X-dx>rw || p.Y+dy<0 || p.Y-dy>rh)return;
+        if(p.X+dx<0 || p.X-dx>rw || p.Y+dy<firstRow || p.Y-dy>endRow)return;
         bool tree=normals && scene.Frame.Trees!=null && Array.IndexOf(scene.Frame.Trees,s)>=0;
         var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
         foreach(var (l,r,row) in s.Rows())
@@ -769,7 +793,7 @@ internal sealed class Survey
     {
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
-        if(max.X<0 || min.X>=rw || max.Y<0 || min.Y>=rh)return;
+        if(max.X<0 || min.X>=rw || max.Y<firstRow || min.Y>=endRow)return;
         bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None &&
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
@@ -818,7 +842,7 @@ internal sealed class Survey
             if(slope>0)l=Max(l,-bias/slope);
             if(slope<0)r=Min(r,-bias/slope);
         }
-        for(int y=Math.Max(0,(int)min.Y);y<=Math.Min(rh-1,(int)max.Y);y++)
+        for(int y=Math.Max(firstRow,(int)min.Y);y<=Math.Min(endRow-1,(int)max.Y);y++)
         {
             float l=min.X,r=max.X;
             if(max.X-min.X>12)

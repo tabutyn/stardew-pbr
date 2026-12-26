@@ -82,7 +82,40 @@ internal static class OrbitWalkTests
         other.Draw(scene,null,light);
         check(reused.SequenceEqual(buffer) && clean.Depth.SequenceEqual(other.Depth),
             "recycling orbit lighting arrays preserves every visible colour and depth");
+        CheckStrips(scene,mesh,check);
         Terrace(check);
+    }
+
+    static void CheckStrips(Scene scene,OrbitMesh mesh,Action<bool,string> check)
+    {
+        var lamp=new Vector3(44,63,14);
+        var lens=new OrbitLens(151,119,new(70,75,2),new(78.25f,60.5f),1.37f);
+        var actors=new[]{new Cutout(65,78,16,32),new Cutout(74,84,16,32)};
+        foreach(var a in actors)
+        {
+            for(int y=a.Y-32;y<a.Y;y++)
+            for(int x=a.X-7;x<=a.X+7;x++)
+                if((x+y)%9!=0)a.Paint(x,y,0xff8035aa);
+            a.Volume=new ActorVolume(a,.28f);
+        }
+        var sun=new OrbitLight(scene,Sky.At(570,1080,1200,0,0),lamp,actors);
+        var reference=new uint[lens.Width*lens.Height];
+        var actual=new uint[reference.Length];
+        foreach(var (view,normals,paint) in new[]{
+            (new Orbit(0,45),false,true),(new Orbit(36,23),false,true),
+            (new Orbit(88,71),true,false),(new Orbit(179,15),false,false)})
+        {
+            var serial=new Survey(scene.W,scene.H,view,normals,reference,null,lens,mesh,paint);
+            serial.DrawBands(scene,actors,sun,1);
+            bool exact=true;
+            foreach(int bands in new[]{2,3,4,7})
+            {
+                var split=new Survey(scene.W,scene.H,view,normals,actual,null,lens,mesh,paint);
+                split.DrawBands(scene,actors,sun,bands);
+                exact &= actual.SequenceEqual(reference) && split.Depth.SequenceEqual(serial.Depth);
+            }
+            check(exact,$"uneven orbit strips preserve every shore and actor pixel and pick at yaw {view.Yaw}");
+        }
     }
 
     static void Terrace(Action<bool,string> check)
