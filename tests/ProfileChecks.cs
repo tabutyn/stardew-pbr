@@ -4,12 +4,69 @@ namespace StardewPBR;
 
 internal static class ProfileChecks
 {
+    static void MountainBoulders(Action<bool,string> check)
+    {
+        const string sheet="loosesprites/cursors";
+        check(BoulderRelief.Match("Mountain",sheet,646,1218,48,80)==Boulder.MinePile &&
+            BoulderRelief.Match("Mountain",sheet,439,1385,39,48)==Boulder.Glittering &&
+            BoulderRelief.Match("Mountain",sheet,646,1218,16,16)==Boulder.None &&
+            BoulderRelief.Match("Forest",sheet,439,1385,39,48)==Boulder.None,
+            "mine rocks require the native location and exact atlas footprint");
+        check(BoulderRelief.At(Boulder.MinePile,14,46)>BoulderRelief.At(Boulder.MinePile,26,46) &&
+            BoulderRelief.At(Boulder.Glittering,29,30)>BoulderRelief.At(Boulder.Glittering,38,46),
+            "the mine pile and glittering rock have distinct round shoulders");
+        var profiles=new SpriteProfiles(100,128);
+        var art=new Sprite(Kind.Rock,17,18,44,74);
+        var stamp=profiles.Shape(0,15,16,48,80,Boulder.MinePile)!;
+        bool Painted(int x,int y)=> x>=Math.Abs(y-30)/6 && x<43-Math.Abs(y-42)/8 &&
+            !(x is >=21 and <=24 && y is >=41 and <=43);
+        for(int y=0;y<art.Height;y++)
+        for(int x=0;x<art.Width;x++)
+            if(Painted(x,y))stamp.Set(x+art.X,y+art.Y,112);
+        var proxies=Proxy.Build(new[]{art});
+        profiles.Fit(proxies,false);
+        var mesh=proxies[0].Mesh!;
+        check(proxies[0].Form==Form.Stone && Enumerable.Range(0,art.Width*art.Height).All(i=>
+            mesh.Hit(i%art.Width,i/art.Width,out _,out _)==Painted(i%art.Width,i/art.Width)),
+            "boulder volumes retain the complete 45 degree outline and its holes");
+        check(mesh.Hit(23,73,out float foot,out _) && foot<=1 &&
+            mesh.Faces.Any(f=>f.Normal.Y<-.25f) && mesh.Faces.Any(f=>f.Normal.X>.65f) &&
+            Enumerable.Range(0,mesh.Depth).Count(y=>mesh.Column(20,y)>0)>12,
+            "boulders sit at their painted foot and cast shadows from a deep volume");
+    }
+
+    static void MountainPortal(Action<bool,string> check)
+    {
+        const string sheet="maps/spring_outdoorstilesheet";
+        check(MinePortal.Tile("Mountain",sheet,53,3,128,304) &&
+            MinePortal.Tile("Mountain",sheet,55,5,160,336) &&
+            !MinePortal.Tile("Mountain",sheet,52,3,128,304) &&
+            !MinePortal.Tile("Forest",sheet,53,3,128,304),
+            "the mine portal needs the matching native outdoor tile and position");
+        check(MinePortal.Ink(13,30,68,21,40) && MinePortal.Ink(24,3,188,104,15) &&
+            !MinePortal.Ink(24,29,188,104,15) && !MinePortal.Ink(28,33,24,16,2),
+            "lit timber is distinct from darkness and dirt within the mine passage");
+        var mesh=Builder.Make(Design.MapMinePortal,48,43,7);
+        check(mesh.Hit(13,39,out var foot,out _) && foot<4 && mesh.Hit(33,36,out _,out _) &&
+            mesh.Hit(24,3,out _,out _) && !mesh.Hit(24,23,out _,out _) &&
+            !mesh.Hit(24,40,out _,out _) && !mesh.Hit(3,40,out _,out _),
+            "the mine has two rooted posts and a supported lintel above a real opening");
+        var height=new byte[64*64];var owner=new int[height.Length];
+        var raised=new Dictionary<int,(int Owner,float Bottom)>();
+        mesh.Stamp(1,8,52,0,64,64,height,owner,raised);
+        int inside=50*64+8+23;
+        check(height[inside]>35 && raised[inside].Bottom>=29 && !raised.ContainsKey(50*64+8+13),
+            "the mine mouth admits low light beneath the lintel while the posts remain solid");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         CropShapes(check);
         OrchardShape(check);
         ForestCrown(check);
         ResourceShapes(check);
+        MountainBoulders(check);
+        MountainPortal(check);
         const int w=64,h=128;
         var tiles=new TileInfo[w*h/256];
         tiles[6*4+1]=new(false,CliffFoot:542);

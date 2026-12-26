@@ -23,6 +23,14 @@ internal sealed partial class Builder
         Box(49,68,0,7,0,4);
     }
 
+    void MapLeahAnnex()
+    {
+        // This wing reaches a tile forward but joins the cabin's rear
+        // wall. The circular window is painted on the front siding.
+        TaperedGable(2,3,3,1,3,(0,31,43),(19,47,55),(26,47,55),(48,31,49));
+        Box(3,45,0,31,0,4);
+    }
+
     void MapCarpenter()
     {
         // The rear annex opens on the upper landing. The main entrance
@@ -69,5 +77,18 @@ internal sealed partial class Builder
         Box(131,173,0,15,0,3);
         Box(153,160,28,34,4,21);
         Box(151,162,27,35,20,23);
+    }
+}
+
+
+internal static class LeahAnnexArt
+{
+    internal static bool Match(int x,int y,int tile)
+    {
+        int start=y switch
+        {
+            0=>1170, 1=>1195, 2=>1220, 3=>1189, 4=>1214, 5=>1192, 6=>1217, _=>-4
+        };
+        return (uint)x<3 && start>0 && tile==start+x;
     }
 }

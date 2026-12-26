@@ -14,6 +14,8 @@ internal sealed class MapBuildings
     readonly Dictionary<(int X,int Y),Cell> cells=new();
     readonly Dictionary<(int X,int Y),Cell> details=new();
 
+    readonly Dictionary<(int X,int Y),List<Cell>> parts=new();
+
     internal MapBuildings(GameLocation location)
     {
         if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad"))return;
@@ -29,7 +31,17 @@ internal sealed class MapBuildings
             if(walls.Tiles[x,y] is not { } entry ||
                (!entry.Properties.TryGetValue("Action",out var action) &&
                 !entry.TileIndexProperties.TryGetValue("Action",out action)))continue;
-            var design=Door(action.ToString());
+            var command=action.ToString();
+            if(location.Name=="Forest" && entry.TileIndex==149 && entry.TileSheet.SheetWidth==25)
+            {
+                var words=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+                if(words.Length>=4 && (words[0] is "LockedDoorWarp" or "Warp") && words[3]=="AnimalShop")
+                {
+                    RegisterRanch(x,y,layers,entry.TileSheet);
+                    continue;
+                }
+            }
+            var design=Door(command);
             if(design==Design.None)continue;
             var sheet=entry.TileSheet;
             int columns=sheet.SheetWidth;
@@ -70,6 +82,37 @@ internal sealed class MapBuildings
             }
             if(design is Design.MapSpa or Design.MapCarpenter)
                 RegisterDetails(site,layers,sheet);
+            if(location.Name=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)
+                RegisterPart(new(Design.MapLeahAnnex,site.Right,site.Top-16,site.Right+48,site.Bottom+16),
+                    layers,sheet,LeahAnnexArt.Match);
+        }
+    }
+
+    void RegisterRanch(int doorX,int doorY,MapLayer[] layers,TileSheet sheet)
+    {
+        void Register(Design design,int left,int top,int right,int bottom) =>
+            RegisterPart(new(design,(doorX+left)*16,(doorY+top)*16,(doorX+right)*16,(doorY+bottom)*16),
+                layers,sheet,(x,y,tile)=>RanchArt.Matches(design,x+left,y+top,tile));
+        Register(Design.MapRanchSilo,-9,-8,-6,0);
+        Register(Design.MapRanchWing,-5,-6,3,1);
+        Register(Design.MapRanchStable,3,-8,13,1);
+    }
+
+    void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
+    {
+        int left=site.Left/16,top=site.Top/16;
+        for(int y=top;y<site.Bottom/16;y++)
+        for(int x=left;x<site.Right/16;x++)
+        {
+            foreach(var layer in layers)
+            {
+                if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
+                   layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet ||
+                   !matches(x-left,y-top,tile.TileIndex))continue;
+                if(!parts.TryGetValue((x,y),out var list))parts.Add((x,y),list=new());
+                var cell=new Cell(site,sheet.ImageSource,sheet.SheetWidth,tile.TileIndex);
+                if(!list.Contains(cell))list.Add(cell);
+            }
         }
     }
 
@@ -100,7 +143,10 @@ internal sealed class MapBuildings
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        foreach(var (point,cell) in cells.Concat(details))
+        var paint=RanchArt.Model(site.Design) || site.Design==Design.MapLeahAnnex
+            ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
+            :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
+        foreach(var (point,cell) in paint)
         {
             if(cell.Site!=site)continue;
             int x0=point.X*16-area.X,y0=point.Y*16-area.Y;
@@ -162,6 +208,10 @@ internal sealed class MapBuildings
         bool Match(Cell cell)=>Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
         var point=(tileX,tileY);
         if(cells.TryGetValue(point,out var cell) && Match(cell))return cell.Site;
-        return details.TryGetValue(point,out cell) && Match(cell)?cell.Site:null;
+        if(details.TryGetValue(point,out cell) && Match(cell))return cell.Site;
+        if(parts.TryGetValue(point,out var list))
+            foreach(var component in list)
+                if(Match(component))return component.Site;
+        return null;
     }
 }

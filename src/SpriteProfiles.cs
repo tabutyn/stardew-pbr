@@ -123,10 +123,11 @@ internal sealed class SpriteProfiles
     internal sealed class Stamp
     {
         public readonly int Left,Top,W,H;
+        internal readonly Boulder Boulder;
         readonly byte[] pixels;
-        public Stamp(int left,int top,int w,int h)
+        public Stamp(int left,int top,int w,int h,Boulder boulder)
         {
-            Left=left;Top=top;W=w;H=h;pixels=new byte[W*H];
+            Left=left;Top=top;W=w;H=h;Boulder=boulder;pixels=new byte[W*H];
         }
         public void Set(int x,int y,byte tone)
         {
@@ -141,10 +142,10 @@ internal sealed class SpriteProfiles
             return result;
         }
     }
-    internal Stamp? Shape(int id,int left,int top,int w,int h)
+    internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None)
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
-        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h);
+        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder);
         return stamp;
     }
 
@@ -183,7 +184,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -196,9 +197,10 @@ internal sealed class SpriteProfiles
             if(!shapes.TryGetValue(id,out var stamp) || s.X<stamp.Left || s.Y<stamp.Top ||
                 s.X+s.Width>stamp.Left+stamp.W || s.Y+s.Height>stamp.Top+stamp.H)continue;
             var pixels=stamp.Crop(s);
-            var key=(s.Kind,s.Width,s.Height,Convert.ToBase64String(pixels));
+            var offset=stamp.Boulder==Boulder.None?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
+            var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
-                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind);
+                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2);
             var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
@@ -207,7 +209,7 @@ internal sealed class SpriteProfiles
     // Front and back surfaces have identical art-camera coordinates.
     // Projecting a point along (0,1,1) changes thickness without filling
     // transparent forks, leaf gaps, or the space between separate stems.
-    static Structure Foliage(int w,int h,byte[] pixels,Kind shape)
+    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY)
     {
         bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy;
@@ -269,6 +271,15 @@ internal sealed class SpriteProfiles
                 // Keep chipped margins thin and give broad surfaces depth.
                 center=-row*.46f;
                 thickness=Min(h*.29f,.48f+radius*.93f);
+                if(boulder!=Boulder.None)
+                {
+                    // The mine pile is several separate rocks, with depth at
+                    // their painted shoulders and shallow joins between them.
+                    float lobe=BoulderRelief.At(boulder,x+offsetX,y+offsetY);
+                    thickness=Max(thickness,lobe*Math.Clamp(radius*.25f,0,1));
+                    center+=2*lobe/Math.Max(1,w);
+                    toneFactor=.95f+.18f*sum/(255f*Math.Max(1,count));
+                }
             }
             if(tree)
             {
@@ -291,7 +302,7 @@ internal sealed class SpriteProfiles
         // edges are straightened on both grids so the lit skin stays closed.
         const int patch=4;
         int columns=w/patch;
-        var coarse=shape is Kind.Tree or Kind.Canopy?new bool[columns*(h/patch)]:null;
+        var coarse=boulder!=Boulder.None || shape is Kind.Tree or Kind.Canopy?new bool[columns*(h/patch)]:null;
         if(coarse!=null)
         {
             void Edge(Vector3[] surface,int a,int step)

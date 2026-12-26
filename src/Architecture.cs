@@ -41,6 +41,9 @@ internal sealed partial class Builder
         Design.MapTrailer=>(128,25), Design.MapBeachCabin=>(80,61),
         Design.MapWizardTower=>(64,44), Design.MapLeahCabin=>(80,41), Design.MapCarpenter=>(160,106),
         Design.MapAdventureGuild=>(112,66), Design.MapSpa=>(256,90),
+        Design.MapRanchSilo=>(48,48), Design.MapRanchWing=>(128,60), Design.MapRanchStable=>(160,76),
+        Design.MapLeahAnnex=>(48,55),
+        Design.MapMinePortal=>(48,7),
         _=>default
     };
 
@@ -184,9 +187,14 @@ internal sealed partial class Builder
             case Design.MapBeachCabin: MapBeachCabin();break;
             case Design.MapWizardTower: MapWizardTower();break;
             case Design.MapLeahCabin: MapLeahCabin();break;
+            case Design.MapLeahAnnex: MapLeahAnnex();break;
             case Design.MapCarpenter: MapCarpenter();break;
             case Design.MapAdventureGuild: MapAdventureGuild();break;
             case Design.MapSpa: MapSpa();break;
+            case Design.MapMinePortal: MapMinePortal();break;
+            case Design.MapRanchSilo: MapRanchSilo();break;
+            case Design.MapRanchWing: MapRanchWing();break;
+            case Design.MapRanchStable: MapRanchStable();break;
             case Design.House: case Design.Cottage: case Design.Manor:
             {
                 // The starter house has a log stack under a low lean-to.

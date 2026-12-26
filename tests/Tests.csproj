@@ -11,6 +11,8 @@
     <Compile Include="../src/OrbitLight.cs" />
     <Compile Include="../src/Surface.cs" />
     <Compile Include="../src/SpriteProfiles.cs" />
+    <Compile Include="../src/BoulderRelief.cs" />
+    <Compile Include="../src/MinePortal.cs" />
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
     <Compile Include="../src/ActorCoverage.cs" />
@@ -22,6 +24,7 @@
     <Compile Include="../src/Designs.cs" />
     <Compile Include="../src/Architecture.cs" />
     <Compile Include="../src/TownArchitecture.cs" />
+    <Compile Include="../src/RanchGeometry.cs" />
     <Compile Include="../src/RegionalArchitecture.cs" />
     <Compile Include="../src/CraftableGeometry.cs" />
     <Compile Include="../src/FurnitureGeometry.cs" />

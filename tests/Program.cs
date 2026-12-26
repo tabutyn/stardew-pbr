@@ -15,6 +15,7 @@ PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
 TownFormChecks.Run(Check);
 RegionalFormChecks.Run(Check);
+RanchChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);
 RailChecks.Run(Check);

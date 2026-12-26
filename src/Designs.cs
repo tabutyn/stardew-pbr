@@ -17,7 +17,8 @@ internal enum Design
     TrainEngine, TrainPassenger, TrainFreight,
     MapSamHouse, MapHaleyHouse, MapAlexHouse, MapMayorHouse, MapMuseum, MapBlacksmith, MapTrailer, MapBeachCabin,
     MapWizardTower, MapLeahCabin, MapCarpenter, MapAdventureGuild, MapSpa,
-    IslandSuspension
+    IslandSuspension,
+    MapRanchSilo, MapRanchWing, MapRanchStable, MapLeahAnnex, MapMinePortal
 }
 
 internal static class Designs

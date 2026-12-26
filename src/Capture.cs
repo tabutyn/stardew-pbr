@@ -491,6 +491,7 @@ internal sealed partial class Capture
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
     readonly bool live;
+    int minePortal=-1;
     readonly bool[]? actors;
     Capture(GameLocation farm,int w,int h,Color[] pixels,bool live)
     {
@@ -618,8 +619,15 @@ internal sealed partial class Capture
             ?TransportArt.Match(farm.Name,data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y))
             :Design.None;
+        var boulder=r.Y==0 && s.X==0 && data.art!=null
+            ?BoulderRelief.Match(farm.Name,data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
+                (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y))
+            :Boulder.None;
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         var cellTile=new Vector2(tx+region.X/16,ty+region.Y/16);
+        bool portalTile=data.art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            MinePortal.Tile(farm.Name,data.name,(int)cellTile.X,(int)cellTile.Y,
+                (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y));
         farm.objects.TryGetValue(cellTile,out var item);
         if(item!=null && detached?.Owns(cellTile)==true)item=null;
         int anchor=0,depth=0;
@@ -659,7 +667,7 @@ internal sealed partial class Capture
         }
         if(!kind.HasValue)return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
-            transport!=Design.None?Kind.Transport:kind.Value;
+            transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
         if(furnishing is { } placedFurniture)
             k=placedFurniture.Design==Design.None?Kind.Paving:Kind.Furniture;
@@ -832,14 +840,14 @@ internal sealed partial class Capture
             world.Paint[id]=shape=paintedSite.Art;
             silhouettes[id]=paintedSite.Bounds;
         }
-        if(transport!=Design.None)
+        if(transport!=Design.None || boulder!=Boulder.None)
         {
             int l=bridgeSpan?.Left??(int)MathF.Round(lo.X),t=bridgeSpan?.ArtTop??(int)MathF.Round(lo.Y);
             int spanX=bridgeSpan?.Width??(int)MathF.Round(hi.X-lo.X),spanY=bridgeSpan?.ArtHeight??(int)MathF.Round(hi.Y-lo.Y);
             if(!world.Paint.TryGetValue(id,out shape))
             {
                 world.Paint[id]=shape=new Cutout(l+spanX/2,t+spanY,spanX,spanY);
-                silhouettes[id]=new Rectangle(l,t,spanX,spanY);
+                if(transport!=Design.None)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
             }
         }
         bool rotor=k==Kind.Prop && data.name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
@@ -856,7 +864,7 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
         var stamp=data.art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.FruitTree or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
-                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y))
+                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),boulder)
             :null;
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
@@ -864,7 +872,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=transport!=Design.None || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || boulder!=Boulder.None || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -885,6 +893,8 @@ internal sealed partial class Capture
                 continue;
             if(bridge)profiles.DeckSample(x,y,!transparent);
             if(transparent)continue;
+            if(portalTile && x>=left && x<right && y>=top && y<bottom &&
+                sample is Color beam && PaintMinePortal(x,y,beam,q.Tint))continue;
             if(grassEdge)profiles.GrassEdge(x,y);
             if((rock || stamp!=null) && data.art!=null)
             {
@@ -895,14 +905,24 @@ internal sealed partial class Capture
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
-            if(transport!=Design.None && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;
-                shape!.Paint(x,y,TransportArt.Over(ink,shape.Pixel(x,y),paint.A));
+                shape!.Paint(x,y,transport!=Design.None?TransportArt.Over(ink,shape.Pixel(x,y),paint.A):ink);
             }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
+            if(landmark is {Design:Design.MapRanchStable} stable &&
+                RanchArt.BayFloor(x+region.X-stable.Left,stable.Bottom-y-region.Y) &&
+                sample is Color dirt)
+            {
+                var tint=q.Tint;
+                underlay[i]=new Color(dirt.R*tint.R/255,dirt.G*tint.G/255,dirt.B*tint.B/255).PackedValue;
+                owner[i]=0;
+                if(actors!=null)actors[i]=false;
+                continue;
+            }
             if(sign>=0 && data.art!=null)
             {
                 var original=data.art[py*tex.Width+px];
@@ -920,7 +940,7 @@ internal sealed partial class Capture
             {
                 var c=data.art[px+py*tex.Width];var t=q.Tint;
                 uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
-                if(shape!=null && transport==Design.None)shape.Paint(x,y,rgba);
+                if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
                 else if(shape==null)underlay[i]=rgba;
             }
             else shape?.Paint(x,y);
@@ -938,6 +958,29 @@ internal sealed partial class Capture
             var bounds=new Rectangle(lx,uy,rx-lx,by-uy);
             silhouettes[id]=silhouettes.TryGetValue(id,out var prior)?Rectangle.Union(prior,bounds):bounds;
         }
+    }
+
+    bool PaintMinePortal(int x,int y,Color beam,Color tint)
+    {
+        int left=MinePortal.Left-region.X,top=MinePortal.Top-region.Y;
+        if(!MinePortal.Ink(x-left,y-top,beam.R,beam.G,beam.B))return false;
+        if(minePortal<0)
+        {
+            minePortal=kinds.Count;
+            kinds.Add(Kind.House);
+            designs[minePortal]=Design.MapMinePortal;
+            silhouettes[minePortal]=new(left,top,MinePortal.Width,MinePortal.Height);
+            world.Paint[minePortal]=new Cutout(left+MinePortal.Width/2,top+MinePortal.Height,
+                MinePortal.Width,MinePortal.Height);
+        }
+        world.Paint[minePortal].Paint(x,y,new Color(beam.R*tint.R/255,beam.G*tint.G/255,beam.B*tint.B/255).PackedValue);
+        if((uint)x<w && (uint)y<h)
+        {
+            int i=y*w+x;
+            owner[i]=minePortal;
+            if(actors!=null)actors[i]=false;
+        }
+        return true;
     }
 
     Frame Finish(GameLocation location,Action<string>? warn)
