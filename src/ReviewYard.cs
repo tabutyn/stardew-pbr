@@ -20,7 +20,8 @@ internal sealed class ReviewYard
     const string MapAsset="Mods/BallRoller.StardewPBR/ReviewYard";
     const string MapPrefix="StardewPBR_ReviewYard_";
     internal static bool IsReviewMap(string name)=>name.StartsWith(MapPrefix,StringComparison.Ordinal);
-    const int WaterStart=13, WalkRow=17, MapRows=20, LeftStart=4, RightMargin=7;
+    const int WaterStart=13, MapRows=20, LeftStart=4, RightMargin=7;
+    internal const int WalkRow=17;
     const int ExhibitsPerSection=14;
     readonly IModHelper helper;
     readonly IMonitor log;
@@ -185,7 +186,8 @@ internal sealed class ReviewYard
             location.isOutdoors.Value=true;
             var wet=new bool[newWidth,MapRows];
             for(int y=WaterStart;y<WalkRow;y++)
-                for(int x=3;x<newWidth-3;x++)wet[x,y]=true;
+            for(int x=ReviewRiver.Left;x<newWidth-ReviewRiver.Left;x++)
+                wet[x,y]=true;
             location.waterTiles=new WaterTiles(wet);
 
             stations.Clear();
@@ -251,28 +253,13 @@ internal sealed class ReviewYard
 
     static void Hint(string text)=>Game1.addHUDMessage(new HUDMessage(text,2));
 
-    static xTile.Map MakeMap(int width)
+    xTile.Map MakeMap(int width)
     {
-        var farm=Game1.getFarm();
-        var source=farm.Map.GetLayer("Back");
-        var outdoor=farm.Map.TileSheets.FirstOrDefault(s=>Path.GetFileNameWithoutExtension(s.ImageSource)
-            .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("The farm has no outdoors tilesheet.");
-        int grass=-1,water=-1,shore=-1;
-        for(int y=1;y<source.LayerHeight-1;y++)
-        for(int x=1;x<source.LayerWidth-1;x++)
-        {
-            var cell=source.Tiles[x,y];
-            if(cell?.TileSheet!=outdoor)continue;
-            bool here=farm.isWaterTile(x,y);
-            if(here && farm.isWaterTile(x,y-1) && farm.isWaterTile(x,y+1) &&
-                farm.isWaterTile(x-1,y) && farm.isWaterTile(x+1,y))water=cell.TileIndex;
-            if(!here && farm.isWaterTile(x,y+1) && farm.isWaterTile(x-1,y+1) && farm.isWaterTile(x+1,y+1) &&
-                farm.isTilePassable(new Vector2(x,y)))shore=cell.TileIndex;
-            if(!here && cell.TileIndex is >=175 and <=179 && farm.isTilePassable(new Vector2(x,y)))grass=cell.TileIndex;
-        }
-        if(grass<0)grass=175;
-        if(water<0)water=125;
+        static bool OutdoorSheet(TileSheet sheet)=>sheet.SheetWidth==ReviewRiver.AtlasColumns &&
+            Path.GetFileNameWithoutExtension(sheet.ImageSource)
+                .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase);
+        var outdoor=Game1.getFarm().Map.TileSheets.FirstOrDefault(OutdoorSheet) ??
+            helper.GameContent.Load<xTile.Map>("Maps/Farm_Fishing").TileSheets.First(OutdoorSheet);
 
         var map=new xTile.Map();
         map.Properties["Outdoors"]="T";
@@ -282,16 +269,27 @@ internal sealed class ReviewYard
         var size=new TileSize(width,MapRows);
         var tileSize=new TileSize(Game1.tileSize,Game1.tileSize);
         var back=new MapLayer("Back",map,size,tileSize);
+        var banks=new MapLayer("Buildings",map,size,tileSize);
         map.AddLayer(back);
-        foreach(string name in new[]{"Buildings","Front","AlwaysFront"})map.AddLayer(new MapLayer(name,map,size,tileSize));
+        map.AddLayer(banks);
+        foreach(string name in new[]{"Front","AlwaysFront"})map.AddLayer(new MapLayer(name,map,size,tileSize));
         for(int y=0;y<MapRows;y++)
         for(int x=0;x<width;x++)
         {
-            bool wet=y>=WaterStart && y<WalkRow && x>=3 && x<width-3;
-            var tile=new StaticTile(back,sheet,BlendMode.Alpha,wet?water:y==WaterStart-1 && shore>=0?shore:grass);
+            bool wet=ReviewRiver.Wet(x,y,width,WaterStart,WalkRow);
+            var art=ReviewRiver.Art(x,y,width,WaterStart,WalkRow);
+            var tile=new StaticTile(back,sheet,BlendMode.Alpha,art.Back);
             tile.Properties["StardewPBR.Material"]=wet?"water":"ground";
-            if(wet)tile.Properties["Water"]="T";
+            if(wet)
+            {
+                tile.Properties["Water"]="T";
+                tile.Properties["StardewPBR.WaterZ"]=ReviewRiver.WaterLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
             back.Tiles[x,y]=tile;
+            if(art.Bank<0)continue;
+            var bank=new StaticTile(banks,sheet,BlendMode.Alpha,art.Bank);
+            banks.Tiles[x,y]=art.Wave<0?bank:new AnimatedTile(banks,
+                new[]{bank,new StaticTile(banks,sheet,BlendMode.Alpha,art.Wave)},1000);
         }
         return map;
     }

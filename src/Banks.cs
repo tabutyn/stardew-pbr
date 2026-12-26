@@ -41,25 +41,27 @@ internal sealed partial class Terrain
         return result.ToArray();
     }
 
-    // The Standard Farm's water is one plane. On its north banks the
-    // vertical wall projects into the first eight rows of the water art.
-    // Each projected row changes height by one, keeping world Y constant.
+    // Each projected row on a vertical bank changes Z by one, keeping
+    // world Y constant. The review channel has a full tile of bank art.
     void BuildPlumbBanks(bool reviewChannel)
     {
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
-        bool Default(int i)=>Tile(i%w,i/w) is {WaterZ:null,SurfaceZ:null} tile &&
-            (tile.Material==null || reviewChannel && tile.Material is Kind.Ground or Kind.Water);
+        int level=reviewChannel?ReviewRiver.WaterLevel:DefaultWater;
+        bool Default(int i)=>Tile(i%w,i/w) is {SurfaceZ:null} tile &&
+            (reviewChannel
+                ?tile.WaterZ==level && tile.Material==Kind.Water
+                :tile.WaterZ==null && tile.Material==null);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
             if(!Wet(i) || !Default(i) || Plank(i))continue;
             if(face[i]==14)continue;
-            elevation[i]=DefaultWater;
+            elevation[i]=(short)level;
             if(y==0 || Wet(i-w))continue;
             int above=i-w;
             if(face[above]!=0 || elevation[above]!=0)continue;
-            for(int d=0;d<-DefaultWater && y+d<h;d++)
+            for(int d=0;d<-level && y+d<h;d++)
             {
                 int j=(y+d)*w+x;
                 if(!Wet(j) || !Default(j) || face[j]!=0)break;

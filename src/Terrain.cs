@@ -738,8 +738,12 @@ internal sealed partial class Terrain
             var data=Tile(x,y);
             if(data.Water && distance[i]!=0)
             {
+                if(f.ReviewChannel && Bank(i))continue;
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
+                // Fill the part of the bed hidden by the near bank.
+                if(f.ReviewChannel && y+1<h && !OpenWater(i+w))
+                    for(int r=Math.Max(0,row+1);r<=y;r++)floor[r*w+x]=(short)level;
             }
             else if(IsRamp(i) || HasCorners(i) && !GradedCourse(i))
             {

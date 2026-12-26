@@ -50,6 +50,13 @@ internal static class OrbitArt
         }
         return Shoreline.WaterColor;
     }
+    internal static uint ReviewBank(uint[] paint,Vector3 point,Vector3 normal)
+    {
+        int u=(int)MathF.Floor(MathF.Abs(normal.X)>.5f?point.Y:point.X)&15;
+        int v=Math.Clamp((int)MathF.Floor(-point.Z),0,ReviewRiver.ArtSize-1);
+        return paint[v*ReviewRiver.ArtSize+u];
+    }
+
     // Preserve the painted colours on level ground. A soft key light
     // separates differently facing walls without drawing contours.
     public static Vector3 Tint(uint color,Vector3 n)

@@ -646,7 +646,18 @@ internal sealed class Survey
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
-            if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            // The opaque parts of the near-bank tiles move the dry edge
+            // a few texels into the channel. Close those small steps at
+            // their world-space position instead of stretching a join
+            // back to the projected water row.
+            if(reviewChannel && x>0 && land.Tile(x,y).Water && land.Tile(x-1,y).Water &&
+                !bank && !land.Bank(i-1) && land.OpenWater(i)!=land.OpenWater(i-1))
+            {
+                const int bottom=ReviewRiver.WaterLevel;
+                Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
+                    land.OpenWater(i)?Vector3.UnitX:-Vector3.UnitX);
+            }
+            else if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -732,8 +743,9 @@ internal sealed class Survey
             // Natural Standard Farm shore walls stand vertically. The
             // water remains level; the lip meets the dry ground at Z=0.
             bool upperWater=land.OpenWater(i-w),lowerWater=land.OpenWater(i);
+            int waterLevel=reviewChannel?ReviewRiver.WaterLevel:Terrain.DefaultWater;
             if(plumbBanks && upperWater!=lowerWater &&
-                (high==0 && low==Terrain.DefaultWater || low==0 && high==Terrain.DefaultWater))
+                (high==0 && low==waterLevel || low==0 && high==waterLevel))
             {
                 float top=Math.Max(low,high),bottom=Math.Min(low,high);
                 if(reviewChannel && upperWater)
@@ -885,6 +897,8 @@ internal sealed class Survey
              scene.Frame.FarmCliffs && normal.Y>.99f && Abs(normal.Z)<.01f);
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
+        bool reviewBank=paint && !artAngle && owner<0 && sheet==null && height<0 &&
+            MathF.Abs(normal.Z)<.001f && normal.Y<.99f && scene.Frame.World.ReviewBankPaint!=null;
         bool mesaBack=rock!=null && sheet==null && owner<0 && !artAngle && normal.Y<-.99f &&
             Abs(normal.Z)<.01f && scene.Terrain!=null;
         // The game's rope pass overlays the bank at the posts. Keep
@@ -1051,6 +1065,7 @@ internal sealed class Survey
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
+                            reviewBank?OrbitArt.ReviewBank(scene.Frame.World.ReviewBankPaint!,p,normal):
                             exposedStone?rockInk:
                             shoreRock?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);

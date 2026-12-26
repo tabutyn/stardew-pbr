@@ -34,14 +34,34 @@ internal static class NoteGeometryChecks
             Math.Min(p.A.Z,p.C.Z)==-8 && Math.Max(p.A.Z,p.C.Z)==0),
             "the opposite shore has a vertical wall too");
 
-        var yardTiles=Array.ConvertAll(tiles,t=>t with {Material=t.Water?Kind.Water:Kind.Ground});
-        var yard=new Scene(frame with {Tiles=yardTiles,FarmCliffs=false,ReviewChannel=true});
+        const int width=12,top=2,bottom=6;
+        check(ReviewRiver.Art(3,top,width,top,bottom)==new ReviewRiver.Tile(1243,183,1182) &&
+            ReviewRiver.Art(4,top,width,top,bottom)==new ReviewRiver.Tile(1244,184,1183) &&
+            ReviewRiver.Art(8,top,width,top,bottom)==new ReviewRiver.Tile(1245,185,1184) &&
+            ReviewRiver.Art(4,bottom-1,width,top,bottom)==new ReviewRiver.Tile(1246,259) &&
+            ReviewRiver.NearLip(259) && !ReviewRiver.NearLip(184) &&
+            !ReviewRiver.Wet(4,bottom,width,top,bottom) && !ReviewRiver.Wet(2,top,width,top,bottom),
+            "the review yard uses native Riverland bank faces, corners and lips around the dry review path");
+
+        var yardTiles=Array.ConvertAll(tiles,t=>t with {
+            Material=t.Water?Kind.Water:Kind.Ground,
+            WaterZ=t.Water?ReviewRiver.WaterLevel:null
+        });
+        var yardOwners=(int[])owners.Clone();
+        yardOwners[63*w+40]=0; // Captured opaque sand on the native south lip.
+        var yard=new Scene(frame with {Owner=yardOwners,Tiles=yardTiles,FarmCliffs=false,ReviewChannel=true});
         var yardMesh=Survey.Prepare(yard);
-        check(Enumerable.Range(32,8).All(y=>yard.Pick(40,y).Point.Y==32 && yard.Pick(40,y).Normal==Vector3.UnitY) &&
-            yard.Water.Receiver(40*w+40) && !yard.Water.Receiver(39*w+40) &&
-            yardMesh.Ground.Any(p=>p.A.Y==64 && p.B.Y==64 && p.N==-Vector3.UnitY) &&
-            yardMesh.Ground.Any(p=>p.A.Y==56 && p.C.Y==64 && p.A.Z==-8 && p.C.Z==-8),
-            "the tagged review channel has two vertical walls and a separate reflective water plane");
+        check(Enumerable.Range(32,16).All(y=>yard.Pick(40,y).Point.Y==32 && yard.Pick(40,y).Normal==Vector3.UnitY) &&
+            yard.Pick(40,48).Point.Z==ReviewRiver.WaterLevel && yard.Water.Receiver(48*w+40) &&
+            !yard.Water.Receiver(47*w+40) && !yard.Water.Receiver(63*w+40) && yard.Pick(40,63).Point.Z==0,
+            "the review channel drops a full tile to reflective water while the banks and painted lip stay dry");
+        check(yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==63 && p.B.Y==63 && p.N==-Vector3.UnitY) &&
+            yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==47 && p.C.Y==63 &&
+                p.A.Z==ReviewRiver.WaterLevel && p.C.Z==ReviewRiver.WaterLevel && p.UnderDeck),
+            "the hidden water reaches the foot of the vertical near bank in orbit");
+        check(yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==63 && p.B.Y==64 &&
+            p.A.Z==ReviewRiver.WaterLevel && p.C.Z==0 && p.N==-Vector3.UnitX),
+            "the painted lip's side closes vertically at the actual edge instead of stretching toward a water texel");
 
         var cliff=Proxy.Fit(new Sprite(Kind.Ridge,0,0,32,64));
         var profiles=new SpriteProfiles(64,96);

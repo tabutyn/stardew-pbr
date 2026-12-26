@@ -763,6 +763,8 @@ internal sealed partial class Capture
     readonly TileInfo[] tileData;
     readonly bool railBluff;
     readonly string locationName;
+    readonly bool reviewChannel;
+    readonly bool[]? reviewLip;
     readonly bool outdoorsMap,Standard,generatedMine,Hilltop;
     readonly MapWindow region;
     readonly List<Draw> draws;
@@ -804,6 +806,8 @@ internal sealed partial class Capture
         region=area;
         w=area.Width;h=area.Height;
         locationName=farm.Name;
+        reviewChannel=ReviewYard.IsReviewMap(locationName);
+        if(reviewChannel)reviewLip=ReadReviewBank(farm);
         Standard=farm is Farm && Game1.whichFarm==0;
         // Native Hill-top ledge courses use a 36-texel step. Terrain
         // measures the stair and landing separately from that course.
@@ -956,6 +960,57 @@ internal sealed partial class Capture
                 }
             }
         }
+    }
+
+    bool[] ReadReviewBank(GameLocation location)
+    {
+        const int size=ReviewRiver.ArtSize;
+        int south=ReviewYard.WalkRow-1;
+        int y=south*size-region.Y;
+        var lip=new bool[w*h];
+        var layer=location.Map.GetLayer("Buildings");
+        if(layer==null || (uint)south>=layer.LayerHeight ||
+            layer.Tiles[ReviewRiver.Left,south] is not { } shore)return lip;
+
+        var sheet=shore.TileSheet;
+        var atlas=Game1.content.Load<Texture2D>(sheet.ImageSource);
+        Color[] Read(int index)
+        {
+            var pixels=new Color[size*size];
+            var area=new Rectangle(index%sheet.SheetWidth*size,index/sheet.SheetWidth*size,size,size);
+            atlas.GetData(0,area,pixels,0,pixels.Length);
+            return pixels;
+        }
+
+        var face=Read(ReviewRiver.NorthFace);
+        var paint=world.ReviewBankPaint=new uint[face.Length];
+        // Extend the dirt color behind the transparent splash texels
+        // when the camera exposes the reverse side of the bank.
+        for(int u=0;u<size;u++)
+        {
+            uint ink=face[size/2*size+u].PackedValue;
+            for(int v=0;v<size;v++)
+            {
+                int i=v*size+u;
+                if(face[i].A>=128)ink=face[i].PackedValue;
+                paint[i]=ink|0xff000000u;
+            }
+        }
+
+        // Read the alpha from the placed tile. Its color is already in
+        // the capture, but its solid sand belongs to the upper ground.
+        var masks=new Dictionary<int,Color[]>();
+        for(int column=Math.Max(0,region.X/size);column<layer.LayerWidth && column*size<region.X+w;column++)
+        {
+            if(layer.Tiles[column,south] is not { } tile || !ReviewRiver.NearLip(tile.TileIndex))continue;
+            if(!masks.TryGetValue(tile.TileIndex,out var mask))
+                masks[tile.TileIndex]=mask=Read(tile.TileIndex);
+            int x=column*size-region.X;
+            for(int v=Math.Max(0,-y);v<Math.Min(size,h-y);v++)
+            for(int u=Math.Max(0,-x);u<Math.Min(size,w-x);u++)
+                if(mask[v*size+u].A>=128)lip[(y+v)*w+x+u]=true;
+        }
+        return lip;
     }
 
     void ReadRockPaint(uint[] rock,int tile,int x,int y)
@@ -2046,6 +2101,11 @@ internal sealed partial class Capture
                 c=underlay[i]!=0?new Color{PackedValue=underlay[i]}:new Color(140,120,100);
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
+            if(reviewLip?[i]==true && tile.Water)
+            {
+                owner[i]=materials[Kind.Ground];
+                continue;
+            }
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
                 if(tile.Material is Kind material)owner[i]=materials[material];
@@ -2087,6 +2147,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,ReviewChannel=ReviewYard.IsReviewMap(locationName),TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,ReviewChannel=reviewChannel,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

@@ -8,6 +8,7 @@ internal sealed class WorldGeometry
 {
     internal readonly HashSet<int> StencilOwners=new();
     public uint[]? Rock, RockPaint, RailPaint;
+    internal uint[]? ReviewBankPaint;
     internal byte[]? MineWallPaint;
     internal bool CenterWarehouse, Maze;
     internal bool[]? OrbitMatte;
