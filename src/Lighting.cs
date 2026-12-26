@@ -29,8 +29,9 @@ internal sealed class Lighting
     readonly List<Torch> torches=new();
     Options? cache;
     static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
-    public Lighting(Scene scene)
+    public Lighting(Scene scene,bool? parallel=null)
     {
+        this.parallel=parallel??Environment.ProcessorCount>=4;
         map=scene; sun=new Sunlight(scene); w=map.W; h=map.H;
         int n=w*h;
         coverage=new ActorCoverage(scene);
@@ -324,7 +325,9 @@ internal sealed class Lighting
     {
         uint key=unchecked((uint)i*0x9e3779b1u ^ BitConverter.SingleToUInt32Bits(z)*0x85ebca6bu ^
             (uint)Math.Min(id,0)*0xc2b2ae35u);
-        ref var hit=ref rays[key>>16];
+        // Rows of the same band always own the same quarter of the cache,
+        // including after scrolling or switching back to serial composition.
+        ref var hit=ref rays[((row/BandRows)&3)*16384+(key>>18)];
         if(hit.Pixel==i && hit.Light==id && hit.Height==z)return hit.Value;
         float value=Visibility(-1,col,row+z,z,ray,radius);
         hit=new RayHit{Pixel=i,Height=z,Light=id,Value=value};
@@ -376,10 +379,7 @@ internal sealed class Lighting
             for(int y=0;y<region.Height;y++)
                 Array.Copy(shade,(y+region.Y)*w+region.X,actorSun,y*region.Width,region.Width);
         }
-        var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
-        int sample=0;
-        int nextWater=water.IsEmpty?int.MaxValue:water[0].Index;
-        if(!water.IsEmpty && !ReferenceEquals(current,mirroredPose))
+        if(window.Water.Count>0 && !ReferenceEquals(current,mirroredPose))
         {
             map.Water!.UpdateActors(current,mirrors);
             mirroredPose=current;
@@ -401,12 +401,50 @@ internal sealed class Lighting
             float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
             actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius);
         }
+        if(current.Length>=32 && region.Width*region.Height>=32768 && parallel)
+            ComposeBands(window,current);
+        else ComposeRows(window,current,region.Y,region.Y+region.Height);
+        window.Patch.Resolve(window);
+    }
+
+    const int BandRows=8;
+    readonly bool parallel;
+    static readonly ParallelOptions workers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,4)};
+
+    // Freeze coverage, reflections, light sources and all shadow masks before
+    // distributing interleaved rows. Each job writes disjoint pixels (including
+    // PixelPatch.Remember). All work joins before the GPU sees this frame.
+    void ComposeBands(LightWindow window,Cutout[] current)
+    {
+        var view=window.View;
+        int end=view.Y+view.Height;
+        Parallel.For(0,4,workers,lane=>{
+            for(int top=view.Y/BandRows*BandRows+lane*BandRows;top<end;top+=4*BandRows)
+                ComposeRows(window,current,Math.Max(top,view.Y),Math.Min(top+BandRows,end));
+        });
+    }
+
+    void ComposeRows(LightWindow window,Cutout[] current,int top,int end)
+    {
         var o=Options.Default;
+        var region=window.View;
+        var source=window.Source;
+        var sky=window.Sky.GetValueOrDefault();
+        bool casts=sky.Beam!=Vector3.Zero && current.Length>0;
         var tint=new Vector3(1,.74f,.43f);
         var torchTint=new Vector3(1,.57f,.24f);
         Vector3 ambient=window.Ambient;
-        int j=0;
-        for(int row=region.Y;row<region.Y+region.Height;row++)
+        int j=(top-region.Y)*region.Width;
+        var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
+        int sample=0,hi=water.Length;
+        while(sample<hi)
+        {
+            int mid=(sample+hi)/2;
+            if(water[mid].Index<j)sample=mid+1;
+            else hi=mid;
+        }
+        int nextWater=sample<water.Length?water[sample].Index:int.MaxValue;
+        for(int row=top;row<end;row++)
         for(int col=region.X;col<region.X+region.Width;col++,j++)
         {
             int i=row*w+col;
@@ -480,7 +518,6 @@ internal sealed class Lighting
             }
             Encode(factor,glow,actorPixel,out window.Scale[j],out window.Emit[j]);
         }
-        window.Patch.Resolve(window);
     }
     internal static void Encode(Vector3 factor,Vector3 glow,bool actorPixel,out uint scale,out uint emit)
     {

@@ -6,6 +6,7 @@ internal static class LiveRayChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        Bands(check);
         const int w=112,h=96;
         var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},new[]{new Vector2(27,32),new Vector2(73,46)});
@@ -63,5 +64,50 @@ internal static class LiveRayChecks
         }
         worker.GetAwaiter().GetResult();
         check(exact,"background pans cannot overwrite a displayed pose, its subpixel patch or its cached terrain");
+    }
+
+    static void Bands(Action<bool,string> check)
+    {
+        const int w=256,h=192;
+        var tiles=new TileInfo[w*h/256];
+        var owners=new int[w*h];
+        for(int y=80;y<160;y++)
+        for(int x=128;x<208;x++)
+        {
+            owners[y*w+x]=1;
+            tiles[y/16*(w/16)+x/16]=new(true);
+        }
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,128,80,80,80)},
+            new[]{new Vector2(62,70),new Vector2(144,104)},Tiles:tiles));
+        var single=new Lighting(scene,parallel:false);
+        var divided=new Lighting(scene,parallel:true);
+        var rock=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!;
+        var twig=PropShape.Make(Kind.Twig,PropChecks.Pixels(),true)!;
+        bool color=true,patch=true,wet=false;
+        for(int n=0;n<10;n++)
+        {
+            var player=new Cutout(132,94+n,16,24,dx:-1,dy:2){IsFarmer=true};
+            for(int y=player.Y-24;y<player.Y;y++)
+            for(int x=126;x<=138;x++)player.Paint(x,y,0xffc69092);
+            var actors=Enumerable.Range(0,n%3==1?2:70).Select(i=>
+                ((i+n)%2==0?rock:twig).Place(i%10*20+13,i/10*23+5)).Append(player).ToArray();
+            LightWindow Window()=>new(221,161){
+                View=new View(n*2,2*n+3,221,161,56+n*4,86),
+                Sky=n%4==0?Sky.Interior:Sky.At(491+n*7,1100,1200,0,0),
+                Actors=actors,Seconds=n*.5f,Fishing=n%4==1
+            };
+            var a=Window();var b=Window();
+            single.RenderLive(a);
+            divided.RenderLive(b);
+            wet|=a.Water.Count!=0;
+            color&=a.Scale.SequenceEqual(b.Scale) && a.Emit.SequenceEqual(b.Emit);
+            int count=a.Patch.Width*a.Patch.Height;
+            patch&=count>0 && b.Patch.Width*b.Patch.Height==count &&
+                a.Patch.Scale.AsSpan(0,count).SequenceEqual(b.Patch.Scale.AsSpan(0,count)) &&
+                a.Patch.Emit.AsSpan(0,count).SequenceEqual(b.Patch.Emit.AsSpan(0,count));
+        }
+        check(wet && color,"parallel lighting matches serial after panning across water and changing actor density");
+        check(patch,"subpixel farmer lighting matches serial across moving row boundaries");
     }
 }
