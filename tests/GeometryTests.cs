@@ -5,6 +5,7 @@ internal static class GeometryTests
 {
     public static void Run(Action<bool,string> check)
     {
+        Architecture(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));
@@ -130,5 +131,67 @@ internal static class GeometryTests
             "comparison marks missed art and exposed excess, respecting foreground owners");
         renderer.Render(colors,0,0,Layer.Original,default);
         check(colors.All(v=>v==0xff5a5a5a),"switching to Original restores exact source colors");
+    }
+
+    static void Architecture(Action<bool,string> check)
+    {
+        static Structure Fit(Design design,int w,int h,int footprint)=>
+            Builder.Make(design,w,h,Designs.Depth(design,w,h,footprint));
+        // A painted window, plank or X brace shares the wall's depth.
+        static bool Flat(Structure mesh,int y,int left,int right,float setback)
+        {
+            for(int x=left;x<right;x++)
+                if(!mesh.Hit(x,y,out float z,out var n) || n.Y<.999f ||
+                    MathF.Abs(mesh.Height-y-.5f-z-setback)>.001f)return false;
+            return true;
+        }
+        var shed=Fit(Design.Shed,112,125,48);
+        check(Flat(shed,103,10,102,1) && Flat(shed,111,10,102,1) &&
+            !shed.Hit(0,90,out _,out _),"shed siding stays flush below the upturned eave corners");
+        var barn=Fit(Design.Barn,112,107,64);
+        check(barn.Depth==52 && Fit(Design.Barn,112,107,30).Depth==30 &&
+            Flat(barn,72,34,64,0) && Flat(barn,91,3,92,0),
+            "the barn follows the visible ridge length and has no projecting loft hood");
+
+        var ruin=Fit(Designs.Building("greenhouse",0),112,126,96);
+        var glass=Fit(Designs.Building("greenhouse",160),112,160,96);
+        check(!ruin.Hit(55,15,out _,out _) && ruin.Hit(55,55,out float slab,out _) &&
+            MathF.Abs(slab-4)<.001f && glass.Hit(55,15,out float roof,out _) && roof>60,
+            "repairing the greenhouse replaces the open slab with glazing");
+        var mask=new byte[112*96];
+        ruin.Stamp(1,0,96,0,112,96,mask,new int[mask.Length]);
+        check(mask[48*112+55]==4 && mask[10*112+1]>30,
+            "the ruined greenhouse casts low shadows between tall posts");
+
+        var coop=Fit(Design.Coop,96,109,48);
+        check(coop.Hit(78,71,out float pen,out var n) && n.Z>.99f && MathF.Abs(pen-8)<.001f &&
+            !coop.Hit(78,28,out _,out _),"the open chicken pen exposes straw instead of a second roof");
+        var big=Fit(Design.BigCoop,96,111,48);
+        check(big.Hit(9,16,out _,out _) && !big.Hit(7,16,out _,out _) &&
+            !big.Hit(11,16,out _,out _),"the weather vane above the coop has a narrow stem");
+        var well=Fit(Design.Well,48,75,48);
+        check(well.Hit(1,8,out _,out var left) && well.Hit(46,8,out _,out var right) &&
+            left.Y>.5f && Vector3.Distance(left,right)<.001f,"the well has a transverse pitched roof");
+        var manor=Fit(Design.Manor,145,144,80);
+        check(manor.Hit(142,55,out _,out _) && !manor.Hit(144,90,out _,out _) &&
+            Flat(manor,94,25,129,24),"the wide farmhouse has a full right eave over a recessed wall");
+
+        var house=Proxy.Build(new[]{new Sprite(Kind.House,30,16,144,144,160,80,Design.House)})[0];
+        check(house.Mesh!.Hit(131,58,out _,out _) && !house.Mesh.Hit(131,84,out _,out _) &&
+            house.Mesh.Hit(131,109,out _,out _),"the open slot between the starter house and rail stays clear");
+        var uv=OrbitArt.Wall(house,new Vector3(147,126,92),Vector3.UnitX,8,34);
+        check(uv.X>=133 && uv.X<147 && uv.Y==42,
+            "a raised chimney side takes its paint from the chimney face");
+
+        const int w=80,h=160;
+        int plane=Builder.MillPlane(33);
+        var owner=new int[w*h];
+        owner[33*w+32]=1;
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],owner,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Prop,16,17,32,32,plane)},Array.Empty<Vector2>()));
+        var hub=scene.Pick(32,33);
+        check(scene.Sheets.Single().AnchorY==138 && hub.Point.Y==138 &&
+            scene.Blocks(plane*w+32,hub.Point.Z,-1) && !scene.Blocks(49*w+32,hub.Point.Z,-1),
+            "mill sails rotate, pick and block at the hub plane even with transparent margins");
     }
 }

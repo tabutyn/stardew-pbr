@@ -244,7 +244,10 @@ internal sealed class Scene
             }
             if(s.Width>128||s.Height>192)continue;
             if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy))
-                sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
+                // An elevated attachment (e.g. mill blades) has its own
+                // image bounds but shares the picking plane of its proxy.
+                sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height)
+                    {AnchorY=(int)Proxies[id].Front};
         }
         Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(sheets.OfType<Cutout>()).ToArray();
         foreach(var panel in Sheets)

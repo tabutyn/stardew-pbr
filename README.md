@@ -75,7 +75,9 @@ The mod asks the game to render a map at one pixel per source texel. It routes i
 
 The orthographic art camera looks down at 45°. Its vertical scale matches the game projection (X, Y − Z). Press **F9**, then **P**. Cyan marks edges and changes of slope. Gold shows visible art missed by the model. Pink shows geometry spilling onto exposed ground. Foreground objects hide occluded areas. Press **P** again for the unchanged art. Use **9** and drag to inspect the volume from another direction.
 
-Buildings use fitted roof sections, eaves, wall openings and projecting details. Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. Picking, the orbit view and shadow heights sample the same solids. The original analytic shapes still estimate lighting for any visible pixels the fit misses. Hidden walls, painted variants, animated parts and unusual custom art remain approximate.
+Building shapes follow roof ridges, porches and wall corners measured in the game’s 45° view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair.
+
+Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. Picking, the orbit view and shadow heights sample the same solids. The original analytic shapes still estimate lighting for any visible pixels the fit misses. Hidden walls, painted variants, animated parts and unusual custom art remain approximate.
 
 The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
 

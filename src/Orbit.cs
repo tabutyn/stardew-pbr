@@ -498,12 +498,16 @@ internal sealed class Survey
             float level=p.Lift+baseZ;
             var offset=new Vector3(p.Art.X,p.Front+level,level);
             bool closed=p.Form is Form.Branch or Form.Shrub;
+            bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             var eye=new Vector3(sin*forward,cos*forward,up);
             foreach(var f in p.Mesh.Faces)
             {
                 if(closed && Vector3.Dot(f.Normal,eye)<=0)continue;
+                // A chimney or inset gable starts at its own front edge.
+                float corner=building && Abs(f.Normal.X)>.99f
+                    ?-Max(f.A.Y,Max(f.B.Y,f.C.Y)):-1;
                 Triangle(Project(f.A+offset),Project(f.B+offset),Project(f.C+offset),
-                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level);
+                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner);
             }
             return;
         }
@@ -548,7 +552,7 @@ internal sealed class Survey
         Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
     }
 
-    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false)
+    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1)
     {
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
@@ -599,7 +603,7 @@ internal sealed class Survey
                 if(paint || rockLight)
                 {
                     var p=Unproject(x,y,z);
-                    var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation):ArtCamera.Project(p);
+                    var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;
                     if(rockLight && (uint)sx<w && (uint)sy<h)

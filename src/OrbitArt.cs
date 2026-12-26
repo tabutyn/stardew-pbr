@@ -57,8 +57,17 @@ internal static class OrbitArt
     }
     // A side wall is edge-on in the game's view. Fold a narrow strip
     // of the facade around that corner instead of stretching one column.
-    public static Vector2 Wall(Proxy p,Vector3 point,Vector3 normal,float level)
+    public static Vector2 Wall(Proxy p,Vector3 point,Vector3 normal,float level,float corner=-1)
     {
+        if(corner>=0)
+        {
+            // Wrap paint from this part's own facade. Reaching across
+            // the sprite edge gave tall chimneys a stripe of porch wood.
+            float front=p.Front+level-corner;
+            float distance=MathF.Abs(front-point.Y)%16;
+            float u=point.X-normal.X*Math.Clamp(MathF.Min(distance,16-distance),.5f,7.5f);
+            return new(Math.Clamp(u,p.Art.X+.5f,p.Art.X+p.Width-.5f),front-point.Z);
+        }
         float x=point.X;
         if(MathF.Abs(normal.X)>.99f)
         {

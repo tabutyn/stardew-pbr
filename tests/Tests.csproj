@@ -15,6 +15,7 @@
     <Compile Include="../src/Geometry.cs" />
     <Compile Include="../src/Structure.cs" />
     <Compile Include="../src/Designs.cs" />
+    <Compile Include="../src/Architecture.cs" />
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/Shoreline.cs" />

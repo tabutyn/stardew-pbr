@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal enum Design
 {
     None, House, Cottage, Manor, Cabin, Lodge, Trailer, Barn, LargeBarn, DeluxeBarn,
-    Coop, BigCoop, DeluxeCoop, Shed, BigShed, Greenhouse, Stable, Silo, Mill, Hutch,
+    Coop, BigCoop, DeluxeCoop, Shed, BigShed, Greenhouse, RuinedGreenhouse, Stable, Silo, Mill, Hutch,
     Clock, Hut, Pond, Well, Obelisk, Bowl, Bin, Mailbox,
     Chest, Drum, Kiln, Jar, Pot, Hive, Press, Loom, Trough, Bench, Arcade,
     Post, Lamp, Sign, Scarecrow, Brazier, Hopper, Furnace, Smoker, Solar,
@@ -26,7 +26,7 @@ internal static class Designs
         "houses" or "farmhouse" => frame>=288?Design.Manor:frame>=144?Design.Cottage:Design.House,
         "big barn"=>Design.LargeBarn, "deluxe barn"=>Design.DeluxeBarn, "barn"=>Design.Barn,
         "coop"=>Design.Coop, "big coop"=>Design.BigCoop, "deluxe coop"=>Design.DeluxeCoop,
-        "stable"=>Design.Stable, "greenhouse"=>Design.Greenhouse,
+        "stable"=>Design.Stable, "greenhouse"=>frame>=160?Design.Greenhouse:Design.RuinedGreenhouse,
         "shed"=>Design.Shed, "big shed"=>Design.BigShed, "silo"=>Design.Silo,
         "junimo hut"=>Design.Hut, "mill"=>Design.Mill, "gold clock"=>Design.Clock,
         "well"=>Design.Well, "shipping bin"=>Design.Bin, "fish pond"=>Design.Pond,
@@ -98,6 +98,12 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        var shell=Builder.Shell(design);
+        if(shell.Depth>0)
+        {
+            int limit=footprint>0?Math.Min(footprint,shell.Depth):shell.Depth;
+            return Math.Clamp(limit,1,Math.Max(1,(int)(h*.84f)));
+        }
         float size=design switch
         {
             Design.Pond or Design.Bowl=>h*.83f, Design.Bin=>h*.56f,
@@ -121,186 +127,8 @@ internal sealed partial class Builder
 {
     void Build(Design shape)
     {
-        // The facade is recessed behind the drip edge. Projecting jambs,
-        // sills and lintels need actual returns where they meet the wall.
-        void Entry(float x,float width,float z,float wall=7)
-        {
-            float l=x-width/2,r=x+width/2;
-            Box(l,r,0,wall+1,0,5);
-            Box(l+1,r-1,wall*.48f,wall+1,4,z);
-            Box(l,l+2.4f,0,wall+1,5,z);
-            Box(r-2.4f,r,0,wall+1,5,z);
-            Box(l-1,r+1,0,wall+1,z,z+4);
-            if(width>27)Box(x-.8f,x+.8f,.6f,wall,4,z);
-        }
-        void Window(float center,float width,float bottom,float top,float wall)
-        {
-            float l=center-width*.5f,r=center+width*.5f;
-            Box(l-1,r+1,Math.Max(0,wall-4),wall+1,bottom-2,bottom+1);
-            Box(l,r,wall-3,wall+1,top,top+2);
-            foreach(float x in new[]{l,center-.6f,r-1.2f})Box(x,x+1.2f,wall-2.5f,wall+1,bottom,top);
-            Box(l,r,wall-2.5f,wall+1,(bottom+top)*.5f,(bottom+top)*.5f+1.5f);
-        }
-        void Chimney(float x)
-        {
-            Box(x-5,x+5,46,68,42,105);
-            Box(x-6,x+6,44,70,102,109);
-        }
         switch(shape)
         {
-            case Design.House: case Design.Cottage: case Design.Manor:
-            {
-                bool large=shape==Design.Manor;
-                float start=large?0:shape==Design.Cottage?16:30;
-                float mid=(start+92)*.5f;
-                // Recessed facade, wrap-around porch, lower side wing,
-                // front-facing gable, rake overhang and brick chimney.
-                Box(0,100,0,72,0,10);
-                Box(0,100,8,70,8,16);
-                if(!large)
-                {
-                    Box(0,start+5,22,78,14,49);
-                    Across(0,start+6,48,(17,50),(77,61),(81,52));
-                }
-                float plateau=large?19:shape==Design.Cottage?7:1;
-                Gable(25,96,10,3,20,100,6,(start,49),(mid-plateau,100),(mid+plateau,100),(94,49));
-                Box(92,100,18,73,43,48);
-                Box(96,99,18,23,10,44);
-                if(large)
-                {
-                    // Dormers and a sloping canopy over the upper porch.
-                    foreach(int x in new[]{38,60})
-                        Roof(12,36,47,(x-9,65),(x,79),(x+9,65));
-                    Across(16,85,37,(6,40),(27,46));
-                }
-                else Roof(11,31,36,(42,40),(59,61),(76,40));
-                Chimney(78);
-                Entry(56,16,38,25);
-                Window(76,14,21,36,25);
-                Window(large?32:shape==Design.Cottage?10:19,12,22,37,large?25:22);
-                if(large)
-                {
-                    Window(38,12,50,63,12);Window(60,12,50,63,12);
-                }
-                else Window(59,10,43,52,11);
-                Box(1,99,1,7,10,15);
-                foreach(int x in new[]{3,36,88})
-                    Box(x,x+2,2,7,14,23);
-                Box(3,38,3,6,22,24);Box(88,98,3,6,22,24);
-                break;
-            }
-            case Design.Cabin: case Design.Lodge:
-                Gable(16,92,0,3,11,100,8,(0,52),(50,100),(100,52));
-                Box(0,100,0,28,0,9);Chimney(shape==Design.Lodge?82:73);
-                Entry(50,25,39,16);
-                Window(20,16,16,32,16);Window(80,16,16,32,16);
-                Window(50,12,56,69,11);
-                break;
-            case Design.Trailer:
-                Box(0,100,0,90,0,11);
-                Roof(10,94,9,(0,70),(9,85),(91,85),(100,70));
-                Entry(37,18,39,10);Window(70,28,23,45,10);
-                Box(68,74,50,58,85,120);Box(60,82,50,58,117,122);
-                break;
-            case Design.Barn: case Design.LargeBarn: case Design.DeluxeBarn:
-            {
-                float r=shape==Design.Barn?86:100;
-                float mid=r*.5f;
-                // Gambrel slopes turn twice. Keep both knees and the central ridge.
-                float ridge=shape==Design.Barn?3:11;
-                Gable(4,94,0,2,0,100,7,(0,39),(12,74),(mid-ridge,100),(mid+ridge,100),(r-12,74),(r,39));
-                if(shape==Design.DeluxeBarn)
-                {
-                    Chimney(79);
-                    Across(5,95,38,(0,41),(18,48));
-                }
-                if(r<100)Roof(5,73,0,(84,61),(100,48));
-                Entry(shape==Design.Barn?55:71,32,33,5);
-                Entry(20,16,32,5);
-                Window(mid,14,56,68,4);
-                // Project the hay-loft hood in front of the broad roof.
-                Roof(0,10,68,(mid-13,70),(mid,81),(mid+13,70));
-                Box(1,r-1,0,7,36,39);
-                foreach(float x in new[]{3,r-6})Box(x,x+3,1,6,0,37);
-                if(shape!=Design.Barn)
-                    Box(34,37,1,6,0,37);
-                break;
-            }
-            case Design.Coop: case Design.BigCoop: case Design.DeluxeCoop:
-            {
-                float end=shape==Design.Coop?67:shape==Design.BigCoop?83:100;
-                float x=end*.5f;
-                Gable(4,93,0,2,0,100,7,(0,53),(x-5,100),(x+5,100),(end,53));
-                if(end<100)Roof(7,70,0,(end-2,63),(100,46));
-                if(shape!=Design.Coop)Chimney(12);
-                Entry(41,16,24,5);
-                Entry(18,15,36,5);
-                Window(x,11,59,71,4);
-                Window(83,13,20,34,end==100?4:7);
-                Box(0,end,0,5,45,48);
-                break;
-            }
-            case Design.Shed: case Design.BigShed:
-                if(shape==Design.BigShed)
-                {
-                    Chimney(75);
-                    Across(2,98,32,(0,34),(14,42));
-                    Box(3,6,0,7,0,34);Box(94,97,0,7,0,34);
-                }
-                Gable(6,92,0,3,0,100,7,(0,44),(47,100),(53,100),(100,44));
-                Entry(50,23,33);
-                Window(19,15,14,29,6);Window(81,15,14,29,6);
-                Window(50,14,51,66,6);
-                Box(0,100,0,6,37,40);
-                break;
-            case Design.Greenhouse:
-                Roof(4,100,0,(0,55),(27,100),(73,100),(100,55));
-                // A projecting vestibule and raised glazing ribs.
-                for(int d=12;d<=96;d+=28)
-                    Roof(d,d+2,54,(0,58),(27,103),(73,103),(100,58));
-                Roof(3,36,0,(27,41),(50,78),(73,41));
-                foreach(int x in new[]{2,14,26,72,84,96})
-                    Box(x,x+1.5f,1,5,1,54);
-                Box(1,99,1,5,26,28);
-                Box(1,99,1,5,1,5);
-                Eaves(0,34,4,(26,43),(50,81),(74,43));
-                Entry(50,20,30,4);
-                Window(50,11,43,57,3);
-                break;
-            case Design.Stable:
-                foreach(int x in new[]{1,89})Box(x,x+10,0,97,0,61);
-                Box(0,100,0,46,0,12);
-                Box(1,99,87,96,0,54);
-                Roof(0,100,51,(0,61),(84,100),(100,100));
-                Box(10,90,1,11,44,52);
-                Box(10,29,0,18,12,24);Box(72,90,0,18,12,24);
-                Box(26,30,1,18,24,37);Box(70,74,1,18,24,37);
-                break;
-            case Design.Mill:
-                Turn(37,50,37,50,16,(0,.96f),(9,1),(45,1),(50,.9f),(88,.48f),(100,.45f));
-                Box(66,100,0,70,0,16);
-                Across(66,100,15,(0,16),(70,22));
-                Entry(37,17,19,5);
-                Window(37,11,31,40,5);
-                Box(25,49,25,78,89,100);
-                break;
-            case Design.Hutch:
-                Box(0,100,4,99,0,78);
-                foreach(int x in new[]{0,77}) {
-                    Box(x,x+23,0,100,0,83);
-                    Box(x,x+23,0,100,78,87);
-                }
-                for(int x=0;x<100;x+=16)Box(x,x+4,87,100,76,92);
-                Box(42,58,60,100,75,100);
-                Entry(50,27,45);
-                Window(12,10,33,57,3);Window(88,10,33,57,3);
-                break;
-            case Design.Silo:
-                Entry(51,23,17,6);
-                foreach(int z in new[]{9,39,68})
-                    Turn(50,50,50,50,24,(z,1),(z+1.6f,1));
-                Turn(50,50,50,50,24,(0,1),(7,.96f),(72,.96f),(73,.98f),(75,1),(87,1),(97,.86f),(100,.57f));
-                break;
             case Design.Obelisk:
                 Turn(50,50,50,50,12,(0,1),(9,1),(12,.96f),(75,.96f),(77,1),(95,1),(100,.65f));
                 break;
@@ -308,10 +136,6 @@ internal sealed partial class Builder
                 Box(0,100,0,100,0,13);Box(1,99,1,72,13,51);
                 Box(0,100,2,45,45,55);Box(13,87,14,86,55,96);
                 Roof(10,89,91,(12,93),(30,100),(70,100),(88,93));break;
-            case Design.Well:
-                Turn(50,50,50,50,16,(0,1),(36,1),(48,1));
-                Box(6,15,42,55,31,78);Box(85,94,42,55,31,78);
-                Roof(8,94,68,(0,77),(45,100),(55,100),(100,77));break;
             case Design.Hut:
                 Turn(50,50,50,50,12,(0,1),(38,1),(45,1),(70,.78f),(100,.33f));break;
             case Design.Pond:

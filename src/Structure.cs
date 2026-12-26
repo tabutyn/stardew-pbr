@@ -134,7 +134,7 @@ internal sealed class Structure
     }
 }
 
-// Design coordinates are percentages of width, ground depth and height.
+// Architecture uses source pixels. Generic shapes use percentages on each axis.
 // All components are modelled in 3D before fitting their projected extent.
 // In particular a chimney is narrowed in world space, not painted on a roof.
 internal sealed partial class Builder
@@ -236,7 +236,9 @@ internal sealed partial class Builder
     internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default)
     {
         var b=new Builder();
-        if(sections!=default && Sections.Useful(shape))
+        var shell=Shell(shape);
+        if(shell.Width>0)b.Architecture(shape);
+        else if(sections!=default && Sections.Useful(shape))
         {
             b.Loft(sections,width,height,depth);
             if(shape==Design.Scarecrow)
@@ -248,9 +250,10 @@ internal sealed partial class Builder
         }
         else b.Build(shape);
         // Find the largest vertical scale for which every projected vertex
-        // is within the sprite. This preserves actual footprint depth.
+        // is within the sprite. Keep depth fixed while fitting the height.
         float zScale=float.PositiveInfinity;
-        float dx=width/100f,dy=depth/100f;
+        float dx=width/(shell.Width>0?(float)shell.Width:100f);
+        float dy=depth/(shell.Depth>0?(float)shell.Depth:100f);
         foreach(var (a,c,d,_) in b.faces){Fit(a);Fit(c);Fit(d);}
         void Fit(Vector3 p)
         {
