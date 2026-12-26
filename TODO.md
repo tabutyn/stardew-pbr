@@ -11,13 +11,19 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Local proxy review viewer | In progress | Linux | main at 070c718 | Restore game references, edge comparisons and multiple 3D views for all 500 catalog entries. Keep native game imagery local. Viewer work is separate from runtime changes. |
+| Local proxy review viewer | Ready for review | Linux | Local dist/validation/Proxy-Review-v2.html | Rebuilt against f3ef159 with the separate festival preview. 501 entries, full native sprites where available, four views, movable shadow light and per-object JSON comments. Desktop and mobile checks passed. Native imagery stays local and related references are labeled. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
+| Correct cliff-edge lighting and shadows | In progress | macOS | main at 560b8f9 | Check lantern and sun visibility along the cliff face, lip and toe, including diagonal edges. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Persistent F6 world notes | Pending this commit | Release build and JSON persistence checks. |
+
+| Work | Commit | Verification |
+| --- | --- | --- |
+| Continuous indoor walls, neutral grey unseen faces and tabletop item contact heights | [2a0803c](https://github.com/tabutyn/stardew-pbr/commit/2a0803c885c5575c7e843b5cac8897c18c22207a) | macOS passed 1,251 Release checks and rebuilt with zero warnings or errors. Native gameplay verification remains open. |
 | Native terrain feature updates for crops, grass and young trees, alongside the Island North terrain and canopy fixes | [f6eb5ba](https://github.com/tabutyn/stardew-pbr/commit/f6eb5ba221110dcb8e6d9265b65423ff1d2053f5) | Windows, macOS and Linux passed 1,245 Release checks and produced the same DLL. The Windows mixed replay completed 190,080 edits with zero scene rebuilds or ownership errors. |
 | Shared cross-platform task list | [4f970c9](https://github.com/tabutyn/stardew-pbr/commit/4f970c90226da49ad546d9b1b18b8b1d999f7f83) | macOS fast-forwarded, passed 1,245 Release checks, and rebuilt the same DLL as the shared cutoff. |

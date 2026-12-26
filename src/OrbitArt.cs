@@ -268,13 +268,21 @@ internal static class OrbitArt
 
     public static uint Sample(Scene scene,int owner,Cutout? sheet,int x,int y)
     {
+        var f=scene.Frame;
+        if(owner>=0 && IndoorWall.Model(f.Sprites[owner].Design))
+        {
+            if(f.World.Paint.TryGetValue(owner,out var wall) && wall.Pixel(x,y) is uint ink && ink!=0)
+                return ink;
+            if((uint)x<scene.W && (uint)y<scene.H && f.Owner[y*scene.W+x]==owner)
+                return Rgb(f,y*scene.W+x);
+            return 0xff808080u;
+        }
         if(sheet!=null)
         {
             uint rgba=sheet.Pixel(x,y);
             if(rgba!=0)return rgba;
         }
         int w=scene.W,h=scene.H;
-        var f=scene.Frame;
         x=Math.Clamp(x,0,w-1);y=Math.Clamp(y,0,h-1);
         int i=y*w+x;
         if(owner<0 && f.World.Jungle?[i]==JunglePaint.Matte && f.Underlay?[i] is uint floorInk && floorInk!=0)

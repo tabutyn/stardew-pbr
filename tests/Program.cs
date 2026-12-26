@@ -7,6 +7,7 @@ if(args.Contains("--render-bench"))
     return;
 }
 
+WorldNotesChecks.Run(Check);
 ActorCoverageChecks.Run(Check);
 ActorVolumeChecks.Run(Check);
 CritterChecks.Run(Check);
@@ -52,6 +53,7 @@ ResortChecks.Run(Check);
 FestivalChecks.Run(Check);
 PublicSceneryChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
+IndoorChecks.Run(Check);
 TransportChecks.Run(Check);
 RailChecks.Run(Check);
 IslandBridgeChecks.Run(Check);

@@ -11,7 +11,7 @@ namespace StardewPBR;
 
 // The F6 drag starts in the current viewport. F9 remains the full map
 // inspector. No second capture or change of scale on the first mouse move.
-internal sealed class OrbitMenu : IClickableMenu,IDisposable
+internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
     readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint);
     Scene scene;
@@ -23,6 +23,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     internal bool Closed {get;private set;}
     readonly Texture2D first,screen;
     readonly IMonitor log;
+    readonly WorldNotes notes;
     Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
@@ -40,11 +41,12 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
 
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
-        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log)
+        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             scene.Pick(view.LampX,view.LampY,actors).Light,actors);
-        this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;
+        this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
+        ReloadNotes();
         feet=Foot();
         var v=Game1.viewport;
         worldWidth=v.Width;worldHeight=v.Height;
@@ -71,6 +73,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
 
     internal void Refresh(Scene next,Task<OrbitMesh> nextMesh)
     {
+        noteFrameReady=false;
         // Camera coordinates are local to the capture window. Shift the
         // pending pose when crossing a boundary, keeping the displayed
         // frame available until the replacement mesh is ready.
@@ -115,6 +118,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     }
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
+        if(Editing){NoteClick(x,y);return;}
         if(returning || drag!=null)return;
         Pivot(x,y);
         drag=new(current.View,x,y);
@@ -133,6 +137,12 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     }
     public override void receiveKeyPress(Keys key)
     {
+        if(Editing)
+        {
+            if(key==Keys.Escape)EndNote();
+            else if(key==Keys.Enter)SaveNote(false);
+            return;
+        }
         if(key is Keys.Escape or Keys.F6 or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}
@@ -175,7 +185,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
             if(mouse.LeftButton!=ButtonState.Pressed)drag=null;
             pan=null;
         }
-        else if(mouse.RightButton==ButtonState.Pressed)
+        else if(!Editing && mouse.MiddleButton==ButtonState.Pressed)
         {
             var p=Pixel(x,y);
             if(pan is V2 last)
@@ -209,6 +219,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
                 screen.SetData(buffer);
                 spare=visible?.Depth;
                 visible=render.Result;
+                noteFrameReady=true;
                 current=submitted!.Value;
             }
             render=null;
@@ -238,17 +249,19 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    WASD Walk    C Color / clay    0 Normals    R Reset    Esc Back";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    RMB Note    MMB Pan    WASD Walk    C Color / clay    0 Normals    R Reset    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);
         }
+        DrawNotes(b);
         drawMouse(b);
     }
     public void Dispose()
     {
         if(disposed)return;
         disposed=true;
+        EndNote();
         screen.Dispose(); // first is borrowed from LiveLighting
     }
 }
