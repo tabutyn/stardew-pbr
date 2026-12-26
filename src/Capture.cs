@@ -815,9 +815,10 @@ internal sealed partial class Capture
         bool desertAtlas=locationName=="Desert" && landmark==null && tex.Art!=null &&
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && DesertCliff.Sheet(tex.Name) &&
             (uint)tx<tileColumns && (uint)ty<(h+15)/16;
-        bool desertFace=desertAtlas && DesertCliff.Course(desertIndex) &&
-            tileData[ty*tileColumns+tx].DesertToe!=0;
-        if(desertAtlas && tileData[ty*tileColumns+tx].DesertRim &&
+        var desertTile=desertAtlas?tileData[ty*tileColumns+tx]:default;
+        bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(desertIndex) ||
+            desertTile.DesertNorth && DesertCliff.NorthRock(desertIndex));
+        if(desertTile.DesertRim &&
             DesertCliff.FossilRim(tx+region.X/16,ty+region.Y/16,desertIndex))k=Kind.Ground;
         if(desertFace)
         {
