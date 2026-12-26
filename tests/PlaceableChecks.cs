@@ -27,7 +27,7 @@ internal static class PlaceableChecks
         ("Deluxe Scarecrow",167,16,31,Design.Scarecrow),
         ("Deluxe Worm Bin",298,16,27,Design.Trough),
         ("Drum Block",-1,14,15,Design.Box),
-        ("Farm Computer",239,16,30,Design.Machine),
+        ("Farm Computer",239,16,30,Design.FarmComputer),
         ("Fish Smoker",296,15,32,Design.Smoker),
         ("Flute Block",-1,14,15,Design.Box),
         ("Furnace",13,14,28,Design.Furnace),
@@ -39,7 +39,7 @@ internal static class PlaceableChecks
         ("Hopper",275,16,27,Design.Hopper),
         ("Iridium Sprinkler",-1,16,15,Design.Sprinkler),
         ("Iron Lamp-post",153,10,31,Design.Lamp),
-        ("Keg",12,16,29,Design.Drum),
+        ("Keg",12,16,29,Design.Keg),
         ("Lightning Rod",9,7,27,Design.Post),
         ("Loom",17,16,24,Design.Textile),
         ("Marble Brazier",151,14,25,Design.Brazier),
@@ -68,18 +68,19 @@ internal static class PlaceableChecks
         ("Stone Sign",38,16,31,Design.Sign),
         ("Stump Brazier",147,14,24,Design.Brazier),
         ("Tapper",105,11,25,Design.Tapper),
-        ("Text Sign",281,14,22,Design.Sign),
-        ("Torch",-1,3,5,Design.Post),
+        ("Text Sign",281,14,22,Design.TextSign),
+        ("Torch",-1,3,5,Design.Torch),
         ("Tub o' Flowers",108,16,30,Design.Plant),
         ("Wicked Statue",83,16,31,Design.Figure),
         ("Wood Lamp-post",152,10,31,Design.Lamp),
         ("Wood Sign",37,16,31,Design.Sign),
-        ("Wooden Brazier",143,16,24,Design.Brazier),
+        ("Wooden Brazier",143,16,24,Design.TripodBrazier),
         ("Worm Bin",154,16,25,Design.Trough),
     };
 
     public static void Run(Action<bool,string> check)
     {
+        CheckOverhangs(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -117,5 +118,43 @@ internal static class PlaceableChecks
             check(covered>0 && aligned==covered && shadow>0,
                 $"{name} selects {design}, aligns with 45-degree picking and casts a bounded shadow");
         }
+    }
+
+    static void CheckOverhangs(Action<bool,string> check)
+    {
+        const int width=40,height=64,front=38;
+        var floor=new Sprite(Kind.Ground,0,0,width,height);
+        var sign=new Sprite(Kind.Prop,12,front-31,16,31,front,0,Design.Sign);
+        var brazier=new Sprite(Kind.Prop,12,front-24,16,24,front,0,Design.TripodBrazier);
+        Scene With(params Sprite[] items)=>new(new Frame(width,height,new byte[3*width*height],
+            new int[width*height],new[]{floor}.Concat(items).ToArray(),Array.Empty<Vector2>()));
+        var signScene=With(sign);
+        int left=(front-2)*width+14,post=(front-2)*width+19;
+        check(!signScene.Blocks(left,2,-1) && signScene.Blocks(left,14,-1) &&
+            signScene.Blocks(post,2,-1),"shadow rays pass below a sign board and stop at its wooden post");
+
+        var sky=new Sky(Vector3.UnitZ,Vector3.Zero,Vector3.Zero,Vector3.Zero,0);
+        var rays=new OrbitLight(signScene,sky,Vector3.Zero);
+        check(!rays.Blocked(new Vector3(8.5f,front-1.5f,2),new Vector3(7,0,0),-1) &&
+            rays.Blocked(new Vector3(8.5f,front-1.5f,14),new Vector3(7,0,0),-1),
+            "rotated lighting reaches the ground behind the lower edge of the board");
+
+        var onShelf=With(sign with{Level=12});
+        int elevated=(front+10)*width+14;
+        check(!onShelf.Blocks(elevated,14,-1) && onShelf.Blocks(elevated,26,-1),
+            "the gap below a raised sign moves with the terrain support");
+        var stump=new Sprite(Kind.Prop,14,front-9,4,8,front-1,0,Design.Box);
+        check(With(sign,stump).Blocks(left,2,-1) && With(stump,sign).Blocks(left,2,-1),
+            "a separate prop under a board blocks light independently of draw order");
+
+        var cup=With(brazier);
+        int gap=(front-4)*width+20;
+        check(cup.Blockers[gap]>10 && !cup.Blocks(gap,2,-1) && cup.Blocks(gap,11,-1),
+            "the brazier bowl casts above the open space between the legs");
+
+        var keg=Builder.Make(Design.Keg,16,29,12);
+        check(keg.Faces.Any(face=>face.Normal.Y>.999f && face.A.Z>6 && face.B.Z>6 && face.C.Z>6) &&
+            keg.Faces.Any(face=>face.Normal.Z>.4f && Math.Abs(face.Normal.Y)<.001f),
+            "a keg has a forward-facing barrel end and a curved horizontal body");
     }
 }

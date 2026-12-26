@@ -23,6 +23,12 @@ internal sealed partial class Builder
         Design.Hutch=>(112,64),
         Design.Silo=>(48,38),
         Design.Well=>(48,34),
+        Design.Sign=>(16,4),
+        Design.TextSign=>(14,4),
+        Design.Torch=>(3,1),
+        Design.TripodBrazier=>(16,10),
+        Design.FarmComputer=>(16,10),
+        Design.Keg=>(16,12),
         _=>default
     };
 
@@ -198,6 +204,9 @@ internal sealed partial class Builder
                 Turn(24,center,24,17,24,(0,.97f),(4,1),(17,1));
                 foreach(int x in new[]{0,45})Box(x,x+3,center-2,center+2,4,46);
                 Across(0,48,43,(center-13,45),(center,58),(center+13,45));
+                break;
+            default:
+                CraftableGeometry(shape);
                 break;
         }
     }

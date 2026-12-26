@@ -61,18 +61,24 @@ internal sealed class Structure
     readonly Vector3[] normals;
     readonly float[] visible;
     readonly float[] above;
+    readonly float[]? underside;
 
-    public Structure(Facet[] faces, int width, int height, int depth)
+    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false)
     {
         (Faces, Width, Height, Depth) = (faces,width,height,depth);
         normals = new Vector3[width*height];
         visible = new float[width*height];
         above = new float[width*depth];
+        if(raisedParts)
+        {
+            underside=new float[width*depth];
+            Array.Fill(underside,float.PositiveInfinity);
+        }
         Array.Fill(visible, float.NegativeInfinity);
         foreach (var f in faces)
         {
             Raster(f,false);
-            if (f.Normal.Z > 0) Raster(f,true);
+            if(f.Normal.Z>0 || (underside!=null && f.Normal.Z<0))Raster(f,true);
         }
     }
 
@@ -97,7 +103,11 @@ internal sealed class Structure
             if(u<-.00001f||v<-.00001f||u+v>1.00001f)continue;
             float z=Max(0,face.A.Z+u*(face.B.Z-face.A.Z)+v*(face.C.Z-face.A.Z));
             int i=y*Width+x;
-            if(overhead)above[i]=Max(above[i],z);
+            if(overhead)
+            {
+                if(face.Normal.Z>0)above[i]=Max(above[i],z);
+                else if(underside!=null)underside[i]=Min(underside[i],z);
+            }
             else if(z>visible[i])
             {
                 visible[i]=z;
@@ -115,7 +125,8 @@ internal sealed class Structure
         z=visible[i];normal=normals[i];return true;
     }
 
-    public void Stamp(int id,int left,int front,float lift,int w,int h,byte[] heights,int[] owners)
+    public void Stamp(int id,int left,int front,float lift,int w,int h,byte[] heights,int[] owners,
+        Dictionary<int,(int Owner,float Bottom)>? overhangs=null)
     {
         // Round only the footprint cell. Keep the ramp's fractional elevation
         // for the top of the shadow column, as for the visible surface.
@@ -123,10 +134,20 @@ internal sealed class Structure
         for(int y=Math.Max(0,-y0);y<Math.Min(Depth,h-y0);y++)
         for(int x=Math.Max(0,-left);x<Math.Min(Width,w-left);x++)
         {
-            float local=above[y*Width+x];
+            int column=y*Width+x;
+            float local=above[column];
             if(local<=0)continue;
             int i=(y+y0)*w+left+x;
             float z=local+lift;
+            if(z<=0)continue;
+            // Multiple objects may cover this cell. Use the conservative
+            // column if a lower solid overlaps an overhang.
+            if(overhangs!=null)
+            {
+                if(heights[i]!=0)overhangs.Remove(i);
+                else if(underside?[column] is float bottom && float.IsFinite(bottom) && bottom>0)
+                    overhangs[i]=(id,bottom+lift);
+            }
             if(z<=heights[i])continue;
             heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
             owners[i]=id;
@@ -269,6 +290,6 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
-        return new(triangles.ToArray(),width,height,depth);
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape));
     }
 }

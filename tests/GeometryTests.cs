@@ -71,8 +71,8 @@ internal static class GeometryTests
             !Designs.FootprintMatches(63.5f,64,96,.125f,60,7,4) &&
             !Designs.FootprintMatches(63.5f,112,112,1.3f,60,7,4),
             "unnamed painted artwork must agree with its actual building footprint");
-        check(Designs.Craft(12)==Design.Drum && Designs.Craft(130)==Design.Chest &&
-            Designs.Craft(299,"Keg")==Design.Drum && Designs.Craft(10,null,true)==Design.Chest &&
+        check(Designs.Craft(12)==Design.Keg && Designs.Craft(130)==Design.Chest &&
+            Designs.Craft(299,"Keg")==Design.Keg && Designs.Craft(10,null,true)==Design.Chest &&
             Designs.Small("Sprinkler")==Design.Sprinkler && Designs.Small("Weeds")==Design.None,
             "atlas, object and chest selection keep small objects distinct");
         var pond=Builder.Make(Design.Pond,80,80,66);

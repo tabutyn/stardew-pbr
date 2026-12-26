@@ -10,7 +10,7 @@ internal enum Design
     Chest, Drum, Kiln, Jar, Pot, Hive, Press, Loom, Trough, Bench, Arcade,
     Post, Lamp, Sign, Scarecrow, Brazier, Hopper, Furnace, Smoker, Solar,
     Machine, Box, Vase, Plant, Log, Figure, Rod, Pedestal, Anvil, Flat, Sprinkler, Fence, Tapper, Cane, HookRight, Canes, RedCanes,
-    MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool
+    MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool, Torch, TextSign, TripodBrazier, FarmComputer, Keg
 }
 
 internal static class Designs
@@ -45,7 +45,8 @@ internal static class Designs
         if(chest)return Design.Chest;
         return name switch
         {
-            "Bee House"=>Design.Hive, "Keg" or "Cask"=>Design.Drum,
+            "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Drum,
+            "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
             "Furnace" or "Heavy Furnace" or "Mini-Forge"=>Design.Furnace,
             "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
             "Preserves Jar" or "Mayonnaise Machine" or "Oil Maker"=>Design.Jar,
@@ -54,12 +55,12 @@ internal static class Designs
             "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.Solar,
             "Scarecrow" or "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
             "Garden Pot"=>Design.Pot, "Workbench"=>Design.Bench,
-            "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign" or "Text Sign"=>Design.Sign,
+            "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker" or "Worm Bin" or "Deluxe Worm Bin"=>Design.Trough,
             "Dehydrator" or "Recycling Machine" or "Seed Maker" or "Crystalarium"=>Design.Machine,
             "Wood Chipper" or "Hopper" or "Bone Mill" or "Deconstructor"=>Design.Hopper,
             "Iridium Sprinkler" or "Quality Sprinkler" or "Sprinkler"=>Design.Sprinkler,
-            "Torch"=>Design.Post, "Anvil"=>Design.Anvil,
+            "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
             _=>index switch
             {
                 >=0 and <=7 or >=184 and <=207 or 108 or 109 or 112=>Design.Plant,
@@ -67,16 +68,16 @@ internal static class Designs
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105 or 264=>Design.Tapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
-                12 or 118 or 120 or 122 or 124 or 163 or 262=>Design.Drum, 174=>Design.Spout,
+                12=>Design.Keg, 118 or 120 or 122 or 124 or 163 or 262=>Design.Drum, 174=>Design.Spout,
                 13 or 14 or 288 or 289 or 294 or 295=>Design.Furnace,
                 15 or 19 or 24 or 96 or 97 or 98 or 101 or 156 or 254=>Design.Jar,
                 16=>Design.CheesePress, 158 or 182=>Design.Press, 17 or 18=>Design.Textile, 247=>Design.Loom,
-                20 or 21 or 25 or 104 or 165 or 209 or 239 or 246 or 286=>Design.Machine,
-                22 or 23 or 26 or 66 or 208=>Design.Bench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
+                20 or 21 or 25 or 104 or 165 or 209 or 246 or 286=>Design.Machine,
+                239=>Design.FarmComputer, 22 or 23 or 26 or 66 or 208=>Design.Bench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29 or 238=>Design.Obelisk, 35 or 46 or 283=>Design.Log,
-                37 or 38 or 281=>Design.Sign, 39=>Design.DarkSign, 62=>Design.Pot,
+                37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
-                74 or >=143 and <=151 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
+                143=>Design.TripodBrazier, 74 or >=144 and <=151 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
                 90 or 211 or 212 or 213 or 265 or 275=>Design.Hopper,
                 99 or 154 or 285 or 298=>Design.Trough, 114 or 115=>Design.Kiln,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=304 and <=351=>Design.Chest,
@@ -93,7 +94,7 @@ internal static class Designs
     {
         "Sprinkler" or "Quality Sprinkler" or "Iridium Sprinkler"=>Design.Sprinkler,
         "Drum Block" or "Flute Block"=>Design.Box, "Crab Pot"=>Design.Trough,
-        "Torch"=>Design.Post, _=>Design.None
+        "Torch"=>Design.Torch, _=>Design.None
     };
 
     internal static int Depth(Design design,int w,int h,int footprint)
@@ -256,7 +257,7 @@ internal sealed partial class Builder
                     Box(42,58,44,56,48,100);
                 }else Box(16,84,33,65,24,76);
                 break;
-            case Design.Mailbox:case Design.Sign:
+            case Design.Mailbox:
                 Box(39,61,40,60,0,69);
                 Roof(0,100,49,(0,87),(14,100),(86,100),(100,87));break;
             case Design.Post:case Design.Lamp:case Design.Rod:

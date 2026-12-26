@@ -133,9 +133,13 @@ internal sealed class Scene
     // Keep an index for rays hitting vertical faces and newly revealed ground.
     readonly Dictionary<int,List<(Cutout Sheet,float Level)>> panels=new();
     readonly bool[] thin;
+    readonly Dictionary<int,(int Owner,float Bottom)> overhangs=new();
     internal bool Blocks(int i,float z,int except,bool sheets=true)
     {
-        if(Blockers[i]!=0 && Blockers[i]>z && BlockerOwner[i]!=except)return true;
+        int owner=BlockerOwner[i];
+        if(Blockers[i]>0 && Blockers[i]>z && owner!=except &&
+            (!overhangs.TryGetValue(i,out var raised) || raised.Owner!=owner || z>=raised.Bottom))
+            return true;
         if(!thin[i])return false;
         if(Fences.Blocks(i,z,except))return true;
         if(sheets && panels.TryGetValue(i,out var column))
@@ -241,7 +245,7 @@ internal sealed class Scene
             {
                 var p=Proxies[id];
                 float support=Support(p);
-                p.Rasterize(id,W,H,Blockers,BlockerOwner,support);
+                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs);
             }
             if(s.Width>128||s.Height>192)continue;
             if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy or Kind.Railing))
