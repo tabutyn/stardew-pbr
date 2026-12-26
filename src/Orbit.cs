@@ -581,7 +581,7 @@ internal sealed class Survey
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
-            JoinGround(land,scene.Frame.Area,scene.Frame.FarmCliffs);
+            JoinGround(land,scene.Frame.Area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel);
         }
         else if(scene.Shore.Spans.Count==0)
             Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
@@ -609,7 +609,7 @@ internal sealed class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
-    void JoinGround(Terrain land,MapWindow area,bool farmCliffs)
+    void JoinGround(Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
@@ -732,10 +732,18 @@ internal sealed class Survey
             // Natural Standard Farm shore walls stand vertically. The
             // water remains level; the lip meets the dry ground at Z=0.
             bool upperWater=land.OpenWater(i-w),lowerWater=land.OpenWater(i);
-            if(farmCliffs && upperWater!=lowerWater &&
+            if(plumbBanks && upperWater!=lowerWater &&
                 (high==0 && low==Terrain.DefaultWater || low==0 && high==Terrain.DefaultWater))
             {
                 float top=Math.Max(low,high),bottom=Math.Min(low,high);
+                if(reviewChannel && upperWater)
+                {
+                    // The lower plane continues beneath the part of the
+                    // near lip that occludes it from the art camera.
+                    float edge=y+bottom;
+                    Quad(new(x,edge,bottom),new(x+1,edge,bottom),new(x+1,y,bottom),new(x,y,bottom),
+                        Vector3.UnitZ,true);
+                }
                 Quad(new(x,y,top),new(x+1,y,top),new(x+1,y,bottom),new(x,y,bottom),
                     lowerWater?Vector3.UnitY:-Vector3.UnitY);
             }

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Stardew PBR · Proxy Review</title>
+<style>
+:root{color-scheme:dark;--bg:#10171b;--panel:#192329;--line:#34434a;--muted:#a6b6ba;--text:#eef2e9;--accent:#d4e9a1;--cyan:#65d9d0;--gold:#ffc46d;--pink:#ff72ad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+header{height:65px;padding:10px 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#162025;gap:12px}
+.brand{font-size:11px;font-weight:750;letter-spacing:.14em;color:var(--accent)}h1,h2,h3,p{margin:0}h1{font-size:21px;line-height:1.15;letter-spacing:-.04em}.build{font:11px ui-monospace,monospace;color:var(--muted);text-align:right}
+.shell{display:grid;grid-template-columns:254px minmax(0,1fr);height:calc(100dvh - 65px);min-height:0;overflow:hidden}
+.catalog{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--panel);border-right:1px solid var(--line);padding:16px 13px 0}
+.catalog-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 3px 12px}.catalog-head h2{font-size:15px}.small{font-size:11px;color:var(--muted)}
+.filters{display:grid;gap:7px;margin-bottom:10px}input[type=search],select{width:100%;min-width:0;background:#111a1f;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:12px}
+#results{overflow-y:auto;overscroll-behavior:contain;flex:1 1 0;min-height:0;padding:0 4px 14px 0;scrollbar-width:thin;scrollbar-color:#53656c transparent}
+.group-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:13px 5px 5px}.row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 7px;min-height:32px;font-size:12px;line-height:1.3}
+.row:hover{background:#26343b}.row[aria-current=true]{background:#2b392c;border-color:#536447;color:var(--accent)}.family-dot{width:7px;height:7px;border-radius:2px;background:var(--swatch);flex:none}
+.workbench{overflow:auto;min-width:0;min-height:0;padding:22px clamp(14px,2.4vw,36px) 40px;display:flex;flex-direction:column;gap:16px;scrollbar-width:thin;scrollbar-color:#53656c transparent}
+.model-header{display:flex;align-items:end;justify-content:space-between;gap:12px}.eyebrow,#category-label{font:11px ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+#model-name{font-size:clamp(26px,3.3vw,43px);letter-spacing:-.05em;line-height:1.12;margin-top:4px;overflow-wrap:anywhere}
+.walk,.controls,.seg,.view-select{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px}button:hover:not(:disabled){border-color:#6b817c;color:var(--text)}button:disabled{opacity:.35;cursor:default}
+button.active{background:#29382e;color:var(--accent);border-color:#65764d}.icon{min-width:34px;height:34px;padding:4px;font-size:19px;display:grid;place-items:center}
+.review-strip,.angle-grid{display:grid;gap:10px}.review-strip{grid-template-columns:1fr 1fr}.angle-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card,.viewport{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;min-width:0}
+.card-head,.viewport-head{padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.card-head h3,.section-title{font-size:13px;font-weight:650}.stage{height:clamp(165px,25vh,290px);display:grid;place-items:center;background:radial-gradient(ellipse at center,#26343b,#111a20 75%);overflow:hidden;padding:10px}
+.stage img,.stage canvas{display:block;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}
+.stage img{width:auto;height:auto;min-width:30%;max-height:100%}
+.card-foot{padding:8px 11px;color:var(--muted);font-size:11px;min-height:35px}
+.badge{font-size:10px;color:var(--accent);border:1px solid #465747;border-radius:20px;padding:2px 7px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 13px;color:var(--muted);font-size:11px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.angle-stage{height:clamp(105px,15vh,180px);background:radial-gradient(ellipse at center,#26343b,#111a20 80%);display:grid;place-items:center}
+.angle-stage canvas{width:100%;height:100%;display:block}.angle-title{padding:6px 8px;font-size:11px;color:var(--muted)}
+.scene{height:clamp(320px,52vh,680px);position:relative;background:radial-gradient(ellipse at 52% 42%,#263740,#121c22 80%)}
+#world{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}#world[data-drag]{cursor:grabbing}
+#axis{position:absolute;bottom:10px;left:10px;width:50px;height:50px;pointer-events:none}
+.scene-tools{position:absolute;right:10px;bottom:10px;display:flex;gap:5px}.scene-label{position:absolute;top:10px;left:10px;font:10px ui-monospace,monospace;background:#121c22dd;padding:4px 7px;border:1px solid var(--line);border-radius:5px;pointer-events:none}
+.viewport-foot{padding:8px 11px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:12px}.panel h2{font-size:13px;margin-bottom:8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin:0;font-size:12px}dt{color:var(--muted)}dd{margin:0;text-align:right;overflow-wrap:anywhere}.light-row{display:grid;grid-template-columns:1fr auto;color:var(--muted);font-size:12px;gap:4px;margin-top:5px}.light-row input{grid-column:1/-1;width:100%;accent-color:var(--accent)}.toggle{font-size:12px;color:var(--muted);margin-right:10px}.toggle input{accent-color:var(--accent)}
+dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text);max-width:94vw;padding:14px}dialog::backdrop{background:#080c10bb}dialog header{height:auto;padding:0 0 10px;background:none;border:0}dialog img{width:min(70vw,800px);height:min(70vh,700px);object-fit:contain;image-rendering:pixelated;background:#121c22}
+#render-error{color:var(--gold);padding:10px}#reference-note,#coverage{font-size:11px;color:var(--muted)}.empty{color:var(--muted);padding:8px}
+@media(min-width:1600px){.shell{grid-template-columns:290px minmax(0,1fr)}.workbench{max-width:1450px}}
+@media(max-width:760px){header{padding:8px 12px}.shell{grid-template-columns:165px minmax(0,1fr)}.catalog{padding:10px 7px 0}.workbench{padding:13px 10px 25px;gap:12px}.angle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.review-strip,.side{grid-template-columns:1fr}.stage{height:160px}.model-header{align-items:start}.build{max-width:115px}}
+@media(max-width:520px){.shell{display:flex;flex-direction:column}.catalog{flex:0 0 190px;border-right:0;border-bottom:1px solid var(--line)}.filters{grid-template-columns:1fr 1fr}.workbench{flex:1 1 0}.scene{height:310px}.review-strip{grid-template-columns:1fr 1fr}.stage{height:115px;padding:4px}h1{font-size:18px}}
+
+.workbench>*{flex:0 0 auto}
+.stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.stage img,.stage canvas{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;min-width:0;min-height:0}
+.angle-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.angle-stage canvas{min-width:0;min-height:0}
+.stage canvas{image-rendering:pixelated}
+#coverage{margin-top:5px}
+
+.primary-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start}
+.sprite-stage,.primary-grid .scene{height:clamp(320px,44vh,560px)}
+.sprite-stage{padding:18px;background-color:#152027;background-image:linear-gradient(45deg,#202d34 25%,transparent 25%),linear-gradient(-45deg,#202d34 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#202d34 75%),linear-gradient(-45deg,transparent 75%,#202d34 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+.edge-stage{height:clamp(220px,34vh,420px)}
+.notes-panel h2,.light-panel h2,.panel h2{font-size:14px;margin:0 0 5px}
+.notes-head,.notes-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#note-state{font-size:11px;color:var(--accent)}
+#note{display:block;width:100%;resize:vertical;background:#111a1f;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;font:inherit;margin:5px 0}
+.review-tools{display:grid;gap:6px;padding:8px 3px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.review-tools div{display:flex;gap:5px}.review-tools input{accent-color:var(--accent)}
+.row .has-note{margin-left:auto;color:var(--accent);font-weight:bold}
+.light-panel{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.light-settings{flex:1 1 190px}
+@media(max-width:1000px){.primary-grid{grid-template-columns:1fr}.sprite-stage,.primary-grid .scene{height:clamp(230px,35vh,430px)}}
+@media(max-width:520px){.sprite-stage,.primary-grid .scene{height:245px}.light-panel{gap:8px}.review-tools{padding:4px 0}.catalog{flex-basis:225px}}
+
+
+/* Keep the catalog bounded while the review page scrolls independently. */
+.shell{height:auto;overflow:visible;min-height:calc(100vh - 65px);grid-template-columns:245px minmax(0,1fr);align-items:start}
+.catalog{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);padding:14px 12px 0;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;overflow:hidden}
+#results{flex:0 1 auto;height:min(320px,max(90px,calc(100vh - 270px)));min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.workbench{overflow:visible;min-height:0;height:auto;padding:20px clamp(14px,2.4vw,36px) 40px;gap:16px}
+.review-strip{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.review-strip .card{display:flex;flex-direction:column}
+.review-strip .stage{height:clamp(190px,29vh,340px);padding:12px;flex:none}
+.review-strip .card-foot{flex:1}
+.sprite-stage{background-color:#152027;background-image:linear-gradient(45deg,#202d34 25%,transparent 25%),linear-gradient(-45deg,#202d34 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#202d34 75%),linear-gradient(-45deg,transparent 75%,#202d34 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+.step-number{display:inline-block;color:var(--accent);font:11px ui-monospace,monospace;margin-right:5px}
+.section-heading{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.section-heading h3{font-size:17px}
+.angle-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.angle-stage{height:clamp(115px,17vh,210px)}
+.angle-title{padding:7px 10px}
+.scene{height:clamp(300px,46vh,580px)}
+#note-panel summary{cursor:pointer;font-weight:650}
+#note-state{font-weight:400;margin-left:8px}
+#note-panel[open] summary{margin-bottom:8px}
+#note-panel textarea{min-height:76px}
+.card-foot button{margin:4px 0 0 4px}
+#coverage{margin-top:5px}
+@media(min-width:1600px){.shell{grid-template-columns:280px minmax(0,1fr)}}
+@media(max-width:1100px){.angle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.shell{display:block;min-height:0}.catalog{position:static;max-height:none;border-radius:0;border-left:0;border-right:0;padding:10px 12px 0}.catalog-head{margin-bottom:5px}.filters{grid-template-columns:1fr 1fr;margin-bottom:4px}.review-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:5px 0}.review-tools button{padding:4px 7px}#results{height:145px;max-height:145px;flex:none}.workbench{padding:14px 12px 30px;gap:12px}.review-strip .stage{height:clamp(130px,25vh,220px);padding:6px}.card-head{padding:7px}.card-foot{padding:7px}.model-header{align-items:center}.angle-stage{height:130px}.scene{height:330px}}
+@media(max-width:390px){.review-strip{grid-template-columns:1fr}.review-strip .stage{height:190px}.build{max-width:120px}}
+@media(max-width:520px){.build{font-size:9px;max-width:155px;white-space:nowrap}.catalog #results{height:112px;max-height:112px}}
+#lamp-marker{position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffe3a0;font-size:22px;text-shadow:0 0 6px #ffb84d,0 0 14px #ffb84d;z-index:2}
+[hidden]{display:none!important}
+</style></head><body>
+<header><div><div class="brand">STARDEW PBR</div><h1>Proxy review</h1></div><div class="build"><div id="total"></div><div id="revision"></div></div></header>
+<main class="shell">
+<aside class="catalog" aria-label="Proxy catalog"><div class="catalog-head"><h2>Catalog</h2><span class="small" id="count"></span></div>
+<div class="filters"><input id="search" type="search" placeholder="Find an object" aria-label="Find an object"><select id="family" aria-label="Category"><option value="">All categories</option></select></div>
+<div class="review-tools"><strong id="note-count">0 comments</strong><div><button id="export-notes">Export</button><button id="import-notes">Import</button></div>
+<label class="small"><input id="noted-only" type="checkbox"> Comments only</label>
+<input id="notes-file" type="file" accept=".json,application/json" hidden></div>
+<nav id="results" aria-label="Objects"></nav></aside>
+<section class="workbench" aria-labelledby="model-name">
+<div class="model-header"><div><p id="category-label"></p><h2 id="model-name"></h2></div>
+<div class="walk"><button id="open-note">Comment</button><button id="prev" class="icon" aria-label="Previous object">‹</button><button id="next" class="icon" aria-label="Next object">›</button></div></div>
+<div class="review-strip">
+<article class="card"><div class="card-head"><h3><span class="step-number">01</span> Game sprite</h3><span class="badge" id="ref-badge"></span></div>
+<div class="stage sprite-stage"><img id="art" alt=""></div>
+<div class="card-foot"><span id="reference-note"></span> <button id="show-art">Enlarge</button> <button id="scene-toggle" hidden>Show scene</button></div></article>
+<article class="card"><div class="card-head"><h3><span class="step-number">02</span> Edge comparison</h3></div>
+<div class="stage edge-stage"><canvas id="edges" aria-label="Game silhouette and projected mesh edges"></canvas></div>
+<div class="card-foot"><div class="legend"><span><i style="background:var(--cyan)"></i>Game edge</span><span><i style="background:var(--gold)"></i>Mesh edge</span><span><i style="background:var(--pink)"></i>Mesh only</span></div><p id="coverage"></p></div></article>
+</div>
+<section aria-label="Four 3D model views"><div class="section-heading"><span class="step-number">03</span><h3>3D model views</h3></div>
+<div class="angle-grid" id="angles">
+<article class="card"><div class="angle-stage"><canvas data-angle="game" width="320" height="200"></canvas></div><div class="angle-title">Game · 45°</div></article>
+<article class="card"><div class="angle-stage"><canvas data-angle="front" width="320" height="200"></canvas></div><div class="angle-title">Front</div></article>
+<article class="card"><div class="angle-stage"><canvas data-angle="side" width="320" height="200"></canvas></div><div class="angle-title">Side</div></article>
+<article class="card"><div class="angle-stage"><canvas data-angle="back" width="320" height="200"></canvas></div><div class="angle-title">Rear oblique</div></article>
+</div></section>
+<div class="viewport"><div class="viewport-head"><strong class="section-title">Explore 3D and lighting</strong>
+<div class="seg"><button data-mode="0">Lit</button><button data-mode="3">Wire</button><button data-mode="1">Normals</button><button data-mode="2">Height</button></div></div>
+<div class="scene" id="stage"><canvas id="world" tabindex="0" aria-label="Interactive 3D model. Drag to orbit, scroll to zoom."></canvas>
+<div id="view-label" class="scene-label">ORTHOGRAPHIC</div><span id="lamp-marker" hidden aria-hidden="true">☀</span><canvas id="axis" width="116" height="116" aria-hidden="true"></canvas>
+<div class="scene-tools"><button id="out" class="icon" aria-label="Zoom out">−</button><button id="in" class="icon" aria-label="Zoom in">+</button><button id="reset">Fit</button></div><p id="render-error" hidden></p></div>
+<div class="viewport-foot"><span>Move cursor to light · drag to orbit · scroll to zoom</span><span id="camera-readout"></span></div></div>
+<div class="view-select"><button data-camera="game">Game 45°</button><button data-camera="orbit">Orbit</button><button data-camera="front">Front</button><button data-camera="side">Side</button><button data-camera="top">Top</button></div>
+<section class="panel light-panel"><div><h2>Light controls</h2><p class="small">Move the cursor across the 3D view to position the light above the surface. Drag to orbit.</p></div>
+<div class="light-settings">
+<label class="toggle"><input id="cursor-light" type="checkbox" checked> Follow cursor</label>
+<label class="light-row" for="light-height">Light height <output id="light-height-value"></output><input id="light-height" type="range" min="0.15" max="1.8" step="0.05" value="0.65"></label>
+<label class="toggle"><input id="normal-detail" type="checkbox" checked> Sprite normal detail</label>
+<label class="toggle"><input id="paint" type="checkbox" checked> Project sprite colors</label>
+<label class="toggle"><input id="shadows" type="checkbox" checked> Cast shadows</label><label class="toggle"><input id="grid" type="checkbox" checked> Ground grid</label>
+<p class="small">Normal detail is generated from the sprite's color gradients, following the mod's surface shading. Shadows use the 3D geometry.</p></div></section>
+<details id="note-panel" class="notes-panel panel"><summary>Review comment <span id="note-state" role="status"></span></summary>
+<label for="note" class="small">Comment on this object</label>
+<textarea id="note" rows="3" placeholder="Describe the mismatch, shadow issue, or change needed…"></textarea>
+<div class="notes-foot"><span class="small">Saved per object in this browser when storage is available.</span><button id="clear-note">Clear note</button></div></details>
+
+</section></main>
+<dialog id="art-dialog"><header><strong id="art-heading"></strong><form method="dialog"><button>Close</button></form></header><img id="large-art" alt=""></dialog>
+<script id="data" type="application/json">__PROXY_DATA__</script><script>
+__PROXY_RENDERER__
+__PROXY_APP__
+</script></body></html>

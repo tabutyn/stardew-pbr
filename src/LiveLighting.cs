@@ -13,6 +13,21 @@ internal sealed class LiveLighting
     readonly IModHelper helper;
     readonly IMonitor log;
     readonly WorldNotes notes;
+    internal WorldNotes Notes=>notes;
+    internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
+    internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
+    {
+        if(Renderer==null || farm!=Game1.currentLocation || shown==null)return null;
+        var scene=Renderer.Scene;
+        var bounds=scene.Frame.Area;
+        int x=worldPixel.X-bounds.X,y=worldPixel.Y-bounds.Y;
+        if((uint)x>=scene.W || (uint)y>=scene.H)return null;
+        var hit=scene.Pick(x,y,cursorActors);
+        if(hit.Form is Form.Water or Form.Bank || hit.Owner>=0 &&
+            scene.Frame.Sprites[hit.Owner].Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water)return null;
+        return hit.Point+new System.Numerics.Vector3(bounds.X,bounds.Y,0);
+    }
+
     readonly ElevationFiles elevationFiles;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -75,8 +90,10 @@ internal sealed class LiveLighting
     internal Point? OrbitToolAim()=>orbit?.ToolAim();
     void CloseOrbit()
     {
-        orbit?.Dispose();
+        if(orbit==null)return;
+        orbit.Dispose();
         orbit=null;
+        log.Log("Closed the geometry inspector.",LogLevel.Trace);
     }
     Task? pending;
     LightWindow? work,ready;
@@ -125,7 +142,8 @@ internal sealed class LiveLighting
                     var saved=elevationFiles.Update(map,save,name,before,after);
                     if(farm==location)delay=1;
                     return saved;
-                },lanternPosition,elevation);
+                },lanternPosition,elevation,ReviewNote);
+            log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
     }
@@ -237,14 +255,15 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V ||
-                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E)
+                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E) &&
+                        e.Button.TryGetKeyboard(out var orbitKey))
                     {
                         helper.Input.Suppress(e.Button);
-                        orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
+                        orbit.receiveKeyPress(orbitKey);
                     }
                     return;
                 }
@@ -258,13 +277,19 @@ internal sealed class LiveLighting
                 BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true);
                 return;
             }
-            if(e.Button==SButton.F6 && enabled && Context.IsPlayerFree && Available())
+            if(e.Button==SButton.F6 && Context.IsPlayerFree && Available())
             {
                 helper.Input.Suppress(e.Button);
+                if(!enabled)
+                {
+                    enabled=true;
+                    Reset();
+                }
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
                     DisplayMode.Geometry=>"Color geometry · Left drag to orbit · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate · H elevation",_=>"Live lighting"
                 },2));
+                log.Log($"F6 view: {mode}.",LogLevel.Trace);
                 return;
             }
             if(e.Button!=SButton.F8 || !Context.IsPlayerFree || !Available())return;

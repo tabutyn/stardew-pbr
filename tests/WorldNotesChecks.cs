@@ -49,6 +49,14 @@ internal static class WorldNotesChecks
                 "multiline editing normalizes newlines and preserves caret positions");
             store.Save(first, true);
             check(store.Load().Count == 1 && store.Load()[0].Id == second.Id, "deleting removes only the selected note");
+            var model = new WorldNote { Save = "42", Map = "Review", Text = "Check this eave",
+                ModelId = "building:Barn", ModelName = "Barn",
+                ModelX = 7.5f, ModelY = -14.875f, ModelZ = 33.5f };
+            store.Save(model.Copy(), false);
+            var loaded = store.Load().Single(n => n.Id == model.Id);
+            check(loaded.ModelId == model.ModelId && loaded.ModelName == "Barn" && loaded.ModelX == 7.5f &&
+                loaded.ModelY == -14.875f && loaded.ModelZ == 33.5f && store.Load()[0].ModelId == null,
+                "review notes persist native IDs and exact model coordinates alongside older world notes");
         }
         finally
         {

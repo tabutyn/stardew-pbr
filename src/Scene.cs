@@ -10,6 +10,8 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
 {
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
+    internal bool ReviewChannel {get;init;}
+    internal bool PlumbBanks=>FarmCliffs || ReviewChannel;
     public Reconstruction Reconstruction { get; init; }
     internal ElevationEdits? ElevationEdits {get;init;}
     public WorldGeometry World { get; init; }=new();
@@ -580,15 +582,18 @@ internal sealed class Scene
             Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf;
             float dx = (x>0?Delta(i,-1):0) - (x+1<W?Delta(i,1):0);
             float dy = Delta(i,-W) - Delta(i,W);
-            var m = Estimate(GorgeBridge.Model(s.Design)?Kind.Wood:s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
-            Materials[i] = m;
             ref readonly var proxy=ref Proxies[id];
             var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
+            bool pondWater=s.Design==Design.Pond && normal.Z>.999f && Abs(z-Builder.PondWaterZ)<.35f;
+            Kind material=pondWater?Kind.Water:GorgeBridge.Model(s.Design)?Kind.Wood:s.Kind;
+            var m=Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
+            Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;
             Height[i]=z+s.Level;SurfaceNormal[i]=normal;
-            float relief=s.Kind switch {
+            float relief=material switch {
                 Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
+                _ when normal.Y>.98f && s.Design is Design.Coop or Design.BigCoop=>.22f,
                 _ when Ground[i]=>1.55f,_ when m.Metal>.32f=>.42f,_=>.79f
             };
             // Use a tangent-space gradient for detail. It cannot change

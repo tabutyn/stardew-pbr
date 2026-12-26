@@ -31,17 +31,20 @@ public sealed class ModEntry : Mod
             return;
         }
         live=new LiveLighting(helper,Monitor);
+        var review=new ReviewYard(helper,Monitor,live,live.Notes);
+        live.ReviewNote=review.CreateNote;
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),live.OrbitToolAim,Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         (OrbitDrag Press,Point Hit,DisplayMode Mode)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(live.Orbiting)return;
+            if(live.Orbiting || review.Editing)return;
             if(e.Button==SButton.MouseLeft && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
             {
                 // A geometry drag must not swing a tool underneath the inspector.
                 helper.Input.Suppress(e.Button);
-                grab=(new(default,Game1.getMouseX(),Game1.getMouseY()),
+                var screen=e.Cursor.ScreenPixels;
+                grab=(new(default,(int)screen.X,(int)screen.Y),
                     (e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode);
                 return;
             }
@@ -54,14 +57,18 @@ public sealed class ModEntry : Mod
             helper.Input.Suppress(e.Button);
             Open();
         };
-        helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
+        helper.Events.Input.ButtonReleased+=(_,e)=>{
+            if(e.Button==SButton.MouseLeft)grab=null;
+        };
+        helper.Events.Input.CursorMoved+=(_,e)=>{
             if(grab is not { } g)return;
-            if(live.Orbiting || !Context.IsPlayerFree || g.Mode!=live.VisibleMode || Mouse.GetState().LeftButton!=ButtonState.Pressed)
+            if(live.Orbiting || review.Editing || !Context.IsPlayerFree || g.Mode!=live.VisibleMode)
             {
                 grab=null;
                 return;
             }
-            int x=Game1.getMouseX(),y=Game1.getMouseY();
+            var screen=e.NewPosition.ScreenPixels;
+            int x=(int)screen.X,y=(int)screen.Y;
             if(!g.Press.Moved(x,y))return;
             grab=null;
             live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y);

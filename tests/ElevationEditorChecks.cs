@@ -176,11 +176,13 @@ internal static class ElevationEditorChecks
             check(!installed.Read(map,"1","Farm").HasEdits,
                 "erasing the shared model does not reimport the legacy strokes");
 
-            var guideMap=TerrainMapKey.From("Maps/GuideTest","Farm");
+            var guideMap=TerrainMapKey.From("Mods/BallRoller.StardewPBR/ReviewYard/1","StardewPBR_ReviewYard_1");
+            var nextSection=TerrainMapKey.From("Mods/BallRoller.StardewPBR/ReviewYard/2","StardewPBR_ReviewYard_2");
             var saved=installed.Update(guideMap,"1","Farm",ElevationEdits.Empty,guides);
             var restored=restarted.Read(guideMap,"2","Farm");
             check(restored.Fronts.SequenceEqual(saved.Fronts) && restored.SingleEdges.SequenceEqual(saved.SingleEdges) &&
-                restored.CliffGuideHeights!.SequenceEqual(saved.CliffGuideHeights!),
+                restored.CliffGuideHeights!.SequenceEqual(saved.CliffGuideHeights!) &&
+                !restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2").HasEdits,
                 "both front lines, single edges and their guides survive reopening the shared map model");
             var originalFront=restored.Fronts.Single();
             var change=originalFront with {Toe=originalFront.Toe+4,ToeDrawn=true};

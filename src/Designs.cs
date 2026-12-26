@@ -66,7 +66,7 @@ internal enum Design
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
-    RoomWall
+    RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator
 }
 
 internal static class Designs
@@ -84,10 +84,12 @@ internal static class Designs
         "coop"=>Design.Coop, "big coop"=>Design.BigCoop, "deluxe coop"=>Design.DeluxeCoop,
         "stable"=>Design.Stable, "greenhouse"=>frame>=160?Design.Greenhouse:Design.RuinedGreenhouse,
         "shed"=>Design.Shed, "big shed"=>Design.BigShed, "silo"=>Design.Silo,
-        "junimo hut"=>Design.Hut, "mill"=>Design.Mill, "gold clock"=>Design.Clock,
-        "well"=>Design.Well, "shipping bin"=>Design.Bin, "fish pond"=>Design.Pond,
+        "junimo hut"=>Design.Hut, "mill"=>Design.Mill, "gold clock"=>Design.GoldClock,
+        "well"=>Design.Well, "shipping bin"=>Design.ShippingBin, "fish pond"=>Design.Pond,
         "slime hutch"=>Design.Hutch, "mailbox"=>Design.Mailbox,
         "log cabin" or "neighbor cabin"=>Design.Lodge, "trailer cabin"=>Design.Trailer,
+        "cabin" or "stone cabin"=>Design.StoneCabin, "desert obelisk"=>Design.DesertObelisk,
+        "earth obelisk" or "island obelisk" or "water obelisk"=>Design.EarthObelisk,
         _ when asset.EndsWith("pet bowl",StringComparison.Ordinal)=>Design.Bowl,
         _ when asset.EndsWith("obelisk",StringComparison.Ordinal)=>Design.Obelisk,
         _ when asset.EndsWith("cabin",StringComparison.Ordinal)=>Design.Cabin,
@@ -96,11 +98,14 @@ internal static class Designs
 
     // Sprite indices are also available during a draw with no object lookup
     // (lids, animation frames, or the map renderer drawing tile fragments).
+    internal static bool StencilCraft(int index)=>index is 0 or 1 or 106 or 107 or 110 or 111 or 112 or 113;
+
     internal static Design Craft(int index,string? name=null,bool chest=false)
     {
         if(chest)return Design.Chest;
         return name switch
         {
+            "Heater"=>Design.Heater, "Incubator"=>Design.Incubator,
             "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Drum,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
             "Furnace" or "Heavy Furnace" or "Mini-Forge"=>Design.Furnace,
@@ -126,9 +131,9 @@ internal static class Designs
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
                 12=>Design.Keg, 118 or 120 or 122 or 124 or 163 or 262=>Design.Drum, 174=>Design.Spout,
                 13 or 14 or 288 or 289 or 294 or 295=>Design.Furnace,
-                15 or 19 or 24 or 96 or 97 or 98 or 101 or 156 or 254=>Design.Jar,
+                15 or 19 or 24 or 96 or 97 or 98 or 156 or 254=>Design.Jar,
                 16=>Design.CheesePress, 158 or 182=>Design.Press, 17 or 18=>Design.Textile, 247=>Design.Loom,
-                20 or 21 or 25 or 104 or 165 or 209 or 246 or 286=>Design.Machine,
+                20 or 21 or 25 or 165 or 209 or 246 or 286=>Design.Machine,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66 or 208=>Design.Bench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29 or 238=>Design.Obelisk, 35 or 46 or 283=>Design.Log,
                 37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
@@ -138,6 +143,7 @@ internal static class Designs
                 99 or 154 or 285 or 298=>Design.Trough, 114 or 115=>Design.Kiln,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=304 and <=351=>Design.Chest,
                 141 or 142 or 159 or 219=>Design.Arcade, 152 or 153=>Design.Lamp,
+                101=>Design.Incubator, 104=>Design.Heater,
                 221=>Design.Pedestal, 231=>Design.Solar, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
                 64 or 79 or 80 or 81 or 117 or 119 or 121 or 123 or 125 or 175 or 216 or 263=>Design.Box,
@@ -156,6 +162,7 @@ internal static class Designs
     internal static int Depth(Design design,int w,int h,int footprint)
     {
         if(design==Design.RoomWall)return 1;
+        if(design==Design.Pond)return Math.Clamp(footprint>0?footprint:72,1,Math.Max(1,Math.Min(72,h-9)));
         if(design==Design.MapMazeAlong)return Math.Max(1,h-15);
         if(design is Design.MapAnimalLeft or Design.MapAnimalRight)return Math.Max(1,h-13);
         if(MuseumArt.Case(design))return Math.Min(Builder.Shell(design).Depth,Math.Max(1,h-MuseumArt.TableTop));
@@ -179,7 +186,7 @@ internal static class Designs
         }
         float size=design switch
         {
-            Design.Pond or Design.Bowl=>h*.83f, Design.Bin=>h*.56f,
+            Design.Bowl=>h*.83f, Design.Bin=>h*.56f,
             Design.Post or Design.Lamp or Design.Rod or Design.Cane or Design.Canes=>Math.Min(w*.46f,h*.22f),
             Design.Figure or Design.Tapper or Design.Plant or Design.Brazier or Design.Sprinkler=>h*.27f,
             Design.Jar or Design.Vase=>h*.32f,
@@ -189,6 +196,7 @@ internal static class Designs
             Design.Spears or Design.Door=>w*.21f,
             Design.CheesePress or Design.Textile or Design.FancyTable=>h*.32f,
             Design.HookRight or Design.RedCanes or Design.MixedCanes=>w*.32f,
+            Design.Heater=>w*.37f, Design.Incubator=>w*.72f,
             Design.Flat=>h*.65f,
             _=>footprint>0?footprint:Math.Min(w,h*.48f)
         };
@@ -209,14 +217,6 @@ internal sealed partial class Builder
                 Box(0,100,0,100,0,13);Box(1,99,1,72,13,51);
                 Box(0,100,2,45,45,55);Box(13,87,14,86,55,96);
                 Roof(10,89,91,(12,93),(30,100),(70,100),(88,93));break;
-            case Design.Hut:
-                Turn(50,50,50,50,12,(0,1),(38,1),(45,1),(70,.78f),(100,.33f));break;
-            case Design.Pond:
-                // The open basin belongs to the water, never a solid floor.
-                Box(0,17,0,100,0,83);Box(83,100,0,100,0,83);
-                Box(17,83,0,10,0,72);Box(17,83,91,100,0,82);
-                foreach(int x in new[]{1,92})foreach(int d in new[]{1,92})Box(x,x+7,d,d+8,70,100);
-                break;
             default: BuildItem(shape);break;
         }
     }
@@ -271,17 +271,37 @@ internal sealed partial class Builder
                 Box(40,60,0,6,37,71);break;
             case Design.Drum:
                 RoundBody((0,.80f),(5,.94f),(13,.94f),(15,.88f),(44,1),(61,1),(85,.88f),(87,.94f),(96,.94f),(100,.77f));break;
-            case Design.Tapper: case Design.Jar: case Design.Vase:
+            case Design.Tapper:
+                Turn(50,44,43,39,20,(0,.72f),(8,.86f),(42,1),(49,.94f));
+                Turn(56,44,18,18,16,(43,1),(78,1));
+                Across(2,98,72,(6,79),(48,96),(89,85));
+                break;
+            case Design.Jar: case Design.Vase:
                 RoundBody((0,.8f),(12,.94f),(31,1),(67,1),(79,.75f),(86,.67f),(87,.85f),(100,.85f));break;
-            case Design.Kiln: case Design.Furnace:
+            case Design.Kiln:
+                Turn(50,47,46,44,24,(0,.9f),(10,1),(55,1),(73,.82f),(79,.51f));
+                Box(21,79,0,25,0,35);
+                Turn(63,66,17,15,20,(64,.89f),(92,.89f),(97,1),(99,1),(99,.74f),(88,.72f));
+                break;
+            case Design.Furnace:
                 RoundBody((0,1),(48,1),(74,.81f),(83,.47f),(100,.47f));
                 Box(21,79,0,25,0,35);break;
+            case Design.Heater:
+                Box(4,96,2,94,0,10);
+                Box(8,92,0,98,10,86);
+                Box(5,95,0,96,86,95);
+                break;
+            case Design.Incubator:
+                Box(7,93,5,96,0,54);
+                Across(7,93,53,(5,57),(32,74),(76,93),(94,88));
+                Roof(52,94,65,(14,73),(33,95),(73,95),(87,78));
+                break;
             case Design.Bowl:
                 // The pet bowl building is a low timber platform with
                 // a small inset dish on its back-right corner.
-                Box(1,99,0,79,0,28);
-                Box(2,98,0,80,25,31);
-                Turn(75,60,19,20,16,(31,.68f),(35,.78f),(47,1),(51,1),(51,.76f),(39,.56f));
+                Box(1,99,0,79,0,15);
+                Box(2,98,0,80,15,21);
+                Turn(75,60,19,20,16,(21,.68f),(25,.78f),(43,1),(47,1),(47,.76f),(35,.56f));
                 break;
             case Design.Pot:case Design.Brazier:
                 RoundBody((0,.74f),(12,.84f),(67,.95f),(68,1),(96,1),(100,.89f));break;
@@ -293,9 +313,11 @@ internal sealed partial class Builder
                 RoundBody((0,.9f),(48,1),(56,.91f));Box(26,55,28,65,53,85);
                 Box(45,94,37,63,75,87);Box(73,96,34,64,82,100);break;
             case Design.Hive:
-                Legs(25);Box(9,91,6,94,22,72);
-                Roof(0,100,66,(0,70),(50,100),(100,70));
-                Box(25,75,0,12,31,38);break;
+                Legs(25);
+                Box(9,91,3,94,22,67);
+                Roof(3,94,67,(9,77),(33,98),(67,98),(91,77));
+                Box(5,95,0,8,64,73);
+                Box(25,75,0,6,31,38);break;
             case Design.Textile:
                 // The loom's inclined warp sits between two narrow uprights.
                 Box(14,84,7,93,0,16);

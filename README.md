@@ -12,7 +12,7 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 4. Press **F6** to cycle between the lit game, a color geometry view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
 5. In either **F6** inspection view, left-drag a roof, sprite or cliff to orbit that point. Walk with **WASD** while you orbit. Left-click to use the selected item at the point under the orbit cursor. Hold **Alt** (Option on Mac) and drag to turn again. Movement follows the game's map directions and collision rules. The view follows your farmer and keeps your pan, zoom and rotation. Time continues to pass. Drag sideways to turn, up or down to tilt. Hold **Alt** and drag a different surface to change the pivot. Middle-drag to pan and use the wheel to zoom. **C** switches between color and unpainted geometry. **9** shows color and **0** shows normals. **R** resets the framing around your current position. **Esc** returns to the regular F6 view.
 6. Press **F7** to toggle depth of field. Move the cursor from a nearby tree to the ground behind it. Focus follows the visible surface under the pointer, including the farmer when you point at them. The cursor and interface stay sharp. Depth of field stays on during pickups and menus. While a menu is open, the lantern and focus stay on the last world point so moving between buttons leaves the background steady. It pauses during inspection and when lighting is off.
-7. Press **F8** to switch live lighting off or back on. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
+7. Press **F8** to switch live lighting off or back on. **F6** can still open the geometry view after you switch lighting off. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
 
 ### How the aperture works
 
@@ -43,6 +43,16 @@ On first load, legacy edits for the active save and location are imported if tha
 In the color or normal geometry viewer, right-click a surface to add a note. Right-click a marker to edit it. Gold markers are open and green markers are fixed. The larger description field wraps automatically and scrolls for longer notes. Enter adds a line, Ctrl+Enter saves, and Escape cancels. Use **Mark fixed** or **Reopen** to change status, or **Delete** to remove a note. Fixed notes retain their original comment and location for review. Middle-drag pans the view. Hold **Alt** while dragging to rotate.
 
 Notes are stored as JSON with the save ID, map name and world-space X, Y and Z in source pixels. Z is height. The default `world-notes.json` lives in the installed StardewPBR folder. To share notes with a source checkout, set `NotesFile` in the mod's `config.json` to the absolute path of the checkout's `world-notes.json`. Commit that file with the fixes. Agents record the resolution and source commit on each fixed note. The viewer reloads the file when opening an editor.
+
+### Walkable proxy review yard
+
+Press **F10** from a loaded single-player save. Walk right along the near bank to review native models and their reflections. Continue past the end of a section, or press **[** and **]** to move between sections. The SMAPI command `pbr_review 3` jumps to section 3. **F10** returns to the spot where you entered. Toggle aperture with **F7** if you want the whole view sharp.
+
+Right-click the specific part of a model you want to comment on. Right-click a gold marker to reopen an existing note. The yard uses the same editor and JSON file as the F6 outdoor inspector. Its notes also include the native building or item ID and the exact model-relative X, Y and Z in source pixels. Notes stay attached to the exhibit when its position changes.
+
+Each yard section has a stable map asset and its own terrain-model JSON. Open the elevation editor with **F6**, then **H**, to author its ground. The same section reloads those corrections when it is rebuilt or opened from a different save.
+
+The yard includes farm buildings, registry craftables and furniture, small props, fences and gates, crops, trees and resources. Map-specific scenery and live characters can still be reviewed in their original locations with F6.
 
 ### Outdoor inspector controls
 

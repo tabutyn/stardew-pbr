@@ -65,7 +65,7 @@ internal sealed partial class Capture
         var shadow=AccessTools.Method(typeof(StardewValley.Buildings.Building),"drawShadow",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int)});
         if(shadow is { IsStatic:false })
-            harmony.Patch(shadow,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepMillShadow)));
+            harmony.Patch(shadow,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepBuildingShadow)));
         foreach(var actorType in new[]{typeof(Farmer),typeof(FarmAnimal)})
             harmony.Patch(AccessTools.Method(actorType,"draw",new[]{typeof(SpriteBatch)}),
                 prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
@@ -207,12 +207,11 @@ internal sealed partial class Capture
     // Only suppress the vanilla farmer oval during our own capture and
     // world pass. F8 off, other locations, and normal screenshots keep it.
     static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
-    // Four stock shadow tiles form a rectangle that stays on the ground
-    // when the tapered mill turns away. Keep them for vanilla rendering
-    // and ordinary screenshots. PBR casts from the actual foundation.
-    static bool KeepMillShadow(StardewValley.Buildings.Building __instance) =>
+    // For these fitted foundations, use their actual caster instead of
+    // leaving a second rectangular shadow in either capture or gameplay.
+    static bool KeepBuildingShadow(StardewValley.Buildings.Building __instance) =>
         (recording==null && (actorPass==null || Game1.game1.takingMapScreenshot)) ||
-        __instance.buildingType.Value!="Mill";
+        __instance.buildingType.Value is not ("Mill" or "Big Shed");
 
     // The normal game still draws every object. Only our background
     // capture omits the entries already represented in the live layer.
@@ -235,6 +234,9 @@ internal sealed partial class Capture
         || name.StartsWith(@"Animals\",StringComparison.OrdinalIgnoreCase)
         || (!IsFarmer(name) && (name.StartsWith("Characters/",StringComparison.OrdinalIgnoreCase)
                               || name.StartsWith(@"Characters\",StringComparison.OrdinalIgnoreCase)));
+    static bool MillAtlas(string name)=>name.Equals("Buildings/Mill",StringComparison.OrdinalIgnoreCase) ||
+        name.Equals(@"Buildings\Mill",StringComparison.OrdinalIgnoreCase);
+
     static void Record(int __0,int __1,Texture __3,VertexPositionColorTexture[] ____vertexArray)
     {
         if((recording==null&&actorPass==null) || __3 is not Texture2D tex || tex is RenderTarget2D)return;
@@ -243,12 +245,13 @@ internal sealed partial class Capture
         if(recording!=null && (tex==Game1.rainTexture || tex==Game1.fadeToBlackRect ||
             tex==Game1.staminaRect || (tex.Width==1 && tex.Height==1)))return;
         var list=recording;
-        bool railway=false;
+        bool railway=false,mill=false;
         if(list==null)
         {
             var name=tex.Name??"";
             railway=actorPass!.TrackTrain && TrainCapture.Atlas(name);
-            if(!railway && !IsFarmer(name) && !IsAnimal(name) && !actorPass.HasIslandActor(tex))return;
+            mill=MillAtlas(name);
+            if(!railway && !mill && !IsFarmer(name) && !IsAnimal(name) && !actorPass.HasIslandActor(tex))return;
             list=actorPass.Quads;
         }
         var v=Game1.viewport;
@@ -266,7 +269,8 @@ internal sealed partial class Capture
                 a.Position.X>v.Width+640 || a.Position.Y>v.Height+640))continue;
             Vector2 uv=a.TextureCoordinate*size;
             Vector2 span=new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size;
-            if(railway && !TrainCapture.Source(uv,span))continue;
+            if(railway && !TrainCapture.Source(uv,span) ||
+                mill && !Builder.MillSail(uv.X,uv.Y,span.X,span.Y))continue;
             list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4-new Vector2(offset.X,offset.Y),
                 new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,uv,span,a.Color));
         }
@@ -451,7 +455,7 @@ internal sealed partial class Capture
         }
 
         void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null,
-            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null)
+            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -467,7 +471,12 @@ internal sealed partial class Capture
                 var profile=ActorProfile.Default;
                 // Reuse the standing anchor across the walk cycle, even
                 // when the last opaque texel rises with the boot.
-                if(serpent is SerpentArt.Pose flight)
+                if(millHub is { } hub)
+                {
+                    sheet.AnchorX=(int)MathF.Round(hub.X);
+                    sheet.AnchorY=Builder.MillPlane(hub.Y);
+                }
+                else if(serpent is SerpentArt.Pose flight)
                 {
                     sheet.AnchorX=(int)MathF.Round(flight.Foot.X);
                     sheet.AnchorY=Math.Max(sheet.Y,(int)MathF.Round(flight.Foot.Y));
@@ -511,7 +520,7 @@ internal sealed partial class Capture
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 string name=body?.Name??"";
                 float thickness=swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
-                sheet.Volume=new ActorVolume(sheet,thickness,profile);
+                if(!millHub.HasValue)sheet.Volume=new ActorVolume(sheet,thickness,profile);
                 sheets.Add(sheet);
             }
             points.Clear();
@@ -635,6 +644,12 @@ internal sealed partial class Capture
             for(int i=0;i<Quads.Count;i++)
             {
                 var q=Quads[i];
+                if(MillAtlas(q.Texture.Name??""))
+                {
+                    AddPixels(q);
+                    FinishSheet(q.Texture,millHub:q.Origin+(q.Right+q.Down)*.5f);
+                    continue;
+                }
                 if(!IsAnimal(q.Texture.Name??"") || attachedSlimeParts.Contains(i) || attachedSerpentEffects.Contains(i))continue;
                 var wildlife=FindCritter(q);
                 if(wildlife==null && CritterArt.ParrotAtlas(q.Texture.Name))continue;
@@ -743,6 +758,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),(string? Sheet,bool Raised)> crops=new();
     readonly Floor[] floors;
     readonly Building[] buildings;
+    readonly Rectangle[] ponds;
     readonly V2[] lights;
     readonly TileInfo[] tileData;
     readonly bool railBluff;
@@ -888,6 +904,8 @@ internal sealed partial class Capture
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
         buildings=farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
+        ponds=buildings.Where(b=>b.Type=="Fish Pond" && b.Width==5 && b.Height==5)
+            .Select(b=>new Rectangle(b.X*16-region.X,b.Y*16-region.Y,80,80)).ToArray();
 
         floors=new Floor[tileData.Length];
         if(farm.Map.GetLayer("Back") is { } back)
@@ -1089,6 +1107,23 @@ internal sealed partial class Capture
         return true;
     }
 
+    Rectangle? PondLayer(string name,Vector2 face,Vector2 offset,Vector2 end)
+    {
+        bool core=name=="buildings/fish pond" && MathF.Abs(face.X)<.01f &&
+            (MathF.Abs(face.Y)<.01f || MathF.Abs(face.Y-80)<.01f);
+        bool waves=name.StartsWith("loosesprites/cursors",StringComparison.Ordinal) && face.Y>=2063.99f &&
+            end.X-offset.X<=16.01f && end.Y-offset.Y<=16.01f;
+        if(!core && !waves)return null;
+        foreach(var pond in ponds)
+        {
+            if(core && MathF.Abs(offset.X-pond.X)<.01f && MathF.Abs(offset.Y-pond.Y)<.01f &&
+                MathF.Abs(end.X-pond.Right)<.01f && MathF.Abs(end.Y-pond.Bottom)<.01f)return pond;
+            if(waves && offset.X>=pond.X-.01f && end.X<=pond.Right+.01f &&
+                offset.Y>=pond.Y-.01f && end.Y<=pond.Bottom+.01f)return pond;
+        }
+        return null;
+    }
+
     void Paint(Draw q)
     {
         var tex=q.Texture;
@@ -1177,7 +1212,8 @@ internal sealed partial class Capture
         }
         if(sign>=0)kind=Kind.Decor;
         if(!kind.HasValue || mapBuildings.Summit && item==null && placed<0 && SummitArt.Overlay(tex.Name))return;
-        var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
+        var pondLayer=PondLayer(tex.Name,xy,lo,hi);
+        var k=pondLayer.HasValue?Kind.Prop:sign>=0?Kind.Decor:placed>=0?kinds[placed]:
             transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:exhibit.Design!=Design.None?Kind.Prop:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
         if(furnishing is { } placedFurniture)
@@ -1416,11 +1452,13 @@ internal sealed partial class Capture
             anchor=shape.Y;
         }
         Design model=transport;
+        bool stencil=false;
         if(furnishing is { } piece)model=piece.Design;
         else if(tex.Name=="tilesheets/craftables")
         {
             int index=(int)MathF.Round(xy.Y)/32*(tex.Width/16)+(int)MathF.Round(xy.X)/16;
             model=Designs.Craft(index,item?.Name,item?.Chest==true);
+            stencil=Designs.StencilCraft(index) && Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-32)<.02f;
         }
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)
             model=Designs.Small(item.Name);
@@ -1432,12 +1470,20 @@ internal sealed partial class Capture
         // both footprint and placement before assigning architecture.
         bool painted=k==Kind.Decor && tex.Name.Length==0 && hi.X-lo.X>=32 && hi.Y-lo.Y>=32;
         // Combine layered farmer clothing, lids, and building attachments.
-        if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
+        if(pondLayer is { } basin)
+        {
+            model=Design.Pond;
+            tx=basin.Left;
+            ty=basin.Top;
+            anchor=basin.Bottom;
+            depth=basin.Height;
+        }
+        else if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
         else if(painted || tex.Name.StartsWith("buildings/"))
         {
             // Door panels use the same texture as the building. The mill
             // rotor and the farmhouse mailbox have independent draw calls.
-            if(!painted && (k!=Kind.Prop || tex.Name!="buildings/mill"))
+            if(!painted && tex.Name!="buildings/fish pond" && (k!=Kind.Prop || tex.Name!="buildings/mill"))
                 model=Designs.Building(tex.Name[10..],(int)MathF.Round(xy.Y));
             float center=(lo.X+hi.X)/32+region.X/16;
             float nearest=3.01f;
@@ -1535,6 +1581,21 @@ internal sealed partial class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
+        if(pondLayer is { } pondBounds)
+        {
+            if(!world.Paint.TryGetValue(id,out shape))
+                world.Paint[id]=shape=new Cutout(pondBounds.Center.X,pondBounds.Bottom,80,80);
+            silhouettes[id]=pondBounds;
+        }
+        if(stencil)
+        {
+            world.StencilOwners.Add(id);
+            if(!world.Paint.TryGetValue(id,out shape))
+            {
+                var bounds=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,32);
+                world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
+            }
+        }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
         if(wallSpan.HasValue && !world.Paint.TryGetValue(id,out shape))
         {
@@ -1583,7 +1644,8 @@ internal sealed partial class Capture
                 if(transport!=Design.None || exhibit.Design!=Design.None)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
             }
         }
-        bool rotor=k==Kind.Prop && tex.Name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
+        bool millBody=MillAtlas(tex.Name);
+        bool rotor=millBody && Builder.MillSail(xy.X,xy.Y,q.Span.X,q.Span.Y);
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         if(anchor>0)anchors[id]=(anchor,depth);
         if(transient || placed>=0 && k==Kind.Fence)model=Design.None;
@@ -1619,7 +1681,7 @@ internal sealed partial class Capture
             shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
             world.Paint.Add(id,shape);
         }
-        bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool preserve=rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
             !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
@@ -1769,11 +1831,19 @@ internal sealed partial class Capture
             if(k==Kind.Water && !WaterSurface.Wave(bed?[i]??default,underlay[i]))continue;
             // Keep the lower layer where a tree, building or actor covers
             // it. Otherwise the foreground would also be painted on the floor.
-            if(tex.Art!=null && (shape!=null || k is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge or Kind.Leaf))
+            if(tex.Art!=null && (shape!=null || millBody && !rotor ||
+                k is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge or Kind.Leaf))
             {
                 var c=tex.Art[px+py*tex.Width];var t=q.Tint;
                 uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
-                if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
+                if(pondLayer.HasValue && shape!=null)
+                {
+                    // Use the composite so tinted water and translucent
+                    // waves are sampled with the same colors as the game.
+                    var pondColor=pixels[i];
+                    shape.Paint(x,y,new Color(pondColor.R,pondColor.G,pondColor.B).PackedValue);
+                }
+                else if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
                 else if(shape==null)
                 {
                     underlay[i]=rgba;
@@ -1786,7 +1856,7 @@ internal sealed partial class Capture
             // the stationary light field or leave a cutout in the floor.
             if(actors!=null)
             {
-                actors[i]=transient || k is Kind.Animal or Kind.Farmer;
+                actors[i]=rotor || transient || k is Kind.Animal or Kind.Farmer;
                 if(actors[i])continue;
             }
             owner[i]=mineVoid?0:id;
@@ -2017,6 +2087,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,ReviewChannel=ReviewYard.IsReviewMap(locationName),TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

@@ -3,7 +3,7 @@ using static System.MathF;
 
 namespace StardewPBR;
 
-internal readonly record struct Facet(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal);
+internal readonly record struct Facet(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal,bool CastsShadow=true);
 
 // The 45-degree camera has right=(1,0,0), down=(0,1,-1)/sqrt(2).
 // Stardew artwork uses sqrt(2) times as many vertical samples. Apply this
@@ -95,7 +95,7 @@ internal sealed class Structure
         {
             min=Vector3.Min(min,Vector3.Min(face.A,Vector3.Min(face.B,face.C)));
             max=Vector3.Max(max,Vector3.Max(face.A,Vector3.Max(face.B,face.C)));
-            if(face.Normal.Z>0 || ((underside!=null || parts!=null) && face.Normal.Z<0))
+            if(face.CastsShadow && (face.Normal.Z>0 || ((underside!=null || parts!=null) && face.Normal.Z<0)))
                 Raster(face,true,parts:parts);
         }
         gaps=parts?.Finish();
@@ -259,16 +259,19 @@ internal sealed partial class Builder
         Eaves(roofFront,roofBack,thickness,outer);
     }
 
-    void Extrude(float front,float back,float bottom,float thickness,(float X,float Z)[] profile)
+    void Extrude(float front,float back,float bottom,float thickness,(float X,float Z)[] profile,Func<float,float>? frontAt=null,
+        Func<float,float>? backAt=null)
     {
         for(int i=1;i<profile.Length;i++)
         {
             var (l,low)=profile[i-1];var (r,high)=profile[i];
-            var a=P(l,front,low);var b=P(r,front,high);
-            var c=P(r,back,high);var d=P(l,back,low);
+            float leftFront=frontAt?.Invoke(l)??front,rightFront=frontAt?.Invoke(r)??front;
+            var a=P(l,leftFront,low);var b=P(r,rightFront,high);
+            float leftBack=backAt?.Invoke(l)??back,rightBack=backAt?.Invoke(r)??back;
+            var c=P(r,rightBack,high);var d=P(l,leftBack,low);
             float z0=thickness>0?low-thickness:bottom,z1=thickness>0?high-thickness:bottom;
-            var e=P(l,front,z0);var f=P(r,front,z1);
-            var g=P(r,back,z1);var h=P(l,back,z0);
+            var e=P(l,leftFront,z0);var f=P(r,rightFront,z1);
+            var g=P(r,rightBack,z1);var h=P(l,leftBack,z0);
             Quad(a,b,c,d,Vector3.UnitZ);Quad(e,f,g,h,-Vector3.UnitZ);
             Quad(e,f,b,a,Vector3.UnitY);Quad(h,g,c,d,-Vector3.UnitY);
             if(i==1)Quad(e,a,d,h,-Vector3.UnitX);
@@ -291,7 +294,10 @@ internal sealed partial class Builder
     }
 
     // Rings also describe tapered bases, shoulders and narrow necks.
-    void Turn(float cx,float cd,float rx,float rd,int count,params (float Z,float Radius)[] rings)
+    void Turn(float cx,float cd,float rx,float rd,int count,params (float Z,float Radius)[] rings)=>
+        TurnRings(cx,cd,rx,rd,count,true,rings);
+
+    void TurnRings(float cx,float cd,float rx,float rd,int count,bool capTop,params (float Z,float Radius)[] rings)
     {
         for(int i=0;i<count;i++)
         {
@@ -312,7 +318,7 @@ internal sealed partial class Builder
             }
             int last=rings.Length-1;
             Tri(P(cx,cd,rings[0].Z),At(i,0),At(i+1,0),-Vector3.UnitZ);
-            Tri(P(cx,cd,rings[last].Z),At(i,last),At(i+1,last),Vector3.UnitZ);
+            if(capTop)Tri(P(cx,cd,rings[last].Z),At(i,last),At(i+1,last),Vector3.UnitZ);
         }
     }
 
@@ -351,7 +357,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        if(shape is Design.House or Design.BigShed or Design.Coop or Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
@@ -364,6 +370,7 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
+        if(shape==Design.Pond)PondWater(triangles,scale);
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat

@@ -12,6 +12,13 @@ public sealed class WorldNote
     public float Y { get; set; }
     public float Z { get; set; }
     public string Text { get; set; } = "";
+    // Review stations can move when more objects are added to the yard.
+    public string? ModelId { get; set; }
+    public string? ModelName { get; set; }
+    public float? ModelX { get; set; }
+    public float? ModelY { get; set; }
+    public float? ModelZ { get; set; }
+    internal WorldNote Copy()=>(WorldNote)MemberwiseClone();
     public DateTime UpdatedUtc { get; set; }
     // Keep completed notes in the viewer for inspection. Removing a note
     // remains an explicit action, and old files default to open.
@@ -31,7 +38,7 @@ public sealed class WorldNotesConfig
 internal sealed class WorldNotes
 {
     readonly string path;
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     internal WorldNotes(string path) => this.path = Path.GetFullPath(path);
 

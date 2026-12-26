@@ -24,6 +24,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly Texture2D first,screen;
     readonly IMonitor log;
     readonly WorldNotes notes;
+    readonly WorldNoteEditor noteEditor;
+    readonly Func<V3,WorldNote?>? reviewNote;
     Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
@@ -45,11 +47,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
-        Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false)
+        Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
+        Func<V3,WorldNote?>? reviewNote=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
+        this.reviewNote=reviewNote;
+        noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;
         this.mapEdits=mapEdits;
@@ -205,12 +210,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(disposed)return;
         int x=Game1.getMouseX(),y=Game1.getMouseY();
         var mouse=Mouse.GetState();
-        if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
         if(returning)
         {
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
             if(returnTime>.32f || current==target){Closed=true;return;}
         }
+        else if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
         else if(!Game1.game1.IsActive){drag=null;pan=null;}
         else if(drag is OrbitDrag d)
         {

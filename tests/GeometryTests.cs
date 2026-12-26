@@ -437,8 +437,9 @@ internal static class GeometryTests
         var pond=Builder.Make(Design.Pond,80,80,66);
         var basin=new byte[80*80];
         pond.Stamp(2,0,80,0,80,80,basin,new int[basin.Length]);
-        check(!pond.Hit(40,40,out _,out _) && basin[40*80+40]==0 && basin[40*80+3]>0,
-            "fish pond leaves an opening in the projection and shadow field");
+        check(pond.Hit(40,40,out float pool,out var poolNormal) && poolNormal.Z>.999f &&
+            pool>0 && pool<Builder.PondWaterZ+.01f && basin[40*80+40]==0 && basin[40*80+3]>0,
+            "fish pond water is flat and pickable without filling its shadow field");
 
         var measure=new Sections.Measure();
         for(int y=0;y<24;y++)
@@ -507,10 +508,62 @@ internal static class GeometryTests
         var shed=Fit(Design.Shed,112,125,48);
         check(Flat(shed,103,10,102,1) && Flat(shed,111,10,102,1) &&
             !shed.Hit(0,90,out _,out _),"shed siding stays flush below the upturned eave corners");
-        var barn=Fit(Design.Barn,112,107,64);
-        check(barn.Depth==52 && Fit(Design.Barn,112,107,30).Depth==30 &&
-            Flat(barn,72,34,64,0) && Flat(barn,91,3,92,0),
-            "the barn follows the visible ridge length and has no projecting loft hood");
+        var barn=Fit(Design.Barn,112,112,64);
+        var bigBarn=Fit(Design.LargeBarn,112,112,64);
+        var deluxeBarn=Fit(Design.DeluxeBarn,112,112,64);
+        check(barn.Depth==52 && Fit(Design.Barn,112,112,30).Depth==30 &&
+            Flat(barn,72,34,64,1) && Flat(barn,100,3,46,1) &&
+            !barn.Hit(60,100,out _,out _),
+            "barn front follows the painted fascia and leaves the animal entrance open");
+        check(Flat(bigBarn,100,20,62,1) && !bigBarn.Hit(80,100,out _,out _) &&
+            Flat(deluxeBarn,100,20,62,1) && !deluxeBarn.Hit(80,100,out _,out _),
+            "upgraded barn doors use the native tile and do not cast a solid wall");
+        check(Flat(bigBarn,70,40,72,1) && bigBarn.Hit(56,50,out _,out var bigRoof) && bigRoof.Z>.5f &&
+            Flat(deluxeBarn,62,40,72,1) && deluxeBarn.Hit(56,42,out _,out var deluxeRoof) && deluxeRoof.Z>.5f,
+            "upgraded barn fascia follows the native flat crown");
+
+        static bool Upright(Structure mesh,int x,int y)=>mesh.Hit(x,y,out _,out var normal) && normal.Y>.95f;
+        var bigShed=Fit(Design.BigShed,112,128,48);
+        check(bigShed.Hit(3,105,out _,out var shedLeft) && bigShed.Hit(108,105,out _,out var shedRight) &&
+            shedLeft.X<-.5f && shedRight.X>.5f && Upright(bigShed,27,64),
+            "big shed front joins mirrored 45-degree corners below the roof");
+        check(bigShed.Column(86,19)>bigShed.Column(86,16),
+            "big shed flue has a recessed mouth behind its front lip");
+
+        var cabin=Fit(Designs.Building("stone cabin"),80,112,48);
+        check(Upright(cabin,23,94) && cabin.Hit(64,105,out float cabinDeck,out var deckNormal) &&
+            cabinDeck==4 && deckNormal.Z==1 && Upright(cabin,73,89) && Upright(cabin,63,14),
+            "stone cabin separates its shallow deck, mailbox and chimney front");
+        check(Upright(Fit(Design.Coop,96,112,48),18,68) &&
+            Upright(Fit(Design.BigCoop,96,112,48),23,63),
+            "coop fronts stay upright at the two marked patches of siding");
+
+        check(deluxeBarn.Faces.Where(f=>f.A.Z>=69 && MathF.Abs(f.Normal.Z)<.01f)
+                .Select(f=>f.Normal).Distinct().Count()>=8,
+            "deluxe barn vent has a round side wall");
+        check(bigShed.Column(1,47)==0 && bigShed.Column(110,9)==0 &&
+            bigShed.Column(20,45)>0 && bigShed.Column(90,9)>0,
+            "the big shed shadow respects the clipped roof corners");
+        var deluxeCoop=Fit(Design.DeluxeCoop,96,111,48);
+        check(deluxeCoop.Hit(6,104,out float leftPanel,out _) && deluxeCoop.Hit(56,104,out float rightPanel,out _) &&
+            deluxeCoop.Hit(14,104,out float door,out _) && leftPanel<door-2 && rightPanel<door-2 &&
+            !deluxeCoop.Hit(40,105,out _,out _),
+            "deluxe coop side panels recede below the trim and leave the middle opening clear");
+
+        var earthObelisk=Fit(Designs.Building("earth obelisk"),48,128,32);
+        var shaft=earthObelisk.Faces.Where(f=>f.A.Z is >2 and <4 && f.C.Z is >92 and <95 &&
+            MathF.Abs(f.Normal.Z)<.01f).ToArray();
+        check(earthObelisk.Column(24,16)<earthObelisk.Column(24,3)-4 &&
+            shaft.Select(f=>f.Normal).Distinct().Count()>=40,
+            "earth obelisk has a recessed center and a finely rounded shaft");
+
+        var desertObelisk=Fit(Designs.Building("desert obelisk"),48,128,32);
+        check(desertObelisk.Column(24,16)+3<desertObelisk.Column(24,2),
+            "desert obelisk has a lower center inside its gold rim");
+        var farmhouse=Fit(Design.House,144,144,80);
+        check(farmhouse.Column(82,70)<farmhouse.Column(82,65) &&
+            farmhouse.Column(82,65)<farmhouse.Column(82,59) && Upright(farmhouse,110,12),
+            "farmhouse steps rise through three treads and the brickwork under the cap stays vertical");
 
         var ruin=Fit(Designs.Building("greenhouse",0),112,126,96);
         var glass=Fit(Designs.Building("greenhouse",160),112,160,96);
@@ -539,8 +592,8 @@ internal static class GeometryTests
             Enumerable.Range(0,barn.Depth).All(y=>piles[y*112+x]<=12) &&
             piles[5*112+x]==12 && piles[44*112+x]==10),
             "both barn stacks are low from the rear edge to the front");
-        check(barn.Hit(110,46,out float rear,out var top) && top.Z>.99f &&
-            MathF.Abs(rear-12)<.001f && barn.Hit(110,83,out float near,out top) &&
+        check(barn.Hit(110,55,out float rear,out var top) && top.Z>.99f &&
+            MathF.Abs(rear-12)<.001f && barn.Hit(110,90,out float near,out top) &&
             top.Z>.99f && MathF.Abs(near-10)<.001f,
             "picking the painted X and front stack lands on two horizontal tops");
 
@@ -583,6 +636,9 @@ internal static class GeometryTests
             "a raised chimney side takes its paint from the chimney face");
 
         const int w=80,h=160;
+        check(Builder.MillSail(64.001f,.001f,31.998f,31.998f) &&
+            !Builder.MillSail(0,0,64,128) && !Builder.MillSail(64,96,32,32),
+            "only the current native sail frame enters the live mill shadow layer");
         int plane=Builder.MillPlane(33);
         var owner=new int[w*h];
         owner[33*w+32]=1;
