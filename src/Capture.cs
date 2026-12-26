@@ -229,6 +229,7 @@ internal sealed partial class Capture
         || name.StartsWith(@"Characters\Farmer\",StringComparison.OrdinalIgnoreCase);
     static bool IsAnimal(string name)=>name.Equals("TileSheets/critters",StringComparison.OrdinalIgnoreCase)
         || name.Equals(@"TileSheets\critters",StringComparison.OrdinalIgnoreCase)
+        || CritterArt.ParrotAtlas(name)
         || name.StartsWith("Animals/",StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(@"Animals\",StringComparison.OrdinalIgnoreCase)
         || (!IsFarmer(name) && (name.StartsWith("Characters/",StringComparison.OrdinalIgnoreCase)
@@ -357,10 +358,12 @@ internal sealed partial class Capture
         readonly List<Anchor> anchors=new(), priorAnchors=new();
         readonly record struct SerpentPart(Texture2D Texture,SerpentArt.Pose Pose);
         readonly List<SerpentPart> serpentAnchors=new(),priorSerpentAnchors=new();
+        readonly List<(Texture2D? Texture,CritterArt.Pose Pose)> critterPoses=new(),priorCritters=new();
         void ReadAnchors()
         {
             anchors.Clear();
             serpentAnchors.Clear();
+            critterPoses.Clear();
             var location=Game1.currentLocation;
             void Add(Character c)
             {
@@ -390,15 +393,64 @@ internal sealed partial class Capture
             if(location.critters!=null)
                 foreach(var c in location.critters)
                 {
+                    if(c is StardewValley.BellsAndWhistles.OverheadParrot parrot)
+                    {
+                        var frame=parrot.sourceRect;
+                        var offset=new Vector2(Area.X,Area.Y);
+                        var draw=parrot.GetDrawPosition()/4-offset;
+                        var shadow=parrot.GetShadowPosition()/4-offset;
+                        if(float.IsFinite(draw.X+draw.Y+shadow.X+shadow.Y))
+                            critterPoses.Add((null,CritterArt.Parrot(new(frame.X,frame.Y,frame.Width,frame.Height),
+                                new(draw.X,draw.Y),new(shadow.X,shadow.Y))));
+                        continue;
+                    }
                     if(c.sprite?.Texture is not Texture2D tex || calderaAnchors.Count>0 &&
                         c is StardewValley.BellsAndWhistles.CalderaMonkey)continue;
                     int x=(int)c.position.X/4-Area.X,y=(int)c.position.Y/4-Area.Y+8;
                     anchors.Add(new(tex,x,y,y+(int)(c.yOffset+c.yJumpOffset)/4));
+                    var body=c switch
+                    {
+                        StardewValley.BellsAndWhistles.Butterfly=>CritterArt.Body.Butterfly,
+                        StardewValley.BellsAndWhistles.Squirrel=>CritterArt.Body.Squirrel,
+                        StardewValley.BellsAndWhistles.Frog=>CritterArt.Body.Frog,
+                        StardewValley.BellsAndWhistles.CrabCritter=>CritterArt.Body.Crab,
+                        StardewValley.BellsAndWhistles.Rabbit or StardewValley.BellsAndWhistles.Opossum=>CritterArt.Body.Mammal,
+                        StardewValley.BellsAndWhistles.Birdie or StardewValley.BellsAndWhistles.Crow or
+                        StardewValley.BellsAndWhistles.Seagull or StardewValley.BellsAndWhistles.Owl=>CritterArt.Body.Bird,
+                        _=>(CritterArt.Body?)null
+                    };
+                    if(body is not { } type || !float.IsFinite(c.position.X+c.position.Y+c.yOffset+c.yJumpOffset))continue;
+                    var rect=c.sprite.SourceRect;
+                    var position=c.position/4-new Vector2(Area.X,Area.Y);
+                    var frameRect=new CritterArt.Frame(rect.X,rect.Y,rect.Width,rect.Height);
+                    var local=new System.Numerics.Vector2(position.X,position.Y);
+                    float drawOffset=(c.yOffset+c.yJumpOffset)/4;
+                    critterPoses.Add((tex,CritterArt.At(type,frameRect,local,drawOffset)));
+                    if(type==CritterArt.Body.Squirrel && c.flip)
+                        critterPoses.Add((tex,CritterArt.At(CritterArt.Body.SquirrelClimb,frameRect,local,drawOffset)));
                 }
         }
 
+        CritterArt.Pose? FindCritter(Quad q)
+        {
+            if(critterPoses.Count==0 || !CritterArt.AtlasFrame(new(q.Uv.X,q.Uv.Y),new(q.Span.X,q.Span.Y),out var art))
+                return null;
+            var center=q.Origin+(q.Right+q.Down)*.5f;
+            float best=float.PositiveInfinity;
+            CritterArt.Pose? found=null;
+            foreach(var (texture,pose) in critterPoses)
+            {
+                if(texture==null?!CritterArt.ParrotAtlas(q.Texture.Name):texture!=q.Texture)continue;
+                float score=CritterArt.Match(pose,art,new(center.X,center.Y));
+                if(score>=best)continue;
+                best=score;
+                found=pose;
+            }
+            return found;
+        }
+
         void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null,
-            SerpentArt.Pose? serpent=null)
+            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -424,6 +476,12 @@ internal sealed partial class Capture
                 {
                     sheet.AnchorX=pose.X;
                     sheet.AnchorY=pose.ClipAtFoot?Math.Max(pose.Y,sheet.Y):pose.Y;
+                }
+                else if(critter is { } wildlife)
+                {
+                    sheet.AnchorX=wildlife.FootX;
+                    sheet.AnchorY=Math.Max(wildlife.FootY,sheet.Y);
+                    profile=wildlife.Profile;
                 }
                 else if(body==null)
                 {
@@ -562,10 +620,12 @@ internal sealed partial class Capture
             int foot=(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom;
             if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors) &&
                 islandAnchors.SequenceEqual(previousIslandAnchors) &&
-                serpentAnchors.SequenceEqual(priorSerpentAnchors))return result;
+                serpentAnchors.SequenceEqual(priorSerpentAnchors) &&
+                critterPoses.SequenceEqual(priorCritters))return result;
             lastFoot=foot;
             priorAnchors.Clear();priorAnchors.AddRange(anchors);
             priorSerpentAnchors.Clear();priorSerpentAnchors.AddRange(serpentAnchors);
+            priorCritters.Clear();priorCritters.AddRange(critterPoses);
             last.Clear();last.AddRange(Quads);
             previousIslandAnchors.Clear();previousIslandAnchors.AddRange(islandAnchors);
             sheets.Clear();points.Clear();
@@ -575,6 +635,8 @@ internal sealed partial class Capture
             {
                 var q=Quads[i];
                 if(!IsAnimal(q.Texture.Name??"") || attachedSlimeParts.Contains(i) || attachedSerpentEffects.Contains(i))continue;
+                var wildlife=FindCritter(q);
+                if(wildlife==null && CritterArt.ParrotAtlas(q.Texture.Name))continue;
                 AddPixels(q);
                 if(slimeParts.TryGetValue(i,out var parts))
                 {
@@ -583,7 +645,7 @@ internal sealed partial class Capture
                     AddPixels(Quads[last]);
                 }
                 if(serpentEffects.TryGetValue(i,out int highlight))AddPixels(Quads[highlight]);
-                FinishSheet(q.Texture,serpent:serpentParts.TryGetValue(i,out var pose)?pose:null);
+                FinishSheet(q.Texture,serpent:serpentParts.TryGetValue(i,out var pose)?pose:null,critter:wildlife);
             }
             CollectIslandActors();
             int dx=0,dy=0;
@@ -934,7 +996,7 @@ internal sealed partial class Capture
                 1216=>null,1965=>Kind.Torch,_=>Kind.Decor};
         if(MapGeometry.TreeTexture(name))return height>=40?Kind.Tree:Kind.Seedling;
         if(name.StartsWith("characters/farmer") || name.StartsWith("@farmerrenderer"))return Kind.Farmer;
-        if(name.StartsWith("animals/") || name=="tilesheets/critters")return Kind.Animal;
+        if(name.StartsWith("animals/") || name=="tilesheets/critters" || CritterArt.ParrotAtlas(name))return Kind.Animal;
         if(name.StartsWith("loosesprites/fence"))return Kind.Fence;
         if(name.StartsWith("characters/"))return Kind.Animal;
         if(name.StartsWith("buildings/"))

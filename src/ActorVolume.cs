@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent }
+internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent, Insect }
 
 // A pose keeps the same projection as the painted sprite. Two surfaces
 // spread along the view ray, with narrower limbs and gaps between them.
@@ -34,12 +34,13 @@ internal sealed class ActorVolume
             ActorProfile.Armored => .31f,
             ActorProfile.Winged => .22f,
             ActorProfile.Serpent => .31f,
+            ActorProfile.Insect => .16f,
             _ => widthFraction
         };
         float limit=Math.Clamp(pose.Width*fraction,.8f,9);
         // Keep broad torsos and shells deeper than cloth. Use the original
         // alpha contour to limit every profile, including narrow edges.
-        float[] wingCore=profile==ActorProfile.Winged?new float[stride]:Array.Empty<float>();
+        float[] wingCore=profile is ActorProfile.Winged or ActorProfile.Insect?new float[stride]:Array.Empty<float>();
         if(wingCore.Length>0)
             for(int x=0;x<stride;x++)
                 wingCore[x]=Math.Clamp(1-Math.Abs(left+x-pose.AnchorX)/Math.Max(1,pose.Width*.34f),0,1);
@@ -56,6 +57,8 @@ internal sealed class ActorVolume
                 ActorProfile.Rounded => Math.Min(limit,.30f+radius*1.32f),
                 ActorProfile.Armored => Math.Min(limit,.40f+radius*1.05f),
                 ActorProfile.Serpent => Math.Min(limit,.24f+radius*1.22f),
+                ActorProfile.Insect => Math.Min(limit*(.24f+.76f*wingCore[x]),
+                    .12f+radius*(.15f+.44f*wingCore[x])),
                 ActorProfile.Winged => Math.Min(limit*(.36f+.64f*wingCore[x]),
                     .22f+radius*(.28f+.52f*wingCore[x])),
                 _ => Math.Min(limit,.38f+radius*.75f)
