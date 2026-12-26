@@ -69,6 +69,7 @@ internal static class OrbitArt
             Design.MapSaloon=>(.36f,.42f,.61f,.94f),
             Design.MapMarket=>(.108f,.153f,.53f,.93f),
             Design.MapTheater=>(.024f,.068f,.61f,.96f),
+            Design.MapSwampHut=>(.06f,.13f,.65f,.84f),
             Design.MapFishShop=>(.16f,.20f,.61f,.90f),
             Design.MapClinicShops=>(.63f,.68f,.56f,.89f),
             Design.MapCommunityHall=>(.15f,.20f,.55f,.91f),

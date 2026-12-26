@@ -63,6 +63,9 @@ internal sealed partial class Builder
         Design.MapWoodsColumn or Design.MapWoodsBrokenColumn=>(16,12), Design.MapWoodsFallenColumn=>(48,14),
         Design.MapTheater=>(TheaterArt.Width,TheaterArt.Depth),
         Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
+        Design.MapSwampHut=>(112,69), Design.MapSwampTree=>(32,25), Design.MapSwampSapling=>(16,10),
+        Design.MapWitchShrineLeft or Design.MapWitchShrineRight=>(32,20),
+        Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _=>default
     };
 
@@ -239,6 +242,13 @@ internal sealed partial class Builder
             case Design.MapTheaterSign: MapTheaterSign();break;
             case Design.MapLimousine: MapLimousine();break;
             case Design.MapTrafficCone: MapTrafficCone();break;
+            case Design.MapSwampHut: MapSwampHut();break;
+            case Design.MapSwampTree: MapSwampTree(false);break;
+            case Design.MapSwampSapling: MapSwampTree(true);break;
+            case Design.MapWitchShrineLeft: MapWitchShrine(false,false);break;
+            case Design.MapWitchShrineCenter: MapWitchShrine(true,false);break;
+            case Design.MapWitchShrineRight: MapWitchShrine(false,true);break;
+            case Design.MapWitchCauldron: MapWitchCauldron();break;
             case Design.MapRanchSilo: MapRanchSilo();break;
             case Design.MapRanchWing: MapRanchWing();break;
             case Design.MapRanchStable: MapRanchStable();break;

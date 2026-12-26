@@ -694,6 +694,8 @@ internal sealed partial class Capture
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
         if(MapGeometry.Transient(name) || MapGeometry.PaintOnly(name))return null;
+        if(locationName=="WitchSwamp" && SwampArt.Sheet(name) && SwampArt.ShoreTile(u/16+8*(v/16)))
+            return Kind.Ground;
         if(name.StartsWith("maps/") && name.Contains("outdoor"))
         {
             int tile=u/16+25*(v/16);
@@ -888,6 +890,8 @@ internal sealed partial class Capture
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
                 _ when PublicScenery.IsModel(siteModel.Design)=>Kind.Prop,
+                Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
+                Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
                 Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,

@@ -22,12 +22,23 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth"))return;
+        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(location.Name=="WitchHut")
+        {
+            var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==8 && SwampArt.HutSheet(s.ImageSource));
+            if(sheet!=null)RegisterWitchShrines(walls,layers,sheet);
+            return;
+        }
+        if(location.Name=="WitchSwamp")
+        {
+            RegisterSwamp(walls,layers,map.GetLayer("Back"),map.TileSheets);
+            return;
+        }
         if(location.Name=="Desert")RegisterDesert(walls,layers);
         if(location.Name=="BeachNightMarket" &&
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
@@ -331,6 +342,47 @@ internal sealed class MapBuildings
         }
     }
 
+    void RegisterWitchShrines(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        void Register(Design design,int x,int y,int width,int height)
+        {
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,tile)=>SwampArt.ShrineTile(design,u,v,tile));
+        }
+        if(Matches(walls,sheet,99,2,6) && Matches(walls,sheet,83,2,4))
+            Register(Design.MapWitchShrineLeft,1,3,2,4);
+        if(Matches(walls,sheet,124,7,5) && Matches(walls,sheet,108,7,3))
+            Register(Design.MapWitchShrineCenter,6,3,3,3);
+        if(Matches(walls,sheet,96,12,6) && Matches(walls,sheet,80,12,4))
+            Register(Design.MapWitchShrineRight,12,3,2,4);
+        if(Matches(walls,sheet,70,1,10) && Matches(walls,sheet,79,2,11))
+            Register(Design.MapWitchCauldron,1,10,2,2);
+    }
+
+    void RegisterSwamp(MapLayer walls,MapLayer[] layers,MapLayer? back,IEnumerable<TileSheet> sheets)
+    {
+        var sheet=sheets.FirstOrDefault(s=>
+            s.SheetWidth==8 && SwampArt.Sheet(s.ImageSource));
+        if(sheet==null)return;
+        if(Matches(walls,sheet,123,20,20) && Matches(walls,sheet,120,17,20) &&
+            layers.Any(layer=>Matches(layer,sheet,80,17,15)))
+            RegisterPart(new(Design.MapSwampHut,17*16,15*16,24*16,22*16),
+                back!=null?new[]{back}.Concat(layers).ToArray():layers,sheet,SwampArt.HutTile);
+        var front=layers.FirstOrDefault(layer=>layer.Id=="Front");
+        if(front==null)return;
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(Matches(front,sheet,38,x,y) && Matches(front,sheet,39,x+1,y) &&
+               Matches(walls,sheet,70,x,y+4) && Matches(walls,sheet,71,x+1,y+4))
+                RegisterPart(new(Design.MapSwampTree,x*16,y*16,(x+2)*16,(y+5)*16),
+                    layers,sheet,SwampArt.TreeTile);
+            if(Matches(walls,sheet,14,x,y) && Matches(walls,sheet,22,x,y+1))
+                RegisterPart(new(Design.MapSwampSapling,x*16,y*16,(x+1)*16,(y+2)*16),
+                    layers,sheet,SwampArt.SaplingTile);
+        }
+    }
+
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
     {
         int left=site.Left/16,top=site.Top/16;
@@ -396,12 +448,13 @@ internal sealed class MapBuildings
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         bool tent=site.Design==Design.MapIslandTent,gorge=GorgeBridge.Model(site.Design);
+        bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool fixedBounds=gorge || tent || theater || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool fixedBounds=gorge || tent || theater || swamp || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=gorge || theater || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=gorge || theater || swamp || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||
@@ -455,6 +508,7 @@ internal sealed class MapBuildings
         return site.Design switch
         {
             Design.MapWreck=>IslandArt.WreckInk(ink.R,ink.G,ink.B,ink.A),
+            Design.MapSwampTree or Design.MapSwampSapling=>SwampArt.PlantInk(ink.R,ink.G,ink.B),
             Design.MapIslandRuins or Design.MapIslandCabin=>
                 IslandArt.CabinInk(site.Design,mapY-site.Top,ink.R,ink.G,ink.B),
             _=>true

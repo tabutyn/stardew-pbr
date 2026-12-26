@@ -19,6 +19,7 @@ RegionalFormChecks.Run(Check);
 RanchChecks.Run(Check);
 IslandArchitectureChecks.Run(Check);
 CalderaForgeChecks.Run(Check);
+SwampChecks.Run(Check);
 IslandTreehouseChecks.Run(Check);
 DesertArchitectureChecks.Run(Check);
 MarketChecks.Run(Check);
