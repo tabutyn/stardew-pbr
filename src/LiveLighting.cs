@@ -42,6 +42,7 @@ internal sealed class LiveLighting
     readonly SceneSwap scenes=new();
     LiveObjects? objects,stagedObjects;
     ObjectChanges? changes;
+    readonly System.Collections.Concurrent.ConcurrentQueue<string> invalidated=new();
     Lighting? Renderer=>scenes.Active?.Renderer;
     Task<OrbitMesh>? orbitMesh;
     OrbitMenu? orbit;
@@ -95,6 +96,10 @@ internal sealed class LiveLighting
         this.helper=helper;this.log=log;
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
+        events.Content.AssetsInvalidated+=(_,e)=>{
+            if(farm==null)return;
+            foreach(var name in e.NamesWithoutLocale)invalidated.Enqueue(name.Name);
+        };
         events.Display.RenderingWorld+=(_,_)=>{
             SurfaceCursor.Active=false;
             Strength=0;
@@ -129,6 +134,7 @@ internal sealed class LiveLighting
                 // Rotation is an in-place change. Resolve it after the
                 // game update, on the same draw that uses the new frame.
                 if(changes?.Flush(objects,stagedObjects)==true)Invalidate(Game1.currentLocation);
+                if(!invalidated.IsEmpty)ReloadArt(Game1.currentLocation);
                 SyncFurniture(Game1.currentLocation);
                 if(objects?.SyncMachines()==true && stagedObjects==null)Invalidate(Game1.currentLocation);
                 bool structural=objects?.SyncPlants()==true;
@@ -214,6 +220,16 @@ internal sealed class LiveLighting
         bool structural=objects?.Furniture.Sync()==true;
         if(stagedObjects?.Furniture.Sync()??structural)Invalidate(location);
     }
+    void ReloadArt(GameLocation location)
+    {
+        var batch=new SceneArt();
+        while(invalidated.TryDequeue(out var name))batch.Track(name);
+        actors.Reload(batch);
+        bool structural=objects?.Reload(location,batch)??false;
+        // Keep changes made during a capture. Only the newest snapshot
+        // determines whether a further background refresh is necessary.
+        if(stagedObjects?.Reload(location,batch)??structural)Invalidate(location);
+    }
     void Invalidate(GameLocation location)
     {
         if(farm==location && delay<=0)delay=12;
@@ -232,6 +248,7 @@ internal sealed class LiveLighting
         changes?.Dispose();
         changes=null;
         objects=stagedObjects=null;
+        invalidated.Clear();
         actors.End();
         actors=new();
         pendingRipples=false;

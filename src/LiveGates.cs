@@ -154,6 +154,7 @@ internal sealed partial class LiveObjects
         {
             atlas=new Color[tex.Width*tex.Height];
             tex.GetData(atlas);
+            gateArt.Track(tex.Name);
             atlases[tex]=atlas;
         }
         for(int y=0;y<rect.Height;y++)

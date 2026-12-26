@@ -65,6 +65,7 @@ internal sealed partial class LiveObjects
         if(!machineFrames.TryGetValue(key,out var model))
         {
             if(Atlas(texture) is not { } atlas)return false;
+            machineArt.Track(texture.Name);
             Span<uint> samples=stackalloc uint[16*32];
             for(int y=0;y<32;y++)
             for(int x=0;x<16;x++)

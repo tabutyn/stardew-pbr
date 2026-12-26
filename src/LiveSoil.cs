@@ -133,6 +133,7 @@ internal sealed partial class LiveCrops
             {
                 var pixels=new Color[256];
                 coat.Texture!.GetData(0,coat.Source,pixels,0,pixels.Length);
+                Art.Track(coat.Texture.Name);
                 ink=new uint[256];
                 var t=coat.Tint;
                 for(int i=0;i<256;i++)

@@ -42,6 +42,10 @@ internal sealed class LiveFurniture
         public Cutout? Sheet;
     }
 
+    internal readonly SceneArt Art=new();
+    internal bool SameOwnership(LiveFurniture next)=>entries.Count==next.entries.Count &&
+        entries.All(p=>(p.Value.Sheet!=null)==next.Owns(p.Key));
+
     public LiveFurniture(GameLocation location,MapWindow area)
     {
         this.location=location;
@@ -84,6 +88,7 @@ internal sealed class LiveFurniture
     PropShape? Build(Variant key)
     {
         var tex=key.Texture;
+        Art.Track(tex.Name);
         var r=key.Source;
         var pixels=new uint[r.Width*r.Height];
         if((long)tex.Width*tex.Height<=2_097_152 && (atlases.ContainsKey(tex) || atlases.Count<2))

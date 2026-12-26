@@ -11,9 +11,9 @@ namespace StardewPBR;
 internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
-    public readonly LiveFurniture Furniture;
-    public readonly LiveCrops Crops;
-    public readonly LiveGrass Pasture;
+    public LiveFurniture Furniture {get;private set;}
+    public LiveCrops Crops {get;private set;}
+    public LiveGrass Pasture {get;private set;}
     readonly Dictionary<Vector2,ItemObject> placed=new();
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
@@ -34,7 +34,7 @@ internal sealed partial class LiveObjects
         public int Index,Offset;
         public bool Hidden,Narrow,Initialized;
         public ProductArt? Product;
-        public readonly ProductArt? AtCapture;
+        public ProductArt? AtCapture;
         public Machine(ItemObject source){Source=source;Product=AtCapture=Ready(source);}
         public Cutout[] Layers=Array.Empty<Cutout>();
     }
@@ -45,6 +45,7 @@ internal sealed partial class LiveObjects
     public LiveObjects(GameLocation location,MapWindow window)
     {
         area=window;
+        Background.Track(location.mapPath.Value);
         Furniture=new(location,area);
         Crops=new(location,area);
         Pasture=new(location,area);
@@ -122,6 +123,7 @@ internal sealed partial class LiveObjects
                     Array.Copy(source,(rect.Y+j)*texture.Width+rect.X,pixels,j*w,w);
             }
             else texture.GetData(0,rect,pixels,0,pixels.Length);
+            itemArt.Track(texture.Name);
             art[(id,offset,index)]=pixels;
         }
         return pixels;

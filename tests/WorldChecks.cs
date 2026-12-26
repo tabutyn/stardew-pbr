@@ -94,6 +94,41 @@ internal static class WorldChecks
 
     public static void Run(Action<bool,string> check)
     {
+        var baked=new SceneArt();
+        var moving=new SceneArt();
+        var assets=new SceneArt();
+        baked.Track(@"Maps\Farm.xnb");
+        baked.Track("Maps/fall_outdoorsTileSheet");
+        moving.Track("Maps/springobjects.png");
+        assets.Track("Portraits/Robin");
+        assets.Track("Modded/Maps/springobjects");
+        check(!moving.AffectedBy(assets) && !baked.AffectedBy(assets),
+            "portrait changes and a matching filename in another folder spare both layers");
+        assets.Track(@"maps\SpringObjects");
+        check(moving.AffectedBy(assets) && !baked.AffectedBy(assets),
+            "live atlas invalidation respects content names across platform separators");
+        assets.Track("maps/farm");
+        check(baked.AffectedBy(assets) && moving.AffectedBy(assets),
+            "a mixed invalidation batch refreshes the map and all affected live layers");
+        baked.Track(null);
+        baked.Track("@game1.dynamicpixelrects[2]");
+        check(!baked.Contains(null) && !baked.Contains("@game1.dynamicpixelrects[2]"),
+            "unnamed and internal draw buffers aren't game content dependencies");
+        var coverage=new SheetCoverage(48,16);
+        var beforeSheet=new uint[48*16];
+        var afterSheet=new uint[48*16];
+        coverage.Include(15.999f,.001f,-15.998f,15.998f);
+        coverage.Include(32,16,16,-16);
+        afterSheet[16]=9;
+        check(coverage.Matches(beforeSheet,afterSheet,48,16),
+            "changing only the live product between two painted sheet regions spares the background");
+        afterSheet[15]=42;
+        check(!coverage.Matches(beforeSheet,afterSheet,48,16),
+            "a single altered edge texel on flipped stock art refreshes the background");
+        afterSheet[15]=0;
+        afterSheet[^1]=6;
+        check(!coverage.Matches(beforeSheet,afterSheet,48,16) && !coverage.Matches(beforeSheet,beforeSheet,16,48),
+            "later stock frames and resized textures invalidate the original capture");
         check(MapGeometry.PaintOnly("loosesprites/lighting/sconcelight") &&
             MapGeometry.PaintOnly("loosesprites/lighting/lantern") &&
             MapGeometry.PaintOnly("loosesprites/lightrays") &&

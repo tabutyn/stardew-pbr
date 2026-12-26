@@ -44,6 +44,18 @@ internal sealed partial class LiveCrops
     readonly record struct Variant(Texture2D Atlas,Rectangle Frame,Rectangle Overlay,
         Color Base,Color Tint,bool Flip,bool Raised,bool HalfX,bool HalfY);
 
+    internal readonly SceneArt Art=new();
+    internal bool SameOwnership(LiveCrops next)
+    {
+        if(slots.Count!=next.slots.Count)return false;
+        foreach(var (tile,slot) in slots)
+        {
+            if(!next.slots.TryGetValue(tile,out var other) ||
+                (slot.Sheet!=null)!=(other.Sheet!=null) || slot.Dynamic!=other.Dynamic)return false;
+        }
+        return true;
+    }
+
     public LiveCrops(GameLocation location,MapWindow area)
     {
         this.area=area;
@@ -137,6 +149,7 @@ internal sealed partial class LiveCrops
             if(atlases.Count>=4 || (long)tex.Width*tex.Height>1_048_576)return null;
             atlas=new Color[tex.Width*tex.Height];
             tex.GetData(atlas);
+            Art.Track(tex.Name);
             atlases.Add(tex,atlas);
         }
         var pixels=new uint[16*32];

@@ -86,6 +86,10 @@ internal sealed class LiveGrass
         recording!.Add(new(texture,source,position-origin*scale+new Vector2(viewport.X,viewport.Y),scale,effects,tint));
     }
 
+    internal readonly SceneArt Art=new();
+    internal bool SameOwnership(LiveGrass next)=>patches.Count==next.patches.Count &&
+        patches.All(p=>p.Value.Tracked==next.Owns(p.Key));
+
     public LiveGrass(GameLocation location,MapWindow area)
     {
         this.area=area;
@@ -211,6 +215,7 @@ internal sealed class LiveGrass
             if(textures.Count>=4 || tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>1048576)return null;
             atlas=new Color[tex.Width*tex.Height];
             tex.GetData(atlas);
+            Art.Track(tex.Name);
             textures.Add(tex,atlas);
         }
         var pixels=new uint[15*20];

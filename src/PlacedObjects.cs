@@ -108,6 +108,7 @@ internal sealed partial class Capture
             if(rect.Width!=16 || rect.Height is not (16 or 32) || tex.IsDisposed ||
                 !tex.Bounds.Contains(rect))continue;
             var atlas=pixelsFor(tex);
+            atlas.Coverage?.Include(rect.X,rect.Y,rect.Width,rect.Height);
             var art=atlas.Art;
             if(art==null)continue;
             var kind=stone?Kind.Rock:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;

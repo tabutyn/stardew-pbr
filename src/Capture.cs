@@ -283,6 +283,18 @@ internal sealed partial class Capture
         internal bool HasFarmer {get;private set;}
         internal MapWindow Area;
         internal LiveObjects? Objects;
+        internal void Reload(SceneArt batch)
+        {
+            // Asset edits can replace pixels in the same Texture2D. In that
+            // case identical draw commands still need a fresh silhouette.
+            foreach(var (texture,_) in cache)
+            {
+                if(!batch.Contains(texture.Name))continue;
+                cache.Remove(texture);
+                last.Clear();
+                lastFoot=int.MinValue;
+            }
+        }
         internal void Begin(LiveObjects? objects)
         {
             Objects=objects;
@@ -580,6 +592,7 @@ internal sealed partial class Capture
         internal readonly Color[]? Art;
         internal readonly bool Cursors;
         internal Color[]? Shore;
+        internal SheetCoverage? Coverage;
         internal Atlas(Texture2D texture,Color[]? art)
         {
             Width=texture.Width;Height=texture.Height;
@@ -646,6 +659,13 @@ internal sealed partial class Capture
         var masks=new Dictionary<Texture2D,Atlas>();
         Atlas Pixels(Texture2D tex)
         {
+            // Direct atlas readers can sample outside a recorded quad.
+            var atlas=ReadAtlas(tex);
+            if(atlas.Coverage!=null)detached?.Background.Track(tex.Name);
+            return atlas;
+        }
+        Atlas ReadAtlas(Texture2D tex)
+        {
             if(!masks.TryGetValue(tex,out var atlas))
             {
                 Color[]? art=detached?.Atlas(tex);
@@ -655,6 +675,11 @@ internal sealed partial class Capture
                     tex.GetData(art);
                 }
                 masks.Add(tex,atlas=new(tex,art));
+                if(detached!=null)
+                {
+                    if(art!=null)atlas.Coverage=detached.TraceSheet(tex,art);
+                    if(atlas.Coverage==null)detached.Background.Track(tex.Name);
+                }
             }
             return atlas;
         }
@@ -683,7 +708,7 @@ internal sealed partial class Capture
                 .Select(b=>new SuspensionSpan(b.X/4-region.X,b.Y/4-region.Y,b.Width/4,b.Height/4)).ToArray()
             :Array.Empty<SuspensionSpan>();
         if(live)actors=new bool[w*h];
-        ReadObjects(farm,Pixels);
+        ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
         tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
         lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
@@ -707,7 +732,9 @@ internal sealed partial class Capture
         foreach(var q in quads)
         {
             if(q.Texture.IsDisposed)continue;
-            draws.Add(new(Pixels(q.Texture),q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
+            var atlas=ReadAtlas(q.Texture);
+            atlas.Coverage?.Include(q.Uv.X,q.Uv.Y,q.Span.X,q.Span.Y);
+            draws.Add(new(atlas,q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
         }
         // Blue snow and blue water can share a palette. Read the matching
         // snow-free tile solely for material, keeping the winter color,
