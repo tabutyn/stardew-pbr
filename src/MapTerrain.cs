@@ -22,6 +22,27 @@ internal static class MapTerrain
         }
     }
 
+    static xTile.Tiles.Tile? Cell(xTile.Layers.Layer? layer,int x,int y)=>
+        layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
+
+    static int TentFoot(xTile.Layers.Layer buildings,xTile.Layers.Layer? front,int x,int y)
+    {
+        var paint=Cell(buildings,x,y-1);
+        if(paint?.TileIndex==516)paint=Cell(buildings,x+1,y-1);
+        if(paint?.TileSheet is not {SheetWidth:32} canvas ||
+            !Path.GetFileNameWithoutExtension(canvas.ImageSource.Replace((char)92,'/'))
+                .Equals("island_tilesheet_1",StringComparison.OrdinalIgnoreCase))return 0;
+
+        static int Stone(xTile.Tiles.Tile? tile)=>
+            tile?.TileSheet is {SheetWidth:25} sheet &&
+            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
+                .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:-1;
+        int Rock(int a,int b)=>Stone(Cell(buildings,a,b));
+        int Canvas(int a,int b)=>Cell(buildings,a,b) is { } tile && tile.TileSheet==canvas?tile.TileIndex:-1;
+        int Front(int a,int b)=>Stone(Cell(front,a,b));
+        return Terrain.OverlaidTentFoot(x,y,Rock,Canvas,Front);
+    }
+
     // Read map metadata once on the game thread. Hints only affect drawing.
     internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn)
     {
@@ -31,6 +52,7 @@ internal static class MapTerrain
         var back=map.GetLayer("Back");
         var buildings=map.GetLayer("Buildings");
         var front=map.GetLayer("Front");
+        bool islandNorth=location is StardewValley.Locations.IslandNorth;
         int invalid=0;
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
@@ -93,6 +115,14 @@ internal static class MapTerrain
                     Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
                     foot=541;
             }
+            int? surfaceZ=Height("StardewPBR.Height");
+            bool tentOpening=false;
+            if(foot==0 && islandNorth && buildings!=null && !water && !deck && material==null &&
+                !surfaceZ.HasValue && y>=7 && top?.TileIndex is null or 541 or >=1198 and <=1203)
+            {
+                foot=TentFoot(buildings,front,x,y);
+                tentOpening=foot!=0 && top==null;
+            }
             byte arch=0;
             if(y>=3 && buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight)
             {
@@ -132,8 +162,8 @@ internal static class MapTerrain
                 front.Tiles[x,y] is { } trim && trim.TileSheet.SheetWidth==25 &&
                 trim.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
                 ?GrassTurn.Mark(trim.TileIndex):(byte)0;
-            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),
-                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch);
+            tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
+                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,tentOpening && walkable);
         }
         return tiles;
     }

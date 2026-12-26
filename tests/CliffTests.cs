@@ -40,6 +40,7 @@ internal static class CliffTests
         GrassApproach(check);
         JoinedReturns(check);
         WaterfallArch(check);
+        IslandTentCliff(check);
 
         const int w=160,h=192;
         var tiles=new TileInfo[w*h/256];
@@ -278,6 +279,60 @@ internal static class CliffTests
         check(Enumerable.Range(44,61).All(x=>Enumerable.Range(81,62).All(y=>
             camera.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.005f)),
             "the waterfall arch projects to the same cliff and water contacts in orbit and gameplay");
+    }
+
+    static void IslandTentCliff(Action<bool,string> check)
+    {
+        const int width=144,height=192,columns=width/16,left=2,toe=6,right=left+5;
+        var rock=new Dictionary<(int,int),int>();
+        var tent=new Dictionary<(int,int),int>();
+        var front=new Dictionary<(int,int),int>();
+        for(int r=0;r<4;r++)rock[(left,toe-4+r)]=441+25*r;
+        foreach(var (col,id) in new[]{(1,446),(2,468),(3,467),(4,290),(5,291)})
+            rock[(left+col,toe-3)]=id;
+        foreach(var (col,id) in new[]{(1,1167),(2,1168),(3,1169),(4,1268),(5,1269)})
+            tent[(left+col,toe-1)]=id;
+        foreach(var (col,id) in new[]{(0,1198),(1,1199),(2,1200),(4,1202),(5,1203)})
+            tent[(left+col,toe)]=id;
+        front[(right,toe-1)]=441;front[(right,toe)]=466;
+        rock[(right,toe+3)]=541;
+        int Foot(int x,int y)=>Terrain.OverlaidTentFoot(x,y,
+            (a,b)=>rock.GetValueOrDefault((a,b),-1),
+            (a,b)=>tent.GetValueOrDefault((a,b),-1),
+            (a,b)=>front.GetValueOrDefault((a,b),-1));
+        int[] near=Enumerable.Range(left,6).Select(x=>Foot(x,toe)).ToArray();
+        check(near.SequenceEqual(new[]{541,542,542,542,365,0}) && Foot(right,toe+3)==541,
+            "the visible stone cheeks and native tent recover both cliff foot rows");
+        front.Remove((right,toe));
+        check(Enumerable.Range(left,6).All(x=>Foot(x,toe)==0) && Foot(right,toe+3)==0,
+            "partial tent artwork cannot raise a different approach");
+        front[(right,toe)]=466;
+        tent[(left+3,toe)]=1201;
+        check(Foot(left,toe)==0 && Foot(right,toe+3)==0,
+            "a filled entrance does not match the native cliff behind the office tent");
+        tent.Remove((left+3,toe));
+
+        var tiles=new TileInfo[columns*height/16];
+        for(int x=left;x<right;x++)
+        {
+            bool passage=x==left+3;
+            tiles[toe*columns+x]=new(false,CliffFoot:Foot(x,toe),Walkable:passage,CliffOpening:passage);
+        }
+        tiles[(toe+3)*columns+right]=new(false,CliffFoot:Foot(right,toe+3));
+        var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:tiles);
+        var scene=new Scene(frame);
+        var terrain=scene.Terrain!;
+        check(Enumerable.Range(left*16,96).All(x=>terrain.Level(x,35)==60) &&
+              Enumerable.Range(toe*16,32).All(y=>terrain.Support((left+3)*16+8,y)==0) &&
+              terrain.Support((left+3)*16+8,(toe+2)*16+8)==0,
+            "the tent's raised shelf joins the eastern wall above a flat entrance approach");
+        var view=new Survey(width,height,new(0,45),false,new uint[width*height],null,
+            OrbitLens.FromGame(width,height,Vector2.Zero,new(right*16,90,0)),Survey.Prepare(scene));
+        view.Draw(scene);
+        check(Enumerable.Range(left*16,96).All(x=>Enumerable.Range(35,130).All(y=>
+            view.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.005f)),
+            "both tent-side cliff rows keep the painted game camera projection");
     }
 
     static void TaperedTerrace(Action<bool,string> check)

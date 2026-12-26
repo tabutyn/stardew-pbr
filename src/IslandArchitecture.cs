@@ -9,6 +9,18 @@ internal static class IslandArt
         Design.MapWreck=>(uint)x<18 && (uint)y<10 && tile==32*(47+y)+x,
         Design.MapIslandRuins=>(uint)x<7 && (uint)y<8 && tile==32*(32+y)+x,
         Design.MapIslandCabin=>(uint)x<7 && (uint)y<9 && tile==32*(31+y)+7+x,
+        Design.MapIslandTent=>(uint)x<6 && (uint)y<5 && (x,y) switch
+        {
+            (>=1 and <=3,0)=>tile==1134+x,
+            (>=4,0)=>tile==1232+x,
+            (>=1 and <=3,1)=>tile==1166+x,
+            (>=4,1)=>tile==1264+x,
+            (_,2)=>tile==1198+x,
+            (3,3)=>tile==1204,
+            (_,3)=>tile==1230+x,
+            (not 3,4)=>tile==1262+x,
+            _=>false
+        },
         _=>false
     };
 
@@ -19,6 +31,18 @@ internal static class IslandArt
 
     internal static bool CabinInk(Design model,int y,byte r,byte g,byte b) =>
         y<(model==Design.MapIslandCabin?121:105) || r>=g || g<=b;
+
+    // These native tiles include the cliff, grass and sand painted around
+    // the canvas. Use the cloth swatches and attached lamp, signs and post.
+    internal static bool TentCanvas(int x,int y,uint color)
+    {
+        uint ink=color&0xffffff;
+        return ink is 0x131916 or 0x222d27 or 0x2e4437 or 0x3d634c or 0x4f7f7a or 0x5299aa ||
+            (y is >=43 and <78 && x is >=22 and <82 ||
+             y is >=47 and <78 && x<6) &&
+            ink is 0x123451 or 0x164863 or 0x1f6589 or 0x247cae or 0x2a93c6 or
+                   0x0b2033 or 0x61b2e4 or 0x1f93cd or 0x28f8ff or 0x28b4ff or 0xb6ffff;
+    }
 
     internal static bool IsCabin(Design design) =>
         design is Design.MapIslandRuins or Design.MapIslandCabin;
@@ -51,6 +75,41 @@ internal static class IslandArt
 
 internal sealed partial class Builder
 {
+    internal const int TentFooting=16;
+    const int TentDepth=54;
+
+    // Support the tall canvas on the left and tuck the right-hand flap
+    // around the adjoining rock face. The walkable floor is under it.
+    internal static Structure IslandTent(int width,int height)
+    {
+        var faces=new List<Facet>();
+        const float canvasHeight=80;
+        float scale=height/(canvasHeight+TentFooting);
+        var columns=new[]{0f,.21f,.41f,.58f,73/96f,79/96f,1f};
+        var rows=new[]{0f,.24f,.40f,.43f,.64f,.85f,1f};
+        var depths=new[]{25f,20f,16f,15f,14f,9f,0f};
+        Vector3 Canvas(int col,int row,bool rear)
+        {
+            float u=columns[col],v=rows[row];
+            float side=MathF.Abs(u-.58f)*8*(1-v);
+            float y=v*canvasHeight;
+            float z=Math.Max(0,canvasHeight-y-depths[row]-side);
+            float rock=Math.Min(60,92-y)+.9f;
+            float wrap=Math.Clamp((u*96-73)/6,0,1);
+            z+=(Math.Max(z,rock)-z)*wrap;
+            return ArtCamera.Surface(u*width,y*scale-height,Math.Max(0,z-(rear?3:0))*scale);
+        }
+        for(int row=0;row+1<rows.Length;row++)
+        for(int col=0;col+1<columns.Length;col++)
+        {
+            SpriteProfiles.Quad(faces,Canvas(col,row,false),Canvas(col+1,row,false),
+                Canvas(col+1,row+1,false),Canvas(col,row+1,false));
+            SpriteProfiles.Quad(faces,Canvas(col,row,true),Canvas(col,row+1,true),
+                Canvas(col+1,row+1,true),Canvas(col+1,row,true));
+        }
+        return new(faces.ToArray(),width,height,(int)MathF.Ceiling(TentDepth*scale),true);
+    }
+
     // Projected source coordinates use the original dry-ink rectangle.
     // Both hull fragments sit at the same waterline, but their shells
     // have independent keels, rising edges and open holds.

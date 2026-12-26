@@ -17,8 +17,9 @@ internal static class SpriteSkin
             var sprite=proxy.Art;
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
+            bool tent=sprite.Design==Design.MapIslandTent;
             int limit=wreck?320:sprite.Kind==Kind.Transport?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin) || proxy.Mesh is not { } template ||
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
 
