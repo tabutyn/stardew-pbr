@@ -62,7 +62,7 @@ internal static class WalkLevels
         return true;
     }
 
-    public static short[]? Solve(TileInfo[] tiles,int width)
+    public static short[]? Solve(TileInfo[] tiles,int width,int rise=Rise)
     {
         if(!tiles.Any(t=>t.Walkable && t.Stair is 322 or 736 or 752))return null;
         int n=tiles.Length;
@@ -120,8 +120,8 @@ internal static class WalkLevels
         {
             int a=regions[upper],b=regions[lower];
             if(a<1 || b<1 || a==b)continue;
-            (graph[b]??=new()).Add((a,Rise));
-            (graph[a]??=new()).Add((b,-Rise));
+            (graph[b]??=new()).Add((a,rise));
+            (graph[a]??=new()).Add((b,-rise));
         }
         var levels=new Dictionary<int,int>();
         var visited=new bool[count+1];
