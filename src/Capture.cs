@@ -874,6 +874,9 @@ internal sealed partial class Capture
                     lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
                 k=Kind.Ground;
         }
+        if(k==Kind.Decor && mapBuildings.FestivalGround(tex.Name,(int)cellTile.X,(int)cellTile.Y,
+            lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
+            k=Kind.Ground;
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
         var landmark=k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) &&

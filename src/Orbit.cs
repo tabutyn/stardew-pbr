@@ -863,6 +863,8 @@ internal sealed class Survey
                     if(paint && !artAngle && owner>=0 &&
                        scene.Proxies[owner].Art.Design is (Design.MapSwampHut or Design.MapSwampTree))
                         uv=SwampArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
+                    if(paint && !artAngle && owner>=0 && FestivalArt.Model(scene.Proxies[owner].Art.Design))
+                        uv=FestivalArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;

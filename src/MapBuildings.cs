@@ -16,6 +16,7 @@ internal sealed class MapBuildings
 
     readonly Dictionary<(int X,int Y),List<Cell>> parts=new();
     readonly Dictionary<(int X,int Y),Cell> waterPaint=new();
+    readonly Dictionary<(int X,int Y),Cell> festivalGround=new();
 
     internal bool Gorge {get;}
     readonly Dictionary<int,bool[]> gorgeInk=new();
@@ -39,7 +40,16 @@ internal sealed class MapBuildings
             RegisterSwamp(walls,layers,map.GetLayer("Back"),map.TileSheets);
             return;
         }
-        if(location.Name=="Desert")RegisterDesert(walls,layers);
+        if(location.Name=="Desert")
+        {
+            RegisterDesert(walls,layers);
+            var festival=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && FestivalArt.Sheet(s.ImageSource));
+            if(festival!=null)
+            {
+                RegisterFestival(walls,layers,festival);
+                if(map.GetLayer("Back2") is { } ground)ReadFestivalGround(ground,festival);
+            }
+        }
         if(location.Name=="BeachNightMarket" &&
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
                 s.ImageSource.Equals(MarketArt.Atlas,StringComparison.OrdinalIgnoreCase)) is { } market)
@@ -383,6 +393,35 @@ internal sealed class MapBuildings
         }
     }
 
+    void ReadFestivalGround(MapLayer ground,TileSheet sheet)
+    {
+        for(int y=0;y<ground.LayerHeight;y++)
+        for(int x=0;x<ground.LayerWidth;x++)
+            if(ground.Tiles[x,y] is { } tile && tile.TileSheet==sheet)
+                festivalGround[(x,y)]=new(default,sheet.ImageSource,sheet.SheetWidth,tile.TileIndex);
+    }
+
+    internal bool FestivalGround(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)=>
+        festivalGround.TryGetValue((tileX,tileY),out var cell) &&
+        Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
+
+    void RegisterFestival(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        void Stand(Design design,int center,int floor,int middle,int foot,int apex,int apexX,int h)
+        {
+            int left=center-3,top=floor-h+1;
+            if(!Matches(walls,sheet,middle,center,floor) || !Matches(walls,sheet,foot,left,floor) ||
+                !layers.Any(layer=>Matches(layer,sheet,apex,left+apexX,top)))return;
+            RegisterPart(new(design,left*16,top*16,(left+7)*16,(floor+1)*16),layers,sheet,
+                (x,y,index)=>FestivalArt.Tile(design,x,y,index));
+        }
+
+        Stand(Design.MapFestivalStall,15,41,587,584,363,3,8);
+        Stand(Design.MapFestivalStall,26,41,587,584,363,3,8);
+        Stand(Design.MapFestivalEggTent,37,13,515,512,259,3,9);
+        Stand(Design.MapFestivalKitchen,8,23,1008,1005,783,2,8);
+    }
+
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
     {
         int left=site.Left/16,top=site.Top/16;
@@ -448,13 +487,14 @@ internal sealed class MapBuildings
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         bool tent=site.Design==Design.MapIslandTent,gorge=GorgeBridge.Model(site.Design);
+        bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool fixedBounds=gorge || tent || theater || swamp || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool fixedBounds=gorge || tent || theater || swamp || festival || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=gorge || theater || swamp || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=gorge || theater || swamp || festival || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||

@@ -12,6 +12,7 @@ internal sealed partial class Builder
         Design.MapCalderaForge or Design.MapIslandTreehouse or Design.MapDesertCavern or
         Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine or
         Design.MapSwampHut or Design.MapSwampTree or Design.MapSwampSapling or
+        Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen or
         Design.FurnitureSeat or Design.FurnitureSofa or Design.FurnitureTable or Design.FurnitureBed or Design.FurnitureHearth or
         Design.MapResortBar or Design.MapResortUmbrella or Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable;
 

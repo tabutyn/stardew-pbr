@@ -24,6 +24,7 @@ IslandTreehouseChecks.Run(Check);
 DesertArchitectureChecks.Run(Check);
 MarketChecks.Run(Check);
 ResortChecks.Run(Check);
+FestivalChecks.Run(Check);
 PublicSceneryChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);

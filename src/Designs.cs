@@ -27,7 +27,8 @@ internal enum Design
     MapTownFountain, MapWoodsShrine, MapWoodsColumn, MapWoodsBrokenColumn, MapWoodsFallenColumn,
     MapGorgeWest, MapGorgeEast, MapTheater, MapTheaterSign, MapLimousine, MapTrafficCone,
     MapSwampHut, MapSwampTree, MapSwampSapling,
-    MapWitchShrineLeft, MapWitchShrineCenter, MapWitchShrineRight, MapWitchCauldron
+    MapWitchShrineLeft, MapWitchShrineCenter, MapWitchShrineRight, MapWitchCauldron,
+    MapFestivalStall, MapFestivalEggTent, MapFestivalKitchen
 }
 
 internal static class Designs
