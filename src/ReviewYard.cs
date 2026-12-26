@@ -19,6 +19,7 @@ internal sealed class ReviewYard
 {
     const string MapAsset="Mods/BallRoller.StardewPBR/ReviewYard";
     const string MapPrefix="StardewPBR_ReviewYard_";
+    internal static bool IsReviewMap(string name)=>name.StartsWith(MapPrefix,StringComparison.Ordinal);
     const int WaterStart=13, WalkRow=17, MapRows=20, LeftStart=4, RightMargin=7;
     const int ExhibitsPerSection=14;
     readonly IModHelper helper;

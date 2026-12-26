@@ -34,6 +34,15 @@ internal static class NoteGeometryChecks
             Math.Min(p.A.Z,p.C.Z)==-8 && Math.Max(p.A.Z,p.C.Z)==0),
             "the opposite shore has a vertical wall too");
 
+        var yardTiles=Array.ConvertAll(tiles,t=>t with {Material=t.Water?Kind.Water:Kind.Ground});
+        var yard=new Scene(frame with {Tiles=yardTiles,FarmCliffs=false,ReviewChannel=true});
+        var yardMesh=Survey.Prepare(yard);
+        check(Enumerable.Range(32,8).All(y=>yard.Pick(40,y).Point.Y==32 && yard.Pick(40,y).Normal==Vector3.UnitY) &&
+            yard.Water.Receiver(40*w+40) && !yard.Water.Receiver(39*w+40) &&
+            yardMesh.Ground.Any(p=>p.A.Y==64 && p.B.Y==64 && p.N==-Vector3.UnitY) &&
+            yardMesh.Ground.Any(p=>p.A.Y==56 && p.C.Y==64 && p.A.Z==-8 && p.C.Z==-8),
+            "the tagged review channel has two vertical walls and a separate reflective water plane");
+
         var cliff=Proxy.Fit(new Sprite(Kind.Ridge,0,0,32,64));
         var profiles=new SpriteProfiles(64,96);
         var wall=profiles.CliffMesh(cliff)!;

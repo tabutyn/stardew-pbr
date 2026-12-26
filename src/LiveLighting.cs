@@ -81,8 +81,10 @@ internal sealed class LiveLighting
     internal Point? OrbitToolAim()=>orbit?.ToolAim();
     void CloseOrbit()
     {
-        orbit?.Dispose();
+        if(orbit==null)return;
+        orbit.Dispose();
         orbit=null;
+        log.Log("Closed the geometry inspector.",LogLevel.Trace);
     }
     Task? pending;
     LightWindow? work,ready;
@@ -125,6 +127,7 @@ internal sealed class LiveLighting
                     elevationFiles.Write(save,location.NameOrUniqueName,edits);
                     if(farm==location)delay=1;
                 },lanternPosition,elevation,ReviewNote);
+            log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
     }
@@ -234,13 +237,14 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z)
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z) &&
+                        e.Button.TryGetKeyboard(out var orbitKey))
                     {
                         helper.Input.Suppress(e.Button);
-                        orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
+                        orbit.receiveKeyPress(orbitKey);
                     }
                     return;
                 }
@@ -254,13 +258,19 @@ internal sealed class LiveLighting
                 BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true);
                 return;
             }
-            if(e.Button==SButton.F6 && enabled && Context.IsPlayerFree && Available())
+            if(e.Button==SButton.F6 && Context.IsPlayerFree && Available())
             {
                 helper.Input.Suppress(e.Button);
+                if(!enabled)
+                {
+                    enabled=true;
+                    Reset();
+                }
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
                     DisplayMode.Geometry=>"Color geometry · Left drag to orbit · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate · H elevation",_=>"Live lighting"
                 },2));
+                log.Log($"F6 view: {mode}.",LogLevel.Trace);
                 return;
             }
             if(e.Button!=SButton.F8 || !Context.IsPlayerFree || !Available())return;

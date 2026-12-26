@@ -70,6 +70,8 @@ internal sealed class PlacedFurniture
     internal static Design Model(Furniture furniture)
     {
         if(furniture is FishTankFurniture)return Design.FurnitureTank;
+        if(furniture is RandomizedPlantFurniture ||
+            furniture.Name.StartsWith("House Plant",StringComparison.OrdinalIgnoreCase))return Design.FurniturePlant;
         return furniture.furniture_type.Value switch
         {
             Furniture.rug=>Design.None,

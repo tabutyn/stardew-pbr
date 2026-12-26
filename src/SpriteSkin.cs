@@ -15,6 +15,7 @@ internal static class SpriteSkin
         {
             var proxy=proxies[id];
             var sprite=proxy.Art;
+            bool stencil=frame.World.StencilOwners.Contains(id);
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
             bool tent=sprite.Design==Design.MapIslandTent;
@@ -45,7 +46,7 @@ internal static class SpriteSkin
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
             int limit=saloon || stableInterior || maze || trades || greenhouse || workshop?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !station && !field && !museum && !saloon && !shop && !center && !stableInterior && !maze && !trades && !greenhouse && !workshop && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !stencil && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !station && !field && !museum && !saloon && !shop && !center && !stableInterior && !maze && !trades && !greenhouse && !workshop && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;

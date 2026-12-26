@@ -8,15 +8,16 @@ internal sealed partial class Builder
     // camera (screen Y = world Y - Z).
     void BigShed()
     {
-        var roof=new (float X,float Z)[]{(0,41),(18,59),(44,82),(55,87),(57,87),
-            (68,82),(94,59),(112,41)};
+        var roof=new (float X,float Z)[]{(0,41),(12,53),(18,59),(44,82),(55,87),(57,87),
+            (68,82),(94,59),(100,53),(112,41)};
         var front=new (float X,float Z)[]{(2,39),(12,49),(18,55),(44,78),(55,83),
             (57,83),(68,78),(94,55),(100,49),(110,39)};
-        // The corner boards turn into the two side walls, with the same
-        // diagonal at both ends of the facade.
-        Extrude(1,43,0,0,front,x=>1+Math.Max(0,10-Math.Min(x-2,110-x)));
-        Eaves(0,40,4,roof);
-        HollowFlue(80,94,35,42,43,85,2,5);
+        // Carry the clipped corners through both the wall and the roof
+        // so the shadow field uses the same outline as the visible solid.
+        float Corner(float x)=>Math.Max(0,12-Math.Min(x,112-x));
+        Extrude(1,43,0,0,front,x=>1+Corner(x),x=>43-Corner(x));
+        Extrude(0,40,0,4,roof,Corner,x=>40-Corner(x));
+        HollowFlue(80,94,28,35,69,57,91,2,5);
     }
 
     void StoneCabin()
@@ -29,7 +30,7 @@ internal sealed partial class Builder
         Box(71,75,3,8,4,17);
         Box(67,79,3,10,16,22);
         Box(77,79,4,6,20,30);
-        HollowFlue(55,68,33,39,33,67,2,5);
+        HollowFlue(55,68,22,28,56,42,77,2,5);
     }
 
     void HousePorch()
@@ -44,55 +45,196 @@ internal sealed partial class Builder
         Box(112,128,7,15,10,12);
     }
 
-    void HollowFlue(float left,float right,float front,float rear,float bottom,float top,float rim,float recess)
+    void HollowFlue(float left,float right,float front,float rear,float leftSeat,float rightSeat,
+        float top,float rim,float recess)
     {
-        // The shallow recess also registers the dark mouth in the sprite.
-        // Its front lip projects to the first light brick row below it.
-        Box(left,right,front,rear,bottom,top-recess);
-        Box(left,right,front,front+rim,top-recess,top);
-        Box(left,right,rear-rim,rear,top-recess,top);
-        Box(left,left+rim,front+rim,rear-rim,top-recess,top);
-        Box(right-rim,right,front+rim,rear-rim,top-recess,top);
+        // The footing follows the roof pitch across the masonry. The
+        // projected edge is the diagonal from the painted chimney base.
+        var a=P(left,front,leftSeat);var b=P(right,front,rightSeat);
+        var c=P(right,rear,rightSeat);var d=P(left,rear,leftSeat);
+        float lip=top-recess;
+        var e=P(left,front,lip);var f=P(right,front,lip);
+        var g=P(right,rear,lip);var h=P(left,rear,lip);
+        Quad(a,b,f,e,Vector3.UnitY);Quad(b,c,g,f,Vector3.UnitX);
+        Quad(c,d,h,g,-Vector3.UnitY);Quad(d,a,e,h,-Vector3.UnitX);
+        Quad(a,d,c,b,-Vector3.UnitZ);Quad(e,f,g,h,Vector3.UnitZ);
+        Box(left,right,front,front+rim,lip,top);
+        Box(left,right,rear-rim,rear,lip,top);
+        Box(left,left+rim,front+rim,rear-rim,lip,top);
+        Box(right-rim,right,front+rim,rear-rim,lip,top);
+    }
+
+    void BarnVent()
+    {
+        const float x=91.5f,d=30;
+        const int sides=16;
+        Turn(x,d,2.65f,2.2f,sides,(55,.88f),(69,.88f),(70,1),(71,1));
+        for(int i=0;i<sides;i++)
+        {
+            Vector3 Foot(int j,float radius,float lift)
+            {
+                float angle=j*(2*MathF.PI/sides);
+                float dx=radius*MathF.Cos(angle);
+                return P(x+dx,d+radius*MathF.Sin(angle),58.125f-dx*.25f+lift);
+            }
+            var a=Foot(i,2.8f,-.6f);var b=Foot(i+1,2.8f,-.6f);
+            var c=Foot(i+1,2.75f,1.1f);var e=Foot(i,2.75f,1.1f);
+            Quad(a,b,c,e,(a+b)*.5f-P(x,d,58));
+            Quad(e,c,Foot(i+1,1.8f,1.1f),Foot(i,1.8f,1.1f),Vector3.UnitZ);
+        }
     }
 
     void CoopShell(Design design,int width)
     {
-        float middle=width*.5f;
-        float crown=design==Design.Coop?61:63;
-        float flat=design==Design.Coop?3:10;
-        var roof=new (float X,float Z)[]{(0,32),(middle-flat,crown),(middle+flat,crown),(width,32)};
-        var wall=roof.Select(p=>(p.X,Z:p.Z-3)).ToArray();
-        // The siding is one plane beneath the roof. The two sides and
-        // lintel frame the painted 16-pixel door opening.
-        const float door=32;
+        (float X,float Z)[] roof=design switch
+        {
+            Design.Coop=>new[]{(0f,37f),(16f,51f),(30f,65f),(34f,65f),(48f,52f),(64f,36f)},
+            Design.DeluxeCoop=>new[]{(0f,35f),(16f,46f),(30f,64f),(66f,64f),(82f,47f),(96f,35f)},
+            _=>new[]{(0f,32f),(30f,63f),(50f,63f),(80f,32f)}
+        };
+        const float lip=3,door=32;
+        var wall=roof.Select(p=>(p.X,Z:p.Z-lip)).ToArray();
+        // Under the deluxe coop's projecting horizontal rail, panels
+        // return into the wall on both sides of the actual animal opening.
         Roof(0,3,16,wall);
-        Box(1,door,0,3,0,16);
-        Box(door+16,width-1,0,3,0,16);
+        if(design==Design.DeluxeCoop)
+        {
+            Box(1,8,3,6,0,16);
+            Box(8,22,0,4,0,16);
+            Box(22,door,3,6,0,16);
+            Box(door+16,width-1,3,6,0,16);
+            Box(1,door,0,3,15,18);
+            Box(door+16,width-1,0,3,15,18);
+            Box(2,4,0,4,0,16);
+            Box(width-4,width-2,0,4,0,16);
+        }
+        else
+        {
+            Box(1,door,0,3,0,16);
+            Box(door+16,width-1,0,3,0,16);
+        }
         Box(1,3,3,45,0,29);
         Box(width-3,width-1,3,45,0,29);
-        Roof(45,47,0,wall);
-        Eaves(0,48,3,roof);
+        int roofBack=design==Design.Coop?43:48;
+        Roof(roofBack-3,roofBack-1,0,wall);
+        Eaves(0,roofBack,lip,roof);
     }
 
     void DesertObelisk()
     {
-        // The swirl is painted in a shallow bowl inside an oval gold rim.
         Turn(24,16,21.5f,14.5f,24,(0,.88f),(5,1),(82,1),(94,1));
-        var up=Vector3.UnitZ;
-        for(int i=0;i<24;i++)
+        ObeliskBowl(24,94,98,94,21.5f,14.5f);
+    }
+
+    void EarthObelisk()
+    {
+        // Fine radial steps keep the painted shaft cylindrical in side
+        // lighting. The swirl remains paint inside a lowered bowl.
+        const int sides=48;
+        TurnRings(24,16,24,15,sides,false,(0,.92f),(3,.96f),(94,.96f),(96,1));
+        ObeliskBowl(sides,96,98,92,24,15);
+    }
+
+    void ObeliskBowl(int sides,float shoulder,float crest,float bottom,float rx,float rd)
+    {
+        for(int i=0;i<sides;i++)
         {
             Vector3 At(int j,float radius,float z)
             {
-                float a=j*(2*MathF.PI/24);
-                return P(24+21.5f*radius*MathF.Cos(a),16+14.5f*radius*MathF.Sin(a),z);
+                float a=j*(2*MathF.PI/sides);
+                return P(24+rx*radius*MathF.Cos(a),16+rd*radius*MathF.Sin(a),z);
             }
-            var outer=At(i,1,94);var outerNext=At(i+1,1,94);
-            var ridge=At(i,.97f,98);var ridgeNext=At(i+1,.97f,98);
-            var inner=At(i,.77f,98);var innerNext=At(i+1,.77f,98);
-            var dish=At(i,.65f,94);var dishNext=At(i+1,.65f,94);
-            Quad(outer,outerNext,ridgeNext,ridge,(outer+outerNext)/2-P(24,16,94)+up);
-            Quad(ridge,ridgeNext,innerNext,inner,up);
-            Quad(inner,innerNext,dishNext,dish,P(24,16,98)-(inner+innerNext)/2+up);
+            var outer=At(i,1,shoulder);var outerNext=At(i+1,1,shoulder);
+            var ridge=At(i,.97f,crest);var ridgeNext=At(i+1,.97f,crest);
+            var inner=At(i,.77f,crest);var innerNext=At(i+1,.77f,crest);
+            var dish=At(i,.64f,bottom);var dishNext=At(i+1,.64f,bottom);
+            Quad(outer,outerNext,ridgeNext,ridge,(outer+outerNext)/2-P(24,16,shoulder)+Vector3.UnitZ);
+            Quad(ridge,ridgeNext,innerNext,inner,Vector3.UnitZ);
+            Quad(inner,innerNext,dishNext,dish,P(24,16,crest)-(inner+innerNext)/2+Vector3.UnitZ);
+            Tri(P(24,16,bottom),dish,dishNext,Vector3.UnitZ);
+        }
+    }
+
+    void ShedShell()
+    {
+        var eaves=new[]{(2f,33f),(10f,41f),(38f,69f),(55f,77f),(57f,77f),(74f,69f),(102f,41f),(110f,33f)};
+        var walls=eaves.Select(p=>(p.Item1,p.Item2-6)).ToArray();
+        float Front(float x)=>1+Math.Max(0,10-Math.Min(x,112-x));
+        Extrude(1,46,0,0,walls,Front);
+        Eaves(0,48,6,eaves);
+    }
+
+    void GoldClock()
+    {
+        // The wide gold panels at the foot are seen on the top of a
+        // shallow plinth. The narrower case and dial rise behind them.
+        var baseEdge=new[]{(0f,6f),(6f,6f),(42f,6f),(48f,6f)};
+        Extrude(0,30,0,0,baseEdge,x=>Math.Max(0,6-Math.Min(x,48-x)),
+            x=>30-Math.Max(0,6-Math.Min(x,48-x)));
+        Box(6,42,8,28,6,39);
+        Roof(9,27,38,(7,60),(14,68),(34,68),(41,60));
+        Dial(24,8,37,19,19);
+    }
+
+    void Dial(float x,float d,float z,float rx,float rz)
+    {
+        const int sides=28;
+        Vector3 Ring(int i,float depth)
+        {
+            float angle=i*(2*MathF.PI/sides);
+            return P(x+rx*MathF.Cos(angle),depth,z+rz*MathF.Sin(angle));
+        }
+        for(int i=0;i<sides;i++)
+        {
+            var a=Ring(i,d);var b=Ring(i+1,d);
+            Tri(P(x,d,z),a,b,Vector3.UnitY);
+            Quad(a,Ring(i,d+2),Ring(i+1,d+2),b,(a+b)*.5f-P(x,d,z));
+        }
+    }
+
+    void JunimoHut()
+    {
+        // The open doorway, woody stump and leaf canopy meet at the
+        // roof hem but have separate slopes and casting surfaces.
+        Box(3,15,4,30,0,19);
+        Box(32,45,4,30,0,19);
+        Box(14,33,22,32,0,19);
+        Roof(1,24,13,(13,17),(17,22),(30,22),(35,17));
+        Turn(23.5f,18,23.5f,17,28,(17,.98f),(22,1),(30,.82f),(42,.56f),(49,.31f));
+        Turn(14,16,7,8,12,(31,.72f),(38,1),(46,.42f));
+        Turn(32,17,7,8,12,(29,.74f),(36,1),(44,.4f));
+    }
+
+    void ShippingBin()
+    {
+        // The boards step back above the front rim into the recessed
+        // opening. The narrow rear panel holds the hinges.
+        Box(1,31,1,15,0,4);
+        Box(1,31,0,3,4,10);
+        Box(0,3,3,15,4,10);
+        Box(29,32,3,15,4,10);
+        Across(1,31,8,(12,10),(15,13));
+    }
+
+    void SlimeHutch()
+    {
+        const int width=112;
+        var terrace=new[]{(0f,45f),(9f,48f),(103f,48f),(112f,45f)};
+        float Return(float x)=>2+Math.Max(0,9-Math.Min(x,width-x));
+        Extrude(2,62,0,0,terrace,Return);
+        Eaves(3,13,3,(0,45),(9,51),(44,51),(50,58),(60,58),(68,51),(103,51),(112,45));
+        foreach(int x in new[]{1,16,31,72,88,104})
+        {
+            Box(x,x+7,57,64,41,47);
+            Box(x,x+7,8,13,47,53);
+        }
+        Roof(56,64,41,(45,47),(52,55),(60,55),(67,47));
+        Turn(26,36,4.4f,3.3f,20,(46,.86f),(52,.86f),(54,1),(55,1),(55,.67f),(49,.61f));
+        Roof(0,7,37,(41,40),(46,44),(64,44),(70,40));
+        foreach(int x in new[]{7,105})
+        {
+            Turn(x,4,5,4,20,(1,.78f),(4,1),(24,1),(28,.65f));
+            Turn(x,4,2.65f,2.65f,12,(24,1),(31,1));
         }
     }
 
@@ -120,7 +262,7 @@ internal sealed partial class Builder
             Quad(a with {Z=0},d with {Z=0},c with {Z=0},b with {Z=0},-floor);
         }
         // The native bucket sits on the front-right stone course.
-        Turn(74,7,5,4,10,(8,.74f),(16,1));
+        Turn(73,9,6,5,28,(8,.78f),(14,.93f),(16,1),(16,.73f),(11,.68f));
     }
 
     internal const float PondWaterZ=4;

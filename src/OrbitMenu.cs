@@ -208,12 +208,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(disposed)return;
         int x=Game1.getMouseX(),y=Game1.getMouseY();
         var mouse=Mouse.GetState();
-        if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
         if(returning)
         {
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
             if(returnTime>.32f || current==target){Closed=true;return;}
         }
+        else if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
         else if(!Game1.game1.IsActive){drag=null;pan=null;}
         else if(drag is OrbitDrag d)
         {

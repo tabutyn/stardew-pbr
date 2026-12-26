@@ -13,7 +13,8 @@ internal sealed partial class Builder
         Design.House or Design.Cottage=>(144,72),
         Design.Manor=>(145,54),
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
-        Design.DesertObelisk=>(48,32), Design.Pond=>(80,72),
+        Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock=>(48,32), Design.Pond=>(80,72),
+        Design.Hut=>(48,36), Design.ShippingBin=>(32,16),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
         Design.LargeBarn or Design.DeluxeBarn=>(112,48),
@@ -149,7 +150,7 @@ internal sealed partial class Builder
     // The native building frame ends at row 112. Rows 112–127 of the
     // texture are separate animal-door animation frames. The doorway is
     // open in the base art and starts at the native AnimalDoor tile.
-    void BarnShell(int width,int depth,int peak,int doorLeft)
+    void BarnShell(int width,int depth,int peak,int doorLeft,bool deluxe=false)
     {
         (float X,float Z)[] roof=width==96
             ? new[]{(0f,peak-22f),(16f,peak-6f),(32f,peak-1f),
@@ -158,6 +159,8 @@ internal sealed partial class Builder
             : new[]{(0f,peak-22f),(16f,peak-6f),(32f,peak-1f),
                     (40f,(float)peak),(72f,(float)peak),(80f,peak-1f),
                     (96f,peak-6f),(112f,peak-22f)};
+        if(deluxe)roof=new[]{(0f,45f),(6f,51f),(16f,57f),(32f,61f),(40f,62f),
+            (72f,62f),(80f,61f),(96f,57f),(106f,51f),(112f,45f)};
         var wall=roof.Select(p=>(p.X,Z:p.Z-4)).ToArray();
         // Thin roof, front wall above the opening, and separate side and
         // rear walls keep the doorway clear in both the game view and shadows.
@@ -174,6 +177,9 @@ internal sealed partial class Builder
     // below the crown. Place its plane one unit ahead of the cap.
     const int MillCapFront=7;
     internal static int MillPlane(float hubY)=>(int)System.MathF.Round(hubY)+128-17-MillCapFront+1;
+    internal static bool MillSail(float u,float v,float width,float height)=>
+        Math.Abs(width-32)<.02f && Math.Abs(height-32)<.02f &&
+        u>=63.98f && v>=-.02f && v<64;
 
     void MillFooting()
     {
@@ -297,6 +303,10 @@ internal sealed partial class Builder
         {
             case Design.StoneCabin: StoneCabin();break;
             case Design.DesertObelisk: DesertObelisk();break;
+            case Design.EarthObelisk: EarthObelisk();break;
+            case Design.GoldClock: GoldClock();break;
+            case Design.Hut: JunimoHut();break;
+            case Design.ShippingBin: ShippingBin();break;
             case Design.Pond: PondRim();break;
             case Design.MarketFloatLantern: MarketFloatLantern();break;
             case Design.MapResortBar: ResortCabana(false);break;
@@ -535,7 +545,7 @@ internal sealed partial class Builder
                     // Leave the slot between the cabin and the right rail open.
                     Box(128,134,front,31,0,10);
                     Box(128,134,17,31,10,17);
-                    Box(130,134,70,71,0,24);
+                    Box(130,134,66,71,0,24);
                     Box(134,144,1,71,0,24);
                 }
                 else
@@ -546,7 +556,7 @@ internal sealed partial class Builder
                 Gable(24,52,8,2,22,54,5,(left,49),(a,90),(b,90),(right,49));
                 // The painted brickwork sits directly on the right slope.
                 int flue=wide?119:103;
-                if(shape==Design.House)HollowFlue(103,117,48,54,45,86,2,5);
+                if(shape==Design.House)HollowFlue(103,116,36,43,74,61,97,2,5);
                 else Box(flue,flue+14,34,48,49,92);
                 break;
             }
@@ -567,14 +577,13 @@ internal sealed partial class Builder
                 Box(96,112,25,52,0,12);
                 break;
             case Design.LargeBarn: case Design.DeluxeBarn:
-                BarnShell(112,48,shape==Design.DeluxeBarn?62:54,64);
-                if(shape==Design.DeluxeBarn)Turn(91,32,2.5f,2.25f,12,(53,.84f),(69,.84f),(69,1),(70,1));
+                BarnShell(112,48,shape==Design.DeluxeBarn?62:54,64,shape==Design.DeluxeBarn);
+                if(shape==Design.DeluxeBarn)BarnVent();
                 break;
             case Design.Coop: case Design.BigCoop: case Design.DeluxeCoop:
             {
                 int end=shape==Design.Coop?64:shape==Design.BigCoop?80:96;
-                if(shape==Design.DeluxeCoop)Gable(0,46,0,2,0,48,5,(0,31),(30,61),(end-30,61),(end,31));
-                else CoopShell(shape,end);
+                CoopShell(shape,end);
                 if(end<96)
                 {
                     // The pen is uncovered. Its fence is low enough to
@@ -596,13 +605,14 @@ internal sealed partial class Builder
             case Design.BigShed: BigShed();break;
             case Design.Shed:
                 // Set the outer tips back where the shingled corners turn up.
-                Gable(1,46,0,1,0,48,6,(2,33),(38,69),(55,77),(57,77),(74,69),(110,33));
+                ShedShell();
                 const int corner=20;
                 Eaves(corner,48,6,(0,31),(2,33));
                 Eaves(corner,48,6,(110,33),(112,31));
                 break;
             case Design.Greenhouse:
                 Gable(0,94,0,2,0,96,3,(0,31),(33,64),(79,64),(112,31));
+                Eaves(0,3,3,(0,34),(33,67),(79,67),(112,34));
                 // The rear has no doorway. Carry the glazing and its
                 // frame all the way to the last row of the footprint.
                 Roof(94,95,0,(2,30),(33,61),(79,61),(110,30));
@@ -633,10 +643,11 @@ internal sealed partial class Builder
                 break;
             case Design.Stable:
                 // A single pitch across the full width above the stall.
-                Box(0,64,0,32,0,11);
-                Roof(28,32,11,(1,44),(63,60));
-                foreach(int x in new[]{2,57})Box(x,x+5,0,30,11,45+x/4f);
-                Box(7,57,15,28,11,23);
+                Box(0,64,0,32,0,6);
+                Roof(28,32,6,(1,44),(63,60));
+                foreach(int x in new[]{2,57})Box(x,x+5,0,30,6,45+x/4f);
+                Box(18,50,17,26,6,15);
+                Box(20,48,15,23,12,16);
                 Eaves(0,32,4,(0,48),(64,64));
                 break;
             case Design.Mill:
@@ -645,14 +656,11 @@ internal sealed partial class Builder
                 MillFooting();
                 Turn(24,16,23,15,20,(0,.96f),(4,1),(46,1),(51,.95f),(90,.4f),(96,.34f));
                 Box(16,32,MillCapFront,20,88,108);
+                Turn(24,16,23.5f,15.5f,24,(48,.96f),(50,1),(52,1),(53,.94f));
                 Box(46,64,0,16,0,14);
                 break;
             case Design.Hutch:
-                Box(0,112,0,64,0,37);
-                Box(0,112,0,8,37,38);
-                foreach(int x in new[]{16,32,72,88})Box(x,x+9,57,64,37,43);
-                Box(1,7,57,64,37,41);Box(105,111,57,64,37,41);
-                Roof(57,64,37,(45,44),(52,48),(60,48),(67,44));
+                SlimeHutch();
                 break;
             case Design.Silo:
                 Turn(24,19,24,19,28,(0,.97f),(4,1),(80,1),(87,.91f),(91,.68f),(93,.4f));
@@ -661,9 +669,11 @@ internal sealed partial class Builder
                 // The ridge, posts and basin share one center line. Raise the
                 // ridge to keep the crown at row zero in the art camera.
                 const int center=17;
-                Turn(24,center,24,17,24,(0,.97f),(4,1),(17,1));
+                Turn(24,center,24,17,28,(0,.97f),(4,1),(17,1),(17,.77f),(5,.7f));
                 foreach(int x in new[]{0,45})Box(x,x+3,center-2,center+2,4,46);
                 Across(0,48,43,(center-13,45),(center,58),(center+13,45));
+                Turn(24,center,1,1,8,(20,1),(47,1));
+                Turn(24,center,5.5f,4,20,(15,.82f),(21,1),(21,.73f),(16,.68f));
                 break;
             default:
                 CraftableGeometry(shape);

@@ -44,10 +44,11 @@ internal sealed partial class Terrain
     // The Standard Farm's water is one plane. On its north banks the
     // vertical wall projects into the first eight rows of the water art.
     // Each projected row changes height by one, keeping world Y constant.
-    void BuildPlumbBanks()
+    void BuildPlumbBanks(bool reviewChannel)
     {
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
-        bool Default(int i)=>Tile(i%w,i/w) is {WaterZ:null,SurfaceZ:null,Material:null};
+        bool Default(int i)=>Tile(i%w,i/w) is {WaterZ:null,SurfaceZ:null} tile &&
+            (tile.Material==null || reviewChannel && tile.Material is Kind.Ground or Kind.Water);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
@@ -75,7 +76,7 @@ internal sealed partial class Terrain
     void BuildBanks(Frame f)
     {
         if(WaterPixels.Count==0)return;
-        if(f.FarmCliffs){BuildPlumbBanks();return;}
+        if(f.PlumbBanks){BuildPlumbBanks(f.ReviewChannel);return;}
         int stride=w+1;
         var vertices=new Dictionary<int,float>();
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;

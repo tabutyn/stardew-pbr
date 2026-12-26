@@ -6,6 +6,7 @@ namespace StardewPBR;
 // "not visible from here", never "there is no object at this tile".
 internal sealed class WorldGeometry
 {
+    internal readonly HashSet<int> StencilOwners=new();
     public uint[]? Rock, RockPaint, RailPaint;
     internal byte[]? MineWallPaint;
     internal bool CenterWarehouse, Maze;

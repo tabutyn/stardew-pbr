@@ -10,6 +10,8 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
 {
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
+    internal bool ReviewChannel {get;init;}
+    internal bool PlumbBanks=>FarmCliffs || ReviewChannel;
     public Reconstruction Reconstruction { get; init; }
     internal ElevationEdits? ElevationEdits {get;init;}
     public WorldGeometry World { get; init; }=new();

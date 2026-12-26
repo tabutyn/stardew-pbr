@@ -527,7 +527,7 @@ internal static class GeometryTests
         check(bigShed.Hit(3,105,out _,out var shedLeft) && bigShed.Hit(108,105,out _,out var shedRight) &&
             shedLeft.X<-.5f && shedRight.X>.5f && Upright(bigShed,27,64),
             "big shed front joins mirrored 45-degree corners below the roof");
-        check(bigShed.Column(86,12)>bigShed.Column(86,9),
+        check(bigShed.Column(86,19)>bigShed.Column(86,16),
             "big shed flue has a recessed mouth behind its front lip");
 
         var cabin=Fit(Designs.Building("stone cabin"),80,112,48);
@@ -541,6 +541,22 @@ internal static class GeometryTests
         check(deluxeBarn.Faces.Where(f=>f.A.Z>=69 && MathF.Abs(f.Normal.Z)<.01f)
                 .Select(f=>f.Normal).Distinct().Count()>=8,
             "deluxe barn vent has a round side wall");
+        check(bigShed.Column(1,47)==0 && bigShed.Column(110,9)==0 &&
+            bigShed.Column(20,45)>0 && bigShed.Column(90,9)>0,
+            "the big shed shadow respects the clipped roof corners");
+        var deluxeCoop=Fit(Design.DeluxeCoop,96,111,48);
+        check(deluxeCoop.Hit(6,104,out float leftPanel,out _) && deluxeCoop.Hit(56,104,out float rightPanel,out _) &&
+            deluxeCoop.Hit(14,104,out float door,out _) && leftPanel<door-2 && rightPanel<door-2 &&
+            !deluxeCoop.Hit(40,105,out _,out _),
+            "deluxe coop side panels recede below the trim and leave the middle opening clear");
+
+        var earthObelisk=Fit(Designs.Building("earth obelisk"),48,128,32);
+        var shaft=earthObelisk.Faces.Where(f=>f.A.Z is >2 and <4 && f.C.Z is >92 and <95 &&
+            MathF.Abs(f.Normal.Z)<.01f).ToArray();
+        check(earthObelisk.Column(24,16)<earthObelisk.Column(24,3)-4 &&
+            shaft.Select(f=>f.Normal).Distinct().Count()>=40,
+            "earth obelisk has a recessed center and a finely rounded shaft");
+
         var desertObelisk=Fit(Designs.Building("desert obelisk"),48,128,32);
         check(desertObelisk.Column(24,16)+3<desertObelisk.Column(24,2),
             "desert obelisk has a lower center inside its gold rim");
@@ -620,6 +636,9 @@ internal static class GeometryTests
             "a raised chimney side takes its paint from the chimney face");
 
         const int w=80,h=160;
+        check(Builder.MillSail(64.001f,.001f,31.998f,31.998f) &&
+            !Builder.MillSail(0,0,64,128) && !Builder.MillSail(64,96,32,32),
+            "only the current native sail frame enters the live mill shadow layer");
         int plane=Builder.MillPlane(33);
         var owner=new int[w*h];
         owner[33*w+32]=1;
