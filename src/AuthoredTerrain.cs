@@ -24,7 +24,8 @@ internal sealed partial class Terrain
         const int cell=ElevationField.Cell;
         var area=frame.Area;
         float zScale=frame.Reconstruction.ZScale;
-        edits=edits.ProjectCrests(zScale);
+        var layout=CliffLayout.Fit(edits,zScale);
+        edits=layout.Edits;
         int left=Grid(area.X),top=Grid(area.Y),right=Grid(area.X+w-1),bottom=Grid(area.Y+h-1)+256/cell;
         int x0=right+1,y0=bottom+1,x1=left-1,y1=top-1;
         foreach(var pin in edits.Pins)Include(pin.X,pin.Y);
@@ -151,7 +152,8 @@ internal sealed partial class Terrain
         var field=new ElevationField(x0,y0,columns,rows,stock,locked,edits,
             zScale,VisibleRise,paintedToe:edge=>HeightAtGuide(edge,false),
             paintedCrest:edge=>HeightAtGuide(edge,true),
-            selectedCrest:edge=>fronts.TryGetValue(edge,out var mark) && mark.TargetHeight is float z?z/zScale:null);
+            selectedCrest:edge=>fronts.TryGetValue(edge,out var mark) && mark.TargetHeight is float z?z/zScale:null,
+            returns:layout.Returns);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

@@ -25,29 +25,30 @@ internal readonly record struct CliffFaceColumn(float Crest,float Toe,float Cres
 // the plan position from that same texel's reconstructed height.
 internal static class TerrainOverlay
 {
-    internal static (uint[] Art,uint[] Gray,TerrainHeightRange Range) Build(Scene scene)
+    internal static (uint[] Art,uint[] Gray,TerrainHeightRange Range) Build(Scene scene,Terrain? solved=null,uint[]? previousArt=null)
     {
         var rgb=scene.Frame.Rgb;
-        var art=new uint[scene.W*scene.H];
+        var art=previousArt??new uint[scene.W*scene.H];
         var gray=new uint[art.Length];
-        for(int i=0;i<art.Length;i++)
+        for(int i=0;previousArt==null && i<art.Length;i++)
         {
             int p=i*3;
             art[i]=0xff000000u|rgb[p]|((uint)rgb[p+1]<<8)|((uint)rgb[p+2]<<16);
         }
-        return (art,gray,DrawHeight(scene,gray,visibleSurfaces:false));
+        return (art,gray,DrawHeight(scene,gray,visibleSurfaces:false,solved));
     }
 
-    internal static TerrainHeightRange DrawHeight(Scene scene,Span<uint> gray,bool visibleSurfaces)
+    internal static TerrainHeightRange DrawHeight(Scene scene,Span<uint> gray,bool visibleSurfaces,Terrain? solved=null)
     {
         var height=new float[gray.Length];
         float scale=scene.Frame.Reconstruction.ZScale;
+        var terrain=solved??scene.Terrain;
         float low=float.PositiveInfinity,high=float.NegativeInfinity;
         for(int i=0;i<height.Length;i++)
         {
             int x=i%scene.W,y=i/scene.W;
-            float z=scene.Terrain?.OrbitBackdropAt(x,y)==true?float.NaN:
-                (visibleSurfaces?scene.Height[i]:Height(scene,i))*scale;
+            float z=terrain?.OrbitBackdropAt(x,y)==true?float.NaN:
+                (visibleSurfaces?scene.Height[i]:Height(scene,terrain,i))*scale;
             height[i]=z;
             if(!float.IsFinite(z))continue;
             low=Math.Min(low,z);
@@ -59,13 +60,24 @@ internal static class TerrainOverlay
         return range;
     }
 
-    internal static Vector3? Pick(Scene scene,int x,int y)
+    internal static Vector3? Pick(Scene scene,int x,int y)=>Pick(scene,x,y,null);
+
+    internal static Vector3? Pick(Scene scene,int x,int y,Terrain? solved)
     {
-        if((uint)x>=scene.W || (uint)y>=scene.H || scene.Terrain?.OrbitBackdropAt(x,y)==true)return null;
-        float z=Height(scene,y*scene.W+x);
+        var terrain=solved??scene.Terrain;
+        if((uint)x>=scene.W || (uint)y>=scene.H || terrain?.OrbitBackdropAt(x,y)==true)return null;
+        float z=Height(scene,terrain,y*scene.W+x);
         return new(x+.5f,y+.5f+z,z);
     }
 
-    static float Height(Scene scene,int i)=>scene.CliffFace(i) || scene.Terrain==null
-        ?scene.Height[i]:scene.Terrain.Height(i);
+    static float Height(Scene scene,Terrain? terrain,int i)
+    {
+        if(terrain==null)return scene.Height[i];
+        if(terrain==scene.Terrain || !terrain.Edited(i) && scene.Terrain?.Edited(i)!=true)
+            return scene.CliffFace(i)?scene.Height[i]:terrain.Height(i);
+        if(terrain.Edited(i) || terrain.IsFace(i))return terrain.Height(i);
+        var proxy=scene.Proxies[scene.Frame.Owner[i]];
+        if(!scene.Frame.FarmCliffs || proxy.Form is not (Form.Cliff or Form.Plateau))return terrain.Height(i);
+        return proxy.Intersect(i%scene.W+.5f,i/scene.W+.5f).Z+scene.Support(proxy);
+    }
 }

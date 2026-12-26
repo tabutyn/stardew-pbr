@@ -152,19 +152,28 @@ internal sealed partial class Builder
     // open in the base art and starts at the native AnimalDoor tile.
     void BarnShell(int width,int depth,int peak,int doorLeft,bool deluxe=false)
     {
-        (float X,float Z)[] roof=width==96
-            ? new[]{(0f,peak-22f),(16f,peak-6f),(32f,peak-1f),
-                    (40f,(float)peak),(60f,(float)peak),(64f,peak-1f),
-                    (80f,peak-6f),(96f,peak-22f)}
-            : new[]{(0f,peak-22f),(16f,peak-6f),(32f,peak-1f),
-                    (40f,(float)peak),(72f,(float)peak),(80f,peak-1f),
-                    (96f,peak-6f),(112f,peak-22f)};
+        (float X,float Z)[] roof={(0,peak-22),(16,peak-6),(32,peak-1),
+            (40,peak),(72,peak),(80,peak-1),(96,peak-6),(112,peak-22)};
         if(deluxe)roof=new[]{(0f,45f),(6f,51f),(16f,57f),(32f,61f),(40f,62f),
             (72f,62f),(80f,61f),(96f,57f),(106f,51f),(112f,45f)};
-        var wall=roof.Select(p=>(p.X,Z:p.Z-4)).ToArray();
-        // Thin roof, front wall above the opening, and separate side and
-        // rear walls keep the doorway clear in both the game view and shadows.
-        Eaves(0,depth,4,roof);
+        (float X,float Z)[] wall;
+        if(width==96)
+        {
+            // Measured in the 112px frame. The sloping white edge is
+            // thin at each end, while the trim spans seven rows in the
+            // center. Fit the soffit independently of the shingle edge.
+            (float X,int Top,int Bottom)[] trim={(0,78,80),(17,63,65),(35,58,65),
+                (61,58,65),(80,63,65),(96,78,80)};
+            roof=trim.Select(p=>(p.X,Z:112f-p.Top)).ToArray();
+            wall=trim.Select(p=>(p.X,Z:112f-p.Bottom)).ToArray();
+            Extrude(0,depth,0,0,roof,underside:wall);
+        }
+        else
+        {
+            wall=roof.Select(p=>(p.X,Z:p.Z-4)).ToArray();
+            Eaves(0,depth,4,roof);
+        }
+        // Recess the siding under the fascia and leave the doorway open.
         Roof(1,3,22,wall);
         Box(1,doorLeft,1,3,0,22);
         Box(doorLeft+32,width-1,1,3,0,22);

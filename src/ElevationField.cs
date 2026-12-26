@@ -18,7 +18,7 @@ internal sealed class ElevationField
     internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
         ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
         Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null,
-        Func<CliffEdge,float?>? selectedCrest=null)
+        IReadOnlyDictionary<CliffEdge,CliffLayout.Side>? returns=null,Func<CliffEdge,float?>? selectedCrest=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -45,14 +45,24 @@ internal sealed class ElevationField
             heights[i]=manual[i]=pin.Height/zScale;
         }
         var selected=new List<(int Upper,int Lower)>();
-        foreach(var edge in cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX))
+        var ordered=cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX).ToArray();
+        foreach(var edge in ordered)
         {
+            if(returns?.ContainsKey(edge)==true)continue;
             int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
             float? crest=paintedCrest?.Invoke(edge),baseHeight=paintedToe?.Invoke(edge);
             if(selectedCrest?.Invoke(edge) is float target)
             {
+                if(locked[a])continue;
+                if(locked[b])
+                {
+                    // Keep the drawn upper shelf even when the map has
+                    // no editable sample on the lower side of this cut.
+                    Hold(a,target);
+                    continue;
+                }
                 float toe=baseHeight??native[b];
-                if(target<=toe || locked[a] || locked[b])continue;
+                if(target<=toe)continue;
                 Seed(a);Seed(b);
                 heights[a]=target;
                 heights[b]=toe;
@@ -93,23 +103,35 @@ internal sealed class ElevationField
                 Seed(a);Seed(b);
             }
 
-            void Hold(int i,float z)
+        }
+        if(returns is {Count:>0})
+            foreach(var edge in ordered)
             {
-                if(locked[i] || fixedHeights[i])return;
-                Seed(i);
-                fixedHeights[i]=true;
-                heights[i]=z;
+                if(!returns.TryGetValue(edge,out var side))continue;
+                int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
+                var front=side.Front;
+                int upper=IndexAt(front.Across.X,front.Across.Y),lower=IndexAt(front.X,front.Y);
+                if(upper<0 || lower<0 || !fixedHeights[upper])continue;
+                Hold(side.RaisedPositive?b:a,heights[upper]);
+                Hold(side.RaisedPositive?a:b,heights[lower]);
             }
+        void Hold(int i,float z)
+        {
+            if(locked[i] || fixedHeights[i])return;
+            Seed(i);
+            fixedHeights[i]=true;
+            heights[i]=z;
         }
         HasChanges=queue.Count!=0;
         if(!HasChanges){corners=Array.Empty<float>();return;}
 
         var active=new List<int>();
-        Span<int> neighbors=stackalloc int[4];
+        var links=new int[heights.Length*4];
         while(queue.TryDequeue(out int i))
         {
             if(distance[i]>=Reach)continue;
             active.Add(i);
+            var neighbors=links.AsSpan(i*4,4);
             Links(i,neighbors);
             foreach(int n in neighbors)
             {
@@ -128,7 +150,7 @@ internal sealed class ElevationField
             {
                 int i=active[(pass&1)==0?k:active.Count-1-k];
                 if(fixedHeights[i])continue;
-                Links(i,neighbors);
+                var neighbors=links.AsSpan(i*4,4);
                 float bias=Math.Max(0,distance[i]-(Reach-5))*.22f+.025f;
                 float total=native[i]*bias,weight=bias;
                 foreach(int n in neighbors)

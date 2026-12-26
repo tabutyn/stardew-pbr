@@ -49,7 +49,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
-        Func<V3,WorldNote?>? reviewNote=null)
+        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
@@ -68,8 +68,9 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         firstAt=new V2(view.X,view.Y)-corner;
         var lens=OrbitLens.FromGame((worldWidth+3)/4+1,(worldHeight+3)/4+1,origin,focus);
         home=current=new(new Orbit(0,scene.Frame.Reconstruction.Pitch),lens,view.Mode==DisplayMode.SurfaceNormals,true);
-        drag=start with {Start=home.View};
-        target=current with {View=drag.Value.At(x,y)};
+        var from=start with {Start=home.View};
+        drag=dragging?from:null;
+        target=current with {View=from.At(x,y)};
         buffer=new uint[lens.Width*lens.Height];
         scratch=new OrbitBuffers(buffer.Length);
         screen=new Texture2D(first.GraphicsDevice,lens.Width,lens.Height);
@@ -140,38 +141,50 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         return scene.Pick(px,py,actors).Point+new V3(area.X,area.Y,0);
     }
 
-    internal void PressPointer(int x,int y)
+    internal void UpdatePointer(int x,int y)
     {
-        if(!returning && drag==null && !Editing && !ElevationReview)press=new(current.View,x,y);
-    }
-
-    internal void UpdatePointer()
-    {
-        if(press is not OrbitDrag pending)return;
+        if(ElevationReview && !disposed && !returning){UpdateElevation(x,y);return;}
         if(disposed || returning || ElevationReview || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
         {
-            press=null;
+            press=null;drag=null;
             return;
         }
-        int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
-        if(pending.Moved(x,y))
-        {
-            press=null;
-            Pivot(pending.X,pending.Y);
-            drag=pending with {Start=current.View};
-            target=target with {View=drag.Value.At(x,y)};
-            if(Mouse.GetState().LeftButton!=ButtonState.Pressed)drag=null;
-        }
-        else if(Mouse.GetState().LeftButton!=ButtonState.Pressed)
-        {
-            press=null;
-            if(NoteHit(x,y) is V3 floor)
-            {
-                var hit=ArtCamera.Project(floor);
-                OrbitToolInput.Click(new((int)MathF.Floor(hit.X*4),(int)MathF.Floor(hit.Y*4)));
-            }
-        }
+        if(drag is OrbitDrag d)target=target with {View=d.At(x,y)};
+        else StartDrag(x,y);
     }
+
+    // Suppression hides the gameplay click. Only the input release event
+    // ends the gesture, including a short drag between two updates.
+    bool StartDrag(int x,int y)
+    {
+        if(press is not OrbitDrag pending || !pending.Moved(x,y))return false;
+        press=null;
+        Pivot(pending.X,pending.Y);
+        drag=pending with {Start=current.View};
+        target=target with {View=drag.Value.At(x,y)};
+        return true;
+    }
+
+    internal void ReleasePointer(int x,int y)
+    {
+        if(ElevationReview && !disposed && !returning){UpdateElevation(x,y,released:true);return;}
+        if(disposed || returning || ElevationReview || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
+        {
+            press=null;drag=null;
+            return;
+        }
+        if(drag!=null || StartDrag(x,y))
+        {
+            releaseLeftClick(x,y);
+            return;
+        }
+        if(press==null)return;
+        press=null;
+        if(NoteHit(x,y) is not V3 floor)return;
+        var hit=ArtCamera.Project(floor);
+        OrbitToolInput.Click(new((int)MathF.Floor(hit.X*4),(int)MathF.Floor(hit.Y*4)));
+    }
+
     void Pivot(int x,int y)
     {
         if(visible==null)return;
@@ -189,8 +202,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(Editing){NoteClick(x,y);return;}
         if(returning || drag!=null)return;
         if(ElevationReview){BeginTerrainStroke(x,y);return;}
-        Pivot(x,y);
-        drag=new(current.View,x,y);
+        press=new(current.View,x,y);
     }
     public override void releaseLeftClick(int x,int y)
     {
@@ -256,17 +268,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         else if(ElevationReview)
         {
-            UpdateElevation(x,y,mouse.LeftButton);
+            if(!Game1.game1.IsActive)CancelTerrainStroke();
             UpdateTerrainPreview();
             return;
         }
         else if(!Game1.game1.IsActive){drag=null;pan=null;}
-        else if(drag is OrbitDrag d)
-        {
-            target=target with {View=d.At(x,y)};
-            if(mouse.LeftButton!=ButtonState.Pressed)drag=null;
-            pan=null;
-        }
+        else if(drag!=null)pan=null;
         else if(!Editing && mouse.MiddleButton==ButtonState.Pressed)
         {
             var p=Pixel(x,y);
@@ -278,13 +285,17 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
         // Present colour and depth together. One worker consumes only the
         // latest request. No graphics-device calls leave the game thread.
-        if(elevationRequested.HasValue)UpdateTerrainPreview();
-        var source=returning?scene:TerrainView;
-        var prepared=OrbitTerrain(source);
-        if(!prepared.IsCompleted || render is {IsCompleted:false})return;
-        if(prepared.Exception!=null)
+        if(elevationRequested.HasValue && !returning)
         {
-            log.Log($"Orbit terrain failed. {prepared.Exception}",LogLevel.Error);
+            UpdateTerrainPreview();
+            UpdateOrbitTerrain();
+        }
+        var source=returning?scene:TerrainView;
+        var prepared=source==scene?mesh:null;
+        if(prepared is {IsCompleted:false} || render is {IsCompleted:false})return;
+        if(prepared?.Exception is { } error)
+        {
+            log.Log($"Orbit terrain failed. {error}",LogLevel.Error);
             Closed=true;return;
         }
         if(render!=null)
@@ -315,7 +326,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
         submittedArea=source.Frame.Area;
-        var camera=new Survey(source.W,source.H,next.View,next.Normals,buffer,spare,next.Lens,prepared.Result,next.Paint,
+        var camera=new Survey(source.W,source.H,next.View,next.Normals,buffer,spare,next.Lens,prepared?.Result??orbitTerrainGeometry,next.Paint,
             source.Frame.Reconstruction){Soil=soil};
         spare=null;
         camera.Reuse(scratch);

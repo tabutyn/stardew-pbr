@@ -425,10 +425,10 @@ internal sealed class Scene
 
     public Scene(Frame frame):this(frame,null,null) {}
 
-    internal Scene(Frame frame,Terrain? nativeTerrain,Scene? previous)
+    internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
-        if(frame.Tiles!=null)Terrain=nativeTerrain?.WithEdits(frame)??new Terrain(frame,frame.Tiles);
+        if(frame.Tiles!=null)Terrain=solvedTerrain??new Terrain(frame,frame.Tiles);
         W = frame.Width;
         H = frame.Height;
         int count = checked(W * H);
@@ -441,20 +441,19 @@ internal sealed class Scene
         Ground=new bool[count];
         SurfaceNormal=new Vector3[count];
         Proxies=previous==null?Proxy.Build(frame.Sprites):(Proxy[])previous.Proxies.Clone();
-        if(previous==null)FitNativeMeshes();
-        void FitNativeMeshes()
+        if(previous==null)
         {
-        var roomCaps=new Dictionary<(int Width,int Depth,IndoorWall.Trim Trim),Structure>();
-        foreach(var (id,trim) in frame.World.RoomTrim)
-        {
-            var proxy=Proxies[id];
-            var key=(proxy.Art.Width,proxy.Art.Height,trim);
-            if(!roomCaps.TryGetValue(key,out var cap))
-                roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
-            Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
-        }
-        frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
-        SpriteSkin.Fit(frame,Proxies);
+            var roomCaps=new Dictionary<(int Width,int Depth,IndoorWall.Trim Trim),Structure>();
+            foreach(var (id,trim) in frame.World.RoomTrim)
+            {
+                var proxy=Proxies[id];
+                var key=(proxy.Art.Width,proxy.Art.Height,trim);
+                if(!roomCaps.TryGetValue(key,out var cap))
+                    roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
+                Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
+            }
+            frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
+            SpriteSkin.Fit(frame,Proxies);
         }
         porches=Proxies.Where(p=>p.Mesh!=null &&
             p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge).ToArray();
