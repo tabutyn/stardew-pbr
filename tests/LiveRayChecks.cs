@@ -18,7 +18,8 @@ internal static class LiveRayChecks
         var pose=Enumerable.Range(0,42).Select(i=>
             i%3==0?rock.Place(20+i%7*19,21+i/7*17):crop.Place(16+i%7*19,4+i/7*17)).ToArray();
         var rnd=new Random(445);
-        bool sun=true,local=true;
+        bool sun=true,local=true,reused=true;
+        var live=new ActorRays.LiveIndex();
         int lit=0,shade=0;
         foreach(bool moving in new[]{false,true})
         {
@@ -38,6 +39,12 @@ internal static class LiveRayChecks
                 var ray=new Vector3(140*MathF.Cos(a),140*MathF.Sin(a),k%2==0?22:106);
                 var lamp=new Vector3(84,66,k%3==0?2:18)+ray*.23f;
                 var filtered=new ActorRays(scene,pose,ray,lamp);
+                // Vary both count and shape. A disappearing crowd must leave
+                // no stale shadow when a new one enters at another height.
+                var changing=pose.Take((k*5)%pose.Length).ToArray();
+                var next=live.Update(scene,changing,k%5==0?Vector3.Zero:ray,lamp);
+                var reference=new ActorRays(scene,changing);
+                reused &= (next==null)==(changing.Length<2);
                 for(int j=0;j<600;j++)
                 {
                     var p=new Vector3(rnd.NextSingle()*w,rnd.NextSingle()*h,rnd.NextSingle()*26);
@@ -46,16 +53,88 @@ internal static class LiveRayChecks
                     if(hit)shade++;else lit++;
                     sun &= filtered.Blocked(p,ray,except,sunlight:true)==hit;
                     local &= filtered.Blocked(p,lamp-p,except,lantern:true)==direct.Blocked(p,lamp-p,except);
+                    if(next!=null)
+                    {
+                        reused &= next.Blocked(p,lamp-p,except,lantern:true)==reference.Blocked(p,lamp-p,except);
+                        reused &= next.Blocked(p,ray,except,sunlight:true)==reference.Blocked(p,ray,except);
+                        reused &= next.Blocked(p,ray,except)==reference.Blocked(p,ray,except);
+                    }
                 }
             }
         }
         check(sun && lit>1000 && shade>1000,
             "projected sunlight bounds preserve occlusion in both planted and moving scenes");
         check(local,"the lantern distance filter matches direct intersections above and below leaf height");
+        check(reused,"recycled shadow lists follow edits, removals and direction changes without old casters");
+    }
+
+    static void LiveReceivers(Action<bool,string> check)
+    {
+        const int w=224,h=128,x=34,y=38;
+        var view=new View(0,0,w,h,206,55);
+        var beam=new Sky(Vector3.Normalize(new Vector3(0,1,.25f)),new(.35f),new(.45f),Vector3.Zero,0);
+        var dark=beam with {Beam=Vector3.Zero};
+        Scene Room(bool torch=false)=>new(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},torch?new[]{new Vector2(x,72)}:Array.Empty<Vector2>()));
+        Cutout Panel(int bottom)
+        {
+            var body=new Cutout(x,bottom,5,24);
+            for(int vy=bottom-24;vy<bottom;vy++)
+            for(int vx=x-2;vx<=x+2;vx++)body.Paint(vx,vy);
+            return body;
+        }
+        var walker=Panel(40);
+        var wall=Room();
+        Array.Clear(wall.Clearance);
+        for(int u=x-3;u<=x+3;u++)wall.Blockers[46*w+u]=8;
+        LightWindow Render(Lighting engine,Sky sky,View location,params Cutout[] pose)
+        {
+            var v=new LightWindow(w,h){View=location,Sky=sky,Actors=pose};
+            engine.RenderLive(v);
+            return v;
+        }
+        int boots=y*w+x,head=(y-12)*w+x;
+        var sun=new Lighting(wall,false);
+        var masked=Render(sun,beam,view,walker);
+        var ambient=Render(sun,dark,view,walker);
+        check(masked.Scale[boots]==ambient.Scale[boots] && masked.Scale[head]!=ambient.Scale[head],
+            "a low wall blocks sunlight on a live body below its top while the head stays in sunlight");
+        var raised=Render(sun,beam,view,Panel(52));
+        var reversed=Render(sun,beam with {Direction=Vector3.Normalize(new Vector3(0,.1f,1))},view,walker);
+        check(raised.Scale[boots]!=ambient.Scale[boots] && reversed.Scale[boots]!=ambient.Scale[boots],
+            "a change of receiver height or sunlight direction invalidates cached shadow contacts");
+        var light=new Lighting(Room(),false);
+        var screen=Panel(54);
+        var open=Render(light,beam,view,walker);
+        var covered=Render(light,beam,view,walker,screen);
+        var next=Render(light,beam,view,walker);
+        check(covered.Scale[head]==ambient.Scale[head] && open.Scale[head]!=ambient.Scale[head] &&
+            open.Scale.AsSpan().SequenceEqual(next.Scale),
+            "removing a front caster restores the actor's daylight without a scene replacement");
+        var close=view with {LampX=x,LampY=60};
+        var lamp=Render(light,dark,close,walker);
+        var shade=Render(light,dark,close,walker,Panel(54));
+        check(lamp.Scale[head]!=ambient.Scale[head] && shade.Scale[head]==ambient.Scale[head],
+            "a moving caster between lantern and live receiver occludes the lantern");
+        var hearth=new Lighting(Room(true),false);
+        check(Render(hearth,dark,view,walker).Scale[head]!=ambient.Scale[head] &&
+            Render(hearth,dark,view,walker,Panel(54)).Scale[head]==ambient.Scale[head],
+            "a moving caster occludes torchlight on another live sprite");
+        LightWindow Terrace(int level)
+        {
+            var tiles=Enumerable.Repeat(new TileInfo(false,SurfaceZ:level),w*h/256).ToArray();
+            var raisedScene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},new[]{new Vector2(x,16)},Tiles:tiles));
+            return Render(new Lighting(raisedScene,false),dark,view,walker);
+        }
+        var plateau=Terrace(60);
+        check(plateau.Scale[head]!=ambient.Scale[head] && plateau.Scale[head]==Terrace(0).Scale[head],
+            "elevating a torch and a live receiver together preserves their relative exposure");
     }
 
     internal static void Run(Action<bool,string> check)
     {
+        LiveReceivers(check);
         Bands(check);
         FilteredRays(check);
         const int w=112,h=96;

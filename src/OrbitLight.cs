@@ -8,41 +8,89 @@ namespace StardewPBR;
 internal sealed class ActorRays
 {
     readonly record struct Plane(Cutout Art,float Y,int Next);
-    readonly Plane[] planes;
-    // A bin is conservative. Reject candidates outside their exact projected
-    // bounds or beyond the receiver before touching the shape or column data.
+    Plane[] planes=Array.Empty<Plane>();
+    int count;
     readonly record struct Projection(float X,float Y,float Dx,float Dy);
-    readonly Projection[]? projected;
-    readonly float[]? lampDistance;
-    readonly int[] heads;
-    readonly int start,extraBands,forwardBands;
-    readonly Vector3 sunRight,sunUp;
-    readonly Dictionary<(int,int),List<int>>? sunCells;
+    Projection[] projected=Array.Empty<Projection>();
+    float[] lampDistance=Array.Empty<float>();
+    int[] heads=Array.Empty<int>();
+    int start,bandCount,extraBands,forwardBands;
+    Vector3 sunRight,sunUp;
     const int LanternSectors=64;
-    readonly Vector2 lanternPosition;
-    readonly List<int>?[]? lanternCells;
+    Vector2 lanternPosition;
+    // Flat linked lists share a single pool for both lights. Zero is
+    // empty. The projected box test also rejects hash collisions.
+    readonly record struct Link(int Id,int Next);
+    Link[] links=Array.Empty<Link>();
+    int used;
+    int[] sunCells=Array.Empty<int>(),lanternCells=Array.Empty<int>();
+    bool hasSun,hasLamp;
+    int Bucket(int x,int y)=>unchecked((x*73856093 ^ y*19349663)&(sunCells.Length-1));
+
+    void Add(ref int head,int id)
+    {
+        if(used==links.Length)Array.Resize(ref links,used*2);
+        links[used++]=new(id,head);
+        head=used;
+    }
+
+    // The live composer joins its row workers before accepting the next
+    // pose. Orbit snapshots are independent and never enter this path.
+    internal sealed class LiveIndex
+    {
+        readonly ActorRays index=new();
+        public ActorRays? Update(Scene scene,Cutout[] pose,Vector3 sunlight,Vector3 lantern)
+        {
+            if(pose.Length<2)
+            {
+                Array.Clear(index.planes,0,index.count);
+                index.count=0;
+                return null;
+            }
+            index.Build(scene,pose,sunlight,lantern);
+            return index;
+        }
+    }
+    ActorRays() { }
+
     // -1 is scenery and -2 is a sign. Resource owners start below them.
     internal static int Owner(int i)=>-3-i;
     static int Band(float y)=>(int)Floor(y/16);
 
     public ActorRays(Scene scene,Cutout[] pose,Vector3? sunlight=null,Vector3? lantern=null)
+        =>Build(scene,pose,sunlight,lantern);
+
+    void Build(Scene scene,Cutout[] pose,Vector3? sunlight,Vector3? lantern)
     {
-        bool shaped=pose.Any(a=>a.Volume!=null || a.Gate!=null || a.Prop!=null);
+        if(count>pose.Length)Array.Clear(planes,pose.Length,count-pose.Length);
+        count=pose.Length;
+        if(planes.Length<count)planes=new Plane[(int)BitOperations.RoundUpToPowerOf2((uint)count)];
+        extraBands=forwardBands=bandCount=used=0;
+        hasSun=hasLamp=false;
+        bool shaped=Array.Exists(pose,a=>a.Volume!=null || a.Gate!=null || a.Prop!=null);
         if(sunlight is { } ray && ray.LengthSquared()>0 && shaped)
         {
             var direction=Vector3.Normalize(ray);
             sunRight=Vector3.Normalize(Vector3.Cross(direction,Abs(direction.Z)>.85f?Vector3.UnitY:Vector3.UnitZ));
             sunUp=Vector3.Cross(direction,sunRight);
-            sunCells=new();
-            projected=new Projection[pose.Length];
+            hasSun=true;
+            if(projected.Length<count)
+            {
+                projected=new Projection[planes.Length];
+                sunCells=new int[planes.Length*16];
+            }
+            else Array.Clear(sunCells);
         }
         if(lantern is { } light && shaped)
         {
             lanternPosition=new(light.X,light.Y);
-            lampDistance=new float[pose.Length];
-            lanternCells=new List<int>?[LanternSectors];
+            hasLamp=true;
+            if(lampDistance.Length<count)lampDistance=new float[planes.Length];
+            if(lanternCells.Length==0)lanternCells=new int[LanternSectors];
+            else Array.Clear(lanternCells);
         }
-        planes=new Plane[pose.Length];
+        if((hasSun || hasLamp) && links.Length<count)
+            links=new Link[planes.Length*(hasSun?12:4)];
         int first=int.MaxValue,last=int.MinValue;
         for(int i=0;i<pose.Length;i++)
         {
@@ -55,11 +103,11 @@ internal sealed class ActorRays
                 forwardBands=Math.Max(1,forwardBands);
             }
             planes[i]=new(a,y,-1);
-            if(sunCells!=null || lanternCells!=null)
+            if(hasSun || hasLamp)
             {
                 var (min,max)=Bounds(planes[i]);
-                if(sunCells!=null)IndexSun(i,min,max);
-                if(lanternCells!=null)IndexLantern(i,min,max);
+                if(hasSun)IndexSun(i,min,max);
+                if(hasLamp)IndexLantern(i,min,max);
             }
             if(a.Gate is { } gate)
             {
@@ -74,14 +122,12 @@ internal sealed class ActorRays
         // Short poses cost less to test directly. Keep pathological outliers
         // on the same path so allocation is bounded by the actor count.
         if(pose.Length<12 || last-first>pose.Length*8)
-        {
-            heads=Array.Empty<int>();
             return;
-        }
         start=first;
-        heads=new int[last-first+1];
-        Array.Fill(heads,-1);
-        for(int i=0;i<planes.Length;i++)
+        bandCount=last-first+1;
+        if(heads.Length<bandCount)heads=new int[bandCount];
+        Array.Fill(heads,-1,0,bandCount);
+        for(int i=0;i<count;i++)
         {
             int b=Band(planes[i].Y)-start;
             planes[i]=planes[i] with {Next=heads[b]};
@@ -118,13 +164,10 @@ internal sealed class ActorRays
         float x=Vector3.Dot(center,sunRight),y=Vector3.Dot(center,sunUp);
         float dx=Vector3.Dot(extent,Vector3.Abs(sunRight))+.001f;
         float dy=Vector3.Dot(extent,Vector3.Abs(sunUp))+.001f;
-        projected![id]=new(x,y,dx,dy);
+        projected[id]=new(x,y,dx,dy);
         for(int v=SunCell(y-dy);v<=SunCell(y+dy);v++)
         for(int u=SunCell(x-dx);u<=SunCell(x+dx);u++)
-        {
-            if(!sunCells!.TryGetValue((u,v),out var ids))sunCells[(u,v)]=ids=new();
-            ids.Add(id);
-        }
+            Add(ref sunCells[Bucket(u,v)],id);
     }
 
     // A ray toward the mouse lantern can only reach casters within its
@@ -134,7 +177,7 @@ internal sealed class ActorRays
     {
         var l=lanternPosition;
         var nearest=Vector2.Clamp(l,new(min.X,min.Y),new(max.X,max.Y));
-        lampDistance![id]=Vector2.DistanceSquared(nearest,l);
+        lampDistance[id]=Vector2.DistanceSquared(nearest,l);
         int begin=0,end=LanternSectors-1;
         if(l.X<min.X || l.X>max.X || l.Y<min.Y || l.Y>max.Y)
         {
@@ -151,7 +194,7 @@ internal sealed class ActorRays
             end=Sector(center+far+.0001f);
         }
         for(int k=begin;k<=end;k++)
-            (lanternCells![k&(LanternSectors-1)]??=new()).Add(id);
+            Add(ref lanternCells[k&(LanternSectors-1)],id);
     }
 
     static bool Hit(in Plane plane,Vector3 p,Vector3 ray)
@@ -193,37 +236,39 @@ internal sealed class ActorRays
 
     public bool Blocked(Vector3 p,Vector3 ray,int except=-1,bool sunlight=false,bool lantern=false)
     {
-        if(sunlight && sunCells!=null)
+        if(sunlight && hasSun)
         {
             float u=Vector3.Dot(p,sunRight),v=Vector3.Dot(p,sunUp);
-            if(!sunCells.TryGetValue((SunCell(u),SunCell(v)),out var nearby))return false;
-            foreach(int i in nearby)
+            for(int j=sunCells[Bucket(SunCell(u),SunCell(v))];j!=0;j=links[j-1].Next)
             {
-                ref readonly var box=ref projected![i];
+                int i=links[j-1].Id;
+                ref readonly var box=ref projected[i];
                 if(Abs(box.X-u)>box.Dx || Abs(box.Y-v)>box.Dy || Owner(i)==except)continue;
                 if(Hit(planes[i],p,ray))return true;
             }
             return false;
         }
-        if(lantern && lanternCells!=null)
+        if(lantern && hasLamp)
         {
             float angle=Atan2(p.Y-lanternPosition.Y,p.X-lanternPosition.X);
-            var nearby=lanternCells[Sector(angle)&(LanternSectors-1)];
-            if(nearby==null)return false;
+            int head=lanternCells[Sector(angle)&(LanternSectors-1)];
             float distance=ray.X*ray.X+ray.Y*ray.Y+.01f;
-            foreach(int i in nearby)
-                if(lampDistance![i]<=distance && Owner(i)!=except && Hit(planes[i],p,ray))return true;
+            for(int j=head;j!=0;j=links[j-1].Next)
+            {
+                int i=links[j-1].Id;
+                if(lampDistance[i]<=distance && Owner(i)!=except && Hit(planes[i],p,ray))return true;
+            }
             return false;
         }
         if(extraBands==0 && forwardBands==0 && Abs(ray.Y)<=.001f)return false;
-        if(heads.Length==0)
+        if(bandCount==0)
         {
-            for(int i=0;i<planes.Length;i++)
+            for(int i=0;i<count;i++)
                 if(Owner(i)!=except && Hit(planes[i],p,ray))return true;
             return false;
         }
         int from=Band(p.Y)-start,to=Band(p.Y+ray.Y)-start;
-        int lo=Math.Max(0,Math.Min(from,to)-forwardBands), hi=Math.Min(heads.Length-1,Math.Max(from,to)+extraBands);
+        int lo=Math.Max(0,Math.Min(from,to)-forwardBands), hi=Math.Min(bandCount-1,Math.Max(from,to)+extraBands);
         for(int b=lo;b<=hi;b++)
         for(int i=heads[b];i>=0;i=planes[i].Next)
             if(Owner(i)!=except && Hit(planes[i],p,ray))return true;
