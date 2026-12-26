@@ -632,6 +632,14 @@ internal sealed partial class Capture
                     lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
                 k=Kind.Ground;
         }
+        var landmark=k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) &&
+            data.art!=null && sign<0 && placed<0 && !transient &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
+            ?mapBuildings.Match(data.name,(int)cellTile.X,(int)cellTile.Y,
+                lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
+        if(landmark is { } siteModel)
+            k=siteModel.Design==Design.MapWizardTower?Kind.Silo:
+                siteModel.Design==Design.MapSpa?Kind.Glasshouse:Kind.House;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         bool outdoors=Standard && data.name.EndsWith("outdoorstilesheet");
@@ -746,13 +754,8 @@ internal sealed partial class Capture
             anchor=fit.Draw.Bottom;
             depth=fit.Depth;
         }
-        var landmark=k==Kind.Decor && data.art!=null && sign<0 && placed<0 && !transient &&
-            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
-            ?mapBuildings.Match(data.name,(int)cellTile.X,(int)cellTile.Y,
-                lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
         if(landmark is { } site)
         {
-            k=Kind.House;
             model=site.Design;
             tx=site.Left-region.X;
             ty=site.Top-region.Y;
@@ -824,7 +827,8 @@ internal sealed partial class Capture
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
             if((uint)px>=tex.Width || (uint)py>=tex.Height)continue;
             var sample=data.art?[px+py*tex.Width];
-            bool transparent=sample?.A<128;
+            int alphaFloor=landmark is { } built?MapBuildings.AlphaFloor(built,y+region.Y):128;
+            bool transparent=sample?.A<alphaFloor;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;

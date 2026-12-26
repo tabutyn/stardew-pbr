@@ -14,6 +14,7 @@ GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
 TownFormChecks.Run(Check);
+RegionalFormChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);
 LiveRayChecks.Run(Check);

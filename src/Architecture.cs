@@ -39,6 +39,8 @@ internal sealed partial class Builder
         Design.MapAlexHouse=>(144,71), Design.MapMayorHouse=>(144,84),
         Design.MapMuseum=>(144,52), Design.MapBlacksmith=>(96,52),
         Design.MapTrailer=>(128,25), Design.MapBeachCabin=>(80,61),
+        Design.MapWizardTower=>(64,44), Design.MapLeahCabin=>(80,41), Design.MapCarpenter=>(160,106),
+        Design.MapAdventureGuild=>(112,66), Design.MapSpa=>(256,90),
         _=>default
     };
 
@@ -180,6 +182,11 @@ internal sealed partial class Builder
             case Design.MapBlacksmith: MapBlacksmith();break;
             case Design.MapTrailer: MapTrailer();break;
             case Design.MapBeachCabin: MapBeachCabin();break;
+            case Design.MapWizardTower: MapWizardTower();break;
+            case Design.MapLeahCabin: MapLeahCabin();break;
+            case Design.MapCarpenter: MapCarpenter();break;
+            case Design.MapAdventureGuild: MapAdventureGuild();break;
+            case Design.MapSpa: MapSpa();break;
             case Design.House: case Design.Cottage: case Design.Manor:
             {
                 // The starter house has a log stack under a low lean-to.

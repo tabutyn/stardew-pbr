@@ -12,10 +12,11 @@ internal sealed class MapBuildings
     internal readonly record struct Site(Design Design,int Left,int Top,int Right,int Bottom);
     readonly record struct Cell(Site Site,string Sheet,int Columns,int Index);
     readonly Dictionary<(int X,int Y),Cell> cells=new();
+    readonly Dictionary<(int X,int Y),Cell> details=new();
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "Desert"))return;
+        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -61,7 +62,34 @@ internal sealed class MapBuildings
                 // use the same atlas block as the building.
                 if(design==Design.MapMarket && point.Y*16==site.Bottom-16 &&
                    point.X*16>site.Left && point.X*16<site.Right-16)continue;
+                // The carpenter's patio links to the same atlas patch,
+                // but its paving and yard props stand apart from the house.
+                if(design==Design.MapCarpenter && point.X*16<site.Left+48 &&
+                   point.Y*16>=site.Top+7*16)continue;
                 cells.TryAdd(point,new(site,sheet.ImageSource,columns,index));
+            }
+            if(design is Design.MapSpa or Design.MapCarpenter)
+                RegisterDetails(site,layers,sheet);
+        }
+    }
+
+    // These insets are drawn from a separate atlas patch over the
+    // aligned facade. Keep the glass and dormer on the building surface.
+    void RegisterDetails(Site site,MapLayer[] layers,TileSheet sheet)
+    {
+        int x0=site.Left/16,y0=site.Top/16;
+        for(int y=y0;y<site.Bottom/16;y++)
+        for(int x=x0;x<site.Right/16;x++)
+        {
+            foreach(var layer in layers)
+            {
+                if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
+                   layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+                int index=tile.TileIndex,rx=x-x0,ry=y-y0;
+                bool inset=site.Design==Design.MapSpa
+                    ?rx is 2 or 6 && ry is 9 or 10 && index is 90 or 115
+                    :rx==6 && ry is 6 or 7 && index==771;
+                if(inset)details.TryAdd((x,y),new(site,sheet.ImageSource,sheet.SheetWidth,index));
             }
         }
     }
@@ -72,7 +100,7 @@ internal sealed class MapBuildings
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        foreach(var (point,cell) in cells)
+        foreach(var (point,cell) in cells.Concat(details))
         {
             if(cell.Site!=site)continue;
             int x0=point.X*16-area.X,y0=point.Y*16-area.Y;
@@ -81,8 +109,8 @@ internal sealed class MapBuildings
             for(int x=0;x<16;x++)
             {
                 int i=(v+y)*textureWidth+u+x;
-                if((uint)i>=sheet.Length || sheet[i].A<128)continue;
                 int dx=x0+x,dy=y0+y;
+                if((uint)i>=sheet.Length || sheet[i].A<AlphaFloor(site,dy+area.Y))continue;
                 art.Paint(dx,dy,sheet[i].PackedValue);
                 l=Math.Min(l,dx);r=Math.Max(r,dx+1);
                 t=Math.Min(t,dy);b=Math.Max(b,dy+1);
@@ -90,6 +118,11 @@ internal sealed class MapBuildings
         }
         return (art,l<r && t<b?new(l,t,r-l,b-t):new(left,top,right-left,bottom-top));
     }
+
+    // Framing and glazing share a texture. Low opacity in the actual
+    // roof should not let the ground claim the corresponding world point.
+    internal static byte AlphaFloor(Site site,int mapY) =>
+        site.Design==Design.MapSpa && mapY-site.Top<8*16?(byte)12:(byte)128;
 
     static bool Matches(MapLayer layer,TileSheet sheet,int index,int x,int y)=>
         (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
@@ -115,12 +148,20 @@ internal sealed class MapBuildings
             "Blacksmith"=>Design.MapBlacksmith,
             "Trailer"=>Design.MapTrailer,
             "ElliottHouse"=>Design.MapBeachCabin,
+            "WizardHouse"=>Design.MapWizardTower,
+            "LeahHouse"=>Design.MapLeahCabin,
+            "ScienceHouse"=>Design.MapCarpenter,
+            "AdventureGuild"=>Design.MapAdventureGuild,
+            "BathHouse_Entry"=>Design.MapSpa,
             _=>Design.None
         };
     }
 
-    internal Site? Match(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)=>
-        cells.TryGetValue((tileX,tileY),out var cell) &&
-        Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv)
-            ?cell.Site:null;
+    internal Site? Match(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)
+    {
+        bool Match(Cell cell)=>Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
+        var point=(tileX,tileY);
+        if(cells.TryGetValue(point,out var cell) && Match(cell))return cell.Site;
+        return details.TryGetValue(point,out cell) && Match(cell)?cell.Site:null;
+    }
 }

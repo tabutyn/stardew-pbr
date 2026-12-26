@@ -105,7 +105,11 @@ internal sealed partial class Builder
 
     // A roof can run deeper at the ridge than at the corners. The side
     // walls follow those receding ends instead of forming a tall square.
-    void TaperedGable(float front,float floor,float lip,params (float X,float Z,float Back)[] outline)
+    void TaperedGable(float front,float floor,float lip,params (float X,float Z,float Back)[] outline) =>
+        TaperedGable(front,floor,lip,3,3,outline);
+
+    void TaperedGable(float front,float floor,float lip,float westInset,float eastInset,
+        params (float X,float Z,float Back)[] outline)
     {
         for(int i=1;i<outline.Length;i++)
         {
@@ -122,7 +126,7 @@ internal sealed partial class Builder
 
             // Continue the walls to the underside of the roof, with the
             // eaves projecting beyond their edge on all four sides.
-            float x=left.X+(i==1?3:0),y=right.X-(i==outline.Length-1?3:0);
+            float x=left.X+(i==1?westInset:0),y=right.X-(i==outline.Length-1?eastInset:0);
             float u=(x-left.X)/(right.X-left.X),v=(y-left.X)/(right.X-left.X);
             var g=Vector3.Lerp(a,b,u)-drop;
             var h=Vector3.Lerp(a,b,v)-drop;

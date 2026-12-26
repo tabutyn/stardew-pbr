@@ -306,6 +306,9 @@ internal sealed partial class Builder
         {
             if(p.Z>0)zScale=Min(zScale,(height+p.Y*dy)/p.Z);
         }
+        // Detached roof ornaments and foreground bushes can extend the
+        // painted bounds. Keep these measured shells under their real eaves.
+        if(shape is Design.MapWizardTower or Design.MapCarpenter)zScale=Min(1,zScale);
         var scale=new Vector3(dx,dy,zScale);
         var triangles=new List<Facet>(b.faces.Count);
         foreach(var (a,c,d,outside) in b.faces)

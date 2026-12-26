@@ -14,7 +14,8 @@ internal enum Design
     MapSaloon, MapMarket, MapFishShop, MapClinicShops, MapCommunityHall, MapOasis,
     FurnitureSeat, FurnitureSofa, FurnitureTable, FurnitureCabinet, FurnitureBed, FurnitureTank, FurnitureHearth, FurniturePlant, FurniturePanel,
     Bus, IslandBoat, TunnelBoat, EastGangway, SouthGangway, ParrotStation, TicketMachine,
-    MapSamHouse, MapHaleyHouse, MapAlexHouse, MapMayorHouse, MapMuseum, MapBlacksmith, MapTrailer, MapBeachCabin
+    MapSamHouse, MapHaleyHouse, MapAlexHouse, MapMayorHouse, MapMuseum, MapBlacksmith, MapTrailer, MapBeachCabin,
+    MapWizardTower, MapLeahCabin, MapCarpenter, MapAdventureGuild, MapSpa
 }
 
 internal static class Designs

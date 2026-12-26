@@ -80,6 +80,11 @@ internal static class OrbitArt
             Design.MapBlacksmith=>(.15f,.29f,.54f,.71f),
             Design.MapTrailer=>(.59f,.66f,.56f,.83f),
             Design.MapBeachCabin=>(.08f,.14f,.61f,.92f),
+            Design.MapWizardTower=>(.17f,.23f,.56f,.83f),
+            Design.MapLeahCabin=>(.07f,.14f,.58f,.84f),
+            Design.MapCarpenter=>(.64f,.71f,.80f,.95f),
+            Design.MapAdventureGuild=>(.34f,.40f,.69f,.89f),
+            Design.MapSpa=>(.79f,.85f,.78f,.93f),
             _=>default
         };
         if(siding.Right>0 && point.Z-level<p.Art.Height*.54f)
