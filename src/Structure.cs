@@ -323,7 +323,8 @@ internal sealed partial class Builder
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder();
         var shell=Shell(shape);
-        if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
+        if(shape==Design.MapAnimalTrough)b.MapAnimalTrough(width);
+        else if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
         else if(shell.Width>0)b.Architecture(shape);
         else if(sections!=default && Sections.Useful(shape))
         {
@@ -339,7 +340,7 @@ internal sealed partial class Builder
         // Find the largest vertical scale for which every projected vertex
         // is within the sprite. Keep depth fixed while fitting the height.
         float zScale=float.PositiveInfinity;
-        float dx=width/(shell.Width>0?(float)shell.Width:100f);
+        float dx=shape==Design.MapAnimalTrough?1:width/(shell.Width>0?(float)shell.Width:100f);
         float dy=depth/(shell.Depth>0?(float)shell.Depth:100f);
         foreach(var (a,c,d,_) in b.faces){Fit(a);Fit(c);Fit(d);}
         void Fit(Vector3 p)
@@ -348,7 +349,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || CenterRoomArt.Model(shape))zScale=Min(1,zScale);
+        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || CenterRoomArt.Model(shape))zScale=Min(1,zScale);
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
@@ -363,6 +364,7 @@ internal sealed partial class Builder
         }
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
+            or Design.MapAnimalTrough or Design.MapAnimalBasin or Design.MapAnimalPen
             or Design.MapClinicBed or Design.MapShopGondola or Design.MapShopShelf or Design.MapClinicSeat or Design.MapCenterHearth or Design.MapCenterTank
             or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe);
     }

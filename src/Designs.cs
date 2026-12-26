@@ -54,7 +54,10 @@ internal enum Design
     MapClinicRear, MapClinicDesk, MapClinicBed, MapClinicCurtain, MapClinicCurtainSide, MapClinicCabinet,
     MapClinicLab, MapClinicSeat,
     MapCenterRear, MapCenterHearth, MapCenterBoiler, MapCenterPipe, MapCenterFloorPipe, MapCenterTank,
-    MapCenterVault, MapCenterNotice, MapCenterCrate, MapCenterPallet
+    MapCenterVault, MapCenterNotice, MapCenterCrate, MapCenterPallet,
+    MapAnimalRear, MapAnimalLeft, MapAnimalRight, MapAnimalTrough, MapAnimalBeam, MapAnimalBarrel,
+    MapAnimalBasin, MapAnimalBucket, MapAnimalWood, MapAnimalTools, MapAnimalHopper, MapAnimalFeed,
+    MapAnimalPen, MapAnimalThreshold
 }
 
 internal static class Designs
@@ -143,6 +146,7 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        if(design is Design.MapAnimalLeft or Design.MapAnimalRight)return Math.Max(1,h-13);
         if(MuseumArt.Case(design))return Math.Min(Builder.Shell(design).Depth,Math.Max(1,h-MuseumArt.TableTop));
         if(design==Design.MapMuseumDivider)return Math.Max(1,h-24);
         if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));

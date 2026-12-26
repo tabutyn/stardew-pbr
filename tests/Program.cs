@@ -27,6 +27,7 @@ RailBluffChecks.Run(Check);
 SaloonChecks.Run(Check);
 ShopRoomChecks.Run(Check);
 CenterRoomChecks.Run(Check);
+AnimalRoomChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

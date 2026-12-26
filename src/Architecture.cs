@@ -89,6 +89,14 @@ internal sealed partial class Builder
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
+        Design.MapAnimalRear=>(100,5),
+        Design.MapAnimalLeft or Design.MapAnimalRight=>(16,100),
+        Design.MapAnimalThreshold=>(100,7),
+        Design.MapAnimalTrough=>(100,19),
+        Design.MapAnimalBeam=>(16,13), Design.MapAnimalBarrel=>(16,13),
+        Design.MapAnimalBasin=>(32,15), Design.MapAnimalBucket=>(16,10),
+        Design.MapAnimalWood or Design.MapAnimalHopper or Design.MapAnimalFeed=>(16,13),
+        Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,7),
         Design.MapShopRear or Design.MapClinicRear=>(128,6),
         Design.MapShopCheckout or Design.MapClinicDesk=>(128,22), Design.MapShopShelf=>(96,17),
         Design.MapShopGondola=>(32,86), Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
@@ -310,6 +318,11 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapAnimalRear or Design.MapAnimalLeft or Design.MapAnimalRight or Design.MapAnimalThreshold:
+                MapAnimalWall(shape);break;
+            case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
+                 Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalPen:
+                MapAnimalFixture(shape);break;
             case Design.MapShopRear or Design.MapClinicRear: MapShopBackWall();break;
             case Design.MapShopCheckout or Design.MapClinicDesk: MapShopCounter(shape==Design.MapClinicDesk);break;
             case Design.MapShopShelf or Design.MapShopProduceStand: MapShopShelf(shape==Design.MapShopProduceStand);break;

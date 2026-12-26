@@ -781,7 +781,7 @@ internal sealed partial class Capture
                     MuseumArt.Family(kind,data.InternalName));
             }
         world.CenterWarehouse=mapBuildings.Center==CenterRoomArt.Layout.Warehouse;
-        if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom)
+        if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom)
         {
             world.OrbitMatte=new bool[w*h];
             Array.Fill(world.OrbitMatte,true);
@@ -1133,7 +1133,7 @@ internal sealed partial class Capture
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapSummitGateRock=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1161,6 +1161,10 @@ internal sealed partial class Capture
         bool shopTile=mapBuildings.ShopRoom && (GuildArt.Sheet(tex.Name) || ShopRoomArt.Secondary(tex.Name));
         bool centerTile=mapBuildings.CenterRoom && GuildArt.Sheet(tex.Name);
         bool fieldMatteTile=mapBuildings.FieldOffice && FieldOfficeArt.Sheet(tex.Name);
+        bool animalRoomTile=mapBuildings.AnimalRoom && AnimalRoomArt.Sheet(tex.Name);
+        if(animalRoomTile && landmark==null &&
+            (int)MathF.Round(xy.X/16)+AnimalRoomArt.Columns*(int)MathF.Round(xy.Y/16) is 46 or 47)
+            k=Kind.Ground;
         bool saloonTile=mapBuildings.Saloon && (SaloonArt.Primary(tex.Name) || SaloonArt.Secondary(tex.Name));
         var guildSide=landmark is { } rimSite && GuildArt.Side(rimSite.Design)?rimSite.Design:Design.None;
         bool summitTile=mapBuildings.Summit && SummitArt.Sheet(tex.Name) && r.X==16 && s.Y==16 && r.Y==0 && s.X==0;
@@ -1364,7 +1368,7 @@ internal sealed partial class Capture
         }
         if(bridgeSpan is { } seat){tx=seat.Left;ty=seat.ArtTop;anchor=seat.Bottom;}
         int id=sign>=0?sign:placed;
-        if(exhibit.Design!=Design.None)
+        if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {
@@ -1449,7 +1453,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1489,7 +1493,7 @@ internal sealed partial class Capture
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||
                 museumMatteTile && sample is Color empty && MuseumArt.Matte(empty.R,empty.G,empty.B) ||
-                (saloonTile || shopTile || centerTile) && sample is Color voidInk && GuildArt.Matte(voidInk.R,voidInk.G,voidInk.B))
+                (saloonTile || shopTile || centerTile || animalRoomTile) && sample is Color voidInk && GuildArt.Matte(voidInk.R,voidInk.G,voidInk.B))
             {
                 if(x>=left && x<right && y>=top && y<bottom)
                 {
@@ -1611,7 +1615,7 @@ internal sealed partial class Capture
             owner[i]=mineVoid?0:id;
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(world.OrbitMatte is { } matte)
-                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear;
+                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || AnimalRoomArt.Back(model);
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
                 !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
                 tex.Art is { } mat)
@@ -1721,7 +1725,7 @@ internal sealed partial class Capture
         draws.Clear();
         if(mapBuildings.Museum && world.OrbitMatte is { } museumBackdrop)
             MuseumArt.KeepBackdrop(museumBackdrop,w,h,region.X,region.Y);
-        if((mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom) && world.OrbitMatte is { } roomBackdrop)
+        if((mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom) && world.OrbitMatte is { } roomBackdrop)
         {
             if(mapBuildings.Saloon)SaloonArt.KeepBackdrop(roomBackdrop,w,h,region.X,region.Y);
             if(mapBuildings.CenterRoom)CenterRoomArt.KeepBackdrop(roomBackdrop,w,h,region.X,region.Y);
@@ -1733,7 +1737,8 @@ internal sealed partial class Capture
                 var ground=floors[i/w/16*columns+i%w/16];
                 bool black=(pixels[i].PackedValue&0xffffffu)==0;
                 bool voidTile=mapBuildings.Saloon?SaloonArt.MissingFloor(ground.Columns,ground.Tile,ground.Sheet):
-                    ground.Columns==0 || ground.Tile==0 && GuildArt.Sheet(ground.Sheet);
+                    ground.Columns==0 || ground.Tile==0 && GuildArt.Sheet(ground.Sheet) ||
+                    mapBuildings.AnimalRoom && AnimalRoomArt.Sheet(ground.Sheet) && AnimalRoomArt.Cutaway(ground.Tile);
                 if((underlay[i]&0xffffffu)==0 && (black || voidTile))
                     roomBackdrop[i]=true;
                 if(black && roomBackdrop[i] && kinds[owner[i]]==Kind.Decor && !designs.ContainsKey(owner[i]))
