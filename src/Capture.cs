@@ -482,12 +482,14 @@ internal sealed partial class Capture
     readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new(),railings=new();
     readonly Dictionary<MapTree,Cutout> forest=new();
+    readonly Dictionary<uint,uint> rockPalette=new();
     readonly Dictionary<Texture2D,byte[]> treeAlpha=new();
     bool Standard=>farm is Farm && Game1.whichFarm==0;
     readonly MapGeometry terrain;
     readonly MapBuildings mapBuildings;
     readonly PlacedFurniture furniture;
     readonly SpriteProfiles profiles;
+    readonly SuspensionSpan[] spans;
     readonly bool live;
     readonly bool[]? actors;
     Capture(GameLocation farm,int w,int h,Color[] pixels,bool live)
@@ -495,7 +497,22 @@ internal sealed partial class Capture
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
         terrain=new(w,h);mapBuildings=new(farm);furniture=new(farm,region,detached?.Furniture);profiles=new(w,h);
+        spans=farm is StardewValley.Locations.IslandNorth island
+            ?island.suspensionBridges.Select(b=>b.bridgeBounds).Where(b=>b.Width==384 && b.Height==64)
+                .Select(b=>new SuspensionSpan(b.X/4-region.X,b.Y/4-region.Y,b.Width/4,b.Height/4)).ToArray()
+            :Array.Empty<SuspensionSpan>();
         if(live)actors=new bool[w*h];
+    }
+
+    void ReadRockPaint(uint[] rock,int tile,int x,int y)
+    {
+        if(x<0 || y<0 || x+16>w || y+16>h)return;
+        Span<uint> rendered=stackalloc uint[256];
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            rendered[v*16+u]=pixels[(y+v)*w+x+u].PackedValue | 0xff000000u;
+        OrbitArt.ObserveRockColors(rock.AsSpan((tile==492?0:256),256),rendered,rockPalette);
+        if(rock.All(rockPalette.ContainsKey))world.RockPaint=Array.ConvertAll(rock,ink=>rockPalette[ink]);
     }
 
     // The tall sprite and its separate 16-pixel stump share a tile anchor.
@@ -592,7 +609,12 @@ internal sealed partial class Capture
         int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
         if(left>=right||top>=bottom)return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
-        var transport=r.Y==0 && s.X==0 && data.art!=null
+        SuspensionSpan? bridgeSpan=null;
+        if(data.name=="loosesprites/suspensionbridge" && r.Y==0 && s.X==0)
+            foreach(var span in spans)
+                if(span.Matches(data.name,lo.X,lo.Y,hi.X-lo.X,hi.Y-lo.Y,MathF.Round(xy.X),MathF.Round(xy.Y)))
+                {bridgeSpan=span;break;}
+        var transport=bridgeSpan.HasValue?Design.IslandSuspension:r.Y==0 && s.X==0 && data.art!=null
             ?TransportArt.Match(farm.Name,data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y))
             :Design.None;
@@ -665,7 +687,8 @@ internal sealed partial class Capture
                 siteModel.Design==Design.MapSpa?Kind.Glasshouse:Kind.House;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
-        bool outdoors=Standard && data.name.EndsWith("outdoorstilesheet");
+        bool outdoorSheet=data.name.StartsWith("maps/") && data.name.EndsWith("outdoorstilesheet");
+        bool outdoors=Standard && outdoorSheet;
         if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
@@ -697,16 +720,19 @@ internal sealed partial class Capture
         }
         // The sides of a shelf have no frontal projection. Use a complete
         // stone course from this location's own seasonal outdoor sheet.
-        if(outdoors && world.Rock==null && data.art!=null && tex.Width==400 && tex.Height>=22*16)
+        if(farm.IsOutdoors && outdoorSheet && world.Rock==null && data.art!=null && tex.Width==400 && tex.Height>=22*16)
         {
             world.Rock=new uint[16*32];
             for(int row=0;row<32;row++)
             for(int col=0;col<16;col++)
                 world.Rock[row*16+col]=data.art[(19*16+row)*tex.Width+17*16+col].PackedValue | 0xff000000u;
         }
+        if(outdoorSheet && world.Rock is { } stoneAtlas && world.RockPaint==null && tile is 492 or 517 &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && lo.X==(int)lo.X && lo.Y==(int)lo.Y)
+            ReadRockPaint(stoneAtlas,tile,(int)lo.X,(int)lo.Y);
         bool rim=outdoors && tile is 412 or 413 or 414 or 415 or 438 or 439;
         bool side=outdoors && MapGeometry.SideTile(tile);
-        bool grassEdge=data.art!=null && !Standard && outdoors && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
+        bool grassEdge=data.art!=null && !Standard && outdoorSheet && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
             r.Y==0 && s.X==0;
         if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
         {
@@ -784,6 +810,7 @@ internal sealed partial class Capture
             ty=site.Top-region.Y;
             anchor=site.Bottom-region.Y;
         }
+        if(bridgeSpan is { } seat){tx=seat.Left;ty=seat.ArtTop;anchor=seat.Bottom;}
         int id=sign>=0?sign:placed;
         if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
         {
@@ -807,8 +834,8 @@ internal sealed partial class Capture
         }
         if(transport!=Design.None)
         {
-            int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
-            int spanX=(int)MathF.Round(hi.X-lo.X),spanY=(int)MathF.Round(hi.Y-lo.Y);
+            int l=bridgeSpan?.Left??(int)MathF.Round(lo.X),t=bridgeSpan?.ArtTop??(int)MathF.Round(lo.Y);
+            int spanX=bridgeSpan?.Width??(int)MathF.Round(hi.X-lo.X),spanY=bridgeSpan?.ArtHeight??(int)MathF.Round(hi.Y-lo.Y);
             if(!world.Paint.TryGetValue(id,out shape))
             {
                 world.Paint[id]=shape=new Cutout(l+spanX/2,t+spanY,spanX,spanY);
@@ -852,6 +879,7 @@ internal sealed partial class Capture
             var sample=data.art?[px+py*tex.Width];
             int alphaFloor=landmark is { } built?MapBuildings.AlphaFloor(built,y+region.Y):128;
             bool transparent=sample?.A<alphaFloor;
+            if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;
@@ -993,6 +1021,6 @@ internal sealed partial class Capture
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Profiles=profiles,World=world,Railings=railings.Values.ToArray()};
+            tiles,region,Standard,underlay){Profiles=profiles,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

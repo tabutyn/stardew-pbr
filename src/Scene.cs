@@ -11,6 +11,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }
+    public SuspensionSpan[] Suspensions {get;init;}=Array.Empty<SuspensionSpan>();
 }
 
 // The silhouette belongs to the complete sprite, even if an overlapping
@@ -205,6 +206,8 @@ internal sealed class Scene
     internal float TerrainSupport(Proxy p)
     {
         if(Terrain==null)return 0;
+        if(p.Art.Design==Design.IslandSuspension && Terrain.SuspensionAt(p.Art.X,(int)p.Front) is { } grade)
+            return grade.Foundation;
         int x=p.Art.X+p.Art.Width/2,y=(int)p.Front;
         // MapGeometry supplies the foundation for each shelf and rock
         // course. A riverbed or sloped bank at its toe cannot carry it
@@ -300,6 +303,14 @@ internal sealed class Scene
         Proxies=Proxy.Build(frame.Sprites);
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
         SpriteSkin.Fit(frame,Proxies);
+        if(Terrain!=null && frame.Suspensions.Length!=0)
+            for(int id=0;id<Proxies.Length;id++)
+            {
+                var p=Proxies[id];
+                if(p.Art.Design!=Design.IslandSuspension || p.Mesh==null ||
+                   Terrain.SuspensionAt(p.Art.X,(int)p.Front) is not { } slope)continue;
+                Proxies[id]=p with {Mesh=slope.Fit(p.Mesh)};
+            }
         Fences=new(W,H,frame.World,Terrain);
         Signs=frame.World.Signs.Values.ToArray();
         thin=new bool[count];

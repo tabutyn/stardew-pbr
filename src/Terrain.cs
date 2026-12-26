@@ -484,6 +484,8 @@ internal sealed partial class Terrain
                 face[j]=1;
             }
         }
+        suspensions=Array.ConvertAll(f.Suspensions,span=>new SuspensionGrade(span,
+            BareSupport(span.Left-1,span.Top+span.Depth/2),BareSupport(span.Right,span.Top+span.Depth/2)));
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
         for(int i=0;i<n;i++)
@@ -859,6 +861,21 @@ internal sealed partial class Terrain
     public float Height(int i)=>HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
+    {
+        foreach(var bridge in suspensions)
+            if(bridge.Span.ContainsFoot(x,foot))return bridge.Deck(x+.5f);
+        return BareSupport(x,foot);
+    }
+
+    readonly SuspensionGrade[] suspensions=Array.Empty<SuspensionGrade>();
+    internal SuspensionGrade? SuspensionAt(int left,int front)
+    {
+        foreach(var bridge in suspensions)
+            if(bridge.Span.Left==left && bridge.Span.Bottom==front)return bridge;
+        return null;
+    }
+
+    float BareSupport(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
         if(HasCorners(i))return Corners(i).Bottom;

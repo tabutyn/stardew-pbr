@@ -6,7 +6,7 @@ namespace StardewPBR;
 // "not visible from here", never "there is no object at this tile".
 internal sealed class WorldGeometry
 {
-    public uint[]? Rock, RailPaint;
+    public uint[]? Rock, RockPaint, RailPaint;
     public RimApproaches? Rim;
     public readonly Dictionary<int,Cutout> Paint = new();
     public readonly Dictionary<int,Cutout> Signs = new();
