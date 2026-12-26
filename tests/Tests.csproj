@@ -21,6 +21,7 @@
     <Compile Include="../src/LiveScene.cs" />
     <Compile Include="../src/Geometry.cs" />
     <Compile Include="../src/Structure.cs" />
+    <Compile Include="../src/ShadowGap.cs" />
     <Compile Include="../src/Designs.cs" />
     <Compile Include="../src/Architecture.cs" />
     <Compile Include="../src/IslandArchitecture.cs" />

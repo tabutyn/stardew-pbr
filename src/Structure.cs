@@ -68,9 +68,11 @@ internal sealed class Structure
     readonly float[] visible;
     readonly float[] above;
     readonly float[]? underside;
+    readonly ShadowGap[]? gaps;
     readonly int rearDepth;
 
-    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null)
+    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null,
+        bool separateShadowParts=false)
     {
         (Faces, Width, Height, Depth) = (faces,width,height,depth+forwardDepth);
         rearDepth=depth;
@@ -86,13 +88,16 @@ internal sealed class Structure
         Array.Fill(visible, float.NegativeInfinity);
         var min=new Vector3(float.PositiveInfinity);
         var max=new Vector3(float.NegativeInfinity);
+        var parts=separateShadowParts?new ShadowGaps(above.Length):null;
         foreach(var face in faces)Raster(face,false);
         foreach(var face in WorldFaces)
         {
             min=Vector3.Min(min,Vector3.Min(face.A,Vector3.Min(face.B,face.C)));
             max=Vector3.Max(max,Vector3.Max(face.A,Vector3.Max(face.B,face.C)));
-            if(face.Normal.Z>0 || (underside!=null && face.Normal.Z<0))Raster(face,true);
+            if(face.Normal.Z>0 || ((underside!=null || parts!=null) && face.Normal.Z<0))
+                Raster(face,true,parts:parts);
         }
+        gaps=parts?.Finish();
         if(faces.Length>0)
         {
             Center=(min+max)*.5f;
@@ -102,7 +107,7 @@ internal sealed class Structure
 
     // Rasterize the same triangles through the art camera for contacts
     // and through a top-down camera for the shadow height field.
-    void Raster(Facet face,bool overhead,float[]? rear=null)
+    void Raster(Facet face,bool overhead,float[]? rear=null,ShadowGaps? parts=null)
     {
         Vector2 Project(Vector3 p) => overhead ? new(p.X,p.Y+rearDepth) :
             ArtCamera.Project(p)+new Vector2(0,Height);
@@ -111,6 +116,15 @@ internal sealed class Structure
         b-=a;c-=a;
         float det=b.X*c.Y-b.Y*c.X;
         if(Abs(det)<.00001f)return;
+        bool Boundary(Vector2 edge)
+        {
+            if(det<0)edge=-edge;
+            return edge.Y>.00001f || Abs(edge.Y)<=.00001f && edge.X<0;
+        }
+        // Assign shared edges to one triangle. Otherwise the two triangles
+        // of a top face can count twice at a half-pixel crossing.
+        bool includeU=parts!=null && Boundary(-c),includeV=parts!=null && Boundary(b),
+            includeW=parts!=null && Boundary(c-b);
         int l=Math.Max(0,(int)Floor(lo.X)),r=Math.Min(Width,(int)Ceiling(hi.X));
         int top=Math.Max(0,(int)Floor(lo.Y)),end=Math.Min(overhead?Depth:Height,(int)Ceiling(hi.Y));
         for(int y=top;y<end;y++)
@@ -126,6 +140,9 @@ internal sealed class Structure
             {
                 if(face.Normal.Z>0)above[i]=Max(above[i],z);
                 else if(underside!=null)underside[i]=Min(underside[i],z);
+                if(parts!=null && (u>.00001f || includeU) && (v>.00001f || includeV) &&
+                    (1-u-v>.00001f || includeW))
+                    parts.Add(i,z,face.Normal.Z>0);
             }
             else if(z>visible[i])
             {
@@ -163,7 +180,8 @@ internal sealed class Structure
     }
 
     public void Stamp(int id,int left,int front,float lift,int w,int h,byte[] heights,int[] owners,
-        Dictionary<int,(int Owner,float Bottom)>? overhangs=null)
+        Dictionary<int,(int Owner,float Bottom)>? overhangs=null,
+        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null)
     {
         // Round only the footprint cell. Keep the ramp's fractional elevation
         // for the top of the shadow column, as for the visible surface.
@@ -184,6 +202,11 @@ internal sealed class Structure
                 if(heights[i]!=0)overhangs.Remove(i);
                 else if(underside?[column] is float bottom && float.IsFinite(bottom) && bottom>0)
                     overhangs[i]=(id,bottom+lift);
+            }
+            if(openings!=null)
+            {
+                if(heights[i]!=0)openings.Remove(i);
+                else if(gaps?[column] is { Exists:true } gap)openings[i]=(id,gap.Lift(lift));
             }
             if(z<=heights[i])continue;
             heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
@@ -335,6 +358,6 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
-        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape));
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape==Design.Well);
     }
 }

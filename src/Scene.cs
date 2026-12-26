@@ -186,11 +186,13 @@ internal sealed class Scene
     readonly Dictionary<int,List<(Cutout Sheet,float Level)>> panels=new();
     readonly bool[] thin;
     readonly Dictionary<int,(int Owner,float Bottom)> overhangs=new();
+    readonly Dictionary<int,(int Owner,ShadowGap Gap)> openings=new();
     internal bool Blocks(int i,float z,int except,bool sheets=true)
     {
         int owner=BlockerOwner[i];
         if(Blockers[i]>0 && Blockers[i]>z && owner!=except &&
-            (!overhangs.TryGetValue(i,out var raised) || raised.Owner!=owner || z>=raised.Bottom))
+            (!overhangs.TryGetValue(i,out var raised) || raised.Owner!=owner || z>=raised.Bottom) &&
+            (openings.Count==0 || !openings.TryGetValue(i,out var opening) || opening.Owner!=owner || !opening.Gap.Contains(z)))
             return true;
         if(!thin[i])return false;
         if(Fences.Blocks(i,z,except))return true;
@@ -327,7 +329,7 @@ internal sealed class Scene
             {
                 var p=Proxies[id];
                 float support=Support(p);
-                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs);
+                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs,openings);
             }
             if(s.Width>128||s.Height>192)continue;
             if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy or Kind.Railing))

@@ -13,6 +13,7 @@ PropChecks.Run(Check);
 GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
+ShadowGapChecks.Run(Check);
 TownFormChecks.Run(Check);
 TheaterChecks.Run(Check);
 RegionalFormChecks.Run(Check);
