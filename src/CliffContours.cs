@@ -1,8 +1,8 @@
 namespace StardewPBR;
 
-internal enum CliffLine { Crest,Toe,Single }
+internal enum CliffLine { Crest,Toe,Single,Retarget }
 
-internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? Toe,bool CrestDrawn,bool ToeDrawn,bool CrestSnap=false,bool ToeSnap=false)
+internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? Toe,bool CrestDrawn,bool ToeDrawn,bool CrestSnap=false,bool ToeSnap=false,float? TargetHeight=null)
 {
     // Older files can contain a guessed opposite row. Only strokes the
     // user drew count as guides for the overlay or the terrain solver.
@@ -10,16 +10,17 @@ internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? To
     internal float? ToeGuide=>ToeDrawn?Toe:null;
     internal float? Rise=>CrestGuide is float a && ToeGuide is float b && b-a>=2?b-a:null;
 
-    internal static CliffFront Trace(CliffEdge edge,CliffLine line,float row,int? snapped)
+    internal static CliffFront Trace(CliffEdge edge,CliffLine line,float row,int? snapped,float? targetHeight=null)
     {
         float guide=snapped??row;
         bool snap=snapped.HasValue;
-        return line==CliffLine.Crest?new(edge,guide,null,true,false,snap):
+        return line==CliffLine.Crest?new(edge,guide,null,true,false,snap,TargetHeight:targetHeight):
             new(edge,null,guide,false,true,false,snap);
     }
 
     internal CliffFront Add(CliffFront next)=>this with {
         Crest=next.CrestGuide??CrestGuide,
+        TargetHeight=next.CrestDrawn?next.TargetHeight:TargetHeight,
         Toe=next.ToeGuide??ToeGuide,
         CrestSnap=next.CrestDrawn?next.CrestSnap:CrestDrawn && CrestSnap,
         ToeSnap=next.ToeDrawn?next.ToeSnap:ToeDrawn && ToeSnap,

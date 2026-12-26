@@ -27,17 +27,17 @@ internal sealed partial class Terrain
     internal readonly bool HasOrbitBackdrop;
     readonly bool[]? orbitMatte;
     readonly RimApproaches? rim;
-    readonly short[] elevation;
+    short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
     // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path,
     // 14 sloped bank, 15 an incline with both longitudinal and lateral grades,
     // 16 a wall whose foundation spans an inclined ground surface.
     // Keep the per-pixel storage bounded.
-    readonly byte[] face;
+    byte[] face;
     public readonly List<GroundRamp> Ramps=new();
     readonly byte[] distance;
-    readonly short[] floor;
-    readonly Dictionary<int,ShadowGap> cliffGaps=new();
+    short[] floor;
+    Dictionary<int,ShadowGap> cliffGaps=new();
     public readonly List<int> WaterPixels = new();
     public bool HasWater => WaterPixels.Count!=0;
     public const int DefaultWater = -8;
@@ -731,11 +731,52 @@ internal sealed partial class Terrain
         FitGorgeFloor(f.Area);
         if(f.Reconstruction.Calibrated)RefitFrontStairs(f.Reconstruction);
         ApplyElevationEdits(f);
+        BuildFloor(f,0,w);
+        // Distance to the bank, ignoring the bridge surface.
+        for(int pass=0;pass<2;pass++)
+        for(int k=0;k<n;k++)
+        {
+            int d=pass==0?-1:1,i=pass==0?k:n-1-k;
+            if(distance[i]==0)continue;
+            int m=distance[i];
+            if((uint)(i+d*w)<n)m=Math.Min(m,distance[i+d*w]+1);
+            if((uint)(i%w+d)<w)m=Math.Min(m,distance[i+d]+1);
+            distance[i]=(byte)m;
+        }
+    }
+
+    // Reuse the native terrain and water solve for successive edits in the
+    // editor. Only the authored area needs a new floor and cliff field.
+    internal Terrain WithEdits(Frame frame)
+    {
+        var next=(Terrain)MemberwiseClone();
+        next.elevation=(short[])elevation.Clone();
+        next.face=(byte[])face.Clone();
+        next.floor=(short[])floor.Clone();
+        next.traced=new(traced);
+        next.crossSlope=new(crossSlope);
+        next.crossGrades=new(crossGrades);
+        next.gradedCourses=new(gradedCourses);
+        next.cliffGaps=new(cliffGaps);
+        next.AuthoredWalls=new();
+        next.ApplyElevationEdits(frame);
+        if(next.editedField!=null)
+        {
+            int first=next.editedLeft,end=next.editedRight;
+            for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);
+            next.BuildFloor(frame,first,end);
+        }
+        return next;
+    }
+
+    void BuildFloor(Frame f,int first,int end)
+    {
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
-        for(int i=0;i<n;i++)
+        for(int y=0;y<h;y++)
+        for(int x=first;x<end;x++)
         {
-            int x=i%w,y=i/w;
+            int i=y*w+x;
             var data=Tile(x,y);
             if(data.Water && distance[i]!=0)
             {
@@ -761,17 +802,6 @@ internal sealed partial class Terrain
                 if((uint)row<h)floor[row*w+x]=elevation[i];
             }
         }
-        // Distance to the bank, ignoring the bridge surface.
-        for(int pass=0;pass<2;pass++)
-        for(int k=0;k<n;k++)
-        {
-            int d=pass==0?-1:1,i=pass==0?k:n-1-k;
-            if(distance[i]==0)continue;
-            int m=distance[i];
-            if((uint)(i+d*w)<n)m=Math.Min(m,distance[i+d*w]+1);
-            if((uint)(i%w+d)<w)m=Math.Min(m,distance[i+d]+1);
-            distance[i]=(byte)m;
-        }
     }
 
     public TileInfo Tile(int x,int y)=>tiles[y/16*columns+x/16];
@@ -793,7 +823,7 @@ internal sealed partial class Terrain
     }
     // Fit after the landings have been solved. The two rock contours
     // may move, while the two surrounding ground levels must not.
-    readonly Dictionary<int,(float Top,float Bottom)> traced=new();
+    Dictionary<int,(float Top,float Bottom)> traced=new();
     public bool Traced(int i)=>face[i] is 8 or 10 or 12;
     public bool Knot(int i)=>face[i] is 10 or 12;
     public (float Top,float Bottom) Edges(int i)=>traced[i];
@@ -842,7 +872,7 @@ internal sealed partial class Terrain
     // Width of a diagonal strip in Y, measured at row boundaries. At
     // a painted edge the column ends square. Only its middle retains
     // the original oblique wall, including the fractional centre.
-    readonly Dictionary<int,float> crossSlope=new();
+    Dictionary<int,float> crossSlope=new();
     public float CrossSlope(int i)=>crossSlope.GetValueOrDefault(i);
 
     void TraceCliffs(SpriteProfiles art)

@@ -10,7 +10,8 @@ internal sealed partial class Terrain
     bool[]? editedGround;
     ElevationField? editedField;
     MapWindow editedArea;
-    internal readonly List<AuthoredWall> AuthoredWalls=new();
+    internal List<AuthoredWall> AuthoredWalls {get;private set;}=new();
+    int editedLeft,editedRight;
     internal bool HasElevationEdits=>editedField!=null;
     internal bool Edited(int i)=>editedGround?[i]==true;
     internal bool EditedWorld(float x,float y)=>editedField?.Changed(
@@ -22,10 +23,22 @@ internal sealed partial class Terrain
         if(frame.ElevationEdits is not {HasEdits:true} edits)return;
         const int cell=ElevationField.Cell;
         var area=frame.Area;
-        int x0=Grid(area.X),y0=Grid(area.Y),x1=Grid(area.X+w-1),y1=Grid(area.Y+h-1);
-        // Additional plan rows allow an elevated far edge to retain its
-        // higher Y coordinates even though its paint ends inside the capture.
-        int columns=x1-x0+1,rows=y1-y0+1+256/cell;
+        float zScale=frame.Reconstruction.ZScale;
+        edits=edits.ProjectCrests(zScale);
+        int left=Grid(area.X),top=Grid(area.Y),right=Grid(area.X+w-1),bottom=Grid(area.Y+h-1)+256/cell;
+        int x0=right+1,y0=bottom+1,x1=left-1,y1=top-1;
+        foreach(var pin in edits.Pins)Include(pin.X,pin.Y);
+        foreach(var edge in edits.Edges){Include(edge.X,edge.Y);Include(edge.Across.X,edge.Across.Y);}
+        if(x0>x1 || y0>y1)return;
+        int columns=x1-x0+1,rows=y1-y0+1;
+
+        void Include(int x,int y)
+        {
+            const int pad=ElevationField.Reach+8;
+            if(x<left-pad || x>right+pad || y<top-pad || y>bottom+pad)return;
+            x0=Math.Min(x0,Math.Max(left,x-pad));x1=Math.Max(x1,Math.Min(right,x+pad));
+            y0=Math.Min(y0,Math.Max(top,y-pad));y1=Math.Max(y1,Math.Min(bottom,y+pad));
+        }
         var stock=new float[columns*rows];
         var locked=new bool[stock.Length];
         var best=new float[stock.Length];
@@ -37,8 +50,9 @@ internal sealed partial class Terrain
         bool Protected(int x,int y)
         {
             var tile=Tile(x,y);
+            int i=y*w+x;
             return tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
-                OrbitBackdropAt(x,y);
+                IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
         }
 
         for(int col=0;col<columns;col++)
@@ -86,7 +100,28 @@ internal sealed partial class Terrain
         }
 
         var fronts=new Dictionary<CliffEdge,CliffFront>();
-        foreach(var mark in edits.Fronts)fronts[mark.Edge]=mark;
+        foreach(var mark in edits.Fronts)
+            if(!fronts.ContainsKey(mark.Edge) || mark.TargetHeight.HasValue)fronts[mark.Edge]=mark;
+        var offsets=new Dictionary<(int X,int Y),(float Total,int Count)>();
+        foreach(var (edge,mark) in fronts)
+        {
+            if(!edge.AlongX || mark.TargetHeight is not float target || mark.CrestGuide is not float crest)continue;
+            float amount=crest+target/zScale-edge.Y*cell;
+            Add(edge.X);Add(edge.X+1);
+            void Add(int x)
+            {
+                var key=(x,edge.Y);
+                var old=offsets.GetValueOrDefault(key);
+                offsets[key]=(old.Total+amount,old.Count+1);
+            }
+        }
+
+        float Offset(int x,int y)=>offsets.TryGetValue((x,y),out var entry)?entry.Total/entry.Count:0;
+        float EdgeOffset(int x,int y,float u)
+        {
+            float a=Offset(x,y),b=Offset(x+1,y);
+            return a+(b-a)*u;
+        }
         var singles=edits.SingleEdges.ToHashSet();
         float? VisibleRise(CliffEdge edge)
         {
@@ -107,16 +142,21 @@ internal sealed partial class Terrain
         float? HeightAtGuide(CliffEdge edge,bool crest)
         {
             if(!fronts.TryGetValue(edge,out var front))return null;
+            if(crest && front.TargetHeight is float target)return target/zScale;
             var row=crest?front.CrestGuide:front.ToeGuide;
-            return row.HasValue?edge.Y*cell-row.Value:null;
+            float planY=edge.Y*cell+(front.TargetHeight.HasValue?EdgeOffset(edge.X,edge.Y,.5f):0);
+            return row.HasValue?planY-row.Value:null;
         }
 
         var field=new ElevationField(x0,y0,columns,rows,stock,locked,edits,
-            frame.Reconstruction.ZScale,VisibleRise,
-            paintedToe:edge=>HeightAtGuide(edge,false),paintedCrest:edge=>HeightAtGuide(edge,true));
+            zScale,VisibleRise,paintedToe:edge=>HeightAtGuide(edge,false),
+            paintedCrest:edge=>HeightAtGuide(edge,true),
+            selectedCrest:edge=>fronts.TryGetValue(edge,out var mark) && mark.TargetHeight is float z?z/zScale:null);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;
+        editedLeft=Math.Max(0,x0*cell-area.X);
+        editedRight=Math.Min(w,(x1+1)*cell-area.X);
         editedGround=new bool[w*h];
 
         foreach(var edge in edits.Edges.Distinct())
@@ -139,14 +179,16 @@ internal sealed partial class Terrain
                 var coord=positive?(edge.X,edge.Y):edge.Across;
                 float u=edge.AlongX?along:positive?0:1;
                 float v=edge.AlongX?positive?0:1:along;
+                float offset=edge.AlongX?EdgeOffset(edge.X,edge.Y,along):
+                    Offset(edge.X,edge.Y)*(1-along)+Offset(edge.X,edge.Y+1)*along;
                 return new((edge.X+(edge.AlongX?along:0))*cell-area.X,
-                    (edge.Y+(edge.AlongX?0:along))*cell-area.Y,field.Sample(coord.Item1,coord.Item2,u,v));
+                    (edge.Y+(edge.AlongX?0:along))*cell-area.Y+offset,field.Sample(coord.Item1,coord.Item2,u,v));
             }
         }
-        var front=AuthoredWalls.Where(wall=>wall.A.Y==wall.B.Y && wall.Normal.Y>0)
+        var front=AuthoredWalls.Where(wall=>wall.A.X!=wall.B.X && wall.Normal.Y>0)
             .ToLookup(wall=>(int)wall.A.X);
         var samples=new EditedSample[h];
-        for(int x=0;x<w;x++)
+        for(int x=editedLeft;x<editedRight;x++)
         {
             int col=Grid(area.X+x);
             float u=(area.X+x-col*cell)/(float)cell;
@@ -162,12 +204,15 @@ internal sealed partial class Terrain
                     int worldY=row*cell+step-area.Y;
                     float a=field.Sample(col,row,u,v),b=field.Sample(col,row,u+1f/cell,v);
                     float c=field.Sample(col,row,u+1f/cell,next),d=field.Sample(col,row,u,next);
-                    Raster(worldY,worldY+1,new(a,b,c,d),false);
+                    float dl=EdgeOffset(col,row,u),dr=EdgeOffset(col,row,u+1f/cell);
+                    float el=EdgeOffset(col,row+1,u),er=EdgeOffset(col,row+1,u+1f/cell);
+                    Raster(worldY+Mix(dl,el,v),worldY+Mix(dr,er,v),
+                        worldY+1+Mix(dl,el,next),worldY+1+Mix(dr,er,next),new(a,b,c,d),false);
                 }
             }
             if(!changed)continue;
             foreach(var wall in front[x])
-                Raster(wall.A.Y,wall.A.Y,new(wall.A.Z,wall.B.Z,wall.C.Z,wall.D.Z),true);
+                Raster(wall.A.Y,wall.B.Y,wall.D.Y,wall.C.Y,new(wall.A.Z,wall.B.Z,wall.C.Z,wall.D.Z),true);
 
             for(int y=0;y<h;y++)
             {
@@ -180,9 +225,9 @@ internal sealed partial class Terrain
                 SetHilltopCell(x,y,sample.Heights,sample.Wall);
             }
 
-            void Raster(float start,float end,BankCell z,bool wall)
+            void Raster(float startLeft,float startRight,float endLeft,float endRight,BankCell z,bool wall)
             {
-                float a=start-z.Top,b=end-z.Bottom;
+                float a=(startLeft+startRight)*.5f-z.Top,b=(endLeft+endRight)*.5f-z.Bottom;
                 if(Abs(b-a)<.001f)return;
                 int min=Math.Max(0,(int)Ceiling(Min(a,b)-.5f));
                 int max=Math.Min(h-1,(int)Floor(Max(a,b)-.5f));
@@ -192,11 +237,13 @@ internal sealed partial class Terrain
                     float depth=z.Top+(z.Bottom-z.Top)*t;
                     if(samples[y].Depth>=depth)continue;
                     samples[y]=new(new BankCell(
-                        At(y,start,end,z.A,z.D),At(y,start,end,z.B,z.C),
-                        At(y+1,start,end,z.B,z.C),At(y+1,start,end,z.A,z.D)),depth,wall);
+                        At(y,startLeft,endLeft,z.A,z.D),At(y,startRight,endRight,z.B,z.C),
+                        At(y+1,startRight,endRight,z.B,z.C),At(y+1,startLeft,endLeft,z.A,z.D)),depth,wall);
                 }
             }
         }
+
+        static float Mix(float a,float b,float t)=>a+(b-a)*t;
 
         static float At(float screen,float start,float end,float a,float b)
         {
@@ -206,11 +253,36 @@ internal sealed partial class Terrain
         }
     }
 
+    internal float PlanHeight(float x,float y)
+    {
+        int column=(int)Floor(x),row=(int)Floor(y);
+        if((uint)column>=w || (uint)row>=h)return 0;
+        float wx=x+editedArea.X,wy=y+editedArea.Y;
+        int cx=Grid(wx),cy=Grid(wy);
+        return editedField?.Changed(cx,cy)==true
+            ?editedField.Sample(cx,cy,wx/ElevationField.Cell-cx,wy/ElevationField.Cell-cy)
+            :FloorAt(row*w+column);
+    }
+
+    internal float? AuthoredRise(float x,float sourceY)
+    {
+        foreach(var wall in AuthoredWalls)
+        {
+            if(wall.Normal.Y<=0 || x<wall.A.X || x>=wall.B.X)continue;
+            float t=(x-wall.A.X)/(wall.B.X-wall.A.X);
+            float top=wall.A.Z+(wall.B.Z-wall.A.Z)*t;
+            float low=wall.D.Z+(wall.C.Z-wall.D.Z)*t;
+            float plane=wall.A.Y+(wall.B.Y-wall.A.Y)*t;
+            if(sourceY>=plane-top-1 && sourceY<=plane-low)return top-low;
+        }
+        return null;
+    }
+
     internal void ClearInferredBlockers(Scene scene)
     {
         if(editedField==null)return;
         for(int y=0;y<h;y++)
-        for(int x=0;x<w;x++)
+        for(int x=editedLeft;x<editedRight;x++)
         {
             int i=y*w+x,id=scene.BlockerOwner[i];
             if(scene.Blockers[i]==0 || (uint)id>=scene.Proxies.Length ||

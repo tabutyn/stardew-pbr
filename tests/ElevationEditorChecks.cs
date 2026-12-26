@@ -106,6 +106,44 @@ internal static class ElevationEditorChecks
             cropped.Sample(plan.X,plan.Y-1,.5f,.5f)==36,
             "the upper shelf still saves its height when the lower shelf is outside the drawable terrain");
 
+        var legacyLine=rimGuides.Select(front=>front with {Edge=front.Edge with {Y=20}}).ToArray();
+        var legacyEdges=legacyLine.Select(front=>front.Edge).ToArray();
+        var savedLine=new ElevationEdits(Array.Empty<HeightPin>(),legacyEdges){Fronts=legacyLine};
+        var selectedLine=savedLine.RetargetCrests(legacyEdges.ToHashSet(),16);
+        var projected=selectedLine.ProjectCrests(z.ZScale);
+        check(projected.Fronts.All(front=>front.Edge.Y==27 && front.CrestGuide==80 &&
+                front.TargetHeight==16 && front.ToeGuide==null) &&
+            projected.Edges.All(edge=>edge.Y==27) && savedLine.Edges.All(edge=>edge.Y==20),
+            "a saved flat crest moves in plan to meet the selected height without moving its projected line");
+
+        var stock=new Scene(frame);
+        var revised=frame with {ElevationEdits=selectedLine};
+        var preview=new Scene(revised,stock.Terrain,stock);
+        var later=new Scene(revised);
+        var targetWalls=later.Terrain!.AuthoredWalls
+            .Where(wall=>wall.Normal.Y>.5f && wall.A.X is >=72 and <76).ToArray();
+        check(targetWalls.Length==4 && targetWalls.All(wall=>
+                MathF.Abs(wall.A.Y-wall.A.Z-80)<.01f && MathF.Abs(wall.A.Z*z.ZScale-16)<.001f &&
+                wall.C.Z==0 && wall.D.Z==0),
+            "a selected fractional height puts the model crest on the drawn line and preserves the lower floor");
+        var crestHit=TerrainOverlay.Pick(preview,74,81);
+        var surfaceHit=preview.Pick(74,81).Point;
+        var worldY=(int)MathF.Floor(80+16/z.ZScale)-1;
+        var lens=new OrbitLens(W,H,Vector3.Zero,Vector2.Zero,1);
+        var survey=new Survey(W,H,new(0,90),false,new uint[W*H],lens:lens,
+            calibration:z,elevationMap:true);
+        survey.Draw(preview);
+        var upperHit=survey.SurfaceAt(74,worldY);
+        check(crestHit==surfaceHit && crestHit is {Z:>25} &&
+            upperHit is Vector3 raised && Math.Abs(raised.Z*z.ZScale-16)<.75f &&
+            survey.SurfaceAt(74,worldY+8) is { Z:0 } &&
+            preview.Terrain!.AuthoredRise(74,81) is float drop && Math.Abs(drop*z.ZScale-16)<.001f,
+            "the elevation overlay and orbit pick the same raised shelf and native lower floor");
+        check(stock.Height.All(height=>height==0) && preview.Height.SequenceEqual(later.Height) &&
+            preview.SurfaceNormal.SequenceEqual(later.SurfaceNormal) && preview.Blockers.SequenceEqual(later.Blockers) &&
+            preview.Terrain!.AuthoredWalls.SequenceEqual(later.Terrain.AuthoredWalls),
+            "a cached live preview and a full rebuild produce the same height, walls, normals and shadow blockers");
+
         var scene=new Scene(frame with {ElevationEdits=new(new[]{new HeightPin(17,18,16)},Array.Empty<CliffEdge>())});
         bool NoFaces(Terrain map)=>Enumerable.Range(0,W*H).All(i=>!map.IsFace(i));
         check(scene.Terrain!.HasElevationEdits && NoFaces(scene.Terrain) &&
@@ -267,6 +305,13 @@ internal static class ElevationEditorChecks
             var savedCrest=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2").Fronts.Single();
             check(savedCrest==crestOnly && savedCrest.ToeGuide==null && savedCrest.Rise==null,
                 "a saved crest reloads with no base across installations and saves");
+            var previous=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2");
+            var dressed=previous.RetargetCrests(new HashSet<CliffEdge>{savedCrest.Edge},16);
+            installed.Update(nextSection,"1","StardewPBR_ReviewYard_2",previous,dressed);
+            var recovered=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2").Fronts.Single();
+            var undoneCrest=restarted.Update(nextSection,"2","StardewPBR_ReviewYard_2",dressed,previous).Fronts.Single();
+            check(recovered.TargetHeight==16 && recovered.CrestGuide==savedCrest.CrestGuide && undoneCrest==savedCrest,
+                "the target height survives reopening and undo restores the original painted crest");
 
             string future=Path.Combine(shared,hilltop.FileName);
             const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";

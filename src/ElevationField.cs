@@ -6,7 +6,7 @@ namespace StardewPBR;
 internal sealed class ElevationField
 {
     internal const int Cell=ElevationEdits.Cell;
-    const int Reach=24;
+    internal const int Reach=24;
     readonly int width,height;
     internal readonly int X,Y;
     readonly float[] heights;
@@ -17,7 +17,8 @@ internal sealed class ElevationField
 
     internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
         ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
-        Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null)
+        Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null,
+        Func<CliffEdge,float?>? selectedCrest=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -43,11 +44,33 @@ internal sealed class ElevationField
             fixedHeights[i]=true;
             heights[i]=manual[i]=pin.Height/zScale;
         }
+        var selected=new List<(int Upper,int Lower)>();
         foreach(var edge in cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX))
         {
             int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
             float? crest=paintedCrest?.Invoke(edge),baseHeight=paintedToe?.Invoke(edge);
-            if(!locked[a] && !locked[b] && visibleRise(edge) is float rise && rise>0)
+            if(selectedCrest?.Invoke(edge) is float target)
+            {
+                float toe=baseHeight??native[b];
+                if(target<=toe || locked[a] || locked[b])continue;
+                Seed(a);Seed(b);
+                heights[a]=target;
+                heights[b]=toe;
+                fixedHeights[a]=fixedHeights[b]=true;
+                selected.Add((a,b));
+                if(!baseHeight.HasValue)
+                {
+                    for(int row=edge.Y+1;row<=edge.Y+Reach && !cuts.Contains(new(edge.X,row,true));row++)
+                    {
+                        int i=IndexAt(edge.X,row);
+                        if(i<0 || locked[i] || manual.ContainsKey(i))break;
+                        // Keep the lower surface native right up to the
+                        // next cliff instead of smoothing the crest into it.
+                        fixedHeights[i]=true;
+                    }
+                }
+            }
+            else if(!locked[a] && !locked[b] && visibleRise(edge) is float rise && rise>0)
             {
                 Seed(a);Seed(b);
                 // An explicit base pin can shift a paired front without
@@ -124,6 +147,14 @@ internal sealed class ElevationField
         for(int row=0;row<=height;row++)
         for(int col=0;col<=width;col++)
             Vertex(col,row);
+
+        // Retain the chosen altitude along the lip, including at the
+        // end of an open stroke where the relaxation can wrap around.
+        foreach(var (upper,lower) in selected)
+        {
+            corners[upper*4+2]=corners[upper*4+3]=heights[upper];
+            corners[lower*4]=corners[lower*4+1]=heights[lower];
+        }
 
         bool Contains(int cx,int cy)=>IndexAt(cx,cy)>=0;
 

@@ -16,6 +16,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint,bool Elevation=false);
     Scene scene;
     OrbitLight lighting;
+    Scene lightScene;
     readonly OrbitBuffers scratch;
     Cutout[] actors;
     V3 feet;
@@ -52,7 +53,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
-        this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
+        lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
         noteEditor=new(notes,log);
         ReloadNotes();
@@ -79,7 +80,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         var bounds=Game1.player.GetBoundingBox();
         float x=bounds.Center.X/4f-scene.Frame.Area.X,y=bounds.Bottom/4f-scene.Frame.Area.Y;
-        float z=scene.FootSupport((int)x,(int)y);
+        float z=TerrainView.FootSupport((int)x,(int)y);
         return new(x,y+z,z);
     }
 
@@ -96,6 +97,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(beforeElevation is Pose original)
             beforeElevation=original with {Lens=original.Lens.Follow(default,delta)};
         scene=next;mesh=nextMesh;
+        lightScene=next;
         lighting=lighting.Refresh(next,delta);
         dirty=true;discard=render!=null;
     }
@@ -252,7 +254,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
             if(returnTime>.32f || current==target){Closed=true;return;}
         }
-        else if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
+        else if(ElevationReview)
+        {
+            UpdateElevation(x,y,mouse.LeftButton);
+            UpdateTerrainPreview();
+            return;
+        }
         else if(!Game1.game1.IsActive){drag=null;pan=null;}
         else if(drag is OrbitDrag d)
         {
@@ -271,10 +278,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
         // Present colour and depth together. One worker consumes only the
         // latest request. No graphics-device calls leave the game thread.
-        if(!mesh.IsCompleted || render is {IsCompleted:false})return;
-        if(mesh.Exception!=null)
+        if(elevationRequested.HasValue)UpdateTerrainPreview();
+        var source=returning?scene:TerrainView;
+        var prepared=OrbitTerrain(source);
+        if(!prepared.IsCompleted || render is {IsCompleted:false})return;
+        if(prepared.Exception!=null)
         {
-            log.Log($"Orbit terrain failed. {mesh.Exception}",LogLevel.Error);
+            log.Log($"Orbit terrain failed. {prepared.Exception}",LogLevel.Error);
             Closed=true;return;
         }
         if(render!=null)
@@ -304,13 +314,17 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var next=target with {View=current.View.Approach(target.View,.56f),
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
-        submittedArea=scene.Frame.Area;
-        var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint,
-            scene.Frame.Reconstruction){Soil=soil};
+        submittedArea=source.Frame.Area;
+        var camera=new Survey(source.W,source.H,next.View,next.Normals,buffer,spare,next.Lens,prepared.Result,next.Paint,
+            source.Frame.Reconstruction){Soil=soil};
         spare=null;
         camera.Reuse(scratch);
-        var source=scene;
         var snapshot=actors;
+        if(lightScene!=source)
+        {
+            lighting=lighting.Refresh(source,default);
+            lightScene=source;
+        }
         lighting=lighting.WithActors(snapshot);
         var light=lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
@@ -342,7 +356,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         EndNote();
         elevationTexture?.Dispose();
         elevationGray?.Dispose();
-        cliffRamp?.Dispose();
         farmerTexture?.Dispose();
         screen.Dispose(); // first is borrowed from LiveLighting
     }

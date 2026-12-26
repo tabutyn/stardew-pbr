@@ -72,7 +72,7 @@ internal sealed partial class Terrain
         return new(rock,rock.Shoulder<rock.Base);
     }
 
-    readonly Dictionary<int,BankCell> gradedCourses=new();
+    Dictionary<int,BankCell> gradedCourses=new();
     internal bool GradedCourse(int i)=>face[i]==16;
 
     // Endpoints on adjacent columns use the same height. Carry the

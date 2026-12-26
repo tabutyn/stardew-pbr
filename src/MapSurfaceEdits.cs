@@ -17,6 +17,11 @@ internal readonly record struct RecessedBackdrop(MapRegion Source,int Foot);
 internal sealed record MapSurfaceEdits(CliffCourse[] Cliffs,RaisedShelf[] Shelves,
     MapRegion[] LowGround,MapRegion[] PondBanks,RecessedBackdrop[] Backdrops)
 {
+    internal bool SameGeometry(MapSurfaceEdits? other)=>ReferenceEquals(this,other) || other!=null &&
+        Cliffs.AsSpan().SequenceEqual(other.Cliffs) && Shelves.AsSpan().SequenceEqual(other.Shelves) &&
+        LowGround.AsSpan().SequenceEqual(other.LowGround) && PondBanks.AsSpan().SequenceEqual(other.PondBanks) &&
+        Backdrops.AsSpan().SequenceEqual(other.Backdrops);
+
     internal bool Valid=>Cliffs!=null && Shelves!=null && LowGround!=null &&
         PondBanks!=null && Backdrops!=null &&
         Cliffs.All(c=>c.Source.Valid && c.Foundation>=0 && c.Crest>c.Foundation && c.Crest<=144) &&

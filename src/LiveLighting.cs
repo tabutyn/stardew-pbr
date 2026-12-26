@@ -271,7 +271,7 @@ internal sealed class LiveLighting
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V ||
-                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E) &&
+                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E or SButton.A) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {
                         helper.Input.Suppress(e.Button);

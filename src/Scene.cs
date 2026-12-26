@@ -42,6 +42,7 @@ internal sealed class Cutout
     // A fruit sheet sits in front of its crown but uses the root's ground.
     internal int? PanelY;
     internal int PlaneY=>PanelY??AnchorY;
+    internal Cutout Snapshot()=>(Cutout)MemberwiseClone();
     public void Paint(int x,int y,uint rgba)
     {
         Paint(x,y);
@@ -203,6 +204,7 @@ internal sealed class Scene
     public readonly Reflections? Water;
     public readonly FenceGeometry Fences;
     public Cutout[] Signs {get; internal set;}
+    readonly IReadOnlyDictionary<int,Cutout> sceneSigns;
     // An upright sheet occupies one Y coordinate with sparse X/Z coverage.
     // Keep an index for rays hitting vertical faces and newly revealed ground.
     readonly Dictionary<int,List<(Cutout Sheet,float Level)>> panels=new();
@@ -421,10 +423,12 @@ internal sealed class Scene
     public readonly int[] BlockerOwner;
     public readonly int W, H;
 
-    public Scene(Frame frame)
+    public Scene(Frame frame):this(frame,null,null) {}
+
+    internal Scene(Frame frame,Terrain? nativeTerrain,Scene? previous)
     {
         Frame = frame;
-        if(frame.Tiles!=null)Terrain=new Terrain(frame,frame.Tiles);
+        if(frame.Tiles!=null)Terrain=nativeTerrain?.WithEdits(frame)??new Terrain(frame,frame.Tiles);
         W = frame.Width;
         H = frame.Height;
         int count = checked(W * H);
@@ -436,7 +440,10 @@ internal sealed class Scene
         BlockerOwner = new int[count];
         Ground=new bool[count];
         SurfaceNormal=new Vector3[count];
-        Proxies=Proxy.Build(frame.Sprites);
+        Proxies=previous==null?Proxy.Build(frame.Sprites):(Proxy[])previous.Proxies.Clone();
+        if(previous==null)FitNativeMeshes();
+        void FitNativeMeshes()
+        {
         var roomCaps=new Dictionary<(int Width,int Depth,IndoorWall.Trim Trim),Structure>();
         foreach(var (id,trim) in frame.World.RoomTrim)
         {
@@ -448,6 +455,7 @@ internal sealed class Scene
         }
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
         SpriteSkin.Fit(frame,Proxies);
+        }
         porches=Proxies.Where(p=>p.Mesh!=null &&
             p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge).ToArray();
         if(Terrain!=null && frame.Trees!=null)
@@ -461,7 +469,7 @@ internal sealed class Scene
                 int level=(int)MathF.Ceiling(z+.5f-local-TerrainSupport(proxy));
                 Proxies[tree.ProxyOwner]=proxy with {Art=proxy.Art with {Level=level}};
             }
-        if(Terrain!=null && frame.Suspensions.Length!=0)
+        if(previous==null && Terrain!=null && frame.Suspensions.Length!=0)
             for(int id=0;id<Proxies.Length;id++)
             {
                 var p=Proxies[id];
@@ -470,12 +478,17 @@ internal sealed class Scene
                 Proxies[id]=p with {Mesh=slope.Fit(p.Mesh)};
             }
         Fences=new(W,H,frame.World,Terrain);
+        var fittedSigns=new Dictionary<int,Cutout>(frame.World.Signs);
         foreach(int id in frame.World.ScenerySigns)
         {
-            var panel=frame.World.Signs[id];
-            if(panel.OrchardFruit)FitOrchardFruit(panel);
+            var panel=fittedSigns[id];
+            if(!panel.OrchardFruit)continue;
+            var posed=previous==null?panel:panel.Snapshot();
+            FitOrchardFruit(posed);
+            fittedSigns[id]=posed;
         }
-        Signs=frame.World.Signs.Values.ToArray();
+        sceneSigns=fittedSigns;
+        Signs=fittedSigns.Values.ToArray();
         thin=new bool[count];
         foreach(int i in Fences.Occupied)thin[i]=true;
         var sheets=new Cutout?[frame.Sprites.Length];
@@ -590,7 +603,7 @@ internal sealed class Scene
             var m=Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
-            if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;
+            if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;
             Height[i]=z+s.Level;SurfaceNormal[i]=normal;
             float relief=material switch {
                 Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,

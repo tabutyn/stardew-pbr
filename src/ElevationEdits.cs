@@ -116,6 +116,68 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         }
     }
 
+    internal ElevationEdits RetargetCrests(IReadOnlySet<CliffEdge> selected,float height)=>this with {
+        Fronts=Fronts.Select(front=>selected.Contains(front.Edge) && front.CrestDrawn
+            ?front with {TargetHeight=height}:front).ToArray()
+    };
+
+    // Keep saved guides in source coordinates. An explicit height moves
+    // the physical wall so its crest still falls on the same artwork.
+    internal ElevationEdits ProjectCrests(float zScale)
+    {
+        if(!Fronts.Any(front=>front.TargetHeight.HasValue))return this;
+        var projected=Fronts.Select(front=>front.TargetHeight is float height && front.CrestGuide is float row
+            ?front with {Edge=front.Edge with {Y=(int)MathF.Round((row+height/zScale)/Cell)}}:front).ToArray();
+        var edges=Edges.ToHashSet();
+        foreach(var front in Fronts)
+            if(front.TargetHeight.HasValue)edges.Remove(front.Edge);
+
+        // A diagonal stroke also contains the short side cuts joining its
+        // front segments. Move those joins with the front, leaving explicit
+        // side/back guides in their original positions.
+        var singles=SingleEdges.ToHashSet();
+        var byColumn=Fronts.Select((front,i)=>(front,i)).ToLookup(entry=>entry.front.Edge.X);
+        for(int i=0;i<Fronts.Length;i++)
+        {
+            var left=Fronts[i];
+            if(left.CrestGuide is not float a)continue;
+            int chosen=-1;
+            float nearest=Cell*2;
+            foreach(var (right,j) in byColumn[left.Edge.X+1])
+            {
+                if(right.CrestGuide is not float b || Math.Abs(right.Edge.Y-left.Edge.Y)>2)continue;
+                float difference=Math.Abs(a-b);
+                if(difference>=nearest)continue;
+                nearest=difference;
+                chosen=j;
+            }
+            if(chosen<0 || !(left.TargetHeight.HasValue || Fronts[chosen].TargetHeight.HasValue))continue;
+            ChangeJoin(left.Edge,Fronts[chosen].Edge,adding:false);
+            ChangeJoin(projected[i].Edge,projected[chosen].Edge,adding:true);
+        }
+        foreach(var front in projected)edges.Add(front.Edge);
+        return this with {Edges=edges.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX).ToArray(),
+            Fronts=projected,CliffGuideHeights=null};
+
+        void ChangeJoin(CliffEdge left,CliffEdge right,bool adding)
+        {
+            // If adjoining traces were assigned different heights, leave
+            // the join open so one shelf can't pull on the other.
+            if(adding && Math.Abs(left.Y-right.Y)>2)return;
+            for(int y=Math.Min(left.Y,right.Y);y<Math.Max(left.Y,right.Y);y++)
+            {
+                var edge=new CliffEdge(right.X,y,false);
+                if(adding)edges.Add(edge);
+                else if(!singles.Contains(edge))edges.Remove(edge);
+            }
+        }
+    }
+
+    internal bool SameGeometry(ElevationEdits other)=>ReferenceEquals(this,other) ||
+        Pins.AsSpan().SequenceEqual(other.Pins) && Edges.AsSpan().SequenceEqual(other.Edges) &&
+        Fronts.AsSpan().SequenceEqual(other.Fronts) && SingleEdges.AsSpan().SequenceEqual(other.SingleEdges) &&
+        (Surfaces==null?other.Surfaces==null:Surfaces.SameGeometry(other.Surfaces));
+
     internal ElevationEdits Erase(Func<int,int,bool> hit)
     {
         var pins=Pins.Where(p=>!hit(p.X,p.Y)).ToArray();

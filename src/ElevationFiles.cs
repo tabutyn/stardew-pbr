@@ -169,7 +169,9 @@ internal sealed class ElevationFiles
            edits.Edges.Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
            edits.CliffGuideHeights?.Any(value=>value is float z && !float.IsFinite(z))==true ||
            edits.Fronts?.Any(front=>!front.Edge.AlongX || front.Crest is float a && !float.IsFinite(a) ||
-               front.Toe is float b && !float.IsFinite(b))==true)
+               front.Toe is float b && !float.IsFinite(b) ||
+               front.TargetHeight is float z && (!float.IsFinite(z) || z<ElevationEdits.Lowest ||
+                   z>ElevationEdits.Highest || !front.CrestGuide.HasValue))==true)
             throw new InvalidDataException("The terrain model contains invalid pins or cliff edges.");
 
         var pins=edits.Pins.GroupBy(pin=>(pin.X,pin.Y)).Select(group=>group.Last())
