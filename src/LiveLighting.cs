@@ -287,7 +287,7 @@ internal sealed class LiveLighting
                 }
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Color geometry · Left drag to orbit · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate · H elevation",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Color geometry · O or left drag to orbit · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · O or left drag to orbit · H elevation",_=>"Live lighting"
                 },2));
                 log.Log($"F6 view: {mode}.",LogLevel.Trace);
                 return;
