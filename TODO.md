@@ -11,7 +11,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Turn F6 elevation review into a player-following terrain editor | In progress | macOS | mac/elevation-editor, d20cb17 | Height pins, authored cliff strokes, face-height fitting, and a local smooth terrain solve. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
@@ -19,6 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Player-following F6 terrain editor with height pins and authored cliff cuts | [6629329](https://github.com/tabutyn/stardew-pbr/commit/6629329) | macOS merged Release passed 1,319 checks with zero build warnings or errors. River Test verified live farmer tracking, a height edit, a painted cliff stroke and undo without leaving the location. |
 | North Farm cliff crest, orchard fruit, mailbox indicator and Backspace | [a426ec0](https://github.com/tabutyn/stardew-pbr/commit/a426ec07c0542e7db6a0120870736f2d6264401d), [2f892d5](https://github.com/tabutyn/stardew-pbr/commit/2f892d543c1810ed075bd38e0e8b74d94e58dbd1) | Windows Release build and 1,310 checks passed. Offline Standard Farm replay confirmed the vertical face at the pin, three attached orchard fruit sprites and both mail panels at the mailbox. |
 | 30° reconstruction, 60° front stairs, and top-down elevation review | [e4e4bee](https://github.com/tabutyn/stardew-pbr/commit/e4e4beefe0851931b9684b95d2d7c21208741f8d) | macOS Release passed 1,307 checks with zero build warnings or errors. All five native Hill-top flights measured 59.53° and met both landings exactly. The same native sample rendered five height bands. Press H in F6 to review the elevation map. |
 | F6 note status, multiline editor, flat playable ground and vertical farm banks | [dc3e2c7](https://github.com/tabutyn/stardew-pbr/commit/dc3e2c795eafc450e1ff247bfef3e6bed553e978), [d1c1c98](https://github.com/tabutyn/stardew-pbr/commit/d1c1c982d5ec44970a25205fef6870263a07299d) | Windows Release build passed with zero warnings and errors and 1,302 checks. Fixed notes remain visible in green with their resolution and source commit. In-game visual confirmation remains available in the viewer. |
