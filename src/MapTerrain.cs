@@ -33,6 +33,10 @@ internal static class MapTerrain
         var front=map.GetLayer("Front");
         int invalid=0;
         bool desert=location.Name=="Desert";
+        int DesertTile(int x,int y)=>buildings!=null && (uint)x<buildings.LayerWidth && (uint)y<buildings.LayerHeight &&
+            buildings.Tiles[x,y] is { } stone && stone.TileSheet.SheetWidth==16 &&
+            DesertCliff.Sheet(stone.TileSheet.ImageSource)?stone.TileIndex:-1;
+        bool fossils=desert && DesertCliff.FossilSite(DesertTile);
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
         {
@@ -135,8 +139,16 @@ internal static class MapTerrain
                 front.Tiles[x,y] is { } trim && trim.TileSheet.SheetWidth==25 &&
                 trim.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
                 ?GrassTurn.Mark(trim.TileIndex):(byte)0;
-            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),
-                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch);
+            int? surface=Height("StardewPBR.Height");
+            if(fossils && surface==null && material==null && !water && DesertCliff.FossilShelf(x,y))
+                surface=DesertCliff.FossilRise;
+            bool dry=fossils && material==null && !water && !deck && surface==null;
+            int desertToe=dry && DesertCliff.FossilWall(x,y)?DesertCliff.FossilFoot:0;
+            bool desertGrade=dry && DesertCliff.FossilGrade(x,y);
+            bool desertRim=dry && DesertCliff.FossilRim(x,y,DesertTile(x,y));
+            tiles[localY*columns+localX]=new(water||deck,deck,surface,
+                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
+                desertToe,desertGrade,desertRim);
         }
         return tiles;
     }

@@ -5,7 +5,8 @@ namespace StardewPBR;
 // The map's water footprint can extend under a deck. Only visible water
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
-    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0);
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
+    int DesertToe=0, bool DesertGrade=false, bool DesertRim=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -321,7 +322,8 @@ internal sealed partial class Terrain
         deckLevels=planks.Values.Distinct().ToArray();
         // Read the terrain underneath foliage and use the fractional
         // position of the drawn cliff edge when picking.
-        bool Ridge(int x,int y)=>Tile(x,y).Material==Kind.Ridge || (!f.FarmCliffs && At(y*w+x)==Kind.Ridge);
+        bool Ridge(int x,int y)=>Tile(x,y).Material==Kind.Ridge ||
+            (!f.FarmCliffs && At(y*w+x)==Kind.Ridge);
         void Wall(int x,int bottom,int rise,float offset,int slope)
         {
             int low=bottom<h?elevation[bottom*w+x]:0;
@@ -501,6 +503,7 @@ internal sealed partial class Terrain
                 CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
             }
         }
+        BuildDesertCliffs(f);
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.

@@ -810,6 +810,26 @@ internal sealed partial class Capture
             };
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
+        int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
+        int tileColumns=(w+15)/16;
+        bool desertAtlas=locationName=="Desert" && landmark==null && tex.Art!=null &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && DesertCliff.Sheet(tex.Name) &&
+            (uint)tx<tileColumns && (uint)ty<(h+15)/16;
+        bool desertFace=desertAtlas && DesertCliff.Course(desertIndex) &&
+            tileData[ty*tileColumns+tx].DesertToe!=0;
+        if(desertAtlas && tileData[ty*tileColumns+tx].DesertRim &&
+            DesertCliff.FossilRim(tx+region.X/16,ty+region.Y/16,desertIndex))k=Kind.Ground;
+        if(desertFace)
+        {
+            if(world.Rock==null && tex.Art is { } stoneArt && tex.Width==256 && tex.Height>=160)
+            {
+                world.Rock=new uint[16*32];
+                for(int row=0;row<32;row++)
+                for(int col=0;col<16;col++)
+                    world.Rock[row*16+col]=stoneArt[(8*16+row)*tex.Width+8*16+col].PackedValue | 0xff000000u;
+            }
+            k=Kind.Ground;
+        }
         bool outdoorSheet=tex.Name.StartsWith("maps/") && tex.Name.EndsWith("outdoorstilesheet");
         bool outdoors=Standard && outdoorSheet;
         if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
@@ -984,7 +1004,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !bridge && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1014,11 +1034,12 @@ internal sealed partial class Capture
             if(portalTile && x>=left && x<right && y>=top && y<bottom &&
                 sample is Color beam && PaintMinePortal(x,y,beam,q.Tint))continue;
             if(grassEdge)profiles.GrassEdge(x,y);
-            if((rock || stamp!=null) && tex.Art!=null)
+            bool desertStone=desertFace && sample is Color stone && DesertCliff.Stone(stone.R,stone.G,stone.B);
+            if((rock || desertStone || stamp!=null) && tex.Art!=null)
             {
                 var source=tex.Art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
-                if(rock)profiles.Stone(x,y,tone,source.G>source.R+45 && source.G>source.B+8);
+                if(rock || desertStone)profiles.Stone(x,y,tone,source.G>source.R+45 && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}

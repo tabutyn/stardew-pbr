@@ -49,6 +49,7 @@
     <Compile Include="../src/CameraFocus.cs" />
     <Compile Include="../src/Terrain.cs" />
     <Compile Include="../src/DesertPond.cs" />
+    <Compile Include="../src/DesertCliff.cs" />
     <Compile Include="../src/Banks.cs" />
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/RearApproaches.cs" />

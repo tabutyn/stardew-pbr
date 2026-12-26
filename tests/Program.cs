@@ -44,6 +44,7 @@ static void Check(bool ok, string label)
 
 ApertureTests.Run(Check);
 TerrainTests.Run(Check);
+DesertCliffChecks.Run(Check);
 RampChecks.Run(Check);
 BridgeChecks.Run(Check);
 SkyTests.Run(Check);
