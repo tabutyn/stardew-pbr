@@ -61,6 +61,17 @@ internal static class RiverbankChecks
 
     internal static void Run(Action<bool, string> check)
     {
+        const uint snow=0xffffc88a;
+        var bank=WaterSurface.Reference(0xff154e8e);
+        var pond=WaterSurface.Reference(0xffca9838);
+        var weeds=WaterSurface.Reference(0xff5d6977);
+        check(!WaterSurface.Still(bank,snow) && !WaterSurface.Wave(bank,snow) &&
+              WaterSurface.Still(pond,snow) && WaterSurface.Wave(pond,snow),
+            "blue winter banks and water follow the matching snow-free tile");
+        check(WaterSurface.Wave(weeds,snow) && !WaterSurface.Still(weeds,snow) &&
+              WaterSurface.Still(WaterSurface.Reference(0),snow) &&
+              !WaterSurface.Wave(WaterSurface.Reference(0x7fffffff),0xff154e8e),
+            "shallow weeds still need a wave and missing reference pixels use current art");
         check(WaterSurface.Foam(163,Kind.Ground,new(true)) && WaterSurface.Foam(163,Kind.Water,new(true)) &&
               !WaterSurface.Foam(255,Kind.Ground,new(true)) && !WaterSurface.Foam(163,Kind.Ground,new(false)),
             "animated foam preserves the substrate on both sides of a mixed bank tile");

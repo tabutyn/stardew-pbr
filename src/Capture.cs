@@ -512,6 +512,7 @@ internal sealed partial class Capture
         internal readonly string Name;
         internal readonly Color[]? Art;
         internal readonly bool Cursors;
+        internal Color[]? Shore;
         internal Atlas(Texture2D texture,Color[]? art)
         {
             Width=texture.Width;Height=texture.Height;
@@ -541,6 +542,7 @@ internal sealed partial class Capture
     readonly int[] owner;
     readonly List<Kind> kinds=new(){Kind.Ground};
     readonly uint[] underlay;
+    readonly WaterSurface.Bed[]? bed;
     readonly Dictionary<(Kind,int,int),int> parts=new();
     readonly Dictionary<int,(int Base,int Depth)> anchors=new();
     readonly Dictionary<int,Design> designs=new();
@@ -626,6 +628,36 @@ internal sealed partial class Capture
         {
             if(q.Texture.IsDisposed)continue;
             draws.Add(new(Pixels(q.Texture),q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
+        }
+        // Blue snow and blue water can share a palette. Read the matching
+        // snow-free tile solely for material, keeping the winter color,
+        // transparency, draw order and explicit map properties intact.
+        if(masks.Values.Any(t=>t.Name.StartsWith("maps/winter_",StringComparison.Ordinal)) &&
+            tileData.Any(t=>t.Water))
+        {
+            foreach(var atlas in masks.Values.ToArray())
+            {
+                string? path=atlas.Name switch {
+                    "maps/winter_outdoorstilesheet"=>"Maps/spring_outdoorsTileSheet",
+                    "maps/winter_outdoorstilesheet2"=>"Maps/spring_outdoorsTileSheet2",
+                    "maps/winter_beach"=>"Maps/spring_beach",
+                    "maps/winter_town"=>"Maps/spring_town",
+                    _=>null
+                };
+                if(path==null)continue;
+                try
+                {
+                    var spring=Game1.content.Load<Texture2D>(path);
+                    if(spring.Width!=atlas.Width || spring.Height!=atlas.Height || spring.IsDisposed)continue;
+                    if(Pixels(spring).Art is not { } ink)continue;
+                    atlas.Shore=ink;
+                    bed??=new WaterSurface.Bed[w*h];
+                }
+                catch(Microsoft.Xna.Framework.Content.ContentLoadException)
+                {
+                    warn?.Invoke($"Missing seasonal shoreline reference {path}. Using visible map art.");
+                }
+            }
         }
     }
 
@@ -744,6 +776,8 @@ internal sealed partial class Capture
                 if(c.A<128 || Foam(dst,c.A))continue;
                 underlay[dst]=tint==Color.White?c.PackedValue|0xff000000u:
                     new Color(c.R*tint.R/255,c.G*tint.G/255,c.B*tint.B/255).PackedValue;
+                if(bed!=null)bed[dst]=q.Texture.Shore is { } shore?
+                    WaterSurface.Reference(shore[src].PackedValue):default;
                 if(actors!=null)actors[dst]=false;
                 owner[dst]=id;
             }
@@ -1165,7 +1199,7 @@ internal sealed partial class Capture
             if(rim)terrain.Rim(x,y);
             if(side)terrain.Side(tile,x,y);
             if(k is Kind.Ground or Kind.Paving && sample is Color coat && Foam(i,coat.A))continue;
-            if(k==Kind.Water && !WaterSurface.UnderWave(underlay[i]))continue;
+            if(k==Kind.Water && !WaterSurface.Wave(bed?[i]??default,underlay[i]))continue;
             // Keep the lower layer where a tree, building or actor covers
             // it. Otherwise the foreground would also be painted on the floor.
             if(tex.Art!=null && (shape!=null || k is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge or Kind.Leaf))
@@ -1173,7 +1207,12 @@ internal sealed partial class Capture
                 var c=tex.Art[px+py*tex.Width];var t=q.Tint;
                 uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
                 if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
-                else if(shape==null)underlay[i]=rgba;
+                else if(shape==null)
+                {
+                    underlay[i]=rgba;
+                    if(bed!=null)bed[i]=tex.Shore is { } shore?
+                        WaterSurface.Reference(shore[px+py*tex.Width].PackedValue):default;
+                }
             }
             else shape?.Paint(x,y);
             // Live actors will move. Do not stamp their silhouettes into
@@ -1265,7 +1304,7 @@ internal sealed partial class Capture
                 if(tile.Material is Kind material)owner[i]=materials[material];
                 else if(tile.Deck)
                     owner[i]=(profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water))?materials[Kind.Wood]:water;
-                else if(tile.Water && WaterSurface.PaintedWater(underlay[i]))owner[i]=water;
+                else if(tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }
         }

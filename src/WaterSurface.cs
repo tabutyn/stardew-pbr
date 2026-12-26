@@ -4,6 +4,13 @@ namespace StardewPBR;
 
 internal static class WaterSurface
 {
+    internal enum Bed:byte { Unknown, Land, Shallows, Lake }
+
+    internal static Bed Reference(uint ink)=>ink>>24<128?Bed.Unknown:
+        PaintedWater(ink)?Bed.Lake:UnderWave(ink)?Bed.Shallows:Bed.Land;
+    internal static bool Wave(Bed bed,uint ink)=>bed==Bed.Unknown?UnderWave(ink):bed!=Bed.Land;
+    internal static bool Still(Bed bed,uint ink)=>bed==Bed.Unknown?PaintedWater(ink):bed==Bed.Lake;
+
     // Inspect map ink before the screen is tinted for dusk, rain or a fade.
     // A native animated wave can cross ochre soil on a mixed shore tile.
     // Its darker green and grey shallows still belong to the water.
