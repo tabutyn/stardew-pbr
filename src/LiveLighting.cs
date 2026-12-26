@@ -16,10 +16,19 @@ internal sealed class LiveLighting
     readonly ElevationFiles elevationFiles;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+    static TerrainMapKey TerrainMap(GameLocation location,string save)
+    {
+        string name=location.NameOrUniqueName;
+        string? instance=name==location.Name?null:name;
+        if(location is StardewValley.Locations.MineShaft)instance=save+"/"+name;
+        return TerrainMapKey.From(location.mapPath.Value,location.Name,instance);
+    }
+
     internal ElevationEdits ElevationFor(GameLocation location)
     {
-        try {return elevationFiles.Read(ElevationSave,location.NameOrUniqueName);}
-        catch(Exception error) when(error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        string save=ElevationSave;
+        try {return elevationFiles.Read(TerrainMap(location,save),save,location.NameOrUniqueName);}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             log.LogOnce($"Terrain edits could not be read for {location.NameOrUniqueName}. {error.Message}",LogLevel.Warn);
             return ElevationEdits.Empty;
@@ -104,11 +113,17 @@ internal sealed class LiveLighting
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             var location=Game1.currentLocation;
             string save=ElevationSave;
+            var map=TerrainMap(location,save);
+            string name=location.NameOrUniqueName;
+            var edits=ElevationFor(location);
+            var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
+            if(!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges))delay=1;
             orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
-                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,ElevationFor(location),edits=>
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,edits,(before,after)=>
                 {
-                    elevationFiles.Write(save,location.NameOrUniqueName,edits);
+                    var saved=elevationFiles.Update(map,save,name,before,after);
                     if(farm==location)delay=1;
+                    return saved;
                 },lanternPosition,elevation);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
@@ -119,7 +134,9 @@ internal sealed class LiveLighting
         this.helper=helper;this.log=log;
         var noteConfig=helper.ReadConfig<WorldNotesConfig>();
         notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile));
-        elevationFiles=new ElevationFiles(Path.Combine(helper.DirectoryPath,"terrain-edits"));
+        elevationFiles=new ElevationFiles(
+            ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
+            ElevationFiles.LegacyInstallations(helper.DirectoryPath));
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
         events.Content.AssetsInvalidated+=(_,e)=>{

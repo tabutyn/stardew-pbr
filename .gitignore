@@ -25,3 +25,5 @@ captures/
 Saves/
 Content/
 Game/
+.terrain-model.lock
+.terrain-model-*.tmp

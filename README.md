@@ -32,7 +32,11 @@ Press **H** in either F6 inspection view or in orbit. The editor follows your li
 - **2 Cliff:** Left-drag along a cliff crest. The line snaps to quarter-tile edges. A stroke near an existing painted face takes its rise from that face. A height pin at the toe moves both sides together. On bare ground, put different height pins on opposite sides to create a wall.
 - **3 Erase:** Left-drag over your marks to remove them. **Z** undoes the last stroke.
 
-After each stroke, the renderer blends the surrounding ground into the existing map. A vertical join inside the edited terrain requires a cliff stroke. The mark file is stored per save and location in the mod's `terrain-edits` directory. Edits affect the reconstructed geometry, lighting and foot support; Stardew's movement and collision rules still come from its map. Bridges, water and explicit map heights are protected.
+After each stroke, the renderer blends the surrounding ground into the existing map. A vertical join inside the edited terrain requires a cliff stroke. The editor writes the height pins and cliff edges to a terrain model file keyed by map asset. The same map layout shares its corrections across saves, while alternate farm layouts and individual building instances have separate files. Every F6 and F9 rebuild reloads those files. Edits affect the reconstructed geometry, lighting and foot support. Stardew's movement and collision rules still come from its map. Bridges, water and explicit map heights are protected.
+
+When `NotesFile` is an absolute path, the editor uses the `terrain-edits` directory beside it. This includes the Windows **Stardew PBR - Latest** shortcut, which points at the checkout. Commit the map JSON files there to share corrections. Other installations default to `StardewPBR/terrain-edits` under Stardew's application data. Set `TerrainEditsDirectory` in the mod's config to use a different directory. An absolute path uses that directory directly and a relative path resolves under the same StardewPBR application data folder.
+
+On first load, legacy edits for the active save and location are imported if that map has no shared model yet. This also checks earlier builds made by the Windows shortcut. Separate strokes merge with changes saved while the editor was open. If two edits change the same height pin, reopen the editor before retrying.
 
 ### World notes in F6
 

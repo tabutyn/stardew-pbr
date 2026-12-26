@@ -20,7 +20,7 @@ internal sealed partial class OrbitMenu
     const int FarmerWidth=32,FarmerHeight=40;
     float mapZoom=DefaultMapZoom,brushHeight;
     ElevationEdits mapEdits=ElevationEdits.Empty;
-    readonly Stack<ElevationEdits> undoEdits=new();
+    readonly Stack<(ElevationEdits Before,ElevationEdits After)> undoEdits=new();
     HashSet<CliffEdge>? strokeEdges;
     HashSet<(int X,int Y)>? strokeCells;
     (int X,int Y)? previousStroke;
@@ -202,22 +202,22 @@ internal sealed partial class OrbitMenu
         CancelTerrainStroke();
         if(pins.SequenceEqual(mapEdits.Pins) && edges.SequenceEqual(mapEdits.Edges))return;
         var before=mapEdits;
-        if(SaveTerrain(new(pins,edges)))undoEdits.Push(before);
+        var after=new ElevationEdits(pins,edges);
+        if(SaveTerrain(before,after))undoEdits.Push((before,after));
     }
 
-    bool SaveTerrain(ElevationEdits edits)
+    bool SaveTerrain(ElevationEdits before,ElevationEdits after)
     {
         try
         {
-            saveElevation(edits);
-            mapEdits=edits;
+            mapEdits=saveElevation(before,after);
             mapRebuilding=true;
             editStatus="Saved";
             return true;
         }
         catch(Exception error)
         {
-            editStatus="Could not save this edit";
+            editStatus=error is InvalidOperationException?error.Message:"Could not save this edit";
             log.Log(error.Message,StardewModdingAPI.LogLevel.Warn);
             return false;
         }
@@ -236,7 +236,7 @@ internal sealed partial class OrbitMenu
                     ElevationEdits.Lowest,ElevationEdits.Highest);
                 break;
             case Keys.Z:
-                if(undoEdits.TryPeek(out var original) && SaveTerrain(original))undoEdits.Pop();
+                if(undoEdits.TryPeek(out var stroke) && SaveTerrain(stroke.After,stroke.Before))undoEdits.Pop();
                 break;
             case Keys.G:showTerrainTools=!showTerrainTools;break;
             case Keys.V:showElevationTint=!showElevationTint;break;
