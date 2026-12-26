@@ -49,6 +49,14 @@ internal static class ProfileChecks
         check(cols.Select(x=>scene.Pick(x,78).Point.Y).Distinct().Count()>6,
             "cliff front is not a single sprite-wide plane");
         check(cols.All(x=>scene.Blockers[(Top(x)+59)*w+x]==60),"cliff blockers track each column at the rim");
+        var front=new SpriteProfiles(w,h);
+        for(int x=16;x<32;x++)
+        for(int y=44;y<108-(x-16);y++)front.Stone(x,y,100,y<48+x%6);
+        var shaped=new Scene(frame with {Profiles=front}).Terrain!;
+        check(cols.All(x=>shaped.Traced((48+x%6)*w+x) && !shaped.IsFace((47+x%6)*w+x)),
+            "the turf lip is independent of the opaque tile boundary");
+        check(cols.All(x=>shaped.Traced((107-(x-16))*w+x) && !shaped.IsFace((108-(x-16))*w+x)),
+            "front notches cut back to the last stone even beyond half a tile");
         var custom=(TileInfo[])tiles.Clone();
         custom[4*4+1]=new(false,SurfaceZ:17);
         var authored=new Scene(frame with {Tiles=custom});

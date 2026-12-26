@@ -28,6 +28,25 @@ internal static class OrbitArt
         var rgb=f.Rgb;
         return 0xff000000u | rgb[i*3] | (uint)rgb[i*3+1]<<8 | (uint)rgb[i*3+2]<<16;
     }
+    // Boards hide the river in the captured frame. Continue a nearby
+    // patch of the same water plane when the camera looks under a span.
+    internal static uint River(Scene scene,int x,int y,float z)
+    {
+        bool Wet(int u,int v)
+        {
+            if((uint)u>=scene.W || (uint)v>=scene.H)return false;
+            int i=v*scene.W+u;
+            return scene.Height[i]==z && scene.Water?.Receiver(i)==true;
+        }
+        for(int d=32;d<=64;d+=16)
+        {
+            if(Wet(x-d,y))return Rgb(scene.Frame,y*scene.W+x-d);
+            if(Wet(x+d,y))return Rgb(scene.Frame,y*scene.W+x+d);
+            if(Wet(x,y-d))return Rgb(scene.Frame,(y-d)*scene.W+x);
+            if(Wet(x,y+d))return Rgb(scene.Frame,(y+d)*scene.W+x);
+        }
+        return Shoreline.WaterColor;
+    }
     // Preserve the painted colours on level ground. A soft key light
     // separates differently facing walls without drawing contours.
     public static Vector3 Tint(uint color,Vector3 n)

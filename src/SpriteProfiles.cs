@@ -16,14 +16,33 @@ internal sealed class SpriteProfiles
 
     internal static bool RockTile(int tile)
     {
-        if(MapGeometry.IsCliff(tile) || tile is 296 or 321 or 346 or 371 or 396 or 447 or 448)return true;
+        if(MapGeometry.IsCliff(tile) || tile is 296 or 321 or 346 or 371 or 396 or 391 or 394 or 447 or 448)return true;
         for(int j=0;j<=4;j++)
             if(tile+25*j is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544)return true;
         return false;
     }
-    internal void Stone(int x,int y,byte tone)
+    // A covered plank still casts a shadow. The water/ground draw order
+    // alone can't distinguish an open seam from a hidden part of a board.
+    readonly HashSet<int> plankPixels=new(),deckTiles=new();
+    internal void DeckSample(int x,int y,bool opaque)
     {
-        if((uint)x<width && (uint)y<height)(stone??=new byte[width*height])[y*width+x]=tone;
+        if((uint)x>=width || (uint)y>=height)return;
+        deckTiles.Add(y/16*((width+15)/16)+x/16);
+        if(opaque)plankPixels.Add(y*width+x);
+    }
+    internal bool? Plank(int x,int y)=>deckTiles.Contains(y/16*((width+15)/16)+x/16)
+        ?plankPixels.Contains(y*width+x):null;
+
+    // Separate turf on the upper cap from the stone underneath it. Only
+    // the source tile participates, before shadows and foliage are drawn.
+    readonly HashSet<int> turf=new();
+    internal bool Turf(int x,int y)=>turf.Contains(y*width+x);
+    internal void Stone(int x,int y,byte tone,bool grass=false)
+    {
+        if((uint)x>=width || (uint)y>=height)return;
+        int i=y*width+x;
+        (stone??=new byte[width*height])[i]=tone;
+        if(grass)turf.Add(i);else turf.Remove(i);
     }
     internal byte Sample(int x,int y)=>stone!=null && (uint)x<width && (uint)y<height?stone[y*width+x]:(byte)0;
 
@@ -40,7 +59,12 @@ internal sealed class SpriteProfiles
         while(b<end+10 && Sample(x,b)!=0)b++;
         if(b-a<(end-top)*.6f)return false;
         if(Abs(a-top)<=9)rim=a;
-        if(Abs(b-end)<=9)toe=b;
+        // A chipped front can expose more than half a tile of ground.
+        // A column that still reaches the search limit may be another
+        // terrace, so don't extend the foot into it.
+        if(b<end+10 && b>=end-16)toe=b;
+        for(int y=Math.Max(a,top-9);y<Math.Min(b,top+10);y++)
+            if(Turf(x,y))rim=y+1;
         return true;
     }
 

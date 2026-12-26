@@ -22,8 +22,8 @@ internal sealed class Terrain
     readonly TileInfo[] tiles;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6/7 inclined ground at
-    // fractional height .25/.75. 8 denotes traced rock. A 1:1
-    // diagonal (9) puts the boundary exactly on a pixel center.
+    // fractional height .25/.75, 8 traced stone, 9 diagonal, 10 stair end, 11 plank.
+    // Keep the per-pixel storage bounded.
     readonly byte[] face;
     public readonly List<GroundRamp> Ramps=new();
     readonly byte[] distance;
@@ -31,6 +31,50 @@ internal sealed class Terrain
     public readonly List<int> WaterPixels = new();
     public bool HasWater => WaterPixels.Count!=0;
     public const int DefaultWater = -8;
+
+    internal static bool BridgeTile(int id)=>id is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910;
+    // Sparse screen-space coverage, independent of the river floor. The
+    // underside follows the art ray so even a one-pixel gap stays open.
+    readonly Dictionary<int,int> planks=new();
+    readonly int[] deckLevels;
+    internal IEnumerable<KeyValuePair<int,int>> Planks=>planks;
+    internal bool Plank(int i)=>face[i]==11;
+    internal float Bed(int i)=>Plank(i)?Tile(i%w,i/w).WaterZ??DefaultWater:Height(i);
+    internal bool BlocksDeck(float x,float y,float z,Vector3 ray)
+    {
+        if(deckLevels.Length==0)return false;
+        // Clip the segment to the slab before traversing projected texels.
+        // A steep ray can cross both faces between two ordinary march steps.
+        foreach(int level in deckLevels)
+        {
+            float min=level-1;
+            if(MathF.Min(z,z+ray.Z)>=level || MathF.Max(z,z+ray.Z)<=min)continue;
+            float a=0,b=1;
+            if(ray.Z!=0)
+            {
+                float u=(min-z)/ray.Z,v=(level-z)/ray.Z;
+                a=MathF.Max(a,MathF.Min(u,v));
+                b=MathF.Min(b,MathF.Max(u,v));
+            }
+            float dx=ray.X,dy=ray.Y-ray.Z;
+            float sx=x+a*dx,sy=y-z+a*dy;
+            int col=(int)MathF.Floor(sx),row=(int)MathF.Floor(sy);
+            int stepX=Math.Sign(dx),stepY=Math.Sign(dy);
+            float tx=dx==0?float.PositiveInfinity:a+(col+(dx>0?1:0)-sx)/dx;
+            float ty=dy==0?float.PositiveInfinity:a+(row+(dy>0?1:0)-sy)/dy;
+            while(a<b)
+            {
+                float next=MathF.Min(tx,ty);
+                if(next>a && (uint)col<w && (uint)row<h &&
+                   Plank(row*w+col) && elevation[row*w+col]==level)return true;
+                if(next>=b)break;
+                if(tx==next){col+=stepX;tx+=MathF.Abs(1/dx);}
+                if(ty==next){row+=stepY;ty+=MathF.Abs(1/dy);}
+                a=next;
+            }
+        }
+        return false;
+    }
 
     // The standard pond draws a narrow blue foam stripe on the rock face,
     // separated from the water by several rows of brown pixels. A stripe
@@ -224,8 +268,15 @@ internal sealed class Terrain
             }
             else if(tile.Deck || (tile.Water && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
                 distance[i]=255;
+            if(tile.Deck && tile.Water && (tile.SurfaceZ??0)>(tile.WaterZ??DefaultWater) &&
+                (f.Profiles?.Plank(i%w,i/w)??!water))
+            {
+                planks[i]=tile.SurfaceZ??0;
+                face[i]=11;
+            }
             elevation[i]=(short)Math.Clamp(water?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
         }
+        deckLevels=planks.Values.Distinct().ToArray();
         // Read the terrain underneath foliage and use the fractional
         // position of the drawn cliff edge when picking.
         bool Ridge(int x,int y)=>Tile(x,y).Material==Kind.Ridge || (!f.FarmCliffs && At(y*w+x)==Kind.Ridge);
@@ -262,6 +313,15 @@ internal sealed class Terrain
                 int foot=Tile(x,y).CliffFoot;
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
+                    // At the west end of a diagonal the 369 tile can be
+                    // the side of a shelf already raised by a lower wall.
+                    // Only skip the rise if the two bases prove it exists.
+                    if(foot==369 && y>=16)
+                    {
+                        int east=x-x%16+16;
+                        if(east<w && (Tile(east,y-16).CliffFoot is 371 or 396 or 443) &&
+                            Level(x,y)==Level(east,y)+60)continue;
+                    }
                     float u=x%16+.5f,edge=FootY(foot,y+1,u);
                     int slope=foot switch {
                         371=>-2,396 when u<8=>-2,442 or 443=>-1,539 or 540=>1,_=>0
@@ -281,7 +341,15 @@ internal sealed class Terrain
             }
             if(y%16==15)ConnectRamps(y/16);
         }
-        if(!f.FarmCliffs && f.Profiles!=null)TraceCliffs(f.Profiles);
+        if(!f.FarmCliffs && f.Profiles!=null)
+        {
+            TraceCliffs(f.Profiles);
+            foreach(var ramp in Ramps)
+            {
+                CutStair(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
+                CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
+            }
+        }
         // The last span of dry artwork above exposed water is the bank.
         // A bridge edge and foreground occlusion must not create a new bank.
         foreach(int i in WaterPixels)
@@ -343,7 +411,9 @@ internal sealed class Terrain
     // Every source column keeps its own silhouette. Along the rock,
     // interpolate short strips between shared knots to bound orbit work.
     public const int Strip=6;
-    public bool Traced(int i)=>face[i]==8;
+    public bool Traced(int i)=>face[i] is 8 or 10;
+    // End caps follow every painted step. Straight rock uses longer strips.
+    public bool Knot(int i)=>i/w%Strip==0 || face[i]==10;
     public (float Top,float Bottom) Edges(int i)=>traced[i];
     void TraceCliffs(SpriteProfiles art)
     {
@@ -403,9 +473,83 @@ internal sealed class Terrain
         }
     }
 
-    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9;
+    // The end caps overlap the stair art by up to one tile. Trace each
+    // row outward from the opening so isolated holes inside the rock
+    // cannot punch through to the path. Missing art keeps the solved wall.
+    void CutStair(SpriteProfiles art,GroundRamp ramp,int edge,int step,int foot)
+    {
+        int start=foot-(ramp.High-ramp.Low),top=ramp.Top;
+        int bottom=Math.Min(h,foot+4);
+        if(top<1 || foot>=h || edge+15*step<0 || edge+15*step>=w)return;
+        var opening=new int[bottom-top];
+        int observed=0;
+        for(int y=top;y<bottom;y++)
+        {
+            int d=0;
+            while(d<16 && art.Sample(edge+step*d,y)==0)d++;
+            opening[y-top]=d;
+            if(y>=start && y<foot && d<16)observed++;
+        }
+        if(observed<(foot-start)*.75f)return;
+        // Some sheets have no separate shoulder above the first stone.
+        // Extend the first measured width back to the top of the stairs.
+        int first=Array.FindIndex(opening,d=>d<16);
+        Array.Fill(opening,opening[first],0,first);
+        for(int d=0;d<16;d++)
+        {
+            int x=edge+step*d;
+            bool safe=true;
+            for(int y=top;y<bottom;y++)
+            {
+                var t=Tile(x,y);
+                if(t.Water || t.Deck || t.SurfaceZ.HasValue || t.Material.HasValue || IsRamp(y*w+x))
+                {safe=false;break;}
+            }
+            if(!safe || Level(x,top-1)!=ramp.High || Level(x,bottom-1)!=ramp.Low)continue;
+            // Read the rounded grass lip independently from the base.
+            int lip=start;
+            for(int y=top;y<Math.Min(bottom,start+10);y++)
+                if(art.Turf(x,y))lip=y+1;
+            int toe=bottom;
+            // Follow this column's own toe, even when a protruding rock
+            // closer to the stair hides a recess in a horizontal scan.
+            while(toe>lip && art.Sample(x,toe-1)==0)toe--;
+            // A column completely outside the rock stays on the incline.
+            // Otherwise let the rock meet the same grade at its last pixel.
+            float Floor(float y)=>Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
+            float Surface(int y)
+            {
+                if(y<=lip)return ramp.High;
+                if(y>=toe)return Floor(y);
+                float t=(y-lip)/(float)(toe-lip);
+                float relief=(art.Sample(x,y-1)+art.Sample(x,y)-256)/256f;
+                return MathF.Max(Floor(y),ramp.High+(Floor(toe)-ramp.High)*t+relief*t*(1-t)*2);
+            }
+            for(int y=top;y<bottom;y++)
+            {
+                int i=y*w+x;
+                traced.Remove(i);
+                if(opening[y-top]>d || y>=toe)
+                {
+                    float z=Floor(y+.5f);
+                    int level=(int)MathF.Floor(z);
+                    elevation[i]=(short)level;
+                    face[i]=y>=ramp.Bottom?(byte)0:z-level<.5f?(byte)6:(byte)7;
+                }
+                else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
+                else
+                {
+                    float a=Surface(y),b=Surface(y+1);
+                    face[i]=10;traced[i]=(a,b);
+                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
+                }
+            }
+        }
+    }
+
+    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10;
     public bool IsRamp(int i)=>face[i] is 6 or 7;
-    public float Height(int i)=>Traced(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0=>0,1=>.5f,2 or 4 or 6=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>Traced(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11=>0,1=>.5f,2 or 4 or 6=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {

@@ -558,6 +558,8 @@ internal sealed class Capture
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
         bool rock=data.name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
+        bool bridge=data.art!=null && data.name.EndsWith("outdoorstilesheet") &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
         var stamp=data.art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y))
@@ -579,12 +581,15 @@ internal sealed class Capture
             float u=(dx*s.Y-dy*s.X)/det,v=(dy*r.X-dx*r.Y)/det;
             if(u<0||v<0||u>=1||v>=1)continue;
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
-            if((uint)px>=tex.Width || (uint)py>=tex.Height || data.art?[px+py*tex.Width].A<128)continue;
+            if((uint)px>=tex.Width || (uint)py>=tex.Height)continue;
+            bool transparent=data.art?[px+py*tex.Width].A<128;
+            if(bridge)profiles.DeckSample(x,y,!transparent);
+            if(transparent)continue;
             if((rock || stamp!=null) && data.art!=null)
             {
                 var sample=data.art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(sample.R+2*sample.G+sample.B)/4);
-                if(rock)profiles.Stone(x,y,tone);
+                if(rock)profiles.Stone(x,y,tone,sample.G>sample.R+45 && sample.G>sample.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
@@ -655,7 +660,8 @@ internal sealed class Capture
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
                 if(tile.Material is Kind material)owner[i]=materials[material];
-                else if(tile.Deck && kinds[owner[i]]!=Kind.Water) owner[i]=materials[Kind.Wood];
+                else if(tile.Deck)
+                    owner[i]=(profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water))?materials[Kind.Wood]:water;
                 else if(tile.Water && c.B>c.R+12 && c.B>c.G)owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }

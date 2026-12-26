@@ -232,16 +232,31 @@ internal sealed class Survey
             for(int x=0;x<w;)
             {
                 int first=x,i=y*w+x;
-                // The full inclined surface is drawn once below.
-                if(land.IsRamp(i)){x++;continue;}
+                // Batch only identical stair spans. A rock can project
+                // over the edge of one tread and recede on the next.
+                if(land.IsRamp(i))
+                {
+                    while(++x<w && land.IsRamp(y*w+x)){}
+                    float a=land.Height(i)+.25f,b=a-.5f;
+                    Quad(new(first,y+a,a),new(x,y+a,a),new(x,y+1+b,b),new(first,y+1+b,b),GroundRamp.Normal);
+                    continue;
+                }
+                if(land.Plank(i))
+                {
+                    float waterZ=land.Bed(i);
+                    while(++x<w && land.Plank(y*w+x) && land.Bed(y*w+x)==waterZ){}
+                    Quad(new(first,y+waterZ,waterZ),new(x,y+waterZ,waterZ),
+                        new(x,y+1+waterZ,waterZ),new(first,y+1+waterZ,waterZ),Vector3.UnitZ,true);
+                    continue;
+                }
                 float z=land.Height(i);
                 bool face=land.IsFace(i);
                 if(land.Traced(i))
                 {
                     x++;
-                    if(y%Terrain.Strip!=0 && land.Traced(i-w))continue;
+                    if(!land.Knot(i) && land.Traced(i-w))continue;
                     int end=y+1;
-                    while(end<h && end%Terrain.Strip!=0 && land.Traced(end*w+first))end++;
+                    while(end<h && !land.Knot(end*w+first) && land.Traced(end*w+first))end++;
                     float a=land.Edges(i).Top,b=land.Edges((end-1)*w+first).Bottom;
                     Quad(new(first,y+a,a),new(x,y+a,a),new(x,end+b,b),new(first,end+b,b),
                         land.FaceNormal((y+end-1)/2*w+first));
@@ -277,7 +292,7 @@ internal sealed class Survey
                 bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
                 bool water=IsWater(i);
                 while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
-                    && !land.IsRamp(y*w+x) && IsWater(y*w+x)==water){}
+                    && !land.IsRamp(y*w+x) && !land.Plank(y*w+x) && IsWater(y*w+x)==water){}
                 float row=y+z;
                 if(face)
                     Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
@@ -298,20 +313,7 @@ internal sealed class Survey
                     Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
                 }
             }
-            foreach(var ramp in land.Ramps)DrawRamp(ramp);
-            // A deck is a second surface. Continue the water beneath its
-            // footprint, even when the planks hide it in the game projection.
-            for(int y=0;y<h;y+=16)
-            for(int x=0;x<w;x+=16)
-            {
-                var tile=land.Tile(x,y);
-                if(!tile.Deck || !tile.Water)continue;
-                float z=tile.WaterZ??Terrain.DefaultWater;
-                if(z>=(tile.SurfaceZ??0))continue;
-                int end=Math.Min(w,x+16),bottom=Math.Min(h,y+16);
-                Quad(new(x,y+z,z),new(end,y+z,z),new(end,bottom+z,z),new(x,bottom+z,z),
-                    Vector3.UnitZ,true);
-            }
+            DrawDeck(land);
             JoinGround(land);
         }
         else if(scene.Shore.Spans.Count==0)
@@ -338,14 +340,14 @@ internal sealed class Survey
     }
 
     // Side walls are edge-on in gameplay. Join the surface boundaries
-    // that separate when the inspector camera turns. A ramp has its own
-    // exact side triangles, so it needs no extra connecting geometry.
+    // that separate when the inspector camera turns. At a bridge only
+    // the river bed participates in these joins, never the raised boards.
     void JoinGround(Terrain land)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
         {
-            float Y(int j)=>j/w+.5f+land.Height(j)+side*land.Slope(j);
+            float Y(int j)=>j/w+.5f+land.Bed(j)+side*land.Slope(j);
             if(land.Traced(i))
             {
                 var pair=land.Edges(i);
@@ -356,7 +358,9 @@ internal sealed class Survey
                 float low=land.Level(i%w,y),row=Y(i);
                 return (new(x,row,low+1),new(x,row,low));
             }
-            float z=land.Height(i);
+            float z=land.Bed(i);
+            if(land.IsRamp(i))
+                return (new(x,y+z+.25f,z+.25f),new(x,y+z+.75f,z-.25f));
             float a=y>0 && land.Slope(i-w)!=0?Y(i-w):y+z;
             float b=y+1<h && land.Slope(i+w)!=0?Y(i+w):y+z+1;
             return (new(x,a,z),new(x,b,z));
@@ -365,22 +369,21 @@ internal sealed class Survey
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(land.IsRamp(i))continue;
-            float z=land.Height(i);
+            float z=land.Bed(i);
             bool wall=land.IsFace(i);
-            if(x>0 && !land.IsRamp(i-1))
+            if(x>0)
             {
-                float other=land.Height(i-1);
+                float other=land.Bed(i-1);
                 if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1))
                 {
                     bool pair=land.Traced(i) && land.Traced(i-1);
-                    if(pair && y%Terrain.Strip!=0 && land.Traced(i-w) && land.Traced(i-w-1))continue;
+                    if(pair && !land.Knot(i) && !land.Knot(i-1) && land.Traced(i-w) && land.Traced(i-w-1))continue;
                     var (a,b)=Edge(i-1,x,y,.5f);
                     var (c,d)=Edge(i,x,y,-.5f);
                     if(pair)
                     {
                         int end=y+1;
-                        while(end<h && end%Terrain.Strip!=0 && land.Traced(end*w+x) && land.Traced(end*w+x-1))end++;
+                        while(end<h && !land.Knot(end*w+x) && !land.Knot(end*w+x-1) && land.Traced(end*w+x) && land.Traced(end*w+x-1))end++;
                         b=Edge((end-1)*w+x-1,x,end-1,.5f).bottom;
                         d=Edge((end-1)*w+x,x,end-1,-.5f).bottom;
                     }
@@ -392,29 +395,44 @@ internal sealed class Survey
             }
             // A rear edge (for example at the far side of water) has
             // no projected area. Link the two elevations on that ray.
-            if(y==0 || land.IsRamp(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
-            float low=land.Traced(i-w)?land.Edges(i-w).Bottom:land.Height(i-w)-(land.IsFace(i-w)?.5f:0);
-            float high=land.Traced(i)?land.Edges(i).Top:z+(wall?.5f:0);
+            if(y==0 || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            float low=land.Traced(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:land.IsRamp(i-w)?.25f:0);
+            float high=land.Traced(i)?land.Edges(i).Top:z+(wall?.5f:land.IsRamp(i)?.25f:0);
             if(low==high)continue;
             Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
                 new(0,-.7071068f,.7071068f));
         }
     }
 
-    void DrawRamp(GroundRamp ramp)
+    void DrawDeck(Terrain land)
     {
-        int a=ramp.Top+ramp.High,b=ramp.Bottom+ramp.Low;
-        int l=ramp.Left,r=ramp.Right,hi=ramp.High,lo=ramp.Low;
-        Quad(new(l,a,hi),new(r,a,hi),new(r,b,lo),new(l,b,lo),GroundRamp.Normal);
-        // Side walls close the triangular gap under the upper plateau.
-        // A staggered cliff end leaves an additional rectangular section.
-        void Side(int x,int foot,Vector3 n)
+        // Extrude a board along the projection ray. Only its exposed
+        // perimeter needs caps. The underside stops well above the water.
+        var down=new Vector3(0,-1,-1);
+        foreach(var (i,level) in land.Planks)
         {
-            int end=foot+lo;
-            Quad(new(x,a,hi),new(x,end,hi),new(x,end,lo),new(x,b,lo),n);
+            int x=i%w,y=i/w;
+            bool Same(int j)=>land.Plank(j) && land.Height(j)==level;
+            if(x>0 && Same(i-1))continue;
+            int end=x+1;
+            while(end<w && Same(y*w+end))end++;
+            var a=new Vector3(x,y+level,level);
+            var b=new Vector3(end,y+level,level);
+            var c=b+Vector3.UnitY;var d=a+Vector3.UnitY;
+            Quad(a,b,c,d,Vector3.UnitZ);
+            Quad(d+down,c+down,b+down,a+down,-Vector3.UnitZ);
+            Quad(a,d,d+down,a+down,-Vector3.UnitX);
+            Quad(b,c,c+down,b+down,Vector3.UnitX);
+            for(int u=x;u<end;u++)
+            {
+                var start=new Vector3(u,y+level,level);
+                var stop=start+Vector3.UnitX;
+                var normal=new Vector3(0,.7071068f,-.7071068f);
+                if(y==0 || !Same((y-1)*w+u))Quad(start,stop,stop+down,start+down,-normal);
+                start.Y++;stop.Y++;
+                if(y+1==h || !Same((y+1)*w+u))Quad(start,stop,stop+down,start+down,normal);
+            }
         }
-        Side(l,ramp.LeftFoot,Vector3.UnitX);
-        Side(r,ramp.RightFoot,-Vector3.UnitX);
     }
 
     // Tessellate the same footprint and height functions used for shadows.
@@ -483,7 +501,7 @@ internal sealed class Survey
         if(max.X<0 || min.X>=rw || max.Y<0 || min.Y>=rh)return;
         bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None && scene.Proxies[owner].Mesh!=null &&
             MathF.Abs(normal.Z)<.01f && (MathF.Abs(normal.X)>.99f || normal.Y<-.99f);
-        uint color=paint?(underDeck?Pack(Shoreline.WaterColor):0):Shade(normal,height);
+        uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
         if(Abs(det)<.0001f)return;
@@ -522,11 +540,12 @@ internal sealed class Survey
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
                 depth[i]=z;
-                if(paint && !underDeck)
+                if(paint)
                 {
                     var p=Unproject(x,y,z);
                     var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation):ArtCamera.Project(p);
-                    uint ink=OrbitArt.Sample(scene,owner,sheet,(int)Floor(uv.X),(int)Floor(uv.Y));
+                    int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
+                    uint ink=underDeck?OrbitArt.River(scene,sx,sy,height):OrbitArt.Sample(scene,owner,sheet,sx,sy);
                     color=Pack(OrbitArt.Tint(ink,normal));
                 }
                 pixels[i]=color;

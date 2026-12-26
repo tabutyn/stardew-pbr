@@ -47,7 +47,7 @@ internal static class MapTerrain
                 if(material==null)Bad("StardewPBR.Material");
             }
             bool water=location.isWaterTile(x,y)||material==Kind.Water;
-            bool deck=water && top!=null && (top.TileIndex is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910)
+            bool deck=water && top!=null && Terrain.BridgeTile(top.TileIndex)
                 && top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             if(Property("StardewPBR.Deck") is string value)
             {

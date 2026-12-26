@@ -68,6 +68,7 @@ internal sealed class Sunlight
         int owner=map.Frame.Owner[i];
         float stride=1/Max(.01f,Max(Abs(dir.X),Abs(dir.Y)));
         float dz=dir.Z*stride;
+        if(map.Terrain?.BlocksDeck(x,y,z,dir*(160*stride))==true)return 0;
         for(float travel=1;travel<=160 && z<255;)
         {
             float step=travel*stride;

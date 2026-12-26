@@ -9,7 +9,7 @@ internal static class RampChecks
     const int W=128,H=352,C=W/16,Left=48,Mid=64;
     const int End=172,Start=52;
     static Scene Make(int width=2,bool stacked=false,bool staggered=false,
-        Action<TileInfo[]>? change=null)
+        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null)
     {
         var tiles=new TileInfo[C*H/16];
         void Add(int col,int row,int size,bool offset)
@@ -32,7 +32,7 @@ internal static class RampChecks
         int[] owners=new int[W*H];
         owners[103*W+50]=1;
         var sprites=new[]{new Sprite(Kind.Ground,0,0,W,H),new Sprite(Kind.Grass,50,103,1,10)};
-        return new Scene(new Frame(W,H,new byte[3*W*H],owners,sprites,Array.Empty<Vector2>(),null,tiles));
+        return new Scene(new Frame(W,H,new byte[3*W*H],owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles});
     }
 
     internal static void Run(Action<bool,string> check)
@@ -102,6 +102,44 @@ internal static class RampChecks
         check(scene.Review(105*W+Mid,DisplayMode.Geometry,actors)==OrbitArt.Tint(0xff76d0fb,Vector3.UnitY) &&
               scene.Review(105*W+Mid,DisplayMode.Geometry).X<180,
               "F6 separates the farmer from the ramp");
+        // Vary the opening independently on the two sides. Include a
+        // grass cap, an interior transparent fleck and a recessed toe.
+        var art=new SpriteProfiles(W,H);
+        int Width(int y)=>y<100?2:y<130?5:y<150?3:1;
+        for(int y=80;y<End;y++)
+        for(int d=0;d<16;d++)
+        {
+            if(d>=Width(y) && !(d==9 && y==128) && !(d==8 && y>=158))
+                art.Stone(47-d,y,110,y<104+d/2);
+            if(d>=2 && y<End-d%4)art.Stone(80+d,y,100,y<109);
+        }
+        var cut=Make(profiles:art);
+        var land=cut.Terrain!;
+        check(Enumerable.Range(80,End-80).All(y=>land.IsRamp(y*W+48-Width(y)) &&
+              !land.IsRamp(y*W+47-Width(y)) && land.IsRamp(y*W+81)),
+              "both sides of the stair opening follow each row of end-cap alpha");
+        check(land.IsFace(128*W+38) && !land.IsFace(107*W+39) && land.IsFace(108*W+39),
+              "an interior fleck stays solid and the grass contour sets the shoulder");
+        check(land.IsFace(157*W+39) && land.IsRamp(158*W+39) && land.Support(39,158)==7,
+              "a recessed rock toe exposes the incline below the front");
+        check(cut.Pick(44,111).Point.Z==cut.Pick(Mid,111).Point.Z &&
+              cut.Pick(44,111).Normal==GroundRamp.Normal && land.FloorAt(141*W+44)==30,
+              "extended treads share picking and world-space shadow height");
+        var cache=Survey.Prepare(cut);
+        var camera=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,142,30));
+        var orbit=new Survey(W,H,new(0,45),false,new uint[W*H],null,camera,cache);
+        orbit.Draw(cut);
+        check(Enumerable.Range(90,82).All(y=>Enumerable.Range(32,64).All(x=>
+            orbit.SurfaceAt(x,y) is Vector3 pos && Vector3.Distance(pos,cut.Pick(x,y).Point)<.003f)),
+            "front face, stair cut and treads match live contact at every art pixel");
+        foreach(int pitch in new[]{16,80})
+        foreach(int yaw in new[]{-30,30})
+        {
+            var surveyView=new Survey(W,H,new(yaw,pitch),false,new uint[W*H],null,camera,cache);
+            surveyView.Draw(cut);
+            check(Enumerable.Range(127,26).All(y=>Enumerable.Range(52,24).All(x=>
+                surveyView.SurfaceAt(x,y)!=null)), $"no holes beside the traced stairs at {yaw}/{pitch}");
+        }
         var wide=Make(3).Terrain!;
         check(wide.Ramps.Single().Right==96 && wide.Support(84,112)==30,
               "wider staircase includes its middle strip and right lane");

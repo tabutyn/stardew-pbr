@@ -65,6 +65,22 @@ internal static class CliffTests
         check(new Scene(f with {Tiles=custom}).Pick(20,84).Point.Z==19,
             "authored heights interrupt automatic 45 degree reconstruction");
 
+        // Hill-top has a 369 side strip beside a 371 diagonal. The
+        // lower wall has already brought that strip to the upper level.
+        var corner=new TileInfo[tiles.Length];
+        corner[10*w/16+1]=new(false,CliffFoot:544);
+        corner[6*w/16+1]=new(false,CliffFoot:369);
+        corner[5*w/16+2]=new(false,CliffFoot:371);
+        var joined=new Scene(f with {Tiles=corner,Profiles=null}).Terrain!;
+        check(Enumerable.Range(16,16).All(x=>joined.Level(x,24)==60 &&
+              joined.Level(x,92)==60 && !joined.IsFace(92*w+x)) &&
+              joined.Level(32,24)==60 && joined.IsFace(72*w+32),
+              "a raised return beside a diagonal does not add a third storey");
+        corner[10*w/16+1]=default;
+        var lower=new Scene(f with {Tiles=corner,Profiles=null}).Terrain!;
+        check(lower.Level(24,24)==60 && lower.IsFace(92*w+24) && lower.Level(24,112)==0,
+              "an unraised 369 stack still joins the diagonal at full height");
+
         // A three-column standard bend, a rounded end and a foreground fence.
         var ridge=new MapGeometry(w*2,h);
         for(int j=0;j<4;j++)

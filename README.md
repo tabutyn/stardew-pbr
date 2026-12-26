@@ -55,6 +55,10 @@ Press **0** to inspect world-space normals from either view. Red encodes X, gree
 
 Trees have a normal map derived from their silhouettes and painted details. The trunk rounds out across its width. The canopy curves around clusters of leaves at several scales. The map changes how the tree catches light, while its shadow and the lantern contact stay on the upright silhouette.
 
+On the Hill-top Farm, look down on the bridge stairs to see the opening widen and narrow with the rock edges. Tilt the camera towards the ground to see where the front of each rock ends and the slope meets it. The stair surface stays at 45° between the two landings.
+
+At a bridge, light can pass under the boards and through gaps in the wood. The planks have a one-pixel underside. Sunlight and the mouse lantern cast shadows on the river below. The water continues under the deck when you rotate the view.
+
 For a closer look at cliffs, left-drag the rim in **F6** and press **C** to hide the paint. The renderer samples each source column of recognized outdoor rock stacks before foliage covers it. The upper edge and the foot can turn independently. The exposed rock changes depth with the painted detail, while stairs keep their original landing heights. Unrecognized stacks and explicit height overrides retain the existing terrain fit.
 
 Fallen twigs follow the ground and rise along the thicker parts of the branch. Bushes and clumps of weeds have rounded fronts and backs. Their silhouettes preserve openings between stems and leaves. Hidden depth is estimated from the sprite, so a side view is an approximation. The models affect lighting and inspection only.

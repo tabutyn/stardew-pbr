@@ -36,11 +36,12 @@ internal sealed class Lighting
         direct=new Vector3[n]; reflected=new Vector3[n];
         fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
     }
-    float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius)
+    internal float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius)
     {
         float dist=Max(Abs(ray.X),Abs(ray.Y));
-        if(dist<=3)return 1;
-        if(z>=0 && z+ray.Z>=0 && (uint)(int)y<h && (uint)(int)x<w &&
+        bool deck=map.Terrain?.BlocksDeck(x+.5f,y+.5f,z,ray)==true;
+        if(dist<=3)return deck?0:1;
+        if(!deck && z>=0 && z+ray.Z>=0 && (uint)(int)y<h && (uint)(int)x<w &&
             map.Clearance[(int)y*w+(int)x]>dist+radius+2 &&
             (map.Terrain==null || map.Terrain.FloorAt((int)y*w+(int)x)<=Min(z,z+ray.Z)))return 1;
         int samples=radius<.1f?1:3;
@@ -49,6 +50,8 @@ internal sealed class Lighting
         {
             float d=(a==0?0:a==1?.72f:-.72f)*radius/dist;
             float du=(ray.X-ray.Y*d)/steps,dv=(ray.Y+ray.X*d)/steps,dz=ray.Z/steps;
+            if(a==0?deck:map.Terrain?.BlocksDeck(x+.5f,y+.5f,z,
+                new Vector3(du*steps,dv*steps,ray.Z))==true){lit--;continue;}
             float stride=1/Max(Abs(du),Abs(dv));
             float u=x+.5f,v=y+.5f,t=z+1;
             for(int j=1;j<steps;j++)

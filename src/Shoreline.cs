@@ -10,7 +10,7 @@ internal sealed class Shoreline
     public readonly bool[] Basin;
     public readonly List<(int X,int Y,int End)> Spans=new();
     public readonly List<(int X,int Y,int DX,int DY)> Walls=new();
-    public static readonly Vector3 WaterColor=new(46,88,110);
+    public const uint WaterColor=0xff6e582eu;
 
     public Shoreline(Scene s)
     {

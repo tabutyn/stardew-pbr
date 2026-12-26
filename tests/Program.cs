@@ -16,6 +16,7 @@ static void Check(bool ok, string label)
 ApertureTests.Run(Check);
 TerrainTests.Run(Check);
 RampChecks.Run(Check);
+BridgeChecks.Run(Check);
 SkyTests.Run(Check);
 var section=MapWindow.Around(5120,4096,4000,2000);
 Check(section.X%16==0 && section.Y%16==0 && section.Width*section.Height<2000000,"bounded tile-aligned regional capture");
