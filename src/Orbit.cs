@@ -545,7 +545,7 @@ internal sealed class Survey
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
         {
             float Y(int j)=>j/w+.5f+land.Bed(j)+side*land.Slope(j);
-            if(land.CrossGrade(i) || land.GradedCourse(i))
+            if(land.Bank(i) || land.CrossGrade(i) || land.GradedCourse(i))
             {
                 var cell=land.Corners(i);
                 float topZ=side<0?cell.A:cell.B,bottomZ=side<0?cell.D:cell.C;
@@ -573,13 +573,14 @@ internal sealed class Survey
             int i=y*w+x;
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
-            if(land.Bank(i))continue;
-            if(x>0 && !land.Bank(i-1))
+            bool bank=land.Bank(i);
+            if(x>0 && !(bank && land.Bank(i-1)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
-                if((!oldShelf || land.CrossGrade(i) || land.CrossGrade(i-1)) &&
-                    (other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1) ||
+                bool shoreTurn=bank || land.Bank(i-1);
+                if((!oldShelf || shoreTurn || land.CrossGrade(i) || land.CrossGrade(i-1)) &&
+                    (shoreTurn || other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1) ||
                     land.CrossGrade(i) || land.CrossGrade(i-1) || land.GradedCourse(i) || land.GradedCourse(i-1)))
                 {
                     bool pair=land.Traced(i) && land.Traced(i-1);
@@ -602,7 +603,7 @@ internal sealed class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
@@ -751,10 +752,10 @@ internal sealed class Survey
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
-        // The camera cannot see the far side of the bank in the
-        // source image. Tile stone in world space on the exposed slope.
+        // Only invent rock paint where the original game camera
+        // cannot see the slope. Preserve the visible bank's own texels.
         bool shoreRock=rock!=null && owner<0 && sheet==null && height<0 &&
-            normal.Z>0 && normal.Z<.99f && normal.Y<.1f;
+            normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0;
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
         uint color=paint?0:Shade(normal,height);

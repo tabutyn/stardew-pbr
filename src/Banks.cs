@@ -73,15 +73,9 @@ internal sealed partial class Terrain
         }
         bool Eligible(int i)=>face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
             f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge);
-        // Stop on a level seam against a ramp, authored landing or rock.
-        foreach(int j in vertices.Keys)
-        {
-            int x=j%stride,y=j/stride;
-            bool Stop(int i)=>!Eligible(i) && !Wet(i);
-            if(x>0 && y>0 && Stop((y-1)*w+x-1) || x<w && y>0 && Stop((y-1)*w+x) ||
-               x>0 && y<h && Stop(y*w+x-1) || x<w && y<h && Stop(y*w+x))
-                vertices[j]=0;
-        }
+        // Keep the distance field continuous at a cliff or landing. A
+        // zero-height corner override can pull a shared water edge out
+        // of the lake or reverse the next row in world space.
         foreach(int j in vertices.Keys)
         {
             int x=j%stride,y=j/stride;

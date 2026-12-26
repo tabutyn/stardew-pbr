@@ -7,6 +7,7 @@ internal static class OrbitColorTests
     static uint Pack(Vector3 c)=>0xff000000u|(uint)c.X|((uint)c.Y<<8)|((uint)c.Z<<16);
     internal static void Run(Action<bool,string> check)
     {
+        PaintedBank(check);
         const int w=112,h=144,rw=79,rh=65;
         var rgb=new byte[w*h*3];
         var tiles=new TileInfo[7*9];
@@ -95,4 +96,39 @@ internal static class OrbitColorTests
         check(small==game && game.Approach(new Orbit(.01f,45),.5f)==new Orbit(.01f,45),
             "camera easing crosses north by the short arc and settles exactly");
     }
+    static void PaintedBank(Action<bool,string> check)
+    {
+        const int w=96,h=112;
+        var rgb=new byte[w*h*3];
+        var owner=new int[w*h];
+        var tiles=new TileInfo[w*h/256];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            bool water=x>=64;
+            if(water)
+            {
+                owner[i]=1;
+                tiles[(y/16)*(w/16)+x/16]=new(true);
+            }
+            rgb[3*i]=35;
+            rgb[3*i+1]=water?(byte)85:(byte)180;
+            rgb[3*i+2]=water?(byte)150:(byte)40;
+        }
+        var world=new WorldGeometry{Rock=Enumerable.Repeat(0xff0101efu,16*32).ToArray()};
+        var scene=new Scene(new(w,h,rgb,owner,new[]{new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles)
+            {World=world,Profiles=new SpriteProfiles(w,h)});
+        var land=scene.Terrain!;
+        var pixels=new uint[w*h];
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(64,54,-4));
+        var survey=new Survey(w,h,new(0,45),false,pixels,null,lens,Survey.Prepare(scene));
+        survey.Draw(scene);
+        var samples=Enumerable.Range(64,6).SelectMany(y=>Enumerable.Range(48,16)
+            .Select(x=>y*w+x)).Where(i=>land.Bank(i) && scene.SurfaceNormal[i].Z<.99f).ToArray();
+        check(samples.Length>0 && samples.All(i=>pixels[i]==Pack(scene.Review(i,DisplayMode.Geometry))),
+            "a painted side of an island retains its ground color in the game camera");
+    }
+
 }
