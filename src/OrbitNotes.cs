@@ -246,7 +246,8 @@ internal sealed partial class OrbitMenu
         }
         string hint=noteError.Length!=0?noteError:
             editing.Resolved && !string.IsNullOrWhiteSpace(editing.Resolution)?
-                "Fixed: "+editing.Resolution+(string.IsNullOrEmpty(editing.ResolutionCommit)?"":" ("+editing.ResolutionCommit+")"):
+                "Fixed: "+editing.Resolution+(string.IsNullOrEmpty(editing.ResolutionCommit)?"":" ("+
+                    editing.ResolutionCommit[..Math.Min(7,editing.ResolutionCommit.Length)]+")"):
                 "Enter adds a line · Ctrl+Enter saves · Scroll to read";
         var hintText=new NoteText(hint);
         var hintLines=hintText.Lines(panel.Width-40,MeasureNote);
