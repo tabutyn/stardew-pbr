@@ -25,6 +25,7 @@ internal sealed class MapBuildings
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(location.Name=="Desert")RegisterDesert(walls,layers);
         if(location.Name=="IslandWest")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
@@ -93,6 +94,44 @@ internal sealed class MapBuildings
                 RegisterPart(new(Design.MapLeahAnnex,site.Right,site.Top-16,site.Right+48,site.Bottom+16),
                     layers,sheet,LeahAnnexArt.Match);
         }
+    }
+
+    void RegisterDesert(MapLayer walls,MapLayer[] layers)
+    {
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not { } foot || foot.TileSheet.SheetWidth!=16 ||
+                !foot.TileSheet.ImageSource.Equals("Maps/DesertTiles",StringComparison.OrdinalIgnoreCase) ||
+                DesertArt.FromFoot(foot.TileIndex) is not { } part)continue;
+
+            var sheet=foot.TileSheet;
+            int top=y+1-part.Rows;
+            bool complete=true;
+            for(int row=0;row<part.Rows && complete;row++)
+            for(int col=0;col<part.Width && complete;col++)
+                complete=layers.Any(layer=>Matches(layer,sheet,part.First+col+16*row,x+col,top+row));
+            if(!complete)continue;
+            RegisterPart(new(part.Model,x*16,top*16,(x+part.Width)*16,(y+1)*16),
+                layers,sheet,part.Match);
+        }
+
+        // The trunk tile anchors each palm, including palms whose
+        // leaves reach into the next camera crop or outside the map.
+        var palms=new HashSet<(int X,int Y)>();
+        foreach(var layer in layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+        {
+            if(layer.Tiles[x,y] is not {TileIndex:177} foot || foot.TileSheet.SheetWidth!=16 ||
+                !foot.TileSheet.ImageSource.Equals("Maps/DesertTiles",StringComparison.OrdinalIgnoreCase))
+                continue;
+            var sheet=foot.TileSheet;
+            if(!layers.Any(l=>Matches(l,sheet,161,x,y-1)) || !palms.Add((x,y)))continue;
+            RegisterPart(new(Design.MapDesertPalm,(x-1)*16,(y-4)*16,(x+2)*16,(y+1)*16),
+                layers,sheet,(col,row,tile)=>tile==112+col+16*row);
+        }
+
     }
 
     void RegisterIsland(MapLayer[] layers,TileSheet sheet)
@@ -182,7 +221,7 @@ internal sealed class MapBuildings
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) ||
+        var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             site.Design is Design.MapLeahAnnex or Design.MapWreck
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
@@ -212,6 +251,7 @@ internal sealed class MapBuildings
 
     internal static bool SolidInk(Site site,int mapY,Color ink)
     {
+        if(DesertArt.IsModel(site.Design))return DesertArt.SolidInk(ink.R,ink.G,ink.B,ink.A);
         if(ink.A<AlphaFloor(site,mapY))return false;
         return site.Design switch
         {

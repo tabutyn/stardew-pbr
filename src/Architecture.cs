@@ -44,6 +44,11 @@ internal sealed partial class Builder
         Design.MapRanchSilo=>(48,48), Design.MapRanchWing=>(128,60), Design.MapRanchStable=>(160,76),
         Design.MapLeahAnnex=>(48,55),
         Design.MapMinePortal=>(48,7),
+        Design.MapCactusLow or Design.MapCactusTall=>(16,10), Design.MapCactusFlower=>(16,12),
+        Design.MapDesertPalm=>(48,36),
+        Design.MapDesertRibHigh or Design.MapDesertRibLow=>(16,14),
+        Design.MapDesertPillar=>(16,16), Design.MapDesertSkull=>(32,19),
+        Design.MapDesertBench=>(32,13), Design.MapDesertStop=>(16,6),
         Design.MapIslandRuins=>(112,60), Design.MapIslandCabin=>(112,75),
         _=>default
     };
@@ -193,6 +198,16 @@ internal sealed partial class Builder
             case Design.MapAdventureGuild: MapAdventureGuild();break;
             case Design.MapSpa: MapSpa();break;
             case Design.MapMinePortal: MapMinePortal();break;
+            case Design.MapCactusLow: MapDesertCactus(false);break;
+            case Design.MapCactusTall: MapDesertCactus(true);break;
+            case Design.MapDesertPillar: MapDesertPillar();break;
+            case Design.MapDesertPalm: MapDesertPalm();break;
+            case Design.MapCactusFlower: MapCactusFlower();break;
+            case Design.MapDesertRibHigh: MapDesertRib(true);break;
+            case Design.MapDesertRibLow: MapDesertRib(false);break;
+            case Design.MapDesertSkull: MapDesertSkull();break;
+            case Design.MapDesertBench: MapDesertBench();break;
+            case Design.MapDesertStop: MapDesertStop();break;
             case Design.MapIslandRuins: MapIslandRuins();break;
             case Design.MapIslandCabin: MapIslandCabin();break;
             case Design.MapRanchSilo: MapRanchSilo();break;

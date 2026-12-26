@@ -771,7 +771,9 @@ internal sealed partial class Capture
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
                 Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,
-                _=>Kind.House
+                Design.MapDesertPillar=>Kind.Post,
+                Design.MapDesertRibHigh or Design.MapDesertRibLow or Design.MapDesertSkull=>Kind.Rock,
+                _=>DesertArt.IsModel(siteModel.Design)?Kind.Prop:Kind.House
             };
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
