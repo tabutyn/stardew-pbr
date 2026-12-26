@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum ActorProfile { Default, Rounded, Armored, Winged }
+internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent }
 
 // A pose keeps the same projection as the painted sprite. Two surfaces
 // spread along the view ray, with narrower limbs and gaps between them.
@@ -33,6 +33,7 @@ internal sealed class ActorVolume
             ActorProfile.Rounded => .41f,
             ActorProfile.Armored => .31f,
             ActorProfile.Winged => .22f,
+            ActorProfile.Serpent => .31f,
             _ => widthFraction
         };
         float limit=Math.Clamp(pose.Width*fraction,.8f,9);
@@ -54,6 +55,7 @@ internal sealed class ActorVolume
             {
                 ActorProfile.Rounded => Math.Min(limit,.30f+radius*1.32f),
                 ActorProfile.Armored => Math.Min(limit,.40f+radius*1.05f),
+                ActorProfile.Serpent => Math.Min(limit,.24f+radius*1.22f),
                 ActorProfile.Winged => Math.Min(limit*(.36f+.64f*wingCore[x]),
                     .22f+radius*(.28f+.52f*wingCore[x])),
                 _ => Math.Min(limit,.38f+radius*.75f)

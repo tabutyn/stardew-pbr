@@ -355,21 +355,30 @@ internal sealed partial class Capture
         readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY,bool Swimming=false,
             ActorProfile Profile=ActorProfile.Default);
         readonly List<Anchor> anchors=new(), priorAnchors=new();
+        readonly record struct SerpentPart(Texture2D Texture,SerpentArt.Pose Pose);
+        readonly List<SerpentPart> serpentAnchors=new(),priorSerpentAnchors=new();
         void ReadAnchors()
         {
             anchors.Clear();
+            serpentAnchors.Clear();
             var location=Game1.currentLocation;
             void Add(Character c)
             {
                 if(c.Sprite?.Texture is not Texture2D texture)return;
                 var bounds=c.GetBoundingBox();
                 int y=bounds.Bottom/4-Area.Y;
+                if(c is StardewValley.Monsters.Serpent serpent && SerpentArt.Stock(texture.Name))
+                {
+                    serpentAnchors.Add(new(texture,SerpentArt.At(c.Position.X,c.Position.Y,Area.X,Area.Y)));
+                    foreach(var segment in serpent.segments)
+                        serpentAnchors.Add(new(texture,SerpentArt.At(segment.X,segment.Y,Area.X,Area.Y)));
+                }
                 var profile=c switch
                 {
                     StardewValley.Monsters.GreenSlime or StardewValley.Monsters.BigSlime or
                         StardewValley.Monsters.DustSpirit => ActorProfile.Rounded,
                     StardewValley.Monsters.RockCrab or StardewValley.Monsters.RockGolem => ActorProfile.Armored,
-                    StardewValley.Monsters.Bat or StardewValley.Monsters.Bug => ActorProfile.Winged,
+                    StardewValley.Monsters.Bat or StardewValley.Monsters.Bug or StardewValley.Monsters.Fly => ActorProfile.Winged,
                     _ => ActorProfile.Default
                 };
                 anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4,Profile:profile));
@@ -388,7 +397,8 @@ internal sealed partial class Capture
                 }
         }
 
-        void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null)
+        void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null,
+            SerpentArt.Pose? serpent=null)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -404,7 +414,13 @@ internal sealed partial class Capture
                 var profile=ActorProfile.Default;
                 // Reuse the standing anchor across the walk cycle, even
                 // when the last opaque texel rises with the boot.
-                if(island is IslandPose pose)
+                if(serpent is SerpentArt.Pose flight)
+                {
+                    sheet.AnchorX=(int)MathF.Round(flight.Foot.X);
+                    sheet.AnchorY=Math.Max(sheet.Y,(int)MathF.Round(flight.Foot.Y));
+                    profile=ActorProfile.Serpent;
+                }
+                else if(island is IslandPose pose)
                 {
                     sheet.AnchorX=pose.X;
                     sheet.AnchorY=pose.ClipAtFoot?Math.Max(pose.Y,sheet.Y):pose.Y;
@@ -489,23 +505,76 @@ internal sealed partial class Capture
             }
         }
 
+        readonly Dictionary<int,SerpentArt.Pose> serpentParts=new();
+        readonly List<int> looseSerpentEffects=new();
+        readonly HashSet<int> attachedSerpentEffects=new();
+        readonly Dictionary<int,int> serpentEffects=new();
+
+        void ReadSerpentParts()
+        {
+            serpentParts.Clear();looseSerpentEffects.Clear();
+            attachedSerpentEffects.Clear();serpentEffects.Clear();
+            if(serpentAnchors.Count==0)return;
+
+            for(int i=0;i<Quads.Count;i++)
+            {
+                var q=Quads[i];
+                var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
+                if(!SerpentArt.Stock(q.Texture.Name) ||
+                    !SerpentArt.Part(uv.X,uv.Y,q.Span.X,q.Span.Y))continue;
+                if(SerpentArt.Accessory(q.Texture.Name,uv.X,uv.Y))
+                {
+                    looseSerpentEffects.Add(i);
+                    continue;
+                }
+                var center=q.Origin+(q.Right+q.Down)*.5f;
+                var point=new V2(center.X,center.Y);
+                foreach(var anchor in serpentAnchors)
+                {
+                    if(anchor.Texture!=q.Texture || !anchor.Pose.Matches(point))continue;
+                    serpentParts.Add(i,anchor.Pose);
+                    break;
+                }
+            }
+
+            // A Royal Serpent paints a small highlight over its base
+            // sprite. It may arrive between either neighboring link's
+            // draw calls, so use the same native position, not call order.
+            foreach(int id in looseSerpentEffects)
+            {
+                var q=Quads[id];
+                var center=q.Origin+(q.Right+q.Down)*.5f;
+                var point=new V2(center.X,center.Y);
+                foreach(var (part,pose) in serpentParts)
+                {
+                    if(Quads[part].Texture!=q.Texture || !pose.Matches(point))continue;
+                    attachedSerpentEffects.Add(id);
+                    serpentEffects[part]=id;
+                    break;
+                }
+            }
+        }
+
         int lastFoot;
         internal Cutout[] Collect()
         {
             ReadAnchors();
             int foot=(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom;
             if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors) &&
-                islandAnchors.SequenceEqual(previousIslandAnchors))return result;
+                islandAnchors.SequenceEqual(previousIslandAnchors) &&
+                serpentAnchors.SequenceEqual(priorSerpentAnchors))return result;
             lastFoot=foot;
             priorAnchors.Clear();priorAnchors.AddRange(anchors);
+            priorSerpentAnchors.Clear();priorSerpentAnchors.AddRange(serpentAnchors);
             last.Clear();last.AddRange(Quads);
             previousIslandAnchors.Clear();previousIslandAnchors.AddRange(islandAnchors);
             sheets.Clear();points.Clear();
             ReadSlimeParts();
+            ReadSerpentParts();
             for(int i=0;i<Quads.Count;i++)
             {
                 var q=Quads[i];
-                if(!IsAnimal(q.Texture.Name??"") || attachedSlimeParts.Contains(i))continue;
+                if(!IsAnimal(q.Texture.Name??"") || attachedSlimeParts.Contains(i) || attachedSerpentEffects.Contains(i))continue;
                 AddPixels(q);
                 if(slimeParts.TryGetValue(i,out var parts))
                 {
@@ -513,7 +582,8 @@ internal sealed partial class Capture
                     if(first>=0)AddPixels(Quads[first]);
                     AddPixels(Quads[last]);
                 }
-                FinishSheet(q.Texture);
+                if(serpentEffects.TryGetValue(i,out int highlight))AddPixels(Quads[highlight]);
+                FinishSheet(q.Texture,serpent:serpentParts.TryGetValue(i,out var pose)?pose:null);
             }
             CollectIslandActors();
             int dx=0,dy=0;

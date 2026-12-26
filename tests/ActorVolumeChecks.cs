@@ -6,6 +6,19 @@ internal static class ActorVolumeChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var near=SerpentArt.At(2560,1200,384,160);
+        var trailing=SerpentArt.At(2600,1296,384,160);
+        check(near.Center==new Vector2(272,152) && near.Foot==new Vector2(272,164) &&
+            trailing.Center==new Vector2(282,176) && trailing.Foot==new Vector2(282,188) &&
+            !near.Matches(trailing.Center) && trailing.Matches(trailing.Center+new Vector2(.25f,0)),
+            "a turning serpent link follows its own native ground anchor instead of the head");
+        check(SerpentArt.Part(96.001f,.001f,31.998f,31.998f) &&
+            SerpentArt.Accessory("Characters/Monsters/Royal Serpent",96.001f,.001f) &&
+            SerpentArt.Part(.001f,32.001f,31.998f,31.998f) &&
+            !SerpentArt.Accessory("Characters/Monsters/Royal Serpent",96.001f,32.001f) &&
+            !SerpentArt.Accessory("Characters/Monsters/Serpent",96.001f,.001f) &&
+            !SerpentArt.Part(31.9f,0,32,32),
+            "only the native royal highlight merges into the corresponding body link");
         const int w=96,h=96,left=39,front=58,width=18,height=25;
         var model=new Cutout(left+width/2,front,width,height);
         bool Opaque(int x,int y)=>y<15 ? x is >=1 and <=16 && !(x==9 && y==4):
@@ -129,7 +142,7 @@ internal static class ActorVolumeChecks
 
         var lens=OrbitLens.FromGame(scene.W,scene.H,Vector2.Zero,new(center,foot,12));
         var survey=new Survey(scene.W,scene.H,new Orbit(0,45),false,new uint[scene.W*scene.H],null,lens);
-        foreach(var volume in new[]{rounded,armored,winged})
+        foreach(var volume in new[]{rounded,armored,winged,new ActorVolume(pose,.18f,ActorProfile.Serpent)})
         {
             pose.Volume=volume;
             survey.Draw(scene,new[]{pose});
