@@ -273,9 +273,11 @@ internal sealed partial class Builder
                 RoundBody((0,1),(48,1),(74,.81f),(83,.47f),(100,.47f));
                 Box(21,79,0,25,0,35);break;
             case Design.Bowl:
-                // Low stone apron and raised round rim.
-                Roof(2,99,0,(0,8),(11,18),(90,18),(100,8));
-                Turn(50,49,33,34,16,(15,.75f),(51,1),(67,1),(67,.78f),(45,.67f));
+                // The pet bowl building is a low timber platform with
+                // a small inset dish on its back-right corner.
+                Box(1,99,0,79,0,28);
+                Box(2,98,0,80,25,31);
+                Turn(75,60,19,20,16,(31,.68f),(35,.78f),(47,1),(51,1),(51,.76f),(39,.56f));
                 break;
             case Design.Pot:case Design.Brazier:
                 RoundBody((0,.74f),(12,.84f),(67,.95f),(68,1),(96,1),(100,.89f));break;

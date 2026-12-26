@@ -874,12 +874,11 @@ internal static class CliffTests
         var land=scene.Terrain!;
         float Z(int y)=>scene.Pick(center,y).Point.Z;
 
-        check(Z(20)==0 && Z(64)>0 && Z(64)<32 && Z(85)==32 &&
-            Enumerable.Range(64,20).All(y=>Z(y+1)>=Z(y) && Z(y+1)-Z(y)<1),
-            "the walkable grass approach rises to a flat shelf without a vertical jump");
-        check(scene.Pick(first*16+8,56).Point.Z==4 && !rim.Grades.ContainsKey(56*w+first*16+8) &&
+        check(Enumerable.Range(20,45).All(y=>Z(y)==0) && Z(85)==32,
+            "playable ground stays flat beside the elevated grass shelf");
+        check(scene.Pick(first*16+8,56).Point.Z==4 &&
             scene.Pick(center,row*16+46).Form==Form.Cliff,
-            "the incline leaves custom heights and the painted drop intact");
+            "the flat ground leaves custom heights and the painted drop intact");
         var actor=new Cutout(center,92,1,8);
         actor.Paint(center,88);
         geometry.Seat(actor,rim);
@@ -890,7 +889,7 @@ internal static class CliffTests
         view.Draw(scene);
         check(Enumerable.Range(64,64).All(y=>view.SurfaceAt(center,y) is Vector3 p &&
                 Vector3.Distance(p,scene.Pick(center,y).Point)<.004f),
-            "the graded approach and original shelf agree in the game projection");
+            "the flat approach and raised shelf agree in the game projection");
         Array.Fill(tiles,new TileInfo(false,Walkable:false));
         check(geometry.Approaches(tiles,sprites.Values)==null,
             "an impassable painted rim remains a rock edge");

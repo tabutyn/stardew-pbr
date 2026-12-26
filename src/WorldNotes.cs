@@ -20,6 +20,12 @@ public sealed class WorldNote
     public float? ModelZ { get; set; }
     internal WorldNote Copy()=>(WorldNote)MemberwiseClone();
     public DateTime UpdatedUtc { get; set; }
+    // Keep completed notes in the viewer for inspection. Removing a note
+    // remains an explicit action, and old files default to open.
+    public bool Resolved { get; set; }
+    public string Resolution { get; set; } = "";
+    public string ResolutionCommit { get; set; } = "";
+    public DateTime? ResolvedUtc { get; set; }
 }
 
 public sealed class WorldNotesConfig

@@ -209,13 +209,11 @@ internal sealed class LiveLighting
                         if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
                         else orbit.receiveRightClick(Game1.getMouseX(),Game1.getMouseY());
                     }
-                    else if(orbit.Editing && e.Button is SButton.Enter or SButton.Escape)
+                    else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
                     {
                         helper.Input.Suppress(e.Button);
-                        orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
+                        orbit.receiveKeyPress(noteKey);
                     }
-                    else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
-                        helper.Input.Suppress(e.Button);
                     else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down)
                     {

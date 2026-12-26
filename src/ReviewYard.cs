@@ -52,7 +52,7 @@ internal sealed class ReviewYard
         this.log=log;
         this.live=live;
         this.notes=notes;
-        editor=new(notes,log);
+        editor=new(notes,log,enterSaves:true);
         helper.ConsoleCommands.Add("pbr_review","Open or leave the proxy review yard. Usage: pbr_review [section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
@@ -62,6 +62,7 @@ internal sealed class ReviewYard
             }
         };
         helper.Events.Input.ButtonPressed+=Input;
+        helper.Events.Input.MouseWheelScrolled+=(_,e)=>editor.Wheel(e.Delta);
         helper.Events.Display.Rendered+=(_,e)=>Draw(e.SpriteBatch);
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>Walk();
         helper.Events.Player.Warped+=(_,e)=>{
@@ -90,9 +91,9 @@ internal sealed class ReviewYard
         if(editor.Editing)
         {
             helper.Input.Suppress(e.Button);
-            if(e.Button==SButton.Enter)editor.Save();
-            else if(e.Button==SButton.Escape || e.Button==SButton.MouseRight)editor.Close();
+            if(e.Button==SButton.MouseRight)editor.Close();
             else if(e.Button==SButton.MouseLeft)editor.Click(Game1.getMouseX(true),Game1.getMouseY(true));
+            else if(e.Button.TryGetKeyboard(out var key))editor.Key(key);
             return;
         }
         if(e.Button==SButton.F10 && Context.IsPlayerFree)
@@ -418,7 +419,7 @@ internal sealed class ReviewYard
         if(station!=null)label+=$"   ·   {station.Exhibit.Name}";
         Utility.drawTextWithShadow(b,label,Game1.smallFont,new Vector2(18,22),Color.White);
         foreach(var note in markers)
-            if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point);
+            if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point,note.Resolved);
         editor.Draw(b);
     }
 }

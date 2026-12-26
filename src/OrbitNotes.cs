@@ -78,13 +78,14 @@ internal sealed partial class OrbitMenu
     }
 
     void EndNote()=>noteEditor.Close();
-    void SaveNote(bool delete)=>noteEditor.Save(delete);
     void NoteClick(int x,int y)=>noteEditor.Click(x,y);
+    void NoteWheel(int direction)=>noteEditor.Wheel(direction);
+    void NoteKey(Keys key)=>noteEditor.Key(key);
 
     void DrawNotes(SpriteBatch b)
     {
         if(visible==null || !noteFrameReady)return;
-        foreach(var note in markers)WorldNoteEditor.Marker(b,NoteScreen(note));
+        foreach(var note in markers)WorldNoteEditor.Marker(b,NoteScreen(note),note.Resolved);
         if(noteError.Length!=0)b.DrawString(Game1.smallFont,noteError,new Vector2(16,16),Color.OrangeRed);
         noteEditor.Draw(b);
     }

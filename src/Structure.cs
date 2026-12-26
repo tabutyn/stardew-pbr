@@ -308,6 +308,7 @@ internal sealed partial class Builder
                 var c=At(i+1,k);var d=At(i,k);
                 var outward=(a+b+c+d)*.25f-P(cx,cd,(a.Z+c.Z)*.5f);
                 if(a.Z==c.Z)outward=(rings[k].Radius<rings[k-1].Radius?1:-1)*Vector3.UnitZ;
+                else if(rings[k].Z<rings[k-1].Z)outward=-outward;
                 Quad(a,b,c,d,outward);
             }
             int last=rings.Length-1;

@@ -566,7 +566,7 @@ internal sealed class Survey
                 }
             }
             DrawDeck(land);
-            JoinGround(land,scene.Frame.Area);
+            JoinGround(land,scene.Frame.Area,scene.Frame.FarmCliffs);
         }
         else if(scene.Shore.Spans.Count==0)
             Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
@@ -594,7 +594,7 @@ internal sealed class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
-    void JoinGround(Terrain land,MapWindow area)
+    void JoinGround(Terrain land,MapWindow area,bool farmCliffs)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
@@ -714,7 +714,17 @@ internal sealed class Survey
                 Quad(a+dx,turn+dx,b+dx,b+dx,Vector3.UnitX);
                 continue;
             }
-            Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
+            // Natural Standard Farm shore walls stand vertically. The
+            // water remains level; the lip meets the dry ground at Z=0.
+            bool upperWater=land.OpenWater(i-w),lowerWater=land.OpenWater(i);
+            if(farmCliffs && upperWater!=lowerWater &&
+                (high==0 && low==Terrain.DefaultWater || low==0 && high==Terrain.DefaultWater))
+            {
+                float top=Math.Max(low,high),bottom=Math.Min(low,high);
+                Quad(new(x,y,top),new(x+1,y,top),new(x+1,y,bottom),new(x,y,bottom),
+                    lowerWater?Vector3.UnitY:-Vector3.UnitY);
+            }
+            else Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
                 new(0,-.7071068f,.7071068f));
         }
     }
@@ -848,7 +858,8 @@ internal sealed class Survey
         // Only invent rock paint where the original game camera
         // cannot see the slope. Preserve the visible bank's own texels.
         bool shoreRock=rock!=null && owner<0 && sheet==null && height<0 &&
-            normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0;
+            (normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0 ||
+             scene.Frame.FarmCliffs && normal.Y>.99f && Abs(normal.Z)<.01f);
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
         bool mesaBack=rock!=null && sheet==null && owner<0 && !artAngle && normal.Y<-.99f &&

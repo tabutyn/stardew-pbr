@@ -1,11 +1,10 @@
 namespace StardewPBR;
 
-// A walkable grass rim can be a rise into the shelf behind it. The
-// same painted border on an impassable tile still reads as a rock edge.
+// Walkable grass on the raised shelf retains its authored height.
+// Adjacent playable ground stays at the lower datum.
 internal sealed class RimApproaches
 {
     internal readonly HashSet<int> Landings=new();
-    internal readonly Dictionary<int,Terrain.BankCell> Grades=new();
 }
 
 internal sealed partial class MapGeometry
@@ -13,7 +12,6 @@ internal sealed partial class MapGeometry
     internal RimApproaches? Approaches(TileInfo[] tiles,IEnumerable<Sprite> surfaces)
     {
         if(drops.Count==0 || w%16!=0)return null;
-        const int reach=56;
         // Follow connected turf strips around the face. The rounded
         // end sits above a complete side lip and turns into another
         // grass cap farther south. A gap breaks the chain.
@@ -39,7 +37,7 @@ internal sealed partial class MapGeometry
             }
         }
         if(caps.Count==0)return null;
-        int columns=w/16,stride=w+1;
+        int columns=w/16;
         var shelf=new byte[w*h];
         foreach(var s in surfaces)
         {
@@ -91,19 +89,13 @@ internal sealed partial class MapGeometry
         }
         if(high.Count==0)return null;
 
-        var seeds=new HashSet<int>();
-        void Seed(int x,int y)=>seeds.Add(y*stride+x);
+        // The painted shelf is elevated, but playable ground beside it
+        // remains at its authored datum. Only actual stairs grade the floor.
         while(high.TryDequeue(out int i))
         {
             int x=i%w,y=i/w;
             Visit(x-1,y);Visit(x+1,y);Visit(x,y-1);Visit(x,y+1);
-            if(WalkLow(x-1,y)){Seed(x,y);Seed(x,y+1);}
-            if(WalkLow(x+1,y)){Seed(x+1,y);Seed(x+1,y+1);}
-            if(Low(x,y-1)){Seed(x,y);Seed(x+1,y);}
-            if(Low(x,y+1)){Seed(x,y+1);Seed(x+1,y+1);}
         }
-
-        GroundGrades.Fit(w,h,reach,0,Lift,seeds,Low,result.Grades);
         return result;
     }
 }

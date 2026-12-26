@@ -143,6 +143,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     }
     public override void receiveScrollWheelAction(int direction)
     {
+        if(Editing){NoteWheel(direction);return;}
         if(returning)return;
         float zoom=Math.Clamp(target.Lens.Zoom*MathF.Pow(1.2f,Math.Sign(direction)),.25f,8);
         if(drag==null)Pivot(Game1.getMouseX(),Game1.getMouseY());
@@ -150,12 +151,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     }
     public override void receiveKeyPress(Keys key)
     {
-        if(Editing)
-        {
-            if(key==Keys.Escape)EndNote();
-            else if(key==Keys.Enter)SaveNote(false);
-            return;
-        }
+        if(Editing){NoteKey(key);return;}
         if(key is Keys.Escape or Keys.F6 or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}

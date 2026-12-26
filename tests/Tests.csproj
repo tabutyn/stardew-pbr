@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/WorldNotes.cs" />
+    <Compile Include="../src/NoteText.cs" />
     <Compile Include="../src/IndoorWall.cs" />
     <Compile Include="../src/TabletopPlacement.cs" />
     <Compile Include="../src/WorldGeometry.cs" />
