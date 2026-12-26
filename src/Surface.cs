@@ -6,7 +6,7 @@ internal enum Kind
 {
     Ground, Paving, Water, Grass, Rock, Machine, Prop, Chest, Torch, Tree, Bush, Barn,
     Glasshouse, Silo, House, Stable, Windmill, Farmer, Animal, Fence, Ridge, Seedling,
-    Decor, Shed, Leaf, Mailbox, Plant, Canopy, Box, Drum, Post, Ledge, DiagonalRidge, Wood, Twig, Brush, Railing, DescendingRidge, Trellis
+    Decor, Shed, Leaf, Mailbox, Plant, Canopy, Box, Drum, Post, Ledge, DiagonalRidge, Wood, Twig, Brush, Railing, DescendingRidge, Trellis, FruitTree
 }
 
 internal readonly record struct Sprite(Kind Kind, int X, int Y, int Width, int Height,

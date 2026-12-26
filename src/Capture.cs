@@ -440,7 +440,7 @@ internal sealed partial class Capture
         return name switch {
             "loosesprites/shadow"=>null, "terrainfeatures/flooring"=>Kind.Paving,
             "terrainfeatures/hoedirt"=>Kind.Ground,"terrainfeatures/grass"=>Kind.Grass,
-            "tilesheets/crops"=>Kind.Plant,"tilesheets/bushes" or "terrainfeatures/bushes"=>Kind.Bush,
+            "tilesheets/fruittrees"=>Kind.FruitTree, "tilesheets/crops"=>Kind.Plant,"tilesheets/bushes" or "terrainfeatures/bushes"=>Kind.Bush,
             "tilesheets/craftables"=>item is StardewValley.Objects.Chest || v is 512 or 672 or 704 or 725 or 1216
                 ? Kind.Chest : item?.Name switch {
                     "Oil Maker" or "Furnace" or "Keg" or "Cask" or "Mayonnaise Machine" or "Charcoal Kiln"=>Kind.Drum,
@@ -643,7 +643,7 @@ internal sealed partial class Capture
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=data.art!=null && data.name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
-        var stamp=data.art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis or Kind.Grass
+        var stamp=data.art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.FruitTree
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y))
             :null;
