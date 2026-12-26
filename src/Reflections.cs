@@ -25,6 +25,7 @@ internal sealed class Reflections
         wet=new bool[columns*((h+15)/16)];
         foreach(int i in land.WaterPixels)
         {
+            if(!land.Visible(i))continue;
             heights.Add((int)scene.Height[i]);
             wet[i/w/16*columns+i%w/16]=true;
         }

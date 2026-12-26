@@ -21,6 +21,32 @@ internal static class WorldNotesChecks
             store.Save(first, false);
             check(store.Load().Count == 2 && store.Load().Any(n => n.Id == first.Id && n.Text == first.Text),
                 "editing a note preserves other notes");
+            first.Resolved=true;
+            first.Resolution="Raised the cliff.";
+            first.ResolutionCommit="abc123";
+            first.ResolvedUtc=DateTime.UtcNow;
+            store.Save(first,false);
+            var fixedNote=store.Load().Single(n=>n.Id==first.Id);
+            check(fixedNote.Resolved && fixedNote.Resolution=="Raised the cliff." &&
+                fixedNote.ResolutionCommit=="abc123" && fixedNote.ResolvedUtc!=null &&
+                fixedNote.Text==first.Text && store.Load().Count==2,
+                "fixed notes retain the original comment, location and resolution");
+            fixedNote.Resolved=false;
+            fixedNote.ResolvedUtc=null;
+            fixedNote.Resolution=fixedNote.ResolutionCommit="";
+            store.Save(fixedNote,false);
+            check(!store.Load().Single(n=>n.Id==first.Id).Resolved,
+                "a fixed note can be reopened without deleting it");
+            var editor=new NoteText("one two\nthree");
+            float Measure(string s)=>s.Length;
+            var lines=editor.Lines(4,Measure);
+            check(lines.Select(l=>editor.Text.Substring(l.Start,l.Length)).SequenceEqual(
+                new[]{"one ","two","thre","e"}) && editor.Row(lines,8)==2,
+                "notes wrap words, long words and explicit newlines");
+            editor.SelectAll();editor.Insert("first\r\nsecond");
+            editor.Move(5);editor.Delete();editor.Backspace();
+            check(editor.Text=="firssecond" && editor.Caret==4,
+                "multiline editing normalizes newlines and preserves caret positions");
             store.Save(first, true);
             check(store.Load().Count == 1 && store.Load()[0].Id == second.Id, "deleting removes only the selected note");
         }

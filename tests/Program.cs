@@ -8,6 +8,7 @@ if(args.Contains("--render-bench"))
 }
 
 WorldNotesChecks.Run(Check);
+NoteGeometryChecks.Run(Check);
 ActorCoverageChecks.Run(Check);
 ActorVolumeChecks.Run(Check);
 CritterChecks.Run(Check);
