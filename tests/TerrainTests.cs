@@ -61,8 +61,40 @@ internal static class TerrainTests
             }
         }
     }
+    static void ShoreCorner(Action<bool,string> check)
+    {
+        const int w=96,h=112,columns=w/16;
+        var tiles=new TileInfo[w*h/256];
+        var owners=new int[w*h];
+        for(int row=0;row<3;row++)
+        for(int col=1;col<5;col++)tiles[row*columns+col]=new(true);
+        tiles[3*columns+2]=new(false,SurfaceZ:7);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+            if(tiles[y/16*columns+x/16].Water)owners[y*w+x]=1;
+        var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)};
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,
+            Array.Empty<Vector2>(),Tiles:tiles){Profiles=new SpriteProfiles(w,h)});
+        var land=scene.Terrain!;
+        var corner=land.Shore(48*w+31);
+        check(corner.A==-8 && corner.B==-8 && land.Height(47*w+31)==-8 &&
+              scene.Pick(33,55).Point.Z==7,
+              "the bank and water share their full edge next to an authored landing");
+        check(Enumerable.Range(0,w*h).Where(land.Bank).All(i=>{
+            var q=land.Shore(i);
+            return 1+q.D-q.A>0 && 1+q.C-q.B>0;
+        }),"every bank face progresses forward along the world shore");
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(31,44,0));
+        var survey=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(scene));
+        survey.Draw(scene);
+        check(Enumerable.Range(0,w*h).Where(land.Bank).All(i=>
+              survey.SurfaceAt(i%w,i/w) is Vector3 hit && Vector3.Distance(hit,scene.Pick(i%w,i/w).Point)<.003f),
+              "the bank and raised landing retain their original camera coverage");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        ShoreCorner(check);
         check(Terrain.ParseHeight("12")==12 && Terrain.ParseHeight("-64")==-64 && Terrain.ParseHeight("96")==96,
             "supported custom map height range");
         check(new string?[]{null,"","-65","97","12.5","water","NaN","999999999999"}.All(v=>Terrain.ParseHeight(v)==null),
