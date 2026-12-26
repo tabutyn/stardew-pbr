@@ -106,6 +106,9 @@
     <Compile Include="../src/OrbitArt.cs" />
     <Compile Include="../src/CameraFocus.cs" />
     <Compile Include="../src/Terrain.cs" />
+    <Compile Include="../src/AuthoredTerrain.cs" />
+    <Compile Include="../src/ElevationEdits.cs" />
+    <Compile Include="../src/ElevationField.cs" />
     <Compile Include="../src/Reconstruction.cs" />
     <Compile Include="../src/ElevationScale.cs" />
     <Compile Include="../src/DesertPond.cs" />

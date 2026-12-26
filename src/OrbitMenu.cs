@@ -32,7 +32,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly Pose home;
     Pose target,current;
     Pose? submitted, beforeElevation;
-    internal bool ElevationReview=>target.Elevation || current.Elevation;
+    internal bool ElevationReview=>target.Elevation;
+    readonly Action<ElevationEdits> saveElevation;
     Survey? visible;
     MapWindow visibleArea,submittedArea;
     float[]? spare;
@@ -43,12 +44,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
 
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
-        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,V3? lantern=null,bool elevation=false)
+        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,Action<ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
         ReloadNotes();
+        this.saveElevation=saveElevation;
+        this.mapEdits=mapEdits;
         feet=Foot();
         var v=Game1.viewport;
         worldWidth=v.Width;worldHeight=v.Height;
@@ -86,10 +89,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         feet+=delta;
         target=target with {Lens=target.Lens.Follow(default,delta)};
         if(beforeElevation is Pose original)
-        {
             beforeElevation=original with {Lens=original.Lens.Follow(default,delta)};
-            target=target with {Lens=ElevationLens(target.Lens.Width,target.Lens.Height,next)};
-        }
         scene=next;mesh=nextMesh;
         lighting=lighting.Refresh(next,delta);
         dirty=true;discard=render!=null;
@@ -142,7 +142,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
         if(Editing){NoteClick(x,y);return;}
-        if(returning || ElevationReview || drag!=null)return;
+        if(returning || drag!=null)return;
+        if(ElevationReview){BeginTerrainStroke(x,y);return;}
         Pivot(x,y);
         drag=new(current.View,x,y);
     }
@@ -155,6 +156,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         if(Editing){NoteWheel(direction);return;}
         if(returning)return;
+        if(ElevationReview)
+        {
+            mapZoom=Math.Clamp(mapZoom*MathF.Pow(1.2f,Math.Sign(direction)),.55f,9);
+            return;
+        }
         float zoom=Math.Clamp(target.Lens.Zoom*MathF.Pow(1.2f,Math.Sign(direction)),.25f,8);
         if(drag==null)Pivot(Game1.getMouseX(),Game1.getMouseY());
         target=target with {Lens=target.Lens with {Zoom=zoom}};
@@ -175,12 +181,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             ToggleElevation();
             return;
         }
-        if(target.Elevation)
-        {
-            if(key is Keys.R or Keys.Home)
-                target=target with {Lens=ElevationLens(target.Lens.Width,target.Lens.Height,scene)};
-            return;
-        }
+        if(target.Elevation){ElevationKey(key);return;}
         if(key==Keys.C)target=target with {Normals=false,Paint=target.Normals || !target.Paint};
         if(key==Keys.D9)target=target with {Normals=false,Paint=true};
         if(key==Keys.D0)target=target with {Normals=true};
@@ -203,6 +204,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(disposed)return;
         int x=Game1.getMouseX(),y=Game1.getMouseY();
         var mouse=Mouse.GetState();
+        if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
         if(returning)
         {
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
@@ -257,39 +259,38 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         if(!dirty && current==target && visible!=null)return;
         dirty=false;
-        var next=current.Elevation!=target.Elevation?target:
-            target with {View=target.Elevation?target.View:current.View.Approach(target.View,.56f),
-                Lens=current.Lens.Approach(target.Lens,.56f)};
+        var next=target with {View=current.View.Approach(target.View,.56f),
+            Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
         submittedArea=scene.Frame.Area;
         var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint,
-            scene.Frame.Reconstruction,next.Elevation){Soil=soil};
+            scene.Frame.Reconstruction){Soil=soil};
         spare=null;
-        if(!next.Elevation)camera.Reuse(scratch);
+        camera.Reuse(scratch);
         var source=scene;
         var snapshot=actors;
-        if(!next.Elevation)lighting=lighting.WithActors(snapshot);
-        var light=next.Elevation?null:lighting;
+        lighting=lighting.WithActors(snapshot);
+        var light=lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }
     public override void draw(SpriteBatch b)
     {
         if(disposed)return;
+        if(ElevationReview){DrawElevation(b);drawMouse(b);return;}
         var at=visible==null?firstAt:inset;
         var texture=visible==null?first:screen;
         if(visible==null)
             b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),new Color(23,28,34));
         if(!texture.IsDisposed)
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
-        if(current.Elevation && visible!=null)DrawElevationLegend(b);
-        else if(!returning && drag==null && pan==null)
+        if(!returning && drag==null && pan==null)
         {
             string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    LMB Use    Alt+drag Orbit    RMB Note    H Elevation    MMB Pan    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);
         }
-        if(!current.Elevation)DrawNotes(b);
+        DrawNotes(b);
         drawMouse(b);
     }
     public void Dispose()
@@ -297,6 +298,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(disposed)return;
         disposed=true;
         EndNote();
+        elevationTexture?.Dispose();
+        farmerTexture?.Dispose();
         screen.Dispose(); // first is borrowed from LiveLighting
     }
 }

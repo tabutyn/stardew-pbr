@@ -11,6 +11,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
     public Reconstruction Reconstruction { get; init; }
+    internal ElevationEdits? ElevationEdits {get;init;}
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }
@@ -498,6 +499,7 @@ internal sealed class Scene
                     Normal[i]=frame.Profiles.RockNormal(i%W,i/W,SurfaceNormal[i]);
         TreeRelief.Apply(this,luma);
         Shore=new Shoreline(this);
+        Terrain?.ClearInferredBlockers(this);
         Terrain?.Apply(this);
         Fences.Apply(this);
         for(int i=0;i<count;i++)

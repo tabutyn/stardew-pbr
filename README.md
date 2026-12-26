@@ -24,9 +24,15 @@ Each view resolves the closest surface before averaging. A small filter within e
 
 For comparison tests, the renderer also accepts a 4×4 square grid with the same mean squared lens radius. Gameplay uses the ring.
 
-### Terrain elevation in F6
+### Terrain editor in F6
 
-Press **H** from either F6 inspection view or from orbit to open the top-down elevation map. Pan with the middle button, zoom with the wheel, and press **Home** to fit the captured area. The colors mark height in 16-unit bands, with blue below the ground datum. Move the cursor over the map to read world X, Y and elevation Z in source pixels. Press **H** again to return to orbit.
+Press **H** in either F6 inspection view or in orbit. The top-down map follows your live farmer. The wheel zooms, **Home** resets zoom, and **H** returns to orbit.
+
+- **1 Height:** Left-click to pin a height, or left-drag to set a strip. Right-click to sample the existing elevation. **[** and **]** change the brush height in four-unit steps.
+- **2 Cliff:** Left-drag along a cliff crest. The line snaps to quarter-tile edges. A stroke near an existing painted face takes its rise from that face. A height pin at the toe moves both sides together. On bare ground, put different height pins on opposite sides to create a wall.
+- **3 Erase:** Left-drag over your marks to remove them. **Z** undoes the last stroke.
+
+After each stroke, the renderer blends the surrounding ground into the existing map. A vertical join inside the edited terrain requires a cliff stroke. The mark file is stored per save and location in the mod's `terrain-edits` directory. Edits affect the reconstructed geometry, lighting and foot support; Stardew's movement and collision rules still come from its map. Bridges, water and explicit map heights are protected.
 
 ### World notes in F6
 

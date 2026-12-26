@@ -76,7 +76,9 @@ public sealed class ModEntry : Mod
     {
         try
         {
-            var frame=Capture.Take(Game1.currentLocation,false,m=>Monitor.Log(m,LogLevel.Warn));
+            var location=Game1.currentLocation;
+            var frame=Capture.Take(location,false,m=>Monitor.Log(m,LogLevel.Warn))
+                with {ElevationEdits=live?.ElevationFor(location)};
             Monitor.Log($"Captured {frame.Width} x {frame.Height} map with {frame.Torches.Length} torches.",LogLevel.Trace);
             Game1.activeClickableMenu=new PreviewMenu(frame,Monitor);
         }

@@ -574,6 +574,8 @@ internal sealed class Survey
                     Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
                 }
             }
+            foreach(var wall in land.AuthoredWalls)
+                if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
             JoinGround(land,scene.Frame.Area,scene.Frame.FarmCliffs);
         }
@@ -640,7 +642,7 @@ internal sealed class Survey
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
-            if(x>0 && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -669,7 +671,7 @@ internal sealed class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
+            if(y==0 || land.Edited(i) && land.Edited(i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             // The generated mine courses already share their corners with
@@ -908,6 +910,8 @@ internal sealed class Survey
             if(slope>0)l=Max(l,-bias/slope);
             if(slope<0)r=Min(r,-bias/slope);
         }
+        bool inferredCliff=owner>=0 && scene.Proxies[owner].Form is Form.Cliff or Form.Plateau;
+        var editedTerrain=inferredCliff?scene.Terrain:null;
         for(int y=Math.Max(firstRow,(int)min.Y);y<=Math.Min(endRow-1,(int)max.Y);y++)
         {
             float l=min.X,r=max.X;
@@ -928,6 +932,11 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
+                if(editedTerrain?.HasElevationEdits==true)
+                {
+                    var point=Unproject(x,y,z);
+                    if(editedTerrain.EditedWorld(point.X,point.Y))continue;
+                }
                 if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);

@@ -1,0 +1,168 @@
+namespace StardewPBR;
+
+// Solve in plan coordinates. Cuts remove an adjacency, so heights on one
+// side can't pull on the other. A bounded local solve ties back into the
+// native survey at its perimeter. Heights are in the art-camera Z basis.
+internal sealed class ElevationField
+{
+    internal const int Cell=ElevationEdits.Cell;
+    const int Reach=24;
+    readonly int width,height;
+    internal readonly int X,Y;
+    readonly float[] heights;
+    readonly byte[] distance;
+    readonly HashSet<CliffEdge> cuts;
+    readonly float[] corners;
+    internal bool HasChanges {get;}
+
+    internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
+        ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise)
+    {
+        X=x;Y=y;this.width=width;this.height=height;
+        heights=(float[])native.Clone();
+        distance=new byte[heights.Length];
+        Array.Fill(distance,byte.MaxValue);
+        var fixedHeights=new bool[heights.Length];
+        var queue=new Queue<int>();
+        int Index(int col,int row)=>IndexAt(col+x,row+y);
+        void Seed(int i)
+        {
+            if(i<0 || locked[i] || distance[i]==0)return;
+            distance[i]=0;
+            queue.Enqueue(i);
+        }
+        cuts=new HashSet<CliffEdge>(edits.Edges.Where(edge=>Contains(edge.X,edge.Y) &&
+            Contains(edge.Across.X,edge.Across.Y)));
+        var manual=new Dictionary<int,float>();
+        foreach(var pin in edits.Pins)
+        {
+            int i=IndexAt(pin.X,pin.Y);
+            if(i<0 || locked[i])continue;
+            Seed(i);
+            fixedHeights[i]=true;
+            heights[i]=manual[i]=pin.Height/zScale;
+        }
+        foreach(var edge in cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX))
+        {
+            int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
+            if(locked[a] || locked[b])continue;
+            Seed(a);Seed(b);
+            if(visibleRise(edge) is not float rise || rise<=0)continue;
+            // Keep the front's measured drop even when a pin changes the
+            // elevation datum. A toe pin controls both sides of the face.
+            float toe=manual.TryGetValue(b,out float lower)?lower:
+                manual.TryGetValue(a,out float upper)?upper-rise:native[b];
+            fixedHeights[a]=fixedHeights[b]=true;
+            heights[b]=toe;
+            heights[a]=toe+rise;
+        }
+        HasChanges=queue.Count!=0;
+        if(!HasChanges){corners=Array.Empty<float>();return;}
+
+        var active=new List<int>();
+        Span<int> neighbors=stackalloc int[4];
+        while(queue.TryDequeue(out int i))
+        {
+            if(distance[i]>=Reach)continue;
+            active.Add(i);
+            Links(i,neighbors);
+            foreach(int n in neighbors)
+            {
+                if(n<0 || locked[n] || distance[n]!=byte.MaxValue)continue;
+                distance[n]=(byte)(distance[i]+1);
+                queue.Enqueue(n);
+            }
+        }
+
+        // Alternate passes to keep the relaxation symmetric. The outer
+        // four rings favour the measured terrain as they approach the seam.
+        for(int pass=0;pass<140;pass++)
+        {
+            float changed=0;
+            for(int k=0;k<active.Count;k++)
+            {
+                int i=active[(pass&1)==0?k:active.Count-1-k];
+                if(fixedHeights[i])continue;
+                Links(i,neighbors);
+                float bias=Math.Max(0,distance[i]-(Reach-5))*.22f+.025f;
+                float total=native[i]*bias,weight=bias;
+                foreach(int n in neighbors)
+                {
+                    if(n<0)continue;
+                    total+=heights[n];
+                    weight++;
+                }
+                float value=total/weight;
+                changed=Math.Max(changed,Math.Abs(value-heights[i]));
+                heights[i]=value;
+            }
+            if(changed<.003f && pass>8)break;
+        }
+        corners=new float[4*heights.Length];
+        for(int row=0;row<=height;row++)
+        for(int col=0;col<=width;col++)
+            Vertex(col,row);
+
+        bool Contains(int cx,int cy)=>IndexAt(cx,cy)>=0;
+
+        void Vertex(int col,int row)
+        {
+            int a=Index(col-1,row-1),b=Index(col,row-1),c=Index(col,row),d=Index(col-1,row);
+            Span<int> around=stackalloc int[]{a,b,c,d};
+            Span<int> groups=stackalloc int[]{0,1,2,3};
+            int cx=col+X,cy=row+Y;
+            Join(0,1,new(cx,cy-1,false),around,groups);
+            Join(1,2,new(cx,cy,true),around,groups);
+            Join(2,3,new(cx,cy,false),around,groups);
+            Join(3,0,new(cx-1,cy,true),around,groups);
+            for(int k=0;k<4;k++)
+            {
+                if(around[k]<0)continue;
+                float total=0;
+                int n=0;
+                for(int j=0;j<4;j++)
+                    if(around[j]>=0 && groups[j]==groups[k]){total+=heights[around[j]];n++;}
+                corners[around[k]*4+(k+2)%4]=total/n;
+            }
+        }
+
+        void Join(int a,int b,CliffEdge edge,Span<int> around,Span<int> groups)
+        {
+            if(around[a]<0 || around[b]<0 || cuts.Contains(edge))return;
+            int previous=groups[b],next=groups[a];
+            for(int j=0;j<groups.Length;j++)if(groups[j]==previous)groups[j]=next;
+        }
+    }
+
+    int IndexAt(int x,int y)
+    {
+        int u=x-X,v=y-Y;
+        return (uint)u<width && (uint)v<height?v*width+u:-1;
+    }
+    void Links(int i,Span<int> next)
+    {
+        int x=i%width+X,y=i/width+Y;
+        next[0]=cuts.Contains(new(x,y,false))?-1:IndexAt(x-1,y);
+        next[1]=cuts.Contains(new(x+1,y,false))?-1:IndexAt(x+1,y);
+        next[2]=cuts.Contains(new(x,y,true))?-1:IndexAt(x,y-1);
+        next[3]=cuts.Contains(new(x,y+1,true))?-1:IndexAt(x,y+1);
+    }
+    internal bool Changed(int x,int y)
+    {
+        int i=IndexAt(x,y);
+        return i>=0 && distance[i]<Reach;
+    }
+
+    internal bool Cuts(CliffEdge edge)=>cuts.Contains(edge);
+    internal float Sample(int x,int y,float u,float v)
+    {
+        int i=IndexAt(x,y);
+        if(i<0)return 0;
+        var z=corners.AsSpan(i*4,4);
+        float Lerp(float a,float b,float t)=>a+(b-a)*t;
+        float top=Lerp(z[0],z[1],u),bottom=Lerp(z[3],z[2],u);
+        float z0=(z[0]+z[1]+z[2]+z[3])*.25f;
+        // A centre pin is exact while all uncut endpoints remain shared.
+        return Lerp(top,bottom,v)+(heights[i]-z0)*16*u*(1-u)*v*(1-v);
+    }
+}

@@ -729,6 +729,7 @@ internal sealed partial class Terrain
                 ?BareSupport(span.Bank,span.LaneCenter):span.NativeLanding));
         FitGorgeFloor(f.Area);
         if(f.Reconstruction.Calibrated)RefitFrontStairs(f.Reconstruction);
+        ApplyElevationEdits(f);
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
         for(int i=0;i<n;i++)
@@ -778,7 +779,7 @@ internal sealed partial class Terrain
         low>=gap.Bottom && high<=gap.Top;
     // This slab already has a solid and painted geometry in MapGeometry.
     // Keep its height for joining the approach and anchoring objects.
-    internal bool ExistingShelf(int i)=>rim?.Landings.Contains(i)==true;
+    internal bool ExistingShelf(int i)=>!Edited(i) && rim?.Landings.Contains(i)==true;
     public bool FloorEdge(int i)
     {
         int x=i%w;
@@ -1228,7 +1229,15 @@ internal sealed partial class Terrain
                 for(int row=Math.Max(0,edge-1);row<=Math.Min(edge,h-1);row++)
                     s.OpenTerrainBelow(row*w+x,bottom);
             }
-            if(Bank(i) && s.Ground[i])
+            if(Edited(i) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
+            {
+                s.Height[i]=Height(i);
+                s.Ground[i]=!IsFace(i);
+                var n=IsFace(i)?FaceNormal(i):HasCorners(i)?Corners(i).Normal:Vector3.UnitZ;
+                s.SurfaceNormal[i]=n;
+                s.Normal[i]=s.Ground[i]?n:s.Frame.Profiles?.RockNormal(x,y,n)??n;
+            }
+            else if(Bank(i) && s.Ground[i])
             {
                 s.Ground[i]=false;
                 s.Height[i]=Height(i);
