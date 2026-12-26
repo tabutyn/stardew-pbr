@@ -75,8 +75,8 @@ function drawEdges(item,scene,img) {
   }
   const mesh=rasterTriangles(raw,scene.indices,w,h,project,()=>[255,255,255]);
   const m=i=>Number.isFinite(mesh.depth[i]);
-  const comparable=!!bits&&["native","visible","archive","frame"].includes(ref.mode);
-  const measured=comparable&&ref.mode!=="frame"&&item.w===ref.width&&item.h===ref.height;
+  const comparable=!!bits&&["native","visible","archive","frame","family-frame"].includes(ref.mode);
+  const measured=comparable&&!["frame","family-frame"].includes(ref.mode)&&item.w===ref.width&&item.h===ref.height;
   let hit=0,miss=0,spill=0;
   const out=ctx.createImageData(w,h),dst=out.data;
   const lum=i=>.25*rgba[4*i]+.55*rgba[4*i+1]+.2*rgba[4*i+2];
@@ -99,6 +99,7 @@ function drawEdges(item,scene,img) {
   ctx.putImageData(out,0,0);
   by("coverage").textContent=measured?
     "Projected pixels · "+hit.toLocaleString()+" overlap · "+miss.toLocaleString()+" game only · "+spill.toLocaleString()+" mesh only":
+    ref.mode==="family-frame"?"Native furniture example · scaled mesh comparison for this family.":
     ref.mode==="frame"?"Native frame · mesh aligned at the base for visual inspection.":
     "Illustrative projection · no verified object silhouette for this reference.";
   canvas.dataset.ready=item.id;
@@ -106,7 +107,7 @@ function drawEdges(item,scene,img) {
 let reviewTicket=0;
 function updateReference(item) {
   const ref=item.reference,art=by("art"),ticket=++reviewTicket;
-  const modes={native:"Native capture",visible:"Visible pixels",archive:"Archived capture",scene:"Scene capture",atlas:"Game texture",frame:"Native frame",representative:"Related example"};
+  const modes={native:"Native capture",visible:"Visible pixels",archive:"Archived capture",scene:"Scene capture",atlas:"Game texture",frame:"Native frame","family-frame":"Native family sample",representative:"Related example"};
   by("ref-badge").textContent=ref.fullImage?"Full native sprite":(modes[ref.mode]||ref.mode);
   by("reference-note").textContent=(ref.fullLocation||ref.location)+(ref.mode==="representative"?" · representative reference":"");
   by("coverage").textContent="Preparing comparison…";
@@ -118,7 +119,7 @@ function updateReference(item) {
     img.onload=()=>{
       if(ticket!==reviewTicket)return;
       drawEdges(item,loaded,img);
-      if(ref.mask&&["native","visible","archive","frame"].includes(ref.mode)){
+      if(ref.mask&&["native","visible","archive","frame","family-frame"].includes(ref.mode)){
         const w=img.naturalWidth,h=img.naturalHeight,cnv=document.createElement("canvas");
         cnv.width=w;cnv.height=h;const ctx=cnv.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
         const texture={w,h,frame:ref.mode==="frame",data:ctx.getImageData(0,0,w,h).data};
