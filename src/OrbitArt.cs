@@ -8,6 +8,9 @@ internal readonly record struct OrbitLens(int Width,int Height,Vector3 Pivot,Vec
 {
     public static OrbitLens FromGame(int width,int height,Vector2 origin,Vector3 pivot)=>
         new(width,height,pivot,new Vector2(pivot.X,pivot.Y-pivot.Z)-origin);
+    // Preserve the point under the orbit pivot relative to the walking
+    // farmer, including the vertical translation on stairs.
+    public OrbitLens Follow(Vector3 before,Vector3 after)=>this with {Pivot=Pivot+(after-before)};
     public OrbitLens Approach(OrbitLens target,float fraction)
     {
         if(Pivot!=target.Pivot || Vector2.DistanceSquared(Anchor,target.Anchor)<.0001f &&

@@ -38,6 +38,13 @@ internal sealed class LiveLighting
     LiveObjects? objects,stagedObjects;
     Lighting? Renderer=>scenes.Active?.Renderer;
     Task<OrbitMesh>? orbitMesh;
+    OrbitMenu? orbit;
+    internal bool Orbiting=>orbit!=null;
+    void CloseOrbit()
+    {
+        orbit?.Dispose();
+        orbit=null;
+    }
     Task? pending;
     LightWindow? work,ready;
     Texture2D? scale,emit;
@@ -69,7 +76,7 @@ internal sealed class LiveLighting
             var scene=Renderer.Scene;
             var shapes=displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
-            Game1.activeClickableMenu=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
+            orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
                 orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
@@ -100,6 +107,7 @@ internal sealed class LiveLighting
                     ready=live.First;
                     work=new LightWindow(0,0);
                     pending=null;
+                    CloseOrbit();
                     orbitMesh=null;
                     lastFishing=ready.Fishing;
                     displayedActors=null;
@@ -110,7 +118,15 @@ internal sealed class LiveLighting
             if(Renderer!=null)actors.Begin();
         };
         events.Display.RenderedWorld+=Draw;
-        events.Display.Rendered+=(_,_)=>actors.End();
+        // Keep the simulation and native movement controls running. Only
+        // the inspector owns the mouse and its own navigation keys.
+        events.Display.Rendered+=(_,e)=>{
+            actors.End();
+            if(orbit==null || Game1.game1.takingMapScreenshot)return;
+            if(Game1.activeClickableMenu!=null || Game1.eventUp || !Available()){CloseOrbit();return;}
+            orbit.draw(e.SpriteBatch);
+        };
+        events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.GameLoop.DayStarted+=(_,_)=>Reset();
         // Warped can arrive a tick after the destination was drawn. Tick
@@ -130,6 +146,25 @@ internal sealed class LiveLighting
         events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.Input.ButtonPressed+=(_,e)=>{
+            if(orbit!=null)
+            {
+                if(e.Button==SButton.F8)CloseOrbit();
+                else
+                {
+                    if(e.Button is SButton.MouseLeft or SButton.MouseRight)
+                    {
+                        helper.Input.Suppress(e.Button);
+                        if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
+                    }
+                    else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R
+                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down)
+                    {
+                        helper.Input.Suppress(e.Button);
+                        orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
+                    }
+                    return;
+                }
+            }
             if(e.Button==SButton.F6 && enabled && Context.IsPlayerFree && Available())
             {
                 helper.Input.Suppress(e.Button);
@@ -156,6 +191,7 @@ internal sealed class LiveLighting
     }
     void Reset()
     {
+        CloseOrbit();
         SurfaceCursor.Active=false;
         var building=scenes.Clear();
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
@@ -292,6 +328,16 @@ internal sealed class LiveLighting
                 fresh=true;
                 pending=null;
             }
+            if(orbit!=null)
+            {
+                if(Game1.activeClickableMenu==null && !Game1.eventUp)
+                {
+                    orbit.Follow(shapes);
+                    orbit.update(Game1.currentGameTime);
+                    if(!orbit.Closed)return;
+                }
+                CloseOrbit();
+            }
             if(pending==null && !scenes.Ready)
             {
                 float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
@@ -324,6 +370,7 @@ internal sealed class LiveLighting
         if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null || !Context.IsPlayerFree ||
             Game1.fadeToBlack || shown is not View last || Renderer==null)return;
+        if(Orbiting)return;
         var cursor=Current();
         SurfaceCursor.Draw(e.SpriteBatch,Renderer.Scene,cursor.LampX,cursor.LampY,
             new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y),4,cursorActors);

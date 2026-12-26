@@ -11,6 +11,7 @@ WorldChecks.Run(Check);
 ContinuityTests.Run(Check);
 TreeChecks.Run(Check);
 OrbitColorTests.Run(Check);
+OrbitWalkTests.Run(Check);
 
 static void Check(bool ok, string label)
 {

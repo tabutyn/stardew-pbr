@@ -17,7 +17,7 @@ internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom
     public float Z(float screenY)=>Low+(Bottom-screenY)*(High-Low)/(Bottom-Top);
 }
 
-internal sealed class Terrain
+internal sealed partial class Terrain
 {
     readonly int w,h,columns;
     readonly TileInfo[] tiles;
@@ -116,6 +116,35 @@ internal sealed class Terrain
                 if(start<0)start=y;
                 last=y;
             }
+        }
+        // Fill small enclosed patches of unclassified painted ground
+        // (e.g. a complete lily pad). Never cross a dry tile or a deck.
+        var seen=new System.Collections.BitArray(w*h);
+        var cells=new List<int>();
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int seed=y*w+x;
+            if(!Automatic(x,y) || kinds[owners[seed]]!=Kind.Ground || seen[seed])continue;
+            cells.Clear();cells.Add(seed);seen[seed]=true;
+            bool open=false;
+            int lake=-1;
+            void Visit(int u,int v)
+            {
+                if((uint)u>=w || (uint)v>=h || !Automatic(u,v)){open=true;return;}
+                int j=v*w+u;
+                if(seen[j])return;
+                if(kinds[owners[j]]==Kind.Water){lake=owners[j];return;}
+                if(kinds[owners[j]]!=Kind.Ground)return;
+                cells.Add(j);seen[j]=true;
+            }
+            for(int t=0;t<cells.Count;t++)
+            {
+                int u=cells[t]%w,v=cells[t]/w;
+                Visit(u-1,v);Visit(u+1,v);Visit(u,v-1);Visit(u,v+1);
+            }
+            if(!open && lake>=0 && cells.Count<=256)
+                foreach(int i in cells)owners[i]=lake;
         }
     }
     // Back tiles and foreground art can have the same numeric index.
@@ -389,6 +418,10 @@ internal sealed class Terrain
                 CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
             }
         }
+        // Resolve the whole shoreline where map layers are available.
+        // Legacy snapshots only have a visible north wall.
+        if(f.Profiles!=null)BuildBanks(f);
+        else
         // The last span of dry artwork above exposed water is the bank.
         // A bridge edge and foreground occlusion must not create a new bank.
         foreach(int i in WaterPixels)
@@ -416,9 +449,9 @@ internal sealed class Terrain
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
             }
-            else if(IsRamp(i))
+            else if(IsRamp(i) || Bank(i))
             {
-                var (a,b)=Edges(i);
+                var (a,b)=Bank(i)?(Shore(i).Top,Shore(i).Bottom):Edges(i);
                 float start=y+a,finish=y+1+b;
                 int row=(int)MathF.Floor(start);
                 for(;row<h && row+.5f<finish;row++)
@@ -774,11 +807,12 @@ internal sealed class Terrain
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>Bank(i)?Shore(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
+        if(Bank(i))return Shore(i).Bottom;
         if(foot>0 && foot<h && IsRamp(i+w))return Edges(i+w).Top;
         return IsRamp(i)||Traced(i)?Edges(i).Bottom:elevation[i];
     }
@@ -824,7 +858,14 @@ internal sealed class Terrain
                     }
                 }
             }
-            if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))
+            if(Bank(i) && s.Ground[i])
+            {
+                s.Ground[i]=false;
+                s.Height[i]=Height(i);
+                s.Normal[i]=s.SurfaceNormal[i]=Shore(i).Normal;
+                s.Materials[i]=new Material(0,.87f);
+            }
+            else if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))
             {
                 s.Ground[i]=false;
                 s.Height[i]=Height(i);

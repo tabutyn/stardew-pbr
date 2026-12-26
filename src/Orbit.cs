@@ -275,6 +275,14 @@ internal sealed class Survey
             for(int x=0;x<w;)
             {
                 int first=x,i=y*w+x;
+                if(land.Bank(i))
+                {
+                    var cell=land.Shore(i);
+                    Quad(new(x,y+cell.A,cell.A),new(x+1,y+cell.B,cell.B),
+                        new(x+1,y+1+cell.C,cell.C),new(x,y+1+cell.D,cell.D),cell.Normal);
+                    x++;
+                    continue;
+                }
                 // Batch only identical stair spans. A rock can project
                 // over the edge of one tread and recede on the next.
                 if(land.IsRamp(i))
@@ -346,7 +354,7 @@ internal sealed class Survey
                 bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
                 bool water=IsWater(i);
                 while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
-                    && !land.IsRamp(y*w+x) && !land.Plank(y*w+x) && IsWater(y*w+x)==water){}
+                    && !land.IsRamp(y*w+x) && !land.Bank(y*w+x) && !land.Plank(y*w+x) && IsWater(y*w+x)==water){}
                 float row=y+z;
                 if(face)
                     Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
@@ -424,7 +432,8 @@ internal sealed class Survey
             int i=y*w+x;
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
-            if(x>0)
+            if(land.Bank(i))continue;
+            if(x>0 && !land.Bank(i-1))
             {
                 float other=land.Bed(i-1);
                 if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1))
@@ -449,7 +458,7 @@ internal sealed class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            if(y==0 || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;

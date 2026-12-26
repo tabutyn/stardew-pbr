@@ -15,6 +15,13 @@ internal sealed class OrbitLight
     readonly Cutout[] moving;
     readonly Options options;
 
+    OrbitLight(OrbitLight source,Cutout[] actors)
+    {
+        scene=source.scene;sky=source.sky;lamp=source.lamp;
+        near=source.near;options=source.options;moving=actors;
+    }
+    public OrbitLight WithActors(Cutout[] actors)=>ReferenceEquals(actors,moving)?this:new(this,actors);
+
     public OrbitLight(Scene scene,Sky sky,Vector3 lamp,Cutout[]? actors=null)
         :this(scene,sky,lamp,actors,Options.Default) { }
 

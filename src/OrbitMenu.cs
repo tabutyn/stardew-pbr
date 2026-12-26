@@ -16,12 +16,16 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint);
     readonly Scene scene;
     readonly OrbitLight lighting;
-    readonly Cutout[] actors;
+    Cutout[] actors;
+    V3 feet;
+    bool dirty;
+    internal bool Closed {get;private set;}
     readonly Texture2D first,screen;
     readonly IMonitor log;
     readonly Task<OrbitMesh> mesh;
     readonly uint[] buffer;
-    readonly V2 origin,inset,firstAt;
+    V2 origin;
+    readonly V2 inset,firstAt;
     readonly int worldWidth,worldHeight;
     readonly Pose home;
     Pose target,current;
@@ -40,6 +44,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;
+        feet=Foot();
         var v=Game1.viewport;
         worldWidth=v.Width;worldHeight=v.Height;
         var corner=new V2(v.X/4f-scene.Frame.Area.X,v.Y/4f-scene.Frame.Area.Y);
@@ -52,6 +57,25 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         target=current with {View=start.At(x,y)};
         buffer=new uint[lens.Width*lens.Height];
         screen=new Texture2D(first.GraphicsDevice,lens.Width,lens.Height);
+    }
+
+    V3 Foot()
+    {
+        var bounds=Game1.player.GetBoundingBox();
+        float x=bounds.Center.X/4f-scene.Frame.Area.X,y=bounds.Bottom/4f-scene.Frame.Area.Y;
+        float z=scene.Terrain?.Support((int)x,(int)y)??0;
+        return new(x,y+z,z);
+    }
+
+    internal void Follow(Cutout[] shapes)
+    {
+        dirty|=!ReferenceEquals(actors,shapes);
+        actors=shapes;
+        var player=Foot();
+        if(player==feet || returning)return;
+        target=target with {Lens=target.Lens.Follow(feet,player)};
+        feet=player;
+        origin=new(Game1.viewport.X/4f-scene.Frame.Area.X,Game1.viewport.Y/4f-scene.Frame.Area.Y);
     }
 
     // Keep the sub-texel viewport translation separate from the raster.
@@ -92,7 +116,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     {
         if(key is Keys.Escape or Keys.F6 or Keys.F9)
         {
-            if(returning || visible==null){exitThisMenu(false);return;}
+            if(returning || visible==null){Closed=true;return;}
             returning=true;
             target=home;
             key=Keys.R;
@@ -123,7 +147,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         if(returning)
         {
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
-            if(returnTime>.32f || current==target){exitThisMenu(false);return;}
+            if(returnTime>.32f || current==target){Closed=true;return;}
         }
         else if(!Game1.game1.IsActive){drag=null;pan=null;}
         else if(drag is OrbitDrag d)
@@ -147,14 +171,14 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         if(mesh.Exception!=null)
         {
             log.Log($"Orbit terrain failed. {mesh.Exception}",LogLevel.Error);
-            exitThisMenu(false);return;
+            Closed=true;return;
         }
         if(render!=null)
         {
             if(render.Exception!=null)
             {
                 log.Log($"Orbit render failed. {render.Exception}",LogLevel.Error);
-                exitThisMenu(false);return;
+                Closed=true;return;
             }
             if(discard)
             {
@@ -170,13 +194,16 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
             }
             render=null;
         }
-        if(current==target && visible!=null)return;
+        if(!dirty && current==target && visible!=null)return;
+        dirty=false;
         var next=target with {View=current.View.Approach(target.View,.56f),
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
         var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint);
         spare=null;
-        render=Task.Run(()=>{camera.Draw(scene,actors,lighting);return camera;});
+        var snapshot=actors;
+        var light=lighting.WithActors(snapshot);
+        render=Task.Run(()=>{camera.Draw(scene,snapshot,light);return camera;});
     }
     public override void draw(SpriteBatch b)
     {
@@ -189,7 +216,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    C Color / clay    0 Normals    R Reset    Esc Back";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    WASD Walk    C Color / clay    0 Normals    R Reset    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);

@@ -175,7 +175,8 @@ internal sealed class Scene
         var p=new Vector3(x+.5f,y+.5f+z,z);
         if(id<0)return new(p,Vector3.UnitY,Form.Cutout,id);
         Form form=Proxies[id].Form;
-        if(z<0 && (Terrain==null || Terrain.Tile(x,y).Water || Terrain.IsFace(i)))form=Terrain?.IsFace(i)==true || Terrain==null && z!=-Shoreline.Drop?Form.Bank:Form.Water;
+        if(Terrain?.Bank(i)==true && !Ground[i] && form==Form.Plane)form=Form.Bank;
+        else if(z<0 && (Terrain==null || Terrain.Tile(x,y).Water || Terrain.IsFace(i)))form=Terrain?.IsFace(i)==true || Terrain==null && z!=-Shoreline.Drop?Form.Bank:Form.Water;
         else if(Ground[i])form=Form.Plane;
         else if(form==Form.Plane && Terrain?.IsFace(i)==true)form=Form.Fence;
         return new(p,SurfaceNormal[i],form,id);

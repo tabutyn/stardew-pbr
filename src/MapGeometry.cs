@@ -52,6 +52,8 @@ internal sealed class MapGeometry
     readonly List<(int Left,int Right,int Start,int End)> shelves=new();
     readonly List<(int X,int Top,int End,int Id)> segments=new();
     readonly Dictionary<(int,int),int> cliffs=new();
+    readonly Dictionary<(int,int),int> trim=new();
+    readonly List<(int Left,int Right,int Top,int Foot)> drops=new();
     readonly Dictionary<(int,int),int> corners=new();
     readonly List<Proxy> diagonals=new();
     readonly HashSet<int> westJoints=new();
@@ -106,6 +108,8 @@ internal sealed class MapGeometry
         if(tile is 361 or 386 or 411 or 436)returnTiles[(x,y)]=tile;
         if(tile is 470 or 495 or 496 or >=520 and <=522 or >=545 and <=548)returns[(x,y)]=tile;
         if(IsCliff(tile))cliffs[(x,y)]=tile;
+        if(tile is 290 or 291 or 295 or 316 or 341 or >=412 and <=415 or 439 or 436)
+            trim[(x,y)]=tile;
         if(SideTile(tile))lips.Add((x,y));
         if(tile is 294 or 319 or 344 or 369 or 296 or 321 or 346 or 371 or 396 or 438 or 394 or 419 or 444)
             corners[(x,y)]=tile;
@@ -129,6 +133,37 @@ internal sealed class MapGeometry
             if(tile==346 && cliffs.GetValueOrDefault((x,y-2))==446 &&
                 cliffs.GetValueOrDefault((x,y-1))==492 && cliffs.GetValueOrDefault((x,y+1))==544)
                 cliffs[(x,y)]=tile;
+
+        // A high shelf can turn into a separate, complete front wall.
+        // Its two end columns and grass corners are different from the
+        // repeated centre stones. Match all four courses before joining.
+        foreach(var ((x,y),tile) in corners)
+        {
+            if(tile!=294 || y<4 || !Stack(corners,x,y,294) ||
+                trim.GetValueOrDefault((x+1,y))!=295)continue;
+            int right=x+1;
+            while(right*16<w && (trim.GetValueOrDefault((right,y)) is 295 or 290 ||
+                cliffs.GetValueOrDefault((right,y)) is 467 or 468) &&
+                cliffs.GetValueOrDefault((right,y+1)) is 492 or 493 &&
+                cliffs.GetValueOrDefault((right,y+2)) is 517 or 518 &&
+                cliffs.GetValueOrDefault((right,y+3)) is 542 or 543)right++;
+            if(right<=x+2 || trim.GetValueOrDefault((right,y))!=291 ||
+                trim.GetValueOrDefault((right,y+1))!=316 || trim.GetValueOrDefault((right,y+2))!=316 ||
+                trim.GetValueOrDefault((right,y+3))!=341)continue;
+            int crest=y-1;
+            while(crest>=0 && !Enumerable.Range(x+1,right-x).Any(col=>
+                trim.GetValueOrDefault((col,crest)) is 413 or 414))crest--;
+            if(crest<0 || trim.GetValueOrDefault((x,crest))!=439)continue;
+            int left=x*16,end=Math.Min(w,(right+1)*16),top=y*16;
+            if(left<0 || top>=h)continue;
+            drops.Add((left,end,top,Math.Min(h,top+64)));
+            // Carry the ground behind a fence return or a tree. Include
+            // the inside corner even if no grass pixel was drawn there.
+            shelves.Add((left,end,crest*16+4,top));
+            for(int col=x;col<=right;col++)
+            for(int k=0;k<4;k++)
+                cliffs[(col,y+k)]=col==x?294+25*k:trim.GetValueOrDefault((col,y+k),cliffs.GetValueOrDefault((col,y+k)));
+        }
 
         // A triangular atlas run loses one row of exposed rock per
         // column. Carry its sloping crest back to the edge of the shelf.
@@ -252,6 +287,8 @@ internal sealed class MapGeometry
         ResolveEdges();
         x=Math.Clamp(x,0,w-1);
         int row=Math.Clamp(y-1,0,h-1);
+        foreach(var drop in drops)
+            if(x>=drop.Left && x<drop.Right && row>=drop.Top && row<drop.Foot)return 0;
         if(x<upperWest[row] || w-x<=upperEast[row])return 2*Lift;
         foreach(var slope in slopes)
             if(x>=slope.Art.X && x<slope.Art.X+slope.Width && row<slope.Front)
@@ -334,6 +371,13 @@ internal sealed class MapGeometry
                 }
             }
         }
+        // The lower side lip stops at the stone course. Extruding it
+        // through the new wall would fill the pond and bury the rock face.
+        foreach(var drop in drops)
+        {
+            for(int x=drop.Left;x<drop.Right;x++)rim[x]=h;
+            for(int y=drop.Top;y<drop.Foot;y++)east[y]=upperEast[y]=0;
+        }
         foreach(var (x,y) in cliffs.Keys.OrderBy(p=>p.Item1).ThenBy(p=>p.Item2))
         {
             if(cliffs.ContainsKey((x,y-1)))continue;
@@ -350,9 +394,11 @@ internal sealed class MapGeometry
             else terrain[id]=terrain[id] with {Width=terrain[id].Width+16};
             terrain[id]=terrain[id] with {Level=foundation};
             segments.Add((x,y,end,id));
+            bool course=drops.Any(d=>column>=d.Left && column<d.Right && d.Top==y*16);
             for(int j=Math.Max(0,y*16);j<Math.Min(h,end*16);j++)
             for(int i=Math.Max(0,x*16);i<Math.Min(w,(x+1)*16);i++)
-                if(kinds[owner[j*w+i]]==Kind.Ridge)owner[j*w+i]=id;
+                if(kinds[owner[j*w+i]]==Kind.Ridge || course && kinds[owner[j*w+i]]==Kind.Ground)
+                    owner[j*w+i]=id;
         }
         // Close the inside of the bend with the incoming wall. Outside it,
         // extrude only the captured grass columns up to the next wall row.

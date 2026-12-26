@@ -1,0 +1,102 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal sealed partial class Terrain
+{
+    // Four shared corners in the projected grid, clockwise from northwest.
+    // A projected row v corresponds to world Y = v + Z.
+    internal readonly record struct BankCell(float A,float B,float C,float D)
+    {
+        public float Top=>(A+B)*.5f;
+        public float Bottom=>(C+D)*.5f;
+        public float Center=>(A+C)*.5f;
+        public Vector3 Normal
+        {
+            get
+            {
+                float dx=(B+C-A-D)*.5f,dy=Bottom-Top;
+                return Vector3.Normalize(new Vector3(-dx,-dy,1+dy));
+            }
+        }
+    }
+    readonly Dictionary<int,BankCell> banks=new();
+    internal bool Bank(int i)=>face[i]==14;
+    internal BankCell Shore(int i)=>banks[i];
+
+    // Distance to the waterline in world XY, with a rise of four for
+    // every five pixels inland. Eliminate the unknown world Y from
+    // dx²+(dy+rise)²=(1.25*rise)². Precompute the bounded footprint once.
+    static readonly (int X,int Y,float Z)[] kernel=BuildKernel();
+    static (int,int,float)[] BuildKernel()
+    {
+        const float c=1.25f*1.25f-1;
+        var result=new List<(int,int,float)>();
+        for(int y=-18;y<=2;y++)
+        for(int x=-10;x<=10;x++)
+        {
+            float rise=(y+MathF.Sqrt(y*y+c*(x*x+y*y)))/c;
+            if(rise < -DefaultWater)result.Add((x,y,DefaultWater+rise));
+        }
+        return result.ToArray();
+    }
+
+    // Only wet/dry boundaries seed the distance field. Ignore floating
+    // decorations and bridge planks when finding the underlying shore.
+    void BuildBanks(Frame f)
+    {
+        if(WaterPixels.Count==0)return;
+        int stride=w+1;
+        var vertices=new Dictionary<int,float>();
+        bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
+        bool Default(int i)=>Tile(i%w,i/w) is {WaterZ:null,SurfaceZ:null,Material:null};
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            if(!Wet(i) || !Default(i))continue;
+            if(!Plank(i))elevation[i]=DefaultWater;
+            if((x==0 || Wet(i-1)) && (x==w-1 || Wet(i+1)) &&
+               (y==0 || Wet(i-w)) && (y==h-1 || Wet(i+w)))continue;
+            for(int v=y;v<=y+1;v++)
+            for(int u=x;u<=x+1;u++)
+            {
+                if(vertices.GetValueOrDefault(v*stride+u)==DefaultWater)continue;
+                foreach(var (dx,dy,z) in kernel)
+                {
+                    int px=u+dx,py=v+dy;
+                    if((uint)px>w || (uint)py>h)continue;
+                    int j=py*stride+px;
+                    if(vertices.GetValueOrDefault(j)>z)vertices[j]=z;
+                }
+            }
+        }
+        bool Eligible(int i)=>face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
+            f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge);
+        // Stop on a level seam against a ramp, authored landing or rock.
+        foreach(int j in vertices.Keys)
+        {
+            int x=j%stride,y=j/stride;
+            bool Stop(int i)=>!Eligible(i) && !Wet(i);
+            if(x>0 && y>0 && Stop((y-1)*w+x-1) || x<w && y>0 && Stop((y-1)*w+x) ||
+               x>0 && y<h && Stop(y*w+x-1) || x<w && y<h && Stop(y*w+x))
+                vertices[j]=0;
+        }
+        foreach(int j in vertices.Keys)
+        {
+            int x=j%stride,y=j/stride;
+            for(int b=Math.Max(0,y-1);b<=Math.Min(h-1,y);b++)
+            for(int a=Math.Max(0,x-1);a<=Math.Min(w-1,x);a++)
+            {
+                int i=b*w+a,k=b*stride+a;
+                if(!Eligible(i))continue;
+                var cell=new BankCell(vertices.GetValueOrDefault(k),vertices.GetValueOrDefault(k+1),
+                    vertices.GetValueOrDefault(k+stride+1),vertices.GetValueOrDefault(k+stride));
+                if(cell==default)continue;
+                face[i]=14;
+                banks.Add(i,cell);
+                elevation[i]=(short)MathF.Floor(cell.Center);
+            }
+        }
+    }
+}
