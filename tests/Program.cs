@@ -5,6 +5,7 @@ GeometryTests.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);
 CliffTests.Run(Check);
+ContourChecks.Run(Check);
 WorldChecks.Run(Check);
 ContinuityTests.Run(Check);
 OrbitColorTests.Run(Check);

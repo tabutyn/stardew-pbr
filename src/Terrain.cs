@@ -23,7 +23,7 @@ internal sealed class Terrain
     readonly TileInfo[] tiles;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
-    // 9 diagonal, 10 stair end, 11 plank.
+    // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path.
     // Keep the per-pixel storage bounded.
     readonly byte[] face;
     public readonly List<GroundRamp> Ramps=new();
@@ -382,6 +382,7 @@ internal sealed class Terrain
         if(!f.FarmCliffs && f.Profiles!=null)
         {
             TraceCliffs(f.Profiles);
+            TrimOpenEnds(f.Profiles);
             foreach(var ramp in Ramps)
             {
                 CutStair(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
@@ -490,18 +491,28 @@ internal sealed class Terrain
         elevation[i]=(short)MathF.Floor((a+b)*.5f);
     }
 
+    // Width of a diagonal strip in Y, measured at row boundaries. At
+    // a painted edge the column ends square. Only its middle retains
+    // the original oblique wall, including the fractional centre.
+    readonly Dictionary<int,float> crossSlope=new();
+    public float CrossSlope(int i)=>crossSlope.GetValueOrDefault(i);
+
     void TraceCliffs(SpriteProfiles art)
     {
         for(int y=15;y<h;y+=16)
         for(int x=0;x<w;x++)
         {
             int foot=Tile(x,y).CliffFoot;
-            // The shared fractional edge is the geometry on a diagonal.
-            // Replacing it by independent vertical traces creates a stair
-            // at every column. Fine rock relief is still sampled in Apply.
-            if(foot is 0 or 371 or 396 or 442 or 443 or 539 or 540)continue;
-            int end=(int)MathF.Round(FootY(foot,y+1,x%16+.5f)),start=end-60;
+            if(foot==0)continue;
+            float edge=FootY(foot,y+1,x%16+.5f);
+            int end=foot is 371 or 396?(int)MathF.Floor(edge):(int)MathF.Round(edge);
+            int start=end-60;
             if(start<=0 || end>=h || !art.Trace(x,start,end,out int lip,out int toe))continue;
+            float slope=Slope((end-30)*w+x);
+            // An opaque strip continuing into unrelated tiles provides no
+            // contour evidence. Retain the exact authored diagonal there.
+            if(slope!=0 && (art.Sample(x,toe)!=0 ||
+                art.Sample(x,lip-1)!=0 && !art.Turf(x,lip-1)))continue;
             int low=Level(x,end),high=Level(x,start-1);
             if(high-low!=60 || lip<=0 || toe>=h)continue;
             int first=Math.Min(lip,start),last=Math.Max(toe,end);
@@ -516,14 +527,115 @@ internal sealed class Terrain
             if(!safe)continue;
             var rock=new Rock(lip,toe,high,low,end+low);
             if(rock.Shoulder>=rock.Base)continue;
+            float Blend(int row)=>Math.Clamp(Math.Min(
+                (row-lip-2f)/(rock.Shoulder-lip-2),(toe-row)/(float)(toe-rock.Base)),0,1);
             for(int j=first;j<last;j++)
             {
                 int i=j*w+x;
                 if(j<lip || j>=toe){face[i]=0;elevation[i]=(short)(j<lip?high:low);}
-                else StoneRow(i,rock,j);
+                else if(slope==0)StoneRow(i,rock,j);
+                else
+                {
+                    // Keep the middle at the surveyed subpixel depth.
+                    // Interpolate to the plumb cap and the exposed toe.
+                    float u=Blend(j),v=Blend(j+1);
+                    float a=rock.Z(j)+(edge-end)*u,b=rock.Z(j+1)+(edge-end)*v;
+                    face[i]=rock.Knot(j)?(byte)12:(byte)8;
+                    traced[i]=(a,b);
+                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
+                    if(u!=0)crossSlope[i]=slope*u;
+                }
             }
         }
     }
+
+    // Trace inward from open air. Ignore detached pebbles on the dirt
+    // but bridge a single missing texel within a continuous rock run.
+    static int Margin(SpriteProfiles art,int edge,int step,int y)
+    {
+        int start=16,gap=0;
+        for(int d=15;d>=0;d--)
+        {
+            if(art.Sample(edge+step*d,y)!=0){start=d;gap=0;}
+            else if(++gap>=2 && start<16)break;
+        }
+        return start;
+    }
+
+    // A freestanding return has no stair tile to mark the void. Require a
+    // verified end stack with a dry, passable path beside it and solid
+    // art on its inner side. Only trim the silhouette on the exposed side.
+    void TrimOpenEnds(SpriteProfiles art)
+    {
+        for(int row=4;row<h/16;row++)
+        for(int col=0;col<w/16;col++)
+        {
+            int bottom=(row+1)*16,top=bottom-80;
+            int step=Tile(col*16,bottom-1).CliffFoot switch {541=>1,544=>-1,_=>0};
+            if(step==0 || top<1)continue;
+            int edge=col*16+(step==1?0:15),outer=edge-step;
+            if((uint)outer>=w || Ramps.Any(r=>r.Left-1==edge || r.Right==edge))continue;
+            int low=Level(outer,bottom-8);
+            bool open=true;
+            for(int y=top;y<bottom;y+=16)
+            {
+                var t=Tile(outer,y);
+                if(!t.Walkable || t.Water || t.Deck || t.Stair!=0 || t.Material!=null ||
+                    t.SurfaceZ.HasValue || Level(outer,y+8)!=low){open=false;break;}
+            }
+            if(!open)continue;
+            var margin=new int[80];
+            int support=0;
+            for(int y=top;y<bottom;y++)
+            {
+                int d=Margin(art,edge,step,y);
+                margin[y-top]=d;
+                if(d<=8)support++;
+            }
+            if(support<48)continue;
+            for(int d=0;d<16;d++)
+            {
+                int x=edge+step*d;
+                if(Level(x,top-1)!=low+60 || Level(x,bottom-1)!=low)continue;
+                bool safe=true;
+                for(int y=top;y<bottom;y+=16)
+                {
+                    var t=Tile(x,y);
+                    if(t.Water || t.Deck || t.Walkable || t.SurfaceZ.HasValue ||
+                        t.Material.HasValue || t.Stair!=0){safe=false;break;}
+                }
+                if(!safe)continue;
+                // A column that disappears and returns lower down is a
+                // separate outcrop seated on the low path. Never extrude
+                // the upper shelf across the gap.
+                int first=Array.FindIndex(margin,v=>v>d);
+                if(first<0 || first>=64)continue;
+                for(int y=top+first;y<bottom;y++)
+                {
+                    int i=y*w+x;
+                    traced.Remove(i);
+                    if(margin[y-top]>d){face[i]=13;elevation[i]=(short)low;continue;}
+                    int stop=y+1;
+                    while(stop<bottom && margin[stop-top]<=d)stop++;
+                    int rise=Math.Min(60,stop-y);
+                    for(int v=y;v<stop;v++)
+                    {
+                        int j=v*w+x;
+                        int height=Math.Min(rise,stop-v);
+                        if(stop-v>rise){face[j]=0;elevation[j]=(short)(low+rise);traced.Remove(j);}
+                        else
+                        {
+                            face[j]=10;
+                            traced[j]=(low+height,low+height-1);
+                            elevation[j]=(short)(low+height-1);
+                        }
+                    }
+                    y=stop-1;
+                }
+            }
+        }
+    }
+    public bool CutGround(int i)=>face[i]==13;
 
     // The end caps overlap the stair art by up to one tile. Trace each
     // row outward from the opening so isolated holes inside the rock
@@ -537,8 +649,7 @@ internal sealed class Terrain
         int observed=0;
         for(int y=top;y<bottom;y++)
         {
-            int d=0;
-            while(d<16 && art.Sample(edge+step*d,y)==0)d++;
+            int d=Margin(art,edge,step,y);
             opening[y-top]=d;
             if(y>=start && y<foot && d<16)observed++;
         }
@@ -574,6 +685,17 @@ internal sealed class Terrain
             // Seat it at the bottom of that run, then cut straight up.
             // Extending the crest through a notch would cover the steps.
             float? front=null;
+            // If the upper cap ends over a tread, the opening below it
+            // also limits the depth of the plateau seen from overhead.
+            // Project that tread back to the high landing before cutting.
+            int notch=Array.FindIndex(opening,v=>v>d);
+            if(notch>0 && top+notch<ramp.Bottom)
+            {
+                float seat=top+notch+Floor(top+notch);
+                // Allow a small horizontal stone lip. A deep overhang
+                // would fill the opening above the tread in plan view.
+                front=Math.Clamp(lip+ramp.High,seat,seat+3);
+            }
             for(int y=top;y<bottom;y++)
             {
                 int i=y*w+x;
@@ -594,7 +716,7 @@ internal sealed class Terrain
                     if(front is float plane)
                     {
                         float a=Math.Min(ramp.High,plane-y),b=Math.Min(ramp.High,plane-y-1);
-                        if(a==b){face[i]=0;elevation[i]=(short)ramp.High;}
+                        if(a==b){face[i]=0;elevation[i]=(short)a;}
                         else {face[i]=10;traced[i]=(a,b);elevation[i]=(short)MathF.Floor((a+b)*.5f);}
                     }
                     else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
@@ -619,7 +741,7 @@ internal sealed class Terrain
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
@@ -632,9 +754,8 @@ internal sealed class Terrain
     {
         if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
         var (a,b)=Edges(i);
-        // Each column is a strip parallel to X. Its exposed sides
-        // are separate faces, not a gradient across different terraces.
-        return Vector3.Normalize(new Vector3(0,a-b,1+b-a));
+        float slope=(CrossSlope(i)+CrossSlope(i+w))*.5f;
+        return Vector3.Normalize(new Vector3(-slope*(a-b),a-b,1+b-a));
     }
     public int ShoreDistance(int i)=>distance[i];
     public bool Visible(int i)=>distance[i]>0 && Tile(i%w,i/w).Water;

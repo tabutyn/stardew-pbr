@@ -135,6 +135,8 @@ internal static class RampChecks
         check(cache.Ground.Any(q=>q.N==-Vector3.UnitZ && q.A.X>=32 && q.A.X<48 &&
             q.A.Z==q.B.Z && q.B.Z==q.C.Z && q.C.Z==q.D.Z && Math.Abs(q.A.Y-q.D.Y)>2),
             "the recessed front closes with a horizontal cut parallel to the ground");
+        check(cut.Pick(44,96).Point.Y<=100+Z(100)+3.001f && land.IsFace(96*W+44),
+            "a stair notch cuts back the upper shelf to within three pixels of the open tread");
         var camera=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,142,30));
         var orbit=new Survey(W,H,new(0,45),false,new uint[W*H],null,camera,cache);
         orbit.Draw(cut);
