@@ -36,7 +36,7 @@ internal static class FurnitureGeometryChecks
         var frame=new Frame(fw,fh,new byte[3*fw*fh],new int[fw*fh],new[]{sprite},
             Array.Empty<System.Numerics.Vector2>());
         frame.World.Paint.Add(0,art);
-        FurnitureSkin.Fit(frame,shaped);
+        SpriteSkin.Fit(frame,shaped);
         var fitted=shaped[0].Mesh!;
         check(Enumerable.Range(0,fw*fh).All(i=>
             fitted.Hit(i%fw,i/fw,out _,out _)==Painted(i%fw,i/fw)),

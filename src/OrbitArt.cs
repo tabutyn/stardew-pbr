@@ -117,6 +117,69 @@ internal static class OrbitArt
         }
         return new(x,p.Front+level-point.Z);
     }
+    // Extend the material on newly exposed panels using paint from the
+    // matching part of the original sprite.
+    internal static Vector2 TransportWall(Proxy proxy,Vector3 point,Vector3 normal,float level)
+    {
+        var sprite=proxy.Art;
+        float z=point.Z-level,x=point.X-sprite.X,d=proxy.Front+level-point.Y;
+        float row=sprite.Height-z;
+        switch(sprite.Design)
+        {
+            case Design.Bus:
+                if(z<7)return ArtCamera.Project(point);
+                if(z>=43)return new(sprite.X+65,sprite.Y+15);
+                if(MathF.Abs(normal.X)>.40f)
+                {
+                    // Window paint wraps over the driver end. The
+                    // opposite cap uses the tail panel below the rear window.
+                    x=normal.X<0?3+Math.Clamp(d*.45f,1,8):
+                        z>20 && z<40?119+Math.Clamp(d*.28f,0,4):126;
+                }
+                else if(x<32)x=32+Math.Clamp((x-14)%16,0,15);
+                row=Math.Clamp(row,18,57);
+                break;
+            case Design.IslandBoat:
+                if(z>70)return ArtCamera.Project(point);
+                if(d is >=36 and <=78 && z>=16 && MathF.Abs(x-48)<32)
+                {
+                    // Cabin side and rear are timber from below the
+                    // forward-facing glass, without its window seam.
+                    x=27+MathF.Abs(x+d)%40;
+                    row=145+MathF.Abs(z)%8;
+                }
+                else if(z<16)
+                {
+                    x=34+MathF.Abs(x+d)%28;
+                    row=Math.Clamp(186-z,169,185);
+                }
+                else return ArtCamera.Project(point);
+                break;
+            case Design.TunnelBoat:
+                if(z>51)return ArtCamera.Project(point);
+                if(z>=16 && x is >60 and <129)
+                {
+                    x=78+MathF.Abs(x+d)%10;
+                    row=62+MathF.Abs(z)%9;
+                }
+                else if(z<16)
+                {
+                    x=64+MathF.Abs(x+d)%26;
+                    row=108-z*.65f;
+                }
+                else return ArtCamera.Project(point);
+                break;
+            case Design.ParrotStation:
+                if(z>=33)return ArtCamera.Project(point);
+                x=10+MathF.Abs(x+d)%4;
+                row=Math.Clamp(row,38,58);
+                break;
+            default:
+                return ArtCamera.Project(point);
+        }
+        return new(sprite.X+x,sprite.Y+row);
+    }
+
     // Exposed cliff sides are edge-on in the art camera. Map a whole
     // stone course along the side in world units. Its normals follow the
     // same texels, including at the seam where the course repeats.

@@ -2,11 +2,11 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-// Sculpt the generic furniture volume against the complete painted alpha.
+// Fit a templated solid to the complete painted silhouette.
 // In the tilted game camera a different Z on the same view ray does not
 // move a texel. Preserve the original seat, armrest and leg openings even
 // when the underlying generic model has a broader outline.
-internal static class FurnitureSkin
+internal static class SpriteSkin
 {
     internal static void Fit(Frame frame,Proxy[] proxies)
     {
@@ -15,8 +15,9 @@ internal static class FurnitureSkin
         {
             var proxy=proxies[id];
             var sprite=proxy.Art;
-            if(sprite.Kind!=Kind.Furniture || proxy.Mesh is not { } template ||
-               sprite.Width is <2 or >128 || sprite.Height is <2 or >128 ||
+            int limit=sprite.Kind==Kind.Transport?256:128;
+            if(sprite.Kind is not (Kind.Furniture or Kind.Transport) || proxy.Mesh is not { } template ||
+               sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
 
             var mask=new byte[sprite.Width*sprite.Height];
@@ -31,12 +32,12 @@ internal static class FurnitureSkin
             if(ink==0)continue;
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
-                cache[key]=skin=Shape(template,mask);
+                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport);
             proxies[id]=proxy with { Mesh=skin };
         }
     }
 
-    private static Structure Shape(Structure template,byte[] mask)
+    private static Structure Shape(Structure template,byte[] mask,bool transport)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -98,44 +99,50 @@ internal static class FurnitureSkin
         // Large flat tabletops and cabinet doors need only a few facets.
         // Never merge across an alpha edge or a change in the underlying
         // profile, including the rim between a shelf and its side.
-        const int patch=4;
-        int columns=w/patch;
-        var coarse=new bool[columns*(h/patch)];
-        for(int y=patch;y+patch<h;y+=patch)
-        for(int x=patch;x+patch<w;x+=patch)
+        var coarse=new byte[mask.Length];
+        float deviation=transport?.40f:.30f;
+        // Power-of-two blocks share collinear edges with smaller patches.
+        // A coarse edge therefore meets the original one-texel perimeter
+        // without exposing a crack from an oblique camera angle.
+        for(int size=transport?16:4;size>=4;size/=2)
+        for(int y=size;y+size<h;y+=size)
+        for(int x=size;x+size<w;x+=size)
         {
-            int first=y*stride+x;
+            int texel=y*w+x,first=y*stride+x;
+            if(coarse[texel]!=0)continue;
             bool okay=true;
-            for(int dy=-1;dy<=patch && okay;dy++)
-            for(int dx=-1;dx<=patch && okay;dx++)
+            for(int dy=-1;dy<=size && okay;dy++)
+            for(int dx=-1;dx<=size && okay;dx++)
                 okay=Painted(x+dx,y+dy);
-            if(!okay || !Planar(front,first) || !Planar(back,first))continue;
-            coarse[y/patch*columns+x/patch]=true;
-            Flatten(front,first);
-            Flatten(back,first);
+            if(!okay || !Planar(front,first,size) || !Planar(back,first,size))continue;
+            for(int dy=0;dy<size;dy++)Array.Fill(coarse,byte.MaxValue,texel+dy*w,size);
+            coarse[texel]=(byte)size;
+            Flatten(front,first,size);
+            Flatten(back,first,size);
         }
-        float Interpolate(Vector3[] points,int i,int dx,int dy)
+        float Interpolate(Vector3[] points,int i,int dx,int dy,int size)
         {
-            float a=points[i].Z,b=points[i+patch].Z,c=points[i+patch*stride+patch].Z,d=points[i+patch*stride].Z;
-            float u=(float)dx/patch,v=(float)dy/patch;
+            float a=points[i].Z,b=points[i+size].Z,c=points[i+size*stride+size].Z,d=points[i+size*stride].Z;
+            float u=(float)dx/size,v=(float)dy/size;
             return u>=v?a+(b-a)*u+(c-b)*v:a+(c-d)*u+(d-a)*v;
         }
-        bool Planar(Vector3[] points,int i)
+        bool Planar(Vector3[] points,int i,int size)
         {
-            for(int y=0;y<=patch;y++)
-            for(int x=0;x<=patch;x++)
-                if(Math.Abs(points[i+y*stride+x].Z-Interpolate(points,i,x,y))>.3f)return false;
+            for(int y=0;y<=size;y++)
+            for(int x=0;x<=size;x++)
+                if(Math.Abs(points[i+y*stride+x].Z-Interpolate(points,i,x,y,size))>deviation)return false;
             return true;
         }
-        void Flatten(Vector3[] points,int i)
+        void Flatten(Vector3[] points,int i,int size)
         {
-            for(int n=1;n<patch;n++)
+            for(int n=1;n<size;n++)
             {
-                points[i+n]=Vector3.Lerp(points[i],points[i+patch],(float)n/patch);
-                points[i+n*stride]=Vector3.Lerp(points[i],points[i+patch*stride],(float)n/patch);
-                int right=i+patch,bottom=i+patch*stride;
-                points[right+n*stride]=Vector3.Lerp(points[right],points[right+patch*stride],(float)n/patch);
-                points[bottom+n]=Vector3.Lerp(points[bottom],points[bottom+patch],(float)n/patch);
+                float t=(float)n/size;
+                points[i+n]=Vector3.Lerp(points[i],points[i+size],t);
+                points[i+n*stride]=Vector3.Lerp(points[i],points[i+size*stride],t);
+                int right=i+size,bottom=i+size*stride;
+                points[right+n*stride]=Vector3.Lerp(points[right],points[right+size*stride],t);
+                points[bottom+n]=Vector3.Lerp(points[bottom],points[bottom+size],t);
             }
         }
 
@@ -144,13 +151,13 @@ internal static class FurnitureSkin
         for(int x=0;x<w;x++)
         {
             if(!Painted(x,y))continue;
-            bool broad=x/patch<columns && y/patch<h/patch && coarse[y/patch*columns+x/patch];
-            if(broad && (x%patch!=0 || y%patch!=0))continue;
-            int step=broad?patch:1;
+            int block=coarse[y*w+x];
+            if(block==byte.MaxValue)continue;
+            int step=Math.Max(block,1);
             int a=y*stride+x,b=a+step,d=a+stride*step,c=d+step;
             SpriteProfiles.Quad(faces,front[a],front[b],front[c],front[d]);
             SpriteProfiles.Quad(faces,back[a],back[d],back[c],back[b]);
-            if(broad)continue;
+            if(step>1)continue;
             void Rim(int u,int v)=>SpriteProfiles.Quad(faces,front[v],front[u],back[u],back[v]);
             if(!Painted(x,y-1))Rim(a,b);
             if(!Painted(x+1,y))Rim(b,c);

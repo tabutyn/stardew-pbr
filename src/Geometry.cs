@@ -71,7 +71,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
                 cache[key]=mesh=Builder.Make(s.Design,s.Width,s.Height,depth,s.Sections,s.Turn);
             int front=s.Y+s.Height;
             int lift=level?.Invoke(s.X+s.Width/2,(int)proxies[i].Front-1)??0;
-            proxies[i]=proxies[i] with { Mesh=mesh,Depth=depth,Front=front,Lift=lift,
+            proxies[i]=proxies[i] with { Mesh=mesh,Depth=s.Kind==Kind.Transport?mesh.Depth:depth,Front=front,Lift=lift,
                 Form=proxies[i].Form==Form.Cutout?Form.Box:proxies[i].Form };
         }
         return proxies;

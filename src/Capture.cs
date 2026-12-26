@@ -569,6 +569,10 @@ internal sealed partial class Capture
         int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
         if(left>=right||top>=bottom)return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        var transport=r.Y==0 && s.X==0 && data.art!=null
+            ?TransportArt.Match(farm.Name,data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
+                (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y))
+            :Design.None;
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         var cellTile=new Vector2(tx+region.X/16,ty+region.Y/16);
         farm.objects.TryGetValue(cellTile,out var item);
@@ -609,7 +613,8 @@ internal sealed partial class Capture
             if(matches)kind=clump.Kind;
         }
         if(!kind.HasValue)return;
-        var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:kind.Value;
+        var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
+            transport!=Design.None?Kind.Transport:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
         if(furnishing is { } placedFurniture)
             k=placedFurniture.Design==Design.None?Kind.Paving:Kind.Furniture;
@@ -691,7 +696,7 @@ internal sealed partial class Capture
             (tx,ty)=Root(q);
             anchor=shape.Y;
         }
-        Design model=Design.None;
+        Design model=transport;
         if(furnishing is { } piece)model=piece.Design;
         else if(data.name=="tilesheets/craftables")
         {
@@ -774,6 +779,16 @@ internal sealed partial class Capture
             world.Paint[id]=shape=paintedSite.Art;
             silhouettes[id]=paintedSite.Bounds;
         }
+        if(transport!=Design.None)
+        {
+            int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
+            int spanX=(int)MathF.Round(hi.X-lo.X),spanY=(int)MathF.Round(hi.Y-lo.Y);
+            if(!world.Paint.TryGetValue(id,out shape))
+            {
+                world.Paint[id]=shape=new Cutout(l+spanX/2,t+spanY,spanX,spanY);
+                silhouettes[id]=new Rectangle(l,t,spanX,spanY);
+            }
+        }
         bool rotor=k==Kind.Prop && data.name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         if(anchor>0)anchors[id]=(anchor,depth);
@@ -796,7 +811,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -808,19 +823,29 @@ internal sealed partial class Capture
             if(u<0||v<0||u>=1||v>=1)continue;
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
             if((uint)px>=tex.Width || (uint)py>=tex.Height)continue;
-            bool transparent=data.art?[px+py*tex.Width].A<128;
+            var sample=data.art?[px+py*tex.Width];
+            bool transparent=sample?.A<128;
+            if(transport!=Design.None && sample is Color color &&
+                !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
+                continue;
             if(bridge)profiles.DeckSample(x,y,!transparent);
             if(transparent)continue;
             if(grassEdge)profiles.GrassEdge(x,y);
             if((rock || stamp!=null) && data.art!=null)
             {
-                var sample=data.art[px+py*tex.Width];
-                byte tone=(byte)Math.Max(1,(sample.R+2*sample.G+sample.B)/4);
-                if(rock)profiles.Stone(x,y,tone,sample.G>sample.R+45 && sample.G>sample.B+8);
+                var source=data.art[px+py*tex.Width];
+                byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
+                if(rock)profiles.Stone(x,y,tone,source.G>source.R+45 && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
+            if(transport!=Design.None && sample is Color paint)
+            {
+                var tint=q.Tint;
+                uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;
+                shape!.Paint(x,y,TransportArt.Over(ink,shape.Pixel(x,y),paint.A));
+            }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
             if(sign>=0 && data.art!=null)
@@ -840,8 +865,8 @@ internal sealed partial class Capture
             {
                 var c=data.art[px+py*tex.Width];var t=q.Tint;
                 uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
-                if(shape!=null)shape.Paint(x,y,rgba);
-                else underlay[i]=rgba;
+                if(shape!=null && transport==Design.None)shape.Paint(x,y,rgba);
+                else if(shape==null)underlay[i]=rgba;
             }
             else shape?.Paint(x,y);
             // Live actors will move. Do not stamp their silhouettes into
@@ -924,8 +949,9 @@ internal sealed partial class Capture
         foreach(var (id,b) in silhouettes)
         {
             var a=anchors.GetValueOrDefault(id);
+            var model=designs.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
-                designs.GetValueOrDefault(id),measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
+                model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,Level:TransportArt.Lift(model),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;

@@ -11,7 +11,8 @@ internal static class GeometryTests
         var down=Vector3.Normalize(new Vector3(0,1,-1));
         foreach(var design in Enum.GetValues<Design>().Where(d=>d!=Design.None))
         {
-            int w=design<Design.Chest?96:16,h=design<Design.Chest?112:30;
+            (int w,int h)=TransportArt.IsModel(design)?TransportArt.Size(design):
+                design<Design.Chest?(96,112):(16,30);
             var model=Builder.Make(design,w,h,Designs.Depth(design,w,h,0));
             bool Inside(Vector3 p)=>p.X>=-.001f && p.X<=w+.001f && p.Y<=.001f &&
                 p.Y>=-model.Depth-.001f && p.Z>=-.001f && p.Z-p.Y<=h+.001f;

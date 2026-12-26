@@ -12,7 +12,8 @@ internal enum Design
     Machine, Box, Vase, Plant, Log, Figure, Rod, Pedestal, Anvil, Flat, Sprinkler, Fence, Tapper, Cane, HookRight, Canes, RedCanes,
     MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool, Torch, TextSign, TripodBrazier, FarmComputer, Keg,
     MapSaloon, MapMarket, MapFishShop, MapClinicShops, MapCommunityHall, MapOasis,
-    FurnitureSeat, FurnitureSofa, FurnitureTable, FurnitureCabinet, FurnitureBed, FurnitureTank, FurnitureHearth, FurniturePlant, FurniturePanel
+    FurnitureSeat, FurnitureSofa, FurnitureTable, FurnitureCabinet, FurnitureBed, FurnitureTank, FurnitureHearth, FurniturePlant, FurniturePanel,
+    Bus, IslandBoat, TunnelBoat, EastGangway, SouthGangway, ParrotStation, TicketMachine
 }
 
 internal static class Designs

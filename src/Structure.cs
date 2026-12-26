@@ -280,6 +280,7 @@ internal sealed partial class Builder
 
     internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0)
     {
+        if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder();
         var shell=Shell(shape);
         if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);

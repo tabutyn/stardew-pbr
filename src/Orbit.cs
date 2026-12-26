@@ -682,7 +682,7 @@ internal sealed class Survey
             var eye=new Vector3(sin*forward,cos*forward,up);
             foreach(var f in p.Mesh.Faces)
             {
-                if(closed && Vector3.Dot(f.Normal,eye)<=0)continue;
+                if((closed || p.Art.Kind==Kind.Transport) && Vector3.Dot(f.Normal,eye)<=0)continue;
                 // A chimney or inset gable starts at its own front edge.
                 float corner=building && Abs(f.Normal.X)>.99f
                     ?-Max(f.A.Y,Max(f.B.Y,f.C.Y)):-1;
@@ -746,6 +746,8 @@ internal sealed class Survey
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
+        bool transportWall=paint && owner>=0 && scene.Proxies[owner].Art.Kind==Kind.Transport &&
+            normal.Y+normal.Z<.15f && normal.Z>-.4f;
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
@@ -797,7 +799,8 @@ internal sealed class Survey
                 if(paint || rockLight || normals && sideRock)
                 {
                     var p=Unproject(x,y,z);
-                    var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
+                        wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;
