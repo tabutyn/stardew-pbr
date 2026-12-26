@@ -1,0 +1,131 @@
+using HarmonyLib;
+using Microsoft.Xna.Framework;
+using StardewValley;
+using StardewValley.GameData.Machines;
+using ItemObject=StardewValley.Object;
+
+namespace StardewPBR;
+
+internal sealed partial class LiveObjects
+{
+    readonly Dictionary<(Design Design,Rectangle Source),PropShape?> machineFrames=new();
+
+    // The base game's craftable draw uses an explicit effect frame in
+    // preference to showNextIndex. On builds without those fields leave
+    // the object on the ordinary captured path. Never advance game state.
+    static class MachinePose
+    {
+        static AccessTools.FieldRef<ItemObject,T>? Reader<T>(string name)
+        {
+            var field=AccessTools.Field(typeof(ItemObject),name);
+            return field?.FieldType==typeof(T)?AccessTools.FieldRefAccess<ItemObject,T>(field):null;
+        }
+        static readonly AccessTools.FieldRef<ItemObject,int>? frame=Reader<int>("_machineAnimationFrame");
+        static readonly AccessTools.FieldRef<ItemObject,MachineEffects>? effect=Reader<MachineEffects>("_machineAnimation");
+        public static bool Supported=>frame!=null && effect!=null;
+        public static int Offset(ItemObject obj)
+        {
+            int current=frame!(obj);
+            return current>=0 && effect!(obj)!=null?current:obj.showNextIndex.Value?1:0;
+        }
+    }
+
+    // Only single-sprite processors on the native sheet. Lamps, subclass
+    // draws, attachments, incubators and machines with additional moving
+    // pieces (such as the loom) keep their own draw and capture rules.
+    bool AddMachine(Vector2 tile,ItemObject obj)
+    {
+        var machine=new Machine(obj);
+        machines[tile]=machine;
+        if(obj.GetType()!=typeof(ItemObject) || obj.isLamp.Value || !MachinePose.Supported)return false;
+        var design=Designs.Craft(-1,obj.Name);
+        if(design is not (Design.Keg or Design.Jar or Design.Hive or Design.CheesePress or
+            Design.Press or Design.Kiln or Design.Furnace or Design.Machine or Design.Smoker))return false;
+        var data=ItemRegistry.GetData(obj.QualifiedItemId);
+        if(data==null || data.GetTexture()!=Game1.bigCraftableSpriteSheet)return false;
+        machine.Design=design;
+        if(!SetBody(tile,machine,MachinePose.Offset(obj)))
+        {
+            machine.Design=Design.None;
+            return false;
+        }
+        return true;
+    }
+
+    bool SetBody(Vector2 tile,Machine machine,int offset)
+    {
+        var obj=machine.Source;
+        int index=obj.ParentSheetIndex;
+        var data=ItemRegistry.GetData(obj.QualifiedItemId);
+        var texture=Game1.bigCraftableSpriteSheet;
+        if(data==null || texture==null || data.GetTexture()!=texture)return false;
+        var rect=data.GetSourceRect(offset,index);
+        if(rect.Width!=16 || rect.Height!=32 || !texture.Bounds.Contains(rect))return false;
+        var key=(machine.Design,rect);
+        if(!machineFrames.TryGetValue(key,out var model))
+        {
+            if(Atlas(texture) is not { } atlas)return false;
+            Span<uint> samples=stackalloc uint[16*32];
+            for(int y=0;y<32;y++)
+            for(int x=0;x<16;x++)
+                samples[16*y+x]=atlas[(rect.Y+y)*texture.Width+rect.X+x].PackedValue;
+            model=PlacedShape.Machine(machine.Design,samples);
+            machineFrames[key]=model;
+        }
+        if(model==null)return false;
+        int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
+        machine.Index=index;
+        machine.Offset=offset;
+        machine.Body=model.Place(left,top-16,machine.Body);
+        machine.Hidden=obj.isTemporarilyInvisible;
+        if(machine.Hidden)pickups.Remove(tile);
+        else pickups[tile]=machine.Body;
+        return true;
+    }
+
+    bool Narrow(Vector2 tile)=>machines.ContainsKey(tile-Vector2.UnitX) || machines.ContainsKey(tile+Vector2.UnitX);
+
+    // The list event owns creation and removal. Sample in-place changes
+    // just before drawing, including an item collected while a section
+    // was building. Publish arrays only if something actually changed.
+    public bool SyncMachines()
+    {
+        bool bodies=false,products=false,structural=false;
+        foreach(var (tile,machine) in machines)
+        {
+            var obj=machine.Source;
+            if(machine.Body!=null)
+            {
+                int offset=MachinePose.Offset(obj);
+                if(machine.Offset!=offset || machine.Index!=obj.ParentSheetIndex)
+                {
+                    if(!SetBody(tile,machine,offset))
+                    {
+                        machine.Body=null;
+                        pickups.Remove(tile);
+                        structural=true;
+                    }
+                    bodies=true;
+                }
+                else if(machine.Hidden!=obj.isTemporarilyInvisible)
+                {
+                    machine.Hidden=obj.isTemporarilyInvisible;
+                    if(machine.Hidden)pickups.Remove(tile);
+                    else pickups[tile]=machine.Body;
+                    bodies=true;
+                }
+            }
+            var id=Ready(obj);
+            bool narrow=id!=null && Narrow(tile);
+            if(id==machine.Product && (id==null || machine.Narrow==narrow && machine.Initialized))continue;
+            machine.Product=id;
+            machine.Narrow=narrow;
+            machine.Initialized=true;
+            MakeSign(tile,machine);
+            products=true;
+        }
+        if(bodies)sheets.Replace(pickups.Values);
+        if(products || signsDirty)PublishSigns();
+        return structural;
+    }
+}

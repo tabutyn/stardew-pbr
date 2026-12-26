@@ -9,6 +9,27 @@ internal static class FurnitureShape
     {
         if(width is <2 or >128 || height is <2 or >128 || pixels.Length!=width*height ||
             depth<=0 || !Builder.FurnitureModel(design))return null;
+        return PlacedShape.Fit(Kind.Furniture,design,depth,turn,width,height,flip,pixels);
+    }
+}
+
+// The painted front and the full physical solid share one frame. Machine
+// bodies keep the designed back, feet and overhangs at oblique angles.
+internal static class PlacedShape
+{
+    internal static PropShape? Machine(Design design,ReadOnlySpan<uint> pixels)
+    {
+        if(pixels.Length!=16*32 || design==Design.None)return null;
+        Kind kind=design switch {
+            Design.Keg or Design.Drum or Design.Jar or Design.Kiln or Design.Furnace=>Kind.Drum,
+            _=>Kind.Machine
+        };
+        return Fit(kind,design,0,0,16,32,false,pixels);
+    }
+
+    internal static PropShape? Fit(Kind kind,Design design,int depth,int turn,int width,int height,bool flip,
+        ReadOnlySpan<uint> pixels)
+    {
         int l=width,r=0,t=height,b=0;
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
@@ -20,7 +41,7 @@ internal static class FurnitureShape
         }
         if(r-l<2 || b-t<2)return null;
         int w=r-l,h=b-t;
-        var sprite=new Sprite(Kind.Furniture,l,t,w,h,height,depth,design,Turn:turn);
+        var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);
         var proxy=Proxy.Build(new[]{sprite})[0];
         if(proxy.Mesh is not { } template)return null;
         var art=new Cutout(l+w/2,b,w,h);
@@ -33,6 +54,6 @@ internal static class FurnitureShape
             mask[(y-t)*w+x-l]=1;
             art.Paint(x,y,pixel|0xff000000u);
         }
-        return new(art,proxy with {Mesh=SpriteSkin.Shape(template,mask,false)});
+        return new(art,proxy with {Mesh=SpriteSkin.Shape(template,mask,false,preserveSolid:kind!=Kind.Furniture)});
     }
 }

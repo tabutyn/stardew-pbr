@@ -40,6 +40,7 @@ internal sealed class LiveLighting
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
     LiveObjects? objects,stagedObjects;
+    ObjectChanges? changes;
     Lighting? Renderer=>scenes.Active?.Renderer;
     Task<OrbitMesh>? orbitMesh;
     OrbitMenu? orbit;
@@ -126,7 +127,9 @@ internal sealed class LiveLighting
                 }
                 // Rotation is an in-place change. Resolve it after the
                 // game update, on the same draw that uses the new frame.
+                if(changes?.Flush(objects,stagedObjects)==true)Invalidate(Game1.currentLocation);
                 SyncFurniture(Game1.currentLocation);
+                if(objects?.SyncMachines()==true && stagedObjects==null)Invalidate(Game1.currentLocation);
                 bool structural=objects?.SyncPlants()==true;
                 if(stagedObjects?.SyncPlants()??structural)Invalidate(Game1.currentLocation);
             }
@@ -149,15 +152,6 @@ internal sealed class LiveLighting
         // already notices a new location before rendering its first frame.
         events.Player.Warped+=(_,e)=>{
             if(e.IsLocalPlayer && farm!=e.NewLocation)Reset();
-        };
-        events.World.ObjectListChanged+=(_,e)=>{
-            if(e.Location!=farm)return;
-            try
-            {
-                bool structural=objects?.Apply(e)??false;
-                if(stagedObjects?.Apply(e)==true || structural)Invalidate(e.Location);
-            }
-            catch(Exception error){RefreshFailed(error);}
         };
         events.World.TerrainFeatureListChanged+=(_,e)=>{
             if(e.Location!=farm)return;
@@ -234,6 +228,8 @@ internal sealed class LiveLighting
         pointer=default;Aim=default;
         exposure=default;
         Strength=0;
+        changes?.Dispose();
+        changes=null;
         objects=stagedObjects=null;
         actors.End();
         actors=new();
@@ -289,7 +285,6 @@ internal sealed class LiveLighting
             if(failed==location)return;
             if(e.IsMultipleOf(4))
             {
-                objects?.PollProducts();
                 // Only the newest layer knows whether fence geometry changed
                 // since capture. Its products are sampled at presentation.
                 if((stagedObjects??objects)?.FencesChanged()==true)Invalidate(location);
@@ -320,6 +315,7 @@ internal sealed class LiveLighting
             plants=observed;
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
+            changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
             var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
             stagedObjects=layer;

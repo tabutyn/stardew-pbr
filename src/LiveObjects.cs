@@ -14,25 +14,32 @@ internal sealed partial class LiveObjects
     public readonly LiveFurniture Furniture;
     public readonly LiveCrops Crops;
     public readonly LiveGrass Pasture;
+    readonly Dictionary<Vector2,ItemObject> placed=new();
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
     readonly Dictionary<string,Color[]> art=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
     readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
-    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || gates.ContainsKey(tile);
+    public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || gates.ContainsKey(tile) ||
+        machines.TryGetValue(tile,out var machine) && machine.Body!=null;
     readonly List<(Fence Fence,bool Gate,bool Open,bool Intact,bool Attached)> fences=new();
     readonly ObjectSheets sheets=new();
     Cutout[]? signs;
+    bool signsDirty;
     sealed class Machine
     {
         public readonly ItemObject Source;
+        public Cutout? Body;
+        public Design Design;
+        public int Index,Offset;
+        public bool Hidden,Narrow,Initialized;
         public string? Product;
         public readonly string? AtCapture;
         public Machine(ItemObject source){Source=source;Product=AtCapture=Ready(source);}
         public Cutout[] Layers=Array.Empty<Cutout>();
     }
 
-    static string? Ready(ItemObject obj)=>obj.readyForHarvest.Value?obj.heldObject.Value?.QualifiedItemId:null;
+    static string? Ready(ItemObject obj)=>!obj.isTemporarilyInvisible && obj.readyForHarvest.Value?obj.heldObject.Value?.QualifiedItemId:null;
     public static bool Loose(ItemObject obj)=>!obj.bigCraftable.Value && obj is not Fence &&
         (obj.isSpawnedObject.Value || obj.QualifiedItemId=="(O)430") && !obj.IsBreakableStone();
 
@@ -45,13 +52,13 @@ internal sealed partial class LiveObjects
         foreach(var (tile,obj) in location.objects.Pairs)
         {
             if(!Inside(tile))continue;
+            placed[tile]=obj;
             if(obj is Fence fence)
             {
                 TrackGate(location,tile,fence);
                 fences.Add((fence,fence.isGate.Value,fence.gatePosition.Value==Fence.gateOpenedPosition,
                     fence.health.Value>0,fence.heldObject.Value!=null));
             }
-            else if(obj.bigCraftable.Value)machines[tile]=new(obj);
             else Add(tile,obj);
         }
         sheets.Replace(pickups.Values);
@@ -66,11 +73,14 @@ internal sealed partial class LiveObjects
         foreach(var machine in machines.Values)machine.Product=Ready(machine.Source);
         foreach(var group in frame.World.Signs.Values.GroupBy(s=>new Vector2(
             (area.X+s.AnchorX)/16,(area.Y+s.AnchorY)/16)))
-            if(machines.TryGetValue(group.Key,out var machine) && machine.Product==machine.AtCapture)
+            if(machines.TryGetValue(group.Key,out var machine) && machine.Body==null &&
+                machine.Product!=null && machine.Product==machine.AtCapture)
+            {
                 machine.Layers=group.ToArray();
-        foreach(var (tile,machine) in machines)
-            if(machine.Product!=null && machine.Layers.Length==0)MakeSign(tile,machine);
-        PublishSigns();
+                machine.Narrow=Narrow(group.Key);
+                machine.Initialized=true;
+            }
+        signsDirty=true;
     }
 
     bool Inside(Vector2 tile)=> (uint)((int)tile.X*16-area.X)<area.Width &&
@@ -81,7 +91,7 @@ internal sealed partial class LiveObjects
     // later additions from it on the CPU. Keep custom art bounded.
     internal Color[]? Atlas(Texture2D texture)
     {
-        if((texture!=Game1.objectSpriteSheet && texture!=Game1.objectSpriteSheet_2) ||
+        if((texture!=Game1.objectSpriteSheet && texture!=Game1.objectSpriteSheet_2 && texture!=Game1.bigCraftableSpriteSheet) ||
             texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             (long)texture.Width*texture.Height>4_194_304)return null;
         if(atlases.TryGetValue(texture,out var data))return data;
@@ -134,7 +144,8 @@ internal sealed partial class LiveObjects
 
     bool Add(Vector2 tile,ItemObject obj)
     {
-        if(obj.bigCraftable.Value || obj is Fence)return false;
+        if(obj is Fence)return false;
+        if(obj.bigCraftable.Value)return AddMachine(tile,obj);
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
@@ -165,22 +176,34 @@ internal sealed partial class LiveObjects
         return true;
     }
 
-    // A replacement can remove and add at the same tile in one event.
-    // Publish one final snapshot, and ignore changes outside this window.
-    public bool Apply(ObjectListChangedEventArgs e)
+    // Read the composite collection after the game has released any
+    // iteration lock and applied overlay precedence. An add/remove pair
+    // may cancel out or replace an item without leaving a vacant tile.
+    public bool Apply(GameLocation location,HashSet<Vector2> pending)
     {
         bool structural=false,changed=false;
-        foreach(var (tile,_) in e.Removed)
+        foreach(var tile in pending)
         {
             if(!Inside(tile))continue;
-            if(gates.Remove(tile)){gatesDirty=true;structural=true;}
-            if(pickups.Remove(tile))changed=true;
-            else structural=true;
-        }
-        foreach(var (tile,obj) in e.Added)
-        {
-            if(!Inside(tile))continue;
-            if(Add(tile,obj))changed=true;
+            placed.TryGetValue(tile,out var before);
+            location.objects.TryGetValue(tile,out var after);
+            if(ReferenceEquals(before,after))continue;
+            if(before!=null)
+            {
+                placed.Remove(tile);
+                if(gates.Remove(tile))gatesDirty=true;
+                bool live=pickups.Remove(tile);
+                if(machines.Remove(tile,out var machine))
+                {
+                    live|=machine.Body!=null;
+                    signsDirty|=machine.Layers.Length>0;
+                }
+                if(live)changed=true;
+                else structural=true;
+            }
+            if(after==null)continue;
+            placed[tile]=after;
+            if(Add(tile,after))changed=true;
             else structural=true;
         }
         if(changed)sheets.Replace(pickups.Values);
@@ -197,27 +220,15 @@ internal sealed partial class LiveObjects
         var pair=new WorldGeometry();
         pair.Sign(0,back,cx,top+12,false);
         pair.Sign(1,item,cx,top+12,true);
-        if(machines.ContainsKey(tile-Vector2.UnitX) || machines.ContainsKey(tile+Vector2.UnitX))
+        if(machine.Narrow)
             pair.FitBackdrop(0);
         machine.Layers=new[]{pair.Signs[0],item};
     }
 
-    void PublishSigns()=>signs=machines.Values.SelectMany(m=>m.Layers).ToArray();
-
-    // Machines change their held item in place, without a map list event.
-    // Check just the subscribed objects, even during a pickup animation.
-    public void PollProducts()
+    void PublishSigns()
     {
-        bool dirty=false;
-        foreach(var (tile,machine) in machines)
-        {
-            var id=Ready(machine.Source);
-            if(id==machine.Product)continue;
-            machine.Product=id;
-            MakeSign(tile,machine);
-            dirty=true;
-        }
-        if(dirty)PublishSigns();
+        signs=machines.Values.SelectMany(m=>m.Layers).ToArray();
+        signsDirty=false;
     }
 
     public bool FencesChanged()

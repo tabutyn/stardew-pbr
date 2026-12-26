@@ -11,6 +11,7 @@ internal sealed class PropShape
     readonly Proxy model;
     readonly Structure mesh;
     readonly ShadowSpans? spans;
+    readonly bool raised;
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
     internal readonly float[]? PlantDepth;
     public Form Form=>model.Form;
@@ -22,6 +23,8 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
+        raised=model.Art.Kind==Kind.Furniture ||
+            model.Art.Kind is Kind.Drum or Kind.Machine && Builder.RaisedParts(model.Art.Design);
         // Small foliage repeats many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
         if(model.Art.Kind is Kind.Plant or Kind.Trellis or Kind.Grass &&
@@ -127,7 +130,7 @@ internal sealed class PropShape
             float low=p.Z+d.Z*(d.Z<0?a+step:a);
             int x=(int)Floor(q.X),y=(int)Floor(q.Y);
             if(mesh.Column(x,y)<=Max(0,low))continue;
-            if(model.Art.Kind!=Kind.Furniture || low+Abs(d.Z)*step>=mesh.Underside(x,y))return true;
+            if(!raised || low+Abs(d.Z)*step>=mesh.Underside(x,y))return true;
         }
         return false;
     }
@@ -249,7 +252,7 @@ internal sealed class PropShape
             float roof=mesh.Column(x,y);
             if(roof<=0)continue;
             // A raised seat or tabletop cannot cast from the floor.
-            float bottom=model.Art.Kind==Kind.Furniture?mesh.Underside(x,y):0;
+            float bottom=raised?mesh.Underside(x,y):0;
             int steps=(int)Ceiling((roof-bottom)*Max(Abs(sx),Abs(sy)));
             for(int j=0;j<=steps;j++)
             {

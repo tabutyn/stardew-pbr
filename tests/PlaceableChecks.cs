@@ -156,5 +156,51 @@ internal static class PlaceableChecks
         check(keg.Faces.Any(face=>face.Normal.Y>.999f && face.A.Z>6 && face.B.Z>6 && face.C.Z>6) &&
             keg.Faces.Any(face=>face.Normal.Z>.4f && Math.Abs(face.Normal.Y)<.001f),
             "a keg has a forward-facing barrel end and a curved horizontal body");
+        DynamicMachine(check);
+    }
+
+    static void DynamicMachine(Action<bool,string> check)
+    {
+        uint[] pixels=new uint[512];
+        for(int y=2;y<31;y++)
+        for(int x=0;x<16;x++)
+        {
+            if(y<5 && (x<2 || x>13) || y>=28 && x>=5 && x<11)continue;
+            pixels[16*y+x]=0xff113800u+(uint)(y*16+x);
+        }
+        var body=PlacedShape.Machine(Design.Keg,pixels)!;
+        var a=body.Place(16,24);
+        var b=body.Place(32,56);
+        var current=body.At(a);
+        var mesh=current.Mesh!;
+        check(ReferenceEquals(mesh,body.At(b).Mesh) && a.Left==16 && a.Y==55 &&
+            current.Front==55 && b.Left==32 && b.Y==87 && body.At(b).Front==87,
+            "two installed machines share a mesh and retain their own tile and inset at the foot");
+        check(Enumerable.Range(0,pixels.Length).All(i=>
+        {
+            int x=i%16,y=i/16;
+            var hit=mesh.Hit(x,y-2,out float z,out _);
+            return a.Pixel(16+x,24+y)==pixels[i] && hit==(pixels[i]!=0) &&
+                (!hit || a.LocalHeight(16+x,24+y)==z);
+        }),"the live processor has exactly the native painted front and clear gaps below it");
+        check(mesh.WorldFaces.Length<mesh.Faces.Length &&
+            mesh.WorldFaces.Any(f=>f.Normal.Y<-.9f),
+            "a fitted keg keeps its separate closed barrel and rear faces during orbit");
+        int raised=Enumerable.Range(0,mesh.Width*mesh.Depth).First(i=>mesh.Underside(i%mesh.Width,i/mesh.Width)>1);
+        int col=raised%mesh.Width,row=raised/mesh.Width;
+        float h=(mesh.Underside(col,row)+mesh.Column(col,row))/2;
+        var origin=new Vector3(col+.5f,row+.5f-mesh.Depth,0);
+        check(body.Blocks(origin+Vector3.UnitZ*h,new(.1f,0,0)) &&
+            !body.Blocks(origin+Vector3.UnitZ*.5f,new(.1f,0,0)),
+            "machine shadow rays pass below the suspended barrel and stop inside it");
+        pixels[0]=0xff00ff00;
+        var active=PlacedShape.Machine(Design.Keg,pixels)!.Place(16,24,a);
+        check(ReferenceEquals(body.Place(16,24,a),a) && active.Pixel(16,24)==pixels[0] &&
+            !a.Covers(16,24) && !b.Covers(32,56),
+            "changing a machine frame leaves the previous frame and other instances immutable");
+        check(PlacedShape.Machine(Design.None,pixels)==null &&
+            PlacedShape.Machine(Design.Keg,new uint[512])==null &&
+            PlacedShape.Machine(Design.Keg,pixels.AsSpan(0,511))==null,
+            "empty, incomplete or unsupported machine art retains captured rendering");
     }
 }
