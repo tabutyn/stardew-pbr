@@ -658,6 +658,9 @@ internal sealed partial class Capture
     Frame Finish(GameLocation location,Action<string>? warn)
     {
         var rgb=new byte[w*h*3];
+        foreach(var ((x,y),id) in outputs)
+            if((outputs.ContainsKey((x-1,y)) || outputs.ContainsKey((x+1,y))) &&
+                icons.TryGetValue((id,0),out int backdrop))world.FitBackdrop(backdrop);
         var merged=new Dictionary<int,Sprite>();
         // The last wall tiles can arrive after a tree's first crown tile.
         // Set both the drawn surface and its orbit sheet from the final rim.

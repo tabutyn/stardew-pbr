@@ -18,6 +18,23 @@ internal sealed class WorldGeometry
         FenceOwners.Add(cell.Owner);
     }
 
+    // Two 20-pixel backdrops on adjacent 16-pixel tiles share a plane.
+    // Keep both borders and the pointer, without resizing the product.
+    public void FitBackdrop(int id)
+    {
+        var source=Signs[id];
+        var target=new Cutout(source.X,source.Y,16,source.Height)
+            {AnchorX=source.AnchorX,AnchorY=source.AnchorY};
+        for(int y=source.Y-source.Height;y<source.Y;y++)
+        for(int x=-8;x<8;x++)
+        {
+            int u=x switch { < -3=>x-2, > 2=>x+2, _=>x };
+            uint color=source.Pixel(source.X+u,y);
+            if(color!=0)target.Paint(target.X+x,y,color);
+        }
+        Signs[id]=target;
+    }
+
     // The icon projects to its original pixel rectangle, but the two
     // planes are attached to the machine rather than rooted in the dirt.
     public void Sign(int id,Cutout panel,int center,int foot,bool item)

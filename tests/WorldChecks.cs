@@ -108,5 +108,12 @@ internal static class WorldChecks
         facing.Draw(signs);
         check(facing.SurfaceAt(72,38) is Vector3 hit && MathF.Abs(hit.Y-69)<.01f &&
             (pixels[38*w+72]&255)>(pixels[38*w+72]>>16&255),"the complete product paints in front of its opaque bubble");
+        bubble.Paint(62,38,0xff333333);bubble.Paint(81,38,0xff333333);
+        icon.Paint(79,38,0xff55aaff);
+        world.FitBackdrop(2);
+        var fitted=world.Signs[2];
+        check(fitted.Width==16 && fitted.Pixel(64,38)==0xff333333 && fitted.Pixel(79,38)==0xff333333 &&
+            fitted.Pixel(72,38)==0xffeeeeee && !fitted.Covers(80,38) && world.Signs[3].Pixel(79,38)==0xff55aaff,
+            "adjacent machines keep both bubble edges and the complete product without coplanar overlap");
     }
 }
