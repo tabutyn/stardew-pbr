@@ -8,7 +8,6 @@ namespace StardewPBR;
 internal sealed class Aperture
 {
     readonly IMonitor log;
-    readonly IInputHelper input;
     readonly LiveLighting lighting;
     readonly RenderTargetBinding[] binding = new RenderTargetBinding[1];
     ApertureRenderer? renderer;
@@ -18,7 +17,6 @@ internal sealed class Aperture
     {
         this.lighting=lighting;
         lighting.LensWork=LensWork;
-        input=helper.Input;
         this.log = log;
         var events = helper.Events;
         events.Display.RenderedWorld += Draw;
@@ -40,9 +38,9 @@ internal sealed class Aperture
     FocusView Focus(Scene scene,Cutout[] actors)
     {
         var area=scene.Frame.Area;
-        var mouse=input.GetCursorPosition().ScreenPixels;
+        var mouse=lighting.Aim;
         return FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
-            (int)mouse.X,(int)mouse.Y);
+            mouse.X,mouse.Y);
     }
 
     // Snapshot input here on the game thread. An aperture error must

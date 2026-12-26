@@ -14,6 +14,23 @@ internal sealed record LiveScene(Lighting Renderer,LightWindow First)
     }
 }
 
+// Keep the lamp and lens on a single world pixel when a menu takes
+// over the pointer. A new location gets its own target. A camera cut
+// must never carry a point outside the visible scene into the lens.
+internal struct WorldPointer
+{
+    (int X,int Y)? held;
+
+    public (int X,int Y) Read(int left,int top,int width,int height,int mouseX,int mouseY,bool menu)
+    {
+        if(!menu)held=(left+mouseX,top+mouseY);
+        else if(held is not { } p || (uint)(p.X-left)>=width || (uint)(p.Y-top)>=height)
+            held=(left+width/2,top+height/2);
+        var target=held.Value;
+        return (target.X-left,target.Y-top);
+    }
+}
+
 // Match both GPU passes to the same monotonic exposure. Start with the
 // native image at a new destination or after an uncovered camera jump.
 // A normal refresh never drops the old view and must not restart the fade.

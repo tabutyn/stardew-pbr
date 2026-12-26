@@ -70,6 +70,18 @@ internal static class ContinuityTests
         var view=new View(0,0,w,h,36,24);
         var sky=Sky.At(780,1100,1200,0,0);
         LiveScene Make(Frame f,Sky illumination)=>LiveScene.Prepare(f,view,illumination,1,false,actors);
+        var aim=new WorldPointer();
+        check(aim.Read(100,200,512,320,65,26,false)==(65,26) &&
+            aim.Read(100,200,512,320,12,271,true)==(65,26) &&
+            aim.Read(109,194,512,320,486,75,true)==(56,32),
+            "a menu holds the same exact world pixel through cursor motions and small viewport shifts");
+        check(aim.Read(2000,3000,512,320,129,37,true)==(256,160) &&
+            aim.Read(2000,3000,512,320,242,64,false)==(242,64),
+            "a camera cut puts a held target in view and closing the menu resumes mouse control");
+        aim=default;
+        check(aim.Read(-15,-79,417,221,123,201,true)==(208,110),
+            "a menu opened before the first world draw starts at the new viewport center");
+
         var transition=new SceneExposure();
         var gains=Enumerable.Range(0,20).Select(i=>transition.Advance(60+i/60d)).ToArray();
         check(gains[0]==0 && Math.Abs(gains[6]-.5f)<.0001f && gains[^1]==1 &&

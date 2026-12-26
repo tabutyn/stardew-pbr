@@ -29,6 +29,8 @@ internal sealed class LiveLighting
     MapWindow area;
     Task? retiring;
     SceneExposure exposure;
+    WorldPointer pointer;
+    internal (int X,int Y) Aim {get;private set;}
     internal float Strength {get;private set;}
     GameLocation? failed;
     internal bool Enabled=>enabled;
@@ -229,6 +231,7 @@ internal sealed class LiveLighting
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
         failed=null;orbitMesh=null;
+        pointer=default;Aim=default;
         exposure=default;
         Strength=0;
         objects=stagedObjects=null;
@@ -341,10 +344,13 @@ internal sealed class LiveLighting
         var view=Game1.viewport;
         // SMAPI's absolute position may still reference the previous
         // viewport on the first tick through a door.
-        var p=helper.Input.GetCursorPosition().ScreenPixels+new Vector2(view.X,view.Y);
+        var mouse=helper.Input.GetCursorPosition().ScreenPixels;
+        Aim=pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,
+            Game1.activeClickableMenu!=null || Game1.dialogueUp);
+        var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp((int)(p.X/4)-area.X,0,w-1),Math.Clamp((int)(p.Y/4)-area.Y,0,h-1),mode);
+        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),mode);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
