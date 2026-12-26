@@ -975,14 +975,17 @@ internal sealed class Survey
                         land.GradedCourse(sample) && land.Tile(sx,sy).IslandWestLanding;
                     bool islandTrail=terrainSample && scene.Terrain is { } trail &&
                         trail.GradedCourse(sample) && trail.Tile(sx,sy).IslandTrailReturn;
+                    bool eastReturn=terrainSample && scene.Terrain is { } east &&
+                        east.GradedCourse(sample) && east.Tile(sx,sy).IslandEastReturn;
                     bool cavern=terrainSample && scene.Terrain?.CavernCourse(sample)==true;
-                    bool cliffArt=artAngle && (quarryWall || westGorge || islandWest || islandTrail || cavern);
+                    bool cliffArt=artAngle && (quarryWall || westGorge || islandWest || islandTrail || cavern || eastReturn);
                     bool quarrySide=rock!=null && !artAngle && quarryWall &&
                         (scene.Terrain!.QuarryReturn(sample) && Abs(normal.Z)<.96f ||
                          Abs(normal.X)>.52f && Abs(normal.Z)<.48f);
                     bool westGorgeSide=rock!=null && !artAngle && westGorge &&
                         Abs(normal.X)>.52f && Abs(normal.Z)<.48f && scene.Terrain!.WestGorgeFace(sample);
-                    bool trailSide=rock!=null && !artAngle && islandTrail && normal.X>.42f && Abs(normal.Z)<.8f;
+                    bool trailSide=rock!=null && !artAngle && Abs(normal.Z)<.8f &&
+                        (islandTrail && normal.X>.42f || eastReturn && normal.X<-.42f);
                     bool exposedStone=sideRock || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;

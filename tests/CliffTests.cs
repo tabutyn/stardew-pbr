@@ -46,6 +46,7 @@ internal static class CliffTests
         IslandSandGrades(check);
         IslandCavernWall(check);
         IslandShoreOpening(check);
+        IslandEastGrass(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -474,6 +475,52 @@ internal static class CliffTests
             pixels[sky]==OrbitArt.Rgb(scene.Frame,sky) &&
             land.CavernRoot(21,19)==land.Height(18*w+19) && land.CavernRoot(32,19)==null,
             "the open sky has no floor depth and keeps its color behind the solid cavern and sand");
+    }
+
+    static void IslandEastGrass(Action<bool,string> check)
+    {
+        int Back(int x,int y)=>x is 64 or 65 or 69?y==35?175:y==39?326:-1:-1;
+        int Wall(int x,int y)=>x==65 && y is >=53 and <=58
+            ?new[]{291,316,341,366,391,416}[y-53]:-1;
+        check(IslandNortheast.GrassShelf(Back,Wall) && !IslandNortheast.GrassShelf(Back,(_,_)=>391) &&
+            IslandNortheast.EastShelf(65,52) && !IslandNortheast.EastShelf(65,53) &&
+            IslandNortheast.EastShelf(66,53),
+            "the east shelf follows matching native grass and the stone return");
+
+        const int w=96,h=160,ox=64*16,oy=51*16;
+        var art=new SpriteProfiles(w,h);
+        var tiles=new TileInfo[w*h/256];
+        for(int y=0;y<h/16;y++)
+        for(int x=0;x<w/16;x++)
+            tiles[y*(w/16)+x]=new(false,SurfaceZ:x==0?(y<6?90:0):null,
+                IslandEastShelf:IslandNortheast.EastShelf(x+ox/16,y+oy/16),
+                IslandEastReturn:IslandNortheast.GrassReturn(x+ox/16,y+oy/16,y%2==0?391:416));
+        for(int y=96;y<h;y++)
+        for(int x=17+(y%3==1?1:0);x<32;x++)
+            art.Stone(x,y,88,x>24);
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+            Tiles:tiles,Area:new(ox,oy,w,h)){Profiles=art});
+        var land=scene.Terrain!;
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(48,64,90)),Survey.Prepare(scene));
+        view.Draw(scene);
+        check(land.Support(15,17)==90 && land.Support(16,17)==120 &&
+            land.Support(45,32)==120 && land.Support(45,64)==90 && land.Support(45,96)==60 &&
+            land.Support(31,90)==0,
+            "the covered return connects the grass levels and leaves explicit nearby heights alone");
+        check(Enumerable.Range(32,64).All(y=>
+        {
+            var hit=scene.Pick(45,y).Point;
+            return land.IsRamp(y*w+45) && view.SurfaceAt(45,y) is Vector3 fit &&
+                Vector3.Distance(hit,fit)<.009f;
+        }),"the covered east return has no projection reversals across either incline endpoint");
+        int face=118*w+21;
+        check(land.GradedCourse(face) && land.FaceNormal(face).X<-.9f &&
+            land.Height(118*w+16)<=2 && land.Height(118*w+31)>=59 &&
+            view.SurfaceAt(21,118) is Vector3 side && Vector3.Distance(side,scene.Pick(21,118).Point)<.009f,
+            "the painted left face rises from the lower sand to the east terrace");
+
     }
 
     static void IslandSandGrades(Action<bool,string> check)

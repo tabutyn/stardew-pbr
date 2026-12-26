@@ -60,6 +60,25 @@ internal static class IslandNortheast
 
     internal static bool Opening(int x,int y)=>x>=54 && y<18;
 
+    internal static bool GrassShelf(Func<int,int,int> back,Func<int,int,int> wall)=>
+        (back(64,35),back(65,35),back(69,35),back(64,39),back(65,39),back(69,39))==
+            (175,175,175,326,326,326) &&
+        (wall(65,53),wall(65,54),wall(65,55),wall(65,56),wall(65,57),wall(65,58))==
+            (291,316,341,366,391,416);
+
+    internal static bool GrassReturn(int x,int y,int tile)=>
+        x==65 && y is >=57 and <77 && tile==(y%2==1?391:416);
+
+    internal static bool EastShelf(int x,int y)=>x>=(y<53?65:66) && x<70 && y>=13;
+
+    internal static float ShelfHeight(int row)
+    {
+        // The courses at the south return drop by one floor. Fit the
+        // covered continuation across the grass past the visible stone.
+        const int crest=53*16,toe=57*16;
+        return WalkLevels.Rise*(2-Math.Clamp((row-crest)/(float)(toe-crest),0,1));
+    }
+
     internal static bool SandLip(int tile)=>tile is >=833 and <=836 or 869 or 900;
 
     internal static MapTree? Palm(int tile,int x,int y,int originX,int originY)
@@ -88,6 +107,81 @@ internal sealed partial class Terrain
     }
 
     internal bool CavernOpening(int i)=>Tile(i%w,i/w) is {IslandCavern:true,CliffOpening:true};
+
+    void FitIslandEastShelf(MapWindow area)
+    {
+        int left=Math.Max(0,65*16-area.X),right=Math.Min(w,70*16-area.X);
+        int top=Math.Max(0,13*16-area.Y);
+        for(int y=top;y<h;y++)
+        {
+            float a=IslandNortheast.ShelfHeight(y+area.Y);
+            float b=IslandNortheast.ShelfHeight(y+area.Y+1);
+            for(int x=left;x<right;x++)
+            {
+                int i=y*w+x;
+                // Authored faces, stair runs and brush-hidden treads
+                // retain their own old solution around this terrace.
+                if(!Tile(x,y).IslandEastShelf || face[i]!=0)continue;
+                if(a==b)elevation[i]=(short)a;
+                else SetIncline(i,a,b);
+            }
+        }
+    }
+
+    void FitIslandEastReturn(Frame frame)
+    {
+        const int column=65*16;
+        int left=column-frame.Area.X;
+        int first=Math.Max(0,57*16-frame.Area.Y),end=Math.Min(h,77*16-frame.Area.Y);
+        if(left<0 || left+16>=w || first>=end)return;
+
+        (int Toe,int Grass) Outline(int y)
+        {
+            if(frame.Profiles is not { } art || (uint)y>=h)return (0,10);
+            int toe=0,grass=16;
+            while(toe<16 && art.Sample(left+toe,y)==0)toe++;
+            while(grass>toe && art.Turf(left+grass-1,y))grass--;
+            return toe<grass && grass-toe>=2?(toe,grass):(0,10);
+        }
+        var outlines=new (int Toe,int Grass)[end-first];
+        for(int y=first;y<end;y++)outlines[y-first]=Outline(y);
+        int[] toes=outlines.Select(p=>p.Toe).OrderBy(x=>x).ToArray();
+        int[] tops=outlines.Select(p=>p.Grass).OrderBy(x=>x).ToArray();
+        float innerToe=toes[toes.Length/2]+1;
+        float innerTop=Math.Max(innerToe+2,Math.Min(15,tops[tops.Length/2]-1));
+        var near=new float[17];
+        var far=new float[17];
+        void Course(int y,float[] row)
+        {
+            var (paintedToe,paintedTop)=outlines[Math.Clamp(y-first,0,outlines.Length-1)];
+            float toe=Math.Clamp(paintedToe,innerToe-1,innerToe-.25f);
+            float top=Math.Clamp(paintedTop,innerTop+.25f,innerTop+1);
+            float low=BareSupport(left-1,y+1),high=BareSupport(left+16,y+1);
+            for(int u=0;u<row.Length;u++)
+            {
+                // A common upright wall joins a shallow bevel at the
+                // native toe and a small lip traced from the grass ink.
+                float fraction=u<=innerToe?.12f*Math.Clamp((u-toe)/(innerToe-toe),0,1):
+                    u>=innerTop?.88f+.12f*Math.Clamp((u-innerTop)/(top-innerTop),0,1):
+                    .12f+.76f*(u-innerToe)/(innerTop-innerToe);
+                row[u]=low+Math.Max(0,high-low)*fraction;
+            }
+            row[0]=low;row[16]=Math.Max(low,high);
+        }
+        Course(first,near);
+        for(int y=first;y<end;y++)
+        {
+            Course(y+1,far);
+            for(int u=0;u<far.Length;u++)far[u]=Math.Max(near[u]-.999f,far[u]);
+            for(int u=0;u<16;u++)
+            {
+                int x=left+u,i=y*w+x;
+                if(!Tile(x,y).IslandEastReturn || IsRamp(i))continue;
+                SetRockCourseCell(i,new(near[u],near[u+1],far[u+1],far[u]));
+            }
+            (near,far)=(far,near);
+        }
+    }
 
     void FitIslandCavern(Frame frame)
     {
