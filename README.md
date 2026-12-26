@@ -148,6 +148,8 @@ Set Deck to true and Height to 12 on a bridge to raise the planks independently 
 
 ## Development
 
+Use the [shared task list](TODO.md) for claims, handoffs and verification across platforms.
+
 The project targets Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows, macOS and Linux. Use the .NET 8 SDK with .NET 6 reference packs. Build against your own SMAPI game directory. The build never deploys into the game.
 
     dotnet run --project tests -c Release
