@@ -96,10 +96,12 @@ internal static class MapTerrain
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
         var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
-            ?QuarryLanding.Measure(QuarryWalkable,QuarrySand):null;
+            ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
+        var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
+            ?QuarryLanding.MeasureWest(GorgeWalkable):null;
         bool QuarrySand(int x,int y)=>
             QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.isWaterTile(x,y);
-        bool QuarryWalkable(int x,int y)
+        bool GorgeWalkable(int x,int y)
         {
             var tile=Cell(back,x,y);
             int atlas=Stone(tile);
@@ -245,6 +247,8 @@ internal static class MapTerrain
             bool gorgeBed=gorge && dry && GorgeBridge.BedTile(x,y,Stone(floor),Stone(top));
             bool quarryLanding=quarry!=null && dry && !gorgeBed && foot==0 && stair==0 &&
                 quarry.Contains((x,y));
+            bool westLanding=westGorge!=null && dry && !gorgeBed && foot==0 && stair==0 &&
+                westGorge.Contains((x,y));
             if(gorgeBed)surfaceZ=0;
             if(quarryLanding)surfaceZ=WalkLevels.Rise;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
@@ -252,7 +256,7 @@ internal static class MapTerrain
                 tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
-                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding);
+                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding);
         }
         return tiles;
     }

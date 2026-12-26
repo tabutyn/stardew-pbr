@@ -6,7 +6,7 @@ internal sealed partial class Terrain
     internal bool QuarryWall(int i)=>quarryWalls.ContainsKey(i);
     internal bool QuarryReturn(int i)=>quarryWalls.GetValueOrDefault(i);
 
-    readonly record struct QuarryCourse(int Lip,int Toe,float Main,int Upper,int Lower)
+    readonly record struct RockCourse(int Lip,int Toe,float Main,int Upper,int Lower)
     {
         internal float Z(int row)
         {
@@ -31,7 +31,7 @@ internal sealed partial class Terrain
         const int first=100*16,last=109*16,low=WalkLevels.Rise,upper=3*WalkLevels.Rise;
         var area=f.Area;
         var art=f.Profiles;
-        QuarryCourse Edge(int x)
+        RockCourse Edge(int x)
         {
             int col=x/16;
             int shift=col<=104?0:col==105?2*(x%16):32;
@@ -53,7 +53,7 @@ internal sealed partial class Terrain
             float right=108*16+9;
             return System.Math.Clamp(System.MathF.Min((x-left)/6,(right-x)/6),0,1);
         }
-        float Height(QuarryCourse rock,int row,int x)=>
+        float Height(RockCourse rock,int row,int x)=>
             low+SideWeight(row,x)*(System.Math.Clamp(rock.Z(row),low,upper)-low);
         int top=Math.Max(0,-area.Y),bottom=Math.Min(h,20*16-area.Y);
         for(int x=Math.Max(0,first-area.X);x<Math.Min(w,last-area.X);x++)

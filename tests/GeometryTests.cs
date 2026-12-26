@@ -83,11 +83,54 @@ internal static class GeometryTests
         }),"the cut quarry face preserves the original projected row order at every corner");
     }
 
+    static void WestGorge(Action<bool,string> check)
+    {
+        var ground=new HashSet<(int,int)> {(88,26),(87,26),(86,26),(86,27),(86,28),
+            (89,26),(90,26),(98,26),(106,26)};
+        var path=QuarryLanding.MeasureWest((x,y)=>ground.Contains((x,y)));
+        check(path.Count==5 && path.Contains((86,28)) && !path.Contains((89,26)) &&
+            !path.Contains((106,26)),
+            "the west bridge approach follows only dry terrain before the planks");
+
+        const int w=128,h=192;
+        var area=new MapWindow(81*16,26*16,w,h);
+        var tiles=new TileInfo[w/16*(h/16)];
+        var owners=new int[w*h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            bool wet=x<16;
+            tiles[y/16*w/16+x/16]=wet?new(true):new(false,Walkable:true,WestGorgeLanding:true);
+            if(wet)owners[y*w+x]=1;
+        }
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,new[]{
+            new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,16,h)},
+            Array.Empty<Vector2>(),Tiles:tiles,Area:area){Profiles=new SpriteProfiles(w,h)});
+        var land=scene.Terrain!;
+        float Support(int x,int y)=>land.Support(x-area.X,y-area.Y);
+        check(Support(88*16+8,27*16+8)==0 && (Support(85*16+8,30*16+8) is >29.5f and <30.5f) &&
+            Support(85*16+8,33*16)==WalkLevels.Rise,
+            "the road stays level and the south headland rises to its native cliff lip");
+        check(land.Bank(10*w+16) && land.Height(10*w+16) is >-8 and <0,
+            "the west landing retains its gently sloped lake bank");
+        check(Enumerable.Range(WestGorgeSlope.Left,WestGorgeSlope.Right-WestGorgeSlope.Left)
+            .All(x=>Enumerable.Range(WestGorgeSlope.Start,WestGorgeSlope.Crest-WestGorgeSlope.Start)
+                .All(y=>WestGorgeSlope.Height(x,y+1)-WestGorgeSlope.Height(x,y)<1.5f)),
+            "the incline stays gradual at both sides of the headland");
+        var front=Enumerable.Range(0,w*h).Where(land.WestGorgeFace).ToArray();
+        check(front.Length>1000 && front.All(i=>
+        {
+            var cell=land.Corners(i);
+            return cell.C+1>=cell.B-.0001f && cell.D+1>=cell.A-.0001f;
+        }),"the new headland face meets the incline without folding in the game projection");
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Architecture(check);
         Gorge(check);
         Quarry(check);
+        WestGorge(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));
