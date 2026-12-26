@@ -128,6 +128,13 @@ internal static class RampChecks
               Vector3.Distance(cut.Pick(44,111).Normal,normal)<.001f && land.FloorAt(153*W+44)==35,
               "extended treads share picking and world-space shadow height");
         var cache=Survey.Prepare(cut);
+        var returns=cache.Ground.Where(q=>q.A.X>=32 && q.A.X<96 && q.A.Y>=Start+60 &&
+            q.A.Y<=Foot && q.A.X!=q.B.X && Math.Abs(q.A.Z-q.D.Z)>1 && q.A.Y!=q.D.Y);
+        check(!returns.Any(q=>Math.Abs(q.A.Y-q.D.Y-(q.A.Z-q.D.Z))<.001f),
+            "no stair notch closes along the camera ray");
+        check(cache.Ground.Any(q=>q.N==-Vector3.UnitZ && q.A.X>=32 && q.A.X<48 &&
+            q.A.Z==q.B.Z && q.B.Z==q.C.Z && q.C.Z==q.D.Z && Math.Abs(q.A.Y-q.D.Y)>2),
+            "the recessed front closes with a horizontal cut parallel to the ground");
         var camera=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,142,30));
         var orbit=new Survey(W,H,new(0,45),false,new uint[W*H],null,camera,cache);
         orbit.Draw(cut);

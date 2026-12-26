@@ -46,8 +46,22 @@ internal static class ProfileChecks
             return e.Top>e.Bottom && (y+1==End(x)||e.Bottom==t.Edges(i+w).Top) &&
                 Math.Abs(pt.Screen.Y-y-.5f)<.001f && Math.Abs(pt.Normal.Length()-1)<.001f;
         })),"vertical profiles share vertices, unit normals and the art projection");
-        check(cols.Select(x=>scene.Pick(x,78).Point.Y).Distinct().Count()>6,
-            "cliff front is not a single sprite-wide plane");
+        check(cols.All(x=>scene.Pick(x,Top(x)).Point.Y==Top(x)+60 &&
+            scene.Pick(x,Top(x)+1).Point.Y==Top(x)+60 && scene.Pick(x,Top(x)).Normal==Vector3.UnitY),
+            "every painted rim pixel starts with a vertical drop");
+        check(cols.All(x=>scene.Pick(x,78).Point.Y==108 && scene.Pick(x,78).Normal==Vector3.UnitY),
+            "rim detail fades into a smooth vertical face below the shoulder");
+        var alternate=new SpriteProfiles(w,h);
+        foreach(int x in cols)
+        for(int y=Top(x);y<End(x);y++)alternate.Stone(x,y,(byte)(x==19?245:30));
+        var changed=new Scene(frame with {Profiles=alternate});
+        int mark=78*w+18;
+        check(changed.Pick(18,78)==scene.Pick(18,78) && changed.Normal[mark].X<-.3f &&
+              changed.Review(mark,DisplayMode.SurfaceNormals)==Scene.EncodeNormal(changed.Normal[mark]),
+              "a painted seam changes the normal map but never displaces the contact");
+        check(cols.All(x=>Enumerable.Range(Top(x),End(x)-Top(x)).All(y=>
+              scene.Height[y*w+x]==changed.Height[y*w+x] && float.IsFinite(changed.Normal[y*w+x].X))),
+              "changing stone brightness cannot emboss the wall geometry");
         check(cols.All(x=>scene.Blockers[(Top(x)+59)*w+x]==60),"cliff blockers track each column at the rim");
         var front=new SpriteProfiles(w,h);
         for(int x=16;x<32;x++)
@@ -57,6 +71,13 @@ internal static class ProfileChecks
             "the turf lip is independent of the opaque tile boundary");
         check(cols.All(x=>shaped.Traced((107-(x-16))*w+x) && !shaped.IsFace((108-(x-16))*w+x)),
             "front notches cut back to the last stone even beyond half a tile");
+        var underLight=new uint[w*h];
+        var normalView=new Survey(w,h,new Orbit(23,36),true,underLight,null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,changed.Pick(18,78).Point));
+        normalView.Draw(changed);
+        var encoded=Scene.EncodeNormal(changed.Normal[mark]);
+        check((underLight[mark]&255)==(uint)encoded.X && ((underLight[mark]>>8)&255)==(uint)encoded.Y,
+            "the rotated normals inspector samples the same stone normal as the lit scene");
         var custom=(TileInfo[])tiles.Clone();
         custom[4*4+1]=new(false,SurfaceZ:17);
         var authored=new Scene(frame with {Tiles=custom});
@@ -78,7 +99,7 @@ internal static class ProfileChecks
         check(scene.Pick(9,77).Point.Z<scene.Pick(39,77).Point.Z,
             "fallen branches hug the floor below the bush canopy");
         var cache=Survey.Prepare(scene);
-        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(32,85,12));
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,changed.Pick(18,78).Point);
         var pixels=new uint[w*h];
         var survey=new Survey(w,h,new Orbit(0,45),false,pixels,null,lens,cache);
         survey.Draw(scene);

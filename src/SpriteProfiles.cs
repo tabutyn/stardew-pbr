@@ -46,6 +46,25 @@ internal sealed class SpriteProfiles
     }
     internal byte Sample(int x,int y)=>stone!=null && (uint)x<width && (uint)y<height?stone[y*width+x]:(byte)0;
 
+    // Convert the unlit rock artwork into a normal map. Keep the sample
+    // at a transparent neighbour equal to the centre (no false bevel),
+    // and never differentiate the colours of trees or actors in front.
+    internal Vector3 RockNormal(int x,int y,Vector3 n)
+    {
+        byte center=Sample(x,y);
+        if(center==0)return n;
+        float Tone(int u,int v)
+        {
+            byte value=Sample(u,v);
+            return value==0?center:value;
+        }
+        float dx=(Tone(x-1,y)-Tone(x+1,y))/255f;
+        float dz=(Tone(x,y+1)-Tone(x,y-1))/255f;
+        var tangent=Vector3.Normalize(new Vector3(n.Y,-n.X,0));
+        var up=Vector3.Cross(tangent,n);
+        return Vector3.Normalize(n+.72f*(dx*tangent+dz*up));
+    }
+
     // Follow a single contiguous column from inside a known rock stack.
     // Constrain the search to its own rim and toe, even on stacked terraces.
     internal bool Trace(int x,int top,int end,out int rim,out int toe)
@@ -282,9 +301,11 @@ internal sealed class SpriteProfiles
                 for(int k=1;k<=bands;k++)
                 {
                     float t=(k-1f)/(bands-1);
-                    int y=(int)Round(lip+(foot-lip-1)*t);
-                    float relief=(Sample(x,y)-128)/128f*4*t*(1-t);
-                    next[k]=new(u,shoulder+(toe-shoulder)*t+relief,rise*(1-t));
+                    float core=-Math.Min(4,p.Depth*.25f);
+                    float inset=Math.Clamp((t-.1f)/.3f,0,1);
+                    float baseBlend=Math.Clamp((t-.70f)/.30f,0,1);
+                    float depth=shoulder+(core-shoulder)*inset+(toe-core)*baseBlend;
+                    next[k]=new(u,depth,rise*(1-t));
                 }
             }
             if(u>0)

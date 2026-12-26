@@ -455,13 +455,41 @@ internal sealed class Terrain
     // Fit after the landings have been solved. The two rock contours
     // may move, while the two surrounding ground levels must not.
     readonly Dictionary<int,(float Top,float Bottom)> traced=new();
-    // Every source column keeps its own silhouette. Along the rock,
-    // interpolate short strips between shared knots to bound orbit work.
-    public const int Strip=6;
-    public bool Traced(int i)=>face[i] is 8 or 10;
-    // End caps follow every painted step. Straight rock uses longer strips.
-    public bool Knot(int i)=>i/w%Strip==0 || face[i]==10;
+    public bool Traced(int i)=>face[i] is 8 or 10 or 12;
+    public bool Knot(int i)=>face[i] is 10 or 12;
     public (float Top,float Bottom) Edges(int i)=>traced[i];
+
+    // Build from horizontal cuts in world space. The first two units
+    // drop vertically from the exact pixel rim. Return to the common
+    // wall plane within the shoulder, then taper only the base to the toe.
+    // Project these knots once. Height and orbit use the same segments.
+    readonly record struct Rock(int Lip,int Toe,int High,int Low,int Plane)
+    {
+        // Retain at least three projected rows on the steepest return.
+        // Most of the rock is one uninterrupted plane.
+        int Neck=>Math.Max(9,Lip+High-Plane+5);
+        int Root=>Math.Max(8,Plane-Low-Toe+3);
+        public int Shoulder=>Plane-High+Neck;
+        public int Base=>Plane-Low-Root;
+        public bool Knot(int row)=>row==Lip || row==Lip+2 || row==Shoulder || row==Base;
+        public float Z(int row)
+        {
+            if(row>=Toe)return Low;
+            if(row<=Lip+2)return High-Math.Max(0,row-Lip);
+            if(row<Shoulder)return High-2-(row-Lip-2)*(float)(Neck-2)/(Shoulder-Lip-2);
+            if(row<=Base)return Plane-row;
+            return Low+(Toe-row)*(float)Root/(Toe-Base);
+        }
+    }
+
+    void StoneRow(int i,Rock rock,int y,bool cheek=false)
+    {
+        float a=rock.Z(y),b=rock.Z(y+1);
+        face[i]=cheek?(byte)10:rock.Knot(y)?(byte)12:(byte)8;
+        traced[i]=(a,b);
+        elevation[i]=(short)MathF.Floor((a+b)*.5f);
+    }
+
     void TraceCliffs(SpriteProfiles art)
     {
         for(int y=15;y<h;y+=16)
@@ -486,36 +514,13 @@ internal sealed class Terrain
                     Traced(i) || IsRamp(i) || IsFace(i)!=(j>=start && j<end)){safe=false;break;}
             }
             if(!safe)continue;
-            // Sample a short, filtered strip of unlit rock at each edge.
-            // Bound the perturbation so the surface never folds back on
-            // itself, even when the art has a hard ink outline.
-            float Edge(int row)
-            {
-                if(row<=lip)return high;
-                if(row>=toe)return low;
-                float t=(row-lip)/(float)(toe-lip);
-                float tone=(art.Sample(x,row-1)+art.Sample(x,row)-256)/256f;
-                return high-(high-low)*t+tone*4*t*(1-t)*.55f;
-            }
-            float a=high;
-            int stop=lip;
-            float target=high;
+            var rock=new Rock(lip,toe,high,low,end+low);
+            if(rock.Shoulder>=rock.Base)continue;
             for(int j=first;j<last;j++)
             {
                 int i=j*w+x;
-                if(j==stop && j<toe)
-                {
-                    stop=Math.Min(toe,j+Strip-j%Strip);
-                    target=Edge(stop);
-                }
-                float b=stop>j+1?a+(target-a)/(stop-j):target;
                 if(j<lip || j>=toe){face[i]=0;elevation[i]=(short)(j<lip?high:low);}
-                else
-                {
-                    face[i]=8;traced[i]=(a,b);
-                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
-                }
-                a=b;
+                else StoneRow(i,rock,j);
             }
         }
     }
@@ -564,14 +569,11 @@ internal sealed class Terrain
             // A column completely outside the rock stays on the incline.
             // Otherwise let the rock meet the same grade at its last pixel.
             float Floor(float y)=>Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
-            float Surface(int y)
-            {
-                if(y<=lip)return ramp.High;
-                if(y>=toe)return Floor(y);
-                float t=(y-lip)/(float)(toe-lip);
-                float relief=(art.Sample(x,y-1)+art.Sample(x,y)-256)/256f;
-                return MathF.Max(Floor(y),ramp.High+(Floor(toe)-ramp.High)*t+relief*t*(1-t)*2);
-            }
+            var rock=new Rock(lip,toe,ramp.High,ramp.Low,foot+ramp.Low);
+            // A ledge reappearing below an opening has its own front.
+            // Seat it at the bottom of that run, then cut straight up.
+            // Extending the crest through a notch would cover the steps.
+            float? front=null;
             for(int y=top;y<bottom;y++)
             {
                 int i=y*w+x;
@@ -581,18 +583,28 @@ internal sealed class Terrain
                     if(y>=ramp.Bottom){face[i]=0;elevation[i]=(short)ramp.Low;}
                     else SetIncline(i,Floor(y),Floor(y+1));
                 }
-                else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
                 else
                 {
-                    float a=Surface(y),b=Surface(y+1);
-                    face[i]=10;traced[i]=(a,b);
-                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
+                    if(y>top && opening[y-top-1]>d)
+                    {
+                        int stop=y+1;
+                        while(stop<toe && opening[stop-top]<=d)stop++;
+                        front=stop+Floor(stop);
+                    }
+                    if(front is float plane)
+                    {
+                        float a=Math.Min(ramp.High,plane-y),b=Math.Min(ramp.High,plane-y-1);
+                        if(a==b){face[i]=0;elevation[i]=(short)ramp.High;}
+                        else {face[i]=10;traced[i]=(a,b);elevation[i]=(short)MathF.Floor((a+b)*.5f);}
+                    }
+                    else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
+                    else StoneRow(i,rock,y,true);
                 }
             }
         }
     }
 
-    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10;
+    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12;
     // Share exact row boundaries between the light field, actor anchors
     // and the rotated mesh. Only actual stair pixels need fractional storage.
     void SetIncline(int i,float a,float b)
@@ -612,6 +624,7 @@ internal sealed class Terrain
     public float Support(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
+        if(foot>0 && foot<h && IsRamp(i+w))return Edges(i+w).Top;
         return IsRamp(i)||Traced(i)?Edges(i).Bottom:elevation[i];
     }
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};
@@ -619,9 +632,9 @@ internal sealed class Terrain
     {
         if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
         var (a,b)=Edges(i);
-        float left=i%w>0 && IsFace(i-1)?Height(i-1):Height(i);
-        float right=i%w<w-1 && IsFace(i+1)?Height(i+1):Height(i);
-        return Vector3.Normalize(new Vector3((left-right)*.5f,a-b,1+b-a));
+        // Each column is a strip parallel to X. Its exposed sides
+        // are separate faces, not a gradient across different terraces.
+        return Vector3.Normalize(new Vector3(0,a-b,1+b-a));
     }
     public int ShoreDistance(int i)=>distance[i];
     public bool Visible(int i)=>distance[i]>0 && Tile(i%w,i/w).Water;
@@ -662,8 +675,7 @@ internal sealed class Terrain
                 s.Ground[i]=false;
                 s.Height[i]=Height(i);
                 var n=s.SurfaceNormal[i]=FaceNormal(i);
-                var relief=s.Normal[i];
-                s.Normal[i]=Vector3.Normalize(n+new Vector3(n.Y*relief.X,-n.X*relief.X,-relief.Y)*.38f);
+                s.Normal[i]=s.Frame.Profiles?.RockNormal(x,y,n)??n;
                 s.Materials[i]=new Material(0,.84f);
             }
             else if(!s.Frame.FarmCliffs && kind==Kind.Ridge)

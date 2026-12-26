@@ -190,7 +190,12 @@ internal sealed class Scene
         }
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)
-            return EncodeNormal(TreeRelief.IsTree(Frame.Sprites[Frame.Owner[i]].Kind)?Normal[i]:n);
+        {
+            var kind=Frame.Sprites[Frame.Owner[i]].Kind;
+            bool rock=Terrain?.IsFace(i)==true && !Ground[i] ||
+                Frame.FarmCliffs && kind==Kind.Ridge && n.Y>.2f;
+            return EncodeNormal(TreeRelief.IsTree(kind) || rock?Normal[i]:n);
+        }
         return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),n);
     }
     public static Vector3 EncodeNormal(Vector3 n)=>new Vector3(127.5f)+n*new Vector3(127,-127,127);
@@ -286,6 +291,10 @@ internal sealed class Scene
             var detail=dx*tangent+dy*Vector3.Cross(normal,tangent);
             Normal[i]=Vector3.Normalize(normal+detail*relief);
         }
+        if(frame.FarmCliffs && frame.Profiles!=null)
+            for(int i=0;i<count;i++)
+                if(frame.Sprites[frame.Owner[i]].Kind==Kind.Ridge && SurfaceNormal[i].Y>.2f)
+                    Normal[i]=frame.Profiles.RockNormal(i%W,i/W,SurfaceNormal[i]);
         TreeRelief.Apply(this,luma);
         Shore=new Shoreline(this);
         Terrain?.Apply(this);

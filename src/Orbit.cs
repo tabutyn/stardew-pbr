@@ -434,12 +434,25 @@ internal sealed class Survey
                         Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX);
                 }
             }
-            // A rear edge (for example at the far side of water) has
-            // no projected area. Link the two elevations on that ray.
+            // Rock cutouts turn into the bank horizontally. Close the
+            // remaining height with a plumb riser, never a camera-facing
+            // diagonal. Other boundaries include the rear of the river.
             if(y==0 || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
-            if(low==high)continue;
+            if(Math.Abs(low-high)<.0001f)continue;
+            if(land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w))
+            {
+                var a=new Vector3(x,y+low,low);
+                var b=new Vector3(x,y+high,high);
+                var turn=new Vector3(x,b.Y,a.Z);
+                var dx=Vector3.UnitX;
+                Quad(a,a+dx,turn+dx,turn,low>high?-Vector3.UnitZ:Vector3.UnitZ);
+                Quad(turn,turn+dx,b+dx,b,low>high?Vector3.UnitY:-Vector3.UnitY);
+                Quad(a,turn,b,b,-Vector3.UnitX);
+                Quad(a+dx,turn+dx,b+dx,b+dx,Vector3.UnitX);
+                continue;
+            }
             Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
                 new(0,-.7071068f,.7071068f));
         }
@@ -542,6 +555,8 @@ internal sealed class Survey
         if(max.X<0 || min.X>=rw || max.Y<0 || min.Y>=rh)return;
         bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None && scene.Proxies[owner].Mesh!=null &&
             MathF.Abs(normal.Z)<.01f && (MathF.Abs(normal.X)>.99f || normal.Y<-.99f);
+        bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
+            (owner<0 || scene.Proxies[owner].Art.Kind==Kind.Ridge);
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -581,23 +596,35 @@ internal sealed class Survey
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
                 depth[i]=z;
-                if(paint)
+                if(paint || rockLight)
                 {
                     var p=Unproject(x,y,z);
                     var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation):ArtCamera.Project(p);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
-                    uint ink=solidInk!=0?solidInk:
-                        underDeck?OrbitArt.River(scene,sx,sy,height):
-                        owner>=0 && ((scene.Proxies[owner].Form==Form.Plateau && normal.Z==0) ||
-                        (scene.Proxies[owner].Form==Form.Cliff && Abs(normal.X)>.99f)) &&
-                        scene.Frame.World.Rock is { } rock ? rock[((int)Floor(p.X+p.Y)&15)+16*(31-((int)Floor(p.Z)&31))]:
-                        OrbitArt.Sample(scene,owner,sheet,sx,sy);
-                    if(fragmentNormal!=null)
+                    var lightNormal=normal;
+                    if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
-                        fragmentNormal[i]=normal;fragmentOwner![i]=owner;
-                        color=ink;
+                        int j=sy*w+sx;
+                        if((scene.Terrain?.IsFace(j)==true || scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Ridge)
+                            && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
+                            lightNormal=scene.Normal[j];
                     }
-                    else color=Pack(OrbitArt.Tint(ink,normal));
+                    if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
+                    else
+                    {
+                        uint ink=solidInk!=0?solidInk:
+                            underDeck?OrbitArt.River(scene,sx,sy,height):
+                            owner>=0 && ((scene.Proxies[owner].Form==Form.Plateau && normal.Z==0) ||
+                            (scene.Proxies[owner].Form==Form.Cliff && Abs(normal.X)>.99f)) &&
+                            scene.Frame.World.Rock is { } rock ? rock[((int)Floor(p.X+p.Y)&15)+16*(31-((int)Floor(p.Z)&31))]:
+                            OrbitArt.Sample(scene,owner,sheet,sx,sy);
+                        if(fragmentNormal!=null)
+                        {
+                            fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;
+                            color=ink;
+                        }
+                        else color=Pack(OrbitArt.Tint(ink,lightNormal));
+                    }
                 }
                 pixels[i]=color;
             }
