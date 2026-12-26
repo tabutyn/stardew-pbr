@@ -149,7 +149,19 @@ internal sealed class Scene
         }
         return false;
     }
-    public float Support(Proxy p)=>p.Art.Level+(Terrain?.Support(p.Art.X+p.Art.Width/2,(int)p.Front)??0);
+    public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
+
+    internal float TerrainSupport(Proxy p)
+    {
+        if(Terrain==null)return 0;
+        int x=p.Art.X+p.Art.Width/2,y=(int)p.Front;
+        // MapGeometry supplies the foundation for each shelf and rock
+        // course. A riverbed or sloped bank at its toe cannot carry it
+        // below the surrounding landscape.
+        if(Frame.FarmCliffs && p.Form is Form.Cliff or Form.Plateau)
+            return Terrain.Tile(Math.Clamp(x,0,W-1),Math.Clamp(y-1,0,H-1)).SurfaceZ??0;
+        return Terrain.Support(x,y);
+    }
     public readonly Proxy[] Proxies;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;

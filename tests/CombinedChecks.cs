@@ -77,6 +77,71 @@ internal static class CombinedChecks
             check(Hit(new(24,112,56)) && Hit(new(160,112,-8)) && Hit(new(84,91,0)),
                 "orbit sees tree above cliff, solid floor and water at "+angle+" degrees");
         }
+        // Several neighboring art rows make a single narrow shelf.
+        // Each row has its own silhouette, without a wall facing the
+        // player at the boundary of every row group.
+        var silhouette=new MapGeometry(w,h);
+        var cliffOwner=new int[n];
+        var cliffKinds=new List<Kind>{Kind.Ground};
+        var cliffSprites=new Dictionary<int,Sprite>{{0,sprites[0]}};
+        for(int y=17;y<100;y++)
+            silhouette.Side(419,y<50?40:y<54?38:39,y);
+        silhouette.Join(cliffOwner,cliffKinds,cliffSprites);
+        var cliffScene=new Scene(new Frame(w,h,new byte[n*3],cliffOwner,
+            Enumerable.Range(0,cliffKinds.Count).Select(i=>cliffSprites[i]).ToArray(),
+            Array.Empty<Vector2>(),FarmCliffs:true));
+        var center=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(40,70,0));
+        var gameView=new Survey(w,h,new Orbit(0,45),false,new uint[n],null,center);
+        gameView.Draw(cliffScene);
+        check(Enumerable.Range(17,108).All(y=>Enumerable.Range(37,7).All(x=>
+            gameView.SurfaceAt(x,y) is Vector3 pos && Vector3.Distance(pos,cliffScene.Pick(x,y).Point)<.001f)),
+            "contiguous side shelves match the exact grass outline and produce no phantom front faces");
+        foreach(float yaw in new[]{-64f,64f})
+        {
+            var orbit=new Survey(w,h,new Orbit(yaw,46),false,new uint[n],null,center);
+            orbit.Draw(cliffScene);
+            var screen=orbit.Project(new Vector3(24,72+32,32));
+            check(orbit.SurfaceAt((int)screen.X,(int)screen.Y) is Vector3 hit && MathF.Abs(hit.Z-32)<.001f,
+                $"the raised shelf remains continuous at yaw {yaw}");
+        }
+        // Both mesh pieces reach the same horizontal plane. The lower
+        // rectangle id must not lose the overlapping grass pigment.
+        var paintOwners=new int[n];
+        int painted=44*w+30;
+        paintOwners[painted]=2;
+        var pigments=new byte[3*n];
+        pigments[painted*3+1]=143;
+        var painting=new Scene(new Frame(w,h,pigments,paintOwners,
+            new[]{sprites[0],new Sprite(Kind.Ledge,10,30,35,20),new Sprite(Kind.Ledge,15,35,30,20)},
+            Array.Empty<Vector2>(),FarmCliffs:true));
+        check(OrbitArt.Sample(painting,1,null,30,44)==OrbitArt.Rgb(painting.Frame,painted),
+            "overlapping pieces of one level shelf share the original grass colour");
+        var pool=new TileInfo[n/256];
+        var bankOwner=new int[n];
+        var bankArt=new[]{sprites[0],new Sprite(Kind.Ridge,64,32,48,64),sprites[2]};
+        for(int y=5;y<9;y++)
+        for(int x=4;x<7;x++)
+        {
+            pool[y*(w/16)+x]=new(true);
+            for(int row=16*y;row<16*(y+1);row++)Array.Fill(bankOwner,2,row*w+16*x,16);
+        }
+        var rockArt=new SpriteProfiles(w,h);
+        for(int y=32;y<91;y++)
+        for(int x=64;x<112;x++)
+        {
+            bankOwner[y*w+x]=1;
+            rockArt.Stone(x,y,96);
+        }
+        var bank=new Scene(new Frame(w,h,new byte[n*3],bankOwner,bankArt,Array.Empty<Vector2>(),
+            Tiles:pool,FarmCliffs:true){Profiles=rockArt});
+        var courses=bank.Proxies[1];
+        var bankCamera=new Survey(w,h,new Orbit(0,45),false,new uint[n],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(88,85,9)));
+        bankCamera.Draw(bank);
+        check(bank.Terrain!.Support(88,96)<0 && bank.Support(courses)==0 &&
+            bank.Pick(88,87).Point.Z==courses.Intersect(88.5f,87.5f).Z &&
+            bankCamera.SurfaceAt(88,87) is Vector3 at && Vector3.Distance(at,bank.Pick(88,87).Point)<.01f,
+            "a bank at the foot of an authored cliff cannot lower its foundation or cut holes into the art");
         var building=new Sprite(Kind.Shed,16,8,64,66,74,30,Design.Shed);
         var surfaces=Enumerable.Repeat(new TileInfo(false,SurfaceZ:12),n/256).ToArray();
         var roof=new int[n];

@@ -892,7 +892,7 @@ internal sealed partial class Terrain
             else
             {
                 var proxy=s.Proxies[s.Frame.Owner[i]];
-                s.Height[i]+=Support(proxy.Art.X+proxy.Art.Width/2,(int)proxy.Front);
+                s.Height[i]+=s.TerrainSupport(proxy);
             }
         }
     }
