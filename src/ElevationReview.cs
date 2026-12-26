@@ -10,14 +10,14 @@ namespace StardewPBR;
 internal sealed partial class OrbitMenu
 {
     enum TerrainTool { Height,Cliff,Erase }
-    readonly record struct ElevationImage(Scene Scene,Survey Survey,uint[] Pixels,int Width,int Height);
+    readonly record struct ElevationImage(Scene Scene,Survey Survey,uint[] Art,uint[] Tint);
     readonly record struct ElevationCanvas(Vector2 Origin,float Scale)
     {
         public Vector2 At(float x,float y)=>Origin+new Vector2(x,y)*Scale;
         public Vector2 World(int x,int y)=>(new Vector2(x,y)-Origin)/Scale;
     }
     const float DefaultMapZoom=3;
-    const int MapFooter=88,FarmerWidth=32,FarmerHeight=40;
+    const int FarmerWidth=32,FarmerHeight=40;
     float mapZoom=DefaultMapZoom,brushHeight;
     ElevationEdits mapEdits=ElevationEdits.Empty;
     readonly Stack<ElevationEdits> undoEdits=new();
@@ -32,7 +32,8 @@ internal sealed partial class OrbitMenu
     Scene? elevationRequested;
     Task<ElevationImage>? elevationWork;
     ElevationImage? elevationImage;
-    Texture2D? elevationTexture,farmerTexture;
+    Texture2D? elevationTexture,elevationTint,farmerTexture;
+    bool showTerrainTools=true,showElevationTint=true;
     Cutout? farmerDrawn;
     readonly uint[] farmerPixels=new uint[FarmerWidth*FarmerHeight];
 
@@ -62,7 +63,7 @@ internal sealed partial class OrbitMenu
     {
         float width=Game1.uiViewport.Width,height=Game1.uiViewport.Height;
         return new(new Vector2(width*.5f,height*.5f)-new Vector2(feet.X+scene.Frame.Area.X,
-            feet.Y+scene.Frame.Area.Y)*mapZoom,mapZoom);
+            feet.Y-feet.Z+scene.Frame.Area.Y)*mapZoom,mapZoom);
     }
 
     void UpdateElevation(int x,int y,ButtonState button)
@@ -72,12 +73,16 @@ internal sealed partial class OrbitMenu
             if(finished.IsCompletedSuccessfully && finished.Result.Scene==scene)
             {
                 var ready=finished.Result;
-                if(elevationTexture==null || elevationTexture.Width!=ready.Width || elevationTexture.Height!=ready.Height)
+                int w=ready.Scene.W,h=ready.Scene.H;
+                if(elevationTexture==null || elevationTexture.Width!=w || elevationTexture.Height!=h)
                 {
                     elevationTexture?.Dispose();
-                    elevationTexture=new Texture2D(first.GraphicsDevice,ready.Width,ready.Height);
+                    elevationTint?.Dispose();
+                    elevationTexture=new Texture2D(first.GraphicsDevice,w,h);
+                    elevationTint=new Texture2D(first.GraphicsDevice,w,h);
                 }
-                elevationTexture.SetData(ready.Pixels);
+                elevationTexture.SetData(ready.Art);
+                elevationTint!.SetData(ready.Tint);
                 elevationImage=ready;
                 var shownEdits=ready.Scene.Frame.ElevationEdits??ElevationEdits.Empty;
                 mapRebuilding=!shownEdits.Pins.SequenceEqual(mapEdits.Pins) ||
@@ -96,6 +101,7 @@ internal sealed partial class OrbitMenu
             var prepared=mesh;
             elevationWork=Task.Run(async()=>
             {
+                var (art,tint)=TerrainOverlay.Build(source);
                 var ground=await prepared.ConfigureAwait(false);
                 int w=source.W,h=source.H+256;
                 var pixels=new uint[w*h];
@@ -103,7 +109,7 @@ internal sealed partial class OrbitMenu
                 var camera=new Survey(source.W,source.H,new(0,90),false,pixels,
                     lens:lens,mesh:ground,paint:false,calibration:source.Frame.Reconstruction,elevationMap:true);
                 camera.Draw(source);
-                return new ElevationImage(source,camera,pixels,w,h);
+                return new ElevationImage(source,camera,art,tint);
             });
         }
         if(!editingStroke)return;
@@ -113,11 +119,13 @@ internal sealed partial class OrbitMenu
     }
 
     bool InElevationCanvas(int x,int y)=>x>=0 && x<Game1.uiViewport.Width &&
-        y>=0 && y<Game1.uiViewport.Height-MapFooter;
+        y>=0 && y<Game1.uiViewport.Height && !ToolBounds().Contains(x,y);
 
     void BeginTerrainStroke(int x,int y)
     {
-        if(!target.Elevation || scene.Terrain==null || elevationImage==null || !InElevationCanvas(x,y))return;
+        if(!target.Elevation)return;
+        if(ToolBounds().Contains(x,y)){ClickTerrainTools(x);return;}
+        if(scene.Terrain==null || elevationImage==null || !InElevationCanvas(x,y))return;
         editingStroke=true;
         strokeEdges=new();
         strokeCells=new();
@@ -127,12 +135,13 @@ internal sealed partial class OrbitMenu
 
     void ExtendTerrainStroke(int x,int y)
     {
-        var world=Canvas().World(x,y);
-        if(elevationImage is not ElevationImage image || At(image,world) is not V3 hit)return;
-        int newX=terrainTool==TerrainTool.Cliff?(int)MathF.Round(world.X/ElevationEdits.Cell):
-            (int)MathF.Floor(world.X/ElevationEdits.Cell);
-        int newY=terrainTool==TerrainTool.Cliff?(int)MathF.Round(world.Y/ElevationEdits.Cell):
-            (int)MathF.Floor(world.Y/ElevationEdits.Cell);
+        if(elevationImage is not ElevationImage image || At(image,Canvas().World(x,y)) is not V3 hit)return;
+        var area=image.Scene.Frame.Area;
+        float worldX=hit.X+area.X,worldY=hit.Y+area.Y;
+        int newX=terrainTool==TerrainTool.Cliff?(int)MathF.Round(worldX/ElevationEdits.Cell):
+            (int)MathF.Floor(worldX/ElevationEdits.Cell);
+        int newY=terrainTool==TerrainTool.Cliff?(int)MathF.Round(worldY/ElevationEdits.Cell):
+            (int)MathF.Floor(worldY/ElevationEdits.Cell);
         var cursor=(X:newX,Y:newY);
         if(terrainTool==TerrainTool.Cliff)
         {
@@ -229,6 +238,8 @@ internal sealed partial class OrbitMenu
             case Keys.Z:
                 if(undoEdits.TryPeek(out var original) && SaveTerrain(original))undoEdits.Pop();
                 break;
+            case Keys.G:showTerrainTools=!showTerrainTools;break;
+            case Keys.V:showElevationTint=!showElevationTint;break;
             case Keys.R:
             case Keys.Home:mapZoom=DefaultMapZoom;break;
             default:return false;
@@ -246,11 +257,44 @@ internal sealed partial class OrbitMenu
         editStatus="Height sampled";
     }
 
-    static V3? At(ElevationImage image,Vector2 world)
+    static V3? At(ElevationImage image,Vector2 art)
     {
         var area=image.Scene.Frame.Area;
-        var point=image.Survey.SurfaceAt((int)MathF.Floor(world.X-area.X),(int)MathF.Floor(world.Y-area.Y));
-        return point is V3 hit && hit.X>=0 && hit.X<image.Scene.W?point:null;
+        return TerrainOverlay.Pick(image.Scene,(int)MathF.Floor(art.X-area.X),(int)MathF.Floor(art.Y-area.Y));
+    }
+
+    static float PlanHeight(ElevationImage image,float x,float y)
+    {
+        var area=image.Scene.Frame.Area;
+        return image.Survey.SurfaceAt((int)MathF.Floor(x-area.X),(int)MathF.Floor(y-area.Y))?.Z??0;
+    }
+
+    static readonly (Keys Key,string Text)[] TerrainButtons={
+        (Keys.D1,"1 Height"),(Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.OemOpenBrackets,"−"),
+        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V Tint"),(Keys.G,"G Hide")
+    };
+
+    static string HeightLabel(float height)=>FormattableString.Invariant($"{height:0.#}");
+    string ButtonLabel(int i)=>i==4?HeightLabel(brushHeight)+" +":TerrainButtons[i].Text;
+    int ButtonWidth(int i)=>(int)MathF.Ceiling(Game1.smallFont.MeasureString(ButtonLabel(i)).X)+14;
+
+    Rectangle ToolBounds()
+    {
+        if(!showTerrainTools)return Rectangle.Empty;
+        int width=4,height=(int)MathF.Ceiling(Game1.smallFont.LineSpacing)+6;
+        for(int i=0;i<TerrainButtons.Length;i++)width+=ButtonWidth(i);
+        return new(8,8,width,height);
+    }
+
+    void ClickTerrainTools(int x)
+    {
+        int left=ToolBounds().X+2;
+        for(int i=0;i<TerrainButtons.Length;i++)
+        {
+            int right=left+ButtonWidth(i);
+            if(x<right){ElevationKey(TerrainButtons[i].Key);return;}
+            left=right;
+        }
     }
 
     void DrawElevation(SpriteBatch batch)
@@ -261,61 +305,82 @@ internal sealed partial class OrbitMenu
         if(elevationTexture!=null && elevationImage is ElevationImage image)
         {
             var area=image.Scene.Frame.Area;
-            batch.Draw(elevationTexture,cam.At(area.X,area.Y),null,Color.White,0,Vector2.Zero,cam.Scale,SpriteEffects.None,0);
-            DrawElevationGrid(batch,cam,width,height-MapFooter,area);
-        }
+            var origin=cam.At(area.X,area.Y);
+            batch.Draw(elevationTexture,origin,null,Color.White,0,Vector2.Zero,cam.Scale,SpriteEffects.None,0);
+            if(showElevationTint)
+                batch.Draw(elevationTint!,origin,null,Color.White*.30f,0,Vector2.Zero,cam.Scale,SpriteEffects.None,0);
 
-        Color line=new(255,201,94),pin=new(133,237,252);
-        foreach(var edge in mapEdits.Edges)DrawEdge(edge,line);
-        if(strokeEdges!=null)foreach(var edge in strokeEdges)DrawEdge(edge,Color.White);
-        foreach(var p in mapEdits.Pins)
-        {
-            var pos=cam.At((p.X+.5f)*ElevationEdits.Cell,(p.Y+.5f)*ElevationEdits.Cell);
-            if(pos.X<0 || pos.X>width || pos.Y<0 || pos.Y>height-MapFooter)continue;
-            Square(batch,pos,8,Color.Black);
-            Square(batch,pos,5,pin);
-            if(mapZoom>=4)
-                batch.DrawString(Game1.smallFont,$"{p.Height:0.#}",pos+new Vector2(6,-11),pin);
+            Color line=new(255,201,94),pin=new(133,237,252);
+            foreach(var edge in mapEdits.Edges)DrawEdge(edge,line);
+            if(strokeEdges!=null)foreach(var edge in strokeEdges)DrawEdge(edge,Color.White);
+            foreach(var p in mapEdits.Pins)
+            {
+                var pos=Mark(p.X,p.Y);
+                if(pos.X<0 || pos.X>width || pos.Y<0 || pos.Y>height)continue;
+                Square(batch,pos,8,Color.Black);
+                Square(batch,pos,5,pin);
+                if(mapZoom>=4)
+                    batch.DrawString(Game1.smallFont,HeightLabel(p.Height),pos+new Vector2(6,-11),pin);
+            }
+            if(strokeCells!=null)
+                foreach(var (x,y) in strokeCells)
+                    Square(batch,Mark(x,y),6,terrainTool==TerrainTool.Erase?Color.Salmon:Color.White);
         }
-        if(strokeCells!=null)
-            foreach(var (x,y) in strokeCells)
-                Square(batch,cam.At((x+.5f)*ElevationEdits.Cell,(y+.5f)*ElevationEdits.Cell),6,
-                    terrainTool==TerrainTool.Erase?Color.Salmon:Color.White);
-
         DrawLiveFarmer(batch,new(width*.5f,height*.5f));
-        batch.Draw(Game1.staminaRect,new Rectangle(0,height-MapFooter,width,MapFooter),new Color(18,26,35));
-        batch.DrawString(Game1.smallFont,
-            $"[1] Height   [2] Cliff   [3] Erase     {terrainTool}   {brushHeight:0.#} px     [ ] Adjust     Z Undo",
-            new Vector2(14,height-82),Color.White);
-        batch.DrawString(Game1.smallFont,"Drag to edit  ·  Right-click sample  ·  Wheel zoom  ·  Home reset  ·  H orbit",
-            new Vector2(14,height-56),Color.Wheat);
-        var mouse=cam.World(Game1.getMouseX(),Game1.getMouseY());
-        string info=elevationImage is ElevationImage visibleMap && At(visibleMap,mouse) is V3 hit
-            ?FormattableString.Invariant($"X {mouse.X:0}   Y {mouse.Y:0}   Elevation {hit.Z*visibleMap.Scene.Frame.Reconstruction.ZScale:0.0}   ")
-            :"";
-        batch.DrawString(Game1.smallFont,info+(mapRebuilding && editStatus=="Saved"?"Rebuilding terrain…":editStatus),
-            new Vector2(14,height-28),Color.LightGray);
+        DrawTerrainTools(batch);
 
+        Vector2 Mark(int x,int y)
+        {
+            float wx=(x+.5f)*ElevationEdits.Cell,wy=(y+.5f)*ElevationEdits.Cell;
+            return cam.At(wx,wy-PlanHeight(elevationImage!.Value,wx,wy));
+        }
         void DrawEdge(CliffEdge edge,Color color)
         {
-            var a=cam.At(edge.X*ElevationEdits.Cell,edge.Y*ElevationEdits.Cell);
-            if(a.X<-36 || a.X>width+36 || a.Y<-36 || a.Y>height-MapFooter+36)return;
             var next=edge.Next;
-            Line(batch,a,cam.At(next.X*ElevationEdits.Cell,next.Y*ElevationEdits.Cell),color,2);
+            var a=Lip(edge.X,edge.Y);
+            var b=Lip(next.X,next.Y);
+            if(Math.Max(a.X,b.X)<0 || Math.Min(a.X,b.X)>width ||
+                Math.Max(a.Y,b.Y)<0 || Math.Min(a.Y,b.Y)>height)return;
+            Line(batch,a,b,Color.Black,4);
+            Line(batch,a,b,color,2);
+            Vector2 Lip(int x,int y)
+            {
+                float wx=x*ElevationEdits.Cell,wy=y*ElevationEdits.Cell;
+                var map=elevationImage!.Value;
+                float z=Math.Max(PlanHeight(map,wx,wy),
+                    PlanHeight(map,wx-(edge.AlongX?0:1),wy-(edge.AlongX?1:0)));
+                return cam.At(wx,wy-z);
+            }
         }
     }
 
-    static void DrawElevationGrid(SpriteBatch batch,ElevationCanvas cam,int width,int height,MapWindow area)
+    void DrawTerrainTools(SpriteBatch batch)
     {
-        var world=cam.World(0,0);
-        var end=cam.World(width,height);
-        var color=new Color(16,25,32,75);
-        int x=(int)MathF.Ceiling(Math.Max(world.X,area.X)/16)*16;
-        for(;x<Math.Min(end.X,area.X+area.Width);x+=16)
-            Line(batch,cam.At(x,Math.Max(world.Y,area.Y)),cam.At(x,Math.Min(end.Y,area.Y+area.Height)),color,1);
-        int y=(int)MathF.Ceiling(Math.Max(world.Y,area.Y)/16)*16;
-        for(;y<Math.Min(end.Y,area.Y+area.Height);y+=16)
-            Line(batch,cam.At(Math.Max(world.X,area.X),y),cam.At(Math.Min(end.X,area.X+area.Width),y),color,1);
+        if(!showTerrainTools)return;
+        var bounds=ToolBounds();
+        var shade=new Color(12,18,24,202);
+        batch.Draw(Game1.staminaRect,bounds,shade);
+        int x=bounds.X+2;
+        for(int i=0;i<TerrainButtons.Length;i++)
+        {
+            int width=ButtonWidth(i);
+            if(i==(int)terrainTool)
+                batch.Draw(Game1.staminaRect,new Rectangle(x,bounds.Y+2,width,bounds.Height-4),new Color(53,82,88));
+            batch.DrawString(Game1.smallFont,ButtonLabel(i),new Vector2(x+7,bounds.Y+2),Color.White);
+            x+=width;
+        }
+        var mouse=Canvas().World(Game1.getMouseX(),Game1.getMouseY());
+        string status=mapRebuilding && editStatus=="Saved"?"Updating…":editStatus;
+        if(elevationImage is ElevationImage map && At(map,mouse) is V3 hit)
+        {
+            float z=hit.Z*map.Scene.Frame.Reconstruction.ZScale;
+            status=status.Length==0?$"Z {HeightLabel(z)}":$"Z {HeightLabel(z)}  ·  {status}";
+        }
+        if(status.Length==0)return;
+        var size=Game1.smallFont.MeasureString(status);
+        int y=Game1.uiViewport.Height-(int)size.Y-14;
+        batch.Draw(Game1.staminaRect,new Rectangle(8,y,(int)MathF.Ceiling(size.X)+14,(int)size.Y+6),shade);
+        batch.DrawString(Game1.smallFont,status,new Vector2(15,y+2),Color.White);
     }
 
     void DrawLiveFarmer(SpriteBatch batch,Vector2 at)

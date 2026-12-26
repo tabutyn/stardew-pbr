@@ -26,7 +26,7 @@ For comparison tests, the renderer also accepts a 4×4 square grid with the same
 
 ### Terrain editor in F6
 
-Press **H** in either F6 inspection view or in orbit. The top-down map follows your live farmer. The wheel zooms, **Home** resets zoom, and **H** returns to orbit.
+Press **H** in either F6 inspection view or in orbit. The editor follows your live farmer in the normal game view, with elevation colors laid over the original sprites. The wheel zooms, **Home** resets zoom, and **H** returns to orbit. **V** toggles the tint and **G** hides or shows the tools in the corner.
 
 - **1 Height:** Left-click to pin a height, or left-drag to set a strip. Right-click to sample the existing elevation. **[** and **]** change the brush height in four-unit steps.
 - **2 Cliff:** Left-drag along a cliff crest. The line snaps to quarter-tile edges. A stroke near an existing painted face takes its rise from that face. A height pin at the toe moves both sides together. On bare ground, put different height pins on opposite sides to create a wall.

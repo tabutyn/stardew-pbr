@@ -240,7 +240,7 @@ internal sealed class LiveLighting
                     else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z) &&
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {
                         helper.Input.Suppress(e.Button);
