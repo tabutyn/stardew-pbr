@@ -24,6 +24,12 @@ Each view resolves the closest surface before averaging. A small filter within e
 
 For comparison tests, the renderer also accepts a 4×4 square grid with the same mean squared lens radius. Gameplay uses the ring.
 
+### World notes in F6
+
+In the color or normal geometry viewer, right-click a surface to add a note. Right-click a gold marker to edit or delete it. Press Enter or click Save to save, and Escape or Cancel to discard the draft. Middle-drag pans the view. Left-drag still rotates it.
+
+Notes are stored as JSON with the save ID, map name and world-space X, Y and Z in source pixels. Z is height. The default `world-notes.json` lives in the installed StardewPBR folder. To share notes with a source checkout, set `NotesFile` in the mod's `config.json` to the absolute path of the checkout's `world-notes.json`. Commit that file with the fixes. The viewer reloads the file when opening an editor.
+
 ### Outdoor inspector controls
 
 The following controls apply only inside the inspector. Normal lit gameplay keeps the usual mouse controls. In the two live F6 diagnostic views the left button is reserved for entering the inspector.

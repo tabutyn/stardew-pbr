@@ -19,6 +19,10 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Persistent F6 world notes | Pending this commit | Release build and JSON persistence checks. |
+
+| Work | Commit | Verification |
+| --- | --- | --- |
 | Continuous indoor walls, neutral grey unseen faces and tabletop item contact heights | [2a0803c](https://github.com/tabutyn/stardew-pbr/commit/2a0803c885c5575c7e843b5cac8897c18c22207a) | macOS passed 1,251 Release checks and rebuilt with zero warnings or errors. Native gameplay verification remains open. |
 | Native terrain feature updates for crops, grass and young trees, alongside the Island North terrain and canopy fixes | [f6eb5ba](https://github.com/tabutyn/stardew-pbr/commit/f6eb5ba221110dcb8e6d9265b65423ff1d2053f5) | Windows, macOS and Linux passed 1,245 Release checks and produced the same DLL. The Windows mixed replay completed 190,080 edits with zero scene rebuilds or ownership errors. |
 | Shared cross-platform task list | [4f970c9](https://github.com/tabutyn/stardew-pbr/commit/4f970c90226da49ad546d9b1b18b8b1d999f7f83) | macOS fast-forwarded, passed 1,245 Release checks, and rebuilt the same DLL as the shared cutoff. |

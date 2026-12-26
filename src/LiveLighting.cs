@@ -12,6 +12,7 @@ internal sealed class LiveLighting
 {
     readonly IModHelper helper;
     readonly IMonitor log;
+    readonly WorldNotes notes;
     readonly BlendState multiply=new()
     {
         ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.InverseSourceAlpha,
@@ -87,7 +88,7 @@ internal sealed class LiveLighting
             var shapes=displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
-                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log);
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
     }
@@ -95,6 +96,8 @@ internal sealed class LiveLighting
     public LiveLighting(IModHelper helper,IMonitor log)
     {
         this.helper=helper;this.log=log;
+        var noteConfig=helper.ReadConfig<WorldNotesConfig>();
+        notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile));
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
         events.Content.AssetsInvalidated+=(_,e)=>{
@@ -177,14 +180,22 @@ internal sealed class LiveLighting
             if(orbit!=null)
             {
                 if(!Available()){CloseOrbit();return;}
-                if(e.Button==SButton.F8)CloseOrbit();
+                if(e.Button==SButton.F8 && !orbit.Editing)CloseOrbit();
                 else
                 {
                     if(e.Button is SButton.MouseLeft or SButton.MouseRight)
                     {
                         helper.Input.Suppress(e.Button);
                         if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
+                        else orbit.receiveRightClick(Game1.getMouseX(),Game1.getMouseY());
                     }
+                    else if(orbit.Editing && e.Button is SButton.Enter or SButton.Escape)
+                    {
+                        helper.Input.Suppress(e.Button);
+                        orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
+                    }
+                    else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
+                        helper.Input.Suppress(e.Button);
                     else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down)
                     {
