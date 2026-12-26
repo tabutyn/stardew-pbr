@@ -12,6 +12,8 @@ internal sealed class Reflections
     readonly int[] source;
     readonly int w,h;
     readonly int[] planes;
+    readonly int columns,lowest;
+    readonly bool[] wet;
 
     public Reflections(Scene scene)
     {
@@ -19,8 +21,15 @@ internal sealed class Reflections
         w=scene.W;h=scene.H;
         source=new int[w*h];
         var heights=new HashSet<int>();
-        foreach(int i in land.WaterPixels)heights.Add((int)scene.Height[i]);
+        columns=(w+15)/16;
+        wet=new bool[columns*((h+15)/16)];
+        foreach(int i in land.WaterPixels)
+        {
+            heights.Add((int)scene.Height[i]);
+            wet[i/w/16*columns+i%w/16]=true;
+        }
         planes=heights.ToArray();
+        lowest=planes.Length>0?planes.Min():0;
         for(int i=0;i<source.Length;i++)
         {
             if(scene.Ground[i] && !land.Tile(i%w,i/w).Deck)continue;
@@ -43,6 +52,21 @@ internal sealed class Reflections
         WaterSurface.Receives(land.Visible(i),false,false);
     internal int Source(int i)=>source[i]-1;
 
+    // For a visible source, mirrorY = screenY + 2*(Z - waterZ).
+    // The lowest plane and model top conservatively bound every reflection
+    // of this object. Keep an extra row on both edges for raster rounding.
+    internal bool CanReflect(Cutout actor,float ground)
+    {
+        if(actor.Prop is not { } shape)return true;
+        int l=Math.Max(0,actor.Left)>>4, r=Math.Min(w-1,actor.Left+actor.Width-1)>>4;
+        int first=Math.Max(0,actor.Y-actor.Top-1)>>4;
+        int last=Math.Min(h-1,actor.Y+1+(int)Ceiling(2*(ground+shape.Top-lowest)))>>4;
+        for(int y=first;y<=last;y++)
+        for(int x=l;x<=r;x++)
+            if(wet[y*columns+x])return true;
+        return false;
+    }
+
     public void UpdateActors(Cutout[] actors,Dictionary<int,uint> moving)
     {
         moving.Clear();
@@ -50,6 +74,7 @@ internal sealed class Reflections
         {
             int anchor=actor.AnchorY;
             float ground=land.Support(actor.AnchorX,anchor);
+            if(!CanReflect(actor,ground))continue;
             foreach(var (left,right,v) in actor.Rows())
             {
                 int y=actor.Y-1-v;

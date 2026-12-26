@@ -14,6 +14,7 @@ internal sealed class PropShape
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
     public Form Form=>model.Form;
     public int Depth=>mesh.Depth;
+    internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
 
     internal PropShape(Cutout art,Proxy model)
     {
@@ -121,7 +122,9 @@ internal sealed class PropShape
     // to the live composition pass, never the static lighting worker.
     internal sealed class Shadows
     {
-        const int Limit=32;
+        // Wet seeds, mirrored leaves and tinted blooms can fill dozens of
+        // variants at dawn. Keep room for those small silhouettes.
+        const int Limit=96;
         readonly int width;
         readonly Dictionary<(Structure,Vector3),int> keys=new();
         readonly List<(int Offset,float Amount)>[] stamps=new List<(int,float)>[Limit];
@@ -141,7 +144,7 @@ internal sealed class PropShape
             int pad=2+(int)Ceiling((model.Center.Z+model.Radius.Z)*Max(Abs(sx),Abs(sy)));
             int w=model.Width+2*pad,rows=model.Depth+2*pad;
             // Keep original clipping semantics at the edge of a section.
-            int limit=shape.spans!=null?65536:8192;
+            int limit=shape.spans!=null?65536:model.Width<=16 && model.Height<=32?16384:8192;
             if(x<pad || y<pad || x-pad+w>width || y-pad+rows>h || w*rows>limit)return false;
             var key=(model,new Vector3(sx,sy,edge));
             if(!keys.TryGetValue(key,out int index))

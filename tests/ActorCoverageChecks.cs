@@ -54,6 +54,31 @@ internal static class ActorCoverageChecks
         coverage.Build(area,new[]{first,second});
         check(coverage.Owners[pixel]==0,"a static surface wins equal actor depth");
 
+        bool SameLens(Cutout[] pose,int x,int y)
+        {
+            var view=FocusView.AtCursor(scene,pose,x,y,54,37);
+            var shared=new ApertureMap(177,129);
+            var exact=new ApertureMap(177,129);
+            shared.Update(scene,pose,view,coverage);
+            exact.Update(scene,pose,view);
+            return shared.Range==exact.Range && shared.Count==exact.Count &&
+                shared.Vertices.AsSpan(0,shared.Count).SequenceEqual(exact.Vertices.AsSpan(0,exact.Count));
+        }
+        coverage.Build(area,all);
+        check(coverage.AlignedRow(scene,all,5,4,49).Length==44 && SameLens(all,21,17),
+            "reused lighting depth produces identical lens vertices across a crowded viewport");
+        var shifted=new Cutout(27,20,8,10,dx:-1,dy:2);
+        shifted.Paint(27,18);
+        var moving=all.Append(shifted).ToArray();
+        coverage.Build(area,moving);
+        check(coverage.AlignedRow(scene,moving,5,20,49).IsEmpty &&
+            coverage.AlignedRow(scene,moving,5,21,49).Length==44 && SameLens(moving,20,13),
+            "a walking sprite keeps exact subpixel lens coverage through the last affected row");
+        coverage.Build(crop,all);
+        check(coverage.AlignedRow(scene,moving,14,10,49).IsEmpty &&
+            coverage.AlignedRow(scene,all,12,10,49).IsEmpty && SameLens(all,21,17) && SameLens(moving,-5,13),
+            "a stale pose or cropped depth field falls back to exact lens projection");
+
         bool Rays(Cutout[] pose)
         {
             var index=new ActorRays(scene,pose);

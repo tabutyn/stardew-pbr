@@ -191,7 +191,7 @@ internal sealed class ApertureMap
     // A lit world is rendered only once. Compress the visible depth field
     // into horizontal spans on the source pixel grid. Split rows and columns
     // at moving sprite edges, even between two of the 4x4 source pixels.
-    public bool Update(Scene scene, Cutout[] actors, FocusView view)
+    public bool Update(Scene scene, Cutout[] actors, FocusView view, ActorCoverage? coverage=null)
     {
         if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView.X==view.X && lastView.Y==view.Y &&
             CameraFocus.Depth(lastView.Subject)==CameraFocus.Depth(view.Subject))
@@ -205,7 +205,10 @@ internal sealed class ApertureMap
             int screenY = top + view.Y;
             int y = screenY >> 2;
             int bottom = Math.Min(height, top + 4 - (screenY & 3));
-            bottom = top + sprites.Build(scene,actors,view.X,screenY,bottom-top);
+            int start = view.X>>2;
+            var aligned = coverage==null ? default :
+                coverage.AlignedRow(scene,actors,start,y,(view.X+width+3)>>2);
+            if(aligned.IsEmpty)bottom = top + sprites.Build(scene,actors,view.X,screenY,bottom-top);
             int n = 0;
             for (int left = 0; left < width;)
             {
@@ -213,7 +216,15 @@ internal sealed class ApertureMap
                 int x = screenX >> 2;
                 int right = Math.Min(width, left + 4 - (screenX & 3));
                 float d = 0;
-                if ((uint)x < scene.W && (uint)y < scene.H)
+                if(!aligned.IsEmpty)
+                {
+                    float z=aligned[x-start];
+                    int end=x-start+1;
+                    while(end<aligned.Length && aligned[end]==z)end++;
+                    right=Math.Min(width,(end+start)*4-view.X);
+                    d=4*((y+.5f+z)+z)-focus;
+                }
+                else if ((uint)x < scene.W && (uint)y < scene.H)
                 {
                     var (z,row) = sprites.Surface(scene,x,y,view.X,left,ref right);
                     d = 4*((row+z)+z) - focus;

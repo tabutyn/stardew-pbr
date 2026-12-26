@@ -76,7 +76,7 @@ internal sealed class Aperture
                 renderer = new ApertureRenderer(device, world.Width, world.Height);
             }
             batch.End();
-            try { renderer.Apply(world, scene, actors, view, strength: lighting.Strength); }
+            try { renderer.Apply(world, scene, actors, view, strength: lighting.Strength, coverage: lighting.Coverage); }
             finally { batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp); }
         }
         catch (Exception ex)

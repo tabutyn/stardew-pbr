@@ -22,6 +22,7 @@ internal sealed class Lighting
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
     readonly float[] fixedShade, shade, sheetShade;
     readonly ActorCoverage coverage;
+    internal ActorCoverage Coverage=>coverage;
     readonly Dictionary<int,uint> mirrors=new();
     Cutout[]? mirroredPose;
     float[] actorSun=Array.Empty<float>();

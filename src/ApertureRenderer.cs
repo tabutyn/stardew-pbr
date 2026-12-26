@@ -107,7 +107,8 @@ internal sealed class ApertureRenderer : IDisposable
         vertices.SetData(map.Vertices,0,map.Count,SetDataOptions.Discard);
     }
 
-    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, bool square = false, float strength = 1)
+    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, bool square = false, float strength = 1,
+        ActorCoverage? coverage = null)
     {
         var viewport = device.Viewport;
         var scissor = device.ScissorRectangle;
@@ -119,7 +120,7 @@ internal sealed class ApertureRenderer : IDisposable
         var oldIndices = device.Indices;
         try
         {
-            if (map.Update(scene,actors,view)) Upload();
+            if (map.Update(scene,actors,view,coverage)) Upload();
             device.RasterizerState = RasterizerState.CullNone;
             var ortho = Matrix.CreateOrthographicOffCenter(0,width,height,0,-map.Range-1,map.Range+1);
             // Downsample live RGB once and give the view samples a

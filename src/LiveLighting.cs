@@ -61,6 +61,7 @@ internal sealed class LiveLighting
 
     // Called after the world pass. Geometry is immutable after the build,
     // and cursorActors belongs to this draw, not the previous light upload.
+    internal ActorCoverage? Coverage=>Renderer?.Coverage;
     internal Scene? FocusScene(out Cutout[] shapes)
     {
         shapes = cursorActors;

@@ -53,7 +53,7 @@ internal static class PropChecks
             "overlapping and clipped resource shadows match independent projection after removal");
         check(Enumerable.Range(0,36).All(i=>Equivalent(mixed,Sky.At(330+i*39,1100,1220,.2f,0))),
             "moving sun and moon change the shadow templates without rounding or stale penumbrae");
-        var variants=Enumerable.Range(0,41).Select(i=>PropShape.Make(Kind.Rock,ink,i%2==0)!
+        var variants=Enumerable.Range(0,103).Select(i=>PropShape.Make(Kind.Rock,ink,i%2==0)!
             .Place(28+i%5*10,28+i%4*10)).ToArray();
         check(Equivalent(variants,dawn) && Equivalent(mixed,dawn),
             "extra art variants beyond the bounded shadow cache retain their full silhouette");
@@ -90,6 +90,42 @@ internal static class PropChecks
             PropShape.Make(Kind.Trellis,new uint[512],false)==null,"crop and resource frame sizes are bounded independently");
         var vine=PropShape.Make(Kind.Trellis,stalk,true)!;
         var leaf=vine.Place(48,32);
+        var tiles=new TileInfo[w*h/256];
+        var owner=new int[w*h];
+        for(int y=64;y<h;y++)
+        for(int x=48;x<80;x++)
+        {
+            tiles[y/16*(w/16)+x/16]=new(true,WaterZ:x<64?-8:-18);
+            owner[y*w+x]=1;
+        }
+        var bank=new Scene(new Frame(w,h,new byte[3*w*h],owner,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,48,64,32,h-64)},
+            Array.Empty<Vector2>(),Tiles:tiles));
+        var mirrors=new Dictionary<int,uint>();
+        var expected=new Dictionary<int,uint>();
+        var field=Enumerable.Range(-1,17).SelectMany(k=>Enumerable.Range(0,10)
+            .Select(n=>vine.Place(k*8,n*10-18))).ToArray();
+        foreach(var a in field)
+        {
+            float baseZ=bank.Terrain!.Support(a.AnchorX,a.AnchorY);
+            foreach(var (left,right,v) in a.Rows())
+            for(int x=Math.Max(0,left);x<Math.Min(w,right);x++)
+            {
+                int y=a.Y-1-v;
+                float z=a.LocalHeight(x,y)+baseZ;
+                foreach(int plane in new[]{-8,-18})
+                {
+                    if(!WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+z,z),plane,out float mirror))continue;
+                    int i=(int)MathF.Floor(mirror)*w+x;
+                    if((uint)i<w*h && bank.Water!.Receiver(i) && bank.Height[i]==plane)expected[i]=a.Pixel(x,y);
+                }
+            }
+        }
+        bank.Water!.UpdateActors(field,mirrors);
+        check(expected.Count>0 && expected.Count==mirrors.Count && expected.All(kv=>mirrors.GetValueOrDefault(kv.Key)==kv.Value),
+            "culling dry plants preserves exact reflections at two water levels, including clipped stems");
+        check(!bank.Water.CanReflect(vine.Place(0,25),0) && bank.Water.CanReflect(leaf,0),
+            "inland props skip the water projection while near-bank leaves remain eligible");
         check(Enumerable.Range(0,512).All(i=>leaf.Pixel(63-i%16,32+i/16)==stalk[i]),
             "the trellis preserves its whole 16 by 32 frame and mirrored leaf gaps");
         check(Equivalent(new[]{leaf,vine.Place(32,32),vine.Place(16,-14)},dawn),

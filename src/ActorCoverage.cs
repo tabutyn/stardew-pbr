@@ -8,6 +8,19 @@ internal sealed class ActorCoverage
     readonly Scene scene;
     Cutout[]? pose;
     View bounds;
+    bool share;
+    bool[] shifted=Array.Empty<bool>();
+
+    // The aperture may reuse this frame's lighting depth only where the
+    // sprites line up with the source texels. A walking sprite can split
+    // the 4x4 texel, in which case the lens needs its full-resolution row.
+    internal ReadOnlySpan<float> AlignedRow(Scene world,Cutout[] actors,int x,int y,int end)
+    {
+        int row=y-bounds.Y;
+        if(!share || world!=scene || actors!=pose || (uint)row>=bounds.Height || shifted[row] ||
+            x<bounds.X || end>bounds.X+bounds.Width || end<=x)return default;
+        return Heights.AsSpan(row*bounds.Width+x-bounds.X,end-x);
+    }
     public int[] Owners {get;private set;}=Array.Empty<int>();
     public float[] Heights {get;private set;}=Array.Empty<float>();
 
@@ -26,9 +39,25 @@ internal sealed class ActorCoverage
         }
         else Array.Clear(Owners,0,size);
 
+        share=actors.Length>=32;
+        if(share)
+        {
+            if(shifted.Length<view.Height)shifted=new bool[view.Height];
+            else Array.Clear(shifted,0,view.Height);
+            for(int row=0;row<view.Height;row++)
+                Array.Copy(scene.Height,(row+view.Y)*scene.W+view.X,Heights,row*view.Width,view.Width);
+        }
         for(int j=0;j<actors.Length;j++)
         {
             var actor=actors[j];
+            if(share && (actor.OffsetX!=0 || actor.OffsetY!=0))
+            {
+                int y0=actor.Y-actor.Top;
+                int start=Math.Min(y0,(4*y0+actor.OffsetY)>>2);
+                int end=Math.Max(actor.Y,(4*actor.Y+actor.OffsetY+3)>>2);
+                for(int y=Math.Max(start,view.Y);y<Math.Min(end,view.Y+view.Height);y++)
+                    shifted[y-view.Y]=true;
+            }
             int x0=actor.X-actor.Width/2;
             int left=Math.Max(view.X,x0), right=Math.Min(view.X+view.Width,x0+actor.Width);
             int top=Math.Max(view.Y,actor.Y-actor.Top), bottom=Math.Min(view.Y+view.Height,actor.Y);
@@ -42,7 +71,7 @@ internal sealed class ActorCoverage
                 {
                     if(!actor.Covers(x,y))continue;
                     float z=actor.LocalHeight(x,y)+floor;
-                    if(z<=(Owners[k]<0?Heights[k]:scene.Height[i]))continue;
+                    if(z<=(share || Owners[k]<0?Heights[k]:scene.Height[i]))continue;
                     Owners[k]=-1-j;
                     Heights[k]=z;
                 }
