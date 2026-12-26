@@ -31,6 +31,8 @@ public sealed class ModEntry : Mod
             return;
         }
         live=new LiveLighting(helper,Monitor);
+        var review=new ReviewYard(helper,Monitor,live,live.Notes);
+        live.ReviewNote=review.CreateNote;
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),live.OrbitToolAim,Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;

@@ -30,6 +30,14 @@ In the color or normal geometry viewer, right-click a surface to add a note. Rig
 
 Notes are stored as JSON with the save ID, map name and world-space X, Y and Z in source pixels. Z is height. The default `world-notes.json` lives in the installed StardewPBR folder. To share notes with a source checkout, set `NotesFile` in the mod's `config.json` to the absolute path of the checkout's `world-notes.json`. Commit that file with the fixes. The viewer reloads the file when opening an editor.
 
+### Walkable proxy review yard
+
+Press **F10** from a loaded single-player save. Walk right along the near bank to review native models and their reflections. Continue past the end of a section, or press **[** and **]** to move between sections. The SMAPI command `pbr_review 3` jumps to section 3. **F10** returns to the spot where you entered. Toggle aperture with **F7** if you want the whole view sharp.
+
+Right-click the specific part of a model you want to comment on. Right-click a gold marker to reopen an existing note. The yard uses the same editor and JSON file as the F6 outdoor inspector. Its notes also include the native building or item ID and the exact model-relative X, Y and Z in source pixels. Notes stay attached to the exhibit when its position changes.
+
+The yard includes farm buildings, registry craftables and furniture, small props, fences and gates, crops, trees and resources. Map-specific scenery and live characters can still be reviewed in their original locations with F6.
+
 ### Outdoor inspector controls
 
 The following controls apply only inside the inspector. Normal lit gameplay keeps the usual mouse controls. In the two live F6 diagnostic views the left button is reserved for entering the inspector.

@@ -13,6 +13,21 @@ internal sealed class LiveLighting
     readonly IModHelper helper;
     readonly IMonitor log;
     readonly WorldNotes notes;
+    internal WorldNotes Notes=>notes;
+    internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
+    internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
+    {
+        if(Renderer==null || farm!=Game1.currentLocation || shown==null)return null;
+        var scene=Renderer.Scene;
+        var bounds=scene.Frame.Area;
+        int x=worldPixel.X-bounds.X,y=worldPixel.Y-bounds.Y;
+        if((uint)x>=scene.W || (uint)y>=scene.H)return null;
+        var hit=scene.Pick(x,y,cursorActors);
+        if(hit.Form is Form.Water or Form.Bank || hit.Owner>=0 &&
+            scene.Frame.Sprites[hit.Owner].Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water)return null;
+        return hit.Point+new System.Numerics.Vector3(bounds.X,bounds.Y,0);
+    }
+
     readonly BlendState multiply=new()
     {
         ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.InverseSourceAlpha,
@@ -91,7 +106,7 @@ internal sealed class LiveLighting
             var shapes=displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
-                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,lanternPosition);
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,lanternPosition,ReviewNote);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
     }
