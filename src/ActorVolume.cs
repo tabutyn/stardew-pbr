@@ -2,6 +2,8 @@ using System.Numerics;
 
 namespace StardewPBR;
 
+internal enum ActorProfile { Default, Rounded, Armored, Winged }
+
 // A pose keeps the same projection as the painted sprite. Two surfaces
 // spread along the view ray, with narrower limbs and gaps between them.
 internal sealed class ActorVolume
@@ -11,7 +13,7 @@ internal sealed class ActorVolume
     readonly bool[] patches;
     public readonly float Reach;
 
-    internal ActorVolume(Cutout pose,float widthFraction)
+    internal ActorVolume(Cutout pose,float widthFraction,ActorProfile profile=ActorProfile.Default)
     {
         left=pose.X-pose.Width/2;
         top=pose.Y-pose.Top;
@@ -26,7 +28,20 @@ internal sealed class ActorVolume
             int i=y*stride+x;
             distance[i]=(byte)(1+Math.Min(distance[i-stride],distance[i-1]));
         }
-        float limit=Math.Clamp(pose.Width*widthFraction,.8f,9);
+        float fraction=profile switch
+        {
+            ActorProfile.Rounded => .41f,
+            ActorProfile.Armored => .31f,
+            ActorProfile.Winged => .22f,
+            _ => widthFraction
+        };
+        float limit=Math.Clamp(pose.Width*fraction,.8f,9);
+        // Keep broad torsos and shells deeper than cloth. Use the original
+        // alpha contour to limit every profile, including narrow edges.
+        float[] wingCore=profile==ActorProfile.Winged?new float[stride]:Array.Empty<float>();
+        if(wingCore.Length>0)
+            for(int x=0;x<stride;x++)
+                wingCore[x]=Math.Clamp(1-Math.Abs(left+x-pose.AnchorX)/Math.Max(1,pose.Width*.34f),0,1);
         for(int y=pose.Top;y>=0;y--)
         for(int x=pose.Width;x>=0;x--)
         {
@@ -35,7 +50,15 @@ internal sealed class ActorVolume
             if(radius>0)
                 distance[i]=(byte)(radius=Math.Min(radius,1+Math.Min(distance[i+stride],distance[i+1])));
             float z=pose.AnchorY-(top+y);
-            depth[i]=Math.Min(limit,Math.Min(Math.Max(0,z)*.45f,.38f+radius*.75f));
+            float half=profile switch
+            {
+                ActorProfile.Rounded => Math.Min(limit,.30f+radius*1.32f),
+                ActorProfile.Armored => Math.Min(limit,.40f+radius*1.05f),
+                ActorProfile.Winged => Math.Min(limit*(.36f+.64f*wingCore[x]),
+                    .22f+radius*(.28f+.52f*wingCore[x])),
+                _ => Math.Min(limit,.38f+radius*.75f)
+            };
+            depth[i]=Math.Min(Math.Max(0,z)*.45f,half);
             Reach=Math.Max(Reach,depth[i]);
         }
 

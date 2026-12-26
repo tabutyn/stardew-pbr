@@ -94,6 +94,53 @@ internal static class ActorVolumeChecks
         check(coverage.Owners.Take(1600).All(owner=>owner==0),
             "the moving volume disappears with its retired pose");
         FlyingPose(check,scene,viewport);
+        CreatureProfiles(check,scene);
+    }
+
+    static void CreatureProfiles(Action<bool,string> check,Scene scene)
+    {
+        const int center=47,foot=63;
+        var pose=new Cutout(center,foot,24,20);
+        for(int y=43;y<foot;y++)
+        for(int x=center-12;x<center+12;x++)
+            if(x!=center || y<56)pose.Paint(x,y,0xff46856d);
+
+        var common=new ActorVolume(pose,.18f);
+        var rounded=new ActorVolume(pose,.18f,ActorProfile.Rounded);
+        var armored=new ActorVolume(pose,.18f,ActorProfile.Armored);
+        var winged=new ActorVolume(pose,.18f,ActorProfile.Winged);
+        check(rounded.DepthAt(center,47)>armored.DepthAt(center,47)+.6f &&
+              armored.DepthAt(center,47)>common.DepthAt(center,47)+.6f &&
+              rounded.DepthAt(center-6,62)<.3f,
+            "round bodies and armored shells thicken through the torso and taper at the foot");
+        check(winged.DepthAt(center,50)>winged.DepthAt(center+8,50)*2 &&
+              winged.DepthAt(center+8,50)<common.DepthAt(center+8,50),
+            "a wing stays thin beyond its body even on an opaque animation frame");
+
+        var level=new Vector3(center-20,foot+5,foot+5-50.5f);
+        var light=new Vector3(40,0,0);
+        pose.Volume=common;
+        bool shallow=new ActorRays(scene,new[]{pose}).Blocked(level,light);
+        pose.Volume=rounded;
+        var deep=new ActorRays(scene,new[]{pose});
+        check(!shallow && deep.Blocked(level,light) &&
+              !deep.Blocked(level with { Y=foot+12,Z=foot+12-50.5f },light),
+            "rounded bodies widen oblique shadows within their fitted depth");
+
+        var lens=OrbitLens.FromGame(scene.W,scene.H,Vector2.Zero,new(center,foot,12));
+        var survey=new Survey(scene.W,scene.H,new Orbit(0,45),false,new uint[scene.W*scene.H],null,lens);
+        foreach(var volume in new[]{rounded,armored,winged})
+        {
+            pose.Volume=volume;
+            survey.Draw(scene,new[]{pose});
+            check(Enumerable.Range(0,480).All(i=>
+            {
+                int x=center-12+i%24,y=43+i/24;
+                var live=scene.Pick(x,y,new[]{pose});
+                return (live.Owner<0)==pose.Covers(x,y) && survey.SurfaceAt(x,y) is Vector3 projected &&
+                    Vector3.Distance(projected,live.Point)<.004f;
+            }),"a creature profile preserves painted pixels and openings in the 45 degree view");
+        }
     }
 
     static void FlyingPose(Action<bool,string> check,Scene scene,View viewport)

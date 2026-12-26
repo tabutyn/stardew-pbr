@@ -340,7 +340,8 @@ internal sealed partial class Capture
         }
         // Texture identity and proximity distinguish two actors sharing a
         // sprite sheet. The position stays on the ground as a sprite jumps.
-        readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY,bool Swimming=false);
+        readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY,bool Swimming=false,
+            ActorProfile Profile=ActorProfile.Default);
         readonly List<Anchor> anchors=new(), priorAnchors=new();
         void ReadAnchors()
         {
@@ -351,7 +352,15 @@ internal sealed partial class Capture
                 if(c.Sprite?.Texture is not Texture2D texture)return;
                 var bounds=c.GetBoundingBox();
                 int y=bounds.Bottom/4-Area.Y;
-                anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4));
+                var profile=c switch
+                {
+                    StardewValley.Monsters.GreenSlime or StardewValley.Monsters.BigSlime or
+                        StardewValley.Monsters.DustSpirit => ActorProfile.Rounded,
+                    StardewValley.Monsters.RockCrab or StardewValley.Monsters.RockGolem => ActorProfile.Armored,
+                    StardewValley.Monsters.Bat or StardewValley.Monsters.Bug => ActorProfile.Winged,
+                    _ => ActorProfile.Default
+                };
+                anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4,Profile:profile));
             }
             foreach(var npc in location.characters)Add(npc);
             foreach(var animal in location.animals.Values)Add(animal);
@@ -380,6 +389,7 @@ internal sealed partial class Capture
             {
                 var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY);
                 bool swimming=false;
+                var profile=ActorProfile.Default;
                 // Reuse the standing anchor across the walk cycle, even
                 // when the last opaque texel rises with the boot.
                 if(island is IslandPose pose)
@@ -408,16 +418,65 @@ internal sealed partial class Capture
                         sheet.AnchorX=a.X;
                         sheet.AnchorY=a.Y;
                         swimming=a.Swimming;
+                        profile=a.Profile;
                     }
                 }
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 string name=body?.Name??"";
                 float thickness=swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
-                sheet.Volume=new ActorVolume(sheet,thickness);
+                sheet.Volume=new ActorVolume(sheet,thickness,profile);
                 sheets.Add(sheet);
             }
             points.Clear();
         }
+        const float UvInset=.01f;
+        readonly List<int> slimeBodies=new();
+        readonly Dictionary<int,(int Face,int Antenna)> slimeParts=new();
+        readonly HashSet<int> attachedSlimeParts=new();
+
+        // SpriteBatch can interleave two slimes or another actor at the
+        // same depth. Pair only stock atlas layers with a nearby body of
+        // the same size. Unmatched or custom draws keep their own cutout.
+        void ReadSlimeParts()
+        {
+            slimeBodies.Clear();
+            slimeParts.Clear();
+            attachedSlimeParts.Clear();
+            for(int i=0;i<Quads.Count;i++)
+            {
+                var part=Quads[i];
+                if(part.Texture.Name?.Replace((char)92,'/').Equals("Characters/Monsters/Green Slime",
+                    StringComparison.OrdinalIgnoreCase)!=true)continue;
+                if(part.Uv.Y is >=0 and <UvInset)
+                {
+                    slimeBodies.Add(i);
+                    continue;
+                }
+
+                bool face=part.Uv.Y is >=120 and <120+UvInset;
+                bool antenna=part.Uv.Y is >=168 and <168+UvInset or >=192 and <192+UvInset;
+                if(!face && !antenna)continue;
+                int best=-1;
+                float distance=33;
+                for(int j=slimeBodies.Count-1;j>=0;j--)
+                {
+                    int id=slimeBodies[j];
+                    var body=Quads[id];
+                    var delta=body.Origin-part.Origin;
+                    if(body.Texture!=part.Texture || body.Right!=part.Right || body.Down!=part.Down ||
+                        (antenna && body.Tint!=part.Tint) || Math.Abs(delta.X)>4 || Math.Abs(delta.Y)>4 ||
+                        delta.LengthSquared()>=distance ||
+                        slimeParts.TryGetValue(id,out var existing) && (face?existing.Face:existing.Antenna)>=0)continue;
+                    best=id;
+                    distance=delta.LengthSquared();
+                }
+                if(best<0)continue;
+                var layers=slimeParts.TryGetValue(best,out var prior)?prior:(Face:-1,Antenna:-1);
+                slimeParts[best]=face?(i,layers.Antenna):(layers.Face,i);
+                attachedSlimeParts.Add(i);
+            }
+        }
+
         int lastFoot;
         internal Cutout[] Collect()
         {
@@ -430,10 +489,18 @@ internal sealed partial class Capture
             last.Clear();last.AddRange(Quads);
             previousIslandAnchors.Clear();previousIslandAnchors.AddRange(islandAnchors);
             sheets.Clear();points.Clear();
-            foreach(var q in Quads)
+            ReadSlimeParts();
+            for(int i=0;i<Quads.Count;i++)
             {
-                if(!IsAnimal(q.Texture.Name??""))continue;
+                var q=Quads[i];
+                if(!IsAnimal(q.Texture.Name??"") || attachedSlimeParts.Contains(i))continue;
                 AddPixels(q);
+                if(slimeParts.TryGetValue(i,out var parts))
+                {
+                    int first=Math.Min(parts.Face,parts.Antenna),last=Math.Max(parts.Face,parts.Antenna);
+                    if(first>=0)AddPixels(Quads[first]);
+                    AddPixels(Quads[last]);
+                }
                 FinishSheet(q.Texture);
             }
             CollectIslandActors();
