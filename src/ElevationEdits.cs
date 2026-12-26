@@ -57,6 +57,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
     public CliffFront[] Fronts {get;init;}=Array.Empty<CliffFront>();
     public MapSurfaceEdits? Surfaces {get;init;}
     public CliffEdge[] SingleEdges {get;init;}=Array.Empty<CliffEdge>();
+    public CliffEdge[] NativeGuides {get;init;}=Array.Empty<CliffEdge>();
     internal float? GuideHeight(int edge)=>CliffGuideHeights is { } guides &&
         (uint)edge<guides.Length?guides[edge]:null;
 
@@ -68,12 +69,14 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         var fronts=new Dictionary<CliffEdge,CliffFront>();
         foreach(var front in Fronts)fronts[front.Edge]=front;
         var singles=SingleEdges.ToHashSet();
+        var native=NativeGuides.ToHashSet();
         bool newFront=false;
         foreach(var edge in stroke)
         {
             if(observations?.TryGetValue(edge,out var mark)==true)
             {
                 var target=Pair(mark);
+                native.Remove(target);
                 if(target==edge)newFront|=!fronts.ContainsKey(edge);
                 if(mark.CrestDrawn || !guides.ContainsKey(target))guides[target]=height;
                 singles.Remove(target);
@@ -83,6 +86,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             else if(single)
             {
                 guides[edge]=height;
+                native.Remove(edge);
                 if(!fronts.ContainsKey(edge))singles.Add(edge);
             }
         }
@@ -90,7 +94,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             foreach(var edge in stroke)
                 if(observations?.ContainsKey(edge)!=true && !guides.ContainsKey(edge))guides.Add(edge,height);
         return this with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
-            Fronts=fronts.Values.ToArray(),SingleEdges=singles.ToArray()};
+            Fronts=fronts.Values.ToArray(),SingleEdges=singles.ToArray(),NativeGuides=NativeGuides.Where(native.Contains).ToArray()};
 
         CliffEdge Pair(CliffFront mark)
         {
@@ -121,7 +125,8 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
 
     internal ElevationEdits RetargetCrests(IReadOnlySet<CliffEdge> selected,float height)=>this with {
         Fronts=Fronts.Select(front=>selected.Contains(front.Edge) && front.CrestDrawn
-            ?front with {TargetHeight=height}:front).ToArray()
+            ?front with {TargetHeight=height}:front).ToArray(),
+        NativeGuides=NativeGuides.Where(edge=>!selected.Contains(edge)).ToArray()
     };
 
     internal bool SameGeometry(ElevationEdits other)=>ReferenceEquals(this,other) ||
@@ -129,11 +134,30 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         (CliffGuideHeights??Array.Empty<float?>()).AsSpan()
             .SequenceEqual(other.CliffGuideHeights??Array.Empty<float?>()) &&
         Fronts.AsSpan().SequenceEqual(other.Fronts) && SingleEdges.AsSpan().SequenceEqual(other.SingleEdges) &&
+        NativeGuides.AsSpan().SequenceEqual(other.NativeGuides) &&
         (Surfaces==null?other.Surfaces==null:Surfaces.SameGeometry(other.Surfaces));
 
-    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step)=>this with {
-        Fronts=Fronts.Select(front=>selection.Contains(front.Edge)?front.Nudge(line,step):front).ToArray()
-    };
+    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step)
+    {
+        var nudged=new HashSet<CliffEdge>();
+        var fronts=Fronts.Select(front=>
+        {
+            if(!selection.Contains(front.Edge))return front;
+            var next=front.Nudge(line,step);
+            if(next!=front)nudged.Add(front.Edge);
+            return next;
+        }).ToArray();
+        return this with {Fronts=fronts,NativeGuides=NativeGuides.Where(edge=>!nudged.Contains(edge)).ToArray()};
+    }
+
+    // The first survey records the native edges as editable guides.
+    // Only locally altered guides need to override that geometry.
+    internal ElevationEdits Authored()
+    {
+        if(NativeGuides.Length==0)return this;
+        var native=NativeGuides.ToHashSet();
+        return Keep(Pins,Enumerable.Range(0,Edges.Length).Where(i=>!native.Contains(Edges[i])).ToArray());
+    }
 
     internal ElevationEdits Erase(Func<int,int,bool> hit)
     {
@@ -142,11 +166,16 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             var edge=Edges[i];var next=edge.Next;
             return !hit(edge.X,edge.Y) && !hit(next.X,next.Y);
         }).ToArray();
+        return Keep(pins,keep);
+    }
+
+    ElevationEdits Keep(HeightPin[] pins,int[] keep)
+    {
         var remaining=keep.Select(i=>Edges[i]).ToArray();
         var set=remaining.ToHashSet();
         return this with {Pins=pins,Edges=remaining,
             CliffGuideHeights=CliffGuideHeights==null?null:keep.Select(GuideHeight).ToArray(),
             Fronts=Fronts.Where(mark=>set.Contains(mark.Edge)).ToArray(),
-            SingleEdges=SingleEdges.Where(set.Contains).ToArray()};
+            SingleEdges=SingleEdges.Where(set.Contains).ToArray(),NativeGuides=NativeGuides.Where(set.Contains).ToArray()};
     }
 }

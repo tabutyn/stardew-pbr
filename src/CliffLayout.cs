@@ -36,6 +36,7 @@ internal sealed class CliffLayout
         var guides=new Dictionary<CliffEdge,float?>();
         for(int i=0;i<raw.Edges.Length;i++)guides[raw.Edges[i]]=raw.GuideHeight(i);
         var single=raw.SingleEdges.ToHashSet();
+        var native=raw.NativeGuides.ToHashSet();
         var drawnEdges=guides.Keys.ToHashSet();
         var input=raw.Fronts.ToDictionary(f=>f.Edge);
         var columns=raw.Fronts.ToLookup(f=>f.Edge.X);
@@ -83,7 +84,7 @@ internal sealed class CliffLayout
         // A one-cell break is enough to lose an entire rear edge, so close
         // that break between unambiguous neighboring ends of single strokes.
         var sideEdges=raw.Edges.Where(e=>!e.AlongX || single.Contains(e))
-            .Where(e=>guides.ContainsKey(e) && !returns.ContainsKey(e)).ToHashSet();
+            .Where(e=>guides.ContainsKey(e) && !native.Contains(e) && !returns.ContainsKey(e)).ToHashSet();
         var links=new Dictionary<Vertex,List<CliffEdge>>();
         foreach(var edge in sideEdges)Link(edge);
         foreach(var (point,edges) in links.ToArray())

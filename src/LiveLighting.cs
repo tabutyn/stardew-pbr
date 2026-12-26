@@ -31,6 +31,8 @@ internal sealed class LiveLighting
     }
 
     readonly ElevationFiles elevationFiles;
+    readonly bool standardFarmTerrainReview;
+    bool TerrainReview(GameLocation location)=>standardFarmTerrainReview && location is Farm && Game1.whichFarm==0;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     static TerrainMapKey TerrainMap(GameLocation location,string save)
@@ -128,7 +130,7 @@ internal sealed class LiveLighting
         try
         {
             var scene=Renderer.Scene;
-            var shapes=displayedActors??Array.Empty<Cutout>();
+            var shapes=TerrainReview(Game1.currentLocation)?Array.Empty<Cutout>():displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             var location=Game1.currentLocation;
             string save=ElevationSave;
@@ -156,6 +158,7 @@ internal sealed class LiveLighting
     {
         this.helper=helper;this.log=log;
         var noteConfig=helper.ReadConfig<WorldNotesConfig>();
+        standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
         notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile));
         elevationFiles=new ElevationFiles(
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
@@ -479,7 +482,7 @@ internal sealed class LiveLighting
             museumDisplay=MuseumState(location);
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
-            var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
+            var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),TerrainReview(location));
             stagedObjects=layer;
             var initial=Current(capture.Area);
             var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();
@@ -560,7 +563,8 @@ internal sealed class LiveLighting
                     bool fallback=false;
                     var soil=objects?.Crops.Snapshot(out fallback);
                     if(fallback)Invalidate(Game1.currentLocation);
-                    orbit.Follow(shapes,changed,soil);
+                    bool terrainOnly=TerrainReview(Game1.currentLocation);
+                    orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil);
                     orbit.update(Game1.currentGameTime);
                     if(!orbit.Closed)return;
                 }

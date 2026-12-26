@@ -126,6 +126,14 @@ internal static class ElevationEditorChecks
             "a selected crest raises the upper shelf when the lower cell has no editable surface");
 
         var stock=new Scene(frame);
+        var nativeGuides=selectedLine with {NativeGuides=selectedLine.Edges};
+        var surveyed=new Scene(frame with {ElevationEdits=nativeGuides});
+        var selectedSet=new HashSet<CliffEdge>{legacyEdges[0]};
+        var reshaped=nativeGuides.RetargetCrests(selectedSet,20);
+        var nudgedNative=nativeGuides.Nudge(selectedSet,CliffLine.Crest,-1);
+        check(surveyed.Height.SequenceEqual(stock.Height) && surveyed.Blockers.SequenceEqual(stock.Blockers) &&
+            reshaped.Authored().Edges.SequenceEqual(selectedSet) && nudgedNative.Authored().Edges.SequenceEqual(selectedSet),
+            "native survey guides preserve the initial model and only a touched crest edits the terrain");
         var revised=frame with {ElevationEdits=selectedLine};
         var resolvedTerrain=stock.Terrain!.WithEdits(revised);
         var preview=new Scene(revised,resolvedTerrain,stock);
@@ -453,6 +461,16 @@ internal static class ElevationEditorChecks
             var undoneCrest=restarted.Update(nextSection,"2","StardewPBR_ReviewYard_2",dressed,previous).Fronts.Single();
             check(recovered.TargetHeight==16 && recovered.CrestGuide==savedCrest.CrestGuide && undoneCrest==savedCrest,
                 "the target height survives reopening and undo restores the original painted crest");
+
+            var importedGuide=installed.Update(nextSection,"1","StardewPBR_ReviewYard_2",previous,
+                previous with {NativeGuides=previous.Edges});
+            var reviewed=importedGuide.RetargetCrests(new HashSet<CliffEdge>{savedCrest.Edge},18);
+            installed.Update(nextSection,"1","StardewPBR_ReviewYard_2",importedGuide,reviewed);
+            var reopened=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2");
+            var restoredGuide=restarted.Update(nextSection,"2","StardewPBR_ReviewYard_2",reopened,importedGuide);
+            check(reopened.NativeGuides.Length==0 && reopened.Fronts.Single().TargetHeight==18 &&
+                restoredGuide.NativeGuides.SequenceEqual(previous.Edges) && !restoredGuide.Authored().HasEdits,
+                "reopening preserves an activated native guide and undo restores its native status");
 
             string future=Path.Combine(shared,hilltop.FileName);
             const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";

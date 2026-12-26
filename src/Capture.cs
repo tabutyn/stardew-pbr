@@ -691,17 +691,17 @@ internal sealed partial class Capture
             (view.X+view.Width/2)/4,(view.Y+view.Height/2)/4);
     }
 
-    internal static Capture TakeLive(GameLocation location,LiveObjects objects,Action<string> warn)
+    internal static Capture TakeLive(GameLocation location,LiveObjects objects,Action<string> warn,bool terrainOnly=false)
     {
         detached=objects;
-        try { return RecordMap(location,true,warn); }
+        try { return RecordMap(location,true,warn,terrainOnly); }
         finally { detached=null; }
     }
 
     public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null,ElevationEdits? edits=null)=>
         RecordMap(farm,live,warn).Finish(edits);
 
-    static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn)
+    static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn,bool terrainOnly=false)
     {
         captureArea=Window(farm);
         var file="StardewPBR-"+Guid.NewGuid().ToString("N");
@@ -725,7 +725,7 @@ internal sealed partial class Capture
                 pixels=new Color[tex.Width*tex.Height];
                 tex.GetData(pixels);
             }
-            return new Capture(farm,captureArea,pixels,live,quads,warn);
+            return new Capture(farm,captureArea,pixels,live,quads,warn,terrainOnly);
         }
         finally { tiles=null;quads.Clear(); }
     }
@@ -798,10 +798,10 @@ internal sealed partial class Capture
     readonly Dictionary<int,IndoorWall.Span> wallMounts=new();
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
-    readonly bool live;
+    readonly bool live,terrainOnly;
     int minePortal=-1;
     readonly bool[]? actors;
-    Capture(GameLocation farm,MapWindow area,Color[] pixels,bool live,List<Quad> quads,Action<string>? warn)
+    Capture(GameLocation farm,MapWindow area,Color[] pixels,bool live,List<Quad> quads,Action<string>? warn,bool terrainOnly)
     {
         region=area;
         w=area.Width;h=area.Height;
@@ -818,6 +818,7 @@ internal sealed partial class Capture
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
+        this.terrainOnly=terrainOnly;
 
         var masks=new Dictionary<Texture2D,Atlas>();
         Atlas Pixels(Texture2D tex)
@@ -899,14 +900,14 @@ internal sealed partial class Capture
                 .Select(b=>new SuspensionSpan(b.X/4-region.X,b.Y/4-region.Y,b.Width/4,b.Height/4)).ToArray()
             :Array.Empty<SuspensionSpan>();
         if(live)actors=new bool[w*h];
-        ReadObjects(farm,ReadAtlas);
+        if(!terrainOnly)ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
         tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
-        lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
+        lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        buildings=farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
+        buildings=terrainOnly?Array.Empty<Building>():farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
         ponds=buildings.Where(b=>b.Type=="Fish Pond" && b.Width==5 && b.Height==5)
             .Select(b=>new Rectangle(b.X*16-region.X,b.Y*16-region.Y,80,80)).ToArray();
@@ -922,10 +923,13 @@ internal sealed partial class Capture
                     floors[i]=new(cell.TileSheet.ImageSource,cell.TileSheet.SheetWidth,cell.TileIndex);
             }
         }
+        var mapSheets=terrainOnly?farm.Map.TileSheets.Select(sheet=>Terrain.MapAsset(sheet.ImageSource))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase):null;
         draws=new(quads.Count);
         foreach(var q in quads)
         {
             if(q.Texture.IsDisposed)continue;
+            if(mapSheets!=null && !mapSheets.Contains(Terrain.MapAsset(q.Texture.Name??"")))continue;
             var atlas=ReadAtlas(q.Texture);
             atlas.Coverage?.Include(q.Uv.X,q.Uv.Y,q.Span.X,q.Span.Y);
             draws.Add(new(atlas,q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
@@ -1433,7 +1437,9 @@ internal sealed partial class Capture
         var sideTile=islandSide?tileData[ty*tileColumns+tx]:default;
         bool trailStone=sideTile.IslandTrailReturn && tile is 394 or 419 or 444 ||
             sideTile.IslandEastReturn && IslandNortheast.GrassReturn((int)cellTile.X,(int)cellTile.Y,tile);
-        if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
+        if(terrainOnly && (k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
+            outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
+        if(!terrainOnly && outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
             int cx=tx*16+8,cy=turn.Start*16+30;
@@ -1452,7 +1458,7 @@ internal sealed partial class Capture
             }
             else placed=cell.Owner;
         }
-        else if(outdoorSheet && (Standard || railBluff))
+        else if(!terrainOnly && outdoorSheet && (Standard || railBluff))
         {
             int? pair=terrain.FenceFoot(tile,tx,ty);
             if(pair.HasValue || railBluff && RailBluff.FenceTile(tile))
@@ -2033,7 +2039,7 @@ internal sealed partial class Capture
             for(int x=0;x<w;x++)
                 world.OrbitMatte[y*w+x]=tileData[y/16*columns+x/16].IslandShore;
         }
-        foreach(var q in draws){FindFeatures(q);LocateBubble(q);}
+        foreach(var q in draws){FindFeatures(q);if(!terrainOnly)LocateBubble(q);}
         terrain.TraceCorners();
         foreach(var q in draws)Paint(q);
         draws.Clear();
@@ -2098,7 +2104,8 @@ internal sealed partial class Capture
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
-            if(live && actors![i])
+            if(terrainOnly)c=new Color{PackedValue=underlay[i]};
+            else if(live && actors![i])
                 c=underlay[i]!=0?new Color{PackedValue=underlay[i]}:new Color(140,120,100);
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
@@ -2172,6 +2179,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,TerrainReview=terrainOnly,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

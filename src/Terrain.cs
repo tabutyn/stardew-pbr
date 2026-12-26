@@ -168,16 +168,17 @@ internal sealed partial class Terrain
         if(columns<=0 || tile<0 || x%16!=0 || y%16!=0 || u<0 || v<0 || u%16!=0 || v%16!=0 ||
             Math.Abs(du)!=16 || Math.Abs(dv)!=16 || u/16>=columns ||
             u/16+columns*(v/16)!=tile)return false;
-        static string Asset(string path)
-        {
-            path=path.Replace((char)92,'/');
-            if(path.StartsWith("Maps/",StringComparison.OrdinalIgnoreCase))path=path[5..];
-            if(path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) ||
-                path.EndsWith(".xnb",StringComparison.OrdinalIgnoreCase))path=path[..^4];
-            return path;
-        }
         return !string.IsNullOrEmpty(texture) && !string.IsNullOrEmpty(sheet) &&
-               Asset(texture).Equals(Asset(sheet),StringComparison.OrdinalIgnoreCase);
+               MapAsset(texture).Equals(MapAsset(sheet),StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string MapAsset(string path)
+    {
+        path=path.Replace((char)92,'/');
+        if(path.StartsWith("Maps/",StringComparison.OrdinalIgnoreCase))path=path[5..];
+        if(path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".xnb",StringComparison.OrdinalIgnoreCase))path=path[..^4];
+        return path;
     }
 
     // The 1:1 stacks share individual tiles with trim on other maps.

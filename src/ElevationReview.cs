@@ -76,7 +76,19 @@ internal sealed partial class OrbitMenu
         }
         beforeElevation=target;
         target=target with {Elevation=true};
-        if(!mapCentered){mapCenter=FarmerArt();mapCentered=true;}
+        if(!mapCentered)
+        {
+            mapCentered=true;
+            mapCenter=FarmerArt();
+            if(scene.Frame.TerrainReview)
+            {
+                var area=scene.Frame.Area;
+                mapCenter=new(area.X+area.Width*.5f,area.Y+area.Height*.5f);
+                mapZoom=.93f*Math.Min(Game1.uiViewport.Width/(float)area.Width,Game1.uiViewport.Height/(float)area.Height);
+                showGrayElevation=false;
+                terrainTool=TerrainTool.Cliff;
+            }
+        }
         if(!heightChosen)
         {
             brushHeight=MathF.Round(feet.Z*scene.Frame.Reconstruction.ZScale/4)*4;
@@ -587,14 +599,18 @@ internal sealed partial class OrbitMenu
             Color line=showGrayElevation?Color.White:new(255,201,94);
             Color pin=showGrayElevation?Color.White:new(133,237,252);
             var displayed=Layout(DesiredTerrain).Edits;
+            var native=displayed.NativeGuides.ToHashSet();
             var fronts=displayed.Fronts.Select(mark=>mark.Edge).ToHashSet();
 
             foreach(var front in displayed.Fronts)
                 DrawFront(front,strokeEdges?.Contains(fittedCliffs!.Source(front.Edge))==true,image);
             for(int i=0;i<displayed.Edges.Length;i++)
                 if(!fronts.Contains(displayed.Edges[i]))
-                    DrawEdge(displayed.Edges[i],strokeEdges?.Contains(displayed.Edges[i])==true?Color.White:line,
-                        displayed.GuideHeight(i));
+                {
+                    var edge=displayed.Edges[i];
+                    var edgeColor=!showGrayElevation && native.Contains(edge)?new Color(150,235,212):line;
+                    DrawEdge(edge,strokeEdges?.Contains(edge)==true?Color.White:edgeColor,displayed.GuideHeight(i));
+                }
             foreach(var p in displayed.Pins)
             {
                 var pos=Mark(p.X,p.Y);

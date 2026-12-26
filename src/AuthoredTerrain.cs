@@ -20,7 +20,7 @@ internal sealed partial class Terrain
 
     void ApplyElevationEdits(Frame frame)
     {
-        if(frame.ElevationEdits is not {HasEdits:true} edits)return;
+        if(frame.ElevationEdits?.Authored() is not {HasEdits:true} edits)return;
         const int cell=ElevationField.Cell;
         var area=frame.Area;
         float zScale=frame.Reconstruction.ZScale;
@@ -62,7 +62,10 @@ internal sealed partial class Terrain
             for(int y=0;y<h;y++)
             {
                 int i=y*w+x;
-                float z=Height(i),worldY=y+.5f+z+area.Y;
+                float z=Height(i);
+                if(frame.TerrainReview && frame.Sprites[frame.Owner[i]] is {Kind:Kind.Ledge} shelf)
+                    z=Max(z,MapGeometry.Lift+shelf.Level);
+                float worldY=y+.5f+z+area.Y;
                 int row=Grid(worldY)-y0;
                 if((uint)row>=rows)continue;
                 int at=row*columns+col;
