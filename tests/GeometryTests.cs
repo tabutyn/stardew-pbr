@@ -83,6 +83,64 @@ internal static class GeometryTests
         }),"the cut quarry face preserves the original projected row order at every corner");
     }
 
+    static void QuarryEastReturn(Action<bool,string> check)
+    {
+        var rock=new Dictionary<(int,int),int>
+        {
+            [(103,0)]=416,[(103,1)]=391,[(103,4)]=416,[(102,5)]=437,[(102,6)]=391,
+            [(101,9)]=441,[(100,10)]=439,[(100,19)]=441
+        };
+        for(int y=11;y<=18;y++)rock[(100,y)]=y%2==0?416:391;
+        int Rock(int x,int y)=>rock.GetValueOrDefault((x,y),-1);
+        int Front(int x,int y)=>(x,y) switch {(101,7)=>391,(101,8)=>416,_=>-1};
+        int Floor(int x,int y)=>(x,y) switch {(100,7) or (101,7)=>1672,(102,7)=>175,(99,11)=>1573,_=>-1};
+        check(QuarryLanding.NativeSide(Rock,Front,Floor) &&
+              !QuarryLanding.NativeSide(Rock,(_,_)=>-1,Floor) &&
+              !QuarryLanding.NativeSide((x,y)=>(x,y)==(100,14)?391:Rock(x,y),Front,Floor),
+            "the east quarry return requires the complete stone course and the painted bends");
+
+        const int w=192,h=352;
+        Scene View(int ox,int oy,bool fitted)
+        {
+            var tiles=new TileInfo[w/16*(h/16)];
+            for(int i=0;i<tiles.Length;i++)
+            {
+                int x=ox/16+i%(w/16),y=oy/16+i/(w/16);
+                tiles[i]=x>=109?new(false,SurfaceZ:60,Walkable:true,QuarryLanding:true):
+                    new(false,QuarryEastSide:fitted && x>=100 && y<20);
+            }
+            return new(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,
+                Area:new MapWindow(ox,oy,w,h)));
+        }
+        const int x0=100*16;
+        var control=View(x0,0,false);
+        var fitted=View(x0,0,true);
+        var shifted=View(x0+16,32,true);
+        var land=fitted.Terrain!;
+        check(control.Terrain!.Height(40*w+32)==60 && land.Height(40*w+32)==0 &&
+            land.Height(40*w+56)==60 && land.Height(40*w+72)==180 &&
+            land.Height(216*w)==0 && land.Height(216*w+12)==60 && land.Height(302*w+152)==60,
+            "the lower ledge and the tall bluff remain distinct above the level gorge and quarry approach");
+        var hit=fitted.Pick(52,40);
+        int shadowRow=(int)hit.Point.Y;
+        check(hit.Normal.X<-.95f && fitted.Blockers[shadowRow*w+52]>0 &&
+            fitted.Blockers[40*w+32]==0,
+            "the real side bevel blocks light while the neighboring gorge stays open");
+
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(54,128,60));
+        var orbit=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(fitted));
+        orbit.Draw(fitted);
+        check(Enumerable.Range(0,288*w).Where(land.QuarryWall).All(i=>
+        {
+            int x=i%w,y=i/w;
+            var cell=land.Corners(i);
+            return cell.C+1>=cell.B-.0001f && cell.D+1>=cell.A-.0001f &&
+                orbit.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,fitted.Pick(x,y).Point)<.009f &&
+                (y<32 || x<16 || Math.Abs(p.Z-shifted.Pick(x-16,y-32).Point.Z)<.001f);
+        }),"the east quarry side preserves its projection and depth through a shifted capture");
+    }
+
     static void WestGorge(Action<bool,string> check)
     {
         var ground=new HashSet<(int,int)> {(88,26),(87,26),(86,26),(86,27),(86,28),
@@ -301,6 +359,7 @@ internal static class GeometryTests
         Architecture(check);
         Gorge(check);
         Quarry(check);
+        QuarryEastReturn(check);
         WestGorge(check);
         EastQuarryShoulder(check);
         UpperQuarryJoin(check);

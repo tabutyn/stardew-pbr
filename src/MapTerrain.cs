@@ -118,7 +118,10 @@ internal static class MapTerrain
         bool ranchRoof=forest && RanchArt.CoveredCliffFoot(
             (x,y)=>Stone(Cell(back,x,y)),IslandStone,
             (x,y)=>Stone(Cell(always,x,y)??Cell(front,x,y)));
-        var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
+        bool quarryRim=gorge && QuarryLanding.NativeRim(IslandStone);
+        bool quarryEast=quarryRim && QuarryLanding.NativeSide(IslandStone,
+            (x,y)=>Stone(Cell(front,x,y)),(x,y)=>Stone(Cell(back,x,y)));
+        var quarry=quarryRim
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
             ?QuarryLanding.MeasureWest(GorgeWalkable):null;
@@ -301,7 +304,8 @@ internal static class MapTerrain
                 QuarryShoulder:quarryShoulder && dry && QuarryShoulder.Covers(x,y),
                 ForestFarmRim:forestRim && dry && ForestFarmRim.Covers(x,y),
                 QuarryUpperToe:quarryUpper && dry && !walkable &&
-                    x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow);
+                    x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow,
+                QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20);
         }
         return tiles;
     }
