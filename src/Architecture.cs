@@ -88,6 +88,11 @@ internal sealed partial class Builder
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
+        Design.MapFieldTable=>(48,23), Design.MapFieldDesk=>(48,26), Design.MapFieldCabinet=>(16,35),
+        Design.MapFieldPot=>(16,16), Design.MapFieldFoliage=>(32,20), Design.MapFieldSurvey or Design.MapFieldPlaque=>(32,6),
+        Design.MapFieldSkeleton=>(46,20), Design.MapFieldSnake=>(14,32),
+        Design.MapFieldSpecimen=>(16,4), Design.MapFieldRestoredPlant=>(32,8),
+        Design.MapFieldCanvas=>(160,19),
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _=>default
     };
@@ -281,6 +286,17 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapFieldTable: MapFieldTable();break;
+            case Design.MapFieldDesk: MapFieldDesk();break;
+            case Design.MapFieldCabinet: MapFieldCabinet();break;
+            case Design.MapFieldPot: MapFieldPot();break;
+            case Design.MapFieldFoliage: MapFieldFoliage();break;
+            case Design.MapFieldSurvey or Design.MapFieldPlaque: MapFieldSurvey();break;
+            case Design.MapFieldSkeleton: MapFieldSkeleton();break;
+            case Design.MapFieldSnake: MapFieldSnake();break;
+            case Design.MapFieldSpecimen: MapFieldSpecimen();break;
+            case Design.MapFieldRestoredPlant: MapFieldRestoredPlant();break;
+            case Design.MapFieldCanvas: MapFieldCanvas();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
             case Design.MapSummitBoulder: MapSummitBoulder();break;

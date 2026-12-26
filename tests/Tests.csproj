@@ -30,6 +30,7 @@
     <Compile Include="../src/DungeonSlope.cs" />
     <Compile Include="../src/SewerArt.cs" />
     <Compile Include="../src/GuildArt.cs" />
+    <Compile Include="../src/FieldOfficeArt.cs" />
     <Compile Include="../src/SummitArt.cs" />
     <Compile Include="../src/SummitSlope.cs" />
     <Compile Include="../src/TunnelArt.cs" />

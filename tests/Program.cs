@@ -19,6 +19,7 @@ DungeonChecks.Run(Check);
 BeachPierChecks.Run(Check);
 SewerChecks.Run(Check);
 GuildChecks.Run(Check);
+FieldOfficeChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

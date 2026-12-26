@@ -36,6 +36,7 @@ internal sealed class LiveLighting
     internal bool Enabled=>enabled;
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
     bool repaired;
+    int fieldOfficeRestoration;
     bool pendingRipples;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
@@ -274,6 +275,12 @@ internal sealed class LiveLighting
                 (clump as StardewValley.TerrainFeatures.GiantCrop)?.Id);
         return (trees,orchard,clumps);
     }
+    static int FieldOfficeRestoration(GameLocation location)=>
+        location is StardewValley.Locations.IslandFieldOffice office
+            ?FieldOfficeArt.RestoreMask(office.centerSkeletonRestored.Value,office.snakeRestored.Value,
+                office.batRestored.Value,office.frogRestored.Value,office.plantsRestoredLeft.Value,
+                office.plantsRestoredRight.Value):0;
+
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
         if(!enabled || !Available() || Game1.game1.takingMapScreenshot ||
@@ -306,6 +313,7 @@ internal sealed class LiveLighting
             {
                 var v=Game1.viewport;
                 if((location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
+                    FieldOfficeRestoration(location)!=fieldOfficeRestoration ||
                     area.NeedsRefresh(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
@@ -315,6 +323,7 @@ internal sealed class LiveLighting
             plants=observed;
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
+            fieldOfficeRestoration=FieldOfficeRestoration(location);
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
             var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));

@@ -621,6 +621,7 @@ internal sealed partial class Capture
     readonly Dictionary<uint,uint> rockPalette=new();
     readonly Dictionary<Atlas,byte[]> treeAlpha=new();
     readonly MapGeometry terrain;
+    readonly Dictionary<(Design Design,int X,int Y),int> restorations=new();
     readonly MapBuildings mapBuildings;
     readonly PlacedFurniture furniture;
     readonly SpriteProfiles profiles;
@@ -660,7 +661,7 @@ internal sealed partial class Capture
         terrain=new(w,h);
         mapBuildings=new(farm);
         if(mapBuildings.MineLobby || generatedMine)world.MineWallPaint=new byte[w*h];
-        if(mapBuildings.Guild)
+        if(mapBuildings.Guild || mapBuildings.FieldOffice)
         {
             world.OrbitMatte=new bool[w*h];
             Array.Fill(world.OrbitMatte,true);
@@ -911,6 +912,9 @@ internal sealed partial class Capture
             ?BoulderRelief.Match(locationName,tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y))
             :Boulder.None;
+        var exhibit=mapBuildings.FieldOffice && tex.Art!=null && r.Y==0 && s.X==0
+            ?FieldOfficeArt.Restoration(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
+                (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y),lo.X+region.X,lo.Y+region.Y):default;
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         var cellTile=new Vector2(tx+region.X/16,ty+region.Y/16);
         bool portalTile=tex.Art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
@@ -954,7 +958,7 @@ internal sealed partial class Capture
         }
         if(!kind.HasValue || mapBuildings.Summit && item==null && placed<0 && SummitArt.Overlay(tex.Name))return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
-            transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:kind.Value;
+            transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:exhibit.Design!=Design.None?Kind.Prop:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
         if(furnishing is { } placedFurniture)
             k=placedFurniture.Design==Design.None?Kind.Paving:Kind.Furniture;
@@ -989,7 +993,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1013,6 +1017,7 @@ internal sealed partial class Capture
             k=Kind.Ground;
         bool gorgeDeck=landmark is { } deckSite && GorgeBridge.Model(deckSite.Design);
         bool guildMatteTile=mapBuildings.Guild && GuildArt.Sheet(tex.Name) && xy.X<1 && xy.Y<1;
+        bool fieldMatteTile=mapBuildings.FieldOffice && FieldOfficeArt.Sheet(tex.Name);
         var guildSide=landmark is { } rimSite && GuildArt.Side(rimSite.Design)?rimSite.Design:Design.None;
         bool summitTile=mapBuildings.Summit && SummitArt.Sheet(tex.Name) && r.X==16 && s.Y==16 && r.Y==0 && s.X==0;
         var summitProp=landmark is { } summitSite && SummitArt.Model(summitSite.Design)?summitSite.Design:Design.None;
@@ -1200,9 +1205,22 @@ internal sealed partial class Capture
             ty=site.Top-region.Y;
             anchor=site.Bottom-region.Y;
         }
+        if(exhibit.Design!=Design.None)
+        {
+            model=exhibit.Design;
+            anchor=exhibit.Foot-region.Y;
+        }
         if(bridgeSpan is { } seat){tx=seat.Left;ty=seat.ArtTop;anchor=seat.Bottom;}
         int id=sign>=0?sign:placed;
-        if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
+        if(exhibit.Design!=Design.None)
+        {
+            if(!restorations.TryGetValue((model,tx,ty),out id))
+            {
+                restorations.Add((model,tx,ty),id=kinds.Count);
+                kinds.Add(k);
+            }
+        }
+        else if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
@@ -1222,14 +1240,15 @@ internal sealed partial class Capture
             world.Paint[id]=shape=paintedSite.Art;
             silhouettes[id]=paintedSite.Bounds;
         }
-        if(transport!=Design.None || boulder!=Boulder.None)
+        if(transport!=Design.None || boulder!=Boulder.None || exhibit.Design!=Design.None)
         {
             int l=bridgeSpan?.Left??(int)MathF.Round(lo.X),t=bridgeSpan?.ArtTop??(int)MathF.Round(lo.Y);
             int spanX=bridgeSpan?.Width??(int)MathF.Round(hi.X-lo.X),spanY=bridgeSpan?.ArtHeight??(int)MathF.Round(hi.Y-lo.Y);
+            if(exhibit.Design!=Design.None)spanY=anchor-t;
             if(!world.Paint.TryGetValue(id,out shape))
             {
                 world.Paint[id]=shape=new Cutout(l+spanX/2,t+spanY,spanX,spanY);
-                if(transport!=Design.None)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
+                if(transport!=Design.None || exhibit.Design!=Design.None)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
             }
         }
         bool rotor=k==Kind.Prop && tex.Name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
@@ -1266,7 +1285,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1303,7 +1322,8 @@ internal sealed partial class Capture
                 profiles.SewerWet(x,y);
             if(transparent)continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
-                guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B))
+                guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
+                fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B))
             {
                 if(x>=left && x<right && y>=top && y<bottom)
                 {
@@ -1423,7 +1443,19 @@ internal sealed partial class Capture
                 if(actors[i])continue;
             }
             owner[i]=mineVoid?0:id;
-            if(world.OrbitMatte is { } matte)matte[i]=false;
+            if(world.OrbitMatte is { } matte)
+                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y);
+            if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
+                !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
+                tex.Art is { } mat)
+            {
+                int matSample=FieldOfficeArt.MatSample(x+region.X,y+region.Y);
+                if((uint)matSample<mat.Length)
+                {
+                    var c=mat[matSample];var t=q.Tint;
+                    underlay[i]=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
+                }
+            }
         }
         if(preserve && rx>lx && by>uy)
         {

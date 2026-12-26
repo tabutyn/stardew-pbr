@@ -25,6 +25,7 @@ internal static class SpriteSkin
             bool mine=MineLobbyArt.Model(sprite.Design) || DungeonArt.Model(sprite.Design) || sprite.Design==Design.MapMinePortal;
             bool sewer=SewerArt.Model(sprite.Design);
             bool guild=GuildArt.Model(sprite.Design);
+            bool field=FieldOfficeArt.Model(sprite.Design);
             bool summit=SummitArt.Model(sprite.Design);
             bool tunnel=TunnelArt.Model(sprite.Design);
             bool upgrade=TownUpgradeArt.Model(sprite.Design);
@@ -33,8 +34,8 @@ internal static class SpriteSkin
             bool swamp=SwampArt.Model(sprite.Design);
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
-            int limit=GuildArt.Side(sprite.Design)?320:upgrade || fishShop?224:festival || ranch?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
+            int limit=GuildArt.Side(sprite.Design)?320:upgrade || fishShop?224:festival || ranch || field?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !field && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
@@ -64,13 +65,14 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design));
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
+                    minimumHeight:FieldOfficeArt.Support(sprite.Design));
             }
             proxies[id]=proxy with { Mesh=skin };
         }
     }
 
-    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false)
+    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -122,7 +124,7 @@ internal static class SpriteSkin
                 low+=far[seed]+shift;
                 n++;
             }
-            float z=n==0?0:Math.Clamp(high/n,0,h-y);
+            float z=n==0?0:Math.Clamp(high/n,Math.Min(minimumHeight,h-y),h-y);
             float rear=n==0?0:Math.Clamp(low/n,0,Math.Max(0,z-.28f));
             int i=y*stride+x;
             front[i]=ArtCamera.Surface(x,y-h,z);

@@ -40,7 +40,9 @@ internal enum Design
     MapGuildLeftWall, MapGuildRightWall,
     MapSummitSeat, MapSummitStump, MapSummitLimbLeft, MapSummitLimbRight, MapSummitBoulder,
     MapDungeonLadder, MapDungeonElevator,
-    MapTunnelLamp, MapTunnelPanel, MapTunnelOutlet
+    MapTunnelLamp, MapTunnelPanel, MapTunnelOutlet,
+    MapFieldTable, MapFieldDesk, MapFieldCabinet, MapFieldPot, MapFieldFoliage, MapFieldSurvey, MapFieldPlaque,
+    MapFieldSkeleton, MapFieldSnake, MapFieldSpecimen, MapFieldRestoredPlant, MapFieldCanvas
 }
 
 internal static class Designs
