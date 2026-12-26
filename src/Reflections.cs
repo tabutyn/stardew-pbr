@@ -53,7 +53,7 @@ internal sealed class Reflections
             foreach(var (left,right,v) in actor.Rows())
             {
                 int y=actor.Y-1-v;
-                if(actor.Prop!=null)
+                if(actor.Prop!=null || actor.Volume!=null)
                 {
                     for(int x=Math.Max(0,left);x<Math.Min(w,right);x++)
                     {

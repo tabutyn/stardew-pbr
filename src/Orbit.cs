@@ -247,8 +247,55 @@ internal sealed class Survey
         Quad(d,a,a+rise,d+rise,-Vector3.UnitX);
     }
 
+    void Body(Cutout art,ActorVolume volume)
+    {
+        sheet=art;
+        float support=scene.Terrain?.Support(art.AnchorX,art.AnchorY)??0;
+        float front=art.AnchorY+support;
+        var phase=new Vector3(art.OffsetX*.25f,art.OffsetY*.25f,0);
+        var center=Project(new Vector3(art.X,front,front-art.Y+art.Top*.5f)+phase);
+        float dx=(Abs(cos)*art.Width*.5f+Abs(sin)*volume.Reach)*scale;
+        float dy=(Abs(sin)*art.Width*.5f*up+forward*art.Top*.5f+(up+forward)*volume.Reach)*vertical;
+        if(center.X+dx<0 || center.X-dx>rw || center.Y+dy<0 || center.Y-dy>rh)return;
+        var eye=new Vector3(sin*forward,cos*forward,up);
+        uint ink=0;
+        void Face(Vector3 a,Vector3 b,Vector3 c)
+        {
+            var normal=Vector3.Cross(b-a,c-a);
+            if(Vector3.Dot(normal,eye)<=1e-7f)return;
+            Triangle(Project(a+phase),Project(b+phase),Project(c+phase),
+                Vector3.Normalize(normal),(a.Z+b.Z+c.Z)/3,spriteInk:ink);
+        }
+        foreach(var (left,right,row) in art.Rows())
+        {
+            int y=art.Y-1-row;
+            for(int x=left;x<right;x++)
+            {
+                int step=volume.Step(x,y);
+                if(step==0)continue;
+                ink=step==1?art.Pixel(x,y):0;
+                var a=volume.Corner(x,y,front,1);
+                var b=volume.Corner(x+step,y,front,1);
+                var c=volume.Corner(x+step,y+step,front,1);
+                var d=volume.Corner(x,y+step,front,1);
+                var e=volume.Corner(x,y,front,-1);
+                var f=volume.Corner(x+step,y,front,-1);
+                var g=volume.Corner(x+step,y+step,front,-1);
+                var h=volume.Corner(x,y+step,front,-1);
+                Face(a,b,c);Face(a,c,d);
+                Face(e,h,g);Face(e,g,f);
+                if(step==2)continue;
+                if(!art.Covers(x,y-1)){Face(b,a,e);Face(b,e,f);}
+                if(x+1==right){Face(c,b,f);Face(c,f,g);}
+                if(!art.Covers(x,y+1)){Face(d,c,g);Face(d,g,h);}
+                if(x==left){Face(a,d,h);Face(a,h,e);}
+            }
+        }
+    }
+
     void Panel(Cutout s)
     {
+        if(s.Volume is { } body){Body(s,body);return;}
         sheet=s;
         float support=s.Lift+(scene.Terrain?.Support(s.AnchorX,s.AnchorY)??0);
         float y=s.AnchorY+support,offset=y-s.Y;
@@ -672,7 +719,7 @@ internal sealed class Survey
         Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
     }
 
-    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1)
+    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,uint spriteInk=0)
     {
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
@@ -731,6 +778,7 @@ internal sealed class Survey
                 {
                     var p=Unproject(x,y,z);
                     var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;
                     if(rockLight && (uint)sx<w && (uint)sy<h)
@@ -745,7 +793,7 @@ internal sealed class Survey
                     if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
                     else
                     {
-                        uint ink=timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
+                        uint ink=spriteInk!=0?spriteInk:timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             sideRock?rockInk:
                             shoreRock?rock![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:

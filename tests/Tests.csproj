@@ -13,6 +13,7 @@
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
     <Compile Include="../src/ActorCoverage.cs" />
+    <Compile Include="../src/ActorVolume.cs" />
     <Compile Include="../src/PropShape.cs" />
     <Compile Include="../src/LiveScene.cs" />
     <Compile Include="../src/Geometry.cs" />

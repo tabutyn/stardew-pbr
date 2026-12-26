@@ -297,6 +297,9 @@ internal sealed partial class Capture
                     }
                 }
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
+                string name=body?.Name??"";
+                float thickness=name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
+                sheet.Volume=new ActorVolume(sheet,thickness);
                 sheets.Add(sheet);
             }
             points.Clear();

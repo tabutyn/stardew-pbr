@@ -8,6 +8,7 @@ if(args.Contains("--render-bench"))
 }
 
 ActorCoverageChecks.Run(Check);
+ActorVolumeChecks.Run(Check);
 PropChecks.Run(Check);
 GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);

@@ -23,6 +23,7 @@ internal sealed class Cutout
     readonly byte[] alpha;
     uint[]? color;
     public bool IsFarmer {get;set;}
+    internal ActorVolume? Volume {get;set;}
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
@@ -46,10 +47,12 @@ internal sealed class Cutout
         Prop=prop;
     }
 
-    // Call only for covered texels. Flat animated layers keep their anchor
-    // plane, while a placed resource has a distinct depth at every pixel.
-    public float LocalHeight(int x,int y)=>Prop?.Height(x-Left,y-Y+Height)??(AnchorY-y-.5f);
-    public Vector3 LocalNormal(int x,int y)=>Prop?.Normal(x-Left,y-Y+Height)??Vector3.UnitY;
+    // Call only for covered texels. Resources and moving bodies share the
+    // same art-camera projection while supplying their own local surfaces.
+    public float LocalHeight(int x,int y)=>
+        Prop?.Height(x-Left,y-Y+Height)??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
+    public Vector3 LocalNormal(int x,int y)=>
+        Prop?.Normal(x-Left,y-Y+Height)??Volume?.NormalAt(x,y)??Vector3.UnitY;
     public Cutout(int x,int y,int width=64,int height=112,int lift=0,int dx=0,int dy=0)
     {
         X=x;Y=y;AnchorX=x;AnchorY=y;Width=width;Height=height;Lift=lift;
@@ -115,6 +118,31 @@ internal sealed class Cutout
                     if(alpha[v*Width+u]==0)continue;
                     int i=row*w+left+u;
                     buffer[i]=Max(buffer[i],amount);
+                    if(Volume is { } body)
+                    {
+                        // The classically projected sample is the centre of
+                        // the actor. Project the body along the same capped
+                        // shear, including the space between front and back.
+                        float depth=body.DepthAt(origin+u,Y-v-1);
+                        float spreadX=sx*depth,spreadY=(1+sy)*depth;
+                        int width=(int)Floor(Max(Abs(spreadX),Abs(spreadY))+.5f);
+                        for(int k=1;k<=width;k++)
+                        {
+                            float t=(float)k/width;
+                            int cx=(int)Round(t*spreadX),cy=(int)Round(t*spreadY);
+                            int x=left+u;
+                            if((uint)(x+cx)<w && (uint)(row+cy)<h)
+                            {
+                                int a=i+cx+cy*w;
+                                buffer[a]=Max(buffer[a],amount);
+                            }
+                            if((uint)(x-cx)<w && (uint)(row-cy)<h)
+                            {
+                                int b=i-cx-cy*w;
+                                buffer[b]=Max(buffer[b],amount);
+                            }
+                        }
+                    }
                     if(blur<=.01f)continue;
                     float edge=amount*blur*.46f;
                     if(left+u>0)buffer[i-1]=Max(buffer[i-1],edge);

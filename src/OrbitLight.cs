@@ -3,28 +3,57 @@ using static System.MathF;
 
 namespace StardewPBR;
 
-// Index moving sheets and the front edge of each single-tile volume
-// into tile-high bands once per immutable pose, so every lighting ray can
-// skip sheets outside its depth range. No game state is read by workers.
+// Index posed silhouettes and single-tile volumes in tile-high bands.
+// Rays only visit actors and props that can intersect their depth range.
 internal sealed class ActorRays
 {
     readonly record struct Plane(Cutout Art,float Y,int Next);
     readonly Plane[] planes;
     readonly int[] heads;
-    readonly int start,extraBands;
+    readonly int start,extraBands,forwardBands;
+    readonly Vector3 sunRight,sunUp;
+    readonly Dictionary<(int,int),List<int>>? sunCells;
+    const int LanternSectors=64;
+    readonly Vector2 lanternPosition;
+    readonly List<int>?[]? lanternCells;
     // -1 is scenery and -2 is a sign. Resource owners start below them.
     internal static int Owner(int i)=>-3-i;
     static int Band(float y)=>(int)Floor(y/16);
 
-    public ActorRays(Scene scene,Cutout[] pose)
+    public ActorRays(Scene scene,Cutout[] pose,Vector3? sunlight=null,Vector3? lantern=null)
     {
+        bool shaped=pose.Any(a=>a.Volume!=null);
+        if(sunlight is { } ray && ray.LengthSquared()>0 && shaped)
+        {
+            var direction=Vector3.Normalize(ray);
+            sunRight=Vector3.Normalize(Vector3.Cross(direction,Abs(direction.Z)>.85f?Vector3.UnitY:Vector3.UnitZ));
+            sunUp=Vector3.Cross(direction,sunRight);
+            sunCells=new();
+        }
+        if(lantern is { } light && shaped)
+        {
+            lanternPosition=new(light.X,light.Y);
+            lanternCells=new List<int>?[LanternSectors];
+        }
         planes=new Plane[pose.Length];
         int first=int.MaxValue,last=int.MinValue;
         for(int i=0;i<pose.Length;i++)
         {
             var a=pose[i];
             float y=a.AnchorY+(scene.Terrain?.Support(a.AnchorX,a.AnchorY)??0);
+            if(a.Volume!=null)
+            {
+                y+=a.OffsetY*.25f;
+                extraBands=Math.Max(1,extraBands);
+                forwardBands=1;
+            }
             planes[i]=new(a,y,-1);
+            if(sunCells!=null || lanternCells!=null)
+            {
+                var (min,max)=Bounds(planes[i]);
+                if(sunCells!=null)IndexSun(i,min,max);
+                if(lanternCells!=null)IndexLantern(i,min,max);
+            }
             if(a.Prop!=null)extraBands=Math.Max(extraBands,(a.Prop.Depth+15)/16);
             int band=Band(y);
             first=Math.Min(first,band);
@@ -48,24 +77,113 @@ internal sealed class ActorRays
         }
     }
 
+    static (Vector3 Min,Vector3 Max) Bounds(Plane plane)
+    {
+        var a=plane.Art;
+        float phaseX=a.Volume!=null?a.OffsetX*.25f:0;
+        float phaseY=a.Volume!=null?a.OffsetY*.25f:0;
+        float depth=a.Volume?.Reach??0;
+        float y0=plane.Y-depth-(a.Prop?.Depth??0),y1=plane.Y+depth;
+        float low=a.Prop!=null?plane.Y-a.AnchorY:plane.Y-phaseY-a.Y;
+        var min=new Vector3(a.Left+phaseX,y0,low-depth);
+        var max=new Vector3(a.Left+phaseX+a.Width,y1,low+a.Top+depth);
+        return (min,max);
+    }
+
+    // Parallel sunlight sees one silhouette regardless of the receiver.
+    // Bin its projected bounds before testing the body intersection.
+    static int SunCell(float value)=>(int)Floor(value/8);
+    void IndexSun(int id,Vector3 min,Vector3 max)
+    {
+        var center=(min+max)*.5f;
+        var extent=(max-min)*.5f;
+        float x=Vector3.Dot(center,sunRight),y=Vector3.Dot(center,sunUp);
+        float dx=Vector3.Dot(extent,Vector3.Abs(sunRight))+.001f;
+        float dy=Vector3.Dot(extent,Vector3.Abs(sunUp))+.001f;
+        for(int v=SunCell(y-dy);v<=SunCell(y+dy);v++)
+        for(int u=SunCell(x-dx);u<=SunCell(x+dx);u++)
+        {
+            if(!sunCells!.TryGetValue((u,v),out var ids))sunCells[(u,v)]=ids=new();
+            ids.Add(id);
+        }
+    }
+
+    // A ray toward the mouse lantern can only reach casters within its
+    // azimuth. The vertical test still uses the original 3D volume.
+    static int Sector(float angle)=>(int)Floor(angle*(LanternSectors/(2*PI)));
+    void IndexLantern(int id,Vector3 min,Vector3 max)
+    {
+        var l=lanternPosition;
+        int begin=0,end=LanternSectors-1;
+        if(l.X<min.X || l.X>max.X || l.Y<min.Y || l.Y>max.Y)
+        {
+            float center=Atan2((min.Y+max.Y)*.5f-l.Y,(min.X+max.X)*.5f-l.X);
+            float near=0,far=0;
+            void Corner(float x,float y)
+            {
+                float angle=IEEERemainder(Atan2(y-l.Y,x-l.X)-center,2*PI);
+                near=Min(near,angle);far=Max(far,angle);
+            }
+            Corner(min.X,min.Y);Corner(min.X,max.Y);
+            Corner(max.X,min.Y);Corner(max.X,max.Y);
+            begin=Sector(center+near-.0001f);
+            end=Sector(center+far+.0001f);
+        }
+        for(int k=begin;k<=end;k++)
+            (lanternCells![k&(LanternSectors-1)]??=new()).Add(id);
+    }
+
+    bool HitNearby(List<int>? nearby,Vector3 p,Vector3 ray,int except)
+    {
+        if(nearby!=null)
+            foreach(int i in nearby)
+                if(Owner(i)!=except && Hit(planes[i],p,ray))return true;
+        return false;
+    }
+
     static bool Hit(in Plane plane,Vector3 p,Vector3 ray)
     {
         var a=plane.Art;
-        if(a.Prop is { } volume)
+        if(a.Prop is { } resource)
         {
             if(Max(p.X,p.X+ray.X)<a.Left || Min(p.X,p.X+ray.X)>=a.Left+a.Width)return false;
-            return volume.Blocks(p-new Vector3(a.Left,plane.Y,plane.Y-a.AnchorY),ray);
+            return resource.Blocks(p-new Vector3(a.Left,plane.Y,plane.Y-a.AnchorY),ray);
         }
-        if(Abs(ray.Y)<=.001f)return false;
-        float t=(plane.Y-p.Y)/ray.Y;
-        if(t<=0 || t>=1)return false;
-        int x=(int)Floor(p.X+t*ray.X);
-        return (uint)(x-a.X+a.Width/2)<a.Width &&
-            a.Covers(x,(int)Floor(plane.Y-p.Z-t*ray.Z));
+        var volume=a.Volume;
+        const float first=.00001f,last=.99999f;
+        if(Abs(ray.Y)>.001f)
+        {
+            float inv=1/ray.Y,t=(plane.Y-p.Y)*inv;
+            float reach=(volume?.Reach??0)*Abs(inv);
+            if(t+reach<=0 || t-reach>=1)return false;
+            if(t>0 && t<1)
+            {
+                float x=p.X+t*ray.X,y=plane.Y-p.Z-t*ray.Z;
+                if(volume!=null)
+                {
+                    x-=a.OffsetX*.25f;
+                    y-=a.OffsetY*.25f;
+                }
+                if(a.Covers((int)Floor(x),(int)Floor(y)))return true;
+            }
+            return volume!=null && volume.Occludes(a,plane.Y,p,ray,Max(first,t-reach),Min(last,t+reach));
+        }
+        return volume!=null && Abs(p.Y-plane.Y)<=volume.Reach &&
+            volume.Occludes(a,plane.Y,p,ray,first,last);
     }
 
-    public bool Blocked(Vector3 p,Vector3 ray,int except=-1)
+    public bool Blocked(Vector3 p,Vector3 ray,int except=-1,bool sunlight=false,bool lantern=false)
     {
+        if(sunlight && sunCells!=null)
+        {
+            var cell=(SunCell(Vector3.Dot(p,sunRight)),SunCell(Vector3.Dot(p,sunUp)));
+            return sunCells.TryGetValue(cell,out var nearby) && HitNearby(nearby,p,ray,except);
+        }
+        if(lantern && lanternCells!=null)
+        {
+            float angle=Atan2(p.Y-lanternPosition.Y,p.X-lanternPosition.X);
+            return HitNearby(lanternCells[Sector(angle)&(LanternSectors-1)],p,ray,except);
+        }
         if(extraBands==0 && Abs(ray.Y)<=.001f)return false;
         if(heads.Length==0)
         {
@@ -74,7 +192,7 @@ internal sealed class ActorRays
             return false;
         }
         int from=Band(p.Y)-start,to=Band(p.Y+ray.Y)-start;
-        int lo=Math.Max(0,Math.Min(from,to)), hi=Math.Min(heads.Length-1,Math.Max(from,to)+extraBands);
+        int lo=Math.Max(0,Math.Min(from,to)-forwardBands), hi=Math.Min(heads.Length-1,Math.Max(from,to)+extraBands);
         for(int b=lo;b<=hi;b++)
         for(int i=heads[b];i>=0;i=planes[i].Next)
             if(Owner(i)!=except && Hit(planes[i],p,ray))return true;
@@ -99,7 +217,7 @@ internal sealed class OrbitLight
     {
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;options=source.options;moving=actors;
-        if(options.Shadows && moving.Length!=0)rays=new(scene,moving);
+        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,sky.Direction,lamp);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
     public OrbitLight WithActors(Cutout[] actors)=>ReferenceEquals(actors,moving)?this:new(this,actors);
@@ -111,7 +229,7 @@ internal sealed class OrbitLight
     {
         this.options=options;
         this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
-        if(options.Shadows && moving.Length!=0)rays=new(scene,moving);
+        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,sky.Direction,lamp);
         near=new();
         if(!options.Torches)return;
         foreach(var t in scene.Frame.Torches)
@@ -127,11 +245,11 @@ internal sealed class OrbitLight
         }
     }
 
-    internal bool Blocked(Vector3 p,Vector3 ray,int id)
+    internal bool Blocked(Vector3 p,Vector3 ray,int id,bool sunlight=false,bool lantern=false)
     {
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
-        if(rays?.Blocked(p,ray,id)==true)return true;
+        if(rays?.Blocked(p,ray,id,sunlight,lantern)==true)return true;
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<1)return false;
         var d=ray/dist;
@@ -153,7 +271,7 @@ internal sealed class OrbitLight
         float dd=ray.LengthSquared(),fall=1-dd/(range*range);
         if(fall<=0 || dd<.01f)return 0;
         float cosine=Vector3.Dot(n,ray)/Sqrt(dd);
-        if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner)))return 0;
+        if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner,lantern:light==lamp)))return 0;
         return cosine*fall*fall/(1+dd/(range*10));
     }
 
@@ -163,7 +281,7 @@ internal sealed class OrbitLight
         var ambient=sky.Ambient*(.70f+.10f*Max(0,n.Z));
         var direction=sky.Direction;
         float incidence=Vector3.Dot(direction,n);
-        if(incidence>0 && (!options.Shadows || !Blocked(p,direction*160,owner)))ambient+=sky.Beam*(1.35f*incidence);
+        if(incidence>0 && (!options.Shadows || !Blocked(p,direction*160,owner,sunlight:true)))ambient+=sky.Beam*(1.35f*incidence);
         float direct=Point(p,n,owner,lamp,125)*1.25f;
         if(near.TryGetValue(((int)p.X/64,(int)p.Y/64),out var lights))
             foreach(var light in lights)direct+=Point(p,n,owner,light,64);
