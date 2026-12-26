@@ -1246,9 +1246,12 @@ internal sealed partial class Capture
         var cavernTile=islandTile?tileData[ty*tileColumns+tx]:default;
         int cavernIndex=(int)MathF.Round(xy.X/16)+32*(int)MathF.Round(xy.Y/16);
         var cavernShrub=cavernTile.IslandCavernShrub?IslandCavern.Shrub(cavernIndex,tx,ty):null;
+        var shorePalm=cavernTile.IslandShore?IslandNortheast.Palm(cavernIndex,tx,ty,region.X/16,region.Y/16):null;
+        bool shoreLip=cavernTile.IslandShore && IslandNortheast.SandLip(cavernIndex);
+        if(shoreLip)k=Kind.Ground;
         bool cavernStone=cavernTile.IslandCavern && IslandCavern.Stone(cavernIndex);
-        bool cavernVine=cavernTile.IslandCavern && IslandCavern.Attached(cavernIndex);
-        if(cavernShrub.HasValue)k=Kind.Canopy;
+        bool cavernVine=cavernTile.IslandCavern && !shorePalm.HasValue && IslandCavern.Attached(cavernIndex);
+        if(cavernShrub.HasValue || shorePalm.HasValue)k=Kind.Canopy;
         if(cavernStone)
         {
             k=Kind.Ridge;
@@ -1366,7 +1369,7 @@ internal sealed partial class Capture
         bool side=outdoors && MapGeometry.SideTile(tile);
         bool grassEdge=tex.Art!=null && !Standard && outdoorSheet && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
             r.Y==0 && s.X==0;
-        if(k==Kind.Canopy && (cavernShrub??MapTree.FromTile(tile,tx,ty)) is MapTree group)
+        if(k==Kind.Canopy && (cavernShrub??shorePalm??MapTree.FromTile(tile,tx,ty)) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))
             {
@@ -1375,6 +1378,11 @@ internal sealed partial class Capture
                 var art=tex.Art;
                 forest.Add(group,shape=group.Make(h,0,alpha,tex.Width,
                     art!=null?i=>art[i].PackedValue:null));
+                if(shorePalm.HasValue)
+                {
+                    shape.CliffRoot=true;
+                    shape.AnchorX=shape.Left+1;
+                }
             }
             tx=shape.X;ty=shape.Y;
             anchor=shape.Y;
@@ -1462,7 +1470,7 @@ internal sealed partial class Capture
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
-        if(cavernShrub.HasValue)(world.CavernShrubs??=new()).Add(id);
+        if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;
@@ -1535,7 +1543,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1704,7 +1712,8 @@ internal sealed partial class Capture
             }
             owner[i]=mineVoid?0:id;
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
-            if(world.OrbitMatte is { } matte)
+            if(shoreLip)world.OrbitMatte![i]=false;
+            else if(locationName!="IslandNorth" && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || AnimalRoomArt.Back(model) || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
                 !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
@@ -1809,6 +1818,14 @@ internal sealed partial class Capture
 
     internal Frame Finish()
     {
+        if(tileData.Any(t=>t.IslandShore))
+        {
+            world.OrbitMatte=new bool[w*h];
+            int columns=(w+15)/16;
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+                world.OrbitMatte[y*w+x]=tileData[y/16*columns+x/16].IslandShore;
+        }
         foreach(var q in draws){FindFeatures(q);LocateBubble(q);}
         terrain.TraceCorners();
         foreach(var q in draws)Paint(q);

@@ -51,9 +51,42 @@ internal static class IslandCavern
     }
 }
 
+internal static class IslandNortheast
+{
+    internal static bool Native(Func<int,int,int> back,Func<int,int,int> wall)=>
+        (wall(58,13),wall(58,14),wall(59,14),wall(62,15),wall(63,16),wall(66,16))==
+            (836,900,833,869,900,835) &&
+        (back(58,15),back(62,17))==(68,34);
+
+    internal static bool Opening(int x,int y)=>x>=54 && y<18;
+
+    internal static bool SandLip(int tile)=>tile is >=833 and <=836 or 869 or 900;
+
+    internal static MapTree? Palm(int tile,int x,int y,int originX,int originY)
+    {
+        int col=tile%32-17,row=tile/32-13;
+        if((uint)col>=4 || (uint)row>=5)return null;
+        int left=x-col,top=y-row;
+        // Two copies grow out of the rock just above the sky opening.
+        return (left+originX,top+originY) is (54,3) or (57,8)
+            ?new(left,top,4,5,17,13):null;
+    }
+}
+
 internal sealed partial class Terrain
 {
     internal bool CavernCourse(int i)=>GradedCourse(i) && Tile(i%w,i/w).IslandCavern;
+    internal float? CavernRoot(int x,int foot)
+    {
+        int y=foot-1;
+        if((uint)y>=h)return null;
+        // The last trunk texel touches the stone on its left. Use the
+        // fitted face there, even when the crown projects over open air.
+        for(int u=x;u>=x-4;u--)
+            if((uint)u<w && CavernCourse(y*w+u))return Height(y*w+u);
+        return null;
+    }
+
     internal bool CavernOpening(int i)=>Tile(i%w,i/w) is {IslandCavern:true,CliffOpening:true};
 
     void FitIslandCavern(Frame frame)

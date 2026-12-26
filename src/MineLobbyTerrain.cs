@@ -9,9 +9,10 @@ internal sealed partial class Terrain
 
     internal bool OrbitBackdropAt(int x,int y)
     {
-        if(Tile(x,y).OrbitBackdrop)return true;
+        var tile=Tile(x,y);
+        if(tile.OrbitBackdrop)return true;
         int i=y*w+x;
-        if(orbitMatte?[i]==true)return true;
+        if(orbitMatte?[i]==true)return !tile.IslandShore || !CavernCourse(i);
         if(summitPaint?[i]==SummitArt.Sky)return true;
         if(minePaint==null)return false;
         return minePaint[i]==MineLobbyArt.Void || minePaint[i]==0 && mineRgb is { } rgb &&
