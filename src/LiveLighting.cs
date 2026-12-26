@@ -34,7 +34,7 @@ internal sealed class LiveLighting
     internal bool Enabled=>enabled;
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
     bool repaired;
-    bool lastFishing;
+    bool pendingRipples;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
     LiveObjects? objects,stagedObjects;
@@ -118,7 +118,7 @@ internal sealed class LiveLighting
                         var source=live.Renderer.Scene;
                         orbit.Refresh(source,orbitMesh=Task.Run(()=>Survey.Prepare(source)));
                     }
-                    lastFishing=ready.Fishing;
+                    pendingRipples=false;
                     displayedActors=null;
                     shown=null;
                 }
@@ -234,6 +234,7 @@ internal sealed class LiveLighting
         objects=stagedObjects=null;
         actors.End();
         actors=new();
+        pendingRipples=false;
         displayedActors=null;
         cursorActors=Array.Empty<Cutout>();
         scale?.Dispose();emit?.Dispose();
@@ -370,7 +371,9 @@ internal sealed class LiveLighting
             if(pending is {IsCompleted:true})
             {
                 if(pending.Exception!=null)throw pending.Exception;
-                (ready,work)=(work,ready??new LightWindow(0,0));
+                if(pendingRipples)ready!.PresentRipples(work);
+                else (ready,work)=(work,ready??new LightWindow(0,0));
+                pendingRipples=false;
                 fresh=true;
                 pending=null;
             }
@@ -388,14 +391,21 @@ internal sealed class LiveLighting
             {
                 float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
                 bool fishing=Fishing();
-                if(fishing!=lastFishing || ready==null || ready.View!=v || (mode==DisplayMode.Lit &&
-                    (seconds-ready.Seconds>=(renderer.Scene.Water!=null?1f/20:.25f) || renderer.Scene.Pick(v.LampX,v.LampY,shapes).Light!=ready.Source)))
+                var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes)??LightUpdate.Full;
+                if(update==LightUpdate.Ripples)
+                {
+                    var source=ready!;
+                    var spare=work;
+                    pendingRipples=true;
+                    pending=Task.Run(()=>renderer.PrepareRipples(source,spare,seconds));
+                }
+                else if(update==LightUpdate.Full)
                 {
                     if(work.Scale.Length<v.Width*v.Height)work=new LightWindow(v.Width,v.Height);
                     work.View=v;
                     work.Seconds=seconds;
                     work.Sky=LocalSky.Read(Game1.currentLocation);
-                    work.Fishing=lastFishing=fishing;
+                    work.Fishing=fishing;
                     work.Actors=shapes;
                     var target=work;
                     pending=Task.Run(()=>renderer.PrepareLive(target));

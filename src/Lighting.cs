@@ -243,6 +243,7 @@ internal sealed class Lighting
     public void PrepareLive(LightWindow window)
     {
         var region=window.View;
+        window.WaveSeconds=window.Seconds;
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
         if(!live)
@@ -265,6 +266,23 @@ internal sealed class Lighting
             lastLamp=lamp;
         }
         PrepareSurfaces(window,region,o);
+    }
+
+    // Only the single background worker writes the static lamp fields.
+    // Between sky or viewpoint changes, sample waves at the already known
+    // receiver indices. The presenter can still read and shade the old list.
+    public void PrepareRipples(LightWindow shown,LightWindow spare,float seconds)
+    {
+        var view=shown.View;
+        spare.Water.Clear();
+        spare.WaveSeconds=seconds;
+        foreach(var sample in shown.Water)
+        {
+            int j=sample.Index;
+            int i=(view.Y+j/view.Width)*w+view.X+j%view.Width;
+            spare.Water.Add((j,map.Water!.Prepare(i,seconds,shown.Sky,shown.Ambient,
+                direct,fixedLight,reflected,fixedBounce)));
+        }
     }
 
     (int X,int Y,Vector3 Origin) lastLamp;
@@ -673,10 +691,27 @@ internal sealed class Lighting
 
 internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY,DisplayMode Mode=DisplayMode.Lit);
 
+internal enum LightUpdate { None, Ripples, Full }
+
 internal sealed class LightWindow
 {
     public View View;
-    public float Seconds;
+    public float Seconds,WaveSeconds;
+    public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors)
+    {
+        if(View!=next || Fishing!=fishing)return LightUpdate.Full;
+        if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
+        if(seconds-Seconds>=.25f || seconds<Seconds ||
+            scene.Pick(next.LampX,next.LampY,actors).Light!=Source)return LightUpdate.Full;
+        return Water.Count>0 && seconds-WaveSeconds>=.05f?LightUpdate.Ripples:LightUpdate.None;
+    }
+
+    public void PresentRipples(LightWindow spare)
+    {
+        (Water,spare.Water)=(spare.Water,Water);
+        WaveSeconds=spare.WaveSeconds;
+    }
+
     public Sky? Sky {get;set;}
     public bool Fishing {get;set;}
     public Cutout[] Actors=Array.Empty<Cutout>();
@@ -684,7 +719,7 @@ internal sealed class LightWindow
     public readonly PixelPatch Patch=new();
     public readonly Vector3[] Factor,Glow;
     public readonly float[] Lamp,Exposure;
-    public readonly List<(int Index,Reflections.Sample Surface)> Water=new();
+    public List<(int Index,Reflections.Sample Surface)> Water {get;private set;}=new();
     public Vector3 Source,Ambient;
     public LightWindow(int width,int height)
     {

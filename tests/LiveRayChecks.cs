@@ -66,6 +66,63 @@ internal static class LiveRayChecks
         check(exact,"background pans cannot overwrite a displayed pose, its subpixel patch or its cached terrain");
     }
 
+    static void Ripples(Scene scene,Action<bool,string> check)
+    {
+        var renderer=new Lighting(scene);
+        var actor=new Cutout(88,70,12,32);
+        for(int y=41;y<69;y++)
+        for(int x=84;x<92;x++)actor.Paint(x,y,0xff308cf7);
+        var still=Array.Empty<Cutout>();
+        var near=new[]{actor};
+        var view=new View(17,10,214,168,88,59);
+        var sky=Sky.At(572,1100,1200,.9f,1);
+        LightWindow Window(float t)=>new(view.Width,view.Height){View=view,Seconds=t,Sky=sky};
+        var shown=Window(10);
+        renderer.RenderLive(shown);
+        var spare=new LightWindow(0,0);
+        check(shown.Water.Count>0 && shown.Next(scene,view,10.04f,false,still)==LightUpdate.None &&
+            shown.Next(scene,view,10.06f,false,still)==LightUpdate.Ripples &&
+            shown.Next(scene,view,10.25f,false,still)==LightUpdate.Full,
+            "a visible pond animates independently between sky samples");
+        check(shown.Next(scene,view,10.06f,false,near)==LightUpdate.Full &&
+            shown.Next(scene,view,10.06f,true,still)==LightUpdate.Full &&
+            shown.Next(scene,view with {X=18},10.06f,false,still)==LightUpdate.Full &&
+            shown.Next(scene,view with {LampX=87},10.06f,false,still)==LightUpdate.Full,
+            "passing beneath the cursor, casting a line, moving or aiming supersedes the ripple pass");
+        bool stable=true,exact=true,changed=false;
+        for(int k=1;k<=4;k++)
+        {
+            float seconds=10+.06f*k;
+            var pose=k%2==0?near:still;
+            var samples=shown.Water.ToArray();
+            var worker=Task.Run(()=>renderer.PrepareRipples(shown,spare,seconds));
+            renderer.ComposeLive(shown,pose);
+            worker.GetAwaiter().GetResult();
+            stable&=samples.SequenceEqual(shown.Water);
+            shown.PresentRipples(spare);
+            changed|=!samples.SequenceEqual(shown.Water);
+            renderer.ComposeLive(shown,pose);
+            var full=Window(seconds);
+            var fresh=new Lighting(scene);
+            fresh.PrepareLive(full);
+            fresh.ComposeLive(full,pose);
+            exact&=shown.Water.SequenceEqual(full.Water) && shown.Scale.SequenceEqual(full.Scale) &&
+                shown.Emit.SequenceEqual(full.Emit) && shown.Seconds==10 && shown.WaveSeconds==seconds &&
+                shown.Next(scene,view,seconds,false,still)==LightUpdate.None;
+        }
+        check(stable && changed,"the displayed reflection is immutable while its next wave is computed");
+        check(exact,"successive water-only frames with moving sprites match a complete render byte for byte");
+        var dry=Window(12);
+        dry.View=view with {Width=111};
+        renderer.PrepareLive(dry);
+        var fishing=Window(12);
+        fishing.Fishing=true;
+        renderer.PrepareLive(fishing);
+        check(dry.Water.Count==0 && dry.Next(scene,dry.View,12.08f,false,still)==LightUpdate.None &&
+            fishing.Water.Count==0 && fishing.Next(scene,view,12.08f,true,still)==LightUpdate.None,
+            "offscreen water and fishing do not trigger extra lighting builds");
+    }
+
     static void Bands(Action<bool,string> check)
     {
         const int w=256,h=192;
@@ -80,6 +137,7 @@ internal static class LiveRayChecks
         var scene=new Scene(new Frame(w,h,new byte[3*w*h],owners,
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,128,80,80,80)},
             new[]{new Vector2(62,70),new Vector2(144,104)},Tiles:tiles));
+        Ripples(scene,check);
         var single=new Lighting(scene,parallel:false);
         var divided=new Lighting(scene,parallel:true);
         var rock=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!;
