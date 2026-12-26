@@ -5,7 +5,7 @@ namespace StardewPBR;
 // The map's water footprint can extend under a deck. Only visible water
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
-    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false);
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -23,7 +23,8 @@ internal sealed partial class Terrain
     readonly TileInfo[] tiles;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
-    // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path.
+    // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path,
+    // 14 sloped bank, 15 an incline with both longitudinal and lateral grades.
     // Keep the per-pixel storage bounded.
     readonly byte[] face;
     public readonly List<GroundRamp> Ramps=new();
@@ -395,17 +396,15 @@ internal sealed partial class Terrain
                     for(int u=x;u<Math.Min(w,x+16);u++)
                         if(face[v*w+u]==0)elevation[v*w+u]=walk[i];
                 }
-                if(tiles[i].Stair!=322 || y<16 || y+48>=h ||
-                    tiles[i+columns].Stair!=347 || tiles[i+columns*2].Stair!=397 ||
-                    walk[i-columns]<0 || walk[i+3*columns]-walk[i-columns]!=WalkLevels.Rise)continue;
-                if(!Enumerable.Range(0,3).All(k=>tiles[i+k*columns] is
-                    {Walkable:true,Water:false,Deck:false,SurfaceZ:null,Material:null}))continue;
-                for(int v=0;v<48;v++)
+                int length=WalkLevels.RearLength(tiles,columns,i);
+                if(length==0 || walk[i-columns]<0 || walk[i+length*columns]-walk[i-columns]!=WalkLevels.Rise)
+                    continue;
+                int span=Math.Min(h-y,length*16);
+                int low=walk[i-columns];
+                float grade=WalkLevels.Rise/(length*16f);
+                for(int v=0;v<span;v++)
                 for(int u=x;u<Math.Min(w,x+16);u++)
-                {
-                    float z=walk[i-columns]+v*(WalkLevels.Rise/48f);
-                    SetIncline((y+v)*w+u,z,z+WalkLevels.Rise/48f);
-                }
+                    SetIncline((y+v)*w+u,low+v*grade,low+(v+1)*grade);
             }
         }
         if(!f.FarmCliffs && f.Profiles!=null)
@@ -420,6 +419,7 @@ internal sealed partial class Terrain
         }
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
+        if(!f.FarmCliffs)BuildRearApproaches();
         if(f.Profiles!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
@@ -449,9 +449,9 @@ internal sealed partial class Terrain
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
             }
-            else if(IsRamp(i) || Bank(i))
+            else if(IsRamp(i) || HasCorners(i))
             {
-                var (a,b)=Bank(i)?(Shore(i).Top,Shore(i).Bottom):Edges(i);
+                var (a,b)=HasCorners(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
                 float start=y+a,finish=y+1+b;
                 int row=(int)MathF.Floor(start);
                 for(;row<h && row+.5f<finish;row++)
@@ -807,12 +807,12 @@ internal sealed partial class Terrain
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>Bank(i)?Shore(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
-        if(Bank(i))return Shore(i).Bottom;
+        if(HasCorners(i))return Corners(i).Bottom;
         if(foot>0 && foot<h && IsRamp(i+w))return Edges(i+w).Top;
         return IsRamp(i)||Traced(i)?Edges(i).Bottom:elevation[i];
     }
@@ -864,6 +864,13 @@ internal sealed partial class Terrain
                 s.Height[i]=Height(i);
                 s.Normal[i]=s.SurfaceNormal[i]=Shore(i).Normal;
                 s.Materials[i]=new Material(0,.87f);
+            }
+            else if(CrossGrade(i) && s.Ground[i])
+            {
+                s.Height[i]=Height(i);
+                var n=s.SurfaceNormal[i]=Corners(i).Normal;
+                var detail=s.Normal[i];
+                s.Normal[i]=Vector3.Normalize(n+(detail-Vector3.UnitZ)*.24f);
             }
             else if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))
             {
