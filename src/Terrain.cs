@@ -21,6 +21,7 @@ internal sealed partial class Terrain
 {
     readonly int w,h,columns;
     readonly TileInfo[] tiles;
+    readonly RimApproaches? rim;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
     // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path,
@@ -285,6 +286,7 @@ internal sealed partial class Terrain
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         this.tiles=tiles;
+        rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
         elevation=new short[n];floor=new short[n];
@@ -462,6 +464,18 @@ internal sealed partial class Terrain
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
         if(!f.FarmCliffs)BuildRearApproaches();
+        if(rim!=null)
+        {
+            foreach(int i in rim.Landings)
+                if(face[i]==0)elevation[i]=MapGeometry.Lift;
+            foreach(var (i,cell) in rim.Grades)
+            {
+                if(face[i]!=0)continue;
+                crossGrades.Add(i,cell);
+                face[i]=15;
+                elevation[i]=(short)MathF.Floor(cell.Center);
+            }
+        }
         if(f.Profiles!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
@@ -522,6 +536,9 @@ internal sealed partial class Terrain
     public TileInfo Tile(int x,int y)=>tiles[y/16*columns+x/16];
     public int Level(int x,int y)=>elevation[Math.Clamp(y,0,h-1)*w+Math.Clamp(x,0,w-1)];
     public int FloorAt(int i)=>floor[i];
+    // This slab already has a solid and painted geometry in MapGeometry.
+    // Keep its height for joining the approach and anchoring objects.
+    internal bool ExistingShelf(int i)=>rim?.Landings.Contains(i)==true;
     public bool FloorEdge(int i)
     {
         int x=i%w;

@@ -38,7 +38,7 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
     }
 }
 
-internal sealed class MapGeometry
+internal sealed partial class MapGeometry
 {
     public const int Lift=32;
     public static bool Transient(string name)=>name is "tilesheets/weapons" or "tilesheets/tools"
@@ -288,7 +288,11 @@ internal sealed class MapGeometry
     }
     // The crown may be drawn before the cliff. Resolve its height from the
     // complete set of rim samples, leaving the projected foot unchanged.
-    public void Seat(Cutout tree)=>tree.Lift=Base(tree.X,tree.Y);
+    public void Seat(Cutout tree,RimApproaches? approaches=null)
+    {
+        int y=tree.Y-1,x=tree.X;
+        tree.Lift=(uint)x<w && (uint)y<h && approaches?.Landings.Contains(y*w+x)==true?0:Base(x,tree.Y);
+    }
     public int Base(int x,int y)
     {
         ResolveEdges();

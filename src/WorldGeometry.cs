@@ -7,6 +7,7 @@ namespace StardewPBR;
 internal sealed class WorldGeometry
 {
     public uint[]? Rock, RailPaint;
+    public RimApproaches? Rim;
     public readonly Dictionary<int,Cutout> Paint = new();
     public readonly Dictionary<int,Cutout> Signs = new();
     public readonly Dictionary<(int,int),FenceCell> Fences = new();

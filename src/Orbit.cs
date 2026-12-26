@@ -358,6 +358,7 @@ internal sealed class Survey
             for(int x=0;x<w;)
             {
                 int first=x,i=y*w+x;
+                if(land.ExistingShelf(i)){x++;continue;}
                 if(land.HasCorners(i))
                 {
                     var cell=land.Corners(i);
@@ -474,7 +475,8 @@ internal sealed class Survey
                 bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
                 bool water=IsWater(i);
                 while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
-                    && !land.IsRamp(y*w+x) && !land.HasCorners(y*w+x) && !land.Plank(y*w+x) && IsWater(y*w+x)==water){}
+                    && !land.IsRamp(y*w+x) && !land.HasCorners(y*w+x) && !land.Plank(y*w+x) &&
+                    !land.ExistingShelf(y*w+x) && IsWater(y*w+x)==water){}
                 float row=y+z;
                 if(face)
                     Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
@@ -562,8 +564,10 @@ internal sealed class Survey
             if(x>0 && !land.Bank(i-1))
             {
                 float other=land.Bed(i-1);
-                if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1) ||
-                    land.CrossGrade(i) || land.CrossGrade(i-1) || land.GradedCourse(i) || land.GradedCourse(i-1))
+                bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
+                if((!oldShelf || land.CrossGrade(i) || land.CrossGrade(i-1)) &&
+                    (other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1) ||
+                    land.CrossGrade(i) || land.CrossGrade(i-1) || land.GradedCourse(i) || land.GradedCourse(i-1)))
                 {
                     bool pair=land.Traced(i) && land.Traced(i-1);
                     if(pair && !land.Knot(i) && !land.Knot(i-1) && land.Traced(i-w) && land.Traced(i-w-1))continue;
@@ -586,6 +590,7 @@ internal sealed class Survey
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
             if(y==0 || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
                 var (_,b)=Edge(i-w,x,y-1,-.5f);

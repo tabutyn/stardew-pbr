@@ -23,6 +23,7 @@
     <Compile Include="../src/CraftableGeometry.cs" />
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />
+    <Compile Include="../src/RimApproaches.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/TreeState.cs" />

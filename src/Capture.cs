@@ -779,27 +779,29 @@ internal sealed partial class Capture
             if((outputs.ContainsKey((x-1,y)) || outputs.ContainsKey((x+1,y))) &&
                 icons.TryGetValue((id,0),out int backdrop))world.FitBackdrop(backdrop);
         var merged=new Dictionary<int,Sprite>();
+        var tiles=MapTerrain.Read(location,w,h,region.X/16,region.Y/16,warn);
+        foreach(var tree in forest.Values)terrain.Seat(tree);
+        terrain.Join(owner,kinds,merged,forest.Values,profiles);
+        world.Rim=Standard?terrain.Approaches(tiles,merged.Values):null;
         // The last wall tiles can arrive after a tree's first crown tile.
         // Set both the drawn surface and its orbit sheet from the final rim.
         foreach(var tree in forest.Values)
         {
-            terrain.Seat(tree);
+            terrain.Seat(tree,world.Rim);
             if(parts.TryGetValue((Kind.Canopy,tree.X,tree.Y),out var id))
                 anchors[id]=(tree.Y+tree.Lift,0);
         }
         foreach(var (root,tree) in trees)
         {
-            terrain.Seat(tree);
+            terrain.Seat(tree,world.Rim);
             if(parts.TryGetValue((Kind.Tree,root.Item1,root.Item2),out var id))
                 anchors[id]=(tree.Y+tree.Lift,0);
         }
         foreach(var (root,rail) in railings)
         {
-            terrain.Seat(rail);
+            terrain.Seat(rail,world.Rim);
             anchors[parts[(Kind.Railing,root.Item1,root.Item2)]]=(rail.Y+rail.Lift,0);
         }
-        terrain.Join(owner,kinds,merged,forest.Values,profiles);
-        var tiles=MapTerrain.Read(location,w,h,region.X/16,region.Y/16,warn);
         var materials=new Dictionary<Kind,int>();
         foreach(var kind in new[]{Kind.Water,Kind.Paving,Kind.Ground,Kind.Wood,Kind.Ridge})
         {materials[kind]=kinds.Count;kinds.Add(kind);}

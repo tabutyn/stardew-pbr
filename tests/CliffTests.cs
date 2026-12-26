@@ -23,6 +23,8 @@ internal static class CliffTests
               SpriteProfiles.RockTile(1369) && !SpriteProfiles.RockTile(1345),
             "the overlaid cheek joins the flight and leaves the spillway separate");
 
+        GrassApproach(check);
+
         const int w=160,h=192;
         var tiles=new TileInfo[w*h/256];
         void Foot(int x,int y,int id)=>tiles[y*w/16+x]=new(false,CliffFoot:id);
@@ -224,4 +226,57 @@ internal static class CliffTests
                 $"the inclined wall joins the neighboring ground without holes at yaw {yaw}");
         }
     }
+    static void GrassApproach(Action<bool,string> check)
+    {
+        const int w=192,h=240,first=5,row=9,crest=5;
+        var geometry=new MapGeometry(w,h);
+        const int right=first+3,center=first*16+23;
+        for(int k=0;k<4;k++)
+        {
+            geometry.Register(294+25*k,first,row+k);
+            geometry.Register(k==0?295:493+25*(k-1),first+1,row+k);
+            geometry.Register(467+25*k,first+2,row+k);
+            geometry.Register(k==0?291:k==3?341:316,right,row+k);
+        }
+        geometry.Register(439,first,crest);
+        for(int x=first+1;x<=right;x++)geometry.Register(413,x,crest);
+        geometry.TraceCorners();
+        var owners=new int[w*h];
+        var kinds=new List<Kind>{Kind.Ground};
+        var sprites=new Dictionary<int,Sprite>();
+        geometry.Join(owners,kinds,sprites);
+        var tiles=Enumerable.Repeat(new TileInfo(false,Walkable:true),w*h/256).ToArray();
+        int custom=3*w/16+first;
+        tiles[custom]=new(false,SurfaceZ:4,Walkable:true);
+        var rim=geometry.Approaches(tiles,sprites.Values)!;
+        var world=new WorldGeometry{Rim=rim};
+        var frame=new Frame(w,h,new byte[3*w*h],owners,kinds.Select((k,i)=>
+            sprites.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray(),Array.Empty<Vector2>(),Tiles:tiles,
+            FarmCliffs:true){World=world};
+        var scene=new Scene(frame);
+        var land=scene.Terrain!;
+        float Z(int y)=>scene.Pick(center,y).Point.Z;
+
+        check(Z(20)==0 && Z(64)>0 && Z(64)<32 && Z(85)==32 &&
+            Enumerable.Range(64,20).All(y=>Z(y+1)>=Z(y) && Z(y+1)-Z(y)<1),
+            "the walkable grass approach rises to a flat shelf without a vertical jump");
+        check(scene.Pick(first*16+8,56).Point.Z==4 && !rim.Grades.ContainsKey(56*w+first*16+8) &&
+            scene.Pick(center,row*16+46).Form==Form.Cliff,
+            "the incline leaves custom heights and the painted drop intact");
+        var actor=new Cutout(center,92,1,8);
+        actor.Paint(center,88);
+        geometry.Seat(actor,rim);
+        check(actor.Lift==0 && land.Support(center,92)==32 && scene.ActorHeight(actor,center,88)==35.5f,
+            "the shelf provides one shared root height to moving and seated sprites");
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(center,105,16));
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(scene));
+        view.Draw(scene);
+        check(Enumerable.Range(64,64).All(y=>view.SurfaceAt(center,y) is Vector3 p &&
+                Vector3.Distance(p,scene.Pick(center,y).Point)<.004f),
+            "the graded approach and original shelf agree in the game projection");
+        Array.Fill(tiles,new TileInfo(false,Walkable:false));
+        check(geometry.Approaches(tiles,sprites.Values)==null,
+            "an impassable painted rim remains a rock edge");
+    }
+
 }
