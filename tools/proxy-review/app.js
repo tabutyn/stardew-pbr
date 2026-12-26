@@ -16,10 +16,10 @@ for(const [name] of Object.entries(families)){
   const option=document.createElement("option");option.value=name;option.textContent=name;select.append(option);
 }
 let renderer,active,visible=items,loaded,currentCanvas=canvas;
-let scheduled=false,drag=null,moved=false;
+let scheduled=false,drag=null,moved=false,lightPointer=null;
 const modeButtons=[...document.querySelectorAll("[data-mode]")];
 const cameraButtons=[...document.querySelectorAll("[data-camera]")];
-const view={yaw:31,elev:27,zoom:1,preset:"orbit",mode:0,lightDir:-36,lightElev:42,lightDistance:1.35,shadow:true,grid:true,paint:true};
+const view={yaw:31,elev:27,zoom:1,preset:"orbit",mode:0,lightDir:-36,lightElev:42,lightDistance:1.35,lightHeight:.65,cursorLight:true,lamp:null,normalDetail:true,shadow:true,grid:true,paint:true};
 const presets={game:[0,45],orbit:[31,27],front:[0,0],side:[90,0],top:[0,90]};
 const norm=x=>x.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const tokens=new Map(items.map(item=>[item.id,norm(item.name+" "+item.code+" "+item.category)]));
@@ -94,7 +94,14 @@ function axis(){
 function redraw() {
   if(scheduled||!renderer)return;
   scheduled=true;requestAnimationFrame(()=>{
-    scheduled=false;resize();renderer.draw(view);axis();
+    scheduled=false;resize();
+    if(loaded){
+      view.lamp=view.cursorLight&&lightPointer?cursorLamp(loaded,view,currentCanvas,lightPointer):[0,0,view.lightHeight+loaded.zMax];
+      const marker=by("lamp-marker"),pos=projectLamp(loaded,view,currentCanvas,view.lamp);
+      marker.hidden=!view.cursorLight||!lightPointer||!pos||pos[0]<0||pos[1]<0||pos[0]>1||pos[1]>1;
+      if(pos){marker.style.left=(pos[0]*100)+"%";marker.style.top=(pos[1]*100)+"%";}
+    }
+    renderer.draw(view);axis();
     by("view-label").textContent=view.preset==="game"?"GAME VIEW · 45°":"ORTHOGRAPHIC";
     by("camera-readout").textContent=`Yaw ${Math.round(view.yaw)}°  /  Pitch ${Math.round(view.elev)}°  /  ${Math.round(view.zoom*100)}%`;
   });
@@ -103,10 +110,17 @@ function attachCanvas(element) {
   element.addEventListener("wheel",e=>{e.preventDefault();zoom(Math.exp(-bound(e.deltaY,-240,240)*.002));},{passive:false});
   element.addEventListener("pointerdown",e=>{
     if(e.button!==0&&e.pointerType==="mouse")return;
+    const box=element.getBoundingClientRect();
+    if(box.width&&box.height)lightPointer=[bound((e.clientX-box.left)/box.width,0,1),bound((e.clientY-box.top)/box.height,0,1)];
     drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;
     element.setPointerCapture(e.pointerId);
   });
   element.addEventListener("pointermove",e=>{
+    const box=element.getBoundingClientRect();
+    if(box.width&&box.height){
+      lightPointer=[bound((e.clientX-box.left)/box.width,0,1),bound((e.clientY-box.top)/box.height,0,1)];
+      if(view.cursorLight)redraw();
+    }
     if(!drag||drag.id!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!moved&&Math.abs(dx)+Math.abs(dy)<2)return;
@@ -161,10 +175,6 @@ function showItem(item,updateHash=true){
   renderer.load(loaded,rgb(families[item.category]));
   by("category-label").textContent=item.category;
   by("model-name").textContent=item.name;
-  by("definition").textContent=item.sample;
-  by("model-code").textContent=item.code;
-  by("bounds").textContent=loaded.size.map(formatSize).join(" × ")+" px";
-  by("triangles").textContent=loaded.triangleCount.toLocaleString("en-US");
   syncNote(item);
   updateReference(item);
   for(const button of list.querySelectorAll(".row")){
@@ -270,46 +280,12 @@ try{
   for(const button of modeButtons)button.onclick=()=>{
     view.mode=Number(button.dataset.mode);pressed(modeButtons,view.mode,"mode");redraw();
   };
-  for(const [id,field] of [["light-dir","lightDir"],["light-height","lightElev"]]){
-    const input=by(id), value=by(id+"-value");
-    const change=()=>{view[field]=+input.value;value.textContent=input.value+"°";redraw();};
-    input.addEventListener("input",change);change();
-  }
-  const pad=by("light-pad"),handle=by("light-handle");
-  function placeLight(){
-    const a=radians(view.lightDir),radius=(90-view.lightElev)/85*44;
-    handle.style.left=(50+Math.sin(a)*radius)+"%";
-    handle.style.top=(50+Math.cos(a)*radius)+"%";
-    pad.setAttribute("aria-valuenow",String(view.lightDir));
-    pad.setAttribute("aria-valuetext",view.lightDir+" degrees azimuth, "+view.lightElev+" degrees elevation");
-  }
-  function setLight(dir,elev){
-    by("light-dir").value=Math.round(bound(dir,-180,180));
-    by("light-height").value=Math.round(bound(elev,5,89));
-    by("light-dir").dispatchEvent(new Event("input"));
-    by("light-height").dispatchEvent(new Event("input"));
-    placeLight();
-  }
-  for(const id of ["light-dir","light-height"])by(id).addEventListener("input",placeLight);
-  function fromPad(e){
-    const box=pad.getBoundingClientRect(),dx=e.clientX-box.left-box.width/2,dy=e.clientY-box.top-box.height/2;
-    const radius=bound(Math.hypot(dx,dy)/(box.width*.44),0,1);
-    setLight(Math.atan2(dx,dy)*180/Math.PI,90-radius*85);
-  }
-  let lightPointer=null;
-  pad.addEventListener("pointerdown",e=>{lightPointer=e.pointerId;pad.setPointerCapture(e.pointerId);fromPad(e);});
-  pad.addEventListener("pointermove",e=>{if(lightPointer===e.pointerId)fromPad(e);});
-  for(const event of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(event,()=>{lightPointer=null;});
-  pad.addEventListener("keydown",e=>{
-    const delta={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];
-    if(delta){e.preventDefault();setLight(((view.lightDir+delta[0]+540)%360)-180,view.lightElev+delta[1]);}
-  });
-  const distance=by("light-distance");
-  const distanceChange=()=>{view.lightDistance=+distance.value;by("light-distance-value").textContent=(+distance.value).toFixed(2)+"×";redraw();};
-  distance.addEventListener("input",distanceChange);distanceChange();
-  placeLight();noteSummary();
-  for(const [id,field] of [["shadows","shadow"],["grid","grid"],["paint","paint"]])
+  const height=by("light-height");
+  const heightChange=()=>{view.lightHeight=+height.value;by("light-height-value").textContent=(+height.value).toFixed(2)+"×";redraw();};
+  height.addEventListener("input",heightChange);heightChange();
+  for(const [id,field] of [["cursor-light","cursorLight"],["normal-detail","normalDetail"],["shadows","shadow"],["grid","grid"],["paint","paint"]])
     by(id).addEventListener("change",e=>{view[field]=e.target.checked;redraw();});
+  noteSummary();
   by("open-note").onclick=()=>{
     by("note-panel").open=true;
     by("note-panel").scrollIntoView({block:"nearest",behavior:"smooth"});

@@ -60,6 +60,79 @@ function frame(scene,view,cw,ch) {
   return {...a,x:fit*view.zoom/aspect,y:fit*view.zoom*stretch};
 }
 
+// Find the frontmost point under the cursor in the current orthographic view.
+// A screen-space grid keeps pointer tracking cheap on detailed meshes.
+let pickCache=null;
+function cursorLamp(scene,view,canvas,uv) {
+  const f=frame(scene,view,canvas.width,canvas.height);
+  const key=[view.yaw,view.elev,view.zoom,view.preset,canvas.width,canvas.height].join(",");
+  const project=p=>[.5+dot(p,f.right)*f.x*.5,.5-dot(p,f.up)*f.y*.5,dot(p,f.eye)];
+  if(!pickCache||pickCache.scene!==scene||pickCache.key!==key){
+    const count=24,bins=Array.from({length:count*count},()=>[]),v=[];
+    for(let i=0;i<scene.points.length;i+=3)v.push(project(Array.from(scene.points.subarray(i,i+3))));
+    for(let i=0;i<scene.indices.length;i+=3){
+      const t=[v[scene.indices[i]],v[scene.indices[i+1]],v[scene.indices[i+2]]];
+      const loX=Math.max(0,Math.floor(Math.min(...t.map(p=>p[0]))*count));
+      const hiX=Math.min(count-1,Math.floor(Math.max(...t.map(p=>p[0]))*count));
+      const loY=Math.max(0,Math.floor(Math.min(...t.map(p=>p[1]))*count));
+      const hiY=Math.min(count-1,Math.floor(Math.max(...t.map(p=>p[1]))*count));
+      for(let y=loY;y<=hiY;y++)for(let x=loX;x<=hiX;x++)bins[y*count+x].push(i);
+    }
+    pickCache={scene,key,count,bins,v};
+  }
+  const {count,bins,v}=pickCache;
+  const bin=bins[Math.min(count-1,Math.max(0,Math.floor(uv[1]*count)))*count+
+    Math.min(count-1,Math.max(0,Math.floor(uv[0]*count)))];
+  let depth=-Infinity,hit=null;
+  for(const i of bin){
+    const ids=[scene.indices[i],scene.indices[i+1],scene.indices[i+2]];
+    const [a,b,c]=ids.map(j=>v[j]);
+    const den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+    if(Math.abs(den)<1e-12)continue;
+    const u=((b[1]-c[1])*(uv[0]-c[0])+(c[0]-b[0])*(uv[1]-c[1]))/den;
+    const w=((c[1]-a[1])*(uv[0]-c[0])+(a[0]-c[0])*(uv[1]-c[1]))/den,t=1-u-w;
+    if(u<0||w<0||t<0)continue;
+    const z=u*a[2]+w*b[2]+t*c[2];
+    if(z<=depth)continue;
+    depth=z;hit=[0,1,2].map(k=>u*scene.points[ids[0]*3+k]+w*scene.points[ids[1]*3+k]+t*scene.points[ids[2]*3+k]);
+  }
+  if(!hit){
+    const x=(uv[0]*2-1)/f.x,y=(1-uv[1]*2)/f.y;
+    const o=f.right.map((n,i)=>n*x+f.up[i]*y);
+    const distance=Math.abs(f.eye[2])>.05?(scene.bottom-o[2])/f.eye[2]:0;
+    hit=o.map((n,i)=>n+distance*f.eye[i]);
+  }
+  return [hit[0],hit[1],hit[2]+view.lightHeight];
+}
+function projectLamp(scene,view,canvas,lamp) {
+  const f=frame(scene,view,canvas.width,canvas.height);
+  return [.5+dot(lamp,f.right)*f.x*.5,.5-dot(lamp,f.up)*f.y*.5];
+}
+function lampBasis(view) {
+  const lamp=view.lamp||[0,0,1], length=Math.hypot(...lamp)||1;
+  return basis(Math.atan2(lamp[0],lamp[1])*180/Math.PI,
+    Math.asin(bound(lamp[2]/length,-1,1))*180/Math.PI);
+}
+// Scene.BuildSurfaces uses neighboring luminance differences in the tangent
+// plane. Encode those differences as a reusable, nearest-sampled texture.
+function spriteNormals(texture,mask) {
+  const {w,h,data}=texture, out=new Uint8Array(w*h*4), lum=new Float32Array(w*h);
+  const bits=mask?Uint8Array.from(atob(mask),c=>c.charCodeAt(0)):null;
+  const ink=i=>i>=0&&i<w*h&&(bits?!!(bits[i>>3]&(1<<(i&7))):data[i*4+3]>127);
+  for(let i=0;i<w*h;i++)lum[i]=(.213*data[i*4]+.715*data[i*4+1]+.072*data[i*4+2])/255;
+  for(let i=0;i<w*h;i++){
+    if(!ink(i))continue;
+    const x=i%w;
+    const delta=j=>ink(j)?lum[j]-lum[i]:0;
+    const dx=(x?delta(i-1):0)-(x+1<w?delta(i+1):0);
+    const dy=delta(i-w)-delta(i+w);
+    out[i*4]=bound(Math.round(128+127*dx),1,255);
+    out[i*4+1]=bound(Math.round(128+127*dy),1,255);
+    out[i*4+2]=255;out[i*4+3]=255;
+  }
+  return out;
+}
+
 function makeRenderer(canvas) {
   const gl=canvas.getContext("webgl2",{antialias:true,alpha:true,premultipliedAlpha:false});
   if(!gl) return canvasRenderer(canvas);
@@ -84,11 +157,12 @@ in vec3 n;
 out vec4 color;
 uniform vec3 tint, light, shadowRight, shadowUp, lamp, eye;
 uniform vec2 heightRange;
-uniform sampler2D depthMap, artMap;
+uniform sampler2D depthMap, artMap, normalMap;
 uniform vec3 rawCenter;
 uniform vec4 artBounds;
 uniform float rawRadius;
-uniform bool hasArt;
+uniform bool hasArt, hasNormal;
+uniform float relief;
 uniform float tile;
 uniform int mode, kind;
 uniform bool shadows, grid;
@@ -120,6 +194,22 @@ void main() {
     return;
   }
   vec3 norm=normalize(n);
+  if(hasNormal && dot(norm,vec3(0.,.7071,.7071))>.12) {
+    vec3 raw=p*rawRadius+rawCenter;
+    vec2 uv=vec2(raw.x+artBounds.x,artBounds.y+raw.y-raw.z)/artBounds.zw;
+    if(all(greaterThanEqual(uv,vec2(0.))) && all(lessThan(uv,vec2(1.)))) {
+      vec4 sampleN=texture(normalMap,uv);
+      if(sampleN.a>.5) {
+        vec2 d=(sampleN.rg*255.-128.)/127.;
+        if(norm.z>.999)norm=normalize(norm+vec3(d*relief,0.));
+        else {
+          vec3 tangent=cross(vec3(0.,1.,-1.),norm);
+          tangent=length(tangent)>.0001?normalize(tangent):vec3(1.,0.,0.);
+          norm=normalize(norm+relief*(d.x*tangent+d.y*cross(norm,tangent)));
+        }
+      }
+    }
+  }
   if(mode==1){color=vec4(.5+.5*norm,1.);return;}
   if(mode==2) {
     float h=clamp((p.z-heightRange.x)/max(.001,heightRange.y-heightRange.x),0.,1.);
@@ -209,12 +299,17 @@ void main(){}`;
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
-  let scene, shade, artBounds=null;
+  const normalTexture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,normalTexture);
+  for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,param,gl.NEAREST);
+  for(const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,param,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,255,0]));
+  let scene, shade, artBounds=null, hasNormal=false, relief=.79;
   let shadowKey="";
   return {
     name:"WebGL",
     load(mesh,tint) {
-      scene=mesh;shade=tint;shadowKey="";artBounds=null;
+      scene=mesh;shade=tint;shadowKey="";artBounds=null;hasNormal=false;
       upload(buffers.surface,mesh.facets);upload(buffers.edge,mesh.wire);
       const z=scene.bottom,r=1.45;
       upload(buffers.floor,new Float32Array([-r,-r,z,0,0,1,r,-r,z,0,0,1,r,r,z,0,0,1,-r,-r,z,0,0,1,r,r,z,0,0,1,-r,r,z,0,0,1]));
@@ -223,16 +318,25 @@ void main(){}`;
       if(!item.w||!item.h)return;
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,artTexture);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      const ctx=document.createElement("canvas");ctx.width=img.naturalWidth;ctx.height=img.naturalHeight;
+      const ctx2=ctx.getContext("2d",{willReadFrequently:true});ctx2.drawImage(img,0,0);
+      const texture={w:ctx.width,h:ctx.height,data:ctx2.getImageData(0,0,ctx.width,ctx.height).data};
+      hasNormal=!!ref.mask && ["native","visible","archive","frame","family-frame"].includes(ref.mode);
+      relief=item.category==="Terrain & water"?1.55:item.category==="Vegetation & resources"?.92:.79;
+      if(hasNormal){
+        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,normalTexture);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,texture.w,texture.h,0,gl.RGBA,gl.UNSIGNED_BYTE,spriteNormals(texture,ref.mask));
+      }
       artBounds=ref.mode==="frame"?[(ref.width-item.w)/2,ref.height,ref.width,ref.height]:
         [0,item.h,item.w,item.h];
     },
     draw(view) {
       if(!scene)return;
       const w=canvas.width,h=canvas.height;
-      const f=frame(scene,view,w,h), light=basis(view.lightDir,view.lightElev);
+      const f=frame(scene,view,w,h), light=lampBasis(view);
       const useShadow=canShadow && view.shadow && view.mode===0;
-      const key=`${view.lightDir},${view.lightElev},${view.lightDistance}`;
-      const lamp=light.eye.map(v=>v*view.lightDistance);
+      const lamp=view.lamp||light.eye;
+      const key=lamp.join(",");
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
       if(useShadow && key!==shadowKey) {
         gl.bindFramebuffer(gl.FRAMEBUFFER,shadowBuffer);gl.viewport(0,0,shadowSize,shadowSize);
@@ -259,6 +363,9 @@ void main(){}`;
       gl.uniform1i(loc(main,"depthMap"),0);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,artTexture);
       gl.uniform1i(loc(main,"artMap"),1);gl.uniform1i(loc(main,"hasArt"),!!artBounds&&view.paint);
+      gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,normalTexture);
+      gl.uniform1i(loc(main,"normalMap"),2);gl.uniform1i(loc(main,"hasNormal"),hasNormal&&view.normalDetail);
+      gl.uniform1f(loc(main,"relief"),relief);
       gl.uniform3fv(loc(main,"rawCenter"),scene.center);
       gl.uniform1f(loc(main,"rawRadius"),scene.radius);
       gl.uniform4fv(loc(main,"artBounds"),artBounds||[0,1,1,1]);
@@ -278,14 +385,24 @@ void main(){}`;
 function canvasRenderer(canvas) {
   const ctx=canvas.getContext("2d");
   if(!ctx) throw new Error("No browser graphics context is available.");
-  let scene,tint;
+  let scene,tint,art=null,normalInk=null,artBounds=null,relief=.79;
   const color=rgb=>`rgb(${rgb.map(x=>bound(Math.round(x*255),0,255)).join(",")})`;
   return {
     name:"Canvas",
-    load(mesh,ink){ scene=mesh;tint=ink; },
+    load(mesh,ink){ scene=mesh;tint=ink;art=null;normalInk=null;artBounds=null; },
+    texture(img,item,ref){
+      if(!item.w||!item.h)return;
+      const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+      const context=c.getContext("2d",{willReadFrequently:true});context.drawImage(img,0,0);
+      const texture={w:c.width,h:c.height,data:context.getImageData(0,0,c.width,c.height).data};
+      art=texture;
+      normalInk=ref.mask&&["native","visible","archive","frame","family-frame"].includes(ref.mode)?spriteNormals(texture,ref.mask):null;
+      relief=item.category==="Terrain & water"?1.55:item.category==="Vegetation & resources"?.92:.79;
+      artBounds=ref.mode==="frame"?[(ref.width-item.w)/2,ref.height,ref.width,ref.height]:[0,item.h,item.w,item.h];
+    },
     draw(view){
       if(!scene)return;
-      const w=canvas.width,h=canvas.height,f=frame(scene,view,w,h),light=basis(view.lightDir,view.lightElev).eye;
+      const w=canvas.width,h=canvas.height,f=frame(scene,view,w,h),lamp=view.lamp||[0,0,1];
       const at=p=>[w*(.5+dot(p,f.right)*f.x*.5),h*(.5-dot(p,f.up)*f.y*.5)];
       const start=p=>{ctx.beginPath();ctx.moveTo(...p);};
       const shape=(a,b,c)=>{start(a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();};
@@ -308,7 +425,6 @@ function canvasRenderer(canvas) {
         ctx.beginPath();
         for(const face of faces) {
           const shadow=p=>{
-            const lamp=light.map(v=>v*view.lightDistance);
             const t=(scene.bottom-p[2])/(p[2]-lamp[2]||.001);
             return at([p[0]+(p[0]-lamp[0])*t,p[1]+(p[1]-lamp[1])*t,scene.bottom]);
           };
@@ -321,12 +437,29 @@ function canvasRenderer(canvas) {
       faces.sort((a,b)=>a.z-b.z);
       for(const {a,b,c,n} of faces) {
         shape(at(a),at(b),at(c));
-        const mid=a.map((v,i)=>(v+b[i]+c[i])/3),ray=sub(light.map(v=>v*view.lightDistance),mid);
+        const mid=a.map((v,i)=>(v+b[i]+c[i])/3),ray=sub(lamp,mid);
+        let normal=Array.from(n),albedo=tint;
+        if(artBounds&&dot(normal,[0,Math.SQRT1_2,Math.SQRT1_2])>.12){
+          const raw=mid.map((v,i)=>v*scene.radius+scene.center[i]);
+          const u=(raw[0]+artBounds[0])/artBounds[2],v=(artBounds[1]+raw[1]-raw[2])/artBounds[3];
+          if(u>=0&&v>=0&&u<1&&v<1){
+            const i=(Math.floor(v*art.h)*art.w+Math.floor(u*art.w))*4;
+            if(view.paint&&art.data[i+3]>127)albedo=Array.from(art.data.slice(i,i+3),x=>x/255);
+            if(view.normalDetail&&normalInk&&normalInk[i+3]>127){
+              const dx=(normalInk[i]-128)/127,dy=(normalInk[i+1]-128)/127;
+              if(normal[2]>.999)normal=unit([normal[0]+dx*relief,normal[1]+dy*relief,normal[2]]);
+              else {
+                const t=unit(cross([0,1,-1],normal)),b=cross(normal,t);
+                normal=unit(normal.map((n,k)=>n+relief*(dx*t[k]+dy*b[k])));
+              }
+            }
+          }
+        }
         const d2=dot(ray,ray),fall=Math.max(0,1-d2/10.24);
-        const lightness=.56+(.10+.94*Math.max(0,dot(n,unit(ray))))*2.5*fall*fall/(1+d2/.85);
+        const lightness=.56+(.10+.94*Math.max(0,dot(normal,unit(ray))))*2.5*fall*fall/(1+d2/.85);
         const height=bound(((a[2]+b[2]+c[2])/3-scene.zMin)/Math.max(.001,scene.zMax-scene.zMin),0,1);
-        ctx.fillStyle=color(view.mode===1?Array.from(n,x=>.5+.5*x):
-          view.mode===2?[.20+.71*height,.37+.46*height,.53-.11*height]:tint.map(c=>c*lightness*(view.mode===3?.55:1)+.03));
+        ctx.fillStyle=color(view.mode===1?normal.map(x=>.5+.5*x):
+          view.mode===2?[.20+.71*height,.37+.46*height,.53-.11*height]:albedo.map(c=>c*lightness*(view.mode===3?.55:1)+.03));
         ctx.fill();ctx.lineWidth=view.mode===3?.8:.52;ctx.strokeStyle=view.mode===3?"#bed5c4":ctx.fillStyle;ctx.stroke();
       }
     }
