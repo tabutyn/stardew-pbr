@@ -22,7 +22,7 @@ internal sealed partial class OrbitMenu
     const int FarmerWidth=32,FarmerHeight=40;
     float mapZoom=DefaultMapZoom,brushHeight,strokeHeight;
     Vector2 mapCenter,panCenter;
-    Vector2? panStart,nudgePoint;
+    Vector2? panStart,nudgePoint,nudgeDragStart;
     bool mapCentered,selectingNudge;
     readonly HashSet<CliffEdge> nudgeSelection=new();
     CliffLine? nudgeLine;
@@ -32,8 +32,12 @@ internal sealed partial class OrbitMenu
     float? cliffGuideHeight;
     CliffLine cliffLine;
     Dictionary<CliffEdge,CliffFront>? strokeFronts;
-    ElevationEdits? strokePreview;
-    float previousCliffRow;
+    ElevationEdits? strokePreview,autoPreview;
+    Dictionary<int,float>? frontGuide;
+    List<(int X,int Y)>? sidePath;
+    Vector2? previousFront,previousSide;
+    int lastNudge;
+    Point lastSideNudge;
     internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
     HashSet<(int X,int Y)>? strokeCells;
     (int X,int Y)? previousStroke;
@@ -66,6 +70,7 @@ internal sealed partial class OrbitMenu
         drag=null;
         pan=null;
         CancelTerrainStroke();
+        autoPreview=null;
         discard=render!=null;
         if(beforeElevation is Pose original)
         {
@@ -92,7 +97,7 @@ internal sealed partial class OrbitMenu
 
     Vector2 FarmerArt()=>new(feet.X+scene.Frame.Area.X,feet.Y-feet.Z+scene.Frame.Area.Y);
 
-    ElevationEdits DesiredTerrain=>strokePreview??mapEdits;
+    ElevationEdits DesiredTerrain=>strokePreview??autoPreview??mapEdits;
 
     Scene TerrainView=>orbitTerrainScene is { } view && orbitTerrainRequested is ElevationImage request &&
         request.Scene==scene && mapEdits.SameGeometry(request.Edits)?view:scene;
@@ -189,7 +194,7 @@ internal sealed partial class OrbitMenu
 
     void MoveTerrainPointer(int x,int y)
     {
-        if(panStart==null && !selectingNudge && !editingStroke)return;
+        if(panStart==null && !selectingNudge && !editingStroke && nudgeDragStart==null)return;
         if(!Game1.game1.IsActive)
         {
             CancelTerrainStroke();
@@ -201,7 +206,32 @@ internal sealed partial class OrbitMenu
             return;
         }
         if(!InElevationCanvas(x,y))return;
-        if(selectingNudge)ExtendNudge(Canvas().World(x,y));
+        if(nudgeDragStart is Vector2 tug)
+        {
+            var move=Canvas().World(x,y)-tug;
+            if(nudgeLine==CliffLine.Single)
+            {
+                int cell=ElevationEdits.Cell;
+                var delta=new Point((int)MathF.Round(move.X/cell),(int)MathF.Round(move.Y/cell));
+                if(delta!=lastSideNudge)
+                {
+                    lastSideNudge=delta;
+                    strokePreview=mapEdits.MoveSides(nudgeSelection,delta.X,delta.Y);
+                    editStatus="Move side/back edge";
+                }
+            }
+            else if(nudgeLine is CliffLine line)
+            {
+                int pixels=(int)MathF.Round(move.Y);
+                if(pixels!=lastNudge)
+                {
+                    lastNudge=pixels;
+                    strokePreview=pixels==0?null:mapEdits.Nudge(nudgeSelection,line,pixels);
+                    editStatus=$"Nudge {pixels:+#;-#;0} px";
+                }
+            }
+        }
+        else if(selectingNudge)ExtendNudge(Canvas().World(x,y));
         else if(editingStroke)ExtendTerrainStroke(x,y);
     }
 
@@ -209,7 +239,7 @@ internal sealed partial class OrbitMenu
     {
         MoveTerrainPointer(x,y);
         panStart=null;selectingNudge=false;
-        if(editingStroke)CommitTerrainStroke();
+        if(nudgeDragStart!=null || editingStroke)CommitTerrainStroke();
     }
 
     bool InElevationCanvas(int x,int y)=>x>=0 && x<Game1.uiViewport.Width &&
@@ -228,11 +258,12 @@ internal sealed partial class OrbitMenu
             return;
         }
         if(scene.Terrain==null || elevationImage==null)return;
+        if(autoPreview!=null)return;
         if(terrainTool==TerrainTool.Nudge)
         {
-            nudgeSelection.Clear();nudgeLine=null;nudgePoint=null;
-            selectingNudge=true;
-            ExtendNudge(Canvas().World(x,y));
+            var at=Canvas().World(x,y);
+            bool select=keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
+            BeginNudge(at,select);
             return;
         }
         editingStroke=true;
@@ -241,6 +272,8 @@ internal sealed partial class OrbitMenu
         strokeEdges=new();
         strokeFronts=new();
         strokeCells=new();
+        frontGuide=new();
+        sidePath=new();
         previousStroke=null;
         ExtendTerrainStroke(x,y);
     }
@@ -258,39 +291,43 @@ internal sealed partial class OrbitMenu
                 RetargetAt(art);
                 return;
             }
-            if(!cliffGuideHeight.HasValue)
-            {
-                if(At(image,art) is not V3 start)return;
-                cliffGuideHeight=cliffLine==CliffLine.Crest
-                    ?strokeHeight/image.Scene.Frame.Reconstruction.ZScale:start.Y+area.Y-art.Y;
-            }
             var keys=Keyboard.GetState();
             bool snap=!keys.IsKeyDown(Keys.LeftAlt) && !keys.IsKeyDown(Keys.RightAlt);
-            if(cliffLine==CliffLine.Single && snap)
+            if(!cliffGuideHeight.HasValue)
+                cliffGuideHeight=cliffLine==CliffLine.Crest
+                    ?strokeHeight/image.Scene.Frame.Reconstruction.ZScale
+                    :At(image,art)?.Z??GuideHeightNear(art,image);
+
+            if(cliffLine==CliffLine.Single)
             {
-                var clean=CliffContours.SnapSingle((u,v)=>Stone(image,u,v),art.X,art.Y);
-                art=new(clean.X,clean.Y);
-            }
-            var cursor=CliffEdge.StrokeVertex(art.X,art.Y,cliffGuideHeight.Value,previousStroke);
-            if(previousStroke is { } prior)
-                foreach(var edge in CliffEdge.Trace(prior,cursor))
+                var from=previousSide??art;
+                var motion=art-from;
+                if(previousSide.HasValue && motion.LengthSquared()<.45f)return;
+                int samples=Math.Clamp((int)MathF.Ceiling(motion.Length()/2),1,128);
+                bool? along=motion.LengthSquared()<1?null:Math.Abs(motion.X)>Math.Abs(motion.Y);
+                for(int i=1;i<=samples;i++)
                 {
-                    strokeEdges!.Add(edge);
-                    if(cliffLine==CliffLine.Single || !edge.AlongX)continue;
-                    float sourceX=(edge.X+.5f)*ElevationEdits.Cell;
-                    float t=cursor.X==prior.X?.5f:Math.Clamp(
-                        (edge.X+.5f-prior.X)/(cursor.X-prior.X),0,1);
-                    float row=previousCliffRow+(art.Y-previousCliffRow)*t;
-                    var edgeRow=snap?SnapFrontRow(image,(int)sourceX,row,cliffLine):null;
-                    strokeFronts![edge]=CliffFront.Trace(edge,cliffLine,row,edgeRow,
-                        cliffLine==CliffLine.Crest?strokeHeight:null);
+                    var point=Vector2.Lerp(from,art,(float)i/samples);
+                    if(snap)
+                    {
+                        var clean=CliffContours.SnapSingle((u,v)=>Stone(image,u,v),point.X,point.Y,along);
+                        point=new(clean.X,clean.Y);
+                    }
+                    var grid=CliffEdge.StrokeVertex(point.X,point.Y,cliffGuideHeight.Value,previousStroke);
+                    if(previousStroke==grid)continue;
+                    CliffTracing.ExtendPath(sidePath!,grid);
+                    previousStroke=grid;
                 }
-            if(previousStroke!=cursor && strokeEdges is {Count:>0})
-                strokePreview=mapEdits.WithCliffStroke(strokeEdges,cliffGuideHeight.Value,
-                    cliffLine==CliffLine.Single?null:strokeFronts,cliffLine==CliffLine.Single,
-                    image.Scene.Frame.Reconstruction.ZScale);
-            previousCliffRow=art.Y;
-            previousStroke=cursor;
+                previousSide=art;
+                strokeEdges!.Clear();
+                for(int i=1;i<sidePath!.Count;i++)
+                    strokeEdges.UnionWith(CliffEdge.Trace(sidePath[i-1],sidePath[i]));
+                strokePreview=strokeEdges.Count>0?mapEdits.WithCliffStroke(strokeEdges,
+                    cliffGuideHeight.Value,single:true,zScale:image.Scene.Frame.Reconstruction.ZScale):null;
+                return;
+            }
+
+            ExtendFrontGuide(image,art,snap);
             return;
         }
 
@@ -320,6 +357,58 @@ internal sealed partial class OrbitMenu
                     .Concat(cells.Select(p=>new HeightPin(p.X,p.Y,strokeHeight))).ToArray()}
                 :mapEdits.Erase((cx,cy)=>cells.Any(p=>Math.Abs(p.X-cx)<=1 && Math.Abs(p.Y-cy)<=1));
         previousStroke=cell;
+    }
+
+    float GuideHeightNear(Vector2 art,ElevationImage image)
+    {
+        var layout=Layout(mapEdits);
+        float best=CliffTracingDistance,level=0;
+        foreach(var front in layout.Edits.Fronts)
+        {
+            if(front.CrestGuide is not float top)continue;
+            int x=front.Edge.X*ElevationEdits.Cell;
+            float dx=art.X-Math.Clamp(art.X,x,x+ElevationEdits.Cell),dy=art.Y-top;
+            float distance=dx*dx+dy*dy;
+            if(distance>=best)continue;
+            best=distance;
+            level=front.TargetHeight is float h?h/image.Scene.Frame.Reconstruction.ZScale:
+                front.Edge.Y*ElevationEdits.Cell-top;
+        }
+        return level;
+    }
+
+    const float CliffTracingDistance=18*18;
+
+    void ExtendFrontGuide(ElevationImage image,Vector2 art,bool snap)
+    {
+        const int cell=ElevationEdits.Cell;
+        Vector2 from=previousFront??art;
+        if(previousFront.HasValue && Vector2.DistanceSquared(from,art)<.45f)return;
+        int first=(int)MathF.Floor(Math.Min(from.X,art.X)/cell),last=(int)MathF.Floor(Math.Max(from.X,art.X)/cell);
+        var rough=frontGuide!;
+        for(int col=first;col<=last;col++)
+        {
+            float x=(col+.5f)*cell;
+            float t=from.X==art.X?1:Math.Clamp((x-from.X)/(art.X-from.X),0,1);
+            rough[col]=from.Y+(art.Y-from.Y)*t;
+        }
+        previousFront=art;
+        var course=CliffTracing.Fit(rough,cliffLine,(x,y)=>Stone(image,x,y),snap);
+        strokeEdges!.Clear();
+        strokeFronts!.Clear();
+        int? before=null;
+        foreach(var sample in course)
+        {
+            var key=CliffEdge.StrokeVertex(sample.Column*cell,sample.Row,cliffGuideHeight!.Value,
+                before.HasValue?(sample.Column,before.Value):null);
+            var edge=new CliffEdge(sample.Column,key.Y,true);
+            strokeEdges.Add(edge);
+            strokeFronts.Add(edge,CliffFront.Trace(edge,cliffLine,sample.Row,
+                sample.Fitted?(int)MathF.Round(sample.Row):null,cliffLine==CliffLine.Crest?strokeHeight:null));
+            before=key.Y;
+        }
+        strokePreview=mapEdits.WithCliffStroke(strokeEdges,cliffGuideHeight!.Value,strokeFronts,
+            zScale:image.Scene.Frame.Reconstruction.ZScale);
     }
 
     void RetargetAt(Vector2 art)
@@ -368,10 +457,29 @@ internal sealed partial class OrbitMenu
         return front.GuidedRow(role,snap);
     }
 
+    void BeginNudge(Vector2 at,bool select)
+    {
+        var previous=nudgeSelection.ToArray();
+        var role=nudgeLine;
+        nudgeSelection.Clear();nudgeLine=null;nudgePoint=null;
+        ExtendNudge(at);
+        if(nudgeSelection.Count==0)return;
+        if(!select)
+        {
+            if(role==nudgeLine && nudgeSelection.Any(previous.Contains))nudgeSelection.UnionWith(previous);
+            nudgeDragStart=at;lastNudge=0;lastSideNudge=default;
+            elevationStroke++;
+            editStatus="Drag to refit the selected line";
+        }
+        else selectingNudge=true;
+    }
+
     void ExtendNudge(Vector2 to)
     {
         if(elevationImage is not ElevationImage image)return;
         var layout=Layout(mapEdits);
+        var savedSides=mapEdits.SingleEdges.ToHashSet();
+        var fittedSides=layout.Edits.SingleEdges.ToHashSet();
         var from=nudgePoint??to;
         int steps=Math.Clamp((int)MathF.Ceiling(Vector2.Distance(from,to)/2),1,128);
         for(int step=1;step<=steps;step++)
@@ -396,21 +504,39 @@ internal sealed partial class OrbitMenu
                     distance=d;side=role;best=front.Edge;
                 }
             }
+            if(nudgeLine is null or CliffLine.Single)
+                for(int i=0;i<layout.Edits.Edges.Length;i++)
+                {
+                    var edge=layout.Edits.Edges[i];
+                    if(!fittedSides.Contains(edge) || !savedSides.Contains(layout.Source(edge)))continue;
+                    float? z=layout.Edits.GuideHeight(i);
+                    var a=EdgePoint(image,edge,z,edge.X,edge.Y);
+                    var next=edge.Next;
+                    var b=EdgePoint(image,edge,z,next.X,next.Y);
+                    var ray=b-a;
+                    float length=ray.LengthSquared();
+                    if(length==0)continue;
+                    float t=Math.Clamp(Vector2.Dot(point-a,ray)/length,0,1);
+                    float d=Vector2.DistanceSquared(point,a+ray*t);
+                    if(d>=distance)continue;
+                    distance=d;side=CliffLine.Single;best=edge;
+                }
             if(best is not CliffEdge picked)continue;
             nudgeSelection.Add(layout.Source(picked));
             nudgeLine=side;
         }
         nudgePoint=to;
-        editStatus=nudgeSelection.Count>0?"↑ or ↓ to nudge":"Select a crest or base";
+        editStatus=nudgeSelection.Count>0?"Drag the selected guide":"Select a cliff guide";
     }
 
     void NudgeCliff(int step)
     {
         if(nudgeLine is not CliffLine line || nudgeSelection.Count==0)
         {
-            editStatus="Select a crest or base";
+            editStatus="Select a cliff guide";
             return;
         }
+        if(line==CliffLine.Single){editStatus="Drag the selected edge";return;}
         var before=mapEdits;
         var after=before.Nudge(nudgeSelection,line,step);
         if(!before.Fronts.SequenceEqual(after.Fronts) && SaveTerrain(before,after))undoEdits.Push((before,after));
@@ -420,9 +546,10 @@ internal sealed partial class OrbitMenu
     {
         editingStroke=false;
         panStart=null;
-        selectingNudge=false;
-        previousRetarget=null;
+        selectingNudge=false;nudgeDragStart=null;
+        previousRetarget=null;previousFront=null;previousSide=null;
         previousStroke=null;
+        frontGuide=null;sidePath=null;
         strokeEdges=null;
         strokeFronts=null;
         strokePreview=null;
@@ -456,10 +583,70 @@ internal sealed partial class OrbitMenu
         }
     }
 
+    void InitializeTerrainView()
+    {
+        if(elevationImage is not ElevationImage image || image.Land is not Terrain land)
+        {
+            editStatus="Wait for the terrain view";
+            return;
+        }
+        if(autoPreview!=null){ApplyAutomaticGuides();return;}
+        var canvas=Canvas();
+        var first=canvas.World(0,0);
+        var last=canvas.World(Game1.uiViewport.Width,Game1.uiViewport.Height);
+        var area=image.Scene.Frame.Area;
+        int left=Math.Max(area.X,(int)MathF.Floor(first.X)),top=Math.Max(area.Y,(int)MathF.Floor(first.Y));
+        int right=Math.Min(area.X+image.Scene.W,(int)MathF.Ceiling(last.X));
+        int bottom=Math.Min(area.Y+image.Scene.H,(int)MathF.Ceiling(last.Y));
+        if(left>=right || top>=bottom)return;
+        int cell=ElevationEdits.Cell;
+        var bounds=new MapRegion(left,top,right-left,bottom-top);
+        var draft=CliffTracing.Initialize(mapEdits,bounds,(x,y)=>Stone(image,x,y),
+            (x,y)=>At(image,new(x,y))?.Z,Plan);
+        if(draft.SameGeometry(mapEdits))
+        {
+            editStatus="No new sprite contours in this view";
+            return;
+        }
+        autoPreview=draft;
+        int fronts=draft.Fronts.Length-mapEdits.Fronts.Length;
+        int edges=draft.SingleEdges.Length-mapEdits.SingleEdges.Length;
+        editStatus=$"{fronts} crest/base pairs · {edges} edge sections · Enter apply · Esc cancel";
+
+        float? Plan(int x,int y)
+        {
+            int px=x*cell+cell/2-area.X,py=y*cell+cell/2-area.Y;
+            if((uint)px>=image.Scene.W || (uint)py>=image.Scene.H)return null;
+            var tile=land.Tile(px,py);
+            if(tile.Water || tile.Deck || land.OrbitBackdropAt(px,py))return null;
+            return land.PlanHeight(px+.5f,py+.5f);
+        }
+    }
+
+    void ApplyAutomaticGuides()
+    {
+        if(autoPreview is not ElevationEdits draft)return;
+        autoPreview=null;
+        var before=mapEdits;
+        if(SaveTerrain(before,draft))undoEdits.Push((before,draft));
+    }
+
+    bool CancelAutomaticGuides()
+    {
+        if(autoPreview==null)return false;
+        autoPreview=null;
+        editStatus="Automatic preview canceled";
+        return true;
+    }
+
     bool ElevationKey(Keys key)
     {
+        if(autoPreview!=null && key is not (Keys.I or Keys.Enter or Keys.V or Keys.G or Keys.Home or Keys.R))
+            return false;
         switch(key)
         {
+            case Keys.I:InitializeTerrainView();break;
+            case Keys.Enter:ApplyAutomaticGuides();break;
             case Keys.D1:terrainTool=TerrainTool.Height;break;
             case Keys.D2:terrainTool=TerrainTool.Cliff;break;
             case Keys.D3:terrainTool=TerrainTool.Erase;break;
@@ -529,9 +716,17 @@ internal sealed partial class OrbitMenu
         return image.Land?.PlanHeight(x-area.X,y-area.Y)??0;
     }
 
+    static Vector2 EdgePoint(ElevationImage image,CliffEdge edge,float? guideHeight,int x,int y)
+    {
+        float wx=x*ElevationEdits.Cell,wy=y*ElevationEdits.Cell;
+        float z=guideHeight??Math.Max(PlanHeight(image,wx,wy),
+            PlanHeight(image,wx-(edge.AlongX?0:1),wy-(edge.AlongX?1:0)));
+        return new(wx,wy-z);
+    }
+
     static readonly (Keys Key,string Text)[] TerrainButtons={
         (Keys.D1,"1 Height"),(Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.N,"N Nudge"),(Keys.OemOpenBrackets,"−"),
-        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View"),(Keys.G,"G Hide")
+        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View"),(Keys.I,"I Auto"),(Keys.G,"G Hide")
     };
 
     static readonly (Keys Key,string Text)[] CliffButtons={
@@ -672,22 +867,18 @@ internal sealed partial class OrbitMenu
 
         void DrawEdge(CliffEdge edge,Color color,float? guideHeight)
         {
+            var map=elevationImage!.Value;
             var next=edge.Next;
-            var a=Lip(edge.X,edge.Y);
-            var b=Lip(next.X,next.Y);
+            var p=EdgePoint(map,edge,guideHeight,edge.X,edge.Y);
+            var q=EdgePoint(map,edge,guideHeight,next.X,next.Y);
+            var a=cam.At(p.X,p.Y);
+            var b=cam.At(q.X,q.Y);
             if(Math.Max(a.X,b.X)<0 || Math.Min(a.X,b.X)>width ||
                 Math.Max(a.Y,b.Y)<0 || Math.Min(a.Y,b.Y)>height)return;
+            if(terrainTool==TerrainTool.Nudge && nudgeLine==CliffLine.Single &&
+                nudgeSelection.Contains(Layout(DesiredTerrain).Source(edge)))color=new Color(250,134,231);
             Line(batch,a,b,Color.Black,4);
             Line(batch,a,b,color,2);
-            Vector2 Lip(int x,int y)
-            {
-                float wx=x*ElevationEdits.Cell,wy=y*ElevationEdits.Cell;
-                if(guideHeight is float fixedZ)return cam.At(wx,wy-fixedZ);
-                var map=elevationImage!.Value;
-                float z=Math.Max(PlanHeight(map,wx,wy),
-                    PlanHeight(map,wx-(edge.AlongX?0:1),wy-(edge.AlongX?1:0)));
-                return cam.At(wx,wy-z);
-            }
         }
     }
 

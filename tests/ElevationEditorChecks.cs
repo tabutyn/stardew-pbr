@@ -213,6 +213,7 @@ internal static class ElevationEditorChecks
 
         Joins(check,frame,native,locked);
         NudgeAndArt(check,frame);
+        GuidedTracing(check);
         Storage(check,frame,pinEdges,single);
     }
 
@@ -334,6 +335,65 @@ internal static class ElevationEditorChecks
         check(art.AsSpan(first,cover.Length-1).ToArray().All(p=>p==0xff377f90) &&
               art[first+cover.Length-1]==0 && gray.AsSpan(first,cover.Length).ToArray().Distinct().Count()==1,
             "terrain art and height both remove foreground foliage and debris while revealing real underlying paint");
+    }
+
+    static void GuidedTracing(Action<bool,string> check)
+    {
+        bool Stone(int x,int y)=>x is >=16 and <64 && x is not (>=32 and <36) &&
+            (y>=30+x/16 && y<56+x/16 || y==24);
+        var rough=Enumerable.Range(5,10).ToDictionary(x=>x,x=>42f);
+        var course=CliffTracing.Fit(rough,CliffLine.Crest,Stone,true);
+        check(course.Where(c=>c.Fitted).All(c=>c.Row==30+(c.Column*4+2)/16) &&
+            course.Count(c=>c.Fitted)>=8 && course.Single(c=>c.Column==8).Row is >=31 and <=33,
+            "a rough front guide follows the connected sprite outline through a missing column and rejects stray weed paint");
+        check(CliffTracing.Fit(rough,CliffLine.Toe,Stone,false).All(c=>c.Row==42 && !c.Fitted),
+            "the manual trace uses the cursor without pulling the guide toward a sprite");
+        var path=new List<(int X,int Y)>();
+        foreach(var point in new[]{(2,3),(5,3),(5,5),(4,5),(4,3),(1,3)})
+            CliffTracing.ExtendPath(path,point);
+        check(path.SequenceEqual(new[]{(2,3),(1,3)}),
+            "reversing a side stroke removes its own loop and preserves order across a gap");
+
+        var head=new CliffEdge(12,15,true);
+        var extra=new CliffEdge(12,15,false);
+        var ring=new[]{new CliffEdge(13,15,false),new CliffEdge(12,16,true),extra};
+        var tips=ring.Concat(new[]{head,new CliffEdge(11,15,true),new CliffEdge(13,15,true),
+            new CliffEdge(13,14,false)}).ToHashSet();
+        CliffTracing.Trim(tips,e=>e.AlongX && e.Y==15?3:0);
+        check(tips.Contains(head) && !tips.Contains(new(13,14,false)) && !ring.Append(head).All(tips.Contains),
+            "derived cliff topology keeps the front through a junction and rejects a square and its spur");
+
+        var square=ring.Append(head).ToArray();
+        var legacy=CliffLayout.Fit(new ElevationEdits(Array.Empty<HeightPin>(),square){SingleEdges=square});
+        check(legacy.Edits.Edges.Length==3,"a side-only draft cannot produce a closed one-cell ring");
+
+        var oldSide=CliffEdge.Trace((5,7),(5,10)).ToArray();
+        var sideDraft=new ElevationEdits(Array.Empty<HeightPin>(),oldSide){SingleEdges=oldSide};
+        var moved=sideDraft.MoveSides(new HashSet<CliffEdge>{oldSide[1]},1,0);
+        check(moved.SingleEdges.Contains(new(6,8,false)) && moved.SingleEdges.Contains(new(5,8,true)) &&
+            moved.SingleEdges.Contains(new(5,9,true)) && !moved.SingleEdges.Contains(oldSide[1]),
+            "dragging an authored side piece moves its cut and reconnects both ends");
+
+        bool Wall(int x,int y)=>x>=20 && x<52 && y>=30 && y<62;
+        float? Shelf(int x,int y)=>x is >=5 and <13 && y is >=10 and <16?20:0;
+        var existing=new CliffEdge(8,15,true);
+        var manual=new CliffFront(existing,29,null,true,false);
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),new[]{existing}){Fronts=new[]{manual}};
+        var view=new MapRegion(12,20,48,48);
+        var seeded=CliffTracing.Initialize(draft,view,Wall,(_,_)=>0,Shelf);
+        check(seeded.Fronts.Length==8 && seeded.Fronts.Contains(manual) && seeded.Fronts.Count(f=>f.Rise==32)==7 &&
+            !seeded.Fronts.Any(f=>f.Edge.X<5 || f.Edge.X>12),
+            "initialize fits all reliable fronts in the view and preserves the user's crest");
+        var retraced=CliffFront.Trace(existing with {Y=existing.Y+4},CliffLine.Crest,30,30,24);
+        var revised=draft.WithCliffStroke(new[]{retraced.Edge},24,
+            new Dictionary<CliffEdge,CliffFront>{{retraced.Edge,retraced}});
+        check(revised.Fronts.Length==1 && revised.Edges.Single()==existing &&
+            revised.Fronts[0].CrestGuide==30 && revised.Fronts[0].TargetHeight==24,
+            "retracing one painted crest revises its course instead of starting a second cliff at another depth");
+        var perimeter=CliffTracing.Initialize(ElevationEdits.Empty,view,Wall,(_,_)=>2,Shelf);
+        check(perimeter.Fronts.Length==8 && perimeter.SingleEdges.Length>4 &&
+            perimeter.SingleEdges.Any(e=>e.AlongX && e.Y==10),
+            "initialize follows the native height steps to add side and back edges around the paired front");
     }
 
     static void Storage(Action<bool,string> check,Frame frame,ElevationEdits pinEdges,ElevationEdits guides)

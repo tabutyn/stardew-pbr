@@ -1,0 +1,250 @@
+namespace StardewPBR;
+
+internal static class CliffTracing
+{
+    const int Cell=ElevationEdits.Cell;
+    const int GuideRadius=18;
+    internal readonly record struct Sample(int Column,float Row,bool Fitted);
+    readonly record struct Choice(float Row,bool Fitted,float Cost,int Previous);
+
+    // Follow a continuous sprite boundary near the rough stroke. The
+    // cursor gives the search a region and direction, not a final row.
+    internal static Sample[] Fit(IReadOnlyDictionary<int,float> guide,CliffLine role,
+        Func<int,int,bool> stone,bool snap)
+    {
+        var columns=guide.Keys.OrderBy(x=>x).ToArray();
+        if(!snap)return columns.Select(x=>new Sample(x,guide[x],false)).ToArray();
+        var choices=new Choice[columns.Length][];
+        int direction=role==CliffLine.Crest?1:-1;
+        for(int i=0;i<columns.Length;i++)
+        {
+            int col=columns[i],x=col*Cell+Cell/2;
+            float row=guide[col];
+            int y=(int)MathF.Round(row);
+            var candidates=new List<Choice>();
+            for(int v=y-GuideRadius;v<=y+GuideRadius;v++)
+            {
+                if(!Boundary(stone,x,v,direction))continue;
+                int support=0;
+                for(int u=x-2;u<=x+2;u++)
+                    if(Boundary(stone,u,v,direction) || Boundary(stone,u,v-1,direction) ||
+                        Boundary(stone,u,v+1,direction))support++;
+                candidates.Add(new(v,true,Math.Abs(v-row)*.3f+(5-support)*1.65f,0));
+            }
+            candidates.Add(new(row,false,candidates.Count==0?0:13,0));
+            if(i>0)
+            {
+                var before=choices[i-1];
+                for(int j=0;j<candidates.Count;j++)
+                {
+                    var candidate=candidates[j];
+                    float delta=guide[col]-guide[columns[i-1]];
+                    float best=float.PositiveInfinity;
+                    int prior=0;
+                    for(int k=0;k<before.Length;k++)
+                    {
+                        float step=candidate.Row-before[k].Row;
+                        float penalty=Math.Abs(step-delta)*.46f+Math.Max(0,Math.Abs(step)-6)*1.4f;
+                        float cost=before[k].Cost+penalty;
+                        if(cost<best){best=cost;prior=k;}
+                    }
+                    candidates[j]=candidate with {Cost=candidate.Cost+best,Previous=prior};
+                }
+            }
+            choices[i]=candidates.ToArray();
+        }
+
+        var result=new Sample[columns.Length];
+        if(result.Length==0)return result;
+        int winner=0;
+        var last=choices[^1];
+        for(int j=1;j<last.Length;j++)if(last[j].Cost<last[winner].Cost)winner=j;
+        for(int i=result.Length-1;i>=0;i--)
+        {
+            var selected=choices[i][winner];
+            result[i]=new(columns[i],selected.Row,selected.Fitted);
+            winner=selected.Previous;
+        }
+        for(int i=0;i<result.Length;)
+        {
+            if(result[i].Fitted){i++;continue;}
+            int first=i;
+            while(i<result.Length && !result[i].Fitted)i++;
+            if(first==0 && i==result.Length)break;
+            float left=first>0?result[first-1].Row-guide[result[first-1].Column]:
+                result[i].Row-guide[result[i].Column];
+            float right=i<result.Length?result[i].Row-guide[result[i].Column]:left;
+            for(int j=first;j<i;j++)
+                result[j]=result[j] with {Row=result[j].Row+left+(right-left)*(j-first+1)/(i-first+1)};
+        }
+        return result;
+    }
+
+    static bool Boundary(Func<int,int,bool> stone,int x,int row,int direction)
+    {
+        int inside=direction>0?row:row-1;
+        if(stone(x,inside-direction) || stone(x,inside-2*direction))return false;
+        int hits=0;
+        for(int i=0;i<6;i++)if(stone(x,inside+i*direction))hits++;
+        return stone(x,inside) && hits>=4;
+    }
+
+    // Keep the ordered path when reversing direction. A cursor that
+    // retraces or closes a small loop unrolls that portion of the stroke.
+    internal static void ExtendPath(List<(int X,int Y)> path,(int X,int Y) to)
+    {
+        if(path.Count==0){path.Add(to);return;}
+        var from=path[^1];
+        var trace=CliffEdge.Trace(from,to);
+        if(from.CompareTo(to)>0)trace=trace.Reverse();
+        foreach(var edge in trace)
+        {
+            var next=path[^1]==(edge.X,edge.Y)?edge.Next:(edge.X,edge.Y);
+            int previous=path.IndexOf(next);
+            if(previous>=0)path.RemoveRange(previous+1,path.Count-previous-1);
+            else path.Add(next);
+        }
+    }
+
+    // Reject one-cell rings and tiny branches in fitted geometry. Bigger
+    // closed outlines still describe a plateau; saved guides stay editable.
+    internal static void Trim(HashSet<CliffEdge> cuts,Func<CliffEdge,int> priority)
+    {
+        foreach(var edge in cuts.Where(e=>e.AlongX).OrderBy(e=>e.Y).ThenBy(e=>e.X).ToArray())
+        {
+            var square=new[]{edge,new CliffEdge(edge.X+1,edge.Y,false),
+                new CliffEdge(edge.X,edge.Y+1,true),new CliffEdge(edge.X,edge.Y,false)};
+            if(square.All(cuts.Contains))
+                cuts.Remove(square.OrderBy(priority).ThenBy(e=>e.Y).ThenBy(e=>e.X).First());
+        }
+        var incident=new Dictionary<(int,int),List<CliffEdge>>();
+        foreach(var edge in cuts)
+        {
+            Link((edge.X,edge.Y),edge);
+            Link(edge.Next,edge);
+        }
+        foreach(var (tip,neighbors) in incident.OrderBy(p=>p.Key))
+        {
+            if(neighbors.Count!=1)continue;
+            var stem=neighbors[0];
+            if(priority(stem)>=3)continue;
+            var joint=Other(stem,tip);
+            var links=incident[joint];
+            if(links.Count>=3){cuts.Remove(stem);continue;}
+            if(links.Count!=2)continue;
+            var second=links[0]==stem?links[1]:links[0];
+            if(priority(second)>=2 || incident[Other(second,joint)].Count<3)continue;
+            cuts.Remove(stem);cuts.Remove(second);
+        }
+        void Link((int,int) point,CliffEdge edge)
+        {
+            if(!incident.TryGetValue(point,out var group))incident[point]=group=new();
+            group.Add(edge);
+        }
+        static (int,int) Other(CliffEdge edge,(int,int) point)=>(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
+    }
+
+    readonly record struct Face(int Column,int Crest,int Toe);
+    internal static ElevationEdits Initialize(ElevationEdits draft,MapRegion view,Func<int,int,bool> stone,
+        Func<int,int,float?> floor,Func<int,int,float?> plan)
+    {
+        var fronts=new List<CliffFront>();
+        var active=new List<List<Face>>();
+        int from=(int)MathF.Ceiling(view.X/(float)Cell);
+        int to=(view.X+view.Width)/Cell;
+        for(int col=from;col<to;col++)
+        {
+            int x=col*Cell+Cell/2, bottom=view.Y+view.Height;
+            var next=new List<List<Face>>();
+            for(int y=view.Y;y<bottom-1;y++)
+            {
+                if(!Boundary(stone,x,y,1))continue;
+                int end=y+1, lastSolid=y;
+                while(end<bottom && end-lastSolid<=3)
+                {
+                    if(stone(x,end))lastSolid=end;
+                    end++;
+                }
+                int toe=lastSolid+1;
+                if(toe-y<9 || toe>=bottom || !Boundary(stone,x,toe,-1))continue;
+                var face=new Face(col,y,toe);
+                var best=active.Where(run=>Math.Abs(run[^1].Crest-y)<=10 && Math.Abs(run[^1].Toe-toe)<=10)
+                    .OrderBy(run=>Math.Abs(run[^1].Crest-y)+Math.Abs(run[^1].Toe-toe)).FirstOrDefault();
+                if(best!=null)active.Remove(best);
+                else best=new List<Face>();
+                best.Add(face);next.Add(best);
+                y=lastSolid;
+            }
+            foreach(var run in active)Finish(run);
+            active=next;
+        }
+        foreach(var run in active)Finish(run);
+        if(fronts.Count==0)return draft;
+
+        var edges=draft.Edges.ToHashSet();
+        var singles=draft.SingleEdges.ToHashSet();
+        var guides=new Dictionary<CliffEdge,float?>();
+        for(int i=0;i<draft.Edges.Length;i++)guides[draft.Edges[i]]=draft.GuideHeight(i);
+        var added=new List<CliffFront>();
+        foreach(var front in fronts.OrderBy(f=>f.Edge.Y).ThenBy(f=>f.Edge.X))
+        {
+            if(!edges.Add(front.Edge))continue;
+            guides[front.Edge]=front.Edge.Y*Cell-front.CrestGuide;added.Add(front);
+        }
+        var edgeInk=new Dictionary<CliffEdge,float>();
+        for(int y=Math.Max(0,view.Y/Cell-16);y<=(view.Y+view.Height)/Cell+64;y++)
+        for(int x=from;x<to;x++)
+        {
+            TryEdge(new(x,y,true));TryEdge(new(x,y,false));
+        }
+        var draftCuts=draft.Edges.ToHashSet();
+        var outline=added.Select(f=>f.Edge).ToHashSet();
+        foreach(var front in added)
+        foreach(var end in new[]{(front.Edge.X,front.Edge.Y),front.Edge.Next})
+        {
+            if(added.Count(f=>(f.Edge.X,f.Edge.Y)==end || f.Edge.Next==end)!=1)continue;
+            var point=end;
+            while(true)
+            {
+                var choices=new[]{new CliffEdge(point.Item1,point.Item2,true),new CliffEdge(point.Item1-1,point.Item2,true),
+                    new CliffEdge(point.Item1,point.Item2,false),new CliffEdge(point.Item1,point.Item2-1,false)}
+                    .Where(edge=>edgeInk.ContainsKey(edge) && !edges.Contains(edge)).ToArray();
+                if(choices.Length!=1)break;
+                var edge=choices[0];
+                if(outline.Contains(edge) || draftCuts.Contains(edge))break;
+                edges.Add(edge);singles.Add(edge);guides[edge]=edgeInk[edge];
+                point=(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
+            }
+        }
+        return draft with {Edges=edges.ToArray(),SingleEdges=singles.ToArray(),
+            Fronts=draft.Fronts.Concat(added).ToArray(),CliffGuideHeights=edges.Select(e=>guides[e]).ToArray()};
+
+        void Finish(List<Face> run)
+        {
+            if(run.Count<3)return;
+            var level=run.Select(f=>floor(f.Column*Cell+Cell/2,f.Toe+1))
+                .OfType<float>().Where(float.IsFinite).OrderBy(z=>z).ToArray();
+            if(level.Length==0)return;
+            float toeLevel=level[level.Length/2];
+            foreach(var f in run)
+            {
+                if(draft.Fronts.Any(old=>old.Edge.X==f.Column &&
+                    (old.CrestGuide is float upper && Math.Abs(upper-f.Crest)<=10 ||
+                     old.ToeGuide is float lower && Math.Abs(lower-f.Toe)<=10)))continue;
+                var edge=new CliffEdge(f.Column,(int)MathF.Round((f.Toe+toeLevel)/Cell),true);
+                fronts.Add(new(edge,f.Crest,f.Toe,true,true,true,true));
+            }
+        }
+
+        void TryEdge(CliffEdge edge)
+        {
+            if(edges.Contains(edge))return;
+            var (u,v)=edge.Across;
+            if(plan(u,v) is not float a || plan(edge.X,edge.Y) is not float b || Math.Abs(b-a)<11)return;
+            float high=Math.Max(a,b);
+            int sx=edge.X*Cell+(edge.AlongX?Cell/2:0),sy=(int)MathF.Round(edge.Y*Cell+(edge.AlongX?0:Cell/2)-high);
+            if(!view.Contains(sx,sy))return;
+            edgeInk[edge]=high;
+        }
+    }
+}

@@ -236,6 +236,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void receiveKeyPress(Keys key)
     {
         if(Editing){NoteKey(key);return;}
+        if(ElevationReview && key==Keys.Escape && CancelAutomaticGuides())return;
         if(key is Keys.Escape or Keys.F6 or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}

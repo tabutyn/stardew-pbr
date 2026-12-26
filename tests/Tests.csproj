@@ -110,6 +110,7 @@
     <Compile Include="../src/AuthoredTerrain.cs" />
     <Compile Include="../src/ElevationEdits.cs" />
     <Compile Include="../src/CliffContours.cs" />
+    <Compile Include="../src/CliffTracing.cs" />
     <Compile Include="../src/CliffLayout.cs" />
     <Compile Include="../src/ElevationFiles.cs" />
     <Compile Include="../src/MapSurfaceEdits.cs" />
