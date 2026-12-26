@@ -46,9 +46,9 @@ internal sealed partial class MapGeometry
         or "loosesprites/rain" or "loosesprites/snow" or "loosesprites/weather";
     // These tiles already shade the image underneath. Giving them an
     // owner turns their soft edge into a wall that casts a second shadow.
-    public static bool PaintOnly(string name)=>name is
-        "maps/spring_shadows" or "maps/summer_shadows" or "maps/fall_shadows" or
-        "maps/winter_shadows" or "loosesprites/cloudy_ocean_bg";
+    public static bool PaintOnly(string name)=>name.StartsWith("loosesprites/lighting/",StringComparison.Ordinal) ||
+        name is "maps/spring_shadows" or "maps/summer_shadows" or "maps/fall_shadows" or
+        "maps/winter_shadows" or "loosesprites/cloudy_ocean_bg" or "loosesprites/lightrays" or "loosesprites/swimshadow";
     public static bool ScreenFill(float du,float dv,float width,float height)=>
         MathF.Abs(du)<=1.01f && MathF.Abs(dv)<=1.01f && width>=16 && height>=16;
     readonly int w,h;

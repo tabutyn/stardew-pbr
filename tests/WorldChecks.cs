@@ -94,6 +94,14 @@ internal static class WorldChecks
 
     public static void Run(Action<bool,string> check)
     {
+        check(MapGeometry.PaintOnly("loosesprites/lighting/sconcelight") &&
+            MapGeometry.PaintOnly("loosesprites/lighting/lantern") &&
+            MapGeometry.PaintOnly("loosesprites/lightrays") &&
+            MapGeometry.PaintOnly("loosesprites/swimshadow") &&
+            !MapGeometry.PaintOnly("tilesheets/craftables") &&
+            !MapGeometry.PaintOnly("loosesprites/lightingfixture"),
+            "projected lights and swim shadows never become world geometry");
+
         Placement(check);
         const int w=192,h=160;
         var land=new MapGeometry(w,h);
