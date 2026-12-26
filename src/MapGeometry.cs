@@ -57,6 +57,8 @@ internal sealed partial class MapGeometry
     readonly HashSet<(int Column,int Row)> lips=new();
     bool edgesReady;
     readonly List<(int Left,int Right,int Start,int End)> shelves=new();
+    int northLeft,northRight,northTop,northRise;
+    bool NorthShelf(int x,int y)=>northRise>0 && x>=northLeft && x<northRight && y<=northTop;
     readonly List<(int X,int Top,int End,int Id)> segments=new();
     readonly Dictionary<(int,int),int> cliffs=new();
     readonly Dictionary<(int,int),int> trim=new();
@@ -311,7 +313,8 @@ internal sealed partial class MapGeometry
             if(x>=slope.Art.X && x<slope.Art.X+slope.Width && row<slope.Front)
                 return (int)MathF.Round(slope.Intersect(x+.5f,row+.5f).Z);
         foreach(var shelf in shelves)
-            if(x>=shelf.Left && x<shelf.Right && row>=shelf.Start && row<shelf.End)return Lift;
+            if(x>=shelf.Left && x<shelf.Right && row>=shelf.Start && row<shelf.End)
+                return NorthShelf(x,shelf.End)?northRise:Lift;
         if(rim[x]<=row || x<west[row] || w-x<=east[row])return Lift;
         if(westRims.TryGetValue(row/16,out var tops) && x<tops.Length && row>=tops[x])return Lift;
         foreach(var p in diagonals)
@@ -320,12 +323,46 @@ internal sealed partial class MapGeometry
         return 0;
     }
 
+    // This native front course ends at an inward turn of the grass shelf.
+    // Measure a shared shelf height from the visible wall columns. The
+    // individual faces still keep their painted top and toe at each column.
+    void FitNorthShelf(SpriteProfiles? profiles)
+    {
+        if(profiles==null)return;
+        foreach(var ((col,row),tile) in cliffs)
+        {
+            if(tile!=469 || row is <2 or >5 ||
+                corners.GetValueOrDefault((col,row-1))!=444 ||
+                cliffs.GetValueOrDefault((col-4,row))!=1635 ||
+                cliffs.GetValueOrDefault((col-5,row))!=1634 ||
+                cliffs.GetValueOrDefault((col-6,row))!=1633)continue;
+
+            int first=col;
+            while(cliffs.ContainsKey((first-1,row)))first--;
+            int left=Math.Max(0,first*16),right=Math.Min(w,(col+1)*16);
+            int top=row*16,end=Math.Min(h,top+64);
+            var heights=new List<int>();
+            for(int x=left;x<right;x++)
+                if(cliffs.GetValueOrDefault((x/16,row))!=1634 &&
+                   profiles.Trace(x,top,end,out int rim,out int foot) && foot-rim>Lift)
+                    heights.Add(foot-rim);
+            if(heights.Count<16)continue;
+            heights.Sort();
+            northLeft=left;
+            northRight=right;
+            northTop=top;
+            northRise=heights[heights.Count/2];
+            return;
+        }
+    }
+
     // Gather adjacent vertical stacks with matching contours into a single
     // solid. Keep openings, steps and the two sides of an exit distinct.
     public void Join(int[] owner,List<Kind> kinds,Dictionary<int,Sprite> terrain,
         IEnumerable<Cutout>? trees=null,SpriteProfiles? profiles=null)
     {
         ResolveEdges();
+        FitNorthShelf(profiles);
         int Add(Kind kind,int x,int y,int width,int height)
         {
             int id=kinds.Count;
@@ -347,7 +384,8 @@ internal sealed partial class MapGeometry
         foreach(var shelf in shelves)
         {
             int id=Add(Kind.Ledge,shelf.Left,shelf.Start,shelf.Right-shelf.Left,shelf.End-shelf.Start);
-            terrain[id]=terrain[id] with {OpenShelfEnds=true};
+            int elevation=NorthShelf(shelf.Left,shelf.End)?northRise:Lift;
+            terrain[id]=terrain[id] with {OpenShelfEnds=true,Level=elevation-Lift};
             for(int y=shelf.Start;y<Math.Min(h,shelf.End);y++)
             for(int x=Math.Max(0,shelf.Left);x<Math.Min(w,shelf.Right);x++)
             {
@@ -417,7 +455,8 @@ internal sealed partial class MapGeometry
             int id=prev.Id;
             if(id==0)id=Add(Kind.Ridge,x*16,y*16,16,(end-y)*16);
             else terrain[id]=terrain[id] with {Width=terrain[id].Width+16};
-            terrain[id]=terrain[id] with {Level=foundation,CliffLintel=lintel};
+            int crest=NorthShelf(column,y*16) && y*16==northTop?northRise:0;
+            terrain[id]=terrain[id] with {Level=foundation,CliffLintel=lintel,CliffRise=crest};
             segments.Add((x,y,end,id));
             bool course=drops.Any(d=>column>=d.Left && column<d.Right && d.Top==y*16);
             for(int j=Math.Max(0,y*16);j<Math.Min(h,end*16);j++)

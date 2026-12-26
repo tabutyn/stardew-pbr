@@ -36,7 +36,7 @@ internal sealed class LiveLighting
     GameLocation? failed;
     internal bool Enabled=>enabled;
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
-    bool repaired;
+    bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
     bool pendingRipples;
@@ -194,13 +194,11 @@ internal sealed class LiveLighting
                         if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
                         else orbit.receiveRightClick(Game1.getMouseX(),Game1.getMouseY());
                     }
-                    else if(orbit.Editing && e.Button is SButton.Enter or SButton.Escape)
+                    else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
                     {
                         helper.Input.Suppress(e.Button);
-                        orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
+                        orbit.receiveKeyPress(noteKey);
                     }
-                    else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
-                        helper.Input.Suppress(e.Button);
                     else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down)
                     {
@@ -368,6 +366,7 @@ internal sealed class LiveLighting
                 var v=Game1.viewport;
                 if((location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
                     FieldOfficeRestoration(location)!=fieldOfficeRestoration ||
+                    (location is Farm && Game1.mailbox.Count>0)!=mailIndicator ||
                     area.NeedsRefresh(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
@@ -378,6 +377,7 @@ internal sealed class LiveLighting
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
             fieldOfficeRestoration=FieldOfficeRestoration(location);
+            mailIndicator=location is Farm && Game1.mailbox.Count>0;
             museumDisplay=MuseumState(location);
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));

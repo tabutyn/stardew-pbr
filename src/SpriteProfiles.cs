@@ -393,7 +393,7 @@ internal sealed class SpriteProfiles
     static Structure Plumb(Proxy p)
     {
         int w=p.Art.Width,h=p.Art.Height;
-        float rise=Math.Max(1,h-p.Depth);
+        float rise=p.Art.CliffRise>0?p.Art.CliffRise:Math.Max(1,h-p.Depth);
         var faces=new List<Facet>();
         for(int x=0;x<w;x++)
         {
@@ -437,9 +437,11 @@ internal sealed class SpriteProfiles
             int first=0,last=h;
             while(first<last && Sample(s.X+x,s.Y+first)==0)first++;
             while(last>first && Sample(s.X+x,s.Y+last-1)==0)last--;
-            if(Trace(s.X+x,s.Y,s.Y+h,out _,out int foot))
+            int rim=first;
+            if(Trace(s.X+x,s.Y,s.Y+h,out int grass,out int foot))
             {
                 last=Math.Min(last,foot-s.Y);
+                rim=Math.Max(first,grass-s.Y);
             }
             bool Inside(int y)=>y>=first && y<last && x>=left[y] && x<right[y];
             int row=0;
@@ -449,7 +451,8 @@ internal sealed class SpriteProfiles
                 int start=row++;
                 while(row<h && Inside(row))row++;
                 int stop=row;
-                float rise=Min(h-p.Depth,stop-start-.5f);
+                float rise=s.CliffRise>0?Min(s.CliffRise+6,stop-Math.Clamp(rim,start,stop-1)):
+                    Min(h-p.Depth,stop-start-.5f);
                 float back=start+rise-h,front=stop-h;
                 // The source silhouette cuts the cap on both sides. The
                 // face below it is plumb at the measured toe, at every Z.
@@ -484,7 +487,7 @@ internal sealed class SpriteProfiles
                 while(row<s.Height && Sample(s.X+x,s.Y+row)!=0)row++;
                 // The cap is supported by the adjacent full columns. Its
                 // underside stays above the passage and lets light through.
-                float top=MapGeometry.Lift,bottom=top-(row-start);
+                float top=s.CliffRise>0?s.CliffRise:MapGeometry.Lift,bottom=top-(row-start);
                 float front=start+top-s.Height,back=front-16;
                 var a=new Vector3(x,back,top);
                 var b=new Vector3(x,front,top);
@@ -502,18 +505,19 @@ internal sealed class SpriteProfiles
         }
         // The lower foreground tile shifts the sprite's anchor
         // forward. Include the lintel's rear footprint in shadow space.
-        int rearDepth=Math.Max(0,s.Height-MapGeometry.Lift+16);
+        int crown=s.CliffRise>0?s.CliffRise:MapGeometry.Lift;
+        int rearDepth=Math.Max(0,s.Height-crown+16);
         if(count==0)
         {
             // Keep the opening below an unseen cap clear.
-            var a=new Vector3(0,-16,32);var b=new Vector3(s.Width,-16,32);
-            var c=new Vector3(s.Width,0,32);var d=new Vector3(0,0,32);
+            var a=new Vector3(0,-16,crown);var b=new Vector3(s.Width,-16,crown);
+            var c=new Vector3(s.Width,0,crown);var d=new Vector3(0,0,crown);
             var down=new Vector3(0,0,-8);
             Quad(faces,a,b,c,d);Quad(faces,d+down,c+down,b+down,a+down);
             Quad(faces,d,c,c+down,d+down);Quad(faces,b,a,a+down,b+down);
             Quad(faces,a,d,d+down,a+down);Quad(faces,c,b,b+down,c+down);
         }
-        return new(faces.ToArray(),s.Width,s.Height,rearDepth,raisedParts:true,forwardDepth:32);
+        return new(faces.ToArray(),s.Width,s.Height,rearDepth,raisedParts:true,forwardDepth:crown);
     }
 
     Structure? Cliff(Proxy p)

@@ -285,7 +285,11 @@ internal sealed class Survey
                 if(overlay && fragmentOwner!=null)fragmentOwner[i]=-2;
             }
         owner=-2; // output markers are UI and cannot cast shadows
-        foreach(var sign in signs)Panel(sign);
+        foreach(var sign in signs)
+        {
+            owner=sign.OrchardFruit?-1:-2;
+            Panel(sign);
+        }
         sheet=null;
     }
 
@@ -354,7 +358,7 @@ internal sealed class Survey
         if(s.Volume is { } body){Body(s,body);return;}
         sheet=s;
         float support=scene.SheetSupport(s);
-        float y=s.AnchorY+support,offset=y-s.Y;
+        float y=s.PlaneY+support,offset=y-s.Y;
         if(s.Gate is { } gate)
         {
             int id=owner;
