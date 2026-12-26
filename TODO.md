@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Fit the pixel outline of the Hill-top cliff beside the eastern stair | In progress | macOS | mac/hilltop-cliff, 58be3bb | Oak-side rock face at source X 1050, Y 375 in the F6 note. Keep the lower ground flat and the stairs near 45 degrees. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
@@ -18,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Standard Farm vertical cliff faces, stenciled edges and cave lintel from six F6 notes | [abad9d3](https://github.com/tabutyn/stardew-pbr/commit/abad9d34e3d4bbeaf304d29b9f16303446cafd9a) | Windows Release build and 1,281 checks passed, including vertical faces and open cave clearance. Notes retained for playtest. |
 | Hill-top stair incline from the F6 note | [7edfeeb](https://github.com/tabutyn/stardew-pbr/commit/7edfeeb) | macOS passed 1,279 Release checks. The native marked flight measured 45.81 degrees with connected upper and lower landings. |
 | Standard Farm interior cliff shelf at the F6 note | [8d27bef](https://github.com/tabutyn/stardew-pbr/commit/8d27befa7b02e8de009e21eea4206e116270929f) | Windows Release build and 1,276 checks passed. The native Farm map now places X 630, Y 50 on the 32-pixel shelf; the adjacent valley stays at zero. Original note retained for playtest. |
 | Damped lantern motion and scenery collision | [40f35a4](https://github.com/tabutyn/stardew-pbr/commit/40f35a41452a51e99c93bde587ff6dfad2376886) | macOS passed 1,274 Release checks. The River Test lamp stayed clear on 12 farmhouse and 12 tree collision paths. |

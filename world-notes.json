@@ -25,7 +25,7 @@
     "Map": "Farm",
     "X": 539.8794,
     "Y": 80.6204,
-    "Z": 1.335144E-05,
+    "Z": 0.00001335144,
     "Text": "the cave here is broken. if the cliff goes straight up everywhere the coave entrance will make more sense",
     "UpdatedUtc": "2026-12-26T15:08:59.832846Z"
   },
@@ -58,5 +58,15 @@
     "Z": 55.607655,
     "Text": "again cliff go straight up",
     "UpdatedUtc": "2026-12-26T15:10:35.2495507Z"
+  },
+  {
+    "Id": "a04eea1c0dfb4ba59a2407881c51fee7",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 630.39984,
+    "Y": 49.733643,
+    "Z": 4.7683716e-7,
+    "Text": "this should be high ground, right has correct elevation but not this left side",
+    "UpdatedUtc": "2026-12-26T14:49:01.9601889Z"
   }
 ]
