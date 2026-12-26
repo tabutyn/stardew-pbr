@@ -121,7 +121,7 @@ internal sealed class LiveLighting
     }
 
     internal bool BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y,bool elevation=false,
-        bool annotate=false,bool released=false)
+        bool annotate=false,bool dragging=false)
     {
         if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
             Renderer==null || emit is not {IsDisposed:false})return false;
@@ -144,8 +144,7 @@ internal sealed class LiveLighting
                     var saved=elevationFiles.Update(map,save,name,before,after);
                     if(farm==location)delay=1;
                     return saved;
-                },lanternPosition,elevation,ReviewNote);
-            if(released)orbit.releaseLeftClick(x,y);
+                },lanternPosition,elevation,ReviewNote,dragging);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
@@ -225,7 +224,16 @@ internal sealed class LiveLighting
             if(Game1.activeClickableMenu!=null || !Available()){CloseOrbit();return;}
             orbit.draw(e.SpriteBatch);
         };
-        events.GameLoop.UpdateTicked+=(_,_)=>orbit?.UpdatePointer();
+        events.GameLoop.UpdateTicked+=(_,_)=>{
+            if(orbit==null)return;
+            var p=OrbitPointer(helper.Input.GetCursorPosition());
+            orbit.UpdatePointer(p.X,p.Y);
+        };
+        events.Input.ButtonReleased+=(_,e)=>{
+            if(e.Button!=SButton.MouseLeft || orbit==null)return;
+            var p=OrbitPointer(e.Cursor);
+            orbit.ReleasePointer(p.X,p.Y);
+        };
         events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.GameLoop.DayStarted+=(_,_)=>Reset();
@@ -253,11 +261,8 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         if(e.Button==SButton.MouseLeft)
                         {
-                            int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
-                            if(orbit.Editing || orbit.ElevationReview ||
-                                helper.Input.IsDown(SButton.LeftAlt) || helper.Input.IsDown(SButton.RightAlt))
-                                orbit.receiveLeftClick(x,y);
-                            else orbit.PressPointer(x,y);
+                            var p=OrbitPointer(e.Cursor);
+                            orbit.receiveLeftClick(p.X,p.Y);
                         }
                         else if(orbit.ElevationReview)orbit.SampleElevation(Game1.getMouseX(true),Game1.getMouseY(true));
                         else orbit.receiveRightClick(Game1.getMouseX(true),Game1.getMouseY(true));
@@ -311,6 +316,13 @@ internal sealed class LiveLighting
             Reset();
             Game1.addHUDMessage(new HUDMessage(enabled?"Mouse lantern on":"Mouse lantern off",2));
         };
+    }
+
+    internal static Point OrbitPointer(ICursorPosition cursor)
+    {
+        var p=cursor.ScreenPixels;
+        return new((int)(p.X*Game1.uiViewport.Width/Game1.viewport.Width),
+            (int)(p.Y*Game1.uiViewport.Height/Game1.viewport.Height));
     }
 
     internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,

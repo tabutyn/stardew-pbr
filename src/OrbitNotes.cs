@@ -54,7 +54,7 @@ internal sealed partial class OrbitMenu
     {
         if(Editing){EndNote();return;}
         if(returning || ElevationReview || current.Elevation)return;
-        if(drag!=null && Mouse.GetState().LeftButton==ButtonState.Pressed)return;
+        if(drag!=null || press!=null)return;
         ReloadNotes();
         var existing=visible==null?null:Nearby(x,y);
         var hit=NoteHit(x,y);

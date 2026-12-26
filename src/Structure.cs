@@ -260,7 +260,7 @@ internal sealed partial class Builder
     }
 
     void Extrude(float front,float back,float bottom,float thickness,(float X,float Z)[] profile,Func<float,float>? frontAt=null,
-        Func<float,float>? backAt=null)
+        Func<float,float>? backAt=null,(float X,float Z)[]? underside=null)
     {
         for(int i=1;i<profile.Length;i++)
         {
@@ -269,7 +269,8 @@ internal sealed partial class Builder
             var a=P(l,leftFront,low);var b=P(r,rightFront,high);
             float leftBack=backAt?.Invoke(l)??back,rightBack=backAt?.Invoke(r)??back;
             var c=P(r,rightBack,high);var d=P(l,leftBack,low);
-            float z0=thickness>0?low-thickness:bottom,z1=thickness>0?high-thickness:bottom;
+            float z0=underside?[i-1].Z??(thickness>0?low-thickness:bottom);
+            float z1=underside?[i].Z??(thickness>0?high-thickness:bottom);
             var e=P(l,leftFront,z0);var f=P(r,rightFront,z1);
             var g=P(r,rightBack,z1);var h=P(l,leftBack,z0);
             Quad(a,b,c,d,Vector3.UnitZ);Quad(e,f,g,h,-Vector3.UnitZ);
