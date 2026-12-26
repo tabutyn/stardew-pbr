@@ -105,6 +105,16 @@ internal static class MapTerrain
         int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
+        // The stream sides cycle through the outdoor atlas. Their first
+        // authored frame identifies the course across every recapture.
+        int OutletStone(int x,int y)
+        {
+            var tile=Cell(buildings,x,y);
+            return Stone(tile is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0?
+                animated.TileFrames[0]:tile);
+        }
+        bool islandOutlet=islandNorth && IslandOutlet.Native(OutletStone,
+            (x,y)=>Stone(Cell(back,x,y)),(x,y)=>IslandEastTile(buildings,x,y));
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
         bool westIsland=islandNorth && IslandWestLanding.Matches(
             (x,y)=>Stone(Cell(back,x,y)),
@@ -316,7 +326,8 @@ internal static class MapTerrain
                 QuarryUpperToe:quarryUpper && dry && !walkable &&
                     x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow,
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
-                TunnelSide:tunnelSide);
+                TunnelSide:tunnelSide,
+                IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y));
         }
         return tiles;
     }
