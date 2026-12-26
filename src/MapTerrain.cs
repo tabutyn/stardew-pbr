@@ -96,10 +96,17 @@ internal static class MapTerrain
             // obstacles (crops, actors, buildings) don't divide a terrace.
             bool walkable=!water && floor!=null &&
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
-            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),Height("StardewPBR.WaterZ"),material,foot,stair,walkable,
-                top!=null && top.TileSheet.SheetWidth==25 &&
-                top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
-                    ? Side(top.TileIndex):0);
+            bool outdoor=top!=null && top.TileSheet.SheetWidth==25 &&
+                top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
+            byte taper=0;
+            if(outdoor && top!.TileIndex is >=545 and <=548 && buildings!=null)
+            {
+                int At(int col,int row)=>(uint)col<buildings.LayerWidth && (uint)row<buildings.LayerHeight &&
+                    buildings.Tiles[col,row] is { } cell && cell.TileSheet==top.TileSheet ?cell.TileIndex:-1;
+                taper=CliffTaper.Foot(top.TileIndex,x,y,At);
+            }
+            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),
+                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper);
         }
         return tiles;
     }

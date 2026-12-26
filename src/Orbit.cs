@@ -306,6 +306,7 @@ internal sealed class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             var runs=new Dictionary<(int,int,float,bool),int>();
+            var inclinedRuns=new Dictionary<(int,int,float,float),int>();
             for(int y=0;y<h;y++)
             for(int x=0;x<w;)
             {
@@ -313,13 +314,46 @@ internal sealed class Survey
                 if(land.HasCorners(i))
                 {
                     var cell=land.Corners(i);
+                    float topRight=cell.B,bottomRight=cell.C;
                     x++;
-                    // The centre of an approach slopes only along its
-                    // path. Its identical cells form one planar band.
-                    if(land.CrossGrade(i) && cell.A==cell.B && cell.C==cell.D)
-                        while(x<w && land.CrossGrade(y*w+x) && land.Corners(y*w+x)==cell)x++;
-                    Quad(new(first,y+cell.A,cell.A),new(x,y+cell.B,cell.B),
-                        new(x,y+1+cell.C,cell.C),new(first,y+1+cell.D,cell.D),cell.Normal);
+                    bool across=land.CrossGrade(i) && cell.A==cell.D && cell.B==cell.C;
+                    if(across)
+                    {
+                        float change=cell.B-cell.A;
+                        while(x<w && land.CrossGrade(y*w+x))
+                        {
+                            var next=land.Corners(y*w+x);
+                            if(next.A!=topRight || next.A!=next.D || next.B!=next.C ||
+                                next.B-next.A!=change)break;
+                            topRight=next.B;
+                            bottomRight=next.C;
+                            x++;
+                        }
+                        if(collecting)
+                        {
+                            var key=(first,x,cell.A,topRight);
+                            if(inclinedRuns.TryGetValue(key,out int previous))
+                            {
+                                var strip=mesh!.Ground[previous];
+                                if(strip.D.Y==y+cell.A)
+                                {
+                                    mesh.Ground[previous]=strip with {
+                                        C=new(x,y+1+bottomRight,bottomRight),D=new(first,y+1+cell.D,cell.D)};
+                                    continue;
+                                }
+                            }
+                            inclinedRuns[key]=mesh!.Ground.Count;
+                        }
+                    }
+                    else if(!land.Bank(i) && cell.A==cell.B && cell.C==cell.D)
+                    {
+                        // A longitudinal slope or a plumb course is
+                        // one strip wherever the two row heights agree.
+                        while(x<w && (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
+                            land.Corners(y*w+x)==cell)x++;
+                    }
+                    Quad(new(first,y+cell.A,cell.A),new(x,y+topRight,topRight),
+                        new(x,y+1+bottomRight,bottomRight),new(first,y+1+cell.D,cell.D),cell.Normal);
                     continue;
                 }
                 // Batch only identical stair spans. A rock can project
@@ -449,7 +483,7 @@ internal sealed class Survey
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
         {
             float Y(int j)=>j/w+.5f+land.Bed(j)+side*land.Slope(j);
-            if(land.CrossGrade(i))
+            if(land.CrossGrade(i) || land.GradedCourse(i))
             {
                 var cell=land.Corners(i);
                 float topZ=side<0?cell.A:cell.B,bottomZ=side<0?cell.D:cell.C;
@@ -482,7 +516,7 @@ internal sealed class Survey
             {
                 float other=land.Bed(i-1);
                 if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1) ||
-                    land.CrossGrade(i) || land.CrossGrade(i-1))
+                    land.CrossGrade(i) || land.CrossGrade(i-1) || land.GradedCourse(i) || land.GradedCourse(i-1))
                 {
                     bool pair=land.Traced(i) && land.Traced(i-1);
                     if(pair && !land.Knot(i) && !land.Knot(i-1) && land.Traced(i-w) && land.Traced(i-w-1))continue;
@@ -505,7 +539,7 @@ internal sealed class Survey
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
             if(y==0 || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
-            if(land.CrossGrade(i) || land.CrossGrade(i-w))
+            if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
                 var (_,b)=Edge(i-w,x,y-1,-.5f);
                 var (_,c)=Edge(i-w,x+1,y-1,.5f);

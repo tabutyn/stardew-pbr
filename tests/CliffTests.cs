@@ -148,6 +148,8 @@ internal static class CliffTests
         check(ReferenceEquals(fitted,stone.CliffMesh(Proxy.Fit(models[wallId]))),
             "the same fitted solid is shared by capture ownership and scene construction");
 
+        TaperedTerrace(check);
+
         var atlas=new uint[16*32];
         Array.Fill(atlas,0xff6c6c6cu);
         atlas[16*15+2]=0xffdcdcdcu;
@@ -160,5 +162,55 @@ internal static class CliffTests
         var straight=Proxy.Fit(new(Kind.Ridge,0,0,16,64));
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");
+    }
+    static void TaperedTerrace(Action<bool,string> check)
+    {
+        const int w=160,h=224,columns=w/16,west=4,top=7,foot=top+3;
+        var cells=new Dictionary<(int,int),int>();
+        for(int row=0;row<4;row++)
+        {
+            cells[(west-1,top+row)]=468+25*row;
+            for(int col=0;col<=row;col++)cells[(west+col,top+row)]=470+25*row+col;
+        }
+        int Art(int x,int y)=>cells.GetValueOrDefault((x,y),-1);
+        check(Enumerable.Range(0,4).All(i=>CliffTaper.Foot(545+i,west+i,foot,Art)==i+1),
+            "the whole authored diagonal return is decoded at all four foot tiles");
+        int Incomplete(int x,int y)=>(x,y)==(west+1,top+1)?-1:Art(x,y);
+        int Detached(int x,int y)=>x==west-1?-1:Art(x,y);
+        check(CliffTaper.Foot(545,west,foot,Incomplete)==0 &&
+            CliffTaper.Foot(545,west,foot,Detached)==0,
+            "a partial tile pattern or detached trim cannot raise an entire plateau");
+        var tiles=new TileInfo[columns*h/16];
+        for(int x=west;x<west+4;x++)
+        {
+            tiles[foot*columns+x]=new(false,TaperFoot:CliffTaper.Foot(545+x-west,x,foot,Art));
+            tiles[5*columns+x]=new(false,CliffFoot:543);
+        }
+        tiles[foot*columns+west-1]=new(false,CliffFoot:543);
+        tiles[5*columns+west-1]=new(false,CliffFoot:543);
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles));
+        var land=scene.Terrain!;
+        static bool Near(float a,float b)=>Math.Abs(a-b)<.001f;
+        check(Enumerable.Range(64,64).All(x=>Near(land.Height(105*w+x),CliffTaper.Rise(x-64)-.46875f) &&
+            Near(land.Height(24*w+x),CliffTaper.Rise(x-64)+60-.46875f)) &&
+            land.Height(105*w+63)==60 && land.Height(105*w+128)==0,
+            "the complete return slopes down to level ground and carries the same grade into the upper course");
+        check(scene.Pick(80,103).Normal.X>.65f && scene.Pick(80,103).Normal.Z>.65f &&
+            scene.Pick(80,165).Normal==Vector3.UnitY,
+            "the inclined crest leans sideways while its rock interior drops vertically");
+        var pivot=OrbitLens.FromGame(w,h,Vector2.Zero,new(88,130,32));
+        var headOn=new Survey(w,h,new(0,45),false,new uint[w*h],null,pivot,Survey.Prepare(scene));
+        headOn.Draw(scene);
+        check(Enumerable.Range(32,151).All(y=>Enumerable.Range(60,73).All(x=>
+                headOn.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.003f)),
+            "the graded foundation and the two cliff courses align at the original camera angle");
+        foreach(var yaw in new[]{-48,48})
+        {
+            var rotated=new Survey(w,h,new(yaw,45),false,new uint[w*h],null,pivot);
+            rotated.Draw(scene);
+            check(Enumerable.Range(109,30).All(y=>Enumerable.Range(72,24).All(x=>rotated.SurfaceAt(x,y)!=null)),
+                $"the inclined wall joins the neighboring ground without holes at yaw {yaw}");
+        }
     }
 }

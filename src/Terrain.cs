@@ -5,7 +5,7 @@ namespace StardewPBR;
 // The map's water footprint can extend under a deck. Only visible water
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
-    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0);
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -24,7 +24,8 @@ internal sealed partial class Terrain
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
     // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path,
-    // 14 sloped bank, 15 an incline with both longitudinal and lateral grades.
+    // 14 sloped bank, 15 an incline with both longitudinal and lateral grades,
+    // 16 a wall whose foundation spans an inclined ground surface.
     // Keep the per-pixel storage bounded.
     readonly byte[] face;
     public readonly List<GroundRamp> Ramps=new();
@@ -314,6 +315,13 @@ internal sealed partial class Terrain
             // available use the connected landing immediately below it.
             int baseLevel=Datum(x,(bottom+15)/16*16);
             if(baseLevel>=0 && rise==WalkLevels.Rise)low=baseLevel;
+            else if(bottom<h && slope==0 && CrossGrade(bottom*w+x))
+            {
+                var (left,right)=FlatEdge(Corners(bottom*w+x));
+                PutCourse(x,CourseFromArt(f.Profiles,x,bottom,left,rise),
+                    CourseFromArt(f.Profiles,x+1,bottom,right,rise),Datum);
+                return;
+            }
             int high=Math.Min(240,low+rise);
             int top=bottom-(high-low);
             byte code=slope switch {
@@ -343,7 +351,18 @@ internal sealed partial class Terrain
         {
             for(int x=0;x<w;x++)
             {
-                int foot=Tile(x,y).CliffFoot;
+                var cell=Tile(x,y);
+                if(!f.FarmCliffs && cell.TaperFoot!=0 && y%16==15)
+                {
+                    int across=(cell.TaperFoot-1)*16+x%16;
+                    int bottom=y-3;
+                    int low=elevation[bottom*w+x];
+                    var left=CourseFromArt(f.Profiles,x,bottom,low,CliffTaper.Rise(across),x-across);
+                    var right=CourseFromArt(f.Profiles,x+1,bottom,low,CliffTaper.Rise(across+1),x-across);
+                    PutCourse(x,left,right,Datum);
+                    continue;
+                }
+                int foot=cell.CliffFoot;
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
                     // At the west end of a diagonal the 369 tile can be
@@ -449,7 +468,7 @@ internal sealed partial class Terrain
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
             }
-            else if(IsRamp(i) || HasCorners(i))
+            else if(IsRamp(i) || HasCorners(i) && !GradedCourse(i))
             {
                 var (a,b)=HasCorners(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
                 float start=y+a,finish=y+1+b;
@@ -497,14 +516,14 @@ internal sealed partial class Terrain
     // drop vertically from the exact pixel rim. Return to the common
     // wall plane within the shoulder, then taper only the base to the toe.
     // Project these knots once. Height and orbit use the same segments.
-    readonly record struct Rock(int Lip,int Toe,int High,int Low,int Plane)
+    readonly record struct Rock(int Lip,int Toe,float High,float Low,float Plane)
     {
         // Work in projected rows. Give an undercut enough run to keep
         // Z decreasing, even at the deepest chip. The two short facets
         // approach the common plane with a decreasing depth gradient.
-        int Upper=>Lip+High-Plane;
-        int Lower=>Toe+Low-Plane;
-        static int Reach(int retreat)=>Math.Max(6,2*retreat+2);
+        float Upper=>Lip+High-Plane;
+        float Lower=>Toe+Low-Plane;
+        static int Reach(float retreat)=>Math.Max(6,(int)MathF.Ceiling(2*retreat+2));
         public int Shoulder=>Lip+2+Reach(-Upper);
         public int Base=>Toe-Reach(Lower);
         public bool Knot(int row)=>row==Lip || row==Lip+2 || row==Shoulder || row==Base ||
@@ -565,7 +584,7 @@ internal sealed partial class Terrain
                 int i=j*w+x;
                 var tile=Tile(x,j);
                 if(tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.Material!=null ||
-                    Traced(i) || IsRamp(i) || IsFace(i)!=(j>=start && j<end)){safe=false;break;}
+                    HasCorners(i) || Traced(i) || IsRamp(i) || IsFace(i)!=(j>=start && j<end)){safe=false;break;}
             }
             if(!safe)continue;
             var rock=new Rock(lip,toe,high,low,end+low);
@@ -792,7 +811,7 @@ internal sealed partial class Terrain
         elevation[i]=(short)MathF.Floor(a-.5f);
     }
 
-    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12;
+    public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12 or 16;
     // Share exact row boundaries between the light field, actor anchors
     // and the rotated mesh. Only actual stair pixels need fractional storage.
     void SetIncline(int i,float a,float b)
@@ -819,6 +838,7 @@ internal sealed partial class Terrain
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};
     public Vector3 FaceNormal(int i)
     {
+        if(GradedCourse(i))return Corners(i).Normal;
         if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
         var (a,b)=Edges(i);
         float slope=(CrossSlope(i)+CrossSlope(i+w))*.5f;
@@ -834,9 +854,9 @@ internal sealed partial class Terrain
             int x=i%w,y=i/w;
             if(IsFace(i))
             {
-                if(Traced(i))
+                if(Traced(i) || GradedCourse(i))
                 {
-                    var (a,b)=Edges(i);
+                    var (a,b)=GradedCourse(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
                     int u=(int)MathF.Floor(y+a),v=(int)MathF.Floor(y+1+b);
                     for(int row=Math.Max(0,Math.Min(u,v)-1);row<=Math.Min(h-1,Math.Max(u,v));row++)
                     {
