@@ -1,0 +1,240 @@
+using System.Text.Json;
+
+namespace StardewPBR;
+
+// An asset identity is independent of the save, season and capture window.
+// Instanced locations can share an asset while keeping separate model files.
+internal readonly record struct TerrainMapKey(string Value)
+{
+    internal static TerrainMapKey From(string? asset,string location,string? instance=null)
+    {
+        var map=Normalize(string.IsNullOrWhiteSpace(asset)?"location/"+location:asset);
+        if(!string.IsNullOrWhiteSpace(instance))map+="#"+Normalize(instance);
+        return new(map);
+    }
+
+    static string Normalize(string value)=>value.Trim().Replace('\\','/').Trim('/').ToLowerInvariant();
+
+    internal string FileName=>"map-"+Uri.EscapeDataString(Value)+".json";
+}
+
+internal sealed class ElevationFiles
+{
+    const int Version=1;
+    sealed record MapFile(int Version,string Map,HeightPin[] Pins,CliffEdge[] Edges,
+        float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null);
+    readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single);
+
+    readonly string root;
+    readonly string[] legacyRoots;
+    static readonly JsonSerializerOptions Json=new(){WriteIndented=true};
+
+    internal ElevationFiles(string root,IEnumerable<string>? legacyRoots=null)
+    {
+        this.root=Path.GetFullPath(root);
+        this.legacyRoots=legacyRoots?.ToArray()??Array.Empty<string>();
+    }
+
+    internal static string StorageDirectory(string? configured,string? notesFile,string dataPath)
+    {
+        string stable=Path.Combine(dataPath,"StardewPBR");
+        if(!string.IsNullOrWhiteSpace(configured))
+            return Path.GetFullPath(Path.IsPathFullyQualified(configured)?configured:Path.Combine(stable,configured));
+        if(!string.IsNullOrWhiteSpace(notesFile) && Path.IsPathFullyQualified(notesFile))
+            return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(notesFile))!,"terrain-edits");
+        return Path.Combine(stable,"terrain-edits");
+    }
+
+    internal static IEnumerable<string> LegacyInstallations(string modDirectory)
+    {
+        var install=new DirectoryInfo(modDirectory);
+        yield return Path.Combine(install.FullName,"terrain-edits");
+        if(install.Parent is not {Name:"Mods",Parent:{ } build} ||
+            build.Parent is not {Name:"builds",Parent:{Name:"StardewPBRLauncher"}} ||
+            !IsRevision(build.Name))yield break;
+
+        foreach(var sibling in build.Parent.EnumerateDirectories())
+        {
+            if(sibling.FullName==build.FullName || !IsRevision(sibling.Name))continue;
+            yield return Path.Combine(sibling.FullName,"Mods",install.Name,"terrain-edits");
+        }
+
+        static bool IsRevision(string name)=>name.Length==40 && name.All(Uri.IsHexDigit);
+    }
+
+    internal ElevationEdits Read(TerrainMapKey map,string save,string location)
+    {
+        string path=Path.Combine(root,map.FileName);
+        if(ReadMap(path,map) is { } current)return current;
+        if(ReadLegacy(save,location) is not { } legacy)return ElevationEdits.Empty;
+
+        // Import only the active save's legacy map, and only if the shared
+        // model has no file yet. An empty shared file also counts as authored.
+        FileStream lease;
+        try {lease=AcquireWriteLock();}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException){return legacy;}
+        using(lease)
+        {
+            if(ReadMap(path,map) is { } imported)return imported;
+            try {WriteMap(path,map,legacy);}
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException)
+            {
+                // A read-only checkout can still render its existing legacy data.
+                return legacy;
+            }
+        }
+        return legacy;
+    }
+
+    // Replay the user's stroke against the current file. Distinct changes
+    // can be saved in either order. Conflicting pins require a fresh read.
+    internal ElevationEdits Update(TerrainMapKey map,string save,string location,ElevationEdits before,ElevationEdits after)
+    {
+        string path=Path.Combine(root,map.FileName);
+        using var lease=AcquireWriteLock();
+        var latest=ReadMap(path,map)??ReadLegacy(save,location)??ElevationEdits.Empty;
+        var merged=Merge(latest,Normalize(before),Normalize(after));
+        WriteMap(path,map,merged);
+        return merged;
+    }
+
+    FileStream AcquireWriteLock()
+    {
+        Directory.CreateDirectory(root);
+        return new FileStream(Path.Combine(root,".terrain-model.lock"),FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,FileShare.None);
+    }
+
+    static ElevationEdits? ReadMap(string path,TerrainMapKey map)
+    {
+        string? json=TryRead(path);
+        if(json==null)return null;
+        var data=JsonSerializer.Deserialize<MapFile>(json);
+        if(data==null || data.Version!=Version || !string.Equals(data.Map,map.Value,StringComparison.Ordinal))
+            throw new InvalidDataException("The terrain model has an unsupported version or belongs to another map.");
+        return Normalize(new ElevationEdits(data.Pins,data.Edges){
+            CliffGuideHeights=data.CliffGuideHeights,Fronts=data.Fronts??Array.Empty<CliffFront>(),
+            SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>()});
+    }
+
+    ElevationEdits? ReadLegacy(string save,string location)
+    {
+        string name=Uri.EscapeDataString(location)+".json";
+        var newest=legacyRoots.Select(folder=>new FileInfo(Path.Combine(folder,Uri.EscapeDataString(save),name)))
+            .Where(file=>file.Exists).OrderByDescending(file=>file.LastWriteTimeUtc);
+        foreach(var file in newest)
+        {
+            string? json=TryRead(file.FullName);
+            if(json==null)continue;
+            var edits=JsonSerializer.Deserialize<ElevationEdits>(json)
+                ??throw new InvalidDataException("The legacy terrain file contains no edits.");
+            return Normalize(edits);
+        }
+        return null;
+    }
+
+    static string? TryRead(string path)
+    {
+        try
+        {
+            // An already open reader can finish the old snapshot while a
+            // writer replaces the path with the complete next revision.
+            using var reader=new StreamReader(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete));
+            return reader.ReadToEnd();
+        }
+        catch(FileNotFoundException){return null;}
+        catch(DirectoryNotFoundException){return null;}
+    }
+
+    static void WriteMap(string path,TerrainMapKey map,ElevationEdits edits)
+    {
+        var data=new MapFile(Version,map.Value,edits.Pins,edits.Edges,
+            edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges);
+        string temporary=Path.Combine(Path.GetDirectoryName(path)!,".terrain-model-"+Guid.NewGuid().ToString("N")+".tmp");
+        try
+        {
+            File.WriteAllText(temporary,JsonSerializer.Serialize(data,Json)+"\n");
+            File.Move(temporary,path,true);
+        }
+        finally {if(File.Exists(temporary))File.Delete(temporary);}
+    }
+
+    static ElevationEdits Normalize(ElevationEdits edits)
+    {
+        static bool Coordinate(int n)=>n>int.MinValue/16 && n<int.MaxValue/16;
+
+        if(edits.Pins==null || edits.Edges==null ||
+           edits.Pins.Any(pin=>!Coordinate(pin.X) || !Coordinate(pin.Y) || !float.IsFinite(pin.Height) ||
+               pin.Height<ElevationEdits.Lowest || pin.Height>ElevationEdits.Highest) ||
+           edits.Edges.Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
+           edits.CliffGuideHeights?.Any(value=>value is float z && !float.IsFinite(z))==true ||
+           edits.Fronts?.Any(front=>!front.Edge.AlongX || front.Crest is float a && !float.IsFinite(a) ||
+               front.Toe is float b && !float.IsFinite(b))==true)
+            throw new InvalidDataException("The terrain model contains invalid pins or cliff edges.");
+
+        var pins=edits.Pins.GroupBy(pin=>(pin.X,pin.Y)).Select(group=>group.Last())
+            .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
+        return WithEdges(pins,ReadEdges(edits));
+    }
+
+    static Dictionary<CliffEdge,EdgeEdit> ReadEdges(ElevationEdits edits)
+    {
+        var fronts=(edits.Fronts??Array.Empty<CliffFront>()).GroupBy(front=>front.Edge)
+            .ToDictionary(group=>group.Key,group=>group.Last());
+        var single=(edits.SingleEdges??Array.Empty<CliffEdge>()).ToHashSet();
+        var edges=new Dictionary<CliffEdge,EdgeEdit>();
+        for(int i=0;i<edits.Edges.Length;i++)
+        {
+            var edge=edits.Edges[i];
+            CliffFront? front=fronts.TryGetValue(edge,out var value)?value:null;
+            edges[edge]=new(edits.GuideHeight(i),front,front==null && single.Contains(edge));
+        }
+        return edges;
+    }
+
+    static ElevationEdits WithEdges(HeightPin[] pins,Dictionary<CliffEdge,EdgeEdit> edits)
+    {
+        var ordered=edits.OrderBy(pair=>pair.Key.Y).ThenBy(pair=>pair.Key.X).ThenBy(pair=>pair.Key.AlongX).ToArray();
+        var guides=ordered.Select(pair=>pair.Value.Guide).ToArray();
+        return new ElevationEdits(pins,ordered.Select(pair=>pair.Key).ToArray()){
+            CliffGuideHeights=guides.Any(guide=>guide.HasValue)?guides:null,
+            Fronts=ordered.Where(pair=>pair.Value.Front.HasValue).Select(pair=>pair.Value.Front!.Value).ToArray(),
+            SingleEdges=ordered.Where(pair=>pair.Value.Single).Select(pair=>pair.Key).ToArray()
+        };
+    }
+
+    static ElevationEdits Merge(ElevationEdits latest,ElevationEdits before,ElevationEdits after)
+    {
+        var originalPins=before.Pins.ToDictionary(pin=>(pin.X,pin.Y),pin=>(float?)pin.Height);
+        var desiredPins=after.Pins.ToDictionary(pin=>(pin.X,pin.Y),pin=>(float?)pin.Height);
+        var currentPins=latest.Pins.ToDictionary(pin=>(pin.X,pin.Y),pin=>(float?)pin.Height);
+        foreach(var coordinate in originalPins.Keys.Union(desiredPins.Keys))
+        {
+            float? old=originalPins.GetValueOrDefault(coordinate),next=desiredPins.GetValueOrDefault(coordinate);
+            if(old==next)continue;
+            float? current=currentPins.GetValueOrDefault(coordinate);
+            if(current!=old && current!=next)
+                throw new InvalidOperationException("A height pin changed on disk. Reopen the terrain editor to reload it.");
+            if(next.HasValue)currentPins[coordinate]=next;
+            else currentPins.Remove(coordinate);
+        }
+
+        var originalEdges=ReadEdges(before);
+        var desiredEdges=ReadEdges(after);
+        var edges=ReadEdges(latest);
+        foreach(var edge in originalEdges.Keys.Union(desiredEdges.Keys))
+        {
+            EdgeEdit? old=originalEdges.TryGetValue(edge,out var was)?was:null,
+                next=desiredEdges.TryGetValue(edge,out var wanted)?wanted:null;
+            if(old==next)continue;
+            EdgeEdit? current=edges.TryGetValue(edge,out var now)?now:null;
+            if(current!=old && current!=next)
+                throw new InvalidOperationException("A cliff guide changed on disk. Reopen the terrain editor to reload it.");
+            if(next is EdgeEdit edit)edges[edge]=edit;
+            else edges.Remove(edge);
+        }
+        var pins=currentPins.Select(pair=>new HeightPin(pair.Key.X,pair.Key.Y,pair.Value!.Value))
+            .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
+        return WithEdges(pins,edges);
+    }
+}

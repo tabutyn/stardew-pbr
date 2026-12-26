@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace StardewPBR;
 
 internal readonly record struct HeightPin(int X,int Y,float Height);
@@ -133,39 +131,5 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             CliffGuideHeights=CliffGuideHeights==null?null:keep.Select(GuideHeight).ToArray(),
             Fronts=Fronts.Where(mark=>set.Contains(mark.Edge)).ToArray(),
             SingleEdges=SingleEdges.Where(set.Contains).ToArray()};
-    }
-}
-
-internal sealed class ElevationFiles
-{
-    readonly string root;
-    internal ElevationFiles(string root)=>this.root=root;
-    static readonly JsonSerializerOptions Json=new(){WriteIndented=true};
-
-    string PathFor(string save,string location)=>Path.Combine(root,Uri.EscapeDataString(save),
-        Uri.EscapeDataString(location)+".json");
-
-    internal ElevationEdits Read(string save,string location)
-    {
-        var path=PathFor(save,location);
-        if(!File.Exists(path))return ElevationEdits.Empty;
-        var data=JsonSerializer.Deserialize<ElevationEdits>(File.ReadAllText(path));
-        if(data?.Pins==null || data.Edges==null ||
-            data.Pins.Any(p=>!float.IsFinite(p.Height) || p.Height<ElevationEdits.Lowest || p.Height>ElevationEdits.Highest))
-            throw new InvalidDataException("An elevation edit file contains an invalid height or is missing its pins or edges.");
-        return data;
-    }
-
-    internal void Write(string save,string location,ElevationEdits edits)
-    {
-        var path=PathFor(save,location);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try
-        {
-            File.WriteAllText(temporary,JsonSerializer.Serialize(edits,Json));
-            File.Move(temporary,path,true);
-        }
-        finally {if(File.Exists(temporary))File.Delete(temporary);}
     }
 }

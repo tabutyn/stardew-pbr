@@ -107,22 +107,101 @@ internal static class ElevationEditorChecks
             TerrainOverlay.Pick(hard,-1,cliffRow)==null,
             "drawing over a painted cliff uses its world contact while keeping the game-view projection");
 
+        Storage(check,frame,pinEdges,single);
+    }
+
+    static void Storage(Action<bool,string> check,Frame frame,ElevationEdits pinEdges,ElevationEdits guides)
+    {
         string root=Path.Combine(Path.GetTempPath(),"pbr-edits-"+Guid.NewGuid().ToString("N"));
         try
         {
-            var file=new ElevationFiles(root);
-            file.Write("1","Farm",pinEdges);
-            var loaded=file.Read("1","Farm");
-            check(loaded.Pins.SequenceEqual(pinEdges.Pins) && loaded.Edges.SequenceEqual(pinEdges.Edges) &&
-                !file.Read("2","Farm").HasEdits && !file.Read("1","Forest").HasEdits,
-                "terrain edits round-trip and remain scoped to the active save and location");
-            file.Write("1","Farm",guides);
-            var savedGuides=file.Read("1","Farm");
-            check(loaded.GuideHeight(0)==null && savedGuides.Edges.SequenceEqual(guides.Edges) &&
-                savedGuides.CliffGuideHeights!.SequenceEqual(guides.CliffGuideHeights!),
-                "saved cliffs retain their projection guide and older stroke files remain valid");
-            file.Write("1","Farm",ElevationEdits.Empty);
-            check(!file.Read("1","Farm").HasEdits,"reversing an edit clears the persisted marks");
+            string oldBuild=Path.Combine(root,"StardewPBRLauncher","builds",new string('a',40),"Mods","StardewPBR");
+            string newBuild=Path.Combine(root,"StardewPBRLauncher","builds",new string('b',40),"Mods","StardewPBR");
+            string dataPath=Path.Combine(root,"profile"),notesFile=Path.Combine(root,"repo","world-notes.json");
+            var shared=ElevationFiles.StorageDirectory(null,notesFile,dataPath);
+            check(shared==Path.Combine(root,"repo","terrain-edits") &&
+                ElevationFiles.StorageDirectory(null,"world-notes.json",dataPath)==
+                    Path.Combine(dataPath,"StardewPBR","terrain-edits") &&
+                ElevationFiles.StorageDirectory("my-world","world-notes.json",dataPath)==
+                    Path.Combine(dataPath,"StardewPBR","my-world"),
+                "terrain files have a stable location outside versioned mod installs");
+
+            string legacy=Path.Combine(oldBuild,"terrain-edits","1");
+            Directory.CreateDirectory(legacy);
+            File.WriteAllText(Path.Combine(legacy,"Farm.json"),System.Text.Json.JsonSerializer.Serialize(pinEdges));
+            var map=TerrainMapKey.From(@"Maps\Farm","Farm");
+            var hilltop=TerrainMapKey.From("Maps/Farm_Mining","Farm");
+            var installed=new ElevationFiles(shared,ElevationFiles.LegacyInstallations(newBuild));
+            var imported=installed.Read(map,"1","Farm");
+            check(imported.Pins.ToHashSet().SetEquals(pinEdges.Pins) && imported.Edges.ToHashSet().SetEquals(pinEdges.Edges) &&
+                File.Exists(Path.Combine(shared,map.FileName)) && File.Exists(Path.Combine(legacy,"Farm.json")),
+                "an earlier launcher's edits are imported into the shared model and the source remains intact");
+
+            var restarted=new ElevationFiles(shared);
+            var loaded=restarted.Read(TerrainMapKey.From("maps/farm","Farm"),"2","Farm");
+            check(loaded.Pins.SequenceEqual(imported.Pins) && loaded.Edges.SequenceEqual(imported.Edges) &&
+                !restarted.Read(hilltop,"2","Farm").HasEdits &&
+                TerrainMapKey.From("Maps/Shed","Shed","shed-a")!=TerrainMapKey.From("Maps/Shed","Shed","shed-b"),
+                "a fresh installation and another save get the same model while layout variants stay separate");
+
+            var first=new Scene(frame with {ElevationEdits=imported});
+            var rebuilt=new Scene(frame with {ElevationEdits=loaded});
+            check(first.Height.SequenceEqual(rebuilt.Height) && first.Terrain!.AuthoredWalls.Count>0 &&
+                first.Terrain.AuthoredWalls.SequenceEqual(rebuilt.Terrain!.AuthoredWalls) &&
+                first.Terrain.Support(82,80)==rebuilt.Terrain.Support(82,80),
+                "rebuilding a map from disk reproduces corrected surfaces, physical walls and support heights");
+
+            var addedPin=new HeightPin(22,22,24);
+            var otherPin=new HeightPin(23,22,12);
+            var otherCut=new CliffEdge(15,14,false);
+            var stroke=loaded with {Pins=loaded.Pins.Append(addedPin).ToArray()};
+            var otherStroke=new ElevationEdits(loaded.Pins.Append(otherPin).ToArray(),loaded.Edges.Append(otherCut).ToArray());
+            installed.Update(map,"1","Farm",loaded,stroke);
+            var combined=restarted.Update(map,"2","Farm",loaded,otherStroke);
+            var undone=installed.Update(map,"1","Farm",stroke,loaded);
+            check(combined.Pins.Contains(addedPin) && combined.Pins.Contains(otherPin) &&
+                !undone.Pins.Contains(addedPin) && undone.Pins.Contains(otherPin) && undone.Edges.Contains(otherCut),
+                "concurrent strokes and undo preserve other contributors' pins and edges");
+
+            bool conflict=false;
+            try
+            {
+                var rival=loaded with {Pins=loaded.Pins.Append(otherPin with {Height=20}).ToArray()};
+                installed.Update(map,"1","Farm",loaded,rival);
+            }
+            catch(InvalidOperationException){conflict=true;}
+            check(conflict && restarted.Read(map,"2","Farm").Pins.Contains(otherPin),
+                "a stale change to the same pin leaves the saved correction intact");
+            installed.Update(map,"1","Farm",undone,ElevationEdits.Empty);
+            check(!installed.Read(map,"1","Farm").HasEdits,
+                "erasing the shared model does not reimport the legacy strokes");
+
+            var guideMap=TerrainMapKey.From("Maps/GuideTest","Farm");
+            var saved=installed.Update(guideMap,"1","Farm",ElevationEdits.Empty,guides);
+            var restored=restarted.Read(guideMap,"2","Farm");
+            check(restored.Fronts.SequenceEqual(saved.Fronts) && restored.SingleEdges.SequenceEqual(saved.SingleEdges) &&
+                restored.CliffGuideHeights!.SequenceEqual(saved.CliffGuideHeights!),
+                "both front lines, single edges and their guides survive reopening the shared map model");
+            var originalFront=restored.Fronts.Single();
+            var change=originalFront with {Toe=originalFront.Toe+4,ToeDrawn=true};
+            var next=restored.WithCliffStroke(new[]{change.Edge},28,
+                new Dictionary<CliffEdge,CliffFront>{{change.Edge,change}});
+            var edited=installed.Update(guideMap,"1","Farm",restored,next);
+            var independent=restarted.Update(guideMap,"2","Farm",restored,
+                restored with {Pins=new[]{new HeightPin(23,14,12)}});
+            var undoneGuide=installed.Update(guideMap,"1","Farm",edited,restored);
+            check(independent.Fronts.Single().Toe==change.Toe && undoneGuide.Fronts.Single()==originalFront &&
+                undoneGuide.Pins.Length==1,
+                "front profile updates and undo survive concurrent changes elsewhere in the shared model");
+
+            string future=Path.Combine(shared,hilltop.FileName);
+            const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";
+            File.WriteAllText(future,unsupported);
+            bool refused=false;
+            try {installed.Update(hilltop,"1","Farm",ElevationEdits.Empty,pinEdges);}
+            catch(InvalidDataException){refused=true;}
+            check(refused && File.ReadAllText(future)==unsupported,
+                "an unsupported terrain file remains intact when an older editor tries to save");
         }
         finally {Directory.Delete(root,true);}
     }

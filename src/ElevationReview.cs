@@ -20,7 +20,7 @@ internal sealed partial class OrbitMenu
     const int FarmerWidth=32,FarmerHeight=40;
     float mapZoom=DefaultMapZoom,brushHeight;
     ElevationEdits mapEdits=ElevationEdits.Empty;
-    readonly Stack<ElevationEdits> undoEdits=new();
+    readonly Stack<(ElevationEdits Before,ElevationEdits After)> undoEdits=new();
     HashSet<CliffEdge>? strokeEdges;
     float? cliffGuideHeight;
     CliffLine cliffLine;
@@ -233,22 +233,21 @@ internal sealed partial class OrbitMenu
             (updated.CliffGuideHeights??Array.Empty<float?>())
                 .SequenceEqual(mapEdits.CliffGuideHeights??Array.Empty<float?>()))return;
         var before=mapEdits;
-        if(SaveTerrain(updated))undoEdits.Push(before);
+        if(SaveTerrain(before,updated))undoEdits.Push((before,updated));
     }
 
-    bool SaveTerrain(ElevationEdits edits)
+    bool SaveTerrain(ElevationEdits before,ElevationEdits after)
     {
         try
         {
-            saveElevation(edits);
-            mapEdits=edits;
+            mapEdits=saveElevation(before,after);
             mapRebuilding=true;
             editStatus="Saved";
             return true;
         }
         catch(Exception error)
         {
-            editStatus="Could not save this edit";
+            editStatus=error is InvalidOperationException?error.Message:"Could not save this edit";
             log.Log(error.Message,StardewModdingAPI.LogLevel.Warn);
             return false;
         }
@@ -270,7 +269,7 @@ internal sealed partial class OrbitMenu
                     ElevationEdits.Lowest,ElevationEdits.Highest);
                 break;
             case Keys.Z:
-                if(undoEdits.TryPeek(out var original) && SaveTerrain(original))undoEdits.Pop();
+                if(undoEdits.TryPeek(out var stroke) && SaveTerrain(stroke.After,stroke.Before))undoEdits.Pop();
                 break;
             case Keys.G:showTerrainTools=!showTerrainTools;break;
             case Keys.V:showElevationTint=!showElevationTint;break;
