@@ -125,12 +125,73 @@ internal static class GeometryTests
         }),"the new headland face meets the incline without folding in the game projection");
     }
 
+    static void EastQuarryShoulder(Action<bool,string> check)
+    {
+        var rock=new Dictionary<(int,int),int>{{(90,8),294},{(90,9),319},{(90,10),344},{(90,11),369},
+            {(91,9),493},{(91,10),518},{(91,11),543},{(92,11),544},
+            {(89,18),294},{(89,20),319},{(89,21),344},{(89,22),369},
+            {(90,18),469},{(90,19),494},{(90,20),519},{(90,21),544}};
+        int Rock(int x,int y)=>rock.GetValueOrDefault((x,y),-1);
+        bool Wet(int x,int y)=>x==86 && y is 7 or 8;
+        check(QuarryShoulder.Matches(Rock,Wet) && !QuarryShoulder.Matches(Rock,(_,_)=>false) &&
+              !QuarryShoulder.Matches((x,y)=>(x,y)==(90,21)?543:Rock(x,y),Wet),
+            "the Mountain shoulder requires the stream and both native quarry returns");
+
+        const int w=128,h=384;
+        Scene Make(int ox,int oy,bool customHeight=false)
+        {
+            var tiles=new TileInfo[w*h/256];
+            var owners=new int[w*h];
+            var art=new SpriteProfiles(w,h);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                int mx=(x+ox)/16,my=(y+oy)/16;
+                bool wet=mx==86 && my<19;
+                int? authored=customHeight && (mx,my)==(88,10)?13:null;
+                int cliffFoot=(mx,my)==(89,22)?369:(mx,my)==(90,21)?544:0;
+                tiles[y/16*(w/16)+x/16]=new(wet,SurfaceZ:authored,CliffFoot:cliffFoot,
+                    QuarryShoulder:QuarryShoulder.Covers(mx,my));
+                if(wet)owners[y*w+x]=1;
+                if(mx==89 && my>=20 && my<=22)art.Stone(x,y,80);
+            }
+            return new Scene(new Frame(w,h,new byte[3*w*h],owners,new[]{
+                new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),
+                Tiles:tiles,Area:new MapWindow(ox,oy,w,h)){Profiles=art});
+        }
+        var a=Make(85*16,0);
+        var b=Make(86*16,64);
+        float Z(Scene scene,int x,int y)=>scene.Pick(x-scene.Frame.Area.X,y-scene.Frame.Area.Y).Point.Z;
+        var custom=Make(85*16,0,customHeight:true);
+        check(Z(a,86*16+8,180)==-8 && Z(custom,88*16+8,166)==13 &&
+              Z(a,87*16+8,192) is >-8 and <0 && Z(a,88*16+8,192)>0 &&
+              Z(a,89*16+8,192)>Z(a,88*16+8,192) && Z(a,90*16+8,192)==60,
+            "the bank climbs continuously from the flat shore to the native quarry crest and honors authored heights");
+        check(Enumerable.Range(87*16,32).All(x=>Z(a,x,321)==0 && Z(a,x,351)==0) &&
+              Z(a,89*16+10,335)>10 && Z(a,89*16+10,367)==0,
+            "the woodland incline meets the flat road before the narrower stone toe ends");
+        var land=a.Terrain!;
+        var grade=Enumerable.Range(0,w*h).Where(i=>land.CrossGrade(i) || land.GradedCourse(i)).ToArray();
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(64,192,0));
+        var survey=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(a));
+        survey.Draw(a);
+        check(grade.Length>4000 && grade.All(i=>
+        {
+            int x=i%w,y=i/w;
+            var c=land.Corners(i);
+            return c.C+1>=c.B-.0001f && c.D+1>=c.A-.0001f &&
+                survey.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,a.Pick(x,y).Point)<.009f &&
+                (y<64 || Math.Abs(p.Z-Z(b,x+85*16,y))<.001f);
+        }),"the fitted incline and stone toe retain the same unfolded surface in the game camera and scrolled view");
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Architecture(check);
         Gorge(check);
         Quarry(check);
         WestGorge(check);
+        EastQuarryShoulder(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));

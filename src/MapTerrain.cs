@@ -110,6 +110,7 @@ internal static class MapTerrain
         bool mineWall=mine && MinePortal.NativeWall(
             (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
         bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
+        bool quarryShoulder=location.Name=="Mountain" && QuarryShoulder.Matches(IslandStone,location.isWaterTile);
         var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
@@ -200,6 +201,7 @@ internal static class MapTerrain
             {
                 if(mineWall && MinePortal.WallFoot(x,y))foot=543;
                 if(mineReturn && MinePortal.ReturnTrim(x,y))foot=0;
+                if(quarryShoulder && QuarryShoulder.UpperTrim(x,y))foot=0;
             }
             bool tentOpening=false;
             if(foot==0 && islandNorth && buildings!=null && !water && !deck && material==null &&
@@ -283,7 +285,9 @@ internal static class MapTerrain
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
-                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,BeachPier:beachPier && deck,SewerChannel:sewerChannel);
+                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
+                BeachPier:beachPier && deck,SewerChannel:sewerChannel,
+                QuarryShoulder:quarryShoulder && dry && QuarryShoulder.Covers(x,y));
         }
         return tiles;
     }
