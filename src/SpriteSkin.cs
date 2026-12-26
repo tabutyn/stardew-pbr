@@ -20,8 +20,9 @@ internal static class SpriteSkin
             bool tent=sprite.Design==Design.MapIslandTent;
             bool forge=sprite.Design==Design.MapCalderaForge;
             bool treehouse=sprite.Design==Design.MapIslandTreehouse;
-            int limit=wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && sprite.Design!=Design.MarketFloatLantern &&
+            bool theater=TheaterArt.Model(sprite.Design);
+            int limit=wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
@@ -39,14 +40,14 @@ internal static class SpriteSkin
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
             {
-                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin,
-                    wreck?.9f:cabin?.6f:0);
+                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater,
+                    wreck?.9f:cabin || theater?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design));
             }
             proxies[id]=proxy with { Mesh=skin };
         }
     }
 
-    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0)
+    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -173,6 +174,6 @@ internal static class SpriteSkin
             if(!Painted(x,y+1))Rim(c,d);
             if(!Painted(x-1,y))Rim(d,a);
         }
-        return new(faces.ToArray(),w,h,template.Depth,true);
+        return new(faces.ToArray(),w,h,template.Depth,true,physicalFaces:preserveSolid?template.WorldFaces:null);
     }
 }

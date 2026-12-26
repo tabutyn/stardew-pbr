@@ -707,7 +707,7 @@ internal sealed class Survey
             bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             var eye=new Vector3(sin*forward,cos*forward,up);
-            foreach(var f in p.Mesh.Faces)
+            foreach(var f in artAngle?p.Mesh.Faces:p.Mesh.WorldFaces)
             {
                 if((closed || p.Art.Kind==Kind.Transport) && Vector3.Dot(f.Normal,eye)<=0)continue;
                 // A chimney or inset gable starts at its own front edge.
@@ -856,6 +856,9 @@ internal sealed class Survey
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
                     if(treehouse)uv=IslandTreehouseArt.HiddenPaint(scene.Proxies[owner],p,foundation);
                     if(fountainWall)uv=PublicScenery.FountainWall(scene.Proxies[owner],p,foundation);
+                    if(paint && !artAngle && owner>=0 &&
+                       scene.Proxies[owner].Art.Design is (Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine))
+                        uv=OrbitArt.TheaterPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(islandThatch)uv=IslandArt.CabinRoof(scene.Proxies[owner],p,foundation);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);

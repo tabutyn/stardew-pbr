@@ -10,6 +10,7 @@ internal sealed partial class Builder
         Design.MapDesertBench or Design.MapDesertSkull or Design.MapDesertStop or
         Design.MapMayorHouse or Design.MapMuseum or Design.MapTrailer or Design.MapRanchStable or Design.MapMinePortal or Design.MapIslandCabin or
         Design.MapCalderaForge or Design.MapIslandTreehouse or Design.MapDesertCavern or
+        Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine or
         Design.FurnitureSeat or Design.FurnitureSofa or Design.FurnitureTable or Design.FurnitureBed or Design.FurnitureHearth or
         Design.MapResortBar or Design.MapResortUmbrella or Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable;
 

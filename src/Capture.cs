@@ -882,7 +882,8 @@ internal sealed partial class Capture
         if(landmark is { } siteModel)
             k=siteModel.Design switch
             {
-                Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast=>Kind.Transport,
+                Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast or Design.MapLimousine=>Kind.Transport,
+                Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,

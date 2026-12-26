@@ -14,6 +14,7 @@ GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
 TownFormChecks.Run(Check);
+TheaterChecks.Run(Check);
 RegionalFormChecks.Run(Check);
 RanchChecks.Run(Check);
 IslandArchitectureChecks.Run(Check);

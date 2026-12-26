@@ -58,6 +58,10 @@ internal static class ArtCamera
 internal sealed class Structure
 {
     public readonly Facet[] Faces;
+    // A fitted contact surface can carry painted lobes without turning
+    // them into grooves through the authored solid behind the sprite.
+    internal Facet[] WorldFaces=>worldFaces??Faces;
+    readonly Facet[]? worldFaces;
     public readonly int Width, Height, Depth;
     public readonly Vector3 Center,Radius;
     readonly Vector3[] normals;
@@ -66,10 +70,11 @@ internal sealed class Structure
     readonly float[]? underside;
     readonly int rearDepth;
 
-    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0)
+    public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null)
     {
         (Faces, Width, Height, Depth) = (faces,width,height,depth+forwardDepth);
         rearDepth=depth;
+        worldFaces=physicalFaces;
         normals = new Vector3[width*height];
         visible = new float[width*height];
         above = new float[width*Depth];
@@ -81,12 +86,12 @@ internal sealed class Structure
         Array.Fill(visible, float.NegativeInfinity);
         var min=new Vector3(float.PositiveInfinity);
         var max=new Vector3(float.NegativeInfinity);
-        foreach (var f in faces)
+        foreach(var face in faces)Raster(face,false);
+        foreach(var face in WorldFaces)
         {
-            min=Vector3.Min(min,Vector3.Min(f.A,Vector3.Min(f.B,f.C)));
-            max=Vector3.Max(max,Vector3.Max(f.A,Vector3.Max(f.B,f.C)));
-            Raster(f,false);
-            if(f.Normal.Z>0 || (underside!=null && f.Normal.Z<0))Raster(f,true);
+            min=Vector3.Min(min,Vector3.Min(face.A,Vector3.Min(face.B,face.C)));
+            max=Vector3.Max(max,Vector3.Max(face.A,Vector3.Max(face.B,face.C)));
+            if(face.Normal.Z>0 || (underside!=null && face.Normal.Z<0))Raster(face,true);
         }
         if(faces.Length>0)
         {

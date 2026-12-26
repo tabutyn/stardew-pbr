@@ -61,6 +61,8 @@ internal sealed partial class Builder
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
         Design.MapTownFountain=>(80,52), Design.MapWoodsShrine=>(32,18),
         Design.MapWoodsColumn or Design.MapWoodsBrokenColumn=>(16,12), Design.MapWoodsFallenColumn=>(48,14),
+        Design.MapTheater=>(TheaterArt.Width,TheaterArt.Depth),
+        Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
         _=>default
     };
 
@@ -233,6 +235,10 @@ internal sealed partial class Builder
             case Design.MapIslandCabin: MapIslandCabin();break;
             case Design.MapCalderaForge: MapCalderaForge();break;
             case Design.MapIslandTreehouse: MapIslandTreehouse();break;
+            case Design.MapTheater: MapTheater();break;
+            case Design.MapTheaterSign: MapTheaterSign();break;
+            case Design.MapLimousine: MapLimousine();break;
+            case Design.MapTrafficCone: MapTrafficCone();break;
             case Design.MapRanchSilo: MapRanchSilo();break;
             case Design.MapRanchWing: MapRanchWing();break;
             case Design.MapRanchStable: MapRanchStable();break;

@@ -68,6 +68,7 @@ internal static class OrbitArt
         {
             Design.MapSaloon=>(.36f,.42f,.61f,.94f),
             Design.MapMarket=>(.108f,.153f,.53f,.93f),
+            Design.MapTheater=>(.024f,.068f,.61f,.96f),
             Design.MapFishShop=>(.16f,.20f,.61f,.90f),
             Design.MapClinicShops=>(.63f,.68f,.56f,.89f),
             Design.MapCommunityHall=>(.15f,.20f,.55f,.91f),
@@ -135,6 +136,33 @@ internal static class OrbitArt
         }
         return new(x,p.Front+level-point.Z);
     }
+    internal static Vector2 TheaterPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        float x=point.X-proxy.Art.X,z=point.Z-level,d=proxy.Front+level-point.Y;
+        Vector2 At(float u,float v)=>new(proxy.Art.X+u,proxy.Art.Y+v);
+        // The native image paints the glass highlights, bulbs and lettering
+        // on the viewer-facing faces. Use their adjoining unmarked material
+        // on the newly exposed rims and back panels.
+        if(proxy.Art.Design==Design.MapTheaterSign)
+            return normal.Y<.5f && z>28?At(3+(x%4)*.5f,10+d%5):uv;
+        if(proxy.Art.Design==Design.MapLimousine)
+        {
+            if(normal.Y<-.45f && normal.Z<.60f)return At(24+x%14,40+d%9);
+            if(MathF.Abs(normal.X)>.55f && normal.Z<.45f && z>6 && d>10)
+                return At(z>17?15:8,Math.Clamp(111-d,24,100));
+            return uv;
+        }
+        if(normal.Z>.90f && z is >=73 and <=82)
+            return At(176+x%9,18+d%20);
+        if(x is >=93 and <=174 && d is >=26 and <=33 && z>81 && normal.Y<.35f)
+            return At(x<136?109:149,Math.Clamp(133-z,29,39));
+        if(x is >=13 and <=67 && d is >=18 and <=50 && z>82 && normal.Y<.15f)
+            return At(20+MathF.Abs(d-33)*.6f,Math.Clamp(103-z*.68f,24,55));
+        if(x is >=76 and <=181 && d is >=4 and <=11 && z>66 && normal.Y<.35f)
+            return At(93+(x%5)*.5f,z>97?57:89);
+        return uv;
+    }
+
     // Extend the material on newly exposed panels using paint from the
     // matching part of the original sprite.
     internal static Vector2 TransportWall(Proxy proxy,Vector3 point,Vector3 normal,float level)
