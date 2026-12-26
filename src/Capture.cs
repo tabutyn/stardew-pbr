@@ -623,6 +623,7 @@ internal sealed partial class Capture
     readonly MapGeometry terrain;
     readonly Dictionary<(Design Design,int X,int Y),int> restorations=new();
     readonly MapBuildings mapBuildings;
+    readonly Color[]? stationReference;
     readonly PlacedFurniture furniture;
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
@@ -660,6 +661,8 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
+        if(mapBuildings.RailStation)
+            stationReference=Pixels(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet")).Art;
         if(mapBuildings.MineLobby || generatedMine)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Guild || mapBuildings.FieldOffice)
         {
@@ -993,7 +996,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1234,9 +1237,11 @@ internal sealed partial class Capture
                 world.Paint[id]=shape=new Cutout(draw.Center.X,draw.Bottom,draw.Width,draw.Height);
             }
         }
+        Color[]? stationInk=landmark is { } structure && RailStationArt.Model(structure.Design) &&
+            tex.Width==400 && stationReference?.Length==tex.Art?.Length?stationReference:null;
         if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
         {
-            var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width);
+            var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width,stationInk);
             world.Paint[id]=shape=paintedSite.Art;
             silhouettes[id]=paintedSite.Bounds;
         }
@@ -1355,7 +1360,7 @@ internal sealed partial class Capture
                 }
             }
             bool caveStone=false;
-            if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))
+            if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,stationInk?[px+py*tex.Width]??siteInk))
             {
                 if(!(MineLobbyArt.MixedWall(mapSite.Design) || DungeonArt.Model(mapSite.Design)))continue;
                 caveStone=true;

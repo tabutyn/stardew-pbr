@@ -20,6 +20,8 @@ BeachPierChecks.Run(Check);
 SewerChecks.Run(Check);
 GuildChecks.Run(Check);
 FieldOfficeChecks.Run(Check);
+BackwoodsChecks.Run(Check);
+RailStationChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

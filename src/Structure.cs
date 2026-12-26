@@ -348,7 +348,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape))zScale=Min(1,zScale);
+        if(shape is Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape))zScale=Min(1,zScale);
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
@@ -361,6 +361,6 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
-        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk);
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair);
     }
 }

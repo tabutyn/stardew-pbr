@@ -127,6 +127,14 @@ internal static class MapTerrain
         bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
         bool quarryShoulder=location.Name=="Mountain" && QuarryShoulder.Matches(IslandStone,location.isWaterTile);
         bool quarryUpper=quarryShoulder && QuarryShoulder.UpperJoin(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
+        int BackwoodsTread(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:16} sheet} cap &&
+            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
+                .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?cap.TileIndex:Stone(Cell(back,x,y));
+        var backwoods=location.Name=="Backwoods" && back!=null && BackwoodsTrail.Native(
+            BackwoodsTread,IslandStone)?BackwoodsTrail.Measure(back.LayerWidth,(x,y)=>
+                BackwoodsTread(x,y)>=0 && !location.isWaterTile(x,y) &&
+                (BackwoodsTrail.TerraceInk(IslandStone(x,y)) ||
+                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)))):null;
         bool forest=location.Name=="Forest";
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
@@ -327,7 +335,8 @@ internal static class MapTerrain
                     x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow,
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
                 TunnelSide:tunnelSide,
-                IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y));
+                IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
+                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0);
         }
         return tiles;
     }

@@ -42,7 +42,8 @@ internal enum Design
     MapDungeonLadder, MapDungeonElevator,
     MapTunnelLamp, MapTunnelPanel, MapTunnelOutlet,
     MapFieldTable, MapFieldDesk, MapFieldCabinet, MapFieldPot, MapFieldFoliage, MapFieldSurvey, MapFieldPlaque,
-    MapFieldSkeleton, MapFieldSnake, MapFieldSpecimen, MapFieldRestoredPlant, MapFieldCanvas
+    MapFieldSkeleton, MapFieldSnake, MapFieldSpecimen, MapFieldRestoredPlant, MapFieldCanvas,
+    MapStationCanopy, MapStationBench, MapStationChair, MapStationSignal, MapStationDropBox
 }
 
 internal static class Designs

@@ -31,6 +31,7 @@
     <Compile Include="../src/SewerArt.cs" />
     <Compile Include="../src/GuildArt.cs" />
     <Compile Include="../src/FieldOfficeArt.cs" />
+    <Compile Include="../src/RailStationArt.cs" />
     <Compile Include="../src/SummitArt.cs" />
     <Compile Include="../src/SummitSlope.cs" />
     <Compile Include="../src/TunnelArt.cs" />
@@ -86,6 +87,7 @@
     <Compile Include="../src/DesertCliff.cs" />
     <Compile Include="../src/Banks.cs" />
     <Compile Include="../src/WalkLevels.cs" />
+    <Compile Include="../src/BackwoodsTrail.cs" />
     <Compile Include="../src/RearApproaches.cs" />
     <Compile Include="../src/CliffTaper.cs" />
     <Compile Include="../src/SideReturns.cs" />

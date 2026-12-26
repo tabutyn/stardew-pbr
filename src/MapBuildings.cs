@@ -22,6 +22,7 @@ internal sealed class MapBuildings
     internal bool MineLobby {get;}
     internal bool Guild {get;private set;}
     internal bool FieldOffice {get;private set;}
+    internal bool RailStation {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -48,6 +49,13 @@ internal sealed class MapBuildings
                 s.SheetWidth==FieldOfficeArt.Columns && FieldOfficeArt.Sheet(s.ImageSource)) is { } office)
                 RegisterFieldOffice(officeBack,walls,layers,office);
             return;
+        }
+        if(location.Name=="Railroad" && map.GetLayer("Back") is { } railBack &&
+            map.GetLayer("AlwaysFront") is { } railRoof && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==25 && RailStationArt.Sheet(s.ImageSource,25)) is { } rail)
+        {
+            var details=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && RailStationArt.Sheet(s.ImageSource,16));
+            RegisterRailStation(railBack,walls,railRoof,layers,rail,details);
         }
         if(location.Name=="AdventureGuild")
         {
@@ -584,6 +592,27 @@ internal sealed class MapBuildings
         Fit(Design.MapFieldCanvas,0,0,10,5);
     }
 
+    void RegisterRailStation(MapLayer back,MapLayer walls,MapLayer roof,MapLayer[] layers,
+        TileSheet sheet,TileSheet? details)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
+        if(!RailStationArt.Native((x,y)=>Tile(roof,x,y),(x,y)=>Tile(walls,x,y)))return;
+        RailStation=true;
+        var all=new[]{back}.Concat(layers).ToArray();
+        void Fit(Design design,int x,int y,int width,int height,TileSheet atlas)
+        {
+            var site=new Site(design,x*16,y*16,(x+width)*16,(y+height)*16);
+            RegisterPart(site,all,atlas,(u,v,index)=>RailStationArt.Tile(design,u,v,index));
+        }
+        Fit(Design.MapStationCanopy,33,37,18,6,sheet);
+        Fit(Design.MapStationBench,38,40,3,1,sheet);
+        Fit(Design.MapStationChair,45,39,1,2,sheet);
+        Fit(Design.MapStationSignal,32,37,1,2,sheet);
+        if(details!=null && Matches(walls,details,25,28,36) && Matches(walls,details,26,29,36))
+            Fit(Design.MapStationDropBox,28,35,2,2,details);
+    }
+
     void RegisterGuild(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
@@ -791,7 +820,7 @@ internal sealed class MapBuildings
     internal bool GorgeWood(int tile,int x,int y)=>
         !gorgeInk.TryGetValue(tile,out var mask) || mask[y*16+x];
 
-    internal (Cutout Art,Rectangle Bounds) Paint(Site site,MapWindow area,Color[] sheet,int textureWidth)
+    internal (Cutout Art,Rectangle Bounds) Paint(Site site,MapWindow area,Color[] sheet,int textureWidth,Color[]? reference=null)
     {
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
@@ -800,9 +829,10 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
+        bottom+=RailStationArt.Footing(site.Design);
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=authored || gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
@@ -823,7 +853,7 @@ internal sealed class MapBuildings
                 int i=(v+y)*textureWidth+u+x;
                 int dx=x0+x,dy=y0+y;
                 if((uint)i>=sheet.Length || !SolidInk(site,dy+area.Y,sheet[i]) ||
-                    !Owns(site,u+x,v+y,sheet[i]) ||
+                    !Owns(site,u+x,v+y,reference?[i]??sheet[i]) ||
                     ResortArt.PaintOnly(site.Design,sheet[i].R,sheet[i].G,sheet[i].B))continue;
                 uint ink=sheet[i].PackedValue;
                 if(tent && !IslandArt.TentCanvas(dx-left,dy-top,ink) ||
@@ -848,6 +878,7 @@ internal sealed class MapBuildings
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
+        _ when RailStationArt.Model(site.Design)=>RailStationArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
         _ when FieldOfficeArt.Model(site.Design)=>FieldOfficeArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when SummitArt.Model(site.Design)=>SummitArt.Ink(site.Design,ink.R,ink.G,ink.B),
