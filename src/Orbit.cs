@@ -236,9 +236,9 @@ internal sealed class Survey
                 // over the edge of one tread and recede on the next.
                 if(land.IsRamp(i))
                 {
-                    while(++x<w && land.IsRamp(y*w+x)){}
-                    float a=land.Height(i)+.25f,b=a-.5f;
-                    Quad(new(first,y+a,a),new(x,y+a,a),new(x,y+1+b,b),new(first,y+1+b,b),GroundRamp.Normal);
+                    var (a,b)=land.Edges(i);
+                    while(++x<w && land.IsRamp(y*w+x) && land.Edges(y*w+x)==(a,b)){}
+                    Quad(new(first,y+a,a),new(x,y+a,a),new(x,y+1+b,b),new(first,y+1+b,b),land.RampNormal(i));
                     continue;
                 }
                 if(land.Plank(i))
@@ -348,7 +348,7 @@ internal sealed class Survey
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
         {
             float Y(int j)=>j/w+.5f+land.Bed(j)+side*land.Slope(j);
-            if(land.Traced(i))
+            if(land.Traced(i) || land.IsRamp(i))
             {
                 var pair=land.Edges(i);
                 return (new(x,y+pair.Top,pair.Top),new(x,y+1+pair.Bottom,pair.Bottom));
@@ -359,8 +359,6 @@ internal sealed class Survey
                 return (new(x,row,low+1),new(x,row,low));
             }
             float z=land.Bed(i);
-            if(land.IsRamp(i))
-                return (new(x,y+z+.25f,z+.25f),new(x,y+z+.75f,z-.25f));
             float a=y>0 && land.Slope(i-w)!=0?Y(i-w):y+z;
             float b=y+1<h && land.Slope(i+w)!=0?Y(i+w):y+z+1;
             return (new(x,a,z),new(x,b,z));
@@ -396,8 +394,8 @@ internal sealed class Survey
             // A rear edge (for example at the far side of water) has
             // no projected area. Link the two elevations on that ray.
             if(y==0 || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
-            float low=land.Traced(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:land.IsRamp(i-w)?.25f:0);
-            float high=land.Traced(i)?land.Edges(i).Top:z+(wall?.5f:land.IsRamp(i)?.25f:0);
+            float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
+            float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(low==high)continue;
             Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
                 new(0,-.7071068f,.7071068f));

@@ -55,7 +55,7 @@ Press **0** to inspect world-space normals from either view. Red encodes X, gree
 
 Trees have a normal map derived from their silhouettes and painted details. The trunk rounds out across its width. The canopy curves around clusters of leaves at several scales. The map changes how the tree catches light, while its shadow and the lantern contact stay on the upright silhouette.
 
-On the Hill-top Farm, look down on the bridge stairs to see the opening widen and narrow with the rock edges. Tilt the camera towards the ground to see where the front of each rock ends and the slope meets it. The stair surface stays at 45° between the two landings.
+On the Hill-top Farm, look down on the bridge stairs to see the opening widen and narrow with the rock edges. Tilt the camera towards the ground to see where the front of each rock ends and the slope meets it. The incline begins on the first painted tread and ends at the bottom of the last one.
 
 At a bridge, light can pass under the boards and through gaps in the wood. The planks have a one-pixel underside. Sunlight and the mouse lantern cast shadows on the river below. The water continues under the deck when you rotate the view.
 
@@ -91,7 +91,7 @@ When the farmer moves between the four screen pixels of a lighting texel, the mo
 
 ### Water and elevation preview
 
-Walk north from the Hill-top Farm bridge through the stairs. F6 shows the raised terrace across the full opening. Rotate the view to see the inclined ground and its side walls. The slope uses a 45° grade in world space. The camera projects each unit of rise and run to two vertical pixels, so the incline extends beyond the painted treads. This changes rendering only. Movement speed, collision and save data stay as the game defines them. Automatic detection requires the outdoor stair pattern and two matching cliff ends. Custom stairs using different tiles may remain flat.
+Walk north from the Hill-top Farm bridge through the stairs. F6 shows the raised terrace across the full opening. Rotate the view to see the inclined ground and its side walls. The 71 painted rows include a 60-unit rise and 11 units of horizontal travel. The dirt on both landings stays level. The renderer groups walkable tiles using the game’s map collision query and links connected terraces through verified stair runs. It infers relative heights from those connections. Explicit map heights take precedence. This changes rendering only. Movement speed, collision and save data stay as the game defines them. Automatic detection requires the outdoor stair pattern and two matching cliff ends. Custom stairs using different tiles may remain flat.
 
 Inspect the diagonals on either side of the stairs north of the Hill-top Farm bridge. Their two halves should meet without a step, and the lamp should point outward on each side. At the north end of the bridge, sweep the lamp down from the soil over the lip to the river. Compare the two sides of the bridge and the gaps between planks. F6 shows the normals and F9 freezes the scene with its local sky and wave phase. In the inspector, press 9 and drag to view the height difference from the side.
 
