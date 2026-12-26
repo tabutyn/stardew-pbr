@@ -4,9 +4,60 @@ namespace StardewPBR;
 
 internal static class LiveRayChecks
 {
+    static void FilteredRays(Action<bool,string> check)
+    {
+        const int w=168,h=136;
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
+        var rock=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!;
+        var pixels=new uint[16*32];
+        for(int y=5;y<32;y++)
+        for(int x=0;x<16;x++)
+            if(x==8 || (y+x)%6<2)pixels[y*16+x]=0xff679531;
+        var crop=PropShape.Make(Kind.Plant,pixels,false)!;
+        var pose=Enumerable.Range(0,42).Select(i=>
+            i%3==0?rock.Place(20+i%7*19,21+i/7*17):crop.Place(16+i%7*19,4+i/7*17)).ToArray();
+        var rnd=new Random(445);
+        bool sun=true,local=true;
+        int lit=0,shade=0;
+        foreach(bool moving in new[]{false,true})
+        {
+            if(moving)
+            {
+                var actor=new Cutout(78,80,15,24,dx:3,dy:1);
+                for(int y=56;y<80;y++)
+                for(int x=71;x<86;x++)
+                    if((x+y)%11!=0)actor.Paint(x,y);
+                actor.Volume=new ActorVolume(actor,.3f);
+                pose[23]=actor;
+            }
+            var direct=new ActorRays(scene,pose);
+            for(int k=0;k<24;k++)
+            {
+                float a=MathF.Tau*k/24;
+                var ray=new Vector3(140*MathF.Cos(a),140*MathF.Sin(a),k%2==0?22:106);
+                var lamp=new Vector3(84,66,k%3==0?2:18)+ray*.23f;
+                var filtered=new ActorRays(scene,pose,ray,lamp);
+                for(int j=0;j<600;j++)
+                {
+                    var p=new Vector3(rnd.NextSingle()*w,rnd.NextSingle()*h,rnd.NextSingle()*26);
+                    int except=ActorRays.Owner(j%pose.Length);
+                    bool hit=direct.Blocked(p,ray,except);
+                    if(hit)shade++;else lit++;
+                    sun &= filtered.Blocked(p,ray,except,sunlight:true)==hit;
+                    local &= filtered.Blocked(p,lamp-p,except,lantern:true)==direct.Blocked(p,lamp-p,except);
+                }
+            }
+        }
+        check(sun && lit>1000 && shade>1000,
+            "projected sunlight bounds preserve occlusion in both planted and moving scenes");
+        check(local,"the lantern distance filter matches direct intersections above and below leaf height");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         Bands(check);
+        FilteredRays(check);
         const int w=112,h=96;
         var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},new[]{new Vector2(27,32),new Vector2(73,46)});
