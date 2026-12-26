@@ -42,13 +42,14 @@ internal sealed class MapGeometry
     public static bool Transient(string name)=>name is "tilesheets/weapons" or "tilesheets/tools"
         or "loosesprites/animations" or "tilesheets/animations" or "loosesprites/tools";
     readonly int w,h;
-    readonly int[] rim;
+    readonly int[] rim,west,east;
     readonly List<(int X,int Top,int End,int Id)> segments=new();
     readonly Dictionary<(int,int),int> cliffs=new();
     internal MapGeometry(int width,int height)
     {
         w=width;h=height;
         rim=new int[w];Array.Fill(rim,h);
+        west=new int[h];east=new int[h];
     }
 
     public static bool IsCliff(int tile)=>tile is >=466 and <=469 or >=491 and <=494
@@ -64,7 +65,20 @@ internal sealed class MapGeometry
     {
         if((uint)x<w && y>=h-112)rim[x]=Math.Min(rim[x],y);
     }
-    public int Base(int x,int y)=>rim[Math.Clamp(x,0,w-1)]<Math.Min(y,h)?Lift:0;
+    // Side-facing lips have no front wall in the game's projection. Recover
+    // the footprint from the opaque edge of the grass, including under trees.
+    public static bool SideTile(int tile)=>tile is 394 or 419 or 444 or 391 or 416;
+    public void Side(int tile,int x,int y)
+    {
+        if(tile is 394 or 419 or 444 && x<w/5)west[y]=Math.Max(west[y],x+1);
+        if(tile is 391 or 416 && x>=w-w/5)east[y]=Math.Max(east[y],w-x);
+    }
+    public int Base(int x,int y)
+    {
+        x=Math.Clamp(x,0,w-1);
+        int row=Math.Clamp(y-1,0,h-1);
+        return rim[x]<=row || x<west[row] || w-x<=east[row]?Lift:0;
+    }
 
     // Gather adjacent vertical stacks with matching contours into a single
     // solid. Keep openings, steps and the two sides of an exit distinct.
@@ -92,6 +106,29 @@ internal sealed class MapGeometry
             for(int i=Math.Max(0,x*16);i<Math.Min(w,(x+1)*16);i++)
                 if(kinds[owner[j*w+i]]==Kind.Ridge)owner[j*w+i]=id;
         }
+        void SideRuns(int[] edge,bool right)
+        {
+            for(int y=0;y<h;)
+            {
+                if(edge[y]==0){y++;continue;}
+                int start=y,width=edge[y];
+                // Ignore single-pixel blades of grass for shadow tracing so
+                // that adjacent cells don't produce a comb of narrow shadows.
+                while(y<h && edge[y]>0 && Math.Abs(width-edge[y])<=3)y++;
+                int sum=0;
+                for(int row=start;row<y;row++)sum+=edge[row];
+                width=(int)Math.Round(sum/(double)(y-start));
+                int id=Add(Kind.Ledge,right?w-width:0,start,width,y-start);
+                for(int row=start;row<y;row++)
+                for(int col=0;col<edge[row];col++)
+                {
+                    int i=row*w+(right?w-col-1:col);
+                    if(kinds[owner[i]] is Kind.Ground or Kind.Grass or Kind.Leaf)owner[i]=id;
+                }
+            }
+        }
+        SideRuns(west,false);
+        SideRuns(east,true);
         for(int x=0;x<w;)
         {
             if(rim[x]==h){x++;continue;}

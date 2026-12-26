@@ -83,7 +83,7 @@ internal sealed class Survey
                     int i=y*w+x;
                     float a=(x+.5f-w*.5f)*inv;
                     float u=a*cos+u0,v=v0-a*sin;
-                    if(u<0||v<0||u>=w||v>=h)
+                    if(u<0||v<0||u>=w||v>=h || scene.Shore.Basin[(int)v*w+(int)u])
                     {
                         depth[i]=float.NegativeInfinity;pixels[i]=0xff20140f;
                         continue;
@@ -98,15 +98,40 @@ internal sealed class Survey
         int bands=Math.Min(4,Environment.ProcessorCount/2);
         if(bands<2 || w*h<250000)Ground(0,h);
         else Parallel.For(0,bands,i=>Ground(i*h/bands,(i+1)*h/bands));
+        foreach(var (x,y,end) in scene.Shore.Spans)
+        {
+            const float z=-Shoreline.Drop;
+            Quad(new(x,y,z),new(end,y,z),new(end,y+1,z),new(x,y+1,z),Vector3.UnitZ,
+                normals?null:Pack(Shoreline.WaterColor));
+        }
+        foreach(var (x,y,dx,dy) in scene.Shore.Walls)
+            Quad(new(x,y,0),new(x+dx,y+dy,0),new(x+dx,y+dy,-Shoreline.Drop),
+                new(x,y,-Shoreline.Drop),new(-dy,dx,0));
         foreach(var p in scene.Proxies)
             if(p.Solid&&p.Width>0&&p.Art.Height>0)Solid(p);
         foreach(var sheet in scene.Sheets)
         {
             float y=sheet.Y+sheet.Lift;
+            bool tree=normals && scene.Frame.Trees!=null && Array.IndexOf(scene.Frame.Trees,sheet)>=0;
             var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
             foreach(var (l,r,row) in sheet.Rows())
             {
                 int z=row+sheet.Lift;
+                if(tree)
+                {
+                    int sy=sheet.Y-row-1;
+                    for(int x=l;x<r;x++)
+                    {
+                        var n=normal;
+                        if((uint)x<w && (uint)sy<h && TreeRelief.IsTree(scene.Frame.Sprites[scene.Frame.Owner[sy*w+x]].Kind))
+                        {
+                            n=scene.Normal[sy*w+x];
+                            if(cos<0)n.Y=-n.Y;
+                        }
+                        Quad(new(x,y,z),new(x+1,y,z),new(x+1,y,z+1),new(x,y,z+1),n);
+                    }
+                    continue;
+                }
                 Quad(new(l,y,z),new(r,y,z),new(r,y,z+1),new(l,y,z+1),normal);
             }
         }
@@ -141,9 +166,9 @@ internal sealed class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,uint? tint=null)
     {
-        uint color=Shade(normal,(a.Z+b.Z+c.Z+d.Z)*.25f);
+        uint color=tint??Shade(normal,(a.Z+b.Z+c.Z+d.Z)*.25f);
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
         Triangle(a,b,c,color);Triangle(a,c,d,color);
     }

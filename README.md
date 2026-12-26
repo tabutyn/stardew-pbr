@@ -29,7 +29,7 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 | 3 / 4 | Height / detailed lighting normals including the texture relief |
 | 5 / 6 | Metalness / roughness |
 | 7 / 8 | Shadows / reflected light |
-| 9 / 0 | Proxy geometry / geometric surface normals without texture detail |
+| 9 / 0 | Proxy geometry / surface normals including tree relief |
 | Arrow keys in 9 or 0 | Orbit left or right in 15° steps, tilt up or down in 10° steps |
 | R | Return from orbit to the game's projection |
 | T / N / S / B | Toggle farm torches, normal map detail, shadows or metal reflections |
@@ -40,6 +40,8 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the whole farm at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
 
 Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
+
+Trees have a normal map derived from their silhouettes and painted details. The trunk rounds out across its width. The canopy curves around clusters of leaves at several scales. The map changes how the tree catches light, while its shadow and the lantern contact stay on the upright silhouette.
 
 ## How it works
 
@@ -53,9 +55,15 @@ Trees, tall decorations and characters cast shadows as upright cutouts. The hori
 
 Along the southern edge of the standard farm, the mod joins the painted tree tiles into upright silhouettes. The cliff uses a continuous rock face with a rounded lip. The raised grass sits two tiles above the path. A lantern on the lower ground cannot cast the farmer's shadow onto that upper surface. Drag in the geometry view to see where the trunks meet the ledge.
 
+On the west and east edges, move the lantern across a raised grass bank to see its shadow lengthen as the light moves back from the lip. The side profile comes from the visible edge of the outdoor tiles. Fences and paths keep their own geometry.
+
+The geometry view shows ponds in blue. The water plane sits eight source pixels below the surrounding dirt. Rotate around a pond to see the bank on the far side and how it meets the water. This drop is an estimate for lighting and picking. Water tiles and the captured shoreline supply the outline.
+
 During gameplay the mod reads the animated sprite layers drawn for the farmer and animals. Clothing and hats contribute to the farmer silhouette. Their shadows move under both the lantern and nearby torches, even with a stationary mouse. Live lighting replaces the farmer's usual oval shadow. Switching it off restores the oval.
 
 In live mode the mod captures the landscape without the farmer, farm animals or equipped tools. A background worker computes stationary lighting for the visible area. The game then applies the current frame's silhouettes, shadows and highlights before drawing the HUD. Farm entry, changes to object or terrain lists, and re-enabling the effect rebuild the cached geometry. A rebuild waits for a tool swing to end.
+
+When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 
 ### Limits of the alpha
 
@@ -76,7 +84,7 @@ The project targets Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows, macOS and 
 
 GamePath should contain StardewModdingAPI.dll and smapi-internal. On macOS point it at the directory inside the game bundle containing those files. Copy StardewPBR.dll and manifest.json from src/bin/Release/net6.0 into a folder named StardewPBR. Include LICENSE and README.md when packaging.
 
-Tests use synthetic pixels and run independently of Stardew Valley. They cover material bounds, normals, occlusion, tree silhouettes, reflection onto the ground, moving lights, viewport alignment, cache invalidation surface picking, camera rotation and all ten layers.
+Tests use synthetic pixels and run independently of Stardew Valley. They cover materials, tree normals, cliff shadows, pond elevation, occlusion, moving lights, actor alignment, cache invalidation, surface picking, camera rotation and all ten layers.
 
 ## License
 

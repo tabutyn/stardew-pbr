@@ -126,13 +126,16 @@ internal sealed class Capture
         // layers share one sheet. Each animal body has its own ground line.
         readonly List<Point> points=new();
         readonly List<Cutout> sheets=new();
-        void AddPixels(Quad q)
+        void AddPixels(Quad q,int phaseX=0,int phaseY=0)
         {
             var tex=q.Texture;
             if(tex.IsDisposed)return;
             byte[] mask=cache.GetValue(tex,Alpha);
             if(mask.Length==0)return;
-            var a=q.Origin; var r=q.Right;var d=q.Down;
+            // Sample texel centers even when the quad is exactly half a
+            // texel off-grid. Sampling an edge picks the adjacent column
+            // on mirrored layers. PixelPatch restores the precise position.
+            var a=q.Origin-new Vector2(phaseX,phaseY)/4; var r=q.Right;var d=q.Down;
             float det=r.X*d.Y-r.Y*d.X;
             if(Math.Abs(det)<.001f)return;
             var lo=a+Vector2.Min(Vector2.Zero,r)+Vector2.Min(Vector2.Zero,d);
@@ -149,7 +152,7 @@ internal sealed class Capture
                     points.Add(new Point(x,y));
             }
         }
-        void FinishSheet()
+        void FinishSheet(int dx=0,int dy=0)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -160,7 +163,7 @@ internal sealed class Capture
             }
             if(r-l<128 && b-t<128)
             {
-                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1);
+                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:dx,dy:dy);
                 foreach(var p in points)sheet.Paint(p.X,p.Y);
                 sheets.Add(sheet);
             }
@@ -177,10 +180,19 @@ internal sealed class Capture
                 AddPixels(q);
                 FinishSheet();
             }
+            int dx=0,dy=0;
             foreach(var q in Quads)
-                if(IsFarmer(q.Texture.Name??""))AddPixels(q);
+            {
+                if(!IsFarmer(q.Texture.Name??""))continue;
+                if(points.Count==0)
+                {
+                    dx=PixelPatch.Offset(q.Origin.X);
+                    dy=PixelPatch.Offset(q.Origin.Y);
+                }
+                AddPixels(q,dx,dy);
+            }
             HasFarmer=points.Count>0;
-            FinishSheet();
+            FinishSheet(dx,dy);
             // The worker may still be sampling the last pose for the cursor.
             result=sheets.ToArray();
             return result;
@@ -332,7 +344,9 @@ internal sealed class Capture
         var k=kind.Value;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
-        bool rim=data.name.EndsWith("outdoorstilesheet") && tile is 412 or 413 or 414 or 415 or 438 or 439;
+        bool outdoors=data.name.EndsWith("outdoorstilesheet");
+        bool rim=outdoors && tile is 412 or 413 or 414 or 415 or 438 or 439;
+        bool side=outdoors && MapGeometry.SideTile(tile);
         if(k==Kind.Ridge)terrain.Register(tile,tx,ty);
         if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
         {
@@ -384,6 +398,7 @@ internal sealed class Capture
             if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
             int i=y*w+x;
             if(rim)terrain.Rim(x,y);
+            if(side)terrain.Side(tile,x,y);
             if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             shape?.Paint(x,y);
@@ -409,13 +424,18 @@ internal sealed class Capture
         var merged=new Dictionary<int,Sprite>();
         terrain.Join(owner,kinds,merged,forest.Values);
         int water=kinds.Count;kinds.Add(Kind.Water);
+        int columns=(w+15)/16;
+        var wet=new bool[columns*((h+15)/16)];
+        for(int j=0;j<wet.Length;j++)wet[j]=location.isWaterTile(j%columns,j/columns);
         var sprites=kinds.Select(k=>new Sprite(k,w,h,0,0)).ToArray();
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
             if(live && actors![i])c=new Color(140,120,100);
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
-            if(kinds[owner[i]]==Kind.Ground && c.B>c.R+12 && c.B>c.G && location.isWaterTile(x/16,y/16))owner[i]=water;
+            bool waterTile=wet[y/16*columns+x/16];
+            if(kinds[owner[i]]==Kind.Ground && c.B>c.R+12 && c.B>c.G && waterTile)owner[i]=water;
+            else if(kinds[owner[i]]==Kind.Water && !waterTile)owner[i]=0;
             ref var s=ref sprites[owner[i]];
             int l=Math.Min(s.X,x),t=Math.Min(s.Y,y);
             s=new(s.Kind,l,t,Math.Max(s.Width==0?0:s.X+s.Width,x+1)-l,Math.Max(s.Height==0?0:s.Y+s.Height,y+1)-t);
@@ -430,6 +450,6 @@ internal sealed class Capture
         foreach(var (id,s) in merged)sprites[id]=s;
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8,16*p.Key.Y+12)).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray());
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),wet);
     }
 }

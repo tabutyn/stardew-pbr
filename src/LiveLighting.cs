@@ -31,6 +31,9 @@ internal sealed class LiveLighting
     Task? pending;
     LightWindow? work,ready;
     Texture2D? scale,emit;
+    Texture2D? patchScale,patchEmit;
+    Rectangle patchBounds;
+    Vector2 patchOffset;
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
@@ -90,6 +93,8 @@ internal sealed class LiveLighting
         actors=new();
         displayedActors=null;
         scale?.Dispose();emit?.Dispose();
+        patchScale?.Dispose();patchEmit?.Dispose();
+        patchScale=patchEmit=null;patchBounds=default;
         scale=null;emit=null;farm=null;build=null;pending=null;shown=null;work=ready=null;
         delay=12;
     }
@@ -195,6 +200,23 @@ internal sealed class LiveLighting
         }
         scale.SetData(result.Scale,0,v.Width*v.Height);
         emit!.SetData(result.Emit,0,v.Width*v.Height);
+        patchBounds=default;
+        var patch=result.Patch;
+        if(v.Mode==DisplayMode.Lit && patch.Width>0)
+        {
+            if(patchScale==null || patchScale.Width<patch.Width || patchScale.Height<patch.Height)
+            {
+                int width=Math.Max(patchScale?.Width??128,patch.Width);
+                int height=Math.Max(patchScale?.Height??192,patch.Height);
+                patchScale?.Dispose();patchEmit?.Dispose();
+                patchScale=new Texture2D(scale.GraphicsDevice,width,height);
+                patchEmit=new Texture2D(scale.GraphicsDevice,width,height);
+            }
+            patchBounds=new Rectangle(0,0,patch.Width,patch.Height);
+            patchOffset=new Vector2(patch.X*4,patch.Y*4);
+            patchScale.SetData(0,patchBounds,patch.Scale,0,patch.Width*patch.Height);
+            patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
+        }
         if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
         displayedActors=result.Actors;
         shown=v;
@@ -202,10 +224,14 @@ internal sealed class LiveLighting
     void Composite(SpriteBatch b,View v)
     {
         var at=new Vector2(v.X*4-Game1.viewport.X,v.Y*4-Game1.viewport.Y);
-        void Pass(Texture2D tex,BlendState blend)
+        void Pass(Texture2D tex,Texture2D? patch,BlendState blend)
         {
             b.Begin(SpriteSortMode.Deferred,blend,SamplerState.PointClamp);
-            try { b.Draw(tex,at,null,Color.White,0,Vector2.Zero,4,SpriteEffects.None,0); }
+            try
+            {
+                b.Draw(tex,at,null,Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+                if(patchBounds.Width>0)b.Draw(patch!,at+patchOffset,patchBounds,Color.White);
+            }
             finally { b.End(); }
         }
         b.End();
@@ -213,8 +239,8 @@ internal sealed class LiveLighting
         {
             if(v.Mode==DisplayMode.Lit)
             {
-                Pass(scale!,multiply);
-                Pass(emit!,add);
+                Pass(scale!,patchScale,multiply);
+                Pass(emit!,patchEmit,add);
             }
             else
             {

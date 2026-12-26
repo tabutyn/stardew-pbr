@@ -3,7 +3,7 @@ using static System.MathF;
 
 namespace StardewPBR;
 
-internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence, Cliff, Plateau }
+internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence, Cliff, Plateau, Water, Bank }
 internal enum DisplayMode { Lit, Geometry, SurfaceNormals }
 
 // World units are source pixels. Orthographic projection is (X, Y-Z).

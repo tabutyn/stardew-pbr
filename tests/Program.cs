@@ -316,3 +316,95 @@ Check(highPixels.Select(i=>(bankView.Scale[i],bankView.Emit[i])).SequenceEqual(l
 lowLight.Render(withShadows,57,25,Layer.Shadows,options);
 lowLight.Render(withoutShadows,57,25,Layer.Shadows,options with {Shadows=false});
 Check(highPixels.All(i=>withShadows[i]==withoutShadows[i]),"shadow inspection ignores receivers above the lamp");
+
+foreach(bool west in new[]{true,false})
+{
+    var edgeMap=new MapGeometry(w,h);
+    int Side(int x)=>west?x:w-1-x;
+    for(int y=0;y<h;y++)
+    for(int x=12;x<22;x++)edgeMap.Side(west?394:416,Side(x),y);
+    var land=new Dictionary<int,Sprite>();
+    var edgeOwner=new int[n];
+    var kinds=new List<Kind>{Kind.Ground};
+    edgeMap.Join(edgeOwner,kinds,land);
+    var edgeScene=new Scene(field with {Owner=edgeOwner,Torches=Array.Empty<Vector2>(),
+        Sprites=kinds.Select((k,i)=>land.GetValueOrDefault(i,new Sprite(k,0,0,w,h))).ToArray()});
+    var rimLight=new Lighting(edgeScene);
+    var beam=new LightWindow(w,h){View=new View(0,0,w,h,Side(6),40)};
+    rimLight.RenderLive(beam);
+    Check(beam.Source.Z==MapGeometry.Lift+Contact.StandOff && edgeScene.Blockers[72*w+Side(20)]==32 &&
+        edgeScene.Blockers[72*w+Side(22)]==0,"side shelf has a raised cap and vertical wall, west="+west);
+    Check(beam.Lamp[50*w+Side(30)]==0 && beam.Lamp[50*w+Side(95)]>0,
+        "upper lantern casts a finite cliff shadow, west="+west);
+    beam.View=beam.View with {LampX=Side(20)};
+    rimLight.RenderLive(beam);
+    Check(beam.Lamp[50*w+Side(44)]>0,"shadow recedes when lantern reaches the rim, west="+west);
+}
+
+var lakeCells=new int[n];
+for(int y=30;y<83;y++)Array.Fill(lakeCells,1,w*y+16,80);
+var pond=new Scene(field with {Owner=lakeCells,Sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),
+    new Sprite(Kind.Water,16,30,80,53)},Torches=Array.Empty<Vector2>()});
+var surface=pond.Pick(56,50);
+Check(surface.Form==Form.Water && surface.Point.Z==-8 && surface.Light.Z==4 && surface.Point.Y==42.5f,
+    "pond is a half tile below its bank");
+Check(pond.Pick(56,22).Form==Form.Bank && pond.Pick(56,22).Normal==Vector3.UnitY &&
+    pond.Pick(56,29).Point.Y==pond.Pick(56,22).Point.Y && pond.Pick(56,21).Point.Z==0,
+    "exposed shoreline descends vertically and meets the water");
+Check(pond.Shore.Walls.Count==2*(80+61) && pond.Shore.Spans.Count==61,
+    "the basin is closed on all sides including the hidden near edge");
+var lakePixels=new uint[n];
+foreach(float angle in new[]{0,90,180,270})
+{
+    var turn=new Survey(w,h,new Orbit(angle,60),false,lakePixels);
+    turn.Draw(pond);
+    var point=turn.Project(surface.Point);
+    Check(turn.SurfaceAt((int)point.X,(int)point.Y) is Vector3 p && Math.Abs(p.Z+8)<.001f,
+        "rotating the camera still picks recessed water at "+angle);
+}
+var waterLight=new Lighting(pond);
+var lakeWindow=new LightWindow(w,h){View=new View(0,0,w,h,56,50)};
+waterLight.RenderLive(lakeWindow);
+Check(lakeWindow.Lamp[50*w+65]>0,"negative water depth does not shadow the pond itself");
+var woodNormals=grove.Normal;
+Check(woodNormals[49*w+50].X<-.25f && woodNormals[49*w+53].X>.25f &&
+    woodNormals[49*w+50].Y>0 && woodNormals[49*w+53].Y>0,"trunk sides round away from the center");
+Check(grove.Review(49*w+50,DisplayMode.SurfaceNormals)==Scene.EncodeNormal(woodNormals[49*w+50]) &&
+    grove.Pick(50,49).Normal==Vector3.UnitY,"tree inspector shows relief while the contact plane stays steady");
+var barkLight=new LightWindow(w,h){View=new View(0,0,w,h,57,72),Actors=new[]{actorA}};
+solo.RenderLive(barkLight);
+Check((barkLight.Emit[55*w+55]&0xffffff)==0,"no additive glow reaches the farmer outline");
+Check(new float[]{0,.25f,.5f,.75f,1}.Select(PixelPatch.Offset).SequenceEqual(new[]{0,1,2,-1,0}),
+    "actor phase follows each screen pixel across a texel boundary");
+var aligned=new LightWindow(w,h){View=barkLight.View};
+for(int phase=-1;phase<=2;phase++)
+{
+    var icon=new Cutout(55,57,1,1,dx:phase,dy:phase);
+    icon.Paint(55,56);
+    aligned.Actors=new[]{icon};
+    solo.RenderLive(aligned);
+    var fix=aligned.Patch;
+    if(phase==0)
+    {
+        Check(fix.Width==0,"aligned pose discards a previously active pixel patch");
+        continue;
+    }
+    int pixelX=(55-fix.X)*4+phase,pixelY=(56-fix.Y)*4+phase;
+    Check(Enumerable.Range(0,fix.Width*fix.Height).All(i=>{
+        bool on=(uint)(i%fix.Width-pixelX)<4 && (uint)(i/fix.Width-pixelY)<4;
+        return ((fix.Emit[i]&0xffffff)==0)==on;
+    }),"only the exact 4x4 silhouette loses additive light at offset "+phase);
+}
+var leafOwner=new int[n];var leafRgb=new byte[n*3];
+for(int y=25;y<61;y++)for(int x=30;x<72;x++)
+{
+    int i=y*w+x;
+    leafOwner[i]=1;
+    Array.Fill(leafRgb,(byte)((x-48)*(x-48)+(y-43)*(y-43)<25?210:48),i*3,3);
+}
+var leafTest=new Scene(new Frame(w,h,leafRgb,leafOwner,new[]{new Sprite(Kind.Ground,0,0,w,h),
+    new Sprite(Kind.Canopy,30,25,42,36)},Array.Empty<Vector2>()));
+Check(leafTest.Normal[43*w+43].X<0 && leafTest.Normal[43*w+53].X>0 &&
+    leafTest.Normal[38*w+48].Z>0 && leafTest.Normal[48*w+48].Z<0 &&
+    leafTest.Normal.All(v=>Math.Abs(v.Length()-1)<.001f),"painted leaf clusters have their own rounded normals");
+Check(leafTest.Normal[44*w+29]==Vector3.UnitZ,"tree relief never spreads into the ground");

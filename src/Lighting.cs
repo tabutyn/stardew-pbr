@@ -39,7 +39,8 @@ internal sealed class Lighting
     {
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<=3)return 1;
-        if((uint)(int)y<h && (uint)(int)x<w && map.Clearance[(int)y*w+(int)x]>dist+radius+2)return 1;
+        bool below=z<0 || z+ray.Z<0;
+        if(!below && (uint)(int)y<h && (uint)(int)x<w && map.Clearance[(int)y*w+(int)x]>dist+radius+2)return 1;
         int samples=radius<.1f?1:3;
         int steps=(int)Ceiling(dist/1.9f),lit=samples;
         for(int a=0;a<samples;a++)
@@ -53,7 +54,9 @@ internal sealed class Lighting
                 u+=du; v+=dv; t+=dz;
                 if(u<0||u>=w||v<0||v>=h)break;
                 int i=(int)v*w+(int)u;
-                if(map.Blockers[i]>t && map.BlockerOwner[i]!=owner){lit--;break;}
+                if((t<0 && !map.Shore.Basin[i]) ||
+                    (map.Blockers[i]>0 && map.Blockers[i]>t && map.BlockerOwner[i]!=owner)){lit--;break;}
+                if(below)continue;
                 int skip=(int)((map.Clearance[i]-1)*stride);
                 if(skip>0){u+=du*skip;v+=dv*skip;t+=dz*skip;j+=skip;}
             }
@@ -259,6 +262,7 @@ internal sealed class Lighting
             }
             return;
         }
+        window.Patch.Begin(region,current);
         MovingShadows(region);
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
         var source=window.Source;
@@ -276,6 +280,7 @@ internal sealed class Lighting
             int i=row*w+col;
             var factor=window.Factor[j];
             var glow=window.Glow[j];
+            bool actorPixel=false;
             if(map.Ground[i])
             {
                 factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
@@ -286,6 +291,12 @@ internal sealed class Lighting
                 var hit=map.Pick(col,row,current);
                 if(hit.Owner<0)
                 {
+                    if(hit.Owner==window.Patch.Owner)
+                    {
+                        Encode(factor,glow,false,out uint baseScale,out uint baseEmit);
+                        window.Patch.Remember(col-region.X,row-region.Y,baseScale,baseEmit);
+                    }
+                    actorPixel=true;
                     // Never apply reflected floor highlights or an old shadow to clothing.
                     var ray=source-hit.Point;
                     float d2=ray.LengthSquared(),fall=Max(0,1-d2/(133*133));
@@ -304,17 +315,24 @@ internal sealed class Lighting
                         float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
                         factor+=torchTint*(power*Visibility(hit.Owner,col,row+hit.Point.Z,hit.Point.Z,tr,3));
                     }
-                    glow=sky;
+                    // The dark sprite outline is ink. Light it only by
+                    // multiplication, with no additive rim or sky glow.
+                    glow=Vector3.Zero;
                 }
             }
-            // Destination * (source RGB + source alpha) allows gains up to
-            // two without reading a render target back from the graphics card.
-            float common=Min(1,Min(factor.X,Min(factor.Y,factor.Z)));
-            var extra=factor-new Vector3(common);
-            var bloom=Vector3.Max(Vector3.Zero,extra-Vector3.One)*80;
-            window.Scale[j]=Pack(extra*255,common*255);
-            window.Emit[j]=Pack(glow+bloom,255);
+            Encode(factor,glow,actorPixel,out window.Scale[j],out window.Emit[j]);
         }
+        window.Patch.Resolve(window);
+    }
+    static void Encode(Vector3 factor,Vector3 glow,bool actorPixel,out uint scale,out uint emit)
+    {
+        // Destination * (source RGB + source alpha) allows gains up to
+        // two without reading a render target back from the graphics card.
+        float common=Min(1,Min(factor.X,Min(factor.Y,factor.Z)));
+        var extra=factor-new Vector3(common);
+        var bloom=actorPixel?Vector3.Zero:Vector3.Max(Vector3.Zero,extra-Vector3.One)*80;
+        scale=Pack(extra*255,common*255);
+        emit=Pack(glow+bloom,255);
     }
     (int Left,int Width,int Top,int Bottom)? previous;
     static uint Pack(Vector3 v,float a)=>
@@ -343,7 +361,7 @@ internal sealed class Lighting
             var m=map.Materials[i];
             Vector3 color=layer switch {
                 Layer.Original => baseColor,
-                Layer.Height => new(255*Sqrt(Min(1,map.Height[i]/110))),
+                Layer.Height => new(255*Sqrt(Math.Clamp((map.Height[i]+Shoreline.Drop)/(110+Shoreline.Drop),0,1))),
                 Layer.Normals => new Vector3(127.5f)+map.Normal[i]*new Vector3(127,-127,127),
                 Layer.Geometry=>map.Review(i,DisplayMode.Geometry),
                 Layer.SurfaceNormals=>map.Review(i,DisplayMode.SurfaceNormals),
@@ -365,6 +383,7 @@ internal sealed class LightWindow
     public View View;
     public Cutout[] Actors=Array.Empty<Cutout>();
     public readonly uint[] Scale,Emit;
+    public readonly PixelPatch Patch=new();
     public readonly Vector3[] Factor,Glow;
     public readonly float[] Lamp;
     public Vector3 Source;

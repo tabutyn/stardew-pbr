@@ -5,19 +5,20 @@ using static StardewPBR.Surface;
 namespace StardewPBR;
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
-    Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null);
+    Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,bool[]? WaterTiles=null);
 
 // The silhouette belongs to the complete sprite, even if an overlapping
 // foreground tree hides some of its pixels in the final colour buffer.
 internal sealed class Cutout
 {
     public readonly int X,Y;
-    public readonly int Width,Height,Lift;
+    public readonly int Width,Height,Lift,OffsetX,OffsetY;
     readonly byte[] alpha;
     public int Top {get;private set;}
-    public Cutout(int x,int y,int width=64,int height=112,int lift=0)
+    public Cutout(int x,int y,int width=64,int height=112,int lift=0,int dx=0,int dy=0)
     {
         X=x;Y=y;Width=width;Height=height;Lift=lift;
+        OffsetX=dx;OffsetY=dy;
         alpha=new byte[width*height];
     }
     public void Paint(int x,int y)
@@ -106,6 +107,7 @@ internal sealed class Scene
 {
     public readonly Frame Frame;
     public readonly Proxy[] Proxies;
+    public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
     public Contact Pick(int x,int y,Cutout[]? actors=null)
     {
@@ -124,7 +126,8 @@ internal sealed class Scene
             }
         }
         var p=new Vector3(x+.5f,y+.5f+z,z);
-        return id<0?new(p,Vector3.UnitY,Form.Cutout,id):new(p,SurfaceNormal[i],Proxies[id].Form,id);
+        var form=z<0?(z==-Shoreline.Drop?Form.Water:Form.Bank):Proxies[Frame.Owner[i]].Form;
+        return id<0?new(p,Vector3.UnitY,Form.Cutout,id):new(p,SurfaceNormal[i],form,id);
     }
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
     {
@@ -139,7 +142,10 @@ internal sealed class Scene
             }
         }
         var n=SurfaceNormal[i];
-        if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(n);
+        if(mode==DisplayMode.SurfaceNormals)
+            return EncodeNormal(TreeRelief.IsTree(Frame.Sprites[Frame.Owner[i]].Kind)?Normal[i]:n);
+        if(Height[i]==-Shoreline.Drop)return Shoreline.WaterColor;
+        if(Height[i]<0)return new Vector3(126,138,148)*(1+Height[i]*.045f);
         int x=i%W,y=i/W,id=Frame.Owner[i];
         // A wide crown can repeat its middle pair of tiles. There is no
         // crease at the seam where those coplanar panels touch.
@@ -220,6 +226,8 @@ internal sealed class Scene
             var detail=dx*tangent+dy*Vector3.Cross(normal,tangent);
             Normal[i]=Vector3.Normalize(normal+detail*relief);
         }
+        TreeRelief.Apply(this,luma);
+        Shore=new Shoreline(this);
         // Chebyshev distance to the nearest occupied column. An empty field
         // can be crossed in a single step without skipping any thin fences.
         for(int i=0;i<count;i++)Clearance[i]=Blockers[i]>0?(byte)0:(byte)254;
