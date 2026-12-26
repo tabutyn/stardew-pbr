@@ -107,7 +107,7 @@ internal sealed class ApertureRenderer : IDisposable
         vertices.SetData(map.Vertices,0,map.Count,SetDataOptions.Discard);
     }
 
-    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, bool square = false)
+    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, bool square = false, float strength = 1)
     {
         var viewport = device.Viewport;
         var scissor = device.ScissorRectangle;
@@ -156,7 +156,7 @@ internal sealed class ApertureRenderer : IDisposable
             device.Clear(Color.Transparent);
             Combine(atlas,1f / CameraFocus.Views,add);
             device.SetRenderTarget(world);
-            Combine(mean,1,average);
+            Combine(mean,strength,average);
         }
         finally
         {

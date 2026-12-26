@@ -14,7 +14,7 @@ internal sealed class LiveLighting
     readonly IMonitor log;
     readonly BlendState multiply=new()
     {
-        ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.SourceAlpha,
+        ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.InverseSourceAlpha,
         AlphaSourceBlend=Blend.Zero,AlphaDestinationBlend=Blend.One
     };
     readonly BlendState add=new()
@@ -28,6 +28,8 @@ internal sealed class LiveLighting
     GameLocation? farm;
     MapWindow area;
     Task? retiring;
+    SceneExposure exposure;
+    internal float Strength {get;private set;}
     GameLocation? failed;
     internal bool Enabled=>enabled;
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
@@ -89,6 +91,7 @@ internal sealed class LiveLighting
         events.GameLoop.UpdateTicked+=Tick;
         events.Display.RenderingWorld+=(_,_)=>{
             SurfaceCursor.Active=false;
+            Strength=0;
             actors.End();
             if(!enabled || !Available() || farm!=Game1.currentLocation ||
                 Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
@@ -201,6 +204,8 @@ internal sealed class LiveLighting
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
         failed=null;orbitMesh=null;
+        exposure=default;
+        Strength=0;
         objects=stagedObjects=null;
         actors.End();
         actors=new();
@@ -263,6 +268,12 @@ internal sealed class LiveLighting
             if(failed==location)return;
             if(e.IsMultipleOf(4) && objects?.Poll()==true)Invalidate(location);
             if(scenes.Building)return;
+            // Don't block on the old map or stack up full scenes during
+            // rapid warps. Leave the game in charge until the CPU is free.
+            if(retiring is {IsCompleted:false})return;
+            if(retiring?.Exception is Exception error)
+                log.Log($"Retired scene failed. {error}",LogLevel.Trace);
+            retiring=null;
             bool entering=Renderer==null;
             // Start on the first update in the destination, including the
             // loading fade. Never recapture during a pickup pose or menu.
@@ -291,20 +302,10 @@ internal sealed class LiveLighting
             var sky=LocalSky.Read(location);
             float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
             bool fishing=Fishing();
-            LiveScene Prepare()=>LiveScene.Prepare(frame,initial,sky,seconds,fishing,shapes);
-            // A destination has no valid old image. Pay the initial cost
-            // once during loading, never inside a draw or a pickup refresh.
-            if(entering)
-            {
-                if(retiring!=null)
-                {
-                    try { retiring.GetAwaiter().GetResult(); }
-                    catch(Exception error){log.Log($"Retired scene failed. {error}",LogLevel.Trace);}
-                    retiring=null;
-                }
-                scenes.Stage(Task.FromResult(Prepare()));
-            }
-            else scenes.Stage(Task.Run(Prepare));
+            // All game reads and texture operations are complete. Construct
+            // geometry and the first light field on the same worker path
+            // for both initial entry and in-place refreshes.
+            scenes.Stage(Task.Run(()=>LiveScene.Prepare(frame,initial,sky,seconds,fishing,shapes)));
             log.Log($"Prepared capture for {location.Name} at {frame.Width} x {frame.Height}.",LogLevel.Trace);
         }
         catch(Exception ex){RefreshFailed(ex);}
@@ -378,12 +379,26 @@ internal sealed class LiveLighting
                     pending=Task.Run(()=>renderer.PrepareLive(target));
                 }
             }
-            if(ready!=null && (fresh || !ReferenceEquals(displayedActors,shapes)))
+            var viewport=Game1.viewport;
+            var map=Game1.currentLocation.Map;
+            if(ready==null || !SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
+                viewport.X,viewport.Y,viewport.Width,viewport.Height))
+            {
+                exposure=default;
+                displayedActors=null;
+                shown=null;
+                return;
+            }
+            if(fresh || !ReferenceEquals(displayedActors,shapes))
             {
                 renderer.ComposeLive(ready,shapes);
                 Upload(ready);
             }
-            if(shown is View last)Composite(e.SpriteBatch,last);
+            if(shown is View last)
+            {
+                Strength=exposure.Advance(Game1.currentGameTime.TotalGameTime.TotalSeconds);
+                Composite(e.SpriteBatch,last);
+            }
         }
         catch(Exception ex){Fail(ex);}
     }
@@ -441,13 +456,14 @@ internal sealed class LiveLighting
     void Composite(SpriteBatch b,View v)
     {
         var at=new Vector2((area.X+v.X)*4-Game1.viewport.X,(area.Y+v.Y)*4-Game1.viewport.Y);
+        Color tint=Color.White*Strength;
         void Pass(Texture2D tex,Texture2D? patch,BlendState blend)
         {
             b.Begin(SpriteSortMode.Deferred,blend,SamplerState.PointClamp);
             try
             {
-                b.Draw(tex,at,null,Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
-                if(patchBounds.Width>0)b.Draw(patch!,at+patchOffset,patchBounds,Color.White);
+                b.Draw(tex,at,null,tint,0,Vector2.Zero,4,SpriteEffects.None,0);
+                if(patchBounds.Width>0)b.Draw(patch!,at+patchOffset,patchBounds,tint);
             }
             finally { b.End(); }
         }

@@ -57,7 +57,7 @@ internal sealed class Aperture
         try
         {
             var scene = lighting.FocusScene(out var actors);
-            if (scene == null) return;
+            if (scene == null || lighting.Strength<=0) return;
             var batch = e.SpriteBatch;
             var device = batch.GraphicsDevice;
             if (device.RenderTargetCount != 1) return;
@@ -76,7 +76,7 @@ internal sealed class Aperture
                 renderer = new ApertureRenderer(device, world.Width, world.Height);
             }
             batch.End();
-            try { renderer.Apply(world, scene, actors, view); }
+            try { renderer.Apply(world, scene, actors, view, strength: lighting.Strength); }
             finally { batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp); }
         }
         catch (Exception ex)

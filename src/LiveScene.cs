@@ -14,6 +14,36 @@ internal sealed record LiveScene(Lighting Renderer,LightWindow First)
     }
 }
 
+// Match both GPU passes to the same monotonic exposure. Start with the
+// native image at a new destination or after an uncovered camera jump.
+// A normal refresh never drops the old view and must not restart the fade.
+internal struct SceneExposure
+{
+    const double Duration=.20;
+    double elapsed,last;
+    bool started;
+
+    public float Advance(double now)
+    {
+        if(started)elapsed+=Math.Clamp(now-last,0,.05);
+        started=true;
+        last=now;
+        float t=(float)Math.Min(1,elapsed/Duration);
+        return t*t*(3-2*t);
+    }
+
+    // The source light field carries a border for movement between frames.
+    // Only the part of the viewport inside the map needs coverage.
+    public static bool Covers(View field,MapWindow area,int mapWidth,int mapHeight,
+        int x,int y,int width,int height)
+    {
+        int l=Math.Max(0,x),r=Math.Min(mapWidth,x+width);
+        int t=Math.Max(0,y),b=Math.Min(mapHeight,y+height);
+        int ax=(area.X+field.X)*4,ay=(area.Y+field.Y)*4;
+        return l<r && t<b && ax<=l && ay<=t && ax+field.Width*4>=r && ay+field.Height*4>=b;
+    }
+}
+
 internal sealed class SceneSwap
 {
     Task<LiveScene>? next;

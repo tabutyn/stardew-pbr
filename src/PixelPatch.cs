@@ -71,7 +71,7 @@ internal sealed class PixelPatch
         // Identity multiply and zero add. The patch replaces both passes.
         for(int y=Y;y<Y+rows;y++)
         {
-            Array.Fill(field.Scale,0xff000000u,y*pitch+X,stride);
+            Array.Clear(field.Scale,y*pitch+X,stride);
             Array.Fill(field.Emit,0xff000000u,y*pitch+X,stride);
         }
     }

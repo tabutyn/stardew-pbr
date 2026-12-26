@@ -482,14 +482,15 @@ internal sealed class Lighting
         }
         window.Patch.Resolve(window);
     }
-    static void Encode(Vector3 factor,Vector3 glow,bool actorPixel,out uint scale,out uint emit)
+    internal static void Encode(Vector3 factor,Vector3 glow,bool actorPixel,out uint scale,out uint emit)
     {
-        // Destination * (source RGB + source alpha) allows gains up to
-        // two without reading a render target back from the graphics card.
+        // Store the complement of the common gain. With inverse source
+        // alpha and tint t, the gain is (1-t) + t*(common + extra).
+        // Complement after packing to retain the full-strength quantization.
         float common=Min(1,Min(factor.X,Min(factor.Y,factor.Z)));
         var extra=factor-new Vector3(common);
         var bloom=actorPixel?Vector3.Zero:Vector3.Max(Vector3.Zero,extra-Vector3.One)*80;
-        scale=Pack(extra*255,common*255);
+        scale=Pack(extra*255,common*255)^0xff000000u;
         emit=Pack(glow+bloom,255);
     }
     (int Left,int Width,int Top,int Bottom)? previous;
