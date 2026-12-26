@@ -29,9 +29,9 @@ internal static class ShadowGapChecks
             new(Kind.Ground,0,0,w,h),
             new(Kind.Prop,48,42,48,75,Design:Design.Well)
         },Array.Empty<Vector2>()));
-        int center=100*w+72,post=100*w+49;
-        check(scene.Blocks(center,9,-1,false) && !scene.Blocks(center,29,-1,false) &&
-            scene.Blocks(center,49,-1,false) && scene.Blocks(post,29,-1,false),
-            "the well blocks light at the stone base, roof and posts while its open middle passes light");
+        int center=100*w+72,air=center+8,post=100*w+49;
+        check(scene.Blocks(air,2,-1,false) && !scene.Blocks(air,29,-1,false) &&
+            scene.Blocks(center,29,-1,false) && scene.Blocks(center,49,-1,false) && scene.Blocks(post,29,-1,false),
+            "the well blocks light at the floor, rope, roof and posts and passes light beside the rope");
     }
 }

@@ -50,18 +50,24 @@ internal sealed partial class Builder
     {
         // The footing follows the roof pitch across the masonry. The
         // projected edge is the diagonal from the painted chimney base.
-        var a=P(left,front,leftSeat);var b=P(right,front,rightSeat);
-        var c=P(right,rear,rightSeat);var d=P(left,rear,leftSeat);
-        float lip=top-recess;
-        var e=P(left,front,lip);var f=P(right,front,lip);
-        var g=P(right,rear,lip);var h=P(left,rear,lip);
-        Quad(a,b,f,e,Vector3.UnitY);Quad(b,c,g,f,Vector3.UnitX);
-        Quad(c,d,h,g,-Vector3.UnitY);Quad(d,a,e,h,-Vector3.UnitX);
-        Quad(a,d,c,b,-Vector3.UnitZ);Quad(e,f,g,h,Vector3.UnitZ);
-        Box(left,right,front,front+rim,lip,top);
-        Box(left,right,rear-rim,rear,lip,top);
-        Box(left,left+rim,front+rim,rear-rim,lip,top);
-        Box(right-rim,right,front+rim,rear-rim,lip,top);
+        var seat=new[]{P(left,front,leftSeat),P(right,front,rightSeat),
+            P(right,rear,rightSeat),P(left,rear,leftSeat)};
+        var walls=new[]{Vector3.UnitY,Vector3.UnitX,-Vector3.UnitY,-Vector3.UnitX};
+        var mouth=new[]{P(left+rim,front+rim,top),P(right-rim,front+rim,top),
+            P(right-rim,rear-rim,top),P(left+rim,rear-rim,top)};
+        float bottom=top-recess;
+        for(int i=0;i<4;i++)
+        {
+            int j=(i+1)%4;
+            var a=seat[i] with {Z=top};
+            var b=seat[j] with {Z=top};
+            Quad(seat[i],seat[j],b,a,walls[i]);
+            Quad(a,b,mouth[j],mouth[i],Vector3.UnitZ);
+            Quad(mouth[i] with {Z=bottom},mouth[j] with {Z=bottom},mouth[j],mouth[i],-walls[i]);
+        }
+        Quad(seat[0],seat[3],seat[2],seat[1],-Vector3.UnitZ);
+        Quad(mouth[0] with {Z=bottom},mouth[1] with {Z=bottom},
+            mouth[2] with {Z=bottom},mouth[3] with {Z=bottom},Vector3.UnitZ);
     }
 
     void BarnVent()

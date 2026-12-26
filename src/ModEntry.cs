@@ -38,7 +38,7 @@ public sealed class ModEntry : Mod
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         (OrbitDrag Press,Point Hit,DisplayMode Mode)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(live.Orbiting)return;
+            if(live.Orbiting || review.Editing)return;
             if(e.Button==SButton.MouseLeft && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
             {
                 // A geometry drag must not swing a tool underneath the inspector.
@@ -56,9 +56,12 @@ public sealed class ModEntry : Mod
             helper.Input.Suppress(e.Button);
             Open();
         };
+        helper.Events.Input.ButtonReleased+=(_,e)=>{
+            if(e.Button==SButton.MouseLeft)grab=null;
+        };
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if(grab is not { } g)return;
-            if(live.Orbiting || !Context.IsPlayerFree || g.Mode!=live.VisibleMode || Mouse.GetState().LeftButton!=ButtonState.Pressed)
+            if(live.Orbiting || review.Editing || !Context.IsPlayerFree || g.Mode!=live.VisibleMode)
             {
                 grab=null;
                 return;

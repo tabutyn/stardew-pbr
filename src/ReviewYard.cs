@@ -37,6 +37,7 @@ internal sealed class ReviewYard
     string? reviewAsset;
     bool crossing;
     string SaveId=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal bool Editing=>editor.Editing;
     bool Active=>yard!=null && ReferenceEquals(yard,Game1.currentLocation);
 
     sealed record Exhibit(string Id,string Name,string Category,Func<int,Installation> Create);
@@ -126,7 +127,8 @@ internal sealed class ReviewYard
         }
         // Keep the display in its original state. F6's left drag still
         // enters the normal orbit inspector with the native input path.
-        else if(e.Button.IsUseToolButton() || e.Button.IsActionButton())helper.Input.Suppress(e.Button);
+        else if(!(e.Button==SButton.MouseLeft && live.VisibleMode!=DisplayMode.Lit) &&
+            (e.Button.IsUseToolButton() || e.Button.IsActionButton()))helper.Input.Suppress(e.Button);
     }
 
     void Switch()
