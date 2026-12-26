@@ -36,6 +36,20 @@ internal static class WorldChecks
         check(bank.Blockers[44*w+82]==32 && bank.Pick(82,12).Point.Z==32,
             "north shelf continues behind the cliff mesh at its exact crest elevation");
 
+        // Only an orbit sees the exposed sides of the two shelves. Use a
+        // distinct rock color to exercise the full shading pass on that face.
+        bank.Frame.World.Rock=Enumerable.Repeat(0xff0000c8u,16*32).ToArray();
+        var sidePixels=new uint[w*h];
+        var side=new Survey(w,h,new(90,35),false,sidePixels,
+            lens:new OrbitLens(w,h,new(29,110,10),new(w/2,h/2)));
+        var dusk=new Sky(Vector3.UnitZ,new(.3f),Vector3.Zero,Vector3.Zero,0);
+        side.Draw(bank,null,new OrbitLight(bank,dusk,new(500,500,500)));
+        uint shade=sidePixels[h/2*w+w/2];
+        side.Draw(bank,null,new OrbitLight(bank,dusk,new(43,110,10)));
+        uint lit=sidePixels[h/2*w+w/2];
+        check((shade&255) is >30 and <60 && (lit&255)>(shade&255)+70 && (lit&0xffff00)==0,
+            "the turned camera shades a previously invisible rock wall and responds to the lantern");
+
         var world=new WorldGeometry();
         var stone=new Cutout(92,76,12,12);
         for(int y=64;y<76;y++)for(int x=86;x<98;x++)stone.Paint(x,y,0xff553322u);
