@@ -20,6 +20,7 @@ IslandArchitectureChecks.Run(Check);
 CalderaForgeChecks.Run(Check);
 IslandTreehouseChecks.Run(Check);
 DesertArchitectureChecks.Run(Check);
+MarketChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);
 RailChecks.Run(Check);

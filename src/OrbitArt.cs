@@ -146,6 +146,8 @@ internal static class OrbitArt
         {
             case Design.MapWreck:
                 return IslandArt.WreckPaint(proxy,point,level);
+            case var model when MarketArt.IsBoat(model):
+                return MarketArt.HiddenPaint(proxy,point,level);
             case Design.Bus:
                 if(z<7)return ArtCamera.Project(point);
                 if(z>=43)return new(sprite.X+65,sprite.Y+15);

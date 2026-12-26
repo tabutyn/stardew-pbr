@@ -53,6 +53,9 @@ internal sealed partial class Builder
         Design.MapCalderaForge=>(128,57),
         Design.MapIslandTreehouse=>(128,70),
         Design.MapDesertCavern=>(48,29),
+        Design.MarketSubmarine=>(165,64), Design.MarketPlantBoat=>(131,52), Design.MarketCoffeeBoat=>(108,43),
+        Design.MarketMermaidShip=>(271,62), Design.MarketRedBoat=>(143,45), Design.MarketPurpleBoat=>(216,56),
+        Design.MarketGreenBoat=>(233,44), Design.MarketDinghy=>(56,57),
         _=>default
     };
 
@@ -178,6 +181,7 @@ internal sealed partial class Builder
 
     void Architecture(Design shape)
     {
+        if(MarketArt.IsBoat(shape)){MarketBoat(shape);return;}
         switch(shape)
         {
             case Design.MapSaloon: MapSaloon();break;

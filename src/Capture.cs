@@ -817,6 +817,7 @@ internal sealed partial class Capture
             {
                 Design.MapWreck=>Kind.Transport,
                 Design.MapCalderaForge=>Kind.Machine,
+                _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
                 Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,
@@ -1055,7 +1056,8 @@ internal sealed partial class Capture
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;
             if(bridge)profiles.DeckSample(x,y,!transparent);
-            if(transparent)continue;
+            if(transparent || landmark is { } mapSite && sample is Color siteInk &&
+                !MapBuildings.Owns(mapSite,px,py,siteInk))continue;
             if(portalTile && x>=left && x<right && y>=top && y<bottom &&
                 sample is Color beam && PaintMinePortal(x,y,beam,q.Tint))continue;
             if(grassEdge)profiles.GrassEdge(x,y);

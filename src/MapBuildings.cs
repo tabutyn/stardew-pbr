@@ -19,13 +19,17 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast"))return;
+        if(location.Name is not ("Town" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
         if(location.Name=="Desert")RegisterDesert(walls,layers);
+        if(location.Name=="BeachNightMarket" &&
+            map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
+                s.ImageSource.Equals(MarketArt.Atlas,StringComparison.OrdinalIgnoreCase)) is { } market)
+            RegisterMarket(layers,market);
         if(location.Name=="Caldera")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==9 && CalderaArt.Sheet(s.ImageSource));
@@ -114,6 +118,18 @@ internal sealed class MapBuildings
             if(location.Name=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)
                 RegisterPart(new(Design.MapLeahAnnex,site.Right,site.Top-16,site.Right+48,site.Bottom+16),
                     layers,sheet,LeahAnnexArt.Match);
+        }
+    }
+
+    void RegisterMarket(MapLayer[] layers,TileSheet sheet)
+    {
+        foreach(var part in MarketArt.Parts)
+        {
+            int MapY(int index)=>MarketArt.MapTop+index/MarketArt.TextureColumns;
+            bool Present(int index)=>layers.Any(layer=>Matches(layer,sheet,index,index%MarketArt.TextureColumns,MapY(index)));
+            if(!Present(part.Anchor) || !Present(part.Foot))continue;
+            RegisterPart(new(part.Model,part.Left/16*16,(part.Top/16+MarketArt.MapTop)*16,
+                (part.Right+15)/16*16,((part.Bottom+15)/16+MarketArt.MapTop)*16),layers,sheet,part.Match);
         }
     }
 
@@ -263,6 +279,7 @@ internal sealed class MapBuildings
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+            MarketArt.IsBoat(site.Design) ||
             site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge or Design.MapIslandTreehouse
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
@@ -276,7 +293,8 @@ internal sealed class MapBuildings
             {
                 int i=(v+y)*textureWidth+u+x;
                 int dx=x0+x,dy=y0+y;
-                if((uint)i>=sheet.Length || !SolidInk(site,dy+area.Y,sheet[i]))continue;
+                if((uint)i>=sheet.Length || !SolidInk(site,dy+area.Y,sheet[i]) ||
+                    !Owns(site,u+x,v+y,sheet[i]))continue;
                 uint ink=sheet[i].PackedValue;
                 if(tent && !IslandArt.TentCanvas(dx-left,dy-top,ink))continue;
                 art.Paint(dx,dy,ink);
@@ -295,6 +313,9 @@ internal sealed class MapBuildings
     // roof should not let the ground claim the corresponding world point.
     internal static byte AlphaFloor(Site site,int mapY) =>
         site.Design==Design.MapSpa && mapY-site.Top<8*16?(byte)12:(byte)128;
+
+    internal static bool Owns(Site site,int u,int v,Color ink)=>!MarketArt.IsBoat(site.Design) ||
+        MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A);
 
     internal static bool SolidInk(Site site,int mapY,Color ink)
     {
