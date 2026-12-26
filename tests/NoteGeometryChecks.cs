@@ -34,6 +34,14 @@ internal static class NoteGeometryChecks
             Math.Min(p.A.Z,p.C.Z)==-8 && Math.Max(p.A.Z,p.C.Z)==0),
             "the opposite shore has a vertical wall too");
 
+        var cliff=Proxy.Fit(new Sprite(Kind.Ridge,0,0,32,64));
+        var profiles=new SpriteProfiles(64,96);
+        var wall=profiles.CliffMesh(cliff)!;
+        var front=wall.Faces.Where(f=>f.Normal.Y>.99f && Math.Abs(f.Normal.Z)<.01f).ToArray();
+        check(front.Length>0 && front.All(f=>f.A.Y==f.B.Y && f.B.Y==f.C.Y) &&
+            front.Any(f=>Math.Abs(f.A.Z-f.C.Z)>20),
+            "unseen cliff faces remain vertical instead of falling back to an incline");
+
         var bowl=Builder.Make(Design.Bowl,32,32,Designs.Depth(Design.Bowl,32,32,32));
         var rim=bowl.Faces.Where(f=>f.Normal.Z>.9f).ToArray();
         check(Designs.Building("pet bowl",0)==Design.Bowl && rim.Length>0 &&

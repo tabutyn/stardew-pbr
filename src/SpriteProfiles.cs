@@ -197,7 +197,7 @@ internal sealed class SpriteProfiles
         {
             var p=proxies[id];var s=p.Art;
             if(s.Width<1 || s.Height<1 || p.Mesh!=null)continue;
-            if(farmCliffs && p.Form==Form.Cliff && !p.Descending && stone!=null)
+            if(farmCliffs && p.Form==Form.Cliff && !p.Descending)
             {
                 if(CliffMesh(p) is Structure cliff)proxies[id]=p with { Mesh=cliff };
                 continue;
@@ -378,12 +378,40 @@ internal sealed class SpriteProfiles
     internal Structure? CliffMesh(Proxy p)
     {
         var s=p.Art;
-        if(stone==null || p.Form!=Form.Cliff || p.Descending || s.Height is <16 or >256 || s.Width>1536)
-            return null;
-        if(p.Diagonal && (s.Depth<1 || s.Depth>s.Width || p.Depth<s.Depth+Proxy.FaceRun))
+        if(p.Form!=Form.Cliff || p.Descending || s.Height is <16 or >256 || s.Width>1536)
             return null;
         if(cliffMeshes.TryGetValue(s,out var prior))return prior;
+        if(stone==null || p.Diagonal && (s.Depth<1 || s.Depth>s.Width || p.Depth<s.Depth+Proxy.FaceRun))
+            return cliffMeshes[s]=Plumb(p);
         return cliffMeshes[s]=s.CliffLintel?Lintel(p):p.Diagonal?Cliff(p):Straight(p);
+    }
+
+    // When the capture cannot see the rock, retain a vertical face rather
+    // than falling back to a sloped roof. The cap and foot share the same
+    // world-space edge; a diagonal run turns that edge in XY only.
+    static Structure Plumb(Proxy p)
+    {
+        int w=p.Art.Width,h=p.Art.Height;
+        float rise=Math.Max(1,h-p.Depth);
+        var faces=new List<Facet>();
+        for(int x=0;x<w;x++)
+        {
+            float F(float u)=>p.Diagonal?-Math.Min(u,p.Depth):0;
+            float a=F(x),b=F(x+1),depth=Math.Max(1,p.Depth);
+            var left=new Vector3(x,a-depth,rise);
+            var right=new Vector3(x+1,b-depth,rise);
+            var frontRight=new Vector3(x+1,b,rise);
+            var frontLeft=new Vector3(x,a,rise);
+            var footLeft=frontLeft with {Z=0};
+            var footRight=frontRight with {Z=0};
+            Quad(faces,left,right,frontRight,frontLeft);
+            Quad(faces,frontLeft,frontRight,footRight,footLeft);
+            Quad(faces,footLeft,footRight,right with {Z=0},left with {Z=0});
+            Quad(faces,left with {Z=0},right with {Z=0},right,left);
+            if(x==0)Quad(faces,left with {Z=0},left,frontLeft,footLeft);
+            if(x==w-1)Quad(faces,footRight,frontRight,right,right with {Z=0});
+        }
+        return new(faces.ToArray(),w,h,(int)Math.Ceiling(p.Depth));
     }
 
     // Stencil the two exposed sides independently at each art row.
@@ -402,7 +430,6 @@ internal sealed class SpriteProfiles
             while(b>a && Sample(s.X+b-1,s.Y+y)==0)b--;
             left[y]=a;right[y]=b;
         }
-        int measured=0;
         var faces=new List<Facet>();
         for(int x=0;x<w;x++)
         {
@@ -411,7 +438,6 @@ internal sealed class SpriteProfiles
             while(last>first && Sample(s.X+x,s.Y+last-1)==0)last--;
             if(Trace(s.X+x,s.Y,s.Y+h,out _,out int foot))
             {
-                measured++;
                 last=Math.Min(last,foot-s.Y);
             }
             bool Inside(int y)=>y>=first && y<last && x>=left[y] && x<right[y];
@@ -439,7 +465,7 @@ internal sealed class SpriteProfiles
                 Quad(faces,c+dx,b+dx,a+dx,d+dx);
             }
         }
-        return measured==0?null:new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
+        return faces.Count==0?Plumb(p):new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
     }
 
     Structure? Lintel(Proxy p)
@@ -543,6 +569,6 @@ internal sealed class SpriteProfiles
             if(u==extent)Quad(faces,next[2],next[1],next[0],next[0] with {Z=0});
             (previous,next)=(next,previous);
         }
-        return measured==0?null:new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
+        return measured==0?Plumb(p):new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
     }
 }
