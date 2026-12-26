@@ -84,7 +84,7 @@ internal static class LiveRayChecks
         var divided=new Lighting(scene,parallel:true);
         var rock=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!;
         var twig=PropShape.Make(Kind.Twig,PropChecks.Pixels(),true)!;
-        bool color=true,patch=true,wet=false;
+        bool color=true,patch=true,wet=false,fields=true;
         for(int n=0;n<10;n++)
         {
             var player=new Cutout(132,94+n,16,24,dx:-1,dy:2){IsFarmer=true};
@@ -100,6 +100,9 @@ internal static class LiveRayChecks
             var a=Window();var b=Window();
             single.RenderLive(a);
             divided.RenderLive(b);
+            fields&=a.Factor.AsSpan().SequenceEqual(b.Factor) && a.Glow.AsSpan().SequenceEqual(b.Glow)
+                && a.Exposure.AsSpan().SequenceEqual(b.Exposure) && a.Lamp.AsSpan().SequenceEqual(b.Lamp)
+                && a.Water.SequenceEqual(b.Water);
             wet|=a.Water.Count!=0;
             color&=a.Scale.SequenceEqual(b.Scale) && a.Emit.SequenceEqual(b.Emit);
             int count=a.Patch.Width*a.Patch.Height;
@@ -107,6 +110,7 @@ internal static class LiveRayChecks
                 a.Patch.Scale.AsSpan(0,count).SequenceEqual(b.Patch.Scale.AsSpan(0,count)) &&
                 a.Patch.Emit.AsSpan(0,count).SequenceEqual(b.Patch.Emit.AsSpan(0,count));
         }
+        check(fields,"visibility bands preserve raw torch, bounced, lantern, water and daylight fields");
         check(wet && color,"parallel lighting matches serial after panning across water and changing actor density");
         check(patch,"subpixel farmer lighting matches serial across moving row boundaries");
     }

@@ -125,8 +125,12 @@ internal sealed class Lighting
             }
             foreach(var sheet in map.Sheets)Project(sheet);
         }
+        int left=Math.Max(0,midX-radius),right=Math.Min(w-1,midX+radius);
+        float softness=torch?o.Radius*.6f:o.Radius;
+        bool traced=live && parallel && o.Shadows && (bottom-top+1)*(right-left+1)>=16384;
+        if(traced)TraceRows(left,top,right,bottom,lampX,groundY,altitude,radius,softness);
         for(int y=top;y<=bottom;y++)
-        for(int x=Math.Max(0,midX-radius);x<=Math.Min(w-1,midX+radius);x++)
+        for(int x=left;x<=right;x++)
         {
             int i=y*w+x,id=map.Frame.Owner[i];
             float z=map.Height[i];
@@ -138,8 +142,8 @@ internal sealed class Lighting
             var l=ray/Sqrt(d2);
             var normal=o.Normals?map.Normal[i]:map.SurfaceNormal[i];
             float nl=Max(0,Vector3.Dot(normal,l));
-            float visible=o.Shadows?Visibility(id,x,y+z,z,ray,torch?o.Radius*.6f:o.Radius):1;
-            if(o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
+            float visible=traced?sheetShade[i]:o.Shadows?Visibility(id,x,y+z,z,ray,softness):1;
+            if(!traced && o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
@@ -174,6 +178,30 @@ internal sealed class Lighting
             }
         }
     }
+
+    // Each visibility ray reads the same frozen scene. Replace this worker's
+    // private sheet mask in place, leaving the actor masks and displayed
+    // window alone. Accumulate metals' overlapping light in pixel order.
+    void TraceRows(int left,int top,int right,int bottom,float lampX,float groundY,
+        float altitude,int radius,float softness)
+    {
+        Parallel.For(0,4,workers,lane=>{
+            for(int first=top+lane*BandRows;first<=bottom;first+=4*BandRows)
+            for(int y=first;y<=Math.Min(first+BandRows-1,bottom);y++)
+            for(int x=left;x<=right;x++)
+            {
+                int i=y*w+x;
+                float z=map.Height[i];
+                if(z>=altitude && map.SurfaceNormal[i].Z>.999f)continue;
+                var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
+                float d2=ray.LengthSquared();
+                if(d2>=radius*radius || d2<.0001f)continue;
+                float visible=Visibility(map.Frame.Owner[i],x,y+z,z,ray,softness);
+                sheetShade[i]=map.Ground[i]?visible*(1-sheetShade[i]):visible;
+            }
+        });
+    }
+
     // A walking animal can cross a torch beam without moving the lantern.
     // Subtract only the occluded torch's own direct contribution. Overlapping
     // actors share a coverage mask instead of subtracting the light twice.
