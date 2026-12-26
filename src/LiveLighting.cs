@@ -152,7 +152,12 @@ internal sealed class LiveLighting
         };
         events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
-        events.World.FurnitureListChanged+=(_,e)=>Invalidate(e.Location);
+        events.World.FurnitureListChanged+=(_,e)=>{
+            // A late collection notification can describe the very same
+            // placement already captured by the rotation check this tick.
+            if(e.Location==farm && delay<=0 && PlacedFurniture.Version(e.Location)!=plants.Furniture)
+                Invalidate(e.Location);
+        };
         events.Input.ButtonPressed+=(_,e)=>{
             if(orbit!=null)
             {
@@ -227,6 +232,7 @@ internal sealed class LiveLighting
     void RefreshFailed(Exception error)
     {
         if(Renderer==null){Fail(error);return;}
+        if(!scenes.Building)stagedObjects=null;
         delay=120;
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
@@ -268,7 +274,13 @@ internal sealed class LiveLighting
             var location=Game1.currentLocation;
             if(farm!=null && farm!=location)Reset();
             if(failed==location)return;
-            if(e.IsMultipleOf(4) && objects?.Poll()==true)Invalidate(location);
+            if(e.IsMultipleOf(4))
+            {
+                // Update indicators in both layers. Only the newest layer
+                // knows whether a gate moved again after its capture.
+                bool changed=objects?.Poll()==true;
+                if(stagedObjects?.Poll()??changed)Invalidate(location);
+            }
             if(scenes.Building)return;
             // Don't block on the old map or stack up full scenes during
             // rapid warps. Leave the game in charge until the CPU is free.
