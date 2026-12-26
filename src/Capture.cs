@@ -564,6 +564,12 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
+        if(mapBuildings.Gorge)
+        {
+            world.GorgeSpans=Array.ConvertAll(GorgeBridge.Spans,span=>span.Local(region));
+            var bridgeAtlas=Pixels(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet"));
+            if(bridgeAtlas.Art is { } art)mapBuildings.ReadGorgeInk(art,bridgeAtlas.Width);
+        }
         furniture=new(farm,region,Pixels,detached?.Furniture);
         profiles=new(w,h);
         spans=farm is StardewValley.Locations.IslandNorth island
@@ -573,7 +579,7 @@ internal sealed partial class Capture
         if(live)actors=new bool[w*h];
         ReadObjects(farm,Pixels);
         if(Standard)terrain.ReadTiles(farm,region);
-        tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn);
+        tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
         lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
@@ -815,7 +821,7 @@ internal sealed partial class Capture
         if(landmark is { } siteModel)
             k=siteModel.Design switch
             {
-                Design.MapWreck=>Kind.Transport,
+                Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast=>Kind.Transport,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
@@ -827,6 +833,7 @@ internal sealed partial class Capture
         if(landmark==null && locationName=="Caldera" && r.X==16 && s.Y is >0 and <=16 && r.Y==0 && s.X==0 &&
             CalderaArt.MoltenTile(tex.Name,(int)MathF.Floor(xy.X/16),(int)MathF.Floor(xy.Y/16)))
             k=Kind.Ground;
+        bool gorgeDeck=landmark is { } deckSite && GorgeBridge.Model(deckSite.Design);
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
@@ -1077,9 +1084,10 @@ internal sealed partial class Capture
             }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
+            bool timber=gorgeDeck && mapBuildings.GorgeWood(tile,px&15,py&15);
             if((landmark is {Design:Design.MapRanchStable} stable &&
                 RanchArt.BayFloor(x+region.X-stable.Left,stable.Bottom-y-region.Y) ||
-                landmark is {Design:Design.MapIslandTent} && shape?.Covers(x,y)==false) &&
+                (landmark is {Design:Design.MapIslandTent} && shape?.Covers(x,y)==false || gorgeDeck && !timber)) &&
                 sample is Color dirt)
             {
                 var tint=q.Tint;

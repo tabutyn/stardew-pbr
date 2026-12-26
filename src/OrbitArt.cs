@@ -257,6 +257,14 @@ internal static class OrbitArt
             f.Underlay?[i] is uint bank && bank!=0)return bank;
         if(owner<0)
         {
+            if(GorgeBridge.Model(f.Sprites[f.Owner[i]].Design))
+            {
+                // Tile paint hidden by the boards borrows the visible
+                // gorge floor with the same native exposure and season.
+                int u=GorgeBridge.BedPaintX-f.Area.X+(x&15);
+                int v=GorgeBridge.BedPaintY-f.Area.Y+(y&15);
+                if((uint)u<w && (uint)v<h)return Rgb(f,v*w+u);
+            }
             if(scene.Proxies[f.Owner[i]].Form==Form.Plane || f.Sprites[f.Owner[i]].Kind==Kind.Ridge)return Rgb(f,i);
             if(f.Underlay?[i] is uint ground && ground!=0)return ground;
             return 0xff53776c;

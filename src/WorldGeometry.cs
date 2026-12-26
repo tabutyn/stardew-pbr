@@ -8,6 +8,7 @@ internal sealed class WorldGeometry
 {
     public uint[]? Rock, RockPaint, RailPaint;
     public RimApproaches? Rim;
+    internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();
     public readonly Dictionary<int,Cutout> Paint = new();
     public readonly Dictionary<int,Cutout> Signs = new();
     public readonly Dictionary<(int,int),FenceCell> Fences = new();

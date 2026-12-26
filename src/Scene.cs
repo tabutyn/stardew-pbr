@@ -206,6 +206,8 @@ internal sealed class Scene
     internal float TerrainSupport(Proxy p)
     {
         if(Terrain==null)return 0;
+        if(GorgeBridge.Model(p.Art.Design) && Terrain.GorgeFoundation(p.Art.X,(int)p.Front) is float foundation)
+            return foundation;
         if(p.Art.Design==Design.IslandSuspension && Terrain.SuspensionAt(p.Art.X,(int)p.Front) is { } grade)
             return grade.Foundation;
         int x=p.Art.X+p.Art.Width/2,y=(int)p.Front;
@@ -417,7 +419,7 @@ internal sealed class Scene
             Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf;
             float dx = (x>0?Delta(i,-1):0) - (x+1<W?Delta(i,1):0);
             float dy = Delta(i,-W) - Delta(i,W);
-            var m = Estimate(s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
+            var m = Estimate(GorgeBridge.Model(s.Design)?Kind.Wood:s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
             Materials[i] = m;
             ref readonly var proxy=ref Proxies[id];
             var (z,normal)=proxy.Intersect(x+.5f,y+.5f);

@@ -63,7 +63,7 @@ internal static class MapTerrain
     }
 
     // Read map metadata once on the game thread. Hints only affect drawing.
-    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn)
+    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn,bool gorge=false)
     {
         int columns=(width+15)/16,rows=(height+15)/16;
         var tiles=new TileInfo[columns*rows];
@@ -214,11 +214,13 @@ internal static class MapTerrain
             bool treehouseTread=treehouse && dry && walkable && floor!=null &&
                 IslandArt.IsSheet(floor.TileSheet.ImageSource) && IslandTreehouseArt.Step(x,y,floor.TileIndex);
             bool orbitBackdrop=islandEast && floor==null && dry;
+            bool gorgeBed=gorge && dry && GorgeBridge.BedTile(x,y,Stone(floor),Stone(top));
+            if(gorgeBed)surfaceZ=0;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
-                DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop);
+                DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop,GorgeBed:gorgeBed);
         }
         return tiles;
     }
