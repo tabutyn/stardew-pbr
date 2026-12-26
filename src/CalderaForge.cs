@@ -4,6 +4,11 @@ namespace StardewPBR;
 
 internal static class CalderaArt
 {
+    internal static float BuddyBob(float milliseconds,int index)=>
+        4*(float)Math.Sin(milliseconds/500d+index*100d);
+
+    internal static float BuddyBottom(float bob)=>bob+4*(12-(int)bob/2);
+
     internal static bool Sheet(string asset) =>
         asset.Replace((char)92,'/').Equals("Maps/Mines/volcano_caldera",StringComparison.OrdinalIgnoreCase);
 

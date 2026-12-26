@@ -6,6 +6,11 @@ internal static class CalderaForgeChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        check(CalderaArt.BuddyBottom(0)==48 && CalderaArt.BuddyBottom(4)==44 &&
+            CalderaArt.BuddyBottom(-4)==52 &&
+            MathF.Abs(CalderaArt.BuddyBob(500*MathF.PI*.5f,0)-4)<.001f,
+            "caldera swimming animation bounds change independently of the native waterline");
+
         check(CalderaArt.Sheet(@"Maps\Mines\volcano_caldera") &&
             !CalderaArt.Sheet("Maps/Mines/volcano_dungeon") &&
             CalderaArt.Tile(0,1,144) && CalderaArt.Tile(7,4,178) &&

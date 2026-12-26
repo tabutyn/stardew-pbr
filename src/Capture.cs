@@ -34,6 +34,7 @@ internal sealed partial class Capture
     public static void Hook(Harmony harmony)
     {
         HookIslandActors(harmony);
+        HookCalderaActors(harmony);
         // Suppress moving drops before SpriteBatch enqueues them. Filtering
         // later leaves their colour in the static RGB and reflection maps.
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
@@ -287,6 +288,7 @@ internal sealed partial class Capture
             Objects=objects;
             Quads.Clear();
             islandAnchors.Clear();
+            calderaAnchors.Clear();
             TrackTrain=Game1.currentLocation is StardewValley.Locations.Railroad rail && rail.train.Value!=null;
             actorPass=this;
         }
@@ -338,7 +340,7 @@ internal sealed partial class Capture
         }
         // Texture identity and proximity distinguish two actors sharing a
         // sprite sheet. The position stays on the ground as a sprite jumps.
-        readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY);
+        readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY,bool Swimming=false);
         readonly List<Anchor> anchors=new(), priorAnchors=new();
         void ReadAnchors()
         {
@@ -353,11 +355,13 @@ internal sealed partial class Capture
             }
             foreach(var npc in location.characters)Add(npc);
             foreach(var animal in location.animals.Values)Add(animal);
+            anchors.AddRange(calderaAnchors);
             if(Game1.player.mount is { } mount)Add(mount);
             if(location.critters!=null)
                 foreach(var c in location.critters)
                 {
-                    if(c.sprite?.Texture is not Texture2D tex)continue;
+                    if(c.sprite?.Texture is not Texture2D tex || calderaAnchors.Count>0 &&
+                        c is StardewValley.BellsAndWhistles.CalderaMonkey)continue;
                     int x=(int)c.position.X/4-Area.X,y=(int)c.position.Y/4-Area.Y+8;
                     anchors.Add(new(tex,x,y,y+(int)(c.yOffset+c.yJumpOffset)/4));
                 }
@@ -375,6 +379,7 @@ internal sealed partial class Capture
             if(r-l<128 && b-t<128)
             {
                 var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY);
+                bool swimming=false;
                 // Reuse the standing anchor across the walk cycle, even
                 // when the last opaque texel rises with the boot.
                 if(island is IslandPose pose)
@@ -402,11 +407,12 @@ internal sealed partial class Capture
                         best=dx*dx+dy*dy;
                         sheet.AnchorX=a.X;
                         sheet.AnchorY=a.Y;
+                        swimming=a.Swimming;
                     }
                 }
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 string name=body?.Name??"";
-                float thickness=name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
+                float thickness=swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
                 sheet.Volume=new ActorVolume(sheet,thickness);
                 sheets.Add(sheet);
             }
