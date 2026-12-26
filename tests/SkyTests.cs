@@ -1,0 +1,22 @@
+using System.Numerics;
+namespace StardewPBR;
+
+internal static class SkyTests
+{
+    public static void Run(Action<bool,string> check)
+    {
+        Sky Day(float m,float c=0)=>Sky.At(m,1140,1200,c,c);
+        var morning=Day(400);var noon=Day(765);var late=Day(1100);
+        var midnight=Day(Sky.Minutes(2400));
+        check(Sky.Minutes(2510)==1510 && Sky.Minutes(1259)==779,"after-midnight times remain monotonic");
+        check(morning.Direction.X>0 && late.Direction.X<0 && noon.Direction.Z>late.Direction.Z,
+            "shadows reverse and lengthen after noon");
+        check(midnight.Ambient.X<noon.Ambient.X && midnight.Beam.Z>midnight.Beam.X &&
+            midnight.Direction.Z>0,"moonlight is cooler and dimmer");
+        check(Day(765,1).Beam.Length()<noon.Beam.Length()*.15f && Day(765,1).Rain==1,
+            "storm dims directional light");
+        check(Day(1170).Beam.Length()<.001f && Vector3.Distance(Day(1169).Horizon,Day(1171).Horizon)<12,
+            "horizon and shadow fade at handover");
+        check(Sky.At(1100,1010,1080,0,0).Ambient.X<late.Ambient.X,"local seasonal dusk moves the transition");
+    }
+}

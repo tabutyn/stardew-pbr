@@ -16,19 +16,20 @@ internal readonly record struct Options(bool Torches, bool Shadows, bool Normals
 internal sealed class Lighting
 {
     readonly Scene map;
+    readonly Sunlight sun;
     public Scene Scene=>map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
     readonly float[] fixedShade, shade, sheetShade;
     readonly bool[] occupied;
     Cutout[] actors=Array.Empty<Cutout>();
-    sealed record Torch(int X,int Y,int Left,int Top,int Right,int Bottom,float[] Diffuse);
+    sealed record Torch(int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
     readonly List<Torch> torches=new();
     Options? cache;
     static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
     public Lighting(Scene scene)
     {
-        map=scene; w=map.W; h=map.H;
+        map=scene; sun=new Sunlight(scene); w=map.W; h=map.H;
         int n=w*h;
         occupied=new bool[n];
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
@@ -39,8 +40,9 @@ internal sealed class Lighting
     {
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<=3)return 1;
-        bool below=z<0 || z+ray.Z<0;
-        if(!below && (uint)(int)y<h && (uint)(int)x<w && map.Clearance[(int)y*w+(int)x]>dist+radius+2)return 1;
+        if(z>=0 && z+ray.Z>=0 && (uint)(int)y<h && (uint)(int)x<w &&
+            map.Clearance[(int)y*w+(int)x]>dist+radius+2 &&
+            (map.Terrain==null || map.Terrain.FloorAt((int)y*w+(int)x)<=Min(z,z+ray.Z)))return 1;
         int samples=radius<.1f?1:3;
         int steps=(int)Ceiling(dist/1.9f),lit=samples;
         for(int a=0;a<samples;a++)
@@ -54,9 +56,9 @@ internal sealed class Lighting
                 u+=du; v+=dv; t+=dz;
                 if(u<0||u>=w||v<0||v>=h)break;
                 int i=(int)v*w+(int)u;
-                if((t<0 && !map.Shore.Basin[i]) ||
-                    (map.Blockers[i]>0 && map.Blockers[i]>t && map.BlockerOwner[i]!=owner)){lit--;break;}
-                if(below)continue;
+                if((map.Blockers[i]!=0 && map.Blockers[i]>t && map.BlockerOwner[i]!=owner) ||
+                    (map.Terrain!=null ? map.Terrain.FloorAt(i)>t : t<0 && !map.Shore.Basin[i])){lit--;break;}
+                if(t<0 || ray.Z+z<0)continue;
                 int skip=(int)((map.Clearance[i]-1)*stride);
                 if(skip>0){u+=du*skip;v+=dv*skip;t+=dz*skip;j+=skip;}
             }
@@ -86,6 +88,10 @@ internal sealed class Lighting
     void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null)
     {
         var lightPosition=source??(torch?new Vector3(px+.5f,py+13.5f,13):map.Pick(px,py).Light);
+        if(torch && map.Terrain!=null){
+            float baseZ=map.Terrain.Support(px,py+14);
+            lightPosition+=new Vector3(0,baseZ,baseZ);
+        }
         float altitude=lightPosition.Z;
         float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
         int radius=torch?76:133;
@@ -99,14 +105,19 @@ internal sealed class Lighting
         if(torch&&live)
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
-            int t=Math.Max(0,(int)groundY-radius-2);
-            patch=new Torch(px,(int)groundY,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
+            int t=Math.Clamp(top,0,bottom+1);
+            patch=new Torch(px,py+13,altitude-13,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
             torches.Add(patch);
         }
         if(o.Shadows)
         {
             Array.Clear(sheetShade,top*w,(bottom-top+1)*w);
-            foreach(var sheet in map.Sheets)sheet.Project(sheetShade,w,h,lampX,groundY,altitude,radius,o.Radius);
+            void Project(Cutout sheet)
+            {
+                float support=map.Terrain?.Support(sheet.X,sheet.AnchorY)??0;
+                sheet.Project(sheetShade,w,h,lampX,groundY-support,altitude-support,radius,o.Radius);
+            }
+            foreach(var sheet in map.Sheets)Project(sheet);
         }
         for(int y=top;y<=bottom;y++)
         for(int x=Math.Max(0,midX-radius);x<=Math.Min(w-1,midX+radius);x++)
@@ -170,13 +181,14 @@ internal sealed class Lighting
             bool active=false;
             foreach(var actor in actors)
             {
-                if(Abs(actor.X-t.X)>76 || Abs(actor.Y-t.Y)>76)continue;
+                float offset=t.BaseZ-(map.Terrain?.Support(actor.X,actor.AnchorY)??0);
+                if(Abs(actor.X-t.X)>76 || Abs(actor.AnchorY-t.Y-offset)>76)continue;
                 if(!active)
                 {
                     for(int y=top;y<bottom;y++)Array.Clear(shade,y*w+left,right-left);
                     active=true;
                 }
-                actor.Project(shade,w,h,t.X,t.Y,13,76,3);
+                actor.Project(shade,w,h,t.X,t.Y+offset,13+offset,76,3);
             }
             if(!active)continue;
             for(int y=top;y<bottom;y++)
@@ -222,13 +234,35 @@ internal sealed class Lighting
         Illuminate(x,y,false,o,direct,reflected,shade,true,window.Source);
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
         Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
+        if(window.Sky is Sky day)
+        {
+            // The live target already includes Stardew's blue night tint.
+            // Lift the dark channels without tinting an inspector snapshot.
+            ambient=day.Ambient+new Vector3(.47f,.38f,.05f)*day.Night;
+            sky=day.Horizon*.022f+new Vector3(10,13,17)*day.Night;
+            sun.Project(region,day,window.Actors,sheetShade);
+        }
+        window.Ambient=ambient;
+        map.Water?.UpdateActors(window.Actors);
         int j=0;
         for(int row=region.Y;row<region.Y+region.Height;row++)
         for(int col=region.X;col<region.X+region.Width;col++,j++)
         {
             int i=row*w+col;
-            window.Factor[j]=ambient+fixedLight[i]+direct[i];
-            window.Glow[j]=sky+fixedBounce[i]+reflected[i];
+            var factor=ambient+fixedLight[i]+direct[i];
+            var glow=sky+fixedBounce[i]+reflected[i];
+            float exposure=1;
+            if(window.Sky is Sky daylight)
+            {
+                exposure=sun.Visibility(i,daylight);
+                glow+=(direct[i]+fixedLight[i])*daylight.Night*24;
+                if(map.Ground[i])exposure*=1-sheetShade[i];
+                factor+=daylight.Beam*(Max(0,Vector3.Dot(daylight.Direction,map.Normal[i]))*exposure);
+            }
+            if(!window.Fishing && map.Water?.Receiver(i)==true)
+                map.Water.Shade(i,window.Seconds,window.Sky,exposure,ambient,direct,fixedLight,reflected,fixedBounce,ref factor,ref glow);
+            window.Factor[j]=factor;
+            window.Glow[j]=glow;
             window.Lamp[j]=direct[i].X;
         }
     }
@@ -267,12 +301,14 @@ internal sealed class Lighting
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
         var source=window.Source;
         foreach(var actor in current)
-            actor.Project(shade,w,h,source.X-.5f,source.Y-.5f,source.Z,133,Options.Default.Radius);
+        {
+            float support=map.Terrain?.Support(actor.X,actor.AnchorY)??0;
+            actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius);
+        }
         var o=Options.Default;
         var tint=new Vector3(1,.74f,.43f);
         var torchTint=new Vector3(1,.57f,.24f);
-        Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
-        Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
+        Vector3 ambient=window.Ambient;
         int j=0;
         for(int row=region.Y;row<region.Y+region.Height;row++)
         for(int col=region.X;col<region.X+region.Width;col++,j++)
@@ -284,7 +320,7 @@ internal sealed class Lighting
             if(map.Ground[i])
             {
                 factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
-                factor=Vector3.Max(ambient,factor);
+                factor=Vector3.Max(map.Water?.Receiver(i)==true?Vector3.Zero:ambient,factor);
             }
             if(occupied[i])
             {
@@ -304,10 +340,12 @@ internal sealed class Lighting
                     float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
                     if(light>0)light*=Visibility(hit.Owner,col,row+hit.Point.Z,hit.Point.Z,ray,o.Radius);
                     factor=ambient+tint*light;
+                    if(window.Sky is Sky daylight)
+                        factor+=daylight.Beam*Max(0,daylight.Direction.Y);
                     foreach(var t in torches)
                     {
                         if(col<t.Left || col>=t.Right || Math.Abs(t.Y-hit.Point.Y)>76)continue;
-                        var tr=new Vector3(t.X+.5f,t.Y+.5f,13)-hit.Point;
+                        var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,13+t.BaseZ)-hit.Point;
                         float d=tr.LengthSquared();
                         if(d>=76*76)continue;
                         float f=1-d/(76*76);
@@ -338,9 +376,9 @@ internal sealed class Lighting
     static uint Pack(Vector3 v,float a)=>
         (uint)Min(255,v.X)|((uint)Min(255,v.Y)<<8)|((uint)Min(255,v.Z)<<16)|((uint)a<<24);
 
-    public void Render(uint[] pixels, int px,int py,Layer layer,Options o)
+    public void Render(uint[] pixels, int px,int py,Layer layer,Options o,Sky? outdoor=null,float seconds=0)
     {
-        if(live){cache=null;live=false;previous=null;}
+        if(live){cache=null;live=false;previous=null;map.Water?.UpdateActors(Array.Empty<Cutout>());actors=Array.Empty<Cutout>();Array.Clear(occupied);}
         if(pixels.Length!=w*h)throw new ArgumentException("Unexpected output dimensions.");
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
         if(lit){
@@ -356,6 +394,12 @@ internal sealed class Lighting
         var rgb=map.Frame.Rgb;
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
         Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
+        if(layer==Layer.Lit && outdoor is Sky skyLight)
+        {
+            ambient=skyLight.Ambient;
+            sky=skyLight.Horizon*.022f;
+            if(o.Shadows)sun.Project(new(0,0,w,h,px,py),skyLight,Array.Empty<Cutout>(),sheetShade);
+        }
         for(int i=0;i<pixels.Length;i++){
             Vector3 baseColor=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
             var m=map.Materials[i];
@@ -371,6 +415,22 @@ internal sealed class Lighting
                 Layer.Bounce => baseColor*.095f+(fixedBounce[i]+reflected[i])*2,
                 _ => baseColor*ambient+sky+direct[i]+fixedLight[i]+(reflected[i]+fixedBounce[i])*(baseColor/240+new Vector3(.4f))
             };
+            if(layer==Layer.Lit && map.Terrain!=null)
+            {
+                float exposure=1;
+                if(outdoor is Sky day)
+                {
+                    if(o.Shadows)exposure=sun.Visibility(i,day)*(map.Ground[i]?1-sheetShade[i]:1);
+                    color+=baseColor*day.Beam*(Max(0,Vector3.Dot(day.Direction,map.Normal[i]))*exposure);
+                }
+                if(map.Water?.Receiver(i)==true)
+                {
+                    var added=Vector3.Zero;
+                    map.Water.Shade(i,seconds,outdoor,exposure,ambient,direct,fixedLight,reflected,fixedBounce,
+                        ref color,ref added,true);
+                    color+=added;
+                }
+            }
             pixels[i]=0xff000000u | (uint)Min(255,color.X) | ((uint)Min(255,color.Y)<<8) | ((uint)Min(255,color.Z)<<16);
         }
     }
@@ -381,12 +441,15 @@ internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,
 internal sealed class LightWindow
 {
     public View View;
+    public float Seconds;
+    public Sky? Sky {get;set;}
+    public bool Fishing {get;set;}
     public Cutout[] Actors=Array.Empty<Cutout>();
     public readonly uint[] Scale,Emit;
     public readonly PixelPatch Patch=new();
     public readonly Vector3[] Factor,Glow;
     public readonly float[] Lamp;
-    public Vector3 Source;
+    public Vector3 Source,Ambient;
     public LightWindow(int width,int height)
     {
         Scale=new uint[width*height];

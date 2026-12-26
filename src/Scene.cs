@@ -5,19 +5,31 @@ using static StardewPBR.Surface;
 namespace StardewPBR;
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
-    Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,bool[]? WaterTiles=null);
+    Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
+    bool FarmCliffs=false);
 
 // The silhouette belongs to the complete sprite, even if an overlapping
 // foreground tree hides some of its pixels in the final colour buffer.
 internal sealed class Cutout
 {
     public readonly int X,Y;
-    public readonly int Width,Height,Lift,OffsetX,OffsetY;
+    public readonly int Width,Height,OffsetX,OffsetY;
+    public int Lift {get;internal set;}
     readonly byte[] alpha;
+    uint[]? color;
+    public int AnchorY {get;set;}
+    public void Paint(int x,int y,uint rgba)
+    {
+        Paint(x,y);
+        if(!Covers(x,y))return;
+        color??=new uint[alpha.Length];
+        color[(Y-y-1)*Width+x-X+Width/2]=rgba;
+    }
+    public uint Pixel(int x,int y)=>color!=null && Covers(x,y)?color[(Y-y-1)*Width+x-X+Width/2]:0;
     public int Top {get;private set;}
     public Cutout(int x,int y,int width=64,int height=112,int lift=0,int dx=0,int dy=0)
     {
-        X=x;Y=y;Width=width;Height=height;Lift=lift;
+        X=x;Y=y;AnchorY=y;Width=width;Height=height;Lift=lift;
         OffsetX=dx;OffsetY=dy;
         alpha=new byte[width*height];
     }
@@ -66,7 +78,7 @@ internal sealed class Cutout
     public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness)
     {
         if(altitude<=Lift)return;
-        float dx=X-lightX,dy=Y+Lift-lightY,dist=Sqrt(dx*dx+dy*dy);
+        float dx=X-lightX,dy=AnchorY+Lift-lightY,dist=Sqrt(dx*dx+dy*dy);
         if(Top==0 || dist>=radius)return;
         float scale=1/Max(1,Max(altitude,dist*Max(.65f,Top/82f)));
         float sx=dx*scale,sy=dy*scale;
@@ -79,9 +91,9 @@ internal sealed class Cutout
             for(int j=0;j<samples;j++)
             {
                 float z=Lift+v+(j+.5f)/samples;
-                int row=Y+Lift+(int)Floor(z*sy);
+                int row=AnchorY+Lift+(int)Floor((z+AnchorY-Y)*sy);
                 if((uint)row>=h)continue;
-                int left=origin+(int)Floor(z*sx+.5f);
+                int left=origin+(int)Floor((z+AnchorY-Y)*sx+.5f);
                 int start=Math.Max(0,-left),end=Math.Min(Width,w-left);
                 for(int u=start;u<end;u++)
                 {
@@ -106,9 +118,14 @@ internal sealed class Cutout
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    public readonly Terrain? Terrain;
+    public readonly Reflections? Water;
     public readonly Proxy[] Proxies;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
+    internal float ActorHeight(Cutout actor, int y) =>
+        actor.AnchorY - y - .5f + (Terrain?.Support(actor.X, actor.AnchorY) ?? 0);
+
     public Contact Pick(int x,int y,Cutout[]? actors=null)
     {
         x=Math.Clamp(x,0,W-1);y=Math.Clamp(y,0,H-1);
@@ -121,13 +138,17 @@ internal sealed class Scene
             for(int j=0;j<actors.Length;j++)
             {
                 var actor=actors[j];
-                float height=actor.Y-y-.5f;
+                float height=ActorHeight(actor,y);
                 if(height>z && actor.Covers(x,y)){id=-1-j;z=height;}
             }
         }
         var p=new Vector3(x+.5f,y+.5f+z,z);
-        var form=z<0?(z==-Shoreline.Drop?Form.Water:Form.Bank):Proxies[Frame.Owner[i]].Form;
-        return id<0?new(p,Vector3.UnitY,Form.Cutout,id):new(p,SurfaceNormal[i],form,id);
+        if(id<0)return new(p,Vector3.UnitY,Form.Cutout,id);
+        Form form=Proxies[id].Form;
+        if(z<0 && (Terrain==null || Terrain.Tile(x,y).Water || Terrain.IsFace(i)))form=Terrain?.IsFace(i)==true || Terrain==null && z!=-Shoreline.Drop?Form.Bank:Form.Water;
+        else if(Ground[i])form=Form.Plane;
+        else if(form==Form.Plane && Terrain?.IsFace(i)==true)form=Form.Fence;
+        return new(p,SurfaceNormal[i],form,id);
     }
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
     {
@@ -161,6 +182,11 @@ internal sealed class Scene
             (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]) && !Join(i-W));
         float value=Ground[i]? (x%16==0||y%16==0?61:49):
             80+95*MathF.Max(0,Vector3.Dot(n,new Vector3(-.42f,.42f,.8f)))+MathF.Min(35,Height[i]*.6f);
+        if(Ground[i] && Terrain!=null)
+        {
+            value+=Math.Clamp(Height[i],0,96)*.55f;
+            if(Terrain.IsRamp(i))value+=38;
+        }
         if(Proxies[id].Solid && Height[i]>=8 && (int)Height[i]%8==0 && y>0 && (int)Height[i]!=(int)Height[i-W])value-=18;
         if(edge)value*=.56f;
         return new Vector3(value*.91f,value*.98f,value*1.06f);
@@ -179,6 +205,7 @@ internal sealed class Scene
     public Scene(Frame frame)
     {
         Frame = frame;
+        if(frame.Tiles!=null)Terrain=new Terrain(frame,frame.Tiles);
         W = frame.Width;
         H = frame.Height;
         int count = checked(W * H);
@@ -196,7 +223,12 @@ internal sealed class Scene
         {
             var s=frame.Sprites[id];
             if(s.Width<=0||s.Height<=0)continue;
-            Proxies[id].Rasterize(id,W,H,Blockers,BlockerOwner);
+            if(Terrain==null || frame.FarmCliffs || s.Kind!=Kind.Ridge)
+            {
+                var p=Proxies[id];
+                float support=Terrain?.Support(s.X+s.Width/2,(int)p.Front)??0;
+                p.Rasterize(id,W,H,Blockers,BlockerOwner,support);
+            }
             if(s.Width>128||s.Height>192)continue;
             if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy))
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
@@ -212,7 +244,7 @@ internal sealed class Scene
         {
             int x = i % W, y = i / W, id = frame.Owner[i];
             Sprite s = frame.Sprites[id];
-            Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Water or Kind.Leaf or Kind.Grass;
+            Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf;
             sheets[id]?.Paint(x,y);
             float dx = (x>0?Delta(i,-1):0) - (x+1<W?Delta(i,1):0);
             float dy = Delta(i,-W) - Delta(i,W);
@@ -234,9 +266,11 @@ internal sealed class Scene
         }
         TreeRelief.Apply(this,luma);
         Shore=new Shoreline(this);
+        Terrain?.Apply(this);
+        if(Terrain?.HasWater==true)Water=new Reflections(this);
         // Chebyshev distance to the nearest occupied column. An empty field
         // can be crossed in a single step without skipping any thin fences.
-        for(int i=0;i<count;i++)Clearance[i]=Blockers[i]>0?(byte)0:(byte)254;
+        for(int i=0;i<count;i++)Clearance[i]=Blockers[i]>0 || Terrain?.FloorEdge(i)==true?(byte)0:(byte)254;
         for(int pass=0;pass<2;pass++)
         for(int j=0;j<count;j++)
         {

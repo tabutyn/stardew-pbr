@@ -1,0 +1,345 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// The map's water footprint can extend under a deck. Only visible water
+// can receive reflected pixels. Heights are in source texels (16 per tile).
+internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0);
+
+// All coordinates are local source pixels. Top and Bottom are screen
+// boundaries. The two cheek walls may terminate at different world Y.
+internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom,int High,int Low,
+    int LeftFoot,int RightFoot)
+{
+    public static readonly Vector3 Normal=Vector3.Normalize(new Vector3(0,1,1));
+    public float Z(float screenY)=>Low+(Bottom-screenY)*.5f;
+}
+
+internal sealed class Terrain
+{
+    readonly int w,h,columns;
+    readonly TileInfo[] tiles;
+    readonly short[] elevation;
+    // 0 horizontal, 1..5 vertical face, 6/7 inclined ground at
+    // fractional height .25/.75. Keep the per-pixel storage bounded.
+    readonly byte[] face;
+    public readonly List<GroundRamp> Ramps=new();
+    readonly byte[] distance;
+    readonly short[] floor;
+    public readonly List<int> WaterPixels = new();
+    public bool HasWater => WaterPixels.Count!=0;
+    public const int DefaultWater = -8;
+    // Back tiles and foreground art can have the same numeric index.
+    // Accept an exact, unscaled tile from the actual map sheet only.
+    internal static bool MatchesBack(string texture,string sheet,int columns,int tile,
+        float x,float y,float u,float v,float du,float dv)
+    {
+        // MonoGame insets each UV edge by ~0.001 texels to prevent atlas
+        // bleeding. Snap just this sub-texel bias before checking the grid.
+        static float Snap(float n)=>MathF.Abs(n-MathF.Round(n))<=.004f?MathF.Round(n):n;
+        u=Snap(u);v=Snap(v);du=Snap(du);dv=Snap(dv);
+        if(columns<=0 || tile<0 || x%16!=0 || y%16!=0 || u<0 || v<0 || u%16!=0 || v%16!=0 ||
+            Math.Abs(du)!=16 || Math.Abs(dv)!=16 || u/16>=columns ||
+            u/16+columns*(v/16)!=tile)return false;
+        static string Asset(string path)
+        {
+            path=path.Replace((char)92,'/');
+            if(path.StartsWith("Maps/",StringComparison.OrdinalIgnoreCase))path=path[5..];
+            if(path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".xnb",StringComparison.OrdinalIgnoreCase))path=path[..^4];
+            return path;
+        }
+        return !string.IsNullOrEmpty(texture) && !string.IsNullOrEmpty(sheet) &&
+               Asset(texture).Equals(Asset(sheet),StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool CliffStack(int foot,int lower,int upper)=>
+        foot is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544 &&
+        (lower==foot-25 || lower==448 && foot==542) &&
+        (upper==foot-50 || upper==447 && foot is 542 or 543);
+
+    // On the Hill-top Farm each diagonal spans two 16px columns. The
+    // second column starts one tile higher or lower. In screen projection
+    // the rim shifts eight rows per column. The last four rows of the
+    // standard foot are mostly transparent soil beneath the rocks.
+    internal static float FootY(int foot,int bottom,float u)=>bottom-4+(foot switch {
+        442=>-u*.5f,443=>8-u*.5f,539=>u*.5f,540=>u*.5f-8,_=>0
+    });
+
+    public static int? ParseHeight(string? value)
+    {
+        return int.TryParse(value,System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,out int z) && z is >=-64 and <=96 ? z : null;
+    }
+
+    // Detect the complete run, including both end caps and every tread.
+    // Match the adjacent rock ends, independently of foliage or the
+    // player. A dirt path or opening between unrelated cliffs stays flat.
+    void ConnectRamps(int row)
+    {
+        int rows=h/16;
+        TileInfo At(int col,int row)=>tiles[row*columns+col];
+        int Foot(int col,int row,int id)
+        {
+            for(int r=row+1;r<=row+2 && r<rows;r++)
+                if(At(col,r).CliffFoot==id)return (r+1)*16-4;
+            return -1;
+        }
+        bool Clear(int x,int y)
+        {
+            var t=Tile(x,y);
+            return !t.Water && !t.Deck && !t.SurfaceZ.HasValue && t.Material is null or Kind.Ground or Kind.Paving
+                && face[y*w+x]==0;
+        }
+        if(row<4 || row>=rows-1)return;
+        for(int col=1;col+2<columns;col++)
+        {
+            if(At(col,row).Stair!=752)continue;
+            int last=col+1;
+            while(last<columns && At(last,row).Stair==768)last++;
+            if(last+1>=columns || At(last,row).Stair!=753)continue;
+            int left=col*16,right=(last+1)*16;
+            if(right>=w)continue;
+            int lf=Foot(col-1,row,544),rf=Foot(last+1,row,541);
+            if(lf<0 || rf<0)continue;
+            bool valid=true;
+            for(int c=col;c<=last;c++)
+            {
+                if(At(c,row-4).Stair!=(c==col?736:c==last?737:769))valid=false;
+                for(int r=row-3;r<row;r++)
+                    if(At(c,r).Stair is not (338 or 339))valid=false;
+            }
+            if(!valid)continue;
+
+            // Measure each cliff in the solved grid. Reject ambiguous
+            // junctions instead of averaging incompatible landing levels.
+            int Lip(int x,int foot)
+            {
+                int y=foot;
+                while(y>0 && IsFace((y-1)*w+x))y--;
+                return y;
+            }
+            int lt=Lip(left-1,lf),rt=Lip(right,rf);
+            if(lt==0 || rt==0)continue;
+            int low=Level(left-1,lf),high=Level(left-1,lt-1);
+            if(high<=low || high-low!=lf-lt || low!=Level(right,rf) ||
+                high!=Level(right,rt-1) || high-low!=rf-rt)continue;
+            // Projecting (X,Y,Z) to (X,Y-Z) doubles the screen run of
+            // a 1:1 grade. Align to the first cliff foot on the way down.
+            int bottom=Math.Min(lf,rf),top=bottom-2*(high-low);
+            if(top<1 || top>(row-4)*16)continue;
+            for(int x=left;x<right && valid;x++)
+            {
+                if(Level(x,bottom)!=low)valid=false;
+                for(int y=top-1;y<=bottom && valid;y++)
+                    if(!Clear(x,y))valid=false;
+            }
+            if(!valid)continue;
+            var ramp=new GroundRamp(left,right,top,bottom,high,low,lf,rf);
+            Ramps.Add(ramp);
+            for(int y=top;y<bottom;y++)
+            {
+                float z=ramp.Z(y+.5f);
+                int baseZ=(int)MathF.Floor(z);
+                Array.Fill(elevation,(short)baseZ,y*w+left,right-left);
+                Array.Fill(face,z-baseZ<.5f?(byte)6:(byte)7,y*w+left,right-left);
+            }
+            // Carry the plateau over the strip behind the ramp. Each
+            // column stops at water, a new ledge or an authored height.
+            for(int x=left;x<right;x++)
+            for(int y=top-1;y>=0;y--)
+            {
+                if(!Clear(x,y) || (Level(left-1,y)!=high && Level(right,y)!=high))break;
+                elevation[y*w+x]=(short)high;
+            }
+        }
+    }
+
+    public Terrain(Frame f, TileInfo[] tiles)
+    {
+        w=f.Width; h=f.Height; columns=(w+15)/16;
+        this.tiles=tiles;
+        if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
+        int n=w*h;
+        elevation=new short[n];floor=new short[n];
+        face=new byte[n];
+        distance=new byte[n];
+        Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
+        for(int i=0;i<n;i++)
+        {
+            var tile=Tile(i%w,i/w);
+            bool water=At(i)==Kind.Water;
+            if(water && tile.Water)
+            {
+                WaterPixels.Add(i);
+                distance[i]=255;
+            }
+            else if(tile.Deck || (tile.Water && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
+                distance[i]=255;
+            elevation[i]=(short)Math.Clamp(water?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
+        }
+        // Read the terrain underneath foliage and use the fractional
+        // position of the drawn cliff edge when picking.
+        bool Ridge(int x,int y)=>Tile(x,y).Material==Kind.Ridge || (!f.FarmCliffs && At(y*w+x)==Kind.Ridge);
+        void Wall(int x,int bottom,int rise,float offset,int slope)
+        {
+            int low=bottom<h?elevation[bottom*w+x]:0;
+            int high=Math.Min(240,low+rise);
+            int top=bottom-(high-low);
+            byte code=slope==0?(byte)1:(byte)((slope<0?2:4)+(offset>0?1:0));
+            for(int row=Math.Min(bottom,h)-1;row>=Math.Max(top,0);row--)
+            {
+                int j=row*w+x;
+                var tile=Tile(x,row);
+                if(tile.Water || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
+                elevation[j]=(short)(low+bottom-1-row);
+                face[j]=code;
+            }
+            for(int row=top-1;row>=0;row--)
+            {
+                int j=row*w+x;
+                var tile=Tile(x,row);
+                if(tile.Water || tile.SurfaceZ.HasValue || Ridge(x,row))break;
+                elevation[j]=(short)high;
+            }
+        }
+        // Solve each terrace across the map before the next one uphill.
+        // A ramp's upper landing can itself support another cliff or ramp.
+        for(int y=h-1;y>=0;y--)
+        {
+            for(int x=0;x<w;x++)
+            {
+                int foot=Tile(x,y).CliffFoot;
+                if(!f.FarmCliffs && foot!=0 && y%16==15)
+                {
+                    float edge=FootY(foot,y+1,x%16+.5f);
+                    int end=(int)MathF.Round(edge);
+                    Wall(x,end,60,edge-end,foot is 442 or 443?-1:foot is 539 or 540?1:0);
+                    continue;
+                }
+                // Manual cliff hints can also describe short or irregular runs.
+                if(!Ridge(x,y) || y+1<h && Ridge(x,y+1))continue;
+                int start=y;
+                while(start>0 && Ridge(x,start-1))start--;
+                int rise=Math.Min(64,y+1-start);
+                if(rise>=3)Wall(x,y+1,rise,0,0);
+            }
+            if(y%16==15)ConnectRamps(y/16);
+        }
+        // The last span of dry artwork above exposed water is the bank.
+        // A bridge edge and foreground occlusion must not create a new bank.
+        foreach(int i in WaterPixels)
+        {
+            int y=i/w,x=i%w;
+            if(y==0 || distance[i-w]!=0 || Tile(x,y).Deck)continue;
+            int z=elevation[i];
+            for(int d=1;d<=Math.Min(y,64);d++)
+            {
+                int j=i-d*w;
+                if(face[j]!=0 || At(j) is not (Kind.Ground or Kind.Paving or Kind.Leaf)
+                    || Tile(x,y-d).Deck || d>elevation[j]-z)break;
+                elevation[j]=(short)(z+d-1);
+                face[j]=1;
+            }
+        }
+        // Store the level on the world XY grid. Negative water heights
+        // let a ray to the bank hit land without hitting the water itself.
+        for(int i=0;i<n;i++)
+        {
+            int x=i%w,y=i/w;
+            var data=Tile(x,y);
+            if(data.Water && distance[i]!=0)
+            {
+                int level=data.WaterZ??DefaultWater,row=y+level;
+                if((uint)row<h)floor[row*w+x]=(short)level;
+            }
+            else if(!IsFace(i) && elevation[i]!=0)
+            {
+                int row=(int)MathF.Floor(y+.5f+Height(i));
+                if((uint)row<h)floor[row*w+x]=elevation[i];
+            }
+        }
+        // Distance to the bank, ignoring the bridge surface.
+        for(int pass=0;pass<2;pass++)
+        for(int k=0;k<n;k++)
+        {
+            int d=pass==0?-1:1,i=pass==0?k:n-1-k;
+            if(distance[i]==0)continue;
+            int m=distance[i];
+            if((uint)(i+d*w)<n)m=Math.Min(m,distance[i+d*w]+1);
+            if((uint)(i%w+d)<w)m=Math.Min(m,distance[i+d]+1);
+            distance[i]=(byte)m;
+        }
+    }
+
+    public TileInfo Tile(int x,int y)=>tiles[y/16*columns+x/16];
+    public int Level(int x,int y)=>elevation[Math.Clamp(y,0,h-1)*w+Math.Clamp(x,0,w-1)];
+    public int FloorAt(int i)=>floor[i];
+    public bool FloorEdge(int i)
+    {
+        int x=i%w;
+        return (x>0 && floor[i-1]!=floor[i]) || (x<w-1 && floor[i+1]!=floor[i]) ||
+               (i>=w && floor[i-w]!=floor[i]) || (i+w<floor.Length && floor[i+w]!=floor[i]);
+    }
+    public bool IsFace(int i)=>face[i] is >=1 and <=5;
+    public bool IsRamp(int i)=>face[i]>=6;
+    public float Height(int i)=>elevation[i]+(face[i] switch {0=>0,1=>.5f,2 or 4 or 6=>.25f,_=>.75f});
+    // Actor feet and sprite fronts are boundaries, not texel centers.
+    public float Support(int x,int foot)
+    {
+        int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
+        return IsRamp(i)?Height(i)-.25f:elevation[i];
+    }
+    public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,_=>0};
+    public Vector3 FaceNormal(int i)=>Vector3.Normalize(new Vector3(-Slope(i),1,0));
+    public int ShoreDistance(int i)=>distance[i];
+    public bool Visible(int i)=>distance[i]>0 && Tile(i%w,i/w).Water;
+    public void Apply(Scene s)
+    {
+        for(int i=0;i<w*h;i++)
+        {
+            var kind=s.Frame.Sprites[s.Frame.Owner[i]].Kind;
+            int x=i%w,y=i/w;
+            if(IsFace(i))
+            {
+                int baseY=y+1+elevation[i];
+                if((uint)(baseY-1)<h)
+                {
+                    int edge=(baseY-1)*w+x;
+                    if(Height(i)>s.Blockers[edge]){
+                        s.Blockers[edge]=(byte)MathF.Ceiling(Height(i));s.BlockerOwner[edge]=-100000;
+                    }
+                }
+            }
+            if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))
+            {
+                s.Ground[i]=false;
+                s.Height[i]=Height(i);
+                var n=s.SurfaceNormal[i]=FaceNormal(i);
+                var relief=s.Normal[i];
+                s.Normal[i]=Vector3.Normalize(n+new Vector3(n.Y*relief.X,-n.X*relief.X,-relief.Y)*.38f);
+                s.Materials[i]=new Material(0,.84f);
+            }
+            else if(!s.Frame.FarmCliffs && kind==Kind.Ridge)
+            {
+                s.Ground[i]=true;
+                s.Height[i]=elevation[i];
+                s.Normal[i]=s.SurfaceNormal[i]=Vector3.UnitZ;
+            }
+            else if(s.Ground[i] && IsRamp(i))
+            {
+                s.Height[i]=Height(i);
+                var n=s.SurfaceNormal[i]=GroundRamp.Normal;
+                var detail=s.Normal[i];
+                s.Normal[i]=Vector3.Normalize(n+new Vector3(detail.X,n.Z*detail.Y,-n.Y*detail.Y)*.38f);
+            }
+            else if(s.Ground[i])s.Height[i]=elevation[i];
+            else
+            {
+                var proxy=s.Proxies[s.Frame.Owner[i]];
+                s.Height[i]+=Support(proxy.Art.X+proxy.Art.Width/2,(int)proxy.Front);
+            }
+        }
+    }
+}

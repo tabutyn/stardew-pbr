@@ -24,7 +24,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     public static Proxy Fit(Sprite s)
     {
         var form=s.Kind switch {
-            Kind.Ground or Kind.Paving or Kind.Water or Kind.Leaf or Kind.Grass => Form.Plane,
+            Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf => Form.Plane,
             Kind.Barn or Kind.House or Kind.Stable or Kind.Windmill or Kind.Shed or Kind.Glasshouse => Form.Gable,
             Kind.Silo or Kind.Drum or Kind.Post => Form.Cylinder,
             Kind.Chest => Form.Arch,
@@ -141,18 +141,18 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
         return (Max(0,above-b),RoofNormal(x,b));
     }
 
-    public void Rasterize(int id,int w,int h,byte[] heights,int[] owners)
+    public void Rasterize(int id,int w,int h,byte[] heights,int[] owners,float support=0)
     {
         if(!Solid || Art.Width<=0 || Art.Height<=0)return;
         for(int x=Math.Max(0,Art.X);x<Math.Min(w,Art.X+Art.Width);x++)
         {
             var (a,b)=Limits(x+.5f);
-            int start=Math.Max(0,(int)Floor(Front-b));
-            int end=Math.Min(h-1,(int)Ceiling(Front-a)-1);
+            int start=Math.Max(0,(int)Floor(Front+support-b));
+            int end=Math.Min(h-1,(int)Ceiling(Front+support-a)-1);
             for(int y=start;y<=end;y++)
             {
                 int i=y*w+x;
-                float z=Roof(x+.5f,Math.Clamp(Front-y-.5f,a,b));
+                float z=support+Roof(x+.5f,Math.Clamp(Front+support-y-.5f,a,b));
                 if(z<=heights[i])continue;
                 heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
                 owners[i]=id;

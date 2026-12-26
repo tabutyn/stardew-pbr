@@ -25,8 +25,15 @@ internal sealed class LiveLighting
     bool enabled=true;
     DisplayMode mode=DisplayMode.Lit;
     int delay=12;
-    Farm? farm;
+    GameLocation? farm;
+    MapWindow area;
+    Task? retiring;
+    GameLocation? failed;
+    public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
     int w,h;
+    bool repaired;
+    bool lastFishing;
+    Cutout[] cursorActors=Array.Empty<Cutout>();
     Task<Lighting>? build;
     Task? pending;
     LightWindow? work,ready;
@@ -39,6 +46,16 @@ internal sealed class LiveLighting
     Cutout[]? displayedActors;
     internal DisplayMode VisibleMode=>enabled && Available() && farm==Game1.currentLocation &&
         shown?.Mode==mode ? mode : DisplayMode.Lit;
+
+    // Called after the world pass. Geometry is immutable after the build,
+    // and cursorActors belongs to this draw, not the previous light upload.
+    internal Scene? FocusScene(out Cutout[] shapes)
+    {
+        shapes = cursorActors;
+        return enabled && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
+            shown is { Mode: DisplayMode.Lit } && build is { IsCompletedSuccessfully: true }
+            ? build.Result.Scene : null;
+    }
 
     public LiveLighting(IModHelper helper,IMonitor log)
     {
@@ -66,8 +83,7 @@ internal sealed class LiveLighting
                 helper.Input.Suppress(e.Button);
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Proxy geometry · Left drag to rotate",
-                    DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Proxy geometry · Left drag to rotate",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate",_=>"Live lighting"
                 },2));
                 return;
             }
@@ -80,7 +96,7 @@ internal sealed class LiveLighting
         };
     }
 
-    static bool Available()=>Context.IsWorldReady && Game1.currentLocation is Farm &&
+    static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.IsOutdoors==true &&
         !Context.IsMultiplayer && !Context.IsSplitScreen;
     void Invalidate(GameLocation location)
     {
@@ -89,9 +105,13 @@ internal sealed class LiveLighting
     void Reset()
     {
         SurfaceCursor.Active=false;
+        if(pending is {IsCompleted:false})retiring=pending;
+        else if(build is {IsCompleted:false})retiring=build;
+        failed=null;
         actors.End();
         actors=new();
         displayedActors=null;
+        cursorActors=Array.Empty<Cutout>();
         scale?.Dispose();emit?.Dispose();
         patchScale?.Dispose();patchEmit?.Dispose();
         patchScale=patchEmit=null;patchBounds=default;
@@ -100,20 +120,31 @@ internal sealed class LiveLighting
     }
     void Fail(Exception error)
     {
-        enabled=false;
         Reset();
-        log.Log($"Live lighting was disabled. Press F8 to retry. {error}",LogLevel.Error);
+        failed=Game1.currentLocation;
+        log.Log($"Lighting skipped this location. Change locations or toggle F8 to retry. {error}",LogLevel.Error);
     }
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
         if(!enabled || !Available() || !Context.IsPlayerFree || Game1.eventUp || Game1.fadeToBlack)return;
         try
         {
+            if(failed==Game1.currentLocation || retiring is {IsCompleted:false})return;
+            retiring=null;
+            if(farm!=null && delay<=0)
+            {
+                var v=Game1.viewport;
+                if((farm is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) || area.NeedsRefresh(farm.Map.DisplayWidth/4,farm.Map.DisplayHeight/4,
+                    v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
+            }
             if(delay<=0||Game1.player.UsingTool||--delay>0)return;
             if(build is {IsCompleted:false} || pending is {IsCompleted:false}){delay=5;return;}
-            farm=(Farm)Game1.currentLocation;
-            var frame=Capture.Take(farm,true);
+            farm=Game1.currentLocation;
+            repaired=farm is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
+            var frame=Capture.Take(farm,true,m=>log.Log(m,LogLevel.Warn));
             w=frame.Width;h=frame.Height;
+            area=frame.Area;
+            actors=new Capture.ActorPass{Area=area};
             pending=null;
             shown=null;
             displayedActors=null;
@@ -127,11 +158,11 @@ internal sealed class LiveLighting
 
     View Current()
     {
-        var area=Game1.viewport;
+        var view=Game1.viewport;
         var p=helper.Input.GetCursorPosition().AbsolutePixels;
-        int width=Math.Min(w,area.Width/4+66),height=Math.Min(h,area.Height/4+66);
-        int x=Math.Clamp(area.X/4-32,0,w-width),y=Math.Clamp(area.Y/4-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp((int)(p.X/4),0,w-1),Math.Clamp((int)(p.Y/4),0,h-1),mode);
+        int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
+        int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
+        return new(x,y,width,height,Math.Clamp((int)(p.X/4)-area.X,0,w-1),Math.Clamp((int)(p.Y/4)-area.Y,0,h-1),mode);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -146,6 +177,7 @@ internal sealed class LiveLighting
             actors.End();
             batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
             var shapes=actors.Collect();
+            cursorActors=shapes;
             if(build.Exception!=null)throw build.Exception;
             var renderer=build.Result;
             bool fresh=false;
@@ -159,11 +191,16 @@ internal sealed class LiveLighting
             if(pending==null)
             {
                 var v=Current();
-                if(ready==null || ready.View!=v || (mode==DisplayMode.Lit &&
-                    renderer.Scene.Pick(v.LampX,v.LampY,shapes).Light!=ready.Source))
+                float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
+                bool fishing=Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
+                if(fishing!=lastFishing || ready==null || ready.View!=v || (mode==DisplayMode.Lit &&
+                    (seconds-ready.Seconds>=(renderer.Scene.Water!=null?1f/20:.25f) || renderer.Scene.Pick(v.LampX,v.LampY,shapes).Light!=ready.Source)))
                 {
                     if(work.Scale.Length<v.Width*v.Height)work=new LightWindow(v.Width,v.Height);
                     work.View=v;
+                    work.Seconds=seconds;
+                    work.Sky=LocalSky.Read(Game1.currentLocation);
+                    work.Fishing=lastFishing=fishing;
                     work.Actors=shapes;
                     var target=work;
                     pending=Task.Run(()=>renderer.PrepareLive(target));
@@ -177,17 +214,23 @@ internal sealed class LiveLighting
             if(shown is View last)
             {
                 Composite(e.SpriteBatch,last);
-                if(Game1.activeClickableMenu==null && Context.IsPlayerFree && !Game1.fadeToBlack)
-                {
-                    var cursor=Current();
-                    SurfaceCursor.Draw(batch,build.Result.Scene,cursor.LampX,cursor.LampY,
-                        new Vector2(-Game1.viewport.X,-Game1.viewport.Y),4,shapes);
-                    SurfaceCursor.Active=true;
-                }
+
             }
         }
         catch(Exception ex){Fail(ex);}
     }
+    [EventPriority(EventPriority.Low)]
+    internal void DrawCursor(object? sender,RenderedWorldEventArgs e)
+    {
+        if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
+            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null || !Context.IsPlayerFree ||
+            Game1.fadeToBlack || shown is not View last || build is not {IsCompletedSuccessfully:true})return;
+        var cursor=Current();
+        SurfaceCursor.Draw(e.SpriteBatch,build.Result.Scene,cursor.LampX,cursor.LampY,
+            new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y),4,cursorActors);
+        SurfaceCursor.Active=true;
+    }
+
     void Upload(LightWindow result)
     {
         var v=result.View;
@@ -223,7 +266,7 @@ internal sealed class LiveLighting
     }
     void Composite(SpriteBatch b,View v)
     {
-        var at=new Vector2(v.X*4-Game1.viewport.X,v.Y*4-Game1.viewport.Y);
+        var at=new Vector2((area.X+v.X)*4-Game1.viewport.X,(area.Y+v.Y)*4-Game1.viewport.Y);
         void Pass(Texture2D tex,Texture2D? patch,BlendState blend)
         {
             b.Begin(SpriteSortMode.Deferred,blend,SamplerState.PointClamp);

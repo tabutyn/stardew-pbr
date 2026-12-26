@@ -6,7 +6,7 @@ internal enum Kind
 {
     Ground, Paving, Water, Grass, Rock, Machine, Prop, Chest, Torch, Tree, Bush, Barn,
     Glasshouse, Silo, House, Stable, Windmill, Farmer, Animal, Fence, Ridge, Seedling,
-    Decor, Shed, Leaf, Mailbox, Plant, Canopy, Box, Drum, Post, Ledge, DiagonalRidge
+    Decor, Shed, Leaf, Mailbox, Plant, Canopy, Box, Drum, Post, Ledge, DiagonalRidge, Wood
 }
 
 internal readonly record struct Sprite(Kind Kind, int X, int Y, int Width, int Height,
@@ -34,6 +34,7 @@ internal static class Surface
             _ => 0
         };
         float rough = kind switch {
+            Kind.Wood => .68f,
             Kind.Water => .12f + .16f * detail,
             Kind.Glasshouse when blue > red => .17f,
             Kind.Paving or Kind.Rock => .76f + .14f * detail,

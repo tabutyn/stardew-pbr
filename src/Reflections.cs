@@ -1,0 +1,128 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace StardewPBR;
+
+// A reflected texel points back to the unmirrored source. That lets the
+// image respond to the same lantern as the real rock without a GPU readback.
+internal sealed class Reflections
+{
+    readonly Scene map;
+    readonly Terrain land;
+    readonly int[] source;
+    readonly int w,h;
+    readonly int[] planes;
+    readonly Dictionary<int,uint> moving=new();
+
+    public Reflections(Scene scene)
+    {
+        map=scene;land=scene.Terrain!;
+        w=scene.W;h=scene.H;
+        source=new int[w*h];
+        var heights=new HashSet<int>();
+        foreach(int i in land.WaterPixels)heights.Add((int)scene.Height[i]);
+        planes=heights.ToArray();
+        for(int i=0;i<source.Length;i++)
+        {
+            if(scene.Ground[i] && !land.Tile(i%w,i/w).Deck)continue;
+            int x=i%w,y=i/w;
+            float z=scene.Height[i];
+            foreach(int level in planes)
+            {
+                if(!WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+z,z),level,out float row))continue;
+                int py=(int)Floor(row);
+                if((uint)py>=h)continue;
+                int j=x+w*py;
+                if(!Receiver(j) || scene.Height[j]!=level)continue;
+                // At a given mirror pixel the lowest visible source is
+                // nearest the bank. Never reflect a surface into itself.
+                if(i!=j)source[j]=i+1;
+            }
+        }
+    }
+    internal bool Receiver(int i)=>map.Frame.Sprites[map.Frame.Owner[i]].Kind==Kind.Water &&
+        WaterSurface.Receives(land.Visible(i),false,false);
+    internal int Source(int i)=>source[i]-1;
+
+    public void UpdateActors(Cutout[] actors)
+    {
+        moving.Clear();
+        foreach(var actor in actors)
+        {
+            int anchor=actor.AnchorY;
+            float ground=land.Support(actor.X,anchor);
+            foreach(var (left,right,v) in actor.Rows())
+            {
+                int y=actor.Y-1-v;
+                float z=anchor-y-.5f+ground;
+                foreach(int level in planes)
+                {
+                    if(!WaterSurface.TryMirror(new Vector3(actor.X,anchor+ground,z),level,out float row))continue;
+                    int py=(int)Floor(row);
+                    if((uint)py>=h)continue;
+                    for(int x=Math.Max(0,left);x<Math.Min(w,right);x++)
+                    {
+                        int j=x+w*py;
+                        if(!Receiver(j)||map.Height[j]!=level)continue;
+                        uint color=actor.Pixel(x,y);
+                        if(color!=0)moving[j]=color;
+                    }
+                }
+            }
+        }
+    }
+
+    // Evaluate both the displacement and the normal in absolute map space.
+    internal static (float Swell,int Drift,Vector3 Normal) Waves(int x,int y,float seconds)
+    {
+        float a=.17f*x+.25f*y+seconds*1.35f, b=.54f*y-.07f*x-seconds*1.8f;
+        float swell=Sin(a)+.51f*Sin(b);
+        float nx=.17f*Cos(a)-.036f*Cos(b),ny=.25f*Cos(a)+.275f*Cos(b);
+        return (swell,(int)Round(.7f*Cos(.13f*x-.38f*y+seconds)),
+            Vector3.Normalize(new Vector3(nx,ny,1)));
+    }
+
+    public void Shade(int i,float seconds,Sky? sky,float exposure,Vector3 ambient,Vector3[] direct,Vector3[] torches,
+        Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false)
+    {
+        int x=i%w,y=i/w;
+        var (swell,dx,n)=Waves(x+map.Frame.Area.X,y+map.Frame.Area.Y,seconds);
+        float depth=Math.Min(1,land.ShoreDistance(i)/16f);
+        int dy=(int)Round(swell*(.45f+1.25f*depth));
+        int j=Math.Clamp(y+dy,0,h-1)*w+Math.Clamp(x+dx,0,w-1);
+        if(!Receiver(j)||map.Height[i]!=map.Height[j])j=i;
+        int s=Source(j);
+        var waterTint=Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),depth);
+        factor*=waterTint;
+        Vector3 color;
+        float mix;
+        if(moving.TryGetValue(j,out uint a))
+        {
+            color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*(ambient+direct[i]+torches[i]);
+            mix=.60f;
+        }
+        else if(s>=0)
+        {
+            var rgb=map.Frame.Rgb;
+            var albedo=new Vector3(rgb[3*s],rgb[3*s+1],rgb[3*s+2]);
+            var local=direct[s]+torches[s];
+            color=albedo*ambient+(snapshot?local:albedo*local)+shine[s]+glints[s];
+            if(sky is Sky light)
+                color+=albedo*light.Beam*(Max(0,Vector3.Dot(map.Normal[s],light.Direction))*exposure);
+            mix=.66f/(1+Math.Abs(y-s/w)*.009f);
+        }
+        else
+        {
+            color=sky?.Horizon??new Vector3(102,169,226)*ambient;
+            mix=.21f;
+        }
+        if(sky.HasValue)
+        {
+            var eye=Vector3.Normalize(new Vector3(0,1,1));
+            float fresnel=.02f+.98f*Pow(1-Max(0,Vector3.Dot(eye,n)),5);
+            mix=Min(.82f,mix+fresnel);
+        }
+        factor*=1-mix;
+        emission+=color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Max(0,swell);
+    }
+}

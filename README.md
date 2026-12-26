@@ -4,16 +4,17 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting to the outdoor farm in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
+This experimental SMAPI mod adds live lighting to the outdoor locations in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
 4. Press **F6** to cycle between the lit game, a geometry-only view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
 5. In either **F6** inspection view, hold the left mouse button on a surface and drag to open the rotating inspector directly at that spot. Drag sideways to turn, up or down to tilt. Release to keep the angle. Escape returns to the live view.
-6. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive full-farm snapshot. Close it with Escape or F9 to resume playing.
+6. Toggle **F7** to compare a sharp scene with depth of field. Focus follows the farmer. Surfaces gradually soften as their distance from the camera differs from the farmer’s. Try standing on a bridge beside a riverbank. The planks, lower water and rock face can have different focus even where they line up on screen. The cursor and interface stay sharp. The effect pauses when live lighting is off or the outdoor scene is rebuilding.
+7. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
 
-### Full-farm inspector controls
+### Outdoor inspector controls
 
 The following controls apply only inside the inspector. Normal lit gameplay keeps the usual mouse controls. In the two live F6 diagnostic views the left button is reserved for entering the inspector.
 
@@ -24,7 +25,7 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 | Left drag in 9 or 0 | Rotate and tilt around the surface where you started dragging |
 | Wheel or + / − | Zoom around the cursor, up to 32× |
 | Right drag | Pan |
-| Home | Fit the whole farm |
+| Home | Fit the captured region |
 | 1 / 2 | Lit scene / original artwork |
 | 3 / 4 | Height / detailed lighting normals including the texture relief |
 | 5 / 6 | Metalness / roughness |
@@ -37,7 +38,7 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 
 ### Checking the shapes
 
-Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the whole farm at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
+Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the captured region at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
 
 Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
 
@@ -53,7 +54,7 @@ The camera projects world coordinates to (X, Y − Z). At each visible pixel the
 
 The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
 
-Trees, tall decorations and characters cast shadows as upright cutouts. The horizontal axis stays fixed as the light moves. Place the lantern level with the roots for a thin shadow, then move above or below them to see the branches. The stump and crown share a tile anchor.
+Trees, tall grass, decorations and characters cast shadows as upright cutouts. During live lighting the original flat shadows under mature wild trees are suppressed. F8 restores them when lighting is off. Grass follows the captured silhouette, including the gaps between blades. Its geometry stays still when the art sways. The horizontal axis stays fixed as the light moves. Place the lantern level with the roots for a thin shadow, then move above or below them to see the branches. The stump and crown share a tile anchor.
 
 Along the southern edge of the standard farm, the mod joins the painted tree tiles into upright silhouettes. The cliff uses a continuous rock face with a rounded lip. The raised grass sits two tiles above the path. A lantern on the lower ground cannot cast the farmer's shadow onto that upper surface. Drag in the geometry view to see where the trunks meet the ledge.
 
@@ -67,13 +68,32 @@ In live mode the mod captures the landscape without the farmer, farm animals or 
 
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 
+### Water and elevation preview
+
+Walk north from the Hill-top Farm bridge through the stairs. F6 shows the raised terrace across the full opening. Rotate the view to see the inclined ground and its side walls. The slope uses a 45° grade in world space. The camera projects each unit of rise and run to two vertical pixels, so the incline extends beyond the painted treads. This changes rendering only. Movement speed, collision and save data stay as the game defines them. Automatic detection requires the outdoor stair pattern and two matching cliff ends. Custom stairs using different tiles may remain flat.
+
+Inspect the diagonals on either side of the stairs north of the Hill-top Farm bridge. Their two halves should meet without a step, and the lamp should point outward on each side. At the north end of the bridge, sweep the lamp down from the soil over the lip to the river. Compare the two sides of the bridge and the gaps between planks. F6 shows the normals and F9 freezes the scene with its local sky and wave phase. In the inspector, press 9 and drag to view the height difference from the side.
+
+The mod estimates a bank from the last strip of dry artwork above a visible water edge. Water defaults to eight source pixels below the ground. For a world point (X, Y, Z) at or above level L, the mirror projects to (X, Y + Z − 2L). The receiver must be visible water on that plane. Map-space waves perturb the sampling point and surface normal. The waves gently distort reflections of the sky and scenery. Water shares the land’s changing daylight and weather. The water overlay pauses during rod use to keep fishing tackle visible.
+
+Map makers can add the following per-tile properties to Back or Buildings. Buildings takes precedence. One tile is 16 source pixels. Hints only change rendering.
+
+| Property | Value |
+| --- | --- |
+| StardewPBR.Height | Integer ground or deck height from −64 to 96 |
+| StardewPBR.WaterZ | Integer water level from −64 to 96 |
+| StardewPBR.Deck | true for planks over water, false to cancel automatic deck detection |
+| StardewPBR.Material | water, ground, wood, stone or cliff |
+
+Set Deck to true and Height to 12 on a bridge to raise the planks independently of the river. Leave Material unset for automatic detection of visible gaps. Invalid values fall back to inference. Check the game log for the first five warnings in each capture.
+
 ### Limits of the alpha
 
-* These are estimates. Hidden geometry, lighting baked into the original artwork, recolours and custom tile sheets can give misleading results. The proxies approximate the overall shape. Flat details such as doors share the building surface. Unknown sprites use a cutout. The ground and cliff rules are tuned for the standard farm.
-* Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. Upright shadows project onto ground surfaces and have a length limit for low lights. The lantern can lag a fast mouse move while the worker calculates the next light field. The mod updates actor silhouettes independently. Weapons keep their in-game animation and don't cast separate moving shadows.
-* The animated mask uses the standard farmer layers and animal texture paths. Additional tools, custom texture paths and sprites drawn by other mods can fall outside those masks. The full-farm inspector freezes the pose at capture time.
-* Terrain changes can briefly interrupt rendering while the map rebuilds. A change within a sprite, such as a tree becoming a stump, can need a manual refresh. Toggle F8 off and on to recapture the farm. Interiors, other maps, multiplayer and split-screen are outside this version.
-* Large custom maps above 4,096,000 source pixels are skipped to limit memory use. Performance depends on map size, torch count and CPU speed.
+* The effect runs in outdoor solo locations. Interiors, split-screen and multiplayer are excluded. The inspector and live view capture at most 1536 × 1280 source pixels each. New sections can take a moment to build. Opening the inspector uses extra memory.
+* Hidden faces, overhanging scenery and painted detail are estimates. Shoreline and cliff recognition depends on tile conventions, sprite colours and visible geometry. Directional shadows have a finite range. Custom art, irregular cliffs, occluded banks and submerged objects need further testing.
+* Water samples the captured scenery and current visible actors. The game supplies its own underlying day and night tint. Differences between snapshots and gameplay are possible. The preview cannot reconstruct every hidden surface or offscreen character.
+* Standard farmer layers, character, animal and critter textures are sampled. Unusual texture names, mixed sheets and custom draw effects can be missed. Actor anchors are estimates. A fast pose change can lead the worker by a frame or more. The inspector freezes the pose at capture time.
+* Warps, changes to object, terrain or building lists and beach bridge repair trigger a recapture. Toggle F8 twice to refresh other edits, such as changing a tile in place.
 * Capture relies on specific game and MonoGame internals. If the hooks are incompatible the mod logs an error and leaves the preview disabled.
 * The mod keeps the snapshot local in memory. It has no network or save-writing features. Close the game and remove Mods/StardewPBR to uninstall.
 

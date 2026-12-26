@@ -11,6 +11,7 @@ namespace StardewPBR;
 public sealed class ModEntry : Mod
 {
     LiveLighting? live;
+    Aperture? aperture;
     public override void Entry(IModHelper helper)
     {
         try
@@ -21,10 +22,12 @@ public sealed class ModEntry : Mod
         }
         catch(Exception e)
         {
-            Monitor.Log($"Farm preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
+            Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
         live=new LiveLighting(helper,Monitor);
+        aperture = new Aperture(helper,Monitor,live);
+        helper.Events.Display.RenderedWorld += live.DrawCursor;
         (OrbitDrag Press,Point Hit,DisplayMode Mode)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(e.Button==SButton.MouseLeft && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
@@ -36,9 +39,9 @@ public sealed class ModEntry : Mod
                 return;
             }
             if(e.Button!=SButton.F9 || !Context.IsPlayerFree)return;
-            if(Game1.currentLocation is not Farm || Context.IsMultiplayer || Context.IsSplitScreen)
+            if(Game1.currentLocation?.IsOutdoors!=true || Context.IsMultiplayer || Context.IsSplitScreen)
             {
-                Game1.showRedMessage("Open the lighting preview outdoors on a single-player farm.");
+                Game1.showRedMessage("Open the lighting preview outdoors in single-player.");
                 return;
             }
             helper.Input.Suppress(e.Button);
@@ -55,7 +58,7 @@ public sealed class ModEntry : Mod
             if(!g.Press.Moved(x,y))return;
             grab=null;
             Open();
-            if(Game1.activeClickableMenu is PreviewMenu menu)menu.FromLive(g.Press,g.Hit,g.Mode,x,y);
+            if(Game1.activeClickableMenu is PreviewMenu menu)menu.FromLive(g.Press,g.Hit-menu.Origin,g.Mode,x,y);
         };
         helper.Events.Display.MenuChanged+=(_,e)=>{
             if(e.OldMenu is PreviewMenu previous)previous.Dispose();
@@ -66,14 +69,14 @@ public sealed class ModEntry : Mod
     {
         try
         {
-            var frame=Capture.Take((Farm)Game1.currentLocation);
-            Monitor.Log($"Captured {frame.Width} x {frame.Height} farm with {frame.Torches.Length} torches.",LogLevel.Trace);
+            var frame=Capture.Take(Game1.currentLocation,false,m=>Monitor.Log(m,LogLevel.Warn));
+            Monitor.Log($"Captured {frame.Width} x {frame.Height} map with {frame.Torches.Length} torches.",LogLevel.Trace);
             Game1.activeClickableMenu=new PreviewMenu(frame,Monitor);
         }
         catch(Exception e)
         {
-            Monitor.Log($"Could not capture this farm. {e}",LogLevel.Error);
-            Game1.showRedMessage("Farm preview unavailable. See the SMAPI log.");
+            Monitor.Log($"Could not capture this location. {e}",LogLevel.Error);
+            Game1.showRedMessage("Outdoor preview unavailable. See the SMAPI log.");
         }
     }
 }
@@ -82,6 +85,9 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
 {
     readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
     readonly int w,h;
+    readonly Sky sky;
+    readonly float seconds;
+    internal Point Origin {get;}
     readonly Texture2D screen;
     readonly IMonitor log;
     readonly uint[] buffer;
@@ -109,6 +115,9 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     internal PreviewMenu(Frame frame,IMonitor monitor)
     {
         log=monitor;
+        sky=LocalSky.Read(Game1.currentLocation);
+        seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
+        Origin=new Point(frame.Area.X,frame.Area.Y);
         w=frame.Width; h=frame.Height;
         center=new(w/2,h/2);
         lamp=new(w/2,h/2);
@@ -311,7 +320,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             renderCamera=camera;
             render=Task.Run(()=>camera.Draw(engine.Scene));
         }
-        else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options));
+        else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options,sky,seconds));
     }
     static void Label(SpriteBatch b,string text,int y,Color color)
     {

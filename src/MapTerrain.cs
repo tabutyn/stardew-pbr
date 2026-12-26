@@ -1,0 +1,75 @@
+using StardewValley;
+
+namespace StardewPBR;
+
+internal static class MapTerrain
+{
+    // Read map metadata once on the game thread. Hints only affect drawing.
+    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn)
+    {
+        int columns=(width+15)/16,rows=(height+15)/16;
+        var tiles=new TileInfo[columns*rows];
+        var map=location.Map;
+        var back=map.GetLayer("Back");
+        var buildings=map.GetLayer("Buildings");
+        int invalid=0;
+        for(int localY=0;localY<rows;localY++)
+        for(int localX=0;localX<columns;localX++)
+        {
+            int x=originX+localX,y=originY+localY;
+            if(back==null||x>=back.LayerWidth||y>=back.LayerHeight)continue;
+            var top=buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight ? buildings.Tiles[x,y]:null;
+            var floor=back.Tiles[x,y];
+            string? Property(string key)
+            {
+                if(top!=null && top.Properties.TryGetValue(key,out var t))return t.ToString();
+                if(floor!=null && floor.Properties.TryGetValue(key,out var v))return v.ToString();
+                return null;
+            }
+            void Bad(string key)
+            {
+                if(invalid++<5)warn?.Invoke($"Ignoring invalid {key} at {location.NameOrUniqueName} ({x},{y}).");
+            }
+            int? Height(string key)
+            {
+                var v=Property(key);if(v==null)return null;
+                if(Terrain.ParseHeight(v) is int z)return z;
+                Bad(key);return null;
+            }
+            Kind? material=null;
+            var m=Property("StardewPBR.Material");
+            if(m!=null)
+            {
+                material=m.ToLowerInvariant() switch {
+                    "water"=>Kind.Water, "ground"=>Kind.Ground, "wood"=>Kind.Wood,
+                    "stone"=>Kind.Paving, "cliff"=>Kind.Ridge, _=>null
+                };
+                if(material==null)Bad("StardewPBR.Material");
+            }
+            bool water=location.isWaterTile(x,y)||material==Kind.Water;
+            bool deck=water && top!=null && (top.TileIndex is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910)
+                && top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
+            if(Property("StardewPBR.Deck") is string value)
+            {
+                if(bool.TryParse(value,out bool flag))deck=flag;
+                else Bad("StardewPBR.Deck");
+            }
+            // A vertical stack ends in a specific foot tile. Match the
+            // rock above it on the same sheet so fences and stairs cannot
+            // accidentally join the wall. Read beyond the capture boundary.
+            int foot=0;
+            if(material==null && !water && top!=null && buildings!=null && y>=2 &&
+                top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase))
+            {
+                int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
+                if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2)))foot=top.TileIndex;
+            }
+            // Stairs are on Back. Their open, walkable center has no
+            // Buildings tiles, so it cannot be inferred from rock alone.
+            int stair=floor!=null && floor.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
+                && floor.TileIndex is 736 or 737 or 769 or 338 or 339 or 752 or 753 or 768 ? floor.TileIndex : 0;
+            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),Height("StardewPBR.WaterZ"),material,foot,stair);
+        }
+        return tiles;
+    }
+}

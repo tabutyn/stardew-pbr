@@ -7,6 +7,17 @@ static void Check(bool ok, string label)
     Console.WriteLine("PASS " + label);
 }
 
+ApertureTests.Run(Check);
+TerrainTests.Run(Check);
+RampChecks.Run(Check);
+SkyTests.Run(Check);
+var section=MapWindow.Around(5120,4096,4000,2000);
+Check(section.X%16==0 && section.Y%16==0 && section.Width*section.Height<2000000,"bounded tile-aligned regional capture");
+Check(!section.NeedsRefresh(5120,4096,3800,1900,400,200) && section.NeedsRefresh(5120,4096,4600,1900,400,200),"camera margin prevents repeated capture");
+Check(!MapWindow.Around(640,480,0,0).NeedsRefresh(640,480,0,0,640,480),"small map needs only one section");
+RiverbankChecks.Run(Check);
+RiverbankChecks.RunWater(Check, WaterSurface.TryMirror, WaterSurface.Receives);
+
 var steel = Surface.Estimate(Kind.Chest, 140, 148, 156, .3f);
 var oak = Surface.Estimate(Kind.Chest, 172, 98, 42, .3f);
 Check(steel.Metal > .85 && oak.Metal == 0 && steel.Rough < oak.Rough, "hardware and oak differ");

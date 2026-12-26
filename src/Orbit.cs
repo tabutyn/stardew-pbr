@@ -96,7 +96,59 @@ internal sealed class Survey
         // Ground rows do not share any pixels. Finish the disjoint bands
         // before drawing the depth-tested solids and cutouts.
         int bands=Math.Min(4,Environment.ProcessorCount/2);
-        if(bands<2 || w*h<250000)Ground(0,h);
+        if(scene.Terrain is Terrain land)
+        {
+            Array.Fill(depth,float.NegativeInfinity);
+            Array.Fill(pixels,0xff20140fu);
+            // Only the diagonal and its two touching ground strips need
+            // fractional edges. Flat runs remain batched across the map.
+            bool Diagonal(int i)=>land.Slope(i)!=0 ||
+                i>=w && land.Slope(i-w)!=0 || i+w<w*h && land.Slope(i+w)!=0;
+            (float left,float right) Edge(int i)
+            {
+                float center=i/w+.5f+land.Height(i),half=land.Slope(i)*.5f;
+                return (center-half,center+half);
+            }
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;)
+            {
+                int first=x,i=y*w+x;
+                // The full inclined surface is drawn once below.
+                if(land.IsRamp(i)){x++;continue;}
+                float z=land.Height(i);
+                bool face=land.IsFace(i);
+                if(Diagonal(i))
+                {
+                    x++;
+                    if(face)
+                    {
+                        var (a,b)=Edge(i);
+                        float low=land.Level(first,y);
+                        Quad(new(first,a,low),new(x,b,low),new(x,b,low+1),new(first,a,low+1),land.FaceNormal(i));
+                    }
+                    else
+                    {
+                        var (a,b)=y>0 && land.Slope(i-w)!=0?Edge(i-w):(y+z,y+z);
+                        var (c,d)=y+1<h && land.Slope(i+w)!=0?Edge(i+w):(y+z+1,y+z+1);
+                        Quad(new(first,a,z),new(x,b,z),new(x,d,z),new(first,c,z),Vector3.UnitZ);
+                    }
+                    continue;
+                }
+                bool water=land.Visible(i) && !land.Tile(first,y).Deck;
+                while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x)
+                    && !land.IsRamp(y*w+x) && (land.Visible(y*w+x) && !land.Tile(x,y).Deck)==water){}
+                float row=y+z;
+                if(face)
+                    Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
+                        new(x,row+.5f,z+.5f),new(first,row+.5f,z+.5f),Vector3.UnitY);
+                else
+                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ,
+                        water && !normals?Pack(Shoreline.WaterColor):null);
+            }
+            foreach(var ramp in land.Ramps)DrawRamp(ramp);
+            JoinGround(land);
+        }
+        else if(bands<2 || w*h<250000)Ground(0,h);
         else Parallel.For(0,bands,i=>Ground(i*h/bands,(i+1)*h/bands));
         foreach(var (x,y,end) in scene.Shore.Spans)
         {
@@ -108,15 +160,17 @@ internal sealed class Survey
             Quad(new(x,y,0),new(x+dx,y+dy,0),new(x+dx,y+dy,-Shoreline.Drop),
                 new(x,y,-Shoreline.Drop),new(-dy,dx,0));
         foreach(var p in scene.Proxies)
-            if(p.Solid&&p.Width>0&&p.Art.Height>0)Solid(p);
+            if(p.Solid && p.Width>0 && p.Art.Height>0 && (scene.Terrain==null || scene.Frame.FarmCliffs || p.Art.Kind!=Kind.Ridge))
+                Solid(p,scene.Terrain?.Support(p.Art.X+p.Art.Width/2,(int)p.Front)??0);
         foreach(var sheet in scene.Sheets)
         {
-            float y=sheet.Y+sheet.Lift;
+            float elevation=sheet.Lift+(scene.Terrain?.Support(sheet.X,sheet.Y)??0);
+            float y=sheet.Y+elevation;
             bool tree=normals && scene.Frame.Trees!=null && Array.IndexOf(scene.Frame.Trees,sheet)>=0;
             var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
             foreach(var (l,r,row) in sheet.Rows())
             {
-                int z=row+sheet.Lift;
+                float z=row+elevation;
                 if(tree)
                 {
                     int sy=sheet.Y-row-1;
@@ -137,9 +191,72 @@ internal sealed class Survey
         }
     }
 
+    // Side walls are edge-on in gameplay. Join the surface boundaries
+    // that separate when the inspector camera turns. A ramp has its own
+    // exact side triangles, so it needs no extra connecting geometry.
+    void JoinGround(Terrain land)
+    {
+        // Use the same fractional rim as the diagonal strips above.
+        (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
+        {
+            float Y(int j)=>j/w+.5f+land.Height(j)+side*land.Slope(j);
+            if(land.IsFace(i))
+            {
+                float low=land.Level(i%w,y),row=Y(i);
+                return (new(x,row,low+1),new(x,row,low));
+            }
+            float z=land.Height(i);
+            float a=y>0 && land.Slope(i-w)!=0?Y(i-w):y+z;
+            float b=y+1<h && land.Slope(i+w)!=0?Y(i+w):y+z+1;
+            return (new(x,a,z),new(x,b,z));
+        }
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            if(land.IsRamp(i))continue;
+            float z=land.Height(i);
+            bool wall=land.IsFace(i);
+            if(x>0 && !land.IsRamp(i-1))
+            {
+                float other=land.Height(i-1);
+                if(other!=z)
+                {
+                    var (a,b)=Edge(i-1,x,y,.5f);
+                    var (c,d)=Edge(i,x,y,-.5f);
+                    if(a!=c || b!=d)Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX);
+                }
+            }
+            // A rear edge (for example at the far side of water) has
+            // no projected area. Link the two elevations on that ray.
+            if(y==0 || land.IsRamp(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            float low=land.Height(i-w)-(land.IsFace(i-w)?.5f:0);
+            float high=z+(wall?.5f:0);
+            if(low==high)continue;
+            Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
+                new(0,-.7071068f,.7071068f));
+        }
+    }
+
+    void DrawRamp(GroundRamp ramp)
+    {
+        int a=ramp.Top+ramp.High,b=ramp.Bottom+ramp.Low;
+        int l=ramp.Left,r=ramp.Right,hi=ramp.High,lo=ramp.Low;
+        Quad(new(l,a,hi),new(r,a,hi),new(r,b,lo),new(l,b,lo),GroundRamp.Normal);
+        // Side walls close the triangular gap under the upper plateau.
+        // A staggered cliff end leaves an additional rectangular section.
+        void Side(int x,int foot,Vector3 n)
+        {
+            int end=foot+lo;
+            Quad(new(x,a,hi),new(x,end,hi),new(x,end,lo),new(x,b,lo),n);
+        }
+        Side(l,ramp.LeftFoot,Vector3.UnitX);
+        Side(r,ramp.RightFoot,-Vector3.UnitX);
+    }
+
     // Tessellate the same footprint and height functions used for shadows.
     // Include side and rear walls hidden from the game view.
-    void Solid(Proxy p)
+    void Solid(Proxy p,float baseZ)
     {
         bool round=p.Form is Form.Cylinder or Form.Stone;
         int nx=p.Form==Form.Cliff?Math.Max(1,p.Art.Width/4):round?20:1;
@@ -153,16 +270,16 @@ internal sealed class Survey
             if(p.Diagonal && i==1)x=p.Art.X+p.Art.Depth;
             var (a,b)=p.Limits(x);
             float d=p.Diagonal && j==1?a+Proxy.FaceRun:a+(b-a)*j/ny;
-            return new(x,p.Front-d,p.Roof(x,d));
+            return new(x,p.Front-d+baseZ,p.Roof(x,d)+baseZ);
         }
         void Wall(Vector3 a,Vector3 b,Vector3 normal)=>
-            Quad(new(a.X,a.Y,0),new(b.X,b.Y,0),b,a,normal);
+            Quad(new(a.X,a.Y,baseZ),new(b.X,b.Y,baseZ),b,a,normal);
         for(int i=0;i<nx;i++)
         for(int j=0;j<ny;j++)
         {
             var a=At(i,j);var b=At(i+1,j);var c=At(i+1,j+1);var d=At(i,j+1);
             var mid=(a+b+c+d)*.25f;
-            Quad(a,b,c,d,p.RoofNormal(mid.X,p.Front-mid.Y));
+            Quad(a,b,c,d,p.RoofNormal(mid.X,p.Front+baseZ-mid.Y));
             if(j==0)Wall(a,b,Vector3.Normalize(new Vector3(a.Y-b.Y,b.X-a.X,0)));
             if(j==ny-1)Wall(d,c,Vector3.Normalize(new Vector3(c.Y-d.Y,d.X-c.X,0)));
             if(!round && i==0)Wall(a,d,-Vector3.UnitX);
@@ -185,12 +302,18 @@ internal sealed class Survey
         float det=b.X*c.Y-c.X*b.Y;
         if(Abs(det)<.0001f)return;
         float inv=1/det;
+        // Neighboring strips may be hundreds of pixels long but less
+        // than a pixel deep. Use a screen-space edge tolerance so a
+        // shared edge cannot drop a sample through float roundoff.
+        float pad=.00025f*Abs(inv);
+        float uPad=pad*(Abs(c.X)+Abs(c.Y)),vPad=pad*(Abs(b.X)+Abs(b.Y));
+        float sumPad=pad*(Abs(b.X-c.X)+Abs(b.Y-c.Y));
         for(int y=Math.Max(0,(int)min.Y);y<=Math.Min(h-1,(int)max.Y);y++)
         for(int x=Math.Max(0,(int)min.X);x<=Math.Min(w-1,(int)max.X);x++)
         {
             float dx=x+.5f-a.X,dy=y+.5f-a.Y;
             float u=(dx*c.Y-dy*c.X)*inv,v=(dy*b.X-dx*b.Y)*inv;
-            if(u<-.00001f||v<-.00001f||u+v>1.00001f)continue;
+            if(u < -uPad || v < -vPad || u+v>1+sumPad)continue;
             float z=a.Z+u*b.Z+v*c.Z;
             int i=y*w+x;
             if(z<=depth[i])continue;

@@ -13,15 +13,26 @@ namespace StardewPBR;
 internal sealed class Capture
 {
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
-        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span);
+        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint);
     [ThreadStatic] static List<Quad>? recording;
     [ThreadStatic] static bool backgroundOnly;
     [ThreadStatic] static ActorPass? actorPass;
     [ThreadStatic] static MemoryStream? output;
     [ThreadStatic] static string? filename;
+    [ThreadStatic] static MapWindow region;
+
+    // Restrict only our own in-memory capture. Regular player screenshots
+    // and other mods keep their original dimensions and map settings.
+    static void Crop(ref int __1,ref int __2,ref int __3,ref int __4)
+    {
+        if(recording==null)return;
+        __1=region.X*4; __2=region.Y*4; __3=region.Width*4; __4=region.Height*4;
+    }
 
     public static void Hook(Harmony harmony)
     {
+        harmony.Patch(AccessTools.Method(typeof(Game1),"GetScreenshotRegion"),
+            postfix:new HarmonyMethod(typeof(Capture),nameof(Crop)));
         var type=typeof(SpriteBatch).Assembly.GetType("Microsoft.Xna.Framework.Graphics.SpriteBatcher",true);
         harmony.Patch(AccessTools.Method(type,"FlushVertexArray"),
             prefix:new HarmonyMethod(typeof(Capture),nameof(Record)));
@@ -32,9 +43,38 @@ internal sealed class Capture
                 prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
         foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
             harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTool)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteTreeShadows)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"takeMapScreenshot",
             new[]{typeof(GameLocation),typeof(float),typeof(string),typeof(Action)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteScreenshot)));
+    }
+
+    // Limit the hook to Tree.draw. Both leafy and bare trees use the
+    // cursor atlas, which also contains unrelated world art and UI.
+    static IEnumerable<CodeInstruction> RouteTreeShadows(IEnumerable<CodeInstruction> instructions)
+    {
+        var draw=AccessTools.Method(typeof(SpriteBatch),"Draw",new[]{typeof(Texture2D),typeof(Vector2),
+            typeof(Rectangle?),typeof(Color),typeof(float),typeof(Vector2),typeof(float),typeof(SpriteEffects),typeof(float)});
+        var route=AccessTools.Method(typeof(Capture),nameof(TreeLayer));
+        foreach(var op in instructions)
+        {
+            if(op.opcode==OpCodes.Callvirt && Equals(op.operand,draw))
+            {
+                op.opcode=OpCodes.Call;
+                op.operand=route;
+            }
+            yield return op;
+        }
+    }
+
+    static void TreeLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,
+        Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
+    {
+        if((recording!=null || actorPass!=null && !Game1.game1.takingMapScreenshot) &&
+           (texture==Game1.mouseCursors && source==new Rectangle(663,1011,41,30) ||
+            texture==Game1.mouseCursors_1_6 && source==new Rectangle(469,298,42,31)))return;
+        batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
     // 1.6.15 writes the encoded image straight to a newly opened stream.
@@ -66,8 +106,12 @@ internal sealed class Capture
     static bool IsFarmer(string name)=>name.StartsWith("@FarmerRenderer",StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("Characters/Farmer/",StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(@"Characters\Farmer\",StringComparison.OrdinalIgnoreCase);
-    static bool IsAnimal(string name)=>name.StartsWith("Animals/",StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith(@"Animals\",StringComparison.OrdinalIgnoreCase);
+    static bool IsAnimal(string name)=>name.Equals("TileSheets/critters",StringComparison.OrdinalIgnoreCase)
+        || name.Equals(@"TileSheets\critters",StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("Animals/",StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith(@"Animals\",StringComparison.OrdinalIgnoreCase)
+        || (!IsFarmer(name) && (name.StartsWith("Characters/",StringComparison.OrdinalIgnoreCase)
+                              || name.StartsWith(@"Characters\",StringComparison.OrdinalIgnoreCase)));
     static void Record(int __0,int __1,Texture __3,VertexPositionColorTexture[] ____vertexArray)
     {
         if((recording==null&&actorPass==null) || __3 is not Texture2D tex || tex is RenderTarget2D)return;
@@ -79,7 +123,8 @@ internal sealed class Capture
             list=actorPass!.Quads;
         }
         var v=Game1.viewport;
-        var clip=recording==null?default:new Rectangle(v.X/4,v.Y/4,v.Width/4,v.Height/4);
+        var offset=recording==null?actorPass!.Area:region;
+        var clip=recording==null?default:new Rectangle(v.X/4-offset.X,v.Y/4-offset.Y,v.Width/4,v.Height/4);
         var size=new Vector2(tex.Width,tex.Height);
         for(int i=__0;i+3<__1;i+=4)
         {
@@ -90,9 +135,9 @@ internal sealed class Capture
             // Preserve a shadow-length margin beyond the visible viewport.
             if(recording==null && (a.Position.X < -640 || a.Position.Y < -640 ||
                 a.Position.X>v.Width+640 || a.Position.Y>v.Height+640))continue;
-            list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4,
+            list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4-new Vector2(offset.X,offset.Y),
                 new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,a.TextureCoordinate*size,
-                new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size));
+                new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size,a.Color));
         }
     }
 
@@ -102,9 +147,10 @@ internal sealed class Capture
     {
         internal readonly List<Quad> Quads=new();
         readonly List<Quad> last=new();
-        readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D,byte[]> cache=new();
+        readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D,Color[]> cache=new();
         Cutout[] result=Array.Empty<Cutout>();
         internal bool HasFarmer {get;private set;}
+        internal MapWindow Area;
         internal void Begin()
         {
             Quads.Clear();
@@ -114,23 +160,23 @@ internal sealed class Capture
         {
             if(actorPass==this)actorPass=null;
         }
-        static byte[] Alpha(Texture2D tex)
+        static Color[] Alpha(Texture2D tex)
         {
-            if(tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>16777216)return Array.Empty<byte>();
+            if(tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>16777216)return Array.Empty<Color>();
             var pixels=new Color[tex.Width*tex.Height];
             tex.GetData(pixels);
-            return Array.ConvertAll(pixels,p=>p.A);
+            return pixels;
         }
 
         // Trim transparent padding to the actual feet. Single-player farmer
         // layers share one sheet. Each animal body has its own ground line.
-        readonly List<Point> points=new();
+        readonly List<(int X,int Y,uint Color)> points=new();
         readonly List<Cutout> sheets=new();
         void AddPixels(Quad q,int phaseX=0,int phaseY=0)
         {
             var tex=q.Texture;
             if(tex.IsDisposed)return;
-            byte[] mask=cache.GetValue(tex,Alpha);
+            Color[] mask=cache.GetValue(tex,Alpha);
             if(mask.Length==0)return;
             // Sample texel centers even when the quad is exactly half a
             // texel off-grid. Sampling an edge picks the adjacent column
@@ -148,11 +194,41 @@ internal sealed class Capture
                 float u=(dx*d.Y-dy*d.X)/det,v=(dy*r.X-dx*r.Y)/det;
                 if(u<0||u>=1||v<0||v>=1)continue;
                 int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
-                if((uint)px<tex.Width && (uint)py<tex.Height && mask[py*tex.Width+px]>=128)
-                    points.Add(new Point(x,y));
+                if((uint)px<tex.Width && (uint)py<tex.Height && mask[py*tex.Width+px].A>=128)
+                {
+                    var c=mask[py*tex.Width+px];var t=q.Tint;
+                    points.Add((x,y,new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue));
+                }
             }
         }
-        void FinishSheet(int dx=0,int dy=0)
+        // Texture identity and proximity distinguish two actors sharing a
+        // sprite sheet. The position stays on the ground as a sprite jumps.
+        readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY);
+        readonly List<Anchor> anchors=new(), priorAnchors=new();
+        void ReadAnchors()
+        {
+            anchors.Clear();
+            var location=Game1.currentLocation;
+            void Add(Character c)
+            {
+                if(c.Sprite?.Texture is not Texture2D texture)return;
+                var bounds=c.GetBoundingBox();
+                int y=bounds.Bottom/4-Area.Y;
+                anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4));
+            }
+            foreach(var npc in location.characters)Add(npc);
+            foreach(var animal in location.animals.Values)Add(animal);
+            if(Game1.player.mount is { } mount)Add(mount);
+            if(location.critters!=null)
+                foreach(var c in location.critters)
+                {
+                    if(c.sprite?.Texture is not Texture2D tex)continue;
+                    int x=(int)c.position.X/4-Area.X,y=(int)c.position.Y/4-Area.Y+8;
+                    anchors.Add(new(tex,x,y,y+(int)(c.yOffset+c.yJumpOffset)/4));
+                }
+        }
+
+        void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -163,22 +239,47 @@ internal sealed class Capture
             }
             if(r-l<128 && b-t<128)
             {
-                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:dx,dy:dy);
-                foreach(var p in points)sheet.Paint(p.X,p.Y);
+                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY);
+                // Reuse the standing anchor across the walk cycle, even
+                // when the last opaque texel rises with the boot.
+                if(body==null)
+                {
+                    var mount=Game1.player.mount;
+                    int foot=(mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom/4-Area.Y;
+                    if(Math.Abs(foot-sheet.Y)<=64)sheet.AnchorY=foot;
+                }
+                else
+                {
+                    int best=25*25;
+                    foreach(var a in anchors)
+                    {
+                        if(a.Texture!=body)continue;
+                        int dx=sheet.X-a.X,dy=sheet.Y-a.DrawY;
+                        if(Math.Abs(dx)>24 || Math.Abs(dy)>24 || dx*dx+dy*dy>=best)continue;
+                        best=dx*dx+dy*dy;
+                        sheet.AnchorY=a.Y;
+                    }
+                }
+                foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 sheets.Add(sheet);
             }
             points.Clear();
         }
+        int lastFoot;
         internal Cutout[] Collect()
         {
-            if(Quads.SequenceEqual(last))return result;
+            ReadAnchors();
+            int foot=(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom;
+            if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors))return result;
+            lastFoot=foot;
+            priorAnchors.Clear();priorAnchors.AddRange(anchors);
             last.Clear();last.AddRange(Quads);
             sheets.Clear();points.Clear();
             foreach(var q in Quads)
             {
                 if(!IsAnimal(q.Texture.Name??""))continue;
                 AddPixels(q);
-                FinishSheet();
+                FinishSheet(q.Texture);
             }
             int dx=0,dy=0;
             foreach(var q in Quads)
@@ -192,18 +293,18 @@ internal sealed class Capture
                 AddPixels(q,dx,dy);
             }
             HasFarmer=points.Count>0;
-            FinishSheet(dx,dy);
+            FinishSheet(null,dx,dy);
             // The worker may still be sampling the last pose for the cursor.
             result=sheets.ToArray();
             return result;
         }
     }
 
-    public static Frame Take(Farm farm,bool live=false)
+    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)
     {
-        const int limit=4096000;
-        if((long)farm.Map.DisplayWidth*farm.Map.DisplayHeight/16>limit)
-            throw new InvalidOperationException("This farm exceeds the preview memory budget.");
+        var view=Game1.viewport;
+        region=MapWindow.Around(farm.Map.DisplayWidth/4,farm.Map.DisplayHeight/4,
+            (view.X+view.Width/2)/4,(view.Y+view.Height/2)/4);
         var file="StardewPBR-"+Guid.NewGuid().ToString("N");
         var quads=new List<Quad>();
         using var reader=new MemoryStream();
@@ -214,7 +315,7 @@ internal sealed class Capture
             finally { recording=null; output=null; filename=null; backgroundOnly=false; }
             reader.Position=0;
             using var tex=Texture2D.FromStream(Game1.graphics.GraphicsDevice,reader);
-            if(tex.Width*tex.Height>limit || quads.Count==0)
+            if(tex.Width!=region.Width || tex.Height!=region.Height || quads.Count==0)
                 throw new InvalidOperationException("Map capture unavailable.");
             var pixels=new Color[tex.Width*tex.Height];
             tex.GetData(pixels);
@@ -222,12 +323,12 @@ internal sealed class Capture
             foreach(var q in quads)builder.FindFeatures(q);
             builder.terrain.TraceCorners();
             foreach(var q in quads)builder.Paint(q);
-            return builder.Finish(farm);
+            return builder.Finish(farm,warn);
         }
         finally { quads.Clear(); }
     }
 
-    readonly Farm farm;
+    readonly GameLocation farm;
     readonly int w,h;
     readonly Color[] pixels;
     readonly int[] owner;
@@ -238,10 +339,11 @@ internal sealed class Capture
     readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new();
     readonly Dictionary<MapTree,Cutout> forest=new();
+    bool Standard=>farm is Farm && Game1.whichFarm==0;
     readonly MapGeometry terrain;
     readonly bool live;
     readonly bool[]? actors;
-    Capture(Farm farm,int w,int h,Color[] pixels,bool live)
+    Capture(GameLocation farm,int w,int h,Color[] pixels,bool live)
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];
         this.live=live;
@@ -259,7 +361,7 @@ internal sealed class Capture
     {
         // A diagonal can cross screenshot chunks. Resolve the complete run
         // before trees on the upper shelf ask for their root elevation.
-        if(q.Right.X==16 && q.Down.Y==16 && q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
+        if(Standard && q.Right.X==16 && q.Down.Y==16 && q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
         {
             var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
             int tile=(int)MathF.Round(uv.X/16)+25*(int)MathF.Round(uv.Y/16);
@@ -279,7 +381,7 @@ internal sealed class Capture
             int tile=u/16+25*(v/16);
             if(!name.EndsWith("outdoorstilesheet"))return Kind.Ground;
             if(tile is >=358 and <=361 or >=383 and <=386)return Kind.Fence;
-            if(MapGeometry.IsCliff(tile))return Kind.Ridge;
+            if(Standard && MapGeometry.IsCliff(tile))return Kind.Ridge;
             if(MapTree.FromTile(tile,x,y)!=null)return Kind.Canopy;
             return tile is 838 or 839 or >=1964 ? Kind.Paving : Kind.Ground;
         }
@@ -288,7 +390,7 @@ internal sealed class Capture
                 1216=>Kind.Leaf,1965=>Kind.Torch,_=>Kind.Decor};
         if(name.StartsWith("terrainfeatures/tree"))return height>=40?Kind.Tree:Kind.Seedling;
         if(name.StartsWith("characters/farmer") || name.StartsWith("@farmerrenderer"))return Kind.Farmer;
-        if(name.StartsWith("animals/"))return Kind.Animal;
+        if(name.StartsWith("animals/") || name=="tilesheets/critters")return Kind.Animal;
         if(name.StartsWith("loosesprites/fence"))return Kind.Fence;
         if(name.StartsWith("characters/"))return Kind.Animal;
         if(name.StartsWith("buildings/"))
@@ -347,25 +449,36 @@ internal sealed class Capture
         if(left>=right||top>=bottom)return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
-        farm.objects.TryGetValue(new Vector2(tx,ty),out var item);
+        farm.objects.TryGetValue(new Vector2(tx+region.X/16,ty+region.Y/16),out var item);
         int anchor=0,depth=0;
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(!kind.HasValue)return;
         var k=kind.Value;
+        // Beach and custom tilesheets can use different texture names.
+        // A matching Back tile is a floor, not an upright 16px decoration.
+        if(k==Kind.Decor && Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
+        {
+            int x=tx+region.X/16,y=ty+region.Y/16;
+            var back=farm.Map.GetLayer("Back");
+            if(back!=null && (uint)x<back.LayerWidth && (uint)y<back.LayerHeight &&
+                back.Tiles[x,y] is { } floor &&
+                Terrain.MatchesBack(data.name,floor.TileSheet.ImageSource,floor.TileSheet.SheetWidth,floor.TileIndex,
+                    lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
+                k=Kind.Ground;
+        }
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
-        bool outdoors=data.name.EndsWith("outdoorstilesheet");
+        bool outdoors=Standard && data.name.EndsWith("outdoorstilesheet");
         bool rim=outdoors && tile is 412 or 413 or 414 or 415 or 438 or 439;
         bool side=outdoors && MapGeometry.SideTile(tile);
         if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))
             {
-                int lift=terrain.Base(group.X*16+group.Width*8,(group.Y+group.Rows)*16);
-                forest.Add(group,shape=group.Make(h,lift,data.alpha,tex.Width));
+                forest.Add(group,shape=group.Make(h,0,data.alpha,tex.Width));
             }
             tx=shape.X;ty=shape.Y;
-            anchor=shape.Y+shape.Lift;
+            anchor=shape.Y;
         }
         if(k is Kind.Seedling or Kind.Tree && trees.TryGetValue(Root(q),out shape))
         {
@@ -377,11 +490,11 @@ internal sealed class Capture
         if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
         else if(data.name.StartsWith("buildings/"))
         {
-            float center=(lo.X+hi.X)/32;
+            float center=(lo.X+hi.X)/32+region.X/16;
             float nearest=3.01f;
             foreach(var b in farm.buildings)
             {
-                int end=b.tileY.Value+b.tilesHigh.Value;
+                int end=b.tileY.Value+b.tilesHigh.Value-region.Y/16;
                 float diff=Math.Abs(end-hi.Y/16);
                 if(center<b.tileX.Value || center>b.tileX.Value+b.tilesWide.Value || diff>=nearest)continue;
                 tx=b.tileX.Value;ty=end;nearest=diff;
@@ -394,7 +507,7 @@ internal sealed class Capture
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(anchor>0)anchors[id]=(anchor,depth);
-        bool preserve=(!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Tree or Kind.Canopy or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool preserve=(!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         int lx=right,rx=left,uy=bottom,by=top;
         for(int y=top;y<bottom;y++)
@@ -427,24 +540,38 @@ internal sealed class Capture
         }
     }
 
-    Frame Finish(Farm location)
+    Frame Finish(GameLocation location,Action<string>? warn)
     {
         var rgb=new byte[w*h*3];
         var merged=new Dictionary<int,Sprite>();
+        // The last wall tiles can arrive after a tree's first crown tile.
+        // Set both the drawn surface and its orbit sheet from the final rim.
+        foreach(var tree in forest.Values)
+        {
+            tree.Lift=terrain.Base(tree.X,tree.Y);
+            if(parts.TryGetValue((Kind.Canopy,tree.X,tree.Y),out var id))
+                anchors[id]=(tree.Y+tree.Lift,0);
+        }
         terrain.Join(owner,kinds,merged,forest.Values);
-        int water=kinds.Count;kinds.Add(Kind.Water);
-        int columns=(w+15)/16;
-        var wet=new bool[columns*((h+15)/16)];
-        for(int j=0;j<wet.Length;j++)wet[j]=location.isWaterTile(j%columns,j/columns);
+        var tiles=MapTerrain.Read(location,w,h,region.X/16,region.Y/16,warn);
+        var materials=new Dictionary<Kind,int>();
+        foreach(var kind in new[]{Kind.Water,Kind.Paving,Kind.Ground,Kind.Wood,Kind.Ridge})
+        {materials[kind]=kinds.Count;kinds.Add(kind);}
+        int water=materials[Kind.Water];
         var sprites=kinds.Select(k=>new Sprite(k,w,h,0,0)).ToArray();
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
             if(live && actors![i])c=new Color(140,120,100);
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
-            bool waterTile=wet[y/16*columns+x/16];
-            if(kinds[owner[i]]==Kind.Ground && c.B>c.R+12 && c.B>c.G && waterTile)owner[i]=water;
-            else if(kinds[owner[i]]==Kind.Water && !waterTile)owner[i]=0;
+            var tile=tiles[(y/16)*((w+15)/16)+x/16];
+            if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
+            {
+                if(tile.Material is Kind material)owner[i]=materials[material];
+                else if(tile.Deck && kinds[owner[i]]!=Kind.Water) owner[i]=materials[Kind.Wood];
+                else if(tile.Water && c.B>c.R+12 && c.B>c.G)owner[i]=water;
+                else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
+            }
             ref var s=ref sprites[owner[i]];
             int l=Math.Min(s.X,x),t=Math.Min(s.Y,y);
             s=new(s.Kind,l,t,Math.Max(s.Width==0?0:s.X+s.Width,x+1)-l,Math.Max(s.Height==0?0:s.Y+s.Height,y+1)-t);
@@ -458,7 +585,8 @@ internal sealed class Capture
         }
         foreach(var (id,s) in merged)sprites[id]=s;
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
-            .Select(p=>new V2(16*p.Key.X+8,16*p.Key.Y+12)).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),wet);
+            .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
+            .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard);
     }
 }

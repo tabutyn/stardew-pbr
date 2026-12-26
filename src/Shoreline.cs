@@ -17,13 +17,15 @@ internal sealed class Shoreline
         int w=s.W,h=s.H;
         var f=s.Frame;
         Basin=new bool[w*h];
+        // Captures with map metadata have one elevation solver for banks,
+        // water and decks. The silhouette fallback is for untagged frames.
+        if(s.Terrain!=null)return;
         if(!f.Sprites.Any(sprite=>sprite.Kind==Kind.Water))return;
         var wet=new bool[w*h];
         for(int i=0;i<wet.Length;i++)
         {
             var kind=f.Sprites[f.Owner[i]].Kind;
-            wet[i]=kind==Kind.Water || (!s.Ground[i] && kind!=Kind.Ledge &&
-                f.WaterTiles?[(i/w/16)*((w+15)/16)+i%w/16]==true);
+            wet[i]=kind==Kind.Water;
         }
         // A lily pad, a bright ripple or a small stone inside a water tile
         // should not turn into a separate island with its own bank.
@@ -37,7 +39,7 @@ internal sealed class Shoreline
                     for(int k=last+1;k<j;k++)
                     {
                         int i=start+k*stride;
-                        if(f.WaterTiles?[(i/w/16)*((w+15)/16)+i%w/16]==true)wet[i]=true;
+                        if(!s.Ground[i])wet[i]=true;
                     }
                 last=j;
             }

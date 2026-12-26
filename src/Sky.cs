@@ -1,0 +1,86 @@
+using System.Numerics;
+using static System.MathF;
+using static StardewPBR.Surface;
+
+namespace StardewPBR;
+
+// Local time is measured in game minutes including hours 24 and 25.
+// Direction points from the terrain to the sun (or to the moon).
+internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 Beam,
+    Vector3 Horizon, float Rain, float Night=0)
+{
+    internal static float Minutes(int time)=>time/100*60+time%100;
+
+    public static Sky At(float minutes,float dusk,float dark,float cloud,float rain)
+    {
+        float t=Sat((minutes-330)/Max(60,dark-330));
+        float daylight=1-Sat((minutes-dusk)/Max(1,dark-dusk));
+        daylight*=daylight*(3-2*daylight);
+        bool night=daylight<.5f;
+        float phase=night?Sat((minutes-(dusk+dark)*.5f)/600):t;
+        float height=Max(.09f,Sin(PI*phase));
+        var dir=Vector3.Normalize(new Vector3(Cos(phase*PI),-.32f,height*1.48f));
+        var warm=new Vector3(1,.53f,.26f);
+        var white=new Vector3(1,.96f,.86f);
+        float gold=Pow(1-Sat(Sin(PI*t)),2);
+        var sky=Vector3.Lerp(new(.63f,.68f,.78f),new(.74f,.77f,.81f),daylight);
+        sky*=1-.22f*cloud;
+        var sun=Vector3.Lerp(white,warm,gold);
+        // Fade out at the handover, so the change of direction is hidden.
+        var beam=(night?new Vector3(.07f,.12f,.21f):sun*.34f)*
+                 (1-.9f*cloud)*Abs(daylight*2-1);
+        var horizon=Vector3.Lerp(new Vector3(17,32,72),
+            Vector3.Lerp(new(92,163,230),new(246,128,62),gold),daylight);
+        horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);
+        return new(dir,sky,beam,horizon,rain,1-daylight);
+    }
+}
+
+internal sealed class Sunlight
+{
+    readonly Scene map;
+    readonly int w,h;
+    public Sunlight(Scene scene){map=scene;w=scene.W;h=scene.H;}
+
+    // A direction shared by every cutout, independent of the cursor.
+    public void Project(View view, Sky sky, Cutout[] actors, float[] mask)
+    {
+        for(int y=view.Y;y<view.Y+view.Height;y++)
+            Array.Clear(mask,y*w+view.X,view.Width);
+        var d=sky.Direction;
+        void Cast(Cutout sheet)
+        {
+            if(sheet.X+sheet.Width+256<view.X || sheet.X-sheet.Width>view.X+view.Width+256 ||
+                sheet.Y+256<view.Y || sheet.Y>view.Y+view.Height+256)return;
+            float rise=Max(.34f,d.Z);
+            sheet.Project(mask,w,h,sheet.X+10000*d.X,sheet.AnchorY+10000*d.Y,
+                rise*10000,20000,65);
+        }
+        foreach(var sheet in map.Sheets)Cast(sheet);
+        foreach(var actor in actors)Cast(actor);
+    }
+
+    // A bounded world-space ray skips open cells using the clearance map.
+    public float Visibility(int i,Sky sky)
+    {
+        var dir=sky.Direction;
+        float z=map.Height[i]+.8f,x=i%w+.5f,y=i/w+.5f+map.Height[i];
+        int owner=map.Frame.Owner[i];
+        float stride=1/Max(.01f,Max(Abs(dir.X),Abs(dir.Y)));
+        float dz=dir.Z*stride;
+        for(float travel=1;travel<=160 && z<255;)
+        {
+            float step=travel*stride;
+            int u=(int)Floor(x+dir.X*step),v=(int)Floor(y+dir.Y*step);
+            if((uint)u>=w || (uint)v>=h)break;
+            int j=v*w+u;
+            float rayZ=z+travel*dz;
+            if(rayZ>255)break;
+            int blocker=map.Blockers[j];
+            if((blocker>0 && blocker>rayZ && map.BlockerOwner[j]!=owner) ||
+               (map.Terrain!=null && map.Terrain.FloorAt(j)>rayZ))return 0;
+            travel+=rayZ<0?1:Max(1,map.Clearance[j]-1);
+        }
+        return 1;
+    }
+}
