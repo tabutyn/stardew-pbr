@@ -85,9 +85,13 @@ internal sealed partial class Terrain
             }
         }
 
+        var fronts=new Dictionary<CliffEdge,CliffFront>();
+        foreach(var mark in edits.Fronts)fronts[mark.Edge]=mark;
+        var singles=edits.SingleEdges.ToHashSet();
         float? VisibleRise(CliffEdge edge)
         {
-            if(!edge.AlongX)return null;
+            if(fronts.TryGetValue(edge,out var front) && front.Rise is float paired)return paired;
+            if(!edge.AlongX || singles.Contains(edge))return null;
             int row=edge.Y-y0,col=edge.X-x0;
             float rise=0;
             // Snap the face measurement to the nearest drawn row. The
@@ -101,7 +105,9 @@ internal sealed partial class Terrain
         }
 
         var field=new ElevationField(x0,y0,columns,rows,stock,locked,edits,
-            frame.Reconstruction.ZScale,VisibleRise);
+            frame.Reconstruction.ZScale,VisibleRise,
+            edge=>fronts.TryGetValue(edge,out var front) && front.Rise.HasValue && front.Toe is float toe
+                ?edge.Y*cell-toe:null);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

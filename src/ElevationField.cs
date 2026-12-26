@@ -16,7 +16,8 @@ internal sealed class ElevationField
     internal bool HasChanges {get;}
 
     internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
-        ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise)
+        ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
+        Func<CliffEdge,float?>? paintedToe=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -51,7 +52,7 @@ internal sealed class ElevationField
             // Keep the front's measured drop even when a pin changes the
             // elevation datum. A toe pin controls both sides of the face.
             float toe=manual.TryGetValue(b,out float lower)?lower:
-                manual.TryGetValue(a,out float upper)?upper-rise:native[b];
+                manual.TryGetValue(a,out float upper)?upper-rise:paintedToe?.Invoke(edge)??native[b];
             fixedHeights[a]=fixedHeights[b]=true;
             heights[b]=toe;
             heights[a]=toe+rise;

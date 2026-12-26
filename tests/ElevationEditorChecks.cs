@@ -31,6 +31,49 @@ internal static class ElevationEditorChecks
         check(CliffEdge.Trace((2,6),(8,1)).ToHashSet().SetEquals(CliffEdge.Trace((8,1),(2,6))),
             "diagonal strokes form the same connected edges in either drawing direction");
 
+        const float guideHeight=24;
+        var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
+        var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
+        var end=CliffEdge.StrokeVertex(64,64.8f,guideHeight,next);
+        var straight=CliffEdge.Trace(start,next).Concat(CliffEdge.Trace(next,end)).ToArray();
+        check(straight.Length==12 && straight.All(edge=>edge.AlongX && edge.Y==22),
+            "a leftward cliff stroke stays in one row despite pointing near a grid boundary");
+        var diagonal=CliffEdge.StrokeVertex(60,60,guideHeight,end);
+        check(diagonal.Y==21 && diagonal.X==15,
+            "a deliberate change in drag direction still changes the cliff line");
+        var guides=ElevationEdits.Empty.WithCliffStroke(straight,guideHeight);
+        var trimmed=guides.Erase((x,y)=>x==16 && y==22);
+        check(trimmed.Edges.Length==11 && Enumerable.Range(0,trimmed.Edges.Length)
+                .All(i=>trimmed.GuideHeight(i)==guideHeight && trimmed.Edges[i].Y*ElevationEdits.Cell-guideHeight==64),
+            "erasing one segment keeps the remaining guides aligned to the original art row");
+
+        bool Painted(int y)=>(y>=80 && y<116 && y!=94) || y==77;
+        var crest=CliffContours.Find(Painted,83,CliffLine.Crest);
+        var toe=CliffContours.Find(Painted,114,CliffLine.Toe);
+        check(crest==new CliffContours.Course(80,116) && toe==crest &&
+            CliffContours.Find(Painted,90,CliffLine.Crest)==null,
+            "sprite snap finds the front crest and toe through small paint gaps and ignores distant contours");
+
+        var plan=new CliffEdge(18,29,true);
+        var fromTop=new CliffFront(plan,80,116,true,false,true,true);
+        var fromToe=new CliffFront(plan with {Y=27},80,119,false,true,true,true);
+        var matched=ElevationEdits.Empty.WithCliffStroke(new[]{plan},36,
+            new Dictionary<CliffEdge,CliffFront>{{plan,fromTop}});
+        matched=matched.WithCliffStroke(new[]{fromToe.Edge},0,
+            new Dictionary<CliffEdge,CliffFront>{{fromToe.Edge,fromToe}});
+        var paired=matched.Fronts.Single();
+        check(matched.Edges.SequenceEqual(new[]{plan}) && paired.Crest==80 && paired.Toe==119 && paired.Rise==39 &&
+            paired.CrestDrawn && paired.ToeDrawn,
+            "crest and toe strokes update one plan edge and use the difference in painted rows");
+        var single=matched.WithCliffStroke(new[]{new CliffEdge(17,29,false)},0,single:true);
+        check(single.Fronts.Length==1 && single.SingleEdges.SequenceEqual(new[]{new CliffEdge(17,29,false)}),
+            "side and back guides create a single boundary without a second front line");
+        var measured=new ElevationField(0,0,Cells,Cells,native,locked,matched,z.ZScale,
+            edge=>edge==plan?paired.Rise:null,edge=>edge==plan?plan.Y*C-paired.Toe:null);
+        check(MathF.Abs(measured.Sample(plan.X,plan.Y-1,.5f,.5f)-36)<.001f &&
+            MathF.Abs(measured.Sample(plan.X,plan.Y,.5f,.5f)+3)<.001f,
+            "the measured front sets both the physical toe and crest from its projected rows");
+
         var frame=new Frame(W,H,new byte[3*W*H],new int[W*H],
             new[]{new Sprite(Kind.Ground,0,0,W,H)},Array.Empty<Vector2>(),
             Tiles:new TileInfo[W/16*(H/16)]){Reconstruction=z,Area=new(0,0,W,H)};
@@ -73,6 +116,11 @@ internal static class ElevationEditorChecks
             check(loaded.Pins.SequenceEqual(pinEdges.Pins) && loaded.Edges.SequenceEqual(pinEdges.Edges) &&
                 !file.Read("2","Farm").HasEdits && !file.Read("1","Forest").HasEdits,
                 "terrain edits round-trip and remain scoped to the active save and location");
+            file.Write("1","Farm",guides);
+            var savedGuides=file.Read("1","Farm");
+            check(loaded.GuideHeight(0)==null && savedGuides.Edges.SequenceEqual(guides.Edges) &&
+                savedGuides.CliffGuideHeights!.SequenceEqual(guides.CliffGuideHeights!),
+                "saved cliffs retain their projection guide and older stroke files remain valid");
             file.Write("1","Farm",ElevationEdits.Empty);
             check(!file.Read("1","Farm").HasEdits,"reversing an edit clears the persisted marks");
         }

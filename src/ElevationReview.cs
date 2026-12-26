@@ -22,6 +22,11 @@ internal sealed partial class OrbitMenu
     ElevationEdits mapEdits=ElevationEdits.Empty;
     readonly Stack<ElevationEdits> undoEdits=new();
     HashSet<CliffEdge>? strokeEdges;
+    float? cliffGuideHeight;
+    CliffLine cliffLine;
+    Dictionary<CliffEdge,CliffFront>? strokeFronts;
+    float previousCliffRow;
+    internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
     HashSet<(int X,int Y)>? strokeCells;
     (int X,int Y)? previousStroke;
     TerrainTool terrainTool;
@@ -86,7 +91,9 @@ internal sealed partial class OrbitMenu
                 elevationImage=ready;
                 var shownEdits=ready.Scene.Frame.ElevationEdits??ElevationEdits.Empty;
                 mapRebuilding=!shownEdits.Pins.SequenceEqual(mapEdits.Pins) ||
-                    !shownEdits.Edges.SequenceEqual(mapEdits.Edges);
+                    !shownEdits.Edges.SequenceEqual(mapEdits.Edges) ||
+                    !shownEdits.Fronts.SequenceEqual(mapEdits.Fronts) ||
+                    !shownEdits.SingleEdges.SequenceEqual(mapEdits.SingleEdges);
             }
             else if(finished.Exception is { } error)
             {
@@ -119,15 +126,17 @@ internal sealed partial class OrbitMenu
     }
 
     bool InElevationCanvas(int x,int y)=>x>=0 && x<Game1.uiViewport.Width &&
-        y>=0 && y<Game1.uiViewport.Height && !ToolBounds().Contains(x,y);
+        y>=0 && y<Game1.uiViewport.Height && !ToolBounds().Contains(x,y) && !CliffToolBounds().Contains(x,y);
 
     void BeginTerrainStroke(int x,int y)
     {
         if(!target.Elevation)return;
-        if(ToolBounds().Contains(x,y)){ClickTerrainTools(x);return;}
+        if(ToolBounds().Contains(x,y)){ClickTerrainTools(x,false);return;}
+        if(CliffToolBounds().Contains(x,y)){ClickTerrainTools(x,true);return;}
         if(scene.Terrain==null || elevationImage==null || !InElevationCanvas(x,y))return;
         editingStroke=true;
         strokeEdges=new();
+        strokeFronts=new();
         strokeCells=new();
         previousStroke=null;
         ExtendTerrainStroke(x,y);
@@ -135,40 +144,58 @@ internal sealed partial class OrbitMenu
 
     void ExtendTerrainStroke(int x,int y)
     {
-        if(elevationImage is not ElevationImage image || At(image,Canvas().World(x,y)) is not V3 hit)return;
+        var art=Canvas().World(x,y);
+        if(elevationImage is not ElevationImage image || At(image,art) is not V3 hit)return;
         var area=image.Scene.Frame.Area;
-        float worldX=hit.X+area.X,worldY=hit.Y+area.Y;
-        int newX=terrainTool==TerrainTool.Cliff?(int)MathF.Round(worldX/ElevationEdits.Cell):
-            (int)MathF.Floor(worldX/ElevationEdits.Cell);
-        int newY=terrainTool==TerrainTool.Cliff?(int)MathF.Round(worldY/ElevationEdits.Cell):
-            (int)MathF.Floor(worldY/ElevationEdits.Cell);
-        var cursor=(X:newX,Y:newY);
         if(terrainTool==TerrainTool.Cliff)
         {
-            if(previousStroke is { } prior)
-                foreach(var edge in CliffEdge.Trace(prior,cursor))strokeEdges!.Add(edge);
-        }
-        else
-        {
-            var tile=image.Scene.Terrain?.Tile((int)hit.X,
-                Math.Clamp((int)MathF.Floor(hit.Y-hit.Z),0,image.Scene.H-1));
-            if(terrainTool==TerrainTool.Height && (tile?.Water==true || tile?.Deck==true))
+            cliffGuideHeight??=hit.Y+area.Y-art.Y;
+            bool snap=!Keyboard.GetState().IsKeyDown(Keys.LeftShift) && !Keyboard.GetState().IsKeyDown(Keys.RightShift);
+            if(cliffLine==CliffLine.Single && snap)
             {
-                editStatus="Water and bridge levels use the map data.";
-                return;
+                var clean=CliffContours.SnapSingle((u,v)=>Stone(image,u,v),art.X,art.Y);
+                art=new(clean.X,clean.Y);
             }
-            var cells=strokeCells!;
+            var cursor=CliffEdge.StrokeVertex(art.X,art.Y,cliffGuideHeight.Value,previousStroke);
             if(previousStroke is { } prior)
-            {
                 foreach(var edge in CliffEdge.Trace(prior,cursor))
                 {
-                    cells.Add((edge.X,edge.Y));
-                    cells.Add(edge.Next);
+                    strokeEdges!.Add(edge);
+                    if(cliffLine==CliffLine.Single || !edge.AlongX)continue;
+                    float sourceX=(edge.X+.5f)*ElevationEdits.Cell;
+                    float t=cursor.X==prior.X?.5f:Math.Clamp(
+                        (edge.X+.5f-prior.X)/(cursor.X-prior.X),0,1);
+                    float row=previousCliffRow+(art.Y-previousCliffRow)*t;
+                    var course=snap?FindFront(image,(int)sourceX,row,cliffLine):null;
+                    bool crest=cliffLine==CliffLine.Crest;
+                    strokeFronts![edge]=new(edge,(float?)course?.Crest??(crest?row:null),
+                        (float?)course?.Toe??(!crest?row:null),crest,!crest,course.HasValue,course.HasValue);
                 }
-            }
-            cells.Add(cursor);
+            previousCliffRow=art.Y;
+            previousStroke=cursor;
+            return;
         }
-        previousStroke=cursor;
+
+        var tile=image.Scene.Terrain?.Tile((int)hit.X,
+            Math.Clamp((int)MathF.Floor(hit.Y-hit.Z),0,image.Scene.H-1));
+        if(terrainTool==TerrainTool.Height && (tile?.Water==true || tile?.Deck==true))
+        {
+            editStatus="Water and bridge levels use the map data.";
+            return;
+        }
+        var cell=(X:(int)MathF.Floor((hit.X+area.X)/ElevationEdits.Cell),
+            Y:(int)MathF.Floor((hit.Y+area.Y)/ElevationEdits.Cell));
+        var cells=strokeCells!;
+        if(previousStroke is { } last)
+        {
+            foreach(var edge in CliffEdge.Trace(last,cell))
+            {
+                cells.Add((edge.X,edge.Y));
+                cells.Add(edge.Next);
+            }
+        }
+        cells.Add(cell);
+        previousStroke=cell;
     }
 
     void CancelTerrainStroke()
@@ -176,33 +203,37 @@ internal sealed partial class OrbitMenu
         editingStroke=false;
         previousStroke=null;
         strokeEdges=null;
+        strokeFronts=null;
         strokeCells=null;
+        cliffGuideHeight=null;
     }
 
     void CommitTerrainStroke()
     {
-        var pins=mapEdits.Pins;
-        var edges=mapEdits.Edges;
+        var updated=mapEdits;
         switch(terrainTool)
         {
             case TerrainTool.Cliff:
-                edges=edges.Concat(strokeEdges!).Distinct().ToArray();
+                if(cliffGuideHeight is float guide && strokeEdges is {Count:>0})
+                    updated=mapEdits.WithCliffStroke(strokeEdges,guide,
+                        cliffLine==CliffLine.Single?null:strokeFronts,cliffLine==CliffLine.Single);
                 break;
             case TerrainTool.Height:
                 var cells=strokeCells!;
-                pins=pins.Where(p=>!cells.Contains((p.X,p.Y)))
-                    .Concat(cells.Select(p=>new HeightPin(p.X,p.Y,brushHeight))).ToArray();
+                updated=mapEdits with {Pins=mapEdits.Pins.Where(p=>!cells.Contains((p.X,p.Y)))
+                    .Concat(cells.Select(p=>new HeightPin(p.X,p.Y,brushHeight))).ToArray()};
                 break;
             case TerrainTool.Erase:
-                bool Hit(int x,int y)=>strokeCells!.Any(p=>Math.Abs(p.X-x)<=1 && Math.Abs(p.Y-y)<=1);
-                pins=pins.Where(p=>!Hit(p.X,p.Y)).ToArray();
-                edges=edges.Where(e=>!Hit(e.X,e.Y) && !Hit(e.Next.X,e.Next.Y)).ToArray();
+                updated=mapEdits.Erase((x,y)=>strokeCells!.Any(p=>Math.Abs(p.X-x)<=1 && Math.Abs(p.Y-y)<=1));
                 break;
         }
         CancelTerrainStroke();
-        if(pins.SequenceEqual(mapEdits.Pins) && edges.SequenceEqual(mapEdits.Edges))return;
+        if(updated.Pins.SequenceEqual(mapEdits.Pins) && updated.Edges.SequenceEqual(mapEdits.Edges) &&
+            updated.Fronts.SequenceEqual(mapEdits.Fronts) && updated.SingleEdges.SequenceEqual(mapEdits.SingleEdges) &&
+            (updated.CliffGuideHeights??Array.Empty<float?>())
+                .SequenceEqual(mapEdits.CliffGuideHeights??Array.Empty<float?>()))return;
         var before=mapEdits;
-        if(SaveTerrain(new(pins,edges)))undoEdits.Push(before);
+        if(SaveTerrain(updated))undoEdits.Push(before);
     }
 
     bool SaveTerrain(ElevationEdits edits)
@@ -230,6 +261,9 @@ internal sealed partial class OrbitMenu
             case Keys.D1:terrainTool=TerrainTool.Height;break;
             case Keys.D2:terrainTool=TerrainTool.Cliff;break;
             case Keys.D3:terrainTool=TerrainTool.Erase;break;
+            case Keys.T when CliffEditing:cliffLine=CliffLine.Crest;break;
+            case Keys.B when CliffEditing:cliffLine=CliffLine.Toe;break;
+            case Keys.E when CliffEditing:cliffLine=CliffLine.Single;break;
             case Keys.OemOpenBrackets:
             case Keys.OemCloseBrackets:
                 brushHeight=Math.Clamp(brushHeight+(key==Keys.OemOpenBrackets?-4:4),
@@ -263,6 +297,16 @@ internal sealed partial class OrbitMenu
         return TerrainOverlay.Pick(image.Scene,(int)MathF.Floor(art.X-area.X),(int)MathF.Floor(art.Y-area.Y));
     }
 
+    static bool Stone(ElevationImage image,int x,int y)
+    {
+        var area=image.Scene.Frame.Area;
+        var pixels=image.Scene.Frame.Profiles;
+        return pixels!=null && pixels.Sample(x-area.X,y-area.Y)!=0 && !pixels.Turf(x-area.X,y-area.Y);
+    }
+
+    static CliffContours.Course? FindFront(ElevationImage image,int x,float y,CliffLine role)=>
+        CliffContours.Find(row=>Stone(image,x,row),y,role);
+
     static float PlanHeight(ElevationImage image,float x,float y)
     {
         var area=image.Scene.Frame.Area;
@@ -274,9 +318,14 @@ internal sealed partial class OrbitMenu
         (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V Tint"),(Keys.G,"G Hide")
     };
 
+    static readonly (Keys Key,string Text)[] CliffButtons={
+        (Keys.T,"T Crest"),(Keys.B,"B Toe"),(Keys.E,"E Side/back")
+    };
+
     static string HeightLabel(float height)=>FormattableString.Invariant($"{height:0.#}");
     string ButtonLabel(int i)=>i==4?HeightLabel(brushHeight)+" +":TerrainButtons[i].Text;
-    int ButtonWidth(int i)=>(int)MathF.Ceiling(Game1.smallFont.MeasureString(ButtonLabel(i)).X)+14;
+    int ButtonWidth(int i,bool cliff=false)=>(int)MathF.Ceiling(
+        Game1.smallFont.MeasureString(cliff?CliffButtons[i].Text:ButtonLabel(i)).X)+14;
 
     Rectangle ToolBounds()
     {
@@ -286,13 +335,24 @@ internal sealed partial class OrbitMenu
         return new(8,8,width,height);
     }
 
-    void ClickTerrainTools(int x)
+    Rectangle CliffToolBounds()
     {
-        int left=ToolBounds().X+2;
-        for(int i=0;i<TerrainButtons.Length;i++)
+        if(!showTerrainTools || !CliffEditing)return Rectangle.Empty;
+        var tools=ToolBounds();
+        int width=4;
+        for(int i=0;i<CliffButtons.Length;i++)width+=ButtonWidth(i,true);
+        return new(tools.X,tools.Bottom+3,width,tools.Height);
+    }
+
+    void ClickTerrainTools(int x,bool cliff)
+    {
+        var bounds=cliff?CliffToolBounds():ToolBounds();
+        int left=bounds.X+2;
+        var buttons=cliff?CliffButtons:TerrainButtons;
+        for(int i=0;i<buttons.Length;i++)
         {
-            int right=left+ButtonWidth(i);
-            if(x<right){ElevationKey(TerrainButtons[i].Key);return;}
+            int right=left+ButtonWidth(i,cliff);
+            if(x<right){ElevationKey(buttons[i].Key);return;}
             left=right;
         }
     }
@@ -311,8 +371,14 @@ internal sealed partial class OrbitMenu
                 batch.Draw(elevationTint!,origin,null,Color.White*.30f,0,Vector2.Zero,cam.Scale,SpriteEffects.None,0);
 
             Color line=new(255,201,94),pin=new(133,237,252);
-            foreach(var edge in mapEdits.Edges)DrawEdge(edge,line);
-            if(strokeEdges!=null)foreach(var edge in strokeEdges)DrawEdge(edge,Color.White);
+            var fronts=mapEdits.Fronts.Select(mark=>mark.Edge).ToHashSet();
+            for(int i=0;i<mapEdits.Edges.Length;i++)
+                if(!fronts.Contains(mapEdits.Edges[i]))DrawEdge(mapEdits.Edges[i],line,mapEdits.GuideHeight(i));
+            foreach(var front in mapEdits.Fronts)DrawFront(front,false);
+            if(strokeEdges!=null)
+                foreach(var edge in strokeEdges)
+                    if(strokeFronts?.TryGetValue(edge,out var front)==true)DrawFront(front,true);
+                    else DrawEdge(edge,Color.White,cliffGuideHeight);
             foreach(var p in mapEdits.Pins)
             {
                 var pos=Mark(p.X,p.Y);
@@ -334,7 +400,33 @@ internal sealed partial class OrbitMenu
             float wx=(x+.5f)*ElevationEdits.Cell,wy=(y+.5f)*ElevationEdits.Cell;
             return cam.At(wx,wy-PlanHeight(elevationImage!.Value,wx,wy));
         }
-        void DrawEdge(CliffEdge edge,Color color)
+        void DrawFront(CliffFront front,bool preview)
+        {
+            DrawCourse(front.Crest,CliffLine.Crest,front.CrestSnap,preview && front.CrestDrawn?Color.White:new Color(255,201,94));
+            DrawCourse(front.Toe,CliffLine.Toe,front.ToeSnap,preview && front.ToeDrawn?Color.White:new Color(113,218,244));
+            void DrawCourse(float? guide,CliffLine role,bool snap,Color color)
+            {
+                if(guide is not float row)return;
+                int start=front.Edge.X*ElevationEdits.Cell;
+                var a=cam.At(start,row);
+                if(a.X<-40 || a.X>width+40 || a.Y<-24 || a.Y>height+24)return;
+                Vector2? previous=null;
+                for(int x=start;x<=start+ElevationEdits.Cell;x++)
+                {
+                    var course=snap?FindFront(elevationImage!.Value,x,row,role):null;
+                    float y=course is { } paint?(role==CliffLine.Crest?paint.Crest:paint.Toe):row;
+                    var b=cam.At(x,y);
+                    if(previous is Vector2 p)
+                    {
+                        Line(batch,p,b,Color.Black,3.5f);
+                        Line(batch,p,b,color,1.75f);
+                    }
+                    previous=b;
+                }
+            }
+        }
+
+        void DrawEdge(CliffEdge edge,Color color,float? guideHeight)
         {
             var next=edge.Next;
             var a=Lip(edge.X,edge.Y);
@@ -346,6 +438,7 @@ internal sealed partial class OrbitMenu
             Vector2 Lip(int x,int y)
             {
                 float wx=x*ElevationEdits.Cell,wy=y*ElevationEdits.Cell;
+                if(guideHeight is float fixedZ)return cam.At(wx,wy-fixedZ);
                 var map=elevationImage!.Value;
                 float z=Math.Max(PlanHeight(map,wx,wy),
                     PlanHeight(map,wx-(edge.AlongX?0:1),wy-(edge.AlongX?1:0)));
@@ -359,15 +452,21 @@ internal sealed partial class OrbitMenu
         if(!showTerrainTools)return;
         var bounds=ToolBounds();
         var shade=new Color(12,18,24,202);
-        batch.Draw(Game1.staminaRect,bounds,shade);
-        int x=bounds.X+2;
-        for(int i=0;i<TerrainButtons.Length;i++)
+        DrawButtons(bounds,false);
+        if(CliffEditing)DrawButtons(CliffToolBounds(),true);
+        void DrawButtons(Rectangle bar,bool cliff)
         {
-            int width=ButtonWidth(i);
-            if(i==(int)terrainTool)
-                batch.Draw(Game1.staminaRect,new Rectangle(x,bounds.Y+2,width,bounds.Height-4),new Color(53,82,88));
-            batch.DrawString(Game1.smallFont,ButtonLabel(i),new Vector2(x+7,bounds.Y+2),Color.White);
-            x+=width;
+            batch.Draw(Game1.staminaRect,bar,shade);
+            int x=bar.X+2,count=cliff?CliffButtons.Length:TerrainButtons.Length;
+            for(int i=0;i<count;i++)
+            {
+                int width=ButtonWidth(i,cliff);
+                if(i==(cliff?(int)cliffLine:(int)terrainTool))
+                    batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),new Color(53,82,88));
+                batch.DrawString(Game1.smallFont,cliff?CliffButtons[i].Text:ButtonLabel(i),
+                    new Vector2(x+7,bar.Y+2),Color.White);
+                x+=width;
+            }
         }
         var mouse=Canvas().World(Game1.getMouseX(),Game1.getMouseY());
         string status=mapRebuilding && editStatus=="Saved"?"Updating…":editStatus;
