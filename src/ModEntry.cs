@@ -37,7 +37,7 @@ public sealed class ModEntry : Mod
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
-        (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location,bool Dragged,Point? Release,Point Action)? grab=null;
+        (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         (Point Hit,DisplayMode Mode,GameLocation Location)? note=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)return;
@@ -49,7 +49,7 @@ public sealed class ModEntry : Mod
                 var (x,y)=LiveLighting.OrbitPointer(e.Cursor);
                 var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
                 if(e.Button==SButton.MouseLeft)
-                    grab=(new(default,x,y),hit,mode,Game1.currentLocation,false,null,default);
+                    grab=(new(default,x,y),hit,mode,Game1.currentLocation,false,null);
                 else if(e.Button==SButton.MouseRight)
                     note=(hit,mode,Game1.currentLocation);
                 else live.BeginOrbit(new(default,x,y),hit,mode,x,y);
@@ -64,21 +64,14 @@ public sealed class ModEntry : Mod
             helper.Input.Suppress(e.Button);
             Open();
         };
-        helper.Events.Input.ButtonReleased+=(_,e)=>{
-            if(e.Button!=SButton.MouseLeft || grab is not { } g)return;
-            var end=LiveLighting.OrbitPointer(e.Cursor);
-            g.Dragged|=g.Press.Moved(end.X,end.Y);
-            g.Release=end;
-            g.Action=e.Cursor.AbsolutePixels.ToPoint();
-            grab=g;
-        };
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)
             {
                 grab=null;note=null;
                 return;
             }
-            var (x,y)=LiveLighting.OrbitPointer(helper.Input.GetCursorPosition());
+            var cursor=helper.Input.GetCursorPosition();
+            var (x,y)=LiveLighting.OrbitPointer(cursor);
             if(note is { } n)
             {
                 if(n.Location!=Game1.currentLocation || n.Mode!=live.InspectionMode ||
@@ -90,14 +83,32 @@ public sealed class ModEntry : Mod
                 grab=null;
                 return;
             }
-            if(g.Release is Point end){x=end.X;y=end.Y;}
+            // SMAPI reports a release as soon as suppression hides the
+            // gameplay click. Track the physical button for the gesture.
+            bool moved=g.Press.Moved(x,y);
+            if(g.Release==null && Mouse.GetState().LeftButton!=ButtonState.Pressed)
+            {
+                g.Release=new Point(x,y);
+                if(!g.Dragged && !moved)
+                {
+                    // The last cursor sample can arrive on the update
+                    // after the button comes up. Resolve the click then.
+                    grab=g;
+                    return;
+                }
+            }
+            if(g.Release is Point end && (g.Dragged || g.Press.Moved(end.X,end.Y)))
+            {
+                x=end.X;y=end.Y;
+            }
+            else if(g.Release.HasValue && moved)g.Release=new Point(x,y);
             g.Dragged|=g.Press.Moved(x,y);
             if(g.Dragged)
                 grab=live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y,dragging:!g.Release.HasValue)?null:g;
             else if(g.Release.HasValue)
             {
                 grab=null;
-                OrbitToolInput.Click(g.Action);
+                OrbitToolInput.Click(cursor.AbsolutePixels.ToPoint());
             }
         };
         helper.Events.Display.MenuChanged+=(_,e)=>{

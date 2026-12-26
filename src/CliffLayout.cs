@@ -192,26 +192,32 @@ internal sealed class CliffLayout
 
     static CliffFront[] FitRun(List<CliffFront> run,float zScale)
     {
-        if(run.Any(front=>front.TargetHeight.HasValue))
-            return run.Select(front=>front.TargetHeight is float height && front.CrestGuide is float row
-                ?front with {Edge=front.Edge with {Y=(int)MathF.Round((row+height/zScale)/Cell)}}:front).ToArray();
-
         // Crests and bases from a continuous course can start on different
         // native depths. Their sprite rows and one shared datum fit the
         // plan without accumulating a height jump at each new stroke.
         var result=run.ToArray();
         var top=run.Where(f=>f.CrestGuide.HasValue).Select(f=>DrawnHeight(f)!.Value).OrderBy(z=>z).ToArray();
-        if(run.Count<2 || top.Length<2)return result;
-        float datum=top[top.Length/2];
-        int? previous=null;
+        if(run.Count>=2 && top.Length>=2)
+        {
+            float datum=top[top.Length/2];
+            int? previous=null;
+            for(int i=0;i<result.Length;i++)
+            {
+                var front=result[i];
+                if(DrawnHeight(front) is not float original)continue;
+                float row=front.Edge.Y+Math.Clamp((datum-original)/Cell,-4,4);
+                int y=previous is int prior && MathF.Abs(row-prior)<.75f?prior:(int)MathF.Round(row);
+                result[i]=front with {Edge=front.Edge with {Y=y}};
+                previous=y;
+            }
+        }
+        // Giving one portion an explicit height leaves the rest of the
+        // course on its previous fitted datum.
         for(int i=0;i<result.Length;i++)
         {
             var front=result[i];
-            if(DrawnHeight(front) is not float original)continue;
-            float row=front.Edge.Y+Math.Clamp((datum-original)/Cell,-4,4);
-            int y=previous is int prior && MathF.Abs(row-prior)<.75f?prior:(int)MathF.Round(row);
-            result[i]=front with {Edge=front.Edge with {Y=y}};
-            previous=y;
+            if(front.TargetHeight is float height && front.CrestGuide is float row)
+                result[i]=front with {Edge=front.Edge with {Y=(int)MathF.Round((row+height/zScale)/Cell)}};
         }
         return result;
     }
