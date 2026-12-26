@@ -4,6 +4,7 @@ using System.Numerics;
 GeometryTests.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);
+OrbitColorTests.Run(Check);
 
 static void Check(bool ok, string label)
 {
@@ -142,8 +143,8 @@ foreach(var mode in new[]{DisplayMode.Geometry,DisplayMode.SurfaceNormals})
     var plain=new Lighting(new Scene(frame with {Rgb=new byte[n*3]}));
     var noArt=new uint[n];
     plain.Render(noArt,17,44,layer,Options.Default);
-    Check(debug.Emit.SequenceEqual(fixture)&&fixture.SequenceEqual(noArt),
-        "live and inspector "+mode+" match with no artwork or lighting contribution");
+    Check(debug.Emit.SequenceEqual(fixture) && fixture.SequenceEqual(noArt)==(mode==DisplayMode.SurfaceNormals),
+        "live and inspector "+mode+" match and only geometry uses captured artwork");
 }
 uint[] SurveyView(Scene scene,Orbit view)
 {
@@ -164,10 +165,10 @@ var grab=new OrbitDrag(default,460,260);
 Check(!grab.Moved(463,257) && grab.Moved(464,260) && grab.Moved(460,256),
     "click jitter pins the lantern and a four-pixel movement starts a drag");
 var tilt=grab.At(360,300);
-Check(tilt==new Orbit(32,45) && grab.At(560,220)==new Orbit(328,25),
+Check(tilt==new Orbit(32,55) && grab.At(560,220)==new Orbit(328,35),
     "drag turns horizontally and tilts vertically relative to the initial press");
 var continued=new OrbitDrag(tilt,110,70);
-Check(continued.At(110,70)==tilt && continued.At(210,30)==new Orbit(0,35) &&
+Check(continued.At(110,70)==tilt && continued.At(210,30)==new Orbit(0,45) &&
     continued.At(4110,-900).Elevation==15 && continued.At(-3000,1100).Elevation==85 &&
     continued.At(4110,70).Yaw is >=0 and <360,
     "regrabbing continues the displayed orientation and handles multiple revolutions");

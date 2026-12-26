@@ -35,6 +35,7 @@ internal sealed class LiveLighting
     bool lastFishing;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     Task<Lighting>? build;
+    Task<OrbitMesh>? orbitMesh;
     Task? pending;
     LightWindow? work,ready;
     Texture2D? scale,emit;
@@ -57,6 +58,21 @@ internal sealed class LiveLighting
             ? build.Result.Scene : null;
     }
 
+    internal void BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y)
+    {
+        if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
+            build is not {IsCompletedSuccessfully:true} || emit is not {IsDisposed:false})return;
+        try
+        {
+            var scene=build.Result.Scene;
+            var shapes=displayedActors??Array.Empty<Cutout>();
+            var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
+            Game1.activeClickableMenu=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log);
+        }
+        catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
+    }
+
     public LiveLighting(IModHelper helper,IMonitor log)
     {
         this.helper=helper;this.log=log;
@@ -66,7 +82,7 @@ internal sealed class LiveLighting
             SurfaceCursor.Active=false;
             actors.End();
             if(enabled && Available() && farm==Game1.currentLocation && build is {IsCompletedSuccessfully:true} &&
-                !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu is not PreviewMenu)
+                !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu is not (PreviewMenu or OrbitMenu))
                 actors.Begin();
         };
         events.Display.RenderedWorld+=Draw;
@@ -83,7 +99,7 @@ internal sealed class LiveLighting
                 helper.Input.Suppress(e.Button);
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Proxy geometry · Left drag to rotate",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Color geometry · Left drag to orbit",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate",_=>"Live lighting"
                 },2));
                 return;
             }
@@ -107,7 +123,7 @@ internal sealed class LiveLighting
         SurfaceCursor.Active=false;
         if(pending is {IsCompleted:false})retiring=pending;
         else if(build is {IsCompleted:false})retiring=build;
-        failed=null;
+        failed=null;orbitMesh=null;
         actors.End();
         actors=new();
         displayedActors=null;
@@ -150,6 +166,7 @@ internal sealed class LiveLighting
             displayedActors=null;
             ready=null;
             work=new LightWindow(0,0);
+            orbitMesh=null;
             build=Task.Run(()=>new Lighting(new Scene(frame)));
             log.Log($"Building live lighting for {w} x {h} pixels, {frame.Trees?.Length} trees and {frame.Torches.Length} torches.",LogLevel.Trace);
         }
@@ -167,7 +184,7 @@ internal sealed class LiveLighting
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
         if(!enabled || !Available() || farm!=Game1.currentLocation || Game1.eventUp ||
-            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu ||
+            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu ||
             build is not {IsCompleted:true} || work==null){actors.End();return;}
         try
         {
@@ -261,6 +278,11 @@ internal sealed class LiveLighting
             patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
         }
         if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
+        if(v.Mode!=DisplayMode.Lit && orbitMesh==null && build is {IsCompletedSuccessfully:true})
+        {
+            var scene=build.Result.Scene;
+            orbitMesh=Task.Run(()=>Survey.Prepare(scene));
+        }
         displayedActors=result.Actors;
         shown=v;
     }

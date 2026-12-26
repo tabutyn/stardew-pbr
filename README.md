@@ -9,8 +9,8 @@ This experimental SMAPI mod adds live lighting to the outdoor locations in singl
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
-4. Press **F6** to cycle between the lit game, a geometry-only view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
-5. In either **F6** inspection view, hold the left mouse button on a surface and drag to open the rotating inspector directly at that spot. Drag sideways to turn, up or down to tilt. Release to keep the angle. Escape returns to the live view.
+4. Press **F6** to cycle between the lit game, a color geometry view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
+5. In either **F6** inspection view, left-drag a roof, sprite or cliff to orbit that point. The scene freezes at the current gameplay scale and starts at the same 45° angle. Drag sideways to turn, up or down to tilt. Release and drag a different surface to change the pivot. Right-drag to pan and use the wheel to zoom. **C** switches between color and unpainted geometry. **9** shows color and **0** shows normals. **R** returns to the original framing. **Esc** resumes the live view.
 6. Toggle **F7** to compare a sharp scene with depth of field. Focus follows the farmer. Surfaces gradually soften as their distance from the camera differs from the farmer’s. Try standing on a bridge beside a riverbank. The planks, lower water and rock face can have different focus even where they line up on screen. The cursor and interface stay sharp. The effect pauses when live lighting is off or the outdoor scene is rebuilding.
 7. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
 
@@ -31,7 +31,7 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 | 5 / 6 | Metalness / roughness |
 | 7 / 8 | Shadows / reflected light |
 | P | Toggle the 45° proxy comparison and original art at the same zoom |
-| 9 / 0 | Proxy geometry / surface normals including tree relief |
+| 9 / 0 | Color geometry / surface normals including tree relief |
 | Arrow keys in 9 or 0 | Orbit left or right in 15° steps, tilt up or down in 10° steps |
 | R | Return from orbit to the game's projection |
 | T / N / S / B | Toggle farm torches, normal map detail, shadows or metal reflections |
@@ -39,11 +39,17 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 
 ### Checking the shapes
 
+The color view projects the captured art onto the geometry. Turn the camera to see the painted ground below cutouts, angled rock faces, walls and roofs. The captured side supplies the paint for newly exposed faces, so details hidden in gameplay are approximate. Normal view shows surface directions without the paint.
+
 Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the captured region at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
 
 Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
 
 Trees have a normal map derived from their silhouettes and painted details. The trunk rounds out across its width. The canopy curves around clusters of leaves at several scales. The map changes how the tree catches light, while its shadow and the lantern contact stay on the upright silhouette.
+
+For a closer look at cliffs, left-drag the rim in **F6** and press **C** to hide the paint. The renderer samples each source column of recognized outdoor rock stacks before foliage covers it. The upper edge and the foot can turn independently. The exposed rock changes depth with the painted detail, while stairs keep their original landing heights. Unrecognized stacks and explicit height overrides retain the existing terrain fit.
+
+Fallen twigs follow the ground and rise along the thicker parts of the branch. Bushes and clumps of weeds have rounded fronts and backs. Their silhouettes preserve openings between stems and leaves. Hidden depth is estimated from the sprite, so a side view is an approximation. The models affect lighting and inspection only.
 
 On the standard farm, the western cliff bends at 45 degrees. Move the lantern from the grass down the angled rock to the dirt. The contact ring follows the face and the light moves outward along its normal. You can inspect the same continuous slope in the rotating geometry view.
 

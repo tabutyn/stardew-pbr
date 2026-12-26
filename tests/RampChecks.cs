@@ -73,7 +73,7 @@ internal static class RampChecks
               scene.Review(111*W+Mid,DisplayMode.SurfaceNormals)==Scene.EncodeNormal(normal),
               "F6 distinguishes inclined ground from a level path");
         var player=new Cutout(Mid+1,113,16,32){IsFarmer=true,AnchorX=Mid};
-        for(int y=81;y<113;y++)player.Paint(Mid,y);
+        for(int y=81;y<113;y++)player.Paint(Mid,y,0xff76d0fb);
         var actors=new[]{player};
         check(!FocusView.TryTrack(scene,Array.Empty<Cutout>(),0,0,512,704,out _) &&
               !FocusView.TryTrack(scene,new[]{actor},0,0,512,704,out _) &&
@@ -101,7 +101,7 @@ internal static class RampChecks
               "climbing to an upper terrace preserves lens distance");
         check(Enumerable.Range(185,35).Select(y=>scene.Review(y*W+Mid,DisplayMode.Geometry)).Distinct().Count()==1,
               "flat geometry stays free of repeating grid bars");
-        check(scene.Review(105*W+Mid,DisplayMode.Geometry,actors).X>240 &&
+        check(scene.Review(105*W+Mid,DisplayMode.Geometry,actors)==OrbitArt.Tint(0xff76d0fb,Vector3.UnitY) &&
               scene.Review(105*W+Mid,DisplayMode.Geometry).X<180,
               "F6 separates the farmer from the ramp");
         var wide=Make(3).Terrain!;

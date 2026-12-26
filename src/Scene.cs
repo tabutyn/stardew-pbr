@@ -6,7 +6,7 @@ namespace StardewPBR;
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
-    bool FarmCliffs=false)
+    bool FarmCliffs=false,uint[]? Underlay=null)
 {
     public SpriteProfiles? Profiles { get; init; }
 }
@@ -163,38 +163,15 @@ internal sealed class Scene
             if(actor.Owner<0)
             {
                 if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(actor.Normal);
-                if(actors[-1-actor.Owner].IsFarmer)return new Vector3(251,208,118);
-                float shade=121+actor.Point.Z;
-                return new(shade*.78f,shade*1.08f,shade*1.12f);
+                var sprite=actors[-1-actor.Owner];
+                var rgba=sprite.Pixel(i%W,i/W);
+                return OrbitArt.Tint(rgba,actor.Normal);
             }
         }
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)
             return EncodeNormal(TreeRelief.IsTree(Frame.Sprites[Frame.Owner[i]].Kind)?Normal[i]:n);
-        if(Water?.Receiver(i)==true || Terrain==null && Height[i]==-Shoreline.Drop)return Shoreline.WaterColor;
-        if(Height[i]<0)return new Vector3(126,138,148)*(1+Height[i]*.045f);
-        int x=i%W,y=i/W,id=Frame.Owner[i];
-        // A wide crown can repeat its middle pair of tiles. There is no
-        // crease at the seam where those coplanar panels touch.
-        bool Join(int j)
-        {
-            var a=Frame.Sprites[id];
-            var b=Frame.Sprites[Frame.Owner[j]];
-            if(a.Kind==Kind.Canopy && b.Kind==Kind.Canopy)return a.BaseY==b.BaseY;
-            return a.Kind is Kind.Ledge or Kind.DiagonalRidge && b.Kind is Kind.Ledge or Kind.DiagonalRidge &&
-                Height[i]==MapGeometry.Lift && Height[j]==MapGeometry.Lift;
-        }
-        bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i]) && !Join(i-1)) ||
-            (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]) && !Join(i-W));
-        float value=Ground[i]? 76:
-            80+95*MathF.Max(0,Vector3.Dot(n,new Vector3(-.42f,.42f,.8f)))+MathF.Min(35,Height[i]*.6f);
-        if(Ground[i] && Terrain!=null)
-        {
-            value+=Math.Clamp(Height[i],0,96)*.55f;
-            if(Terrain.IsRamp(i))value+=38;
-        }
-        if(edge)value*=.56f;
-        return new Vector3(value*.91f,value*.98f,value*1.06f);
+        return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),n);
     }
     public static Vector3 EncodeNormal(Vector3 n)=>new Vector3(127.5f)+n*new Vector3(127,-127,127);
     public readonly Cutout[] Sheets;

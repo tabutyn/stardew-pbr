@@ -125,7 +125,10 @@ internal sealed class SpriteProfiles
             int count=0,sum=0;
             for(int v=y-1;v<=y;v++)
             for(int u=x-1;u<=x;u++)
-                if(At(u,v) is byte tone && tone>0){sum+=tone;count++;}
+            {
+                byte tone=At(u,v);
+                if(tone>0){sum+=tone;count++;}
+            }
             float toneFactor=.8f+.45f*sum/(255f*Math.Max(1,count));
             float row=y-h;
             float center=twig?0:-row*.57f;

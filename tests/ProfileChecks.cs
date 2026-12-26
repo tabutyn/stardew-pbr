@@ -69,6 +69,32 @@ internal static class ProfileChecks
         }
         check(scene.Pick(9,77).Point.Z<scene.Pick(39,77).Point.Z,
             "fallen branches hug the floor below the bush canopy");
+        var cache=Survey.Prepare(scene);
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(32,85,12));
+        var pixels=new uint[w*h];
+        var survey=new Survey(w,h,new Orbit(0,45),false,pixels,null,lens,cache);
+        survey.Draw(scene);
+        check(cols.All(x=>Enumerable.Range(Top(x),End(x)-Top(x)).All(y=>
+            survey.SurfaceAt(x,y) is Vector3 point &&
+            Vector3.Distance(point,scene.Pick(x,y).Point)<.002f)),
+            "inspector and cursor agree through the full painted rock profile");
+        check(Enumerable.Range(0,w*h).Where(i=>owner[i]>0).All(i=>
+            survey.SurfaceAt(i%w,i/w) is Vector3 point &&
+            Vector3.Distance(point,scene.Pick(i%w,i/w).Point)<.002f),
+            "orbit and cursor share the twig and bush contact depths");
+        foreach(var angle in new[]{new Orbit(-28,76),new Orbit(29,22),new Orbit(147,39)})
+        {
+            var refPixels=new uint[w*h];
+            var direct=new Survey(w,h,angle,false,refPixels,null,lens);
+            direct.Draw(scene);
+            var rotated=new Survey(w,h,angle,false,pixels,null,lens,cache);
+            rotated.Draw(scene);
+            // Cached flats merge coplanar triangles, changing only the
+            // final rounding of their barycentric depth interpolation.
+            check(pixels.SequenceEqual(refPixels) && rotated.Depth.Zip(direct.Depth)
+                .All(q=>q.First==q.Second || MathF.Abs(q.First-q.Second)<.001f),
+                $"cached profile batches preserve coverage at yaw {angle.Yaw}");
+        }
         var cliff=Proxy.Fit(new Sprite(Kind.Ridge,16,48,16,64));
         var solids=new[]{cliff};
         art.Fit(solids,true);

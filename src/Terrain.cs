@@ -328,6 +328,9 @@ internal sealed class Terrain
     // Fit after the landings have been solved. The two rock contours
     // may move, while the two surrounding ground levels must not.
     readonly Dictionary<int,(float Top,float Bottom)> traced=new();
+    // Every source column keeps its own silhouette. Along the rock,
+    // interpolate short strips between shared knots to bound orbit work.
+    public const int Strip=6;
     public bool Traced(int i)=>face[i]==8;
     public (float Top,float Bottom) Edges(int i)=>traced[i];
     void TraceCliffs(SpriteProfiles art)
@@ -363,10 +366,17 @@ internal sealed class Terrain
                 return high-(high-low)*t+tone*4*t*(1-t)*.55f;
             }
             float a=high;
+            int stop=lip;
+            float target=high;
             for(int j=first;j<last;j++)
             {
                 int i=j*w+x;
-                float b=Edge(j+1);
+                if(j==stop && j<toe)
+                {
+                    stop=Math.Min(toe,j+Strip-j%Strip);
+                    target=Edge(stop);
+                }
+                float b=stop>j+1?a+(target-a)/(stop-j):target;
                 if(j<lip || j>=toe){face[i]=0;elevation[i]=(short)(j<lip?high:low);}
                 else
                 {
@@ -420,15 +430,15 @@ internal sealed class Terrain
                 }
                 else
                 {
-                int baseY=y+1+elevation[i];
-                if((uint)(baseY-1)<h)
-                {
-                    int edge=(baseY-1)*w+x;
-                    if(Height(i)>s.Blockers[edge]){
-                        s.Blockers[edge]=(byte)MathF.Ceiling(Height(i));s.BlockerOwner[edge]=-100000;
+                    int baseY=y+1+elevation[i];
+                    if((uint)(baseY-1)<h)
+                    {
+                        int edge=(baseY-1)*w+x;
+                        if(Height(i)>s.Blockers[edge]){
+                            s.Blockers[edge]=(byte)MathF.Ceiling(Height(i));s.BlockerOwner[edge]=-100000;
+                        }
                     }
                 }
-            }
             }
             if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))
             {
