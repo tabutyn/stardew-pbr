@@ -137,6 +137,20 @@ internal static class LiveRayChecks
         var scene=new Scene(new Frame(w,h,new byte[3*w*h],owners,
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,128,80,80,80)},
             new[]{new Vector2(62,70),new Vector2(144,104)},Tiles:tiles));
+        var serialSun=new Sunlight(scene);
+        var rowSun=new Sunlight(scene);
+        bool aligned=true;
+        foreach(int minutes in new[]{383,509,814,1103,1246,1364})
+        {
+            var sky=Sky.At(minutes,1100,1200,.65f,0);
+            var view=new View(minutes%23,minutes%13,224,166,53,68);
+            serialSun.BeginLive(sky);
+            rowSun.BeginLive(sky);
+            rowSun.TraceWindow(view);
+            aligned&=!rowSun.BeginLive(sky);
+            for(int i=0;i<w*h;i++)aligned&=rowSun.CachedVisibility(i)==serialSun.CachedVisibility(i);
+        }
+        check(aligned,"interleaved sun rays and newly exposed edges agree with serial traces from dawn through night");
         Ripples(scene,check);
         var single=new Lighting(scene,parallel:false);
         var divided=new Lighting(scene,parallel:true);

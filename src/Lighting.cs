@@ -314,7 +314,8 @@ internal sealed class Lighting
             sky=day.Horizon*.022f+new Vector3(10,13,17)*day.Night;
             if(day.Beam!=Vector3.Zero)
             {
-                sun.BeginLive(day);
+                if(sun.BeginLive(day) && parallel && Environment.ProcessorCount>=8 && region.Width*region.Height>=32768)
+                    sun.TraceWindow(region);
                 sun.Project(region,day,Array.Empty<Cutout>(),sheetShade);
             }
         }

@@ -78,12 +78,28 @@ internal sealed class Sunlight
         return new Vector3(Round(d.X*steps),Round(d.Y*steps),Round(d.Z*steps))/512;
     }
 
-    public void BeginLive(Sky sky)
+    public bool BeginLive(Sky sky)
     {
         var next=RaySlope(sky.Direction);
         if(exposure.Length==0)exposure=new byte[w*h];
-        else if(next!=slope)Array.Clear(exposure);
+        else if(next==slope)return false;
+        else Array.Clear(exposure);
         slope=next;
+        return true;
+    }
+
+    // Trace disjoint rows only after a sun-angle change emptied the cache.
+    // Leave cores available for the render thread and its current actors.
+    static readonly ParallelOptions sunlightWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-6,1,4)};
+    internal void TraceWindow(View view)
+    {
+        Parallel.For(0,4,sunlightWorkers,lane=>{
+            for(int y=view.Y+lane;y<view.Y+view.Height;y+=4)
+            {
+                int start=y*w+view.X;
+                for(int i=start;i<start+view.Width;i++)CachedVisibility(i);
+            }
+        });
     }
 
     public float CachedVisibility(int i)
