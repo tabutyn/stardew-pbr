@@ -25,6 +25,9 @@ internal sealed class Lighting
     internal ActorCoverage Coverage=>coverage;
     readonly Dictionary<int,uint> mirrors=new();
     Cutout[]? mirroredPose;
+    // Crowds project the cursor and fixed lamps at the same time.
+    // Small scenes use shade for both passes in sequence instead.
+    float[] torchScratch=Array.Empty<float>();
     float[] actorSun=Array.Empty<float>();
     readonly ActorRays.LiveIndex liveIndex=new();
     ActorRays? casters;
@@ -233,7 +236,7 @@ internal sealed class Lighting
     // A walking animal can cross a torch beam without moving the lantern.
     // Subtract only the occluded torch's own direct contribution. Overlapping
     // actors share a coverage mask instead of subtracting the light twice.
-    void MovingShadows(View region,Cutout[] actors)
+    void MovingShadows(View region,Cutout[] actors,float[] shade)
     {
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(fixedShade,y*w+region.X,region.Width);
         foreach(var t in torches)
@@ -401,9 +404,9 @@ internal sealed class Lighting
     {
         uint key=unchecked((uint)i*0x9e3779b1u ^ BitConverter.SingleToUInt32Bits(z)*0x85ebca6bu ^
             (uint)Math.Min(id,0)*0xc2b2ae35u);
-        // Rows of the same band always own the same quarter of the cache,
+        // Rows of the same band always own the same part of the cache,
         // including after scrolling or switching back to serial composition.
-        ref var hit=ref rays[((row/BandRows)&3)*16384+(key>>18)];
+        ref var hit=ref rays[((row/BandRows)&(crowdLanes-1))*16384+(key>>18)];
         if(hit.Pixel==i && hit.Light==id && hit.Height==z)return hit.Value;
         float value=Visibility(-1,col,row+z,z,ray,radius);
         hit=new RayHit{Pixel=i,Height=z,Light=id,Value=value};
@@ -413,7 +416,7 @@ internal sealed class Lighting
     float ActorSun(int i,int col,int row,float height)
     {
         // Keep adjacent texels in adjacent slots. The wrapped Y coordinate
-        // preserves the four independent row lanes when the camera pans.
+        // preserves the independent row lanes when the camera pans.
         ref var hit=ref sunHits[(row&255)*512+(col&511)];
         if(Math.Abs(hit.Pixel)==i+1 && hit.Height==height)return hit.Pixel>0?1:0;
         float value=sun.ActorVisibility(i,height,daySlope);
@@ -461,6 +464,7 @@ internal sealed class Lighting
         else
         {
             coverage.Build(region,current);
+            MovingShadows(region,current,shade);
             PrepareShadows(window,current);
             PrepareDaylight(window,current);
             PrepareMirrors(window,current);
@@ -476,11 +480,12 @@ internal sealed class Lighting
     // before sampling them or allowing game state to advance.
     void PrepareCrowd(LightWindow window,Cutout[] current)
     {
+        if(torches.Count!=0 && torchScratch.Length==0)torchScratch=new float[w*h];
         Parallel.Invoke(workers,
+            ()=>MovingShadows(window.View,current,torchScratch),
             ()=>PrepareShadows(window,current),
             ()=>PrepareDaylight(window,current),
-            ()=>coverage.Build(window.View,current),
-            ()=>PrepareMirrors(window,current));
+            ()=>{coverage.Build(window.View,current);PrepareMirrors(window,current);});
     }
 
     void PrepareMirrors(LightWindow window,Cutout[] current)
@@ -518,12 +523,11 @@ internal sealed class Lighting
     {
         var region=window.View;
         window.Patch.Begin(region,current);
-        MovingShadows(region,current);
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
         var source=window.Source;
         if(current.Length!=0)
         {
-            if(rays.Length==0)rays=new RayHit[65536];
+            if(rays.Length==0)rays=new RayHit[16384*crowdLanes];
             if(lampId==0 || lastSource!=source)
             {
                 if(lampId==int.MaxValue){Array.Clear(rays);lampId=0;}
@@ -539,8 +543,12 @@ internal sealed class Lighting
     }
 
     const int BandRows=8;
+    // Split each row group in two on crowded maps when enough cores
+    // are available. The cache lanes stay disjoint in both modes.
+    static readonly int crowdLanes=Environment.ProcessorCount>=8?8:4;
+    static readonly ParallelOptions crowdWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,crowdLanes)};
     readonly bool parallel;
-    static readonly ParallelOptions lensWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,5)};
+    static readonly ParallelOptions lensWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,crowdLanes+1)};
     static readonly ParallelOptions workers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,4)};
 
     // Freeze coverage, reflections, light sources and all shadow masks before
@@ -551,10 +559,11 @@ internal sealed class Lighting
         var view=window.View;
         int end=view.Y+view.Height;
         // Lens geometry consumes depth alone. Its CPU work can run
-        // alongside the four color bands and joins before the upload.
-        Parallel.For(0,lens==null?4:5,lens==null?workers:lensWorkers,lane=>{
-            if(lane==4){lens!();return;}
-            for(int top=view.Y/BandRows*BandRows+lane*BandRows;top<end;top+=4*BandRows)
+        // alongside the color bands and joins before the upload.
+        int lanes=current.Length>=192?crowdLanes:4;
+        Parallel.For(0,lens==null?lanes:lanes+1,lens==null?crowdWorkers:lensWorkers,lane=>{
+            if(lane==lanes){lens!();return;}
+            for(int top=view.Y/BandRows*BandRows+lane*BandRows;top<end;top+=lanes*BandRows)
                 ComposeRows(window,current,Math.Max(top,view.Y),Math.Min(top+BandRows,end));
         });
     }
