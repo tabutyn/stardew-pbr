@@ -25,6 +25,7 @@ internal sealed class MapBuildings
     internal bool RailStation {get;private set;}
     internal bool Museum {get;private set;}
     internal bool Saloon {get;private set;}
+    internal bool ShopRoom {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -33,12 +34,20 @@ internal sealed class MapBuildings
     internal MapBuildings(GameLocation location)
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
-        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon"))return;
+        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(location.Name is "SeedShop" or "Hospital")
+        {
+            if(map.GetLayer("Front") is { } shopFront && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==ShopRoomArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } shop)
+                RegisterShopRoom(location.Name=="Hospital",map.GetLayer("Back"),walls,shopFront,layers,shop,
+                    map.TileSheets.FirstOrDefault(s=>s.SheetWidth==ShopRoomArt.Columns && ShopRoomArt.Secondary(s.ImageSource)));
+            return;
+        }
         if(location.Name=="Sewer")
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SewerArt.Columns && SewerArt.Sheet(s.ImageSource)) is { } sewer)
@@ -643,6 +652,52 @@ internal sealed class MapBuildings
             if(id==1335 && Tile(walls,x,y+1)==1367)
                 RegisterPart(new(Design.MapGuildKeg,x*16,y*16,(x+1)*16,(y+2)*16),
                     layers,sheet,(_,v,index)=>index==1335+v*32);
+        }
+    }
+
+    void RegisterShopRoom(bool clinic,MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,
+        TileSheet sheet,TileSheet? panel)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        int Wall(int x,int y)=>Tile(walls,x,y);
+        int Front(int x,int y)=>Tile(front,x,y);
+        if(clinic?!ShopRoomArt.ClinicNative(Wall,Front):!ShopRoomArt.StoreNative(Wall,Front))return;
+        ShopRoom=true;
+        var backdrop=back==null?layers:new[]{back}.Concat(layers).ToArray();
+        foreach(var part in clinic?ShopRoomArt.Clinic:ShopRoomArt.GeneralStore)
+        {
+            var site=new Site(part.Shape,part.X*16,part.Y*16,(part.X+part.W)*16,(part.Y+part.H)*16);
+            var art=ShopRoomArt.Rear(part.Shape)?backdrop:layers;
+            RegisterPart(site,art,sheet,(_,_,id)=>ShopRoomArt.Tile(part.Shape,id,false));
+            if(panel!=null)RegisterPart(site,art,panel,(_,_,id)=>ShopRoomArt.Tile(part.Shape,id,true));
+        }
+        RegisterShopSides(front,layers,clinic?panel:sheet,clinic);
+        if(!clinic)return;
+        for(int x=11;x<=15;x++)
+        for(int y=14;y<=18;y++)
+        {
+            int top=Front(x,y),baseTile=Wall(x,y+1);
+            if(top is not (810 or 811 or 812) || baseTile is not (842 or 843 or 874))continue;
+            RegisterPart(new(Design.MapClinicSeat,x*16,y*16,(x+1)*16,(y+2)*16),
+                layers,sheet,(_,v,index)=>index==(v==0?top:baseTile));
+        }
+    }
+
+    void RegisterShopSides(MapLayer front,MapLayer[] layers,TileSheet? sheet,bool clinic)
+    {
+        if(sheet==null)return;
+        int left=clinic?888:64,right=clinic?892:68;
+        int Art(int x,int y)=>front.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
+        for(int x=0;x<front.LayerWidth;x++)
+        for(int y=0;y<front.LayerHeight;)
+        {
+            int first=y++,id=Art(x,first);
+            if(id!=left && id!=right)continue;
+            while(y<front.LayerHeight && Art(x,y)==id)y++;
+            if(y-first<2)continue;
+            var kind=id==left?Design.MapGuildLeftWall:Design.MapGuildRightWall;
+            RegisterPart(new(kind,x*16,first*16,(x+1)*16,y*16),layers,sheet,(_,_,index)=>index==id);
         }
     }
 

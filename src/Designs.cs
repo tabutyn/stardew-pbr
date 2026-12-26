@@ -49,7 +49,10 @@ internal enum Design
     MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider,
     MapSummitGateRock,
     MapSaloonWall, MapSaloonCounter, MapSaloonShelves, MapSaloonHearth, MapSaloonCooler, MapSaloonJukebox,
-    MapSaloonArcade, MapSaloonVendor, MapSaloonPool, MapSaloonStool, MapSaloonBear
+    MapSaloonArcade, MapSaloonVendor, MapSaloonPool, MapSaloonStool, MapSaloonBear,
+    MapShopRear, MapShopCheckout, MapShopShelf, MapShopGondola, MapShopProduce, MapShopProduceStand, MapShopShrine,
+    MapClinicRear, MapClinicDesk, MapClinicBed, MapClinicCurtain, MapClinicCurtainSide, MapClinicCabinet,
+    MapClinicLab, MapClinicSeat
 }
 
 internal static class Designs

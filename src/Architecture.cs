@@ -89,6 +89,11 @@ internal sealed partial class Builder
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
+        Design.MapShopRear or Design.MapClinicRear=>(128,6),
+        Design.MapShopCheckout or Design.MapClinicDesk=>(128,22), Design.MapShopShelf=>(96,17),
+        Design.MapShopGondola=>(32,86), Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
+        Design.MapClinicBed=>(32,32), Design.MapClinicCurtain=>(64,20), Design.MapClinicCurtainSide=>(16,39),
+        Design.MapClinicCabinet or Design.MapClinicSeat=>(16,14), Design.MapClinicLab=>(32,20),
         Design.MapMuseumBackWall=>(256,13), Design.MapMuseumDivider=>(32,256),
         Design.MapMuseumCase=>(160,53), Design.MapMuseumCornerCase=>(160,83),
         Design.MapMuseumEndCase=>(16,69), Design.MapMuseumLongCase=>(16,133),
@@ -301,6 +306,16 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapShopRear or Design.MapClinicRear: MapShopBackWall();break;
+            case Design.MapShopCheckout or Design.MapClinicDesk: MapShopCounter(shape==Design.MapClinicDesk);break;
+            case Design.MapShopShelf or Design.MapShopProduceStand: MapShopShelf(shape==Design.MapShopProduceStand);break;
+            case Design.MapShopGondola: MapShopGondola();break;
+            case Design.MapShopProduce: MapShopProduce();break;
+            case Design.MapShopShrine: MapShopShrine();break;
+            case Design.MapClinicBed: MapClinicBed();break;
+            case Design.MapClinicCurtain or Design.MapClinicCurtainSide: MapClinicCurtain(shape==Design.MapClinicCurtainSide);break;
+            case Design.MapClinicLab or Design.MapClinicCabinet: MapClinicStorage(shape==Design.MapClinicCabinet);break;
+            case Design.MapClinicSeat: MapClinicSeat();break;
             case Design.MapMuseumBackWall or Design.MapMuseumDivider:
                 MapMuseumWall(shape==Design.MapMuseumDivider);break;
             case Design.MapMuseumCase or Design.MapMuseumCornerCase or Design.MapMuseumEndCase or Design.MapMuseumLongCase:
