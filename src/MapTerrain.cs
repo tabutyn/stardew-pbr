@@ -77,6 +77,8 @@ internal static class MapTerrain
         int FrontTile(int x,int y)=>Stone(Cell(front,x,y));
         bool busRoad=location.Name=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
         bool tunnel=location.Name=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
+        bool hilltopShoulder=location is Farm && Game1.whichFarm==3 &&
+            WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         int invalid=0;
         bool desert=location.Name=="Desert";
@@ -367,7 +369,7 @@ internal static class MapTerrain
                     (u,v)=>IslandEastTile(front,u,v),(u,v)=>IslandEastTile(buildings,u,v)),
                 IslandSandCrossing:sandCrossing && dry && (IslandSandCrossing.Ground(x,y,IslandSand(x,y)) ||
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
-                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand);
+                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20);
         }
         return tiles;
     }

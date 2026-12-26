@@ -106,6 +106,39 @@ internal static class RampChecks
         check(Enumerable.Range(82,28).All(x=>Enumerable.Range(112,54).All(y=>
             view.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,scene.Pick(x,y).Point)<.008f)),
             "the rotated terrain mesh and live cliff picks share the painted wall depth");
+
+        var joinedInk=new SpriteProfiles(W,H);
+        for(int x=80;x<W;x++)
+        {
+            int rim=x<96?108:96+x%2;
+            int toe=x>=112?168-(x-112)/2:170+x%2;
+            for(int y=rim;y<toe;y++)joinedInk.Stone(x,y,110,grass:y<rim+4);
+            if(x>=82 && x<96)
+                for(int y=70;y<96;y++)joinedInk.Stone(x,y,130,grass:y<74);
+        }
+        var joinedTiles=(TileInfo[])tiles.Clone();
+        joinedTiles[4*C+5]=new(false,HilltopShoulder:true);
+        var connected=new Scene(scene.Frame with {Tiles=joinedTiles,Profiles=joinedInk});
+        var course=connected.Terrain!;
+        check(Enumerable.Range(96,31).All(x=>Enumerable.Range(105,52).All(y=>{
+            int i=y*W+x;
+            var a=course.Corners(i);
+            var b=course.Corners(i+1);
+            return course.IsFace(i) && course.IsFace(i+1) &&
+                a.B==b.A && a.C==b.D && Near(a.A-a.D,1) && Near(a.B-a.C,1);
+        })),"neighboring Hill-top columns share their world edges through the vertical cliff");
+        check(Enumerable.Range(96,32).All(x=>course.IsFace((96+x%2)*W+x)) &&
+              Enumerable.Range(96,32).All(x=>course.Height(180*W+x)==0),
+            "the Hill-top cliff starts at the painted edge and meets flat lower ground");
+        check(course.IsFace(73*W+87) && !course.IsFace(68*W+87) &&
+              course.Height(66*W+100)>course.Height(66*W+84) &&
+              Near(course.Support(64,115),ramp.Z(115)),
+            "the stair-side lip drops at the painted edge beside a slope that rises east");
+        var connectedView=new Survey(W,H,new Orbit(0,45),false,new uint[W*H],null,lens);
+        connectedView.Draw(connected);
+        check(Enumerable.Range(96,30).All(x=>Enumerable.Range(98,60).All(y=>
+            connectedView.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,connected.Pick(x,y).Point)<.008f)),
+            "the continuous orbit surface preserves the game camera's cliff contacts");
     }
 
     static void ShortTimberStair(Action<bool,string> check)

@@ -19,7 +19,12 @@ internal sealed partial class Terrain
 
         if(ramp.Right+32>w || Tile(ramp.Right,foot).CliffFoot!=541 ||
            Tile(ramp.Right+31,foot).CliffFoot!=542)return;
-        for(int x=ramp.Right;x<Math.Min(w,78*16-area.X);x++)
+        int right=Math.Min(w,78*16-area.X);
+        int shoulderRow=20*16-area.Y;
+        bool joined=shoulderRow>=16 && Tile(ramp.Right,shoulderRow).HilltopShoulder;
+        int firstJoined=ramp.Right+16;
+        var course=joined?new HilltopCourse?[right-firstJoined]:Array.Empty<HilltopCourse?>();
+        for(int x=ramp.Right;x<right;x++)
         {
             int toe=foot;
             if(x>=ramp.Right+32)
@@ -35,17 +40,33 @@ internal sealed partial class Terrain
                 toe=(int)MathF.Round(FootY(tile,end,x%16+.5f));
             }
             int blend=Math.Clamp(1238-(x+area.X),28,64);
-            FitStairColumn(x,toe,blend);
+            if(TryStairColumn(x,toe,blend,joined && x>=firstJoined,out var fit))
+            {
+                if(joined && x>=firstJoined)course[x-firstJoined]=fit;
+                else FitHilltopCourse(x,fit.Start,fit.Rim,fit.Toe,fit.End,fit.High,fit.Low);
+            }
+        }
+        if(joined)
+        {
+            JoinHilltopCourse(firstJoined,course);
+            FitHilltopShoulder(art,ramp.Right,shoulderRow,ramp.High);
         }
 
         void FitStairColumn(int x,int expectedToe,int blend)
         {
-            if(!StairCliffProfile(art,x,ramp.Top,expectedToe,out int rim,out int toe))return;
+            if(TryStairColumn(x,expectedToe,blend,false,out var fit))
+                FitHilltopCourse(x,fit.Start,fit.Rim,fit.Toe,fit.End,fit.High,fit.Low);
+        }
+
+        bool TryStairColumn(int x,int expectedToe,int blend,bool paintedCrest,out HilltopCourse fit)
+        {
+            fit=default;
+            if(!StairCliffProfile(art,x,ramp.Top,expectedToe,out int rim,out int toe,paintedCrest))return false;
             int start=rim;
             while(start>Math.Max(1,rim-blend) && HilltopDry(Tile(x,start-1)) &&
                   (start-1>=ramp.Top+12 || !IsFace((start-1)*w+x)) && !HasCorners((start-1)*w+x))
                 start--;
-            if(rim-start<24)return;
+            if(rim-start<24)return false;
             float high=Height((start-1)*w+x);
             if(x+area.X>=77*16)
             {
@@ -59,7 +80,11 @@ internal sealed partial class Terrain
                         SetHilltopFlat(x,row,(int)high);
                 }
             }
-            FitHilltopCourse(x,start,rim,toe,Math.Min(h,Math.Max(foot+4,toe)),high,ramp.Low);
+            int end=Math.Min(h,Math.Max(foot+4,toe));
+            for(int y=start;y<end;y++)
+                if(!HilltopDry(Tile(x,y)))return false;
+            fit=new(start,rim,toe,end,high,ramp.Low);
+            return true;
         }
     }
 
@@ -161,7 +186,7 @@ internal sealed partial class Terrain
     // to the grass. Short chips in the paint stay attached. Long gaps
     // beside the treads retain the separate cut faces of the stair solver.
     internal static bool StairCliffProfile(SpriteProfiles art,int x,int stairTop,int expectedToe,
-        out int rim,out int toe)
+        out int rim,out int toe,bool paintedCrest=false)
     {
         int core=expectedToe-28;
         int maxToe=expectedToe+4;
@@ -176,13 +201,15 @@ internal sealed partial class Terrain
             toe=y+1;
         }
 
-        int upper=stairTop+12;
+        // The native front cap uses alternating turf and stone pigments.
+        // Its opaque upper edge must hold together across both colors.
+        int upper=stairTop+(paintedCrest?7:12);
         for(int y=core-1;y>=upper;y--)
         {
             if(art.Sample(x,y)==0)break;
             bool cap=true;
             for(int row=y;row>y-6 && cap;row--)cap=art.Turf(x,row);
-            if(cap)break;
+            if(cap && !paintedCrest)break;
             rim=y;
         }
         return rim<=stairTop+36 && toe>=expectedToe-12;
