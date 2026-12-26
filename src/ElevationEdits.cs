@@ -117,6 +117,10 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         }
     }
 
+    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step)=>this with {
+        Fronts=Fronts.Select(front=>selection.Contains(front.Edge)?front.Nudge(line,step):front).ToArray()
+    };
+
     internal ElevationEdits Erase(Func<int,int,bool> hit)
     {
         var pins=Pins.Where(p=>!hit(p.X,p.Y)).ToArray();

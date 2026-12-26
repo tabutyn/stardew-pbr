@@ -75,6 +75,7 @@ internal sealed class ElevationField
 
         }
         if(returns is {Count:>0})
+        {
             foreach(var edge in order)
             {
                 if(!returns.TryGetValue(edge,out var side))continue;
@@ -85,6 +86,30 @@ internal sealed class ElevationField
                 Hold(side.RaisedPositive?b:a,heights[upper]);
                 Hold(side.RaisedPositive?a:b,heights[lower]);
             }
+
+            // Seat the raised ground just inside an authored side/back.
+            // A neighboring cut or explicit height holds its own boundary.
+            foreach(var edge in order)
+            {
+                if(!returns.TryGetValue(edge,out var side) || !side.LevelGround)continue;
+                var cell=side.RaisedPositive?(edge.X,edge.Y):edge.Across;
+                int first=IndexAt(cell.Item1,cell.Item2);
+                if(first<0 || locked[first] || !fixedHeights[first])continue;
+                float level=heights[first];
+                int direction=side.RaisedPositive?1:-1;
+                int dx=edge.AlongX?0:direction,dy=edge.AlongX?direction:0;
+                for(int step=1;step<4;step++)
+                {
+                    var next=(cell.Item1+dx,cell.Item2+dy);
+                    var between=new CliffEdge(Math.Max(cell.Item1,next.Item1),Math.Max(cell.Item2,next.Item2),edge.AlongX);
+                    int i=IndexAt(next.Item1,next.Item2);
+                    if(i<0 || locked[i] || cuts.Contains(between) ||
+                        fixedHeights[i] && Math.Abs(heights[i]-level)>.001f)break;
+                    Hold(i,level);
+                    cell=next;
+                }
+            }
+        }
 
         void Hold(int i,float z)
         {

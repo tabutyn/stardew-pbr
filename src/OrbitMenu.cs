@@ -142,7 +142,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
     internal void UpdatePointer(int x,int y)
     {
-        if(disposed || returning || ElevationReview || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
+        if(ElevationReview && !disposed && !returning)
+        {
+            if(Mouse.GetState().LeftButton==ButtonState.Pressed)MoveTerrainPointer(x,y);
+            else ReleaseTerrainPointer(x,y);
+            return;
+        }
+        if(disposed || returning || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
         {
             press=null;drag=null;
             return;
@@ -267,7 +273,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
             if(returnTime>.32f || current==target){Closed=true;return;}
         }
-        else if(ElevationReview){UpdateElevation(x,y,mouse.LeftButton);return;}
+        else if(ElevationReview){UpdateElevation();return;}
         else if(!Game1.game1.IsActive){drag=null;pan=null;}
         else if(drag!=null)pan=null;
         else if(!Editing && mouse.MiddleButton==ButtonState.Pressed)
