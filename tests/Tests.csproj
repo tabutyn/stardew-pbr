@@ -21,6 +21,8 @@
     <Compile Include="../src/Designs.cs" />
     <Compile Include="../src/Architecture.cs" />
     <Compile Include="../src/CraftableGeometry.cs" />
+    <Compile Include="../src/FurnitureGeometry.cs" />
+    <Compile Include="../src/FurnitureSkin.cs" />
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/RimApproaches.cs" />

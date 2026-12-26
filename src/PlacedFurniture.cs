@@ -1,0 +1,139 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using StardewValley.Objects;
+
+namespace StardewPBR;
+
+internal sealed class PlacedFurniture
+{
+    internal readonly record struct Layer(Rectangle Source,Point Draw);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null);
+    readonly Dictionary<Texture2D,List<Piece>> textures=new();
+
+    internal PlacedFurniture(GameLocation location,MapWindow area)
+    {
+        foreach(var furniture in location.furniture)
+        {
+            var item=ItemRegistry.GetData(furniture.QualifiedItemId);
+            if(item==null)continue;
+            var texture=item.GetTexture();
+            var source=furniture.sourceRect.Value;
+            if(texture.IsDisposed || source.IsEmpty || !texture.Bounds.Contains(source))continue;
+
+            var bounds=furniture.GetBoundingBox();
+            int depth=bounds.Height/4;
+            int left=bounds.X/4-area.X,top=bounds.Bottom/4-area.Y-source.Height;
+            var draw=new Rectangle(left,top,source.Width,source.Height);
+            int turn=furniture.currentRotation.Value;
+            // Two-frame pieces use frame 2 for a quarter turn. The game
+            // has already swapped the sides of their placement rectangle.
+            if(furniture.rotations.Value==2)turn/=2;
+            if(!textures.TryGetValue(texture,out var pieces))textures[texture]=pieces=new();
+            pieces.Add(furniture is RandomizedPlantFurniture plant
+                ?Plant(plant,texture,draw,depth)
+                :new(source,draw,depth,turn&3,Model(furniture)));
+        }
+    }
+
+    static Piece Plant(RandomizedPlantFurniture plant,Texture2D texture,Rectangle draw,int depth)
+    {
+        int columns=texture.Width/16;
+        if(columns==0)return new(plant.sourceRect.Value,draw,depth,0,Design.FurniturePlant);
+        var layers=new List<Layer>(3);
+        void Add(int index,int firstRow,int dx,int dy)
+        {
+            if(index<0)return;
+            var source=new Rectangle(index%columns*16,(firstRow+index/columns)*16,16,16);
+            if(texture.Bounds.Contains(source))layers.Add(new(source,new(draw.X+dx,draw.Y+dy)));
+        }
+        Add(plant.topIndex.Value,0,-1,-24);
+        Add(plant.middleIndex.Value,3,-1,-8);
+        Add(plant.bottomIndex.Value,6,0,0);
+        if(layers.Count==0)return new(plant.sourceRect.Value,draw,depth,0,Design.FurniturePlant);
+        int x=layers.Min(t=>t.Draw.X),y=layers.Min(t=>t.Draw.Y);
+        int right=layers.Max(t=>t.Draw.X+16),bottom=layers.Max(t=>t.Draw.Y+16);
+        return new(plant.sourceRect.Value,new(x,y,right-x,bottom-y),depth,0,Design.FurniturePlant,layers.ToArray());
+    }
+
+    internal static int Version(GameLocation location)
+    {
+        var hash=new HashCode();
+        foreach(var furniture in location.furniture)
+        {
+            hash.Add(furniture.QualifiedItemId);
+            hash.Add(furniture.TileLocation);
+            hash.Add(furniture.currentRotation.Value);
+            hash.Add(furniture.heldObject.Value?.QualifiedItemId);
+            if(furniture is RandomizedPlantFurniture plant)
+            {
+                hash.Add(plant.topIndex.Value);
+                hash.Add(plant.middleIndex.Value);
+                hash.Add(plant.bottomIndex.Value);
+            }
+        }
+        return hash.ToHashCode();
+    }
+
+    static Design Model(Furniture furniture)
+    {
+        if(furniture is FishTankFurniture)return Design.FurnitureTank;
+        return furniture.furniture_type.Value switch
+        {
+            Furniture.rug=>Design.None,
+            Furniture.chair or Furniture.bench=>Design.FurnitureSeat,
+            Furniture.couch or Furniture.armchair=>Design.FurnitureSofa,
+            Furniture.table or Furniture.longTable=>Design.FurnitureTable,
+            Furniture.dresser or Furniture.bookcase or Furniture.other=>Design.FurnitureCabinet,
+            Furniture.fireplace=>Design.FurnitureHearth,
+            Furniture.bed=>Design.FurnitureBed,
+            Furniture.painting or Furniture.window or Furniture.sconce=>Design.FurniturePanel,
+            Furniture.lamp or Furniture.torch=>Design.Lamp,
+            _ when furniture.Name.EndsWith("Pillar",StringComparison.Ordinal)=>Design.Post,
+            _=>Design.Figure
+        };
+    }
+
+    internal Piece? Match(Texture2D texture,Vector2 xy,Vector2 uv,Vector2 span)
+    {
+        if(!textures.TryGetValue(texture,out var pieces))return null;
+        int u=(int)MathF.Round(uv.X),v=(int)MathF.Round(uv.Y);
+        int w=(int)MathF.Round(Math.Abs(span.X)),h=(int)MathF.Round(Math.Abs(span.Y));
+        var rect=new Rectangle(u,v,w,h);
+        Piece? found=null;
+        float nearest=8;
+        foreach(var piece in pieces)
+        {
+            if(piece.Layers!=null)
+            {
+                foreach(var part in piece.Layers)
+                {
+                    float score=Distance(part.Source,part.Draw);
+                    if(score<nearest){nearest=score;found=piece;}
+                }
+                continue;
+            }
+            var source=piece.Source;
+            if(!source.Contains(rect))
+            {
+                // Beds and tanks draw their front layer in the next frame
+                // of the same sheet, over the same world rectangle.
+                if(piece.Design is not (Design.FurnitureBed or Design.FurnitureTank))continue;
+                source.Offset(source.Width,0);
+            }
+            float distance=Distance(source,piece.Draw.Location);
+            if(distance>=nearest)continue;
+            found=piece;
+            nearest=distance;
+        }
+        return found;
+
+        float Distance(Rectangle source,Point draw)
+        {
+            if(!source.Contains(rect))return float.PositiveInfinity;
+            int dx=span.X<0?source.Right-rect.Right:u-source.X;
+            int dy=span.Y<0?source.Bottom-rect.Bottom:v-source.Y;
+            return Math.Abs(xy.X-draw.X-dx)+Math.Abs(xy.Y-draw.Y-dy);
+        }
+    }
+}

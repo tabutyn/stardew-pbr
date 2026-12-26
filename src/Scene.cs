@@ -284,6 +284,7 @@ internal sealed class Scene
         SurfaceNormal=new Vector3[count];
         Proxies=Proxy.Build(frame.Sprites);
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
+        FurnitureSkin.Fit(frame,Proxies);
         Fences=new(W,H,frame.World,Terrain);
         Signs=frame.World.Signs.Values.ToArray();
         thin=new bool[count];

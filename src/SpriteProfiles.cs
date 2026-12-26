@@ -334,7 +334,7 @@ internal sealed class SpriteProfiles
             : new Structure(faces.ToArray(),w,h,h,crop || trellis || grass);
     }
 
-    static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+    internal static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d)
     {
         void Tri(Vector3 p,Vector3 q,Vector3 r)
         {

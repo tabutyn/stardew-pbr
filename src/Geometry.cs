@@ -59,16 +59,16 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
 
     public static Proxy[] Build(Sprite[] sprites, Func<int,int,int>? level=null)
     {
-        var cache=new Dictionary<(Design,int,int,int,Sections),Structure>();
+        var cache=new Dictionary<(Design,int,int,int,Sections,int),Structure>();
         var proxies=Array.ConvertAll(sprites,Fit);
         for(int i=0;i<sprites.Length;i++)
         {
             var s=sprites[i];
             if(s.Design==Design.None || s.Width is <2 or >512 || s.Height is <2 or >512)continue;
             int depth=Designs.Depth(s.Design,s.Width,s.Height,s.Depth);
-            var key=(s.Design,s.Width,s.Height,depth,s.Sections);
+            var key=(s.Design,s.Width,s.Height,depth,s.Sections,s.Turn);
             if(!cache.TryGetValue(key,out var mesh))
-                cache[key]=mesh=Builder.Make(s.Design,s.Width,s.Height,depth,s.Sections);
+                cache[key]=mesh=Builder.Make(s.Design,s.Width,s.Height,depth,s.Sections,s.Turn);
             int front=s.Y+s.Height;
             int lift=level?.Invoke(s.X+s.Width/2,(int)proxies[i].Front-1)??0;
             proxies[i]=proxies[i] with { Mesh=mesh,Depth=depth,Front=front,Lift=lift,

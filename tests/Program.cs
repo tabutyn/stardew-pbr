@@ -13,6 +13,7 @@ PropChecks.Run(Check);
 GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
+FurnitureGeometryChecks.Run(Check);
 LiveRayChecks.Run(Check);
 ReadbackChecks.Run(Check);
 CombinedChecks.Run(Check);

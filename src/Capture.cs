@@ -454,6 +454,7 @@ internal sealed partial class Capture
     readonly Dictionary<(Kind,int,int),int> parts=new();
     readonly Dictionary<int,(int Base,int Depth)> anchors=new();
     readonly Dictionary<int,Design> designs=new();
+    readonly Dictionary<int,int> turns=new();
     readonly Dictionary<int,Sections.Measure> measures=new();
     readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new(),railings=new();
@@ -462,6 +463,7 @@ internal sealed partial class Capture
     bool Standard=>farm is Farm && Game1.whichFarm==0;
     readonly MapGeometry terrain;
     readonly MapBuildings mapBuildings;
+    readonly PlacedFurniture furniture;
     readonly SpriteProfiles profiles;
     readonly bool live;
     readonly bool[]? actors;
@@ -469,7 +471,7 @@ internal sealed partial class Capture
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
-        terrain=new(w,h);mapBuildings=new(farm);profiles=new(w,h);
+        terrain=new(w,h);mapBuildings=new(farm);furniture=new(farm,region);profiles=new(w,h);
         if(live)actors=new bool[w*h];
     }
 
@@ -608,6 +610,9 @@ internal sealed partial class Capture
         }
         if(!kind.HasValue)return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:kind.Value;
+        var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
+        if(furnishing is { } placedFurniture)
+            k=placedFurniture.Design==Design.None?Kind.Paving:Kind.Furniture;
         bool transient=live && (sign>=0 || item!=null && placed<0 && LiveObjects.Loose(item) &&
             ItemRegistry.GetData(item.QualifiedItemId)?.GetTexture()==tex);
         // Beach and custom tilesheets can use different texture names.
@@ -685,7 +690,8 @@ internal sealed partial class Capture
             anchor=shape.Y;
         }
         Design model=Design.None;
-        if(data.name=="tilesheets/craftables")
+        if(furnishing is { } piece)model=piece.Design;
+        else if(data.name=="tilesheets/craftables")
         {
             int index=(int)MathF.Round(xy.Y)/32*(tex.Width/16)+(int)MathF.Round(xy.X)/16;
             model=Designs.Craft(index,item?.Name,item is StardewValley.Objects.Chest);
@@ -726,6 +732,13 @@ internal sealed partial class Capture
             if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
         }
         else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy or Kind.Railing)){tx=(int)lo.X;ty=(int)lo.Y;}
+        if(furnishing is {Design:not Design.None} fit)
+        {
+            tx=fit.Draw.X;
+            ty=fit.Draw.Y;
+            anchor=fit.Draw.Bottom;
+            depth=fit.Depth;
+        }
         var landmark=k==Kind.Decor && data.art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(data.name,(int)cellTile.X,(int)cellTile.Y,
@@ -744,6 +757,15 @@ internal sealed partial class Capture
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
+        if(furnishing is {Design:not Design.None} decorated)
+        {
+            turns[id]=decorated.Turn;
+            if(!world.Paint.TryGetValue(id,out shape))
+            {
+                var draw=decorated.Draw;
+                world.Paint[id]=shape=new Cutout(draw.Center.X,draw.Bottom,draw.Width,draw.Height);
+            }
+        }
         if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
         {
             var paintedSite=mapBuildings.Paint(building,region,data.art!,tex.Width);
@@ -900,7 +922,8 @@ internal sealed partial class Capture
         {
             var a=anchors.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
-                designs.GetValueOrDefault(id),measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default);
+                designs.GetValueOrDefault(id),measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
+                Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;
         foreach(var tree in trees.Values.Concat(forest.Values))

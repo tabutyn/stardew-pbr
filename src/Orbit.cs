@@ -173,15 +173,19 @@ internal sealed class Survey
             collecting=false;
             if(mesh!=null)mesh.Finish(scene);
         }
+        var horizontal=Vector3.Abs(new Vector3(cos,-sin,0))*scale;
+        var down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward))*vertical;
+        bool InView(Vector3 point,Vector3 radius)
+        {
+            var center=Project(point);
+            float dx=Vector3.Dot(horizontal,radius)+1,dy=Vector3.Dot(down,radius)+1;
+            return center.X>=-dx && center.X<=rw+dx && center.Y>=-dy && center.Y<=rh+dy;
+        }
         if(mesh!=null)
         {
-            var horizontal=Vector3.Abs(new Vector3(cos,-sin,0))*scale;
-            var down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward))*vertical;
             foreach(var batch in mesh.Batches)
             {
-                var center=Project(batch.Center);
-                float dx=Vector3.Dot(horizontal,batch.Radius)+1,dy=Vector3.Dot(down,batch.Radius)+1;
-                if(center.X < -dx || center.X>rw+dx || center.Y < -dy || center.Y>rh+dy)continue;
+                if(!InView(batch.Center,batch.Radius))continue;
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
@@ -194,13 +198,22 @@ internal sealed class Survey
             var p=scene.Proxies[id];
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
             if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
-            int mid=p.Art.X+p.Art.Width/2;
             float support=scene.Support(p);
-            var center=Project(new(mid,p.Front+support,support));
-            float extent=p.Width+p.Span+p.Depth+p.Lift+8;
-            if(center.X < -scale*extent || center.X>rw+scale*extent ||
-               center.Y < -vertical*extent || center.Y>rh+vertical*extent)continue;
-            owner=id;foundation=support+p.Lift;
+            float level=support+p.Lift;
+            if(p.Mesh is { } solid)
+            {
+                var offset=new Vector3(p.Art.X,p.Front+level,level);
+                if(!InView(solid.Center+offset,solid.Radius))continue;
+            }
+            else
+            {
+                int mid=p.Art.X+p.Art.Width/2;
+                var center=Project(new(mid,p.Front+support,support));
+                float extent=p.Width+p.Span+p.Depth+p.Lift+8;
+                if(center.X < -scale*extent || center.X>rw+scale*extent ||
+                   center.Y < -vertical*extent || center.Y>rh+vertical*extent)continue;
+            }
+            owner=id;foundation=level;
             Solid(p,support);
         }
         foreach(var part in scene.Fences.Parts)Bar(part);

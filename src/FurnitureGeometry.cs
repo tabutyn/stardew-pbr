@@ -1,0 +1,92 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal sealed partial class Builder
+{
+    internal static bool FurnitureModel(Design shape)=>shape is >=Design.FurnitureSeat and <=Design.FurniturePanel;
+
+    void FurnitureGeometry(Design shape,int turn)
+    {
+        switch(shape)
+        {
+            case Design.FurnitureSeat:
+                FurnitureLegs(8,10,7,6,28);
+                Box(2,98,4,90,28,35);
+                Box(9,16,82,93,30,75);
+                Box(84,91,82,93,30,75);
+                Box(10,90,82,94,62,79);
+                break;
+            case Design.FurnitureSofa:
+                FurnitureLegs(8,12,9,9,11);
+                Box(2,98,5,94,11,29);
+                Eaves(8,89,6,(9,35),(91,35));
+                Box(3,15,7,92,28,49);
+                Box(85,97,7,92,28,49);
+                Across(7,93,27,(73,45),(85,73),(94,70));
+                break;
+            case Design.FurnitureTable:
+                FurnitureLegs(7,9,8,7,49);
+                Box(7,93,9,91,41,50);
+                Box(0,100,0,100,50,57);
+                break;
+            case Design.FurnitureCabinet:
+                Box(4,96,3,97,0,9);
+                Box(7,93,6,96,9,86);
+                Box(2,98,2,98,86,91);
+                break;
+            case Design.FurnitureBed:
+                FurnitureLegs(7,8,9,9,15);
+                Box(2,98,4,96,15,21);
+                Box(5,95,7,92,21,35);
+                Box(8,92,66,87,35,42);
+                Box(2,98,88,96,8,66);
+                break;
+            case Design.FurnitureTank:
+                Box(2,98,3,98,0,21);
+                Box(4,96,5,94,21,72);
+                Box(0,100,0,99,72,77);
+                break;
+            case Design.FurnitureHearth:
+                Box(1,99,2,96,0,10);
+                Box(6,28,9,91,10,55);
+                Box(72,94,9,91,10,55);
+                Box(28,72,63,91,10,58);
+                Box(0,100,4,96,54,63);
+                Roof(39,83,62,(17,70),(29,100),(71,100),(83,70));
+                break;
+            case Design.FurniturePlant:
+                Turn(50,44,46,43,12,(0,.66f),(8,.76f),(31,1),(35,1));
+                Turn(52,48,27,32,10,(29,.58f),(54,.94f),(84,1),(100,.51f));
+                break;
+            case Design.FurniturePanel:
+                Box(0,100,35,65,0,85);
+                break;
+        }
+
+        if(turn==0)return;
+        var pivot=new Vector3(50,-50,0);
+        for(int i=0;i<faces.Count;i++)
+        {
+            var (a,b,c,n)=faces[i];
+            faces[i]=(Rotate(a-pivot)+pivot,Rotate(b-pivot)+pivot,Rotate(c-pivot)+pivot,Rotate(n));
+        }
+        Vector3 Rotate(Vector3 v)=>turn switch
+        {
+            1=>new(v.Y,-v.X,v.Z),
+            2=>new(-v.X,-v.Y,v.Z),
+            _=>new(-v.Y,v.X,v.Z)
+        };
+    }
+
+    void FurnitureLegs(float insetX,float insetY,float width,float length,float height)
+    {
+        for(int v=0;v<2;v++)
+        for(int u=0;u<2;u++)
+        {
+            float x=u==0?insetX:100-insetX-width;
+            float y=v==0?insetY:100-insetY-length;
+            Box(x,x+width,y,y+length,0,height);
+        }
+    }
+}

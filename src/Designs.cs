@@ -11,7 +11,8 @@ internal enum Design
     Post, Lamp, Sign, Scarecrow, Brazier, Hopper, Furnace, Smoker, Solar,
     Machine, Box, Vase, Plant, Log, Figure, Rod, Pedestal, Anvil, Flat, Sprinkler, Fence, Tapper, Cane, HookRight, Canes, RedCanes,
     MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool, Torch, TextSign, TripodBrazier, FarmComputer, Keg,
-    MapSaloon, MapMarket, MapFishShop, MapClinicShops, MapCommunityHall, MapOasis
+    MapSaloon, MapMarket, MapFishShop, MapClinicShops, MapCommunityHall, MapOasis,
+    FurnitureSeat, FurnitureSofa, FurnitureTable, FurnitureCabinet, FurnitureBed, FurnitureTank, FurnitureHearth, FurniturePlant, FurniturePanel
 }
 
 internal static class Designs
@@ -100,6 +101,15 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
+        if(Builder.FurnitureModel(design))
+        {
+            float share=design switch {
+                Design.FurnitureSeat=>.60f, Design.FurnitureCabinet=>.55f,
+                Design.FurnitureBed=>.82f, _=>.72f
+            };
+            return Math.Clamp(footprint,1,Math.Max(1,(int)(h*share)));
+        }
         var shell=Builder.Shell(design);
         if(shell.Depth>0)
         {

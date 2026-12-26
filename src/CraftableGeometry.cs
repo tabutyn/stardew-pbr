@@ -6,7 +6,8 @@ internal sealed partial class Builder
 {
     internal static bool RaisedParts(Design shape) => shape is
         Design.Sign or Design.TextSign or Design.DarkSign or Design.TripodBrazier or
-        Design.FarmComputer or Design.Keg or Design.Solar or Design.Well or Design.MapFishShop;
+        Design.FarmComputer or Design.Keg or Design.Solar or Design.Well or Design.MapFishShop or
+        Design.FurnitureSeat or Design.FurnitureSofa or Design.FurnitureTable or Design.FurnitureBed or Design.FurnitureHearth;
 
     // Narrow sign boards and open supports keep their actual depth when
     // the camera turns and when the lantern passes behind them.

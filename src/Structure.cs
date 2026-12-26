@@ -59,6 +59,7 @@ internal sealed class Structure
 {
     public readonly Facet[] Faces;
     public readonly int Width, Height, Depth;
+    public readonly Vector3 Center,Radius;
     readonly Vector3[] normals;
     readonly float[] visible;
     readonly float[] above;
@@ -78,16 +79,25 @@ internal sealed class Structure
             Array.Fill(underside,float.PositiveInfinity);
         }
         Array.Fill(visible, float.NegativeInfinity);
+        var min=new Vector3(float.PositiveInfinity);
+        var max=new Vector3(float.NegativeInfinity);
         foreach (var f in faces)
         {
+            min=Vector3.Min(min,Vector3.Min(f.A,Vector3.Min(f.B,f.C)));
+            max=Vector3.Max(max,Vector3.Max(f.A,Vector3.Max(f.B,f.C)));
             Raster(f,false);
             if(f.Normal.Z>0 || (underside!=null && f.Normal.Z<0))Raster(f,true);
+        }
+        if(faces.Length>0)
+        {
+            Center=(min+max)*.5f;
+            Radius=(max-min)*.5f;
         }
     }
 
     // Rasterize the same triangles through the art camera for contacts
     // and through a top-down camera for the shadow height field.
-    void Raster(Facet face,bool overhead)
+    void Raster(Facet face,bool overhead,float[]? rear=null)
     {
         Vector2 Project(Vector3 p) => overhead ? new(p.X,p.Y+rearDepth) :
             ArtCamera.Project(p)+new Vector2(0,Height);
@@ -106,7 +116,8 @@ internal sealed class Structure
             if(u<-.00001f||v<-.00001f||u+v>1.00001f)continue;
             float z=Max(0,face.A.Z+u*(face.B.Z-face.A.Z)+v*(face.C.Z-face.A.Z));
             int i=y*Width+x;
-            if(overhead)
+            if(rear!=null)rear[i]=Min(rear[i],z);
+            else if(overhead)
             {
                 if(face.Normal.Z>0)above[i]=Max(above[i],z);
                 else if(underside!=null)underside[i]=Min(underside[i],z);
@@ -120,6 +131,14 @@ internal sealed class Structure
     }
 
     internal float Column(int x,int y)=>(uint)x<Width && (uint)y<Depth?above[y*Width+x]:0;
+
+    internal float[] BackSamples()
+    {
+        var samples=new float[Width*Height];
+        Array.Fill(samples,float.PositiveInfinity);
+        foreach(var facet in Faces)Raster(facet,false,samples);
+        return samples;
+    }
 
     public bool Hit(int x,int y,out float z,out Vector3 normal)
     {
@@ -259,11 +278,12 @@ internal sealed partial class Builder
         }
     }
 
-    internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default)
+    internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0)
     {
         var b=new Builder();
         var shell=Shell(shape);
-        if(shell.Width>0)b.Architecture(shape);
+        if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
+        else if(shell.Width>0)b.Architecture(shape);
         else if(sections!=default && Sections.Useful(shape))
         {
             b.Loft(sections,width,height,depth);
