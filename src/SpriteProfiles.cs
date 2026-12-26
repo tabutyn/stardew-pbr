@@ -85,10 +85,10 @@ internal sealed class SpriteProfiles
     // Scharr gradients keep single-pixel seams legible, while the wider
     // pair picks up the bulge across a cluster of stone pixels. Never
     // differentiate across a transparent edge or sample a foreground prop.
-    internal Vector3 RockNormal(int x,int y,Vector3 n)
+    internal Vector3 RockNormal(int x,int y,Vector3 n,bool side=false)
     {
         byte center=Sample(x,y);
-        if(center==0 || n.Y<=0)return n;
+        if(center==0 || n.Y<=0 && !side)return n;
         float Tone(int u,int v)
         {
             byte value=Sample(x+u,y+v);

@@ -115,6 +115,8 @@ internal static class MapTerrain
         }
         bool islandOutlet=islandNorth && IslandOutlet.Native(OutletStone,
             (x,y)=>Stone(Cell(back,x,y)),(x,y)=>IslandEastTile(buildings,x,y));
+        bool islandTrailReturn=islandNorth && IslandTrailReturn.Native(IslandStone,FrontTile,IslandSand,
+            (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
         bool westIsland=islandNorth && IslandWestLanding.Matches(
             (x,y)=>Stone(Cell(back,x,y)),
@@ -348,6 +350,7 @@ internal static class MapTerrain
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
                 TunnelSide:tunnelSide,
                 IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
+                IslandTrailReturn:islandTrailReturn && dry && IslandTrailReturn.Covers(x,y),
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand);
         }
         return tiles;

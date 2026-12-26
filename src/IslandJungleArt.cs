@@ -9,27 +9,40 @@ internal static class IslandJungleArt
     // so the same atlas tiles elsewhere retain their ordinary treatment.
     internal static Dictionary<(int X,int Y),int>? Foreground(Func<int,int,int> tile)
     {
-        if((tile(28,57),tile(29,57),tile(30,57),tile(31,57))!=(19,20,21,22) ||
-            (tile(30,58),tile(31,58),tile(32,60))!=(53,54,17))return null;
+        bool southern=(tile(28,57),tile(29,57),tile(30,57),tile(31,57))==(19,20,21,22) &&
+            (tile(30,58),tile(31,58),tile(32,60))==(53,54,17);
+        bool tent=(tile(54,32),tile(54,33),tile(54,34),tile(55,33),tile(54,38),tile(52,33))==
+            (19,51,83,52,17,49);
+        if(!southern && !tent)return null;
+
         var result=new Dictionary<(int X,int Y),int>();
-        var queue=new Queue<(int X,int Y)>();
-        void Visit(int x,int y)
+        void AddBorder(int x,int y,bool east)
         {
-            int part=tile(x,y);
-            if(!Part(part) || !result.TryAdd((x,y),part))return;
-            queue.Enqueue((x,y));
+            var queue=new Queue<(int X,int Y)>();
+            void Visit(int x,int y)
+            {
+                if(east && (x<45 || y<27 || y>42))return;
+                int part=tile(x,y);
+                if(!(Part(part) || east && TentPart(part)) || !result.TryAdd((x,y),part))return;
+                queue.Enqueue((x,y));
+            }
+            Visit(x,y);
+            while(queue.TryDequeue(out var next))
+            {
+                var (u,v)=next;
+                Visit(u-1,v);
+                Visit(u+1,v);
+                Visit(u,v-1);
+                Visit(u,v+1);
+            }
         }
-        Visit(28,57);
-        while(queue.TryDequeue(out var next))
-        {
-            var (x,y)=next;
-            Visit(x-1,y);
-            Visit(x+1,y);
-            Visit(x,y-1);
-            Visit(x,y+1);
-        }
+        if(southern)AddBorder(28,57,false);
+        if(tent)AddBorder(54,32,true);
         return result;
     }
+
+    static bool TentPart(int tile)=>tile is 59 or 60 or 77 or 78 or 80 or 109 or >=113 and <=116 or
+        >=141 and <=142 or >=145 and <=148 or 177 or 178 or 209 or 210;
 
     static bool Part(int tile)=>tile is 17 or >=19 and <=26 or >=49 and <=58 or >=81 and <=86 or
         110 or 111 or 112 or 143 or 144 or >=179 and <=184 or >=211 and <=216 or >=243 and <=246;
