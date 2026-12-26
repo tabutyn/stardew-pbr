@@ -36,6 +36,19 @@ internal static class ReviewRiver
         return new(1246,-1);
     }
 
+    // Count the horizontal sand rows from the top of the authored tile.
+    // The alternate frames change the water foam underneath this edge.
+    static readonly byte[] westCap={16,16,15,14,12,11,10,9,8,7,6,5,4,4,3,3};
+    internal static bool NorthBank(int tile)=>tile is 183 or NorthFace or 185 or 211;
+    internal static int CapRows(int tile,int column)=>tile switch
+    {
+        183=>westCap[column],
+        185=>westCap[ArtSize-1-column],
+        NorthFace or 211=>3,
+        _=>0
+    };
+    internal static bool NorthCap(int tile,int x,int y)=>y%ArtSize<CapRows(tile,x%ArtSize);
+
     // The south lip sits in front of water in the art view, but the
     // opaque sand is dry ground and must occlude reflections.
     internal static bool NearLip(int bank)=>bank is 212 or 213 or 259;

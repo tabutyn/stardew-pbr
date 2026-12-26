@@ -404,7 +404,7 @@ internal sealed class Scene
         if(mode==DisplayMode.SurfaceNormals)
         {
             var kind=Frame.Sprites[Frame.Owner[i]].Kind;
-            bool rock=Terrain?.IsFace(i)==true && !Ground[i] ||
+            bool rock=Terrain is { } terrain && !Ground[i] && (terrain.IsFace(i) || terrain.NativeRiser(i)) ||
                 Frame.FarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
             return EncodeNormal(Frame.Reconstruction.Normal(TreeRelief.IsTree(kind) || rock?Normal[i]:n));
         }

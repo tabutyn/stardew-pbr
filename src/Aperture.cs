@@ -23,7 +23,7 @@ internal sealed class Aperture
         events.GameLoop.ReturnedToTitle += (_, _) => Reset();
         events.Input.ButtonPressed += (_, e) =>
         {
-            if (e.Button != SButton.F7 || !Context.IsPlayerFree || !Available()) return;
+            if (e.Button != SButton.F7 || lighting.EditingNote || !Context.IsPlayerFree || !Available()) return;
             helper.Input.Suppress(e.Button);
             enabled = !enabled;
             if (!enabled) Reset();

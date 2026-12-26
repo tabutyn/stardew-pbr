@@ -15,6 +15,8 @@ internal sealed class LiveLighting
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
     internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
+    internal Func<bool>? ReviewEditing;
+    internal bool EditingNote=>ReviewEditing?.Invoke()==true || orbit?.Editing==true;
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
     {
         if(Renderer==null || farm!=Game1.currentLocation || shown==null)return null;
@@ -239,6 +241,7 @@ internal sealed class LiveLighting
             catch(Exception error){RefreshFailed(error);}
         };
         events.Input.ButtonPressed+=(_,e)=>{
+            if(ReviewEditing?.Invoke()==true)return;
             if(orbit!=null)
             {
                 if(!Available()){CloseOrbit();return;}

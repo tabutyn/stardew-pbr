@@ -24,6 +24,36 @@ internal sealed partial class Terrain
     internal bool Bank(int i)=>face[i]==14;
     internal BankCell Shore(int i)=>banks[i];
 
+    readonly HashSet<int> nativeRisers=new();
+    internal bool NativeRiser(int i)=>nativeRisers.Contains(i);
+    internal bool NativeCap(int x,int y)=>ReviewRiver.NorthCap(Tile(x,y).NorthBank,x,y);
+    bool NativeCrest(int x,int y)
+    {
+        int rows=ReviewRiver.CapRows(Tile(x,y).NorthBank,x%16);
+        return rows!=0 && y%16==rows || y%16==0 && y>0 &&
+            ReviewRiver.CapRows(Tile(x,y-1).NorthBank,x%16)==16;
+    }
+
+    Vector3 BankNormal(Scene scene,int i,int x,int y,Vector3 normal)
+    {
+        if(!NativeRiser(i) || Tile(x,y).NorthBank==0)return normal;
+        float Luma(int j)
+        {
+            var rgb=scene.Frame.Rgb;
+            return (.213f*rgb[j*3]+.715f*rgb[j*3+1]+.072f*rgb[j*3+2])/255f;
+        }
+        float Paint(int px,int py)
+        {
+            int j=py*w+px;
+            return (uint)px<w && (uint)py<h && Tile(px,py).NorthBank!=0 &&
+                NativeRiser(j) && scene.Frame.Owner[i]==scene.Frame.Owner[j] &&
+                py+Shore(j).Top==y+Shore(i).Top?Luma(j):Luma(i);
+        }
+        float dx=Paint(x-1,y)-Paint(x+1,y);
+        float dz=Paint(x,y+1)-Paint(x,y-1);
+        return Vector3.Normalize(normal+.25f*new Vector3(dx,0,dz));
+    }
+
     // Distance to the waterline in world XY, with a rise of four for
     // every five pixels inland. Eliminate the unknown world Y from
     // dx²+(dy+rise)²=(1.25*rise)². Precompute the bounded footprint once.
@@ -45,7 +75,7 @@ internal sealed partial class Terrain
 
     // Each projected row on a vertical bank changes Z by one, keeping
     // world Y constant. The review channel has a full tile of bank art.
-    void BuildPlumbBanks(bool reviewChannel,MapRegion[]? graded,MapWindow window)
+    void BuildPlumbBanks(bool allPlumb,bool reviewChannel,MapRegion[]? graded,MapWindow window)
     {
         bool Graded(int x,int y)=>graded?.Any(r=>r.Contains(window.X+x,window.Y+y))==true;
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
@@ -60,6 +90,8 @@ internal sealed partial class Terrain
             int i=y*w+x;
             if(!Wet(i) || !Default(i) || Plank(i))continue;
             if(face[i]==14)continue;
+            bool native=NativeCrest(x,y);
+            if(!allPlumb && !native)continue;
             elevation[i]=(short)level;
             if(y==0 || Wet(i-w) || Graded(x,y))continue;
             int above=i-w;
@@ -71,6 +103,7 @@ internal sealed partial class Terrain
                 var cell=new BankCell(-d,-d,-d-1,-d-1);
                 face[j]=14;
                 banks.Add(j,cell);
+                if(native)nativeRisers.Add(j);
                 elevation[j]=(short)MathF.Floor(cell.Center);
             }
         }
@@ -83,11 +116,9 @@ internal sealed partial class Terrain
         if(WaterPixels.Count==0)return;
         var authored=f.ElevationEdits?.Surfaces?.PondBanks;
         bool EditedShore(int x,int y)=>authored?.Any(r=>r.Contains(f.Area.X+x,f.Area.Y+y))==true;
-        if(f.PlumbBanks)
-        {
-            BuildPlumbBanks(f.ReviewChannel,authored,f.Area);
-            if(authored is not {Length:>0})return;
-        }
+        if(f.PlumbBanks || tiles.Any(tile=>tile.NorthBank!=0))
+            BuildPlumbBanks(f.PlumbBanks,f.ReviewChannel,authored,f.Area);
+        if(f.PlumbBanks && authored is not {Length:>0})return;
         int stride=w+1;
         var vertices=new Dictionary<int,float>();
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
@@ -96,7 +127,7 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(!Wet(i) || !Default(i) || f.PlumbBanks && !EditedShore(x,y))continue;
+            if(!Wet(i) || !Default(i) || Bank(i) || f.PlumbBanks && !EditedShore(x,y))continue;
             if(!Plank(i))elevation[i]=DefaultWater;
             if((x==0 || Wet(i-1)) && (x==w-1 || Wet(i+1)) &&
                (y==0 || Wet(i-w)) && (y==h-1 || Wet(i+w)))continue;
@@ -114,7 +145,7 @@ internal sealed partial class Terrain
             }
         }
         bool Eligible(int i)=>face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
-            (!f.PlumbBanks || EditedShore(i%w,i/w)) &&
+            (EditedShore(i%w,i/w) || !f.PlumbBanks && !NativeCap(i%w,i/w)) &&
             f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge);
         // Keep the distance field continuous at a cliff or landing. A
         // zero-height corner override can pull a shared water edge out

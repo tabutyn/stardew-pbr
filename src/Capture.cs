@@ -2109,7 +2109,9 @@ internal sealed partial class Capture
             }
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(tile.Material is Kind material)owner[i]=materials[material];
+                if(tile.NorthBank!=0)
+                    owner[i]=ReviewRiver.NorthCap(tile.NorthBank,x,y)?materials[Kind.Ground]:water;
+                else if(tile.Material is Kind material)owner[i]=materials[material];
                 else if(tile.Deck)
                 {
                     bool board=profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water);

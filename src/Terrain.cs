@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -440,13 +440,14 @@ internal sealed partial class Terrain
         for(int i=0;i<n;i++)
         {
             var tile=Tile(i%w,i/w);
-            bool water=At(i)==Kind.Water;
+            bool cap=tile.NorthBank!=0 && NativeCap(i%w,i/w);
+            bool water=At(i)==Kind.Water && !cap;
             if(water && tile.Water)
             {
                 WaterPixels.Add(i);
                 distance[i]=255;
             }
-            else if(tile.Deck || (tile.Water && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
+            else if(tile.Deck || (tile.Water && !cap && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
                 distance[i]=255;
             if(tile.Deck && tile.Water && (tile.SurfaceZ??0)>(tile.WaterZ??DefaultWater) &&
                 (f.Profiles?.Plank(i%w,i/w)??!water))
@@ -738,7 +739,7 @@ internal sealed partial class Terrain
             var data=Tile(x,y);
             if(data.Water && distance[i]!=0)
             {
-                if(f.ReviewChannel && Bank(i))continue;
+                if(Bank(i) && (f.ReviewChannel || NativeRiser(i)))continue;
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
                 // Fill the part of the bed hidden by the near bank.
@@ -1245,7 +1246,8 @@ internal sealed partial class Terrain
             {
                 s.Ground[i]=false;
                 s.Height[i]=Height(i);
-                s.Normal[i]=s.SurfaceNormal[i]=Shore(i).Normal;
+                var n=s.SurfaceNormal[i]=Shore(i).Normal;
+                s.Normal[i]=BankNormal(s,i,x,y,n);
                 s.Materials[i]=new Material(0,.87f);
             }
             else if(CrossGrade(i) && s.Ground[i])
@@ -1276,7 +1278,11 @@ internal sealed partial class Terrain
                 var detail=s.Normal[i];
                 s.Normal[i]=Vector3.Normalize(n+new Vector3(detail.X,n.Z*detail.Y,-n.Y*detail.Y)*.38f);
             }
-            else if(s.Ground[i])s.Height[i]=elevation[i];
+            else if(s.Ground[i])
+            {
+                s.Height[i]=elevation[i];
+                if(NativeCap(x,y))s.Normal[i]=s.SurfaceNormal[i]=Vector3.UnitZ;
+            }
             else if(s.Frame.World.Signs.TryGetValue(s.Frame.Owner[i],out var sign))
                 s.Height[i]+=Support(sign.AnchorX,sign.AnchorY);
             else

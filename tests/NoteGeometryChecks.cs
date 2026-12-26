@@ -75,6 +75,7 @@ internal static class NoteGeometryChecks
         check(lintel.Faces.All(f=>f.A.Z>=24 && f.B.Z>=24 && f.C.Z>=24),
             "an unobserved cave lintel leaves the passage beneath it open");
 
+        PaintedCoast(check,frame);
         NorthCrest(check);
         OrchardFruit(check);
 
@@ -87,6 +88,54 @@ internal static class NoteGeometryChecks
         check(bowl.Faces.Any(f=>Math.Abs(f.Normal.Z)<.99f &&
             Vector3.Dot(f.Normal,new Vector3(24,-12,0)-((f.A+f.B+f.C)/3))>0),
             "the inset dish has inward-facing walls");
+    }
+
+    static void PaintedCoast(Action<bool,string> check,Frame frame)
+    {
+        const int x=40,top=32,crease=40;
+        int w=frame.Width;
+        var tiles=(TileInfo[])frame.Tiles!.Clone();
+        tiles[2*(w/16)+2]=new(true,NorthBank:183);
+        tiles[2*(w/16)+3]=new(true,NorthBank:184);
+        tiles[2*(w/16)+4]=new(true,NorthBank:185);
+
+        var rgb=(byte[])frame.Rgb.Clone();
+        int Texel(int u,int v)=>v*w+u;
+        // An abrupt color change across the lip and a smaller mark on
+        // the wall. Only the latter belongs in the wall's normal field.
+        rgb[Texel(x,crease-1)*3+1]=240;
+        rgb[Texel(x,crease+1)*3+1]=120;
+        var nativeFrame=frame with {Rgb=rgb,Tiles=tiles,FarmCliffs=false};
+        var native=new Scene(nativeFrame);
+        var lip=native.Pick(x,top+4);
+        var face=native.Pick(x,crease);
+        check(lip.Form==Form.Plane && lip.Point.Z==0 && lip.Normal==Vector3.UnitZ &&
+            native.Normal[Texel(x,crease-1)]==Vector3.UnitZ && face.Form==Form.Bank &&
+            face.Point.Y==crease && face.Point.Z==-.5f && face.Normal==Vector3.UnitY,
+            "the native coast corner stays flat through the painted cap, then turns into a plumb wall");
+        check(native.Normal[Texel(x,crease)].Y>.99f && native.Normal[Texel(x,crease)].Z>0 &&
+            native.Review(Texel(x,crease),DisplayMode.SurfaceNormals)==Scene.EncodeNormal(native.Normal[Texel(x,crease)]),
+            "coast dirt uses its own texture gradient in the normal preview without tilting the sand");
+        check(!native.Water.Receiver(Texel(x,crease-1)) &&
+            !native.Water.Receiver(Texel(x,crease+7)) && native.Water.Receiver(Texel(x,crease+8)) &&
+            native.Pick(x,crease+8).Point.Z==Terrain.DefaultWater,
+            "only water below the fitted coast face receives reflections");
+        check(Enumerable.Range(0,16).All(u=>ReviewRiver.CapRows(183,u)==ReviewRiver.CapRows(185,15-u)) &&
+            native.Pick(56,top+2).Point.Z==0 && native.Pick(56,top+3).Normal==Vector3.UnitY &&
+            native.Pick(32,top+15).Point.Z==0 && native.Pick(32,top+16).Normal==Vector3.UnitY,
+            "both corner sprites fit mirrored caps and the entire first column joins the following water tile");
+        var yardTiles=Array.ConvertAll(tiles,t=>t with {
+            Material=t.Water?Kind.Water:Kind.Ground,
+            WaterZ=t.Water?ReviewRiver.WaterLevel:null
+        });
+        var yard=new Scene(nativeFrame with {Tiles=yardTiles,ReviewChannel=true});
+        var survey=Survey.Prepare(yard);
+        check(yard.Pick(x,crease+15).Point.Y==crease &&
+            yard.Pick(x,crease+15).Normal==Vector3.UnitY &&
+            yard.Pick(x,crease+16).Point.Z==ReviewRiver.WaterLevel &&
+            survey.Ground.Any(p=>p.A.X==x && p.A.Y==crease && p.B.Y==crease+1 &&
+                p.A.Z==ReviewRiver.WaterLevel && p.C.Z==0 && p.N==Vector3.UnitX),
+            "review yard retains its water depth and closes the corner between staggered crest columns");
     }
 
     static void NorthCrest(Action<bool,string> check)

@@ -109,7 +109,7 @@ internal static class MapTerrain
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         // The stream sides cycle through the outdoor atlas. Their first
         // authored frame identifies the course across every recapture.
-        int OutletStone(int x,int y)
+        int FirstStone(int x,int y)
         {
             var tile=Cell(buildings,x,y);
             return Stone(tile is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0?
@@ -119,7 +119,7 @@ internal static class MapTerrain
             (x,y)=>IslandEastTile(buildings,x,y),(x,y)=>IslandEastTile(always,x,y));
         bool islandShore=islandCavern && IslandNortheast.Native(IslandSand,(x,y)=>IslandEastTile(buildings,x,y));
         bool islandEastShelf=islandShore && IslandNortheast.GrassShelf(BackTile,WallTile);
-        bool islandOutlet=islandNorth && IslandOutlet.Native(OutletStone,
+        bool islandOutlet=islandNorth && IslandOutlet.Native(FirstStone,
             (x,y)=>Stone(Cell(back,x,y)),(x,y)=>IslandEastTile(buildings,x,y));
         bool islandTrailReturn=islandNorth && IslandTrailReturn.Native(IslandStone,FrontTile,IslandSand,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
@@ -343,8 +343,13 @@ internal static class MapTerrain
                 westGorge.Contains((x,y));
             if(gorgeBed)surfaceZ=0;
             if(quarryLanding)surfaceZ=WalkLevels.Rise;
+            int? waterZ=Height("StardewPBR.WaterZ");
+            int northBank=water && !deck && surfaceZ==null && y>0 && !location.isWaterTile(x,y-1) &&
+                (material==null && waterZ==null ||
+                    ReviewYard.IsReviewMap(location.Name) &&
+                    material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
-                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
+                waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
@@ -369,7 +374,8 @@ internal static class MapTerrain
                     (u,v)=>IslandEastTile(front,u,v),(u,v)=>IslandEastTile(buildings,u,v)),
                 IslandSandCrossing:sandCrossing && dry && (IslandSandCrossing.Ground(x,y,IslandSand(x,y)) ||
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
-                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20);
+                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
+                NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0);
         }
         return tiles;
     }

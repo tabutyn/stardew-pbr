@@ -652,6 +652,17 @@ internal sealed class Survey
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
+            // Neighboring crest columns can meet on opposite sides of
+            // the painted lip. Close the step at its world-space row.
+            if(x>0 && (land.NativeRiser(i) && land.NativeCap(x-1,y) ||
+                       land.NativeRiser(i-1) && land.NativeCap(x,y)))
+            {
+                int riser=land.NativeRiser(i)?i:i-1;
+                int bottom=reviewChannel?ReviewRiver.WaterLevel:Terrain.DefaultWater;
+                Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
+                    riser==i?Vector3.UnitX:-Vector3.UnitX);
+                continue;
+            }
             // The opaque parts of the near-bank tiles move the dry edge
             // a few texels into the channel. Close those small steps at
             // their world-space position instead of stretching a join
@@ -1035,7 +1046,8 @@ internal sealed class Survey
                     if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
                         int j=sy*w+sx;
-                        if((scene.Terrain?.IsFace(j)==true || scene.Proxies[scene.Frame.Owner[j]].Form==Form.Cliff)
+                        if((scene.Terrain is { } normalLand && (normalLand.IsFace(j) || normalLand.NativeRiser(j)) ||
+                            scene.Proxies[scene.Frame.Owner[j]].Form==Form.Cliff)
                             && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
                             lightNormal=scene.Normal[j];
                     }
@@ -1073,7 +1085,7 @@ internal sealed class Survey
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             reviewBank?OrbitArt.ReviewBank(scene.Frame.World.ReviewBankPaint!,p,normal):
                             exposedStone?rockInk:
-                            shoreRock?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
+                            shoreRock && (!terrainSample || scene.Terrain?.NativeRiser(sample)!=true)?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(Soil!=null && owner<0 && sheet==null && normal.Z>.7f && !underDeck)
                             ink=Soil.Sample(sx,sy,ink);
