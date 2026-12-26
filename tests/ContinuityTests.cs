@@ -4,8 +4,62 @@ namespace StardewPBR;
 
 internal static class ContinuityTests
 {
+    static void Raster(Action<bool,string> check)
+    {
+        const int w=453,h=297;
+        var owners=new int[w*h];
+        var rgb=new byte[3*owners.Length];
+        var random=new Random(121);
+        random.NextBytes(rgb);
+        var kinds=new[]{Kind.Ground,Kind.Wood,Kind.Paving,Kind.Decor,Kind.Prop,Kind.Rock};
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+            owners[y*w+x]=x>=w-2 && y>=h-1?3:
+                x>23 && x<56 && y>=131 && y<187 && x%9!=0?4:
+                x<3 || y==0?0:y%31==0?2:x>99 && x%37<7?1:0;
+        var sprites=WorldGeometry.Bounds(w,h,owners,kinds);
+        check(sprites[0]==new Sprite(Kind.Ground,0,0,w,h) &&
+            sprites[3]==new Sprite(Kind.Decor,w-2,h-1,2,1) &&
+            sprites[4]==new Sprite(Kind.Prop,24,131,32,56) &&
+            sprites[5]==new Sprite(Kind.Rock,w,h,0,0),
+            "disconnected sprite spans, final edge runs and empty owners retain exact bounds");
+
+        var scene=new Scene(new Frame(w,h,rgb,owners,sprites,Array.Empty<Vector2>()));
+        var sheet=scene.Sheets.Single(p=>p.Width==32 && p.Height==56);
+        bool ink=true,normal=true;
+        float L(int i)=>(.213f*rgb[3*i]+.715f*rgb[3*i+1]+.072f*rgb[3*i+2])/255;
+        float D(int i,int j)=>(uint)j<owners.Length && owners[i]==owners[j]?L(j)-L(i):0;
+        for(int i=0;i<owners.Length;i++)
+        {
+            int x=i%w,y=i/w;
+            ink&=sheet.Covers(x,y)==(owners[i]==4);
+            if(owners[i]!=0)continue;
+            float dx=(x>0?D(i,i-1):0)-(x+1<w?D(i,i+1):0);
+            float dy=D(i,i-w)-D(i,i+w);
+            var expected=Vector3.Normalize(Vector3.UnitZ+(dx*Vector3.UnitX+dy*Vector3.UnitY)*1.55f);
+            normal&=scene.Normal[i]==expected;
+        }
+        check(ink && sheet.Top==56,"a cutout across worker rows keeps all holes and its tallest pixel");
+        check(normal,"ground normals sample adjacent owner-matched pixels across row boundaries");
+        bool clear=true;
+        foreach(var (width,height) in new[]{(1,1),(137,1),(1,237),(27,42),(41,33),(600,3)})
+        {
+            var ids=new int[width*height];
+            int px=width/3,py=height/3;
+            ids[py*width+px]=1;
+            var mask=new Scene(new Frame(width,height,new byte[ids.Length*3],ids,
+                new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,px,py,1,1)},
+                Array.Empty<Vector2>()));
+            for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+                clear&=mask.Clearance[y*width+x]==Math.Min(254,Math.Max(Math.Abs(y-py),Math.Abs(x-px)));
+        }
+        check(clear,"clearance reaches both row ends on narrow, odd and truncated-distance maps");
+    }
+
     public static void Run(Action<bool,string> check)
     {
+        Raster(check);
         const int w=64,h=64;
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),

@@ -352,35 +352,21 @@ internal sealed class Scene
         var luma = new float[count];
         var rgb = frame.Rgb;
         for (int i = 0; i < count; ++i)
-            luma[i] = (.213f*rgb[3*i] + .715f*rgb[3*i+1] + .072f*rgb[3*i+2]) / 255;
-
-        float Delta(int i, int d) => (uint)(i+d)<count && frame.Owner[i+d]==frame.Owner[i] ? luma[i+d]-luma[i] : 0;
-        for (int i = 0; i < count; ++i)
         {
-            int x = i % W, y = i / W, id = frame.Owner[i];
-            Sprite s = frame.Sprites[id];
-            Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf;
-            sheets[id]?.Paint(x,y);
-            float dx = (x>0?Delta(i,-1):0) - (x+1<W?Delta(i,1):0);
-            float dy = Delta(i,-W) - Delta(i,W);
-            var m = Estimate(s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
-            Materials[i] = m;
-            var proxy=Proxies[id];
-            var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
-            if(frame.World.FenceOwners.Contains(id))z=0;
-            if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.AnchorY-y-.5f;
-            Height[i]=z+s.Level;SurfaceNormal[i]=normal;
-            float relief=s.Kind switch {
-                Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
-                _ when Ground[i]=>1.55f,_ when m.Metal>.32f=>.42f,_=>.79f
-            };
-            // Use a tangent-space gradient for detail. It cannot change
-            // where the mouse or a shadow ray intersects the solid.
-            Vector3 tangent=Vector3.Normalize(Vector3.Cross(new Vector3(0,1,-1),normal));
-            if(!float.IsFinite(tangent.X))tangent=Vector3.UnitX;
-            var detail=dx*tangent+dy*Vector3.Cross(normal,tangent);
-            Normal[i]=Vector3.Normalize(normal+detail*relief);
+            luma[i] = (.213f*rgb[3*i] + .715f*rgb[3*i+1] + .072f*rgb[3*i+2]) / 255;
+            // Different rows can belong to the same cutout. Finish its
+            // mutable height and coverage before dividing material work.
+            sheets[frame.Owner[i]]?.Paint(i%W,i/W);
         }
+
+        // Neighbour reads come only from completed colour and ownership
+        // buffers. Each lane owns all surface outputs for its own rows.
+        if(count>=131072 && Environment.ProcessorCount>=4)
+        {
+            int lanes=Math.Min(4,Environment.ProcessorCount-2);
+            Parallel.For(0,lanes,lane=>BuildSurfaces(luma,lane*H/lanes,(lane+1)*H/lanes));
+        }
+        else BuildSurfaces(luma,0,H);
         if(frame.FarmCliffs && frame.Profiles!=null)
             for(int i=0;i<count;i++)
                 if(Proxies[frame.Owner[i]].Form==Form.Cliff && SurfaceNormal[i].Y>.2f)
@@ -394,20 +380,65 @@ internal sealed class Scene
         // can be crossed in a single step without skipping any thin fences.
         for(int i=0;i<count;i++)Clearance[i]=thin[i] || Blockers[i]>0 || Terrain?.FloorEdge(i)==true?(byte)0:(byte)254;
         for(int pass=0;pass<2;pass++)
-        for(int j=0;j<count;j++)
         {
-            int i=pass==0?j:count-j-1;
-            int dir=pass==0?-1:1;
-            int best=Clearance[i];
-            int prev=i+dir*W;
-            if((uint)prev<count)
+            int step=pass==0?1:-1;
+            for(int row=0;row<H;row++)
             {
-                best=Math.Min(best,Clearance[prev]+1);
-                if(i%W>0)best=Math.Min(best,Clearance[prev-1]+1);
-                if(i%W<W-1)best=Math.Min(best,Clearance[prev+1]+1);
+                int i=pass==0?row*W:count-1-row*W;
+                for(int col=0;col<W;col++,i+=step)
+                {
+                    int best=Clearance[i];
+                    if(best==0)continue;
+                    if(row>0)
+                    {
+                        int prev=i-step*W;
+                        best=Math.Min(best,Clearance[prev]+1);
+                        if(col>0)best=Math.Min(best,Clearance[prev-step]+1);
+                        if(col+1<W)best=Math.Min(best,Clearance[prev+step]+1);
+                    }
+                    if(col>0)best=Math.Min(best,Clearance[i-step]+1);
+                    Clearance[i]=(byte)best;
+                }
             }
-            if(dir<0?i%W>0:i%W<W-1)best=Math.Min(best,Clearance[i+dir]+1);
-            Clearance[i]=(byte)best;
+        }
+    }
+
+    void BuildSurfaces(float[] luma,int first,int end)
+    {
+        var frame=Frame;
+        var rgb=frame.Rgb;
+        int count=frame.Owner.Length;
+        float Delta(int i,int d) => (uint)(i+d)<count && frame.Owner[i+d]==frame.Owner[i] ? luma[i+d]-luma[i] : 0;
+        for(int y=first;y<end;y++)
+        for(int x=0;x<W;x++)
+        {
+            int i=y*W+x,id=frame.Owner[i];
+            ref readonly var s=ref frame.Sprites[id];
+            Ground[i]=s.Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf;
+            float dx = (x>0?Delta(i,-1):0) - (x+1<W?Delta(i,1):0);
+            float dy = Delta(i,-W) - Delta(i,W);
+            var m = Estimate(s.Kind, rgb[i*3], rgb[i*3+1], rgb[i*3+2], Sat(Abs(dx)+Abs(dy)));
+            Materials[i] = m;
+            ref readonly var proxy=ref Proxies[id];
+            var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
+            if(frame.World.FenceOwners.Contains(id))z=0;
+            if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.AnchorY-y-.5f;
+            Height[i]=z+s.Level;SurfaceNormal[i]=normal;
+            float relief=s.Kind switch {
+                Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
+                _ when Ground[i]=>1.55f,_ when m.Metal>.32f=>.42f,_=>.79f
+            };
+            // Use a tangent-space gradient for detail. It cannot change
+            // where the mouse or a shadow ray intersects the solid.
+            if(normal==Vector3.UnitZ)
+            {
+                Normal[i]=Vector3.Normalize(new Vector3(dx*relief,dy*relief,1));
+                continue;
+            }
+            Vector3 tangent=Vector3.Normalize(Vector3.Cross(new Vector3(0,1,-1),normal));
+            if(!float.IsFinite(tangent.X))tangent=Vector3.UnitX;
+            var detail=dx*tangent+dy*Vector3.Cross(normal,tangent);
+            Normal[i]=Vector3.Normalize(normal+detail*relief);
         }
     }
 }

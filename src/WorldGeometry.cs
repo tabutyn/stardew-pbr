@@ -13,6 +13,28 @@ internal sealed class WorldGeometry
     public readonly Dictionary<(int,int),FenceCell> Fences = new();
     public readonly HashSet<int> FenceOwners = new();
 
+    // Extend an owner's box once per horizontal span. Large connected
+    // surfaces otherwise rewrite the same Sprite for every single pixel.
+    internal static Sprite[] Bounds(int width,int height,int[] owners,IReadOnlyList<Kind> kinds)
+    {
+        var sprites=new Sprite[kinds.Count];
+        for(int id=0;id<sprites.Length;id++)sprites[id]=new(kinds[id],width,height,0,0);
+        for(int y=0;y<height;y++)
+        {
+            int row=y*width;
+            for(int x=0;x<width;)
+            {
+                int start=x,id=owners[row+x++];
+                while(x<width && owners[row+x]==id)++x;
+                ref var s=ref sprites[id];
+                int left=Math.Min(s.X,start),top=Math.Min(s.Y,y);
+                int right=s.Width==0?x:Math.Max(s.X+s.Width,x);
+                s=new(s.Kind,left,top,right-left,y+1-top);
+            }
+        }
+        return sprites;
+    }
+
     public void Fence(FenceCell cell)
     {
         Fences[(cell.X,cell.Y)]=cell;

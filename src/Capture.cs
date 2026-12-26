@@ -672,6 +672,37 @@ internal sealed partial class Capture
         name=="tilesheets/crops" || (!string.IsNullOrEmpty(customTexture) &&
             string.Equals(name,customTexture.Replace((char)92,'/'),StringComparison.OrdinalIgnoreCase));
 
+    // Integer-aligned 16px floor draws cover a single atlas tile. With
+    // MonoGame's tiny UV inset, each pixel centre still samples the same
+    // texel. Keep transformed, flipped and mixed geometry on the full path.
+    bool PaintFloor(in Draw q,int id,int left,int top,int right,int bottom)
+    {
+        if(q.Texture.Art is not { } art || q.Right!=new Vector2(16,0) || q.Down!=new Vector2(0,16) ||
+            q.Origin.X!=(int)q.Origin.X || q.Origin.Y!=(int)q.Origin.Y ||
+            MathF.Abs(q.Span.X-16)>.004f || MathF.Abs(q.Span.Y-16)>.004f)return false;
+        int u=(int)MathF.Round(q.Uv.X),v=(int)MathF.Round(q.Uv.Y);
+        int stride=q.Texture.Width;
+        if(MathF.Abs(q.Uv.X-u)>.004f || MathF.Abs(q.Uv.Y-v)>.004f ||
+            u<0 || u>stride-16 || v<0 || v>q.Texture.Height-16)return false;
+        u+=left-(int)q.Origin.X;
+        v+=top-(int)q.Origin.Y;
+        var tint=q.Tint;
+        for(int y=top;y<bottom;y++,v++)
+        {
+            int src=v*stride+u,dst=y*w+left;
+            for(int x=left;x<right;x++,src++,dst++)
+            {
+                var c=art[src];
+                if(c.A<128)continue;
+                underlay[dst]=tint==Color.White?c.PackedValue|0xff000000u:
+                    new Color(c.R*tint.R/255,c.G*tint.G/255,c.B*tint.B/255).PackedValue;
+                if(actors!=null)actors[dst]=false;
+                owner[dst]=id;
+            }
+        }
+        return true;
+    }
+
     void Paint(Draw q)
     {
         var tex=q.Texture;
@@ -952,6 +983,9 @@ internal sealed partial class Capture
             :null;
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
+        if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
+            !rock && !bridge && !rim && !side && !grassEdge && shape==null && measure==null &&
+            PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
@@ -1105,7 +1139,6 @@ internal sealed partial class Capture
         foreach(var kind in new[]{Kind.Water,Kind.Paving,Kind.Ground,Kind.Wood,Kind.Ridge})
         {materials[kind]=kinds.Count;kinds.Add(kind);}
         int water=materials[Kind.Water];
-        var sprites=kinds.Select(k=>new Sprite(k,w,h,0,0)).ToArray();
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
@@ -1123,13 +1156,7 @@ internal sealed partial class Capture
             }
         }
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground]);
-        for(int i=0;i<owner.Length;i++)
-        {
-            int x=i%w,y=i/w;
-            ref var s=ref sprites[owner[i]];
-            int l=Math.Min(s.X,x),t=Math.Min(s.Y,y);
-            s=new(s.Kind,l,t,Math.Max(s.Width==0?0:s.X+s.Width,x+1)-l,Math.Max(s.Height==0?0:s.Y+s.Height,y+1)-t);
-        }
+        var sprites=WorldGeometry.Bounds(w,h,owner,kinds);
         // Retain the back of a roof or trunk even when another sprite
         // overlaps it in the rendered map.
         foreach(var (id,b) in silhouettes)
