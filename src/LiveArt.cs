@@ -121,6 +121,7 @@ internal sealed partial class LiveObjects
             structural|=!Crops.SameOwnership(crops);
             Crops=crops;
         }
+        if(Resources.Art.AffectedBy(batch))structural|=Resources.Sync(reload:true);
         if(Pasture.Art.AffectedBy(batch))
         {
             var pasture=new LiveGrass(location,area);

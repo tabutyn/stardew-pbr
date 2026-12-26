@@ -430,5 +430,64 @@ internal static class ProfileChecks
         check(Enumerable.Range(12,16).Any(x=>heights[24*width+x]>0) &&
             Enumerable.Range(12,16).All(x=>heights[25*width+x]==0),
             "stone blockers reach their own base and stop at the next row");
+
+        // A cropped sprite may leave transparent rows at the anchor and
+        // holes in the middle. Moving it must not move the prior pose.
+        var source=new uint[48*64];
+        for(int y=3;y<62;y++)
+        for(int x=1;x<47;x++)
+            if(Outline(x,y,48,64) && !(x==17 && y==16))source[y*48+x]=0xff80b226;
+        var crop=PropShape.Resource(Kind.GiantCrop,48,64,source)!;
+        var first=crop.Place(104,120);
+        var moved=crop.Place(152,168);
+        check(Enumerable.Range(0,source.Length).All(i=>first.Pixel(104+i%48,120+i/48)==source[i] &&
+            moved.Pixel(152+i%48,168+i/48)==source[i]) && first.Prop==moved.Prop &&
+            !ReferenceEquals(first,moved) && moved.Y==first.Y+48,
+            "replacing a giant crop shares immutable art and leaves the prior draw intact");
+        check(crop.At(first).Mesh!.Hit(17-1,16-3,out _,out _)==false &&
+            first.LocalHeight(125,132)>0 && first.LocalNormal(125,132).LengthSquared()>.9f,
+            "the live resource mesh follows the full, unoccluded silhouette with its gaps and normals");
+        check(PropShape.Resource(Kind.GiantCrop,48,65,source)==null &&
+            PropShape.Resource(Kind.Stump,32,32,new uint[1024])==null &&
+            PropShape.Resource(Kind.Stump,32,32,source)==null &&
+            PropShape.Resource(Kind.Machine,48,64,source)==null,
+            "invalid resource frames cannot suppress a captured object");
+        var tiles=Enumerable.Repeat(0xff804422u,32*32).ToArray();
+        check(PropShape.Resource(Kind.Stump,32,32,tiles)!.Height(16,4)>
+            PropShape.Resource(Kind.FallenLog,32,32,tiles)!.Height(16,4)+5 &&
+            PropShape.Resource(Kind.Rock,32,32,tiles)!.Form==Form.Stone,
+            "live stumps, fallen wood and boulders use the same distinct profiles as scenery");
+
+        const int canvas=320;
+        var cache=new PropShape.Shadows(canvas);
+        var expected=new float[canvas*canvas];var cached=new float[expected.Length];
+        bool agreement=true;
+        foreach(var sx in new[]{-1.46f,-.29f,0,1.46f})
+        foreach(var sy in new[]{-.63f,0,.63f})
+        {
+            cache.Begin(new(sx,sy,1));
+            foreach(int left in new[]{118,135})
+            {
+                crop.Project(expected,canvas,canvas,left,124,sx,sy,.042f);
+                agreement&=cache.TryCast(crop,cached,canvas,left,124,sx,sy,.042f) &&
+                    expected.AsSpan().SequenceEqual(cached);
+            }
+            Array.Clear(cached);Array.Clear(expected);
+        }
+        check(agreement,"large crop shadows reuse the exact direct projection in both directions, including soft edges");
+        check(!cache.TryCast(crop,cached,canvas,0,0,-1,0,.04f),
+            "partial resource shadows at a capture boundary retain direct clipping");
+        var local=new PropShape.Shadows(canvas,local:true);
+        for(int i=0;i<147;i++)
+        {
+            // Fill and wrap the local light cache. Revisit directions
+            // after eviction and while the exact stamp is still present.
+            float dx=(i%103-50)*.013f,dy=i%103*.003f;
+            crop.Project(expected,canvas,canvas,90,101,dx,dy,.012f);
+            agreement&=local.TryCast(crop,cached,canvas,90,101,dx,dy,.012f) &&
+                expected.AsSpan().SequenceEqual(cached);
+            Array.Clear(cached);Array.Clear(expected);
+        }
+        check(agreement,"bounded local resource shadow reuse matches moving lights across evictions");
     }
 }

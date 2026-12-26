@@ -20,6 +20,7 @@ public sealed class ModEntry : Mod
             Capture.Hook(harmony);
             LiveGrass.Hook(harmony,Monitor);
             ChestArt.Hook(harmony,Monitor);
+            LiveResources.Hook(harmony,Monitor);
             LiveCrops.Hook(harmony,Monitor);
             SurfaceCursor.Hook(harmony);
         }

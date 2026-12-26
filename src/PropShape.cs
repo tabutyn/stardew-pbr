@@ -13,7 +13,7 @@ internal sealed class PropShape
     readonly ShadowSpans? spans;
     readonly bool raised;
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
-    internal readonly float[]? PlantDepth;
+    internal readonly float[]? DepthStamp;
     public Form Form=>model.Form;
     public int Depth=>mesh.Depth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
@@ -25,15 +25,15 @@ internal sealed class PropShape
         mesh=model.Mesh!;
         raised=model.Art.Kind==Kind.Furniture ||
             model.Art.Kind is Kind.Drum or Kind.Machine && Builder.RaisedParts(model.Art.Design);
-        // Small foliage repeats many times per frame. Store one depth
+        // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
-        if(model.Art.Kind is Kind.Plant or Kind.Trellis or Kind.Grass &&
+        if(model.Art.Kind is Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
             mesh.Width==art.Width && mesh.Height==art.Height)
         {
-            PlantDepth=new float[art.Width*art.Height];
+            DepthStamp=new float[art.Width*art.Height];
             for(int y=0;y<art.Height;y++)
             for(int x=0;x<art.Width;x++)
-                PlantDepth[y*art.Width+x]=art.Covers(art.Left+x,art.Y-art.Height+y)?
+                DepthStamp[y*art.Width+x]=art.Covers(art.Left+x,art.Y-art.Height+y)?
                     Height(x,y):float.NegativeInfinity;
         }
         if(model.Art.Kind==Kind.Transport)spans=sharedSpans.GetValue(mesh,shape=>new(shape));
@@ -60,6 +60,19 @@ internal sealed class PropShape
         };
         int width=kind==Kind.Grass?15:16;
         if(rows==0 || pixels.Length!=width*rows)return null;
+        return Fit(kind,width,rows,pixels,flip);
+    }
+
+    internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels)
+    {
+        if(kind is not (Kind.Stump or Kind.FallenLog or Kind.GiantCrop or Kind.Rock) ||
+            width is <16 or >128 || height is <16 or >128 || width%16!=0 || height%16!=0 ||
+            pixels.Length!=width*height)return null;
+        return Fit(kind,width,height,pixels,false);
+    }
+
+    static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip)
+    {
         var profiles=new SpriteProfiles(width,rows);
         var stamp=profiles.Shape(0,0,0,width,rows)!;
         int l=width,r=0,t=rows,b=0;
@@ -167,33 +180,55 @@ internal sealed class PropShape
         readonly List<(int Offset,float Amount)>[] stamps=new List<(int,float)>[Limit];
         float[] scratch=Array.Empty<float>();
         Vector3 direction;
-        public Shadows(int width)=>this.width=width;
+        // Local lights move relative to objects. Their exact projections
+        // can recur as the cursor passes back across a tile. Bound those
+        // entries separately from the sun, retiring old directions first.
+        readonly (Structure,Vector3)[]? localKeys;
+        int oldest;
+        public Shadows(int width,bool local=false)
+        {
+            this.width=width;
+            if(local)localKeys=new (Structure,Vector3)[Limit];
+        }
         public void Begin(Vector3 sun)
         {
             if(sun==direction)return;
             keys.Clear();
+            oldest=0;
             direction=sun;
         }
 
         public bool TryCast(PropShape shape,float[] mask,int h,int x,int y,float sx,float sy,float edge)
         {
             var model=shape.mesh;
-            int pad=2+(int)Ceiling((model.Center.Z+model.Radius.Z)*Max(Abs(sx),Abs(sy)));
-            int w=model.Width+2*pad,rows=model.Depth+2*pad;
+            if(localKeys!=null && (shape.DepthStamp==null || model.Width*model.Depth<384))return false;
+            // Reserve only the direction in which the sun projects each
+            // axis. A symmetric margin excluded almost every large crop at
+            // dawn, forcing the same columns to be reprojected per instance.
+            int dx=(int)Ceiling(shape.Top*Abs(sx)),dy=(int)Ceiling(shape.Top*Abs(sy));
+            int left=2+(sx<0?dx:0),top=2+(sy<0?dy:0);
+            int w=model.Width+4+dx,rows=model.Depth+4+dy;
             // Keep original clipping semantics at the edge of a section.
-            int limit=shape.spans!=null?65536:model.Width<=16 && model.Height<=32?16384:8192;
-            if(x<pad || y<pad || x-pad+w>width || y-pad+rows>h || w*rows>limit)return false;
+            int limit=shape.spans!=null?65536:16384;
+            if(x<left || y<top || x-left+w>width || y-top+rows>h || w*rows>limit)return false;
             var key=(model,new Vector3(sx,sy,edge));
             if(!keys.TryGetValue(key,out int index))
             {
-                if(keys.Count==Limit)return false;
                 index=keys.Count;
+                if(index==Limit)
+                {
+                    if(localKeys==null)return false;
+                    index=oldest;
+                    oldest=(oldest+1)%Limit;
+                    keys.Remove(localKeys[index]);
+                }
+                if(localKeys!=null)localKeys[index]=key;
                 keys.Add(key,index);
                 var stamp=stamps[index]??=new();
                 stamp.Clear();
                 if(scratch.Length<w*rows)scratch=new float[w*rows];
                 else Array.Clear(scratch,0,w*rows);
-                shape.Project(scratch,w,rows,pad,pad,sx,sy,edge);
+                shape.Project(scratch,w,rows,left,top,sx,sy,edge);
                 for(int v=0;v<rows;v++)
                 for(int u=0;u<w;u++)
                 {
@@ -201,7 +236,7 @@ internal sealed class PropShape
                     if(a>0)stamp.Add((v*width+u,a));
                 }
             }
-            int start=(y-pad)*width+x-pad;
+            int start=(y-top)*width+x-left;
             foreach(var (offset,amount) in stamps[index])
                 mask[start+offset]=Max(mask[start+offset],amount);
             return true;

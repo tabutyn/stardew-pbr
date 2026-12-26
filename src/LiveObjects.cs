@@ -14,6 +14,7 @@ internal sealed partial class LiveObjects
     public LiveFurniture Furniture {get;private set;}
     public LiveCrops Crops {get;private set;}
     public LiveGrass Pasture {get;private set;}
+    public LiveResources Resources {get;}
     readonly Dictionary<Vector2,ItemObject> placed=new();
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
@@ -49,6 +50,7 @@ internal sealed partial class LiveObjects
         Furniture=new(location,area);
         Crops=new(location,area);
         Pasture=new(location,area);
+        Resources=new(location,area,this);
         foreach(var (tile,obj) in location.objects.Pairs)
         {
             if(!Inside(tile))continue;
@@ -250,8 +252,8 @@ internal sealed partial class LiveObjects
         return false;
     }
 
-    // Always refresh both layers, even when one needs a new background.
-    public bool SyncPlants()=>Crops.Sync() | Pasture.Sync();
+    // Always refresh every layer, even when one needs a new background.
+    public bool SyncPlants()=>Crops.Sync() | Pasture.Sync() | Resources.Sync();
 
     public bool TerrainChanged(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
     {
@@ -262,7 +264,7 @@ internal sealed partial class LiveObjects
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        var props=Furniture.Include(sheets.Include(actors,view),view);
+        var props=Furniture.Include(Resources.Include(sheets.Include(actors,view),view),view);
         var pose=Pasture.Include(Crops.Include(props,view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }

@@ -105,7 +105,7 @@ Standard wood, stone and big player chests follow placement, removal, dye and li
 
 The mod follows each tilled plot and its crop. Adding or removing ordinary soil updates that plot directly. In orbit, the connected edges, moisture and fertilizer come from the same layers the game draws on the ground. Planting, growth, regrowth, death and harvest update the affected plants and their shadows on the next draw. Identical plants share a model, including their trellis openings, flower colours and seed offsets. The game still draws the swaying leaves. The proxy uses the resting pose.
 
-Removing trees, changing multi-tile resource clumps or large structures, and some custom soil or crop art can still require a fresh capture. Stumps, logs and giant crops use their own sprite profiles when the mod can match them to the location's resource list.
+Stumps, hollow logs, boulders, meteorites and giant crops follow the location's resource collection. Each one keeps its own position and shares its sprite and mesh with matching objects. The renderer checks tile and sprite changes on existing objects before drawing, including while a new section loads. Removing trees, changing large structures, and unsupported custom resources or crop art can still require a fresh capture.
 
 Trees use their terrain feature tile for depth, so a mushroom cap shares its stem’s root. On the standard farm the mod matches upper and lower fence tiles into upright panels and builds the receding rails between rows. The shrinking courses of rock at the end of a ridge form a slope back to ground level.
 

@@ -17,6 +17,7 @@ internal sealed class Lighting
 {
     readonly Scene map;
     readonly Sunlight sun;
+    readonly PropShape.Shadows torchStamps,lampStamps;
     public Scene Scene=>map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
@@ -66,6 +67,7 @@ internal sealed class Lighting
         map=scene; sun=new Sunlight(scene); w=map.W; h=map.H;
         int n=w*h;
         coverage=new ActorCoverage(scene);
+        torchStamps=new(w,local:true);lampStamps=new(w,local:true);
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
         direct=new Vector3[n]; reflected=new Vector3[n];
         fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
@@ -254,7 +256,7 @@ internal sealed class Lighting
                     for(int y=top;y<bottom;y++)Array.Clear(shade,y*w+left,right-left);
                     active=true;
                 }
-                actor.Project(shade,w,h,t.X,t.Y+offset,13+offset,76,3);
+                actor.Project(shade,w,h,t.X,t.Y+offset,13+offset,76,3,torchStamps);
             }
             if(!active)continue;
             for(int y=top;y<bottom;y++)
@@ -538,7 +540,7 @@ internal sealed class Lighting
         foreach(var actor in current)
         {
             float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
-            actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius);
+            actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius,lampStamps);
         }
     }
 
@@ -560,7 +562,7 @@ internal sealed class Lighting
         int end=view.Y+view.Height;
         // Lens geometry consumes depth alone. Its CPU work can run
         // alongside the color bands and joins before the upload.
-        int lanes=current.Length>=192?crowdLanes:4;
+        int lanes=current.Length>=128?crowdLanes:4;
         Parallel.For(0,lens==null?lanes:lanes+1,lens==null?crowdWorkers:lensWorkers,lane=>{
             if(lane==lanes){lens!();return;}
             for(int top=view.Y/BandRows*BandRows+lane*BandRows;top<end;top+=lanes*BandRows)

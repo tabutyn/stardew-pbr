@@ -45,8 +45,13 @@ internal static class ActorCoverageChecks
         var art=Enumerable.Range(0,300).Select(i=>i%3==0?0u:0xff013f20u).ToArray();
         var blade=PropShape.Make(Kind.Grass,art,true)!;
         var pasture=Enumerable.Range(0,120).Select(i=>blade.Place((i%12)*11-7,i/12*9-5)).ToArray();
-        check(blade.PlantDepth!=null && Matches(crop,pasture) && Matches(area,pasture.Reverse().ToArray()),
+        check(blade.DepthStamp!=null && Matches(crop,pasture) && Matches(area,pasture.Reverse().ToArray()),
             "instanced grass depth follows exact picks through foliage holes on elevated tiles");
+        var fruit=PropShape.Resource(Kind.GiantCrop,48,64,Enumerable.Range(0,48*64)
+            .Select(i=>i%11==0?0u:0xff125632u).ToArray())!;
+        var clumps=Enumerable.Range(0,38).Select(i=>fruit.Place(i*11%133-18,i*9%90-26,rise:i%5==0?5:0)).ToArray();
+        check(Matches(crop,clumps) && Matches(area,clumps.Reverse().ToArray()),
+            "shared depth for overlapping resources respects clipped art, elevation and raised anchors");
         var first=new Cutout(54,52);
         first.Paint(54,48);
         var second=new Cutout(54,52);

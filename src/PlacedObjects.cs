@@ -51,6 +51,7 @@ internal sealed partial class Capture
         }
         foreach(var clump in farm.resourceClumps)
         {
+            if(detached?.Resources.Owns(clump)==true)continue;
             int x=(int)clump.Tile.X-region.X/16,y=(int)clump.Tile.Y-region.Y/16;
             var foot=(x,y+clump.height.Value-1);
             int width=clump.width.Value*16,height=clump.height.Value*16;
