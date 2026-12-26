@@ -663,6 +663,7 @@ internal sealed partial class Capture
             world.OrbitMatte=new bool[w*h];
             Array.Fill(world.OrbitMatte,true);
         }
+        if(mapBuildings.Summit)world.SummitPaint=new byte[w*h];
         if(mapBuildings.Gorge)
         {
             world.GorgeSpans=Array.ConvertAll(GorgeBridge.Spans,span=>span.Local(region));
@@ -942,7 +943,7 @@ internal sealed partial class Capture
                 :tex.Name=="maps/springobjects" && u/16+tex.Width/16*(v/16)==clump.Tile;
             if(matches)kind=clump.Kind;
         }
-        if(!kind.HasValue)return;
+        if(!kind.HasValue || mapBuildings.Summit && item==null && placed<0 && SummitArt.Overlay(tex.Name))return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
             transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
@@ -979,7 +980,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1004,6 +1005,8 @@ internal sealed partial class Capture
         bool gorgeDeck=landmark is { } deckSite && GorgeBridge.Model(deckSite.Design);
         bool guildMatteTile=mapBuildings.Guild && GuildArt.Sheet(tex.Name) && xy.X<1 && xy.Y<1;
         var guildSide=landmark is { } rimSite && GuildArt.Side(rimSite.Design)?rimSite.Design:Design.None;
+        bool summitTile=mapBuildings.Summit && SummitArt.Sheet(tex.Name) && r.X==16 && s.Y==16 && r.Y==0 && s.X==0;
+        var summitProp=landmark is { } summitSite && SummitArt.Model(summitSite.Design)?summitSite.Design:Design.None;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
@@ -1253,7 +1256,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !summitTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1300,6 +1303,26 @@ internal sealed partial class Capture
                     if(actors!=null)actors[index]=false;
                 }
                 continue;
+            }
+            if(world.SummitPaint is { } summit)
+            {
+                bool inside=x>=left && x<right && y>=top && y<bottom;
+                int index=y*w+x;
+                if(!summitTile && (!inside || summit[index]==SummitArt.Sky))continue;
+                if(inside && summitTile && sample is Color edgeInk && (summitProp==Design.None ||
+                    !SummitArt.Ink(summitProp,edgeInk.R,edgeInk.G,edgeInk.B)))
+                {
+                    int tileIndex=px/16+SummitArt.Columns*(py/16);
+                    summit[index]=SummitArt.Edge(tileIndex)?SummitArt.Rim:SummitArt.Floor;
+                    if(summitProp!=Design.None)
+                    {
+                        var tint=q.Tint;
+                        underlay[index]=new Color(edgeInk.R*tint.R/255,edgeInk.G*tint.G/255,edgeInk.B*tint.B/255).PackedValue;
+                        owner[index]=0;
+                        if(actors!=null)actors[index]=false;
+                        continue;
+                    }
+                }
             }
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))

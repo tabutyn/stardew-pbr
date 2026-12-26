@@ -21,12 +21,13 @@ internal sealed class MapBuildings
     internal bool Gorge {get;}
     internal bool MineLobby {get;}
     internal bool Guild {get;private set;}
+    internal bool Summit {get;private set;}
     internal bool Sewer {get;}
     readonly Dictionary<int,bool[]> gorgeInk=new();
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild"))return;
+        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -42,6 +43,13 @@ internal sealed class MapBuildings
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==GuildArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } guild)
                 RegisterGuild(walls,layers,guild);
+            return;
+        }
+        if(location.Name=="Summit")
+        {
+            if(map.GetLayer("Back") is { } summitFloor &&
+               map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SummitArt.Columns && SummitArt.Sheet(s.ImageSource)) is { } summit)
+                RegisterSummit(walls,summitFloor,layers,summit);
             return;
         }
         if(location.Name=="Mine")
@@ -559,6 +567,25 @@ internal sealed class MapBuildings
         Fit(Design.MapGuildTable,10,16,2,2);
     }
 
+    void RegisterSummit(MapLayer walls,MapLayer back,MapLayer[] layers,TileSheet sheet)
+    {
+        int At(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        if(!SummitArt.Native((x,y)=>At(walls,x,y),(x,y)=>At(back,x,y)))return;
+        Summit=true;
+        RegisterPart(new(Design.MapSummitSeat,10*16,14*16,13*16,15*16),layers,sheet,
+            (x,y,index)=>y==0 && index==157+x);
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            int index=At(walls,x,y);
+            var model=SummitArt.Prop(index);
+            if(model==Design.None)continue;
+            RegisterPart(new(model,x*16,y*16,(x+1)*16,(y+1)*16),layers,sheet,
+                (u,v,tile)=>u==0 && v==0 && tile==index);
+        }
+    }
+
     bool RegisterSewer(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
@@ -693,7 +720,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || GuildArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || SummitArt.Model(site.Design) || GuildArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
@@ -742,6 +769,7 @@ internal sealed class MapBuildings
     {
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
+        _ when SummitArt.Model(site.Design)=>SummitArt.Ink(site.Design,ink.R,ink.G,ink.B),
         _ when SewerArt.Model(site.Design)=>SewerArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MineLobbyArt.Model(site.Design)=>MineLobbyArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MarketArt.IsBoat(site.Design)=>MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),

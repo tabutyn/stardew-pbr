@@ -364,8 +364,9 @@ internal sealed partial class Terrain
         w=f.Width; h=f.Height; columns=(w+15)/16;
         this.tiles=tiles;
         minePaint=f.World.MineWallPaint;
+        summitPaint=f.World.SummitPaint;
         orbitMatte=f.World.OrbitMatte;
-        HasOrbitBackdrop=minePaint!=null || orbitMatte!=null || tiles.Any(t=>t.OrbitBackdrop);
+        HasOrbitBackdrop=minePaint!=null || orbitMatte!=null || summitPaint!=null || tiles.Any(t=>t.OrbitBackdrop);
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
@@ -604,6 +605,7 @@ internal sealed partial class Terrain
             }
         }
         FitMineWalls(f);
+        FitSummitEdges();
         BuildDesertCliffs(f);
         if(tiles.Any(t=>t.TreehouseTread || t.TreehouseWall))
             for(int y=0;y<h;y++)

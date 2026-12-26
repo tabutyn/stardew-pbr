@@ -28,6 +28,8 @@
     <Compile Include="../src/MineLobbyArt.cs" />
     <Compile Include="../src/SewerArt.cs" />
     <Compile Include="../src/GuildArt.cs" />
+    <Compile Include="../src/SummitArt.cs" />
+    <Compile Include="../src/SummitSlope.cs" />
     <Compile Include="../src/MineLobbyTerrain.cs" />
     <Compile Include="../src/BeachPierArt.cs" />
     <Compile Include="../src/IslandArchitecture.cs" />

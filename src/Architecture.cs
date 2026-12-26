@@ -73,6 +73,8 @@ internal sealed partial class Builder
         Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
         Design.MapSwampHut=>(112,69), Design.MapSwampTree=>(32,25), Design.MapSwampSapling=>(16,10),
         Design.MapWitchShrineLeft or Design.MapWitchShrineRight=>(32,20),
+        Design.MapSummitSeat=>(48,13),
+        Design.MapSummitStump or Design.MapSummitBoulder or Design.MapSummitLimbLeft or Design.MapSummitLimbRight=>(16,14),
         Design.MapSewerGrate or Design.MapSewerIdol=>(32,17),
         Design.MapSewerArch=>(48,18), Design.MapSewerLadder or Design.MapSewerSconce=>(16,10), Design.MapSewerCap=>(16,12),
         Design.MapMineElevator=>(32,21), Design.MapMineHoist=>(64,19), Design.MapMineBoarded=>(32,15),
@@ -277,6 +279,11 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapSummitSeat: MapSummitSeat();break;
+            case Design.MapSummitStump: MapSummitStump();break;
+            case Design.MapSummitBoulder: MapSummitBoulder();break;
+            case Design.MapSummitLimbLeft: MapSummitLimb(true);break;
+            case Design.MapSummitLimbRight: MapSummitLimb(false);break;
             case Design.MapSewerGrate: MapSewerGrate();break;
             case Design.MapSewerIdol: MapSewerIdol();break;
             case Design.MapSewerArch: MapSewerArch();break;

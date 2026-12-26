@@ -37,7 +37,8 @@ internal enum Design
     MapPierLeft, MapPierRight, MapPierPiling, MapPierFascia, MapPierBench, MapPierLamp, MapPierBarrel,
     MapSewerGrate, MapSewerIdol, MapSewerArch, MapSewerLadder, MapSewerSconce, MapSewerCap,
     MapGuildHearth, MapGuildCounter, MapGuildCabinet, MapGuildShelf, MapGuildBarrel, MapGuildKeg, MapGuildTable, MapGuildStool,
-    MapGuildLeftWall, MapGuildRightWall
+    MapGuildLeftWall, MapGuildRightWall,
+    MapSummitSeat, MapSummitStump, MapSummitLimbLeft, MapSummitLimbRight, MapSummitBoulder
 }
 
 internal static class Designs

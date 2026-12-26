@@ -11,6 +11,7 @@ internal sealed partial class Terrain
         if(Tile(x,y).OrbitBackdrop)return true;
         int i=y*w+x;
         if(orbitMatte?[i]==true)return true;
+        if(summitPaint?[i]==SummitArt.Sky)return true;
         if(minePaint==null)return false;
         return minePaint[i]==MineLobbyArt.Void || minePaint[i]==0 && mineRgb is { } rgb &&
             (rgb[i*3]|rgb[i*3+1]|rgb[i*3+2])==0;

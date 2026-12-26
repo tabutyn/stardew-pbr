@@ -9,6 +9,7 @@ internal sealed class WorldGeometry
     public uint[]? Rock, RockPaint, RailPaint;
     internal byte[]? MineWallPaint;
     internal bool[]? OrbitMatte;
+    internal byte[]? SummitPaint;
     public RimApproaches? Rim;
     internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();
     public readonly Dictionary<int,Cutout> Paint = new();
