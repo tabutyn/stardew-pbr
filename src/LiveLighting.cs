@@ -15,6 +15,7 @@ internal sealed class LiveLighting
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
     internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
+    internal Func<WorldNote,System.Numerics.Vector3?>? ReviewNotePosition;
     internal Func<bool>? ReviewEditing;
     internal bool EditingNote=>ReviewEditing?.Invoke()==true || orbit?.Editing==true;
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
@@ -144,7 +145,8 @@ internal sealed class LiveLighting
                     var saved=elevationFiles.Update(map,save,name,before,after);
                     if(farm==location)delay=1;
                     return saved;
-                },lanternPosition,elevation,ReviewNote,dragging);
+                },lanternPosition,elevation,ReviewNote,dragging,
+                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;

@@ -57,7 +57,7 @@ Right-click the specific part of a model you want to comment on. Right-click a g
 
 Each yard section has a stable map asset and its own terrain-model JSON. Open the elevation editor with **F6**, then **H**, to author its ground. The same section reloads those corrections when it is rebuilt or opened from a different save.
 
-The yard includes farm buildings, registry craftables and furniture, small props, fences and gates, crops, trees and resources. Map-specific scenery and live characters can still be reviewed in their original locations with F6.
+The first four sections bring common farm fixtures, machines, crops, trees and furniture to the entrance. The rest of the catalog follows by category. The Fish Pond is the first exhibit, and every model has one station. Map-specific scenery and live characters can still be reviewed in their original locations with F6.
 
 ### Outdoor inspector controls
 

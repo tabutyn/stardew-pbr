@@ -33,6 +33,7 @@ public sealed class ModEntry : Mod
         live=new LiveLighting(helper,Monitor);
         var review=new ReviewYard(helper,Monitor,live,live.Notes);
         live.ReviewNote=review.CreateNote;
+        live.ReviewNotePosition=review.NotePosition;
         live.ReviewEditing=()=>review.Editing;
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);

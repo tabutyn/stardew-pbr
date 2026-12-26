@@ -27,6 +27,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly WorldNotes notes;
     readonly WorldNoteEditor noteEditor;
     readonly Func<V3,WorldNote?>? reviewNote;
+    readonly Func<WorldNote,V3?>? reviewNotePosition;
     Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
@@ -50,12 +51,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
-        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false)
+        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
+        this.reviewNotePosition=reviewNotePosition;
         noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;

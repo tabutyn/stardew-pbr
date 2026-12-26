@@ -28,7 +28,7 @@ internal sealed class ReviewYard
     readonly LiveLighting live;
     readonly WorldNotes notes;
     readonly WorldNoteEditor editor;
-    readonly List<Exhibit[]> sections=new();
+    readonly List<Section> sections=new();
     readonly List<Station> stations=new();
     List<WorldNote> markers=new();
     GameLocation? yard,origin;
@@ -42,6 +42,7 @@ internal sealed class ReviewYard
     internal bool Active=>yard!=null && ReferenceEquals(yard,Game1.currentLocation);
 
     sealed record Exhibit(string Id,string Name,string Category,Func<int,Installation> Create);
+    sealed record Section(string Key,string Label,(Exhibit Exhibit,bool Visible)[] Slots);
     sealed record Installation(int Width,int FootY,Action<GameLocation> Place);
     sealed record Station(Exhibit Exhibit,int Left,int Width,int FootY)
     {
@@ -149,9 +150,7 @@ internal sealed class ReviewYard
 
         try
         {
-            if(sections.Count==0)
-                foreach(var group in Catalog().GroupBy(exhibit=>exhibit.Category))
-                    sections.AddRange(group.Chunk(ExhibitsPerSection));
+            if(sections.Count==0)BuildSections();
             if(index<0 || index>=sections.Count)
             {
                 Hint($"Review yard sections run from 1 to {sections.Count}.");
@@ -165,24 +164,24 @@ internal sealed class ReviewYard
                 originClock=Game1.gameTimeInterval;
             }
 
-            var exhibits=sections[index];
+            var page=sections[index];
             var placements=new List<(Station Station,Installation Placement)>();
             int next=7;
-            foreach(var item in exhibits)
+            foreach(var (item,visible) in page.Slots)
             {
                 try
                 {
                     var placement=item.Create(next);
-                    placements.Add((new(item,next,placement.Width,placement.FootY),placement));
+                    if(visible)placements.Add((new(item,next,placement.Width,placement.FootY),placement));
                     next+=placement.Width+6;
                 }
                 catch(Exception error){log.Log($"Couldn't prepare {item.Id} for review. {error.Message}",LogLevel.Warn);}
             }
             int newWidth=next+RightMargin;
             reviewMap=MakeMap(newWidth);
-            reviewAsset=$"{MapAsset}/{index+1}";
+            reviewAsset=$"{MapAsset}/{page.Key}";
             helper.GameContent.InvalidateCache(reviewAsset);
-            var location=new GameLocation(reviewAsset,$"{MapPrefix}{index+1}");
+            var location=new GameLocation(reviewAsset,$"{MapPrefix}{page.Key}");
             location.isOutdoors.Value=true;
             var wet=new bool[newWidth,MapRows];
             for(int y=WaterStart;y<WalkRow;y++)
@@ -201,9 +200,10 @@ internal sealed class ReviewYard
             section=index;
             width=newWidth;
             crossing=true;
-            log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({exhibits[0].Category}), {sections.Sum(page=>page.Length)} catalog entries.",LogLevel.Trace);
+            int count=sections.Sum(s=>s.Slots.Count(slot=>slot.Visible));
+            log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({page.Label}), {count} catalog entries.",LogLevel.Trace);
             Warp(location,new Point(fromRight?width-RightMargin:LeftStart,WalkRow),fromRight?3:1);
-            Hint($"Review yard  {index+1}/{sections.Count}  ·  {exhibits[0].Category}  ·  Right-click to note  ·  F10 to leave");
+            Hint($"Review yard  {index+1}/{sections.Count}  ·  {page.Label}  ·  Right-click to note  ·  F10 to leave");
         }
         catch(Exception error)
         {
@@ -292,6 +292,45 @@ internal sealed class ReviewYard
                 new[]{bank,new StaticTile(banks,sheet,BlendMode.Alpha,art.Wave)},1000);
         }
         return map;
+    }
+
+    // Prioritize familiar farm models and keep the regular catalog behind
+    // them. The Fish Pond stays at the entrance for the review launcher.
+    static readonly (string Key,string Label,string[] Ids)[] starterSections={
+        ("farm","Everyday farm",new[]{"building:Fish Pond","(BC)130","building:Coop","building:Barn",
+            "building:Silo","building:Shed","(O)621","(O)645","(BC)8","fence:322:False",
+            "fence:322:True","(BC)BigChest","(O)599","(O)93"}),
+        ("machines","Common machines",new[]{"(BC)13","(BC)12","(BC)15","(BC)24","(BC)16","(BC)10",
+            "(BC)105","(BC)25","(BC)17","(BC)20","(BC)19","(BC)163","(BC)Dehydrator","(BC)FishSmoker"}),
+        ("fields","Fields and trees",new[]{"grass:1","(O)390","(O)294",$"tree:1:{Tree.treeStage}",
+            $"tree:2:{Tree.treeStage}",$"tree:3:{Tree.treeStage}","crop:472","crop:474","crop:481",
+            "crop:487","crop:490","fruit-tree:633","clump:600","(O)710"}),
+        ("furniture","Common furniture",new[]{"(F)0","(F)1120","(F)1280","(F)1414",
+            "(F)1614","(F)1792","(F)2048","(F)2076","(F)1376","(F)1466"})
+    };
+
+    void BuildSections()
+    {
+        var catalog=Catalog().ToArray();
+        var byId=catalog.ToDictionary(e=>e.Id,StringComparer.Ordinal);
+        var featured=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var (key,label,ids) in starterSections)
+        {
+            var slots=ids.Where(id=>byId.ContainsKey(id) && featured.Add(id))
+                .Select(id=>(byId[id],true)).ToArray();
+            if(slots.Length>0)sections.Add(new(key,label,slots));
+        }
+
+        // Do not renumber the existing map keys or shift the other slots.
+        // World-space bank notes and terrain corrections use those keys.
+        int oldPage=0;
+        foreach(var group in catalog.GroupBy(e=>e.Category))
+        foreach(var page in group.Chunk(ExhibitsPerSection))
+        {
+            string key=(++oldPage).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var slots=page.Select(e=>(Exhibit:e,Visible:!featured.Contains(e.Id))).ToArray();
+            sections.Add(new(key,group.Key,slots));
+        }
     }
 
     static IEnumerable<Exhibit> Catalog()
@@ -392,19 +431,29 @@ internal sealed class ReviewYard
         };
     }
 
+    internal V3? NotePosition(WorldNote note)
+    {
+        if(!Active)return null;
+        if(note.ModelId==null)
+            return note.Map==yard!.NameOrUniqueName &&
+                float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
+                ?new V3(note.X,note.Y,note.Z):null;
+        var station=stations.FirstOrDefault(s=>s.Exhibit.Id==note.ModelId);
+        if(station==null || note.ModelX is not float x || note.ModelY is not float y || note.ModelZ is not float z ||
+            !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))return null;
+        return station.Anchor+new V3(x,y,z);
+    }
+
     void Reload()
     {
-        try {markers=notes.Load().Where(n=>n.Save==SaveId && n.ModelId!=null &&
-                stations.Any(s=>s.Exhibit.Id==n.ModelId)).ToList();}
+        try {markers=notes.Load().Where(n=>n.Save==SaveId && NotePosition(n)!=null).ToList();}
         catch(Exception error){log.Log($"Couldn't read review notes. {error.Message}",LogLevel.Warn);}
     }
 
     bool TryScreen(WorldNote n,out Vector2 screen)
     {
         screen=default;
-        var area=stations.FirstOrDefault(s=>s.Exhibit.Id==n.ModelId);
-        if(area==null)return false;
-        var p=new V3(n.ModelX??0,n.ModelY??0,n.ModelZ??0)+area.Anchor;
+        if(NotePosition(n) is not V3 p)return false;
         float sx=Game1.uiViewport.Width/(float)Game1.viewport.Width;
         float sy=Game1.uiViewport.Height/(float)Game1.viewport.Height;
         screen=new((p.X*4-Game1.viewport.X)*sx,((p.Y-p.Z)*4-Game1.viewport.Y)*sy);
@@ -416,7 +465,7 @@ internal sealed class ReviewYard
         if(!Active || live.Orbiting || Game1.game1.takingMapScreenshot)return;
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
         var station=cursor.Y<WaterStart*16?stations.FirstOrDefault(s=>s.Covers(cursor.X)):null;
-        string label=$"Review yard {section+1}/{sections.Count}   [ ] Sections   F10 Exit";
+        string label=$"Review yard {section+1}/{sections.Count}  ·  {sections[section].Label}   [ ] Sections   F10 Exit";
         if(station!=null)label+=$"   ·   {station.Exhibit.Name}";
         Utility.drawTextWithShadow(b,label,Game1.smallFont,new Vector2(18,22),Color.White);
         foreach(var note in markers)
