@@ -29,7 +29,7 @@ internal sealed class LiveLighting
     int w,h;
     Task<Lighting>? build;
     Task? pending;
-    LightWindow? work;
+    LightWindow? work,ready;
     Texture2D? scale,emit;
     View? shown;
     Capture.ActorPass actors=new();
@@ -90,7 +90,7 @@ internal sealed class LiveLighting
         actors=new();
         displayedActors=null;
         scale?.Dispose();emit?.Dispose();
-        scale=null;emit=null;farm=null;build=null;pending=null;shown=null;work=null;
+        scale=null;emit=null;farm=null;build=null;pending=null;shown=null;work=ready=null;
         delay=12;
     }
     void Fail(Exception error)
@@ -104,7 +104,7 @@ internal sealed class LiveLighting
         if(!enabled || !Available() || !Context.IsPlayerFree || Game1.eventUp || Game1.fadeToBlack)return;
         try
         {
-            if(delay<=0||--delay>0)return;
+            if(delay<=0||Game1.player.UsingTool||--delay>0)return;
             if(build is {IsCompleted:false} || pending is {IsCompleted:false}){delay=5;return;}
             farm=(Farm)Game1.currentLocation;
             var frame=Capture.Take(farm,true);
@@ -112,6 +112,7 @@ internal sealed class LiveLighting
             pending=null;
             shown=null;
             displayedActors=null;
+            ready=null;
             work=new LightWindow(0,0);
             build=Task.Run(()=>new Lighting(new Scene(frame)));
             log.Log($"Building live lighting for {w} x {h} pixels, {frame.Trees?.Length} trees and {frame.Torches.Length} torches.",LogLevel.Trace);
@@ -141,23 +142,32 @@ internal sealed class LiveLighting
             batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
             var shapes=actors.Collect();
             if(build.Exception!=null)throw build.Exception;
+            var renderer=build.Result;
+            bool fresh=false;
             if(pending is {IsCompleted:true})
             {
                 if(pending.Exception!=null)throw pending.Exception;
-                Upload(work);
+                (ready,work)=(work,ready??new LightWindow(0,0));
+                fresh=true;
                 pending=null;
             }
             if(pending==null)
             {
                 var v=Current();
-                if(shown!=v || !ReferenceEquals(displayedActors,shapes))
+                if(ready==null || ready.View!=v || (mode==DisplayMode.Lit &&
+                    renderer.Scene.Pick(v.LampX,v.LampY,shapes).Light!=ready.Source))
                 {
                     if(work.Scale.Length<v.Width*v.Height)work=new LightWindow(v.Width,v.Height);
                     work.View=v;
                     work.Actors=shapes;
-                    var target=work;var renderer=build.Result;
-                    pending=Task.Run(()=>renderer.RenderLive(target));
+                    var target=work;
+                    pending=Task.Run(()=>renderer.PrepareLive(target));
                 }
+            }
+            if(ready!=null && (fresh || !ReferenceEquals(displayedActors,shapes)))
+            {
+                renderer.ComposeLive(ready,shapes);
+                Upload(ready);
             }
             if(shown is View last)
             {

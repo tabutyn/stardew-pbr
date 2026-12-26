@@ -12,12 +12,12 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
 internal sealed class Cutout
 {
     public readonly int X,Y;
-    public readonly int Width,Height;
+    public readonly int Width,Height,Lift;
     readonly byte[] alpha;
     public int Top {get;private set;}
-    public Cutout(int x,int y,int width=64,int height=112)
+    public Cutout(int x,int y,int width=64,int height=112,int lift=0)
     {
-        X=x;Y=y;Width=width;Height=height;
+        X=x;Y=y;Width=width;Height=height;Lift=lift;
         alpha=new byte[width*height];
     }
     public void Paint(int x,int y)
@@ -64,7 +64,8 @@ internal sealed class Cutout
     // Forward mapping stays defined when the whole sheet is edge-on.
     public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness)
     {
-        float dx=X-lightX,dy=Y-lightY,dist=Sqrt(dx*dx+dy*dy);
+        if(altitude<=Lift)return;
+        float dx=X-lightX,dy=Y+Lift-lightY,dist=Sqrt(dx*dx+dy*dy);
         if(Top==0 || dist>=radius)return;
         float scale=1/Max(1,Max(altitude,dist*Max(.65f,Top/82f)));
         float sx=dx*scale,sy=dy*scale;
@@ -76,8 +77,8 @@ internal sealed class Cutout
             float blur=Min(1,softness*v*scale*.33f);
             for(int j=0;j<samples;j++)
             {
-                float z=v+(j+.5f)/samples;
-                int row=Y+(int)Floor(z*sy);
+                float z=Lift+v+(j+.5f)/samples;
+                int row=Y+Lift+(int)Floor(z*sy);
                 if((uint)row>=h)continue;
                 int left=origin+(int)Floor(z*sx+.5f);
                 int start=Math.Max(0,-left),end=Math.Min(Width,w-left);
@@ -140,11 +141,15 @@ internal sealed class Scene
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)return EncodeNormal(n);
         int x=i%W,y=i/W,id=Frame.Owner[i];
-        bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i])) ||
-            (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]));
+        // A wide crown can repeat its middle pair of tiles. There is no
+        // crease at the seam where those coplanar panels touch.
+        bool Join(int other)=>Frame.Sprites[id].Kind==Kind.Canopy &&
+            Frame.Sprites[other].Kind==Kind.Canopy && Frame.Sprites[id].BaseY==Frame.Sprites[other].BaseY;
+        bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i]) && !Join(Frame.Owner[i-1])) ||
+            (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]) && !Join(Frame.Owner[i-W]));
         float value=Ground[i]? (x%16==0||y%16==0?61:49):
             80+95*MathF.Max(0,Vector3.Dot(n,new Vector3(-.42f,.42f,.8f)))+MathF.Min(35,Height[i]*.6f);
-        if(!Ground[i] && Height[i]>=8 && (int)Height[i]%8==0 && y>0 && (int)Height[i]!=(int)Height[i-W])value-=18;
+        if(Proxies[id].Solid && Height[i]>=8 && (int)Height[i]%8==0 && y>0 && (int)Height[i]!=(int)Height[i-W])value-=18;
         if(edge)value*=.56f;
         return new Vector3(value*.91f,value*.98f,value*1.06f);
     }
@@ -181,7 +186,7 @@ internal sealed class Scene
             if(s.Width<=0||s.Height<=0)continue;
             Proxies[id].Rasterize(id,W,H,Blockers,BlockerOwner);
             if(s.Width>128||s.Height>192)continue;
-            if(Proxies[id].Form==Form.Cutout && s.Kind!=Kind.Tree)
+            if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy))
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
         }
         Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(sheets.OfType<Cutout>()).ToArray();

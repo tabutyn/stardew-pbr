@@ -10,6 +10,7 @@
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
     <Compile Include="../src/Geometry.cs" />
+    <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/Orbit.cs" />
   </ItemGroup>
 </Project>

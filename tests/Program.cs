@@ -257,3 +257,62 @@ shortActor.Paint(57,57);
 active.Actors=new[]{shortActor};
 solo.RenderLive(active);
 Check(lower==active.Scale[57*w+57],"a sheet cannot project a shadow on its own feet");
+
+// Reuse exactly the same worker result across three different poses.
+var lag=new LightWindow(w,h){View=new View(0,0,w,h,57,35),Actors=new[]{actorA}};
+moving.PrepareLive(lag);
+moving.ComposeLive(lag,new[]{actorB});
+var instant=new LightWindow(w,h){View=lag.View,Actors=new[]{actorB}};
+new Lighting(new Scene(field)).RenderLive(instant);
+Check(lag.Scale.SequenceEqual(instant.Scale) && lag.Emit.SequenceEqual(instant.Emit),
+    "late background lighting uses the current pose for both light passes");
+moving.ComposeLive(lag,Array.Empty<Cutout>());
+Check(lag.Scale.SequenceEqual(clear),"leaving a pending frame clears moving shadows without another light update");
+Check(MapGeometry.Transient("tilesheets/weapons") && MapGeometry.Transient("tilesheets/tools") &&
+      MapGeometry.Transient("loosesprites/animations") && !MapGeometry.Transient("tilesheets/craftables"),
+      "weapons, tools and swing effects never become map items");
+
+var crown=MapTree.FromTile(17,53,60);
+Check(crown.HasValue && crown==MapTree.FromTile(118,54,64) && crown==MapTree.FromTile(168,54,66) &&
+    crown==MapTree.FromTile(45,56,61) && MapTree.FromTile(16,52,60)==null,
+    "southern crown, middle and trunk share a root without blank tile copies");
+var alpha=new byte[400*112];
+alpha[98*400+18*16+2]=255;
+var root=crown!.Value.Make(1040,MapGeometry.Lift,alpha,400);
+Check(root.Covers(54*16+2,60*16+98) && !root.Covers(54*16+1,60*16+98),
+    "clipped map trees continue with real trunk coverage below the border");
+var bank=new MapGeometry(w,h);
+var tiles=new int[n];
+var classes=new List<Kind>{Kind.Ground,Kind.Ridge};
+var solids=new Dictionary<int,Sprite>();
+for(int row=0;row<4;row++)for(int col=0;col<2;col++)
+{
+    bank.Register(467+col+25*row,col,row);
+    for(int j=0;j<16;j++)Array.Fill(tiles,1,(row*16+j)*w+col*16,16);
+}
+for(int x=0;x<w;x++)if(x<70 || x>=88)bank.Rim(x,52);
+bank.Join(tiles,classes,solids,new[]{new Cutout(47,h+23,32,70,MapGeometry.Lift)});
+var cliff=solids.Values.Single(s=>s.Kind==Kind.Ridge);
+Check(cliff.Width==32 && cliff.Height==64 && Proxy.Fit(cliff).Form==Form.Cliff &&
+    tiles[3]==tiles[w*60+18],"four rock rows form a continuous two-column cliff");
+Check(solids.Values.Any(s=>s.Kind==Kind.Ledge && s.Y+s.Height>=h+23),
+    "the orbit shelf supports roots beyond the cropped map");
+var bankSprites=classes.Select((k,i)=>solids.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray();
+var high=new Scene(field with {Owner=tiles,Sprites=bankSprites,Torches=Array.Empty<Vector2>()});
+var feet=high.Pick(57,56,new[]{actorA});
+Check(feet.Form==Form.Plateau && feet.Point.Z==MapGeometry.Lift && feet.Normal==Vector3.UnitZ &&
+    high.Pick(57,45,new[]{actorA}).Owner<0,"near rim hides lower body but leaves head visible");
+Check(high.Pick(77,62).Form==Form.Plane && high.Pick(77,62).Point.Z==0,
+    "the path between the two grass banks stays open");
+var lowLight=new Lighting(high);
+var bankView=new LightWindow(w,h){View=new View(0,0,w,h,57,25)};
+lowLight.RenderLive(bankView);
+var highPixels=Enumerable.Range(0,n).Where(i=>bankSprites[tiles[i]].Kind==Kind.Ledge).ToArray();
+var level=highPixels.Select(i=>(bankView.Scale[i],bankView.Emit[i])).ToArray();
+lowLight.ComposeLive(bankView,new[]{actorA});
+Check(highPixels.Select(i=>(bankView.Scale[i],bankView.Emit[i])).SequenceEqual(level) &&
+    highPixels.All(i=>bankView.Lamp[i]==0) && bankView.Lamp[40*w+57]>0,
+    "a low lantern and farmer leave the upper grass untouched");
+lowLight.Render(withShadows,57,25,Layer.Shadows,options);
+lowLight.Render(withoutShadows,57,25,Layer.Shadows,options with {Shadows=false});
+Check(highPixels.All(i=>withShadows[i]==withoutShadows[i]),"shadow inspection ignores receivers above the lamp");

@@ -102,10 +102,13 @@ internal sealed class Survey
             if(p.Solid&&p.Width>0&&p.Art.Height>0)Solid(p);
         foreach(var sheet in scene.Sheets)
         {
-            float y=sheet.Y;
+            float y=sheet.Y+sheet.Lift;
             var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
-            foreach(var (l,r,z) in sheet.Rows())
+            foreach(var (l,r,row) in sheet.Rows())
+            {
+                int z=row+sheet.Lift;
                 Quad(new(l,y,z),new(r,y,z),new(r,y,z+1),new(l,y,z+1),normal);
+            }
         }
     }
 
@@ -114,8 +117,8 @@ internal sealed class Survey
     void Solid(Proxy p)
     {
         bool round=p.Form is Form.Cylinder or Form.Stone;
-        int nx=round?20:1;
-        int ny=p.Form switch {Form.Gable=>2,Form.Arch=>8,_=>round?12:1};
+        int nx=p.Form==Form.Cliff?Math.Max(1,p.Art.Width/4):round?20:1;
+        int ny=p.Form switch {Form.Cliff=>10,Form.Gable=>2,Form.Arch=>8,_=>round?12:1};
         Vector3 At(int i,int j)
         {
             float x=p.Art.X+p.Width*i/nx;

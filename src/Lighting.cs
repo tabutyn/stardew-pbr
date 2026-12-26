@@ -80,9 +80,9 @@ internal sealed class Lighting
             target[b]+=energy*(fall*fall*inv);
         }
     }
-    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false)
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null)
     {
-        var lightPosition=torch?new Vector3(px+.5f,py+13.5f,13):map.Pick(px,py,live?actors:null).Light;
+        var lightPosition=source??(torch?new Vector3(px+.5f,py+13.5f,13):map.Pick(px,py).Light);
         float altitude=lightPosition.Z;
         float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
         int radius=torch?76:133;
@@ -104,30 +104,24 @@ internal sealed class Lighting
         {
             Array.Clear(sheetShade,top*w,(bottom-top+1)*w);
             foreach(var sheet in map.Sheets)sheet.Project(sheetShade,w,h,lampX,groundY,altitude,radius,o.Radius);
-            if(live&&!torch)
-                foreach(var actor in actors)actor.Project(sheetShade,w,h,lampX,groundY,altitude,radius,o.Radius);
         }
         for(int y=top;y<=bottom;y++)
         for(int x=Math.Max(0,midX-radius);x<=Math.Min(w-1,midX+radius);x++)
         {
             int i=y*w+x,id=map.Frame.Owner[i];
             float z=map.Height[i];
-            if(live && !torch && occupied[i])
-            {
-                var hit=map.Pick(x,y,actors);
-                z=hit.Point.Z;
-                id=hit.Owner;
-            }
+            // The underside of a raised shelf cannot illuminate its top.
+            if(z>=altitude && map.SurfaceNormal[i].Z>.999f)continue;
             var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
             float d2=ray.LengthSquared(),fall=1-d2/(radius*radius);
             if(fall<=0 || d2<.0001f)continue;
             var l=ray/Sqrt(d2);
-            var normal=id<0?Vector3.UnitY:o.Normals?map.Normal[i]:map.SurfaceNormal[i];
+            var normal=o.Normals?map.Normal[i]:map.SurfaceNormal[i];
             float nl=Max(0,Vector3.Dot(normal,l));
             float visible=o.Shadows?Visibility(id,x,y+z,z,ray,torch?o.Radius*.6f:o.Radius):1;
-            if(o.Shadows && map.Ground[i] && (!live||torch||!occupied[i]))visible*=1-sheetShade[i];
-            shadow[i]=Max(shadow[i],(1-visible)*fall);
-            var m=id<0?new Material(0,.82f):map.Materials[i];
+            if(o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
+            if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
+            var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
             float energy=(torch?2.5f:2.15f)*visible*fall*fall/(1+d2/(torch?930:2520));
             var half=l+Eye;
@@ -176,32 +170,82 @@ internal sealed class Lighting
                 if(Abs(actor.X-t.X)>76 || Abs(actor.Y-t.Y)>76)continue;
                 if(!active)
                 {
-                    for(int y=top;y<bottom;y++)Array.Clear(sheetShade,y*w+left,right-left);
+                    for(int y=top;y<bottom;y++)Array.Clear(shade,y*w+left,right-left);
                     active=true;
                 }
-                actor.Project(sheetShade,w,h,t.X,t.Y,13,76,3);
+                actor.Project(shade,w,h,t.X,t.Y,13,76,3);
             }
             if(!active)continue;
             for(int y=top;y<bottom;y++)
             for(int x=left;x<right;x++)
             {
                 int i=y*w+x;
-                if(sheetShade[i]>0 && !occupied[i])
-                    fixedShade[i]+=sheetShade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
+                if(shade[i]>0 && map.Ground[i])
+                    fixedShade[i]+=shade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
             }
         }
     }
 
-    // The live compositor uses the current game framebuffer as its albedo.
-    // No captured RGB values are drawn over a character or animation.
+    // The worker prepares the stationary scene and a single light position.
+    // Neither the old actor mask nor the previous pose enters those pixels.
     bool live;
-    public void RenderLive(LightWindow window)
+    public void PrepareLive(LightWindow window)
     {
         var region=window.View;
-        if(!ReferenceEquals(actors,window.Actors))
+        if(region.Mode!=DisplayMode.Lit)return;
+        var o=Options.Default;
+        if(!live)
+        {
+            live=true;
+            torches.Clear();
+            Array.Clear(direct);Array.Clear(reflected);
+            Array.Clear(fixedLight);Array.Clear(fixedBounce);
+            foreach(var t in map.Frame.Torches)
+                Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade,true);
+        }
+        int x=region.LampX,y=region.LampY;
+        if(previous is { } prior)
+        {
+            for(int row=prior.Top;row<prior.Bottom;row++)
+            {
+                Array.Clear(direct,row*w+prior.Left,prior.Width);
+                Array.Clear(reflected,row*w+prior.Left,prior.Width);
+            }
+        }
+        int left=Math.Max(0,x-242);
+        window.Source=map.Pick(x,y,window.Actors).Light;
+        int sourceRow=(int)Ceiling(window.Source.Y);
+        previous=(left,Math.Min(w,x+243)-left,Math.Max(0,Math.Min(y-216,sourceRow-230)),Math.Min(h,sourceRow+232));
+        Illuminate(x,y,false,o,direct,reflected,shade,true,window.Source);
+        Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
+        Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
+        int j=0;
+        for(int row=region.Y;row<region.Y+region.Height;row++)
+        for(int col=region.X;col<region.X+region.Width;col++,j++)
+        {
+            int i=row*w+col;
+            window.Factor[j]=ambient+fixedLight[i]+direct[i];
+            window.Glow[j]=sky+fixedBounce[i]+reflected[i];
+            window.Lamp[j]=direct[i].X;
+        }
+    }
+
+    public void RenderLive(LightWindow window)
+    {
+        PrepareLive(window);
+        ComposeLive(window,window.Actors);
+    }
+
+    // Only the render thread owns occupied, actors, fixedShade and shade in
+    // live mode. The worker writes into a separate window and sheetShade.
+    public void ComposeLive(LightWindow window,Cutout[] current)
+    {
+        var region=window.View;
+        window.Actors=current;
+        if(!ReferenceEquals(actors,current))
         {
             foreach(var actor in actors)actor.Stamp(occupied,w,h,false);
-            actors=window.Actors;
+            actors=current;
             foreach(var actor in actors)actor.Stamp(occupied,w,h,true);
         }
         if(region.Mode!=DisplayMode.Lit)
@@ -215,30 +259,14 @@ internal sealed class Lighting
             }
             return;
         }
-        var o=Options.Default;
-        if(!live)
-        {
-            live=true;
-            torches.Clear();
-            Array.Clear(direct);Array.Clear(reflected);
-            Array.Clear(fixedLight);Array.Clear(fixedBounce);
-            foreach(var t in map.Frame.Torches)
-                Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade,true);
-        }
         MovingShadows(region);
-        int x=region.LampX,y=region.LampY;
-        if(previous is { } prior)
-        {
-            for(int row=prior.Top;row<prior.Bottom;row++)
-            {
-                Array.Clear(direct,row*w+prior.Left,prior.Width);
-                Array.Clear(reflected,row*w+prior.Left,prior.Width);
-            }
-        }
-        int left=Math.Max(0,x-242);
-        int sourceRow=(int)Ceiling(map.Pick(x,y,actors).Light.Y);
-        previous=(left,Math.Min(w,x+243)-left,Math.Max(0,Math.Min(y-216,sourceRow-230)),Math.Min(h,sourceRow+232));
-        Illuminate(x,y,false,o,direct,reflected,shade,true);
+        for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
+        var source=window.Source;
+        foreach(var actor in current)
+            actor.Project(shade,w,h,source.X-.5f,source.Y-.5f,source.Z,133,Options.Default.Radius);
+        var o=Options.Default;
+        var tint=new Vector3(1,.74f,.43f);
+        var torchTint=new Vector3(1,.57f,.24f);
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
         Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
         int j=0;
@@ -246,14 +274,46 @@ internal sealed class Lighting
         for(int col=region.X;col<region.X+region.Width;col++,j++)
         {
             int i=row*w+col;
-            var factor=ambient+fixedLight[i]+direct[i]-new Vector3(1,.57f,.24f)*fixedShade[i];
+            var factor=window.Factor[j];
+            var glow=window.Glow[j];
+            if(map.Ground[i])
+            {
+                factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
+                factor=Vector3.Max(ambient,factor);
+            }
+            if(occupied[i])
+            {
+                var hit=map.Pick(col,row,current);
+                if(hit.Owner<0)
+                {
+                    // Never apply reflected floor highlights or an old shadow to clothing.
+                    var ray=source-hit.Point;
+                    float d2=ray.LengthSquared(),fall=Max(0,1-d2/(133*133));
+                    float nl=Max(0,ray.Y/Sqrt(Max(.001f,d2)));
+                    float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
+                    if(light>0)light*=Visibility(hit.Owner,col,row+hit.Point.Z,hit.Point.Z,ray,o.Radius);
+                    factor=ambient+tint*light;
+                    foreach(var t in torches)
+                    {
+                        if(col<t.Left || col>=t.Right || Math.Abs(t.Y-hit.Point.Y)>76)continue;
+                        var tr=new Vector3(t.X+.5f,t.Y+.5f,13)-hit.Point;
+                        float d=tr.LengthSquared();
+                        if(d>=76*76)continue;
+                        float f=1-d/(76*76);
+                        float facing=Max(0,tr.Y/Sqrt(Max(.001f,d)));
+                        float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
+                        factor+=torchTint*(power*Visibility(hit.Owner,col,row+hit.Point.Z,hit.Point.Z,tr,3));
+                    }
+                    glow=sky;
+                }
+            }
             // Destination * (source RGB + source alpha) allows gains up to
             // two without reading a render target back from the graphics card.
             float common=Min(1,Min(factor.X,Min(factor.Y,factor.Z)));
             var extra=factor-new Vector3(common);
             var bloom=Vector3.Max(Vector3.Zero,extra-Vector3.One)*80;
             window.Scale[j]=Pack(extra*255,common*255);
-            window.Emit[j]=Pack(sky+fixedBounce[i]+reflected[i]+bloom,255);
+            window.Emit[j]=Pack(glow+bloom,255);
         }
     }
     (int Left,int Width,int Top,int Bottom)? previous;
@@ -305,9 +365,13 @@ internal sealed class LightWindow
     public View View;
     public Cutout[] Actors=Array.Empty<Cutout>();
     public readonly uint[] Scale,Emit;
+    public readonly Vector3[] Factor,Glow;
+    public readonly float[] Lamp;
+    public Vector3 Source;
     public LightWindow(int width,int height)
     {
         Scale=new uint[width*height];
         Emit=new uint[Scale.Length];
+        Factor=new Vector3[Scale.Length];Glow=new Vector3[Scale.Length];Lamp=new float[Scale.Length];
     }
 }

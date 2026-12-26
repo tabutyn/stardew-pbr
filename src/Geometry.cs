@@ -3,7 +3,7 @@ using static System.MathF;
 
 namespace StardewPBR;
 
-internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence }
+internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence, Cliff, Plateau }
 internal enum DisplayMode { Lit, Geometry, SurfaceNormals }
 
 // World units are source pixels. Orthographic projection is (X, Y-Z).
@@ -26,11 +26,14 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
             Kind.Chest => Form.Arch,
             Kind.Rock => Form.Stone,
             Kind.Machine or Kind.Box => Form.Box,
-            Kind.Fence or Kind.Ridge or Kind.Canopy => Form.Fence,
+            Kind.Ridge=>Form.Cliff, Kind.Ledge=>Form.Plateau,
+            Kind.Fence=>Form.Fence,
             _=>Form.Cutout
         };
         float front=s.BaseY>0?s.BaseY:s.Y+s.Height;
+        if(form==Form.Plateau)return new(s,form,front+MapGeometry.Lift,s.Height);
         float depth=form switch {
+            Form.Cliff=>s.Height*.39f,
             Form.Gable=>s.Depth>0?s.Depth:s.Height*.50f,
             Form.Arch=>s.Height*.49f,
             Form.Box=>Min(s.Width,s.Height*.41f),
@@ -50,6 +53,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     // same cross-section supplies camera intersections and shadow blockers.
     public (float Near,float Far) Limits(float x)
     {
+        if(Form==Form.Cliff)return (Depth*.09f*(1+Sin(x*.13f)+.32f*Cos(x*.33f)+.33f),Depth);
         if(Form!=Form.Cylinder && Form!=Form.Stone)return (0,Depth);
         float u=U(x),half=Depth*.5f;
         float reach=half*Sqrt(Max(0,1-u*u));
@@ -60,6 +64,15 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
         float h=Span,t=d/Depth,u=U(x);
         switch(Form)
         {
+            case Form.Cliff:
+                float foot=Limits(x).Near;
+                float f=Math.Clamp((d-foot)/(Depth-foot),0,1);
+                // A broken stone toe, steep rock face and rounded lip leading
+                // to a level cap. Keep d+z monotonic for the picking ray.
+                float shoulder=.50f+.07f*Sin(.14f*x)+.04f*Cos(x*.27f);
+                float wall=f<shoulder?.08f+.80f*f/shoulder:
+                    .88f+.12f*Min(1,(f-shoulder)/.25f);
+                return (h-Depth)*wall;
             case Form.Gable:
                 // Ridge runs along the building's X axis, midway between
                 // eaves. Front slope projects from the eave to the sprite top.
@@ -88,6 +101,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     public (float Z,Vector3 Normal) Intersect(float x,float y)
     {
         if(Form==Form.Plane)return (0,Vector3.UnitZ);
+        if(Form==Form.Plateau)return (MapGeometry.Lift,Vector3.UnitZ);
         float above=Max(0,Front-y);
         if(Form==Form.Cutout)return (above,Vector3.UnitY);
         var (a,b)=Limits(x);

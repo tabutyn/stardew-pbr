@@ -15,6 +15,7 @@ internal sealed class Capture
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
         Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span);
     [ThreadStatic] static List<Quad>? recording;
+    [ThreadStatic] static bool backgroundOnly;
     [ThreadStatic] static ActorPass? actorPass;
     [ThreadStatic] static MemoryStream? output;
     [ThreadStatic] static string? filename;
@@ -26,6 +27,11 @@ internal sealed class Capture
             prefix:new HarmonyMethod(typeof(Capture),nameof(Record)));
         harmony.Patch(AccessTools.Method(typeof(Farmer),"DrawShadow",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepShadow)));
+        foreach(var actorType in new[]{typeof(Farmer),typeof(FarmAnimal)})
+            harmony.Patch(AccessTools.Method(actorType,"draw",new[]{typeof(SpriteBatch)}),
+                prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
+        foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
+            harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTool)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"takeMapScreenshot",
             new[]{typeof(GameLocation),typeof(float),typeof(string),typeof(Action)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteScreenshot)));
@@ -54,6 +60,8 @@ internal sealed class Capture
     // Only suppress the vanilla farmer oval during our own capture and
     // world pass. F8 off, other locations, and normal screenshots keep it.
     static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
+    static bool KeepActor()=>!backgroundOnly;
+    static bool KeepTool()=>recording==null;
 
     static bool IsFarmer(string name)=>name.StartsWith("@FarmerRenderer",StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("Characters/Farmer/",StringComparison.OrdinalIgnoreCase)
@@ -173,7 +181,7 @@ internal sealed class Capture
                 if(IsFarmer(q.Texture.Name??""))AddPixels(q);
             HasFarmer=points.Count>0;
             FinishSheet();
-            // The worker keeps the previous array until its upload completes.
+            // The worker may still be sampling the last pose for the cursor.
             result=sheets.ToArray();
             return result;
         }
@@ -189,9 +197,9 @@ internal sealed class Capture
         using var reader=new MemoryStream();
         try
         {
-            recording=quads; output=reader; filename=file+".png";
+            recording=quads; output=reader; filename=file+".png";backgroundOnly=live;
             try { Game1.game1.takeMapScreenshot(.25f,file,null); }
-            finally { recording=null; output=null; filename=null; }
+            finally { recording=null; output=null; filename=null; backgroundOnly=false; }
             reader.Position=0;
             using var tex=Texture2D.FromStream(Game1.graphics.GraphicsDevice,reader);
             if(tex.Width*tex.Height>limit || quads.Count==0)
@@ -216,12 +224,15 @@ internal sealed class Capture
     readonly Dictionary<int,(int Base,int Depth)> anchors=new();
     readonly Dictionary<int,Rectangle> silhouettes=new();
     readonly Dictionary<(int,int),Cutout> trees=new();
+    readonly Dictionary<MapTree,Cutout> forest=new();
+    readonly MapGeometry terrain;
     readonly bool live;
     readonly bool[]? actors;
     Capture(Farm farm,int w,int h,Color[] pixels,bool live)
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];
         this.live=live;
+        terrain=new(w,h);
         if(live)actors=new bool[w*h];
     }
 
@@ -240,16 +251,14 @@ internal sealed class Capture
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,StardewValley.Object? item)
     {
+        if(MapGeometry.Transient(name))return null;
         if(name.StartsWith("maps/") && name.Contains("outdoor"))
         {
             int tile=u/16+25*(v/16);
             if(!name.EndsWith("outdoorstilesheet"))return Kind.Ground;
             if(tile is >=358 and <=361 or >=383 and <=386)return Kind.Fence;
-            // Cliff graphics share tile ranges with flat soil variants.
-            if((tile is >=460 and <=565 && y>=4 && y<8 && x>2 && x<w/32+1)
-                || (tile is >=1906 and <=1958 && x<11))return Kind.Ridge;
-            if(tile<=146 && tile is not (16 or 21 or 125 or 126)
-                && (y<7||x<5||x>w/16-6||y>=h/16-4))return Kind.Canopy;
+            if(MapGeometry.IsCliff(tile))return Kind.Ridge;
+            if(MapTree.FromTile(tile,x,y)!=null)return Kind.Canopy;
             return tile is 838 or 839 or >=1964 ? Kind.Paving : Kind.Ground;
         }
         if(name.StartsWith("loosesprites/cursors"))
@@ -322,6 +331,19 @@ internal sealed class Capture
         if(!kind.HasValue)return;
         var k=kind.Value;
         Cutout? shape=null;
+        int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
+        bool rim=data.name.EndsWith("outdoorstilesheet") && tile is 412 or 413 or 414 or 415 or 438 or 439;
+        if(k==Kind.Ridge)terrain.Register(tile,tx,ty);
+        if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
+        {
+            if(!forest.TryGetValue(group,out shape))
+            {
+                int lift=terrain.Base(group.X*16+group.Width*8,(group.Y+group.Rows)*16);
+                forest.Add(group,shape=group.Make(h,lift,data.alpha,tex.Width));
+            }
+            tx=shape.X;ty=shape.Y;
+            anchor=shape.Y+shape.Lift;
+        }
         if(k is Kind.Seedling or Kind.Tree && trees.TryGetValue(Root(q),out shape))
         {
             k=Kind.Tree;
@@ -343,13 +365,13 @@ internal sealed class Capture
                 anchor=end*16;depth=b.tilesHigh.Value*16;
             }
         }
-        else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree)){tx=(int)lo.X;ty=(int)lo.Y;}
+        else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy)){tx=(int)lo.X;ty=(int)lo.Y;}
         if(!parts.TryGetValue((k,tx,ty),out int id))
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(anchor>0)anchors[id]=(anchor,depth);
-        bool preserve=k is Kind.Tree or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool preserve=(!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Tree or Kind.Canopy or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         int lx=right,rx=left,uy=bottom,by=top;
         for(int y=top;y<bottom;y++)
@@ -361,6 +383,7 @@ internal sealed class Capture
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
             if((uint)px>=tex.Width || (uint)py>=tex.Height || data.alpha?[px+py*tex.Width]<128)continue;
             int i=y*w+x;
+            if(rim)terrain.Rim(x,y);
             if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             shape?.Paint(x,y);
@@ -383,6 +406,8 @@ internal sealed class Capture
     Frame Finish(Farm location)
     {
         var rgb=new byte[w*h*3];
+        var merged=new Dictionary<int,Sprite>();
+        terrain.Join(owner,kinds,merged,forest.Values);
         int water=kinds.Count;kinds.Add(Kind.Water);
         var sprites=kinds.Select(k=>new Sprite(k,w,h,0,0)).ToArray();
         for(int i=0;i<owner.Length;i++)
@@ -402,8 +427,9 @@ internal sealed class Capture
             var a=anchors.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth);
         }
+        foreach(var (id,s) in merged)sprites[id]=s;
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8,16*p.Key.Y+12)).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.ToArray());
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray());
     }
 }

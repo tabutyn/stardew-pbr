@@ -51,14 +51,16 @@ The CPU renderer caches stationary torch lighting. A moving point light uses a r
 
 Trees, tall decorations and characters cast shadows as upright cutouts. The horizontal axis stays fixed as the light moves. Place the lantern level with the roots for a thin shadow, then move above or below them to see the branches. The stump and crown share a tile anchor.
 
+Along the southern edge of the standard farm, the mod joins the painted tree tiles into upright silhouettes. The cliff uses a continuous rock face with a rounded lip. The raised grass sits two tiles above the path. A lantern on the lower ground cannot cast the farmer's shadow onto that upper surface. Drag in the geometry view to see where the trunks meet the ledge.
+
 During gameplay the mod reads the animated sprite layers drawn for the farmer and animals. Clothing and hats contribute to the farmer silhouette. Their shadows move under both the lantern and nearby torches, even with a stationary mouse. Live lighting replaces the farmer's usual oval shadow. Switching it off restores the oval.
 
-In live mode a worker computes colour multipliers and highlights for a window around the camera. Two blend passes apply them to the current game scene before the HUD. The world keeps animating between light updates. Farm entry, changes to object or terrain lists, and re-enabling the effect rebuild the cached geometry.
+In live mode the mod captures the landscape without the farmer, farm animals or equipped tools. A background worker computes stationary lighting for the visible area. The game then applies the current frame's silhouettes, shadows and highlights before drawing the HUD. Farm entry, changes to object or terrain lists, and re-enabling the effect rebuild the cached geometry. A rebuild waits for a tool swing to end.
 
 ### Limits of the alpha
 
 * These are estimates. Hidden geometry, lighting baked into the original artwork, recolours and custom tile sheets can give misleading results. The proxies approximate the overall shape. Flat details such as doors share the building surface. Unknown sprites use a cutout. The ground and cliff rules are tuned for the standard farm.
-* Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. Upright shadows are projected onto ground surfaces, with bounded length for low lights. Moving shadows may trail fast movement by a frame or more on slower machines.
+* Live mode uses a fixed dusk-style ambient tint, placed torches and the movable lantern. The game's lighting and weather still affect the underlying scene. Upright shadows project onto ground surfaces and have a length limit for low lights. The lantern can lag a fast mouse move while the worker calculates the next light field. The mod updates actor silhouettes independently. Weapons keep their in-game animation and don't cast separate moving shadows.
 * The animated mask uses the standard farmer layers and animal texture paths. Additional tools, custom texture paths and sprites drawn by other mods can fall outside those masks. The full-farm inspector freezes the pose at capture time.
 * Terrain changes can briefly interrupt rendering while the map rebuilds. A change within a sprite, such as a tree becoming a stump, can need a manual refresh. Toggle F8 off and on to recapture the farm. Interiors, other maps, multiplayer and split-screen are outside this version.
 * Large custom maps above 4,096,000 source pixels are skipped to limit memory use. Performance depends on map size, torch count and CPU speed.

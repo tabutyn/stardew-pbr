@@ -1,0 +1,116 @@
+namespace StardewPBR;
+
+// The outdoor sheet encodes one tree across several map tiles. Recover the
+// origin from the cell in the sheet, even for a tree clipped by the map.
+internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Column,int Row)
+{
+    public static MapTree? FromTile(int tile,int x,int y)
+    {
+        int c=tile%25,r=tile/25;
+        if(tile<0 || tile is 16 or 21)return null;
+        if((r<4 && c<6) || (r is 4 or 5 && c is 1 or 4))
+            return new(x-c%3,y-r,3,6,c-c%3,0);
+        if(r<=2 && c is >=13 and <=15)return new(x-c+13,y-r,3,3,13,0);
+        if(r is 3 or 4 && c is 13 or 14)return new(x-c+13,y-r+3,2,2,13,3);
+        if(r<4 && c is >=16 and <=21 || r is >=4 and <=6 && c is 18 or 19)
+            return new(x-c+16,y-r,6,7,16,0);
+        if(r is >=4 and <=6 && c is 7 or 8)return new(x-c+7,y-r+4,2,3,7,4);
+        return null;
+    }
+
+    public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth)
+    {
+        int bottom=(Y+Rows)*16;
+        var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift);
+        // Continue a clipped trunk down to its roots using only the alpha
+        // of this tree's own tiles. Do not extend adjacent crowns over gaps.
+        if(bottom<=height || alpha==null || Rows<6)return sheet;
+        int first=Width==6?2:1,last=Width==6?4:2;
+        for(int y=Math.Max(height,(Y+4)*16);y<bottom;y++)
+        for(int x=first*16;x<last*16;x++)
+        {
+            int index=(y-Y*16+Row*16)*textureWidth+Column*16+x;
+            if((uint)index<alpha.Length && alpha[index]>=128)sheet.Paint(X*16+x,y);
+        }
+        return sheet;
+    }
+}
+
+internal sealed class MapGeometry
+{
+    public const int Lift=32;
+    public static bool Transient(string name)=>name is "tilesheets/weapons" or "tilesheets/tools"
+        or "loosesprites/animations" or "tilesheets/animations" or "loosesprites/tools";
+    readonly int w,h;
+    readonly int[] rim;
+    readonly List<(int X,int Top,int End,int Id)> segments=new();
+    readonly Dictionary<(int,int),int> cliffs=new();
+    internal MapGeometry(int width,int height)
+    {
+        w=width;h=height;
+        rim=new int[w];Array.Fill(rim,h);
+    }
+
+    public static bool IsCliff(int tile)=>tile is >=466 and <=469 or >=491 and <=494
+        or >=516 and <=519 or >=541 and <=544 or >=446 and <=448
+        or >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958
+        or >=1633 and <=1635 or >=1658 and <=1660 or >=1683 and <=1685 or >=1708 and <=1710;
+
+    public void Register(int tile,int x,int y)
+    {
+        if(IsCliff(tile))cliffs[(x,y)]=tile;
+    }
+    public void Rim(int x,int y)
+    {
+        if((uint)x<w && y>=h-112)rim[x]=Math.Min(rim[x],y);
+    }
+    public int Base(int x,int y)=>rim[Math.Clamp(x,0,w-1)]<Math.Min(y,h)?Lift:0;
+
+    // Gather adjacent vertical stacks with matching contours into a single
+    // solid. Keep openings, steps and the two sides of an exit distinct.
+    public void Join(int[] owner,List<Kind> kinds,Dictionary<int,Sprite> terrain,
+        IEnumerable<Cutout>? trees=null)
+    {
+        int Add(Kind kind,int x,int y,int width,int height)
+        {
+            int id=kinds.Count;
+            kinds.Add(kind);
+            terrain[id]=new(kind,x,y,width,height);
+            return id;
+        }
+        foreach(var (x,y) in cliffs.Keys.OrderBy(p=>p.Item1).ThenBy(p=>p.Item2))
+        {
+            if(cliffs.ContainsKey((x,y-1)))continue;
+            int end=y+1;
+            while(cliffs.ContainsKey((x,end)))end++;
+            var prev=segments.LastOrDefault(s=>s.X==x-1 && s.Top==y && s.End==end);
+            int id=prev.Id;
+            if(id==0)id=Add(Kind.Ridge,x*16,y*16,16,(end-y)*16);
+            else terrain[id]=terrain[id] with {Width=terrain[id].Width+16};
+            segments.Add((x,y,end,id));
+            for(int j=Math.Max(0,y*16);j<Math.Min(h,end*16);j++)
+            for(int i=Math.Max(0,x*16);i<Math.Min(w,(x+1)*16);i++)
+                if(kinds[owner[j*w+i]]==Kind.Ridge)owner[j*w+i]=id;
+        }
+        for(int x=0;x<w;)
+        {
+            if(rim[x]==h){x++;continue;}
+            int start=x,top=rim[x];
+            while(x<w && rim[x]<h && Math.Abs(rim[x]-top)<=6)x++;
+            // In the orbit view the cropped crowns continue to their roots
+            // beyond the map. Continue the rock beneath those roots too.
+            int end=h;
+            if(trees!=null)
+                foreach(var tree in trees)
+                    if(tree.Lift>0 && tree.X>=start && tree.X<x && tree.Y>=h)
+                        end=Math.Max(end,tree.Y+4);
+            int id=Add(Kind.Ledge,start,top,x-start,end-top);
+            for(int i=start;i<x;i++)
+            for(int y=rim[i];y<h;y++)
+            {
+                int k=y*w+i;
+                if(kinds[owner[k]] is Kind.Ground or Kind.Grass or Kind.Leaf)owner[k]=id;
+            }
+        }
+    }
+}
