@@ -50,6 +50,24 @@ internal static class GrassTurnChecks
                 survey.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.004f;
         })),"the grass grade projects to the same texels without back-facing folds");
 
+        var shortTurn=(TileInfo[])tiles.Clone();
+        shortTurn[8*columns+7]=shortTurn[8*columns+7] with {GrassRim=GrassTurn.End};
+        for(int x=7;x<=9;x++)shortTurn[17*columns+x]=default;
+        var turning=new Scene(frame with {Tiles=shortTurn});
+        var returnGround=turning.Terrain!;
+        int endRow=9*16,endX=7*16+8;
+        check(returnGround.Ramps.Count==1 && returnGround.CrossGrade((endRow+4)*w+endX) &&
+              returnGround.Height((endRow+4)*w+endX) is >0 and <60,
+              "a short grass corner fades around its painted end while keeping nearby stairs");
+        var cornerView=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(turning));
+        cornerView.Draw(turning);
+        check(Enumerable.Range(60,148).All(y=>Enumerable.Range(40,132).All(x=>
+            cornerView.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,turning.Pick(x,y).Point)<.004f)),
+            "the lower return and crest agree with the original projection");
+        shortTurn[8*columns+7]=shortTurn[8*columns+7] with {GrassRim=0};
+        check(!new Scene(frame with {Tiles=shortTurn}).Terrain!.CrossGrade((endRow+4)*w+endX),
+              "a short grade requires the native end tile beside the corner");
+
         var incomplete=(TileInfo[])tiles.Clone();
         incomplete[8*columns+6]=incomplete[8*columns+6] with {GrassRim=0};
         var unmatched=new Scene(frame with {Tiles=incomplete}).Terrain!;

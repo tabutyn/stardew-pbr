@@ -18,7 +18,7 @@ internal enum Design
     MapSamHouse, MapHaleyHouse, MapAlexHouse, MapMayorHouse, MapMuseum, MapBlacksmith, MapTrailer, MapBeachCabin,
     MapWizardTower, MapLeahCabin, MapCarpenter, MapAdventureGuild, MapSpa,
     IslandSuspension,
-    MapRanchSilo, MapRanchWing, MapRanchStable, MapLeahAnnex, MapMinePortal, MapWreck, MapIslandRuins, MapIslandCabin,
+    MapRanchSilo, MapRanchWing, MapRanchStable, MapLeahAnnex, MapMinePortal, MapWreck, MapIslandRuins, MapIslandCabin, MapIslandTent,
     MapCactusLow, MapCactusTall, MapDesertPillar, MapDesertRibHigh, MapDesertRibLow, MapDesertSkull,
     MapDesertBench, MapDesertStop, MapCactusFlower, MapDesertPalm
 }

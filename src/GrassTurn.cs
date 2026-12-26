@@ -2,8 +2,8 @@ namespace StardewPBR;
 
 internal static class GrassTurn
 {
-    internal const byte Diagonal=1,Corner=2,Lip=3;
-    internal static byte Mark(int id)=>id switch {389=>Diagonal,390=>Corner,413 or 414=>Lip,_=>0};
+    internal const byte Diagonal=1,Corner=2,Lip=3,End=4;
+    internal static byte Mark(int id)=>id switch {389=>Diagonal,390=>Corner,413 or 414=>Lip,438=>End,_=>0};
 }
 
 internal sealed partial class Terrain
@@ -26,8 +26,11 @@ internal sealed partial class Terrain
             while(row+length<rows-2 && col+length<columns-2 &&
                 At(col+length,row+length).GrassRim==GrassTurn.Diagonal)length++;
             int corner=col+length,cap=row+length;
-            if(length<2 || corner+2>=columns || cap>=rows-2 || At(corner,cap).GrassRim!=GrassTurn.Corner ||
-                At(corner+1,cap).GrassRim!=GrassTurn.Lip || At(corner+2,cap).GrassRim!=GrassTurn.Lip)continue;
+            if(length<2 || corner+1>=columns || cap>=rows-2 || At(corner,cap).GrassRim!=GrassTurn.Corner)
+                continue;
+            bool closed=At(corner+1,cap).GrassRim==GrassTurn.End;
+            if(!closed && (corner+2>=columns || At(corner+1,cap).GrassRim!=GrassTurn.Lip ||
+                At(corner+2,cap).GrassRim!=GrassTurn.Lip))continue;
             int top=row*16;
             int low=Level(col*16+8,top-1),high=Level(col*16+8,top+24),rise=high-low;
             if(rise is not (MapGeometry.Lift or WalkLevels.Rise))continue;
@@ -40,10 +43,20 @@ internal sealed partial class Terrain
             if(!Enumerable.Range(0,length+1).All(n=>Connects(col+n,row+n)))continue;
             int stop=corner+1;
             while(stop<columns && At(stop,cap).GrassRim==GrassTurn.Lip && Connects(stop,cap))stop++;
-            if(stop-corner<3)continue;
+            if(closed)
+            {
+                // The end tile is on the lower side of this short return.
+                int x=(corner+1)*16+8,y=cap*16;
+                if(!At(corner+1,cap).Walkable || !Dry(x,y+1) || !Dry(x,y+24) ||
+                    Level(x,y+1)!=low || Level(x,y+24)!=low)continue;
+            }
+            else if(stop-corner<3)continue;
 
             int left=col*16,right=Math.Min(w,stop*16),floorRow=cap*16+16;
             int reach=rise*2;
+            // Lower ground wraps around an end tile. Carry the same
+            // falloff around that tip instead of clipping it at the cap.
+            int limit=floorRow+(closed?reach:0);
             var infill=new HashSet<int>();
             int Rim(int x)
             {
@@ -60,7 +73,7 @@ internal sealed partial class Terrain
                     if(Dry(x,y) && Level(x,y)==low)infill.Add(y*w+x);
             }
             bool High(int x,int y)=>Dry(x,y) && (Level(x,y)==high || infill.Contains(y*w+x));
-            bool Low(int x,int y)=>Dry(x,y) && y>=top-reach && y<floorRow &&
+            bool Low(int x,int y)=>Dry(x,y) && y>=top-reach && y<limit &&
                 Level(x,y)==low && !infill.Contains(y*w+x);
             var seeds=new HashSet<int>();
             void Seed(int x,int y)=>seeds.Add(y*stride+x);

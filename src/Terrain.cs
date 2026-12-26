@@ -6,7 +6,7 @@ namespace StardewPBR;
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
-    int DesertToe=0, bool DesertGrade=false, bool DesertRim=false);
+    bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -212,6 +212,33 @@ internal sealed partial class Terrain
     internal static bool OverlaidStairCheek(int trim,int middle,int upper,int side,int crown)=>
         (trim,middle,upper,side,crown)==(562,491,445,441,439);
 
+    // The Island North office tent replaces the lower cliff tiles.
+    // Read both surviving cheeks and the tent's complete entrance row.
+    internal static int OverlaidTentFoot(int x,int y,Func<int,int,int> rock,
+        Func<int,int,int> canvas,Func<int,int,int> front)
+    {
+        int col=canvas(x,y-1) switch {1167=>1,1168=>2,1169=>3,1268=>4,_=>-1};
+        if(col<0 && rock(x,y-1)==516 && canvas(x+1,y-1)==1167)col=0;
+        if(col<0 && rock(x,y)==541 && front(x,y-3)==466)
+        {
+            col=5;
+            y-=3;
+        }
+        if(col<0)return 0;
+
+        int left=x-col,right=left+5;
+        if((rock(left,y-4),rock(left,y-3),rock(left,y-2),rock(left,y-1))!=(441,466,491,516) ||
+            (rock(left+1,y-3),rock(left+2,y-3),rock(left+3,y-3),rock(left+4,y-3),rock(right,y-3))
+                !=(446,468,467,290,291) ||
+            (front(right,y-1),front(right,y),rock(right,y+3))!=(441,466,541))return 0;
+        if((canvas(left,y),canvas(left+1,y),canvas(left+2,y),canvas(left+3,y),
+                canvas(left+4,y),canvas(right,y))!=(1198,1199,1200,-1,1202,1203) ||
+            rock(left+3,y)!=-1 ||
+            (canvas(left+1,y-1),canvas(left+2,y-1),canvas(left+3,y-1),
+                canvas(left+4,y-1),canvas(right,y-1))!=(1167,1168,1169,1268,1269))return 0;
+        return col switch {0 or 5=>541,4=>365,_=>542};
+    }
+
     // On the Hill-top Farm each diagonal spans two 16px columns. The
     // second column starts one tile higher or lower. In screen projection
     // the rim shifts eight rows per column. The last four rows of the
@@ -362,6 +389,12 @@ internal sealed partial class Terrain
                 int j=row*w+x;
                 var tile=Tile(x,row);
                 if(tile.Water || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
+                if(tile.CliffOpening)
+                {
+                    elevation[j]=(short)low;
+                    face[j]=13;
+                    continue;
+                }
                 elevation[j]=(short)(low+bottom-1-row);
                 face[j]=code;
             }
@@ -937,7 +970,11 @@ internal sealed partial class Terrain
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
         if(HasCorners(i))return Corners(i).Bottom;
-        if(foot>0 && foot<h && IsRamp(i+w))return Edges(i+w).Top;
+        if(foot>0 && foot<h)
+        {
+            if(IsRamp(i+w))return Edges(i+w).Top;
+            if(CutGround(i+w) && Tile(x,foot).CliffOpening)return elevation[i+w];
+        }
         return IsRamp(i)||Traced(i)?Edges(i).Bottom:elevation[i];
     }
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};

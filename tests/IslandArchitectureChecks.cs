@@ -21,6 +21,38 @@ internal static class IslandArchitectureChecks
             !IslandArt.CabinInk(Design.MapIslandRuins,113,72,105,58),
             "green painted door remains on the ruined farmhouse but grass beneath it stays on the island");
 
+        check(IslandArt.Matches(Design.MapIslandTent,2,0,1136) &&
+            IslandArt.Matches(Design.MapIslandTent,3,2,1201) &&
+            IslandArt.Matches(Design.MapIslandTent,3,3,1204) &&
+            !IslandArt.Matches(Design.MapIslandTent,3,4,1265) &&
+            !IslandArt.Matches(Design.MapIslandTent,0,1,516),
+            "the island tent groups the canvas and flap over the cliff while leaving its doorway floor separate");
+
+        var canvasSprite=new Sprite(Kind.House,0,0,96,96,Design:Design.MapIslandTent);
+        var canvas=new Cutout(48,96,96,96);
+        bool CanvasInk(int x,int y)=>y is >4 and <80 && x>=20-y/4 && x<88 &&
+            !(y>52 && x is >=48 and <64);
+        for(int y=0;y<80;y++)
+        for(int x=0;x<96;x++)
+            if(CanvasInk(x,y))canvas.Paint(x,y);
+        var canvasWorld=new WorldGeometry();
+        canvasWorld.Paint[0]=canvas;
+        var tent=Proxy.Build(new[]{canvasSprite});
+        SpriteSkin.Fit(new Frame(96,96,Array.Empty<byte>(),Array.Empty<int>(),new[]{canvasSprite},
+            Array.Empty<Vector2>()){World=canvasWorld},tent);
+        var canvasMesh=tent[0].Mesh!;
+        check(Enumerable.Range(0,96*96).All(i=>canvasMesh.Hit(i%96,i/96,out _,out _)==CanvasInk(i%96,i/96)),
+            "the fitted canvas keeps cutout edges and an open doorway at the game angle");
+        check(canvasMesh.Hit(52,8,out float roof,out var roofNormal) && roof>43 && roofNormal.Z>.2f &&
+            canvasMesh.Hit(40,40,out float flap,out _) && flap<roof-14 &&
+            canvasMesh.Hit(24,78,out float foot,out _) && foot<2,
+            "the tent rises to the rock lip then descends to the ground on curved fabric");
+
+        check(IslandArt.TentCanvas(60,22,0xff4f7f7a) && IslandArt.TentCanvas(74,59,0xff1f6589) &&
+            !IslandArt.TentCanvas(87,20,0xff07f5cd) && !IslandArt.TentCanvas(72,3,0xff13506e) &&
+            !IslandArt.TentCanvas(85,60,0xff091226),
+            "native grass, soil and stone painted in the tent tiles stay on the landscape");
+
         var cabin=Builder.Make(Design.MapIslandCabin,112,144,75);
         check(cabin.Hit(56,10,out var thatch,out var pitch) && thatch>60 && pitch.Z>.45f &&
             cabin.Hit(56,141,out var porch,out _) && porch<9 &&

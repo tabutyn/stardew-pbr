@@ -49,7 +49,7 @@ internal sealed partial class Builder
         Design.MapDesertRibHigh or Design.MapDesertRibLow=>(16,14),
         Design.MapDesertPillar=>(16,16), Design.MapDesertSkull=>(32,19),
         Design.MapDesertBench=>(32,13), Design.MapDesertStop=>(16,6),
-        Design.MapIslandRuins=>(112,60), Design.MapIslandCabin=>(112,75),
+        Design.MapIslandRuins=>(112,60), Design.MapIslandCabin=>(112,75), Design.MapIslandTent=>(96,TentDepth),
         _=>default
     };
 

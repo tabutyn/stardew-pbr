@@ -19,17 +19,24 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest"))return;
+        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
         if(location.Name=="Desert")RegisterDesert(walls,layers);
-        if(location.Name=="IslandWest")
+        if(location.Name is "IslandWest" or "IslandNorth")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
-            if(sheet!=null)RegisterIsland(layers,sheet);
+            if(sheet==null)return;
+            if(location.Name=="IslandWest")RegisterIsland(layers,sheet);
+            else if(Matches(walls,sheet,1136,45,42) &&
+                layers.Any(layer=>Matches(layer,sheet,1201,46,44)))
+            {
+                var site=new Site(Design.MapIslandTent,43*16,42*16,49*16,47*16);
+                RegisterPart(site,layers,sheet,(x,y,tile)=>IslandArt.Matches(site.Design,x,y,tile));
+            }
             return;
         }
         var claimed=new HashSet<(Design,int,int,string)>();
@@ -219,10 +226,12 @@ internal sealed class MapBuildings
     {
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
+        bool tent=site.Design==Design.MapIslandTent;
+        if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
-            site.Design is Design.MapLeahAnnex or Design.MapWreck
+            site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
         foreach(var (point,cell) in paint)
@@ -236,12 +245,18 @@ internal sealed class MapBuildings
                 int i=(v+y)*textureWidth+u+x;
                 int dx=x0+x,dy=y0+y;
                 if((uint)i>=sheet.Length || !SolidInk(site,dy+area.Y,sheet[i]))continue;
-                art.Paint(dx,dy,sheet[i].PackedValue);
+                uint ink=sheet[i].PackedValue;
+                if(tent && !IslandArt.TentCanvas(dx-left,dy-top,ink))continue;
+                art.Paint(dx,dy,ink);
                 l=Math.Min(l,dx);r=Math.Max(r,dx+1);
                 t=Math.Min(t,dy);b=Math.Max(b,dy+1);
             }
         }
-        return (art,l<r && t<b?new(l,t,r-l,b-t):new(left,top,right-left,bottom-top));
+        // Keep the tent's footing fixed when a side is partially covered.
+        var bounds=l<r && t<b && !tent
+            ?new Rectangle(l,t,r-l,b-t)
+            :new Rectangle(left,top,right-left,bottom-top);
+        return (art,bounds);
     }
 
     // Framing and glazing share a texture. Low opacity in the actual

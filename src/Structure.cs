@@ -289,6 +289,7 @@ internal sealed partial class Builder
     internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0)
     {
         if(shape==Design.MapWreck)return Wreck(width,height);
+        if(shape==Design.MapIslandTent)return IslandTent(width,height);
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder();
         var shell=Shell(shape);
