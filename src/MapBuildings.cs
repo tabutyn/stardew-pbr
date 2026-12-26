@@ -23,6 +23,7 @@ internal sealed class MapBuildings
     internal bool Guild {get;private set;}
     internal bool FieldOffice {get;private set;}
     internal bool RailStation {get;private set;}
+    internal bool Museum {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -31,7 +32,7 @@ internal sealed class MapBuildings
     internal MapBuildings(GameLocation location)
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
-        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice"))return;
+        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -56,6 +57,14 @@ internal sealed class MapBuildings
         {
             var details=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && RailStationArt.Sheet(s.ImageSource,16));
             RegisterRailStation(railBack,walls,railRoof,layers,rail,details);
+        }
+        if(location is StardewValley.Locations.LibraryMuseum && map.GetLayer("Front") is { } museumFront &&
+            map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MuseumArt.Columns && MuseumArt.Sheet(s.ImageSource)) is { } museum)
+        {
+            RegisterMuseum(map.GetLayer("Back"),walls,museumFront,layers,museum,
+                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MuseumArt.Columns &&
+                    MuseumArt.Interior(s.ImageSource) && !MuseumArt.Sheet(s.ImageSource)));
+            return;
         }
         if(location.Name=="AdventureGuild")
         {
@@ -613,6 +622,24 @@ internal sealed class MapBuildings
             Fit(Design.MapStationDropBox,28,35,2,2,details);
     }
 
+    void RegisterMuseum(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? panel)
+    {
+        int Native(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
+        if(!MuseumArt.Native((x,y)=>Native(walls,x,y),(x,y)=>Native(front,x,y)))return;
+        Museum=true;
+        foreach(var p in MuseumArt.Displays.Concat(MuseumArt.Fixtures))
+            RegisterPart(new(p.Shape,p.X*16,p.Y*16,(p.X+p.Width)*16,(p.Y+p.Height)*16),
+                layers,sheet,(_,_,index)=>MuseumArt.Tile(p.Shape,index));
+        var art=back==null?layers:new[]{back}.Concat(layers).ToArray();
+        foreach(var p in MuseumArt.Walls)
+        {
+            var site=new Site(p.Shape,p.X*16,p.Y*16,(p.X+p.Width)*16,(p.Y+p.Height)*16);
+            RegisterPart(site,art,sheet,(_,_,tile)=>MuseumArt.WallTile(p.Shape,false,tile));
+            if(panel!=null)RegisterPart(site,art,panel,(_,_,tile)=>MuseumArt.WallTile(p.Shape,true,tile));
+        }
+    }
+
     void RegisterGuild(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
@@ -829,7 +856,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);

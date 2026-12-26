@@ -43,7 +43,10 @@ internal enum Design
     MapTunnelLamp, MapTunnelPanel, MapTunnelOutlet,
     MapFieldTable, MapFieldDesk, MapFieldCabinet, MapFieldPot, MapFieldFoliage, MapFieldSurvey, MapFieldPlaque,
     MapFieldSkeleton, MapFieldSnake, MapFieldSpecimen, MapFieldRestoredPlant, MapFieldCanvas,
-    MapStationCanopy, MapStationBench, MapStationChair, MapStationSignal, MapStationDropBox
+    MapStationCanopy, MapStationBench, MapStationChair, MapStationSignal, MapStationDropBox,
+    MapMuseumCase, MapMuseumCornerCase, MapMuseumEndCase, MapMuseumLongCase,
+    MapMuseumBookcase, MapMuseumFireplace, MapMuseumReadingTable, MapMuseumStudyDesk,
+    MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider
 }
 
 internal static class Designs
@@ -132,6 +135,9 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        if(MuseumArt.Case(design))return Math.Min(Builder.Shell(design).Depth,Math.Max(1,h-MuseumArt.TableTop));
+        if(design==Design.MapMuseumDivider)return Math.Max(1,h-24);
+        if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));
         if(GuildArt.Side(design))return GuildArt.WallDepth(h);
         if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
         if(Builder.FurnitureModel(design))

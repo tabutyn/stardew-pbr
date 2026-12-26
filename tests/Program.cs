@@ -22,6 +22,7 @@ GuildChecks.Run(Check);
 FieldOfficeChecks.Run(Check);
 BackwoodsChecks.Run(Check);
 RailStationChecks.Run(Check);
+MuseumChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

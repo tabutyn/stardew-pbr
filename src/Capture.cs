@@ -638,6 +638,7 @@ internal sealed partial class Capture
     readonly Dictionary<(Design Design,int X,int Y),int> restorations=new();
     readonly MapBuildings mapBuildings;
     readonly Color[]? stationReference;
+    readonly Dictionary<(int X,int Y),(Atlas Texture,Rectangle Source,Design Design)> museumExhibits=new();
     readonly PlacedFurniture furniture;
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
@@ -698,7 +699,17 @@ internal sealed partial class Capture
             if(jungle!=null)world.Jungle=new JunglePaint[w*h];
         }
         if(mapBuildings.MineLobby || generatedMine)world.MineWallPaint=new byte[w*h];
-        if(mapBuildings.Guild || mapBuildings.FieldOffice)
+        if(mapBuildings.Museum && farm is StardewValley.Locations.LibraryMuseum museum)
+            foreach(var (tile,item) in museum.museumPieces.Pairs)
+            {
+                int x=(int)tile.X,y=(int)tile.Y;
+                if(!MuseumArt.Slot(x,y))continue;
+                var data=ItemRegistry.GetDataOrErrorItem("(O)"+item);
+                var kind=(data.RawData as StardewValley.GameData.Objects.ObjectData)?.Type;
+                museumExhibits[(x,y)]=(Pixels(data.GetTexture()),data.GetSourceRect(),
+                    MuseumArt.Family(kind,data.InternalName));
+            }
+        if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum)
         {
             world.OrbitMatte=new bool[w*h];
             Array.Fill(world.OrbitMatte,true);
@@ -953,9 +964,21 @@ internal sealed partial class Capture
             ?BoulderRelief.Match(locationName,tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y))
             :Boulder.None;
-        var exhibit=mapBuildings.FieldOffice && tex.Art!=null && r.Y==0 && s.X==0
+        var officeExhibit=mapBuildings.FieldOffice && tex.Art!=null && r.Y==0 && s.X==0
             ?FieldOfficeArt.Restoration(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y),lo.X+region.X,lo.Y+region.Y):default;
+        (Design Design,int Foot) exhibit=(officeExhibit.Design,officeExhibit.Foot);
+        if(mapBuildings.Museum && tex.Art!=null && r.Y==0 && s.X==0)
+        {
+            float x=lo.X+region.X,y=lo.Y+region.Y;
+            int col=(int)MathF.Round(x/16),row=(int)MathF.Round(y/16);
+            if(Math.Abs(x-col*16)<.01f && Math.Abs(y-row*16)<.01f &&
+                museumExhibits.TryGetValue((col,row),out var display) &&
+                tex==display.Texture && q.Span.X>0 && q.Span.Y>0 &&
+                Math.Abs(xy.X-display.Source.X)<.01f && Math.Abs(xy.Y-display.Source.Y)<.01f &&
+                r.X==display.Source.Width && s.Y==display.Source.Height)
+                exhibit=(display.Design,(int)MathF.Round(hi.Y)+region.Y+MuseumArt.TableTop);
+        }
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         var cellTile=new Vector2(tx+region.X/16,ty+region.Y/16);
         bool portalTile=tex.Art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
@@ -1034,7 +1057,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1058,6 +1081,7 @@ internal sealed partial class Capture
             k=Kind.Ground;
         bool gorgeDeck=landmark is { } deckSite && GorgeBridge.Model(deckSite.Design);
         bool guildMatteTile=mapBuildings.Guild && GuildArt.Sheet(tex.Name) && xy.X<1 && xy.Y<1;
+        bool museumMatteTile=mapBuildings.Museum && MuseumArt.Interior(tex.Name);
         bool fieldMatteTile=mapBuildings.FieldOffice && FieldOfficeArt.Sheet(tex.Name);
         var guildSide=landmark is { } rimSite && GuildArt.Side(rimSite.Design)?rimSite.Design:Design.None;
         bool summitTile=mapBuildings.Summit && SummitArt.Sheet(tex.Name) && r.X==16 && s.Y==16 && r.Y==0 && s.X==0;
@@ -1279,9 +1303,19 @@ internal sealed partial class Capture
             tex.Width==400 && stationReference?.Length==tex.Art?.Length?stationReference:null;
         if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
         {
-            var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width,stationInk);
-            world.Paint[id]=shape=paintedSite.Art;
-            silhouettes[id]=paintedSite.Bounds;
+            if(MuseumArt.Wall(building.Design))
+            {
+                var bounds=new Rectangle(building.Left-region.X,building.Top-region.Y,
+                    building.Right-building.Left,building.Bottom-building.Top);
+                world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
+                silhouettes[id]=bounds;
+            }
+            else
+            {
+                var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width,stationInk);
+                world.Paint[id]=shape=paintedSite.Art;
+                silhouettes[id]=paintedSite.Bounds;
+            }
         }
         if(transport!=Design.None || boulder!=Boulder.None || exhibit.Design!=Design.None)
         {
@@ -1328,7 +1362,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !museumMatteTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1366,7 +1400,8 @@ internal sealed partial class Capture
             if(transparent)continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
-                fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B))
+                fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||
+                museumMatteTile && sample is Color empty && MuseumArt.Matte(empty.R,empty.G,empty.B))
             {
                 if(x>=left && x<right && y>=top && y<bottom)
                 {
@@ -1488,7 +1523,7 @@ internal sealed partial class Capture
             owner[i]=mineVoid?0:id;
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(world.OrbitMatte is { } matte)
-                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y);
+                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model);
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
                 !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
                 tex.Art is { } mat)
@@ -1596,6 +1631,8 @@ internal sealed partial class Capture
         terrain.TraceCorners();
         foreach(var q in draws)Paint(q);
         draws.Clear();
+        if(mapBuildings.Museum && world.OrbitMatte is { } museumBackdrop)
+            MuseumArt.KeepBackdrop(museumBackdrop,w,h,region.X,region.Y);
         var rgb=new byte[w*h*3];
         foreach(var ((x,y),id) in outputs)
             if((outputs.ContainsKey((x-1,y)) || outputs.ContainsKey((x+1,y))) &&

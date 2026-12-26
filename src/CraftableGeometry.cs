@@ -14,6 +14,7 @@ internal sealed partial class Builder
         Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine or
         Design.MapMineHoist or Design.MapMineBoarded or Design.MapMineCart or Design.MapMineCrate or
         Design.MapPierBench or Design.MapPierFascia or
+        Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or
         Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildTable or Design.MapGuildStool or
         Design.MapStationCanopy or Design.MapStationBench or Design.MapStationChair or
         Design.MapSummitSeat or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapSewerArch or

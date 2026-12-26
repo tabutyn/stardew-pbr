@@ -925,6 +925,8 @@ internal sealed class Survey
                         uv=WoodlandArt.OrbitPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapStationCanopy)
                         uv=RailStationArt.Paint(scene.Proxies[owner],p,normal,foundation,uv);
+                    if(paint && !artAngle && owner>=0 && MuseumArt.Model(scene.Proxies[owner].Art.Design))
+                        uv=MuseumArt.HiddenPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;

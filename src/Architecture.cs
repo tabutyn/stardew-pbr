@@ -88,6 +88,13 @@ internal sealed partial class Builder
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
+        Design.MapMuseumBackWall=>(256,13), Design.MapMuseumDivider=>(32,256),
+        Design.MapMuseumCase=>(160,53), Design.MapMuseumCornerCase=>(160,83),
+        Design.MapMuseumEndCase=>(16,69), Design.MapMuseumLongCase=>(16,133),
+        Design.MapMuseumBookcase=>(112,16), Design.MapMuseumFireplace=>(32,22),
+        Design.MapMuseumReadingTable=>(48,14), Design.MapMuseumStudyDesk=>(32,14),
+        Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or
+            Design.MapMuseumRelicFlat or Design.MapMuseumEgg=>(16,11),
         Design.MapFieldTable=>(48,23), Design.MapFieldDesk=>(48,26), Design.MapFieldCabinet=>(16,35),
         Design.MapFieldPot=>(16,16), Design.MapFieldFoliage=>(32,20), Design.MapFieldSurvey or Design.MapFieldPlaque=>(32,6),
         Design.MapFieldSkeleton=>(46,20), Design.MapFieldSnake=>(14,32),
@@ -289,6 +296,16 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapMuseumBackWall or Design.MapMuseumDivider:
+                MapMuseumWall(shape==Design.MapMuseumDivider);break;
+            case Design.MapMuseumCase or Design.MapMuseumCornerCase or Design.MapMuseumEndCase or Design.MapMuseumLongCase:
+                MapMuseumCase(shape);break;
+            case Design.MapMuseumBookcase: MapMuseumShelf();break;
+            case Design.MapMuseumFireplace: MapMuseumFireplace();break;
+            case Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk:
+                MapMuseumDesk(shape==Design.MapMuseumReadingTable);break;
+            case Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or Design.MapMuseumRelicFlat or Design.MapMuseumEgg:
+                MapMuseumExhibit(shape);break;
             case Design.MapFieldTable: MapFieldTable();break;
             case Design.MapFieldDesk: MapFieldDesk();break;
             case Design.MapFieldCabinet: MapFieldCabinet();break;

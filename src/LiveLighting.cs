@@ -37,6 +37,7 @@ internal sealed class LiveLighting
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
     bool repaired;
     int fieldOfficeRestoration;
+    (int Count,int Signature) museumDisplay;
     bool pendingRipples;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
@@ -292,6 +293,15 @@ internal sealed class LiveLighting
                 (clump as StardewValley.TerrainFeatures.GiantCrop)?.Id);
         return (trees,orchard,clumps);
     }
+    static (int Count,int Signature) MuseumState(GameLocation location)
+    {
+        if(location is not StardewValley.Locations.LibraryMuseum museum)return default;
+        int signature=0;
+        foreach(var (tile,item) in museum.museumPieces.Pairs)
+            signature^=HashCode.Combine(tile.X,tile.Y,item);
+        return (museum.museumPieces.Count(),signature);
+    }
+
     static int FieldOfficeRestoration(GameLocation location)=>
         location is StardewValley.Locations.IslandFieldOffice office
             ?FieldOfficeArt.RestoreMask(office.centerSkeletonRestored.Value,office.snakeRestored.Value,
@@ -325,7 +335,8 @@ internal sealed class LiveLighting
             // loading fade. Never recapture during a pickup pose or menu.
             if(!entering && (!Context.IsPlayerFree || Game1.eventUp ||
                 Game1.fadeToBlack || Game1.player.UsingTool))return;
-            if(!entering && delay<=0 && e.IsMultipleOf(12) && ReadPlants(location)!=plants)delay=1;
+            if(!entering && delay<=0 && e.IsMultipleOf(12) &&
+                (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay))delay=1;
             if(!entering && delay<=0)
             {
                 var v=Game1.viewport;
@@ -341,6 +352,7 @@ internal sealed class LiveLighting
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
             fieldOfficeRestoration=FieldOfficeRestoration(location);
+            museumDisplay=MuseumState(location);
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
             var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
