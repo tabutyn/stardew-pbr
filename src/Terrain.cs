@@ -6,7 +6,7 @@ namespace StardewPBR;
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
-    bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false);
+    bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -313,6 +313,48 @@ internal sealed partial class Terrain
         }
     }
 
+    // Short timber flights lead directly from the painted grass lip to
+    // the landing. Their repeated two-column treads have no cap sprites.
+    void ConnectShortTimberRamps(int row)
+    {
+        int rows=tiles.Length/columns;
+        if(row<5 || row+2>=rows)return;
+        TileInfo At(int x,int y)=>tiles[y*columns+x];
+        bool Dry(TileInfo t)=>t is {Walkable:true,Water:false,Deck:false,
+            SurfaceZ:null,Material:null or Kind.Ground or Kind.Paving,CliffFoot:0};
+        int top=(row-4)*16,bottom=row*16;
+        for(int col=1;col+2<columns;col++)
+        {
+            if(At(col,row-1).Stair!=338 || At(col+1,row-1).Stair!=312 ||
+               At(col-1,row).CliffFoot!=544 || !At(col+2,row+1).HiddenStairCheek)continue;
+            bool Matched(int x,int stair)=>At(x,row-5) is {Stair:0} head && Dry(head) &&
+                At(x,row) is {Stair:0} foot && Dry(foot) &&
+                Enumerable.Range(row-4,4).All(y=>At(x,y).Stair==stair && Dry(At(x,y)));
+            if(!Matched(col,338) || !Matched(col+1,312))continue;
+            int left=col*16,right=left+32;
+            int leftToe=(row+1)*16-4,rightToe=leftToe+16;
+            int low=Level(left,bottom),high=Level(left-1,top-1);
+            if(high!=low+WalkLevels.Rise || Level(left-1,leftToe)!=low ||
+               Level(right,rightToe)!=low || Level(right-1,bottom)!=low)continue;
+            // This cheek is hidden by native atlas art. Keep that paint on
+            // its original owner and do not synthesize a rock face there.
+            var ramp=new GroundRamp(left,right,top,bottom,high,low,leftToe,0);
+            Ramps.Add(ramp);
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+                SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
+            for(int y=top-1;y>=0;y--)
+            {
+                if(Level(left-1,y)!=high || !Dry(Tile(left,y)) || !Dry(Tile(right-1,y)))break;
+                for(int x=left;x<right;x++)
+                {
+                    int j=y*w+x;
+                    if(face[j]==0)elevation[j]=(short)high;
+                }
+            }
+        }
+    }
+
     public Terrain(Frame f, TileInfo[] tiles)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
@@ -500,7 +542,11 @@ internal sealed partial class Terrain
                 int rise=Math.Min(64,y+1-start);
                 if(rise>=3)Wall(x,y+1,rise,0,0);
             }
-            if(y%16==15)ConnectRamps(y/16);
+            if(y%16==15)
+            {
+                ConnectRamps(y/16);
+                ConnectShortTimberRamps(y/16);
+            }
         }
         if(walk!=null)
         {
@@ -533,7 +579,8 @@ internal sealed partial class Terrain
             foreach(var ramp in Ramps)
             {
                 CutStair(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
-                CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
+                if(ramp.RightFoot>0)
+                    CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
             }
         }
         BuildDesertCliffs(f);

@@ -37,11 +37,45 @@ internal static class RampChecks
         return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles});
     }
 
+    static void ShortTimberStair(Action<bool,string> check)
+    {
+        Scene Build(bool matchTreads=true,bool cheek=true)
+        {
+            var tiles=Enumerable.Repeat(new TileInfo(false,Walkable:true),C*H/16).ToArray();
+            tiles[8*C+2]=new(false,CliffFoot:544);
+            if(cheek)tiles[9*C+5]=new(false,HiddenStairCheek:true);
+            for(int row=4;row<8;row++)
+            {
+                tiles[row*C+3]=new(false,Stair:338,Walkable:true);
+                tiles[row*C+4]=new(false,Stair:matchTreads || row!=5?312:337,Walkable:true);
+            }
+            return new Scene(new Frame(W,H,new byte[3*W*H],new int[W*H],
+                new[]{new Sprite(Kind.Ground,0,0,W,H)},Array.Empty<Vector2>(),Tiles:tiles));
+        }
+
+        var scene=Build();
+        var land=scene.Terrain!;
+        check(land.Ramps.Count==1 && land.Ramps[0]==new GroundRamp(48,80,64,128,60,0,140,0) &&
+            Enumerable.Range(48,32).All(x=>land.Support(x,63)==60 && land.Support(x,64)==60 &&
+                Near(land.Support(x,127),60/64f) && land.Support(x,128)==0) &&
+            Enumerable.Range(64,96).All(y=>!land.IsFace(y*W+80)),
+            "Island timber stairs slope only inside the four painted treads");
+        var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,128,0));
+        var survey=new Survey(W,H,new(0,45),false,new uint[W*H],null,lens,Survey.Prepare(scene));
+        survey.Draw(scene);
+        check(Enumerable.Range(64,64).All(y=>Enumerable.Range(48,32).All(x=>
+            survey.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,scene.Pick(x,y).Point)<.008f)),
+            "Island timber stair depths agree with the game camera on every tread");
+        check(Build(matchTreads:false).Terrain!.Ramps.Count==0 && Build(cheek:false).Terrain!.Ramps.Count==0,
+            "a damaged tread or missing supporting cliff cannot create a timber incline");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         RearStair(check);
         RearApproach(check);
         FlushStair(check);
+        ShortTimberStair(check);
         var scene=Make();
         var t=scene.Terrain!;
         check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,Foot,Foot),
