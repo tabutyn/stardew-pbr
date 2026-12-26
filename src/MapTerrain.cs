@@ -115,6 +115,7 @@ internal static class MapTerrain
         }
         bool islandCavern=islandNorth && IslandCavern.Native(IslandSand,
             (x,y)=>IslandEastTile(buildings,x,y),(x,y)=>IslandEastTile(always,x,y));
+        bool islandShore=islandCavern && IslandNortheast.Native(IslandSand,(x,y)=>IslandEastTile(buildings,x,y));
         bool islandOutlet=islandNorth && IslandOutlet.Native(OutletStone,
             (x,y)=>Stone(Cell(back,x,y)),(x,y)=>IslandEastTile(buildings,x,y));
         bool islandTrailReturn=islandNorth && IslandTrailReturn.Native(IslandStone,FrontTile,IslandSand,
@@ -356,6 +357,7 @@ internal static class MapTerrain
                 IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
                 IslandTrailReturn:islandTrailReturn && dry && IslandTrailReturn.Covers(x,y),
                 IslandCavern:islandCavern && dry && IslandCavern.Covers(x,y),
+                IslandShore:islandShore && dry && floor==null && IslandNortheast.Opening(x,y),
                 IslandCavernShrub:islandCavern && dry && IslandCavern.ShrubTile(x,y,
                     (u,v)=>IslandEastTile(front,u,v),(u,v)=>IslandEastTile(buildings,u,v)),
                 IslandSandCrossing:sandCrossing && dry && (IslandSandCrossing.Ground(x,y,IslandSand(x,y)) ||

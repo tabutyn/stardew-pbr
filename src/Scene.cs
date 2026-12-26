@@ -27,6 +27,7 @@ internal sealed class Cutout
     internal GateBody? Gate;
     internal FenceStamp? RailArt;
     internal ActorVolume? Volume {get;set;}
+    internal bool CliffRoot;
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
@@ -221,6 +222,10 @@ internal sealed class Scene
     }
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
 
+    internal float SheetSupport(Cutout panel)=>
+        panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
+            ?root+.5f:panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);
+
     internal float TerrainSupport(Proxy p)
     {
         if(Terrain==null)return 0;
@@ -328,6 +333,17 @@ internal sealed class Scene
         Proxies=Proxy.Build(frame.Sprites);
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
         SpriteSkin.Fit(frame,Proxies);
+        if(Terrain!=null && frame.Trees!=null)
+            foreach(var tree in frame.Trees)
+            {
+                if(!tree.CliffRoot || (uint)tree.ProxyOwner>=Proxies.Length ||
+                    Terrain.CavernRoot(tree.AnchorX,tree.AnchorY) is not float z)continue;
+                var proxy=Proxies[tree.ProxyOwner];
+                if(proxy.Mesh==null)continue;
+                float local=proxy.Intersect(tree.AnchorX+.5f,tree.AnchorY-.5f).Z;
+                int level=(int)MathF.Ceiling(z+.5f-local-TerrainSupport(proxy));
+                Proxies[tree.ProxyOwner]=proxy with {Art=proxy.Art with {Level=level}};
+            }
         if(Terrain!=null && frame.Suspensions.Length!=0)
             for(int id=0;id<Proxies.Length;id++)
             {
@@ -364,7 +380,7 @@ internal sealed class Scene
         Sheets=flatTrees.Concat(frame.Railings).Concat(sheets.OfType<Cutout>()).ToArray();
         foreach(var panel in Sheets)
         {
-            float level=panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);
+            float level=SheetSupport(panel);
             int row=(int)Floor(panel.AnchorY+level);
             if((uint)row>=H)continue;
             for(int x=Math.Max(0,panel.X-panel.Width/2);x<Math.Min(W,panel.X-panel.Width/2+panel.Width);x++)

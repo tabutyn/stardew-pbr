@@ -45,6 +45,7 @@ internal static class CliffTests
         IslandTrailWall(check);
         IslandSandGrades(check);
         IslandCavernWall(check);
+        IslandShoreOpening(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -368,7 +369,7 @@ internal static class CliffTests
             overlap.Z>foreground.Z && Vector3.Distance(foreground,twoProps.Pick(16,16).Point)<.001f,
             "the original camera follows the native foreground order through intersecting volumes");
         world.Jungle[i]=JunglePaint.None;
-        world.CavernShrubs=new() {2};
+        world.CavernPlants=new() {2};
         view.Draw(twoProps);
         check(view.SurfaceAt(16,16) is Vector3 belowShrub &&
             Vector3.Distance(belowShrub,twoProps.Pick(16,16).Point)<.001f,
@@ -425,6 +426,54 @@ internal static class CliffTests
             return c.B<=1+c.C+.001f && c.A<=1+c.D+.001f;
         }) && IslandCavern.RockHeight(600,180)<240,
             "the photographed rock fits a single bounded surface without reversing rows");
+    }
+
+    static void IslandShoreOpening(Action<bool,string> check)
+    {
+        int Back(int x,int y)=>(x,y) switch {(58,15)=>68,(62,17)=>34,_=>-1};
+        int Wall(int x,int y)=>(x,y) switch
+        {
+            (58,13)=>836,(58,14)=>900,(59,14)=>833,(62,15)=>869,(63,16)=>900,(66,16)=>835,_=>-1
+        };
+        check(IslandNortheast.Native(Back,Wall) && !IslandNortheast.Native(Back,(_,_)=>900) &&
+            IslandNortheast.SandLip(833) && IslandNortheast.SandLip(869) && !IslandNortheast.SandLip(866) &&
+            IslandNortheast.Opening(57,15) && !IslandNortheast.Opening(57,18),
+            "northeast open air is bounded by the original island sand contour");
+        var palm=IslandNortheast.Palm(433,57,8,0,0);
+        var shift=IslandNortheast.Palm(564,60,2,0,10);
+        check(palm is {X:57,Y:8,Width:4,Rows:5} && shift==(palm.Value with {Y=-2}) &&
+            IslandNortheast.Palm(564,60,13,0,0)==null,
+            "palm tiles share one rooted crown even when the viewport clips its top");
+
+        const int w=64,h=64;
+        var tiles=new TileInfo[16];
+        Array.Fill(tiles,new(false,IslandCavern:true,IslandShore:true));
+        var world=new WorldGeometry {OrbitMatte=new bool[w*h],CavernPaint=new bool[w*h]};
+        var data=new byte[w*h*3];
+        var owners=new int[w*h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            world.OrbitMatte[i]=y<32;
+            world.CavernPaint[i]=x<20 && y<32;
+            data[i*3]=(byte)(x+100);
+            if(world.CavernPaint[i])owners[i]=1;
+        }
+        var scene=new Scene(new Frame(w,h,data,owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Ridge,0,0,20,32)},
+            Array.Empty<Vector2>(),Tiles:tiles,Area:new(54*16,8*16,w,h)){World=world});
+        var land=scene.Terrain!;
+        var pixels=new uint[w*h];
+        var view=new Survey(w,h,new(0,45),false,pixels,null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(32,32,20)),Survey.Prepare(scene),paint:true);
+        view.Draw(scene);
+        int sky=8*w+32;
+        check(land.OrbitBackdropAt(32,8) && !land.OrbitBackdropAt(8,8) && !land.OrbitBackdropAt(32,40) &&
+            view.SurfaceAt(32,8)==null && view.SurfaceAt(8,8)!=null && view.SurfaceAt(32,40)!=null &&
+            pixels[sky]==OrbitArt.Rgb(scene.Frame,sky) &&
+            land.CavernRoot(21,19)==land.Height(18*w+19) && land.CavernRoot(32,19)==null,
+            "the open sky has no floor depth and keeps its color behind the solid cavern and sand");
     }
 
     static void IslandSandGrades(Action<bool,string> check)

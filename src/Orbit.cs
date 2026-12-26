@@ -353,7 +353,7 @@ internal sealed class Survey
     {
         if(s.Volume is { } body){Body(s,body);return;}
         sheet=s;
-        float support=s.Lift+(scene.Terrain?.Support(s.AnchorX,s.AnchorY)??0);
+        float support=scene.SheetSupport(s);
         float y=s.AnchorY+support,offset=y-s.Y;
         if(s.Gate is { } gate)
         {
@@ -855,9 +855,9 @@ internal sealed class Survey
             owner<0 && sheet==null;
         var jungle=scene.Frame.World.Jungle;
         bool jungleMask=artAngle && jungle!=null && owner!=-2;
-        var cavernShrubs=scene.Frame.World.CavernShrubs;
-        bool shrubMask=artAngle && cavernShrubs!=null && owner>=-1;
-        bool cavernShrub=shrubMask && cavernShrubs!.Contains(owner);
+        var cavernPlants=scene.Frame.World.CavernPlants;
+        bool shrubMask=artAngle && cavernPlants!=null && owner>=-1;
+        bool cavernShrub=shrubMask && cavernPlants!.Contains(owner);
         // The warehouse's painted crates overlap in several layers.
         // Match their native order only at the original game angle.
         bool warehouseMask=artAngle && scene.Frame.World.CenterWarehouse && owner>=0 && sheet==null;
@@ -910,10 +910,10 @@ internal sealed class Survey
                         // depth in the game camera. The fitted crowns
                         // use actual depth once the camera rotates.
                         if(jungleMask && jungle![source]==JunglePaint.Crown && visibleOwner!=owner)continue;
-                        // The cliff-foot shrubs use the authored drawing
-                        // order at game pitch and physical depth in orbit.
+                        // The cliff vegetation uses authored drawing order
+                        // at game pitch and physical depth in orbit.
                         if(shrubMask && visibleOwner!=owner &&
-                            (cavernShrub || cavernShrubs!.Contains(visibleOwner)))continue;
+                            (cavernShrub || cavernPlants!.Contains(visibleOwner)))continue;
                         if(warehouseMask && visibleOwner!=owner && CenterRoomArt.Box(scene.Proxies[visibleOwner].Art.Design))
                             continue;
                         if(bridgeMask)

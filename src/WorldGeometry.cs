@@ -12,7 +12,7 @@ internal sealed class WorldGeometry
     internal bool[]? OrbitMatte;
     internal JunglePaint[]? Jungle;
     internal bool[]? CavernPaint;
-    internal HashSet<int>? CavernShrubs;
+    internal HashSet<int>? CavernPlants;
     internal byte[]? SummitPaint;
     public RimApproaches? Rim;
     internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();
