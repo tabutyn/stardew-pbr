@@ -96,10 +96,28 @@ internal static class ElevationEditorChecks
         frame.Rgb[index*3]=24;
         frame.Rgb[index*3+1]=82;
         frame.Rgb[index*3+2]=121;
-        var (art,tint)=TerrainOverlay.Build(hard);
-        check(art.Length==W*H && tint.Length==art.Length && art[index]==0xff795218 &&
-            tint[index]==ElevationScale.Color(hard.Height[index]*z.ZScale),
-            "the terrain overlay retains the original sprite RGB and registers its color to the same texel");
+        var (art,gray,range)=TerrainOverlay.Build(hard);
+        check(art.Length==W*H && gray.Length==art.Length && art[index]==0xff795218 &&
+            gray[index]==TerrainHeightRange.Gray(range.Shade(hard.Height[index]*z.ZScale)),
+            "the elevation view samples the same texel as the sprite and encodes height without its RGB");
+        check(range.Max>range.Min && gray.Contains(0xff000000) && gray.Contains(0xffffffff) &&
+            gray.All(p=>(p&255)==((p>>8)&255) && (p&255)==((p>>16)&255)),
+            "nonflat elevation spans black to white over the captured area with no color channels");
+        var f9=new uint[W*H];
+        new Lighting(hard).Render(f9,0,0,Layer.Height,Options.Default);
+        check(f9.Contains(0xff000000) && f9.Contains(0xffffffff),
+            "the F9 height layer uses the full range of its visible surfaces");
+        var (_,flatGray,flatRange)=TerrainOverlay.Build(new Scene(frame));
+        check(flatRange.Min==flatRange.Max && flatGray.All(p=>p==0xff808080),
+            "a flat captured area has a uniform middle gray");
+
+        var column=CliffFaceColumn.Between(100,66,94,z.ZScale);
+        check(column is { } visibleFace && visibleFace.Crest==66 && visibleFace.Toe==94 &&
+            MathF.Abs(visibleFace.Rise-28*z.ZScale)<.001f &&
+            new TerrainHeightRange(0,32).Shade(visibleFace.CrestZ)>new TerrainHeightRange(0,32).Shade(visibleFace.ToeZ) &&
+            CliffFaceColumn.Between(100,66,null,z.ZScale)==null &&
+            CliffFaceColumn.Between(100,94,66,z.ZScale)==null,
+            "cliff shading follows the paired edges and physical rise without shading gaps or crossed guides");
         int cliffRow=face[face.Length/2];
         var wall=TerrainOverlay.Pick(hard,x,cliffRow);
         check(wall is Vector3 hit && MathF.Abs(hit.Y-20*C)<.12f &&
