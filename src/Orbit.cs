@@ -70,7 +70,7 @@ internal sealed class Survey
     int owner=-1;
     float foundation;
     bool collecting;
-    uint solidInk;
+    Timber timber;
     Vector3[]? fragmentNormal;
     int[]? fragmentOwner;
 
@@ -184,7 +184,7 @@ internal sealed class Survey
             Solid(p,support);
         }
         foreach(var part in scene.Fences.Parts)Bar(part);
-        solidInk=0;owner=-1;
+        timber=default;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
         if(actors!=null)foreach(var s in actors)Panel(s);
         owner=-2; // output markers are UI and cannot cast shadows
@@ -210,7 +210,7 @@ internal sealed class Survey
 
     void Bar(Timber bar)
     {
-        owner=bar.Owner;solidInk=bar.Ink;
+        owner=bar.Owner;timber=bar;
         var a=bar.Lo;var b=new Vector3(bar.Hi.X,a.Y,a.Z);
         var c=new Vector3(b.X,bar.Hi.Y,a.Z);var d=new Vector3(a.X,c.Y,a.Z);
         var rise=Vector3.UnitZ*(bar.Hi.Z-a.Z);
@@ -516,13 +516,15 @@ internal sealed class Survey
         int ny=p.Form switch {Form.Cliff=>10,Form.Gable=>2,Form.Arch=>8,_=>round?12:1};
         // Split exactly at the diagonal's end and at the crest. No facets
         // should straddle a change of slope, even in a grazing side view.
+        if(p.Descending){nx=4;ny=2;}
         if(p.Diagonal){nx=p.Art.Depth<p.Width?2:1;ny=2;}
         Vector3 At(int i,int j)
         {
             float x=p.Art.X+p.Width*i/nx;
             if(p.Diagonal && i==1)x=p.Art.X+p.Art.Depth;
             var (a,b)=p.Limits(x);
-            float d=p.Diagonal && j==1?a+Proxy.FaceRun:a+(b-a)*j/ny;
+            float d=p.Descending && j==1?p.Crest(x)*Proxy.FaceRun/MapGeometry.Lift:
+                p.Diagonal && j==1?a+Proxy.FaceRun:a+(b-a)*j/ny;
             return new(x,p.Front-d+baseZ,p.Roof(x,d)+baseZ);
         }
         void Wall(Vector3 a,Vector3 b,Vector3 normal)=>
@@ -616,7 +618,7 @@ internal sealed class Survey
                     if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
                     else
                     {
-                        uint ink=solidInk!=0?solidInk:
+                        uint ink=timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             owner>=0 && ((scene.Proxies[owner].Form==Form.Plateau && normal.Z==0) ||
                             (scene.Proxies[owner].Form==Form.Cliff && Abs(normal.X)>.99f)) &&

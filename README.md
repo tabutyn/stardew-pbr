@@ -91,7 +91,9 @@ The geometry view shows ponds in blue. The water plane sits eight source pixels 
 
 During gameplay the mod reads the animated sprite layers drawn for the farmer and animals. Clothing and hats contribute to the farmer silhouette. Their shadows move under both the lantern and nearby torches, even with a stationary mouse. Live lighting replaces the farmer's usual oval shadow. Switching it off restores the oval.
 
-In live mode the mod captures the landscape without the farmer, farm animals or equipped tools. A background worker computes stationary lighting for the visible area. The game then applies the current frame's silhouettes, shadows and highlights before drawing the HUD. Farm entry, changes to object or terrain lists, and re-enabling the effect rebuild the cached geometry. A rebuild waits for a tool swing to end.
+In live mode the mod captures the landscape without the farmer, farm animals or equipped tools. A background worker computes stationary lighting for the visible area. The game then applies the current frame's silhouettes, shadows and highlights before drawing the HUD. Loose forage and truffles have individual proxies keyed to their game tiles. Collection and spawning update those proxies in place. Machine indicators follow the held item and harvest flag every four game ticks. Both changes reuse the terrain, buildings and stationary light field.
+
+Trees use their terrain feature tile for depth, so a mushroom cap shares its stem’s root. On the standard farm the mod matches upper and lower fence tiles into upright panels and builds the receding rails between rows. The shrinking courses of rock at the end of a ridge form a slope back to ground level.
 
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 
@@ -120,7 +122,7 @@ Set Deck to true and Height to 12 on a bridge to raise the planks independently 
 * Hidden faces, overhanging scenery and painted detail are estimates. Shoreline and cliff recognition depends on tile conventions, sprite colours and visible geometry. Directional shadows have a finite range. Custom art, irregular cliffs, occluded banks and submerged objects need further testing.
 * Water samples the captured scenery and current visible actors. The game supplies its own underlying day and night tint. Differences between snapshots and gameplay are possible. The preview cannot reconstruct every hidden surface or offscreen character.
 * Standard farmer layers, character, animal and critter textures are sampled. Unusual texture names, mixed sheets and custom draw effects can be missed. Actor anchors are estimates. A fast pose change can lead the worker by a frame or more. The inspector freezes the pose at capture time.
-* A new location prepares its first lit view during loading, which can extend the transition. When objects, terrain or buildings change, the existing lighting stays active until the replacement is ready. A collected item can briefly leave a shadow during this update. Toggle F8 twice to refresh other edits, such as changing a tile in place.
+* A new location prepares its first lit view during loading, which can extend the transition. Structural changes such as placing a machine, moving a gate or removing a tree can still trigger a new capture. The existing lighting stays active until the replacement is ready. Custom pickup art outside the standard 16 × 16 item format may lack a proxy. Toggle F8 twice to refresh other edits, such as changing a tile in place.
 * Capture relies on specific game and MonoGame internals. If the hooks are incompatible the mod logs an error and leaves the preview disabled.
 * The mod keeps the snapshot local in memory. It has no network or save-writing features. Close the game and remove Mods/StardewPBR to uninstall.
 

@@ -35,6 +35,7 @@ internal sealed class LiveLighting
     bool lastFishing;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
+    LiveObjects? objects,stagedObjects;
     Lighting? Renderer=>scenes.Active?.Renderer;
     Task<OrbitMesh>? orbitMesh;
     Task? pending;
@@ -93,6 +94,8 @@ internal sealed class LiveLighting
                     var live=scenes.Active!;
                     var next=live.Renderer.Scene.Frame.Area;
                     if(area!=next)actors=new Capture.ActorPass{Area=next};
+                    objects=stagedObjects;
+                    stagedObjects=null;
                     area=next;
                     ready=live.First;
                     work=new LightWindow(0,0);
@@ -115,7 +118,15 @@ internal sealed class LiveLighting
         events.Player.Warped+=(_,e)=>{
             if(e.IsLocalPlayer && farm!=e.NewLocation)Reset();
         };
-        events.World.ObjectListChanged+=(_,e)=>Invalidate(e.Location);
+        events.World.ObjectListChanged+=(_,e)=>{
+            if(e.Location!=farm)return;
+            try
+            {
+                bool structural=objects?.Apply(e)??false;
+                if(stagedObjects?.Apply(e)==true || structural)Invalidate(e.Location);
+            }
+            catch(Exception error){RefreshFailed(error);}
+        };
         events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.Input.ButtonPressed+=(_,e)=>{
@@ -150,6 +161,7 @@ internal sealed class LiveLighting
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
         failed=null;orbitMesh=null;
+        objects=stagedObjects=null;
         actors.End();
         actors=new();
         displayedActors=null;
@@ -173,7 +185,6 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
-    int worldState;
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
         if(!enabled || !Available() || Game1.game1.takingMapScreenshot ||
@@ -182,7 +193,9 @@ internal sealed class LiveLighting
         {
             var location=Game1.currentLocation;
             if(farm!=null && farm!=location)Reset();
-            if(failed==location || scenes.Building)return;
+            if(failed==location)return;
+            if(e.IsMultipleOf(4) && objects?.Poll()==true)Invalidate(location);
+            if(scenes.Building)return;
             bool entering=Renderer==null;
             // Start on the first update in the destination, including the
             // loading fade. Never recapture during a pickup pose or menu.
@@ -191,16 +204,15 @@ internal sealed class LiveLighting
             if(!entering && delay<=0)
             {
                 var v=Game1.viewport;
-                if((e.IsMultipleOf(12) && Capture.State(location)!=worldState) ||
-                    (location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
+                if((location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
                     area.NeedsRefresh(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
             if(delay<=0 || --delay>0)return;
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
-            worldState=Capture.State(location);
             var frame=Capture.Take(location,true,m=>log.Log(m,LogLevel.Warn));
+            stagedObjects=new LiveObjects(location,frame);
             var initial=Current(frame.Area);
             var shapes=frame.Area==area?cursorActors:Array.Empty<Cutout>();
             var sky=LocalSky.Read(location);
@@ -249,7 +261,13 @@ internal sealed class LiveLighting
             batch.End();
             actors.End();
             batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
+            var v=Current();
             var shapes=actors.Collect();
+            if(objects!=null)
+            {
+                shapes=objects.Compose(renderer.Scene,shapes,v,out bool changed);
+                if(changed)displayedActors=null;
+            }
             cursorActors=shapes;
             bool fresh=false;
             if(pending is {IsCompleted:true})
@@ -261,7 +279,6 @@ internal sealed class LiveLighting
             }
             if(pending==null && !scenes.Ready)
             {
-                var v=Current();
                 float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
                 bool fishing=Fishing();
                 if(fishing!=lastFishing || ready==null || ready.View!=v || (mode==DisplayMode.Lit &&

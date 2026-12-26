@@ -301,6 +301,20 @@ internal sealed class Lighting
                 int i=row*w+col;
                 window.Emit[k++]=Pack(map.Review(i,region.Mode,occupied[i]?actors:null),255);
             }
+            // Indicators are overlays. They cast no shadows and never
+            // displace the surface underneath the machine's output.
+            foreach(var panel in map.Signs)
+            foreach(var (l,r,z) in panel.Rows())
+            {
+                int y=panel.Y-z-1;
+                if((uint)(y-region.Y)>=region.Height)continue;
+                for(int x=Math.Max(l,region.X);x<Math.Min(r,region.X+region.Width);x++)
+                {
+                    var color=region.Mode==DisplayMode.SurfaceNormals?Scene.EncodeNormal(Vector3.UnitY):
+                        OrbitArt.Tint(panel.Pixel(x,y),Vector3.UnitY);
+                    window.Emit[(y-region.Y)*region.Width+x-region.X]=Pack(color,255);
+                }
+            }
             return;
         }
         window.Patch.Begin(region,current);

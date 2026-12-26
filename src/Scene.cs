@@ -9,6 +9,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     bool FarmCliffs=false,uint[]? Underlay=null)
 {
     public WorldGeometry World { get; init; }=new();
+    public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }
 }
 
@@ -127,7 +128,7 @@ internal sealed class Scene
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
     public readonly FenceGeometry Fences;
-    public readonly Cutout[] Signs;
+    public Cutout[] Signs {get; internal set;}
     // An upright sheet occupies one Y coordinate with sparse X/Z coverage.
     // Keep an index for rays hitting vertical faces and newly revealed ground.
     readonly Dictionary<int,List<(Cutout Sheet,float Level)>> panels=new();
@@ -243,13 +244,13 @@ internal sealed class Scene
                 p.Rasterize(id,W,H,Blockers,BlockerOwner,support);
             }
             if(s.Width>128||s.Height>192)continue;
-            if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy))
+            if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy or Kind.Railing))
                 // An elevated attachment (e.g. mill blades) has its own
                 // image bounds but shares the picking plane of its proxy.
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height)
                     {AnchorY=(int)Proxies[id].Front};
         }
-        Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(sheets.OfType<Cutout>()).ToArray();
+        Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(frame.Railings).Concat(sheets.OfType<Cutout>()).ToArray();
         foreach(var panel in Sheets)
         {
             float level=panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);

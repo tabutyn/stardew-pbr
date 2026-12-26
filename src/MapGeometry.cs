@@ -64,6 +64,37 @@ internal sealed class MapGeometry
         upperWest=new int[h];upperEast=new int[h];
     }
 
+    readonly Dictionary<(int,int),int> fenceTiles=new(),returnTiles=new(),returns=new();
+    readonly List<Proxy> slopes=new();
+    public static bool TreeTexture(string name)=>
+        name.StartsWith("terrainfeatures/tree",StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("terrainfeatures/mushroom_tree",StringComparison.OrdinalIgnoreCase);
+    public static Cutout TreeAt(int x,int y)=>new(x*16+8,(y+1)*16);
+
+    // Some end posts turn away from the art camera. The narrow strip
+    // between two horizontal runs represents two rails seen end-on.
+    public (int Start,int End)? FenceReturn(int tile,int x,int y)
+    {
+        if(tile is not (361 or 386 or 411 or 436))return null;
+        int a=y,b=y;
+        while(returnTiles.GetValueOrDefault((x,a-1)) is 361 or 386 or 411)a--;
+        if(returnTiles.GetValueOrDefault((x,a))!=361)return null;
+        while(returnTiles.GetValueOrDefault((x,b+1)) is 386 or 411 or 436)b++;
+        if(b-a<2)return null;
+        // The far rail can disappear behind the top of a crossing panel.
+        if(fenceTiles.GetValueOrDefault((x,b+1)) is >=383 and <=385)b++;
+        return (a,b);
+    }
+
+    public int? FenceFoot(int tile,int x,int y)
+    {
+        if(tile==409)tile=359; // damaged top rail
+        if(tile==384 && fenceTiles.GetValueOrDefault((x,y-1))==409)return y;
+        if(tile is >=358 and <=361 && fenceTiles.GetValueOrDefault((x,y+1))==tile+25)return y+1;
+        if(tile is >=383 and <=386 && fenceTiles.GetValueOrDefault((x,y-1))==tile-25)return y;
+        return null;
+    }
+
     public static bool IsCliff(int tile)=>tile is >=466 and <=469 or >=491 and <=494
         or >=516 and <=519 or >=541 and <=544 or >=446 and <=448
         or >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958
@@ -71,6 +102,9 @@ internal sealed class MapGeometry
 
     public void Register(int tile,int x,int y)
     {
+        if(tile is >=358 and <=361 or >=383 and <=386 or 409)fenceTiles[(x,y)]=tile;
+        if(tile is 361 or 386 or 411 or 436)returnTiles[(x,y)]=tile;
+        if(tile is 470 or 495 or 496 or >=520 and <=522 or >=545 and <=548)returns[(x,y)]=tile;
         if(IsCliff(tile))cliffs[(x,y)]=tile;
         if(SideTile(tile))lips.Add((x,y));
         if(tile is 294 or 319 or 344 or 369 or 296 or 321 or 346 or 371 or 396 or 438 or 394 or 419 or 444)
@@ -88,6 +122,25 @@ internal sealed class MapGeometry
         bool Slant(int x,int y)=>corners.GetValueOrDefault((x,y))==296 &&
             corners.GetValueOrDefault((x,y+1))==321 && corners.GetValueOrDefault((x,y+2))==346 &&
             corners.GetValueOrDefault((x,y+3)) is 371 or 396;
+
+        // The end of a diagonal sometimes replaces the third tile of
+        // the adjoining vertical stack with a shared corner.
+        foreach(var ((x,y),tile) in corners)
+            if(tile==346 && cliffs.GetValueOrDefault((x,y-2))==446 &&
+                cliffs.GetValueOrDefault((x,y-1))==492 && cliffs.GetValueOrDefault((x,y+1))==544)
+                cliffs[(x,y)]=tile;
+
+        // A triangular atlas run loses one row of exposed rock per
+        // column. Carry its sloping crest back to the edge of the shelf.
+        foreach(var ((x,y),tile) in returns)
+        {
+            if(tile!=470 || y<0 || y>5 || !cliffs.ContainsKey((x-1,y)))continue;
+            bool full=true;
+            for(int row=0;row<4;row++)
+            for(int col=0;col<=row;col++)
+                full &= returns.GetValueOrDefault((x+col,y+row))==470+25*row+col;
+            if(full)slopes.Add(Proxy.Fit(new(Kind.DescendingRidge,x*16,0,64,(y+4)*16)));
+        }
 
         // Trace the land behind a full rock stack up to the previous
         // lip or the edge of the map. A cave lintel is continuous with its
@@ -143,6 +196,8 @@ internal sealed class MapGeometry
                 for(int row=0;row<4;row++)cliffs.Remove((last+1,top+row));
                 right+=16;
             }
+            if(top>0 && shelves.Any(s=>s.Left==right && s.End==top*16))
+                shelves.Add((left,right,0,top*16));
             diagonals.Add(Proxy.Fit(new(Kind.DiagonalRidge,left,top*16,right-left,front-top*16,Depth:run)));
         }
     }
@@ -198,6 +253,9 @@ internal sealed class MapGeometry
         x=Math.Clamp(x,0,w-1);
         int row=Math.Clamp(y-1,0,h-1);
         if(x<upperWest[row] || w-x<=upperEast[row])return 2*Lift;
+        foreach(var slope in slopes)
+            if(x>=slope.Art.X && x<slope.Art.X+slope.Width && row<slope.Front)
+                return (int)MathF.Round(slope.Intersect(x+.5f,row+.5f).Z);
         foreach(var shelf in shelves)
             if(x>=shelf.Left && x<shelf.Right && row>=shelf.Start && row<shelf.End)return Lift;
         if(rim[x]<=row || x<west[row] || w-x<=east[row])return Lift;
@@ -220,6 +278,17 @@ internal sealed class MapGeometry
             kinds.Add(kind);
             terrain[id]=new(kind,x,y,width,height);
             return id;
+        }
+        foreach(var p in slopes)
+        {
+            var s=p.Art;
+            int id=Add(s.Kind,s.X,s.Y,s.Width,s.Height);
+            for(int y=0;y<Math.Min(s.Height,h);y++)
+            for(int x=Math.Max(0,s.X);x<Math.Min(w,s.X+s.Width);x++)
+            {
+                int i=y*w+x;
+                if(kinds[owner[i]] is Kind.Ground or Kind.Leaf or Kind.Grass)owner[i]=id;
+            }
         }
         foreach(var shelf in shelves)
         {

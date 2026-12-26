@@ -3,8 +3,92 @@ using StardewPBR;
 
 internal static class WorldChecks
 {
+    static void Placement(Action<bool,string> check)
+    {
+        const int w=224,h=160;
+        var terrain=new MapGeometry(w,h);
+        for(int t=0;t<4;t++)
+        {
+            terrain.Register(383+t,2+t,7);
+            terrain.Register(358+t,2+t,6);
+        }
+        check(Enumerable.Range(0,4).All(t=>terrain.FenceFoot(358+t,2+t,6)==7 &&
+            terrain.FenceFoot(383+t,2+t,7)==7),"both map fence rows resolve to a single standing panel");
+        check(terrain.FenceFoot(358,3,6)==null && terrain.FenceFoot(384,10,7)==null,
+            "missing and unrelated tiles cannot complete a fence");
+        terrain.Register(361,1,3);terrain.Register(386,1,4);
+        terrain.Register(411,1,5);terrain.Register(436,1,6);
+        terrain.Register(358,1,6);terrain.Register(383,1,7);
+        check(terrain.FenceReturn(411,1,5)==(3,7) && terrain.FenceFoot(358,1,6)==7,
+            "a receding fence meets the crossing panel behind the last tile");
+        var rails=new WorldGeometry();
+        rails.Fence(new(1,24,78,Links.None,false,false,0xff62441a,48));
+        var turn=new FenceGeometry(w,h,rails,null);
+        check(turn.Blocks(102*w+24,8,0) && turn.Blocks(102*w+24,16,0) &&
+            !turn.Blocks(102*w+24,2,0) && !turn.Blocks(102*w+24,13,0),
+            "the fence return casts from both rails with air beneath and between them");
+        terrain.Register(409,7,6);terrain.Register(384,7,7);
+        check(terrain.FenceFoot(409,7,6)==7 && terrain.FenceFoot(384,7,7)==7,
+            "broken upper rail retains the lower post alignment");
+        var root=MapGeometry.TreeAt(2,6);
+        root.Paint(25,40,0xff334455);root.Paint(40,108,0xff112233);
+        check(MapGeometry.TreeTexture("TerrainFeatures/mushroom_tree") &&
+            MapGeometry.TreeTexture("terrainfeatures/tree8_fall") &&
+            !MapGeometry.TreeTexture("terrainfeatures/grass") &&
+            root.Covers(25,40) && root.Covers(40,108) && root.AnchorY==112 && root.AnchorX==40,
+            "mushroom cap and stem share the terrain feature's tile even when the last ink sits above it");
+
+        for(int row=3;row>=0;row--)
+        {
+            for(int col=row;col>=0;col--)terrain.Register(470+25*row+col,6+col,2+row);
+            terrain.Register(467+row*25,5,2+row);
+            terrain.Register(new[]{446,492,346,544}[row],2,4+row);
+            terrain.Register(new[]{296,321,346,371}[row],3,3+row);
+            terrain.Register(new[]{296,321,346,396}[row],4,2+row);
+        }
+        terrain.Register(470,11,2);
+        terrain.TraceCorners();
+        var owner=new int[w*h];var kinds=new List<Kind>{Kind.Ground};
+        var solids=new Dictionary<int,Sprite>();
+        terrain.Join(owner,kinds,solids);
+        check(Enumerable.Range(2,4).All(x=>terrain.Base(x*16+8,15)==32),
+            "interrupted stack and diagonal support the rear shelf without gaps");
+        var slope=Proxy.Fit(solids.Values.Single(s=>s.Kind==Kind.DescendingRidge));
+        check(slope.Crest(96)==32 && slope.Crest(128)==16 && slope.Crest(160)==0 &&
+            terrain.Base(128,10)==16 && terrain.Base(161,10)==0 && terrain.Base(128,110)==0,
+            "the diminishing rock courses descend to the adjoining valley");
+        check(Enumerable.Range(96,64).All(x=>{
+            var hit=slope.Intersect(x+.5f,20.5f);
+            return hit.Normal.X>0 && hit.Normal.Z>0 && Math.Abs(hit.Z-slope.Roof(x+.5f,slope.Front-20.5f-hit.Z))<.001f;
+        }),"all crest samples agree between cursor, mesh and shadow surface");
+        var blocks=new byte[w*h];
+        slope.Rasterize(1,w,h,blocks,new int[w*h]);
+        check(blocks[50*w+96]==32 && blocks[50*w+128]==16 && blocks[50*w+160]==0 &&
+            slope.Intersect(128,94).Normal.Y>.8f,"tapering wall casts diminishing shadows down to the toe");
+
+        var items=new ObjectSheets();
+        var farmer=new Cutout(8,48){IsFarmer=true};
+        var pose=new[]{farmer};
+        var loose=new Cutout(24,48,16,16);
+        loose.Paint(24,45,0xff112233);
+        items.Replace(new[]{loose});
+        var occupied=items.Include(pose);
+        check(ReferenceEquals(items.Include(pose),occupied) && occupied[0]==loose && occupied[^1]==farmer,
+            "stationary pickup snapshots preserve the farmer patch and reuse the pose");
+        items.Replace(Array.Empty<Cutout>());
+        check(items.Include(pose)==pose && occupied[0].Covers(24,45),
+            "collecting a pickup leaves any in-flight frame intact");
+        var respawn=new Cutout(40,48,16,16);
+        items.Replace(new[]{respawn});
+        check(items.Include(pose)[0]==respawn && items.Include(pose)!=occupied,
+            "replacement object appears immediately on an unchanged pose");
+        check(items.Include(pose,new View(600,400,200,160,0,0))==pose && items.Include(pose)[0]==respawn,
+            "lighting culls remote pickups while orbit restores their original proxies");
+    }
+
     public static void Run(Action<bool,string> check)
     {
+        Placement(check);
         const int w=192,h=160;
         var land=new MapGeometry(w,h);
         for(int x=3;x<9;x++)

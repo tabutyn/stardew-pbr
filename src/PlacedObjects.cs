@@ -11,32 +11,20 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),int> outputs=new();
     readonly Dictionary<(int,int),int> icons=new();
 
-    // Neither toggling a gate nor collecting a product removes its machine
-    // from the location's object dictionary. Refresh only on a state change.
-    internal static int State(GameLocation location)
-    {
-        var state=new HashCode();
-        foreach(var (tile,item) in location.objects.Pairs)
-        {
-            if(item is Fence f)
-            {
-                state.Add(tile);state.Add(f.isGate.Value);
-                state.Add(f.gatePosition.Value==Fence.gateOpenedPosition);
-                state.Add(f.health.Value>0);
-            }
-            else if(item.readyForHarvest.Value)
-            {
-                state.Add(tile);state.Add(item.heldObject.Value?.QualifiedItemId);
-            }
-        }
-        return state.ToHashCode();
-    }
-
     // Read the actual placed entities before considering their draw calls.
     // Keep local atlas pixels so a rock revealed from the side never reads
     // the overlapping tree's paint from the composited map.
     void ReadObjects()
     {
+        // Register roots before rasterizing. A cap, leaf canopy and stump
+        // may use different source rectangles and end on different ink rows.
+        foreach(var (tile,feature) in farm.terrainFeatures.Pairs)
+        {
+            if(feature is not StardewValley.TerrainFeatures.Tree)continue;
+            int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
+            if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
+                trees[(x,y)]=MapGeometry.TreeAt(x,y);
+        }
         foreach(var (tile,obj) in farm.objects.Pairs)
         {
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;

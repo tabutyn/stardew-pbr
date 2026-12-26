@@ -124,7 +124,7 @@ internal sealed class SpriteProfiles
         {
             var p=proxies[id];var s=p.Art;
             if(s.Width<1 || s.Height<1 || p.Mesh!=null)continue;
-            if(farmCliffs && p.Form==Form.Cliff && stone!=null)
+            if(farmCliffs && p.Form==Form.Cliff && !p.Descending && stone!=null)
             {
                 if((p.Diagonal?Diagonal(p):Cliff(p)) is Structure cliff)proxies[id]=p with { Mesh=cliff };
                 continue;

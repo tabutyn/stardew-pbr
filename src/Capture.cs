@@ -350,7 +350,7 @@ internal sealed partial class Capture
     readonly Dictionary<int,Design> designs=new();
     readonly Dictionary<int,Sections.Measure> measures=new();
     readonly Dictionary<int,Rectangle> silhouettes=new();
-    readonly Dictionary<(int,int),Cutout> trees=new();
+    readonly Dictionary<(int,int),Cutout> trees=new(),railings=new();
     readonly Dictionary<MapTree,Cutout> forest=new();
     readonly Dictionary<Texture2D,byte[]> treeAlpha=new();
     bool Standard=>farm is Farm && Game1.whichFarm==0;
@@ -383,9 +383,6 @@ internal sealed partial class Capture
             terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
             return;
         }
-        if(q.Down.Y<40 || q.Texture.Name?.Replace((char)92,'/').StartsWith("TerrainFeatures/tree",StringComparison.OrdinalIgnoreCase)!=true)return;
-        var root=Root(q);
-        if(!trees.ContainsKey(root))trees[root]=new Cutout(root.x*16+8,root.y*16+16);
     }
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,StardewValley.Object? item)
@@ -405,7 +402,7 @@ internal sealed partial class Capture
                 // Windblown leaves cross trees and water. They are not the
                 // underlying material and leave holes if baked into a sheet.
                 1216=>null,1965=>Kind.Torch,_=>Kind.Decor};
-        if(name.StartsWith("terrainfeatures/tree"))return height>=40?Kind.Tree:Kind.Seedling;
+        if(MapGeometry.TreeTexture(name))return height>=40?Kind.Tree:Kind.Seedling;
         if(name.StartsWith("characters/farmer") || name.StartsWith("@farmerrenderer"))return Kind.Farmer;
         if(name.StartsWith("animals/") || name=="tilesheets/critters")return Kind.Animal;
         if(name.StartsWith("loosesprites/fence"))return Kind.Fence;
@@ -482,6 +479,8 @@ internal sealed partial class Capture
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(!kind.HasValue)return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:kind.Value;
+        bool transient=live && (sign>=0 || item!=null && placed<0 && LiveObjects.Loose(item) &&
+            ItemRegistry.GetData(item.QualifiedItemId)?.GetTexture()==tex);
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
         if(k==Kind.Decor && Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
@@ -497,6 +496,35 @@ internal sealed partial class Capture
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         bool outdoors=Standard && data.name.EndsWith("outdoorstilesheet");
+        if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
+        {
+            k=Kind.Fence;
+            int cx=tx*16+8,cy=turn.Start*16+30;
+            if(!world.Fences.TryGetValue((cx,cy),out var cell))
+            {
+                placed=kinds.Count;kinds.Add(k);
+                if(world.RailPaint==null && data.art!=null && tex.Width==400 && tex.Height>=256)
+                {
+                    world.RailPaint=new uint[16*32];
+                    for(int v=0;v<32;v++)
+                    for(int u=0;u<16;u++)
+                        world.RailPaint[v*16+u]=data.art[(14*16+v)*tex.Width+8*16+u].PackedValue;
+                }
+                uint ink=world.RailPaint?[16*10+3]??0xff36497au;
+                world.Fence(new(placed,cx,cy,Links.None,false,false,ink,(turn.End-turn.Start-1)*16));
+            }
+            else placed=cell.Owner;
+        }
+        else if(outdoors && terrain.FenceFoot(tile,tx,ty) is int foot)
+        {
+            // The two rows are artwork on one upright plane. Preserve the
+            // holes and use the same foot even across map capture chunks.
+            k=Kind.Railing;
+            ty=foot;
+            if(!railings.TryGetValue((tx,ty),out shape))
+                railings.Add((tx,ty),shape=new Cutout(tx*16+8,(ty+1)*16,16,32));
+            anchor=shape.Y;
+        }
         // The sides of a shelf have no frontal projection. Use a complete
         // stone course from this location's own seasonal outdoor sheet.
         if(outdoors && world.Rock==null && data.art!=null && tex.Width==400 && tex.Height>=22*16)
@@ -566,7 +594,7 @@ internal sealed partial class Capture
             }
             if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
         }
-        else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy)){tx=(int)lo.X;ty=(int)lo.Y;}
+        else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy or Kind.Railing)){tx=(int)lo.X;ty=(int)lo.Y;}
         int id=sign>=0?sign:placed;
         if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
         {
@@ -575,7 +603,7 @@ internal sealed partial class Capture
         bool rotor=k==Kind.Prop && data.name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         if(anchor>0)anchors[id]=(anchor,depth);
-        if(placed>=0 && k==Kind.Fence)model=Design.None;
+        if(transient || placed>=0 && k==Kind.Fence)model=Design.None;
         if(model!=Design.None && sign<0)designs.TryAdd(id,model);
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
@@ -588,7 +616,7 @@ internal sealed partial class Capture
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y))
             :null;
-        bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -645,7 +673,7 @@ internal sealed partial class Capture
             // the stationary light field or leave a cutout in the floor.
             if(actors!=null)
             {
-                actors[i]=k is Kind.Animal or Kind.Farmer;
+                actors[i]=transient || k is Kind.Animal or Kind.Farmer;
                 if(actors[i])continue;
             }
             owner[i]=id;
@@ -677,6 +705,11 @@ internal sealed partial class Capture
             terrain.Seat(tree);
             if(parts.TryGetValue((Kind.Tree,root.Item1,root.Item2),out var id))
                 anchors[id]=(tree.Y+tree.Lift,0);
+        }
+        foreach(var (root,rail) in railings)
+        {
+            terrain.Seat(rail);
+            anchors[parts[(Kind.Railing,root.Item1,root.Item2)]]=(rail.Y+rail.Lift,0);
         }
         terrain.Join(owner,kinds,merged,forest.Values,profiles);
         var tiles=MapTerrain.Read(location,w,h,region.X/16,region.Y/16,warn);
@@ -721,6 +754,7 @@ internal sealed partial class Capture
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard,underlay){Profiles=profiles,World=world};
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
+            tiles,region,Standard,underlay){Profiles=profiles,World=world,Railings=railings.Values.ToArray()};
     }
 }

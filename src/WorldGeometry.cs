@@ -6,7 +6,7 @@ namespace StardewPBR;
 // "not visible from here", never "there is no object at this tile".
 internal sealed class WorldGeometry
 {
-    public uint[]? Rock;
+    public uint[]? Rock, RailPaint;
     public readonly Dictionary<int,Cutout> Paint = new();
     public readonly Dictionary<int,Cutout> Signs = new();
     public readonly Dictionary<(int,int),FenceCell> Fences = new();
@@ -45,10 +45,63 @@ internal sealed class WorldGeometry
     }
 }
 
+// Reuse the same snapshot on stationary frames. Prepend loose objects
+// so the farmer remains last for the subpixel patch. Never edit a frame
+// still in flight on the lighting or reflection worker.
+internal sealed class ObjectSheets
+{
+    Cutout[] loose=Array.Empty<Cutout>(),visible=Array.Empty<Cutout>(),combined=Array.Empty<Cutout>();
+    (int X,int Y,int W,int H)? region;
+    Cutout[]? previous;
+    public void Replace(IEnumerable<Cutout> items)
+    {
+        visible=loose=items.ToArray();
+        region=null;
+        previous=null;
+    }
+    public Cutout[] Include(Cutout[] actors,View? view=null)
+    {
+        // Include the light's reach beyond the viewport. Quantize the
+        // bounds so ordinary walking reuses the candidate array. Orbit
+        // can expose the entire scene and always gets every pickup.
+        (int X,int Y,int W,int H)? next=view is {Mode:DisplayMode.Lit} v?
+            (v.X/64*64-160,v.Y/64*64-160,v.Width+384,v.Height+384):null;
+        if(region!=next)
+        {
+            visible=next is { } b?loose.Where(s=>(uint)(s.X-b.X)<b.W && (uint)(s.Y-b.Y)<b.H).ToArray():loose;
+            region=next;
+            previous=null;
+        }
+        if(visible.Length==0)return actors;
+        if(ReferenceEquals(actors,previous))return combined;
+        previous=actors;
+        combined=new Cutout[visible.Length+actors.Length];
+        visible.CopyTo(combined,0);
+        actors.CopyTo(combined,visible.Length);
+        return combined;
+    }
+}
+
 [Flags]
 internal enum Links { None=0, West=1, East=2, North=4, South=8 }
-internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink);
-internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink);
+internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0);
+internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1)
+{
+    // Turn the horizontal outdoor sprite through 90 degrees. The first
+    // half of the source contains the post, the second half the rails.
+    public uint Sample(uint[]? pixels,Vector3 p,Vector3 normal)
+    {
+        if(AtlasRow<0 || pixels==null)return Ink;
+        float x=p.X-Lo.X,y=p.Y-Lo.Y;
+        int down=(int)MathF.Floor(Hi.Z-p.Z);
+        bool post=AtlasRow==4;
+        int col=post?Math.Clamp((int)(MathF.Abs(normal.X)>.5f?y*8/(Hi.Y-Lo.Y):x),0,7):
+            8+((int)MathF.Floor(y)&7);
+        int row=AtlasRow+Math.Clamp(down,0,post?25:5);
+        uint color=pixels[row*16+col];
+        return (color>>24)>=128?color:Ink;
+    }
+}
 
 // Keep horizontal rails as suspended volumes. A height field alone would
 // turn every fence into a solid wall extending down to the dirt.
@@ -69,7 +122,8 @@ internal sealed class FenceGeometry
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);
                 var b=new Vector3(Math.Max(ax,bx),Math.Max(ay,by)+z,z+high);
                 int id=Parts.Count;
-                Parts.Add(new(cell.Owner,a,b,ink));
+                int row=cell.ReturnLength==0?-1:low switch { 0=>4, 14=>10, _=>18 };
+                Parts.Add(new(cell.Owner,a,b,ink,row));
                 for(int v=Math.Max(0,(int)a.Y);v<Math.Min(h,b.Y);v++)
                 for(int u=Math.Max(0,(int)a.X);u<Math.Min(w,(int)b.X);u++)
                 {
@@ -83,6 +137,15 @@ internal sealed class FenceGeometry
                 int dx=ax==bx?1:0,dy=ay==by?1:0;
                 Box(ax-dx,ay-dy,bx+dx,by+dy,8,11,cell.Ink);
                 if(!gate)Box(ax-dx,ay-dy,bx+dx,by+dy,3,5,cell.Ink);
+            }
+            if(cell.ReturnLength>0)
+            {
+                int end=y+cell.ReturnLength;
+                Box(x-4,y-3,x+4,y+3,0,26,cell.Ink);
+                Box(x-4,end-3,x+4,end+3,0,26,cell.Ink);
+                Box(x-3,y,x+3,end,6,12,cell.Ink);
+                Box(x-3,y,x+3,end,14,20,cell.Ink);
+                continue;
             }
             if(cell.Gate && cell.Links!=Links.None)
             {
