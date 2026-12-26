@@ -26,6 +26,7 @@ internal sealed class ApertureRenderer : IDisposable
         new VertexElement(12,VertexElementFormat.Vector2,VertexElementUsage.TextureCoordinate,0),
         new VertexElement(20,VertexElementFormat.Color,VertexElementUsage.Color,0));
     readonly ApertureMap map;
+    bool needsUpload;
     readonly GraphicsDevice device;
     readonly BasicEffect effect;
     readonly RenderTarget2D source, atlas, mean;
@@ -87,6 +88,14 @@ internal sealed class ApertureRenderer : IDisposable
         world.GraphicsDevice == device && world.Width == width && world.Height == height
         && !source.IsContentLost && !atlas.IsContentLost && !mean.IsContentLost && !source.IsDisposed && !atlas.IsDisposed && !mean.IsDisposed;
 
+    // Called on a CPU worker after the current pose has been rasterized.
+    // Only Apply accesses MonoGame, after the worker has joined. Keep the
+    // upload pending even when a menu/target change skips the world pass.
+    internal void Prepare(Scene scene,Cutout[] actors,FocusView view,ActorCoverage coverage)
+    {
+        needsUpload|=map.Update(scene,actors,view,coverage);
+    }
+
     void Upload()
     {
         if (vertices == null || vertices.VertexCount < map.Count)
@@ -120,7 +129,11 @@ internal sealed class ApertureRenderer : IDisposable
         var oldIndices = device.Indices;
         try
         {
-            if (map.Update(scene,actors,view,coverage)) Upload();
+            if (map.Update(scene,actors,view,coverage) || needsUpload)
+            {
+                Upload();
+                needsUpload=false;
+            }
             device.RasterizerState = RasterizerState.CullNone;
             var ortho = Matrix.CreateOrthographicOffCenter(0,width,height,0,-map.Range-1,map.Range+1);
             // Downsample live RGB once and give the view samples a

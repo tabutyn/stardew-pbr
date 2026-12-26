@@ -18,6 +18,8 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 
 Sixteen orthographic views form a ring with a 0.45° radius and converge at the depth of the cursor hit. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
+In crowded views, lighting and aperture share the current frame’s depth. The CPU can prepare lens geometry while shading the scene. Adjacent samples on the same side of focus can share a strip when the projected difference is less than a quarter of a game pixel. The limit is tighter near focus.
+
 Each view resolves the closest surface before averaging. A small filter within each view softens repeated outlines on thin rails. When a view reveals a narrow strip behind a tree or roof, the renderer extends the neighbouring background colour into it. Very bright or distant edges can still show faint doubling.
 
 For comparison tests, the renderer also accepts a 4×4 square grid with the same mean squared lens radius. Gameplay uses the ring.

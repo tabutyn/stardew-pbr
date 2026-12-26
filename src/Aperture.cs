@@ -17,6 +17,7 @@ internal sealed class Aperture
     internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting)
     {
         this.lighting=lighting;
+        lighting.LensWork=LensWork;
         input=helper.Input;
         this.log = log;
         var events = helper.Events;
@@ -35,8 +36,34 @@ internal sealed class Aperture
     static bool Available() => Context.IsWorldReady && Game1.currentLocation?.Map!=null
         && !Context.IsMultiplayer && !Context.IsSplitScreen;
 
+    Exception? failed;
+    FocusView Focus(Scene scene,Cutout[] actors)
+    {
+        var area=scene.Frame.Area;
+        var mouse=input.GetCursorPosition().ScreenPixels;
+        return FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
+            (int)mouse.X,(int)mouse.Y);
+    }
+
+    // Snapshot input here on the game thread. An aperture error must
+    // disable only the lens and leave the lighting and controls intact.
+    Action? LensWork(Scene scene,Cutout[] actors,ActorCoverage coverage)
+    {
+        if(!enabled || failed!=null || renderer is not { } target)return null;
+        try
+        {
+            var view=Focus(scene,actors);
+            return ()=>{
+                try { target.Prepare(scene,actors,view,coverage); }
+                catch(Exception error){failed=error;}
+            };
+        }
+        catch(Exception error){failed=error;return null;}
+    }
+
     void Reset()
     {
+        failed=null;
         renderer?.Dispose();
         renderer = null;
         binding[0] = default;
@@ -56,6 +83,7 @@ internal sealed class Aperture
             || Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu) return;
         try
         {
+            if(failed!=null)throw new InvalidOperationException("Aperture preparation failed.",failed);
             var scene = lighting.FocusScene(out var actors);
             if (scene == null || lighting.Strength<=0) return;
             var batch = e.SpriteBatch;
@@ -66,10 +94,7 @@ internal sealed class Aperture
                 || world.RenderTargetUsage != RenderTargetUsage.PreserveContents
                 || world.Bounds != device.Viewport.Bounds) return;
 
-            var area=scene.Frame.Area;
-            var mouse=input.GetCursorPosition().ScreenPixels;
-            var view=FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
-                (int)mouse.X,(int)mouse.Y);
+            var view=Focus(scene,actors);
             if (renderer == null || !renderer.Matches(world))
             {
                 Reset();

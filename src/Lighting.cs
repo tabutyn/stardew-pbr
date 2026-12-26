@@ -365,7 +365,7 @@ internal sealed class Lighting
 
     // Only the render thread owns coverage, fixedShade and shade in
     // live mode. The worker writes into a separate window and sheetShade.
-    public void ComposeLive(LightWindow window,Cutout[] current)
+    public void ComposeLive(LightWindow window,Cutout[] current,Action? lens=null)
     {
         var region=window.View;
         window.Actors=current;
@@ -407,7 +407,7 @@ internal sealed class Lighting
             PrepareMirrors(window,current);
         }
         if(crowded)
-            ComposeBands(window,current);
+            ComposeBands(window,current,lens);
         else ComposeRows(window,current,region.Y,region.Y+region.Height);
         window.Patch.Resolve(window);
     }
@@ -467,16 +467,20 @@ internal sealed class Lighting
 
     const int BandRows=8;
     readonly bool parallel;
+    static readonly ParallelOptions lensWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,5)};
     static readonly ParallelOptions workers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-2,1,4)};
 
     // Freeze coverage, reflections, light sources and all shadow masks before
     // distributing interleaved rows. Each job writes disjoint pixels (including
     // PixelPatch.Remember). All work joins before the GPU sees this frame.
-    void ComposeBands(LightWindow window,Cutout[] current)
+    void ComposeBands(LightWindow window,Cutout[] current,Action? lens)
     {
         var view=window.View;
         int end=view.Y+view.Height;
-        Parallel.For(0,4,workers,lane=>{
+        // Lens geometry consumes depth alone. Its CPU work can run
+        // alongside the four color bands and joins before the upload.
+        Parallel.For(0,lens==null?4:5,lens==null?workers:lensWorkers,lane=>{
+            if(lane==4){lens!();return;}
             for(int top=view.Y/BandRows*BandRows+lane*BandRows;top<end;top+=4*BandRows)
                 ComposeRows(window,current,Math.Max(top,view.Y),Math.Min(top+BandRows,end));
         });

@@ -44,6 +44,19 @@ internal static class CameraFocus
         return (uint)(255f * t + .5f) * 0x01010101u;
     }
     public static float Depth(Vector3 p) => 4 * (p.Y + p.Z);
+
+    // Use one depth when the source surfaces project to virtually
+    // the same place in every camera. Compare to the original run,
+    // never the preceding texel, so long slopes cannot accumulate error.
+    internal static bool SameRun(float a,float b)
+    {
+        if(a*b<=0)return false;
+        float diff=MathF.Abs(a-b);
+        if(diff<3.5f)return true;
+        if(diff>=28)return false;
+        float near=MathF.Min(MathF.Abs(a),MathF.Abs(b));
+        return near>=256 || (near>=16 && diff<14);
+    }
 }
 
 // View origin in game pixels relative to the captured map section. Keep
@@ -229,13 +242,12 @@ internal sealed class ApertureMap
                     var (z,row) = sprites.Surface(scene,x,y,view.X,left,ref right);
                     d = 4*((row+z)+z) - focus;
                 }
-                // Merge adjacent samples whose projected edges would
-                // differ by less than 1/16 of a screen pixel. Never widen
-                // the focused silhouette or bridge the focal plane.
+                // Keep focus and depth discontinuities. At full blur the
+                // ring offsets may differ by under 1/4 of a game pixel.
                 if (n != 0)
                 {
                     float prior = current[n-1].Depth;
-                    if (MathF.Abs(d-prior) < 3.5f && d*prior > 0) d = prior;
+                    if (CameraFocus.SameRun(d,prior)) d = prior;
                 }
                 if (n == 0 || d != current[n-1].Depth) n++;
                 current[n-1] = new Run(right,d);

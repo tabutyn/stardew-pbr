@@ -66,6 +66,18 @@ internal static class ApertureTests
             CameraFocus.Coverage(64)==CameraFocus.Coverage(-64) && CameraFocus.Coverage(300)==uint.MaxValue,
             "subpixel shifts blend continuously and preserve the full resolution centre");
 
+        bool bounded=true;
+        float slope=cameras.Max(i=>Math.Max(CameraFocus.Slope(i).Length(),CameraFocus.Slope(i,true).Length()));
+        for(int i=-310;i<=310;i++)
+        for(int delta=-32;delta<=32;delta++)
+        {
+            float d=i+delta;
+            if(!CameraFocus.SameRun(i,d))continue;
+            bounded&=i*d>0 && Math.Abs(delta)*slope<.25f &&
+                Math.Abs((int)(CameraFocus.Coverage(i)&255)-(int)(CameraFocus.Coverage(d)&255))<=14;
+        }
+        check(bounded && CameraFocus.SameRun(310,331) && !CameraFocus.SameRun(3,8),
+            "lens run simplification bounds all camera offsets below a quarter pixel and protects focus");
         const int w=32,h=32;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));

@@ -61,6 +61,7 @@ internal sealed class LiveLighting
 
     // Called after the world pass. Geometry is immutable after the build,
     // and cursorActors belongs to this draw, not the previous light upload.
+    internal Func<Scene,Cutout[],ActorCoverage,Action?>? LensWork;
     internal ActorCoverage? Coverage=>Renderer?.Coverage;
     internal Scene? FocusScene(out Cutout[] shapes)
     {
@@ -412,7 +413,9 @@ internal sealed class LiveLighting
             }
             if(fresh || !ReferenceEquals(displayedActors,shapes))
             {
-                renderer.ComposeLive(ready,shapes);
+                var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
+                    LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
+                renderer.ComposeLive(ready,shapes,lens);
                 Upload(ready);
             }
             if(shown is View last)

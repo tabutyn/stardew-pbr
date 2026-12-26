@@ -86,6 +86,9 @@ internal static class LiveRayChecks
         var twig=PropShape.Make(Kind.Twig,PropChecks.Pixels(),true)!;
         var grass=PropShape.Make(Kind.Grass,Enumerable.Range(0,300).Select(i=>i%5==3?0u:0xff12bc11u).ToArray(),true)!;
         bool color=true,patch=true,wet=false,fields=true;
+        bool lens=true;
+        var accelerated=new ApertureMap(712,472);
+        var reference=new ApertureMap(712,472);
         for(int n=0;n<10;n++)
         {
             var player=new Cutout(132,94+n,16,24,dx:-1,dy:2){IsFarmer=true};
@@ -102,7 +105,18 @@ internal static class LiveRayChecks
             };
             var a=Window();var b=Window();
             single.RenderLive(a);
-            divided.RenderLive(b);
+            divided.PrepareLive(b);
+            var focus=FocusView.AtCursor(scene,actors,b.View.X*4+3,b.View.Y*4+1,323,250);
+            bool ran=false;
+            divided.ComposeLive(b,actors,()=>{
+                accelerated.Update(scene,actors,focus,divided.Coverage);
+                ran=true;
+            });
+            lens&=ran==(actors.Length>=32);
+            if(!ran)accelerated.Update(scene,actors,focus,divided.Coverage);
+            reference.Update(scene,actors,focus);
+            lens&=reference.Count==accelerated.Count && reference.Range==accelerated.Range &&
+                accelerated.Vertices.AsSpan(0,accelerated.Count).SequenceEqual(reference.Vertices.AsSpan(0,reference.Count));
             fields&=a.Factor.AsSpan().SequenceEqual(b.Factor) && a.Glow.AsSpan().SequenceEqual(b.Glow)
                 && a.Exposure.AsSpan().SequenceEqual(b.Exposure) && a.Lamp.AsSpan().SequenceEqual(b.Lamp)
                 && a.Water.SequenceEqual(b.Water);
@@ -113,6 +127,7 @@ internal static class LiveRayChecks
                 a.Patch.Scale.AsSpan(0,count).SequenceEqual(b.Patch.Scale.AsSpan(0,count)) &&
                 a.Patch.Emit.AsSpan(0,count).SequenceEqual(b.Patch.Emit.AsSpan(0,count));
         }
+        check(lens,"lens preparation on the lighting bands matches the current pose through cuts and pans");
         check(fields,"visibility bands preserve raw torch, bounced, lantern, water and daylight fields");
         check(wet && color,"parallel lighting matches serial after panning across water and changing actor density");
         check(patch,"subpixel farmer lighting matches serial across moving row boundaries");
