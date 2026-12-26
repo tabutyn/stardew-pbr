@@ -95,6 +95,11 @@ internal static class MapTerrain
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
+        bool westIsland=islandNorth && IslandWestLanding.Matches(
+            (x,y)=>Stone(Cell(back,x,y)),
+            (x,y)=>Cell(buildings,x,y)!=null?IslandStone(x,y):Stone(Cell(always,x,y)),
+            (x,y)=>(Cell(buildings,x,y)??Cell(always,x,y)) is {TileSheet:{SheetWidth:32} sheet} cell &&
+                IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1);
         var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
@@ -256,7 +261,8 @@ internal static class MapTerrain
                 tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
-                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding);
+                TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
+                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y));
         }
         return tiles;
     }
