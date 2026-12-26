@@ -25,6 +25,29 @@ internal static class MapTerrain
     static xTile.Tiles.Tile? Cell(xTile.Layers.Layer? layer,int x,int y)=>
         layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
 
+    static int Stone(xTile.Tiles.Tile? tile)=>
+        tile?.TileSheet is {SheetWidth:25} sheet &&
+        Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
+            .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:-1;
+
+    // This native rock cheek remains visible above the bush. The lower
+    // two rock tiles are replaced by its three-layer atlas drawing.
+    static bool TimberStairCheek(xTile.Layers.Layer back,xTile.Layers.Layer? buildings,
+        xTile.Layers.Layer? front,int x,int y)
+    {
+        var paint=Cell(buildings,x,y);
+        if(paint is not {TileIndex:1370,TileSheet:{SheetWidth:32} sheet} ||
+            !IslandArt.IsSheet(sheet.ImageSource))return false;
+        int Above(int col,int row)=>Stone(Cell(buildings,col,row));
+        int Mask(int row)=>Cell(buildings,x,row) is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
+        if((Mask(y-2),Mask(y-1),Mask(y))!=(1306,1338,1370) ||
+            (Above(x,y-4),Above(x,y-3),Stone(Cell(front,x,y-2)))!=(441,466,491) ||
+            Above(x-3,y-1)!=544)return false;
+        for(int row=y-5;row<=y-2;row++)
+            if(Stone(Cell(back,x-2,row))!=338 || Stone(Cell(back,x-1,row))!=312)return false;
+        return Stone(Cell(back,x-2,y-1))==537 && Stone(Cell(back,x-1,y-1))==537;
+    }
+
     static int TentFoot(xTile.Layers.Layer buildings,xTile.Layers.Layer? front,int x,int y)
     {
         var paint=Cell(buildings,x,y-1);
@@ -33,10 +56,6 @@ internal static class MapTerrain
             !Path.GetFileNameWithoutExtension(canvas.ImageSource.Replace((char)92,'/'))
                 .Equals("island_tilesheet_1",StringComparison.OrdinalIgnoreCase))return 0;
 
-        static int Stone(xTile.Tiles.Tile? tile)=>
-            tile?.TileSheet is {SheetWidth:25} sheet &&
-            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
-                .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:-1;
         int Rock(int a,int b)=>Stone(Cell(buildings,a,b));
         int Canvas(int a,int b)=>Cell(buildings,a,b) is { } tile && tile.TileSheet==canvas?tile.TileIndex:-1;
         int Front(int a,int b)=>Stone(Cell(front,a,b));
@@ -52,6 +71,7 @@ internal static class MapTerrain
         var back=map.GetLayer("Back");
         var buildings=map.GetLayer("Buildings");
         var front=map.GetLayer("Front");
+        var always=map.GetLayer("AlwaysFront");
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         int invalid=0;
         bool desert=location.Name=="Desert";
@@ -131,6 +151,8 @@ internal static class MapTerrain
                 foot=TentFoot(buildings,front,x,y);
                 tentOpening=foot!=0 && top==null;
             }
+            bool hiddenCheek=foot==0 && islandNorth && top?.TileIndex==1370 && !water && !deck &&
+                material==null && !surfaceZ.HasValue && TimberStairCheek(back,buildings,always,x,y);
             byte arch=0;
             if(y>=3 && buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight)
             {
@@ -150,7 +172,7 @@ internal static class MapTerrain
             if(floor!=null && floor.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase))
                 stair=floor.TileSheet.SheetWidth switch {
                     16 when floor.TileIndex is 736 or 737 or 769 or 752 or 753 or 768=>floor.TileIndex,
-                    25 when floor.TileIndex is 338 or 339 or 322 or 347 or 397=>floor.TileIndex,
+                    25 when floor.TileIndex is 312 or 338 or 339 or 322 or 347 or 397=>floor.TileIndex,
                     _=>0
                 };
             // Query the map collision rule on the game thread. Temporary
@@ -179,7 +201,7 @@ internal static class MapTerrain
             bool desertNorth=north && dry && DesertCliff.NorthRim(x,y);
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth);
+                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek);
         }
         return tiles;
     }
