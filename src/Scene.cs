@@ -271,7 +271,7 @@ internal sealed class Scene
     }
     void FitOrchardFruit(Cutout panel)
     {
-        float faceY=panel.AnchorY;
+        float faceY=float.NegativeInfinity;
         float rootSupport=SheetSupport(panel);
         foreach(var proxy in Proxies)
         {
@@ -291,7 +291,7 @@ internal sealed class Scene
                         faceY=MathF.Max(faceY,y+.5f+z+support);
             }
         }
-        panel.PanelY=(int)MathF.Ceiling(faceY+.5f);
+        panel.PanelY=(int)MathF.Ceiling((float.IsFinite(faceY)?faceY:panel.AnchorY)+.5f);
     }
 
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
