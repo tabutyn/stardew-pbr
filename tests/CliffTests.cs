@@ -126,6 +126,26 @@ internal static class CliffTests
         check(terrace.Level(40,5)==120 && terrace.IsFace(66*w+40),
             "an unresolved landing does not suppress an independently raised cliff course");
 
+        var eastReturn=new TileInfo[tiles.Length];
+        void ReturnFoot(int x,int row,int foot)=>eastReturn[row*w/16+x]=new(false,CliffFoot:foot);
+        ReturnFoot(1,4,365);ReturnFoot(2,4,366);
+        ReturnFoot(2,9,541);ReturnFoot(3,9,542);
+        Scene Bend()=>new(f with {Tiles=eastReturn,Profiles=null});
+        var turning=Bend();
+        var grade=turning.Terrain!;
+        check(grade.Level(24,8)==60 && grade.Level(40,8)==60 && grade.Level(56,8)==60 &&
+              grade.Level(24,79)==0 && grade.Level(47,79)==60,
+            "the east return joins two rock courses at one raised shelf");
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(40,78,0)),Survey.Prepare(turning));
+        view.Draw(turning);
+        check(Enumerable.Range(32,16).All(x=>Enumerable.Range(35,124).All(y=>
+            view.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,turning.Pick(x,y).Point)<.005f)),
+            "the side turn and overlapping wall keep the original pixel projection");
+        ReturnFoot(2,9,544);
+        check(Bend().Terrain!.Level(40,8)==120,
+            "a different lower wall leaves the independent upper cliff intact");
+
         // A three-column standard bend, a rounded end and a foreground fence.
         var ridge=new MapGeometry(w*2,h);
         for(int j=0;j<4;j++)

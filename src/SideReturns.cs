@@ -9,12 +9,23 @@ internal sealed partial class Terrain
     {
         rows=default;
         int step=foot switch {369=>1,366=>-1,_=>0};
-        if(step==0 || y+16>=h || y<16 || Tile(x,y+16).Side!=-step)return false;
+        if(step==0 || y+16>=h || y<16)return false;
         int start=x-x%16;
         int inner=start+(step==1?-1:16);
         int outer=start+(step==1?16:-1);
         if((uint)outer>=w || (uint)inner>=w)return false;
+        // The 365/366 bend turns onto a shelf. Match its straight wall
+        // five rows lower and the existing shelf level on both sides.
         int next=Tile(outer,y).CliffFoot;
+        int lower=y+80;
+        if(foot==366 && next==365 && lower<h && Tile(x,lower).CliffFoot==541 &&
+            Tile(inner,lower).CliffFoot is 542 or 543 &&
+            Level(x,y)==Level(inner,y) && Level(x,y)==Level(outer,y)+WalkLevels.Rise)
+        {
+            rows=(y,lower);
+            return true;
+        }
+        if(Tile(x,y+16).Side!=-step)return false;
         if(next is >=541 and <=544)
         {
             rows=(y,y);
@@ -58,6 +69,7 @@ internal sealed partial class Terrain
             // Measure the grass where the side turns across the atlas.
             // Keep this bevel fixed along the face. Letting each stripe
             // have a new width folds the face back across the ground.
+            bool eastShelf=foot==366;
             int crest=9;
             if(art!=null)
             {
@@ -65,14 +77,23 @@ internal sealed partial class Terrain
                 for(int row=bottom-63;row<=bottom;row++)
                 {
                     int width=0;
-                    while(width<13 && art.Turf(start+width,row))width++;
+                    while(width<13 && art.Turf(eastShelf?right-1-width:start+width,row))width++;
                     if(width>=4)widths.Add(width);
                 }
                 if(widths.Count!=0){widths.Sort();crest=widths[widths.Count/2];}
             }
-            float Fraction(int x)=>Math.Clamp((x-start-crest)/(16f-crest),0,1);
+            float Fraction(int x)=>Math.Clamp((x-start-(eastShelf?0:crest))/(16f-crest),0,1);
             int top=Math.Max(0,Math.Min(rows.A,rows.B)-75);
             int end=Math.Min(h-1,Math.Max(rows.A,rows.B)+12);
+            bool CanFit(int i)=>!IsRamp(i) && !HasCorners(i) && (eastShelf || !IsFace(i));
+            void ClearFace(int i)
+            {
+                if(!eastShelf)return;
+                // The mirrored return overlaps the lip of the second
+                // wall. Use the joined profile across the overlap.
+                traced.Remove(i);
+                face[i]=0;
+            }
             bool Ground(int x,int y)=>Tile(x,y) is {Water:false,Deck:false,Walkable:false,Stair:0,
                 SurfaceZ:null,Material:null,TaperFoot:0};
             // Continue the shared cap through any preceding dry edge
@@ -105,7 +126,8 @@ internal sealed partial class Terrain
                     for(int x=start;x<right;x++)
                     {
                         int i=y*w+x;
-                        if(IsFace(i) || IsRamp(i) || HasCorners(i))continue;
+                        if(!CanFit(i))continue;
+                        ClearFace(i);
                         elevation[i]=(short)a;
                     }
                     continue;
@@ -113,9 +135,10 @@ internal sealed partial class Terrain
                 for(int x=start;x<right;x++)
                 {
                     int i=y*w+x;
-                    if(IsFace(i) || IsRamp(i) || HasCorners(i))continue;
+                    if(!CanFit(i))continue;
                     float u=Fraction(x),v=Fraction(x+1);
                     var cell=new BankCell(a+(b-a)*u,a+(b-a)*v,d+(c-d)*v,d+(c-d)*u);
+                    ClearFace(i);
                     if(!(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D))
                     {
                         gradedCourses.Add(i,cell);
