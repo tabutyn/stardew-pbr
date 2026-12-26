@@ -133,6 +133,48 @@ internal static class ApertureTests
         map.Update(scene,new[]{animal},view);
         check(Front(map,81,52)>0 && Front(map,82,52)==Front(map,81,52) &&
             Front(map,57,52)==372,"animals contribute their current depth only above visible terrain");
+        // Compare each accelerated span with independent single-pixel
+        // queries, including partial rows and equal-height overlaps.
+        var forest=Enumerable.Range(0,17).Select(i=>{
+            int x=(i*11)%w,y=5+(i*7)%h;
+            var shape=new Cutout(x,y,12,13,dx:(i%4)-1,dy:(i/4%4)-1);
+            for(int k=0;k<13;k++)
+            for(int j=-6;j<6;j++)
+                if((i+j+k)%3!=0)shape.Paint(x+j,y-k-1);
+            return shape;
+        }).ToArray();
+        var line=new ApertureMap.SpriteRow(125);
+        bool Matches(Cutout[] pose,int ox,int oy)
+        {
+            for(int y=oy;y<119+oy;)
+            {
+                int step=line.Build(scene,pose,ox,y,4-(y&3));
+                if(step<=0)return false;
+                for(int left=0;left<125;)
+                {
+                    int x=ox+left;
+                    int right=Math.Min(125,left+4-(x&3));
+                    if((uint)x<4*w && (uint)y<4*h)
+                    {
+                        var found=line.Sample(left,ref right,scene.Height[(y>>2)*w+(x>>2)],(y>>2)+.5f);
+                        if(right<=left)return false;
+                        for(int b=y;b<y+step;b++)
+                        for(int a=x;a<ox+right;a++)
+                        {
+                            int span=4;
+                            if(found!=FocusView.Sample(scene,pose,a,b,ref span))return false;
+                        }
+                    }
+                    left=right;
+                }
+                y+=step;
+            }
+            return true;
+        }
+        check(Matches(forest,-3,5) && Matches(forest.Reverse().ToArray(),7,-4),
+            "overlapping subpixel silhouettes match exact cursor depth and draw order in both directions");
+        check(Matches(empty,0,1) && Matches(actors,5,-1),
+            "clearing crowded aperture rows leaves no depth behind a single visible texel");
         var odd=new ApertureMap(125,119);
         odd.Update(scene,empty,view with {X=-3,Y=5});
         check(Front(odd,0,59)==0 && Front(odd,35,59)==384 && Front(odd,34,59)==0,

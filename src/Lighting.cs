@@ -25,7 +25,7 @@ internal sealed class Lighting
     readonly Dictionary<int,uint> mirrors=new();
     Cutout[]? mirroredPose;
     float[] actorSun=Array.Empty<float>();
-    sealed record Torch(int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
+    sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
     readonly List<Torch> torches=new();
     Options? cache;
     static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
@@ -111,7 +111,7 @@ internal sealed class Lighting
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
             int t=Math.Clamp(top,0,bottom+1);
-            patch=new Torch(px,py+13,altitude-13,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
+            patch=new Torch(-1-torches.Count,px,py+13,altitude-13,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
             torches.Add(patch);
         }
         if(o.Shadows)
@@ -291,7 +291,8 @@ internal sealed class Lighting
                 }
             }
             if(!window.Fishing && map.Water?.Receiver(i)==true)
-                window.Water.Add(map.Water.Prepare(i,window.Seconds,window.Sky,ambient,direct,fixedLight,reflected,fixedBounce));
+                window.Water.Add((j,map.Water.Prepare(i,window.Seconds,window.Sky,ambient,direct,fixedLight,reflected,fixedBounce)));
+            else Encode(factor,glow,false,out window.BaseScale[j],out window.BaseEmit[j]);
             window.Exposure[j]=exposure;
             window.Factor[j]=factor;
             window.Glow[j]=glow;
@@ -303,6 +304,31 @@ internal sealed class Lighting
     {
         PrepareLive(window);
         ComposeLive(window,window.Actors);
+    }
+
+    // Only the terrain, deck and other fixed geometry are queried by
+    // Visibility. A new sprite at the same world texel and height can use
+    // that ray, even if its local normal, tint or draw index differs.
+    // Positive IDs follow the cursor emitter. Each fixed torch has a
+    // negative ID for the lifetime of the scene. Zero denotes an empty slot.
+    struct RayHit
+    {
+        public int Pixel,Light;
+        public float Height,Value;
+    }
+    RayHit[] rays=Array.Empty<RayHit>();
+    int lampId;
+    Vector3 lastSource;
+
+    float ActorVisibility(int i,int col,int row,float z,int id,Vector3 ray,float radius)
+    {
+        uint key=unchecked((uint)i*0x9e3779b1u ^ BitConverter.SingleToUInt32Bits(z)*0x85ebca6bu ^
+            (uint)Math.Min(id,0)*0xc2b2ae35u);
+        ref var hit=ref rays[key>>16];
+        if(hit.Pixel==i && hit.Light==id && hit.Height==z)return hit.Value;
+        float value=Visibility(-1,col,row+z,z,ray,radius);
+        hit=new RayHit{Pixel=i,Height=z,Light=id,Value=value};
+        return value;
     }
 
     // Only the render thread owns coverage, fixedShade and shade in
@@ -352,6 +378,7 @@ internal sealed class Lighting
         }
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
         int sample=0;
+        int nextWater=water.IsEmpty?int.MaxValue:water[0].Index;
         if(!water.IsEmpty && !ReferenceEquals(current,mirroredPose))
         {
             map.Water!.UpdateActors(current,mirrors);
@@ -359,6 +386,16 @@ internal sealed class Lighting
         }
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
         var source=window.Source;
+        if(current.Length!=0)
+        {
+            if(rays.Length==0)rays=new RayHit[65536];
+            if(lampId==0 || lastSource!=source)
+            {
+                if(lampId==int.MaxValue){Array.Clear(rays);lampId=0;}
+                lampId++;
+                lastSource=source;
+            }
+        }
         foreach(var actor in current)
         {
             float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
@@ -373,6 +410,16 @@ internal sealed class Lighting
         for(int col=region.X;col<region.X+region.Width;col++,j++)
         {
             int i=row*w+col;
+            int owner=coverage.Owners[j];
+            bool receiver=j==nextWater;
+            if(owner==0 && !receiver && fixedShade[i]==0 && shade[i]==0 && (!casts || actorSun[j]==0))
+            {
+                // Restore the exact stationary texel, even if a silhouette
+                // or moving shadow occupied it on the previous draw.
+                window.Scale[j]=window.BaseScale[j];
+                window.Emit[j]=window.BaseEmit[j];
+                continue;
+            }
             var factor=window.Factor[j];
             var glow=window.Glow[j];
             bool actorPixel=false;
@@ -386,14 +433,16 @@ internal sealed class Lighting
                 factor-=sky.Beam*(Max(0,Vector3.Dot(sky.Direction,map.Normal[i]))*(exposure-visible));
                 exposure=visible;
             }
-            bool receiver=!water.IsEmpty && map.Water!.Receiver(i);
-            if(receiver)water[sample++].Apply(mirrors,exposure,ref factor,ref glow);
+            if(receiver)
+            {
+                water[sample++].Surface.Apply(mirrors,exposure,ref factor,ref glow);
+                nextWater=sample<water.Length?water[sample].Index:int.MaxValue;
+            }
             if(ground)
             {
                 factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
                 factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
             }
-            int owner=coverage.Owners[j];
             if(owner<0)
             {
                 float z=coverage.Heights[j];
@@ -410,7 +459,7 @@ internal sealed class Lighting
                 var normal=current[-1-owner].LocalNormal(col,row);
                 float nl=Max(0,Vector3.Dot(normal,ray)/Sqrt(Max(.001f,d2)));
                 float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
-                if(light>0)light*=Visibility(owner,col,row+point.Z,point.Z,ray,o.Radius);
+                if(light>0)light*=ActorVisibility(i,col,row,z,lampId,ray,o.Radius);
                 factor=ambient+tint*light;
                 if(window.Sky is Sky daylight)
                     factor+=daylight.Beam*Max(0,Vector3.Dot(normal,daylight.Direction));
@@ -423,7 +472,7 @@ internal sealed class Lighting
                     float f=1-d/(76*76);
                     float facing=Max(0,Vector3.Dot(normal,tr)/Sqrt(Max(.001f,d)));
                     float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
-                    factor+=torchTint*(power*Visibility(owner,col,row+point.Z,point.Z,tr,3));
+                    factor+=torchTint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
                 }
                 // The dark sprite outline is ink. Light it only by
                 // multiplication, with no additive rim or sky glow.
@@ -517,16 +566,17 @@ internal sealed class LightWindow
     public Sky? Sky {get;set;}
     public bool Fishing {get;set;}
     public Cutout[] Actors=Array.Empty<Cutout>();
-    public readonly uint[] Scale,Emit;
+    public readonly uint[] Scale,Emit,BaseScale,BaseEmit;
     public readonly PixelPatch Patch=new();
     public readonly Vector3[] Factor,Glow;
     public readonly float[] Lamp,Exposure;
-    public readonly List<Reflections.Sample> Water=new();
+    public readonly List<(int Index,Reflections.Sample Surface)> Water=new();
     public Vector3 Source,Ambient;
     public LightWindow(int width,int height)
     {
         Scale=new uint[width*height];
         Emit=new uint[Scale.Length];
+        BaseScale=new uint[Scale.Length];BaseEmit=new uint[Scale.Length];
         Factor=new Vector3[Scale.Length];Glow=new Vector3[Scale.Length];Lamp=new float[Scale.Length];
         Exposure=new float[Scale.Length];
     }

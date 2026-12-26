@@ -93,7 +93,76 @@ internal sealed class ApertureMap
     Run[] previous, current;
     Scene? lastScene;
     Cutout[]? lastActors;
-    Cutout[] onRow=Array.Empty<Cutout>();
+    // A four-pixel sprite texel can split a terrain texel as the farmer
+    // walks. Rasterize just the active row in game pixels. Preserve draw
+    // order on ties, then compare to terrain as in FocusView.Sample.
+    internal sealed class SpriteRow
+    {
+        readonly float[] heights, rows;
+        int first,last;
+        public SpriteRow(int width)
+        {
+            heights=new float[width];
+            rows=new float[width];
+        }
+
+        public int Build(Scene scene,ReadOnlySpan<Cutout> actors,int x,int y,int step)
+        {
+            first=heights.Length;
+            last=0;
+            foreach(var a in actors)
+            {
+                int local=y-a.OffsetY-(a.Y-a.Top)*4;
+                if(local>=4*a.Top || local<=-4)continue;
+                step=Math.Min(step,4-(local&3));
+                if(local<0)continue;
+                int left=a.Left*4+a.OffsetX-x;
+                int right=left+4*a.Width;
+                if(right<=0 || left>=heights.Length)continue;
+                if(first>=last)Array.Fill(heights,float.NegativeInfinity);
+                first=Math.Min(first,Math.Max(0,left));
+                last=Math.Max(last,Math.Min(heights.Length,right));
+                int ay=(y-a.OffsetY)>>2;
+                float row=ay+.5f+a.OffsetY*.25f;
+                float support=scene.Terrain?.Support(a.AnchorX,a.AnchorY)??0;
+                for(int start=left,ax=a.Left;start<right;start+=4,ax++)
+                {
+                    if(!a.Covers(ax,ay))continue;
+                    float z=a.LocalHeight(ax,ay)+support;
+                    int end=Math.Min(start+4,heights.Length);
+                    for(int px=Math.Max(0,start);px<end;px++)
+                    {
+                        if(z<=heights[px])continue;
+                        heights[px]=z;
+                        rows[px]=row;
+                    }
+                }
+            }
+            return step;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public (float Height,float Row) Sample(int left,ref int right,float z,float row)
+        {
+            if(left<first)
+            {
+                right=Math.Min(right,first);
+                return (z,row);
+            }
+            if(left>=last)return (z,row);
+            float top=heights[left];
+            if(top>z){z=top;row=rows[left];}
+            for(int px=left+1;px<right;px++)
+            {
+                if(heights[px]==top && (top==float.NegativeInfinity || rows[px]==rows[left]))continue;
+                right=px;
+                break;
+            }
+            return (z,row);
+        }
+    }
+
+    readonly SpriteRow sprites;
     FocusView lastView;
     LensVertex[] vertices = new LensVertex[16384];
     public int Count { get; private set; }
@@ -106,6 +175,7 @@ internal sealed class ApertureMap
         this.height = height;
         u = 1f / width;
         v = 1f / height;
+        sprites = new SpriteRow(width);
         previous = new Run[width + 1];
         current = new Run[width + 1];
     }
@@ -122,28 +192,12 @@ internal sealed class ApertureMap
         Range = 1;
         float focus = CameraFocus.Depth(view.Subject);
         previous[0] = new Run(width,0);
-        if(onRow.Length<actors.Length)onRow=new Cutout[Math.Max(actors.Length,2*onRow.Length)];
-        int filled=0;
         for (int top = 0; top < height;)
         {
             int screenY = top + view.Y;
             int y = screenY >> 2;
             int bottom = Math.Min(height, top + 4 - (screenY & 3));
-            // Only this row's actors can affect depth or introduce a
-            // subpixel boundary. Preserve source order for equal hits.
-            int first = width, last = 0, count = 0;
-            foreach (var a in actors)
-            {
-                int local = screenY - a.OffsetY - (a.Y - a.Top) * 4;
-                if (local >= 4 * a.Top || local <= -4) continue;
-                bottom = Math.Min(bottom,top + 4 - (local & 3));
-                onRow[count++]=a;
-                int left = a.Left * 4 + a.OffsetX - view.X;
-                first = Math.Min(first,left);
-                last = Math.Max(last,left + 4*a.Width);
-            }
-            filled=Math.Max(filled,count);
-            var candidates=onRow.AsSpan(0,count);
+            bottom = top + sprites.Build(scene,actors,view.X,screenY,bottom-top);
             int n = 0;
             for (int left = 0; left < width;)
             {
@@ -153,19 +207,7 @@ internal sealed class ApertureMap
                 float d = 0;
                 if ((uint)x < scene.W && (uint)y < scene.H)
                 {
-                    float z, row;
-                    if (left < first) right = Math.Min(right,first);
-                    if (left >= first && left < last)
-                    {
-                        int span=right-left;
-                        (z,row)=FocusView.Sample(scene,candidates,screenX,screenY,ref span);
-                        right=left+span;
-                    }
-                    else
-                    {
-                        z=scene.Height[x+y*scene.W];
-                        row=y+.5f;
-                    }
+                    var (z,row) = sprites.Sample(left,ref right,scene.Height[x+y*scene.W],y+.5f);
                     d = 4*((row+z)+z) - focus;
                 }
                 // Merge adjacent samples whose projected edges would
@@ -196,7 +238,6 @@ internal sealed class ApertureMap
             (previous,current) = (current,previous);
             top = bottom;
         }
-        Array.Clear(onRow,0,filled);
         current[0] = new Run(width,0);
         Join(previous,current,height);
         lastScene = scene;
