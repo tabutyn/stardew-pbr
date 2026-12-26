@@ -11,7 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Local proxy review viewer | Ready for review | Linux | Local dist/validation/Proxy-Review-v2.html | Rebuilt against f3ef159 with the separate festival preview. 501 entries, full native sprites where available, four views, movable shadow light and per-object JSON comments. Desktop and mobile checks passed. Native imagery stays local and related references are labeled. |
+| Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Source-only viewer and local dist/validation/Proxy-Review-v3.html. All 501 entries have sprite references, edge comparison, four views, movable shadow lighting and per-object JSON comments. Desktop and mobile browser checks passed. Game imagery stays local; representative references are labeled. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 | Fix 3D room walls, decoration and tabletop placement, porch footing and tool clicks | In progress | macOS | main at 971dbcd | Verify indoor and porch placement in River Test and restore selected-item use in orbit. |
