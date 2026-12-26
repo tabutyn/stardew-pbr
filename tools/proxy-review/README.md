@@ -21,3 +21,9 @@ python3 tools/proxy-review/refresh-catalog.py --previous /path/to/local-review.j
 ```
 
 Entries missing from the new catalog retain their previous meshes. New entries are reported for reference preparation. Export browser comments before handing them over for model changes.
+
+For native barn sheets, normalize the reference after generating the catalog with 112 × 112 barn meshes. The lower 16 rows contain separate door animation frames.
+
+```sh
+python3 tools/proxy-review/normalize-barn-frames.py /path/to/catalog.json /path/to/normalized.json
+```

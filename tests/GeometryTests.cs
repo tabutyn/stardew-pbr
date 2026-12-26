@@ -507,10 +507,19 @@ internal static class GeometryTests
         var shed=Fit(Design.Shed,112,125,48);
         check(Flat(shed,103,10,102,1) && Flat(shed,111,10,102,1) &&
             !shed.Hit(0,90,out _,out _),"shed siding stays flush below the upturned eave corners");
-        var barn=Fit(Design.Barn,112,107,64);
-        check(barn.Depth==52 && Fit(Design.Barn,112,107,30).Depth==30 &&
-            Flat(barn,72,34,64,0) && Flat(barn,91,3,92,0),
-            "the barn follows the visible ridge length and has no projecting loft hood");
+        var barn=Fit(Design.Barn,112,112,64);
+        var bigBarn=Fit(Design.LargeBarn,112,112,64);
+        var deluxeBarn=Fit(Design.DeluxeBarn,112,112,64);
+        check(barn.Depth==52 && Fit(Design.Barn,112,112,30).Depth==30 &&
+            Flat(barn,72,34,64,1) && Flat(barn,100,3,46,1) &&
+            !barn.Hit(60,100,out _,out _),
+            "barn front follows the painted fascia and leaves the animal entrance open");
+        check(Flat(bigBarn,100,20,62,1) && !bigBarn.Hit(80,100,out _,out _) &&
+            Flat(deluxeBarn,100,20,62,1) && !deluxeBarn.Hit(80,100,out _,out _),
+            "upgraded barn doors use the native tile and do not cast a solid wall");
+        check(Flat(bigBarn,70,40,72,1) && bigBarn.Hit(56,50,out _,out var bigRoof) && bigRoof.Z>.5f &&
+            Flat(deluxeBarn,62,40,72,1) && deluxeBarn.Hit(56,42,out _,out var deluxeRoof) && deluxeRoof.Z>.5f,
+            "upgraded barn fascia follows the native flat crown");
 
         var ruin=Fit(Designs.Building("greenhouse",0),112,126,96);
         var glass=Fit(Designs.Building("greenhouse",160),112,160,96);
@@ -539,8 +548,8 @@ internal static class GeometryTests
             Enumerable.Range(0,barn.Depth).All(y=>piles[y*112+x]<=12) &&
             piles[5*112+x]==12 && piles[44*112+x]==10),
             "both barn stacks are low from the rear edge to the front");
-        check(barn.Hit(110,46,out float rear,out var top) && top.Z>.99f &&
-            MathF.Abs(rear-12)<.001f && barn.Hit(110,83,out float near,out top) &&
+        check(barn.Hit(110,55,out float rear,out var top) && top.Z>.99f &&
+            MathF.Abs(rear-12)<.001f && barn.Hit(110,90,out float near,out top) &&
             top.Z>.99f && MathF.Abs(near-10)<.001f,
             "picking the painted X and front stack lands on two horizontal tops");
 

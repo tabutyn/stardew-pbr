@@ -145,6 +145,30 @@ internal sealed partial class Builder
         _=>default
     };
 
+    // The native building frame ends at row 112. Rows 112–127 of the
+    // texture are separate animal-door animation frames. The doorway is
+    // open in the base art and starts at the native AnimalDoor tile.
+    void BarnShell(int width,int depth,int peak,int doorLeft)
+    {
+        (float X,float Z)[] roof=width==96
+            ? new[]{(0f,peak-22f),(16f,peak-6f),(32f,peak-1f),
+                    (40f,(float)peak),(60f,(float)peak),(64f,peak-1f),
+                    (80f,peak-6f),(96f,peak-22f)}
+            : new[]{(0f,peak-22f),(16f,peak-6f),(32f,peak-1f),
+                    (40f,(float)peak),(72f,(float)peak),(80f,peak-1f),
+                    (96f,peak-6f),(112f,peak-22f)};
+        var wall=roof.Select(p=>(p.X,Z:p.Z-4)).ToArray();
+        // Thin roof, front wall above the opening, and separate side and
+        // rear walls keep the doorway clear in both the game view and shadows.
+        Eaves(0,depth,4,roof);
+        Roof(1,3,22,wall);
+        Box(1,doorLeft,1,3,0,22);
+        Box(doorLeft+32,width-1,1,3,0,22);
+        Box(1,3,3,depth-3,0,peak-26);
+        Box(width-3,width-1,3,depth-3,0,peak-26);
+        Roof(depth-3,depth-1,0,wall);
+    }
+
     // The mill's separate 32px sail quad turns about a hub 17 rows
     // below the crown. Place its plane one unit ahead of the cap.
     const int MillCapFront=7;
@@ -528,21 +552,14 @@ internal sealed partial class Builder
                 Roof(5,44,9,(0,39),(8,47),(72,47),(80,39));
                 break;
             case Design.Barn:
-                Gable(0,50,0,1,0,52,6,(0,26),(16,42),(44,54),
-                    (47,55),(50,55),(80,42),(96,26));
-                // Two low stacks run along the right wall. Their tops span
-                // the depth of the barn. The X is paint on the rear stack.
+                BarnShell(96,52,54,48);
+                // The two low hay stacks sit beside the barn.
                 Box(96,112,1,24,0,10);
                 Box(96,112,25,52,0,12);
                 break;
             case Design.LargeBarn: case Design.DeluxeBarn:
-                // The apron and X bracing are painted on the wall. Only
-                // the deluxe roof carries a vent pipe.
-                bool deluxe=shape==Design.DeluxeBarn;
-                int peak=deluxe?64:56;
-                Gable(0,46,0,1,0,48,6,(0,peak-26),(16,peak-10),
-                    (44,peak),(72,peak),(96,peak-10),(112,peak-26));
-                if(deluxe)Box(88,94,29,35,46,70);
+                BarnShell(112,48,shape==Design.DeluxeBarn?62:54,64);
+                if(shape==Design.DeluxeBarn)Box(88,94,29,35,46,70);
                 break;
             case Design.Coop: case Design.BigCoop: case Design.DeluxeCoop:
             {
