@@ -5,15 +5,16 @@ namespace StardewPBR;
 // The map's water footprint can extend under a deck. Only visible water
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
-    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0);
+    int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
 internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom,int High,int Low,
     int LeftFoot,int RightFoot)
 {
-    public static readonly Vector3 Normal=Vector3.Normalize(new Vector3(0,1,1));
-    public float Z(float screenY)=>Low+(Bottom-screenY)*.5f;
+    // The first nine rows of the upper cap are dirt on all four sheets.
+    public const int CapInset=9;
+    public float Z(float screenY)=>Low+(Bottom-screenY)*(High-Low)/(Bottom-Top);
 }
 
 internal sealed class Terrain
@@ -21,8 +22,8 @@ internal sealed class Terrain
     readonly int w,h,columns;
     readonly TileInfo[] tiles;
     readonly short[] elevation;
-    // 0 horizontal, 1..5 vertical face, 6/7 inclined ground at
-    // fractional height .25/.75, 8 traced stone, 9 diagonal, 10 stair end, 11 plank.
+    // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
+    // 9 diagonal, 10 stair end, 11 plank.
     // Keep the per-pixel storage bounded.
     readonly byte[] face;
     public readonly List<GroundRamp> Ramps=new();
@@ -216,10 +217,8 @@ internal sealed class Terrain
             int low=Level(left-1,lf),high=Level(left-1,lt-1);
             if(high<=low || high-low!=lf-lt || low!=Level(right,rf) ||
                 high!=Level(right,rt-1) || high-low!=rf-rt)continue;
-            // Projecting (X,Y,Z) to (X,Y-Z) doubles the screen run of
-            // a 1:1 grade. Align to the first cliff foot on the way down.
-            int bottom=Math.Min(lf,rf),top=bottom-2*(high-low);
-            if(top<1 || top>(row-4)*16)continue;
+            int top=(row-4)*16+GroundRamp.CapInset,bottom=(row+1)*16;
+            if(bottom-top<=high-low)continue;
             for(int x=left;x<right && valid;x++)
             {
                 if(Level(x,bottom)!=low)valid=false;
@@ -230,12 +229,7 @@ internal sealed class Terrain
             var ramp=new GroundRamp(left,right,top,bottom,high,low,lf,rf);
             Ramps.Add(ramp);
             for(int y=top;y<bottom;y++)
-            {
-                float z=ramp.Z(y+.5f);
-                int baseZ=(int)MathF.Floor(z);
-                Array.Fill(elevation,(short)baseZ,y*w+left,right-left);
-                Array.Fill(face,z-baseZ<.5f?(byte)6:(byte)7,y*w+left,right-left);
-            }
+            for(int x=left;x<right;x++)SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
             // Carry the plateau over the strip behind the ramp. Each
             // column stops at water, a new ledge or an authored height.
             for(int x=left;x<right;x++)
@@ -256,6 +250,8 @@ internal sealed class Terrain
         elevation=new short[n];floor=new short[n];
         face=new byte[n];
         distance=new byte[n];
+        var walk=f.FarmCliffs?null:WalkLevels.Solve(tiles,columns);
+        int Datum(int x,int y)=>walk==null || (uint)y>=h?-1:walk[y/16*columns+x/16];
         Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
         for(int i=0;i<n;i++)
         {
@@ -274,7 +270,8 @@ internal sealed class Terrain
                 planks[i]=tile.SurfaceZ??0;
                 face[i]=11;
             }
-            elevation[i]=(short)Math.Clamp(water?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
+            int datum=Datum(i%w,i/w);
+            elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
         }
         deckLevels=planks.Values.Distinct().ToArray();
         // Read the terrain underneath foliage and use the fractional
@@ -283,6 +280,10 @@ internal sealed class Terrain
         void Wall(int x,int bottom,int rise,float offset,int slope)
         {
             int low=bottom<h?elevation[bottom*w+x]:0;
+            // The last few pixels of a wall tile can be soil. Where
+            // available use the connected landing immediately below it.
+            int baseLevel=Datum(x,(bottom+15)/16*16);
+            if(baseLevel>=0 && rise==WalkLevels.Rise)low=baseLevel;
             int high=Math.Min(240,low+rise);
             int top=bottom-(high-low);
             byte code=slope switch {
@@ -301,6 +302,8 @@ internal sealed class Terrain
                 int j=row*w+x;
                 var tile=Tile(x,row);
                 if(tile.Water || tile.SurfaceZ.HasValue || Ridge(x,row))break;
+                int datum=Datum(x,row);
+                if(datum>=0 && datum!=high)break;
                 elevation[j]=(short)high;
             }
         }
@@ -322,6 +325,15 @@ internal sealed class Terrain
                         if(east<w && (Tile(east,y-16).CliffFoot is 371 or 396 or 443) &&
                             Level(x,y)==Level(east,y)+60)continue;
                     }
+                    // A side return can end just above another wall. If
+                    // the adjacent walkable plateau already meets this
+                    // column, the return is trim, not an extra floor.
+                    if(foot is 365 or 366 or 369 or 370 && walk!=null)
+                    {
+                        int side=foot is 365 or 366?x-x%16+16:x-x%16-1;
+                        if((uint)side<w && Level(x,y)>0 && Datum(side,y)==Level(x,y) &&
+                            Datum(x,y+1)<0)continue;
+                    }
                     float u=x%16+.5f,edge=FootY(foot,y+1,u);
                     int slope=foot switch {
                         371=>-2,396 when u<8=>-2,442 or 443=>-1,539 or 540=>1,_=>0
@@ -340,6 +352,32 @@ internal sealed class Terrain
                 if(rise>=3)Wall(x,y+1,rise,0,0);
             }
             if(y%16==15)ConnectRamps(y/16);
+        }
+        if(walk!=null)
+        {
+            // Landings are authoritative even when a decorative rock stack
+            // one column away continued up behind an unrelated building.
+            for(int i=0;i<walk.Length;i++)
+            {
+                int x=i%columns*16,y=i/columns*16;
+                if(walk[i]>=0)
+                {
+                    for(int v=y;v<Math.Min(h,y+16);v++)
+                    for(int u=x;u<Math.Min(w,x+16);u++)
+                        if(face[v*w+u]==0)elevation[v*w+u]=walk[i];
+                }
+                if(tiles[i].Stair!=322 || y<16 || y+48>=h ||
+                    tiles[i+columns].Stair!=347 || tiles[i+columns*2].Stair!=397 ||
+                    walk[i-columns]<0 || walk[i+3*columns]-walk[i-columns]!=WalkLevels.Rise)continue;
+                if(!Enumerable.Range(0,3).All(k=>tiles[i+k*columns] is
+                    {Walkable:true,Water:false,Deck:false,SurfaceZ:null,Material:null}))continue;
+                for(int v=0;v<48;v++)
+                for(int u=x;u<Math.Min(w,x+16);u++)
+                {
+                    float z=walk[i-columns]+v*(WalkLevels.Rise/48f);
+                    SetIncline((y+v)*w+u,z,z+WalkLevels.Rise/48f);
+                }
+            }
         }
         if(!f.FarmCliffs && f.Profiles!=null)
         {
@@ -376,6 +414,15 @@ internal sealed class Terrain
             {
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
+            }
+            else if(IsRamp(i))
+            {
+                var (a,b)=Edges(i);
+                float start=y+a,finish=y+1+b;
+                int row=(int)MathF.Floor(start);
+                for(;row<h && row+.5f<finish;row++)
+                    if(row>=0 && row+.5f>=start)
+                        floor[row*w+x]=(short)MathF.Floor(a+(b-a)*((row+.5f-start)/(finish-start)));
             }
             else if(!IsFace(i) && elevation[i]!=0)
             {
@@ -531,10 +578,8 @@ internal sealed class Terrain
                 traced.Remove(i);
                 if(opening[y-top]>d || y>=toe)
                 {
-                    float z=Floor(y+.5f);
-                    int level=(int)MathF.Floor(z);
-                    elevation[i]=(short)level;
-                    face[i]=y>=ramp.Bottom?(byte)0:z-level<.5f?(byte)6:(byte)7;
+                    if(y>=ramp.Bottom){face[i]=0;elevation[i]=(short)ramp.Low;}
+                    else SetIncline(i,Floor(y),Floor(y+1));
                 }
                 else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
                 else
@@ -548,13 +593,26 @@ internal sealed class Terrain
     }
 
     public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10;
-    public bool IsRamp(int i)=>face[i] is 6 or 7;
-    public float Height(int i)=>Traced(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11=>0,1=>.5f,2 or 4 or 6=>.25f,9=>1,_=>.75f});
+    // Share exact row boundaries between the light field, actor anchors
+    // and the rotated mesh. Only actual stair pixels need fractional storage.
+    void SetIncline(int i,float a,float b)
+    {
+        traced[i]=(a,b);
+        elevation[i]=(short)MathF.Floor((a+b)*.5f);
+        face[i]=6;
+    }
+    public bool IsRamp(int i)=>face[i]==6;
+    public Vector3 RampNormal(int i)
+    {
+        var (a,b)=Edges(i);
+        return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
+    }
+    public float Height(int i)=>Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
-        return IsRamp(i)?Height(i)-.25f:elevation[i];
+        return IsRamp(i)||Traced(i)?Edges(i).Bottom:elevation[i];
     }
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};
     public Vector3 FaceNormal(int i)
@@ -617,7 +675,7 @@ internal sealed class Terrain
             else if(s.Ground[i] && IsRamp(i))
             {
                 s.Height[i]=Height(i);
-                var n=s.SurfaceNormal[i]=GroundRamp.Normal;
+                var n=s.SurfaceNormal[i]=RampNormal(i);
                 var detail=s.Normal[i];
                 s.Normal[i]=Vector3.Normalize(n+new Vector3(detail.X,n.Z*detail.Y,-n.Y*detail.Y)*.38f);
             }

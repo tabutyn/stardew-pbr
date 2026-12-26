@@ -7,7 +7,9 @@ internal static class RampChecks
     // Two or three walkable tiles, in the same order as the Hill-top
     // Farm Back and Buildings stacks. No game assets are needed.
     const int W=128,H=352,C=W/16,Left=48,Mid=64;
-    const int End=172,Start=52;
+    const int End=160,Start=89,Foot=172;
+    static float Z(float y)=>(160-y)*60/71;
+    static bool Near(float a,float b)=>Math.Abs(a-b)<.001f;
     static Scene Make(int width=2,bool stacked=false,bool staggered=false,
         Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null)
     {
@@ -32,45 +34,45 @@ internal static class RampChecks
         int[] owners=new int[W*H];
         owners[103*W+50]=1;
         var sprites=new[]{new Sprite(Kind.Ground,0,0,W,H),new Sprite(Kind.Grass,50,103,1,10)};
-        return new Scene(new Frame(W,H,new byte[3*W*H],owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles});
+        return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles});
     }
 
     internal static void Run(Action<bool,string> check)
     {
         var scene=Make();
         var t=scene.Terrain!;
-        check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,End,End),
+        check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,Foot,Foot),
               "stair art and paired rocks connect the landings");
-        check(Enumerable.Range(Left,32).All(x=>t.Height(51*W+x)==60 && t.Height(172*W+x)==0 &&
+        check(Enumerable.Range(Left,32).All(x=>t.Height(88*W+x)==60 && t.Height(160*W+x)==0 &&
               t.Height(30*W+x)==t.Height(30*W+47) && t.Height(30*W+x)==t.Height(30*W+80)),
               "no low strip behind either half of the stairway");
-        var normal=Vector3.Normalize(Vector3.UnitY+Vector3.UnitZ);
-        check(Enumerable.Range(Start,120).All(y=>{
+        var normal=Vector3.Normalize(new Vector3(0,60,11));
+        check(Enumerable.Range(Start,71).All(y=>{
             var hit=scene.Pick(Mid,y);
-            return hit.Point.Z==(End-y-.5f)*.5f && hit.Point.Y+hit.Point.Z==End &&
-                hit.Screen.Y==y+.5f && hit.Form==Form.Plane && hit.Normal==normal &&
-                hit.Light==hit.Point+normal*12 && scene.Ground[y*W+Mid];
-        }),"45 degree floor has a continuous world grade, normal, lamp and inverse projection");
+            return Near(hit.Point.Z,Z(y+.5f)) && Near(hit.Point.Y,y+.5f+Z(y+.5f)) &&
+                Near(hit.Screen.Y,y+.5f) && hit.Form==Form.Plane && Vector3.Distance(hit.Normal,normal)<.0001f &&
+                Vector3.Distance(hit.Light,hit.Point+normal*12)<.001f && scene.Ground[y*W+Mid];
+        }),"the exact 71 painted rows have a continuous world grade, normal, lamp and inverse projection");
         check(t.Support(Mid,Start)==60 && t.Support(Mid,End)==0 &&
-              t.Support(Mid,End-1)==.5f && t.Support(Mid,End-2)==1,
+              Near(t.Support(Mid,End-1),Z(159)) && Near(t.Support(Mid,End-2),Z(158)),
               "feet meet each landing exactly without a half-step pop");
-        check(scene.Pick(50,103).Form==Form.Cutout && scene.Pick(50,103).Point.Z==39 &&
+        check(scene.Pick(50,103).Form==Form.Cutout && Near(scene.Pick(50,103).Point.Z,10-.5f+Z(113)) &&
               t.IsRamp(103*W+50),"a foreground tuft stands on the ramp without cutting its floor");
         var actor=new Cutout(Mid,112,16,32);
         actor.Paint(Mid,111);actor.Paint(Mid,100);
         var hit=scene.Pick(Mid,111,new[]{actor});
-        check(hit.Owner<0 && hit.Point.Z==30.5f && hit.Point.Y==142 &&
-              scene.Pick(Mid,100,new[]{actor}).Point.Y==142,"actor and boots rise with the ground");
-        check(Enumerable.Range(112,60).All(y=>t.FloorAt(y*W+Mid)==171-y) &&
-              t.FloorAt(111*W+Mid)==60 && t.FloorAt(172*W+Mid)==0,
+        check(hit.Owner<0 && Near(hit.Point.Z,Z(112)+.5f) && Near(hit.Point.Y,112+Z(112)) &&
+              Near(scene.Pick(Mid,100,new[]{actor}).Point.Y,112+Z(112)),"actor and boots rise with the ground");
+        check(Enumerable.Range(149,11).All(y=>t.FloorAt(y*W+Mid)==(int)((159.5f-y)*60/11)) &&
+              t.FloorAt(148*W+Mid)==60 && t.FloorAt(160*W+Mid)==0,
               "shadow rays encounter a continuous floor in world space");
         var sun=new Sunlight(scene);
         var sky=Sky.At(765,1140,1200,0,0);
-        check(sun.Visibility(142*W+Mid,sky with {Direction=Vector3.Normalize(new Vector3(0,-1,.25f))})==0 &&
-              sun.Visibility(142*W+Mid,sky with {Direction=Vector3.Normalize(new Vector3(0,1,.25f))})==1,
+        check(sun.Visibility(162*W+Mid,sky with {Direction=Vector3.Normalize(new Vector3(0,-1,.25f))})==0 &&
+              sun.Visibility(162*W+Mid,sky with {Direction=Vector3.Normalize(new Vector3(0,1,.25f))})==1,
               "ramp blocks low uphill light and admits downhill light");
         check(scene.Review(111*W+Mid,DisplayMode.Geometry)!=scene.Review(180*W+Mid,DisplayMode.Geometry) &&
-              scene.Review(111*W+Mid,DisplayMode.SurfaceNormals)==Scene.EncodeNormal(normal),
+              Vector3.Distance(scene.Review(111*W+Mid,DisplayMode.SurfaceNormals),Scene.EncodeNormal(normal))<.01f,
               "F6 distinguishes inclined ground from a level path");
         var player=new Cutout(Mid+1,113,16,32){IsFarmer=true,AnchorX=Mid};
         for(int y=81;y<113;y++)player.Paint(Mid,y,0xff76d0fb);
@@ -80,11 +82,11 @@ internal static class RampChecks
               !FocusView.TryTrack(scene,actors,300,0,512,704,out _),
               "no startup blur until the local farmer is on screen");
         check(FocusView.TryTrack(scene,actors,0,0,512,704,out var view) &&
-              view.Subject==new Vector3(Mid,142.5f,43.5f),
+              Vector3.Distance(view.Subject,new Vector3(Mid,113+Z(113),14+Z(113)))<.001f,
               "a fractional stair contact sets the farmer focus distance");
         check(Enumerable.Range(81,32).All(y=>{
             var hit=scene.Pick(Mid,y,actors);
-            return hit.Owner<0 && hit.Point.Y==view.Subject.Y && hit.Point.Z>scene.Height[y*W+Mid];
+            return hit.Owner<0 && Near(hit.Point.Y,view.Subject.Y) && hit.Point.Z>scene.Height[y*W+Mid];
         }),"the farmer stands above the sloped ground from head to boots");
         var lens=new ApertureMap(512,880);
         lens.Update(scene,actors,view);
@@ -95,7 +97,7 @@ internal static class RampChecks
         Vector3 shift=new(0,120,120);
         var point = new Vector3(64,141,55);
         float Delta(Vector3 offset)=>CameraFocus.Depth(point+offset)-CameraFocus.Depth(view.Subject+offset);
-        check(Delta(shift)==Delta(Vector3.Zero),
+        check(Near(Delta(shift),Delta(Vector3.Zero)),
               "climbing to an upper terrace preserves relative parallax");
         check(Enumerable.Range(185,35).Select(y=>scene.Review(y*W+Mid,DisplayMode.Geometry)).Distinct().Count()==1,
               "flat geometry stays free of repeating grid bars");
@@ -115,15 +117,15 @@ internal static class RampChecks
         }
         var cut=Make(profiles:art);
         var land=cut.Terrain!;
-        check(Enumerable.Range(80,End-80).All(y=>land.IsRamp(y*W+48-Width(y)) &&
+        check(Enumerable.Range(Start,End-Start).All(y=>land.IsRamp(y*W+48-Width(y)) &&
               !land.IsRamp(y*W+47-Width(y)) && land.IsRamp(y*W+81)),
               "both sides of the stair opening follow each row of end-cap alpha");
         check(land.IsFace(128*W+38) && !land.IsFace(107*W+39) && land.IsFace(108*W+39),
               "an interior fleck stays solid and the grass contour sets the shoulder");
-        check(land.IsFace(157*W+39) && land.IsRamp(158*W+39) && land.Support(39,158)==7,
+        check(land.IsFace(157*W+39) && land.IsRamp(158*W+39) && Near(land.Support(39,158),Z(158)),
               "a recessed rock toe exposes the incline below the front");
         check(cut.Pick(44,111).Point.Z==cut.Pick(Mid,111).Point.Z &&
-              cut.Pick(44,111).Normal==GroundRamp.Normal && land.FloorAt(141*W+44)==30,
+              Vector3.Distance(cut.Pick(44,111).Normal,normal)<.001f && land.FloorAt(153*W+44)==35,
               "extended treads share picking and world-space shadow height");
         var cache=Survey.Prepare(cut);
         var camera=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,142,30));
@@ -140,12 +142,27 @@ internal static class RampChecks
             check(Enumerable.Range(127,26).All(y=>Enumerable.Range(52,24).All(x=>
                 surveyView.SurfaceAt(x,y)!=null)), $"no holes beside the traced stairs at {yaw}/{pitch}");
         }
+        var connected=Make(change:grid=>{
+            for(int row=0;row<22;row++)
+            for(int col=0;col<C;col++)
+            {
+                int j=row*C+col;
+                if(row<5 || row>9 || col is 3 or 4)grid[j]=grid[j] with {Walkable=true};
+            }
+            grid[3*C+1]=new(false,SurfaceZ:19,Walkable:true);
+            grid[6*C+1]=new(false,CliffFoot:366);
+            grid[6*C+2]=new(false,Walkable:true);
+        }).Terrain!;
+        check(Enumerable.Range(0,W).All(x=>connected.Level(x,38)==60) &&
+              Enumerable.Range(0,W).All(x=>connected.Level(x,200)==0),
+              "walkable terrain remains level across columns with and without rock stacks");
+        check(connected.Level(19,49)==19,"a connected plateau preserves an authored exception");
         var wide=Make(3).Terrain!;
-        check(wide.Ramps.Single().Right==96 && wide.Support(84,112)==30,
+        check(wide.Ramps.Single().Right==96 && Near(wide.Support(84,112),Z(112)),
               "wider staircase includes its middle strip and right lane");
         var stacked=Make(stacked:true).Terrain!;
         check(stacked.Ramps.Count==2 && stacked.Support(Mid,Start)==120 &&
-              stacked.Support(Mid,112)==90 && stacked.Support(Mid,End)==60 &&
+              Near(stacked.Support(Mid,112),60+Z(112)) && stacked.Support(Mid,End)==60 &&
               stacked.Support(Mid,196)==60,"lower ramp's plateau supports a second ramp");
         check(Make(staggered:true).Terrain!.Ramps.Single().LeftFoot==188,
               "staggered cliff ends retain different lengths");
@@ -181,9 +198,9 @@ internal static class RampChecks
         {
             var survey=new Survey(W,H,new Orbit(yaw,42),true,new uint[W*H]);
             survey.Draw(scene);
-            var center=survey.Project(new Vector3(Mid,142,30));
+            var center=survey.Project(new Vector3(Mid,154.5f,30));
             var pick=survey.SurfaceAt((int)center.X,(int)center.Y);
-            check(pick is Vector3 p && Math.Abs(p.Y+p.Z-End)<.01f && Math.Abs(p.Z-30)<4,
+            check(pick is Vector3 p && Near(p.Z,Z(p.Y-p.Z)) && Math.Abs(p.Z-30)<4,
                   $"inspector depth intersects sloped floor at yaw {yaw}");
         }
     }

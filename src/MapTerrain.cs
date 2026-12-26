@@ -83,9 +83,18 @@ internal static class MapTerrain
             }
             // Stairs are on Back. Their open, walkable center has no
             // Buildings tiles, so it cannot be inferred from rock alone.
-            int stair=floor!=null && floor.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
-                && floor.TileIndex is 736 or 737 or 769 or 338 or 339 or 752 or 753 or 768 ? floor.TileIndex : 0;
-            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),Height("StardewPBR.WaterZ"),material,foot,stair);
+            int stair=0;
+            if(floor!=null && floor.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase))
+                stair=floor.TileSheet.SheetWidth switch {
+                    16 when floor.TileIndex is 736 or 737 or 769 or 752 or 753 or 768=>floor.TileIndex,
+                    25 when floor.TileIndex is 338 or 339 or 322 or 347 or 397=>floor.TileIndex,
+                    _=>0
+                };
+            // Query the map collision rule on the game thread. Temporary
+            // obstacles (crops, actors, buildings) don't divide a terrace.
+            bool walkable=!water && floor!=null &&
+                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),Height("StardewPBR.WaterZ"),material,foot,stair,walkable);
         }
         return tiles;
     }
