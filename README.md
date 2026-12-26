@@ -16,7 +16,7 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 
 ### River Test Dock launcher on Mac
 
-The **River Test** Dock app pulls GitHub’s `main` and builds the mod in its own checkout each time it opens the game. Your River Test save, world notes and terrain edits carry over to the new build. Clicking again while the game is open brings that session forward. If an update fails, the launcher shows the path to its log and waits for the next launch to retry.
+The **River Test** Dock app pulls GitHub’s `main` and builds the mod in its own checkout each time it opens the game. Your River Test save, world notes and terrain edits carry over to the new build. The Mac launcher opens River Test in a resizable window below the menu bar. Clicking again while the game is open brings that session forward. If an update fails, the launcher shows the path to its log and waits for the next launch to retry.
 
 ### How the aperture works
 

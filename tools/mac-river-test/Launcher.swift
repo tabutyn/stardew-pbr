@@ -146,6 +146,29 @@ final class Launcher: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    private func prepareWindow(config: URL) throws {
+        // SDL's borderless mode can put the top of the render surface under
+        // the macOS menu bar. Use the game's regular resizable window.
+        let settings = config.appendingPathComponent("StardewValley", isDirectory: true)
+        for name in ["startup_preferences", "default_options"] {
+            let url = settings.appendingPathComponent(name)
+            guard files.fileExists(atPath: url.path) else { continue }
+            let xml = try XMLDocument(contentsOf: url, options: [.nodePreserveAll, .nodeLoadExternalEntitiesNever])
+            var changed = false
+            for (path, value) in [
+                ("/StartupPreferences/windowMode", "1"),
+                ("//fullscreen", "false"),
+                ("//windowedBorderlessFullscreen", "false")
+            ] {
+                for option in try xml.nodes(forXPath: path) where option.stringValue != value {
+                    option.stringValue = value
+                    changed = true
+                }
+            }
+            if changed { try xml.xmlData(options: [.nodePreserveAll]).write(to: url, options: .atomic) }
+        }
+    }
+
     private func startGame(program: URL, runtime: URL, profile: URL, config: URL,
                            saves: URL, output: FileHandle, log: URL) {
         let process = Process()
@@ -172,6 +195,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
             }
         }
         do {
+            try prepareWindow(config: config)
             try process.run()
             game = process
             let pid = process.processIdentifier
