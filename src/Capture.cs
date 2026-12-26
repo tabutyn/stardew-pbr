@@ -831,12 +831,17 @@ internal sealed partial class Capture
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
         int tileColumns=(w+15)/16;
-        bool desertAtlas=locationName=="Desert" && landmark==null && tex.Art!=null &&
-            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && DesertCliff.Sheet(tex.Name) &&
-            (uint)tx<tileColumns && (uint)ty<(h+15)/16;
-        var desertTile=desertAtlas?tileData[ty*tileColumns+tx]:default;
+        bool desertTileDraw=locationName=="Desert" && landmark==null && tex.Art!=null &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16;
+        bool desertAtlas=desertTileDraw && DesertCliff.Sheet(tex.Name);
+        var desertTile=desertTileDraw?tileData[ty*tileColumns+tx]:default;
         bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(desertIndex) ||
-            desertTile.DesertNorth && DesertCliff.NorthRock(desertIndex));
+            desertTile.DesertNorth && DesertCliff.NorthRock(desertIndex) ||
+            desertTile.DesertSouth && DesertCliff.SouthRock(desertIndex) ||
+            desertTile.DesertMesa && DesertCliff.MesaRock(desertIndex));
+        if(desertTile.DesertMesa && tex.Name=="maps/deserttiles_extended" &&
+            DesertCliff.MesaCarving(tx+region.X/16,ty+region.Y/16,
+                (int)MathF.Round(xy.X/16)+3*(int)MathF.Round(xy.Y/16)))k=Kind.Ground;
         if(desertTile.DesertRim &&
             DesertCliff.FossilRim(tx+region.X/16,ty+region.Y/16,desertIndex))k=Kind.Ground;
         if(desertFace)

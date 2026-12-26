@@ -772,6 +772,8 @@ internal sealed class Survey
             normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0;
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
+        bool mesaBack=rock!=null && sheet==null && owner<0 && !artAngle && normal.Y<-.99f &&
+            Abs(normal.Z)<.01f && scene.Terrain!=null;
         // The game's rope pass overlays the bank at the posts. Keep
         // that authored coverage where the camera matches the sprite;
         // rotated views still resolve actual terrain and rope depth.
@@ -825,7 +827,7 @@ internal sealed class Survey
                     }
                 }
                 depth[i]=z;
-                if(paint || rockLight || normals && sideRock)
+                if(paint || rockLight || normals && (sideRock || mesaBack))
                 {
                     var p=Unproject(x,y,z);
                     var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
@@ -842,8 +844,10 @@ internal sealed class Survey
                             && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
                             lightNormal=scene.Normal[j];
                     }
+                    bool exposedStone=sideRock || mesaBack && (uint)sx<w && (uint)sy<h &&
+                        scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;
-                    if(sideRock)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
+                    if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
                     if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
                     else
                     {
@@ -851,7 +855,7 @@ internal sealed class Survey
                         uint ink=spriteInk!=0?spriteInk:gateInk!=0?gateInk:
                             timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
-                            sideRock?rockInk:
+                            exposedStone?rockInk:
                             shoreRock?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(fragmentNormal!=null)

@@ -70,16 +70,80 @@ internal static class DesertCliff
         (413,92),(442,76),(651,76),(677,92),(701,104),(715,108),(736,124)
     };
 
-    internal static float NorthToe(float x)
+    internal static bool SouthSite(Func<int,int,int> tile) =>
+        CompleteCourse(7,59,tile) && CompleteCourse(20,58,tile) &&
+        CompleteCourse(27,57,tile) && CompleteCourse(31,52,tile) &&
+        CompleteCourse(43,59,tile) && DesertPond.Tile("Maps/DesertTiles",tile(33,57));
+
+    internal static bool SouthRim(int x,int y)=>x is >=4 and <=46 && y is >=45 and <60;
+
+    // The lagoon cuts back into the southern plateau. Its two side
+    // returns turn steeply into a shorter inner wall behind the water.
+    static readonly (int X,int Y)[] southToe={
+        (64,956),(248,956),(264,949),(285,940),(343,940),(366,928),(384,924),(445,924),
+        (455,916),(466,844),(558,844),(582,860),(610,876),(623,876),(639,952),(654,956),(752,956)
+    };
+
+    internal static float NorthToe(float x)=>Toe(x,northToe);
+    internal static float SouthToe(float x)=>Toe(x,southToe);
+
+    static float Toe(float x,(int X,int Y)[] path)
     {
-        for(int i=1;i<northToe.Length;i++)
+        for(int i=1;i<path.Length;i++)
         {
-            var (right,end)=northToe[i];
+            var (right,end)=path[i];
             if(x>right)continue;
-            var (left,start)=northToe[i-1];
+            var (left,start)=path[i-1];
             return start+(end-start)*Math.Clamp((x-left)/(right-left),0,1);
         }
-        return northToe[^1].Y;
+        return path[^1].Y;
+    }
+
+    internal const int SouthApproach=45*16,SouthCrest=49*16;
+    internal static float SouthHeight(float toe,float row)
+    {
+        if(row>=SouthCrest)return Math.Clamp(toe-row,0,FossilRise);
+        float t=Math.Clamp((row-SouthApproach)/(SouthCrest-SouthApproach),0,1);
+        return FossilRise*t*t*(3-2*t);
+    }
+
+    internal static bool SouthRock(int index)=>NorthRock(index) ||
+        index is 6 or 7 or 10 or 11 or 22 or 23 or 26 or 27 or 38 or 39 or 42 or 43 or 54 or 55 or 59;
+
+    // The rounded freestanding outcrop east of the fossil ridge.
+    internal static bool MesaSite(Func<int,int,int> tile) =>
+        CompleteCourse(30,42,tile) && CompleteCourse(31,42,tile) &&
+        CompleteCourse(39,41,tile) && tile(38,38)==57 && tile(32,32)==65;
+
+    internal const int MesaLeft=30*16,MesaRight=40*16;
+    internal static bool MesaTile(int x,int y)=>x is >=30 and <40 && y is >=32 and <44;
+
+    internal static bool MesaRock(int index)=>
+        NorthRock(index) || index is 65 or 67 or 68 or 71 or 74 or 87 or 90 or 100 or 103 or 106;
+
+    internal static bool MesaCarving(int x,int y,int atlas)=> (x,y) switch
+    {
+        (>=34 and <=36,>=39 and <=43)=>atlas==x-34+3*(y-39),
+        (32,39)=>atlas==2,
+        (32,40)=>atlas==5,
+        (32,41) or (33,40) or (37,40)=>atlas==8,
+        _=>false
+    };
+
+    static readonly (int X,int Y)[] mesaRear={
+        (480,554),(494,532),(508,518),(531,516),(590,516),(611,520),(627,531),(640,562)
+    };
+    static readonly (int X,int Y)[] mesaToe={
+        (480,667),(492,682),(507,684),(560,684),(593,681),(610,673),(626,668),(640,661)
+    };
+
+    internal static float MesaRear(float x)=>Toe(x,mesaRear);
+
+    internal static float MesaHeight(float x,float row)
+    {
+        float edge=Math.Clamp(Math.Min(x-MesaLeft,MesaRight-x)/10,0,1);
+        float high=FossilRise*edge*(2-edge);
+        return Math.Clamp(Toe(x,mesaToe)-row,0,high);
     }
 
     internal static bool Stone(byte r,byte g,byte b) =>
@@ -91,18 +155,23 @@ internal sealed partial class Terrain
 {
     void BuildDesertCliffs(Frame frame)
     {
-        if(!tiles.Any(tile=>tile.DesertToe!=0 || tile.DesertGrade || tile.DesertNorth))return;
+        if(!tiles.Any(tile=>tile.DesertToe!=0 || tile.DesertGrade || tile.DesertNorth || tile.DesertSouth || tile.DesertMesa))return;
         // The course's world-space toe is recorded in each tile. A
         // viewport containing only the upper portion still gets the
         // same depth as a viewport containing the whole cliff.
         for(int i=0;i<tiles.Length;i++)
         {
             var tile=tiles[i];
-            if(tile.DesertToe==0 && !tile.DesertGrade && !tile.DesertNorth)continue;
+            if(tile.DesertToe==0 && !tile.DesertGrade && !tile.DesertNorth && !tile.DesertSouth && !tile.DesertMesa)continue;
             int top=i/columns*16,left=i%columns*16;
-            if(tile.DesertNorth)
+            if(tile.DesertMesa)
             {
-                NorthRockCourse(left,top,frame.Area);
+                MesaCourse(left,top,frame.Area);
+                continue;
+            }
+            if(tile.DesertNorth || tile.DesertSouth)
+            {
+                DesertRockCourse(left,top,frame.Area,tile.DesertSouth);
                 continue;
             }
             int end=tile.DesertToe-frame.Area.Y;
@@ -124,23 +193,66 @@ internal sealed partial class Terrain
         }
     }
 
-    void NorthRockCourse(int x,int y,MapWindow area)
+    void DesertRockCourse(int x,int y,MapWindow area,bool south)
     {
         for(int u=x;u<Math.Min(x+16,w);u++)
         {
-            float left=DesertCliff.NorthToe(u+area.X)-area.Y;
-            float right=DesertCliff.NorthToe(u+area.X+1)-area.Y;
+            int worldX=u+area.X;
+            float left=south?DesertCliff.SouthToe(worldX):DesertCliff.NorthToe(worldX);
+            float right=south?DesertCliff.SouthToe(worldX+1):DesertCliff.NorthToe(worldX+1);
+            float Z(float end,int row)=>south?DesertCliff.SouthHeight(end,row):
+                Math.Clamp(end-row,0,DesertCliff.FossilRise);
             for(int v=y;v<Math.Min(y+16,h);v++)
             {
-                static float Z(float end,int row)=>Math.Clamp(end-row,0,DesertCliff.FossilRise);
-                var cell=new BankCell(Z(left,v),Z(right,v),Z(right,v+1),Z(left,v+1));
+                int row=v+area.Y;
+                var cell=new BankCell(Z(left,row),Z(right,row),Z(right,row+1),Z(left,row+1));
                 if(cell.Center<=0)continue;
                 int i=v*w+u;
                 elevation[i]=(short)MathF.Floor(cell.Center);
-                if(cell.Center>=DesertCliff.FossilRise)continue;
-                gradedCourses[i]=cell;
-                face[i]=16;
+                if(south && row<DesertCliff.SouthCrest)
+                {
+                    crossGrades[i]=cell;
+                    face[i]=15;
+                }
+                else if(cell.Center<DesertCliff.FossilRise)
+                {
+                    gradedCourses[i]=cell;
+                    face[i]=16;
+                }
             }
         }
     }
+    void MesaCourse(int left,int top,MapWindow area)
+    {
+        for(int x=left;x<Math.Min(left+16,w);x++)
+        for(int y=top;y<Math.Min(top+16,h);y++)
+        {
+            int worldX=x+area.X,worldY=y+area.Y;
+            float rear=DesertCliff.MesaRear(worldX+.5f);
+            if(worldY+.5f<rear)continue;
+            float Z(int dx,int dy)=>DesertCliff.MesaHeight(worldX+dx,worldY+dy);
+            var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
+            if(cell.Center<=0)continue;
+            int i=y*w+x;
+            elevation[i]=(short)MathF.Floor(cell.Center);
+            if(cell.A==cell.B && cell.A==cell.C && cell.C==cell.D)
+            {
+                // The rear riser is hidden at game yaw. The inspector
+                // closes the height jump free of a stretched sand ramp.
+                if(worldY-.5f<rear)face[i]=13;
+                continue;
+            }
+            if(cell.Top>cell.Bottom)
+            {
+                gradedCourses[i]=cell;
+                face[i]=16;
+            }
+            else
+            {
+                crossGrades[i]=cell;
+                face[i]=15;
+            }
+        }
+    }
+
 }

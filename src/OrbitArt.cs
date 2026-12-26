@@ -222,14 +222,15 @@ internal static class OrbitArt
     // same texels, including at the seam where the course repeats.
     public static (uint Ink,Vector3 Normal) RockSide(uint[] rock,Vector3 point,Vector3 normal,uint[]? paint=null)
     {
-        int u=(int)MathF.Floor(point.Y);
+        var tangent=MathF.Abs(normal.X)>.5f?Vector3.UnitY:Vector3.UnitX;
+        int u=(int)MathF.Floor(Vector3.Dot(point,tangent));
         int v=31-(int)MathF.Floor(point.Z);
         uint Pixel(int x,int y)=>rock[(x&15)+16*(y&31)];
         static float Tone(uint color)=>
             ((color&255)+2*(color>>8&255)+(color>>16&255))*(1f/1020);
         float dy=Tone(Pixel(u-1,v))-Tone(Pixel(u+1,v));
         float dz=Tone(Pixel(u,v+1))-Tone(Pixel(u,v-1));
-        return ((paint??rock)[(u&15)+16*(v&31)],Vector3.Normalize(normal+dy*Vector3.UnitY+dz*Vector3.UnitZ));
+        return ((paint??rock)[(u&15)+16*(v&31)],Vector3.Normalize(normal+dy*tangent+dz*Vector3.UnitZ));
     }
 
     public static uint Sample(Scene scene,int owner,Cutout? sheet,int x,int y)

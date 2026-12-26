@@ -47,6 +47,8 @@ internal static class DesertCliffChecks
             wall.Z>25 && wall.Z<40 && broad.Blockers.Any(v=>v>=59),
             "fossil face agrees in pick, original-angle survey and light blockers");
         North(check);
+        South(check);
+        Mesa(check);
     }
 
     internal static void North(Action<bool,string> check)
@@ -89,6 +91,82 @@ internal static class DesertCliffChecks
             return scene.Blockers[(toe-1)*w+x]>30 || scene.Blockers[toe*w+x]>30;
         }),
             "the restored bends cast continuous terrain shadows");
+    }
+
+    static void South(Action<bool,string> check)
+    {
+        var atlas=new Dictionary<(int,int),int>{{(33,57),124}};
+        foreach(var (x,y) in new[]{(7,59),(20,58),(27,57),(31,52),(43,59)})
+            for(int row=0;row<4;row++)atlas[(x,y-3+row)]=120+row*16;
+        int Cell(int x,int y)=>atlas.GetValueOrDefault((x,y),-1);
+        check(DesertCliff.SouthSite(Cell) && !DesertCliff.SouthRim(30,44) &&
+            !DesertCliff.SouthRim(47,55),
+            "the native lagoon receives a bounded southern course");
+        atlas[(33,57)]=120;
+        check(!DesertCliff.SouthSite(Cell),"a replacement south map cannot inherit the lagoon terraces");
+
+        const int left=352,top=704,w=320,h=256;
+        var tiles=new TileInfo[w*h/256];
+        var owners=new int[w*h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int col=(x+left)/16,row=(y+top)/16;
+            bool wet=col is >=30 and <=34 && row>=57;
+            if(wet)owners[y*w+x]=1;
+            tiles[y/16*(w/16)+x/16]=new(wet,DesertSouth:!wet && DesertCliff.SouthRim(col,row));
+        }
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles,Area:new(left,top,w,h)){Profiles=new SpriteProfiles(w,h)});
+        var land=scene.Terrain!;
+        int Y(int row)=>row-top;
+        check(scene.Pick(160,Y(714)).Point.Z==0 && scene.Pick(160,Y(752)).Point.Z>1 &&
+            scene.Pick(160,Y(783)).Point.Z>59 && scene.Pick(160,Y(856)).Point.Z==0 &&
+            scene.Pick(36,Y(856)).Point.Z>50,
+            "the upper path climbs gradually and both sides turn into the lower lagoon");
+        var wetPixels=Enumerable.Range(0,w*h).Where(i=>owners[i]==1);
+        check(wetPixels.All(i=>scene.Water?.Receiver(i)==true &&
+            scene.Pick(i%w,i/w).Point.Z==-8 && !land.CrossGrade(i) && !land.GradedCourse(i)),
+            "the lower lagoon keeps a flat water plane and distinct receivers");
+        check(Enumerable.Range(0,w*h).Where(i=>land.CrossGrade(i) || land.GradedCourse(i)).All(i=>
+        {
+            var q=land.Corners(i);
+            return q.A-q.D<=1.001f && q.B-q.C<=1.001f;
+        }),"the southern bank and both steep returns preserve nonfolding world depth");
+    }
+
+    static void Mesa(Action<bool,string> check)
+    {
+        var atlas=new Dictionary<(int,int),int>{{(38,38),57},{(32,32),65}};
+        foreach(var (x,y,column) in new[]{(30,42,0),(31,42,1),(39,41,3)})
+            for(int row=0;row<4;row++)atlas[(x,y-3+row)]=119+row*16+column;
+        int Cell(int x,int y)=>atlas.GetValueOrDefault((x,y),-1);
+        check(DesertCliff.MesaSite(Cell) && !DesertCliff.MesaTile(29,35) &&
+            !DesertCliff.MesaCarving(31,38,8) && DesertCliff.MesaCarving(35,41,7),"the central mesa matches its full native cliff and mixed stone courses");
+        atlas[(38,38)]=11;
+        check(!DesertCliff.MesaSite(Cell),"an unrelated low rock patch cannot create an isolated plateau");
+
+        const int w=224,h=224,left=448,top=480;
+        var tiles=new TileInfo[w*h/256];
+        for(int i=0;i<tiles.Length;i++)
+            tiles[i]=new(false,DesertMesa:DesertCliff.MesaTile(left/16+i%(w/16),top/16+i/(w/16)));
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(left,top,w,h)));
+        float Z(int x,int y)=>scene.Pick(x-left,y-top).Point.Z;
+        check(Z(552,511)==0 && Z(552,528)==60 && Z(552,616)==60 &&
+            Z(552,652)>25 && Z(552,692)==0 && Z(478,616)==0 && Z(642,616)==0,
+            "palms and cacti stand on one mesa cap with low ground on all sides");
+        var geometry=Survey.Prepare(scene);
+        var camera=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(100,132,20)),geometry);
+        camera.Draw(scene);
+        check(Enumerable.Range(0,w*h).Where(i=>scene.Terrain!.IsFace(i) || scene.Terrain.CrossGrade(i)).All(i=>
+            camera.SurfaceAt(i%w,i/w) is Vector3 hit && Vector3.Distance(hit,scene.Pick(i%w,i/w).Point)<.004f) &&
+            scene.Blockers.Count(z=>z>40)>100,
+            "the 45 degree render, picking and terrain shadows use the same closed mesa face");
+        check(geometry.Ground.Any(q=>q.N.Y<-.99f && q.A.Y==q.D.Y && Math.Abs(q.A.Z-q.D.Z)>40),
+            "the hidden mesa rear is closed by a vertical rock face");
     }
 
     static Scene View(MapWindow area)

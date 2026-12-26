@@ -80,6 +80,8 @@ internal static class MapTerrain
             DesertCliff.Sheet(stone.TileSheet.ImageSource)?stone.TileIndex:-1;
         bool fossils=desert && DesertCliff.FossilSite(DesertTile);
         bool north=desert && DesertCliff.NorthSite(DesertTile);
+        bool south=desert && DesertCliff.SouthSite(DesertTile);
+        bool mesa=desert && DesertCliff.MesaSite(DesertTile);
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
         {
@@ -199,9 +201,11 @@ internal static class MapTerrain
             bool desertGrade=fossils && dry && DesertCliff.FossilGrade(x,y);
             bool desertRim=fossils && dry && DesertCliff.FossilRim(x,y,DesertTile(x,y));
             bool desertNorth=north && dry && DesertCliff.NorthRim(x,y);
+            bool desertSouth=south && dry && DesertCliff.SouthRim(x,y);
+            bool desertMesa=mesa && dry && DesertCliff.MesaTile(x,y);
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek);
+                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,desertSouth,desertMesa);
         }
         return tiles;
     }
