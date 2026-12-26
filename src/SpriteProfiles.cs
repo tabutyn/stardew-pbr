@@ -11,7 +11,7 @@ internal sealed class SpriteProfiles
     readonly int width,height;
     byte[]? stone;
     readonly Dictionary<int,Stamp> shapes=new();
-    readonly Dictionary<Sprite,Structure?> diagonals=new();
+    readonly Dictionary<Sprite,Structure?> cliffMeshes=new();
     internal SpriteProfiles(int width,int height)=>(this.width,this.height)=(width,height);
 
     internal static bool RockTile(int tile)
@@ -149,7 +149,7 @@ internal sealed class SpriteProfiles
             if(s.Width<1 || s.Height<1 || p.Mesh!=null)continue;
             if(farmCliffs && p.Form==Form.Cliff && !p.Descending && stone!=null)
             {
-                if((p.Diagonal?Diagonal(p):Cliff(p)) is Structure cliff)proxies[id]=p with { Mesh=cliff };
+                if(CliffMesh(p) is Structure cliff)proxies[id]=p with { Mesh=cliff };
                 continue;
             }
             if(!shapes.TryGetValue(id,out var stamp) || s.X<stamp.Left || s.Y<stamp.Top ||
@@ -230,17 +230,18 @@ internal sealed class SpriteProfiles
         Tri(a,b,c);Tri(a,c,d);
     }
 
-    // A 296 stack retreats exactly one unit per column. Its opaque
-    // top tile includes flat grass. Looking for a luminance break here
-    // turns the grass and the dark lines between rocks into extra slopes.
-    // Fit one continuous plane, reserving the measured outline for the toe.
-    internal Structure? Diagonal(Proxy p)
+    // Keep the same mesh for ownership, contact and shadow sampling.
+    // A 296 stack retreats one unit per column. Its top tile is opaque
+    // grass, so the diagonal's rise must come from the map arrangement.
+    internal Structure? CliffMesh(Proxy p)
     {
         var s=p.Art;
-        if(stone==null || !p.Diagonal || s.Depth<1 || s.Depth>s.Width ||
-            p.Depth<s.Depth+Proxy.FaceRun || s.Height>256 || s.Width>1536)return null;
-        if(diagonals.TryGetValue(s,out var prior))return prior;
-        return diagonals[s]=Cliff(p);
+        if(stone==null || p.Form!=Form.Cliff || p.Descending || s.Height is <16 or >256 || s.Width>1536)
+            return null;
+        if(p.Diagonal && (s.Depth<1 || s.Depth>s.Width || p.Depth<s.Depth+Proxy.FaceRun))
+            return null;
+        if(cliffMeshes.TryGetValue(s,out var prior))return prior;
+        return cliffMeshes[s]=p.Diagonal?Cliff(p):Straight(p);
     }
 
     // Stencil the two exposed sides independently at each art row.

@@ -306,7 +306,7 @@ internal sealed class MapGeometry
             int id=kinds.Count;
             kinds.Add(s.Kind);
             terrain[id]=s;
-            var measured=profiles?.Diagonal(p);
+            var measured=profiles?.CliffMesh(p);
             for(int x=Math.Max(0,s.X);x<Math.Min(w,s.X+s.Width);x++)
             {
                 float toe=p.Front-p.Limits(x+.5f).Near;
@@ -353,6 +353,18 @@ internal sealed class MapGeometry
             for(int j=Math.Max(0,y*16);j<Math.Min(h,end*16);j++)
             for(int i=Math.Max(0,x*16);i<Math.Min(w,(x+1)*16);i++)
                 if(kinds[owner[j*w+i]]==Kind.Ridge)owner[j*w+i]=id;
+        }
+        foreach(int id in segments.Select(segment=>segment.Id).Distinct())
+        {
+            var s=terrain[id];
+            if(profiles?.CliffMesh(Proxy.Fit(s)) is not Structure mesh)continue;
+            for(int y=Math.Max(0,s.Y);y<Math.Min(h,s.Y+s.Height);y++)
+            for(int x=Math.Max(0,s.X);x<Math.Min(w,s.X+s.Width);x++)
+            {
+                int i=y*w+x;
+                if(owner[i]==id || kinds[owner[i]]==Kind.Ground)
+                    owner[i]=mesh.Hit(x-s.X,y-s.Y,out _,out _)?id:0;
+            }
         }
         // Close the inside of the bend with the incoming wall. Outside it,
         // extrude only the captured grass columns up to the next wall row.

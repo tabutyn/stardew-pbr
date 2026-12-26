@@ -118,6 +118,45 @@ internal static class CliffTests
             return hit.Normal.X>.5f && hit.Normal.Y>.5f && hit.Normal.Z>0 &&
                 Math.Abs(hit.Point.Z-16)<1.2f && scene.Blockers[(163-x)*w*2+x]==32;
         }),"striped art cannot reverse the 45 degree face or disconnect the shelf shadow");
+        // Game-camera picking, rotated geometry and shadow casting
+        // must use the same fitted outline, including bare ground
+        // through notches and opaque pebbles beyond the wall.
+        const int sw=64,sh=112;
+        var straightMap=new MapGeometry(sw,sh);
+        var stone=new SpriteProfiles(sw,sh);
+        var indices=new int[sw*sh];
+        var kinds=new List<Kind>{Kind.Ground,Kind.Ridge,Kind.Fence};
+        var models=new Dictionary<int,Sprite>();
+        for(int j=0;j<4;j++)straightMap.Register(468+j*25,1,1+j);
+        straightMap.TraceCorners();
+        for(int y=16;y<77;y++)
+        for(int x=16;x<32;x++)
+        {
+            if(x==16 && y>54 && y<65)continue;
+            indices[y*sw+x]=1;
+            stone.Stone(x,y,100);
+        }
+        indices[70*sw+20]=2;
+        indices[79*sw+24]=1;
+        stone.Stone(24,79,100);
+        straightMap.Join(indices,kinds,models,profiles:stone);
+        int wallId=indices[45*sw+24];
+        var fitted=stone.CliffMesh(Proxy.Fit(models[wallId]))!;
+        check(indices[79*sw+24]==0 && indices[60*sw+16]==0 &&
+            indices[70*sw+20]==2 && fitted.Hit(8,30,out _,out _),
+            "wall ownership keeps the side notch and loose toe flat and preserves foreground coverage");
+        check(ReferenceEquals(fitted,stone.CliffMesh(Proxy.Fit(models[wallId]))),
+            "the same fitted solid is shared by capture ownership and scene construction");
+
+        var atlas=new uint[16*32];
+        Array.Fill(atlas,0xff6c6c6cu);
+        atlas[16*15+2]=0xffdcdcdcu;
+        atlas[16*14+3]=0xff343434u;
+        var normal=Vector3.UnitX;
+        var side=OrbitArt.RockSide(atlas,new Vector3(8,3.5f,16.5f),normal);
+        check(side.Ink==atlas[16*15+3] && side.Normal.Y>.25f && side.Normal.Z>0 &&
+            side==OrbitArt.RockSide(atlas,new Vector3(8,19.5f,48.5f),normal),
+            "side wall normals follow the repeating stone texture along height and depth");
         var straight=Proxy.Fit(new(Kind.Ridge,0,0,16,64));
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");

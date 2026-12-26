@@ -576,6 +576,9 @@ internal sealed class Survey
             MathF.Abs(normal.Z)<.01f && (MathF.Abs(normal.X)>.99f || normal.Y<-.99f);
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
+        var rock=scene.Frame.World.Rock;
+        bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
+            (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -615,7 +618,7 @@ internal sealed class Survey
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
                 depth[i]=z;
-                if(paint || rockLight)
+                if(paint || rockLight || normals && sideRock)
                 {
                     var p=Unproject(x,y,z);
                     var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
@@ -628,14 +631,14 @@ internal sealed class Survey
                             && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
                             lightNormal=scene.Normal[j];
                     }
+                    uint rockInk=0;
+                    if(sideRock)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal);
                     if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
                     else
                     {
                         uint ink=timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
-                            owner>=0 && ((scene.Proxies[owner].Form==Form.Plateau && normal.Z==0) ||
-                            (scene.Proxies[owner].Form==Form.Cliff && Abs(normal.X)>.99f)) &&
-                            scene.Frame.World.Rock is { } rock ? rock[((int)Floor(p.X+p.Y)&15)+16*(31-((int)Floor(p.Z)&31))]:
+                            sideRock?rockInk:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(fragmentNormal!=null)
                         {
