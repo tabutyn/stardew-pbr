@@ -20,6 +20,7 @@ internal sealed class OrbitLight
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;options=source.options;moving=actors;
     }
+    public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
     public OrbitLight WithActors(Cutout[] actors)=>ReferenceEquals(actors,moving)?this:new(this,actors);
 
     public OrbitLight(Scene scene,Sky sky,Vector3 lamp,Cutout[]? actors=null)

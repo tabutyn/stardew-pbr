@@ -157,7 +157,7 @@ internal sealed class SpriteProfiles
             var pixels=stamp.Crop(s);
             var key=(s.Kind,s.Width,s.Height,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
-                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind==Kind.Twig);
+                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind);
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,
                 Form=s.Kind==Kind.Twig?Form.Branch:Form.Shrub };
         }
@@ -166,8 +166,9 @@ internal sealed class SpriteProfiles
     // Front and back surfaces have identical art-camera coordinates.
     // Projecting a point along (0,1,1) changes thickness without filling
     // transparent forks, leaf gaps, or the space between separate stems.
-    static Structure Foliage(int w,int h,byte[] pixels,bool twig)
+    static Structure Foliage(int w,int h,byte[] pixels,Kind shape)
     {
+        bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         var faces=new List<Facet>();
         int stride=w+1;
         var front=new Vector3[stride*(h+1)];
@@ -198,8 +199,13 @@ internal sealed class SpriteProfiles
             }
             float toneFactor=.8f+.45f*sum/(255f*Math.Max(1,count));
             float row=y-h;
-            float center=twig?0:-row*.57f;
-            float thickness=twig?Min(3.5f,.38f+radius*.92f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
+            // Crop leaves rise from a narrower footprint than bushes.
+            // A trellis stands upright with a shallow gap behind its posts.
+            float center=twig?0:-row*(trellis?.90f:grass?.77f:crop?.72f:.57f);
+            float thickness=twig?Min(3.5f,.38f+radius*.92f):
+                trellis?Min(1.6f,.38f+radius*.35f):
+                grass?Min(1.7f,.26f+radius*.56f):
+                crop?Min(h*.25f,.45f+Sqrt(radius)*1.3f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
             float z=Min(-row,center+thickness*toneFactor);
             front[i]=ArtCamera.Surface(x,row,z);
             back[i]=ArtCamera.Surface(x,row,Max(0,center-thickness));
@@ -217,7 +223,7 @@ internal sealed class SpriteProfiles
             if(At(x,y+1)==0)Edge(c,d);
             if(At(x-1,y)==0)Edge(d,a);
         }
-        return new(faces.ToArray(),w,h,h);
+        return new(faces.ToArray(),w,h,h,crop || trellis || grass);
     }
 
     static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d)

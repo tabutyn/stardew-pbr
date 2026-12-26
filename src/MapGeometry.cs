@@ -42,6 +42,11 @@ internal sealed class MapGeometry
     public static bool Transient(string name)=>name is "tilesheets/weapons" or "tilesheets/tools"
         or "loosesprites/animations" or "tilesheets/animations" or "loosesprites/tools"
         or "loosesprites/rain" or "loosesprites/snow" or "loosesprites/weather";
+    // These tiles already shade the image underneath. Giving them an
+    // owner turns their soft edge into a wall that casts a second shadow.
+    public static bool PaintOnly(string name)=>name is
+        "maps/spring_shadows" or "maps/summer_shadows" or "maps/fall_shadows" or
+        "maps/winter_shadows" or "loosesprites/cloudy_ocean_bg";
     public static bool ScreenFill(float du,float dv,float width,float height)=>
         MathF.Abs(du)<=1.01f && MathF.Abs(dv)<=1.01f && width>=16 && height>=16;
     readonly int w,h;
@@ -376,7 +381,8 @@ internal sealed class MapGeometry
         foreach(var drop in drops)
         {
             for(int x=drop.Left;x<drop.Right;x++)rim[x]=h;
-            for(int y=drop.Top;y<drop.Foot;y++)east[y]=upperEast[y]=0;
+            // Preserve the ledge leading up to the corner, even where
+            // another side strip continues behind the camera-facing rock.
         }
         foreach(var (x,y) in cliffs.Keys.OrderBy(p=>p.Item1).ThenBy(p=>p.Item2))
         {
@@ -439,18 +445,27 @@ internal sealed class MapGeometry
             for(int y=0;y<h;)
             {
                 if(edge[y]==0){y++;continue;}
-                int start=y,width=edge[y];
+                int Limit(int row)
+                {
+                    if(right)foreach(var drop in drops)
+                        if(row>=drop.Top && row<drop.Foot)return drop.Left;
+                    return w;
+                }
+                int start=y,width=edge[y],limit=Limit(y);
                 // Ignore single-pixel blades of grass for shadow tracing so
                 // that adjacent cells don't produce a comb of narrow shadows.
                 do {y++;}
-                while(y<h && edge[y]>0 && Math.Abs(width-edge[y])<=3 && (right || !westJoints.Contains(y)));
+                while(y<h && edge[y]>0 && Limit(y)==limit && Math.Abs(width-edge[y])<=3 && (right || !westJoints.Contains(y)));
                 int sum=0;
                 for(int row=start;row<y;row++)sum+=edge[row];
                 width=(int)Math.Round(sum/(double)(y-start));
-                int id=Add(Kind.Ledge,right?w-width:0,start,width,y-start);
+                int left=right?w-width:0;
+                width=Math.Min(width,limit-left);
+                if(width<=0)continue;
+                int id=Add(Kind.Ledge,left,start,width,y-start);
                 terrain[id]=terrain[id] with {Level=level};
                 for(int row=start;row<y;row++)
-                for(int col=0;col<edge[row];col++)
+                for(int col=right?w-limit:0;col<edge[row];col++)
                 {
                     int i=row*w+(right?w-col-1:col);
                     if(kinds[owner[i]] is Kind.Ground or Kind.Grass or Kind.Leaf ||

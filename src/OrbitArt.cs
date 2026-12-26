@@ -72,6 +72,20 @@ internal static class OrbitArt
             return new(Math.Clamp(u,p.Art.X+.5f,p.Art.X+p.Width-.5f),front-point.Z);
         }
         float x=point.X;
+        if(p.Art.Design==Design.Greenhouse && normal.Y<-.99f)
+        {
+            // The front door has no rear counterpart. Continue the two
+            // flanking window bays through its footprint on the back wall.
+            float u=(x-p.Art.X)*112/p.Width;
+            float z=point.Z-level;
+            if(z>=29 && z<61 && u>=32 && u<80)
+                return new(p.Art.X+35+(u-32)*.875f,p.Art.Y+5+(61-z)*1.25f);
+            if(u>=32 && u<80)
+            {
+                float panel=16+(u-32)%16;
+                x=p.Art.X+(u<56?panel:112-panel)*p.Width/112;
+            }
+        }
         if(MathF.Abs(normal.X)>.99f)
         {
             float width=MathF.Max(1,MathF.Min(p.Width*.32f,12));

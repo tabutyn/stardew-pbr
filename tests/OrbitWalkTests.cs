@@ -59,6 +59,29 @@ internal static class OrbitWalkTests
             if(land.Bank(i+w))continuous &= b.D==land.Shore(i+w).A && b.C==land.Shore(i+w).B;
         }
         check(continuous,"shoreline shares vertices across corners and tile seams");
+        var proxy=Proxy.Fit(new(Kind.Glasshouse,0,0,112,160,Depth:96,Design:Design.Greenhouse));
+        var shell=Builder.Make(Design.Greenhouse,112,160,96);
+        var rear=shell.Faces.Where(f=>f.Normal.Y<-.99f && f.A.Y<=-95).ToArray();
+        check(rear.Any(f=>f.A.X<=2 && f.A.Z<=3) &&
+              rear.Any(f=>f.A.X>=108 || f.B.X>=108) &&
+              rear.Any(f=>f.A.Z>=61 || f.B.Z>=61 || f.C.Z>=61),
+              "greenhouse rear wall reaches both posts, foundation and roof");
+        var pane=OrbitArt.Wall(proxy,new(54,161,16),-Vector3.UnitY,0);
+        check(pane.X<32 || pane.X>=80,"rear glazing stays clear of the door artwork");
+        var buffer=new uint[n];
+        var lens2=OrbitLens.FromGame(w,w,Vector2.Zero,new Vector3(72,72,0));
+        var mesh=Survey.Prepare(scene);
+        var light=new OrbitLight(scene,default,new Vector3(48,48,64));
+        var clean=new Survey(w,w,new Orbit(33,56),false,buffer,null,lens2,mesh);
+        clean.Draw(scene,null,light);
+        var scratch=new OrbitBuffers(n);
+        Array.Fill(scratch.Owners,12345);Array.Fill(scratch.Normals,new Vector3(float.NaN));
+        var reused=new uint[n];
+        var other=new Survey(w,w,new Orbit(33,56),false,reused,null,lens2,mesh);
+        other.Reuse(scratch);
+        other.Draw(scene,null,light);
+        check(reused.SequenceEqual(buffer) && clean.Depth.SequenceEqual(other.Depth),
+            "recycling orbit lighting arrays preserves every visible colour and depth");
         Terrace(check);
     }
 

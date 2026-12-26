@@ -55,6 +55,19 @@ internal sealed class OrbitMesh
     }
 }
 
+// Owned by one serial orbit worker. Picks use the depth buffer, so
+// normals and owner IDs are free to reuse once a frame has completed.
+internal sealed class OrbitBuffers
+{
+    internal readonly Vector3[] Normals;
+    internal readonly int[] Owners;
+    internal OrbitBuffers(int length)
+    {
+        Normals=new Vector3[length];
+        Owners=new int[length];
+    }
+}
+
 internal sealed class Survey
 {
     readonly int w,h,rw,rh;
@@ -132,6 +145,13 @@ internal sealed class Survey
         setup.BuildGround(scene);
         mesh.Finish(scene);
         return mesh;
+    }
+
+    internal void Reuse(OrbitBuffers scratch)
+    {
+        if(scratch.Normals.Length!=rw*rh)throw new ArgumentException("Mismatched survey buffers");
+        fragmentNormal=scratch.Normals;
+        fragmentOwner=scratch.Owners;
     }
 
     public void Draw(Scene scene,Cutout[]? actors=null,OrbitLight? light=null)
@@ -586,6 +606,10 @@ internal sealed class Survey
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
+        // The camera cannot see the far side of the bank in the
+        // source image. Tile stone in world space on the exposed slope.
+        bool shoreRock=rock!=null && owner<0 && sheet==null && height<0 &&
+            normal.Z>0 && normal.Z<.99f && normal.Y<.1f;
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
         uint color=paint?0:Shade(normal,height);
@@ -648,6 +672,7 @@ internal sealed class Survey
                         uint ink=timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             sideRock?rockInk:
+                            shoreRock?rock![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(fragmentNormal!=null)
                         {

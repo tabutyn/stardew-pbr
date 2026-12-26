@@ -6,6 +6,7 @@ internal static class ProfileChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        CropShapes(check);
         const int w=64,h=128;
         var tiles=new TileInfo[w*h/256];
         tiles[6*4+1]=new(false,CliffFoot:542);
@@ -168,5 +169,51 @@ internal static class ProfileChecks
         check(solids[0].Mesh is { } rock && rock.Faces.Select(f=>f.A.X).Distinct().Count()==17 &&
             rock.Faces.Where(f=>f.A.Z==0).Select(f=>f.A.Y).Distinct().Count()>4,
             "standard farm solid samples more than one toe per tile");
+    }
+
+    private static void CropShapes(Action<bool,string> check)
+    {
+        var profiles=new SpriteProfiles(64,64);
+        var plants=Proxy.Build(new[]{
+            new Sprite(Kind.Plant,12,16,14,22),
+            new Sprite(Kind.Trellis,32,16,14,22),
+            new Sprite(Kind.Plant,12,49,4,3),
+            new Sprite(Kind.Grass,32,44,14,14)
+        });
+        bool Leaf(int x,int y)=>y<10 && x>=2 && x<=11 &&
+            (x!=4 || y!=6) || y>=10 && (x==5 || x==6 || x==9);
+        for(int i=0;i<plants.Length;i++)
+        {
+            var art=plants[i].Art;
+            var stamp=profiles.Shape(i,art.X,art.Y,art.Width,art.Height)!;
+            for(int y=0;y<art.Height;y++)
+                for(int x=0;x<art.Width;x++)
+                    if(i==2 || Leaf(x,y))stamp.Set(art.X+x,art.Y+y,128);
+        }
+        profiles.Fit(plants,false);
+        var crop=plants[0].Mesh!;
+        var trellis=plants[1].Mesh!;
+        check(Enumerable.Range(0,14*22).All(i=>
+            crop.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14) &&
+            trellis.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14)),
+            "crop and trellis proxies preserve open gaps in the original projection");
+        check(crop.Hit(7,5,out float leaf,out _) && trellis.Hit(7,5,out float climbing,out _) &&
+            climbing>leaf && climbing<17,
+            "the trellis is shallower and more upright than a broad leaf canopy");
+        check(plants[2].Mesh!.Hit(2,1,out float shoot,out _) && shoot>0 &&
+            plants[2].Mesh!.Faces.Any(f=>f.Normal.Z>.1f),"small sprouts have a lit top surface");
+        var grass=plants[3].Mesh!;
+        check(Enumerable.Range(0,14*14).All(i=>grass.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14)) &&
+            grass.Faces.Any(f=>f.Normal.Y>.2f) && grass.Faces.Any(f=>f.Normal.Y<-.2f),
+            "grass blades keep their gaps and remain visible from either side");
+        check(grass.Faces.Max(f=>-Math.Min(f.A.Y,Math.Min(f.B.Y,f.C.Y)))<8 &&
+            grass.Faces.All(f=>f.A.Z>=0 && f.A.Y<=0), "grass volume stays close to its roots");
+        var shadow=new byte[64*64];
+        var owners=new int[shadow.Length];
+        var openings=new Dictionary<int,(int Owner,float Bottom)>();
+        crop.Stamp(1,12,38,0,64,64,shadow,owners,openings);
+        check(openings.Count>0 && openings.All(p=>p.Value.Bottom>0 && p.Value.Bottom<shadow[p.Key]) &&
+            Enumerable.Range(38*64,64).All(i=>shadow[i]==0),
+            "crop shadows leave clear space under the raised leaves and stay behind the roots");
     }
 }

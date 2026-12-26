@@ -153,6 +153,16 @@ internal sealed partial class Builder
                 break;
             case Design.Greenhouse:
                 Gable(0,94,0,2,0,96,3,(0,31),(33,64),(79,64),(112,31));
+                // The rear has no doorway. Carry the glazing and its
+                // frame all the way to the last row of the footprint.
+                Roof(94,95,0,(2,30),(33,61),(79,61),(110,30));
+                Box(2,110,94,96,0,3);
+                foreach(int x in new[]{2,17,33,48,63,78,94,108})
+                {
+                    int height=System.Math.Min(61,28+System.Math.Min(x,110-x));
+                    Box(x,x+2,94,96,3,height);
+                }
+                Box(2,110,94,96,26,29);
                 break;
             case Design.RuinedGreenhouse:
                 // No glazing yet. Keep the open slab, foundation and

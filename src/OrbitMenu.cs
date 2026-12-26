@@ -14,15 +14,16 @@ namespace StardewPBR;
 internal sealed class OrbitMenu : IClickableMenu,IDisposable
 {
     readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint);
-    readonly Scene scene;
-    readonly OrbitLight lighting;
+    Scene scene;
+    OrbitLight lighting;
+    readonly OrbitBuffers scratch;
     Cutout[] actors;
     V3 feet;
     bool dirty;
     internal bool Closed {get;private set;}
     readonly Texture2D first,screen;
     readonly IMonitor log;
-    readonly Task<OrbitMesh> mesh;
+    Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
     readonly V2 inset,firstAt;
@@ -56,6 +57,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         drag=start;
         target=current with {View=start.At(x,y)};
         buffer=new uint[lens.Width*lens.Height];
+        scratch=new OrbitBuffers(buffer.Length);
         screen=new Texture2D(first.GraphicsDevice,lens.Width,lens.Height);
     }
 
@@ -67,9 +69,24 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         return new(x,y+z,z);
     }
 
-    internal void Follow(Cutout[] shapes)
+    internal void Refresh(Scene next,Task<OrbitMesh> nextMesh)
     {
-        dirty|=!ReferenceEquals(actors,shapes);
+        // Camera coordinates are local to the capture window. Shift the
+        // pending pose when crossing a boundary, keeping the displayed
+        // frame available until the replacement mesh is ready.
+        var area=scene.Frame.Area;
+        var other=next.Frame.Area;
+        var delta=new V3(area.X-other.X,area.Y-other.Y,0);
+        feet+=delta;
+        target=target with {Lens=target.Lens.Follow(default,delta)};
+        scene=next;mesh=nextMesh;
+        lighting=lighting.Refresh(next,delta);
+        dirty=true;discard=render!=null;
+    }
+
+    internal void Follow(Cutout[] shapes,bool changed)
+    {
+        dirty|=changed || !ReferenceEquals(actors,shapes);
         actors=shapes;
         var player=Foot();
         if(player==feet || returning)return;
@@ -201,9 +218,11 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint);
         spare=null;
+        camera.Reuse(scratch);
+        var source=scene;
         var snapshot=actors;
         var light=lighting.WithActors(snapshot);
-        render=Task.Run(()=>{camera.Draw(scene,snapshot,light);return camera;});
+        render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }
     public override void draw(SpriteBatch b)
     {

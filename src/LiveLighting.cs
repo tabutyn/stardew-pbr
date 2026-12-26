@@ -107,8 +107,12 @@ internal sealed class LiveLighting
                     ready=live.First;
                     work=new LightWindow(0,0);
                     pending=null;
-                    CloseOrbit();
                     orbitMesh=null;
+                    if(orbit!=null)
+                    {
+                        var source=live.Renderer.Scene;
+                        orbit.Refresh(source,orbitMesh=Task.Run(()=>Survey.Prepare(source)));
+                    }
                     lastFishing=ready.Fishing;
                     displayedActors=null;
                     shown=null;
@@ -221,16 +225,27 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
-    TreeState trees;
-    // A tree becomes a stump in place. No terrain list change is required.
-    // Read on the game thread and wait for the moving crown to settle.
-    static TreeState ReadTrees(GameLocation location)
+    (TreeState Trees,int Crops,int Grass) plants;
+    // A harvest, partial grass cut or stump can change the world without
+    // adding or removing a terrain feature.
+    static (TreeState Trees,int Crops,int Grass) ReadPlants(GameLocation location)
     {
-        var state=new TreeState();
+        var trees=new TreeState();
+        int crops=0,grass=0;
         foreach(var (tile,feature) in location.terrainFeatures.Pairs)
+        {
             if(feature is StardewValley.TerrainFeatures.Tree tree)
-                state.Add((int)tile.X,(int)tile.Y,tree.stump.Value,tree.falling.Value);
-        return state;
+                trees.Add((int)tile.X,(int)tile.Y,tree.stump.Value,tree.falling.Value);
+            else if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop})
+            {
+                bool regrowing=crop.fullyGrown.Value;
+                crops^=HashCode.Combine(tile,crop.netSeedIndex.Value,crop.currentPhase.Value,
+                    crop.dead.Value,regrowing,regrowing?crop.dayOfCurrentPhase.Value:0);
+            }
+            else if(feature is StardewValley.TerrainFeatures.Grass tuft)
+                grass^=HashCode.Combine(tile,tuft.numberOfWeeds.Value,tuft.grassType.Value);
+        }
+        return (trees,crops,grass);
     }
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
@@ -248,7 +263,7 @@ internal sealed class LiveLighting
             // loading fade. Never recapture during a pickup pose or menu.
             if(!entering && (!Context.IsPlayerFree || Game1.eventUp ||
                 Game1.fadeToBlack || Game1.player.UsingTool))return;
-            if(!entering && delay<=0 && e.IsMultipleOf(12) && ReadTrees(location)!=trees)delay=1;
+            if(!entering && delay<=0 && e.IsMultipleOf(12) && ReadPlants(location)!=plants)delay=1;
             if(!entering && delay<=0)
             {
                 var v=Game1.viewport;
@@ -257,9 +272,9 @@ internal sealed class LiveLighting
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
             if(delay<=0 || --delay>0)return;
-            var observed=ReadTrees(location);
-            if(!entering && observed.Falling){delay=4;return;}
-            trees=observed;
+            var observed=ReadPlants(location);
+            if(!entering && observed.Trees.Falling){delay=4;return;}
+            plants=observed;
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
             var frame=Capture.Take(location,true,m=>log.Log(m,LogLevel.Warn));
@@ -314,9 +329,10 @@ internal sealed class LiveLighting
             batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
             var v=Current();
             var shapes=actors.Collect();
+            bool changed=false;
             if(objects!=null)
             {
-                shapes=objects.Compose(renderer.Scene,shapes,v,out bool changed);
+                shapes=objects.Compose(renderer.Scene,shapes,v,out changed);
                 if(changed)displayedActors=null;
             }
             cursorActors=shapes;
@@ -332,7 +348,7 @@ internal sealed class LiveLighting
             {
                 if(Game1.activeClickableMenu==null && !Game1.eventUp)
                 {
-                    orbit.Follow(shapes);
+                    orbit.Follow(shapes,changed);
                     orbit.update(Game1.currentGameTime);
                     if(!orbit.Closed)return;
                 }

@@ -407,7 +407,7 @@ internal sealed partial class Capture
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,StardewValley.Object? item)
     {
-        if(MapGeometry.Transient(name))return null;
+        if(MapGeometry.Transient(name) || MapGeometry.PaintOnly(name))return null;
         if(name.StartsWith("maps/") && name.Contains("outdoor"))
         {
             int tile=u/16+25*(v/16);
@@ -459,6 +459,10 @@ internal sealed partial class Capture
         };
     }
 
+    static bool SameCropTexture(string name,string? customTexture) =>
+        name=="tilesheets/crops" || (!string.IsNullOrEmpty(customTexture) &&
+            string.Equals(name,customTexture.Replace((char)92,'/'),StringComparison.OrdinalIgnoreCase));
+
     void Paint(Quad q)
     {
         var tex=q.Texture;
@@ -497,6 +501,13 @@ internal sealed partial class Capture
             }
         }
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
+        // Match the crop at this tile as well as its art. That keeps custom
+        // crop sheets and trellises distinct from decorations on the map.
+        if(hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
+            farm.terrainFeatures.TryGetValue(new Vector2(tx+region.X/16,ty+region.Y/16),out var feature) &&
+            feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} &&
+            SameCropTexture(data.name,crop.overrideTexturePath.Value))
+            kind=crop.raisedSeeds.Value?Kind.Trellis:Kind.Plant;
         if(!kind.HasValue)return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:kind.Value;
         bool transient=live && (sign>=0 || item!=null && placed<0 && LiveObjects.Loose(item) &&
@@ -632,7 +643,7 @@ internal sealed partial class Capture
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=data.art!=null && data.name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
-        var stamp=data.art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush
+        var stamp=data.art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis or Kind.Grass
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y))
             :null;

@@ -8,6 +8,10 @@ internal static class CombinedChecks
         check(MapGeometry.ScreenFill(1,1,512,512) && MapGeometry.ScreenFill(-.998f,1,144,144)
             && !MapGeometry.ScreenFill(16,16,16,16) && !MapGeometry.ScreenFill(1,1,1,1),
             "weather fills cannot replace the map or bury the farmer");
+        check(new[]{"spring","summer","fall","winter"}.All(season=>MapGeometry.PaintOnly($"maps/{season}_shadows")) &&
+            MapGeometry.PaintOnly("loosesprites/cloudy_ocean_bg") &&
+            !MapGeometry.PaintOnly("maps/spring_town") && !MapGeometry.PaintOnly("maps/island_tilesheet_1"),
+            "seasonal shadow atlases and the distant backdrop do not generate solid geometry");
         const int w=256,h=192,n=w*h;
         var sheet=new Cutout(24,80,28,48);
         var terrain=new MapGeometry(w,h);
