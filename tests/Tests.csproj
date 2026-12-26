@@ -59,6 +59,7 @@
     <Compile Include="../src/QuarryLanding.cs" />
     <Compile Include="../src/QuarryRim.cs" />
     <Compile Include="../src/QuarryShoulder.cs" />
+    <Compile Include="../src/ForestFarmRim.cs" />
     <Compile Include="../src/WestGorgeSlope.cs" />
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />

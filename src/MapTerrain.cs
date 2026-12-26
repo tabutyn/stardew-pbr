@@ -111,6 +111,8 @@ internal static class MapTerrain
             (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
         bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
         bool quarryShoulder=location.Name=="Mountain" && QuarryShoulder.Matches(IslandStone,location.isWaterTile);
+        bool forestRim=location.Name=="Forest" && ForestFarmRim.Matches(IslandStone,
+            (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
         var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
@@ -287,7 +289,8 @@ internal static class MapTerrain
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,
-                QuarryShoulder:quarryShoulder && dry && QuarryShoulder.Covers(x,y));
+                QuarryShoulder:quarryShoulder && dry && QuarryShoulder.Covers(x,y),
+                ForestFarmRim:forestRim && dry && ForestFarmRim.Covers(x,y));
         }
         return tiles;
     }
