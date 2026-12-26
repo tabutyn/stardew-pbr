@@ -111,13 +111,17 @@ internal static class MapTerrain
             (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
         bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
         bool quarryShoulder=location.Name=="Mountain" && QuarryShoulder.Matches(IslandStone,location.isWaterTile);
+        bool quarryUpper=quarryShoulder && QuarryShoulder.UpperJoin(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
         bool forest=location.Name=="Forest";
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool ranchRoof=forest && RanchArt.CoveredCliffFoot(
             (x,y)=>Stone(Cell(back,x,y)),IslandStone,
             (x,y)=>Stone(Cell(always,x,y)??Cell(front,x,y)));
-        var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
+        bool quarryRim=gorge && QuarryLanding.NativeRim(IslandStone);
+        bool quarryEast=quarryRim && QuarryLanding.NativeSide(IslandStone,
+            (x,y)=>Stone(Cell(front,x,y)),(x,y)=>Stone(Cell(back,x,y)));
+        var quarry=quarryRim
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
             ?QuarryLanding.MeasureWest(GorgeWalkable):null;
@@ -298,7 +302,10 @@ internal static class MapTerrain
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,
                 QuarryShoulder:quarryShoulder && dry && QuarryShoulder.Covers(x,y),
-                ForestFarmRim:forestRim && dry && ForestFarmRim.Covers(x,y));
+                ForestFarmRim:forestRim && dry && ForestFarmRim.Covers(x,y),
+                QuarryUpperToe:quarryUpper && dry && !walkable &&
+                    x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow,
+                QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20);
         }
         return tiles;
     }

@@ -20,6 +20,16 @@ internal static class QuarryShoulder
     internal static bool UpperTrim(int x,int y)=>x==90 && y==11;
     internal static bool Covers(int x,int y)=>x>=FirstColumn && x<LastColumn && y>=0 && y<FootEnd/Tile;
 
+    internal const int UpperToeColumn=92,UpperToeRow=7;
+
+    // The north cliff and the lower side turn project over the same
+    // column. The exposed gorge at the 444 tile is the upper wall's
+    // foot, while the 544 course belongs to the next bluff south.
+    internal static bool UpperJoin(Func<int,int,int> rock,Func<int,int,int> floor)=>
+        (rock(92,3),rock(92,4),rock(92,5),rock(92,6),rock(92,7))==(294,319,344,369,444) &&
+        (rock(91,10),rock(91,11),rock(92,10),rock(92,11))==(518,543,519,544) &&
+        (floor(92,7),floor(93,7))==(1597,1598);
+
     internal static float Toe(int x)
     {
         const int returnStart=(LastColumn-1)*Tile;
@@ -44,6 +54,29 @@ internal static class QuarryShoulder
 
 internal sealed partial class Terrain
 {
+    void FitQuarryUpperJoin(MapWindow area)
+    {
+        int left=Math.Max(0,QuarryShoulder.UpperToeColumn*16-area.X);
+        int right=Math.Min(w,(QuarryShoulder.UpperToeColumn+1)*16-area.X);
+        int start=QuarryShoulder.UpperToeRow*16-area.Y;
+        int end=start+16;
+        for(int x=left;x<right;x++)
+        for(int y=Math.Max(0,start);y<Math.Min(h,end);y++)
+        {
+            if(!Tile(x,y).QuarryUpperToe)continue;
+            // The exposed rock continues toward the next shelf. Ease
+            // the joint through this course without adding another wall.
+            float Edge(int row)
+            {
+                float t=(row-start)/16f;
+                return WalkLevels.Rise*t*t*(3-2*t);
+            }
+            float top=Edge(y),bottom=Edge(y+1);
+            crossSlope.Remove(y*w+x);
+            SetRockCourseCell(y*w+x,new BankCell(top,top,bottom,bottom));
+        }
+    }
+
     void FitQuarryShoulder(Frame f)
     {
         const int tile=16;
