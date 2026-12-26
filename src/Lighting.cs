@@ -277,7 +277,7 @@ internal sealed class Lighting
             bool active=false;
             foreach(var actor in actors)
             {
-                float offset=t.BaseZ-(map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0);
+                float offset=t.BaseZ-map.ActorSupport(actor);
                 if(Abs(actor.X-t.X)>76 || Abs(actor.AnchorY-t.Y-offset)>76)continue;
                 if(!active)
                 {
@@ -304,6 +304,7 @@ internal sealed class Lighting
     {
         var region=window.View;
         window.WaveSeconds=window.Seconds;
+        window.Source=window.RequestedLantern??map.Pick(region.LampX,region.LampY,window.Actors).Light;
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
         if(!live)
@@ -317,7 +318,12 @@ internal sealed class Lighting
             IndexTorches();
         }
         int x=region.LampX,y=region.LampY;
-        window.Source=map.Pick(x,y,window.Actors).Light;
+        if(window.RequestedLantern.HasValue)
+        {
+            var screen=ArtCamera.Project(window.Source);
+            x=Math.Clamp((int)Floor(screen.X),0,w-1);
+            y=Math.Clamp((int)Floor(screen.Y),0,h-1);
+        }
         // A stationary cursor may switch between a passing sprite and
         // the surface behind it. Only reuse the exact same 3D emitter.
         var lamp=(x,y,window.Source);
@@ -568,7 +574,7 @@ internal sealed class Lighting
         }
         foreach(var actor in current)
         {
-            float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+            float support=map.ActorSupport(actor);
             actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius,lampStamps);
         }
     }
@@ -818,13 +824,14 @@ internal enum LightUpdate { None, Ripples, Full }
 internal sealed class LightWindow
 {
     public View View;
+    internal Vector3? RequestedLantern;
     public float Seconds,WaveSeconds;
-    public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors)
+    public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)
     {
         if(View!=next || Fishing!=fishing)return LightUpdate.Full;
         if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
         if(seconds-Seconds>=.25f || seconds<Seconds ||
-            scene.Pick(next.LampX,next.LampY,actors).Light!=Source)return LightUpdate.Full;
+            (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
         return Water.Count>0 && seconds-WaveSeconds>=.05f?LightUpdate.Ripples:LightUpdate.None;
     }
 

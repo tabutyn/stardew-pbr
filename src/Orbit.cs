@@ -306,7 +306,7 @@ internal sealed class Survey
     void Body(Cutout art,ActorVolume volume)
     {
         sheet=art;
-        float support=scene.Terrain?.Support(art.AnchorX,art.AnchorY)??0;
+        float support=scene.ActorSupport(art);
         float front=art.AnchorY+support;
         var phase=new Vector3(art.OffsetX*.25f,art.OffsetY*.25f,0);
         var center=Project(new Vector3(art.Left+art.Width*.5f,front,front-art.Y+art.Top*.5f)+phase);
@@ -820,6 +820,9 @@ internal sealed class Survey
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,uint spriteInk=0)
     {
+        IndoorWall.Trim trim=default;
+        bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
+        if(roomTrim && normal.Z<.8f)spriteInk=0xff808080u;
         if(owner>=0 && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal))
             spriteInk=0xff808080u;
         var min=Vector3.Min(a,Vector3.Min(b,c));
@@ -937,6 +940,7 @@ internal sealed class Survey
                     var p=Unproject(x,y,z);
                     var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    if(roomTrim && !artAngle)uv=ArtCamera.Project(p)+new Vector2(0,trim.PaintShift);
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
                     if(treehouse)uv=IslandTreehouseArt.HiddenPaint(scene.Proxies[owner],p,foundation);
                     if(fountainWall)uv=PublicScenery.FountainWall(scene.Proxies[owner],p,foundation);
@@ -996,7 +1000,9 @@ internal sealed class Survey
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
-                        uint ink=cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:gateInk!=0?gateInk:
+                        uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
+                        uint ink=cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
+                            roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             exposedStone?rockInk:

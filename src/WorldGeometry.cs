@@ -17,6 +17,7 @@ internal sealed class WorldGeometry
     public RimApproaches? Rim;
     internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();
     public readonly Dictionary<int,Cutout> Paint = new();
+    internal readonly Dictionary<int,IndoorWall.Trim> RoomTrim=new();
     public readonly Dictionary<int,Cutout> Signs = new();
     public readonly Dictionary<(int,int),FenceCell> Fences = new();
     public readonly HashSet<int> FenceOwners = new();

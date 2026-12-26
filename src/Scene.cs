@@ -221,11 +221,52 @@ internal sealed class Scene
         }
         return false;
     }
+
+    // Test the sphere against the same XY footprints and vertical openings
+    // used by lighting. Closest points on cell edges keep corners solid.
+    internal bool LanternFits(Vector3 center,float radius)
+    {
+        if(center.X<0 || center.X>=W || center.Y<0 || center.Y>=H)return false;
+        float rs=radius*radius;
+        for(int y=Math.Max(0,(int)Floor(center.Y-radius));y<=Math.Min(H-1,(int)Floor(center.Y+radius));y++)
+        for(int x=Math.Max(0,(int)Floor(center.X-radius));x<=Math.Min(W-1,(int)Floor(center.X+radius));x++)
+        {
+            float dx=center.X-Math.Clamp(center.X,x,x+1),dy=center.Y-Math.Clamp(center.Y,y,y+1);
+            float reach=rs-dx*dx-dy*dy;
+            if(reach<=0)continue;
+            float half=Sqrt(reach),low=center.Z-half,high=center.Z+half;
+            int i=y*W+x;
+            if(Terrain is { } land)
+            {
+                float floor=land.FloorAt(i);
+                if(floor>low && !land.ClearsCliffLip(i,low,Math.Min(high,floor)))return false;
+                if(land.BlocksDeck(x+.5f,y+.5f,low,new Vector3(0,0,2*half)))return false;
+            }
+            else if(low<0 && !Shore.Basin[i])return false;
+            if(Blockers[i]>low && Blockers[i]>0)
+            {
+                int owner=BlockerOwner[i];
+                float bottom=overhangs.TryGetValue(i,out var raised) && raised.Owner==owner
+                    ?Math.Max(low,raised.Bottom):low;
+                float top=Math.Min(high,Blockers[i]);
+                if(top>bottom &&
+                    !(openings.TryGetValue(i,out var opening) && opening.Owner==owner &&
+                      bottom>=opening.Gap.Bottom && top<=opening.Gap.Top) &&
+                    !(owner==StardewPBR.Terrain.ShadowOwner && Terrain?.ClearsCliffLip(i,bottom,top)==true))
+                    return false;
+            }
+            if(!thin[i])continue;
+            for(float z=low;z<high;z+=.4f)
+                if(Blocks(i,z,-1))return false;
+            if(Blocks(i,high,-1))return false;
+        }
+        return true;
+    }
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
 
     internal float SheetSupport(Cutout panel)=>
         panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
-            ?root+.5f:panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);
+            ?root+.5f:panel.Lift+ActorSupport(panel);
 
     internal float TerrainSupport(Proxy p)
     {
@@ -251,6 +292,27 @@ internal sealed class Scene
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
     internal readonly bool HasCliffFaces;
+    readonly Proxy[] porches;
+    internal float ActorSupport(Cutout actor)=>actor.IsFarmer
+        ?FootSupport(actor.AnchorX,actor.AnchorY)
+        :Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+
+    internal float FootSupport(int x,int foot)
+    {
+        float floor=Terrain?.Support(x,foot)??0;
+        foreach(var porch in porches)
+        {
+            var art=porch.Art;
+            int u=x-art.X,v=foot-1-art.Y;
+            var mesh=porch.Mesh!;
+            // The exposed landing and first step are the low, upward
+            // surfaces of the house mesh. Eaves and roofs cannot seat feet.
+            if(mesh.Hit(u,v,out float z,out var normal) && normal.Z>.7f &&
+                z>0 && z<=MathF.Min(18,mesh.Center.Z*.45f))
+                floor=MathF.Max(floor,Support(porch)+z);
+        }
+        return floor;
+    }
     internal bool CliffFace(int i)
     {
         if(Ground[i])return false;
@@ -258,7 +320,7 @@ internal sealed class Scene
         return proxy.Form==Form.Cliff || proxy.Form==Form.Plane && Terrain?.IsFace(i)==true;
     }
     internal float ActorHeight(Cutout actor,int x,int y)=>
-        actor.LocalHeight(x,y) + (Terrain?.Support(actor.AnchorX, actor.AnchorY) ?? 0);
+        actor.LocalHeight(x,y) + ActorSupport(actor);
 
     public Contact Pick(int x,int y,Cutout[]? actors=null)
     {
@@ -339,8 +401,19 @@ internal sealed class Scene
         Ground=new bool[count];
         SurfaceNormal=new Vector3[count];
         Proxies=Proxy.Build(frame.Sprites);
+        var roomCaps=new Dictionary<(int Width,int Depth,IndoorWall.Trim Trim),Structure>();
+        foreach(var (id,trim) in frame.World.RoomTrim)
+        {
+            var proxy=Proxies[id];
+            var key=(proxy.Art.Width,proxy.Art.Height,trim);
+            if(!roomCaps.TryGetValue(key,out var cap))
+                roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
+            Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
+        }
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
         SpriteSkin.Fit(frame,Proxies);
+        porches=Proxies.Where(p=>p.Mesh!=null &&
+            p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge).ToArray();
         if(Terrain!=null && frame.Trees!=null)
             foreach(var tree in frame.Trees)
             {

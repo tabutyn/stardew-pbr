@@ -15,7 +15,6 @@ internal sealed partial class OrbitMenu
     List<WorldNote> markers=new();
     WorldNote? editing;
     TextBox? input;
-    IKeyboardSubscriber? previousSubscriber;
     string noteError="";
     internal bool Editing=>editing!=null;
     string Map=>Game1.currentLocation.NameOrUniqueName;
@@ -87,21 +86,31 @@ internal sealed partial class OrbitMenu
         input=new TextBox(Game1.content.Load<Texture2D>("LooseSprites\\textBox"),null,Game1.smallFont,Game1.textColor) {
             X=rect.X,Y=rect.Y,Width=rect.Width,Height=rect.Height,Text=editing.Text,limitWidth=false
         };
-        previousSubscriber=Game1.keyboardDispatcher.Subscriber;
         input.Selected=true;
-        Game1.keyboardDispatcher.Subscriber=input;
+        Game1.game1.Window.TextInput+=OnNoteTextInput;
         pan=null;
+    }
+
+    void OnNoteTextInput(object? sender,TextInputEventArgs e)
+    {
+        if(input==null)return;
+        char character=e.Character;
+        if(character=='\b')
+        {
+            if(input.Text.Length>0)input.Text=input.Text[..^1];
+        }
+        else if(!char.IsControl(character) && input.Text.Length<1000)
+            input.Text+=character;
     }
 
     void EndNote()
     {
         if(input!=null)
         {
+            Game1.game1.Window.TextInput-=OnNoteTextInput;
             input.Selected=false;
-            if(Game1.keyboardDispatcher.Subscriber==input)
-                Game1.keyboardDispatcher.Subscriber=previousSubscriber;
         }
-        input=null;editing=null;previousSubscriber=null;noteError="";
+        input=null;editing=null;noteError="";
     }
 
     void SaveNote(bool delete)

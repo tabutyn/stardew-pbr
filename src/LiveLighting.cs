@@ -48,7 +48,10 @@ internal sealed class LiveLighting
     Lighting? Renderer=>scenes.Active?.Renderer;
     Task<OrbitMesh>? orbitMesh;
     OrbitMenu? orbit;
+    readonly LanternMotion lantern=new();
+    System.Numerics.Vector3? lanternPosition;
     internal bool Orbiting=>orbit!=null;
+    internal Point? OrbitToolAim()=>orbit?.ToolAim();
     void CloseOrbit()
     {
         orbit?.Dispose();
@@ -88,7 +91,7 @@ internal sealed class LiveLighting
             var shapes=displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
-                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes);
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,lanternPosition);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
     }
@@ -183,7 +186,9 @@ internal sealed class LiveLighting
                 if(e.Button==SButton.F8 && !orbit.Editing)CloseOrbit();
                 else
                 {
-                    if(e.Button is SButton.MouseLeft or SButton.MouseRight)
+                    if(e.Button==SButton.MouseRight ||
+                        e.Button==SButton.MouseLeft && (orbit.Editing ||
+                        helper.Input.IsDown(SButton.LeftAlt) || helper.Input.IsDown(SButton.RightAlt)))
                     {
                         helper.Input.Suppress(e.Button);
                         if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
@@ -269,6 +274,7 @@ internal sealed class LiveLighting
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
         failed=null;orbitMesh=null;
         pointer=default;Aim=default;
+        lantern.Reset();lanternPosition=null;
         exposure=default;
         Strength=0;
         changes?.Dispose();
@@ -427,6 +433,16 @@ internal sealed class LiveLighting
                 if(changed)displayedActors=null;
             }
             cursorActors=shapes;
+            double clock=Game1.currentGameTime.TotalGameTime.TotalSeconds;
+            var contact=renderer.Scene.Pick(v.LampX,v.LampY,shapes);
+            var source=lantern.Advance(renderer.Scene,contact.Light,clock);
+            lanternPosition=source;
+            if(v.Mode==DisplayMode.Lit)
+            {
+                var screen=ArtCamera.Project(source);
+                v=v with {LampX=Math.Clamp((int)MathF.Floor(screen.X),0,renderer.Scene.W-1),
+                    LampY=Math.Clamp((int)MathF.Floor(screen.Y),0,renderer.Scene.H-1)};
+            }
             bool fresh=false;
             if(pending is {IsCompleted:true})
             {
@@ -452,15 +468,15 @@ internal sealed class LiveLighting
             }
             if(pending==null && !scenes.Ready)
             {
-                float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
+                float seconds=(float)clock;
                 bool fishing=Fishing();
-                var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes)??LightUpdate.Full;
+                var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
-                    var source=ready!;
+                    var shownWindow=ready!;
                     var spare=work;
                     pendingRipples=true;
-                    pending=Task.Run(()=>renderer.PrepareRipples(source,spare,seconds));
+                    pending=Task.Run(()=>renderer.PrepareRipples(shownWindow,spare,seconds));
                 }
                 else if(update==LightUpdate.Full)
                 {
@@ -470,6 +486,7 @@ internal sealed class LiveLighting
                     work.Sky=LocalSky.Read(Game1.currentLocation);
                     work.Fishing=fishing;
                     work.Actors=shapes;
+                    work.RequestedLantern=source;
                     var target=work;
                     pending=Task.Run(()=>renderer.PrepareLive(target));
                 }
@@ -508,7 +525,8 @@ internal sealed class LiveLighting
         if(Orbiting)return;
         var cursor=Current();
         SurfaceCursor.Draw(e.SpriteBatch,Renderer.Scene,cursor.LampX,cursor.LampY,
-            new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y),4,cursorActors);
+            new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y),4,cursorActors,
+            last.Mode==DisplayMode.Lit?ready?.Source:lanternPosition);
         SurfaceCursor.Active=true;
     }
 

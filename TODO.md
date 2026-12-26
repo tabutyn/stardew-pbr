@@ -14,14 +14,16 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Source-only viewer and local dist/validation/Proxy-Review-v3.html. All 501 entries have sprite references, edge comparison, four views, movable shadow lighting and per-object JSON comments. Desktop and mobile browser checks passed. Game imagery stays local; representative references are labeled. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
-| Fix 3D room walls, decoration and tabletop placement, porch footing and tool clicks | In progress | macOS | main at 971dbcd | Verify indoor and porch placement in River Test and restore selected-item use in orbit. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Damped lantern motion and scenery collision | [40f35a4](https://github.com/tabutyn/stardew-pbr/commit/40f35a41452a51e99c93bde587ff6dfad2376886) | macOS passed 1,274 Release checks. The River Test lamp stayed clear on 12 farmhouse and 12 tree collision paths. |
+| Room walls, wall-mounted and tabletop furniture, porch footing and orbit item use | [edb9031](https://github.com/tabutyn/stardew-pbr/commit/edb9031e183018199b2ce57b0e0c324bb21246bf) | macOS passed 1,268 Release checks. River Test verified the native wall and tabletop mounts, porch elevation, and registration of the tool-targeting hook. |
 | Cliff lip, wall and toe shadows | [7be69a8](https://github.com/tabutyn/stardew-pbr/commit/7be69a8db667020a38d09a98f1a4d0ada446541b) | macOS passed 1,263 Release checks. In the native Hill-top Farm check, 13,328 of 13,846 sampled front rays reached the lamp and all reverse rays were blocked. |
-| Persistent F6 world notes | Pending this commit | Release build and JSON persistence checks. |
+| F6 note text input via the game window | Ready for review | Windows | this commit | Use native text-input events while editing. Release build and 1,268 checks passed. Interactive typing needs playtest verification. |
+| Persistent F6 world notes | [560b8f9](https://github.com/tabutyn/stardew-pbr/commit/560b8f942c4f7e8346d71ade022b078838d84b60) | Release build and JSON persistence checks. Windows rebuilt the latest shared revision with 1,263 passing checks and launched the offline viewer with the repo notes file configured. |
 
 | Work | Commit | Verification |
 | --- | --- | --- |

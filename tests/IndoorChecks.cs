@@ -27,6 +27,22 @@ internal static class IndoorChecks
         check(!IndoorWall.Unpainted(Vector3.UnitY) && IndoorWall.Unpainted(-Vector3.UnitY) &&
             IndoorWall.Unpainted(Vector3.UnitX) && IndoorWall.Unpainted(Vector3.UnitZ),
             "unseen wall surfaces use neutral gray");
+        var trim=IndoorWall.Cap(16,16,new(48,false));
+        check(trim.Hit(7,5,out float cap,out var capNormal) && cap==48 && capNormal==Vector3.UnitZ &&
+            trim.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.A.Y<=0 && f.B.Y<=0 && f.C.Y<=0) &&
+            trim.Column(7,5)==48 && trim.WorldFaces.Any(f=>f.Normal.X!=0 && f.A.Z==0),
+            "the room border is a horizontal cap with a continuous wall below it");
+        var rear=IndoorWall.Cap(16,16,new(48,true));
+        check(rear.Column(7,60)==48 && rear.Column(7,20)==0,
+            "the rear cap meets the wallpaper plane while side and front caps sit above their footprints");
+        var mount=spans[("back",2,1)];
+        const int inkBottom=39;
+        int lift=IndoorWall.MountLift(mount,inkBottom,0);
+        var decoration=Proxy.Build(new[]{new Sprite(Kind.Furniture,32,15,32,24,
+            BaseY:48,Design:Design.FurniturePanel,Level:lift)})[0];
+        float backOfFrame=decoration.Mesh!.WorldFaces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y)));
+        check(decoration.Front+lift+backOfFrame>mount.Bottom,
+            "the cropped decoration mesh sits completely in front of the wallpaper");
         var high=TabletopPlacement.At(400,320,false,16,8,12);
         var low=TabletopPlacement.At(400,320,true,16,8,12);
         check(high==new TabletopPlacement.Placement(76,51,79) &&
@@ -39,5 +55,19 @@ internal static class IndoorChecks
         check(raised.LocalHeight(high.Left+8,high.Top+15)-
             floor.LocalHeight(high.Left+8,high.Top+15)==12,
             "a tabletop item casts from its raised contact plane");
+        var vase=TabletopPlacement.At(400,320,false,16,8,12,24,true);
+        check(vase==new TabletopPlacement.Placement(76,44,80),
+            "furniture placed on a table uses the native furniture offset and sits on the tabletop");
+
+        const int width=232,height=192;
+        var house=new Sprite(Kind.House,32,12,144,112,Design:Design.House);
+        var scene=new Scene(new Frame(width,height,new byte[3*width*height],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height),house},Array.Empty<Vector2>()));
+        var porch=Enumerable.Range(90,34).FirstOrDefault(foot=>scene.FootSupport(104,foot)>0);
+        var farmer=new Cutout(104,porch,12,20){IsFarmer=true};
+        check(porch>0 && scene.FootSupport(104,porch)>0 && scene.FootSupport(104,140)==0 &&
+            scene.ActorSupport(farmer)==scene.FootSupport(104,porch) &&
+            scene.ActorSupport(new Cutout(104,porch,12,20))==0,
+            "the farmer and camera share porch height on the exposed landing");
     }
 }
