@@ -144,11 +144,15 @@ internal sealed class Survey
         bool round=p.Form is Form.Cylinder or Form.Stone;
         int nx=p.Form==Form.Cliff?Math.Max(1,p.Art.Width/4):round?20:1;
         int ny=p.Form switch {Form.Cliff=>10,Form.Gable=>2,Form.Arch=>8,_=>round?12:1};
+        // Split exactly at the diagonal's end and at the crest. No facets
+        // should straddle a change of slope, even in a grazing side view.
+        if(p.Diagonal){nx=p.Art.Depth<p.Width?2:1;ny=2;}
         Vector3 At(int i,int j)
         {
             float x=p.Art.X+p.Width*i/nx;
+            if(p.Diagonal && i==1)x=p.Art.X+p.Art.Depth;
             var (a,b)=p.Limits(x);
-            float d=a+(b-a)*j/ny;
+            float d=p.Diagonal && j==1?a+Proxy.FaceRun:a+(b-a)*j/ny;
             return new(x,p.Front-d,p.Roof(x,d));
         }
         void Wall(Vector3 a,Vector3 b,Vector3 normal)=>

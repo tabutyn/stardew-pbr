@@ -219,7 +219,8 @@ internal sealed class Capture
             var pixels=new Color[tex.Width*tex.Height];
             tex.GetData(pixels);
             var builder=new Capture(farm,tex.Width,tex.Height,pixels,live);
-            foreach(var q in quads)builder.FindTree(q);
+            foreach(var q in quads)builder.FindFeatures(q);
+            builder.terrain.TraceCorners();
             foreach(var q in quads)builder.Paint(q);
             return builder.Finish(farm);
         }
@@ -254,8 +255,17 @@ internal sealed class Capture
         ((int)MathF.Round((q.Origin.X+q.Right.X*.5f-8)/16),
          (int)MathF.Round((q.Origin.Y+q.Down.Y)/16)-1);
 
-    void FindTree(Quad q)
+    void FindFeatures(Quad q)
     {
+        // A diagonal can cross screenshot chunks. Resolve the complete run
+        // before trees on the upper shelf ask for their root elevation.
+        if(q.Right.X==16 && q.Down.Y==16 && q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
+        {
+            var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
+            int tile=(int)MathF.Round(uv.X/16)+25*(int)MathF.Round(uv.Y/16);
+            terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
+            return;
+        }
         if(q.Down.Y<40 || q.Texture.Name?.Replace((char)92,'/').StartsWith("TerrainFeatures/tree",StringComparison.OrdinalIgnoreCase)!=true)return;
         var root=Root(q);
         if(!trees.ContainsKey(root))trees[root]=new Cutout(root.x*16+8,root.y*16+16);
@@ -347,7 +357,6 @@ internal sealed class Capture
         bool outdoors=data.name.EndsWith("outdoorstilesheet");
         bool rim=outdoors && tile is 412 or 413 or 414 or 415 or 438 or 439;
         bool side=outdoors && MapGeometry.SideTile(tile);
-        if(k==Kind.Ridge)terrain.Register(tile,tx,ty);
         if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))

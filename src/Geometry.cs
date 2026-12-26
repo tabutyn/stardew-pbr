@@ -17,6 +17,10 @@ internal readonly record struct Contact(Vector3 Point,Vector3 Normal,Form Form,i
 
 internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Depth)
 {
+    public bool Diagonal=>Art.Kind==Kind.DiagonalRidge;
+    // The visible rock spans 44 rows: 32 of rise and 12 of ground run.
+    public const float FaceRun=12;
+
     public static Proxy Fit(Sprite s)
     {
         var form=s.Kind switch {
@@ -26,12 +30,13 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
             Kind.Chest => Form.Arch,
             Kind.Rock => Form.Stone,
             Kind.Machine or Kind.Box => Form.Box,
-            Kind.Ridge=>Form.Cliff, Kind.Ledge=>Form.Plateau,
+            Kind.Ridge or Kind.DiagonalRidge=>Form.Cliff, Kind.Ledge=>Form.Plateau,
             Kind.Fence=>Form.Fence,
             _=>Form.Cutout
         };
         float front=s.BaseY>0?s.BaseY:s.Y+s.Height;
         if(form==Form.Plateau)return new(s,form,front+MapGeometry.Lift,s.Height);
+        if(s.Kind==Kind.DiagonalRidge)return new(s,form,front,s.Height-MapGeometry.Lift);
         float depth=form switch {
             Form.Cliff=>s.Height*.39f,
             Form.Gable=>s.Depth>0?s.Depth:s.Height*.50f,
@@ -53,6 +58,9 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     // same cross-section supplies camera intersections and shadow blockers.
     public (float Near,float Far) Limits(float x)
     {
+        // Each column retreats one pixel per pixel of X until the short
+        // level end cap. Keep the back edge flush with the upper shelf.
+        if(Diagonal)return (Math.Clamp(x-Art.X,0,Art.Depth),Depth);
         if(Form==Form.Cliff)return (Depth*.09f*(1+Sin(x*.13f)+.32f*Cos(x*.33f)+.33f),Depth);
         if(Form!=Form.Cylinder && Form!=Form.Stone)return (0,Depth);
         float u=U(x),half=Depth*.5f;
@@ -61,6 +69,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
     }
     public float Roof(float x,float d)
     {
+        if(Diagonal)return MapGeometry.Lift*Math.Clamp((d-Limits(x).Near)/FaceRun,0,1);
         float h=Span,t=d/Depth,u=U(x);
         switch(Form)
         {
@@ -105,6 +114,12 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
         float above=Max(0,Front-y);
         if(Form==Form.Cutout)return (above,Vector3.UnitY);
         var (a,b)=Limits(x);
+        if(Diagonal)
+        {
+            float z=MapGeometry.Lift*Math.Clamp((above-a)/(MapGeometry.Lift+FaceRun),0,1);
+            if(z>=MapGeometry.Lift)return (z,Vector3.UnitZ);
+            return (z,Vector3.Normalize(new Vector3(x-Art.X<Art.Depth?1:0,1,FaceRun/MapGeometry.Lift)));
+        }
         if(above<=a+Roof(x,a))
         {
             float u=U(x);

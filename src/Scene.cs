@@ -149,10 +149,16 @@ internal sealed class Scene
         int x=i%W,y=i/W,id=Frame.Owner[i];
         // A wide crown can repeat its middle pair of tiles. There is no
         // crease at the seam where those coplanar panels touch.
-        bool Join(int other)=>Frame.Sprites[id].Kind==Kind.Canopy &&
-            Frame.Sprites[other].Kind==Kind.Canopy && Frame.Sprites[id].BaseY==Frame.Sprites[other].BaseY;
-        bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i]) && !Join(Frame.Owner[i-1])) ||
-            (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]) && !Join(Frame.Owner[i-W]));
+        bool Join(int j)
+        {
+            var a=Frame.Sprites[id];
+            var b=Frame.Sprites[Frame.Owner[j]];
+            if(a.Kind==Kind.Canopy && b.Kind==Kind.Canopy)return a.BaseY==b.BaseY;
+            return a.Kind is Kind.Ledge or Kind.DiagonalRidge && b.Kind is Kind.Ledge or Kind.DiagonalRidge &&
+                Height[i]==MapGeometry.Lift && Height[j]==MapGeometry.Lift;
+        }
+        bool edge=(x>0 && Frame.Owner[i-1]!=id && !(Ground[i-1]&&Ground[i]) && !Join(i-1)) ||
+            (y>0 && Frame.Owner[i-W]!=id && !(Ground[i-W]&&Ground[i]) && !Join(i-W));
         float value=Ground[i]? (x%16==0||y%16==0?61:49):
             80+95*MathF.Max(0,Vector3.Dot(n,new Vector3(-.42f,.42f,.8f)))+MathF.Min(35,Height[i]*.6f);
         if(Proxies[id].Solid && Height[i]>=8 && (int)Height[i]%8==0 && y>0 && (int)Height[i]!=(int)Height[i-W])value-=18;

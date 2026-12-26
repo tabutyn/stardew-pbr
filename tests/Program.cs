@@ -341,6 +341,97 @@ foreach(bool west in new[]{true,false})
     Check(beam.Lamp[50*w+Side(44)]>0,"shadow recedes when lantern reaches the rim, west="+west);
 }
 
+// The west corner straddles a screenshot chunk. Feed the columns in
+// reverse order with foreground artwork and a transparent cap edge.
+{
+    const int cw=256,ch=304;
+    var corner=new MapGeometry(cw,ch);
+    var cornerIds=new int[cw*ch];
+    var kinds=new List<Kind>{Kind.Ground,Kind.Ridge,Kind.Fence};
+    var shapes=new Dictionary<int,Sprite>();
+    for(int j=3;j>=0;j--)
+    {
+        corner.Register(469+j*25,6,j);
+        for(int x=5;x>=3;x--)corner.Register(x==5 && j==3?396:296+j*25,x,5-x+j);
+        corner.Register(294+j*25,2,3+j);
+    }
+    corner.Register(296,10,1);
+    corner.Register(321,10,2);
+    corner.TraceCorners();
+    // The straight continuation is one pixel wider and longer than the
+    // corner. Its averaged width must stop at the corner's first column.
+    for(int y=112;y<ch;y++)corner.Side(394,46,y);
+    Check(corner.Base(25,32)==32 && corner.Base(63,9)==32 && corner.Base(63,92)==0,
+        "diagonal shelf supports trees and keeps the lower path level");
+    for(int y=0;y<61;y++)Array.Fill(cornerIds,1,y*cw+96,14);
+    cornerIds[20*cw+48]=2;
+    corner.Join(cornerIds,kinds,shapes);
+    var slant=new Scene(new Frame(cw,ch,new byte[3*cw*ch],cornerIds,
+        kinds.Select((k,i)=>shapes.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray(),Array.Empty<Vector2>()));
+    Check(shapes.Values.Count(s=>s.Kind==Kind.DiagonalRidge)==1 && slant.Pick(165,24).Form==Form.Plane &&
+        cornerIds[20*cw+48]==2 && !cornerIds.Contains(1) && slant.Pick(111,20).Form==Form.Plane,
+        "one diagonal joins the cap without raising transparent trim or unrelated tiles");
+    var face=slant.Pick(64,57);
+    Check(slant.Blockers[98*cw+45]==32 && slant.Blockers[98*cw+46]==0 &&
+        slant.Blockers[145*cw+46]==32 &&
+        slant.Review(10*cw+46,DisplayMode.Geometry)==slant.Review(10*cw+45,DisplayMode.Geometry),
+        "diagonal and straight wall share a clean seam without averaging their footprints together");
+    Check(face.Form==Form.Cliff && face.Normal.X>.65f && face.Normal.Y>.65f && face.Normal.Z>0 &&
+        face.Light.X>face.Point.X && face.Light.Y>face.Point.Y && face.Point.Z>15 && face.Point.Z<18,
+        "diagonal cliff normal pushes the lantern out across both axes");
+    Check(Enumerable.Range(46,42).All(x=>slant.Pick(x,121-x).Owner==face.Owner &&
+        Math.Abs(slant.Pick(x,121-x).Point.Z-face.Point.Z)<.001f && slant.Pick(x,144-x).Form==Form.Plane &&
+        slant.Blockers[(131-x)*cw+x]==32 && slant.Blockers[(144-x)*cw+x]==0),
+        "45 degree cliff face and shadow volume stay continuous through every tile seam");
+    var lamp=new LightWindow(cw,ch){View=new View(0,0,cw,ch,53,14)};
+    var sunlight=new Lighting(slant);
+    sunlight.RenderLive(lamp);
+    Check(lamp.Lamp[79*cw+87]==0 && lamp.Lamp[108*cw+139]>0,
+        "diagonal ridge casts a finite shadow from the upper shelf");
+    lamp.View=lamp.View with {LampX=87,LampY=82};
+    sunlight.RenderLive(lamp);
+    Check(lamp.Lamp[79*cw+87]>0 && lamp.Lamp[14*cw+53]==0,
+        "lower lantern lights the dirt while leaving the elevated diagonal shelf dark");
+    var rotated=new Survey(cw,ch,new Orbit(45,40),false,new uint[cw*ch]);
+    rotated.Draw(slant);
+    var screen=rotated.Project(face.Point);
+    Check(rotated.SurfaceAt((int)screen.X,(int)screen.Y) is Vector3 pos && Vector3.Distance(pos,face.Point)<3,
+        "rotated inspector and live diagonal cliff agree on the rock face");
+}
+
+{
+    const int cw=640,ch=192;
+    var bend=new MapGeometry(cw,ch);
+    bend.Register(438,6,2);
+    bend.Register(394,6,3);
+    bend.Register(438,7,4); // unrelated trim lacking the side below
+    bend.TraceCorners();
+    for(int y=0;y<32;y++)bend.Side(419,46,y);
+    for(int y=48;y<96;y++)bend.Side(394,110,y);
+    for(int x=32;x<=110;x++)bend.Rim(x,x==110?44:37+x%2);
+    bend.Rim(116,72);
+    Check(bend.Base(81,39)==32 && bend.Base(81,38)==0,"upper grass follows the opaque part of the corner tile");
+    var cornerIds=new int[cw*ch];
+    var kinds=new List<Kind>{Kind.Ground,Kind.Canopy};
+    cornerIds[42*cw+52]=1;
+    var shapes=new Dictionary<int,Sprite>();
+    bend.Join(cornerIds,kinds,shapes);
+    var edge=new Scene(new Frame(cw,ch,new byte[3*cw*ch],cornerIds,
+        kinds.Select((k,i)=>shapes.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray(),Array.Empty<Vector2>()));
+    Check(edge.Pick(80,37).Point.Z==32 && edge.Pick(80,36).Point.Z==0 &&
+        edge.Pick(110,43).Point.Z==0 && edge.Pick(110,44).Point.Z==32 && edge.Pick(111,45).Point.Z==0,
+        "rounded west corner preserves individual grass pixels and clips dirt");
+    Check(edge.Pick(116,73).Form==Form.Plane && cornerIds[42*cw+52]==1 &&
+        edge.Blockers[74*cw+52]==32,"trim stays flat and trees retain their silhouettes over the corner");
+    Check(Enumerable.Range(37,52).All(y=>edge.Blockers[(y+32)*cw+80]==32) &&
+        edge.Blockers[68*cw+80]==0 && edge.Blockers[64*cw+45]==32,
+        "west corner shadow connects both straight walls without a horizontal gap");
+    var light=new LightWindow(cw,ch){View=new View(0,0,cw,ch,122,70)};
+    new Lighting(edge).RenderLive(light);
+    Check(light.Lamp[42*cw+90]==0 && light.Lamp[36*cw+96]>0,
+        "low light on dirt cannot illuminate a stripe across the grass lip");
+}
+
 var lakeCells=new int[n];
 for(int y=30;y<83;y++)Array.Fill(lakeCells,1,w*y+16,80);
 var pond=new Scene(field with {Owner=lakeCells,Sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),

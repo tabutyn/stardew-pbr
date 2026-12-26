@@ -45,6 +45,10 @@ internal sealed class MapGeometry
     readonly int[] rim,west,east;
     readonly List<(int X,int Top,int End,int Id)> segments=new();
     readonly Dictionary<(int,int),int> cliffs=new();
+    readonly Dictionary<(int,int),int> corners=new();
+    readonly List<Proxy> diagonals=new();
+    readonly HashSet<int> westJoints=new();
+    readonly Dictionary<int,int[]> westRims=new();
     internal MapGeometry(int width,int height)
     {
         w=width;h=height;
@@ -60,9 +64,67 @@ internal sealed class MapGeometry
     public void Register(int tile,int x,int y)
     {
         if(IsCliff(tile))cliffs[(x,y)]=tile;
+        if(tile is 294 or 319 or 344 or 369 or 296 or 321 or 346 or 371 or 396 or 438 or 394 or 419 or 444)
+            corners[(x,y)]=tile;
+    }
+
+    // The outdoor atlas repeats a four-tile rock column one cell higher
+    // for each step east. Match the whole stack: individual pieces are also
+    // used as trim on ordinary cliffs. Work independently of draw order.
+    public void TraceCorners()
+    {
+        bool Stack(Dictionary<(int,int),int> tiles,int x,int y,int top)=>
+            tiles.GetValueOrDefault((x,y))==top && tiles.GetValueOrDefault((x,y+1))==top+25 &&
+            tiles.GetValueOrDefault((x,y+2))==top+50 && tiles.GetValueOrDefault((x,y+3))==top+75;
+        bool Slant(int x,int y)=>corners.GetValueOrDefault((x,y))==296 &&
+            corners.GetValueOrDefault((x,y+1))==321 && corners.GetValueOrDefault((x,y+2))==346 &&
+            corners.GetValueOrDefault((x,y+3)) is 371 or 396;
+
+        foreach(var (x,y) in corners.Keys)
+        {
+            // A grass rim ending in a rounded corner directly above a
+            // western side wall. Its opaque pixels start within the tile.
+            if(corners[(x,y)]==438 && x>=0 && x*16<w/5 && y>=0 && (y+1)*16<h &&
+                corners.GetValueOrDefault((x,y+1)) is 394 or 419 or 444 &&
+                corners.GetValueOrDefault((x+1,y))!=294)
+            {
+                var tops=new int[Math.Min(w,(x+1)*16)];
+                Array.Fill(tops,(y+1)*16);
+                westRims[y]=tops;
+            }
+            if(!Slant(x,y) || Slant(x-1,y+1))continue;
+            int last=x,top=y;
+            while(Slant(last+1,top-1)){last++;top--;}
+            int left=x*16,right=(last+1)*16;
+            if(Stack(corners,x-1,y+1,294) && left<=w/5)
+            {
+                // The western toe starts two pixels inside the side strip.
+                left-=2;
+                // A long, slightly wider side strip must not move this
+                // seam when grass widths get averaged for shadow tracing.
+                westJoints.Add(top*16);
+                westJoints.Add((y+5)*16);
+                for(int row=Math.Max(0,top*16);row<Math.Min(h,(y+5)*16);row++)
+                    west[row]=Math.Max(west[row],left);
+            }
+            int front=(y+4)*16+(x*16-left);
+            // 396 flattens the last half tile into the adjoining end cap.
+            int run=right-left-(corners[(last,top+3)]==396?8:0);
+            if(Stack(cliffs,last+1,top,469))
+            {
+                for(int row=0;row<4;row++)cliffs.Remove((last+1,top+row));
+                right+=16;
+            }
+            diagonals.Add(Proxy.Fit(new(Kind.DiagonalRidge,left,top*16,right-left,front-top*16,Depth:run)));
+        }
     }
     public void Rim(int x,int y)
     {
+        if(westRims.TryGetValue(y/16,out var tops) && (uint)x<tops.Length)
+        {
+            tops[x]=Math.Min(tops[x],y);
+            return;
+        }
         if((uint)x<w && y>=h-112)rim[x]=Math.Min(rim[x],y);
     }
     // Side-facing lips have no front wall in the game's projection. Recover
@@ -77,7 +139,12 @@ internal sealed class MapGeometry
     {
         x=Math.Clamp(x,0,w-1);
         int row=Math.Clamp(y-1,0,h-1);
-        return rim[x]<=row || x<west[row] || w-x<=east[row]?Lift:0;
+        if(rim[x]<=row || x<west[row] || w-x<=east[row])return Lift;
+        if(westRims.TryGetValue(row/16,out var tops) && x<tops.Length && row>=tops[x])return Lift;
+        foreach(var p in diagonals)
+            if(x>=p.Art.X && x<p.Art.X+p.Width && row>=p.Art.Y && p.Intersect(x+.5f,row+.5f).Z==Lift)
+                return Lift;
+        return 0;
     }
 
     // Gather adjacent vertical stacks with matching contours into a single
@@ -91,6 +158,28 @@ internal sealed class MapGeometry
             kinds.Add(kind);
             terrain[id]=new(kind,x,y,width,height);
             return id;
+        }
+        foreach(var p in diagonals)
+        {
+            var s=p.Art;
+            int id=kinds.Count;
+            kinds.Add(s.Kind);
+            terrain[id]=s;
+            for(int x=Math.Max(0,s.X);x<Math.Min(w,s.X+s.Width);x++)
+            {
+                float toe=p.Front-p.Limits(x+.5f).Near;
+                bool cap=x>=(s.X+s.Depth+15)/16*16;
+                int end=cap?s.Y+64:(int)MathF.Floor(toe);
+                for(int y=Math.Max(0,s.Y);y<Math.Min(h,end);y++)
+                {
+                    int i=y*w+x;
+                    // Respect the end cap's transparent edge and leave
+                    // foreground fences, trees and placed objects alone.
+                    var kind=kinds[owner[i]];
+                    if(cap && kind==Kind.Ridge)owner[i]=y+.5f<toe?id:0;
+                    if(!cap && kind is Kind.Ground or Kind.Grass or Kind.Leaf)owner[i]=id;
+                }
+            }
         }
         foreach(var (x,y) in cliffs.Keys.OrderBy(p=>p.Item1).ThenBy(p=>p.Item2))
         {
@@ -106,6 +195,28 @@ internal sealed class MapGeometry
             for(int i=Math.Max(0,x*16);i<Math.Min(w,(x+1)*16);i++)
                 if(kinds[owner[j*w+i]]==Kind.Ridge)owner[j*w+i]=id;
         }
+        // Close the inside of the bend with the incoming wall. Outside it,
+        // extrude only the captured grass columns up to the next wall row.
+        // A single rectangle would cut off the rounded tip or raise the dirt.
+        foreach(var (row,tops) in westRims)
+        {
+            int start=row*16,end=start+16;
+            int inner=start>0?west[start-1]:0;
+            for(int y=start;y<end;y++)west[y]=Math.Max(west[y],inner);
+            for(int x=inner;x<tops.Length;)
+            {
+                int left=x,top=tops[x];
+                while(x<tops.Length && tops[x]==top)x++;
+                if(top==end)continue;
+                int id=Add(Kind.Ledge,left,top,x-left,end-top);
+                for(int y=top;y<end;y++)
+                for(int col=left;col<x;col++)
+                {
+                    int i=y*w+col;
+                    if(kinds[owner[i]] is Kind.Ground or Kind.Grass or Kind.Leaf)owner[i]=id;
+                }
+            }
+        }
         void SideRuns(int[] edge,bool right)
         {
             for(int y=0;y<h;)
@@ -114,7 +225,8 @@ internal sealed class MapGeometry
                 int start=y,width=edge[y];
                 // Ignore single-pixel blades of grass for shadow tracing so
                 // that adjacent cells don't produce a comb of narrow shadows.
-                while(y<h && edge[y]>0 && Math.Abs(width-edge[y])<=3)y++;
+                do {y++;}
+                while(y<h && edge[y]>0 && Math.Abs(width-edge[y])<=3 && (right || !westJoints.Contains(y)));
                 int sum=0;
                 for(int row=start;row<y;row++)sum+=edge[row];
                 width=(int)Math.Round(sum/(double)(y-start));
