@@ -93,6 +93,19 @@ internal static class MapTerrain
                     Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
                     foot=541;
             }
+            byte arch=0;
+            if(y>=3 && buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight)
+            {
+                var paint=buildings.Tiles[x,y-1];
+                if(top?.TileIndex==443 && x+1<buildings.LayerWidth)paint=buildings.Tiles[x+1,y-1];
+                if(paint is {TileIndex:>=1792 and <=1795} && paint.TileSheet.SheetWidth==25 &&
+                    paint.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase))
+                {
+                    int At(int col,int row)=>(uint)col<buildings.LayerWidth && (uint)row<buildings.LayerHeight &&
+                        buildings.Tiles[col,row] is { } cell && cell.TileSheet==paint.TileSheet?cell.TileIndex:-1;
+                    arch=Terrain.WaterfallArch(x,y,At);
+                }
+            }
             // Stairs are on Back. Their open, walkable center has no
             // Buildings tiles, so it cannot be inferred from rock alone.
             int stair=0;
@@ -120,7 +133,7 @@ internal static class MapTerrain
                 trim.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
                 ?GrassTurn.Mark(trim.TileIndex):(byte)0;
             tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),
-                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim);
+                Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch);
         }
         return tiles;
     }

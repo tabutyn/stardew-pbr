@@ -39,6 +39,7 @@ internal static class CliffTests
 
         GrassApproach(check);
         JoinedReturns(check);
+        WaterfallArch(check);
 
         const int w=160,h=192;
         var tiles=new TileInfo[w*h/256];
@@ -232,6 +233,53 @@ internal static class CliffTests
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");
     }
+    static void WaterfallArch(Action<bool,string> check)
+    {
+        const int w=144,h=192,c=w/16,row=8,start=3;
+        var tiles=new TileInfo[c*h/16];
+        var course=new Dictionary<(int,int),int>();
+        int Art(int x,int y)=>course.GetValueOrDefault((x,y),-1);
+        for(int x=0;x<4;x++)
+        for(int y=0;y<3;y++)course[(start+x,row-3+y)]=1742+y*25+x;
+        course[(start-1,row)]=443;
+        course[(start,row)]=1817;
+        course[(start+3,row)]=1820;
+        course[(start+4,row)]=542;
+        var marks=Enumerable.Range(start-1,5).Select(x=>Terrain.WaterfallArch(x,row,Art)).ToArray();
+        check(marks.SequenceEqual(new byte[]{1,2,3,4,5}) &&
+            SpriteProfiles.RockTile(1742) && SpriteProfiles.RockTile(1820),
+            "the authored waterfall opening and its five cliff columns share one course");
+        course.Remove((start+2,row-2));
+        check(Enumerable.Range(start-1,5).All(x=>Terrain.WaterfallArch(x,row,Art)==0),
+            "a missing section of the waterfall art does not lift the adjacent ground");
+        int Tile(int x,int y)=>y*c+x;
+        tiles[Tile(start-2,row+1)]=new(false,CliffFoot:442);
+        tiles[Tile(start+4,row)]=new(false,CliffFoot:542);
+        for(int i=0;i<marks.Length;i++)
+            tiles[Tile(start-1+i,row)]=new(i is 2 or 3,ArchFoot:marks[i]);
+        var owners=new int[w*h];
+        var paint=new SpriteProfiles(w,h);
+        for(int y=80;y<140;y++)
+        for(int x=32;x<112;x++)
+            if((y<128 || x<64 || x>=96) && (y<126 || x<73 || x>=89))paint.Stone(x,y,120);
+        for(int y=128;y<144;y++)
+        for(int x=64;x<96;x++)owners[y*w+x]=1;
+        var frame=new Frame(w,h,new byte[3*w*h],owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles){Profiles=paint};
+        var scene=new Scene(frame);
+        var land=scene.Terrain!;
+        check(Enumerable.Range(32,80).All(x=>land.Level(x,70)==60) &&
+            Enumerable.Range(65,30).All(x=>land.Height(136*w+x)==Terrain.DefaultWater),
+            "the cliff course supports a level upper shelf and leaves water in the opening");
+        var camera=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(72,120,0)),Survey.Prepare(scene));
+        camera.Draw(scene);
+        check(Enumerable.Range(44,61).All(x=>Enumerable.Range(81,62).All(y=>
+            camera.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.005f)),
+            "the waterfall arch projects to the same cliff and water contacts in orbit and gameplay");
+    }
+
     static void TaperedTerrace(Action<bool,string> check)
     {
         const int w=160,h=224,columns=w/16,west=4,top=7,foot=top+3;
