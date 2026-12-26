@@ -19,13 +19,21 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth"))return;
+        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
         if(location.Name=="Desert")RegisterDesert(walls,layers);
+        if(location.Name=="Caldera")
+        {
+            var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==9 && CalderaArt.Sheet(s.ImageSource));
+            if(sheet!=null && Matches(walls,sheet,144,19,20) && Matches(walls,sheet,151,26,20) &&
+                Matches(walls,sheet,178,26,23))
+                RegisterPart(new(Design.MapCalderaForge,19*16,19*16,27*16,24*16),layers,sheet,CalderaArt.Tile);
+            return;
+        }
         if(location.Name is "IslandWest" or "IslandNorth")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
@@ -227,11 +235,12 @@ internal sealed class MapBuildings
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         bool tent=site.Design==Design.MapIslandTent;
+        bool fixedBounds=tent || site.Design==Design.MapCalderaForge;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
-            site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent
+            site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
         foreach(var (point,cell) in paint)
@@ -253,7 +262,7 @@ internal sealed class MapBuildings
             }
         }
         // Keep the tent's footing fixed when a side is partially covered.
-        var bounds=l<r && t<b && !tent
+        var bounds=l<r && t<b && !fixedBounds
             ?new Rectangle(l,t,r-l,b-t)
             :new Rectangle(left,top,right-left,bottom-top);
         return (art,bounds);

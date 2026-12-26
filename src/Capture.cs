@@ -816,6 +816,7 @@ internal sealed partial class Capture
             k=siteModel.Design switch
             {
                 Design.MapWreck=>Kind.Transport,
+                Design.MapCalderaForge=>Kind.Machine,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
                 Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,
@@ -823,6 +824,9 @@ internal sealed partial class Capture
                 Design.MapDesertRibHigh or Design.MapDesertRibLow or Design.MapDesertSkull=>Kind.Rock,
                 _=>DesertArt.IsModel(siteModel.Design)?Kind.Prop:Kind.House
             };
+        if(landmark==null && locationName=="Caldera" && r.X==16 && s.Y is >0 and <=16 && r.Y==0 && s.X==0 &&
+            CalderaArt.MoltenTile(tex.Name,(int)MathF.Floor(xy.X/16),(int)MathF.Floor(xy.Y/16)))
+            k=Kind.Ground;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);

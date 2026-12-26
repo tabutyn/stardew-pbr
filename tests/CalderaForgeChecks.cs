@@ -1,0 +1,48 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class CalderaForgeChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        check(CalderaArt.Sheet(@"Maps\Mines\volcano_caldera") &&
+            !CalderaArt.Sheet("Maps/Mines/volcano_dungeon") &&
+            CalderaArt.Tile(0,1,144) && CalderaArt.Tile(7,4,178) &&
+            CalderaArt.Tile(4,0,115) && !CalderaArt.Tile(4,4,175) &&
+            !CalderaArt.Tile(3,3,-1),
+            "forge paint is anchored to its own stonework and excludes neighboring lava");
+        check(new[]{152,161,170,179}.All(index=>CalderaArt.Tile(3,1,index)) &&
+            new[]{108,109,110,117}.All(index=>CalderaArt.Tile(4,1,index)) &&
+            new[]{123,124,156}.All(index=>CalderaArt.Tile(3,2,index)) &&
+            new[]{133,134,157}.All(index=>CalderaArt.Tile(4,2,index)) && !CalderaArt.Tile(4,2,118),
+            "every native heat frame uses the same forge volume");
+        check(CalderaArt.MoltenTile("Maps/Mines/volcano_dungeon",0,20) &&
+            CalderaArt.MoltenTile("Maps/Mines/volcano_dungeon",2,22) &&
+            CalderaArt.MoltenTile("Maps/Mines/volcano_caldera",7,7) &&
+            !CalderaArt.MoltenTile("Maps/Mines/volcano_caldera",0,16) &&
+            !CalderaArt.MoltenTile("Maps/Mines/volcano_dungeon",3,20),
+            "animated molten quads and their painted margins are distinct from forge supports");
+        const int w=128,h=80;
+        var mesh=Builder.Make(Design.MapCalderaForge,w,h,57);
+        float Z(int x,int row)=>mesh.Hit(x,row,out float z,out _)?z:-1;
+        check(Z(64,73)>=0 && Z(64,73)<8 && Z(64,33)>12 &&
+            Enumerable.Range(0,48).Max(y=>Z(40,y))>25 && Enumerable.Range(0,48).Max(y=>Z(88,y))>25,
+            "the work apron remains below the rear furnace and twin stacks");
+        var air=Enumerable.Range(0,w).Where(x=>x<36 || x>92).SelectMany(x=>
+            Enumerable.Range(0,mesh.Depth).Where(y=>mesh.Underside(x,y)>3 && mesh.Column(x,y)-mesh.Underside(x,y)>2)
+                .Select(y=>(x,y))).ToArray();
+        check(air.Any(p=>p.x<36) && air.Any(p=>p.x>92) &&
+            mesh.Faces.Any(f=>MathF.Abs(f.Normal.X)>.5f && MathF.Abs(f.Normal.Z)>.3f),
+            "the pipe elbows have round normals and leave room for light below both ends");
+        var mask=new byte[w*h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+            if(mesh.Hit(x,y,out _,out _) && !(x is >=62 and <68 && y is >=30 and <35))
+                mask[y*w+x]=1;
+        var skin=SpriteSkin.Shape(mesh,mask,false);
+        check(!skin.Hit(64,32,out _,out _) &&
+            Enumerable.Range(0,w*h).All(i=>skin.Hit(i%w,i/w,out _,out _)==(mask[i]!=0)),
+            "painted openings remain clear while the forge turns away from the art camera");
+    }
+}
