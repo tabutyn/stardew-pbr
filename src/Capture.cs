@@ -1173,6 +1173,19 @@ internal sealed partial class Capture
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
         int tileColumns=(w+15)/16;
+        bool islandTile=tex.Art!=null && tex.Width==32*16 && IslandArt.IsSheet(tex.Name) &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16;
+        var cavernTile=islandTile?tileData[ty*tileColumns+tx]:default;
+        int cavernIndex=(int)MathF.Round(xy.X/16)+32*(int)MathF.Round(xy.Y/16);
+        var cavernShrub=cavernTile.IslandCavernShrub?IslandCavern.Shrub(cavernIndex,tx,ty):null;
+        bool cavernStone=cavernTile.IslandCavern && IslandCavern.Stone(cavernIndex);
+        bool cavernVine=cavernTile.IslandCavern && IslandCavern.Attached(cavernIndex);
+        if(cavernShrub.HasValue)k=Kind.Canopy;
+        if(cavernStone)
+        {
+            k=Kind.Ridge;
+            world.CavernPaint??=new bool[w*h];
+        }
         bool pier=tex.Art!=null && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
             tileData[ty*tileColumns+tx].BeachPier && floors[ty*tileColumns+tx] is {Columns:BeachPierArt.Columns} deckFloor &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0 &&
@@ -1285,7 +1298,7 @@ internal sealed partial class Capture
         bool side=outdoors && MapGeometry.SideTile(tile);
         bool grassEdge=tex.Art!=null && !Standard && outdoorSheet && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
             r.Y==0 && s.X==0;
-        if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
+        if(k==Kind.Canopy && (cavernShrub??MapTree.FromTile(tile,tx,ty)) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))
             {
@@ -1381,6 +1394,7 @@ internal sealed partial class Capture
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
+        if(cavernShrub.HasValue)(world.CavernShrubs??=new()).Add(id);
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;
@@ -1442,7 +1456,7 @@ internal sealed partial class Capture
                     mineral.B*light.B/255).PackedValue;
             }
         }
-        bool rock=portalTile || trailStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+        bool rock=portalTile || trailStone || cavernStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
@@ -1552,6 +1566,14 @@ internal sealed partial class Capture
             }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
+            if(cavernStone)world.CavernPaint![i]=true;
+            if(cavernVine && world.CavernPaint?[i]==true && sample is Color leafInk)
+            {
+                var tint=q.Tint;
+                underlay[i]=new Color(leafInk.R*tint.R/255,leafInk.G*tint.G/255,leafInk.B*tint.B/255).PackedValue;
+                if(actors!=null)actors[i]=false;
+                continue;
+            }
             if((dungeonTile || mineWall || caveStone) && world.MineWallPaint is { } mine)
             {
                 mine[i]=mineVoid?MineLobbyArt.Void:mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;

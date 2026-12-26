@@ -674,7 +674,10 @@ internal sealed class Survey
                 var (d,_)=Edge(i,x,y,-.5f);
                 var (e,_)=Edge(i,x+1,y,.5f);
                 if(b==d && c==e)continue;
-                if(land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                bool cavern=land.CavernCourse(i) || land.CavernCourse(i-w);
+                if(cavern && (land.CavernOpening(i) && land.CutGround(i) ||
+                    land.CavernOpening(i-w) && land.CutGround(i-w)))continue;
+                if(cavern || land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing)
                 {
@@ -852,6 +855,9 @@ internal sealed class Survey
             owner<0 && sheet==null;
         var jungle=scene.Frame.World.Jungle;
         bool jungleMask=artAngle && jungle!=null && owner!=-2;
+        var cavernShrubs=scene.Frame.World.CavernShrubs;
+        bool shrubMask=artAngle && cavernShrubs!=null && owner>=-1;
+        bool cavernShrub=shrubMask && cavernShrubs!.Contains(owner);
         // The warehouse's painted crates overlap in several layers.
         // Match their native order only at the original game angle.
         bool warehouseMask=artAngle && scene.Frame.World.CenterWarehouse && owner>=0 && sheet==null;
@@ -893,7 +899,7 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
-                if(bridgeMask || jungleMask || warehouseMask)
+                if(bridgeMask || jungleMask || warehouseMask || shrubMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                     int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
@@ -904,6 +910,10 @@ internal sealed class Survey
                         // depth in the game camera. The fitted crowns
                         // use actual depth once the camera rotates.
                         if(jungleMask && jungle![source]==JunglePaint.Crown && visibleOwner!=owner)continue;
+                        // The cliff-foot shrubs use the authored drawing
+                        // order at game pitch and physical depth in orbit.
+                        if(shrubMask && visibleOwner!=owner &&
+                            (cavernShrub || cavernShrubs!.Contains(visibleOwner)))continue;
                         if(warehouseMask && visibleOwner!=owner && CenterRoomArt.Box(scene.Proxies[visibleOwner].Art.Design))
                             continue;
                         if(bridgeMask)
@@ -957,7 +967,8 @@ internal sealed class Survey
                         land.GradedCourse(sample) && land.Tile(sx,sy).IslandWestLanding;
                     bool islandTrail=terrainSample && scene.Terrain is { } trail &&
                         trail.GradedCourse(sample) && trail.Tile(sx,sy).IslandTrailReturn;
-                    bool cliffArt=artAngle && (quarryWall || westGorge || islandWest || islandTrail);
+                    bool cavern=terrainSample && scene.Terrain?.CavernCourse(sample)==true;
+                    bool cliffArt=artAngle && (quarryWall || westGorge || islandWest || islandTrail || cavern);
                     bool quarrySide=rock!=null && !artAngle && quarryWall &&
                         (scene.Terrain!.QuarryReturn(sample) && Abs(normal.Z)<.96f ||
                          Abs(normal.X)>.52f && Abs(normal.Z)<.48f);

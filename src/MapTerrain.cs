@@ -113,6 +113,8 @@ internal static class MapTerrain
             return Stone(tile is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0?
                 animated.TileFrames[0]:tile);
         }
+        bool islandCavern=islandNorth && IslandCavern.Native(IslandSand,
+            (x,y)=>IslandEastTile(buildings,x,y),(x,y)=>IslandEastTile(always,x,y));
         bool islandOutlet=islandNorth && IslandOutlet.Native(OutletStone,
             (x,y)=>Stone(Cell(back,x,y)),(x,y)=>IslandEastTile(buildings,x,y));
         bool islandTrailReturn=islandNorth && IslandTrailReturn.Native(IslandStone,FrontTile,IslandSand,
@@ -339,7 +341,7 @@ internal static class MapTerrain
             if(quarryLanding)surfaceZ=WalkLevels.Rise;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable || mineOpening,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
+                tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
@@ -353,6 +355,9 @@ internal static class MapTerrain
                 TunnelSide:tunnelSide,
                 IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
                 IslandTrailReturn:islandTrailReturn && dry && IslandTrailReturn.Covers(x,y),
+                IslandCavern:islandCavern && dry && IslandCavern.Covers(x,y),
+                IslandCavernShrub:islandCavern && dry && IslandCavern.ShrubTile(x,y,
+                    (u,v)=>IslandEastTile(front,u,v),(u,v)=>IslandEastTile(buildings,u,v)),
                 IslandSandCrossing:sandCrossing && dry && (IslandSandCrossing.Ground(x,y,IslandSand(x,y)) ||
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand);
