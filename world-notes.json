@@ -68,5 +68,75 @@
     "Z": 4.7683716e-7,
     "Text": "this should be high ground, right has correct elevation but not this left side",
     "UpdatedUtc": "2026-12-26T14:49:01.9601889Z"
+  },
+  {
+    "Id": "94bbf09423244dd4aabc16131c39f20c",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1074.0591,
+    "Y": 402.90927,
+    "Z": 36,
+    "Text": "This cliff needs more work, the edge is wrong all over the place.",
+    "UpdatedUtc": "2026-12-26T15:28:58.909503Z"
+  },
+  {
+    "Id": "a3ab50a1286c4ab7bbc1a0d375d06c9e",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1062,
+    "Y": 371.5454,
+    "Z": 44.849487,
+    "Text": "This edge here in the pixel is where there should be a cliff, elsewhere is inclined",
+    "UpdatedUtc": "2026-12-26T15:29:28.626521Z"
+  },
+  {
+    "Id": "fee148bdc38e464bb82fbef505a30df2",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1233.6312,
+    "Y": 387.29617,
+    "Z": 72,
+    "Text": "This incorrectly goes up",
+    "UpdatedUtc": "2026-12-26T15:29:59.093256Z"
+  },
+  {
+    "Id": "5115951b7af3451bbf5182f551396b4f",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1258.9912,
+    "Y": 202.77301,
+    "Z": 36,
+    "Text": "This should be high ground, make sure to stencil",
+    "UpdatedUtc": "2026-12-26T15:30:22.610137Z"
+  },
+  {
+    "Id": "a9ae91f54406475f95b69d4dbeeb2e5a",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 906.2448,
+    "Y": 150.24075,
+    "Z": 94.92967,
+    "Text": "This is incorrectly double high ground",
+    "UpdatedUtc": "2026-12-26T15:30:50.11251Z"
+  },
+  {
+    "Id": "a762b4d9c78e425b948fd1411e7cbca9",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1045,
+    "Y": 367.23535,
+    "Z": 41.955925,
+    "Text": "This area needs more work. This should be inclined left to right, there is a horizontal edge that defines the cliff which isnt in the geometry",
+    "UpdatedUtc": "2026-12-26T15:51:25.034309Z"
+  },
+  {
+    "Id": "803a501282bd4162963ebac920b019cf",
+    "Save": "457923996",
+    "Map": "Farm",
+    "X": 1128.4796,
+    "Y": 406.31766,
+    "Z": 53.699223,
+    "Text": "this cliff edge will not do. it is disconnected many times, this needs to be a continuous edge",
+    "UpdatedUtc": "2026-12-26T15:51:48.484244Z"
   }
 ]
