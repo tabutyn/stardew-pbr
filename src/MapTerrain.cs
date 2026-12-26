@@ -111,8 +111,12 @@ internal static class MapTerrain
             (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
         bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
         bool quarryShoulder=location.Name=="Mountain" && QuarryShoulder.Matches(IslandStone,location.isWaterTile);
-        bool forestRim=location.Name=="Forest" && ForestFarmRim.Matches(IslandStone,
+        bool forest=location.Name=="Forest";
+        bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
+        bool ranchRoof=forest && RanchArt.CoveredCliffFoot(
+            (x,y)=>Stone(Cell(back,x,y)),IslandStone,
+            (x,y)=>Stone(Cell(always,x,y)??Cell(front,x,y)));
         var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
@@ -167,7 +171,11 @@ internal static class MapTerrain
             }
             bool beachPier=beach && material==null && BeachPierArt.Board(BeachBack(x,y));
             bool sewerChannel=sewer && material==null && SewerArt.Channel(SewerTile(back,x,y));
-            bool water=beachPier || sewerChannel || location.isWaterTile(x,y)||material==Kind.Water || desert && material==null &&
+            bool coveredRanchFoot=ranchRoof && x==RanchArt.CliffFootX && y==RanchArt.CliffFootY && m==null &&
+                Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
+                Property("StardewPBR.Deck")==null;
+            bool water=beachPier || sewerChannel || !coveredRanchFoot && location.isWaterTile(x,y) ||
+                material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
             bool deck=beachPier || water && top!=null && Terrain.BridgeTile(top.TileIndex)

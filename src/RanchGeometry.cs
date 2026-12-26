@@ -20,6 +20,20 @@ internal static class RanchArt
         _=>false
     };
 
+    // The roof spans a water-marked Back tile under the continuous
+    // retaining cliff. Match both stone flanks and the intact roof stack
+    // before using the exposed rock as the terrain surface.
+    internal const int CliffFootX=87,CliffFootY=12;
+    internal static bool CoveredCliffFoot(Func<int,int,int> ground,
+        Func<int,int,int> rock,Func<int,int,int> roof)
+    {
+        const int x=CliffFootX,y=CliffFootY;
+        return ground(x,y)==1229 &&
+            (rock(x,y-3),rock(x,y-2),rock(x,y-1),rock(x,y))==(467,492,517,542) &&
+            rock(x-1,y)==543 && rock(x+1,y)==543 &&
+            (roof(x,y-3),roof(x,y-2),roof(x,y-1),roof(x,y))==(1910,1935,1960,198);
+    }
+
     // The lower rows of the two painted arches are the floor of each
     // bay. Keep their original shadows on the floor while the columns
     // and the walls at the back of the recess remain solid.
