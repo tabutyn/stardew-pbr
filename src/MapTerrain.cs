@@ -72,6 +72,11 @@ internal static class MapTerrain
         var buildings=map.GetLayer("Buildings");
         var front=map.GetLayer("Front");
         var always=map.GetLayer("AlwaysFront");
+        int BackTile(int x,int y)=>Stone(Cell(back,x,y));
+        int WallTile(int x,int y)=>Stone(Cell(buildings,x,y));
+        int FrontTile(int x,int y)=>Stone(Cell(front,x,y));
+        bool busRoad=location.Name=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
+        bool tunnel=location.Name=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         int invalid=0;
         bool desert=location.Name=="Desert";
@@ -209,7 +214,12 @@ internal static class MapTerrain
                     Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
                     foot=541;
             }
-            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck?0:null);
+            bool road=material==null && !water && !deck && floor!=null &&
+                (busRoad && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
+            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck || road?0:null);
+            if(road)foot=0;
+            byte tunnelSide=tunnel && material==null && surfaceZ==null?
+                TunnelArt.Wall(y,Stone(top),FrontTile(x,y)):(byte)0;
             bool nativeCliff=material==null && !water && !deck && surfaceZ==null;
             if(nativeCliff)
             {
@@ -305,7 +315,8 @@ internal static class MapTerrain
                 ForestFarmRim:forestRim && dry && ForestFarmRim.Covers(x,y),
                 QuarryUpperToe:quarryUpper && dry && !walkable &&
                     x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow,
-                QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20);
+                QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
+                TunnelSide:tunnelSide);
         }
         return tiles;
     }

@@ -32,6 +32,8 @@
     <Compile Include="../src/GuildArt.cs" />
     <Compile Include="../src/SummitArt.cs" />
     <Compile Include="../src/SummitSlope.cs" />
+    <Compile Include="../src/TunnelArt.cs" />
+    <Compile Include="../src/TunnelTerrain.cs" />
     <Compile Include="../src/MineLobbyTerrain.cs" />
     <Compile Include="../src/BeachPierArt.cs" />
     <Compile Include="../src/IslandArchitecture.cs" />

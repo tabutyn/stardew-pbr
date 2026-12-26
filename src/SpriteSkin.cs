@@ -26,6 +26,7 @@ internal static class SpriteSkin
             bool sewer=SewerArt.Model(sprite.Design);
             bool guild=GuildArt.Model(sprite.Design);
             bool summit=SummitArt.Model(sprite.Design);
+            bool tunnel=TunnelArt.Model(sprite.Design);
             bool upgrade=TownUpgradeArt.Model(sprite.Design);
             bool woodland=WoodlandArt.Model(sprite.Design);
             bool festival=FestivalArt.Model(sprite.Design);
@@ -33,7 +34,7 @@ internal static class SpriteSkin
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
             int limit=GuildArt.Side(sprite.Design)?320:upgrade || fishShop?224:festival || ranch?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !guild && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
@@ -63,7 +64,7 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || sewer || guild || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design));
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design));
             }
             proxies[id]=proxy with { Mesh=skin };
         }

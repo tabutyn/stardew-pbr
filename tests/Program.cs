@@ -20,6 +20,7 @@ BeachPierChecks.Run(Check);
 SewerChecks.Run(Check);
 GuildChecks.Run(Check);
 SummitChecks.Run(Check);
+TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);
 TheaterChecks.Run(Check);
 TownUpgradeChecks.Run(Check);

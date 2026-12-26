@@ -75,6 +75,7 @@ internal sealed partial class Builder
         Design.MapWitchShrineLeft or Design.MapWitchShrineRight=>(32,20),
         Design.MapSummitSeat=>(48,13),
         Design.MapSummitStump or Design.MapSummitBoulder or Design.MapSummitLimbLeft or Design.MapSummitLimbRight=>(16,14),
+        Design.MapTunnelLamp or Design.MapTunnelPanel=>(16,6), Design.MapTunnelOutlet=>(16,11),
         Design.MapSewerGrate or Design.MapSewerIdol=>(32,17),
         Design.MapSewerArch=>(48,18), Design.MapSewerLadder or Design.MapSewerSconce=>(16,10), Design.MapSewerCap=>(16,12),
         Design.MapDungeonLadder=>(16,6), Design.MapDungeonElevator=>(16,14),
@@ -285,6 +286,9 @@ internal sealed partial class Builder
             case Design.MapSummitBoulder: MapSummitBoulder();break;
             case Design.MapSummitLimbLeft: MapSummitLimb(true);break;
             case Design.MapSummitLimbRight: MapSummitLimb(false);break;
+            case Design.MapTunnelLamp: MapTunnelLamp();break;
+            case Design.MapTunnelPanel: MapTunnelPanel();break;
+            case Design.MapTunnelOutlet: MapTunnelOutlet();break;
             case Design.MapSewerGrate: MapSewerGrate();break;
             case Design.MapSewerIdol: MapSewerIdol();break;
             case Design.MapSewerArch: MapSewerArch();break;

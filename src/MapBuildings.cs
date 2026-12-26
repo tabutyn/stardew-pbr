@@ -22,13 +22,14 @@ internal sealed class MapBuildings
     internal bool MineLobby {get;}
     internal bool Guild {get;private set;}
     internal bool Summit {get;private set;}
+    internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
     readonly Dictionary<int,bool[]> gorgeInk=new();
 
     internal MapBuildings(GameLocation location)
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
-        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit"))return;
+        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -57,6 +58,13 @@ internal sealed class MapBuildings
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource)) is { } sheet)
                 RegisterDungeon(walls,layers,sheet);
+            return;
+        }
+        if(location.Name=="Tunnel")
+        {
+            if(map.GetLayer("Back") is { } road && map.GetLayer("Front") is { } trim &&
+                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==TunnelArt.Columns && TunnelArt.Sheet(s.ImageSource)) is { } tunnel)
+                RegisterTunnel(walls,road,trim,layers,tunnel);
             return;
         }
         if(location.Name=="Mine")
@@ -608,6 +616,24 @@ internal sealed class MapBuildings
         }
     }
 
+    void RegisterTunnel(MapLayer walls,MapLayer back,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        int At(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        if(!TunnelArt.NativeTunnel((x,y)=>At(back,x,y),(x,y)=>At(walls,x,y),(x,y)=>At(front,x,y)))return;
+        Tunnel=true;
+        for(int x=0;x<front.LayerWidth;x++)
+            if(At(front,x,4)==1655)
+                RegisterPart(new(Design.MapTunnelLamp,x*16,4*16,(x+1)*16,TunnelArt.NorthFoot),layers,sheet,
+                    (u,v,i)=>u==0 && v==0 && i==1655);
+        if(At(walls,17,5)==1706)
+            RegisterPart(new(Design.MapTunnelPanel,17*16,5*16,18*16,TunnelArt.NorthFoot),layers,sheet,
+                (u,v,i)=>u==0 && v==0 && i==1706);
+        if(At(walls,6,11)==1682 && At(walls,6,12)==1707)
+            RegisterPart(new(Design.MapTunnelOutlet,6*16,11*16,7*16,13*16),layers,sheet,
+                (u,v,i)=>u==0 && (v,i) is (0,1682) or (1,1707));
+    }
+
     bool RegisterSewer(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
         int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
@@ -742,7 +768,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design);
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
@@ -792,6 +818,7 @@ internal sealed class MapBuildings
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
         _ when SummitArt.Model(site.Design)=>SummitArt.Ink(site.Design,ink.R,ink.G,ink.B),
+        _ when TunnelArt.Model(site.Design)=>TunnelArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),
         _ when SewerArt.Model(site.Design)=>SewerArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when DungeonArt.Model(site.Design)=>DungeonArt.Ink(site.Design,u,v) &&
             !MineLobbyArt.VoidInk(ink.R,ink.G,ink.B),

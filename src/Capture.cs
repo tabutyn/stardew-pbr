@@ -779,6 +779,11 @@ internal sealed partial class Capture
         }
         if(generatedMine && DungeonArt.Sheet(name))
             return DungeonArt.Surface(u/16+DungeonArt.Columns*(v/16));
+        if(mapBuildings.Tunnel && TunnelArt.Sheet(name))
+        {
+            int index=u/16+TunnelArt.Columns*(v/16);
+            if(index is 1681 or 1705 or 1706)return Kind.Ridge;
+        }
         if(mapBuildings.MineLobby && MineLobbyArt.Sheet(name))
         {
             int cover=u/16+16*(v/16);
@@ -971,7 +976,7 @@ internal sealed partial class Capture
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
         var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) ||
-            (mapBuildings.Sewer || generatedMine) && k==Kind.Ridge) &&
+            (mapBuildings.Sewer || mapBuildings.Tunnel || generatedMine) && k==Kind.Ridge) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
@@ -984,7 +989,7 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
