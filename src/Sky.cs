@@ -43,7 +43,8 @@ internal sealed class Sunlight
 {
     readonly Scene map;
     readonly int w,h;
-    public Sunlight(Scene scene){map=scene;w=scene.W;h=scene.H;}
+    readonly PropShape.Shadows resources;
+    public Sunlight(Scene scene){map=scene;w=scene.W;h=scene.H;resources=new(w);}
 
     // A direction shared by every cutout, independent of the cursor.
     public void Project(View view, Sky sky, Cutout[] actors, float[] mask,bool includeStatic=true)
@@ -51,13 +52,15 @@ internal sealed class Sunlight
         for(int y=view.Y;y<view.Y+view.Height;y++)
             Array.Clear(mask,y*w+view.X,view.Width);
         var d=sky.Direction;
+        var stamps=includeStatic?null:resources;
+        stamps?.Begin(d);
         void Cast(Cutout sheet)
         {
             if(sheet.X+sheet.Width+256<view.X || sheet.X-sheet.Width>view.X+view.Width+256 ||
                 sheet.Y+256<view.Y || sheet.Y>view.Y+view.Height+256)return;
             float rise=Max(.34f,d.Z);
             sheet.Project(mask,w,h,sheet.X+10000*d.X,sheet.AnchorY+10000*d.Y,
-                rise*10000,20000,65);
+                rise*10000,20000,65,stamps);
         }
         if(includeStatic)foreach(var sheet in map.Sheets)Cast(sheet);
         foreach(var actor in actors)Cast(actor);

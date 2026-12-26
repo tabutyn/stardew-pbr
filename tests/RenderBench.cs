@@ -97,5 +97,53 @@ internal static class RenderBench
                 camera.Draw(scene,Pose(i),sun.WithActors(Pose(i)));
             },pixels);
         }
+        Resources(scene);
+    }
+
+    // Cycle 96 placements on a 1080p view independently of game item creation.
+    // Keep reference timings and hashes for individual rendering stages.
+    static void Resources(Scene scene)
+    {
+        const int w=480,h=270;
+        var ink=PropChecks.Pixels();
+        var shapes=new[]{Kind.Rock,Kind.Twig,Kind.Brush}.Select(k=>PropShape.Make(k,ink,false)!).ToArray();
+        var poses=Enumerable.Range(0,3).Select(phase=>Enumerable.Range(0,96).Select(i=>
+            shapes[(i+phase)%3].Place(144+i%12*16,96+i/12*16)).ToArray()).ToArray();
+        var sky=Sky.At(498,1080,1200,0,0);
+        var field=new LightWindow(w,h){View=new View(0,25,w,h,240,162),Sky=sky,Actors=poses[0]};
+        var camera=new FocusView(0,100,new(145,165,8));
+        var lens=new ApertureMap(w*4,h*4);
+        var lighting=new Lighting(scene);
+        lighting.RenderLive(field);
+        var sun=new Sunlight(scene);
+        var mask=new float[scene.W*scene.H];
+        void Time(string name,Action<Cutout[]> draw,Func<uint> result)
+        {
+            for(int i=0;i<9;i++)draw(poses[i%3]);
+            var samples=new double[60];
+            var bytes=GC.GetAllocatedBytesForCurrentThread();
+            for(int i=0;i<samples.Length;i++)
+            {
+                long start=Stopwatch.GetTimestamp();
+                draw(poses[i%3]);
+                samples[i]=1000d*(Stopwatch.GetTimestamp()-start)/Stopwatch.Frequency;
+            }
+            long delta=GC.GetAllocatedBytesForCurrentThread()-bytes;
+            Array.Sort(samples);
+            Console.WriteLine(FormattableString.Invariant(
+                $"  96 {name,-9} median {samples[29],8:F2} ms  p95 {samples[56],8:F2} ms  caller {delta/samples.Length,7} B  {result():x8}"));
+        }
+        static uint Hash(IEnumerable<uint> data)
+        {
+            uint h=2166136261u;
+            foreach(uint bits in data)h=unchecked((h^bits)*16777619);
+            return h;
+        }
+        Time("sun",a=>sun.Project(field.View,sky,a,mask,false),
+            ()=>Hash(mask.Select(BitConverter.SingleToUInt32Bits)));
+        Time("resources",a=>lighting.ComposeLive(field,a),()=>Hash(field.Scale.Concat(field.Emit)));
+        Time("lens",a=>lens.Update(scene,a,camera),()=>Hash(lens.Vertices.Take(lens.Count)
+            .SelectMany(v=>new[]{BitConverter.SingleToUInt32Bits(v.Position.X),
+                BitConverter.SingleToUInt32Bits(v.Position.Y),BitConverter.SingleToUInt32Bits(v.Position.Z),v.Tint})));
     }
 }

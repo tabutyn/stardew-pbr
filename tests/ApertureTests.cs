@@ -156,7 +156,7 @@ internal static class ApertureTests
                     int right=Math.Min(125,left+4-(x&3));
                     if((uint)x<4*w && (uint)y<4*h)
                     {
-                        var found=line.Sample(left,ref right,scene.Height[(y>>2)*w+(x>>2)],(y>>2)+.5f);
+                        var found=line.Surface(scene,x>>2,y>>2,ox,left,ref right);
                         if(right<=left)return false;
                         for(int b=y;b<y+step;b++)
                         for(int a=x;a<ox+right;a++)
@@ -175,6 +175,11 @@ internal static class ApertureTests
             "overlapping subpixel silhouettes match exact cursor depth and draw order in both directions");
         check(Matches(empty,0,1) && Matches(actors,5,-1),
             "clearing crowded aperture rows leaves no depth behind a single visible texel");
+        var fringe=new Cutout(30,18,2,4,dx:-1,dy:1);
+        fringe.Paint(30,16);
+        check(Matches(new[]{fringe},-11,-2) && Matches(new[]{fringe},17,18) &&
+              Matches(empty,93,123) && Matches(empty,-87,2),
+            "flat aperture runs stop at one-texel water, offset silhouettes and both map boundaries");
         var odd=new ApertureMap(125,119);
         odd.Update(scene,empty,view with {X=-3,Y=5});
         check(Front(odd,0,59)==0 && Front(odd,35,59)==384 && Front(odd,34,59)==0,

@@ -88,7 +88,8 @@ internal sealed class Cutout
     // fixed. Project each row away from the emitter, anchored at the feet.
     // A bounded shear avoids infinite projections above a low point light.
     // Forward mapping stays defined when the whole sheet is edge-on.
-    public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness)
+    public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness,
+        PropShape.Shadows? stamps=null)
     {
         if(altitude<=Lift)return;
         float dx=X-lightX,dy=AnchorY+Lift-lightY,dist=Sqrt(dx*dx+dy*dy);
@@ -97,7 +98,10 @@ internal sealed class Cutout
         float sx=dx*scale,sy=dy*scale;
         if(Prop!=null)
         {
-            Prop.Project(buffer,w,h,this,sx,sy,softness*scale*.16f);
+            float edge=softness*scale*.16f;
+            int top=Y-Prop.Depth;
+            if(stamps==null || !stamps.TryCast(Prop,buffer,h,Left,top,sx,sy,edge))
+                Prop.Project(buffer,w,h,Left,top,sx,sy,edge);
             return;
         }
         int samples=Math.Max(1,(int)Ceiling(Max(Abs(sx),Abs(sy))));

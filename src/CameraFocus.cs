@@ -141,15 +141,23 @@ internal sealed class ApertureMap
             return step;
         }
 
+        // A flat floor or shelf can span hundreds of equal samples.
+        // Skip only identical heights, stopping at a subpixel sprite edge
+        // or the map edge before merging any approximate depth spans.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public (float Height,float Row) Sample(int left,ref int right,float z,float row)
+        internal (float Height,float Row) Surface(Scene scene,int x,int y,int origin,int left,ref int right)
         {
-            if(left<first)
+            int index=y*scene.W+x;
+            float z=scene.Height[index];
+            float row=y+.5f;
+            if(left<first || left>=last)
             {
-                right=Math.Min(right,first);
+                int limit=Math.Min(left<first?first:heights.Length,scene.W*4-origin);
+                int end=x+1;
+                while(end*4-origin<limit && scene.Height[++index]==z)end++;
+                right=Math.Min(limit,end*4-origin);
                 return (z,row);
             }
-            if(left>=last)return (z,row);
             float top=heights[left];
             if(top>z){z=top;row=rows[left];}
             for(int px=left+1;px<right;px++)
@@ -207,7 +215,7 @@ internal sealed class ApertureMap
                 float d = 0;
                 if ((uint)x < scene.W && (uint)y < scene.H)
                 {
-                    var (z,row) = sprites.Sample(left,ref right,scene.Height[x+y*scene.W],y+.5f);
+                    var (z,row) = sprites.Surface(scene,x,y,view.X,left,ref right);
                     d = 4*((row+z)+z) - focus;
                 }
                 // Merge adjacent samples whose projected edges would

@@ -31,6 +31,32 @@ internal static class PropChecks
         const int w=112,h=96;
         var scene=new Scene(new Frame(w,h,new byte[3*w*h],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
+        var sunlight=new Sunlight(scene);
+        bool Equivalent(Cutout[] pose,Sky sky)
+        {
+            // This fixture has no static objects. The snapshot pass
+            // rasterizes every placement independently.
+            var exact=new float[w*h];
+            var shared=new float[w*h];
+            var view=new View(0,0,w,h,0,0);
+            sunlight.Project(view,sky,pose,exact);
+            sunlight.Project(view,sky,pose,shared,false);
+            return exact.SequenceEqual(shared);
+        }
+        var tuft=PropShape.Make(Kind.Brush,ink,true)!;
+        var twig=PropShape.Make(Kind.Twig,ink,false)!;
+        var mixed=new[]{rock,pair,flipped,shape.Place(0,0),tuft.Place(34,21),tuft.Place(33,21),
+            twig.Place(80,40),twig.Place(96,80),shape.Place(48,40)};
+        var dawn=Sky.At(427,1100,1220,0,0);
+        check(Equivalent(mixed,dawn) && Equivalent(mixed.Reverse().ToArray(),dawn) &&
+              Equivalent(new[]{pair},dawn) && Equivalent(Array.Empty<Cutout>(),dawn),
+            "overlapping and clipped resource shadows match independent projection after removal");
+        check(Enumerable.Range(0,36).All(i=>Equivalent(mixed,Sky.At(330+i*39,1100,1220,.2f,0))),
+            "moving sun and moon change the shadow templates without rounding or stale penumbrae");
+        var variants=Enumerable.Range(0,41).Select(i=>PropShape.Make(Kind.Rock,ink,i%2==0)!
+            .Place(28+i%5*10,28+i%4*10)).ToArray();
+        check(Equivalent(variants,dawn) && Equivalent(mixed,dawn),
+            "extra art variants beyond the bounded shadow cache retain their full silhouette");
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

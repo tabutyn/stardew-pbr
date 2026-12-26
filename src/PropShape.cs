@@ -89,7 +89,59 @@ internal sealed class PropShape
         return false;
     }
 
-    public void Project(float[] mask,int w,int h,Cutout item,float sx,float sy,float penumbra)
+    // For a directional light every instance of a resource with the
+    // same slope and softness casts the same translated shadow. Store
+    // just its nonzero texels, including the soft edge. This cache belongs
+    // to the live composition pass, never the static lighting worker.
+    internal sealed class Shadows
+    {
+        const int Limit=32;
+        readonly int width;
+        readonly Dictionary<(PropShape,Vector3),int> keys=new();
+        readonly List<(int Offset,float Amount)>[] stamps=new List<(int,float)>[Limit];
+        float[] scratch=Array.Empty<float>();
+        Vector3 direction;
+        public Shadows(int width)=>this.width=width;
+        public void Begin(Vector3 sun)
+        {
+            if(sun==direction)return;
+            keys.Clear();
+            direction=sun;
+        }
+
+        public bool TryCast(PropShape shape,float[] mask,int h,int x,int y,float sx,float sy,float edge)
+        {
+            var model=shape.mesh;
+            int pad=2+(int)Ceiling((model.Center.Z+model.Radius.Z)*Max(Abs(sx),Abs(sy)));
+            int w=model.Width+2*pad,rows=model.Depth+2*pad;
+            // Keep original clipping semantics at the edge of a section.
+            if(x<pad || y<pad || x-pad+w>width || y-pad+rows>h || w*rows>8192)return false;
+            var key=(shape,new Vector3(sx,sy,edge));
+            if(!keys.TryGetValue(key,out int index))
+            {
+                if(keys.Count==Limit)return false;
+                index=keys.Count;
+                keys.Add(key,index);
+                var stamp=stamps[index]??=new();
+                stamp.Clear();
+                if(scratch.Length<w*rows)scratch=new float[w*rows];
+                else Array.Clear(scratch,0,w*rows);
+                shape.Project(scratch,w,rows,pad,pad,sx,sy,edge);
+                for(int v=0;v<rows;v++)
+                for(int u=0;u<w;u++)
+                {
+                    float a=scratch[v*w+u];
+                    if(a>0)stamp.Add((v*width+u,a));
+                }
+            }
+            int start=(y-pad)*width+x-pad;
+            foreach(var (offset,amount) in stamps[index])
+                mask[start+offset]=Max(mask[start+offset],amount);
+            return true;
+        }
+    }
+
+    internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra)
     {
         for(int y=0;y<mesh.Depth;y++)
         for(int x=0;x<mesh.Width;x++)
@@ -100,7 +152,7 @@ internal sealed class PropShape
             for(int j=0;j<=steps;j++)
             {
                 float z=j==0?0:roof*j/steps;
-                int u=item.Left+x+(int)Round(z*sx),v=item.Y-mesh.Depth+y+(int)Round(z*sy);
+                int u=left+x+(int)Round(z*sx),v=top+y+(int)Round(z*sy);
                 if((uint)u>=w || (uint)v>=h)continue;
                 int i=v*w+u;
                 mask[i]=Max(mask[i],.96f-.16f*z/roof);
