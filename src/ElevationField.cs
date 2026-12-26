@@ -17,7 +17,8 @@ internal sealed class ElevationField
 
     internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
         ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
-        Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null)
+        Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null,
+        IReadOnlyDictionary<CliffEdge,CliffLayout.Side>? returns=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -43,8 +44,10 @@ internal sealed class ElevationField
             fixedHeights[i]=true;
             heights[i]=manual[i]=pin.Height/zScale;
         }
-        foreach(var edge in cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX))
+        var order=cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX);
+        foreach(var edge in order)
         {
+            if(returns?.ContainsKey(edge)==true)continue;
             int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
             float? crest=paintedCrest?.Invoke(edge),baseHeight=paintedToe?.Invoke(edge);
             if(!locked[a] && !locked[b] && visibleRise(edge) is float rise && rise>0)
@@ -70,13 +73,25 @@ internal sealed class ElevationField
                 Seed(a);Seed(b);
             }
 
-            void Hold(int i,float z)
+        }
+        if(returns is {Count:>0})
+            foreach(var edge in order)
             {
-                if(locked[i] || fixedHeights[i])return;
-                Seed(i);
-                fixedHeights[i]=true;
-                heights[i]=z;
+                if(!returns.TryGetValue(edge,out var side))continue;
+                int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
+                var front=side.Front;
+                int upper=IndexAt(front.Across.X,front.Across.Y),lower=IndexAt(front.X,front.Y);
+                if(upper<0 || lower<0 || !fixedHeights[upper])continue;
+                Hold(side.RaisedPositive?b:a,heights[upper]);
+                Hold(side.RaisedPositive?a:b,heights[lower]);
             }
+
+        void Hold(int i,float z)
+        {
+            if(locked[i] || fixedHeights[i])return;
+            Seed(i);
+            fixedHeights[i]=true;
+            heights[i]=z;
         }
         HasChanges=queue.Count!=0;
         if(!HasChanges){corners=Array.Empty<float>();return;}

@@ -25,6 +25,8 @@ internal sealed partial class OrbitMenu
     float? cliffGuideHeight;
     CliffLine cliffLine;
     Dictionary<CliffEdge,CliffFront>? strokeFronts;
+    ElevationEdits? fittedStrokes;
+    CliffLayout? fittedCliffs;
     ElevationEdits? strokePreview;
     float previousCliffRow;
     internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
@@ -384,7 +386,13 @@ internal sealed partial class OrbitMenu
                 Vector2.Zero,cam.Scale,SpriteEffects.None,0);
             Color line=showGrayElevation?Color.White:new(255,201,94);
             Color pin=showGrayElevation?Color.White:new(133,237,252);
-            var displayed=strokePreview??mapEdits;
+            var raw=strokePreview??mapEdits;
+            if(!ReferenceEquals(raw,fittedStrokes))
+            {
+                fittedStrokes=raw;
+                fittedCliffs=CliffLayout.Fit(raw);
+            }
+            var displayed=fittedCliffs!.Edits;
             var fronts=displayed.Fronts.Select(mark=>mark.Edge).ToHashSet();
 
             foreach(var front in displayed.Fronts)
@@ -428,8 +436,10 @@ internal sealed partial class OrbitMenu
             Span<float> toe=stackalloc float[ElevationEdits.Cell+1];
             for(int i=0;i<crest.Length;i++)
             {
-                crest[i]=CourseRow(front.CrestGuide,CliffLine.Crest,front.CrestSnap,start+i);
-                toe[i]=CourseRow(front.ToeGuide,CliffLine.Toe,front.ToeSnap,start+i);
+                int x=start+i;
+                var adjacent=i is 0 or ElevationEdits.Cell?fittedCliffs!.NextGuide(front.Edge,i!=0):null;
+                crest[i]=CourseRow(front.CrestGuide,CliffLine.Crest,front.CrestSnap,x,adjacent?.CrestGuide,adjacent?.CrestSnap);
+                toe[i]=CourseRow(front.ToeGuide,CliffLine.Toe,front.ToeSnap,x,adjacent?.ToeGuide,adjacent?.ToeSnap);
             }
             if(front.Rise.HasValue)
             {
@@ -454,10 +464,13 @@ internal sealed partial class OrbitMenu
                 DrawCourse(toe,preview && cliffLine==CliffLine.Toe?Color.White:
                     showGrayElevation?new Color(185,185,185):new Color(113,218,244));
 
-            float CourseRow(float? guide,CliffLine role,bool snap,int x)
+            float CourseRow(float? guide,CliffLine role,bool snap,int x,float? next,bool? nextSnap)
             {
                 if(guide is not float row)return 0;
-                return snap?SnapFrontRow(image,x,row,role)??row:row;
+                float here=snap?SnapFrontRow(image,x,row,role)??row:row;
+                if(next is not float other)return here;
+                float there=nextSnap==true?SnapFrontRow(image,x,other,role)??other:other;
+                return (here+there)*.5f;
             }
 
             void DrawCourse(ReadOnlySpan<float> rows,Color color)

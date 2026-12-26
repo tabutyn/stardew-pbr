@@ -1,0 +1,216 @@
+using Vertex=System.ValueTuple<int,int>;
+
+namespace StardewPBR;
+
+// Fit the plan to the paired art guides. Keep the original strokes for
+// saving and undo, since their screen rows are the authored measurements.
+internal sealed class CliffLayout
+{
+    internal readonly record struct Side(CliffEdge Front,bool RaisedPositive);
+    readonly record struct Anchor(Vertex Point,CliffFront Front,bool LeftEnd);
+    internal ElevationEdits Edits {get;}
+    internal IReadOnlyDictionary<CliffEdge,Side> Returns {get;}
+    readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
+    internal CliffFront? NextGuide(CliffEdge edge,bool end)=>
+        neighbors.TryGetValue((edge,end),out var front)?front:null;
+    const int Cell=ElevationEdits.Cell;
+
+    CliffLayout(ElevationEdits edits,Dictionary<CliffEdge,Side> returns,
+        Dictionary<(CliffEdge,bool),CliffFront> neighbors)
+    {
+        Edits=edits;
+        Returns=returns;
+        this.neighbors=neighbors;
+    }
+
+    internal static CliffLayout Fit(ElevationEdits raw)
+    {
+        var returns=new Dictionary<CliffEdge,Side>();
+        var neighbors=new Dictionary<(CliffEdge,bool),CliffFront>();
+        if(raw.Fronts.Length==0)return new(raw,returns,neighbors);
+
+        var guides=new Dictionary<CliffEdge,float?>();
+        for(int i=0;i<raw.Edges.Length;i++)guides[raw.Edges[i]]=raw.GuideHeight(i);
+        var single=raw.SingleEdges.ToHashSet();
+        var drawnEdges=guides.Keys.ToHashSet();
+        var input=raw.Fronts.ToDictionary(f=>f.Edge);
+        var columns=raw.Fronts.ToLookup(f=>f.Edge.X);
+        var fitted=new Dictionary<CliffEdge,CliffFront>();
+        var anchors=new Dictionary<Vertex,Anchor>();
+        var seen=new HashSet<CliffEdge>();
+        foreach(var head in raw.Fronts.OrderBy(f=>f.Edge.X).ThenBy(f=>f.Edge.Y))
+        {
+            if(!seen.Add(head.Edge))continue;
+            var run=new List<CliffFront>{head};
+            while(Neighbor(run[^1],1) is CliffFront next && Neighbor(next,-1)==run[^1] && seen.Add(next.Edge))
+                run.Add(next);
+
+            var proposed=FitRun(run);
+            var original=run.Select(f=>f.Edge).ToHashSet();
+            if(proposed.Any(f=>fitted.ContainsKey(f.Edge) || input.ContainsKey(f.Edge) && !original.Contains(f.Edge)))
+                proposed=run.ToArray();
+
+            for(int i=1;i<run.Count;i++)
+                foreach(var old in CliffEdge.Trace(run[i-1].Edge.Next,Start(run[i].Edge)))
+                    if(!single.Contains(old))guides.Remove(old);
+            for(int i=0;i<run.Count;i++)guides.Remove(run[i].Edge);
+            for(int i=0;i<proposed.Length;i++)
+            {
+                var front=proposed[i];
+                fitted[front.Edge]=front;
+                guides[front.Edge]=Height(front);
+                if(i==0)continue;
+                var previous=proposed[i-1];
+                neighbors[(previous.Edge,true)]=front;
+                neighbors[(front.Edge,false)]=previous;
+                var end=previous.Edge.Next;
+                foreach(var join in CliffEdge.Trace(end,Start(front.Edge)))
+                {
+                    guides[join]=Height(previous);
+                    returns[join]=new(previous.Edge,end.Y<front.Edge.Y);
+                }
+            }
+            anchors.TryAdd(Start(head.Edge),new(Start(proposed[0].Edge),proposed[0],true));
+            anchors.TryAdd(run[^1].Edge.Next,new(proposed[^1].Edge.Next,proposed[^1],false));
+        }
+
+        // Follow the existing side/back stroke from its front endpoint.
+        // A one-cell break is enough to lose an entire rear edge, so close
+        // that break between unambiguous neighboring ends of single strokes.
+        var sideEdges=raw.Edges.Where(e=>!e.AlongX || single.Contains(e))
+            .Where(e=>guides.ContainsKey(e) && !returns.ContainsKey(e)).ToHashSet();
+        var links=new Dictionary<Vertex,List<CliffEdge>>();
+        foreach(var edge in sideEdges)Link(edge);
+        foreach(var (point,edges) in links.ToArray())
+        {
+            if(edges.Count!=1 || anchors.ContainsKey(point) || !single.Contains(edges[0]))continue;
+            var (x,y)=point;
+            var adjacent=new Vertex[]{(x-1,y),(x+1,y),(x,y-1),(x,y+1)};
+            var matches=adjacent.Where(p=>anchors.ContainsKey(p) || links.TryGetValue(p,out var ends) &&
+                ends.Count==1 && single.Contains(ends[0])).ToArray();
+            if(matches.Length!=1)continue;
+            var tip=matches[0];
+            var edge=CliffEdge.Trace(point,tip).Single();
+            if(guides.ContainsKey(edge))continue;
+            guides[edge]=guides[edges[0]];
+            single.Add(edge);
+            Link(edge);
+        }
+
+        var walked=new HashSet<CliffEdge>();
+        var replace=new List<(CliffEdge Edge,Side Side,float Height)>();
+        foreach(var (point,anchor) in anchors)
+        {
+            if(!links.TryGetValue(point,out var first) || first.Count!=1)continue;
+            var path=new List<(Vertex Start,Vertex End,CliffEdge Edge)>();
+            var vertex=point;
+            var edge=first[0];
+            while(!walked.Contains(edge))
+            {
+                var next=Start(edge)==vertex?edge.Next:Start(edge);
+                path.Add((vertex,next,edge));
+                if(anchors.ContainsKey(next) || !links.TryGetValue(next,out var turns) || turns.Count!=2)break;
+                vertex=next;
+                edge=turns[0]==edge?turns[1]:turns[0];
+                if(edge==first[0])break;
+            }
+            if(!path.Any(p=>single.Contains(p.Edge)) || Height(anchor.Front) is not float upper)continue;
+
+            var previous=anchor.Point;
+            for(int i=0;i<path.Count;i++)
+            {
+                var segment=path[i];
+                // Translate its plan row by the change in upper height so
+                // the reprojected line stays where the user painted it.
+                float? before=guides[segment.Edge];
+                float? after=i+1<path.Count?guides[path[i+1].Edge]:before;
+                float drawn=before is float a && after is float b?(a+b)*.5f:before??after??upper;
+                Vertex next;
+                if(anchors.TryGetValue(segment.End,out var other))next=other.Point;
+                else
+                {
+                    int row=segment.End.Item2+(int)MathF.Round(Math.Clamp((upper-drawn)/Cell,-16,16));
+                    // A datum change along one side must never make the
+                    // edge double back over part of the same stroke.
+                    if(!segment.Edge.AlongX)
+                        row=segment.End.Item2<segment.Start.Item2?Math.Min(row,previous.Item2):Math.Max(row,previous.Item2);
+                    next=(segment.End.Item1,row);
+                }
+                foreach(var fittedEdge in CliffEdge.Trace(previous,next))
+                {
+                    if(fitted.ContainsKey(fittedEdge))continue;
+                    bool forward=fittedEdge.AlongX?previous.Item1<next.Item1:previous.Item2<next.Item2;
+                    replace.Add((fittedEdge,new(anchor.Front.Edge,fittedEdge.AlongX^(forward!=anchor.LeftEnd)),upper));
+                }
+                walked.Add(segment.Edge);
+                previous=next;
+            }
+        }
+        foreach(var old in walked){guides.Remove(old);single.Remove(old);}
+        foreach(var side in replace)
+        {
+            guides[side.Edge]=side.Height;
+            returns[side.Edge]=side.Side;
+            single.Add(side.Edge);
+        }
+        return new(raw with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
+            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray()},returns,neighbors);
+
+        void Link(CliffEdge edge)
+        {
+            foreach(var point in new[]{Start(edge),edge.Next})
+            {
+                if(!links.TryGetValue(point,out var list))links[point]=list=new();
+                list.Add(edge);
+            }
+        }
+
+        CliffFront? Neighbor(CliffFront front,int step)
+        {
+            CliffFront? best=null;
+            float score=float.PositiveInfinity;
+            foreach(var next in columns[front.Edge.X+step])
+            {
+                int plan=Math.Abs(front.Edge.Y-next.Edge.Y);
+                if(plan>4)continue;
+                float? crest=Difference(front.CrestGuide,next.CrestGuide),toe=Difference(front.ToeGuide,next.ToeGuide);
+                if(crest==null && toe==null)continue;
+                var left=step>0?front:next;
+                var right=step>0?next:front;
+                bool joins=CliffEdge.Trace(left.Edge.Next,Start(right.Edge)).All(e=>drawnEdges.Contains(e) && !single.Contains(e));
+                float difference=Math.Max(crest??0,toe??0);
+                if(difference>(joins?20:9))continue;
+                float distance=difference+plan*(joins?.2f:1);
+                if(distance>=score)continue;
+                best=next;score=distance;
+            }
+            return best;
+        }
+    }
+
+    static CliffFront[] FitRun(List<CliffFront> run)
+    {
+        // Crests and bases from a continuous course can start on different
+        // native depths. Their sprite rows and one shared datum fit the
+        // plan without accumulating a height jump at each new stroke.
+        var result=run.ToArray();
+        var top=run.Where(f=>f.CrestGuide.HasValue).Select(f=>Height(f)!.Value).OrderBy(z=>z).ToArray();
+        if(run.Count<2 || top.Length<2)return result;
+        float datum=top[top.Length/2];
+        int? previous=null;
+        for(int i=0;i<result.Length;i++)
+        {
+            var front=result[i];
+            if(Height(front) is not float original)continue;
+            float row=front.Edge.Y+Math.Clamp((datum-original)/Cell,-4,4);
+            int y=previous is int prior && MathF.Abs(row-prior)<.75f?prior:(int)MathF.Round(row);
+            result[i]=front with {Edge=front.Edge with {Y=y}};
+            previous=y;
+        }
+        return result;
+    }
+
+    static Vertex Start(CliffEdge edge)=>(edge.X,edge.Y);
+    static float? Height(CliffFront front)=>front.CrestGuide is float row?front.Edge.Y*Cell-row:null;
+    static float? Difference(float? a,float? b)=>a is float x && b is float y?Math.Abs(x-y):null;
+}

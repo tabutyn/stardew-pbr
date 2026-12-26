@@ -154,7 +154,66 @@ internal static class ElevationEditorChecks
             TerrainOverlay.Pick(hard,-1,cliffRow)==null,
             "drawing over a painted cliff uses its world contact while keeping the game-view projection");
 
+        Joins(check,frame,native,locked);
         Storage(check,frame,pinEdges,single);
+    }
+
+    static void Joins(Action<bool,string> check,Frame frame,float[] native,bool[] locked)
+    {
+        const int left=10,join=18,right=24,front=26,rear=19,cell=ElevationEdits.Cell;
+        var west=CliffEdge.Trace((left,front),(join,front)).ToArray();
+        var east=CliffEdge.Trace((join,front+4),(right,front+4)).ToArray();
+        var side=CliffEdge.Trace((left,rear+1),(left,front))
+            .Concat(CliffEdge.Trace((left,rear),(right,rear)))
+            .Concat(CliffEdge.Trace((right,rear),(right,front+4))).ToArray();
+        var strokes=west.Concat(east).Concat(side).ToArray();
+        var guides=west.Concat(east).Select(e=>new CliffFront(e,80,116,true,true)).ToArray();
+        var authored=new ElevationEdits(Array.Empty<HeightPin>(),strokes){
+            Fronts=guides,SingleEdges=side,CliffGuideHeights=strokes.Select(e=>(float?)(e.Y==front+4?40:24)).ToArray()
+        };
+        var fitted=CliffLayout.Fit(authored);
+        var frontEdges=fitted.Edits.Fronts.Select(f=>f.Edge).ToArray();
+        check(frontEdges.SequenceEqual(CliffEdge.Trace((left,front),(right,front))) &&
+            fitted.NextGuide(west[^1],true)?.Edge==new CliffEdge(join,front,true) &&
+            authored.Fronts[^1].Edge.Y==front+4,
+            "touching painted courses align to one plan and share their seam without changing the draft");
+
+        var rearEdge=new CliffEdge(left+5,rear,true);
+        check(fitted.Returns.TryGetValue(rearEdge,out var rearWall) && rearWall.RaisedPositive &&
+            fitted.Returns.ContainsKey(new(left,rear,false)),
+            "the authored back carries the interior height after closing a one-cell gap");
+
+        float? At(CliffEdge edge,bool crest)
+        {
+            var mark=fitted.Edits.Fronts.FirstOrDefault(f=>f.Edge==edge);
+            return edge.Y*cell-(crest?mark.CrestGuide:mark.ToeGuide);
+        }
+        var field=new ElevationField(0,0,40,40,native,locked,fitted.Edits,frame.Reconstruction.ZScale,
+            e=>At(e,true)-At(e,false),e=>At(e,false),e=>At(e,true),fitted.Returns);
+        check(field.Sample(left+5,rear,.5f,0)==24 && field.Sample(left+5,rear-1,.5f,1)==-12 &&
+            field.Sample(join-1,front-1,1,1)==field.Sample(join,front-1,0,1),
+            "the fitted rear drops at the drawn edge and both sides of the front seam agree");
+
+        var scene=new Scene(frame with {ElevationEdits=authored});
+        var walls=scene.Terrain!.AuthoredWalls;
+        check(walls.Count(w=>w.A.X>=left*cell && w.A.X<right*cell && w.Normal.Y>0 && w.A.Y==front*cell)==(right-left)*cell &&
+            walls.All(w=>w.Normal.Y<=0 || w.A.Y!=((front+4)*cell)) &&
+            walls.Any(w=>w.Normal.Y<0 && w.A.Y==rear*cell && w.C.Y==rear*cell),
+            "orbit builds one continuous front and a vertical rear at the fitted lines");
+
+        var other=new CliffEdge(join,front+3,true);
+        var separated=CliffLayout.Fit(new ElevationEdits(Array.Empty<HeightPin>(),new[]{west[^1],other}){
+            Fronts=new[]{guides[west.Length-1],new CliffFront(other,47,62,true,true)}
+        });
+        check(separated.Edits.Edges.Contains(other) && separated.NextGuide(west[^1],true)==null,
+            "neighboring cliffs with different sprite contours retain their own levels");
+
+        var old=guides[0];
+        var offset=old.Edge with {Y=old.Edge.Y+2};
+        var redraw=CliffFront.Trace(offset,CliffLine.Toe,118,null);
+        var updated=authored.WithCliffStroke(new[]{offset},-10,new Dictionary<CliffEdge,CliffFront>{{offset,redraw}});
+        check(updated.Fronts.Length==guides.Length && updated.Fronts.Single(f=>f.Edge==old.Edge).Toe==118,
+            "redrawing a nearby base updates the existing course");
     }
 
     static void Storage(Action<bool,string> check,Frame frame,ElevationEdits pinEdges,ElevationEdits guides)

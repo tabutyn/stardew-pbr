@@ -19,7 +19,9 @@ internal sealed partial class Terrain
 
     void ApplyElevationEdits(Frame frame)
     {
-        if(frame.ElevationEdits is not {HasEdits:true} edits)return;
+        if(frame.ElevationEdits is not {HasEdits:true} saved)return;
+        var layout=CliffLayout.Fit(saved);
+        var edits=layout.Edits;
         const int cell=ElevationField.Cell;
         var area=frame.Area;
         int x0=Grid(area.X),y0=Grid(area.Y),x1=Grid(area.X+w-1),y1=Grid(area.Y+h-1);
@@ -113,7 +115,7 @@ internal sealed partial class Terrain
 
         var field=new ElevationField(x0,y0,columns,rows,stock,locked,edits,
             frame.Reconstruction.ZScale,VisibleRise,
-            paintedToe:edge=>HeightAtGuide(edge,false),paintedCrest:edge=>HeightAtGuide(edge,true));
+            paintedToe:edge=>HeightAtGuide(edge,false),paintedCrest:edge=>HeightAtGuide(edge,true),returns:layout.Returns);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

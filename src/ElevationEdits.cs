@@ -75,7 +75,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             {
                 var target=Pair(mark);
                 if(target==edge)newFront|=!fronts.ContainsKey(edge);
-                guides[target]=height;
+                if(mark.CrestDrawn || !guides.ContainsKey(target))guides[target]=height;
                 singles.Remove(target);
                 fronts[target]=fronts.TryGetValue(target,out var existing)
                     ?existing.Add(mark):mark with {Edge=target};
@@ -100,11 +100,12 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             // A crest never searches for an existing base. A user can
             // explicitly add the base later, even if stock depth put it
             // on a slightly different plan row from the crest.
-            if(!mark.ToeDrawn)return edge;
+            if(mark.ToeGuide is not float newToe)return edge;
             foreach(var candidate in Fronts)
             {
                 if(candidate.Edge.X!=edge.X || !candidate.Edge.AlongX ||
-                    !candidate.CrestDrawn || candidate.ToeDrawn)continue;
+                    !candidate.CrestDrawn || candidate.ToeGuide is float oldToe &&
+                    MathF.Abs(oldToe-newToe)>CliffContours.SnapRadius+2)continue;
                 var pair=candidate.Add(mark);
                 if(pair.Rise is not float rise || rise>192)continue;
                 float distance=Math.Abs(candidate.Edge.Y-mark.Edge.Y);
