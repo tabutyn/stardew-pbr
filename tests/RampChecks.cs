@@ -57,6 +57,51 @@ internal static class RampChecks
             "the calibrated stair lights as a 45 degree surface");
     }
 
+    static void HilltopCliff(Action<bool,string> check)
+    {
+        const int offsetX=960,offsetY=256;
+        var ink=new SpriteProfiles(W,H);
+        for(int x=80;x<112;x++)
+        {
+            int rim=108+(x%3),toe=170+x%2;
+            for(int y=88;y<toe;y++)
+                ink.Stone(x,y,90,grass:y<rim || y>=rim+3 && y<rim+7);
+        }
+        var tiles=new TileInfo[C*H/16];
+        tiles[10*C+2]=new(false,CliffFoot:544);
+        tiles[10*C+1]=new(false,CliffFoot:543);
+        tiles[10*C+5]=new(false,CliffFoot:541);
+        tiles[10*C+6]=new(false,CliffFoot:542);
+        for(int x=3;x<=4;x++)
+        {
+            tiles[5*C+x]=new(false,Stair:x==3?736:737);
+            for(int y=6;y<=8;y++)tiles[y*C+x]=new(false,Stair:338);
+            tiles[9*C+x]=new(false,Stair:x==3?752:753);
+        }
+        var scene=new Scene(new Frame(W,H,new byte[3*W*H],new int[W*H],
+            new[]{new Sprite(Kind.Ground,0,0,W,H)},Array.Empty<Vector2>(),Tiles:tiles,
+            Area:new(offsetX,offsetY,W,H)){TerraceRise=WalkLevels.HilltopRise,Profiles=ink});
+        var land=scene.Terrain!;
+        check(Enumerable.Range(80,32).All(x=>{
+            int rim=108+x%3,toe=170+x%2;
+            return Enumerable.Range(rim,toe-rim).All(y=>{
+                var p=scene.Pick(x,y);
+                return land.IsFace(y*W+x) && Near(p.Point.Y,toe) && p.Normal==Vector3.UnitY;
+            }) && Near(land.Support(x,rim),toe-rim) &&
+                Enumerable.Range(toe,7).All(y=>land.Support(x,y)==0 && land.FloorAt(y*W+x)==0);
+        }),"the painted Hill-top wall drops vertically from its jagged crest to level ground");
+        var ramp=land.Ramps.Single();
+        check(ramp.High==36 && ramp.Low==0 && Near(land.Support(64,115),ramp.Z(115)) &&
+              land.IsRamp(100*W+91) && land.Height(100*W+91)>36,
+            "the upper ground grades to the cliff while the stair retains its own 45 degree incline");
+        var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(90,152,38));
+        var view=new Survey(W,H,new Orbit(0,45),false,new uint[W*H],null,lens);
+        view.Draw(scene);
+        check(Enumerable.Range(82,28).All(x=>Enumerable.Range(112,54).All(y=>
+            view.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,scene.Pick(x,y).Point)<.008f)),
+            "the rotated terrain mesh and live cliff picks share the painted wall depth");
+    }
+
     static void ShortTimberStair(Action<bool,string> check)
     {
         Scene Build(bool matchTreads=true,bool cheek=true)
@@ -97,6 +142,7 @@ internal static class RampChecks
         FlushStair(check);
         ShortTimberStair(check);
         CalibratedStair(check);
+        HilltopCliff(check);
         var scene=Make();
         var t=scene.Terrain!;
         check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,Foot,Foot),
