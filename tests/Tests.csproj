@@ -36,6 +36,8 @@
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/RearApproaches.cs" />
     <Compile Include="../src/CliffTaper.cs" />
+    <Compile Include="../src/SideReturns.cs" />
+
     <Compile Include="../src/WaterSurface.cs" />
     <Compile Include="../src/Reflections.cs" />
     <Compile Include="../src/MapWindow.cs" />

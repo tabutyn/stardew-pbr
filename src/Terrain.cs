@@ -390,6 +390,7 @@ internal sealed partial class Terrain
                 int foot=cell.CliffFoot;
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
+                    if(AttachedSide(x,y,foot,out _))continue;
                     // At the west end of a diagonal the 369 tile can be
                     // the side of a shelf already raised by a lower wall.
                     // Only skip the rise if the two bases prove it exists.
@@ -461,6 +462,7 @@ internal sealed partial class Terrain
                 CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
             }
         }
+        if(!f.FarmCliffs)FitSideReturns(f.Profiles);
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
         if(!f.FarmCliffs)BuildRearApproaches();

@@ -24,6 +24,7 @@ internal static class CliffTests
             "the overlaid cheek joins the flight and leaves the spillway separate");
 
         GrassApproach(check);
+        JoinedReturns(check);
 
         const int w=160,h=192;
         var tiles=new TileInfo[w*h/256];
@@ -277,6 +278,39 @@ internal static class CliffTests
         Array.Fill(tiles,new TileInfo(false,Walkable:false));
         check(geometry.Approaches(tiles,sprites.Values)==null,
             "an impassable painted rim remains a rock edge");
+    }
+
+    static void JoinedReturns(Action<bool,string> check)
+    {
+        const int w=96,h=352,cols=w/16;
+        var tiles=new TileInfo[w*h/256];
+        void Foot(int x,int y,int id)=>tiles[y*cols+x]=new(false,CliffFoot:id);
+        // A straight wall rests just below the diagonal. The next
+        // course down has a side return in the very same column.
+        Foot(1,10,544);Foot(2,8,369);Foot(3,7,371);
+        tiles[9*cols+2]=new(false,Side:-1);
+        Foot(0,15,542);Foot(1,15,543);Foot(2,15,544);
+        Foot(2,19,369);Foot(3,19,543);
+        tiles[20*cols+2]=new(false,Side:-1);
+        var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles);
+        var scene=new Scene(frame);
+        var land=scene.Terrain!;
+        check(land.Level(16,185)==60 && land.Level(40,185)==60 && land.Level(58,185)==60 &&
+              land.Level(40,257)==0 && land.IsFace(280*w+58),
+              "two attached front courses retain the shared landing without a raised side ribbon");
+        var side=Enumerable.Range(64,108).SelectMany(y=>Enumerable.Range(32,16).Select(x=>y*w+x))
+            .Where(land.GradedCourse).ToArray();
+        check(side.Length>0 && side.All(i=> {
+            var q=land.Corners(i);
+            return q.D+1>=q.A-.0001f && q.C+1>=q.B-.0001f;
+        }),"the upper bend connects both walls without folding its side bevel");
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(40,150,40)),Survey.Prepare(scene));
+        view.Draw(scene);
+        check(side.All(i=>view.SurfaceAt(i%w,i/w) is Vector3 p &&
+              Vector3.Distance(p,scene.Pick(i%w,i/w).Point)<.003f),
+              "the connected return follows its painted screen coordinates");
     }
 
 }
