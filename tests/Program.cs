@@ -2,6 +2,7 @@ using StardewPBR;
 using System.Numerics;
 
 GeometryTests.Run(Check);
+PlaceableChecks.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);
 CliffTests.Run(Check);

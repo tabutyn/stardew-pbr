@@ -22,7 +22,7 @@ internal sealed partial class Builder
         Design.Stable or Design.Mill=>(64,32),
         Design.Hutch=>(112,64),
         Design.Silo=>(48,38),
-        Design.Well=>(48,48),
+        Design.Well=>(48,34),
         _=>default
     };
 
@@ -30,6 +30,22 @@ internal sealed partial class Builder
     // below the crown. Place its plane one unit ahead of the cap.
     const int MillCapFront=7;
     internal static int MillPlane(float hubY)=>(int)System.MathF.Round(hubY)+128-17-MillCapFront+1;
+
+    void MillFooting()
+    {
+        var ring=new[]{P(8,1,0),P(38,1,0),P(47,10,0),P(47,24,0),
+            P(39,32,0),P(8,32,0),P(0,24,0),P(0,9,0)};
+        var up=System.Numerics.Vector3.UnitZ;
+        var rise=up*4;
+        var center=P(23.5f,16,0);
+        for(int i=0;i<ring.Length;i++)
+        {
+            var a=ring[i];var b=ring[(i+1)%ring.Length];
+            Quad(a,b,b+rise,a+rise,(a+b)*.5f-center);
+            Tri(center+rise,a+rise,b+rise,up);
+            Tri(center,a,b,-up);
+        }
+    }
 
     void Architecture(Design shape)
     {
@@ -84,10 +100,10 @@ internal sealed partial class Builder
             case Design.Barn:
                 Gable(0,50,0,1,0,52,6,(0,26),(16,42),(44,54),
                     (47,55),(50,55),(80,42),(96,26));
-                // Open-sided feed store, shorter and set back from the barn.
-                Box(96,112,1,31,0,10);
-                Box(96,112,29,32,10,32);
-                Box(109,112,1,29,10,32);
+                // Two low stacks run along the right wall. Their tops span
+                // the depth of the barn. The X is paint on the rear stack.
+                Box(96,112,1,24,0,10);
+                Box(96,112,25,52,0,12);
                 break;
             case Design.LargeBarn: case Design.DeluxeBarn:
                 // The apron and X bracing are painted on the wall. Only
@@ -158,7 +174,10 @@ internal sealed partial class Builder
                 Eaves(0,32,4,(0,48),(64,64));
                 break;
             case Design.Mill:
-                Turn(24,16,23,16,20,(0,.96f),(4,1),(46,1),(51,.95f),(90,.4f),(96,.34f));
+                // The painted stone footing has a broad, flat front and
+                // clipped corners, even where the timber tower curves away.
+                MillFooting();
+                Turn(24,16,23,15,20,(0,.96f),(4,1),(46,1),(51,.95f),(90,.4f),(96,.34f));
                 Box(16,32,MillCapFront,20,88,108);
                 Box(46,64,0,16,0,14);
                 break;
@@ -173,10 +192,12 @@ internal sealed partial class Builder
                 Turn(24,19,24,19,28,(0,.97f),(4,1),(80,1),(87,.91f),(91,.68f),(93,.4f));
                 break;
             case Design.Well:
-                // The ridge runs across the well. Only two posts meet it.
-                Turn(24,17,24,17,24,(0,.97f),(4,1),(17,1));
-                Box(0,3,20,24,6,32);Box(45,48,20,24,6,32);
-                Across(0,48,30,(18,31),(31,44),(44,31));
+                // The ridge, posts and basin share one center line. Raise the
+                // ridge to keep the crown at row zero in the art camera.
+                const int center=17;
+                Turn(24,center,24,17,24,(0,.97f),(4,1),(17,1));
+                foreach(int x in new[]{0,45})Box(x,x+3,center-2,center+2,4,46);
+                Across(0,48,43,(center-13,45),(center,58),(center+13,45));
                 break;
         }
     }

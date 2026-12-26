@@ -77,7 +77,11 @@ The orthographic art camera looks down at 45°. Its vertical scale matches the g
 
 Building shapes follow roof ridges, porches and wall corners measured in the game’s 45° view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair.
 
+Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Turning off live lighting restores the game’s rectangular mill shadow.
+
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. Picking, the orbit view and shadow heights sample the same solids. The original analytic shapes still estimate lighting for any visible pixels the fit misses. Hidden walls, painted variants, animated parts and unusual custom art remain approximate.
+
+The Release tests cover 69 craftable objects at their measured sprite sizes. Each case checks the selected model, compares its 45° projection with picking, and checks the shadow footprint. These checks run without the game. Use **F9** then **P** in a save with placed items to check the fit against their actual textures.
 
 The CPU renderer caches stationary torch lighting. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
 

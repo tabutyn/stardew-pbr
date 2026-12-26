@@ -172,6 +172,46 @@ internal static class GeometryTests
         var well=Fit(Design.Well,48,75,48);
         check(well.Hit(1,8,out _,out var left) && well.Hit(46,8,out _,out var right) &&
             left.Y>.5f && Vector3.Distance(left,right)<.001f,"the well has a transverse pitched roof");
+        // The right-hand art runs back along the wall. Check the shadow
+        // columns as well as the projection, which hides the height error.
+        var piles=new byte[barn.Depth*112];
+        barn.Stamp(1,0,barn.Depth,0,112,barn.Depth,piles,new int[piles.Length]);
+        check(Enumerable.Range(96,16).All(x=>
+            Enumerable.Range(0,barn.Depth).All(y=>piles[y*112+x]<=12) &&
+            piles[5*112+x]==12 && piles[44*112+x]==10),
+            "both barn stacks are low from the rear edge to the front");
+        check(barn.Hit(110,46,out float rear,out var top) && top.Z>.99f &&
+            MathF.Abs(rear-12)<.001f && barn.Hit(110,83,out float near,out top) &&
+            top.Z>.99f && MathF.Abs(near-10)<.001f,
+            "picking the painted X and front stack lands on two horizontal tops");
+
+        var vertices=well.Faces.SelectMany(f=>new[]{f.A,f.B,f.C}).ToArray();
+        var peak=vertices.Max(p=>p.Z);
+        var rim=vertices.Where(p=>p.Z<peak*.45f && p.X>6 && p.X<42).ToArray();
+        float middle=(rim.Min(p=>p.Y)+rim.Max(p=>p.Y))*.5f;
+        check(vertices.Where(p=>p.Z==peak).All(p=>MathF.Abs(p.Y-middle)<.001f) &&
+            MathF.Abs(peak-middle-75)<.001f,"well ridge centered over stone ring at the original screen height");
+        var canopy=vertices.Where(p=>p.Z>peak*.7f).ToArray();
+        check(MathF.Abs(canopy.Min(p=>p.Y)+canopy.Max(p=>p.Y)-2*middle)<.001f &&
+            canopy.Any(p=>p.Y<middle-10) && canopy.Any(p=>p.Y>middle+10),
+            "well eaves have equal front and back overhang");
+
+        const int width=100,height=170,front=144;
+        var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height),
+                new Sprite(Kind.Windmill,12,16,64,128,front,32,Design.Mill)},Array.Empty<Vector2>());
+        var farm=new Scene(frame);
+        var row=Enumerable.Range(20,30).ToArray();
+        check(row.All(x=>farm.Blockers[(front-2)*width+x]>=4 &&
+            farm.BlockerOwner[(front-2)*width+x]==1 && farm.Blockers[(front-1)*width+x]==0),
+            "mill stone footing spans the flat front and ends at the visible ground line");
+        var sun=new Sky(Vector3.Normalize(new Vector3(0,-1,1)),Vector3.One,Vector3.One,Vector3.Zero,0);
+        var orbit=new OrbitLight(farm,sun,new Vector3(-500));
+        var sky=new Sunlight(farm);
+        check(row.All(x=>orbit.Blocked(new Vector3(x+.5f,front-.5f,.7f),sun.Direction*160,-1) &&
+            sky.Visibility((front-1)*width+x,sun)==0),
+            "both lighting paths cast a connected mill shadow on the first exposed ground row");
+
         var manor=Fit(Design.Manor,145,144,80);
         check(manor.Hit(142,55,out _,out _) && !manor.Hit(144,90,out _,out _) &&
             Flat(manor,94,25,129,24),"the wide farmhouse has a full right eave over a recessed wall");

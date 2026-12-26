@@ -1,0 +1,121 @@
+using System.Numerics;
+using StardewPBR;
+
+internal static class PlaceableChecks
+{
+    // Source-pixel bounds from separately placed 1.6.15 recipes. A negative
+    // index denotes a small object. No textures or game install are needed.
+    static readonly (string Name,int Index,int Width,int Height,Design Expected)[] Items=
+    {
+        ("Anvil",293,16,22,Design.Anvil),
+        ("Bait Maker",285,16,28,Design.Trough),
+        ("Barrel Brazier",150,16,25,Design.Brazier),
+        ("Bee House",10,16,31,Design.Hive),
+        ("Big Chest",304,16,26,Design.Chest),
+        ("Big Stone Chest",328,16,26,Design.Chest),
+        ("Bone Mill",90,16,28,Design.Hopper),
+        ("Campfire",146,16,17,Design.Brazier),
+        ("Carved Brazier",148,14,24,Design.Brazier),
+        ("Cask",163,16,28,Design.Drum),
+        ("Charcoal Kiln",114,16,29,Design.Kiln),
+        ("Cheese Press",16,14,29,Design.CheesePress),
+        ("Chest",130,16,22,Design.Chest),
+        ("Crab Pot",-1,16,15,Design.Trough),
+        ("Crystalarium",21,16,26,Design.Machine),
+        ("Dark Sign",39,16,31,Design.DarkSign),
+        ("Dehydrator",286,16,29,Design.Machine),
+        ("Deluxe Scarecrow",167,16,31,Design.Scarecrow),
+        ("Deluxe Worm Bin",298,16,27,Design.Trough),
+        ("Drum Block",-1,14,15,Design.Box),
+        ("Farm Computer",239,16,30,Design.Machine),
+        ("Fish Smoker",296,15,32,Design.Smoker),
+        ("Flute Block",-1,14,15,Design.Box),
+        ("Furnace",13,14,28,Design.Furnace),
+        ("Garden Pot",62,16,20,Design.Pot),
+        ("Geode Crusher",182,16,28,Design.Press),
+        ("Gold Brazier",145,14,24,Design.Brazier),
+        ("Heavy Furnace",288,14,30,Design.Furnace),
+        ("Heavy Tapper",264,15,26,Design.Tapper),
+        ("Hopper",275,16,27,Design.Hopper),
+        ("Iridium Sprinkler",-1,16,15,Design.Sprinkler),
+        ("Iron Lamp-post",153,10,31,Design.Lamp),
+        ("Keg",12,16,29,Design.Drum),
+        ("Lightning Rod",9,7,27,Design.Post),
+        ("Loom",17,16,24,Design.Textile),
+        ("Marble Brazier",151,14,25,Design.Brazier),
+        ("Mayonnaise Machine",24,14,26,Design.Jar),
+        ("Mini-Forge",294,16,28,Design.Furnace),
+        ("Mini-Jukebox",209,16,32,Design.Machine),
+        ("Mini-Obelisk",238,16,31,Design.Obelisk),
+        ("Mushroom Log",283,16,22,Design.Log),
+        ("Oil Maker",19,14,23,Design.Jar),
+        ("Ostrich Incubator",254,16,32,Design.Jar),
+        ("Preserves Jar",15,16,26,Design.Jar),
+        ("Quality Sprinkler",-1,16,14,Design.Sprinkler),
+        ("Recycling Machine",20,14,24,Design.Machine),
+        ("Scarecrow",8,16,31,Design.Scarecrow),
+        ("Seed Maker",25,14,24,Design.Machine),
+        ("Skull Brazier",149,14,23,Design.Brazier),
+        ("Slime Egg-Press",158,16,32,Design.Press),
+        ("Slime Incubator",156,16,32,Design.Jar),
+        ("Solar Panel",231,16,26,Design.Solar),
+        ("Sprinkler",-1,14,13,Design.Sprinkler),
+        ("Staircase",71,16,16,Design.Flat),
+        ("Statue Of Blessings",290,16,31,Design.Figure),
+        ("Statue Of The Dwarf King",292,16,32,Design.Figure),
+        ("Stone Brazier",144,14,24,Design.Brazier),
+        ("Stone Chest",232,16,22,Design.Chest),
+        ("Stone Sign",38,16,31,Design.Sign),
+        ("Stump Brazier",147,14,24,Design.Brazier),
+        ("Tapper",105,11,25,Design.Tapper),
+        ("Text Sign",281,14,22,Design.Sign),
+        ("Torch",-1,3,5,Design.Post),
+        ("Tub o' Flowers",108,16,30,Design.Plant),
+        ("Wicked Statue",83,16,31,Design.Figure),
+        ("Wood Lamp-post",152,10,31,Design.Lamp),
+        ("Wood Sign",37,16,31,Design.Sign),
+        ("Wooden Brazier",143,16,24,Design.Brazier),
+        ("Worm Bin",154,16,25,Design.Trough),
+    };
+
+    public static void Run(Action<bool,string> check)
+    {
+        const int w=32,h=48;
+        foreach(var (name,index,width,height,expected) in Items)
+        {
+            var design=index<0?Designs.Small(name):Designs.Craft(index,name);
+            var item=new Sprite(Kind.Prop,8,38-height,width,height,38,0,design);
+            // Exercise the fallback geometry without access to a live silhouette.
+            var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),item};
+            var mesh=Proxy.Build(sprites)[1].Mesh;
+            if(design!=expected || mesh==null)throw new Exception($"Missing {expected} geometry for {name}");
+            var owners=new int[w*h];
+            int covered=0;
+            for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+                if(mesh.Hit(x,y,out _,out _))
+                {
+                    owners[(y+item.Y)*w+x+item.X]=1;
+                    covered++;
+                }
+            var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>()));
+            var camera=new Survey(w,h,new Orbit(0,45),false,new uint[w*h],null,
+                OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0)));
+            camera.Draw(scene);
+            int aligned=0,shadow=0;
+            for(int i=0;i<w*h;i++)
+            {
+                int x=i%w,y=i/w;
+                if(owners[i]==1 && camera.SurfaceAt(x,y) is { } p &&
+                    Vector3.Distance(scene.Pick(x,y).Point,p)<.01f)aligned++;
+                if(scene.BlockerOwner[i]!=1)continue;
+                if(x<item.X || x>=item.X+width || y<38-mesh.Depth || y>=38)
+                    throw new Exception($"Shadow outside {name} footprint");
+                if(scene.Blockers[i]>0)shadow++;
+            }
+            if(aligned!=covered || shadow==0)Console.WriteLine($"{name} matched {aligned} of {covered} with {shadow} shadow pixels");
+            check(covered>0 && aligned==covered && shadow>0,
+                $"{name} selects {design}, aligns with 45-degree picking and casts a bounded shadow");
+        }
+    }
+}

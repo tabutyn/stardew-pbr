@@ -45,6 +45,10 @@ internal sealed partial class Capture
             prefix:new HarmonyMethod(typeof(Capture),nameof(Record)));
         harmony.Patch(AccessTools.Method(typeof(Farmer),"DrawShadow",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepShadow)));
+        var shadow=AccessTools.Method(typeof(StardewValley.Buildings.Building),"drawShadow",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int)});
+        if(shadow is { IsStatic:false })
+            harmony.Patch(shadow,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepMillShadow)));
         foreach(var actorType in new[]{typeof(Farmer),typeof(FarmAnimal)})
             harmony.Patch(AccessTools.Method(actorType,"draw",new[]{typeof(SpriteBatch)}),
                 prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
@@ -109,6 +113,13 @@ internal sealed partial class Capture
     // Only suppress the vanilla farmer oval during our own capture and
     // world pass. F8 off, other locations, and normal screenshots keep it.
     static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
+    // Four stock shadow tiles form a rectangle that stays on the ground
+    // when the tapered mill turns away. Keep them for vanilla rendering
+    // and ordinary screenshots. PBR casts from the actual foundation.
+    static bool KeepMillShadow(StardewValley.Buildings.Building __instance) =>
+        (recording==null && (actorPass==null || Game1.game1.takingMapScreenshot)) ||
+        __instance.buildingType.Value!="Mill";
+
     static bool KeepActor()=>!backgroundOnly;
     static bool KeepTransient()=>recording==null;
 
