@@ -47,9 +47,10 @@ internal sealed class WorldGeometry
 
     // Two 20-pixel backdrops on adjacent 16-pixel tiles share a plane.
     // Keep both borders and the pointer, without resizing the product.
-    public void FitBackdrop(int id)
+    public void FitBackdrop(int id)=>Signs[id]=NarrowBackdrop(Signs[id]);
+
+    internal static Cutout NarrowBackdrop(Cutout source)
     {
-        var source=Signs[id];
         var target=new Cutout(source.X,source.Y,16,source.Height)
             {AnchorX=source.AnchorX,AnchorY=source.AnchorY};
         for(int y=source.Y-source.Height;y<source.Y;y++)
@@ -59,7 +60,20 @@ internal sealed class WorldGeometry
             uint color=source.Pixel(source.X+u,y);
             if(color!=0)target.Paint(target.X+x,y,color);
         }
-        Signs[id]=target;
+        return target;
+    }
+
+    // SpriteBatch uses premultiplied texels. Preserve the base behind
+    // transparent dye, then place the complete product above the bubble.
+    internal static uint IconInk(uint back,uint layer,uint tint)
+    {
+        if(layer==0)return back;
+        if(tint==uint.MaxValue && back==0)return layer;
+        static uint Scale(uint x,uint y)=>(x*y+127)/255;
+        uint a=Scale(layer>>24,tint>>24);
+        uint Channel(int bit)=>Math.Min(255u,Scale((layer>>bit)&255,(tint>>bit)&255)+
+            Scale((back>>bit)&255,255-a));
+        return Channel(0) | Channel(8)<<8 | Channel(16)<<16 | (a+Scale(back>>24,255-a))<<24;
     }
 
     // The icon projects to its original pixel rectangle, but the two

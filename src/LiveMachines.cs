@@ -115,10 +115,10 @@ internal sealed partial class LiveObjects
                     bodies=true;
                 }
             }
-            var id=Ready(obj);
-            bool narrow=id!=null && Narrow(tile);
-            if(id==machine.Product && (id==null || machine.Narrow==narrow && machine.Initialized))continue;
-            machine.Product=id;
+            var product=Ready(obj);
+            bool narrow=product!=null && Narrow(tile);
+            if(product==machine.Product && (product==null || machine.Narrow==narrow && machine.Initialized))continue;
+            machine.Product=product;
             machine.Narrow=narrow;
             machine.Initialized=true;
             MakeSign(tile,machine);

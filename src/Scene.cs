@@ -40,12 +40,18 @@ internal sealed class Cutout
     public int Top {get;private set;}
     internal int Left=>X-Width/2;
     internal PropShape? Prop {get;}
-    internal Cutout(Cutout art,int left,int top,PropShape prop)
+    readonly bool shared;
+    // Place an immutable icon at a machine without copying its texels
+    // or changing the anchor of another machine using the same art.
+    internal Cutout PlaceIcon(int x,int bottom,int anchor)=>
+        new(this,x-X,bottom-Y,null){AnchorY=anchor};
+
+    internal Cutout(Cutout art,int left,int top,PropShape? prop)
     {
         AnchorX=X=left+art.X;
         AnchorY=Y=top+art.Y;
         Width=art.Width;Height=art.Height;Top=art.Top;
-        alpha=art.alpha;color=art.color;
+        alpha=art.alpha;color=art.color;shared=true;
         Prop=prop;
     }
 
@@ -66,7 +72,7 @@ internal sealed class Cutout
     }
     public void Paint(int x,int y)
     {
-        if(Prop!=null)throw new InvalidOperationException("Shared item textures are immutable.");
+        if(shared)throw new InvalidOperationException("Shared item textures are immutable.");
         int u=x-X+Width/2,v=Y-y-1;
         if((uint)u>=Width || (uint)v>=Height)return;
         alpha[v*Width+u]=1;

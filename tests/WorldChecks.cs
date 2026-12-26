@@ -227,5 +227,17 @@ internal static class WorldChecks
         check(fitted.Width==16 && fitted.Pixel(64,38)==0xff333333 && fitted.Pixel(79,38)==0xff333333 &&
             fitted.Pixel(72,38)==0xffeeeeee && !fitted.Covers(80,38) && world.Signs[3].Pixel(79,38)==0xff55aaff,
             "adjacent machines keep both bubble edges and the complete product without coplanar overlap");
+        var moved=icon.PlaceIcon(112,icon.Y+8,77);
+        bool locked=false;
+        try{moved.Paint(112,46);}catch(InvalidOperationException){locked=true;}
+        check(locked && icon.AnchorY==69 && moved.AnchorY==77 && moved.Pixel(119,46)==icon.Pixel(79,38),
+            "two machine icons share immutable paint with independent anchors");
+        const uint baseInk=0xff13234c;
+        check(WorldGeometry.IconInk(baseInk,0,0xff22cb11)==baseInk &&
+            WorldGeometry.IconInk(baseInk,0xffffffff,0xff22cb11)==0xff22cb11,
+            "a dyed product retains its untinted glass and colors the fill separately");
+        check(WorldGeometry.IconInk(0,0xff808080,0xff204080)==0xff102040 &&
+            WorldGeometry.IconInk(0xff808080,0xff808080,0x80000000)==0xff404040,
+            "whole-sprite dyes and a semitransparent second pass respect the underlying item art");
     }
 }

@@ -17,7 +17,7 @@ internal sealed partial class LiveObjects
     readonly Dictionary<Vector2,ItemObject> placed=new();
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
-    readonly Dictionary<string,Color[]> art=new();
+    readonly Dictionary<(string Id,int Offset,int? Index),Color[]> art=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
     readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
     public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || gates.ContainsKey(tile) ||
@@ -33,13 +33,12 @@ internal sealed partial class LiveObjects
         public Design Design;
         public int Index,Offset;
         public bool Hidden,Narrow,Initialized;
-        public string? Product;
-        public readonly string? AtCapture;
+        public ProductArt? Product;
+        public readonly ProductArt? AtCapture;
         public Machine(ItemObject source){Source=source;Product=AtCapture=Ready(source);}
         public Cutout[] Layers=Array.Empty<Cutout>();
     }
 
-    static string? Ready(ItemObject obj)=>!obj.isTemporarilyInvisible && obj.readyForHarvest.Value?obj.heldObject.Value?.QualifiedItemId:null;
     public static bool Loose(ItemObject obj)=>!obj.bigCraftable.Value && obj is not Fence &&
         (obj.isSpawnedObject.Value || obj.QualifiedItemId=="(O)430") && !obj.IsBreakableStone();
 
@@ -100,10 +99,10 @@ internal sealed partial class LiveObjects
         atlases.Add(texture,data);
         return data;
     }
-    Color[]? Pixels(string id,bool bubble)
+    Color[]? Pixels(string id,bool bubble,int offset=0,int? index=null)
     {
         int w=bubble?20:16,h=bubble?24:16;
-        if(!art.TryGetValue(id,out var pixels))
+        if(!art.TryGetValue((id,offset,index),out var pixels))
         {
             Texture2D texture;
             Rectangle rect;
@@ -112,7 +111,7 @@ internal sealed partial class LiveObjects
             {
                 var data=ItemRegistry.GetData(id);
                 if(data==null)return null;
-                texture=data.GetTexture();rect=data.GetSourceRect();
+                texture=data.GetTexture();rect=data.GetSourceRect(offset,index);
             }
             if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color || !texture.Bounds.Contains(rect) ||
                 rect.Width!=w || rect.Height!=h)return null;
@@ -123,7 +122,7 @@ internal sealed partial class LiveObjects
                     Array.Copy(source,(rect.Y+j)*texture.Width+rect.X,pixels,j*w,w);
             }
             else texture.GetData(0,rect,pixels,0,pixels.Length);
-            art[id]=pixels;
+            art[(id,offset,index)]=pixels;
         }
         return pixels;
     }
@@ -213,21 +212,29 @@ internal sealed partial class LiveObjects
     void MakeSign(Vector2 tile,Machine machine)
     {
         machine.Layers=Array.Empty<Cutout>();
-        if(machine.Product==null)return;
+        if(machine.Product is not { } product || ProductPanel(product) is not { } item)return;
         int cx=(int)tile.X*16+8-area.X,top=(int)tile.Y*16-area.Y;
-        if(Picture(machine.Product,cx,top-11) is not { } item ||
-            Picture("#bubble",cx,top-5,true) is not { } back)return;
-        var pair=new WorldGeometry();
-        pair.Sign(0,back,cx,top+12,false);
-        pair.Sign(1,item,cx,top+12,true);
-        if(machine.Narrow)
-            pair.FitBackdrop(0);
-        machine.Layers=new[]{pair.Signs[0],item};
+        bubble??=Picture("#bubble",0,0,true);
+        if(bubble==null)return;
+        var back=machine.Narrow?(compact??=WorldGeometry.NarrowBackdrop(bubble)):bubble;
+        machine.Layers=new[]{back.PlaceIcon(cx,top-5,top+12),item.PlaceIcon(cx,top-11,top+13)};
     }
 
     void PublishSigns()
     {
-        signs=machines.Values.SelectMany(m=>m.Layers).ToArray();
+        // The worker may still be reading the previous sign list. Publish
+        // one flat snapshot without allocating an iterator per machine.
+        int count=0;
+        foreach(var machine in machines.Values)count+=machine.Layers.Length;
+        var next=count==0?Array.Empty<Cutout>():new Cutout[count];
+        int at=0;
+        foreach(var machine in machines.Values)
+        {
+            if(machine.Layers.Length==0)continue;
+            machine.Layers.CopyTo(next,at);
+            at+=machine.Layers.Length;
+        }
+        signs=next;
         signsDirty=false;
     }
 
