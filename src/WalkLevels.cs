@@ -6,6 +6,7 @@ namespace StardewPBR;
 internal static class WalkLevels
 {
     internal const int Rise=60;
+    internal const int HilltopRise=36;
 
     static bool Dry(TileInfo tile)=>tile is {Walkable:true,Water:false,Deck:false,SurfaceZ:null,
         Material:null or Kind.Ground or Kind.Paving,CliffFoot:0};

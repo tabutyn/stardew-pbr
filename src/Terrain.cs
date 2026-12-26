@@ -607,6 +607,8 @@ internal sealed partial class Terrain
                 CutStair(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
                 if(ramp.RightFoot>0)
                     CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
+                if(terraceRise==WalkLevels.HilltopRise)
+                    FitHilltopStairCliff(f.Profiles,f.Area,ramp);
             }
         }
         FitMineWalls(f);

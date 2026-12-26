@@ -75,8 +75,43 @@ internal static class ProfileChecks
             "the mine mouth admits low light beneath the lintel while the posts remain solid");
     }
 
+    static void CaveLintel(Action<bool,string> check)
+    {
+        const int w=80,h=112;
+        var map=new MapGeometry(w,h);
+        var art=new SpriteProfiles(w,h);
+        var owner=new int[w*h];
+        var kinds=new List<Kind>{Kind.Ground,Kind.Ridge};
+        var models=new Dictionary<int,Sprite>();
+        for(int row=0;row<4;row++)
+        for(int col=0;col<3;col++)
+        {
+            if(col==1 && row>0)continue;
+            map.Register(1633+col+row*25,col+1,row+1);
+        }
+        for(int y=16;y<80;y++)
+        for(int x=16;x<64;x++)
+        {
+            if(x>=32 && x<48 && y>=32)continue;
+            owner[y*w+x]=1;
+            art.Stone(x,y,100,y<20);
+        }
+        map.TraceCorners();
+        map.Join(owner,kinds,models,profiles:art);
+        var lintel=models.Values.Single(s=>s.CliffLintel);
+        var mesh=art.CliffMesh(Proxy.Fit(lintel))!;
+        check(lintel.X==32 && lintel.Y==16 && lintel.Height==16 &&
+            Enumerable.Range(0,256).All(i=>mesh.Hit(i%16,i/16,out _,out _)),
+            "the cave lintel retains its painted face");
+        check(mesh.Column(8,8)==32 && mesh.Underside(8,8)>0 &&
+            mesh.Underside(8,8)<32 &&
+            Enumerable.Range(32,48).All(y=>owner[y*w+40]==0),
+            "the cave opening stays clear below the raised lintel");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        CaveLintel(check);
         CropShapes(check);
         OrchardShape(check);
         ForestCrown(check);
@@ -232,8 +267,9 @@ internal static class ProfileChecks
             wall.Hit(i%16,i/16,out _,out _)==OnWall(i%16,i/16)),
             "both sides of a standard cliff stencil the open notches and the chipped foot");
         check(Enumerable.Range(4,8).All(x=>wall.Hit(x,36,out float z,out var n) &&
-            Math.Abs(z-11.5f)<.001f && n==Vector3.UnitY),
-            "the standard shelf returns to a common vertical plane between the edge cuts");
+            wall.Hit(x,37,out float below,out var m) && Math.Abs(z-below-1)<.001f &&
+            n==Vector3.UnitY && m==Vector3.UnitY),
+            "the standard cliff stays vertical beneath each painted edge");
         var stampHeight=new byte[16*32];
         wall.Stamp(1,0,32,0,16,32,stampHeight,new int[stampHeight.Length]);
         check(Enumerable.Range(0,32).All(y=>stampHeight[y*16]==0 && stampHeight[y*16+15]==0),
