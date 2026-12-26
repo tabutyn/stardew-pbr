@@ -33,27 +33,25 @@ public sealed class ModEntry : Mod
         live=new LiveLighting(helper,Monitor);
         var review=new ReviewYard(helper,Monitor,live,live.Notes);
         live.ReviewNote=review.CreateNote;
-        OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),live.OrbitToolAim,Monitor);
+        OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
-        (OrbitDrag Press,Point Hit,DisplayMode Mode)? grab=null;
+        (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location)? grab=null;
+        (Point Hit,DisplayMode Mode,GameLocation Location)? note=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(live.Orbiting || review.Editing)return;
-            if(e.Button==SButton.MouseLeft && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
-            {
-                // A geometry drag must not swing a tool underneath the inspector.
-                helper.Input.Suppress(e.Button);
-                var screen=e.Cursor.ScreenPixels;
-                grab=(new(default,(int)screen.X,(int)screen.Y),
-                    (e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode);
-                return;
-            }
-            if(e.Button==SButton.O && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
+            if(live.Orbiting || review.Editing || !Context.IsPlayerFree)return;
+            var mode=live.InspectionMode;
+            if(mode!=DisplayMode.Lit && (e.Button is SButton.MouseLeft or SButton.O ||
+                e.Button==SButton.MouseRight && !review.Active))
             {
                 helper.Input.Suppress(e.Button);
-                var screen=e.Cursor.ScreenPixels;
-                int x=(int)screen.X,y=(int)screen.Y;
-                live.BeginOrbit(new(default,x,y),(e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode,x,y);
+                int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
+                var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
+                if(e.Button==SButton.MouseLeft)
+                    grab=(new(default,x,y),hit,mode,Game1.currentLocation);
+                else if(e.Button==SButton.MouseRight)
+                    note=(hit,mode,Game1.currentLocation);
+                else live.BeginOrbit(new(default,x,y),hit,mode,x,y);
                 return;
             }
             if(e.Button!=SButton.F9 || !Context.IsPlayerFree || !LiveLighting.WorldCamera())return;
@@ -68,18 +66,26 @@ public sealed class ModEntry : Mod
         helper.Events.Input.ButtonReleased+=(_,e)=>{
             if(e.Button==SButton.MouseLeft)grab=null;
         };
-        helper.Events.Input.CursorMoved+=(_,e)=>{
+        helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
+            if(live.Orbiting || review.Editing || !Context.IsPlayerFree)
+            {
+                grab=null;note=null;
+                return;
+            }
+            int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
+            if(note is { } n)
+            {
+                if(n.Location!=Game1.currentLocation || n.Mode!=live.InspectionMode ||
+                    live.BeginOrbit(new(default,x,y),n.Hit,n.Mode,x,y,annotate:true))note=null;
+            }
             if(grab is not { } g)return;
-            if(live.Orbiting || review.Editing || !Context.IsPlayerFree || g.Mode!=live.VisibleMode)
+            if(g.Location!=Game1.currentLocation || g.Mode!=live.InspectionMode ||
+                Mouse.GetState().LeftButton!=ButtonState.Pressed)
             {
                 grab=null;
                 return;
             }
-            var screen=e.NewPosition.ScreenPixels;
-            int x=(int)screen.X,y=(int)screen.Y;
-            if(!g.Press.Moved(x,y))return;
-            grab=null;
-            live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y);
+            if(g.Press.Moved(x,y) && live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y))grab=null;
         };
         helper.Events.Display.MenuChanged+=(_,e)=>{
             if(e.OldMenu is PreviewMenu previous)previous.Dispose();

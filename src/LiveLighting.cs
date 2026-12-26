@@ -87,7 +87,6 @@ internal sealed class LiveLighting
     readonly LanternMotion lantern=new();
     System.Numerics.Vector3? lanternPosition;
     internal bool Orbiting=>orbit!=null;
-    internal Point? OrbitToolAim()=>orbit?.ToolAim();
     void CloseOrbit()
     {
         if(orbit==null)return;
@@ -104,8 +103,8 @@ internal sealed class LiveLighting
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
-    internal DisplayMode VisibleMode=>enabled && Available() && farm==Game1.currentLocation &&
-        shown?.Mode==mode ? mode : DisplayMode.Lit;
+    internal DisplayMode InspectionMode=>enabled && Available() && farm==Game1.currentLocation?mode:DisplayMode.Lit;
+    DisplayMode VisibleMode=>InspectionMode is var inspection && shown?.Mode==inspection?inspection:DisplayMode.Lit;
 
     // Called after the world pass. Geometry is immutable after the build,
     // and cursorActors belongs to this draw, not the previous light upload.
@@ -119,10 +118,11 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal void BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y,bool elevation=false)
+    internal bool BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y,bool elevation=false,
+        bool annotate=false)
     {
         if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
-            Renderer==null || emit is not {IsDisposed:false})return;
+            Renderer==null || emit is not {IsDisposed:false})return false;
         try
         {
             var scene=Renderer.Scene;
@@ -143,9 +143,11 @@ internal sealed class LiveLighting
                     if(farm==location)delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote);
+            if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
+            return true;
         }
-        catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
+        catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);return false;}
     }
 
     public LiveLighting(IModHelper helper,IMonitor log)
@@ -220,6 +222,7 @@ internal sealed class LiveLighting
             if(Game1.activeClickableMenu!=null || !Available()){CloseOrbit();return;}
             orbit.draw(e.SpriteBatch);
         };
+        events.GameLoop.UpdateTicked+=(_,_)=>orbit?.UpdatePointer();
         events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.GameLoop.DayStarted+=(_,_)=>Reset();
@@ -241,14 +244,19 @@ internal sealed class LiveLighting
                 if(e.Button==SButton.F8 && !orbit.Editing)CloseOrbit();
                 else
                 {
-                    if(e.Button==SButton.MouseRight ||
-                        e.Button==SButton.MouseLeft && (orbit.Editing || orbit.ElevationReview ||
-                        helper.Input.IsDown(SButton.LeftAlt) || helper.Input.IsDown(SButton.RightAlt)))
+                    if(e.Button is SButton.MouseRight or SButton.MouseLeft)
                     {
                         helper.Input.Suppress(e.Button);
-                        if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
-                        else if(orbit.ElevationReview)orbit.SampleElevation(Game1.getMouseX(),Game1.getMouseY());
-                        else orbit.receiveRightClick(Game1.getMouseX(),Game1.getMouseY());
+                        if(e.Button==SButton.MouseLeft)
+                        {
+                            int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
+                            if(orbit.Editing || orbit.ElevationReview ||
+                                helper.Input.IsDown(SButton.LeftAlt) || helper.Input.IsDown(SButton.RightAlt))
+                                orbit.receiveLeftClick(x,y);
+                            else orbit.PressPointer(x,y);
+                        }
+                        else if(orbit.ElevationReview)orbit.SampleElevation(Game1.getMouseX(true),Game1.getMouseY(true));
+                        else orbit.receiveRightClick(Game1.getMouseX(true),Game1.getMouseY(true));
                     }
                     else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
                     {
@@ -271,9 +279,9 @@ internal sealed class LiveLighting
             if(e.Button==SButton.H && Context.IsPlayerFree && VisibleMode!=DisplayMode.Lit)
             {
                 helper.Input.Suppress(e.Button);
-                int x=Game1.getMouseX(),y=Game1.getMouseY();
-                var hit=new Point((Game1.viewport.X+Game1.getMouseX(true))/4,
-                    (Game1.viewport.Y+Game1.getMouseY(true))/4);
+                int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
+                var hit=new Point((Game1.viewport.X+Game1.getMouseX(false))/4,
+                    (Game1.viewport.Y+Game1.getMouseY(false))/4);
                 BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true);
                 return;
             }
@@ -287,7 +295,7 @@ internal sealed class LiveLighting
                 }
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Color geometry · O or left drag to orbit · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · O or left drag to orbit · H elevation",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Color geometry · O or left drag to orbit · right click to note · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · O or left drag to orbit · right click to note · H elevation",_=>"Live lighting"
                 },2));
                 log.Log($"F6 view: {mode}.",LogLevel.Trace);
                 return;

@@ -45,5 +45,26 @@ internal static class LanternMotionChecks
         check(!grove.LanternFits(new Vector3(84.5f,36,18),LanternMotion.Radius) &&
             grove.LanternFits(new Vector3(84.5f,36,6),LanternMotion.Radius),
             "the sphere touches the tree canopy and can pass below the branches");
+
+        var room=new Scene(frame with {Trees=new[]{canopy},Indoors=true});
+        motion.Reset();
+        var under=new Vector3(84.5f,36,6);
+        var above=new Vector3(84.5f,36,30);
+        point=motion.Advance(room,under,0);
+        bool clearRoute=point==under;
+        bool leftShaft=false;
+        for(int i=1;i<=180;i++)
+        {
+            point=motion.Advance(room,above,i/60d);
+            clearRoute &= room.LanternFits(point,LanternMotion.Radius);
+            leftShaft |= Vector2.Distance(new(point.X,point.Y),new(under.X,under.Y))>LanternMotion.Radius;
+        }
+        check(clearRoute && leftShaft && Vector3.Distance(point,above)<.06f,
+            $"the indoor lantern takes a clear path around an overhang and reaches its target ({point})");
+        var closeToEdge=new Vector3(46.5f,55,8);
+        var nearest=LanternMotion.FindSpace(room,closeToEdge);
+        check(nearest.Z==closeToEdge.Z && nearest.X<closeToEdge.X &&
+            room.LanternFits(nearest,LanternMotion.Radius),
+            "an indoor target overlapping a wall snaps into nearby air at the same height");
     }
 }

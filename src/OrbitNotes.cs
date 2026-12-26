@@ -11,7 +11,6 @@ namespace StardewPBR;
 
 internal sealed partial class OrbitMenu
 {
-    bool noteFrameReady;
     List<WorldNote> markers=new();
     string noteError="";
     internal bool Editing=>noteEditor.Editing;
@@ -54,20 +53,30 @@ internal sealed partial class OrbitMenu
     public override void receiveRightClick(int x,int y,bool playSound=true)
     {
         if(Editing){EndNote();return;}
-        if(returning || ElevationReview || current.Elevation || visible==null || !noteFrameReady || drag!=null)return;
+        if(returning || ElevationReview || current.Elevation)return;
+        if(drag!=null && Mouse.GetState().LeftButton==ButtonState.Pressed)return;
         ReloadNotes();
-        if(noteError.Length!=0)return;
-        var existing=Nearby(x,y);
-        var p=Pixel(x,y);
-        var hit=visible.SurfaceAt((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y));
-        if(existing==null && hit==null)return;
+        var existing=visible==null?null:Nearby(x,y);
+        var hit=NoteHit(x,y);
+        if(existing!=null || hit is V3)OpenNote(hit.GetValueOrDefault(),existing);
+    }
+
+    internal void NoteAtGamePixel(Point hit)
+    {
         var area=scene.Frame.Area;
-        var point=hit.GetValueOrDefault()+new V3(area.X,area.Y,0);
+        int x=hit.X-area.X,y=hit.Y-area.Y;
+        if((uint)x>=scene.W || (uint)y>=scene.H)return;
+        OpenNote(scene.Pick(x,y,actors).Point+new V3(area.X,area.Y,0));
+    }
+
+    void OpenNote(V3 point,WorldNote? existing=null)
+    {
+        if(noteError.Length!=0)return;
         var note=existing??(reviewNote?.Invoke(point)??new WorldNote {
             Map=Map,Save=SaveId,X=point.X,Y=point.Y,Z=point.Z
         });
         noteEditor.Open(note,existing!=null,ReloadNotes);
-        pan=null;
+        drag=null;press=null;pan=null;
     }
 
     void EndNote()=>noteEditor.Close();
@@ -77,8 +86,8 @@ internal sealed partial class OrbitMenu
 
     void DrawNotes(SpriteBatch b)
     {
-        if(visible==null || !noteFrameReady)return;
-        foreach(var note in markers)WorldNoteEditor.Marker(b,NoteScreen(note),note.Resolved);
+        if(visible!=null)
+            foreach(var note in markers)WorldNoteEditor.Marker(b,NoteScreen(note),note.Resolved);
         if(noteError.Length!=0)b.DrawString(Game1.smallFont,noteError,new Vector2(16,16),Color.OrangeRed);
         noteEditor.Draw(b);
     }

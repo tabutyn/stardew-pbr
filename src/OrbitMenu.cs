@@ -40,7 +40,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     MapWindow visibleArea,submittedArea;
     float[]? spare;
     Task<Survey>? render;
-    OrbitDrag? drag;
+    OrbitDrag? drag,press;
     V2? pan;
     bool disposed,discard,returning;
     float returnTime;
@@ -85,7 +85,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
     internal void Refresh(Scene next,Task<OrbitMesh> nextMesh)
     {
-        noteFrameReady=false;
         // Camera coordinates are local to the capture window. Shift the
         // pending pose when crossing a boundary, keeping the displayed
         // frame available until the replacement mesh is ready.
@@ -125,13 +124,51 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     // UI zoom and the world's zoom may be different.
     Vector2 Scale=>new(4f*Game1.uiViewport.Width/worldWidth,4f*Game1.uiViewport.Height/worldHeight);
     V2 Pixel(int x,int y)=>new V2(x/Scale.X,y/Scale.Y)-inset;
-    internal Point? ToolAim()
+    V3? NoteHit(int x,int y)
     {
-        if(Editing || returning || ElevationReview || drag!=null || visible==null)return null;
-        var p=Pixel(Game1.getMouseX(true),Game1.getMouseY(true));
-        if(visible.SurfaceAt((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y)) is not V3 hit)return null;
-        var position=ArtCamera.Project(hit)+new V2(visibleArea.X,visibleArea.Y);
-        return new Point((int)MathF.Floor(position.X*4),(int)MathF.Floor(position.Y*4));
+        var p=Pixel(x,y);
+        if(visible!=null)
+            return visible.SurfaceAt((int)MathF.Floor(p.X),(int)MathF.Floor(p.Y)) is V3 hit
+                ?hit+new V3(visibleArea.X,visibleArea.Y,0):null;
+
+        var local=p+origin;
+        int px=(int)MathF.Floor(local.X),py=(int)MathF.Floor(local.Y);
+        if((uint)px>=scene.W || (uint)py>=scene.H)return null;
+        var area=scene.Frame.Area;
+        return scene.Pick(px,py,actors).Point+new V3(area.X,area.Y,0);
+    }
+
+    internal void PressPointer(int x,int y)
+    {
+        if(!returning && drag==null && !Editing && !ElevationReview)press=new(current.View,x,y);
+    }
+
+    internal void UpdatePointer()
+    {
+        if(press is not OrbitDrag pending)return;
+        if(disposed || returning || ElevationReview || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
+        {
+            press=null;
+            return;
+        }
+        int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
+        if(pending.Moved(x,y))
+        {
+            press=null;
+            Pivot(pending.X,pending.Y);
+            drag=pending with {Start=current.View};
+            target=target with {View=drag.Value.At(x,y)};
+            if(Mouse.GetState().LeftButton!=ButtonState.Pressed)drag=null;
+        }
+        else if(Mouse.GetState().LeftButton!=ButtonState.Pressed)
+        {
+            press=null;
+            if(NoteHit(x,y) is V3 floor)
+            {
+                var hit=ArtCamera.Project(floor);
+                OrbitToolInput.Click(new((int)MathF.Floor(hit.X*4),(int)MathF.Floor(hit.Y*4)));
+            }
+        }
     }
     void Pivot(int x,int y)
     {
@@ -168,7 +205,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             return;
         }
         float zoom=Math.Clamp(target.Lens.Zoom*MathF.Pow(1.2f,Math.Sign(direction)),.25f,8);
-        if(drag==null)Pivot(Game1.getMouseX(),Game1.getMouseY());
+        if(drag==null)Pivot(Game1.getMouseX(true),Game1.getMouseY(true));
         target=target with {Lens=target.Lens with {Zoom=zoom}};
     }
     public override void receiveKeyPress(Keys key)
@@ -208,7 +245,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void update(GameTime time)
     {
         if(disposed)return;
-        int x=Game1.getMouseX(),y=Game1.getMouseY();
+        int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
         var mouse=Mouse.GetState();
         if(returning)
         {
@@ -258,7 +295,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 spare=visible?.Depth;
                 visible=render.Result;
                 visibleArea=submittedArea;
-                noteFrameReady=true;
                 current=submitted!.Value;
             }
             render=null;
@@ -291,7 +327,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    LMB Use    Alt+drag Orbit    RMB Note    H Elevation    MMB Pan    Esc Back";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    Click Use    Drag Orbit    RMB Note    H Elevation    MMB Pan    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);
