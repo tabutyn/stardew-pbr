@@ -60,11 +60,11 @@ internal sealed class Lighting
         nearby=Array.ConvertAll(cells,cell=>cell?.ToArray()??Array.Empty<Torch>());
     }
     Options? cache;
-    static readonly Vector3 Eye = Vector3.Normalize(new(0,1,1));
+    readonly Reconstruction calibration;
     public Lighting(Scene scene,bool? parallel=null)
     {
         this.parallel=parallel??Environment.ProcessorCount>=4;
-        map=scene; sun=new Sunlight(scene); w=map.W; h=map.H;
+        map=scene; calibration=scene.Frame.Reconstruction;sun=new Sunlight(scene); w=map.W; h=map.H;
         int n=w*h;
         coverage=new ActorCoverage(scene);
         torchStamps=new(w,local:true);lampStamps=new(w,local:true);
@@ -127,8 +127,8 @@ internal sealed class Lighting
     }
 
     float SunIncidence(int i,Vector3 direction)=>map.CliffFace(i)
-        ?CliffIncidence(map.SurfaceNormal[i],map.Normal[i],direction)
-        :Max(0,Vector3.Dot(map.Normal[i],direction));
+        ?CliffIncidence(calibration.Normal(map.SurfaceNormal[i]),calibration.Normal(map.Normal[i]),direction)
+        :Max(0,Vector3.Dot(calibration.Normal(map.Normal[i]),direction));
     void Cast(int x,int y,float z,Vector3 ray,Vector3 energy,float rough,Vector3[] target,int owner,bool occlusion)
     {
         if(ray.Z>-.12f || z<1)return;
@@ -163,7 +163,7 @@ internal sealed class Lighting
         // Bound the work by the projected light sphere. Even an elevated
         // source can light the ground or a neighbouring roof.
         int midX=(int)Round(lampX);
-        int top=Math.Max(0,(int)Floor(groundY-altitude-radius*1.415f));
+        int top=Math.Max(0,(int)Floor(groundY-altitude-radius*calibration.ProjectedRadius));
         int bottom=Math.Min(h-1,(int)Ceiling(groundY+radius));
         Torch? patch=null;
         if(torch&&live)
@@ -195,20 +195,21 @@ internal sealed class Lighting
             // The underside of a raised shelf cannot illuminate its top.
             if(z>=altitude && map.SurfaceNormal[i].Z>.999f)continue;
             var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
-            float d2=ray.LengthSquared(),fall=1-d2/(radius*radius);
+            var physicalRay=calibration.Physical(ray);
+            float d2=physicalRay.LengthSquared(),fall=1-d2/(radius*radius);
             if(fall<=0 || d2<.0001f)continue;
-            var l=ray/Sqrt(d2);
+            var l=physicalRay/Sqrt(d2);
             var surface=map.SurfaceNormal[i];
-            var normal=o.Normals?map.Normal[i]:surface;
+            var normal=calibration.Normal(o.Normals?map.Normal[i]:surface);
             bool cliff=map.CliffFace(i);
-            float nl=cliff?CliffIncidence(surface,normal,l):Max(0,Vector3.Dot(normal,l));
+            float nl=cliff?CliffIncidence(calibration.Normal(surface),normal,l):Max(0,Vector3.Dot(normal,l));
             float visible=traced?sheetShade[i]:o.Shadows?Visibility(id,x,y+z,z,ray,softness,cliff?surface:default):1;
             if(!traced && o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
             float energy=(torch?2.5f:2.15f)*visible*fall*fall/(1+d2/(torch?930:2520));
-            var half=l+Eye;
+            var half=l+calibration.Eye;
             float nh=Max(0,Vector3.Dot(normal,half)/Sqrt(Max(.001f,half.LengthSquared())));
             float alpha=rough*rough, a2=alpha*alpha+.006f;
             float den=1+(a2-1)*nh*nh;
@@ -234,7 +235,7 @@ internal sealed class Lighting
             if(o.Bounce&&metal>.15f&&nl>0&&energy>.01f)
             {
                 Vector3 reflectedRay=2*nl*normal-l;
-                Cast(x,y+(int)z,z,reflectedRay,tint*(370*nl*energy*metal*(1-.5f*rough)),rough,bounce,id,o.Shadows);
+                Cast(x,y+(int)z,z,calibration.Stored(reflectedRay),tint*(370*nl*energy*metal*(1-.5f*rough)),rough,bounce,id,o.Shadows);
             }
         }
     }
@@ -254,7 +255,7 @@ internal sealed class Lighting
                 float z=map.Height[i];
                 if(z>=altitude && map.SurfaceNormal[i].Z>.999f)continue;
                 var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
-                float d2=ray.LengthSquared();
+                float d2=calibration.Physical(ray).LengthSquared();
                 if(d2>=radius*radius || d2<.0001f)continue;
                 float visible=Visibility(map.Frame.Owner[i],x,y+z,z,ray,softness,
                     map.CliffFace(i)?map.SurfaceNormal[i]:default);
@@ -365,7 +366,8 @@ internal sealed class Lighting
         }
         int left=Math.Max(0,x-242);
         int sourceRow=(int)Ceiling(source.Y);
-        previous=(left,Math.Min(w,x+243)-left,Math.Max(0,Math.Min(y-216,sourceRow-230)),Math.Min(h,sourceRow+232));
+        int upper=calibration.Calibrated?(int)Floor(source.Y-source.Z-133*calibration.ProjectedRadius)-2:sourceRow-230;
+        previous=(left,Math.Min(w,x+243)-left,Math.Max(0,Math.Min(y-216,upper)),Math.Min(h,sourceRow+232));
         Illuminate(x,y,false,o,direct,reflected,shade,true,source);
     }
 
@@ -476,7 +478,7 @@ internal sealed class Lighting
             {
                 int i=row*w+col;
                 int owner=coverage.Owners[k];
-                window.Emit[k++]=Pack(owner<0?Scene.ReviewActor(current[-1-owner],col,row,region.Mode):
+                window.Emit[k++]=Pack(owner<0?Scene.ReviewActor(current[-1-owner],col,row,region.Mode,calibration):
                     map.Review(i,region.Mode),255);
             }
             // Indicators are overlays. They cast no shadows and never
@@ -539,7 +541,7 @@ internal sealed class Lighting
         var region=window.View;
         var sky=window.Sky.GetValueOrDefault();
         bool casts=sky.Beam!=Vector3.Zero && current.Length>0;
-        var direction=casts?sky.Direction:Vector3.Zero;
+        var direction=casts?calibration.Stored(sky.Direction):Vector3.Zero;
         if(indexedPose!=current || indexedLamp!=window.Source || indexedSun!=direction)
         {
             indexedPose=current;indexedLamp=window.Source;indexedSun=direction;
@@ -682,7 +684,7 @@ internal sealed class Lighting
                     if(casts && exposure>0)
                     {
                         float incidence=SunIncidence(i,sky.Direction);
-                        if(incidence>0 && casters!.Blocked(point,sky.Direction*160,sunlight:true))
+                        if(incidence>0 && casters!.Blocked(point,calibration.Stored(sky.Direction)*160,sunlight:true))
                             factor-=sky.Beam*(incidence*exposure);
                     }
                 }
@@ -704,14 +706,15 @@ internal sealed class Lighting
                 }
                 // Never apply reflected floor highlights or an old shadow to clothing.
                 var ray=source-point;
-                float d2=ray.LengthSquared();
+                var physicalRay=calibration.Physical(ray);
+                float d2=physicalRay.LengthSquared();
                 int id=ActorRays.Owner(-1-owner);
-                var normal=current[-1-owner].LocalNormal(col,row);
+                var normal=calibration.Normal(current[-1-owner].LocalNormal(col,row));
                 factor=ambient;
                 if(d2<133*133)
                 {
                     float fall=1-d2/(133*133);
-                    float nl=Max(0,Vector3.Dot(normal,ray)/Sqrt(Max(.001f,d2)));
+                    float nl=Max(0,Vector3.Dot(normal,physicalRay)/Sqrt(Max(.001f,d2)));
                     float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
                     if(light>0 && casters?.Blocked(point,ray,id,lantern:true)!=true)
                         factor+=tint*(light*ActorVisibility(i,col,row,z,lampId,ray,o.Radius));
@@ -719,17 +722,18 @@ internal sealed class Lighting
                 if(casts)
                 {
                     float nl=Vector3.Dot(normal,sky.Direction);
-                    if(nl>0 && ActorSun(i,col,row,z)>0 && casters?.Blocked(point,sky.Direction*160,id,sunlight:true)!=true)
+                    if(nl>0 && ActorSun(i,col,row,z)>0 && casters?.Blocked(point,calibration.Stored(sky.Direction)*160,id,sunlight:true)!=true)
                         factor+=sky.Beam*nl;
                 }
                 if(nearby.Length!=0)
                 foreach(var t in nearby[row/LightCell*tileStride+col/LightCell])
                 {
                     var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,13+t.BaseZ)-point;
-                    float d=tr.LengthSquared();
+                    var physicalTorch=calibration.Physical(tr);
+                    float d=physicalTorch.LengthSquared();
                     if(d>=76*76)continue;
                     float f=1-d/(76*76);
-                    float facing=Max(0,Vector3.Dot(normal,tr)/Sqrt(Max(.001f,d)));
+                    float facing=Max(0,Vector3.Dot(normal,physicalTorch)/Sqrt(Max(.001f,d)));
                     float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
                     if(power>0 && casters?.Blocked(point,tr,id)!=true)
                         factor+=torchTint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
@@ -787,7 +791,7 @@ internal sealed class Lighting
             Vector3 color=layer switch {
                 Layer.Original => baseColor,
                 Layer.Height => new(255*Sqrt(Math.Clamp((map.Height[i]+Shoreline.Drop)/(110+Shoreline.Drop),0,1))),
-                Layer.Normals => new Vector3(127.5f)+map.Normal[i]*new Vector3(127,-127,127),
+                Layer.Normals => Scene.EncodeNormal(calibration.Normal(map.Normal[i])),
                 Layer.Geometry=>map.Review(i,DisplayMode.Geometry),
                 Layer.SurfaceNormals=>map.Review(i,DisplayMode.SurfaceNormals),
                 Layer.Metalness => new(255*m.Metal*o.Metal),

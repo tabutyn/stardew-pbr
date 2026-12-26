@@ -74,7 +74,8 @@ internal sealed class Survey
     readonly float[] depth;
     readonly uint[] pixels;
     readonly float sin,cos,up,forward,scale,vertical;
-    readonly bool normals,paint,artAngle;
+    readonly bool normals,paint,artAngle,elevationMap;
+    readonly Reconstruction calibration;
     internal SoilPaint? Soil {get;init;}
     readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
@@ -92,26 +93,29 @@ internal sealed class Survey
     public float[] Depth=>depth;
 
     public Survey(int w,int h,Orbit view,bool normals,uint[] pixels,float[]? reuse=null,
-        OrbitLens? lens=null,OrbitMesh? mesh=null,bool paint=true)
+        OrbitLens? lens=null,OrbitMesh? mesh=null,bool paint=true,
+        Reconstruction calibration=default,bool elevationMap=false)
     {
         this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;this.mesh=mesh;
-        this.paint=paint && !normals;
-        artAngle=view.Yaw==0 && view.Elevation==45;
+        this.calibration=calibration;
+        this.elevationMap=elevationMap;
+        this.paint=paint && !normals && !elevationMap;
+        artAngle=!elevationMap && view.Yaw==0 && view.Elevation==calibration.Pitch;
         rw=lens?.Width??w;rh=lens?.Height??h;
         depth=reuse??new float[rw*rh];
         sin=Sin(view.Yaw*PI/180);cos=Cos(view.Yaw*PI/180);
-        up=Sin(view.Elevation*PI/180);forward=Cos(view.Elevation*PI/180);
+        up=elevationMap?1:Sin(view.Elevation*PI/180);forward=elevationMap?0:Cos(view.Elevation*PI/180);
         scale=lens?.Zoom??Min(w,h)/(Sqrt((float)w*w+(float)h*h)+32);
-        vertical=scale*Sqrt(2);
+        vertical=elevationMap?scale:scale*calibration.ScreenStretch;
         horizontal=Vector3.Abs(new Vector3(cos,-sin,0))*scale;
-        down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward))*vertical;
+        down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward*calibration.ZScale))*vertical;
         pivot=lens?.Pivot??new(w*.5f,h*.5f,0);
         anchor=lens?.Anchor??new(w*.5f,h*.5f);
     }
 
     public Vector3 Project(Vector3 p)
     {
-        var v=p-pivot;
+        var v=calibration.Physical(p-pivot);
         float d=v.X*sin+v.Y*cos;
         return new(anchor.X+scale*(v.X*cos-v.Y*sin),anchor.Y+vertical*(d*up-v.Z*forward),d*forward+v.Z*up);
     }
@@ -120,7 +124,7 @@ internal sealed class Survey
     {
         float a=(x+.5f-anchor.X)/scale,b=(y+.5f-anchor.Y)/vertical;
         float d=b*up+z*forward;
-        return pivot+new Vector3(a*cos+d*sin,d*cos-a*sin,z*up-b*forward);
+        return pivot+calibration.Stored(new Vector3(a*cos+d*sin,d*cos-a*sin,z*up-b*forward));
     }
 
     public Vector3? SurfaceAt(int x,int y)
@@ -133,7 +137,9 @@ internal sealed class Survey
     static uint Pack(Vector3 c)=>0xff000000u|(uint)c.X|((uint)c.Y<<8)|((uint)c.Z<<16);
     uint Shade(Vector3 normal,float z)
     {
+        normal=calibration.Normal(normal);
         if(normals)return Pack(Scene.EncodeNormal(normal));
+        z*=calibration.ZScale;
         float v=112+Vector3.Dot(normal,new Vector3(-47,33,71))+Min(34,z*.48f);
         return Pack(new(v*.91f,v*.98f,v*1.06f));
     }
@@ -143,8 +149,8 @@ internal sealed class Survey
     public static OrbitMesh Prepare(Scene scene)
     {
         var mesh=new OrbitMesh();
-        var setup=new Survey(scene.W,scene.H,new Orbit(0,45),false,Array.Empty<uint>(),
-            Array.Empty<float>(),mesh:mesh);
+        var setup=new Survey(scene.W,scene.H,new Orbit(0,scene.Frame.Reconstruction.Pitch),false,Array.Empty<uint>(),
+            Array.Empty<float>(),mesh:mesh,calibration:scene.Frame.Reconstruction);
         setup.collecting=true;
         setup.BuildGround(scene);
         mesh.Finish(scene);
@@ -238,6 +244,8 @@ internal sealed class Survey
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var p=scene.Proxies[id];
+            if(elevationMap && p.Art.Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge or Kind.DescendingRidge) &&
+               p.Art.Design!=Design.IslandSuspension && !GorgeBridge.Model(p.Art.Design))continue;
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
             if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
             float support=scene.Support(p);
@@ -258,6 +266,7 @@ internal sealed class Survey
             owner=id;foundation=level;
             Solid(p,support);
         }
+        if(elevationMap)return;
         foreach(var part in scene.Fences.Parts)Bar(part);
         timber=default;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
@@ -285,7 +294,11 @@ internal sealed class Survey
                 if(overlay && fragmentOwner!=null)fragmentOwner[i]=-2;
             }
         owner=-2; // output markers are UI and cannot cast shadows
-        foreach(var sign in signs)Panel(sign);
+        foreach(var sign in signs)
+        {
+            owner=sign.OrchardFruit?-1:-2;
+            Panel(sign);
+        }
         sheet=null;
     }
 
@@ -354,7 +367,7 @@ internal sealed class Survey
         if(s.Volume is { } body){Body(s,body);return;}
         sheet=s;
         float support=scene.SheetSupport(s);
-        float y=s.AnchorY+support,offset=y-s.Y;
+        float y=s.PlaneY+support,offset=y-s.Y;
         if(s.Gate is { } gate)
         {
             int id=owner;
@@ -565,6 +578,8 @@ internal sealed class Survey
                     Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
                 }
             }
+            foreach(var wall in land.AuthoredWalls)
+                if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
             JoinGround(land,scene.Frame.Area,scene.Frame.FarmCliffs);
         }
@@ -631,7 +646,7 @@ internal sealed class Survey
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
-            if(x>0 && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -660,7 +675,7 @@ internal sealed class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
+            if(y==0 || land.Edited(i) && land.Edited(i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             // The generated mine courses already share their corners with
@@ -899,6 +914,8 @@ internal sealed class Survey
             if(slope>0)l=Max(l,-bias/slope);
             if(slope<0)r=Min(r,-bias/slope);
         }
+        bool inferredCliff=owner>=0 && scene.Proxies[owner].Form is Form.Cliff or Form.Plateau;
+        var editedTerrain=inferredCliff?scene.Terrain:null;
         for(int y=Math.Max(firstRow,(int)min.Y);y<=Math.Min(endRow-1,(int)max.Y);y++)
         {
             float l=min.X,r=max.X;
@@ -919,6 +936,11 @@ internal sealed class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
+                if(editedTerrain?.HasElevationEdits==true)
+                {
+                    var point=Unproject(x,y,z);
+                    if(editedTerrain.EditedWorld(point.X,point.Y))continue;
+                }
                 if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
@@ -946,6 +968,11 @@ internal sealed class Survey
                     }
                 }
                 depth[i]=z;
+                if(elevationMap)
+                {
+                    pixels[i]=ElevationScale.Color(z+pivot.Z*calibration.ZScale);
+                    continue;
+                }
                 if(paint || rockLight || normals && (sideRock || mesaBack))
                 {
                     var p=Unproject(x,y,z);
@@ -1007,7 +1034,7 @@ internal sealed class Survey
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;
                     if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
-                    if(normals)color=Pack(Scene.EncodeNormal(lightNormal));
+                    if(normals)color=Pack(Scene.EncodeNormal(calibration.Normal(lightNormal)));
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;

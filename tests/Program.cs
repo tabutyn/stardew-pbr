@@ -85,6 +85,7 @@ ApertureTests.Run(Check);
 TerrainTests.Run(Check);
 DesertCliffChecks.Run(Check);
 RampChecks.Run(Check);
+ElevationEditorChecks.Run(Check);
 BridgeChecks.Run(Check);
 SkyTests.Run(Check);
 var section=MapWindow.Around(5120,4096,4000,2000);

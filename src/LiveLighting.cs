@@ -28,6 +28,18 @@ internal sealed class LiveLighting
         return hit.Point+new System.Numerics.Vector3(bounds.X,bounds.Y,0);
     }
 
+    readonly ElevationFiles elevationFiles;
+    static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    internal ElevationEdits ElevationFor(GameLocation location)
+    {
+        try {return elevationFiles.Read(ElevationSave,location.NameOrUniqueName);}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            log.LogOnce($"Terrain edits could not be read for {location.NameOrUniqueName}. {error.Message}",LogLevel.Warn);
+            return ElevationEdits.Empty;
+        }
+    }
     readonly BlendState multiply=new()
     {
         ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.InverseSourceAlpha,
@@ -51,7 +63,7 @@ internal sealed class LiveLighting
     GameLocation? failed;
     internal bool Enabled=>enabled;
     public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
-    bool repaired;
+    bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
     bool pendingRipples;
@@ -96,7 +108,7 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal void BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y)
+    internal void BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y,bool elevation=false)
     {
         if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
             Renderer==null || emit is not {IsDisposed:false})return;
@@ -105,8 +117,14 @@ internal sealed class LiveLighting
             var scene=Renderer.Scene;
             var shapes=displayedActors??Array.Empty<Cutout>();
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
+            var location=Game1.currentLocation;
+            string save=ElevationSave;
             orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
-                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,lanternPosition,ReviewNote);
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,ElevationFor(location),edits=>
+                {
+                    elevationFiles.Write(save,location.NameOrUniqueName,edits);
+                    if(farm==location)delay=1;
+                },lanternPosition,elevation,ReviewNote);
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);}
     }
@@ -116,6 +134,7 @@ internal sealed class LiveLighting
         this.helper=helper;this.log=log;
         var noteConfig=helper.ReadConfig<WorldNotesConfig>();
         notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile));
+        elevationFiles=new ElevationFiles(Path.Combine(helper.DirectoryPath,"terrain-edits"));
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
         events.Content.AssetsInvalidated+=(_,e)=>{
@@ -202,11 +221,12 @@ internal sealed class LiveLighting
                 else
                 {
                     if(e.Button==SButton.MouseRight ||
-                        e.Button==SButton.MouseLeft && (orbit.Editing ||
+                        e.Button==SButton.MouseLeft && (orbit.Editing || orbit.ElevationReview ||
                         helper.Input.IsDown(SButton.LeftAlt) || helper.Input.IsDown(SButton.RightAlt)))
                     {
                         helper.Input.Suppress(e.Button);
                         if(e.Button==SButton.MouseLeft)orbit.receiveLeftClick(Game1.getMouseX(),Game1.getMouseY());
+                        else if(orbit.ElevationReview)orbit.SampleElevation(Game1.getMouseX(),Game1.getMouseY());
                         else orbit.receiveRightClick(Game1.getMouseX(),Game1.getMouseY());
                     }
                     else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
@@ -214,8 +234,10 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R
-                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down)
+                    else if(e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
+                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
+                        orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z)
                     {
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress((Microsoft.Xna.Framework.Input.Keys)e.Button);
@@ -223,12 +245,21 @@ internal sealed class LiveLighting
                     return;
                 }
             }
+            if(e.Button==SButton.H && Context.IsPlayerFree && VisibleMode!=DisplayMode.Lit)
+            {
+                helper.Input.Suppress(e.Button);
+                int x=Game1.getMouseX(),y=Game1.getMouseY();
+                var hit=new Point((Game1.viewport.X+Game1.getMouseX(true))/4,
+                    (Game1.viewport.Y+Game1.getMouseY(true))/4);
+                BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true);
+                return;
+            }
             if(e.Button==SButton.F6 && enabled && Context.IsPlayerFree && Available())
             {
                 helper.Input.Suppress(e.Button);
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Color geometry · Left drag to orbit",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Color geometry · Left drag to orbit · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · Left drag to rotate · H elevation",_=>"Live lighting"
                 },2));
                 return;
             }
@@ -381,6 +412,7 @@ internal sealed class LiveLighting
                 var v=Game1.viewport;
                 if((location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
                     FieldOfficeRestoration(location)!=fieldOfficeRestoration ||
+                    (location is Farm && Game1.mailbox.Count>0)!=mailIndicator ||
                     area.NeedsRefresh(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
@@ -391,6 +423,7 @@ internal sealed class LiveLighting
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
             fieldOfficeRestoration=FieldOfficeRestoration(location);
+            mailIndicator=location is Farm && Game1.mailbox.Count>0;
             museumDisplay=MuseumState(location);
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
@@ -404,7 +437,9 @@ internal sealed class LiveLighting
             // All game reads and texture operations are complete. Construct
             // geometry and the first light field on the same worker path
             // for both initial entry and in-place refreshes.
-            scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(),initial,sky,seconds,fishing,shapes)));
+            var edits=ElevationFor(location);
+            scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish() with {ElevationEdits=edits},
+                initial,sky,seconds,fishing,shapes)));
             log.Log($"Prepared capture for {location.Name} at {capture.Area.Width} x {capture.Area.Height}.",LogLevel.Trace);
         }
         catch(Exception ex){RefreshFailed(ex);}

@@ -35,15 +35,8 @@ internal sealed partial class OrbitMenu
 
     Vector2 NoteScreen(WorldNote note)
     {
-        var area=scene.Frame.Area;
-        var point=new V3(note.X-area.X,note.Y-area.Y,note.Z)-current.Lens.Pivot;
-        float yaw=current.View.Yaw*MathF.PI/180, pitch=current.View.Elevation*MathF.PI/180;
-        float sin=MathF.Sin(yaw),cos=MathF.Cos(yaw),up=MathF.Sin(pitch),forward=MathF.Cos(pitch);
-        float d=point.X*sin+point.Y*cos,scale=current.Lens.Zoom;
-        var anchor=current.Lens.Anchor;
-        float x=anchor.X+scale*(point.X*cos-point.Y*sin);
-        float y=anchor.Y+scale*MathF.Sqrt(2)*(d*up-point.Z*forward);
-        return new Vector2(x+inset.X,y+inset.Y)*Scale;
+        var projected=visible!.Project(new V3(note.X-visibleArea.X,note.Y-visibleArea.Y,note.Z));
+        return new Vector2(projected.X+inset.X,projected.Y+inset.Y)*Scale;
     }
 
     WorldNote? Nearby(int x,int y)
@@ -61,7 +54,7 @@ internal sealed partial class OrbitMenu
     public override void receiveRightClick(int x,int y,bool playSound=true)
     {
         if(Editing){EndNote();return;}
-        if(returning || visible==null || !noteFrameReady || drag!=null)return;
+        if(returning || ElevationReview || current.Elevation || visible==null || !noteFrameReady || drag!=null)return;
         ReloadNotes();
         if(noteError.Length!=0)return;
         var existing=Nearby(x,y);
