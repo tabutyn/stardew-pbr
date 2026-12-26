@@ -120,6 +120,9 @@ internal sealed class LiveLighting
                     displayedActors=null;
                     shown=null;
                 }
+                // Rotation is an in-place change. Resolve it after the
+                // game update, on the same draw that uses the new frame.
+                SyncFurniture(Game1.currentLocation);
             }
             catch(Exception error){RefreshFailed(error);}
             if(Renderer!=null)actors.Begin(objects);
@@ -153,10 +156,9 @@ internal sealed class LiveLighting
         events.World.TerrainFeatureListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.FurnitureListChanged+=(_,e)=>{
-            // A late collection notification can describe the very same
-            // placement already captured by the rotation check this tick.
-            if(e.Location==farm && delay<=0 && PlacedFurniture.Version(e.Location)!=plants.Furniture)
-                Invalidate(e.Location);
+            if(e.Location!=farm)return;
+            try {SyncFurniture(e.Location);}
+            catch(Exception error){RefreshFailed(error);}
         };
         events.Input.ButtonPressed+=(_,e)=>{
             if(orbit!=null)
@@ -198,6 +200,11 @@ internal sealed class LiveLighting
 
     static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.Map!=null &&
         !Context.IsMultiplayer && !Context.IsSplitScreen;
+    void SyncFurniture(GameLocation location)
+    {
+        bool structural=objects?.Furniture.Sync()==true;
+        if(stagedObjects?.Furniture.Sync()??structural)Invalidate(location);
+    }
     void Invalidate(GameLocation location)
     {
         if(farm==location && delay<=0)delay=12;
@@ -237,11 +244,10 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
-    (TreeState Trees,int Crops,int Grass,int Orchard,int Clumps,int Furniture) plants;
+    (TreeState Trees,int Crops,int Grass,int Orchard,int Clumps) plants;
     // A harvest, partial grass cut or stump can change the world without
-    // adding or removing a terrain feature. Furniture can rotate in place
-    // without changing the list of placed items.
-    static (TreeState Trees,int Crops,int Grass,int Orchard,int Clumps,int Furniture) ReadPlants(GameLocation location)
+    // adding or removing a terrain feature.
+    static (TreeState Trees,int Crops,int Grass,int Orchard,int Clumps) ReadPlants(GameLocation location)
     {
         var trees=new TreeState();
         int crops=0,grass=0,orchard=0,clumps=0;
@@ -263,7 +269,7 @@ internal sealed class LiveLighting
         foreach(var clump in location.resourceClumps)
             clumps^=HashCode.Combine(clump.Tile,clump.parentSheetIndex.Value,clump.width.Value,clump.height.Value,
                 (clump as StardewValley.TerrainFeatures.GiantCrop)?.Id);
-        return (trees,crops,grass,orchard,clumps,PlacedFurniture.Version(location));
+        return (trees,crops,grass,orchard,clumps);
     }
     void Tick(object? sender,UpdateTickedEventArgs e)
     {

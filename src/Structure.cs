@@ -132,6 +132,14 @@ internal sealed class Structure
 
     internal float Column(int x,int y)=>(uint)x<Width && (uint)y<Depth?above[y*Width+x]:0;
 
+    internal float Underside(int x,int y)
+    {
+        if(underside==null || (uint)x>=Width || (uint)y>=Depth)return 0;
+        int i=y*Width+x;
+        float bottom=underside[i];
+        return bottom<above[i]?bottom:0;
+    }
+
     internal float[] BackSamples()
     {
         var samples=new float[Width*Height];

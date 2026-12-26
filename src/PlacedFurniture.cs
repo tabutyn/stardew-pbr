@@ -11,10 +11,11 @@ internal sealed class PlacedFurniture
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null);
     readonly Dictionary<Texture2D,List<Piece>> textures=new();
 
-    internal PlacedFurniture(GameLocation location,MapWindow area)
+    internal PlacedFurniture(GameLocation location,MapWindow area,LiveFurniture? dynamicLayer=null)
     {
         foreach(var furniture in location.furniture)
         {
+            if(dynamicLayer?.Owns(furniture)==true)continue;
             var item=ItemRegistry.GetData(furniture.QualifiedItemId);
             if(item==null)continue;
             var texture=item.GetTexture();
@@ -25,14 +26,10 @@ internal sealed class PlacedFurniture
             int depth=bounds.Height/4;
             int left=bounds.X/4-area.X,top=bounds.Bottom/4-area.Y-source.Height;
             var draw=new Rectangle(left,top,source.Width,source.Height);
-            int turn=furniture.currentRotation.Value;
-            // Two-frame pieces use frame 2 for a quarter turn. The game
-            // has already swapped the sides of their placement rectangle.
-            if(furniture.rotations.Value==2)turn/=2;
             if(!textures.TryGetValue(texture,out var pieces))textures[texture]=pieces=new();
             pieces.Add(furniture is RandomizedPlantFurniture plant
                 ?Plant(plant,texture,draw,depth)
-                :new(source,draw,depth,turn&3,Model(furniture)));
+                :new(source,draw,depth,Turn(furniture),Model(furniture)));
         }
     }
 
@@ -56,26 +53,12 @@ internal sealed class PlacedFurniture
         return new(plant.sourceRect.Value,new(x,y,right-x,bottom-y),depth,0,Design.FurniturePlant,layers.ToArray());
     }
 
-    internal static int Version(GameLocation location)
-    {
-        var hash=new HashCode();
-        foreach(var furniture in location.furniture)
-        {
-            hash.Add(furniture.QualifiedItemId);
-            hash.Add(furniture.TileLocation);
-            hash.Add(furniture.currentRotation.Value);
-            hash.Add(furniture.heldObject.Value?.QualifiedItemId);
-            if(furniture is RandomizedPlantFurniture plant)
-            {
-                hash.Add(plant.topIndex.Value);
-                hash.Add(plant.middleIndex.Value);
-                hash.Add(plant.bottomIndex.Value);
-            }
-        }
-        return hash.ToHashCode();
-    }
+    // Two-frame pieces use frame 2 for a quarter turn. The game
+    // has already swapped the sides of their placement rectangle.
+    internal static int Turn(Furniture item)=>
+        (item.rotations.Value==2?item.currentRotation.Value/2:item.currentRotation.Value)&3;
 
-    static Design Model(Furniture furniture)
+    internal static Design Model(Furniture furniture)
     {
         if(furniture is FishTankFurniture)return Design.FurnitureTank;
         return furniture.furniture_type.Value switch

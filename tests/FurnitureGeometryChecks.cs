@@ -45,5 +45,40 @@ internal static class FurnitureGeometryChecks
         check(fitted.Hit(17,8,out float near,out _) && near>rear[8*fw+17] &&
               fitted.Hit(5,31,out float foot,out _) && foot<1,
             "fitted furniture retains table depth and the support point at the floor");
+
+        var pixels=Enumerable.Range(0,fw*fh).Select(i=>art.Pixel(i%fw,i/fw)).ToArray();
+        var prop=FurnitureShape.Make(Design.FurnitureTable,18,0,fw,fh,false,pixels)!;
+        var a=prop.Place(10,52);
+        var b=prop.Place(52,12);
+        var left=prop.At(a);
+        check(ReferenceEquals(left.Mesh,prop.At(b).Mesh) && a.X+42==b.X && a.Y-40==b.Y &&
+            a.Covers(15,83) && b.Covers(57,43),
+            "identical tables share shape data while keeping independent world placements");
+        check(left.Art.BaseY==52+fh && prop.At(b).Art.BaseY==12+fh,
+            "shared furniture keeps its placement anchor in world coordinates");
+        bool Matches(Cutout placed,bool flip)
+        {
+            for(int i=0;i<pixels.Length;i++)
+            {
+                int x=i%fw,y=i/fw;
+                bool lit=Painted(flip?fw-1-x:x,y);
+                var model=placed.Prop!.At(placed);
+                if(placed.Covers(10+x,52+y)!=lit ||
+                    model.Mesh!.Hit(10+x-model.Art.X,52+y-model.Art.Y,out _,out _)!=lit)return false;
+            }
+            return true;
+        }
+        check(Matches(a,false) && Matches(FurnitureShape.Make(Design.FurnitureTable,18,3,fw,fh,true,pixels)!
+            .Place(10,52),true),"turning a live piece preserves mirrored holes in the original game art");
+        var m=left.Mesh!;
+        int raised=Enumerable.Range(0,m.Width*m.Depth).First(i=>m.Underside(i%m.Width,i/m.Width)>4);
+        int u=raised%m.Width,v=raised/m.Width;
+        float z=(m.Column(u,v)+m.Underside(u,v))/2;
+        check(prop.Blocks(new(u+.5f,v-m.Depth+.5f,z),new(.25f,0,0)) &&
+            !prop.Blocks(new(u+.5f,v-m.Depth+.5f,1),new(.25f,0,0)),
+            "a horizontal light ray clears the space under a moving table");
+        check(FurnitureShape.Make(Design.FurnitureSeat,16,0,8,8,false,new uint[64])==null &&
+            FurnitureShape.Make(Design.FurnitureSeat,16,0,18,32,false,pixels)==null,
+            "empty or incomplete furniture frames stay on the fallback path");
     }
 }

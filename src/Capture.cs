@@ -38,6 +38,9 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.Furniture),"draw",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepFurniture)));
         harmony.Patch(AccessTools.Method(typeof(Fence),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
@@ -191,6 +194,8 @@ internal sealed partial class Capture
     // capture omits the entries already represented in the live layer.
     static bool KeepPlaced(int __1,int __2)=>
         !backgroundOnly || detached?.Owns(new Vector2(__1,__2))!=true;
+    static bool KeepFurniture(StardewValley.Objects.Furniture __instance)=>
+        !backgroundOnly || detached?.Furniture.Owns(__instance)!=true;
     static bool KeepActor()=>!backgroundOnly;
     static bool KeepTransient()=>recording==null;
 
@@ -489,7 +494,7 @@ internal sealed partial class Capture
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
-        terrain=new(w,h);mapBuildings=new(farm);furniture=new(farm,region);profiles=new(w,h);
+        terrain=new(w,h);mapBuildings=new(farm);furniture=new(farm,region,detached?.Furniture);profiles=new(w,h);
         if(live)actors=new bool[w*h];
     }
 

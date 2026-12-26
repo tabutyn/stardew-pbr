@@ -11,6 +11,7 @@ namespace StardewPBR;
 internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
+    public readonly LiveFurniture Furniture;
     readonly Dictionary<Vector2,Cutout> pickups=new();
     readonly Dictionary<Vector2,Machine> machines=new();
     readonly Dictionary<string,Color[]> art=new();
@@ -35,6 +36,7 @@ internal sealed partial class LiveObjects
     public LiveObjects(GameLocation location,MapWindow window)
     {
         area=window;
+        Furniture=new(location,area);
         foreach(var (tile,obj) in location.objects.Pairs)
         {
             if(!Inside(tile))continue;
@@ -217,7 +219,7 @@ internal sealed partial class LiveObjects
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        var pose=sheets.Include(actors,view);
+        var pose=Furniture.Include(sheets.Include(actors,view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }
 }

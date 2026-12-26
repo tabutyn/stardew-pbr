@@ -15,7 +15,7 @@ internal sealed class PropShape
     public Form Form=>model.Form;
     public int Depth=>mesh.Depth;
 
-    PropShape(Cutout art,Proxy model)
+    internal PropShape(Cutout art,Proxy model)
     {
         this.art=art;
         this.model=model;
@@ -56,7 +56,8 @@ internal sealed class PropShape
 
     public Cutout Place(int left,int top)=>new(art,left,top,this);
     public Proxy At(Cutout item)=>model with {
-        Art=model.Art with {X=item.Left,Y=item.Y-item.Height},Front=item.Y
+        Art=model.Art with {X=item.Left,Y=item.Y-item.Height,
+            BaseY=model.Art.BaseY==0?0:item.Y+(model.Art.BaseY-art.Y)},Front=item.Y
     };
 
     public float Height(int x,int y)
@@ -91,7 +92,9 @@ internal sealed class PropShape
             float a=lo+k*step;
             var q=p+d*(a+.5f*step);
             float low=p.Z+d.Z*(d.Z<0?a+step:a);
-            if(mesh.Column((int)Floor(q.X),(int)Floor(q.Y))>Max(0,low))return true;
+            int x=(int)Floor(q.X),y=(int)Floor(q.Y);
+            if(mesh.Column(x,y)<=Max(0,low))continue;
+            if(model.Art.Kind!=Kind.Furniture || low+Abs(d.Z)*step>=mesh.Underside(x,y))return true;
         }
         return false;
     }
@@ -210,10 +213,12 @@ internal sealed class PropShape
         {
             float roof=mesh.Column(x,y);
             if(roof<=0)continue;
-            int steps=(int)Ceiling(roof*Max(Abs(sx),Abs(sy)));
+            // A raised seat or tabletop cannot cast from the floor.
+            float bottom=model.Art.Kind==Kind.Furniture?mesh.Underside(x,y):0;
+            int steps=(int)Ceiling((roof-bottom)*Max(Abs(sx),Abs(sy)));
             for(int j=0;j<=steps;j++)
             {
-                float z=j==0?0:roof*j/steps;
+                float z=j==0?bottom:bottom+(roof-bottom)*j/steps;
                 int u=left+x+(int)Round(z*sx),v=top+y+(int)Round(z*sy);
                 if((uint)u>=w || (uint)v>=h)continue;
                 int i=v*w+u;
