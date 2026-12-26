@@ -360,6 +360,50 @@ internal sealed partial class Terrain
         }
     }
 
+    // Leave the native stair paint on the same screen rows. A short
+    // shoulder in the upper landing absorbs the difference in rise.
+    void RefitFrontStairs(Reconstruction calibration)
+    {
+        const int approach=48,shoulder=16;
+        for(int index=0;index<Ramps.Count;index++)
+        {
+            var original=Ramps[index];
+            int rise=(int)MathF.Round(calibration.StairRise(original.Bottom-original.Top));
+            var ramp=original with {High=original.Low+rise};
+            int shift=ramp.High-original.High;
+            if(shift==0)continue;
+            Ramps[index]=ramp;
+            for(int y=ramp.Top;y<ramp.Bottom;y++)
+            for(int x=ramp.Left;x<ramp.Right;x++)
+                SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
+
+            for(int x=Math.Max(0,ramp.Left-shoulder);x<Math.Min(w,ramp.Right+shoulder);x++)
+            {
+                // Stop at the edge of the continuous dirt or grass landing.
+                // Profiles of adjoining cliffs and separately authored grades stay intact.
+                int first=ramp.Top;
+                while(first>Math.Max(0,ramp.Top-approach))
+                {
+                    int i=(first-1)*w+x;
+                    var tile=Tile(x,first-1);
+                    if(face[i]!=0 || elevation[i]!=original.High || tile.Water || tile.Deck ||
+                        tile.SurfaceZ.HasValue)break;
+                    first--;
+                }
+                int span=ramp.Top-first;
+                if(span==0)continue;
+                float Side(int edge)=>Math.Clamp(1-Math.Max(ramp.Left-edge,edge-ramp.Right)/(float)shoulder,0,1);
+                float left=shift*Side(x),right=shift*Side(x+1);
+                for(int y=first;y<ramp.Top;y++)
+                {
+                    float a=(y-first)/(float)span,b=(y+1-first)/(float)span;
+                    SetHilltopCell(x,y,new BankCell(original.High+a*left,original.High+a*right,
+                        original.High+b*right,original.High+b*left),false);
+                }
+            }
+        }
+    }
+
     public Terrain(Frame f, TileInfo[] tiles)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
@@ -684,6 +728,7 @@ internal sealed partial class Terrain
             (uint)span.Bank<w && span.LaneCenter>0 && span.LaneCenter<=h
                 ?BareSupport(span.Bank,span.LaneCenter):span.NativeLanding));
         FitGorgeFloor(f.Area);
+        if(f.Reconstruction.Calibrated)RefitFrontStairs(f.Reconstruction);
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
         for(int i=0;i<n;i++)

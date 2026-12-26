@@ -10,6 +10,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
 {
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
+    public Reconstruction Reconstruction { get; init; }
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }
@@ -240,7 +241,7 @@ internal sealed class Scene
             float dx=center.X-Math.Clamp(center.X,x,x+1),dy=center.Y-Math.Clamp(center.Y,y,y+1);
             float reach=rs-dx*dx-dy*dy;
             if(reach<=0)continue;
-            float half=Sqrt(reach),low=center.Z-half,high=center.Z+half;
+            float half=Sqrt(reach)/Frame.Reconstruction.ZScale,low=center.Z-half,high=center.Z+half;
             int i=y*W+x;
             if(Terrain is { } land)
             {
@@ -374,18 +375,18 @@ internal sealed class Scene
         if(id<0)
         {
             var a=actors![-1-id];
-            return new(p,a.LocalNormal(x,y),a.Gate!=null?Form.Fence:a.Prop?.Form??Form.Cutout,id);
+            return new(p,a.LocalNormal(x,y),a.Gate!=null?Form.Fence:a.Prop?.Form??Form.Cutout,id){Calibration=Frame.Reconstruction};
         }
         Form form=Proxies[id].Form;
         if(Terrain?.Bank(i)==true && !Ground[i] && form==Form.Plane)form=Form.Bank;
         else if(z<0 && (Terrain==null || Terrain.Tile(x,y).Water || Terrain.IsFace(i)))form=Terrain?.IsFace(i)==true || Terrain==null && z!=-Shoreline.Drop?Form.Bank:Form.Water;
         else if(Ground[i])form=Form.Plane;
         else if(form==Form.Plane && Terrain?.IsFace(i)==true)form=Form.Fence;
-        return new(p,SurfaceNormal[i],form,id);
+        return new(p,SurfaceNormal[i],form,id){Calibration=Frame.Reconstruction};
     }
-    internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode)
+    internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode,Reconstruction calibration=default)
     {
-        var n=actor.LocalNormal(x,y);
+        var n=calibration.Normal(actor.LocalNormal(x,y));
         return mode==DisplayMode.SurfaceNormals?EncodeNormal(n):OrbitArt.Tint(actor.Pixel(x,y),n);
     }
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
@@ -393,7 +394,7 @@ internal sealed class Scene
         if(actors!=null)
         {
             var actor=Pick(i%W,i/W,actors);
-            if(actor.Owner<0)return ReviewActor(actors[-1-actor.Owner],i%W,i/W,mode);
+            if(actor.Owner<0)return ReviewActor(actors[-1-actor.Owner],i%W,i/W,mode,Frame.Reconstruction);
         }
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)
@@ -401,9 +402,9 @@ internal sealed class Scene
             var kind=Frame.Sprites[Frame.Owner[i]].Kind;
             bool rock=Terrain?.IsFace(i)==true && !Ground[i] ||
                 Frame.FarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
-            return EncodeNormal(TreeRelief.IsTree(kind) || rock?Normal[i]:n);
+            return EncodeNormal(Frame.Reconstruction.Normal(TreeRelief.IsTree(kind) || rock?Normal[i]:n));
         }
-        return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),n);
+        return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),Frame.Reconstruction.Normal(n));
     }
     public static Vector3 EncodeNormal(Vector3 n)=>new Vector3(127.5f)+n*new Vector3(127,-127,127);
     public readonly Cutout[] Sheets;

@@ -24,6 +24,10 @@ Each view resolves the closest surface before averaging. A small filter within e
 
 For comparison tests, the renderer also accepts a 4×4 square grid with the same mean squared lens radius. Gameplay uses the ring.
 
+### Terrain elevation in F6
+
+Press **H** from either F6 inspection view or from orbit to open the top-down elevation map. Pan with the middle button, zoom with the wheel, and press **Home** to fit the captured area. The colors mark height in 16-unit bands, with blue below the ground datum. Move the cursor over the map to read world X, Y and elevation Z in source pixels. Press **H** again to return to orbit.
+
 ### World notes in F6
 
 In the color or normal geometry viewer, right-click a surface to add a note. Right-click a marker to edit it. Gold markers are open and green markers are fixed. The larger description field wraps automatically and scrolls for longer notes. Enter adds a line, Ctrl+Enter saves, and Escape cancels. Use **Mark fixed** or **Reopen** to change status, or **Delete** to remove a note. Fixed notes retain their original comment and location for review. Middle-drag pans the view. Hold **Alt** while dragging to rotate.
@@ -123,7 +127,7 @@ When the farmer moves between the four screen pixels of a lighting texel, the mo
 
 ### Water and elevation preview
 
-Walk north from the Hill-top Farm bridge through the stairs. F6 shows the raised terrace across the full opening. Rotate the view to see the inclined ground and its side walls. The 71 painted rows include a 60-unit rise and 11 units of horizontal travel. The dirt on both landings stays level. The renderer groups walkable tiles using the game’s map collision query and links connected terraces through verified stair runs. It infers relative heights from those connections. Explicit map heights take precedence. This changes rendering only. Movement speed, collision and save data stay as the game defines them. Automatic detection requires the outdoor stair pattern and two matching cliff ends. Custom stairs using different tiles may remain flat.
+Walk north from the Hill-top Farm bridge through the stairs. The 3D viewer uses a 30° camera and a square ground grid. It scales vertical heights to about 58% of the old 45° reconstruction while keeping the original sprite positions. Detected front stairs rise at about 60° across the painted treads. The Hill-top flight spans 71 painted rows, with about 31 units of rise and 18 units of horizontal travel. A short upper approach connects it to the terrace and the lower landing stays level. The renderer recognizes native stair art and its adjoining cliff ends. Rear and custom stairs keep their existing profiles. Movement and collision still follow the game map.
 
 Inspect the diagonals on either side of the stairs north of the Hill-top Farm bridge. Their two halves should meet without a step, and the lamp should point outward on each side. At the north end of the bridge, sweep the lamp down from the soil over the lip to the river. Compare the two sides of the bridge and the gaps between planks. F6 shows the normals and F9 freezes the scene with its local sky and wave phase. In the inspector, press 9 and drag to view the height difference from the side.
 

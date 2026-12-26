@@ -293,7 +293,7 @@ internal sealed class OrbitLight
     {
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;options=source.options;moving=actors;
-        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,sky.Direction,lamp);
+        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
     public OrbitLight WithActors(Cutout[] actors)=>ReferenceEquals(actors,moving)?this:new(this,actors);
@@ -305,7 +305,7 @@ internal sealed class OrbitLight
     {
         this.options=options;
         this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
-        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,sky.Direction,lamp);
+        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
         near=new();
         if(!options.Torches)return;
         foreach(var t in scene.Frame.Torches)
@@ -344,20 +344,23 @@ internal sealed class OrbitLight
     float Point(Vector3 p,Vector3 n,int owner,Vector3 light,float range)
     {
         var ray=light-p;
-        float dd=ray.LengthSquared(),fall=1-dd/(range*range);
+        var physical=scene.Frame.Reconstruction.Physical(ray);
+        float dd=physical.LengthSquared(),fall=1-dd/(range*range);
         if(fall<=0 || dd<.01f)return 0;
-        float cosine=Vector3.Dot(n,ray)/Sqrt(dd);
+        float cosine=Vector3.Dot(n,physical)/Sqrt(dd);
         if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner,lantern:light==lamp)))return 0;
         return cosine*fall*fall/(1+dd/(range*10));
     }
 
     internal Vector3 Exposure(Vector3 point,Vector3 n,int owner)
     {
-        var p=point+n*.7f;
+        var calibration=scene.Frame.Reconstruction;
+        n=calibration.Normal(n);
+        var p=point+calibration.Stored(n*.7f);
         var ambient=sky.Ambient*(.70f+.10f*Max(0,n.Z));
         var direction=sky.Direction;
         float incidence=Vector3.Dot(direction,n);
-        if(incidence>0 && sky.Beam!=Vector3.Zero && (!options.Shadows || !Blocked(p,direction*160,owner,sunlight:true)))ambient+=sky.Beam*(1.35f*incidence);
+        if(incidence>0 && sky.Beam!=Vector3.Zero && (!options.Shadows || !Blocked(p,calibration.Stored(direction)*160,owner,sunlight:true)))ambient+=sky.Beam*(1.35f*incidence);
         float direct=Point(p,n,owner,lamp,125)*1.25f;
         if(near.TryGetValue(((int)p.X/64,(int)p.Y/64),out var lights))
             foreach(var light in lights)direct+=Point(p,n,owner,light,64);

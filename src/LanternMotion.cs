@@ -21,6 +21,7 @@ internal sealed class LanternMotion
 
     internal Vector3 Advance(Scene scene,Vector3 target,double time)
     {
+        var calibration=scene.Frame.Reconstruction;
         var window=scene.Frame.Area;
         if(initialized && window!=area)
             position+=new Vector3(area.X-window.X,area.Y-window.Y,0);
@@ -36,7 +37,7 @@ internal sealed class LanternMotion
         }
         if(dt==0)return position;
         var difference=position-target;
-        if(difference.LengthSquared()<.0025f && velocity.LengthSquared()<.01f &&
+        if(calibration.Physical(difference).LengthSquared()<.0025f && calibration.Physical(velocity).LengthSquared()<.01f &&
             scene.LanternFits(target,Radius))
         {
             velocity=Vector3.Zero;
@@ -46,9 +47,9 @@ internal sealed class LanternMotion
         float decay=MathF.Exp(-Frequency*dt);
         var offset=(difference+damped*dt)*decay-difference;
         velocity=(velocity-Frequency*damped*dt)*decay;
-        float length=offset.Length();
+        float length=calibration.Physical(offset).Length();
         if(length>Speed*dt)offset*=Speed*dt/length;
-        int steps=Math.Max(1,(int)MathF.Ceiling(offset.Length()/(Radius*.45f)));
+        int steps=Math.Max(1,(int)MathF.Ceiling(MathF.Min(length,Speed*dt)/(Radius*.45f)));
         Vector3 step=offset/steps;
         for(int i=0;i<steps;i++)
         {
@@ -72,8 +73,9 @@ internal sealed class LanternMotion
     {
         target.X=Math.Clamp(target.X,0,scene.W-.001f);
         target.Y=Math.Clamp(target.Y,0,scene.H-.001f);
-        while(target.Z<256+Radius && !scene.LanternFits(target,Radius))
-            target.Z+=Radius;
+        float step=Radius/scene.Frame.Reconstruction.ZScale;
+        while(target.Z<256+step && !scene.LanternFits(target,Radius))
+            target.Z+=step;
         return target;
     }
 }
