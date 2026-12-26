@@ -23,7 +23,6 @@ internal sealed partial class LiveObjects
     readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
     public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || chests.ContainsKey(tile) || gates.ContainsKey(tile) ||
         machines.TryGetValue(tile,out var machine) && machine.Body!=null;
-    readonly List<(Fence Fence,bool Gate,bool Open,bool Intact,bool Attached)> fences=new();
     readonly ObjectSheets sheets=new();
     Cutout[]? signs;
     bool signsDirty;
@@ -55,12 +54,7 @@ internal sealed partial class LiveObjects
         {
             if(!Inside(tile))continue;
             placed[tile]=obj;
-            if(obj is Fence fence)
-            {
-                TrackGate(location,tile,fence);
-                fences.Add((fence,fence.isGate.Value,fence.gatePosition.Value==Fence.gateOpenedPosition,
-                    fence.health.Value>0,fence.heldObject.Value!=null));
-            }
+            if(obj is Fence fence)TrackFence(location,tile,fence);
             else Add(tile,obj);
         }
         sheets.Replace(pickups.Values);
@@ -188,14 +182,26 @@ internal sealed partial class LiveObjects
         bool structural=false,changed=false;
         foreach(var tile in pending)
         {
-            if(!Inside(tile))continue;
+            if(!Inside(tile))
+            {
+                // A post just beyond the capture boundary can still join the end rail.
+                if(Inside(tile-Vector2.UnitX) || Inside(tile+Vector2.UnitX) ||
+                    Inside(tile-Vector2.UnitY) || Inside(tile+Vector2.UnitY))MarkFence(tile);
+                continue;
+            }
             placed.TryGetValue(tile,out var before);
             location.objects.TryGetValue(tile,out var after);
             if(ReferenceEquals(before,after))continue;
-            if(before!=null)
+            if(before is Fence || after is Fence)MarkFence(tile);
+            if(before!=null)placed.Remove(tile);
+            if(before is Fence)
             {
-                placed.Remove(tile);
+                fences.Remove(tile);
                 if(gates.Remove(tile))gatesDirty=true;
+                else structural=true;
+            }
+            else if(before!=null)
+            {
                 bool live=pickups.Remove(tile);
                 live|=chests.Remove(tile);
                 if(machines.Remove(tile,out var machine))
@@ -208,7 +214,8 @@ internal sealed partial class LiveObjects
             }
             if(after==null)continue;
             placed[tile]=after;
-            if(Add(tile,after))changed=true;
+            if(after is Fence post)structural|=!TrackFence(location,tile,post);
+            else if(Add(tile,after))changed=true;
             else structural=true;
         }
         if(changed)sheets.Replace(pickups.Values);
@@ -244,16 +251,8 @@ internal sealed partial class LiveObjects
         signsDirty=false;
     }
 
-    public bool FencesChanged()
-    {
-        foreach(var (f,gate,open,intact,attached) in fences)
-            if(gate!=f.isGate.Value || intact!=(f.health.Value>0) || attached!=(f.heldObject.Value!=null) ||
-                (open!=(f.gatePosition.Value==Fence.gateOpenedPosition) && !gates.ContainsKey(f.TileLocation)))return true;
-        return false;
-    }
-
     // Always refresh every layer, even when one needs a new background.
-    public bool SyncPlants()=>Crops.Sync() | Pasture.Sync() | Resources.Sync();
+    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | SyncFences(location);
 
     public bool TerrainChanged(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
     {

@@ -144,8 +144,8 @@ internal sealed class LiveLighting
                 if(!invalidated.IsEmpty)ReloadArt(Game1.currentLocation);
                 SyncFurniture(Game1.currentLocation);
                 if(objects?.SyncMachines()==true && stagedObjects==null)Invalidate(Game1.currentLocation);
-                bool structural=objects?.SyncPlants()==true;
-                if(stagedObjects?.SyncPlants()??structural)Invalidate(Game1.currentLocation);
+                bool structural=objects?.SyncWorld(Game1.currentLocation)==true;
+                if(stagedObjects?.SyncWorld(Game1.currentLocation)??structural)Invalidate(Game1.currentLocation);
             }
             catch(Exception error){RefreshFailed(error);}
             if(Renderer!=null)actors.Begin(objects);
@@ -342,12 +342,6 @@ internal sealed class LiveLighting
             var location=Game1.currentLocation;
             if(farm!=null && farm!=location)Reset();
             if(failed==location)return;
-            if(e.IsMultipleOf(4))
-            {
-                // Only the newest layer knows whether fence geometry changed
-                // since capture. Its products are sampled at presentation.
-                if((stagedObjects??objects)?.FencesChanged()==true)Invalidate(location);
-            }
             if(scenes.Building)return;
             // Don't block on the old map or stack up full scenes during
             // rapid warps. Leave the game in charge until the CPU is free.

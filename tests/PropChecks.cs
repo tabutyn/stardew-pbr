@@ -145,6 +145,16 @@ internal static class PropChecks
             "culling dry plants preserves exact reflections at two water levels, including clipped stems");
         check(!bank.Water.CanReflect(vine.Place(0,25),0) && bank.Water.CanReflect(leaf,0),
             "inland props skip the water projection while near-bank leaves remain eligible");
+        Cutout Post(int x,int y,bool gate=false)
+        {
+            var cell=new FenceCell(-1,x,y,Links.West|Links.East,gate,false,0xff9a7553u);
+            return new GateBody(cell,false,false).Silhouette(cell);
+        }
+        var border=new[]{Post(8,48),Post(56,42),Post(72,42,true)};
+        bank.Water.UpdateActors(border,mirrors);
+        check(!bank.Water.CanReflect(border[0],0) && bank.Water.CanReflect(border[1],0) &&
+            bank.Water.CanReflect(border[2],0) && mirrors.Keys.Any(i=>i%w<64) && mirrors.Keys.Any(i=>i%w>=64),
+            "fences inland skip projection and elevated timbers still reach both water planes");
         check(Enumerable.Range(0,512).All(i=>leaf.Pixel(63-i%16,32+i/16)==stalk[i]),
             "the trellis preserves its whole 16 by 32 frame and mirrored leaf gaps");
         check(Equivalent(new[]{leaf,vine.Place(32,32),vine.Place(16,-14)},dawn),

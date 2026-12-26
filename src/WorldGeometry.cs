@@ -181,12 +181,6 @@ internal sealed class FenceGeometry
                     list.Add(id);
                 }
             }
-            void Rail(int ax,int ay,int bx,int by)
-            {
-                int dx=ax==bx?1:0,dy=ay==by?1:0;
-                Box(ax-dx,ay-dy,bx+dx,by+dy,8,11,cell.Ink);
-                Box(ax-dx,ay-dy,bx+dx,by+dy,3,5,cell.Ink);
-            }
             if(cell.ReturnLength>0)
             {
                 int end=y+cell.ReturnLength;
@@ -196,27 +190,27 @@ internal sealed class FenceGeometry
                 Box(x-3,y,x+3,end,14,20,cell.Ink);
                 continue;
             }
+            void Add(in Timber part)=>Box((int)part.Lo.X,(int)part.Lo.Y,(int)part.Hi.X,(int)part.Hi.Y,
+                (int)part.Lo.Z,(int)part.Hi.Z,part.Ink);
             if(cell.Gate && cell.Links!=Links.None)
             {
                 int dx=(cell.Links&(Links.West|Links.East))!=0?16:0,dy=16-dx;
                 var gate=new GateBody(cell,
                     data.Fences.TryGetValue((x-dx,y-dy),out var a) && a.Gate,
                     data.Fences.TryGetValue((x+dx,y+dy),out var b) && b.Gate);
-                void Add(in Timber part)=>Box((int)part.Lo.X,(int)part.Lo.Y,(int)part.Hi.X,(int)part.Hi.Y,
-                    (int)part.Lo.Z,(int)part.Hi.Z,part.Ink);
                 foreach(var part in gate.Parts)Add(part);
                 continue;
             }
-            Box(x-2,y-2,x+2,y+2,0,14,cell.Ink);
-            Box(x-2,y-2,x+2,y+2,14,15,cell.Ink);
+            Links connected=Links.None;
             void Link(Links dir,int dx,int dy)
             {
                 if((cell.Links&dir)==0 ||
                     !data.Fences.TryGetValue((x+dx*16,y+dy*16),out var other) || other.Gate)return;
-                Rail(x+dx*2,y+dy*2,x+dx*8,y+dy*8);
+                connected|=dir;
             }
             Link(Links.West,-1,0);Link(Links.East,1,0);
             Link(Links.North,0,-1);Link(Links.South,0,1);
+            foreach(var part in GateBody.Post(cell with {Links=connected}))Add(part);
         }
     }
     public IEnumerable<int> Occupied=>columns.Keys;

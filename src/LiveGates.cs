@@ -32,7 +32,7 @@ internal sealed partial class Capture
         float rotation,Vector2 origin,float scale,SpriteEffects effects,float depth,Fence fence)
     {
         batch.Draw(texture,pos,source,tint,rotation,origin,scale,effects,depth);
-        if(recording!=null || actorPass?.Objects is not { } objects || !fence.isGate.Value ||
+        if(recording!=null || actorPass?.Objects is not { } objects ||
             rotation!=0 || scale!=4 || source is not { } rect || Game1.game1.takingMapScreenshot)return;
         objects.Observe(fence,texture,pos-origin*scale,rect,effects);
     }
@@ -74,19 +74,67 @@ internal sealed partial class LiveObjects
         }
     }
 
-    void TrackGate(GameLocation location,Vector2 tile,Fence fence)
+    // The net collection reports replacement and removal. Repair, a new
+    // attachment and conversion to a gate can also change a fence in place.
+    readonly record struct FenceState(Fence Source,string Material,bool Gate,bool Intact,StardewValley.Object? Held,bool Open)
     {
-        if(fence.GetType()!=typeof(Fence) || !fence.isGate.Value || fence.health.Value<=0 ||
-            fence.heldObject.Value!=null)return;
+        internal static FenceState Read(Fence f)=>new(f,f.ItemId,f.isGate.Value,f.health.Value>0,
+            f.heldObject.Value,f.gatePosition.Value==Fence.gateOpenedPosition);
+    }
+
+    readonly Dictionary<Vector2,FenceState> fences=new();
+    readonly HashSet<Vector2> fenceChanges=new();
+
+    void MarkFence(Vector2 tile)
+    {
+        fenceChanges.Add(tile);
+        fenceChanges.Add(tile-Vector2.UnitX);fenceChanges.Add(tile+Vector2.UnitX);
+        fenceChanges.Add(tile-Vector2.UnitY);fenceChanges.Add(tile+Vector2.UnitY);
+    }
+
+    bool TrackFence(GameLocation location,Vector2 tile,Fence fence)
+    {
+        var state=FenceState.Read(fence);
+        fences[tile]=state;
+        if(fence.GetType()!=typeof(Fence) || !state.Intact || state.Held!=null ||
+            !state.Gate && state.Material is not ("322" or "323" or "324" or "298"))
+        {
+            if(gates.Remove(tile))gatesDirty=true;
+            return false;
+        }
         int x=(int)tile.X*16-area.X,y=(int)tile.Y*16-area.Y;
-        var cell=Capture.PlacedFence(location,tile,fence,-1,x,y);
-        bool across=(cell.Links&(Links.East|Links.West))!=0;
-        bool vertical=(cell.Links&(Links.North|Links.South))!=0;
-        if(across==vertical)return;
+        var cell=Capture.PlacedFence(location,tile,fence,-1,x,y) with {Open=false};
         bool Partner(Vector2 p)=>location.objects.TryGetValue(p,out var o) &&
             o is Fence neighbour && neighbour.isGate.Value && neighbour.health.Value>0;
-        var d=across?Vector2.UnitX:Vector2.UnitY;
-        gates[tile]=new(fence,cell,Partner(tile-d),Partner(tile+d));
+        var d=(cell.Links&(Links.East|Links.West))!=0?Vector2.UnitX:Vector2.UnitY;
+        bool first=state.Gate && Partner(tile-d),last=state.Gate && Partner(tile+d);
+        if(!gates.TryGetValue(tile,out var old) || !ReferenceEquals(old.Source,fence) ||
+            old.Cell!=cell || old.PairedStart!=first || old.PairedEnd!=last)
+            gates[tile]=new(fence,cell,first,last);
+        return true;
+    }
+
+    // Resolve links only once the net collection has its final contents.
+    // A gate opening affects just its pose. A post edit changes at most
+    // four adjacent shapes, including those in a pending capture window.
+    bool SyncFences(GameLocation location)
+    {
+        foreach(var (tile,old) in fences)
+        {
+            var now=FenceState.Read(old.Source);
+            if(old.Material!=now.Material || old.Gate!=now.Gate || old.Intact!=now.Intact ||
+                !ReferenceEquals(old.Held,now.Held) || old.Open!=now.Open && !gates.ContainsKey(tile))
+                MarkFence(tile);
+        }
+        bool structural=false;
+        foreach(var tile in fenceChanges)
+        {
+            if(!fences.TryGetValue(tile,out var state))continue;
+            if(gates.ContainsKey(tile))structural|=!TrackFence(location,tile,state.Source);
+            else structural=true; // retained by the background, e.g. a torch attached to a post
+        }
+        fenceChanges.Clear();
+        return structural;
     }
 
     internal void Observe(Fence source,Texture2D texture,Vector2 position,Rectangle rect,SpriteEffects flip)
@@ -106,7 +154,7 @@ internal sealed partial class LiveObjects
     {
         foreach(var gate in gates.Values)
         {
-            int pose=gate.Source.gatePosition.Value==Fence.gateOpenedPosition?1:0;
+            int pose=gate.Cell.Gate && gate.Source.gatePosition.Value==Fence.gateOpenedPosition?1:0;
             var draw=gate.Draw;
             gate.Draw=null;
             ref var state=ref gate.Shapes[pose];
@@ -128,7 +176,24 @@ internal sealed partial class LiveObjects
         return gateLayer.Include(actors,view);
     }
 
+    readonly Dictionary<(Links Links,uint Ink,Artwork? Sprite),FenceStamp> postArt=new();
+
     Cutout Picture(GateBody body,FenceCell cell,Layers? native)
+    {
+        if(cell.Gate || native?.Second!=null)return DrawFence(body,cell,native);
+        Artwork? frame=native?.First;
+        if(frame is { } a)frame=a with {Left=a.Left-cell.X,Top=a.Top-cell.Y};
+        var key=(cell.Links,cell.Ink,frame);
+        if(!postArt.TryGetValue(key,out var stamp))
+        {
+            stamp=new(DrawFence(body,cell,native));
+            if(postArt.Count>=256)postArt.Clear();
+            postArt.Add(key,stamp);
+        }
+        return stamp.Place(cell,body);
+    }
+
+    Cutout DrawFence(GateBody body,FenceCell cell,Layers? native)
     {
         if(native is { } layers)
         {

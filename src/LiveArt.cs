@@ -109,6 +109,7 @@ internal sealed partial class LiveObjects
         if(changed)sheets.Replace(pickups.Values);
         if(gateArt.AffectedBy(batch))
         {
+            postArt.Clear();
             foreach(var gate in gates.Values)
             {
                 Array.Clear(gate.Shapes);

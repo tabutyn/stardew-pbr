@@ -22,7 +22,7 @@ internal sealed partial class Capture
         {
             if(farm.objects.TryGetValue(tile+new Vector2(dx,dy),out var next) &&
                next is Fence peer && peer.health.Value>0 && fence.health.Value>0 &&
-               (gate || peer.isGate.Value || peer.ItemId==fence.ItemId || peer.countsForDrawing(fence.ItemId)))links|=bit;
+               (gate || !peer.isGate.Value && (peer.ItemId==fence.ItemId || peer.countsForDrawing(fence.ItemId))))links|=bit;
         }
         Connect(-1,0,Links.West);Connect(1,0,Links.East);
         Connect(0,-1,Links.North);Connect(0,1,Links.South);

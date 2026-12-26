@@ -13,6 +13,41 @@ internal sealed class GateBody
 
     internal GateBody(FenceCell cell,bool pairedStart,bool pairedEnd)
     {
+        Parts=cell.Gate && cell.Links!=Links.None?Leaves(cell,pairedStart,pairedEnd):Post(cell);
+        MinPoint=new(float.PositiveInfinity);
+        MaxPoint=new(float.NegativeInfinity);
+        foreach(var part in Parts)
+        {
+            MinPoint=Vector3.Min(MinPoint,part.Lo);
+            MaxPoint=Vector3.Max(MaxPoint,part.Hi);
+        }
+    }
+
+    // Each post owns its half of both rails. A neighbouring gate owns
+    // the whole hinge span. Use the same timbers for captured and live art.
+    internal static Timber[] Post(FenceCell cell)
+    {
+        int x=cell.X,y=cell.Y;
+        var parts=new Timber[2+2*BitOperations.PopCount((uint)cell.Links)];
+        parts[0]=new(cell.Owner,new(x-2,y-2,0),new(x+2,y+2,14),cell.Ink);
+        parts[1]=new(cell.Owner,new(x-2,y-2,14),new(x+2,y+2,15),cell.Ink);
+        int i=2;
+        void Rail(Links dir,int dx,int dy)
+        {
+            if((cell.Links&dir)==0)return;
+            int ax=x+dx*2,ay=y+dy*2,bx=x+dx*8,by=y+dy*8;
+            int rx=dx==0?1:0,ry=dy==0?1:0;
+            float x0=Min(ax,bx)-rx,y0=Min(ay,by)-ry,x1=Max(ax,bx)+rx,y1=Max(ay,by)+ry;
+            parts[i++]=new(cell.Owner,new(x0,y0,8),new(x1,y1,11),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x0,y0,3),new(x1,y1,5),cell.Ink);
+        }
+        Rail(Links.West,-1,0);Rail(Links.East,1,0);
+        Rail(Links.North,0,-1);Rail(Links.South,0,1);
+        return parts;
+    }
+
+    static Timber[] Leaves(FenceCell cell,bool pairedStart,bool pairedEnd)
+    {
         int x=cell.X,y=cell.Y;
         // The end posts belong to the adjoining fence tiles.
         bool alongX=(cell.Links&(Links.West|Links.East))!=0;
@@ -26,24 +61,18 @@ internal sealed class GateBody
         bool split=first && last && !paired;
         int count=split?2:1;
         int span=paired?22:split?14:16;
-        Parts=new Timber[count*2];
-        MinPoint=new(float.PositiveInfinity);
-        MaxPoint=new(float.NegativeInfinity);
+        var parts=new Timber[count*2];
         for(int leaf=0;leaf<count;leaf++)
         {
             int side=leaf==0 && first && !pairedStart?-1:1;
             int ax=x+side*14*dx,ay=y+side*14*dy;
             int bx=ax+(cell.Open?dy:-side*dx)*span,by=ay+(cell.Open?-dx:-side*dy)*span;
             int rx=ax==bx?1:0,ry=ay==by?1:0;
-            Parts[leaf*2]=new(cell.Owner,new(Min(ax,bx)-rx,Min(ay,by)-ry,8),
+            parts[leaf*2]=new(cell.Owner,new(Min(ax,bx)-rx,Min(ay,by)-ry,8),
                 new(Max(ax,bx)+rx,Max(ay,by)+ry,11),cell.Ink);
-            Parts[leaf*2+1]=new(cell.Owner,new(bx-1,by-1,7),new(bx+1,by+1,12),0xffaeada7u);
+            parts[leaf*2+1]=new(cell.Owner,new(bx-1,by-1,7),new(bx+1,by+1,12),0xffaeada7u);
         }
-        foreach(var part in Parts)
-        {
-            MinPoint=Vector3.Min(MinPoint,part.Lo);
-            MaxPoint=Vector3.Max(MaxPoint,part.Hi);
-        }
+        return parts;
     }
 
     internal Cutout Silhouette(FenceCell cell)
@@ -129,4 +158,33 @@ internal sealed class GateBody
         }
         foreach(var part in Parts)Cast(part);
     }
+}
+
+// Native post art and its front hits repeat across the entire run. The
+// placement and ray geometry stay local to each specific post.
+internal sealed class FenceStamp
+{
+    readonly Cutout source;
+    internal readonly float[] Depth;
+    readonly bool[] upward;
+
+    internal FenceStamp(Cutout art)
+    {
+        source=art;
+        Depth=new float[art.Width*art.Height];
+        upward=new bool[Depth.Length];
+        for(int v=0;v<art.Height;v++)
+        for(int u=0;u<art.Width;u++)
+        {
+            int x=art.Left+u,y=art.Y-art.Height+v,i=v*art.Width+u;
+            if(!art.Covers(x,y)){Depth[i]=float.NegativeInfinity;continue;}
+            Depth[i]=art.Gate!.Height(x,y,out var n);
+            upward[i]=n.Z>0;
+        }
+    }
+
+    internal Vector3 Normal(int i)=>upward[i]?Vector3.UnitZ:Vector3.UnitY;
+    internal Cutout Place(FenceCell cell,GateBody body)=>
+        new(source,cell.X-source.AnchorX,cell.SupportY-source.AnchorY,null)
+            {AnchorX=cell.X,AnchorY=cell.SupportY,Gate=body,RailArt=this};
 }

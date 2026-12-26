@@ -25,6 +25,7 @@ internal sealed class Cutout
     uint[]? color;
     public bool IsFarmer {get;set;}
     internal GateBody? Gate;
+    internal FenceStamp? RailArt;
     internal ActorVolume? Volume {get;set;}
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
@@ -57,10 +58,13 @@ internal sealed class Cutout
 
     // Call only for covered texels. Resources and moving bodies share the
     // same art-camera projection while supplying their own local surfaces.
+    int SurfaceIndex(int x,int y)=>(y-Y+Height)*Width+x-Left;
     public float LocalHeight(int x,int y)=>
+        RailArt!=null?RailArt.Depth[SurfaceIndex(x,y)]:
         Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
     public Vector3 LocalNormal(int x,int y)
     {
+        if(RailArt!=null)return RailArt.Normal(SurfaceIndex(x,y));
         if(Gate is { } gate){gate.Height(x,y,out var normal);return normal;}
         return Prop?.Normal(x-Left,y-Y+Height)??Volume?.NormalAt(x,y)??Vector3.UnitY;
     }

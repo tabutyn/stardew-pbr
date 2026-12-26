@@ -10,6 +10,45 @@ internal static class GateChecks
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
         var cell=new FenceCell(-1,48,56,Links.North|Links.South,true,false,0xffb8c8aau);
         Cutout Build(FenceCell f,bool first=false,bool second=false)=>new GateBody(f,first,second).Silhouette(f);
+        var post=cell with {Gate=false,Links=Links.North|Links.East|Links.South|Links.West};
+        var crossPost=Build(post);
+        var bare=Build(post with {Links=Links.None});
+        var rails=new ActorRays(scene,new[]{crossPost});
+        var single=new ActorRays(scene,new[]{bare});
+        check(crossPost.Gate!.Parts.Length==10 && bare.Gate!.Parts.Length==2 &&
+            bare.Gate.MinPoint==new Vector3(46,54,0) && bare.Gate.MaxPoint==new Vector3(50,58,15),
+            "four connected sides make eight half rails and an isolated post retains only its cap and stem");
+        bool gaps=true;
+        foreach(var d in new[]{Vector3.UnitX,Vector3.UnitY,-Vector3.UnitX,-Vector3.UnitY})
+        {
+            var beam=new Vector3(-d.Y,d.X,0)*8;
+            var point=new Vector3(48,56,0)+d*6-beam*.5f;
+            foreach(int level in new[]{1,4,6,9,13})
+            {
+                var origin=point+level*Vector3.UnitZ;
+                gaps&=rails.Blocked(origin,beam)==(level is 4 or 9) && !single.Blocked(origin,beam);
+            }
+        }
+        check(gaps,"all four suspended rail directions leave air between timbers and clear on disconnection");
+        var left=Build(post with {Links=Links.East});
+        var right=Build(post with {X=64,Links=Links.West});
+        var joined=new ActorRays(scene,new[]{left,right});
+        check(Enumerable.Range(48,17).All(x=>joined.Blocked(new(x+.5f,50,9),new(0,12,0))) &&
+            !joined.Blocked(new(55,50,7),new(0,12,0)),
+            "two independent post halves meet at the tile boundary with a gap below the upper rail");
+        var other=post with {X=80,Y=72};
+        var copy=new FenceStamp(crossPost).Place(other,new GateBody(other,false,false));
+        bool exact=true;
+        foreach(var (start,end,v) in crossPost.Rows())
+        for(int x=start;x<end;x++)
+        {
+            int y=crossPost.Y-v-1;
+            exact&=copy.Pixel(x+32,y+16)==crossPost.Pixel(x,y) &&
+                copy.LocalHeight(x+32,y+16)==crossPost.LocalHeight(x,y) &&
+                copy.LocalNormal(x+32,y+16)==crossPost.LocalNormal(x,y);
+        }
+        check(exact && copy.AnchorX==other.X && copy.AnchorY==other.SupportY,
+            "matching posts share exact surface hits while retaining separate world anchors");
         var closed=Build(cell);
         var opened=Build(cell with {Open=true});
         Vector3 p=new(30,55,9),ray=new(36,0,0);
