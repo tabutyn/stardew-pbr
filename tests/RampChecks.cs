@@ -11,7 +11,7 @@ internal static class RampChecks
     static float Z(float y)=>(160-y)*60/71;
     static bool Near(float a,float b)=>Math.Abs(a-b)<.001f;
     static Scene Make(int width=2,bool stacked=false,bool staggered=false,
-        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null)
+        Action<TileInfo[]>? change=null,SpriteProfiles? profiles=null,bool foreground=true)
     {
         var tiles=new TileInfo[C*H/16];
         void Add(int col,int row,int size,bool offset)
@@ -32,7 +32,7 @@ internal static class RampChecks
         if(stacked)Add(2,18,3,false);
         change?.Invoke(tiles);
         int[] owners=new int[W*H];
-        owners[103*W+50]=1;
+        if(foreground)owners[103*W+50]=1;
         var sprites=new[]{new Sprite(Kind.Ground,0,0,W,H),new Sprite(Kind.Grass,50,103,1,10)};
         return new Scene(new Frame(W,H,Enumerable.Repeat((byte)90,3*W*H).ToArray(),owners,sprites,Array.Empty<Vector2>(),null,tiles){Profiles=profiles});
     }
@@ -41,6 +41,7 @@ internal static class RampChecks
     {
         RearStair(check);
         RearApproach(check);
+        FlushStair(check);
         var scene=Make();
         var t=scene.Terrain!;
         check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,Foot,Foot),
@@ -238,6 +239,43 @@ internal static class RampChecks
                   $"inspector depth intersects sloped floor at yaw {yaw}");
         }
     }
+    static void FlushStair(Action<bool,string> check)
+    {
+        const int top=96,bottom=160;
+        Scene Build(Action<TileInfo[]>? change=null)=>Make(change:grid=>{
+            for(int row=0;row<H/16;row++)
+            for(int x=0;x<C;x++)
+            {
+                int i=row*C+x;
+                grid[i]=grid[i] with {Walkable=row<6 || row>9 || x is 3 or 4};
+            }
+            grid[10*C+2]=grid[10*C+5]=new(false,Walkable:true);
+            grid[9*C+2]=new(false,CliffFoot:544);
+            grid[9*C+5]=new(false,CliffFoot:541);
+            grid[5*C+3]=grid[5*C+4]=new(false,Walkable:true);
+            change?.Invoke(grid);
+        },foreground:false);
+        var scene=Build();
+        var land=scene.Terrain!;
+        check(land.Ramps.Count==1 && land.Ramps[0]==new GroundRamp(48,80,top,bottom,60,0,156,156) &&
+            land.Support(Mid,top-1)==60 && land.Support(Mid,top)==60 && land.Support(Mid,bottom)==0,
+            "an uncapped flight starts at its first painted tread and ends at the floor");
+        check(Enumerable.Range(0,W).All(x=>land.Level(x,80)==60 && land.Level(x,176)==0),
+            "the rock cheeks and both connected walkable landings share their stair levels");
+        var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(Mid,(top+bottom)/2,30));
+        var camera=new Survey(W,H,new(0,45),false,new uint[W*H],null,lens,Survey.Prepare(scene));
+        camera.Draw(scene);
+        check(Enumerable.Range(top,bottom-top).All(y=>Enumerable.Range(Left,32).All(x=>{
+            var point=scene.Pick(x,y).Point;
+            return Near(point.Z,(bottom-y-.5f)*60/64) && camera.SurfaceAt(x,y) is Vector3 q &&
+                Vector3.Distance(q,point)<.003f;
+        })),"every stair pixel projects onto the same continuous ramp in gameplay and orbit");
+        check(Build(grid=>grid[9*C+5]=default).Terrain!.Ramps.Count==0 &&
+              Build(grid=>grid[7*C+3]=new(false,Stair:338)).Terrain!.Ramps.Count==0 &&
+              Build(grid=>grid[10*C+3]=new(true,Walkable:true)).Terrain!.Ramps.Count==0,
+            "an uncapped flight needs both rock cheeks and a dry, passable route to each landing");
+    }
+
     static void RearStair(Action<bool,string> check)
     {
         const int width=80,height=128,columns=width/16;

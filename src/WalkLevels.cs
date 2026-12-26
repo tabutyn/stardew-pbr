@@ -21,36 +21,68 @@ internal static class WalkLevels
         return (end-start)/width+1;
     }
 
+    internal readonly record struct ForwardFlight(int Last,int LeftFoot,int RightFoot,int TopInset);
+
+    // Match the treads and both cliff cheeks before tracing the two
+    // landings. A flush flight starts at the first painted tread.
+    internal static bool TryForward(TileInfo[] tiles,int width,int first,out ForwardFlight flight)
+    {
+        flight=default;
+        int col=first%width;
+        if(first<4*width || first+width>=tiles.Length || col==0 || col+2>=width ||
+            tiles[first].Stair!=752)return false;
+        int last=first+1;
+        while(last/width==first/width && tiles[last].Stair==768)last++;
+        if(last/width!=first/width || last%width==width-1 || tiles[last].Stair!=753)return false;
+        int cap=first-4*width;
+        bool flush=last==first+1 && tiles[cap].Stair==0 && tiles[cap+1].Stair==0 &&
+            tiles[first-1].CliffFoot==544 && tiles[last+1].CliffFoot==541;
+        int Foot(int side,int id)
+        {
+            for(int row=1;row<=2 && side+row*width<tiles.Length;row++)
+                if(tiles[side+row*width].CliffFoot==id)return first/width+row;
+            return -1;
+        }
+        int left=flush?first/width:Foot(first-1,544);
+        int right=flush?first/width:Foot(last+1,541);
+        if(left<0 || right<0)return false;
+        for(int i=first;i<=last;i++)
+        {
+            var upper=tiles[cap+i-first];
+            if(flush ? !Dry(upper) || upper.Stair!=0 :
+                upper.Stair!=(i==first?736:i==last?737:769))return false;
+            for(int row=1;row<=3;row++)
+            {
+                var tread=tiles[i-row*width];
+                if(tread.Stair is not (338 or 339) || flush && !Dry(tread))return false;
+            }
+            if(flush && (!Dry(tiles[i]) || !Dry(tiles[i+width])))return false;
+        }
+        flight=new(last,left,right,flush?16:GroundRamp.CapInset);
+        return true;
+    }
+
     public static short[]? Solve(TileInfo[] tiles,int width)
     {
-        if(!tiles.Any(t=>t.Walkable && t.Stair is 322 or 736))return null;
+        if(!tiles.Any(t=>t.Walkable && t.Stair is 322 or 736 or 752))return null;
         int n=tiles.Length;
         var regions=new int[n];
         var links=new List<(int Upper,int Lower)>();
         for(int i=0;i<n;i++)regions[i]=Dry(tiles[i])?0:-1;
-        // Check the full five-tile pattern, including its rock end caps.
-        // Plain wood paths with the same middle tile stay connected.
-        for(int i=width;i+5*width<n;i++)
+        for(int i=5*width;i+width<n;i++)
         {
-            if(tiles[i].Stair!=736 || i%width==0)continue;
-            int last=i+1;
-            while(last/width==i/width && tiles[last].Stair==769)last++;
-            if(last/width!=i/width || last%width==width-1 || tiles[last].Stair!=737)continue;
-            bool Foot(int side,int id)=>tiles[side+5*width].CliffFoot==id ||
-                side+6*width<n && tiles[side+6*width].CliffFoot==id;
-            if(!Foot(i-1,544) || !Foot(last+1,541))continue;
+            if(!TryForward(tiles,width,i,out var flight))continue;
+            int firstTread=i-(4-flight.TopInset/16)*width;
             bool valid=true;
-            for(int x=i;x<=last;x++)
-            {
-                if(tiles[x+4*width].Stair!=(x==i?752:x==last?753:768))valid=false;
-                for(int j=0;j<5;j++)
-                    if(!Dry(tiles[x+j*width]) || (j is >0 and <4 && tiles[x+j*width].Stair is not (338 or 339)))valid=false;
-            }
+            for(int x=i;x<=flight.Last && valid;x++)
+                for(int j=firstTread+x-i;j<=x;j+=width)
+                    if(!Dry(tiles[j]))valid=false;
             if(!valid)continue;
-            for(int x=i;x<=last;x++)
+            for(int x=i;x<=flight.Last;x++)
             {
-                for(int j=0;j<5;j++)regions[x+j*width]=-1;
-                links.Add((x-width,x+5*width));
+                int top=firstTread+x-i;
+                for(int j=top;j<=x;j+=width)regions[j]=-1;
+                links.Add((top-width,x+width));
             }
         }
         // The middle board can repeat, and a map can use rear stairs
