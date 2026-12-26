@@ -1,0 +1,183 @@
+namespace StardewPBR;
+
+internal static class RailBluff
+{
+    internal const int Left=27*16,Right=53*16;
+    internal const int Lip=468,Toe=574;
+    internal const int StairLeft=381,StairRight=419,StairTop=474,StairBottom=574;
+    internal const byte Face=1,Ledge=2,Stair=3,Upper=4;
+
+    // Final stone tile of the tall course behind the upper trail, in
+    // native map columns 4–52. These are not the toes of the yard bluff.
+    static readonly (int Row,int Tile)[] UpperCourse=
+    {
+        (16,543),(16,544),(15,396),(15,544),(13,544),(12,396),(12,523),(12,542),
+        (12,543),(12,542),(12,543),(12,542),(12,543),(12,542),(12,543),(12,542),
+        (12,543),(12,399),(13,541),(13,523),(13,523),(13,539),(14,922),
+        (16,541),(16,399),(17,922),(18,922),(20,541),(20,399),(22,541),(22,399),
+        (23,922),(24,541),(24,523),(24,542),(24,543),(24,542),(24,543),(24,542),
+        (24,543),(24,542),(24,543),(24,542),(24,543),(24,442),(23,396),
+        (23,544),(21,371),(20,544)
+    };
+    const int UpperStart=4;
+
+    internal static bool NativeUpper(Func<int,int,int> walls)
+    {
+        for(int i=0;i<UpperCourse.Length;i++)
+        {
+            var (row,tile)=UpperCourse[i];
+            if(walls(UpperStart+i,row)!=tile)return false;
+        }
+        return true;
+    }
+
+    internal static int UpperRow(int column)=>UpperCourse[Math.Clamp(column-UpperStart,0,UpperCourse.Length-1)].Row;
+
+    internal static int UpperToe(int worldX)
+    {
+        // Interpolate between tile centers to retain the rounded turns
+        // of the authored courses on both sides of the trail.
+        int column=(int)MathF.Floor((worldX-8)/16f);
+        int offset=worldX-8-column*16;
+        return (16-offset)*UpperRow(column)+offset*UpperRow(column+1)+15;
+    }
+
+    internal static bool Native(Func<int,int,int> walls,Func<int,int,int> ground)
+    {
+        if((walls(27,35),walls(38,35),walls(52,35),walls(38,30))!=(542,543,543,493) ||
+            ground(24,29)!=736 || ground(25,29)!=737)return false;
+        for(int y=30;y<=34;y++)
+        for(int x=24;x<=25;x++)
+            if(ground(x,y) is not (338 or 339))return false;
+        return true;
+    }
+
+    // Maintain the native wall and path cutout. Artwork mixed into the
+    // middle of the cliff course is still part of the same rock bank.
+    internal static byte Band(int x,int y,int wall,bool terrace,bool upper=false)
+    {
+        if(upper && x>=UpperStart && x<UpperStart+UpperCourse.Length && y<=UpperRow(x)+1)
+            return Upper;
+        if(x is >=23 and <=26 && y is >=29 and <=35 &&
+           wall is <=0 or 54 or 40 or 41 or 56 or 57)
+            return Stair;
+        if(x is >=27 and <=52 && y is >=28 and <=35)
+            return Face;
+        return terrace?Ledge:(byte)0;
+    }
+
+    internal static bool Reach(int x,int y,bool upper)=>x is >=4 and <=53 && y<=28 &&
+        (upper?y>UpperRow(x):x>=22 && y>=22);
+
+    internal static bool OnShelf(int tile)=>tile is 102 or 111 or 113 or 114 or 125 or 126 or
+        136 or 232 or 257 or 307 or 383 or 384 or 385 or 386 or 411 or 436;
+
+    internal static HashSet<(int X,int Y)> Terrace(Func<int,int,bool> touch,bool upper=false)
+    {
+        var raised=new HashSet<(int X,int Y)>();
+        var queue=new Queue<(int X,int Y)>();
+        void Visit(int x,int y)
+        {
+            if(Reach(x,y,upper) && !raised.Contains((x,y)) && touch(x,y))
+            {
+                raised.Add((x,y));
+                queue.Enqueue((x,y));
+            }
+        }
+        Visit(24,28);
+        while(queue.TryDequeue(out var p))
+        {
+            Visit(p.X-1,p.Y);Visit(p.X+1,p.Y);
+            Visit(p.X,p.Y-1);Visit(p.X,p.Y+1);
+        }
+        return raised;
+    }
+
+    internal static bool FenceTile(int tile)=>tile is >=358 and <=361 or >=383 and <=386 or 409;
+
+    internal static bool BoulderSheet(string name)=>
+        Path.GetFileNameWithoutExtension(name.Replace((char)92,'/'))
+            .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase);
+
+    internal static bool BoulderTile(int x,int y,int tile)=>x is >=0 and <2 &&
+        y is >=0 and <2 && tile==40+x+16*y;
+    internal static float Height(int y,int lip,int toe)
+    {
+        const float rise=WalkLevels.Rise;
+        float t=Math.Clamp((y-lip)/(float)(toe-lip),0,1);
+        float rounding=Math.Clamp(2*(.94f*(toe-lip)/rise-1),0,1);
+        return rise*(1-t+rounding*(t-t*t*(3-2*t)));
+    }
+
+    internal static float StairHeight(int y)=>WalkLevels.Rise*
+        Math.Clamp((StairBottom-y)/(float)(StairBottom-StairTop),0,1);
+}
+
+internal sealed partial class Terrain
+{
+    void FitRailBluff(Frame frame)
+    {
+        var area=frame.Area;
+        var edge=new (int Lip,int Toe)[w+1];
+        var upper=new (int Lip,int Toe)[w+1];
+        for(int x=0;x<=w;x++)
+        {
+            int lip=RailBluff.Lip-area.Y,toe=RailBluff.Toe-area.Y;
+            if(x+area.X>=RailBluff.Left && x+area.X<=RailBluff.Right &&
+                frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int crest,out int end)==true)
+            {
+                lip=Math.Clamp(crest,lip-7,lip+7);
+                toe=Math.Clamp(end,toe-8,toe+1);
+            }
+            edge[x]=(lip,toe);
+            toe=RailBluff.UpperToe(x+area.X)-area.Y;
+            lip=toe-104;
+            if(frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int upperCrest,out int upperEnd)==true)
+            {
+                lip=Math.Clamp(upperCrest,lip-7,lip+7);
+                toe=Math.Clamp(upperEnd,toe-8,toe+1);
+            }
+            upper[x]=(lip,toe);
+        }
+
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            byte band=Tile(x,y).RailBluffBand;
+            if(band==0)continue;
+            int i=y*w+x,worldRow=y+area.Y,worldColumn=x+area.X;
+            if(band is RailBluff.Face or RailBluff.Upper)
+            {
+                var course=band==RailBluff.Upper?upper:edge;
+                float bas=band==RailBluff.Upper?WalkLevels.Rise:0;
+                float Z(int px,int row)=>bas+RailBluff.Height(row,course[px].Lip,course[px].Toe);
+                SetRockCourseCell(i,new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)));
+            }
+            else if(band==RailBluff.Stair && worldColumn is >=RailBluff.StairLeft and <RailBluff.StairRight)
+            {
+                face[i]=0;
+                crossGrades.Remove(i);
+                traced.Remove(i);
+                crossSlope.Remove(i);
+                if(worldRow is >=RailBluff.StairTop and <RailBluff.StairBottom)
+                    SetIncline(i,RailBluff.StairHeight(worldRow),RailBluff.StairHeight(worldRow+1));
+                else
+                    elevation[i]=(short)(worldRow<RailBluff.StairTop?WalkLevels.Rise:0);
+            }
+            else if(band==RailBluff.Ledge)
+            {
+                SetRockCourseCell(i,new BankCell(WalkLevels.Rise,WalkLevels.Rise,WalkLevels.Rise,WalkLevels.Rise));
+            }
+        }
+    }
+}
+
+internal sealed partial class Builder
+{
+    void MapSummitGateRock()
+    {
+        Turn(18,9,11,8,9,(0,.63f),(5,.87f),(13,1),(21,.84f),(27,.45f));
+        Turn(10,5,8,5,8,(0,.75f),(3,.98f),(10,1),(16,.64f),(18,.29f));
+        Turn(23,5,7,5,8,(0,.70f),(6,1),(13,.86f),(16,.41f));
+    }
+}

@@ -23,6 +23,7 @@ FieldOfficeChecks.Run(Check);
 BackwoodsChecks.Run(Check);
 RailStationChecks.Run(Check);
 MuseumChecks.Run(Check);
+RailBluffChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

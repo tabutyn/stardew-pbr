@@ -135,6 +135,15 @@ internal static class MapTerrain
                 BackwoodsTread(x,y)>=0 && !location.isWaterTile(x,y) &&
                 (BackwoodsTrail.TerraceInk(IslandStone(x,y)) ||
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)))):null;
+        int RailroadArt(xTile.Layers.Layer? layer,int x,int y)=>
+            Cell(layer,x,y) is {TileSheet:{SheetWidth:16} sheet} tile &&
+            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
+                .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:Stone(Cell(layer,x,y));
+        bool railBluff=location.Name=="Railroad" && RailBluff.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
+        bool railUpper=railBluff && RailBluff.NativeUpper(IslandStone);
+        var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
+            !location.isWaterTile(x,y) && (railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
+                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
         bool forest=location.Name=="Forest";
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
@@ -280,6 +289,9 @@ internal static class MapTerrain
             // obstacles (crops, actors, buildings) don't divide a terrace.
             bool walkable=!water && floor!=null &&
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+            byte railBand=railBluff && nativeCliff?RailBluff.Band(x,y,RailroadArt(buildings,x,y),
+                railTerrace?.Contains((x,y))==true,railUpper):(byte)0;
+            if(railBand is RailBluff.Face or RailBluff.Upper)foot=0;
             bool outdoor=top!=null && top.TileSheet.SheetWidth==25 &&
                 top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             byte taper=0;
@@ -336,7 +348,7 @@ internal static class MapTerrain
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
                 TunnelSide:tunnelSide,
                 IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
-                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0);
+                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand);
         }
         return tiles;
     }

@@ -46,7 +46,8 @@ internal enum Design
     MapStationCanopy, MapStationBench, MapStationChair, MapStationSignal, MapStationDropBox,
     MapMuseumCase, MapMuseumCornerCase, MapMuseumEndCase, MapMuseumLongCase,
     MapMuseumBookcase, MapMuseumFireplace, MapMuseumReadingTable, MapMuseumStudyDesk,
-    MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider
+    MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider,
+    MapSummitGateRock
 }
 
 internal static class Designs

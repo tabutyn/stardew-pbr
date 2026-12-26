@@ -612,6 +612,7 @@ internal sealed partial class Capture
     readonly Building[] buildings;
     readonly V2[] lights;
     readonly TileInfo[] tileData;
+    readonly bool railBluff;
     readonly string locationName;
     readonly bool outdoorsMap,Standard,generatedMine;
     readonly MapWindow region;
@@ -731,6 +732,7 @@ internal sealed partial class Capture
         ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
         tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
+        railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
@@ -809,11 +811,13 @@ internal sealed partial class Capture
     {
         // A diagonal can cross screenshot chunks. Resolve the complete run
         // before trees on the upper shelf ask for their root elevation.
-        if(Standard && q.Right.X==16 && q.Down.Y==16 && q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
+        if((Standard || railBluff) && q.Right.X==16 && q.Down.Y==16 &&
+            q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
         {
             var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
             int tile=(int)MathF.Round(uv.X/16)+25*(int)MathF.Round(uv.Y/16);
-            terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
+            if(Standard || RailBluff.FenceTile(tile))
+                terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
             return;
         }
     }
@@ -1056,6 +1060,7 @@ internal sealed partial class Capture
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
+                Design.MapSummitGateRock=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
@@ -1168,15 +1173,19 @@ internal sealed partial class Capture
             }
             else placed=cell.Owner;
         }
-        else if(outdoors && terrain.FenceFoot(tile,tx,ty) is int foot)
+        else if(outdoorSheet && (Standard || railBluff))
         {
-            // The two rows are artwork on one upright plane. Preserve the
-            // holes and use the same foot even across map capture chunks.
-            k=Kind.Railing;
-            ty=foot;
-            if(!railings.TryGetValue((tx,ty),out shape))
-                railings.Add((tx,ty),shape=new Cutout(tx*16+8,(ty+1)*16,16,32));
-            anchor=shape.Y;
+            int? pair=terrain.FenceFoot(tile,tx,ty);
+            if(pair.HasValue || railBluff && RailBluff.FenceTile(tile))
+            {
+                // A complete rail shares a foot across both painted rows.
+                // At a cut end the one visible row still retains its holes.
+                k=Kind.Railing;
+                ty=pair??ty;
+                if(!railings.TryGetValue((tx,ty),out shape))
+                    railings.Add((tx,ty),shape=new Cutout(tx*16+8,(ty+1)*16,16,pair.HasValue?32:16));
+                anchor=shape.Y;
+            }
         }
         // The sides of a shelf have no frontal projection. Use a complete
         // stone course from this location's own seasonal outdoor sheet.

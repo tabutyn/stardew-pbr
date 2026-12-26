@@ -66,6 +66,14 @@ internal sealed class MapBuildings
                     MuseumArt.Interior(s.ImageSource) && !MuseumArt.Sheet(s.ImageSource)));
             return;
         }
+        if(location.Name=="Railroad" && map.TileSheets.FirstOrDefault(s=>
+            s.SheetWidth==16 && RailBluff.BoulderSheet(s.ImageSource)) is { } summitRock &&
+            Matches(walls,summitRock,40,24,34) && Matches(walls,summitRock,41,25,34) &&
+            Matches(walls,summitRock,56,24,35) && Matches(walls,summitRock,57,25,35))
+        {
+            var site=new Site(Design.MapSummitGateRock,24*16,34*16,26*16,36*16);
+            RegisterPart(site,layers,summitRock,RailBluff.BoulderTile);
+        }
         if(location.Name=="AdventureGuild")
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==GuildArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } guild)
@@ -856,7 +864,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design);
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);

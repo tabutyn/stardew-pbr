@@ -73,6 +73,7 @@ internal sealed partial class Builder
         Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
         Design.MapSwampHut=>(112,69), Design.MapSwampTree=>(32,25), Design.MapSwampSapling=>(16,10),
         Design.MapWitchShrineLeft or Design.MapWitchShrineRight=>(32,20),
+        Design.MapSummitGateRock=>(32,17),
         Design.MapSummitSeat=>(48,13),
         Design.MapSummitStump or Design.MapSummitBoulder or Design.MapSummitLimbLeft or Design.MapSummitLimbRight=>(16,14),
         Design.MapTunnelLamp or Design.MapTunnelPanel=>(16,6), Design.MapTunnelOutlet=>(16,11),
@@ -322,6 +323,7 @@ internal sealed partial class Builder
             case Design.MapStationChair: MapStationChair();break;
             case Design.MapStationSignal: MapStationSignal();break;
             case Design.MapStationDropBox: MapStationDropBox();break;
+            case Design.MapSummitGateRock: MapSummitGateRock();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
             case Design.MapSummitBoulder: MapSummitBoulder();break;

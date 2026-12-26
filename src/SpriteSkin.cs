@@ -28,7 +28,7 @@ internal static class SpriteSkin
             bool field=FieldOfficeArt.Model(sprite.Design);
             bool station=RailStationArt.Model(sprite.Design);
             bool museum=MuseumArt.Model(sprite.Design);
-            bool summit=SummitArt.Model(sprite.Design);
+            bool summit=SummitArt.Model(sprite.Design) || sprite.Design==Design.MapSummitGateRock;
             bool tunnel=TunnelArt.Model(sprite.Design);
             bool upgrade=TownUpgradeArt.Model(sprite.Design);
             bool woodland=WoodlandArt.Model(sprite.Design);
