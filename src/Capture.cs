@@ -604,7 +604,9 @@ internal sealed partial class Capture
             {
                 if(!treeAlpha.TryGetValue(tex,out var alpha) && data.art!=null)
                     treeAlpha[tex]=alpha=Array.ConvertAll(data.art,c=>c.A);
-                forest.Add(group,shape=group.Make(h,0,alpha,tex.Width));
+                var art=data.art;
+                forest.Add(group,shape=group.Make(h,0,alpha,tex.Width,
+                    art!=null?i=>art[i].PackedValue:null));
             }
             tx=shape.X;ty=shape.Y;
             anchor=shape.Y;
@@ -662,6 +664,7 @@ internal sealed partial class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
+        if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
         bool rotor=k==Kind.Prop && data.name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         if(anchor>0)anchors[id]=(anchor,depth);
@@ -813,6 +816,13 @@ internal sealed partial class Capture
                 designs.GetValueOrDefault(id),measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default);
         }
         foreach(var (id,s) in merged)sprites[id]=s;
+        foreach(var tree in trees.Values.Concat(forest.Values))
+        {
+            int id=tree.ProxyOwner;
+            if((uint)id>=sprites.Length)continue;
+            if(profiles.CaptureTree(id,ref sprites[id],tree,owner))
+                world.Paint[id]=tree;
+        }
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();

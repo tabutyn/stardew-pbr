@@ -138,6 +138,37 @@ internal sealed class SpriteProfiles
         return stamp;
     }
 
+    internal bool CaptureTree(int id,ref Sprite sprite,Cutout tree,int[] owner)
+    {
+        // Retain the sheet if the texture or a clipped sprite extends
+        // beyond the alpha we could capture for the tree.
+        // An occluded trunk can leave its last visible texel well above
+        // its root. Keep the empty rows so world height stays fixed.
+        int bottom=Math.Max(sprite.Y+sprite.Height,tree.Y);
+        int rows=bottom-sprite.Y;
+        if(sprite.Width is <2 or >128 || rows is <2 or >128 ||
+           sprite.X<0 || sprite.Y<0 || sprite.X+sprite.Width>width || sprite.Y>=height)
+            return false;
+        int right=sprite.X+sprite.Width;
+        for(int y=sprite.Y;y<Math.Min(bottom,height);y++)
+        for(int x=sprite.X;x<right;x++)
+            if(owner[y*width+x]==id && !tree.Covers(x,y))return false;
+
+        var stamp=Shape(id,sprite.X,sprite.Y,sprite.Width,rows)!;
+        foreach(var (left,end,row) in tree.Rows())
+        {
+            int y=tree.Y-row-1;
+            if(y<sprite.Y || y>=bottom)continue;
+            for(int x=Math.Max(left,sprite.X);x<Math.Min(end,right);x++)
+            {
+                uint color=tree.Pixel(x,y);
+                stamp.Set(x,y,(byte)Math.Max(1,(int)((color&255)+2*(color>>8&255)+(color>>16&255))/4));
+            }
+        }
+        sprite=sprite with { Height=rows,Level=tree.Lift };
+        return true;
+    }
+
     internal void Fit(Proxy[] proxies,bool farmCliffs)
     {
         // Share meshes across identical debris, but keep mirrored or
@@ -169,7 +200,8 @@ internal sealed class SpriteProfiles
     static Structure Foliage(int w,int h,byte[] pixels,Kind shape)
     {
         bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
-        bool fruitTree=shape==Kind.FruitTree, stone=shape==Kind.Rock;
+        bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy;
+        bool stone=shape==Kind.Rock;
         var faces=new List<Facet>();
         int stride=w+1;
         var front=new Vector3[stride*(h+1)];
@@ -228,7 +260,7 @@ internal sealed class SpriteProfiles
                 center=-row*.46f;
                 thickness=Min(h*.29f,.48f+radius*.93f);
             }
-            if(fruitTree)
+            if(tree)
             {
                 // Keep the lower trunk near the roots. Crown thickness
                 // follows nearby gaps so branches and small saplings stay lean.
@@ -240,14 +272,53 @@ internal sealed class SpriteProfiles
             }
             // A canopy spreads forward of the trunk as well as behind it.
             // Shifting Z and Y by the same amount retains the painted view.
-            float z=Min(-row+(fruitTree?crownLimit:0),center+thickness*toneFactor);
+            float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
             front[i]=ArtCamera.Surface(x,row,z);
             back[i]=ArtCamera.Surface(x,row,Max(0,center-thickness));
+        }
+        // Use larger facets through the interior of tall crowns. Leave
+        // a pixel around holes and silhouettes at full resolution. Shared
+        // edges are straightened on both grids so the lit skin stays closed.
+        const int patch=4;
+        int columns=w/patch;
+        var coarse=shape is Kind.Tree or Kind.Canopy?new bool[columns*(h/patch)]:null;
+        if(coarse!=null)
+        {
+            void Edge(Vector3[] surface,int a,int step)
+            {
+                var start=surface[a];var end=surface[a+patch*step];
+                for(int i=1;i<patch;i++)
+                    surface[a+i*step]=Vector3.Lerp(start,end,(float)i/patch);
+            }
+            for(int y=patch;y+patch<h;y+=patch)
+            for(int x=patch;x+patch<w;x+=patch)
+            {
+                bool interior=true;
+                for(int v=-1;v<=patch && interior;v++)
+                for(int u=-1;u<=patch && interior;u++)
+                    interior=At(x+u,y+v)!=0;
+                if(!interior)continue;
+
+                coarse[y/patch*columns+x/patch]=true;
+                int a=y*stride+x;
+                Edge(front,a,1);Edge(front,a+patch*stride,1);
+                Edge(front,a,stride);Edge(front,a+patch,stride);
+                Edge(back,a,1);Edge(back,a+patch*stride,1);
+                Edge(back,a,stride);Edge(back,a+patch,stride);
+            }
         }
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
             if(At(x,y)==0)continue;
+            if(coarse!=null && x/patch<columns && y/patch<h/patch && coarse[y/patch*columns+x/patch])
+            {
+                if(x%patch!=0 || y%patch!=0)continue;
+                int ul=y*stride+x,ur=ul+patch,ll=ul+patch*stride,lr=ll+patch;
+                Quad(faces,front[ul],front[ur],front[lr],front[ll]);
+                Quad(faces,back[ul],back[ll],back[lr],back[ur]);
+                continue;
+            }
             int a=y*stride+x,b=a+1,c=b+stride,d=a+stride;
             Quad(faces,front[a],front[b],front[c],front[d]);
             Quad(faces,back[a],back[d],back[c],back[b]);
@@ -257,7 +328,7 @@ internal sealed class SpriteProfiles
             if(At(x,y+1)==0)Edge(c,d);
             if(At(x-1,y)==0)Edge(d,a);
         }
-        return fruitTree
+        return tree
             ? new Structure(faces.ToArray(),w,h,Math.Min(h,crownLimit),true,crownLimit)
             : new Structure(faces.ToArray(),w,h,h,crop || trellis || grass);
     }

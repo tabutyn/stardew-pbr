@@ -18,11 +18,13 @@ internal static class TreeRelief
             var s=f.Sprites[id];
             if(!IsTree(s.Kind)||s.Width<2||s.Height<2)continue;
             int stride=s.Width+2,n=stride*(s.Height+2);
+            int left=Math.Max(1,1-s.X),right=Math.Min(s.Width,f.Width-s.X);
+            int top=Math.Max(1,1-s.Y),bottom=Math.Min(s.Height,f.Height-s.Y);
             var distance=new float[n];
             var paint=new float[n];
             int Index(int x,int y)=>(s.Y+y-1)*f.Width+s.X+x-1;
-            for(int y=1;y<=s.Height;y++)
-            for(int x=1;x<=s.Width;x++)
+            for(int y=top;y<=bottom;y++)
+            for(int x=left;x<=right;x++)
             {
                 int i=Index(x,y),j=y*stride+x;
                 if(f.Owner[i]!=id)continue;
@@ -77,15 +79,18 @@ internal static class TreeRelief
             for(int j=0;j<n;j++)
                 if(distance[j]>0)paint[j]=1.5f*paint[j]+5.5f*smooth[j]+7*coarse[j];
             Blur(volume,smooth,1);
-            for(int y=1;y<=s.Height;y++)
-            for(int x=1;x<=s.Width;x++)
+            for(int y=top;y<=bottom;y++)
+            for(int x=left;x<=right;x++)
             {
                 int j=y*stride+x;
                 if(distance[j]==0)continue;
                 float Relief(int k)=>distance[k]==0?paint[j]:paint[k]+smooth[k]*.72f;
                 float dx=(Relief(j-1)-Relief(j+1))*.5f;
                 float dz=(Relief(j+stride)-Relief(j-stride))*.5f;
-                scene.Normal[Index(x,y)]=Vector3.Normalize(new(dx,1,dz));
+                int pixel=Index(x,y);
+                scene.Normal[pixel]=scene.Proxies[id].Mesh!=null
+                    ?Vector3.Normalize(scene.SurfaceNormal[pixel]+new Vector3(dx*.55f,0,dz*.55f))
+                    :Vector3.Normalize(new(dx,1,dz));
             }
         }
     }

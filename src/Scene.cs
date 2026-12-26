@@ -25,6 +25,7 @@ internal sealed class Cutout
     public bool IsFarmer {get;set;}
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
+    internal int ProxyOwner {get;set;}=-1;
     public void Paint(int x,int y,uint rgba)
     {
         Paint(x,y);
@@ -278,7 +279,9 @@ internal sealed class Scene
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height)
                     {AnchorY=(int)Proxies[id].Front};
         }
-        Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(frame.Railings).Concat(sheets.OfType<Cutout>()).ToArray();
+        var flatTrees=(frame.Trees??Array.Empty<Cutout>()).Where(tree=>
+            (uint)tree.ProxyOwner>=Proxies.Length || Proxies[tree.ProxyOwner].Mesh==null);
+        Sheets=flatTrees.Concat(frame.Railings).Concat(sheets.OfType<Cutout>()).ToArray();
         foreach(var panel in Sheets)
         {
             float level=panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);

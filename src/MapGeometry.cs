@@ -18,7 +18,7 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         return null;
     }
 
-    public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth)
+    public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth,Func<int,uint>? ink=null)
     {
         int bottom=(Y+Rows)*16;
         var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift);
@@ -30,7 +30,9 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         for(int x=first*16;x<last*16;x++)
         {
             int index=(y-Y*16+Row*16)*textureWidth+Column*16+x;
-            if((uint)index<alpha.Length && alpha[index]>=128)sheet.Paint(X*16+x,y);
+            if((uint)index>=alpha.Length || alpha[index]<128)continue;
+            if(ink!=null)sheet.Paint(X*16+x,y,ink(index));
+            else sheet.Paint(X*16+x,y);
         }
         return sheet;
     }

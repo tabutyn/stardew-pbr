@@ -8,6 +8,7 @@ internal static class ProfileChecks
     {
         CropShapes(check);
         OrchardShape(check);
+        ForestCrown(check);
         ResourceShapes(check);
         const int w=64,h=128;
         var tiles=new TileInfo[w*h/256];
@@ -247,6 +248,71 @@ internal static class ProfileChecks
         check(gaps.Keys.Any(i=>i/80>68 && top[i]>28 && gaps[i].Bottom>13) &&
             top[67*80+25]>0,
             "the canopy casts at height without putting an invisible wall around the trunk");
+    }
+
+    private static void ForestCrown(Action<bool,string> check)
+    {
+        const int w=96,h=96,size=40;
+        var profiles=new SpriteProfiles(w,h);
+        var art=new Sprite(Kind.Canopy,16,16,size,60,Level:12);
+        var tree=new Cutout(36,76,size,60,lift:12){ProxyOwner=1};
+        var owner=new int[w*h];
+        bool Painted(int x,int y)=>(x-19)*(x-19)+(y-19)*(y-19)<361 &&
+            (x!=15 || y!=16) || (x is >=18 and <=21 && y>=29);
+        int Index(int x,int y)=>(y+art.Y)*w+x+art.X;
+        int ink=0;
+        for(int y=0;y<art.Height;y++)
+        for(int x=0;x<art.Width;x++)
+            if(Painted(x,y))
+            {
+                ink++;
+                tree.Paint(art.X+x,art.Y+y,0xff42762a);
+                // A building in front covers several opaque canopy samples.
+                if(x<26 || y>=28)owner[Index(x,y)]=1;
+            }
+        var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),art};
+        var frame=new Frame(w,h,new byte[w*h*3],owner,sprites,Array.Empty<Vector2>(),new[]{tree})
+            {Profiles=profiles};
+        owner[Index(15,16)]=1;
+        check(!profiles.CaptureTree(1,ref art,tree,owner) && new Scene(frame).Sheets.Contains(tree),
+            "a missing visible canopy pixel retains the original textured sheet");
+        owner[Index(15,16)]=0;
+        check(profiles.CaptureTree(1,ref art,tree,owner),
+            "a complete tree can be measured even when nearby art hides its crown");
+        var scene=new Scene(frame);
+        var proxy=scene.Proxies[1];
+        var mesh=proxy.Mesh!;
+        check(proxy.Solid && !scene.Sheets.Contains(tree),
+            "fitted tree volume replaces the old sheet in the inspector and shadow scene");
+        check(Enumerable.Range(0,art.Width*art.Height).All(i=>
+            mesh.Hit(i%art.Width,i/art.Width,out _,out _)==Painted(i%art.Width,i/art.Width)),
+            "coarse interior faces preserve ground and holes in the 45-degree projection");
+        check(mesh.Faces.Length<ink*3 && mesh.Faces.Any(f=>Math.Abs(f.A.X-f.B.X)>=4),
+            "the dense crown uses coarse interior faces and retains detailed margins");
+        check(Math.Abs(scene.Pick(art.X+19,75).Point.Z-12.5f)<.6f &&
+              scene.BlockerOwner[(76+12-1)*w+35]==1,
+            "the trunk sits on its raised root and casts a shadow from the same contact");
+        var top=new byte[w*h];
+        var blockers=new int[w*h];
+        var under=new Dictionary<int,(int Owner,float Bottom)>();
+        mesh.Stamp(1,16,76,12,w,h,top,blockers,under);
+        check(under.Any(q=>q.Key/w>90 && q.Value.Bottom>40),
+            "the cast canopy records clearance underneath its forward lobes");
+        var clipped=art with { Height=24 };
+        var gap=new SpriteProfiles(w,h);
+        check(gap.CaptureTree(1,ref clipped,tree,owner) && clipped.Y+clipped.Height==tree.Y,
+            "cropping the visible tree must retain its full world root anchor");
+        var edge=new Cutout(36,112,size,96){ProxyOwner=1};
+        for(int y=16;y<112;y++)
+        for(int x=35;x<=36;x++)edge.Paint(x,y,0xff525341);
+        var edgeOwner=new int[w*h];
+        edgeOwner[95*w+35]=1;
+        var outside=new Sprite(Kind.Canopy,35,16,2,80);
+        var over=new SpriteProfiles(w,h);
+        check(over.CaptureTree(1,ref outside,edge,edgeOwner) && outside.Height==96 &&
+            new Scene(frame with {Sprites=new[]{sprites[0],outside}, Owner=edgeOwner, Profiles=over})
+                .Pick(35,95).Point.Z>16,
+            "the last captured tree row uses the true root beyond the viewport");
     }
 
     private static void ResourceShapes(Action<bool,string> check)
