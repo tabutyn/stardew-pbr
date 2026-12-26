@@ -13,7 +13,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
-        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint,float Layer=0);
+        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint);
     [ThreadStatic] static List<Quad>? recording;
     [ThreadStatic] static bool backgroundOnly;
     [ThreadStatic] static LiveObjects? detached;
@@ -268,7 +268,7 @@ internal sealed partial class Capture
             Vector2 span=new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size;
             if(railway && !TrainCapture.Source(uv,span))continue;
             list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4-new Vector2(offset.X,offset.Y),
-                new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,uv,span,a.Color,recording!=null?a.Position.Z:0));
+                new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,uv,span,a.Color));
         }
     }
 
@@ -735,7 +735,7 @@ internal sealed partial class Capture
         }
     }
     readonly record struct Draw(Atlas Texture,Rectangle Clip,Vector2 Origin,Vector2 Right,
-        Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint,float Layer);
+        Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint);
     readonly record struct Building(int X,int Y,int Width,int Height,string Type);
     readonly record struct Floor(string Sheet,int Columns,int Tile);
     sealed record Item(string Name,string QualifiedItemId,bool Chest,bool Fence,bool Big,Atlas? Loose);
@@ -906,7 +906,7 @@ internal sealed partial class Capture
             if(q.Texture.IsDisposed)continue;
             var atlas=ReadAtlas(q.Texture);
             atlas.Coverage?.Include(q.Uv.X,q.Uv.Y,q.Span.X,q.Span.Y);
-            draws.Add(new(atlas,q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint,q.Layer));
+            draws.Add(new(atlas,q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
         }
         // Blue snow and blue water can share a palette. Read the matching
         // snow-free tile solely for material, keeping the winter color,

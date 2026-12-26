@@ -8,29 +8,35 @@ namespace StardewPBR;
 
 internal sealed partial class Capture
 {
-    readonly Dictionary<(Atlas Texture,int U,int V,int Depth),Point> orchardFruit=new();
+    readonly Dictionary<(Atlas Texture,int U,int V,int X,int Y),Point> orchardFruit=new();
     readonly Dictionary<(int X,int Y,int Layer),int> sceneryPanels=new();
     Point? mailbox;
 
-    // FruitTree.draw derives the fruit depth from the parent's bounding box.
-    // Match that layer as well as the item texture so a dropped item using
-    // the same sprite never gets attached to a tree.
-    static int DepthKey(float layer)=>(int)Round(layer*1_000_000);
+    // The screenshot batch flattens sprite depth. Match the tree's native
+    // fruit slots and item texture to retain the parent of each draw.
+    static int PixelKey(float position)=>(int)Round(position*4);
 
     void ReadOrchard(FruitTree tree,int x,int y,Func<Texture2D,Atlas> pixelsFor)
     {
         if(tree.fruit.Count==0 || tree.growthStage.Value<4 ||
             x*16<-48 || x*16>=w+48 || y*16<0 || y*16>=h+96)return;
 
-        float layer=tree.getBoundingBox().Bottom/10000f+.002f-tree.Tile.X/1_000_000f;
         var root=new Point(x*16+8,(y+1)*16);
-        foreach(var item in tree.fruit)
+        float tile=tree.Tile.X;
+        float scatter=tile*200%64;
+        for(int slot=0;slot<Math.Min(3,tree.fruit.Count);slot++)
         {
-            var data=ItemRegistry.GetDataOrErrorItem(tree.struckByLightningCountdown.Value>0?"(O)382":item.QualifiedItemId);
+            var data=ItemRegistry.GetDataOrErrorItem(tree.struckByLightningCountdown.Value>0?"(O)382":tree.fruit[slot].QualifiedItemId);
             var texture=data.GetTexture();
             if(texture.IsDisposed)continue;
             var source=data.GetSourceRect();
-            orchardFruit[(pixelsFor(texture),source.X,source.Y,DepthKey(layer))]=root;
+            var (dx,dy)=slot switch
+            {
+                0=>(-16+scatter/8,-48-tile%64/12),
+                1=>(8f,-64+tile*232%64/12),
+                _=>(scatter/12,-40+scatter/12)
+            };
+            orchardFruit[(pixelsFor(texture),source.X,source.Y,PixelKey(x*16+dx),PixelKey(y*16+dy))]=root;
         }
     }
 
@@ -58,7 +64,7 @@ internal sealed partial class Capture
         }
         else
         {
-            if(!orchardFruit.TryGetValue((q.Texture,(int)Round(source.X),(int)Round(source.Y),DepthKey(q.Layer)),out root) ||
+            if(!orchardFruit.TryGetValue((q.Texture,(int)Round(source.X),(int)Round(source.Y),PixelKey(lo.X),PixelKey(lo.Y)),out root) ||
                Abs(lo.X-root.X)>32 || root.Y-lo.Y is <35 or >88)return -1;
         }
 
