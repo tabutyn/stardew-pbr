@@ -3,54 +3,66 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace StardewPBR;
 
-// Build a half-resolution pyramid, then blend each level back into the
-// next larger one. Only a source-resolution map of blend weights crosses
-// the bus. All world colour stays on the GPU.
+// Only the centre view runs the game, lighting and reflections. The eight
+// off-axis views all sample that same texture through one shared depth mesh.
 internal sealed class ApertureRenderer : IDisposable
 {
-    // Stardew's dusk pass leaves a non-opaque alpha channel. Use only
-    // RGB for the pyramid. Otherwise every weighted tap re-adds part
-    // of the previous image and the corners blow out at sunset.
     const ColorWriteChannels Rgb = ColorWriteChannels.Red | ColorWriteChannels.Green | ColorWriteChannels.Blue;
-    readonly BlendState sumRgb = new()
+    // Stardew uses world alpha at dusk. Ignore it when reconstructing the
+    // off-axis views and preserve it when writing the final RGB average.
+    readonly BlendState opaque = new() { ColorWriteChannels = Rgb };
+    readonly BlendState average = new()
     {
-        ColorWriteChannels = Rgb, ColorSourceBlend=Blend.One, ColorDestinationBlend=Blend.One
+        ColorWriteChannels = Rgb,
+        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.InverseSourceAlpha
     };
-    readonly BlendState maskAlpha = new() { ColorWriteChannels = ColorWriteChannels.Alpha };
-    readonly BlendState mixRgb = new()
+    readonly BlendState add = new()
     {
-        ColorWriteChannels = Rgb, ColorSourceBlend=Blend.SourceAlpha, ColorDestinationBlend=Blend.InverseSourceAlpha
+        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
+        AlphaSourceBlend = Blend.One, AlphaDestinationBlend = Blend.One
     };
+    readonly VertexDeclaration layout = new(
+        new VertexElement(0,VertexElementFormat.Vector3,VertexElementUsage.Position,0),
+        new VertexElement(12,VertexElementFormat.Vector2,VertexElementUsage.TextureCoordinate,0),
+        new VertexElement(20,VertexElementFormat.Color,VertexElementUsage.Color,0));
     readonly ApertureMap map;
-    readonly Texture2D masks;
     readonly GraphicsDevice device;
     readonly BasicEffect effect;
-    readonly List<RenderTarget2D> levels = new();
-    readonly VertexPositionColorTexture[] strip = new VertexPositionColorTexture[4];
+    readonly RenderTarget2D source, atlas, mean;
+    readonly VertexPositionTexture[] screen;
+    readonly VertexPositionTexture[] tiles = new VertexPositionTexture[(CameraFocus.Views-1)*6];
+    readonly Matrix projection;
     readonly int width, height;
+    DynamicVertexBuffer? vertices;
+    IndexBuffer? indices;
 
     public ApertureRenderer(GraphicsDevice device, int width, int height)
     {
         this.device = device;
         this.width = width;
         this.height = height;
-        map = new ApertureMap(width, height);
-        effect = new BasicEffect(device)
+        map = new ApertureMap(width,height);
+        effect = new BasicEffect(device) { TextureEnabled = true };
+        projection = Matrix.CreateOrthographicOffCenter(0,width,height,0,0,-1);
+        screen = new VertexPositionTexture[]
         {
-            TextureEnabled = true, VertexColorEnabled = true,
-            Projection = Matrix.CreateOrthographicOffCenter(0, 1, 1, 0, 0, -1)
+            new(Vector3.Zero,Vector2.Zero), new(new(width,0,0),Vector2.UnitX),
+            new(new(0,height,0),Vector2.UnitY), new(new(width,height,0),Vector2.One)
         };
         try
         {
-            // DesktopGL can sample Alpha8 as opaque red. Store actual RGBA
-            // with the weight in A so every backend reads the same channel.
-            masks = new Texture2D(device, map.Columns, map.Rows * map.Levels);
-            for (int i = 0; i < map.Levels; i++)
+            // A single atlas lets the GPU project all eight views against
+            // one depth buffer without switching targets between cameras.
+            int w=(width+2)/3,h=(height+2)/3;
+            source = new RenderTarget2D(device,(width+1)/2,(height+1)/2);
+            atlas = new RenderTarget2D(device,2*w,4*h,false,SurfaceFormat.Color,DepthFormat.Depth24);
+            mean = new RenderTarget2D(device,w,h,false,SurfaceFormat.HalfVector4,DepthFormat.None);
+            int[] order={0,1,2,2,1,3};
+            for (int i=0; i<tiles.Length; i++)
             {
-                int scale = 2 << i;
-                levels.Add(new RenderTarget2D(device, (width + scale - 1) / scale,
-                    (height + scale - 1) / scale, false, SurfaceFormat.Color,
-                    DepthFormat.None, 0, RenderTargetUsage.PreserveContents));
+                int tile=i/6;
+                var p=screen[order[i%6]];
+                tiles[i]=new(p.Position,(p.TextureCoordinate+new Vector2(tile%2,tile/2))/new Vector2(2,4));
             }
         }
         catch { Dispose(); throw; }
@@ -58,9 +70,29 @@ internal sealed class ApertureRenderer : IDisposable
 
     public bool Matches(RenderTarget2D world) =>
         world.GraphicsDevice == device && world.Width == width && world.Height == height
-        && !levels[0].IsContentLost && !levels[0].IsDisposed;
+        && !source.IsContentLost && !atlas.IsContentLost && !mean.IsContentLost && !source.IsDisposed && !atlas.IsDisposed && !mean.IsDisposed;
 
-    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, float seconds)
+    void Upload()
+    {
+        if (vertices == null || vertices.VertexCount < map.Count)
+        {
+            vertices?.Dispose();
+            indices?.Dispose();
+            int capacity = map.Vertices.Length;
+            vertices = new DynamicVertexBuffer(device,layout,capacity,BufferUsage.WriteOnly);
+            var data = new int[capacity / 4 * 6];
+            for (int i=0,j=0; i<capacity; i+=4)
+            {
+                data[j++]=i; data[j++]=i+1; data[j++]=i+2;
+                data[j++]=i+2; data[j++]=i+1; data[j++]=i+3;
+            }
+            indices = new IndexBuffer(device,IndexElementSize.ThirtyTwoBits,data.Length,BufferUsage.WriteOnly);
+            indices.SetData(data);
+        }
+        vertices.SetData(map.Vertices,0,map.Count,SetDataOptions.Discard);
+    }
+
+    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view)
     {
         var viewport = device.Viewport;
         var scissor = device.ScissorRectangle;
@@ -69,78 +101,92 @@ internal sealed class ApertureRenderer : IDisposable
         var raster = device.RasterizerState;
         var depth = device.DepthStencilState;
         var texture = device.Textures[0];
+        var oldIndices = device.Indices;
         try
         {
-            if (map.Update(scene, actors, view, seconds)) masks.SetData(map.Mask);
-            device.DepthStencilState = DepthStencilState.None;
+            if (map.Update(scene,actors,view)) Upload();
             device.RasterizerState = RasterizerState.CullNone;
-            device.SamplerStates[0] = SamplerState.LinearClamp;
-            Texture2D source = world;
-            foreach (var target in levels)
+            var ortho = Matrix.CreateOrthographicOffCenter(0,width,height,0,-map.Range-1,map.Range+1);
+            // Downsample live RGB once and give the view samples a
+            // clean alpha channel before applying the lens weights.
+            device.SetRenderTarget(source);
+            device.BlendState = BlendState.Opaque;
+            device.Clear(Color.Black);
+            Combine(world,1,opaque);
+            device.SetRenderTarget(atlas);
+            device.BlendState = BlendState.Opaque;
+            device.DepthStencilState = DepthStencilState.Default;
+            device.Clear(Color.Transparent);
+            effect.VertexColorEnabled = true;
+            effect.Alpha = 1;
+            device.SetVertexBuffer(vertices);
+            device.Indices = indices;
+            effect.Texture = source;
+            int tile=0;
+            for (int i=0; i<CameraFocus.Views; i++)
             {
-                device.SetRenderTarget(target);
-                device.BlendState = BlendState.Opaque;
-                device.Clear(Color.Black);
-                // Four bilinear taps cover a 4x4 source footprint. A single
-                // center tap aliases fine stripes as the camera scrolls or
-                // when odd viewport sizes shift the sampling grid.
-                for (int tap = 0; tap < 4; tap++)
-                {
-                    device.BlendState = sumRgb;
-                    var offset = new Vector2((tap % 2 == 0 ? -1f : 1f) / source.Width,
-                        (tap < 2 ? -1f : 1f) / source.Height);
-                    const float weight = .25f;
-                    Draw(source, weight, offset, Vector2.One);
-                }
-                source = target;
+                var slope = CameraFocus.Slope(i);
+                if (slope == System.Numerics.Vector2.Zero) continue;
+                var shear = Matrix.Identity;
+                shear.M31 = slope.X;
+                shear.M32 = slope.Y;
+                device.Viewport = new Viewport(tile%2*mean.Width,tile/2*mean.Height,mean.Width,mean.Height);
+                tile++;
+                effect.Projection = shear * ortho;
+                effect.CurrentTechnique.Passes[0].Apply();
+                device.DrawIndexedPrimitives(PrimitiveType.TriangleList,0,0,map.Count/2);
             }
-
-            // The current pyramid surface is still bound. Store the weight
-            // in its spare alpha channel, then use that alpha to interpolate
-            // RGB into the next level. Never overwrite the world's alpha.
-            var span = new Vector2(width / 4f / map.Pitch / masks.Width, height / 4f / map.Pitch / masks.Height);
-            for (int i = levels.Count - 1; i >= 0; --i)
-            {
-                device.BlendState = maskAlpha;
-                var origin = new Vector2(map.OffsetX / masks.Width, (map.Rows * i + map.OffsetY) / masks.Height);
-                Draw(masks, 1, origin, span);
-                device.SetRenderTarget(i == 0 ? world : levels[i-1]);
-                device.BlendState = mixRgb;
-                Draw(levels[i], 1, Vector2.Zero, Vector2.One);
-            }
+            // Average corresponding samples from the eight tiles in one
+            // draw. Keep premultiplied coverage so a defocused silhouette
+            // can partially obscure the original, sharp ninth view.
+            device.SetRenderTarget(mean);
+            device.Clear(Color.Transparent);
+            Combine(atlas,1f / CameraFocus.Views,add);
+            device.SetRenderTarget(world);
+            Combine(mean,1,average);
         }
         finally
         {
             device.SetRenderTarget(world);
             device.Viewport = viewport;
             device.ScissorRectangle = scissor;
+            device.SetVertexBuffer(null);
+            device.Indices = oldIndices;
             device.Textures[0] = texture;
             device.SamplerStates[0] = sampler;
             device.BlendState = blend;
             device.RasterizerState = raster;
             device.DepthStencilState = depth;
+            effect.Texture = null;
         }
     }
 
-    void Draw(Texture2D source, float weight, Vector2 offset, Vector2 span)
+    void Combine(Texture2D source, float weight, BlendState blend)
     {
-        Color tint = Color.White * weight;
-        strip[0] = new(new Vector3(0,0,0), tint, offset);
-        strip[1] = new(new Vector3(1,0,0), tint, offset + new Vector2(span.X,0));
-        strip[2] = new(new Vector3(0,1,0), tint, offset + new Vector2(0,span.Y));
-        strip[3] = new(new Vector3(1,1,0), tint, offset + span);
+        device.DepthStencilState = DepthStencilState.None;
+        device.SamplerStates[0] = source == atlas ? SamplerState.PointClamp : SamplerState.LinearClamp;
+        device.BlendState = blend;
+        effect.VertexColorEnabled = false;
         effect.Texture = source;
+        effect.Projection = projection;
+        effect.Alpha = weight;
         effect.CurrentTechnique.Passes[0].Apply();
-        device.DrawUserPrimitives(PrimitiveType.TriangleStrip, strip, 0, 2);
+        if (source == atlas)
+            device.DrawUserPrimitives(PrimitiveType.TriangleList,tiles,0,tiles.Length/3);
+        else device.DrawUserPrimitives(PrimitiveType.TriangleStrip,screen,0,2);
     }
 
     public void Dispose()
     {
-        sumRgb.Dispose();
-        masks?.Dispose();
-        maskAlpha.Dispose();
-        mixRgb.Dispose();
         effect.Dispose();
-        foreach (var level in levels) level.Dispose();
+        vertices?.Dispose();
+        indices?.Dispose();
+        layout.Dispose();
+        source?.Dispose();
+        add.Dispose();
+        opaque.Dispose();
+        average.Dispose();
+        atlas?.Dispose();
+        mean?.Dispose();
     }
 }

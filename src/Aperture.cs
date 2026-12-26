@@ -73,7 +73,7 @@ internal sealed class Aperture
                 renderer = new ApertureRenderer(device, world.Width, world.Height);
             }
             batch.End();
-            try { renderer.Apply(world, scene, actors, view, (float)Game1.currentGameTime.ElapsedGameTime.TotalSeconds); }
+            try { renderer.Apply(world, scene, actors, view); }
             finally { batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp); }
         }
         catch (Exception ex)

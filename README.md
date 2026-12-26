@@ -11,8 +11,14 @@ This experimental SMAPI mod adds live lighting to the outdoor locations in singl
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
 4. Press **F6** to cycle between the lit game, a color geometry view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
 5. In either **F6** inspection view, left-drag a roof, sprite or cliff to orbit that point. The scene freezes at the current gameplay scale and starts at the same 45° angle. Drag sideways to turn, up or down to tilt. Release and drag a different surface to change the pivot. Right-drag to pan and use the wheel to zoom. **C** switches between color and unpainted geometry. **9** shows color and **0** shows normals. **R** returns to the original framing. **Esc** resumes the live view.
-6. Toggle **F7** to compare a sharp scene with depth of field. Focus follows the farmer. Surfaces gradually soften as their distance from the camera differs from the farmer’s. Try standing on a bridge beside a riverbank. The planks, lower water and rock face can have different focus even where they line up on screen. The cursor and interface stay sharp. The effect pauses when live lighting is off or the outdoor scene is rebuilding.
+6. Press **F7** to toggle depth of field. Walk past a tree or a fence with the lantern on. The farmer stays sharp while an out-of-focus silhouette softens across the ground behind it. The cursor and interface stay sharp. The effect pauses during inspection, while lighting is off and while the scene rebuilds.
 7. Press **F8** to switch live lighting off or back on. Press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
+
+### How the aperture works
+
+Nine orthographic views converge at the farmer’s torso. Adjacent views differ by one degree on each axis of a 3×3 grid. The game draws and lights the centre view once. The GPU uses its colour and a shared depth mesh to project the other eight views at one third of the width and height. Each view resolves which surface is in front before the colours are averaged.
+
+The centre view only contains visible artwork. When a side view reveals a narrow strip behind a tree or roof, the renderer extends the neighbouring background colour into it. Very bright or distant details can show the spacing between the nine samples.
 
 ### Outdoor inspector controls
 
@@ -115,7 +121,7 @@ The project targets Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows, macOS and 
 
 GamePath should contain StardewModdingAPI.dll and smapi-internal. On macOS point it at the directory inside the game bundle containing those files. Copy StardewPBR.dll and manifest.json from src/bin/Release/net6.0 into a folder named StardewPBR. Include LICENSE and README.md when packaging.
 
-Tests use synthetic pixels and run independently of Stardew Valley. They cover materials, tree normals, cliff shadows, pond elevation, occlusion, moving lights, actor alignment, cache invalidation, surface picking, camera rotation and all eleven layers.
+Tests use synthetic pixels and run independently of Stardew Valley. They cover materials, tree normals, cliff shadows, pond elevation, occlusion, moving lights, actor alignment, cache invalidation, surface picking, camera rotation, aperture convergence, blur across silhouettes and all eleven layers.
 
 ## License
 

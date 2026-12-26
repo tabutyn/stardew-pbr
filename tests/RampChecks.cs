@@ -86,19 +86,17 @@ internal static class RampChecks
             var hit=scene.Pick(Mid,y,actors);
             return hit.Owner<0 && hit.Point.Y==view.Subject.Y && hit.Point.Z>scene.Height[y*W+Mid];
         }),"the farmer stands above the sloped ground from head to boots");
-        var mask=new ApertureMap(512,704);
-        mask.Update(scene,actors,view,0);
-        bool Sharp(int x,int y)=>Enumerable.Range(0,mask.Levels).All(i=>
-            mask.Mask[(i*mask.Rows+y+1)*mask.Columns+x+1]==0);
-        check(Enumerable.Range(81,32).All(y=>Sharp(Mid,y) && Sharp(Mid-1,y) && Sharp(Mid+1,y))
-              && !Sharp(Mid,3) && !Sharp(Mid,170),
-              "the whole farmer stays sharp on the first frame while nearer and farther ground blur");
-        check(!mask.Update(scene,actors,view,1f/60),"a stationary farmer reuses the mask");
-        var eye=CameraFocus.At(64,88,704,view.Subject,29.5f);
+        var lens=new ApertureMap(512,880);
+        lens.Update(scene,actors,view);
+        float At(int x,int y)=>ApertureTests.Front(lens,x*4+2,y*4+2);
+        check(Enumerable.Range(81,32).All(y=>At(Mid,y)==0) && At(Mid,3)<0 && At(Mid,170)<0 && At(Mid,212)>0,
+              "the farmer stays registered while nearer and farther ground shift in opposite directions");
+        check(!lens.Update(scene,actors,view),"a stationary farmer reuses the projection mesh");
         Vector3 shift=new(0,120,120);
-        var raised=CameraFocus.At(64,88,704,view.Subject+shift,149.5f);
-        check(raised.Distance==eye.Distance && raised.Eye==eye.Eye+shift,
-              "climbing to an upper terrace preserves lens distance");
+        var point = new Vector3(64,141,55);
+        float Delta(Vector3 offset)=>CameraFocus.Depth(point+offset)-CameraFocus.Depth(view.Subject+offset);
+        check(Delta(shift)==Delta(Vector3.Zero),
+              "climbing to an upper terrace preserves relative parallax");
         check(Enumerable.Range(185,35).Select(y=>scene.Review(y*W+Mid,DisplayMode.Geometry)).Distinct().Count()==1,
               "flat geometry stays free of repeating grid bars");
         check(scene.Review(105*W+Mid,DisplayMode.Geometry,actors)==OrbitArt.Tint(0xff76d0fb,Vector3.UnitY) &&

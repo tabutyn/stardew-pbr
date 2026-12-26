@@ -2,38 +2,28 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-// Stardew projects (X,Y,Z) to (X,Y-Z). Its orthographic camera has a
-// direction but no finite position. Put a virtual lens on the centre ray
-// (0,1,1), one view height up, for focus only. This leaves projection alone.
-internal readonly record struct CameraFocus(Vector3 Eye, float Distance, float Limit)
+// Project onto the plane through the farmer perpendicular to the central
+// ray (0,1,1). In screen coordinates y = Y-Z, depth = (Y+Z)/sqrt(2).
+// The art camera stretches vertical distances by sqrt(2), so one degree
+// along the two camera axes produces different pixel displacements.
+// Off-axis parallel projection keeps the entire focal plane registered.
+internal static class CameraFocus
 {
-    public static float MaxBlur(int height) => Math.Clamp(height / 64f, 4f, 24f);
-
-    public static CameraFocus At(float centerX, float centerY, int height, Vector3 subject, float groundZ=0)
+    public const int Views = 9;
+    static readonly float Step = MathF.Tan(MathF.PI / 180f);
+    public static Vector2 Slope(int index)
     {
-        float lift = groundZ + Math.Max(128, height / 4f);
-        var eye = new Vector3(centerX, centerY + lift, lift);
-        return new(eye, Math.Max(1, Vector3.Distance(eye, subject)), MaxBlur(height));
+        return new((index % 3 - 1) * Step / MathF.Sqrt(2), (index / 3 - 1) * Step);
     }
-
-    // A softened circle of confusion. Relative distance error is larger
-    // on the near side. The squared response eases in from a sharp subject
-    // and approaches a finite maximum without a hard focus boundary.
-    public float Blur(Vector3 point)
+    // For displacements smaller than one source sample (two game pixels),
+    // mix in the full-resolution centre pixel. Carry this amount with the
+    // projecting surface so even a focused background can receive a soft edge.
+    public static uint Coverage(float depth)
     {
-        float d = Vector3.Distance(Eye, point);
-        float error = 4.5f * (d - Distance) / (.6f * d + .4f * Distance);
-        return Limit * (error * error / (1 + error * error));
+        float t = MathF.Min(1,MathF.Abs(depth) * (Step / 2f));
+        return (uint)(255f * t + .5f) * 0x01010101u;
     }
-
-    // Each level blends into the next finer image. A width of 3 uses
-    // all of the 2-pixel pass and half of the 4-pixel pass.
-    public static byte Weight(float width, int scale)
-    {
-        float lower = scale == 2 ? 0 : scale / 2;
-        float amount = Math.Clamp((width - lower) / (scale - lower), 0, 1);
-        return (byte)(amount * 255 + .5f);
-    }
+    public static float Depth(Vector3 p) => 4 * (p.Y + p.Z);
 }
 
 // View origin in game pixels relative to the captured map section. Keep
@@ -57,137 +47,165 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject, Cutout?
     }
 }
 
+// Interleaved position and UV, shared by the GPU and headless camera tests.
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+internal readonly record struct LensVertex(Vector3 Position, Vector2 UV, uint Tint);
+
 internal sealed class ApertureMap
 {
     readonly int width, height;
-    readonly int stride;
-    readonly float[] heights;
-    const int Steps = 256;
-    readonly int[] widths;
-    readonly uint[][] weights;
+    readonly float u, v;
+    readonly record struct Run(int End, float Depth);
+    Run[] previous, current;
     Scene? lastScene;
     Cutout[]? lastActors;
     FocusView lastView;
-    float focus;
-
-    public int Columns { get; }
-    public int Rows { get; }
-    public int Levels { get; }
-    public int Pitch { get; }
-    public uint[] Mask { get; }
-    public float OffsetX { get; private set; }
-    public float OffsetY { get; private set; }
+    LensVertex[] vertices = new LensVertex[16384];
+    public int Count { get; private set; }
+    public LensVertex[] Vertices => vertices;
+    public float Range { get; private set; }
 
     public ApertureMap(int width, int height)
     {
         this.width = width;
         this.height = height;
-        // Keep one mask sample per source pixel through 1440p. At 4K
-        // combine 2x2 footprints, keeping the frontmost visible surface.
-        Pitch = (long)width * height > 2560 * 1440 ? 2 : 1;
-        int pixels = 4 * Pitch;
-        Columns = (width + pixels - 1) / pixels + 3;
-        Rows = (height + pixels - 1) / pixels + 3;
-        stride = Columns * Pitch;
-        int levels = 1;
-        while ((1 << levels) < CameraFocus.MaxBlur(height)) levels++;
-        Levels = levels;
-        heights = new float[stride * Rows * Pitch];
-        widths = new int[Columns * Rows];
-        Mask = new uint[widths.Length * Levels];
-        // One table per level avoids several divisions per source pixel
-        // on every scroll. The table spacing is below one filter substep.
-        weights = new uint[Levels][];
-        for (int level = 0; level < Levels; level++)
-        {
-            var table = weights[level] = new uint[(int)MathF.Ceiling(CameraFocus.MaxBlur(height) * Steps) + 1];
-            for (int i = 0; i < table.Length; i++)
-                table[i] = (uint)CameraFocus.Weight(i / (float)Steps, 2 << level) << 24;
-        }
+        u = 1f / width;
+        v = 1f / height;
+        previous = new Run[width + 1];
+        current = new Run[width + 1];
     }
 
-    public bool Update(Scene scene, Cutout[] actors, FocusView view, float seconds)
+    // A lit world is rendered only once. Compress the visible depth field
+    // into horizontal spans on the source pixel grid. Split rows and columns
+    // at moving sprite edges, even between two of the 4x4 source pixels.
+    public bool Update(Scene scene, Cutout[] actors, FocusView view)
     {
-        float left = view.X / 4f, top = view.Y / 4f;
-        var lens = CameraFocus.At(left + width / 8f, top + height / 8f, height, view.Subject,
-            view.Farmer==null ? 0 : view.Subject.Z-14);
-        bool same = ReferenceEquals(scene, lastScene);
-        float previous = focus;
-        // Smooth changes in the focus distance at steps. Never blend depth
-        // maps between frames or leave an old moving silhouette behind.
-        if (view.Farmer!=null || !same || Math.Abs(lens.Distance - focus) < .02f) focus = lens.Distance;
-        else focus += (lens.Distance - focus) * (1 - MathF.Exp(-14 * Math.Clamp(seconds, 0, .25f)));
-        if (same && ReferenceEquals(lastActors, actors) && view == lastView && previous == focus)
+        if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView==view)
             return false;
-        lens = lens with { Distance = focus };
-        int x0 = ((int)MathF.Floor(left / Pitch) - 1) * Pitch;
-        int y0 = ((int)MathF.Floor(top / Pitch) - 1) * Pitch;
-        OffsetX = (left - x0) / Pitch;
-        OffsetY = (top - y0) / Pitch;
-        ReadDepth(scene, actors, x0, y0);
-        for (int y = 0, i = 0; y < Rows; y++)
-        for (int x = 0; x < Columns; x++, i++)
+        Count = 0;
+        Range = 1;
+        float focus = CameraFocus.Depth(view.Subject);
+        previous[0] = new Run(width,0);
+        for (int top = 0; top < height;)
         {
-            int j = y * Pitch * stride + x * Pitch;
-            float z = heights[j];
-            if (Pitch == 2) z = MathF.Max(MathF.Max(z, heights[j+1]),
-                MathF.Max(heights[j+stride], heights[j+stride+1]));
-            float px = x0 + (x + .5f) * Pitch, py = y0 + (y + .5f) * Pitch;
-            widths[i] = float.IsFinite(z)
-                ? (int)(lens.Blur(new Vector3(px, py + z, z)) * Steps + .5f) : 0;
-        }
-        // Keep both sides of the bilinear filter sharp at the outline,
-        // including hats and moving boots. Never sharpen a whole screen row.
-        if(view.Farmer is { } farmer)
-        {
-            foreach(var (startX,right,v) in farmer.Rows())
+            int screenY = top + view.Y;
+            int y = screenY >> 2;
+            int bottom = Math.Min(height, top + 4 - (screenY & 3));
+            int first = width, last = 0;
+            foreach (var a in actors)
             {
-                int row=(farmer.Y-1-v-y0)/Pitch;
-                int first=Math.Max(0,(startX-x0)/Pitch-1);
-                int end=Math.Min(Columns,(right-1-x0)/Pitch+2);
-                if(first>=end)continue;
-                for(int j=Math.Max(0,row-1);j<=Math.Min(Rows-1,row+1);j++)
-                    Array.Clear(widths,j*Columns+first,end-first);
+                int local = screenY - a.OffsetY - (a.Y - a.Top) * 4;
+                if (local >= 4 * a.Top || local <= -4) continue;
+                bottom = Math.Min(bottom,top + 4 - (local & 3));
+                int left = (a.X - a.Width / 2) * 4 + a.OffsetX - view.X;
+                first = Math.Min(first,left);
+                last = Math.Max(last,left + 4*a.Width);
             }
+            int n = 0;
+            for (int left = 0; left < width;)
+            {
+                int screenX = left + view.X;
+                int x = screenX >> 2;
+                int right = Math.Min(width, left + 4 - (screenX & 3));
+                float d = 0;
+                if ((uint)x < scene.W && (uint)y < scene.H)
+                {
+                    float z = scene.Height[x + y * scene.W];
+                    bool farmer = false;
+                    if (left < first) right = Math.Min(right,first);
+                    else if (left < last)
+                    {
+                        foreach (var a in actors)
+                        {
+                            int ay = (screenY - a.OffsetY) >> 2;
+                            if ((uint)(a.Y - ay - 1) >= a.Top) continue;
+                            int ax = screenX - a.OffsetX;
+                            right = Math.Min(right, left + 4 - (ax & 3));
+                            if (!a.Covers(ax >> 2,ay)) continue;
+                            float h = scene.ActorHeight(a,ay);
+                            if (h <= z) continue;
+                            z = h;
+                            farmer = a.IsFarmer;
+                        }
+                    }
+                    // Keep only visible farmer pixels on the convergence
+                    // plane. An intervening canopy still moves across them.
+                    if (!farmer) d = y * 4 + 2 + 8 * z - focus;
+                }
+                // Merge adjacent samples whose projected edges would
+                // differ by less than 1/16 of a screen pixel. Never widen
+                // the focused silhouette or bridge the focal plane.
+                if (n != 0)
+                {
+                    float prior = current[n-1].Depth;
+                    if (MathF.Abs(d-prior) < 3.5f && d*prior > 0) d = prior;
+                }
+                if (n == 0 || d != current[n-1].Depth) n++;
+                current[n-1] = new Run(right,d);
+                left = right;
+            }
+            Join(previous,current,top);
+            float prev = 0;
+            for (int i = 0, left = 0; i < n; i++)
+            {
+                var (right,d) = current[i];
+                Range = MathF.Max(Range,MathF.Abs(d));
+                Side(left,top,bottom,prev,d);
+                Quad(new(left,top,d), new(right,top,d), new(left,bottom,d), new(right,bottom,d),
+                    new(left*u,top*v),new(right*u,bottom*v));
+                prev = d;
+                left = right;
+            }
+            Side(width,top,bottom,prev,0);
+            (previous,current) = (current,previous);
+            top = bottom;
         }
-        for (int level = 0; level < Levels; level++)
-        {
-            int start = level * widths.Length;
-            var table = weights[level];
-            for (int i = 0; i < widths.Length; i++)
-                Mask[start + i] = table[widths[i]];
-        }
-        lastView = view;
+        current[0] = new Run(width,0);
+        Join(previous,current,height);
         lastScene = scene;
         lastActors = actors;
+        lastView = view;
         return true;
     }
 
-    void ReadDepth(Scene scene, Cutout[] actors, int x0, int y0)
+    // Connect depth discontinuities with edge-on faces. They have zero
+    // area in the central view. As a silhouette moves, fill newly exposed
+    // pixels with the last visible texel on the far side of the edge.
+    // At the viewport boundary the sampler clamps to the nearest texel.
+    void Join(Run[] above, Run[] below, int y)
     {
-        // The visible surface includes the cliff face, a plank, or the
-        // water plane itself. The mirrored scenery is not a second surface.
-        int x1 = Math.Max(0, x0), x2 = Math.Min(scene.W, x0 + stride);
-        int y1 = Math.Max(0, y0), y2 = Math.Min(scene.H, y0 + Rows * Pitch);
-        if (x1 != x0 || x2 != x0 + stride || y1 != y0 || y2 != y0 + Rows * Pitch)
-            Array.Fill(heights, float.NegativeInfinity);
-        if (x1 >= x2 || y1 >= y2) return;
-        for (int y = y1; y < y2; y++)
-            Array.Copy(scene.Height, y * scene.W + x1, heights, (y - y0) * stride + x1 - x0, x2 - x1);
-
-        // Resolve the nearest opaque surface just as Scene.Pick does, but
-        // visit each silhouette once even when a whole herd is on screen.
-        foreach (var actor in actors)
+        for (int a=0,b=0,left=0; left < width;)
         {
-            int left = actor.X - actor.Width / 2;
-            int right = Math.Min(left + actor.Width, x2), end = Math.Min(actor.Y, y2);
-            for (int y = Math.Max(actor.Y - actor.Top, y1); y < end; y++)
+            var (endA,da) = above[a];
+            var (endB,db) = below[b];
+            int right = Math.Min(endA,endB);
+            if (da != db)
             {
-                float z = scene.ActorHeight(actor, y);
-                int row = (y - y0) * stride - x0;
-                for (int x = Math.Max(left, x1); x < right; x++)
-                    if (z > heights[row+x] && actor.Covers(x,y)) heights[row+x] = z;
+                float t = (y + (da < db ? -.5f : .5f)) * v;
+                Quad(new(left,y,da), new(right,y,da), new(left,y,db), new(right,y,db),
+                    new(left*u,t),new(right*u,t));
             }
+            if (right == endA) a++;
+            if (right == endB) b++;
+            left = right;
         }
+    }
+
+    void Side(int x, int top, int bottom, float da, float db)
+    {
+        if (da == db) return;
+        float s = (x + (da < db ? -.5f : .5f)) * u;
+        Quad(new(x,top,da), new(x,top,db), new(x,bottom,da), new(x,bottom,db),
+            new(s,top*v),new(s,bottom*v));
+    }
+
+    void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 start, Vector2 end)
+    {
+        if (Count == vertices.Length) Array.Resize(ref vertices, Count*2);
+        uint weight = CameraFocus.Coverage(MathF.Max(MathF.Abs(a.Z),MathF.Abs(d.Z)));
+        vertices[Count++] = new(a,start,weight);
+        vertices[Count++] = new(b,new(end.X,start.Y),weight);
+        vertices[Count++] = new(c,new(start.X,end.Y),weight);
+        vertices[Count++] = new(d,end,weight);
     }
 }
