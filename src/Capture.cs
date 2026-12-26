@@ -725,6 +725,8 @@ internal sealed partial class Capture
             }
         }
         var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
+        if(locationName=="Desert" && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            DesertPond.Draw(tex.Name,xy.X,xy.Y))kind=Kind.Ground;
         // Match the crop at this tile as well as its art. That keeps custom
         // crop sheets and trellises distinct from decorations on the map.
         if(hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&

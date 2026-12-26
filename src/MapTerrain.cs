@@ -32,6 +32,7 @@ internal static class MapTerrain
         var buildings=map.GetLayer("Buildings");
         var front=map.GetLayer("Front");
         int invalid=0;
+        bool desert=location.Name=="Desert";
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
         {
@@ -65,7 +66,9 @@ internal static class MapTerrain
                 };
                 if(material==null)Bad("StardewPBR.Material");
             }
-            bool water=location.isWaterTile(x,y)||material==Kind.Water;
+            bool water=location.isWaterTile(x,y)||material==Kind.Water || desert && material==null &&
+                (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
+                 top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
             bool deck=water && top!=null && Terrain.BridgeTile(top.TileIndex)
                 && top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             if(Property("StardewPBR.Deck") is string value)

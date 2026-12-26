@@ -92,8 +92,25 @@ internal static class TerrainTests
               "the bank and raised landing retain their original camera coverage");
     }
 
+    static void DesertWater(Action<bool,string> check)
+    {
+        check(DesertPond.Tile("Maps/DesertTiles",124) &&
+            DesertPond.Tile(@"maps\DesertTiles",172) &&
+            DesertPond.Tile("Maps/DesertTiles_Extended",25) &&
+            !DesertPond.Tile("Maps/DesertTiles",120) &&
+            !DesertPond.Tile("Maps/DesertTiles_Extended",16) &&
+            !DesertPond.Tile("Maps/Beach",124),
+            "desert wet tiles and shoreline overlays are distinct from ledges and other sheets");
+        check(DesertPond.Draw("Maps/DesertTiles",192.001f,112.001f) &&
+            DesertPond.Draw("Maps/DesertTiles_Extended",16,128) &&
+            !DesertPond.Draw("Maps/DesertTiles",-64,112) &&
+            !DesertPond.Draw("Maps/DesertTiles",192.1f,112),
+            "desert pond draws recognise native atlas tiles with the game's UV inset");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        DesertWater(check);
         ShoreCorner(check);
         check(Terrain.ParseHeight("12")==12 && Terrain.ParseHeight("-64")==-64 && Terrain.ParseHeight("96")==96,
             "supported custom map height range");
