@@ -109,9 +109,46 @@ internal static class ProfileChecks
             "the cave opening stays clear below the raised lintel");
     }
 
+    static void NativeCaveLintel(Action<bool,string> check)
+    {
+        const int w=80,h=112,top=16;
+        var map=new MapGeometry(w,h);
+        var art=new SpriteProfiles(w,h);
+        var owner=new int[w*h];
+        var kinds=new List<Kind>{Kind.Ground,Kind.Ridge};
+        var models=new Dictionary<int,Sprite>();
+        for(int row=0;row<4;row++)
+        for(int col=0;col<3;col++)
+        {
+            // In the stock map the middle of the second course is on
+            // AlwaysFront. Registration sees that atlas tile as well.
+            if(col==1 && row>1)continue;
+            map.Register(1633+col+row*25,col+1,row+1);
+        }
+        int Bottom(int x)=>top+18+Math.Abs(x-39)/2;
+        for(int y=top;y<80;y++)
+        for(int x=16;x<64;x++)
+        {
+            if(x>=32 && x<48 && y>=Bottom(x))continue;
+            owner[y*w+x]=1;
+            art.Stone(x,y,100,y<top+4);
+        }
+        map.TraceCorners();
+        map.Join(owner,kinds,models,profiles:art);
+        var lintel=models.Values.Single(s=>s.CliffLintel);
+        var mesh=art.CliffMesh(Proxy.Fit(lintel))!;
+        check(lintel.Height==32 && Enumerable.Range(0,512).All(i=>
+            mesh.Hit(i%16,i/16,out _,out _)==(top+i/16<Bottom(32+i%16))),
+            "the native two-tile cave lintel retains its painted lower outline");
+        check(Enumerable.Range(0,16).All(x=>mesh.Column(x,8)==32 && mesh.Underside(x,8)>=10 &&
+              Enumerable.Range(Bottom(x+32),h-Bottom(x+32)).All(y=>owner[y*w+x+32]==0)),
+            "the deeper painted lintel leaves a clear cave passage below it");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         CaveLintel(check);
+        NativeCaveLintel(check);
         CropShapes(check);
         OrchardShape(check);
         ForestCrown(check);

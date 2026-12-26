@@ -532,7 +532,8 @@ internal sealed partial class Terrain
                 int foot=cell.CliffFoot;
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
-                    if(AttachedSide(x,y,foot,out _))continue;
+                    if(AttachedSide(x,y,foot,out _) ||
+                       terraceRise==WalkLevels.HilltopRise && HilltopShelfReturn(f.Area,x,y,foot))continue;
                     // At the west end of a diagonal the 369 tile can be
                     // the side of a shelf already raised by a lower wall.
                     // Only skip the rise if the two bases prove it exists.
@@ -627,6 +628,11 @@ internal sealed partial class Terrain
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
+        if(terraceRise==WalkLevels.HilltopRise && f.Profiles!=null)
+        {
+            FitHilltopNorthShelf(f.Profiles,f.Area);
+            FitHilltopEastShelf(f.Profiles,f.Area);
+        }
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
         if(!f.FarmCliffs)

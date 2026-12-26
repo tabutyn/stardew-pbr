@@ -61,9 +61,9 @@ internal static class RampChecks
     {
         const int offsetX=960,offsetY=256;
         var ink=new SpriteProfiles(W,H);
-        for(int x=80;x<112;x++)
+        for(int x=80;x<W;x++)
         {
-            int rim=108+(x%3),toe=170+x%2;
+            int rim=108+(x%3),toe=x<112?170+x%2:168-(x-112)/2;
             for(int y=88;y<toe;y++)
                 ink.Stone(x,y,90,grass:y<rim || y>=rim+3 && y<rim+7);
         }
@@ -72,6 +72,7 @@ internal static class RampChecks
         tiles[10*C+1]=new(false,CliffFoot:543);
         tiles[10*C+5]=new(false,CliffFoot:541);
         tiles[10*C+6]=new(false,CliffFoot:542);
+        tiles[10*C+7]=new(false,CliffFoot:442);
         for(int x=3;x<=4;x++)
         {
             tiles[5*C+x]=new(false,Stair:x==3?736:737);
@@ -90,6 +91,11 @@ internal static class RampChecks
             }) && Near(land.Support(x,rim),toe-rim) &&
                 Enumerable.Range(toe,7).All(y=>land.Support(x,y)==0 && land.FloorAt(y*W+x)==0);
         }),"the painted Hill-top wall drops vertically from its jagged crest to level ground");
+        check(Enumerable.Range(112,16).All(x=>{
+            int rim=108+x%3,toe=168-(x-112)/2;
+            return Near(scene.Pick(x,rim+3).Point.Y,toe) &&
+                Near(scene.Pick(x,toe-2).Point.Y,toe) && scene.Pick(x,toe).Point.Z==0;
+        }),"the Hill-top crest and toe stencil continue around the diagonal beyond the stair cheeks");
         var ramp=land.Ramps.Single();
         check(ramp.High==36 && ramp.Low==0 && Near(land.Support(64,115),ramp.Z(115)) &&
               land.IsRamp(100*W+91) && land.Height(100*W+91)>36,
