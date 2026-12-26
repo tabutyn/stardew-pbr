@@ -49,6 +49,21 @@ internal static class ElevationEditorChecks
         check(Enumerable.Range(0,H).All(y=>!hard.Terrain!.IsFace(y*W+4)),
             "a cliff stroke does not erect a wall beyond its endpoints");
 
+        int artX=2,artY=8,index=artY*W+artX;
+        frame.Rgb[index*3]=24;
+        frame.Rgb[index*3+1]=82;
+        frame.Rgb[index*3+2]=121;
+        var (art,tint)=TerrainOverlay.Build(hard);
+        check(art.Length==W*H && tint.Length==art.Length && art[index]==0xff795218 &&
+            tint[index]==ElevationScale.Color(hard.Height[index]*z.ZScale),
+            "the terrain overlay retains the original sprite RGB and registers its color to the same texel");
+        int cliffRow=face[face.Length/2];
+        var wall=TerrainOverlay.Pick(hard,x,cliffRow);
+        check(wall is Vector3 hit && MathF.Abs(hit.Y-20*C)<.12f &&
+            MathF.Abs(ArtCamera.Project(hit).Y-(cliffRow+.5f))<.001f &&
+            TerrainOverlay.Pick(hard,-1,cliffRow)==null,
+            "drawing over a painted cliff uses its world contact while keeping the game-view projection");
+
         string root=Path.Combine(Path.GetTempPath(),"pbr-edits-"+Guid.NewGuid().ToString("N"));
         try
         {
