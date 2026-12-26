@@ -213,13 +213,6 @@ internal sealed partial class Terrain
     void ConnectRamps(int row)
     {
         int rows=h/16;
-        TileInfo At(int col,int row)=>tiles[row*columns+col];
-        int Foot(int col,int row,int id)
-        {
-            for(int r=row+1;r<=row+2 && r<rows;r++)
-                if(At(col,r).CliffFoot==id)return (r+1)*16-4;
-            return -1;
-        }
         bool Clear(int x,int y)
         {
             var t=Tile(x,y);
@@ -229,22 +222,12 @@ internal sealed partial class Terrain
         if(row<4 || row>=rows-1)return;
         for(int col=1;col+2<columns;col++)
         {
-            if(At(col,row).Stair!=752)continue;
-            int last=col+1;
-            while(last<columns && At(last,row).Stair==768)last++;
-            if(last+1>=columns || At(last,row).Stair!=753)continue;
-            int left=col*16,right=(last+1)*16;
+            if(!WalkLevels.TryForward(tiles,columns,row*columns+col,out var flight) ||
+                flight.LeftFoot>=rows || flight.RightFoot>=rows)continue;
+            int left=col*16,right=(flight.Last%columns+1)*16;
             if(right>=w)continue;
-            int lf=Foot(col-1,row,544),rf=Foot(last+1,row,541);
-            if(lf<0 || rf<0)continue;
+            int lf=(flight.LeftFoot+1)*16-4,rf=(flight.RightFoot+1)*16-4;
             bool valid=true;
-            for(int c=col;c<=last;c++)
-            {
-                if(At(c,row-4).Stair!=(c==col?736:c==last?737:769))valid=false;
-                for(int r=row-3;r<row;r++)
-                    if(At(c,r).Stair is not (338 or 339))valid=false;
-            }
-            if(!valid)continue;
 
             // Measure each cliff in the solved grid. Reject ambiguous
             // junctions instead of averaging incompatible landing levels.
@@ -259,7 +242,7 @@ internal sealed partial class Terrain
             int low=Level(left-1,lf),high=Level(left-1,lt-1);
             if(high<=low || high-low!=lf-lt || low!=Level(right,rf) ||
                 high!=Level(right,rt-1) || high-low!=rf-rt)continue;
-            int top=(row-4)*16+GroundRamp.CapInset,bottom=(row+1)*16;
+            int top=(row-4)*16+flight.TopInset,bottom=(row+1)*16;
             if(bottom-top<=high-low)continue;
             for(int x=left;x<right && valid;x++)
             {
