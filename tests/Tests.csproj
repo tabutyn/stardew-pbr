@@ -34,6 +34,7 @@
     <Compile Include="../src/TheaterArchitecture.cs" />
     <Compile Include="../src/SwampArchitecture.cs" />
     <Compile Include="../src/FestivalArchitecture.cs" />
+    <Compile Include="../src/FestivalStreet.cs" />
     <Compile Include="../src/RanchGeometry.cs" />
     <Compile Include="../src/RegionalArchitecture.cs" />
     <Compile Include="../src/CraftableGeometry.cs" />

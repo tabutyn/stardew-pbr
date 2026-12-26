@@ -54,7 +54,9 @@ internal sealed partial class Builder
         Design.MapIslandTreehouse=>(128,70),
         Design.MapDesertCavern=>(48,29),
         Design.MapFestivalStall=>(FestivalArt.Width,55), Design.MapFestivalEggTent=>(FestivalArt.Width,61),
-        Design.MapFestivalKitchen=>(FestivalArt.Width,62),
+        Design.MapFestivalKitchen=>(FestivalArt.Width,62), Design.MapFestivalArena=>(112,57),
+        Design.MapFestivalAidTent=>(80,39), Design.MapFestivalWagon=>(96,34), Design.MapFestivalPig=>(32,14),
+        Design.MapFestivalCotSide=>(48,19), Design.MapFestivalCotFront=>(32,44),
         Design.MarketSubmarine=>(165,64), Design.MarketPlantBoat=>(131,52), Design.MarketCoffeeBoat=>(108,43),
         Design.MarketMermaidShip=>(271,62), Design.MarketRedBoat=>(143,45), Design.MarketPurpleBoat=>(216,56),
         Design.MarketGreenBoat=>(233,44), Design.MarketDinghy=>(56,57),
@@ -254,6 +256,12 @@ internal sealed partial class Builder
             case Design.MapFestivalStall: MapFestivalStall();break;
             case Design.MapFestivalEggTent: MapFestivalEggTent();break;
             case Design.MapFestivalKitchen: MapFestivalKitchen();break;
+            case Design.MapFestivalArena: MapFestivalArena();break;
+            case Design.MapFestivalAidTent: MapFestivalAidTent();break;
+            case Design.MapFestivalWagon: MapFestivalWagon();break;
+            case Design.MapFestivalPig: MapFestivalPig();break;
+            case Design.MapFestivalCotSide: MapFestivalCot(true);break;
+            case Design.MapFestivalCotFront: MapFestivalCot(false);break;
             case Design.MapRanchSilo: MapRanchSilo();break;
             case Design.MapRanchWing: MapRanchWing();break;
             case Design.MapRanchStable: MapRanchStable();break;

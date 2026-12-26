@@ -28,5 +28,26 @@ internal static class FestivalChecks
             tent.Column(56,5)>0 && kitchen.Column(53,30)>kitchen.Column(5,30)+15 &&
             kitchen.Underside(53,30)>40,
             "festival tent tapers up to a point and the serving counter sits under separate roof cloth");
+        check(FestivalStreetArt.Tile(Design.MapFestivalArena,3,5,164) &&
+            !FestivalStreetArt.Tile(Design.MapFestivalArena,5,6,675) &&
+            FestivalStreetArt.Tile(Design.MapFestivalAidTent,0,4,146) &&
+            FestivalStreetArt.Tile(Design.MapFestivalWagon,1,4,795) &&
+            !FestivalStreetArt.Tile(Design.MapFestivalWagon,0,2,728) &&
+            FestivalStreetArt.Tile(Design.MapFestivalPig,0,0,728),
+            "arena, medic tent, parked wagon and pig match independent source footprints");
+        check(FestivalStreetArt.Tile(Design.MapFestivalCotSide,0,2,27) &&
+            FestivalStreetArt.Tile(Design.MapFestivalCotFront,0,2,94) &&
+            !FestivalStreetArt.Tile(Design.MapFestivalCotFront,0,2,88),
+            "side and front cots preserve their distinct atlas rows");
+        var wagon=Builder.Make(Design.MapFestivalWagon,96,80,34);
+        var pig=Builder.Make(Design.MapFestivalPig,32,48,14);
+        check(wagon.Column(48,18)>wagon.Column(19,31) &&
+            wagon.Underside(12,18)>4 && pig.Column(16,6)>30 && pig.Underside(27,6)>0,
+            "merchant wagon rides above the dirt and the pig has a separate parasol");
+        var cot=Builder.Make(Design.MapFestivalCotSide,48,48,19);
+        check(cot.Column(7,10)>0 && cot.Underside(23,10)>5 &&
+            cot.Underside(3,15)==0,
+            "the cots keep an open gap under the mattress and grounded legs");
+
     }
 }

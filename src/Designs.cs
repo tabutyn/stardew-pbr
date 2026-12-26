@@ -28,7 +28,8 @@ internal enum Design
     MapGorgeWest, MapGorgeEast, MapTheater, MapTheaterSign, MapLimousine, MapTrafficCone,
     MapSwampHut, MapSwampTree, MapSwampSapling,
     MapWitchShrineLeft, MapWitchShrineCenter, MapWitchShrineRight, MapWitchCauldron,
-    MapFestivalStall, MapFestivalEggTent, MapFestivalKitchen
+    MapFestivalStall, MapFestivalEggTent, MapFestivalKitchen,
+    MapFestivalArena, MapFestivalAidTent, MapFestivalWagon, MapFestivalPig, MapFestivalCotSide, MapFestivalCotFront
 }
 
 internal static class Designs

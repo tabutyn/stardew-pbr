@@ -895,6 +895,8 @@ internal sealed partial class Capture
                 _ when PublicScenery.IsModel(siteModel.Design)=>Kind.Prop,
                 Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
                 Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
+                Design.MapFestivalWagon=>Kind.Transport,
+                Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront=>Kind.Prop,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
                 Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,

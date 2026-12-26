@@ -10,7 +10,7 @@ internal static class FestivalArt
         name.Replace((char)92,'/').Equals("Maps/desert_festival_tilesheet",StringComparison.OrdinalIgnoreCase);
 
     internal static bool Model(Design design)=>design is
-        Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen;
+        Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen || FestivalStreetArt.Model(design);
 
     internal static bool Tile(Design design,int x,int y,int index)
     {
@@ -48,7 +48,7 @@ internal static class FestivalArt
             return At(46+MathF.Abs(x)%18,21+MathF.Abs(z-d)%34);
         if(proxy.Art.Design==Design.MapFestivalKitchen && z>46 && normal.Y<.2f)
             return At(42+MathF.Abs(x)%28,26+MathF.Abs(d)%19);
-        return uv;
+        return FestivalStreetArt.Model(proxy.Art.Design)?FestivalStreetArt.OrbitPaint(proxy,point,normal,level,uv):uv;
     }
 }
 

@@ -47,6 +47,7 @@ internal sealed class MapBuildings
             if(festival!=null)
             {
                 RegisterFestival(walls,layers,festival);
+                RegisterFestivalStreet(walls,layers,festival);
                 if(map.GetLayer("Back2") is { } ground)ReadFestivalGround(ground,festival);
             }
         }
@@ -420,6 +421,24 @@ internal sealed class MapBuildings
         Stand(Design.MapFestivalStall,26,41,587,584,363,3,8);
         Stand(Design.MapFestivalEggTent,37,13,515,512,259,3,9);
         Stand(Design.MapFestivalKitchen,8,23,1008,1005,783,2,8);
+    }
+
+    void RegisterFestivalStreet(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        void Fit(Design design,int x,int y,int width,int height,int topU,int topV,int topTile,int rootU,int rootV,int rootTile)
+        {
+            if(!Matches(walls,sheet,rootTile,x+rootU,y+rootV) ||
+                !layers.Any(layer=>Matches(layer,sheet,topTile,x+topU,y+topV)))return;
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,tile)=>FestivalStreetArt.Tile(design,u,v,tile));
+        }
+
+        Fit(Design.MapFestivalArena,16,2,7,7,3,0,4,3,5,164);
+        Fit(Design.MapFestivalAidTent,26,6,5,5,2,0,20,0,4,146);
+        Fit(Design.MapFestivalWagon,43,12,6,5,0,0,666,0,4,794);
+        Fit(Design.MapFestivalPig,41,14,2,3,0,0,728,0,2,792);
+        Fit(Design.MapFestivalCotSide,25,10,3,3,0,0,87,0,2,27);
+        Fit(Design.MapFestivalCotFront,28,12,2,4,0,0,24,0,3,126);
     }
 
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
