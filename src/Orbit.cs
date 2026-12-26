@@ -820,6 +820,8 @@ internal sealed class Survey
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,uint spriteInk=0)
     {
+        if(owner>=0 && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal))
+            spriteInk=0xff808080u;
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
         if(max.X<0 || min.X>=rw || max.Y<firstRow || min.Y>=endRow)return;

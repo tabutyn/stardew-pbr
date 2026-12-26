@@ -65,7 +65,8 @@ internal enum Design
     MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack,
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
-    MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands
+    MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
+    RoomWall
 }
 
 internal static class Designs
@@ -154,6 +155,7 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        if(design==Design.RoomWall)return 1;
         if(design==Design.MapMazeAlong)return Math.Max(1,h-15);
         if(design is Design.MapAnimalLeft or Design.MapAnimalRight)return Math.Max(1,h-13);
         if(MuseumArt.Case(design))return Math.Min(Builder.Shell(design).Depth,Math.Max(1,h-MuseumArt.TableTop));

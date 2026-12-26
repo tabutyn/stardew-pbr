@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../src/IndoorWall.cs" />
+    <Compile Include="../src/TabletopPlacement.cs" />
     <Compile Include="../src/WorldGeometry.cs" />
     <Compile Include="../src/SceneArt.cs" />
     <Compile Include="../src/GateBody.cs" />

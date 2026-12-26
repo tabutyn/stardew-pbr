@@ -19,18 +19,19 @@ internal sealed class LiveFurniture
     readonly Queue<Variant> insertionOrder=new();
     readonly Dictionary<Variant,PropShape?> models=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
+    readonly Dictionary<(Texture2D,Rectangle),Cutout> displays=new();
     readonly ObjectSheets layer=new();
     int generation;
 
     readonly record struct Variant(Texture2D Texture,Rectangle Source,int Depth,int Turn,bool Flip,Design Design);
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
-        string? Held,int Top,int Middle,int Bottom)
+        string? Held,bool HeldLow,int Top,int Middle,int Bottom)
     {
         public static Pose Read(Furniture item)
         {
             var plant=item as RandomizedPlantFurniture;
             return new(item.TileLocation,item.GetBoundingBox(),Eligible(item)?item.sourceRect.Value:default,
-                item.currentRotation.Value,item.flipped.Value,item.heldObject.Value?.QualifiedItemId,
+                item.currentRotation.Value,item.flipped.Value,item.heldObject.Value?.QualifiedItemId,item.drawHeldObjectLow.Value,
                 plant?.topIndex.Value??0,plant?.middleIndex.Value??0,plant?.bottomIndex.Value??0);
         }
     }
@@ -40,6 +41,7 @@ internal sealed class LiveFurniture
         public int Generation;
         public Pose Pose;
         public Cutout? Sheet;
+        public Cutout? Display;
     }
 
     internal readonly SceneArt Art=new();
@@ -59,8 +61,11 @@ internal sealed class LiveFurniture
     // Beds, lit pieces, displays and nested items have additional drawing
     // rules. Keep them registered with the background capture for now.
     static bool Eligible(Furniture item)=>item.GetType()==typeof(Furniture) &&
-        item.heldObject.Value==null && item.furniture_type.Value is Furniture.chair or Furniture.bench or
-            Furniture.armchair or Furniture.couch or Furniture.table or Furniture.longTable;
+        (item.heldObject.Value==null && item.furniture_type.Value is Furniture.chair or Furniture.bench or
+            Furniture.armchair or Furniture.couch or Furniture.table or Furniture.longTable ||
+         item.furniture_type.Value is Furniture.table or Furniture.longTable &&
+            item.heldObject.Value?.GetType()==typeof(StardewValley.Object) &&
+            !item.heldObject.Value.bigCraftable.Value);
 
     Cutout? Place(Furniture item,Pose pose)
     {
@@ -83,6 +88,35 @@ internal sealed class LiveFurniture
             models[key]=shape;
         }
         return shape?.Place(left,top);
+    }
+
+    // Furniture.draw places ordinary held objects relative to the bounding
+    // box center. Keep that painted position and lift its shadow/contact
+    // plane to the table surface instead of treating it as a floor pickup.
+    Cutout? Display(Furniture item,Pose pose,Cutout table)
+    {
+        if(item.heldObject.Value is not { } held || table.Prop==null)return null;
+        var data=ItemRegistry.GetData(held.QualifiedItemId);
+        if(data==null)return null;
+        var texture=data.GetTexture();
+        var source=data.GetSourceRect();
+        if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
+            source.Width!=16 || source.Height!=16 || !texture.Bounds.Contains(source))return null;
+        var key=(texture,source);
+        if(!displays.TryGetValue(key,out var art))
+        {
+            var pixels=new Color[256];
+            texture.GetData(0,source,pixels,0,pixels.Length);
+            art=new Cutout(8,16,16,16);
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+                if(pixels[y*16+x].A>=128)art.Paint(x,y,pixels[y*16+x].PackedValue);
+            if(displays.Count>=CacheLimit)displays.Clear();
+            displays[key]=art;
+        }
+        var center=pose.Bounds.Center;
+        var p=TabletopPlacement.At(center.X,center.Y,pose.HeldLow,area.X,area.Y,table.Prop.Top);
+        return new Cutout(art,p.Left,p.Top,null){AnchorY=p.AnchorY};
     }
 
     PropShape? Build(Variant key)
@@ -140,6 +174,13 @@ internal sealed class LiveFurniture
             state.Pose=pose;
             state.Generation=generation;
             state.Sheet=Place(item,pose);
+            state.Display=null;
+            if(state.Sheet!=null && pose.Held!=null)
+            {
+                state.Display=Display(item,pose,state.Sheet);
+                // Leave unsupported held-item drawing with the game.
+                if(state.Display==null)state.Sheet=null;
+            }
             if(state.Sheet==null)structural=true;
             else changed=true;
             present++;
@@ -157,7 +198,7 @@ internal sealed class LiveFurniture
             foreach(var item in removed)entries.Remove(item);
             removed.Clear();
         }
-        if(changed)layer.Replace(entries.Values.Select(e=>e.Sheet).OfType<Cutout>());
+        if(changed)layer.Replace(entries.Values.SelectMany(e=>new[]{e.Sheet,e.Display}).OfType<Cutout>());
         return structural;
     }
 }

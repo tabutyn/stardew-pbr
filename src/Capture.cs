@@ -774,6 +774,8 @@ internal sealed partial class Capture
     readonly Color[]? stationReference;
     readonly Dictionary<(int X,int Y),(Atlas Texture,Rectangle Source,Design Design)> museumExhibits=new();
     readonly PlacedFurniture furniture;
+    readonly IndoorWallpaper? wallpaper;
+    readonly Dictionary<IndoorWall.Span,int> roomWalls=new();
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
     readonly bool live;
@@ -822,6 +824,11 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
+        if(!farm.IsOutdoors && farm is StardewValley.Locations.DecoratableLocation)
+        {
+            wallpaper=new(farm);
+            world.OrbitMatte=new bool[w*h];
+        }
         if(mapBuildings.RailStation)
             stationReference=Pixels(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet")).Art;
         if(farm is StardewValley.Locations.IslandNorth && farm.Map.GetLayer("AlwaysFront") is { } front)
@@ -1461,8 +1468,30 @@ internal sealed partial class Capture
             anchor=exhibit.Foot-region.Y;
         }
         if(bridgeSpan is { } seat){tx=seat.Left;ty=seat.ArtTop;anchor=seat.Bottom;}
+        // Wallpaper is drawn in 16px tiles. Join the native wall columns
+        // before assigning ownership so the tiles share a single wall plane.
+        IndoorWall.Span? wallSpan=wallpaper!=null && landmark==null && sign<0 && placed<0 &&
+            furnishing==null && r==new Vector2(16,0) && s==new Vector2(0,16) &&
+            MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f &&
+            MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
+            ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
+        if(wallSpan is { } wall)
+        {
+            k=Kind.Prop;model=Design.RoomWall;
+            tx=wall.Left-region.X;ty=wall.Top-region.Y;anchor=wall.Bottom-region.Y;
+            depth=1;
+        }
         int id=sign>=0?sign:placed;
-        if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || GlassRoomArt.Model(model) || ScienceRoomArt.Model(model) || MazeArt.Model(model))
+        if(wallSpan is { } wallKey)
+        {
+            if(!roomWalls.TryGetValue(wallKey,out id))
+            {
+                roomWalls.Add(wallKey,id=kinds.Count);kinds.Add(k);
+                silhouettes[id]=new Rectangle(wallKey.Left-region.X,wallKey.Top-region.Y,
+                    wallKey.Right-wallKey.Left,wallKey.Bottom-wallKey.Top);
+            }
+        }
+        else if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || GlassRoomArt.Model(model) || ScienceRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {
@@ -1475,6 +1504,11 @@ internal sealed partial class Capture
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
+        if(wallSpan.HasValue && !world.Paint.TryGetValue(id,out shape))
+        {
+            var bounds=silhouettes[id];
+            world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
+        }
         if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);
         if(furnishing is {Design:not Design.None} decorated)
         {
@@ -1718,6 +1752,7 @@ internal sealed partial class Capture
             owner[i]=mineVoid?0:id;
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(shoreLip)world.OrbitMatte![i]=false;
+            else if(wallSpan.HasValue && world.OrbitMatte is { } wallMatte)wallMatte[i]=true;
             else if(locationName!="IslandNorth" && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || AnimalRoomArt.Back(model) || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&

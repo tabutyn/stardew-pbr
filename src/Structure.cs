@@ -317,6 +317,7 @@ internal sealed partial class Builder
 
     internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0)
     {
+        if(shape==Design.RoomWall)return IndoorWall.Build(width,height);
         if(shape==Design.MapWreck)return Wreck(width,height);
         if(GorgeBridge.Model(shape))return GorgeDeck(width,height,shape==Design.MapGorgeWest);
         if(shape==Design.MapIslandTent)return IslandTent(width,height);

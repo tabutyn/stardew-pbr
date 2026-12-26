@@ -52,6 +52,7 @@ ResortChecks.Run(Check);
 FestivalChecks.Run(Check);
 PublicSceneryChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
+IndoorChecks.Run(Check);
 TransportChecks.Run(Check);
 RailChecks.Run(Check);
 IslandBridgeChecks.Run(Check);
