@@ -59,7 +59,8 @@ internal enum Design
     MapAnimalBasin, MapAnimalBucket, MapAnimalWood, MapAnimalTools, MapAnimalHopper, MapAnimalFeed,
     MapAnimalPen, MapAnimalThreshold,
     MapScienceWalls, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
-    MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat
+    MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
+    MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose
 }
 
 internal static class Designs

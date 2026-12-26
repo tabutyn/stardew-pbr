@@ -39,6 +39,7 @@
     <Compile Include="../src/CenterRoomArt.cs" />
     <Compile Include="../src/AnimalRoomArt.cs" />
     <Compile Include="../src/ScienceRoomArt.cs" />
+    <Compile Include="../src/GlassRoomArt.cs" />
     <Compile Include="../src/FieldOfficeArt.cs" />
     <Compile Include="../src/RailStationArt.cs" />
     <Compile Include="../src/SummitArt.cs" />

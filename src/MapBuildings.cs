@@ -30,6 +30,7 @@ internal sealed class MapBuildings
     internal bool CenterRoom=>Center!=CenterRoomArt.Layout.Unrecognized;
     internal bool AnimalRoom {get;private set;}
     internal bool ScienceRoom {get;private set;}
+    internal bool GlassRoom {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -39,7 +40,7 @@ internal sealed class MapBuildings
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
         bool animalHouse=location is AnimalHouse;
-        if(!dungeon && !animalHouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "ScienceHouse"))return;
+        if(!dungeon && !animalHouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Greenhouse" or "ScienceHouse"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -70,6 +71,13 @@ internal sealed class MapBuildings
                 s.SheetWidth==ShopRoomArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } shop)
                 RegisterShopRoom(location.Name=="Hospital",map.GetLayer("Back"),walls,shopFront,layers,shop,
                     map.TileSheets.FirstOrDefault(s=>s.SheetWidth==ShopRoomArt.Columns && ShopRoomArt.Secondary(s.ImageSource)));
+            return;
+        }
+        if(location.Name=="Greenhouse")
+        {
+            if(map.GetLayer("Front") is { } glassFront && map.GetLayer("Back") is { } glassBack &&
+                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } glass)
+                RegisterGlassRoom(walls,glassFront,glassBack,layers,glass);
             return;
         }
         if(location.Name=="CommunityCenter")
@@ -832,6 +840,34 @@ internal sealed class MapBuildings
         }
     }
 
+    void RegisterGlassRoom(MapLayer walls,MapLayer front,MapLayer back,MapLayer[] layers,TileSheet sheet)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        int Wall(int x,int y)=>Tile(walls,x,y);
+        int Front(int x,int y)=>Tile(front,x,y);
+        if(!GlassRoomArt.Native(walls.LayerWidth,walls.LayerHeight,Wall,Front))return;
+        GlassRoom=true;
+        var withBack=new[]{back}.Concat(layers).ToArray();
+        void Fit(Design shape,int x,int y,int w,int h,Func<int,bool> ink,bool behind=false)=>
+            RegisterPart(new(shape,x*16,y*16,(x+w)*16,(y+h)*16),behind?withBack:layers,sheet,(_,_,id)=>ink(id));
+        Fit(Design.MapGlassRear,2,0,16,7,id=>GlassRoomArt.Pane(id) || id==10,true);
+        Fit(Design.MapGlassLeft,1,0,1,8,id=>GlassRoomArt.Pane(id) || id==1);
+        Fit(Design.MapGlassRight,18,0,1,8,id=>GlassRoomArt.Pane(id) || id is 3 or 11);
+        Fit(Design.MapGuildLeftWall,0,2,1,20,id=>id==64);
+        Fit(Design.MapGuildRightWall,19,2,1,20,id=>id==68);
+        for(int y=1;y<walls.LayerHeight-1;y++)
+        for(int x=1;x<walls.LayerWidth-1;x++)
+        {
+            if(Front(x,y)==1950 && Front(x+1,y)==1951 && Wall(x,y+1)==1982 && Wall(x+1,y+1)==1983)
+                Fit(Design.MapGlassPlanter,x,y,2,2,id=>id is 1950 or 1951 or 1982 or 1983);
+        }
+        Fit(Design.MapAnimalBasin,9,6,2,2,GlassRoomArt.Basin);
+        Fit(Design.MapGlassHose,8,7,1,1,id=>id==2111);
+        Fit(Design.MapGlassShelf,4,6,2,2,id=>id is 1886 or 1918 or 1919);
+        Fit(Design.MapAnimalBarrel,15,6,1,2,id=>id is 1335 or 1367);
+    }
+
     void RegisterCenterRoom(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
     {
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
@@ -1150,7 +1186,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);

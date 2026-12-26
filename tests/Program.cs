@@ -30,6 +30,7 @@ ShopRoomChecks.Run(Check);
 CenterRoomChecks.Run(Check);
 AnimalRoomChecks.Run(Check);
 ScienceRoomChecks.Run(Check);
+GlassRoomChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

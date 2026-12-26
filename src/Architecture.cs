@@ -89,6 +89,8 @@ internal sealed partial class Builder
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
+        Design.MapGlassRear=>(256,5), Design.MapGlassLeft or Design.MapGlassRight=>(16,69),
+        Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
         Design.MapAnimalRear=>(100,5),
         Design.MapAnimalLeft or Design.MapAnimalRight=>(16,100),
         Design.MapAnimalThreshold=>(100,7),
@@ -321,6 +323,8 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight: MapGlassFrame(shape);break;
+            case Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose: MapGlassFixture(shape);break;
             case Design.MapAnimalRear or Design.MapAnimalLeft or Design.MapAnimalRight or Design.MapAnimalThreshold:
                 MapAnimalWall(shape);break;
             case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
