@@ -72,31 +72,46 @@ internal sealed class Lighting
         direct=new Vector3[n]; reflected=new Vector3[n];
         fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
     }
-    internal float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius)
+    internal float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius,
+        Vector3 cliffNormal=default)
     {
+        bool cliff=cliffNormal!=Vector3.Zero;
+        if(cliff)
+        {
+            // Start on the air side of the fitted wall, clear of the
+            // receiver's raster cell. The ray still ends at the emitter.
+            var offset=cliffNormal*.9f;
+            x+=offset.X;y+=offset.Y;z+=offset.Z;
+            ray-=offset;
+            owner=-1;
+        }
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         bool deck=map.Terrain?.BlocksDeck(x+.5f,y+.5f,z,ray)==true;
-        if(dist<=3)return deck?0:1;
+        if(dist<.001f)return deck?0:1;
         if(!deck && z>=0 && z+ray.Z>=0 && (uint)(int)y<h && (uint)(int)x<w &&
             map.Clearance[(int)y*w+(int)x]>dist+radius+2 &&
             (map.Terrain==null || map.Terrain.FloorAt((int)y*w+(int)x)<=Min(z,z+ray.Z)))return 1;
         int samples=radius<.1f?1:3;
-        int steps=(int)Ceiling(dist/(z>0?1f:1.9f)),lit=samples;
+        // A ground ray used to move almost two cells per step, skipping
+        // a narrow stone toe entirely. Clearance still skips empty space.
+        int lit=samples;
         for(int a=0;a<samples;a++)
         {
             float d=(a==0?0:a==1?.72f:-.72f)*radius/dist;
-            float du=(ray.X-ray.Y*d)/steps,dv=(ray.Y+ray.X*d)/steps,dz=ray.Z/steps;
+            float dx=ray.X-ray.Y*d,dy=ray.Y+ray.X*d;
+            int steps=Math.Max(2,(int)Ceiling(Max(Abs(dx),Abs(dy))*(dist<4?2:1)));
+            float du=dx/steps,dv=dy/steps,dz=ray.Z/steps;
             if(a==0?deck:map.Terrain?.BlocksDeck(x+.5f,y+.5f,z,
                 new Vector3(du*steps,dv*steps,ray.Z))==true){lit--;continue;}
             float stride=1/Max(Abs(du),Abs(dv));
-            float u=x+.5f,v=y+.5f,t=z+1;
+            float u=x+.5f,v=y+.5f,t=z+(cliff || dist<4?.12f:1);
             for(int j=1;j<steps;j++)
             {
                 u+=du; v+=dv; t+=dz;
                 if(u<0||u>=w||v<0||v>=h)break;
                 int i=(int)v*w+(int)u;
                 if(map.Blocks(i,t,owner,z>0) ||
-                    (map.Terrain!=null ? map.Terrain.FloorAt(i)>t : t<0 && !map.Shore.Basin[i])){lit--;break;}
+                    (map.Terrain!=null ? map.Terrain.BlocksFloor(i,t) : t<0 && !map.Shore.Basin[i])){lit--;break;}
                 if(t<0 || ray.Z+z<0)continue;
                 int skip=(int)((map.Clearance[i]-1)*stride);
                 if(skip>0){u+=du*skip;v+=dv*skip;t+=dz*skip;j+=skip;}
@@ -104,6 +119,16 @@ internal sealed class Lighting
         }
         return (float)lit/samples;
     }
+
+    internal static float CliffIncidence(Vector3 geometry,Vector3 detail,Vector3 direction)
+    {
+        float facing=Sat(8*Vector3.Dot(geometry,direction));
+        return Max(0,Vector3.Dot(detail,direction))*facing*facing*(3-2*facing);
+    }
+
+    float SunIncidence(int i,Vector3 direction)=>map.CliffFace(i)
+        ?CliffIncidence(map.SurfaceNormal[i],map.Normal[i],direction)
+        :Max(0,Vector3.Dot(map.Normal[i],direction));
     void Cast(int x,int y,float z,Vector3 ray,Vector3 energy,float rough,Vector3[] target,int owner,bool occlusion)
     {
         if(ray.Z>-.12f || z<1)return;
@@ -173,9 +198,11 @@ internal sealed class Lighting
             float d2=ray.LengthSquared(),fall=1-d2/(radius*radius);
             if(fall<=0 || d2<.0001f)continue;
             var l=ray/Sqrt(d2);
-            var normal=o.Normals?map.Normal[i]:map.SurfaceNormal[i];
-            float nl=Max(0,Vector3.Dot(normal,l));
-            float visible=traced?sheetShade[i]:o.Shadows?Visibility(id,x,y+z,z,ray,softness):1;
+            var surface=map.SurfaceNormal[i];
+            var normal=o.Normals?map.Normal[i]:surface;
+            bool cliff=map.CliffFace(i);
+            float nl=cliff?CliffIncidence(surface,normal,l):Max(0,Vector3.Dot(normal,l));
+            float visible=traced?sheetShade[i]:o.Shadows?Visibility(id,x,y+z,z,ray,softness,cliff?surface:default):1;
             if(!traced && o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
@@ -186,10 +213,10 @@ internal sealed class Lighting
             float alpha=rough*rough, a2=alpha*alpha+.006f;
             float den=1+(a2-1)*nh*nh;
             float spec=Min(5,a2/(den*den)*(.017f+.69f*metal)*nl);
-            float halo=Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
+            float halo=cliff?0:Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
             halo*=visible;
             if(!torch)halo*=Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
-            float diffuse=(.10f+nl*(.94f-.45f*metal))*energy;
+            float diffuse=((cliff?0:.10f)+nl*(.94f-.45f*metal))*energy;
             float shine=128*spec*energy+halo*halo*(live&&!torch?35:89);
             if(live)
             {
@@ -229,7 +256,8 @@ internal sealed class Lighting
                 var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
                 float d2=ray.LengthSquared();
                 if(d2>=radius*radius || d2<.0001f)continue;
-                float visible=Visibility(map.Frame.Owner[i],x,y+z,z,ray,softness);
+                float visible=Visibility(map.Frame.Owner[i],x,y+z,z,ray,softness,
+                    map.CliffFace(i)?map.SurfaceNormal[i]:default);
                 sheetShade[i]=map.Ground[i]?visible*(1-sheetShade[i]):visible;
             }
         });
@@ -369,7 +397,7 @@ internal sealed class Lighting
                 {
                     exposure=sun.CachedVisibility(i);
                     if(map.Ground[i])exposure*=1-sheetShade[i];
-                    factor+=daylight.Beam*(Max(0,Vector3.Dot(daylight.Direction,map.Normal[i]))*exposure);
+                    factor+=daylight.Beam*(SunIncidence(i,daylight.Direction)*exposure);
                 }
             }
             if(!window.Fishing && map.Water?.Receiver(i)==true)
@@ -379,6 +407,7 @@ internal sealed class Lighting
             window.Factor[j]=factor;
             window.Glow[j]=glow;
             window.Lamp[j]=direct[i].X;
+            window.LampSpecular[j]=reflected[i].X;
         }
     }
 
@@ -596,7 +625,9 @@ internal sealed class Lighting
             int i=row*w+col;
             int owner=coverage.Owners[j];
             bool receiver=j==nextWater;
-            if(owner==0 && !receiver && fixedShade[i]==0 && shade[i]==0 && (!casts || actorSun[i]==0))
+            bool cliffShadow=casters!=null && (window.Lamp[j]>0 || casts && window.Exposure[j]>0) &&
+                map.HasCliffFaces && map.CliffFace(i);
+            if(owner==0 && !receiver && !cliffShadow && fixedShade[i]==0 && shade[i]==0 && (!casts || actorSun[i]==0))
             {
                 // Restore the exact stationary texel, even if a silhouette
                 // or moving shadow occupied it on the previous draw.
@@ -618,7 +649,7 @@ internal sealed class Lighting
                     // All cutout shadows combine by max coverage. Keep the
                     // worker's terrain occlusion when a moving shadow overlaps.
                     float visible=Min(exposure,1-actorSun[i]);
-                    factor-=sky.Beam*(Max(0,Vector3.Dot(sky.Direction,map.Normal[i]))*(exposure-visible));
+                    factor-=sky.Beam*(SunIncidence(i,sky.Direction)*(exposure-visible));
                     exposure=visible;
                 }
                 if(receiver)
@@ -629,6 +660,25 @@ internal sealed class Lighting
                 {
                     factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
                     factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
+                }
+                else if(cliffShadow)
+                {
+                    // A flat projected foot shadow cannot reach a wall.
+                    // Test the actual current silhouette or volume instead.
+                    float z=map.Height[i];
+                    var point=new Vector3(col+.5f,row+.5f+z,z);
+                    float lamp=window.Lamp[j];
+                    if(lamp>0 && casters!.Blocked(point,source-point,lantern:true))
+                    {
+                        factor-=tint*lamp;
+                        glow-=tint*(window.LampSpecular[j]+lamp*sky.Night*24);
+                    }
+                    if(casts && exposure>0)
+                    {
+                        float incidence=SunIncidence(i,sky.Direction);
+                        if(incidence>0 && casters!.Blocked(point,sky.Direction*160,sunlight:true))
+                            factor-=sky.Beam*(incidence*exposure);
+                    }
                 }
             }
             else factor=glow=default;
@@ -746,7 +796,7 @@ internal sealed class Lighting
                 if(outdoor is Sky day)
                 {
                     if(o.Shadows)exposure=sun.Visibility(i,day)*(map.Ground[i]?1-sheetShade[i]:1);
-                    color+=baseColor*day.Beam*(Max(0,Vector3.Dot(day.Direction,map.Normal[i]))*exposure);
+                    color+=baseColor*day.Beam*(SunIncidence(i,day.Direction)*exposure);
                 }
                 if(map.Water?.Receiver(i)==true)
                 {
@@ -790,7 +840,7 @@ internal sealed class LightWindow
     public readonly uint[] Scale,Emit,BaseScale,BaseEmit;
     public readonly PixelPatch Patch=new();
     public readonly Vector3[] Factor,Glow;
-    public readonly float[] Lamp,Exposure;
+    public readonly float[] Lamp,LampSpecular,Exposure;
     public List<(int Index,Reflections.Sample Surface)> Water {get;private set;}=new();
     public Vector3 Source,Ambient;
     public LightWindow(int width,int height)
@@ -799,6 +849,7 @@ internal sealed class LightWindow
         Emit=new uint[Scale.Length];
         BaseScale=new uint[Scale.Length];BaseEmit=new uint[Scale.Length];
         Factor=new Vector3[Scale.Length];Glow=new Vector3[Scale.Length];Lamp=new float[Scale.Length];
+        LampSpecular=new float[Scale.Length];
         Exposure=new float[Scale.Length];
     }
 }
