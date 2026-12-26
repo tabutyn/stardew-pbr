@@ -369,9 +369,9 @@ internal sealed class Lighting
     {
         var region=window.View;
         window.Actors=current;
-        coverage.Build(region,current);
         if(region.Mode!=DisplayMode.Lit)
         {
+            coverage.Build(region,current);
             int k=0;
             for(int row=region.Y;row<region.Y+region.Height;row++)
             for(int col=region.X;col<region.X+region.Width;col++)
@@ -397,6 +397,44 @@ internal sealed class Lighting
             }
             return;
         }
+        bool crowded=parallel && current.Length>=32 && region.Width*region.Height>=32768;
+        if(crowded && current.Length>=128)
+            PrepareCrowd(window,current);
+        else
+        {
+            coverage.Build(region,current);
+            PrepareShadows(window,current);
+            PrepareMirrors(window,current);
+        }
+        if(crowded)
+            ComposeBands(window,current);
+        else ComposeRows(window,current,region.Y,region.Y+region.Height);
+        window.Patch.Resolve(window);
+    }
+
+    // The geometry and pose are immutable for this draw. Depth, lighting
+    // and mirror preparation have separate destinations. Finish all three
+    // before sampling them or allowing game state to advance.
+    void PrepareCrowd(LightWindow window,Cutout[] current)
+    {
+        Parallel.Invoke(workers,
+            ()=>coverage.Build(window.View,current),
+            ()=>PrepareShadows(window,current),
+            ()=>PrepareMirrors(window,current));
+    }
+
+    void PrepareMirrors(LightWindow window,Cutout[] current)
+    {
+        if(window.Water.Count>0 && !ReferenceEquals(current,mirroredPose))
+        {
+            map.Water!.UpdateActors(current,mirrors);
+            mirroredPose=current;
+        }
+    }
+
+    void PrepareShadows(LightWindow window,Cutout[] current)
+    {
+        var region=window.View;
         window.Patch.Begin(region,current);
         MovingShadows(region,current);
         var sky=window.Sky.GetValueOrDefault();
@@ -407,11 +445,6 @@ internal sealed class Lighting
             sun.Project(region,sky,current,shade,includeStatic:false);
             for(int y=0;y<region.Height;y++)
                 Array.Copy(shade,(y+region.Y)*w+region.X,actorSun,y*region.Width,region.Width);
-        }
-        if(window.Water.Count>0 && !ReferenceEquals(current,mirroredPose))
-        {
-            map.Water!.UpdateActors(current,mirrors);
-            mirroredPose=current;
         }
         for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
         var source=window.Source;
@@ -430,10 +463,6 @@ internal sealed class Lighting
             float support=map.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
             actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius);
         }
-        if(current.Length>=32 && region.Width*region.Height>=32768 && parallel)
-            ComposeBands(window,current);
-        else ComposeRows(window,current,region.Y,region.Y+region.Height);
-        window.Patch.Resolve(window);
     }
 
     const int BandRows=8;
@@ -487,28 +516,38 @@ internal sealed class Lighting
                 window.Emit[j]=window.BaseEmit[j];
                 continue;
             }
-            var factor=window.Factor[j];
-            var glow=window.Glow[j];
-            bool actorPixel=false;
-            float exposure=window.Exposure[j];
-            bool ground=map.Ground[i];
-            if(casts && ground && actorSun[j]>0)
+            Vector3 factor,glow;
+            // The sub-texel repair needs the lit background at the farmer.
+            // Other visible sprites fully overwrite both light passes.
+            if(owner==0 || owner==window.Patch.Owner)
             {
-                // All cutout shadows combine by max coverage. Keep the
-                // worker's terrain occlusion when a moving shadow overlaps.
-                float visible=Min(exposure,1-actorSun[j]);
-                factor-=sky.Beam*(Max(0,Vector3.Dot(sky.Direction,map.Normal[i]))*(exposure-visible));
-                exposure=visible;
+                factor=window.Factor[j];
+                glow=window.Glow[j];
+                float exposure=window.Exposure[j];
+                bool ground=map.Ground[i];
+                if(casts && ground && actorSun[j]>0)
+                {
+                    // All cutout shadows combine by max coverage. Keep the
+                    // worker's terrain occlusion when a moving shadow overlaps.
+                    float visible=Min(exposure,1-actorSun[j]);
+                    factor-=sky.Beam*(Max(0,Vector3.Dot(sky.Direction,map.Normal[i]))*(exposure-visible));
+                    exposure=visible;
+                }
+                if(receiver)
+                {
+                    water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow);
+                }
+                if(ground)
+                {
+                    factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
+                    factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
+                }
             }
+            else factor=glow=default;
             if(receiver)
             {
-                water[sample++].Surface.Apply(mirrors,exposure,ref factor,ref glow);
+                sample++;
                 nextWater=sample<water.Length?water[sample].Index:int.MaxValue;
-            }
-            if(ground)
-            {
-                factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
-                factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
             }
             if(owner<0)
             {
@@ -519,15 +558,19 @@ internal sealed class Lighting
                     Encode(factor,glow,false,out uint baseScale,out uint baseEmit);
                     window.Patch.Remember(col-region.X,row-region.Y,baseScale,baseEmit);
                 }
-                actorPixel=true;
                 // Never apply reflected floor highlights or an old shadow to clothing.
                 var ray=source-point;
-                float d2=ray.LengthSquared(),fall=Max(0,1-d2/(133*133));
+                float d2=ray.LengthSquared();
                 var normal=current[-1-owner].LocalNormal(col,row);
-                float nl=Max(0,Vector3.Dot(normal,ray)/Sqrt(Max(.001f,d2)));
-                float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
-                if(light>0)light*=ActorVisibility(i,col,row,z,lampId,ray,o.Radius);
-                factor=ambient+tint*light;
+                factor=ambient;
+                if(d2<133*133)
+                {
+                    float fall=1-d2/(133*133);
+                    float nl=Max(0,Vector3.Dot(normal,ray)/Sqrt(Max(.001f,d2)));
+                    float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
+                    if(light>0)light*=ActorVisibility(i,col,row,z,lampId,ray,o.Radius);
+                    factor+=tint*light;
+                }
                 if(window.Sky is Sky daylight)
                     factor+=daylight.Beam*Max(0,Vector3.Dot(normal,daylight.Direction));
                 foreach(var t in torches)
@@ -545,7 +588,7 @@ internal sealed class Lighting
                 // multiplication, with no additive rim or sky glow.
                 glow=Vector3.Zero;
             }
-            Encode(factor,glow,actorPixel,out window.Scale[j],out window.Emit[j]);
+            Encode(factor,glow,owner<0,out window.Scale[j],out window.Emit[j]);
         }
     }
     internal static void Encode(Vector3 factor,Vector3 glow,bool actorPixel,out uint scale,out uint emit)

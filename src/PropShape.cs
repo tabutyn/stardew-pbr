@@ -12,6 +12,7 @@ internal sealed class PropShape
     readonly Structure mesh;
     readonly ShadowSpans? spans;
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
+    internal readonly float[]? PlantDepth;
     public Form Form=>model.Form;
     public int Depth=>mesh.Depth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
@@ -21,6 +22,17 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
+        // Small foliage repeats many times per frame. Store one depth
+        // stamp per variant, sharing its holes across all placements.
+        if(model.Art.Kind is Kind.Plant or Kind.Trellis or Kind.Grass &&
+            mesh.Width==art.Width && mesh.Height==art.Height)
+        {
+            PlantDepth=new float[art.Width*art.Height];
+            for(int y=0;y<art.Height;y++)
+            for(int x=0;x<art.Width;x++)
+                PlantDepth[y*art.Width+x]=art.Covers(art.Left+x,art.Y-art.Height+y)?
+                    Height(x,y):float.NegativeInfinity;
+        }
         if(model.Art.Kind==Kind.Transport)spans=sharedSpans.GetValue(mesh,shape=>new(shape));
     }
 

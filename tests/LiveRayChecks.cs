@@ -84,6 +84,7 @@ internal static class LiveRayChecks
         var divided=new Lighting(scene,parallel:true);
         var rock=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!;
         var twig=PropShape.Make(Kind.Twig,PropChecks.Pixels(),true)!;
+        var grass=PropShape.Make(Kind.Grass,Enumerable.Range(0,300).Select(i=>i%5==3?0u:0xff12bc11u).ToArray(),true)!;
         bool color=true,patch=true,wet=false,fields=true;
         for(int n=0;n<10;n++)
         {
@@ -91,7 +92,9 @@ internal static class LiveRayChecks
             for(int y=player.Y-24;y<player.Y;y++)
             for(int x=126;x<=138;x++)player.Paint(x,y,0xffc69092);
             var actors=Enumerable.Range(0,n%3==1?2:70).Select(i=>
-                ((i+n)%2==0?rock:twig).Place(i%10*20+13,i/10*23+5)).Append(player).ToArray();
+                ((i+n)%2==0?rock:twig).Place(i%10*20+13,i/10*23+5))
+                .Concat(Enumerable.Range(0,n%3==2?144:0).Select(i=>grass.Place(i%12*16-2,i/12*16-3)))
+                .Append(player).ToArray();
             LightWindow Window()=>new(221,161){
                 View=new View(n*2,2*n+3,221,161,56+n*4,86),
                 Sky=n%4==0?Sky.Interior:Sky.At(491+n*7,1100,1200,0,0),

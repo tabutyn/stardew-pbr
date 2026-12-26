@@ -42,6 +42,11 @@ internal static class ActorCoverageChecks
         check(Matches(area,all.Reverse().ToArray()) && Matches(area,all[..4]) &&
             Matches(crop,Array.Empty<Cutout>()) && Matches(area,all),
             "reordering, despawning and respawning retain no previous coverage");
+        var art=Enumerable.Range(0,300).Select(i=>i%3==0?0u:0xff013f20u).ToArray();
+        var blade=PropShape.Make(Kind.Grass,art,true)!;
+        var pasture=Enumerable.Range(0,120).Select(i=>blade.Place((i%12)*11-7,i/12*9-5)).ToArray();
+        check(blade.PlantDepth!=null && Matches(crop,pasture) && Matches(area,pasture.Reverse().ToArray()),
+            "instanced grass depth follows exact picks through foliage holes on elevated tiles");
         var first=new Cutout(54,52);
         first.Paint(54,48);
         var second=new Cutout(54,52);

@@ -63,6 +63,22 @@ internal sealed class ActorCoverage
             int top=Math.Max(view.Y,actor.Y-actor.Top), bottom=Math.Min(view.Y+view.Height,actor.Y);
             if(left>=right || top>=bottom)continue;
             float floor=scene.Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+            if(share && actor.Prop?.PlantDepth is { } stamp)
+            {
+                for(int y=top;y<bottom;y++)
+                {
+                    int k=(y-view.Y)*view.Width+left-view.X;
+                    int t=(y-actor.Y+actor.Height)*actor.Width+left-x0;
+                    for(int x=left;x<right;x++,t++,k++)
+                    {
+                        float z=stamp[t]+floor;
+                        if(z<=Heights[k])continue;
+                        Owners[k]=-1-j;
+                        Heights[k]=z;
+                    }
+                }
+                continue;
+            }
             for(int y=top;y<bottom;y++)
             {
                 int k=(y-view.Y)*view.Width+left-view.X;
