@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace StardewPBR;
 
-// Only the centre view runs the game, lighting and reflections. The eight
+// Only the centre view runs the game, lighting and reflections. The sixteen
 // off-axis views all sample that same texture through one shared depth mesh.
 internal sealed class ApertureRenderer : IDisposable
 {
@@ -29,8 +29,8 @@ internal sealed class ApertureRenderer : IDisposable
     readonly GraphicsDevice device;
     readonly BasicEffect effect;
     readonly RenderTarget2D source, atlas, mean;
-    readonly VertexPositionTexture[] screen;
-    readonly VertexPositionTexture[] tiles = new VertexPositionTexture[(CameraFocus.Views-1)*6];
+    readonly VertexPositionTexture[] screen, resolve;
+    readonly VertexPositionTexture[] tiles = new VertexPositionTexture[CameraFocus.Views*6];
     readonly Matrix projection;
     readonly int width, height;
     DynamicVertexBuffer? vertices;
@@ -51,18 +51,33 @@ internal sealed class ApertureRenderer : IDisposable
         };
         try
         {
-            // A single atlas lets the GPU project all eight views against
+            // A single atlas lets the GPU project all sixteen views against
             // one depth buffer without switching targets between cameras.
-            int w=(width+2)/3,h=(height+2)/3;
+            int w=Math.Max(2,(width+2)/3),h=Math.Max(2,(height+2)/3);
             source = new RenderTarget2D(device,(width+1)/2,(height+1)/2);
-            atlas = new RenderTarget2D(device,2*w,4*h,false,SurfaceFormat.Color,DepthFormat.Depth24);
-            mean = new RenderTarget2D(device,w,h,false,SurfaceFormat.HalfVector4,DepthFormat.None);
+            atlas = new RenderTarget2D(device,CameraFocus.Side*w,CameraFocus.Side*h,false,SurfaceFormat.Color,DepthFormat.Depth24);
+            // Integrate a 2x2 neighbourhood inside each view at the same
+            // time as the lens average. Point samples on a thin ring can
+            // split a bright rail into two lines. Sampling halfway between
+            // texels gives each camera a finite footprint in one lookup.
+            mean = new RenderTarget2D(device,w-1,h-1,false,SurfaceFormat.HalfVector4,DepthFormat.None);
+            var size = new Vector2(w,h);
+            var half = new Vector2(.5f);
+            resolve = new VertexPositionTexture[screen.Length];
+            for (int i=0; i<screen.Length; i++)
+            {
+                // Undo the half-texel inset on the final upsample.
+                var p = screen[i];
+                resolve[i] = new(p.Position,(p.TextureCoordinate*size-half)/(size-Vector2.One));
+            }
             int[] order={0,1,2,2,1,3};
             for (int i=0; i<tiles.Length; i++)
             {
                 int tile=i/6;
                 var p=screen[order[i%6]];
-                tiles[i]=new(p.Position,(p.TextureCoordinate+new Vector2(tile%2,tile/2))/new Vector2(2,4));
+                var corner = new Vector2(tile%CameraFocus.Side,tile/CameraFocus.Side);
+                var uv = (half+p.TextureCoordinate*(size-Vector2.One))/size;
+                tiles[i]=new(p.Position,(uv+corner)/CameraFocus.Side);
             }
         }
         catch { Dispose(); throw; }
@@ -92,7 +107,7 @@ internal sealed class ApertureRenderer : IDisposable
         vertices.SetData(map.Vertices,0,map.Count,SetDataOptions.Discard);
     }
 
-    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view)
+    public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, bool square = false)
     {
         var viewport = device.Viewport;
         var scissor = device.ScissorRectangle;
@@ -122,23 +137,21 @@ internal sealed class ApertureRenderer : IDisposable
             device.SetVertexBuffer(vertices);
             device.Indices = indices;
             effect.Texture = source;
-            int tile=0;
+            int w=atlas.Width/CameraFocus.Side,h=atlas.Height/CameraFocus.Side;
             for (int i=0; i<CameraFocus.Views; i++)
             {
-                var slope = CameraFocus.Slope(i);
-                if (slope == System.Numerics.Vector2.Zero) continue;
+                var slope = CameraFocus.Slope(i,square);
                 var shear = Matrix.Identity;
                 shear.M31 = slope.X;
                 shear.M32 = slope.Y;
-                device.Viewport = new Viewport(tile%2*mean.Width,tile/2*mean.Height,mean.Width,mean.Height);
-                tile++;
+                device.Viewport = new Viewport(i%CameraFocus.Side*w,i/CameraFocus.Side*h,w,h);
                 effect.Projection = shear * ortho;
                 effect.CurrentTechnique.Passes[0].Apply();
                 device.DrawIndexedPrimitives(PrimitiveType.TriangleList,0,0,map.Count/2);
             }
-            // Average corresponding samples from the eight tiles in one
+            // Average corresponding samples from all sixteen tiles in one
             // draw. Keep premultiplied coverage so a defocused silhouette
-            // can partially obscure the original, sharp ninth view.
+            // can partially obscure the sharp image on the focal plane.
             device.SetRenderTarget(mean);
             device.Clear(Color.Transparent);
             Combine(atlas,1f / CameraFocus.Views,add);
@@ -164,7 +177,7 @@ internal sealed class ApertureRenderer : IDisposable
     void Combine(Texture2D source, float weight, BlendState blend)
     {
         device.DepthStencilState = DepthStencilState.None;
-        device.SamplerStates[0] = source == atlas ? SamplerState.PointClamp : SamplerState.LinearClamp;
+        device.SamplerStates[0] = SamplerState.LinearClamp;
         device.BlendState = blend;
         effect.VertexColorEnabled = false;
         effect.Texture = source;
@@ -173,7 +186,7 @@ internal sealed class ApertureRenderer : IDisposable
         effect.CurrentTechnique.Passes[0].Apply();
         if (source == atlas)
             device.DrawUserPrimitives(PrimitiveType.TriangleList,tiles,0,tiles.Length/3);
-        else device.DrawUserPrimitives(PrimitiveType.TriangleStrip,screen,0,2);
+        else device.DrawUserPrimitives(PrimitiveType.TriangleStrip,source==mean ? resolve : screen,0,2);
     }
 
     public void Dispose()

@@ -16,9 +16,11 @@ This experimental SMAPI mod adds live lighting to the outdoor locations in singl
 
 ### How the aperture works
 
-Nine orthographic views converge at the farmer’s torso. Adjacent views differ by one degree on each axis of a 3×3 grid. The game draws and lights the centre view once. The GPU uses its colour and a shared depth mesh to project the other eight views at one third of the width and height. Each view resolves which surface is in front before the colours are averaged.
+Sixteen orthographic views form a ring with a 0.45° radius and converge at the farmer’s torso. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
-The centre view only contains visible artwork. When a side view reveals a narrow strip behind a tree or roof, the renderer extends the neighbouring background colour into it. Very bright or distant details can show the spacing between the nine samples.
+Each view resolves the closest surface before averaging. A small filter within each view softens repeated outlines on thin rails. When a view reveals a narrow strip behind a tree or roof, the renderer extends the neighbouring background colour into it. Very bright or distant edges can still show faint doubling.
+
+For comparison tests, the renderer also accepts a 4×4 square grid with the same mean squared lens radius. Gameplay uses the ring.
 
 ### Outdoor inspector controls
 

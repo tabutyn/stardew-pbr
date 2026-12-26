@@ -4,23 +4,43 @@ namespace StardewPBR;
 
 // Project onto the plane through the farmer perpendicular to the central
 // ray (0,1,1). In screen coordinates y = Y-Z, depth = (Y+Z)/sqrt(2).
-// The art camera stretches vertical distances by sqrt(2), so one degree
-// along the two camera axes produces different pixel displacements.
+// Build the aperture in lens space before the art camera's sqrt(2)
+// vertical stretch.
 // Off-axis parallel projection keeps the entire focal plane registered.
 internal static class CameraFocus
 {
-    public const int Views = 9;
-    static readonly float Step = MathF.Tan(MathF.PI / 180f);
-    public static Vector2 Slope(int index)
+    public const int Side = 4;
+    public const int Views = Side * Side;
+    public const float RadiusDegrees = .45f;
+    static readonly float Radius = MathF.Tan(RadiusDegrees * MathF.PI / 180f);
+    static readonly Vector2[] ring = MakeSamples(false), grid = MakeSamples(true);
+
+    static Vector2[] MakeSamples(bool square)
     {
-        return new((index % 3 - 1) * Step / MathF.Sqrt(2), (index / 3 - 1) * Step);
+        var result = new Vector2[Views];
+        for (int i = 0; i < Views; i++)
+        {
+            // A quarter-step rotation gives sixteen distinct shifts along
+            // each screen axis, even for perfectly horizontal fences.
+            float angle = MathF.Tau * (i + .25f) / Views;
+            // The four grid coordinates -3,-1,1,3 have mean square 5.
+            // Match mean squared radius so the comparison isolates layout.
+            Vector2 offset = square
+                ? new Vector2(2*(i%Side)-3, 2*(i/Side)-3) / MathF.Sqrt(10)
+                : new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+            result[i] = offset * new Vector2(Radius / MathF.Sqrt(2),Radius);
+        }
+        return result;
     }
+
+    public static Vector2 Slope(int index, bool square = false) => (square ? grid : ring)[index];
+
     // For displacements smaller than one source sample (two game pixels),
     // mix in the full-resolution centre pixel. Carry this amount with the
     // projecting surface so even a focused background can receive a soft edge.
     public static uint Coverage(float depth)
     {
-        float t = MathF.Min(1,MathF.Abs(depth) * (Step / 2f));
+        float t = MathF.Min(1,MathF.Abs(depth) * (Radius / 2f));
         return (uint)(255f * t + .5f) * 0x01010101u;
     }
     public static float Depth(Vector3 p) => 4 * (p.Y + p.Z);
