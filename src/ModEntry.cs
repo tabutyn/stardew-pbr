@@ -48,6 +48,14 @@ public sealed class ModEntry : Mod
                     (e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode);
                 return;
             }
+            if(e.Button==SButton.O && Context.IsPlayerFree && live.VisibleMode!=DisplayMode.Lit)
+            {
+                helper.Input.Suppress(e.Button);
+                var screen=e.Cursor.ScreenPixels;
+                int x=(int)screen.X,y=(int)screen.Y;
+                live.BeginOrbit(new(default,x,y),(e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode,x,y);
+                return;
+            }
             if(e.Button!=SButton.F9 || !Context.IsPlayerFree || !LiveLighting.WorldCamera())return;
             if(Game1.currentLocation?.IsOutdoors!=true || Context.IsMultiplayer || Context.IsSplitScreen)
             {
