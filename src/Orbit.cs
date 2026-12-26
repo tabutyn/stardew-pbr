@@ -301,8 +301,19 @@ internal sealed class Survey
                     int end=y+1;
                     while(end<h && !land.Knot(end*w+first) && land.Traced(end*w+first))end++;
                     float a=land.Edges(i).Top,b=land.Edges((end-1)*w+first).Bottom;
-                    Quad(new(first,y+a,a),new(x,y+a,a),new(x,end+b,b),new(first,end+b,b),
-                        land.FaceNormal((y+end-1)/2*w+first));
+                    // Keep each diagonal's fractional wall plane between
+                    // the two independent pixel-cut silhouettes. A centre
+                    // seam keeps the picked texel exact on twisted shoulders.
+                    float u=land.CrossSlope(i),v=land.CrossSlope(end*w+first);
+                    var n=land.FaceNormal((y+end-1)/2*w+first);
+                    Vector3 Top(float t)=>new(first+.5f+t,y+a+t*u,a);
+                    Vector3 Bottom(float t)=>new(first+.5f+t,end+b+t*v,b);
+                    if(u==v)Quad(Top(-.5f),Top(.5f),Bottom(.5f),Bottom(-.5f),n);
+                    else
+                    {
+                        Quad(Top(-.5f),Top(0),Bottom(0),Bottom(-.5f),n);
+                        Quad(Top(0),Top(.5f),Bottom(.5f),Bottom(0),n);
+                    }
                     continue;
                 }
                 if(Diagonal(i))
@@ -394,7 +405,8 @@ internal sealed class Survey
             if(land.Traced(i) || land.IsRamp(i))
             {
                 var pair=land.Edges(i);
-                return (new(x,y+pair.Top,pair.Top),new(x,y+1+pair.Bottom,pair.Bottom));
+                return (new(x,y+pair.Top+side*land.CrossSlope(i),pair.Top),
+                    new(x,y+1+pair.Bottom+side*land.CrossSlope(i+w),pair.Bottom));
             }
             if(land.IsFace(i))
             {
@@ -441,7 +453,8 @@ internal sealed class Survey
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;
-            if(land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w))
+            if(land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
+                land.CutGround(i) || land.CutGround(i-w))
             {
                 var a=new Vector3(x,y+low,low);
                 var b=new Vector3(x,y+high,high);
