@@ -30,6 +30,7 @@ internal static class MapTerrain
         var map=location.Map;
         var back=map.GetLayer("Back");
         var buildings=map.GetLayer("Buildings");
+        var front=map.GetLayer("Front");
         int invalid=0;
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
@@ -82,6 +83,15 @@ internal static class MapTerrain
                 int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
                 if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
                     y>=3 && (top.TileIndex is 371 or 396 or 443)?Above(3):-1))foot=top.TileIndex;
+                else if(y>=4 && Terrain.SewerStack(top.TileIndex,Above(1),Above(2),Above(3),Above(4)))
+                    foot=543;
+                else if(top.TileIndex==444 && y>=6 && front!=null && x<front.LayerWidth && y<front.LayerHeight &&
+                    front.Tiles[x,y] is {TileIndex:541} frontFoot && frontFoot.TileSheet==top.TileSheet &&
+                    front.Tiles[x,y-1] is {TileIndex:516} frontToe && frontToe.TileSheet==top.TileSheet &&
+                    buildings.Tiles[x,y-2] is {TileIndex:54} cheek && cheek.TileSheet.SheetWidth==16 &&
+                    cheek.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase) &&
+                    Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
+                    foot=541;
             }
             // Stairs are on Back. Their open, walkable center has no
             // Buildings tiles, so it cannot be inferred from rock alone.

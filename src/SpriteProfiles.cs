@@ -16,7 +16,8 @@ internal sealed class SpriteProfiles
 
     internal static bool RockTile(int tile)
     {
-        if(MapGeometry.IsCliff(tile) || CliffTaper.IsRock(tile) || tile is 291 or 316 or 341 or 296 or 321 or 346 or 371 or 396 or 391 or 394 or 445 or 447 or 448)return true;
+        if(MapGeometry.IsCliff(tile) || CliffTaper.IsRock(tile) || tile is 291 or 316 or 341 or 296 or 321 or 346 or 371 or 396 or 391 or 394 or 445 or 447 or 448
+            or 1341 or 1343 or 1344 or 1366 or 1368 or 1369 or 1391 or 1393 or 1394)return true;
         for(int j=0;j<=4;j++)
             if(tile+25*j is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544)return true;
         return false;

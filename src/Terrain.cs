@@ -181,6 +181,15 @@ internal sealed partial class Terrain
         (lower==foot-25 || lower==448 && foot==542) &&
         (upper==foot-50 || upper==447 && foot is 542 or 543);
 
+    // A sewer entrance replaces three consecutive rock courses with its
+    // own art. Require the matching vertical sequence and turf cap.
+    internal static bool SewerStack(int foot,int lower,int upper,int first,int cap)=>
+        (foot,lower,upper,first,cap) is (1391,1366,1341,492,467) or (1394,1369,1344,493,468)
+            or (1393,1368,1343,492,446) or (523,493,492,465,470);
+
+    internal static bool OverlaidStairCheek(int trim,int middle,int upper,int side,int crown)=>
+        (trim,middle,upper,side,crown)==(562,491,445,441,439);
+
     // On the Hill-top Farm each diagonal spans two 16px columns. The
     // second column starts one tile higher or lower. In screen projection
     // the rim shifts eight rows per column. The last four rows of the
@@ -313,8 +322,22 @@ internal sealed partial class Terrain
             int low=bottom<h?elevation[bottom*w+x]:0;
             // The last few pixels of a wall tile can be soil. Where
             // available use the connected landing immediately below it.
-            int baseLevel=Datum(x,(bottom+15)/16*16);
-            if(baseLevel>=0 && rise==WalkLevels.Rise)low=baseLevel;
+            int landing=(bottom+15)/16*16;
+            int baseLevel=Datum(x,landing);
+            if(baseLevel>=0 && rise==WalkLevels.Rise)
+            {
+                low=baseLevel;
+                // The exposed strip at the bottom of a rock tile belongs
+                // to the same landing as the next passable tile. Leaving
+                // those rows at zero opens a trench beneath raised cliffs.
+                for(int row=bottom;row<landing && row<h;row++)
+                {
+                    int j=row*w+x;
+                    var tile=Tile(x,row);
+                    if(face[j]!=0 || tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.Material!=null)break;
+                    elevation[j]=(short)low;
+                }
+            }
             else if(bottom<h && slope==0 && CrossGrade(bottom*w+x))
             {
                 var (left,right)=FlatEdge(Corners(bottom*w+x));

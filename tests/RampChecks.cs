@@ -186,6 +186,27 @@ internal static class RampChecks
                   $"stair inference respects {name}");
         check(Make(change:grid=>grid[10*C+2]=default).Terrain!.Ramps.Count==0,
               "one isolated cliff cannot lift a neighboring path");
+        var raised=Make(change:grid=>{
+            // The stair connects the upper meadows to an enclosed lower
+            // landing. A diagonal wall farther away ends on the meadows.
+            for(int row=0;row<10;row++)
+            for(int col=0;col<C;col++)
+            {
+                int i=row*C+col;
+                grid[i]=grid[i] with {Walkable=true};
+            }
+            grid[10*C+3]=grid[10*C+4]=new(false,Walkable:true);
+            grid[4*C+6]=new(false,CliffFoot:539);
+        });
+        var toe=raised.Terrain!;
+        var gameView=new Survey(W,H,new(0,45),false,new uint[W*H],null,
+            OrbitLens.FromGame(W,H,Vector2.Zero,new(100,130,70)),Survey.Prepare(raised));
+        gameView.Draw(raised);
+        check(toe.Ramps.Count==1 && toe.IsFace(76*W+100) && toe.Level(100,76)==61 &&
+              toe.Level(100,79)==60 && toe.Level(100,80)==60 &&
+              gameView.SurfaceAt(100,79) is Vector3 onLanding &&
+              Vector3.Distance(onLanding,raised.Pick(100,79).Point)<.002f,
+            "the dirt below a diagonal joins the raised landing without an open seam");
         check(Terrain.CliffStack(365,340,315) && Terrain.CliffStack(370,345,320) &&
               !Terrain.CliffStack(365,339,315),"outdoor rock variants keep the adjoining plateau intact");
         // A ground strip with high terraces on both sides and flat

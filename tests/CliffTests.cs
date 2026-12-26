@@ -12,6 +12,17 @@ internal static class CliffTests
         check(!Terrain.CliffStack(396,346,321) && !Terrain.CliffStack(371,346,320,296) &&
               !Terrain.CliffStack(443,346,321,295),"isolated trim and mismatched cliff columns stay flat");
 
+        check(Terrain.SewerStack(1391,1366,1341,492,467) &&
+              Terrain.SewerStack(1394,1369,1344,493,468) &&
+              Terrain.SewerStack(1393,1368,1343,492,446) &&
+              !Terrain.SewerStack(1393,1366,1343,492,446) &&
+              !Terrain.SewerStack(1393,1368,1343,492,468),
+            "the three authored entrance columns form one wall without lifting isolated grate tiles");
+        check(Terrain.OverlaidStairCheek(562,491,445,441,439) &&
+              !Terrain.OverlaidStairCheek(562,491,446,441,439) &&
+              SpriteProfiles.RockTile(1369) && !SpriteProfiles.RockTile(1345),
+            "the overlaid cheek joins the flight and leaves the spillway separate");
+
         const int w=160,h=192;
         var tiles=new TileInfo[w*h/256];
         void Foot(int x,int y,int id)=>tiles[y*w/16+x]=new(false,CliffFoot:id);
