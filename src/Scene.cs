@@ -208,6 +208,7 @@ internal sealed class Scene
     {
         int owner=BlockerOwner[i];
         if(Blockers[i]>0 && Blockers[i]>z && owner!=except &&
+            (owner!=StardewPBR.Terrain.ShadowOwner || Terrain?.UnderCliffLip(i,z)!=true) &&
             (!overhangs.TryGetValue(i,out var raised) || raised.Owner!=owner || z>=raised.Bottom) &&
             (openings.Count==0 || !openings.TryGetValue(i,out var opening) || opening.Owner!=owner || !opening.Gap.Contains(z)))
             return true;
@@ -249,6 +250,13 @@ internal sealed class Scene
     public readonly Proxy[] Proxies;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
+    internal readonly bool HasCliffFaces;
+    internal bool CliffFace(int i)
+    {
+        if(Ground[i])return false;
+        var proxy=Proxies[Frame.Owner[i]];
+        return proxy.Form==Form.Cliff || proxy.Form==Form.Plane && Terrain?.IsFace(i)==true;
+    }
     internal float ActorHeight(Cutout actor,int x,int y)=>
         actor.LocalHeight(x,y) + (Terrain?.Support(actor.AnchorX, actor.AnchorY) ?? 0);
 
@@ -416,6 +424,8 @@ internal sealed class Scene
         Shore=new Shoreline(this);
         Terrain?.Apply(this);
         Fences.Apply(this);
+        for(int i=0;i<count;i++)
+            if(CliffFace(i)){HasCliffFaces=true;break;}
         if(Terrain?.HasWater==true)Water=new Reflections(this);
         // Chebyshev distance to the nearest occupied column. An empty field
         // can be crossed in a single step without skipping any thin fences.

@@ -41,7 +41,7 @@ internal sealed class ActorRays
         readonly ActorRays index=new();
         public ActorRays? Update(Scene scene,Cutout[] pose,Vector3 sunlight,Vector3 lantern)
         {
-            if(pose.Length<2)
+            if(pose.Length==0 || pose.Length==1 && !scene.HasCliffFaces)
             {
                 Array.Clear(index.planes,0,index.count);
                 index.count=0;
@@ -335,7 +335,7 @@ internal sealed class OrbitLight
             int x=(int)Floor(q.X),y=(int)Floor(q.Y);
             if((uint)x>=scene.W || (uint)y>=scene.H || q.Z>256)break;
             int i=y*scene.W+x;
-            if(scene.Blocks(i,q.Z,id) || (terrain!=null && terrain.FloorAt(i)>q.Z))return true;
+            if(scene.Blocks(i,q.Z,id) || (terrain!=null && terrain.BlocksFloor(i,q.Z)))return true;
             t+=q.Z<0?1:Max(1,scene.Clearance[i]-1);
         }
         return false;

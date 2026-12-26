@@ -48,6 +48,7 @@ internal static class CliffTests
         IslandShoreOpening(check);
         IslandEastGrass(check);
         IslandTentCliff(check);
+        CliffLighting(check);
 
         const int w=160,h=192;
         var tiles=new TileInfo[w*h/256];
@@ -241,6 +242,64 @@ internal static class CliffTests
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");
     }
+    static void CliffLighting(Action<bool,string> check)
+    {
+        const int width=80,height=176,toe=128;
+        var tiles=new TileInfo[width*height/256];
+        var profile=new SpriteProfiles(width,height);
+        for(int col=0;col<width/16;col++)
+            tiles[(toe/16-1)*(width/16)+col]=new(false,CliffFoot:544);
+        for(int x=0;x<width;x++)
+        for(int y=toe-60;y<toe;y++)
+            profile.Stone(x,y,(byte)(x%2==0?36:210));
+        var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:tiles){Profiles=profile};
+        var scene=new Scene(frame);
+        var light=new Lighting(scene);
+        int row=toe-28,column=24,index=row*width+column;
+        var hit=scene.Pick(column,row);
+        check(scene.Terrain!.Traced(index) && hit.Normal==Vector3.UnitY &&
+            scene.Blockers[(toe-1)*width+column]==60 &&
+            scene.Blockers[toe*width+column]==0,
+            "the traced cliff seals its last rock cell and leaves the air-side cell empty");
+        int underLip=(toe-3)*width+column;
+        bool BlockedAt(float z)=>scene.Blocks(underLip,z,-1) || scene.Terrain.BlocksFloor(underLip,z);
+        check(BlockedAt(56) && !BlockedAt(26) && BlockedAt(.25f),
+            "the lip and the stone toe cast independently across the open space between them");
+        float FromWall(Vector3 ray)=>light.Visibility(hit.Owner,column,hit.Point.Y-.5f,hit.Point.Z,ray,0,hit.Normal);
+        check(FromWall(new(22,1.25f,0))==1 && FromWall(new(22,-5,0))==0,
+            "a grazing lantern illuminates the flat face while rock blocks the ray behind it");
+        var sun=new Sunlight(scene);
+        var sky=Sky.Interior with { Direction=Vector3.Normalize(new Vector3(1,.07f,.12f)) };
+        check(sun.Visibility(index,sky)==1 &&
+              sun.Visibility((toe+2)*width+column,sky with {Direction=Vector3.Normalize(new Vector3(0,-1,.2f))})==0,
+            "the exposed wall sees directional light and the lip casts onto the lower approach");
+        check(light.Visibility(-1,column,toe+1,0,new(0,-2.85f,0),0)==0 &&
+              light.Visibility(-1,column,toe+1,0,new(0,2.25f,0),0)==1,
+            "a nearby lantern cannot jump across a thin cliff edge");
+        var detailed=Vector3.Normalize(new Vector3(.75f,1,.3f));
+        check(Lighting.CliffIncidence(Vector3.UnitY,detailed,
+                Vector3.Normalize(new Vector3(1,-.04f,0)))==0 &&
+              Lighting.CliffIncidence(Vector3.UnitY,detailed,
+                Vector3.Normalize(new Vector3(1,.34f,0)))>.5f,
+            "painted relief catches front light without lighting the back of the cliff");
+
+        var window=new LightWindow(width,height)
+            {View=new(0,0,width,height,column,row),Sky=Sky.Interior};
+        light.RenderLive(window);
+        uint litScale=window.Scale[index],litGlow=window.Emit[index];
+        var actor=new Cutout(column,130,5,28);
+        for(int y=104;y<130;y++)
+        for(int x=column-2;x<=column+2;x++)
+            actor.Paint(x,y);
+        light.ComposeLive(window,new[]{actor});
+        check(window.Scale[index]!=litScale && window.Lamp[index]>0 && !actor.Covers(column,row),
+            "one moving silhouette casts a shadow onto the cliff behind it");
+        light.ComposeLive(window,Array.Empty<Cutout>());
+        check(window.Scale[index]==litScale && window.Emit[index]==litGlow,
+            "moving away restores the cliff's exact light without rebuilding the terrain");
+    }
+
     static void IslandOutletBank(Action<bool,string> check)
     {
         var rock=new Dictionary<(int,int),int>

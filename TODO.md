@@ -14,12 +14,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Local proxy review viewer | Ready for review | Linux | Local dist/validation/Proxy-Review-v2.html | Rebuilt against f3ef159 with the separate festival preview. 501 entries, full native sprites where available, four views, movable shadow light and per-object JSON comments. Desktop and mobile checks passed. Native imagery stays local and related references are labeled. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
-| Correct cliff-edge lighting and shadows | In progress | macOS | main at 560b8f9 | Check lantern and sun visibility along the cliff face, lip and toe, including diagonal edges. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Cliff lip, wall and toe shadows | [7be69a8](https://github.com/tabutyn/stardew-pbr/commit/7be69a8db667020a38d09a98f1a4d0ada446541b) | macOS passed 1,263 Release checks. In the native Hill-top Farm check, 13,328 of 13,846 sampled front rays reached the lamp and all reverse rays were blocked. |
 | Persistent F6 world notes | Pending this commit | Release build and JSON persistence checks. |
 
 | Work | Commit | Verification |

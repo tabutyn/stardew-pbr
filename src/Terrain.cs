@@ -37,6 +37,7 @@ internal sealed partial class Terrain
     public readonly List<GroundRamp> Ramps=new();
     readonly byte[] distance;
     readonly short[] floor;
+    readonly Dictionary<int,ShadowGap> cliffGaps=new();
     public readonly List<int> WaterPixels = new();
     public bool HasWater => WaterPixels.Count!=0;
     public const int DefaultWater = -8;
@@ -723,6 +724,9 @@ internal sealed partial class Terrain
     public TileInfo Tile(int x,int y)=>tiles[y/16*columns+x/16];
     public int Level(int x,int y)=>elevation[Math.Clamp(y,0,h-1)*w+Math.Clamp(x,0,w-1)];
     public int FloorAt(int i)=>floor[i];
+    internal bool BlocksFloor(int i,float height)=>floor[i]>height &&
+        (!cliffGaps.TryGetValue(i,out var gap) || !gap.Contains(height));
+    internal bool UnderCliffLip(int i,float height)=>cliffGaps.TryGetValue(i,out var gap) && gap.Contains(height);
     // This slab already has a solid and painted geometry in MapGeometry.
     // Keep its height for joining the approach and anchoring objects.
     internal bool ExistingShelf(int i)=>rim?.Landings.Contains(i)==true;
@@ -1126,12 +1130,30 @@ internal sealed partial class Terrain
                 if(Traced(i) || GradedCourse(i))
                 {
                     var (a,b)=GradedCourse(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
-                    int u=(int)MathF.Floor(y+a),v=(int)MathF.Floor(y+1+b);
-                    for(int row=Math.Max(0,Math.Min(u,v)-1);row<=Math.Min(h-1,Math.Max(u,v));row++)
+                    float start=y+a,end=y+1+b;
+                    int first=(int)MathF.Ceiling(MathF.Min(start,end)-.5f);
+                    int last=(int)MathF.Ceiling(MathF.Max(start,end)-.5f)-1;
+                    if(last<first)
                     {
-                        int edge=row*w+x;
-                        if(a>s.Blockers[edge]){
-                            s.Blockers[edge]=(byte)MathF.Ceiling(a);s.BlockerOwner[edge]=ShadowOwner;
+                        // A vertical face belongs to the last rock cell.
+                        // The cell in front must stay open to grazing rays.
+                        if(end>=start)StampFace(s,x,(int)MathF.Floor(start-.5f),a);
+                    }
+                    else
+                    {
+                        for(int row=Math.Max(0,first);row<=Math.Min(h-1,last);row++)
+                        {
+                            float t=(row+.5f-start)/(end-start);
+                            float height=a+(b-a)*t;
+                            if(end<start)
+                            {
+                                // A projecting lip can cover a lower toe
+                                // without filling the open air between them.
+                                int column=row*w+x;
+                                float lower=floor[column];
+                                cliffGaps.TryAdd(column,new(lower<height?lower:0,height));
+                            }
+                            else StampFace(s,x,row,height);
                         }
                     }
                 }
@@ -1200,5 +1222,16 @@ internal sealed partial class Terrain
                 s.Height[i]+=s.TerrainSupport(proxy);
             }
         }
+    }
+
+    void StampFace(Scene scene,int x,int row,float height)
+    {
+        if((uint)row>=h)return;
+        int index=row*w+x;
+        if(cliffGaps.TryGetValue(index,out var gap) && height<gap.Top && height>gap.Bottom)
+            cliffGaps[index]=new(height,gap.Top);
+        if(height<=scene.Blockers[index])return;
+        scene.Blockers[index]=(byte)Math.Clamp((int)MathF.Ceiling(height),0,255);
+        scene.BlockerOwner[index]=ShadowOwner;
     }
 }

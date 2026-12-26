@@ -111,15 +111,22 @@ internal sealed class Sunlight
 
     // A bounded world-space ray skips open cells using the clearance map.
     public float Visibility(int i,Sky sky)=>Trace(i,sky.Direction);
-    float Trace(int i,Vector3 dir)=>Trace(i,dir,map.Height[i],map.Frame.Owner[i],!map.Ground[i]);
+    float Trace(int i,Vector3 dir)
+    {
+        bool cliff=map.CliffFace(i);
+        return Trace(i,dir,map.Height[i],cliff?-1:map.Frame.Owner[i],!map.Ground[i],
+            cliff?map.SurfaceNormal[i]:default);
+    }
 
     // A live sprite can stand above or behind the fixed receiver at the
     // same pixel. Trace from its own contact, including overhead canopies.
     public float ActorVisibility(int i,float height,Vector3 dir)=>Trace(i,dir,height,-1,true);
 
-    float Trace(int i,Vector3 dir,float height,int owner,bool sheets)
+    float Trace(int i,Vector3 dir,float height,int owner,bool sheets,Vector3 cliffNormal=default)
     {
-        float z=height+.8f,x=i%w+.5f,y=i/w+.5f+height;
+        var offset=cliffNormal*.9f;
+        float z=height+offset.Z+(cliffNormal==Vector3.Zero?.8f:.12f);
+        float x=i%w+.5f+offset.X,y=i/w+.5f+height+offset.Y;
         float stride=1/Max(.01f,Max(Abs(dir.X),Abs(dir.Y)));
         float dz=dir.Z*stride;
         if(map.Terrain?.BlocksDeck(x,y,z,dir*(160*stride))==true)return 0;
@@ -132,7 +139,7 @@ internal sealed class Sunlight
             float rayZ=z+travel*dz;
             if(rayZ>255)break;
             if(map.Blocks(j,rayZ,owner,sheets) ||
-               (map.Terrain!=null && map.Terrain.FloorAt(j)>rayZ))return 0;
+               (map.Terrain!=null && map.Terrain.BlocksFloor(j,rayZ)))return 0;
             travel+=rayZ<0?1:Max(1,map.Clearance[j]-1);
         }
         return 1;
