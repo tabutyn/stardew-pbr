@@ -76,6 +76,8 @@ internal sealed partial class Builder
         Design.MapMineElevator=>(32,21), Design.MapMineHoist=>(64,19), Design.MapMineBoarded=>(32,15),
         Design.MapMineCart=>(32,18), Design.MapMineHatch=>(16,16),
         Design.MapMineSupply or Design.MapMineCrate or Design.MapMineCoal=>(16,15),
+        Design.MapPierLeft or Design.MapPierRight or Design.MapPierPiling or Design.MapPierFascia=>(16,14),
+        Design.MapPierBench=>(48,15), Design.MapPierLamp=>(16,12), Design.MapPierBarrel=>(16,14),
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _=>default
     };
@@ -267,6 +269,13 @@ internal sealed partial class Builder
             case Design.MapMineSupply: MapMineSupply();break;
             case Design.MapMineCrate: MapMineCrate();break;
             case Design.MapMineCoal: MapMineCoal();break;
+            case Design.MapPierLeft: MapPierEdge(true);break;
+            case Design.MapPierRight: MapPierEdge(false);break;
+            case Design.MapPierPiling: MapPierPiling();break;
+            case Design.MapPierFascia: Box(0,16,8,12,6,9);break;
+            case Design.MapPierBench: MapPierBench();break;
+            case Design.MapPierLamp: MapPierLamp();break;
+            case Design.MapPierBarrel: MapPierBarrel();break;
             case Design.MapWitchCauldron: MapWitchCauldron();break;
             case Design.MapFestivalStall: MapFestivalStall();break;
             case Design.MapFestivalEggTent: MapFestivalEggTent();break;

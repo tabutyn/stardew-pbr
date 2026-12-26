@@ -898,6 +898,7 @@ internal sealed partial class Capture
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -924,6 +925,10 @@ internal sealed partial class Capture
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
         int tileColumns=(w+15)/16;
+        bool pier=tex.Art!=null && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
+            tileData[ty*tileColumns+tx].BeachPier && floors[ty*tileColumns+tx] is {Columns:BeachPierArt.Columns} deckFloor &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0 &&
+            Terrain.MatchesBack(tex.Name,deckFloor.Sheet,deckFloor.Columns,deckFloor.Tile,lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y);
         bool desertTileDraw=locationName=="Desert" && landmark==null && tex.Art!=null &&
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16;
         bool desertAtlas=desertTileDraw && DesertCliff.Sheet(tex.Name);
@@ -1161,7 +1166,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1187,6 +1192,13 @@ internal sealed partial class Capture
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;
             if(bridge)profiles.DeckSample(x,y,!transparent);
+            if(pier && sample is Color board)
+            {
+                var ink=tex.Shore?[px+py*tex.Width]??board;
+                int index=px/16+BeachPierArt.Columns*(py/16);
+                profiles.DeckSample(x,y,!transparent && BeachPierArt.BoardInk(index,ink.R,ink.G,ink.B,ink.A),
+                    !transparent && BeachPierArt.SandInk(index,ink.R,ink.G,ink.B,ink.A));
+            }
             if(transparent)continue;
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))
@@ -1357,7 +1369,11 @@ internal sealed partial class Capture
             {
                 if(tile.Material is Kind material)owner[i]=materials[material];
                 else if(tile.Deck)
-                    owner[i]=(profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water))?materials[Kind.Wood]:water;
+                {
+                    bool board=profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water);
+                    bool dryLip=tile.BeachPier && profiles.PierSand(x,y);
+                    owner[i]=board?materials[Kind.Wood]:dryLip?materials[Kind.Ground]:water;
+                }
                 else if(tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }

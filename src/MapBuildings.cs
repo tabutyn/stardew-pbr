@@ -40,6 +40,9 @@ internal sealed class MapBuildings
             }
             return;
         }
+        if(location.Name=="Beach" && map.GetLayer("Back") is { } beachBack &&
+            map.TileSheets.FirstOrDefault(s=>s.SheetWidth==BeachPierArt.Columns && BeachPierArt.Sheet(s.ImageSource)) is { } beach)
+            RegisterBeachPier(beachBack,walls,layers,beach);
         if(location.Name=="WitchHut")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==8 && SwampArt.HutSheet(s.ImageSource));
@@ -533,6 +536,31 @@ internal sealed class MapBuildings
         Fit(Design.MapMineCoal,44,6,1,1);
     }
 
+    void RegisterBeachPier(MapLayer back,MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        int Board(int x,int y)=>(uint)x<back.LayerWidth && (uint)y<back.LayerHeight &&
+            back.Tiles[x,y] is { } b && b.TileSheet==sheet?b.TileIndex:-1;
+        if(!BeachPierArt.Native(Board))return;
+        void Fit(Design design,int x,int y,int width,int height)=>
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,index)=>BeachPierArt.Accessory(design,u,v,index));
+        for(int y=1;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not { } cell || cell.TileSheet!=sheet)continue;
+            var trim=BeachPierArt.Trim(cell.TileIndex);
+            if(trim==Design.None)continue;
+            if(BeachPierArt.Board(Board(x,y-1)) || BeachPierArt.Board(Board(x-1,y)) ||
+                BeachPierArt.Board(Board(x+1,y)))Fit(trim,x,y,1,1);
+        }
+        if(Matches(walls,sheet,474,37,33))Fit(Design.MapPierBarrel,37,33,1,1);
+        if(Matches(walls,sheet,370,41,33) && Matches(walls,sheet,320,43,34))
+            Fit(Design.MapPierBench,41,33,3,2);
+        foreach(var (x,y) in new[]{(44,31),(90,35)})
+            if(Matches(walls,sheet,401,x,y+3) && layers.Any(layer=>Matches(layer,sheet,369,x,y)))
+                Fit(Design.MapPierLamp,x,y,1,4);
+    }
+
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
     {
         int left=site.Left/16,top=site.Top/16;
@@ -602,12 +630,12 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool mine=MineLobbyArt.Model(site.Design);
-        bool fixedBounds=mine || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool authored=MineLobbyArt.Model(site.Design) || BeachPierArt.Model(site.Design);
+        bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=mine || gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=authored || gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||

@@ -33,7 +33,8 @@ internal enum Design
     MapPamHouse, MapPamPlanter, MapPamChair,
     MapRuinedMarket, MapMarketBin, MapMarketClosedSign, MapDogHouse, MapDogPen, MapDogBowl, MapMarketVan,
     MapRaccoonStump, MapRaccoonHouse, MapLeoTreehouse,
-    MapMineElevator, MapMineHoist, MapMineBoarded, MapMineCart, MapMineHatch, MapMineSupply, MapMineCrate, MapMineCoal
+    MapMineElevator, MapMineHoist, MapMineBoarded, MapMineCart, MapMineHatch, MapMineSupply, MapMineCrate, MapMineCoal,
+    MapPierLeft, MapPierRight, MapPierPiling, MapPierFascia, MapPierBench, MapPierLamp, MapPierBarrel
 }
 
 internal static class Designs

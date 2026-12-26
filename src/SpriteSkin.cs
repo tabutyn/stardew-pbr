@@ -20,14 +20,16 @@ internal static class SpriteSkin
             bool tent=sprite.Design==Design.MapIslandTent;
             bool forge=sprite.Design==Design.MapCalderaForge;
             bool treehouse=sprite.Design==Design.MapIslandTreehouse;
+            bool pier=BeachPierArt.Model(sprite.Design);
+            bool fishShop=sprite.Design==Design.MapFishShop;
             bool mine=MineLobbyArt.Model(sprite.Design) || sprite.Design==Design.MapMinePortal;
             bool upgrade=TownUpgradeArt.Model(sprite.Design);
             bool woodland=WoodlandArt.Model(sprite.Design);
             bool festival=FestivalArt.Model(sprite.Design);
             bool swamp=SwampArt.Model(sprite.Design);
             bool theater=TheaterArt.Model(sprite.Design);
-            int limit=upgrade?224:festival?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !upgrade && !woodland && sprite.Design!=Design.MarketFloatLantern &&
+            int limit=upgrade || fishShop?224:festival?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !fishShop && !upgrade && !woodland && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
@@ -39,10 +41,10 @@ internal static class SpriteSkin
             {
                 int sx=sprite.X+x,sy=sprite.Y+y;
                 if(!art.Covers(sx,sy))continue;
-                // Native grass can extend across the bottom of a stump.
-                // Leave its visible texels to the ground while keeping the
-                // complete bark volume for the rotated views and shadows.
-                if(woodland && (uint)sx<frame.Width && (uint)sy<frame.Height)
+                // Native grass and planks can cover the bottom of a model.
+                // Keep their texels on the ground and retain the full
+                // physical volume for rotated views and shadows.
+                if((woodland || fishShop) && (uint)sx<frame.Width && (uint)sy<frame.Height)
                 {
                     int front=frame.Owner[sy*frame.Width+sx];
                     if(front!=id && (uint)front<frame.Sprites.Length &&
@@ -56,8 +58,8 @@ internal static class SpriteSkin
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
             {
-                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland,
-                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || woodland || TownUpgradeArt.ClosedShell(sprite.Design));
+                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop,
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || mine || pier || woodland || fishShop || TownUpgradeArt.ClosedShell(sprite.Design));
             }
             proxies[id]=proxy with { Mesh=skin };
         }

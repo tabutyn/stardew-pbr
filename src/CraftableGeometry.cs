@@ -12,6 +12,7 @@ internal sealed partial class Builder
         Design.MapCalderaForge or Design.MapIslandTreehouse or Design.MapDesertCavern or
         Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine or
         Design.MapMineHoist or Design.MapMineBoarded or Design.MapMineCart or Design.MapMineCrate or
+        Design.MapPierBench or Design.MapPierFascia or
         Design.MapSwampHut or Design.MapSwampTree or Design.MapSwampSapling or
         Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen or Design.MapFestivalArena or
         Design.MapFestivalWagon or Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront or

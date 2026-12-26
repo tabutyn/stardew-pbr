@@ -75,6 +75,9 @@ internal static class MapTerrain
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         int invalid=0;
         bool desert=location.Name=="Desert";
+        int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
+            BeachPierArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
+        bool beach=location.Name=="Beach" && BeachPierArt.Native(BeachBack);
         bool islandEast=location.Name=="IslandEast";
         bool treehouse=islandEast && buildings!=null && buildings.LayerWidth>24 && buildings.LayerHeight>13 &&
             buildings.Tiles[19,6] is {TileIndex:782} crown && IslandArt.IsSheet(crown.TileSheet.ImageSource) &&
@@ -156,10 +159,11 @@ internal static class MapTerrain
                 };
                 if(material==null)Bad("StardewPBR.Material");
             }
-            bool water=location.isWaterTile(x,y)||material==Kind.Water || desert && material==null &&
+            bool beachPier=beach && material==null && BeachPierArt.Board(BeachBack(x,y));
+            bool water=beachPier || location.isWaterTile(x,y)||material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
-            bool deck=water && top!=null && Terrain.BridgeTile(top.TileIndex)
+            bool deck=beachPier || water && top!=null && Terrain.BridgeTile(top.TileIndex)
                 && top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             if(Property("StardewPBR.Deck") is string value)
             {
@@ -186,7 +190,7 @@ internal static class MapTerrain
                     Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
                     foot=541;
             }
-            int? surfaceZ=Height("StardewPBR.Height");
+            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck?0:null);
             bool nativeCliff=material==null && !water && !deck && surfaceZ==null;
             if(nativeCliff)
             {
@@ -273,7 +277,7 @@ internal static class MapTerrain
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
-                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening);
+                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,BeachPier:beachPier && deck);
         }
         return tiles;
     }
