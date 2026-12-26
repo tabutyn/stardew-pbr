@@ -140,6 +140,7 @@ internal sealed class LiveLighting
         failed=Game1.currentLocation;
         log.Log($"Lighting skipped this location. Change locations or toggle F8 to retry. {error}",LogLevel.Error);
     }
+    int worldState;
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
         if(!enabled || !Available() || !Context.IsPlayerFree || Game1.eventUp || Game1.fadeToBlack)return;
@@ -150,13 +151,15 @@ internal sealed class LiveLighting
             if(farm!=null && delay<=0)
             {
                 var v=Game1.viewport;
-                if((farm is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) || area.NeedsRefresh(farm.Map.DisplayWidth/4,farm.Map.DisplayHeight/4,
+                if((e.IsMultipleOf(12) && Capture.State(farm)!=worldState) ||
+                    (farm is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) || area.NeedsRefresh(farm.Map.DisplayWidth/4,farm.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
             if(delay<=0||Game1.player.UsingTool||--delay>0)return;
             if(build is {IsCompleted:false} || pending is {IsCompleted:false}){delay=5;return;}
             farm=Game1.currentLocation;
             repaired=farm is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
+            worldState=Capture.State(farm);
             var frame=Capture.Take(farm,true,m=>log.Log(m,LogLevel.Warn));
             w=frame.Width;h=frame.Height;
             area=frame.Area;

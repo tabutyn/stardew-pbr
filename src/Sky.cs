@@ -77,8 +77,7 @@ internal sealed class Sunlight
             int j=v*w+u;
             float rayZ=z+travel*dz;
             if(rayZ>255)break;
-            int blocker=map.Blockers[j];
-            if((blocker>0 && blocker>rayZ && map.BlockerOwner[j]!=owner) ||
+            if(map.Blocks(j,rayZ,owner,!map.Ground[i]) ||
                (map.Terrain!=null && map.Terrain.FloorAt(j)>rayZ))return 0;
             travel+=rayZ<0?1:Max(1,map.Clearance[j]-1);
         }

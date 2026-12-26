@@ -70,6 +70,9 @@ internal sealed class Survey
     int owner=-1;
     float foundation;
     bool collecting;
+    uint solidInk;
+    Vector3[]? fragmentNormal;
+    int[]? fragmentOwner;
 
     public float Scale=>scale;
     public float[] Depth=>depth;
@@ -131,9 +134,15 @@ internal sealed class Survey
         return mesh;
     }
 
-    public void Draw(Scene scene,Cutout[]? actors=null)
+    public void Draw(Scene scene,Cutout[]? actors=null,OrbitLight? light=null)
     {
         this.scene=scene;owner=-1;sheet=null;
+        if(paint && light!=null)
+        {
+            fragmentNormal??=new Vector3[rw*rh];
+            fragmentOwner??=new int[rw*rh];
+        }
+        else fragmentNormal=null;
         Array.Fill(depth,float.NegativeInfinity);
         Array.Fill(pixels,0xff221c17u);
         if(mesh==null || mesh.Source!=scene)
@@ -163,9 +172,10 @@ internal sealed class Survey
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var p=scene.Proxies[id];
+            if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
             if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
             int mid=p.Art.X+p.Art.Width/2;
-            float support=scene.Terrain?.Support(mid,(int)p.Front)??0;
+            float support=scene.Support(p);
             var center=Project(new(mid,p.Front+support,support));
             float extent=p.Width+p.Span+p.Depth+p.Lift+8;
             if(center.X < -scale*extent || center.X>rw+scale*extent ||
@@ -173,10 +183,43 @@ internal sealed class Survey
             owner=id;foundation=support+p.Lift;
             Solid(p,support);
         }
-        owner=-1;
+        foreach(var part in scene.Fences.Parts)Bar(part);
+        solidInk=0;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
         if(actors!=null)foreach(var s in actors)Panel(s);
+        owner=-2; // output markers are UI and cannot cast shadows
+        foreach(var sign in scene.Signs)Panel(sign);
         sheet=null;
+        if(fragmentNormal==null || light==null)return;
+        // Lighting runs only once per pixel after depth testing. Discarded
+        // faces and buried terrain cost no shadow rays.
+        Parallel.For(0,rh,new ParallelOptions{MaxDegreeOfParallelism=4},y=>
+        {
+            for(int x=0;x<rw;x++)
+            {
+                int i=y*rw+x;
+                if(!float.IsFinite(depth[i]) || fragmentOwner![i]==-2)continue;
+                var point=Unproject(x,y,depth[i]);
+                uint color=pixels[i];
+                var rgb=new Vector3(color&255,color>>8&255,color>>16&255);
+                var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
+                pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor));
+            }
+        });
+    }
+
+    void Bar(Timber bar)
+    {
+        owner=bar.Owner;solidInk=bar.Ink;
+        var a=bar.Lo;var b=new Vector3(bar.Hi.X,a.Y,a.Z);
+        var c=new Vector3(b.X,bar.Hi.Y,a.Z);var d=new Vector3(a.X,c.Y,a.Z);
+        var rise=Vector3.UnitZ*(bar.Hi.Z-a.Z);
+        Quad(a,b,c,d,-Vector3.UnitZ);
+        Quad(a+rise,b+rise,c+rise,d+rise,Vector3.UnitZ);
+        Quad(a,b,b+rise,a+rise,-Vector3.UnitY);
+        Quad(c,d,d+rise,c+rise,Vector3.UnitY);
+        Quad(b,c,c+rise,b+rise,Vector3.UnitX);
+        Quad(d,a,a+rise,d+rise,-Vector3.UnitX);
     }
 
     void Panel(Cutout s)
@@ -545,8 +588,18 @@ internal sealed class Survey
                     var p=Unproject(x,y,z);
                     var uv=wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation):ArtCamera.Project(p);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
-                    uint ink=underDeck?OrbitArt.River(scene,sx,sy,height):OrbitArt.Sample(scene,owner,sheet,sx,sy);
-                    color=Pack(OrbitArt.Tint(ink,normal));
+                    uint ink=solidInk!=0?solidInk:
+                        underDeck?OrbitArt.River(scene,sx,sy,height):
+                        owner>=0 && ((scene.Proxies[owner].Form==Form.Plateau && normal.Z==0) ||
+                        (scene.Proxies[owner].Form==Form.Cliff && Abs(normal.X)>.99f)) &&
+                        scene.Frame.World.Rock is { } rock ? rock[((int)Floor(p.X+p.Y)&15)+16*(31-((int)Floor(p.Z)&31))]:
+                        OrbitArt.Sample(scene,owner,sheet,sx,sy);
+                    if(fragmentNormal!=null)
+                    {
+                        fragmentNormal[i]=normal;fragmentOwner![i]=owner;
+                        color=ink;
+                    }
+                    else color=Pack(OrbitArt.Tint(ink,normal));
                 }
                 pixels[i]=color;
             }

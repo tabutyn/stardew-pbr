@@ -47,7 +47,11 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 
 ### Checking the shapes
 
-The color view projects the captured art onto the geometry. Turn the camera to see the painted ground below cutouts, angled rock faces, walls and roofs. The captured side supplies the paint for newly exposed faces, so details hidden in gameplay are approximate. Normal view shows surface directions without the paint.
+Turn the camera to see the ground behind cutouts, angled rock faces, walls and roofs. In a rotated color view, each exposed surface gets light from the sky, sun, lantern and nearby torches at its own position. Shadows fall across newly revealed surfaces. The lantern stays where it was when you began rotating. Normal view shows surface directions without the paint.
+
+The mod reads the location’s placed objects and map layers before checking which sprite is visible. Stones and standard big craftables retain their own sprite data even behind a tree. Connected posts, rails and gates have depth in both directions, so light can pass between rails. Open a gate and let the scene rebuild before entering the inspector. A ready machine has an opaque output bubble with its product on a separate plane just in front. These indicators cast no shadows.
+
+On the standard farm, the outdoor tiles identify the shelf behind the northern rock face and separate adjacent side ledges. Other tilesets can use different conventions. Shapes still approximate the depth of 2D art, and unseen sides can reuse paint from the front.
 
 Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the captured region at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
 

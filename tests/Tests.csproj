@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../src/WorldGeometry.cs" />
+    <Compile Include="../src/OrbitLight.cs" />
     <Compile Include="../src/Surface.cs" />
     <Compile Include="../src/SpriteProfiles.cs" />
     <Compile Include="../src/Scene.cs" />

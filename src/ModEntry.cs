@@ -287,7 +287,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
         if(next==submitted)return;
         if(layer is Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare && displayed is Request old &&
-            old.Layer==layer && old.View==orbit)
+            old.Layer==layer && old.View==orbit && (!orbit.Active || old.Options==options))
         {
             // The inspection texture is independent of the pointer.
             displayed=submitted=next;
@@ -300,7 +300,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:mesh);
             spareDepth=null;
             renderCamera=camera;
-            render=Task.Run(()=>camera.Draw(engine.Scene));
+            render=Task.Run(()=>
+            {
+                var map=engine.Scene;
+                var source=map.Pick(next.X,next.Y).Light;
+                camera.Draw(map,null,new OrbitLight(map,sky,source,null,next.Options));
+            });
         }
         else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options,sky,seconds));
     }

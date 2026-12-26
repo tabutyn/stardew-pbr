@@ -10,7 +10,7 @@ namespace StardewPBR;
 
 // Record the quads of a map screenshot, or just actors during live drawing.
 // Alpha coverage distinguishes objects sharing the same palette.
-internal sealed class Capture
+internal sealed partial class Capture
 {
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
         Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint);
@@ -328,7 +328,9 @@ internal sealed class Capture
             var pixels=new Color[tex.Width*tex.Height];
             tex.GetData(pixels);
             var builder=new Capture(farm,tex.Width,tex.Height,pixels,live);
-            foreach(var q in quads)builder.FindFeatures(q);
+            builder.ReadObjects();
+            if(builder.Standard)builder.terrain.ReadTiles(farm,region);
+            foreach(var q in quads){builder.FindFeatures(q);builder.LocateBubble(q);}
             builder.terrain.TraceCorners();
             foreach(var q in quads)builder.Paint(q);
             return builder.Finish(farm,warn);
@@ -444,15 +446,7 @@ internal sealed class Capture
     {
         var tex=q.Texture;
         if(tex.IsDisposed)return;
-        if(!masks.TryGetValue(tex,out var data))
-        {
-            Color[]? art=null;
-            if(tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
-            {
-                art=new Color[tex.Width*tex.Height];tex.GetData(art);
-            }
-            masks.Add(tex,data=((tex.Name??"").Replace((char)92,'/').ToLowerInvariant(),art));
-        }
+        var data=Pixels(tex);
         var a=q.Origin; var r=q.Right; var s=q.Down;
         float det=r.X*s.Y-r.Y*s.X;
         if(Math.Abs(det)<.001f)return;
@@ -468,9 +462,26 @@ internal sealed class Capture
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         farm.objects.TryGetValue(new Vector2(tx+region.X/16,ty+region.Y/16),out var item);
         int anchor=0,depth=0;
+        int placed=-1;
+        int sign=Sign(q,lo,hi);
+        if(sign<0 && objects.TryGetValue((tx,ty),out var objectId) &&
+            ((data.name.StartsWith("loosesprites/fence") && item is Fence) ||
+             (item?.bigCraftable.Value==true && data.name=="tilesheets/craftables") ||
+             (kinds[objectId]==Kind.Rock && data.name=="maps/springobjects")))
+            placed=objectId;
+        // Gate rails can use an offset 24px quad spanning two tiles.
+        if(placed<0 && data.name.StartsWith("loosesprites/fence"))
+        {
+            float best=25;
+            foreach(var cell in world.Fences.Values)
+            {
+                float dist=Math.Abs(cell.X-(lo.X+hi.X)*.5f)+Math.Abs(cell.Y-(hi.Y-7));
+                if(dist<best){best=dist;placed=cell.Owner;}
+            }
+        }
         var kind=Classify(data.name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(!kind.HasValue)return;
-        var k=kind.Value;
+        var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:kind.Value;
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
         if(k==Kind.Decor && Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
@@ -486,6 +497,15 @@ internal sealed class Capture
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         bool outdoors=Standard && data.name.EndsWith("outdoorstilesheet");
+        // The sides of a shelf have no frontal projection. Use a complete
+        // stone course from this location's own seasonal outdoor sheet.
+        if(outdoors && world.Rock==null && data.art!=null && tex.Width==400 && tex.Height>=22*16)
+        {
+            world.Rock=new uint[16*32];
+            for(int row=0;row<32;row++)
+            for(int col=0;col<16;col++)
+                world.Rock[row*16+col]=data.art[(19*16+row)*tex.Width+17*16+col].PackedValue | 0xff000000u;
+        }
         bool rim=outdoors && tile is 412 or 413 or 414 or 415 or 438 or 439;
         bool side=outdoors && MapGeometry.SideTile(tile);
         if(k==Kind.Canopy && MapTree.FromTile(tile,tx,ty) is MapTree group)
@@ -547,12 +567,14 @@ internal sealed class Capture
             if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
         }
         else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy)){tx=(int)lo.X;ty=(int)lo.Y;}
-        if(!parts.TryGetValue((k,tx,ty),out int id))
+        int id=sign>=0?sign:placed;
+        if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(anchor>0)anchors[id]=(anchor,depth);
-        if(model!=Design.None)designs.TryAdd(id,model);
+        if(placed>=0 && k==Kind.Fence)model=Design.None;
+        if(model!=Design.None && sign<0)designs.TryAdd(id,model);
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
@@ -596,6 +618,14 @@ internal sealed class Capture
             measure?.Observe(x,y);
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
+            if(sign>=0 && data.art!=null)
+            {
+                var original=data.art[py*tex.Width+px];
+                var tint=q.Tint;
+                int channel=Math.Max(1,(int)tint.A);
+                world.Signs[id].Paint(x,y,new Color(Math.Min(255,original.R*tint.R/channel),
+                    Math.Min(255,original.G*tint.G/channel),Math.Min(255,original.B*tint.B/channel)).PackedValue);
+            }
             if(rim)terrain.Rim(x,y);
             if(side)terrain.Side(tile,x,y);
             if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
@@ -686,6 +716,6 @@ internal sealed class Capture
         var lights=location.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard,underlay){Profiles=profiles};
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Concat(forest.Values).ToArray(),tiles,region,Standard,underlay){Profiles=profiles,World=world};
     }
 }

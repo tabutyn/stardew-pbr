@@ -81,6 +81,10 @@ internal static class OrbitArt
         x=Math.Clamp(x,0,w-1);y=Math.Clamp(y,0,h-1);
         int i=y*w+x;
         if(sheet!=null || owner==f.Owner[i])return Rgb(f,i);
+        if(owner>=0 && f.World.Paint.TryGetValue(owner,out var atlas) && atlas.Pixel(x,y) is uint color && color!=0)
+            return color;
+        if(owner>=0 && scene.Proxies[owner].Form is Form.Plateau or Form.Cliff &&
+            f.Underlay?[i] is uint bank && bank!=0)return bank;
         if(owner<0)
         {
             if(scene.Proxies[f.Owner[i]].Form==Form.Plane || f.Sprites[f.Owner[i]].Kind==Kind.Ridge)return Rgb(f,i);

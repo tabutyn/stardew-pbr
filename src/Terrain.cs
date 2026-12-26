@@ -622,6 +622,8 @@ internal sealed class Terrain
                 s.Normal[i]=Vector3.Normalize(n+new Vector3(detail.X,n.Z*detail.Y,-n.Y*detail.Y)*.38f);
             }
             else if(s.Ground[i])s.Height[i]=elevation[i];
+            else if(s.Frame.World.Signs.TryGetValue(s.Frame.Owner[i],out var sign))
+                s.Height[i]+=Support(sign.AnchorX,sign.AnchorY);
             else
             {
                 var proxy=s.Proxies[s.Frame.Owner[i]];

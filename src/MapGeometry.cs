@@ -45,7 +45,11 @@ internal sealed class MapGeometry
     public static bool ScreenFill(float du,float dv,float width,float height)=>
         MathF.Abs(du)<=1.01f && MathF.Abs(dv)<=1.01f && width>=16 && height>=16;
     readonly int w,h;
-    readonly int[] rim,west,east;
+    readonly int[] rim,west,east,upperWest,upperEast;
+    readonly Dictionary<(bool Right,int Row,int Tile),int> edges=new();
+    readonly HashSet<(int Column,int Row)> lips=new();
+    bool edgesReady;
+    readonly List<(int Left,int Right,int Start,int End)> shelves=new();
     readonly List<(int X,int Top,int End,int Id)> segments=new();
     readonly Dictionary<(int,int),int> cliffs=new();
     readonly Dictionary<(int,int),int> corners=new();
@@ -57,6 +61,7 @@ internal sealed class MapGeometry
         w=width;h=height;
         rim=new int[w];Array.Fill(rim,h);
         west=new int[h];east=new int[h];
+        upperWest=new int[h];upperEast=new int[h];
     }
 
     public static bool IsCliff(int tile)=>tile is >=466 and <=469 or >=491 and <=494
@@ -67,6 +72,7 @@ internal sealed class MapGeometry
     public void Register(int tile,int x,int y)
     {
         if(IsCliff(tile))cliffs[(x,y)]=tile;
+        if(SideTile(tile))lips.Add((x,y));
         if(tile is 294 or 319 or 344 or 369 or 296 or 321 or 346 or 371 or 396 or 438 or 394 or 419 or 444)
             corners[(x,y)]=tile;
     }
@@ -83,6 +89,25 @@ internal sealed class MapGeometry
             corners.GetValueOrDefault((x,y+1))==321 && corners.GetValueOrDefault((x,y+2))==346 &&
             corners.GetValueOrDefault((x,y+3)) is 371 or 396;
 
+        // Trace the land behind a full rock stack up to the previous
+        // lip or the edge of the map. A cave lintel is continuous with its
+        // neighbours even though two cells below it are open.
+        foreach(var (x,y) in cliffs.Keys.OrderBy(p=>p.Item2).ThenBy(p=>p.Item1))
+        {
+            if(y<=0 || cliffs.ContainsKey((x,y-1)))continue;
+            int end=y;
+            while(cliffs.ContainsKey((x,end)))end++;
+            if(end-y<4 && cliffs[(x,y)]!=1634)continue;
+            int start=y;
+            while(start>0 && !cliffs.ContainsKey((x,start-1)) &&
+                !corners.ContainsKey((x,start-1)))start--;
+            // A disconnected upper stack cannot raise a valley or a path
+            // between terraces. Only continue a shelf open to the map edge.
+            if(start!=0 || y>Math.Max(4,end-y+1))continue;
+            if(shelves.Count>0 && shelves[^1].Right==16*x && shelves[^1].End==16*y)
+                shelves[^1]=shelves[^1] with {Right=(x+1)*16};
+            else shelves.Add((x*16,(x+1)*16,0,y*16));
+        }
         foreach(var (x,y) in corners.Keys)
         {
             // A grass rim ending in a rounded corner directly above a
@@ -135,16 +160,46 @@ internal sealed class MapGeometry
     public static bool SideTile(int tile)=>tile is 394 or 419 or 444 or 391 or 416;
     public void Side(int tile,int x,int y)
     {
-        if(tile is 394 or 419 or 444 && x<w/5)west[y]=Math.Max(west[y],x+1);
-        if(tile is 391 or 416 && x>=w-w/5)east[y]=Math.Max(east[y],w-x);
+        bool right=tile is 391 or 416;
+        if((uint)x>=w || (uint)y>=h || !SideTile(tile) || (right?w-1-x:x)>=w/5)return;
+        var key=(right,y,x/16);
+        int span=right?w-x:x+1;
+        var outer=right?east:west;
+        // Deduplicate repeated map layers and screenshot chunks, but keep
+        // separate tile columns even when their artwork touches.
+        if(edges.TryGetValue(key,out int previous) && span<=previous)return;
+        edges[key]=span;
+        outer[y]=Math.Max(span,outer[y]);
+        edgesReady=false;
+    }
+
+    // Resolve after all layers have drawn. The first opaque pixel of a
+    // neighbouring tile can touch the preceding edge. Only its final
+    // contour tells us if these are two different cliffs.
+    void ResolveEdges()
+    {
+        if(edgesReady)return;
+        edgesReady=true;
+        Array.Clear(upperWest);Array.Clear(upperEast);
+        foreach(var ((right,y,tile),span) in edges)
+        {
+            var outer=right?east:west;
+            var inner=right?upperEast:upperWest;
+            if(outer[y]-span>=8 && (lips.Count==0 || lips.Contains((tile,y/16))))
+                inner[y]=Math.Max(inner[y],span);
+        }
     }
     // The crown may be drawn before the cliff. Resolve its height from the
     // complete set of rim samples, leaving the projected foot unchanged.
     public void Seat(Cutout tree)=>tree.Lift=Base(tree.X,tree.Y);
     public int Base(int x,int y)
     {
+        ResolveEdges();
         x=Math.Clamp(x,0,w-1);
         int row=Math.Clamp(y-1,0,h-1);
+        if(x<upperWest[row] || w-x<=upperEast[row])return 2*Lift;
+        foreach(var shelf in shelves)
+            if(x>=shelf.Left && x<shelf.Right && row>=shelf.Start && row<shelf.End)return Lift;
         if(rim[x]<=row || x<west[row] || w-x<=east[row])return Lift;
         if(westRims.TryGetValue(row/16,out var tops) && x<tops.Length && row>=tops[x])return Lift;
         foreach(var p in diagonals)
@@ -158,12 +213,23 @@ internal sealed class MapGeometry
     public void Join(int[] owner,List<Kind> kinds,Dictionary<int,Sprite> terrain,
         IEnumerable<Cutout>? trees=null,SpriteProfiles? profiles=null)
     {
+        ResolveEdges();
         int Add(Kind kind,int x,int y,int width,int height)
         {
             int id=kinds.Count;
             kinds.Add(kind);
             terrain[id]=new(kind,x,y,width,height);
             return id;
+        }
+        foreach(var shelf in shelves)
+        {
+            int id=Add(Kind.Ledge,shelf.Left,shelf.Start,shelf.Right-shelf.Left,shelf.End-shelf.Start);
+            for(int y=shelf.Start;y<Math.Min(h,shelf.End);y++)
+            for(int x=Math.Max(0,shelf.Left);x<Math.Min(w,shelf.Right);x++)
+            {
+                int i=y*w+x;
+                if(kinds[owner[i]] is Kind.Ground or Kind.Leaf or Kind.Grass)owner[i]=id;
+            }
         }
         foreach(var p in diagonals)
         {
@@ -204,10 +270,16 @@ internal sealed class MapGeometry
             if(cliffs.ContainsKey((x,y-1)))continue;
             int end=y+1;
             while(cliffs.ContainsKey((x,end)))end++;
-            var prev=segments.LastOrDefault(s=>s.X==x-1 && s.Top==y && s.End==end);
+            // A wall ending on a lower terrace begins at that terrace's
+            // elevation. Keep its model and shadow footprint translated together.
+            int column=x*16+8,row=Math.Clamp(end*16-1,0,h-1);
+            int foundation=column<west[row] || w-column<=east[row]?Lift:0;
+            var prev=segments.LastOrDefault(s=>s.X==x-1 && s.Top==y && s.End==end &&
+                terrain[s.Id].Level==foundation);
             int id=prev.Id;
             if(id==0)id=Add(Kind.Ridge,x*16,y*16,16,(end-y)*16);
             else terrain[id]=terrain[id] with {Width=terrain[id].Width+16};
+            terrain[id]=terrain[id] with {Level=foundation};
             segments.Add((x,y,end,id));
             for(int j=Math.Max(0,y*16);j<Math.Min(h,end*16);j++)
             for(int i=Math.Max(0,x*16);i<Math.Min(w,(x+1)*16);i++)
@@ -235,7 +307,7 @@ internal sealed class MapGeometry
                 }
             }
         }
-        void SideRuns(int[] edge,bool right)
+        void SideRuns(int[] edge,bool right,int level=0)
         {
             for(int y=0;y<h;)
             {
@@ -249,16 +321,20 @@ internal sealed class MapGeometry
                 for(int row=start;row<y;row++)sum+=edge[row];
                 width=(int)Math.Round(sum/(double)(y-start));
                 int id=Add(Kind.Ledge,right?w-width:0,start,width,y-start);
+                terrain[id]=terrain[id] with {Level=level};
                 for(int row=start;row<y;row++)
                 for(int col=0;col<edge[row];col++)
                 {
                     int i=row*w+(right?w-col-1:col);
-                    if(kinds[owner[i]] is Kind.Ground or Kind.Grass or Kind.Leaf)owner[i]=id;
+                    if(kinds[owner[i]] is Kind.Ground or Kind.Grass or Kind.Leaf ||
+                        level>0 && kinds[owner[i]]==Kind.Ledge)owner[i]=id;
                 }
             }
         }
         SideRuns(west,false);
         SideRuns(east,true);
+        SideRuns(upperWest,false,Lift);
+        SideRuns(upperEast,true,Lift);
         for(int x=0;x<w;)
         {
             if(rim[x]==h){x++;continue;}

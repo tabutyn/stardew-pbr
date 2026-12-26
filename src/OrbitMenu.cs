@@ -15,6 +15,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
 {
     readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint);
     readonly Scene scene;
+    readonly OrbitLight lighting;
     readonly Cutout[] actors;
     readonly Texture2D first,screen;
     readonly IMonitor log;
@@ -36,6 +37,8 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log)
     {
+        lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
+            scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;
         var v=Game1.viewport;
         worldWidth=v.Width;worldHeight=v.Height;
@@ -173,7 +176,7 @@ internal sealed class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         var camera=new Survey(scene.W,scene.H,next.View,next.Normals,buffer,spare,next.Lens,mesh.Result,next.Paint);
         spare=null;
-        render=Task.Run(()=>{camera.Draw(scene,actors);return camera;});
+        render=Task.Run(()=>{camera.Draw(scene,actors,lighting);return camera;});
     }
     public override void draw(SpriteBatch b)
     {

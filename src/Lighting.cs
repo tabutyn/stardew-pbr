@@ -45,7 +45,7 @@ internal sealed class Lighting
             map.Clearance[(int)y*w+(int)x]>dist+radius+2 &&
             (map.Terrain==null || map.Terrain.FloorAt((int)y*w+(int)x)<=Min(z,z+ray.Z)))return 1;
         int samples=radius<.1f?1:3;
-        int steps=(int)Ceiling(dist/1.9f),lit=samples;
+        int steps=(int)Ceiling(dist/(z>0?1f:1.9f)),lit=samples;
         for(int a=0;a<samples;a++)
         {
             float d=(a==0?0:a==1?.72f:-.72f)*radius/dist;
@@ -59,7 +59,7 @@ internal sealed class Lighting
                 u+=du; v+=dv; t+=dz;
                 if(u<0||u>=w||v<0||v>=h)break;
                 int i=(int)v*w+(int)u;
-                if((map.Blockers[i]!=0 && map.Blockers[i]>t && map.BlockerOwner[i]!=owner) ||
+                if(map.Blocks(i,t,owner,z>0) ||
                     (map.Terrain!=null ? map.Terrain.FloorAt(i)>t : t<0 && !map.Shore.Basin[i])){lit--;break;}
                 if(t<0 || ray.Z+z<0)continue;
                 int skip=(int)((map.Clearance[i]-1)*stride);
@@ -147,7 +147,8 @@ internal sealed class Lighting
             float den=1+(a2-1)*nh*nh;
             float spec=Min(5,a2/(den*den)*(.017f+.69f*metal)*nl);
             float halo=Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
-            if(!torch)halo*=visible*Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
+            halo*=visible;
+            if(!torch)halo*=Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
             float diffuse=(.10f+nl*(.94f-.45f*metal))*energy;
             float shine=128*spec*energy+halo*halo*(live&&!torch?35:89);
             if(live)

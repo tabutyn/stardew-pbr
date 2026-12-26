@@ -8,6 +8,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
     bool FarmCliffs=false,uint[]? Underlay=null)
 {
+    public WorldGeometry World { get; init; }=new();
     public SpriteProfiles? Profiles { get; init; }
 }
 
@@ -125,6 +126,25 @@ internal sealed class Scene
     public readonly Frame Frame;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
+    public readonly FenceGeometry Fences;
+    public readonly Cutout[] Signs;
+    // An upright sheet occupies one Y coordinate with sparse X/Z coverage.
+    // Keep an index for rays hitting vertical faces and newly revealed ground.
+    readonly Dictionary<int,List<(Cutout Sheet,float Level)>> panels=new();
+    readonly bool[] thin;
+    internal bool Blocks(int i,float z,int except,bool sheets=true)
+    {
+        if(Blockers[i]!=0 && Blockers[i]>z && BlockerOwner[i]!=except)return true;
+        if(!thin[i])return false;
+        if(Fences.Blocks(i,z,except))return true;
+        if(sheets && panels.TryGetValue(i,out var column))
+        {
+            foreach(var (s,level) in column)
+                if(s.Covers(i%W,(int)Floor(s.AnchorY+level-z)))return true;
+        }
+        return false;
+    }
+    public float Support(Proxy p)=>p.Art.Level+(Terrain?.Support(p.Art.X+p.Art.Width/2,(int)p.Front)??0);
     public readonly Proxy[] Proxies;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
@@ -201,15 +221,20 @@ internal sealed class Scene
         SurfaceNormal=new Vector3[count];
         Proxies=Proxy.Build(frame.Sprites);
         frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
+        Fences=new(W,H,frame.World,Terrain);
+        Signs=frame.World.Signs.Values.ToArray();
+        thin=new bool[count];
+        foreach(int i in Fences.Occupied)thin[i]=true;
         var sheets=new Cutout?[frame.Sprites.Length];
         for(int id=0;id<sheets.Length;id++)
         {
             var s=frame.Sprites[id];
             if(s.Width<=0||s.Height<=0)continue;
+            if(frame.World.FenceOwners.Contains(id) || frame.World.Signs.ContainsKey(id))continue;
             if(Terrain==null || frame.FarmCliffs || s.Kind!=Kind.Ridge)
             {
                 var p=Proxies[id];
-                float support=Terrain?.Support(s.X+s.Width/2,(int)p.Front)??0;
+                float support=Support(p);
                 p.Rasterize(id,W,H,Blockers,BlockerOwner,support);
             }
             if(s.Width>128||s.Height>192)continue;
@@ -217,6 +242,18 @@ internal sealed class Scene
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
         }
         Sheets=(frame.Trees??Array.Empty<Cutout>()).Concat(sheets.OfType<Cutout>()).ToArray();
+        foreach(var panel in Sheets)
+        {
+            float level=panel.Lift+(Terrain?.Support(panel.AnchorX,panel.AnchorY)??0);
+            int row=(int)Floor(panel.AnchorY+level);
+            if((uint)row>=H)continue;
+            for(int x=Math.Max(0,panel.X-panel.Width/2);x<Math.Min(W,panel.X-panel.Width/2+panel.Width);x++)
+            {
+                int i=x+W*row;
+                if(!panels.TryGetValue(i,out var column))panels[i]=column=new(1);
+                column.Add((panel,level));thin[i]=true;
+            }
+        }
         var luma = new float[count];
         var rgb = frame.Rgb;
         for (int i = 0; i < count; ++i)
@@ -235,7 +272,9 @@ internal sealed class Scene
             Materials[i] = m;
             var proxy=Proxies[id];
             var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
-            Height[i]=z;SurfaceNormal[i]=normal;
+            if(frame.World.FenceOwners.Contains(id))z=0;
+            if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.AnchorY-y-.5f;
+            Height[i]=z+s.Level;SurfaceNormal[i]=normal;
             float relief=s.Kind switch {
                 Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
                 _ when Ground[i]=>1.55f,_ when m.Metal>.32f=>.42f,_=>.79f
@@ -250,10 +289,11 @@ internal sealed class Scene
         TreeRelief.Apply(this,luma);
         Shore=new Shoreline(this);
         Terrain?.Apply(this);
+        Fences.Apply(this);
         if(Terrain?.HasWater==true)Water=new Reflections(this);
         // Chebyshev distance to the nearest occupied column. An empty field
         // can be crossed in a single step without skipping any thin fences.
-        for(int i=0;i<count;i++)Clearance[i]=Blockers[i]>0 || Terrain?.FloorEdge(i)==true?(byte)0:(byte)254;
+        for(int i=0;i<count;i++)Clearance[i]=thin[i] || Blockers[i]>0 || Terrain?.FloorEdge(i)==true?(byte)0:(byte)254;
         for(int pass=0;pass<2;pass++)
         for(int j=0;j<count;j++)
         {
