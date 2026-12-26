@@ -8,6 +8,7 @@ CliffTests.Run(Check);
 ContourChecks.Run(Check);
 WorldChecks.Run(Check);
 ContinuityTests.Run(Check);
+TreeChecks.Run(Check);
 OrbitColorTests.Run(Check);
 
 static void Check(bool ok, string label)

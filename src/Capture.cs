@@ -31,6 +31,13 @@ internal sealed partial class Capture
 
     public static void Hook(Harmony harmony)
     {
+        // Suppress moving drops before SpriteBatch enqueues them. Filtering
+        // later leaves their colour in the static RGB and reflection maps.
+        harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawDebris",new[]{typeof(SpriteBatch)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
+        harmony.Patch(AccessTools.Method(typeof(TemporaryAnimatedSprite),"draw",
+            new[]{typeof(SpriteBatch),typeof(bool),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"GetScreenshotRegion"),
             postfix:new HarmonyMethod(typeof(Capture),nameof(Crop)));
         var type=typeof(SpriteBatch).Assembly.GetType("Microsoft.Xna.Framework.Graphics.SpriteBatcher",true);
@@ -42,7 +49,7 @@ internal sealed partial class Capture
             harmony.Patch(AccessTools.Method(actorType,"draw",new[]{typeof(SpriteBatch)}),
                 prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
         foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
-            harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTool)));
+            harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteTreeShadows)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"takeMapScreenshot",
@@ -71,6 +78,8 @@ internal sealed partial class Capture
     static void TreeLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,
         Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
     {
+        // Tree.draw uses a separate 8x8 quad for each falling leaf.
+        if(recording!=null && source is {Width:8,Height:8,X:16 or 24,Y:>=112})return;
         if((recording!=null || actorPass!=null && !Game1.game1.takingMapScreenshot) &&
            (texture==Game1.mouseCursors && source==new Rectangle(663,1011,41,30) ||
             texture==Game1.mouseCursors_1_6 && source==new Rectangle(469,298,42,31)))return;
@@ -101,7 +110,7 @@ internal sealed partial class Capture
     // world pass. F8 off, other locations, and normal screenshots keep it.
     static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
     static bool KeepActor()=>!backgroundOnly;
-    static bool KeepTool()=>recording==null;
+    static bool KeepTransient()=>recording==null;
 
     static bool IsFarmer(string name)=>name.StartsWith("@FarmerRenderer",StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("Characters/Farmer/",StringComparison.OrdinalIgnoreCase)

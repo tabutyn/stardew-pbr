@@ -21,6 +21,7 @@
     <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
+    <Compile Include="../src/TreeState.cs" />
     <Compile Include="../src/PixelPatch.cs" />
     <Compile Include="../src/Orbit.cs" />
     <Compile Include="../src/OrbitArt.cs" />
