@@ -1141,7 +1141,8 @@ internal sealed partial class Capture
         items.TryGetValue((tx,ty),out var item);
         int anchor=0,depth=0;
         int placed=-1;
-        int sign=Sign(q,lo,hi);
+        int sign=ScenerySign(q,lo,hi);
+        if(sign<0)sign=Sign(q,lo,hi);
         if(sign<0 && objects.TryGetValue((tx,ty),out var objectId) &&
             ((tex.Name.StartsWith("loosesprites/fence") && item?.Fence==true) ||
              (item?.Big==true && tex.Name=="tilesheets/craftables") ||
@@ -1174,13 +1175,14 @@ internal sealed partial class Capture
                 :tex.Name=="maps/springobjects" && u/16+tex.Width/16*(v/16)==clump.Tile;
             if(matches)kind=clump.Kind;
         }
+        if(sign>=0)kind=Kind.Decor;
         if(!kind.HasValue || mapBuildings.Summit && item==null && placed<0 && SummitArt.Overlay(tex.Name))return;
         var k=sign>=0?Kind.Decor:placed>=0?kinds[placed]:
             transport!=Design.None?Kind.Transport:boulder!=Boulder.None?Kind.Rock:exhibit.Design!=Design.None?Kind.Prop:kind.Value;
         var furnishing=sign<0 && placed<0?furniture.Match(tex,lo,xy,q.Span):null;
         if(furnishing is { } placedFurniture)
             k=placedFurniture.Design==Design.None?Kind.Paving:Kind.Furniture;
-        bool transient=live && (sign>=0 || placed<0 && item?.Loose==tex);
+        bool transient=live && (sign>=0 && !world.ScenerySigns.Contains(sign) || placed<0 && item?.Loose==tex);
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
         if(k==Kind.Decor && Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
@@ -1612,6 +1614,11 @@ internal sealed partial class Capture
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),boulder)
             :null;
+        if(k==Kind.FruitTree && stamp!=null && !world.Paint.TryGetValue(id,out shape))
+        {
+            shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
+            world.Paint.Add(id,shape);
+        }
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&

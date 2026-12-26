@@ -35,6 +35,10 @@ internal sealed class Cutout
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
+    internal bool OrchardFruit;
+    // A fruit sheet sits in front of its crown but uses the root's ground.
+    internal int? PanelY;
+    internal int PlaneY=>PanelY??AnchorY;
     public void Paint(int x,int y,uint rgba)
     {
         Paint(x,y);
@@ -266,6 +270,31 @@ internal sealed class Scene
         }
         return true;
     }
+    void FitOrchardFruit(Cutout panel)
+    {
+        float faceY=float.NegativeInfinity;
+        float rootSupport=SheetSupport(panel);
+        foreach(var proxy in Proxies)
+        {
+            var art=proxy.Art;
+            if(art.Kind!=Kind.FruitTree || proxy.Mesh is not { } mesh ||
+                art.X>=panel.Left+panel.Width || art.X+art.Width<=panel.Left ||
+                art.Y>=panel.Y || art.Y+art.Height<=panel.Y-panel.Height ||
+                Math.Abs(art.X+art.Width*.5f-panel.AnchorX)>25 ||
+                Math.Abs(proxy.Front-panel.AnchorY)>75)continue;
+
+            float support=Support(proxy)+proxy.Lift-rootSupport;
+            foreach(var (left,right,row) in panel.Rows())
+            {
+                int y=panel.Y-row-1;
+                for(int x=Math.Max(left,art.X);x<Math.Min(right,art.X+art.Width);x++)
+                    if(mesh.Hit(x-art.X,y-art.Y,out float z,out _))
+                        faceY=MathF.Max(faceY,y+.5f+z+support);
+            }
+        }
+        panel.PanelY=(int)MathF.Ceiling((float.IsFinite(faceY)?faceY:panel.AnchorY)+.5f);
+    }
+
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
 
     internal float SheetSupport(Cutout panel)=>
@@ -438,6 +467,11 @@ internal sealed class Scene
                 Proxies[id]=p with {Mesh=slope.Fit(p.Mesh)};
             }
         Fences=new(W,H,frame.World,Terrain);
+        foreach(int id in frame.World.ScenerySigns)
+        {
+            var panel=frame.World.Signs[id];
+            if(panel.OrchardFruit)FitOrchardFruit(panel);
+        }
         Signs=frame.World.Signs.Values.ToArray();
         thin=new bool[count];
         foreach(int i in Fences.Occupied)thin[i]=true;
@@ -551,7 +585,7 @@ internal sealed class Scene
             ref readonly var proxy=ref Proxies[id];
             var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
             if(frame.World.FenceOwners.Contains(id))z=0;
-            if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.AnchorY-y-.5f;
+            if(frame.World.Signs.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;
             Height[i]=z+s.Level;SurfaceNormal[i]=normal;
             float relief=s.Kind switch {
                 Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,

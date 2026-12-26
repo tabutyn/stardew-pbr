@@ -39,12 +39,19 @@ internal sealed partial class Capture
     {
         // Register roots before rasterizing. A cap, leaf canopy and stump
         // may use different source rectangles and end on different ink rows.
+        if(farm is Farm && Game1.mailbox.Count>0)
+        {
+            var tile=Game1.player.getMailboxPosition();
+            mailbox=new Point(tile.X*16-region.X,tile.Y*16-region.Y);
+        }
         foreach(var (tile,feature) in farm.terrainFeatures.Pairs)
         {
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
             if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} && detached?.Crops.Owns(tile,crop)!=true &&
                 x>=-2 && y>=-1 && x*16<w+16 && y*16<h+48)
                 crops[(x,y)]=(crop.overrideTexturePath.Value,crop.raisedSeeds.Value);
+            if(feature is StardewValley.TerrainFeatures.FruitTree orchard)
+                ReadOrchard(orchard,x,y,pixelsFor);
             if(feature is not StardewValley.TerrainFeatures.Tree tree || detached?.Saplings.Owns(tree)==true)continue;
             if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
                 trees[(x,y)]=MapGeometry.TreeAt(x,y);
@@ -156,7 +163,7 @@ internal sealed partial class Capture
             MathF.Abs(q.Right.X-20)>.1f || MathF.Abs(q.Down.Y-24)>.1f)return;
         int cx=(int)MathF.Round(q.Origin.X+10),y=(int)MathF.Round(q.Origin.Y);
         var key=(cx/16,(int)MathF.Round((y+29)/16f));
-        if(outputs.ContainsKey(key))bubbles[key]=new(cx,y);
+        if(!MailLayer(q,20,24).HasValue && outputs.ContainsKey(key))bubbles[key]=new(cx,y);
     }
 
     int Sign(Draw q,Vector2 lo,Vector2 hi)

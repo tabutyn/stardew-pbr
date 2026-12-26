@@ -1,19 +1,5 @@
 [
   {
-    "Id": "68d3f62926134a9db08f4f17dba5a339",
-    "Save": "330393898",
-    "Map": "Farm",
-    "X": 623.97125,
-    "Y": 108.368835,
-    "Z": 32,
-    "Text": "these and all cliffs need to go stright",
-    "UpdatedUtc": "2026-12-26T15:38:34.1159759Z",
-    "Resolved": true,
-    "Resolution": "Cliff faces now rise vertically to the painted grass edge, with separate cap and toe silhouettes.",
-    "ResolutionCommit": "d1c1c982d5ec44970a25205fef6870263a07299d",
-    "ResolvedUtc": "2026-12-26T16:10:05Z"
-  },
-  {
     "Id": "9dca75f406cc42938d98e0fd1abb9b8a",
     "Save": "330393898",
     "Map": "Farm",
@@ -222,5 +208,19 @@
     "Resolution": "Joined the painted cliff rim across the gap at the stair.",
     "ResolutionCommit": "474660c9e54e98a60338b28d5d5fe53d4fd0f574",
     "ResolvedUtc": "2026-12-26T16:10:05Z"
+  },
+  {
+    "Id": "928ff820b5144347873a72edc4efbda9",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 627.39,
+    "Y": 100.94994,
+    "Z": 32,
+    "Text": "this still is not fixed. the cliff needs to go up to the grass line",
+    "UpdatedUtc": "2026-12-26T16:20:36.0801209Z",
+    "Resolved": true,
+    "Resolution": "The north cliff now rises from the stone foot to the painted grass line, and the shelf above meets the crest.",
+    "ResolutionCommit": "a426ec07c0542e7db6a0120870736f2d6264401d",
+    "ResolvedUtc": "2026-12-26T16:34:51Z"
   }
 ]

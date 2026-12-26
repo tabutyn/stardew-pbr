@@ -27,6 +27,7 @@ internal sealed partial class LiveObjects
         machines.TryGetValue(tile,out var machine) && machine.Body!=null;
     readonly ObjectSheets sheets=new();
     Cutout[]? signs;
+    Cutout[] scenerySigns=Array.Empty<Cutout>();
     bool signsDirty;
     sealed class Machine
     {
@@ -71,7 +72,8 @@ internal sealed partial class LiveObjects
         // was being processed, even on the last tick before presentation.
         // Keep the original tint only if it still applies.
         foreach(var machine in machines.Values)machine.Product=Ready(machine.Source);
-        foreach(var group in frame.World.Signs.Values.GroupBy(s=>new Vector2(
+        scenerySigns=frame.World.ScenerySigns.Select(id=>frame.World.Signs[id]).ToArray();
+        foreach(var group in frame.World.Signs.Where(pair=>!frame.World.ScenerySigns.Contains(pair.Key)).Select(pair=>pair.Value).GroupBy(s=>new Vector2(
             (area.X+s.AnchorX)/16,(area.Y+s.AnchorY)/16)))
             if(machines.TryGetValue(group.Key,out var machine) && machine.Body==null &&
                 machine.Product!=null && machine.Product==machine.AtCapture)
@@ -241,10 +243,11 @@ internal sealed partial class LiveObjects
     {
         // The worker may still be reading the previous sign list. Publish
         // one flat snapshot without allocating an iterator per machine.
-        int count=0;
+        int count=scenerySigns.Length;
         foreach(var machine in machines.Values)count+=machine.Layers.Length;
         var next=count==0?Array.Empty<Cutout>():new Cutout[count];
-        int at=0;
+        scenerySigns.CopyTo(next,0);
+        int at=scenerySigns.Length;
         foreach(var machine in machines.Values)
         {
             if(machine.Layers.Length==0)continue;
