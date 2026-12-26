@@ -17,12 +17,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Apply the 13 review yard building notes | Ready for review | Linux | src/ReviewedBuildings.cs | Correct the Big Shed, Stone Cabin, Coop, Big Coop, Deluxe Barn vent, Desert Obelisk and farmhouse. The native Fish Pond now keeps its blue water and stone rim together. Fix section bounds and note markers during warps. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
-| Join Hill-top cliff strokes and apply authored back edges | In progress | macOS | mac/cliff-joins (979ff49) | Fit adjoining crest/base runs to the same plan, close local joins, and make side/back cuts carry the plateau height. Terrain editor and elevation solver. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Hill-top cliff joins and fitted rear edges | [53dc3c6](https://github.com/tabutyn/stardew-pbr/commit/53dc3c69069a29b3a39bdf41915afebbf55c7983) | Mac Release build clean, 1,378 checks. Offline replay joined all 47 front guides in the local Hill-top draft and gave the connected rear a drop at the authored boundary. The draft was preserved. |
 | Painted native coast caps, texture normals and review note keyboard input | [d666286](https://github.com/tabutyn/stardew-pbr/commit/d6662864a2b4d06865fb297b242f88327c469830) | Debian Release 1,372 checks and clean build. Isolated SMAPI verified the marked yard corner and native Forest corner, 4,996 Forest reflective samples at one level, and H typing without an inspector switch while the note was open. |
 | River Test Mac window below the menu bar | [2c63726](https://github.com/tabutyn/stardew-pbr/commit/2c6372696c23e6eba096725953d06d0bbee57fe0) | Dock updated and rebuilt cleanly, then the original River Test profile loaded in a 1280 × 720 window at X 95, Y 118 instead of a display-sized borderless window. Terrain, notes and save files matched their original hashes. |
 | River Test Dock updates, same-room orbit and notes, indoor lantern clearance | [5107523](https://github.com/tabutyn/stardew-pbr/commit/5107523) | Mac Release build and 1,367 checks passed. Native FarmHouse accepted a note before the first orbit image and again after an in-room rebuild. The lantern cleared both sampled overhang paths. |
