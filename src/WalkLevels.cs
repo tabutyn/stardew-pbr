@@ -7,15 +7,27 @@ internal static class WalkLevels
 {
     internal const int Rise=60;
 
+    static bool Dry(TileInfo tile)=>tile is {Walkable:true,Water:false,Deck:false,SurfaceZ:null,
+        Material:null or Kind.Ground or Kind.Paving,CliffFoot:0};
+
+    internal static int RearLength(TileInfo[] tiles,int width,int start)
+    {
+        if(start<width || tiles[start].Stair!=322 || !Dry(tiles[start-width]) || !Dry(tiles[start]))
+            return 0;
+        int end=start+width;
+        while(end<tiles.Length && tiles[end].Stair==347 && Dry(tiles[end]))end+=width;
+        if(end==start+width || end+width>=tiles.Length || tiles[end].Stair!=397 ||
+            !Dry(tiles[end]) || !Dry(tiles[end+width]))return 0;
+        return (end-start)/width+1;
+    }
+
     public static short[]? Solve(TileInfo[] tiles,int width)
     {
-        if(!tiles.Any(t=>t.Walkable && t.Stair==736))return null;
+        if(!tiles.Any(t=>t.Walkable && t.Stair is 322 or 736))return null;
         int n=tiles.Length;
         var regions=new int[n];
         var links=new List<(int Upper,int Lower)>();
-        bool Dry(int i)=>tiles[i] is {Walkable:true,Water:false,Deck:false,SurfaceZ:null,
-            Material:null or Kind.Ground or Kind.Paving,CliffFoot:0};
-        for(int i=0;i<n;i++)regions[i]=Dry(i)?0:-1;
+        for(int i=0;i<n;i++)regions[i]=Dry(tiles[i])?0:-1;
         // Check the full five-tile pattern, including its rock end caps.
         // Plain wood paths with the same middle tile stay connected.
         for(int i=width;i+5*width<n;i++)
@@ -32,7 +44,7 @@ internal static class WalkLevels
             {
                 if(tiles[x+4*width].Stair!=(x==i?752:x==last?753:768))valid=false;
                 for(int j=0;j<5;j++)
-                    if(!Dry(x+j*width) || (j is >0 and <4 && tiles[x+j*width].Stair is not (338 or 339)))valid=false;
+                    if(!Dry(tiles[x+j*width]) || (j is >0 and <4 && tiles[x+j*width].Stair is not (338 or 339)))valid=false;
             }
             if(!valid)continue;
             for(int x=i;x<=last;x++)
@@ -41,16 +53,17 @@ internal static class WalkLevels
                 links.Add((x-width,x+5*width));
             }
         }
-        if(links.Count==0)return null;
-        // Back-facing stairs on the opposite side of a plateau are a
-        // second entrance, not a level path around the forward flight.
+        // The middle board can repeat, and a map can use rear stairs
+        // without a matching forward flight. Remove all tread cells
+        // before tracing the connected landings.
         for(int i=width;i+3*width<n;i++)
         {
-            if(tiles[i].Stair!=322 || tiles[i+width].Stair!=347 || tiles[i+2*width].Stair!=397 ||
-                !Dry(i) || !Dry(i+width) || !Dry(i+2*width))continue;
-            regions[i]=regions[i+width]=regions[i+2*width]=-1;
-            links.Add((i+3*width,i-width));
+            int length=RearLength(tiles,width,i);
+            if(length==0)continue;
+            for(int j=0;j<length;j++)regions[i+j*width]=-1;
+            links.Add((i+length*width,i-width));
         }
+        if(links.Count==0)return null;
 
         int count=0;
         var queue=new Queue<int>();

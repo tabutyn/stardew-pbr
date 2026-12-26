@@ -310,12 +310,16 @@ internal sealed class Survey
             for(int x=0;x<w;)
             {
                 int first=x,i=y*w+x;
-                if(land.Bank(i))
+                if(land.HasCorners(i))
                 {
-                    var cell=land.Shore(i);
-                    Quad(new(x,y+cell.A,cell.A),new(x+1,y+cell.B,cell.B),
-                        new(x+1,y+1+cell.C,cell.C),new(x,y+1+cell.D,cell.D),cell.Normal);
+                    var cell=land.Corners(i);
                     x++;
+                    // The centre of an approach slopes only along its
+                    // path. Its identical cells form one planar band.
+                    if(land.CrossGrade(i) && cell.A==cell.B && cell.C==cell.D)
+                        while(x<w && land.CrossGrade(y*w+x) && land.Corners(y*w+x)==cell)x++;
+                    Quad(new(first,y+cell.A,cell.A),new(x,y+cell.B,cell.B),
+                        new(x,y+1+cell.C,cell.C),new(first,y+1+cell.D,cell.D),cell.Normal);
                     continue;
                 }
                 // Batch only identical stair spans. A rock can project
@@ -389,7 +393,7 @@ internal sealed class Survey
                 bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
                 bool water=IsWater(i);
                 while(++x<w && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
-                    && !land.IsRamp(y*w+x) && !land.Bank(y*w+x) && !land.Plank(y*w+x) && IsWater(y*w+x)==water){}
+                    && !land.IsRamp(y*w+x) && !land.HasCorners(y*w+x) && !land.Plank(y*w+x) && IsWater(y*w+x)==water){}
                 float row=y+z;
                 if(face)
                     Quad(new(first,row+.5f,z-.5f),new(x,row+.5f,z-.5f),
@@ -445,6 +449,12 @@ internal sealed class Survey
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
         {
             float Y(int j)=>j/w+.5f+land.Bed(j)+side*land.Slope(j);
+            if(land.CrossGrade(i))
+            {
+                var cell=land.Corners(i);
+                float topZ=side<0?cell.A:cell.B,bottomZ=side<0?cell.D:cell.C;
+                return (new(x,y+topZ,topZ),new(x,y+1+bottomZ,bottomZ));
+            }
             if(land.Traced(i) || land.IsRamp(i))
             {
                 var pair=land.Edges(i);
@@ -471,7 +481,8 @@ internal sealed class Survey
             if(x>0 && !land.Bank(i-1))
             {
                 float other=land.Bed(i-1);
-                if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1))
+                if(other!=z || land.Slope(i)!=land.Slope(i-1) || land.Traced(i) || land.Traced(i-1) ||
+                    land.CrossGrade(i) || land.CrossGrade(i-1))
                 {
                     bool pair=land.Traced(i) && land.Traced(i-1);
                     if(pair && !land.Knot(i) && !land.Knot(i-1) && land.Traced(i-w) && land.Traced(i-w-1))continue;
@@ -494,6 +505,19 @@ internal sealed class Survey
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
             if(y==0 || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            if(land.CrossGrade(i) || land.CrossGrade(i-w))
+            {
+                var (_,b)=Edge(i-w,x,y-1,-.5f);
+                var (_,c)=Edge(i-w,x+1,y-1,.5f);
+                var (d,_)=Edge(i,x,y,-.5f);
+                var (e,_)=Edge(i,x+1,y,.5f);
+                if(b==d && c==e)continue;
+                var f=new Vector3(d.X,d.Y,b.Z);
+                var g=new Vector3(e.X,e.Y,c.Z);
+                Quad(b,c,g,f,Vector3.UnitZ);
+                Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY);
+                continue;
+            }
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;

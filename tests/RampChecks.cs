@@ -39,6 +39,8 @@ internal static class RampChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        RearStair(check);
+        RearApproach(check);
         var scene=Make();
         var t=scene.Terrain!;
         check(t.Ramps.Count==1 && t.Ramps[0]==new GroundRamp(48,80,Start,End,60,0,Foot,Foot),
@@ -214,5 +216,86 @@ internal static class RampChecks
             check(pick is Vector3 p && Near(p.Z,Z(p.Y-p.Z)) && Math.Abs(p.Z-30)<4,
                   $"inspector depth intersects sloped floor at yaw {yaw}");
         }
+    }
+    static void RearStair(Action<bool,string> check)
+    {
+        const int width=80,height=128,columns=width/16;
+        var tiles=new TileInfo[columns*height/16];
+        for(int v=1;v<=6;v++)
+            for(int u=1;u<=3;u++)
+                if(u==2 || v==1 || v==6)
+                    tiles[v*columns+u]=new(false,Walkable:true);
+        foreach(var (row,tile) in new[]{(2,322),(3,347),(4,347),(5,397)})
+            tiles[row*columns+2]=new(false,Stair:tile,Walkable:true);
+        Scene Build()=>new(new Frame(width,height,new byte[width*height*3],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:tiles));
+        var scene=Build();
+        var land=scene.Terrain!;
+        int x=40;
+        check(land.Height(31*width+x)==0 && land.Height(96*width+x)==60 &&
+            Enumerable.Range(32,64).All(y=>land.IsRamp(y*width+x) &&
+                Near(land.Height(y*width+x),(y-31.5f)*60/64)),
+            "a rear-only flight climbs all painted treads between its two flat landings");
+        var camera=new Survey(width,height,new Orbit(0,45),false,new uint[width*height],null,
+            OrbitLens.FromGame(width,height,Vector2.Zero,new Vector3(x,64,30)));
+        camera.Draw(scene);
+        check(Enumerable.Range(31,66).All(y=>camera.SurfaceAt(x,y) is Vector3 p &&
+            Vector3.Distance(p,scene.Pick(x,y).Point)<.001f),
+            "the rear flight registers to its original camera coordinates at both ends");
+        for(int v=1;v<=6;v++)tiles[v*columns+1]=new(false,Walkable:true);
+        check(!Build().Terrain!.IsRamp(56*width+x),
+            "rear stair boards across one connected floor do not lift an entire terrace");
+    }
+    static void RearApproach(Action<bool,string> check)
+    {
+        const int width=176,height=256,columns=width/16;
+        var tiles=Enumerable.Repeat(new TileInfo(false,Walkable:true),columns*height/16).ToArray();
+        void At(int x,int y,TileInfo tile)=>tiles[y*columns+x]=tile;
+        for(int x=4;x<=5;x++)
+        {
+            At(x,3,new(false,Stair:322,Walkable:true));
+            At(x,4,new(false,Stair:347,Walkable:true));
+            At(x,5,new(false,Stair:347,Walkable:true));
+            At(x,6,new(false,Stair:397,Walkable:true));
+        }
+        for(int y=3;y<=6;y++)
+        {
+            At(3,y,new(false,Side:-1));
+            At(6,y,new(false,Side:1));
+        }
+        for(int y=9;y<=12;y++)
+        {
+            At(1,y,new(false,Side:1));
+            At(8,y,new(false,Side:-1));
+        }
+        Scene Build()=>new(new Frame(width,height,new byte[width*height*3],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:tiles));
+        var scene=Build();
+        var land=scene.Terrain!;
+        int index(int x,int y)=>width*y+x;
+        check(land.CrossGrade(index(72,60)) && land.Height(index(72,47))==0 &&
+            Near(land.Height(index(72,48)),60/128f) && land.Height(index(72,112))==60 &&
+            Near(land.Height(index(72,207)),.375f) && land.Height(index(72,208))==0,
+            "connected rear steps climb to a flat landing and the grass runs down to the same ground");
+        check(land.Corners(index(32,118)).A==0 && land.Height(index(44,118))==60 &&
+            land.Corners(index(127,118)).B==0,
+            "the lateral shoulders reach the surrounding floor at both painted edges");
+        var lens=OrbitLens.FromGame(width,height,Vector2.Zero,new(80,145,24));
+        var original=new Survey(width,height,new Orbit(0,45),false,new uint[width*height],null,lens);
+        original.Draw(scene);
+        check(Enumerable.Range(39,176).All(y=>Enumerable.Range(27,106).All(x=>
+                original.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.004f)),
+            "the approach and both of its shoulders retain their original game-camera coordinates");
+        foreach(int yaw in new[]{-36,36})
+        {
+            var orbit=new Survey(width,height,new Orbit(yaw,50),false,new uint[width*height],null,lens);
+            orbit.Draw(scene);
+            check(Enumerable.Range(75,85).All(y=>Enumerable.Range(67,35).All(x=>
+                    orbit.SurfaceAt(x,y)!=null)),
+                $"the joined approach leaves no open seams at yaw {yaw}");
+        }
+        At(8,9,new(false));
+        check(!Build().Terrain!.CrossGrade(index(72,60)),
+            "plain stairs and a single nearby side marking do not invent a connected hill");
     }
 }

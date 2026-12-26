@@ -4,6 +4,8 @@ namespace StardewPBR;
 
 internal static class MapTerrain
 {
+    public static int Side(int tile)=>tile switch {391 or 416=>1,394 or 419 or 444=>-1,_=>0};
+
     // Read complete cliff stacks directly from the map, including cells
     // hidden behind foreground trees and buildings in the art camera.
     internal static void ReadTiles(this MapGeometry terrain,GameLocation location,MapWindow area)
@@ -94,7 +96,10 @@ internal static class MapTerrain
             // obstacles (crops, actors, buildings) don't divide a terrace.
             bool walkable=!water && floor!=null &&
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
-            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),Height("StardewPBR.WaterZ"),material,foot,stair,walkable);
+            tiles[localY*columns+localX]=new(water||deck,deck,Height("StardewPBR.Height"),Height("StardewPBR.WaterZ"),material,foot,stair,walkable,
+                top!=null && top.TileSheet.SheetWidth==25 &&
+                top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase)
+                    ? Side(top.TileIndex):0);
         }
         return tiles;
     }
