@@ -18,6 +18,7 @@ RegionalFormChecks.Run(Check);
 RanchChecks.Run(Check);
 IslandArchitectureChecks.Run(Check);
 CalderaForgeChecks.Run(Check);
+IslandTreehouseChecks.Run(Check);
 DesertArchitectureChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);

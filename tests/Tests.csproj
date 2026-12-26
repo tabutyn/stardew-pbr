@@ -24,6 +24,7 @@
     <Compile Include="../src/Designs.cs" />
     <Compile Include="../src/Architecture.cs" />
     <Compile Include="../src/IslandArchitecture.cs" />
+    <Compile Include="../src/IslandTreehouse.cs" />
     <Compile Include="../src/DesertArchitecture.cs" />
     <Compile Include="../src/CalderaForge.cs" />
     <Compile Include="../src/TownArchitecture.cs" />

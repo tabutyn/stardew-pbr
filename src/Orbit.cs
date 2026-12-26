@@ -229,6 +229,17 @@ internal sealed class Survey
         owner=-2; // output markers are UI and cannot cast shadows
         foreach(var sign in scene.Signs)Panel(sign);
         sheet=null;
+        if(artAngle && paint && scene.Terrain is {HasOrbitBackdrop:true} land)
+            for(int y=0;y<rh;y++)
+            for(int x=0;x<rw;x++)
+            {
+                int i=y*rw+x;
+                if(float.IsFinite(depth[i]))continue;
+                int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
+                int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
+                if((uint)sx<w && (uint)sy<h && land.Tile(sx,sy).OrbitBackdrop)
+                    pixels[i]=OrbitArt.Rgb(scene.Frame,sy*w+sx);
+            }
         if(fragmentNormal==null || light==null)return;
         // Lighting runs only once per pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
@@ -375,13 +386,14 @@ internal sealed class Survey
             }
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
+            bool backdrop=land.HasOrbitBackdrop;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
             for(int y=0;y<h;y++)
             for(int x=0;x<w;)
             {
                 int first=x,i=y*w+x;
-                if(land.ExistingShelf(i)){x++;continue;}
+                if(land.ExistingShelf(i) || backdrop && land.Tile(x,y).OrbitBackdrop){x++;continue;}
                 if(land.HasCorners(i))
                 {
                     var cell=land.Corners(i);
@@ -577,14 +589,16 @@ internal sealed class Survey
             float b=y+1<h && land.Slope(i+w)!=0?Y(i+w):y+z+1;
             return (new(x,a,z),new(x,b,z));
         }
+        bool backdrop=land.HasOrbitBackdrop;
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
+            if(backdrop && land.Tile(x,y).OrbitBackdrop)continue;
             int i=y*w+x;
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
-            if(x>0 && !(bank && land.Bank(i-1)))
+            if(x>0 && !(bank && land.Bank(i-1)) && (!backdrop || !land.Tile(x-1,y).OrbitBackdrop))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -613,7 +627,8 @@ internal sealed class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0)continue;
+            if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
+                backdrop && land.Tile(x,y-1).OrbitBackdrop)continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
@@ -758,6 +773,8 @@ internal sealed class Survey
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
         bool ranch=paint && owner>=0 && RanchArt.Model(scene.Proxies[owner].Art.Design);
+        bool treehouse=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandTreehouse &&
+            (Abs(normal.X)>.48f || normal.Y<-.2f);
         bool islandThatch=paint && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandCabin &&
             normal.Z>.03f && normal.Y+normal.Z<.23f && height>foundation+53;
         bool transportWall=paint && owner>=0 && scene.Proxies[owner].Art.Kind==Kind.Transport &&
@@ -833,6 +850,7 @@ internal sealed class Survey
                     var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
+                    if(treehouse)uv=IslandTreehouseArt.HiddenPaint(scene.Proxies[owner],p,foundation);
                     if(islandThatch)uv=IslandArt.CabinRoof(scene.Proxies[owner],p,foundation);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);

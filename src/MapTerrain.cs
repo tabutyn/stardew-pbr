@@ -75,6 +75,10 @@ internal static class MapTerrain
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         int invalid=0;
         bool desert=location.Name=="Desert";
+        bool islandEast=location.Name=="IslandEast";
+        bool treehouse=islandEast && buildings!=null && buildings.LayerWidth>24 && buildings.LayerHeight>13 &&
+            buildings.Tiles[19,6] is {TileIndex:782} crown && IslandArt.IsSheet(crown.TileSheet.ImageSource) &&
+            buildings.Tiles[24,13] is {TileIndex:1011} edge && edge.TileSheet==crown.TileSheet;
         int DesertTile(int x,int y)=>buildings!=null && (uint)x<buildings.LayerWidth && (uint)y<buildings.LayerHeight &&
             buildings.Tiles[x,y] is { } stone && stone.TileSheet.SheetWidth==16 &&
             DesertCliff.Sheet(stone.TileSheet.ImageSource)?stone.TileIndex:-1;
@@ -203,9 +207,12 @@ internal static class MapTerrain
             bool desertNorth=north && dry && DesertCliff.NorthRim(x,y);
             bool desertSouth=south && dry && DesertCliff.SouthRim(x,y);
             bool desertMesa=mesa && dry && DesertCliff.MesaTile(x,y);
+            bool treehouseTread=treehouse && dry && walkable && floor!=null &&
+                IslandArt.IsSheet(floor.TileSheet.ImageSource) && IslandTreehouseArt.Step(x,y,floor.TileIndex);
+            bool orbitBackdrop=islandEast && floor==null && dry;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,desertSouth,desertMesa);
+                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,desertSouth,desertMesa,treehouseTread,orbitBackdrop);
         }
         return tiles;
     }

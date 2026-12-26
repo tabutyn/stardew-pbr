@@ -19,7 +19,7 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera"))return;
+        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -34,11 +34,17 @@ internal sealed class MapBuildings
                 RegisterPart(new(Design.MapCalderaForge,19*16,19*16,27*16,24*16),layers,sheet,CalderaArt.Tile);
             return;
         }
-        if(location.Name is "IslandWest" or "IslandNorth")
+        if(location.Name is "IslandWest" or "IslandNorth" or "IslandEast")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
             if(sheet==null)return;
             if(location.Name=="IslandWest")RegisterIsland(layers,sheet);
+            else if(location.Name=="IslandEast")
+            {
+                if(Matches(walls,sheet,782,19,6) && Matches(walls,sheet,844,17,8) &&
+                    Matches(walls,sheet,1011,24,13))
+                    RegisterPart(new(Design.MapIslandTreehouse,17*16,6*16,25*16,14*16),layers,sheet,IslandTreehouseArt.Tile);
+            }
             else if(Matches(walls,sheet,1136,45,42) &&
                 layers.Any(layer=>Matches(layer,sheet,1201,46,44)))
             {
@@ -235,12 +241,12 @@ internal sealed class MapBuildings
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         bool tent=site.Design==Design.MapIslandTent;
-        bool fixedBounds=tent || site.Design==Design.MapCalderaForge;
+        bool fixedBounds=tent || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
-            site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge
+            site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge or Design.MapIslandTreehouse
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
         foreach(var (point,cell) in paint)

@@ -51,6 +51,7 @@ internal sealed partial class Builder
         Design.MapDesertBench=>(32,13), Design.MapDesertStop=>(16,6),
         Design.MapIslandRuins=>(112,60), Design.MapIslandCabin=>(112,75), Design.MapIslandTent=>(96,TentDepth),
         Design.MapCalderaForge=>(128,57),
+        Design.MapIslandTreehouse=>(128,70),
         _=>default
     };
 
@@ -212,6 +213,7 @@ internal sealed partial class Builder
             case Design.MapIslandRuins: MapIslandRuins();break;
             case Design.MapIslandCabin: MapIslandCabin();break;
             case Design.MapCalderaForge: MapCalderaForge();break;
+            case Design.MapIslandTreehouse: MapIslandTreehouse();break;
             case Design.MapRanchSilo: MapRanchSilo();break;
             case Design.MapRanchWing: MapRanchWing();break;
             case Design.MapRanchStable: MapRanchStable();break;

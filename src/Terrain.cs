@@ -6,7 +6,8 @@ namespace StardewPBR;
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
-    bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool DesertSouth=false, bool DesertMesa=false);
+    bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool DesertSouth=false, bool DesertMesa=false,
+    bool TreehouseTread=false, bool OrbitBackdrop=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -22,6 +23,7 @@ internal sealed partial class Terrain
 {
     readonly int w,h,columns;
     readonly TileInfo[] tiles;
+    internal readonly bool HasOrbitBackdrop;
     readonly RimApproaches? rim;
     readonly short[] elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
@@ -359,6 +361,7 @@ internal sealed partial class Terrain
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         this.tiles=tiles;
+        HasOrbitBackdrop=tiles.Any(t=>t.OrbitBackdrop);
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
@@ -584,6 +587,14 @@ internal sealed partial class Terrain
             }
         }
         BuildDesertCliffs(f);
+        if(tiles.Any(t=>t.TreehouseTread))
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                if(!Tile(x,y).TreehouseTread)continue;
+                int row=y+f.Area.Y;
+                SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
+            }
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
