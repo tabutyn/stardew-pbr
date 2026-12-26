@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -370,8 +370,18 @@ internal sealed partial class Terrain
         distance=new byte[n];
         var walk=f.FarmCliffs?null:WalkLevels.Solve(tiles,columns);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
-        int Datum(int x,int y)=>(uint)y>=h?-1:
-            quarry && Tile(x,y).QuarryLanding?WalkLevels.Rise:walk?[y/16*columns+x/16]??-1;
+        bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
+        int Datum(int x,int y)
+        {
+            if((uint)y>=h)return -1;
+            if(quarry || westGorge)
+            {
+                var t=Tile(x,y);
+                if(t.QuarryLanding)return WalkLevels.Rise;
+                if(t.WestGorgeLanding)return 0;
+            }
+            return walk?[y/16*columns+x/16]??-1;
+        }
         Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
         for(int i=0;i<n;i++)
         {
@@ -416,7 +426,7 @@ internal sealed partial class Terrain
                 {
                     int j=row*w+x;
                     var tile=Tile(x,row);
-                    if(face[j]!=0 || tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.Material!=null)break;
+                    if(face[j]!=0 || tile.Water || tile.Deck || tile.WestGorgeLanding || tile.SurfaceZ.HasValue || tile.Material!=null)break;
                     elevation[j]=(short)low;
                 }
             }
@@ -436,7 +446,7 @@ internal sealed partial class Terrain
             {
                 int j=row*w+x;
                 var tile=Tile(x,row);
-                if(tile.Water || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
+                if(tile.Water || tile.WestGorgeLanding || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
                 if(tile.CliffOpening)
                 {
                     elevation[j]=(short)low;
@@ -622,6 +632,7 @@ internal sealed partial class Terrain
             }
         }
         if(quarry)FitQuarryRim(f);
+        if(westGorge)FitWestGorgeSlope(f);
         if(f.Profiles!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.

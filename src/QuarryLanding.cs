@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 internal static class QuarryLanding
 {
-    const int East=106, EntranceRow=26;
+    const int West=88, East=106, EntranceRow=26;
 
     internal static bool NativeRim(Func<int,int,int> wall)=>
         (wall(100,23),wall(101,23),wall(102,23),wall(103,23),wall(104,23))==(541,542,543,365,366) &&
@@ -13,16 +13,27 @@ internal static class QuarryLanding
         x is >=109 and <=130 && y is >=10 and <=37 && (back is 176 or 226 or 537 or >=560 and <=622) &&
         !SpriteProfiles.RockTile(building);
 
-    // The climb across the broken gorge is already modeled by the two
-    // decks. Exclude the planks when finding the continuous east shore.
+    internal static bool NativeWest(Func<int,int,int> wall)=>
+        (wall(89,22),wall(90,21))==(369,544) &&
+        (wall(82,34),wall(82,35),wall(82,36),wall(83,36))==(491,516,541,542);
+
+    // The broken decks have independent support. Keep their board rows
+    // out of both searches so the gorge stays open below the planks.
     internal static HashSet<(int X,int Y)> Measure(Func<int,int,bool> passable,
-        Func<int,int,bool>? beneathScenery=null)
+        Func<int,int,bool>? beneathScenery=null)=>
+        FollowLanding(East,(x,y)=>x>=98 && (x>105 || y is not (26 or 27)),passable,beneathScenery);
+
+    internal static HashSet<(int X,int Y)> MeasureWest(Func<int,int,bool> passable)=>
+        FollowLanding(West,(x,y)=>x<=93 && (x<89 || y is not (26 or 27)),passable);
+
+    static HashSet<(int X,int Y)> FollowLanding(int start,Func<int,int,bool> shore,
+        Func<int,int,bool> passable,Func<int,int,bool>? beneathScenery=null)
     {
         var cells=new HashSet<(int,int)>();
-        if(!passable(East,EntranceRow))return cells;
+        if(!passable(start,EntranceRow))return cells;
         var queue=new Queue<(int X,int Y)>();
-        cells.Add((East,EntranceRow));
-        queue.Enqueue((East,EntranceRow));
+        cells.Add((start,EntranceRow));
+        queue.Enqueue((start,EntranceRow));
         Follow(passable);
         if(beneathScenery!=null)
         {
@@ -45,7 +56,7 @@ internal static class QuarryLanding
 
             void Visit(int x,int y)
             {
-                if(x<98 || x<=105 && y is 26 or 27 || !includes(x,y) || !cells.Add((x,y)))return;
+                if(!shore(x,y) || !includes(x,y) || !cells.Add((x,y)))return;
                 queue.Enqueue((x,y));
             }
         }
