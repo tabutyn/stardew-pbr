@@ -86,6 +86,10 @@ internal static class MapTerrain
         bool north=desert && DesertCliff.NorthSite(DesertTile);
         bool south=desert && DesertCliff.SouthSite(DesertTile);
         bool mesa=desert && DesertCliff.MesaSite(DesertTile);
+        int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
+        int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
+            IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
+        bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
         {
@@ -212,7 +216,9 @@ internal static class MapTerrain
             bool orbitBackdrop=islandEast && floor==null && dry;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,desertSouth,desertMesa,treehouseTread,orbitBackdrop);
+                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
+                EastApron:eastApron && dry && IslandApron.Covers(x,y),
+                DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop);
         }
         return tiles;
     }
