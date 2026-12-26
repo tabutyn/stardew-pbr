@@ -107,6 +107,14 @@ internal sealed class MapBuildings
             "FishShop"=>Design.MapFishShop,
             "Hospital" or "SeedShop"=>Design.MapClinicShops,
             "SandyHouse"=>Design.MapOasis,
+            "SamHouse"=>Design.MapSamHouse,
+            "HaleyHouse"=>Design.MapHaleyHouse,
+            "JoshHouse"=>Design.MapAlexHouse,
+            "ManorHouse"=>Design.MapMayorHouse,
+            "ArchaeologyHouse"=>Design.MapMuseum,
+            "Blacksmith"=>Design.MapBlacksmith,
+            "Trailer"=>Design.MapTrailer,
+            "ElliottHouse"=>Design.MapBeachCabin,
             _=>Design.None
         };
     }

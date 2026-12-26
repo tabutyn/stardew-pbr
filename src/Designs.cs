@@ -13,7 +13,8 @@ internal enum Design
     MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool, Torch, TextSign, TripodBrazier, FarmComputer, Keg,
     MapSaloon, MapMarket, MapFishShop, MapClinicShops, MapCommunityHall, MapOasis,
     FurnitureSeat, FurnitureSofa, FurnitureTable, FurnitureCabinet, FurnitureBed, FurnitureTank, FurnitureHearth, FurniturePlant, FurniturePanel,
-    Bus, IslandBoat, TunnelBoat, EastGangway, SouthGangway, ParrotStation, TicketMachine
+    Bus, IslandBoat, TunnelBoat, EastGangway, SouthGangway, ParrotStation, TicketMachine,
+    MapSamHouse, MapHaleyHouse, MapAlexHouse, MapMayorHouse, MapMuseum, MapBlacksmith, MapTrailer, MapBeachCabin
 }
 
 internal static class Designs

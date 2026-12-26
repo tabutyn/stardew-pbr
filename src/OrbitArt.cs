@@ -72,6 +72,14 @@ internal static class OrbitArt
             Design.MapClinicShops=>(.63f,.68f,.56f,.89f),
             Design.MapCommunityHall=>(.15f,.20f,.55f,.91f),
             Design.MapOasis=>(.10f,.18f,.60f,.93f),
+            Design.MapSamHouse=>(.11f,.18f,.77f,.93f),
+            Design.MapHaleyHouse=>(.59f,.65f,.63f,.80f),
+            Design.MapAlexHouse=>(.84f,.89f,.79f,.95f),
+            Design.MapMayorHouse=>(.79f,.83f,.62f,.82f),
+            Design.MapMuseum=>(.87f,.91f,.59f,.88f),
+            Design.MapBlacksmith=>(.15f,.29f,.54f,.71f),
+            Design.MapTrailer=>(.59f,.66f,.56f,.83f),
+            Design.MapBeachCabin=>(.08f,.14f,.61f,.92f),
             _=>default
         };
         if(siding.Right>0 && point.Z-level<p.Art.Height*.54f)
