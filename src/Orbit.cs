@@ -238,7 +238,7 @@ internal sealed class Survey
                 if(float.IsFinite(depth[i]))continue;
                 int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                 int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
-                if((uint)sx<w && (uint)sy<h && land.Tile(sx,sy).OrbitBackdrop)
+                if((uint)sx<w && (uint)sy<h && land.OrbitBackdropAt(sx,sy))
                     pixels[i]=OrbitArt.Rgb(scene.Frame,sy*w+sx);
             }
         if(fragmentNormal==null || light==null)return;
@@ -388,7 +388,7 @@ internal sealed class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
-            bool BackdropAt(int x,int y)=>backdrop && land.Tile(x,y).OrbitBackdrop;
+            bool BackdropAt(int x,int y)=>backdrop && land.OrbitBackdropAt(x,y);
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
             for(int y=0;y<h;y++)
@@ -595,12 +595,12 @@ internal sealed class Survey
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
-            if(backdrop && land.Tile(x,y).OrbitBackdrop)continue;
+            if(backdrop && land.OrbitBackdropAt(x,y))continue;
             int i=y*w+x;
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
-            if(x>0 && !(bank && land.Bank(i-1)) && (!backdrop || !land.Tile(x-1,y).OrbitBackdrop))
+            if(x>0 && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -630,7 +630,7 @@ internal sealed class Survey
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
             if(y==0 || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
-                backdrop && land.Tile(x,y-1).OrbitBackdrop)continue;
+                backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {

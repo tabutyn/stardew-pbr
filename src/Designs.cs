@@ -32,7 +32,8 @@ internal enum Design
     MapFestivalArena, MapFestivalAidTent, MapFestivalWagon, MapFestivalPig, MapFestivalCotSide, MapFestivalCotFront,
     MapPamHouse, MapPamPlanter, MapPamChair,
     MapRuinedMarket, MapMarketBin, MapMarketClosedSign, MapDogHouse, MapDogPen, MapDogBowl, MapMarketVan,
-    MapRaccoonStump, MapRaccoonHouse, MapLeoTreehouse
+    MapRaccoonStump, MapRaccoonHouse, MapLeoTreehouse,
+    MapMineElevator, MapMineHoist, MapMineBoarded, MapMineCart, MapMineHatch, MapMineSupply, MapMineCrate, MapMineCoal
 }
 
 internal static class Designs

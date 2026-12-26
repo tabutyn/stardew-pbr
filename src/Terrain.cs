@@ -361,7 +361,8 @@ internal sealed partial class Terrain
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         this.tiles=tiles;
-        HasOrbitBackdrop=tiles.Any(t=>t.OrbitBackdrop);
+        minePaint=f.World.MineWallPaint;
+        HasOrbitBackdrop=minePaint!=null || tiles.Any(t=>t.OrbitBackdrop);
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
@@ -408,7 +409,7 @@ internal sealed partial class Terrain
         // Read the terrain underneath foliage and use the fractional
         // position of the drawn cliff edge when picking.
         bool Ridge(int x,int y)=>Tile(x,y).Material==Kind.Ridge ||
-            (!f.FarmCliffs && At(y*w+x)==Kind.Ridge);
+            (minePaint==null && !f.FarmCliffs && At(y*w+x)==Kind.Ridge);
         void Wall(int x,int bottom,int rise,float offset,int slope)
         {
             int low=bottom<h?elevation[bottom*w+x]:0;
@@ -599,6 +600,7 @@ internal sealed partial class Terrain
                     CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
             }
         }
+        FitMineWalls(f);
         BuildDesertCliffs(f);
         if(tiles.Any(t=>t.TreehouseTread || t.TreehouseWall))
             for(int y=0;y<h;y++)

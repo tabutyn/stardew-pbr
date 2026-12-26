@@ -19,16 +19,27 @@ internal sealed class MapBuildings
     readonly Dictionary<(int X,int Y),Cell> festivalGround=new();
 
     internal bool Gorge {get;}
+    internal bool MineLobby {get;}
     readonly Dictionary<int,bool[]> gorgeInk=new();
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut"))return;
+        if(location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(location.Name=="Mine")
+        {
+            if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && MineLobbyArt.Sheet(s.ImageSource)) is { } mine &&
+                Matches(walls,mine,112,17,3) && Matches(walls,mine,4,41,2) && Matches(walls,mine,130,68,4))
+            {
+                MineLobby=true;
+                RegisterMineLobby(walls,layers,mine);
+            }
+            return;
+        }
         if(location.Name=="WitchHut")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==8 && SwampArt.HutSheet(s.ImageSource));
@@ -501,6 +512,27 @@ internal sealed class MapBuildings
             Model(Design.MapLeoTreehouse,13,1,7);
     }
 
+    void RegisterMineLobby(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        void Fit(Design design,int x,int y,int width,int height)=>
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,index)=>MineLobbyArt.Tile(design,u,v,index));
+        if(Matches(walls,sheet,112,17,3) && Matches(walls,sheet,96,17,2))
+            Fit(Design.MapMineElevator,16,1,2,3);
+        if(Matches(walls,sheet,4,41,2) && Matches(walls,sheet,54,44,5))
+            Fit(Design.MapMineHoist,41,2,4,4);
+        if(Matches(walls,sheet,130,68,4) && Matches(walls,sheet,163,69,6))
+            Fit(Design.MapMineBoarded,68,4,2,3);
+        if(Matches(walls,sheet,195,11,10) && Matches(walls,sheet,224,12,10))
+            Fit(Design.MapMineCart,11,9,2,2);
+        Fit(Design.MapMineHatch,23,9,1,1);
+        Fit(Design.MapMineHatch,67,9,1,1);
+        Fit(Design.MapMineSupply,41,6,1,1);
+        Fit(Design.MapMineSupply,45,7,1,1);
+        Fit(Design.MapMineCrate,42,6,1,1);
+        Fit(Design.MapMineCoal,44,6,1,1);
+    }
+
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
     {
         int left=site.Left/16,top=site.Top/16;
@@ -570,11 +602,12 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool fixedBounds=gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool mine=MineLobbyArt.Model(site.Design);
+        bool fixedBounds=mine || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=mine || gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||
@@ -617,6 +650,7 @@ internal sealed class MapBuildings
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
+        _ when MineLobbyArt.Model(site.Design)=>MineLobbyArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when MarketArt.IsBoat(site.Design)=>MarketArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),
         _=>true
     };

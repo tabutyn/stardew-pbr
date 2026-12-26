@@ -25,6 +25,8 @@
     <Compile Include="../src/ShadowGap.cs" />
     <Compile Include="../src/Designs.cs" />
     <Compile Include="../src/Architecture.cs" />
+    <Compile Include="../src/MineLobbyArt.cs" />
+    <Compile Include="../src/MineLobbyTerrain.cs" />
     <Compile Include="../src/IslandArchitecture.cs" />
     <Compile Include="../src/IslandTreehouse.cs" />
     <Compile Include="../src/DesertArchitecture.cs" />

@@ -590,6 +590,7 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
+        if(mapBuildings.MineLobby)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Gorge)
         {
             world.GorgeSpans=Array.ConvertAll(GorgeBridge.Spans,span=>span.Local(region));
@@ -694,6 +695,12 @@ internal sealed partial class Capture
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
         if(MapGeometry.Transient(name) || MapGeometry.PaintOnly(name))return null;
+        if(mapBuildings.MineLobby && MineLobbyArt.Sheet(name))
+        {
+            int cover=u/16+16*(v/16);
+            if(MineLobbyArt.Rail(cover))return Kind.Paving;
+            if(MineLobbyArt.WallTile(cover))return Kind.Ridge;
+        }
         if(locationName=="WitchSwamp" && SwampArt.Sheet(name) && SwampArt.ShoreTile(u/16+8*(v/16)))
             return Kind.Ground;
         if(name.StartsWith("maps/") && name.Contains("outdoor"))
@@ -889,6 +896,8 @@ internal sealed partial class Capture
             {
                 Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast or Design.MapLimousine or Design.MapMarketVan=>Kind.Transport,
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
+                Design.MapMineCart=>Kind.Transport,
+                _ when MineLobbyArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1127,6 +1136,20 @@ internal sealed partial class Capture
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
+        bool mineWall=world.MineWallPaint!=null && k==Kind.Ridge && MineLobbyArt.Sheet(tex.Name);
+        if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
+        {
+            world.Rock=new uint[16*32];
+            const int stoneX=9*16,stoneY=5*16;
+            for(int row=0;row<32;row++)
+            for(int col=0;col<16;col++)
+            {
+                var mineral=mineAtlas[(stoneY+row)*tex.Width+stoneX+col];
+                var light=q.Tint;
+                world.Rock[row*16+col]=new Color(mineral.R*light.R/255,mineral.G*light.G/255,
+                    mineral.B*light.B/255).PackedValue;
+            }
+        }
         bool rock=tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
@@ -1164,17 +1187,23 @@ internal sealed partial class Capture
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;
             if(bridge)profiles.DeckSample(x,y,!transparent);
-            if(transparent || landmark is { } mapSite && sample is Color siteInk &&
-                !MapBuildings.Owns(mapSite,px,py,siteInk))continue;
+            if(transparent)continue;
+            bool caveStone=false;
+            if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,siteInk))
+            {
+                if(!MineLobbyArt.MixedWall(mapSite.Design))continue;
+                caveStone=true;
+            }
             if(portalTile && x>=left && x<right && y>=top && y<bottom &&
                 sample is Color beam && PaintMinePortal(x,y,beam,q.Tint))continue;
             if(grassEdge)profiles.GrassEdge(x,y);
             bool desertStone=desertFace && sample is Color stone && DesertCliff.Stone(stone.R,stone.G,stone.B);
-            if((rock || desertStone || stamp!=null) && tex.Art!=null)
+            bool mineVoid=(mineWall || caveStone) && sample is Color caveInk && MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B);
+            if((rock || desertStone || (mineWall || caveStone) && !mineVoid || stamp!=null) && tex.Art!=null)
             {
                 var source=tex.Art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
-                if(rock || desertStone)profiles.Stone(x,y,tone,source.G>source.R+45 && source.G>source.B+8);
+                if(rock || desertStone || mineWall || caveStone)profiles.Stone(x,y,tone,source.G>source.R+45 && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
@@ -1187,6 +1216,18 @@ internal sealed partial class Capture
             }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
+            if((mineWall || caveStone) && world.MineWallPaint is { } mine)
+            {
+                mine[i]=mineVoid?MineLobbyArt.Void:MineLobbyArt.Rock;
+                if(caveStone && sample is Color baseInk)
+                {
+                    var light=q.Tint;
+                    underlay[i]=new Color(baseInk.R*light.R/255,baseInk.G*light.G/255,baseInk.B*light.B/255).PackedValue;
+                    owner[i]=0;
+                    if(actors!=null)actors[i]=false;
+                    continue;
+                }
+            }
             bool timber=gorgeDeck && mapBuildings.GorgeWood(tile,px&15,py&15);
             if((landmark is { } resort && sample is Color furnitureInk &&
                 ResortArt.PaintOnly(resort.Design,furnitureInk.R,furnitureInk.G,furnitureInk.B) ||
@@ -1235,7 +1276,7 @@ internal sealed partial class Capture
                 actors[i]=transient || k is Kind.Animal or Kind.Farmer;
                 if(actors[i])continue;
             }
-            owner[i]=id;
+            owner[i]=mineVoid?0:id;
         }
         if(preserve && rx>lx && by>uy)
         {

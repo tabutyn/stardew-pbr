@@ -312,7 +312,8 @@ internal static class OrbitArt
                     if(y+step<h && floor[i+step*w]!=0)return floor[i+step*w];
                 }
             }
-            return 0xff53776c;
+            // Far-side gaps in the mine open into the unlit cave.
+            return f.World.MineWallPaint!=null?0xff0b0809u:0xff53776cu;
         }
         // A previously hidden face has no unique source texels. Extend
         // only this object's own paint, never the sky or another sprite.

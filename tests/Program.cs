@@ -14,6 +14,7 @@ GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);
 ShadowGapChecks.Run(Check);
+MineLobbyChecks.Run(Check);
 TownFormChecks.Run(Check);
 TheaterChecks.Run(Check);
 TownUpgradeChecks.Run(Check);
