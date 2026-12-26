@@ -1098,7 +1098,7 @@ internal sealed partial class Capture
             }
             if(rim)terrain.Rim(x,y);
             if(side)terrain.Side(tile,x,y);
-            if(k==Kind.Water && pixels[i].B<=pixels[i].R)continue;
+            if(k==Kind.Water && !WaterSurface.UnderWave(underlay[i]))continue;
             // Keep the lower layer where a tree, building or actor covers
             // it. Otherwise the foreground would also be painted on the floor.
             if(tex.Art!=null && (shape!=null || k is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge or Kind.Leaf))
@@ -1198,7 +1198,7 @@ internal sealed partial class Capture
                 if(tile.Material is Kind material)owner[i]=materials[material];
                 else if(tile.Deck)
                     owner[i]=(profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water))?materials[Kind.Wood]:water;
-                else if(tile.Water && c.B>c.R+12 && c.B>c.G)owner[i]=water;
+                else if(tile.Water && WaterSurface.PaintedWater(underlay[i]))owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }
         }

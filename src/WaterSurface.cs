@@ -4,6 +4,22 @@ namespace StardewPBR;
 
 internal static class WaterSurface
 {
+    // Inspect map ink before the screen is tinted for dusk, rain or a fade.
+    // A native animated wave can cross ochre soil on a mixed shore tile.
+    // Its darker green and grey shallows still belong to the water.
+    internal static bool UnderWave(uint ink)
+    {
+        int r=(byte)ink,g=(byte)(ink>>8),b=(byte)(ink>>16);
+        return r-b<80 || r-g<28;
+    }
+
+    // Some atlases paint still ponds without a separate wave draw.
+    internal static bool PaintedWater(uint ink)
+    {
+        int r=(byte)ink,g=(byte)(ink>>8),b=(byte)(ink>>16);
+        return b>r+12 && b>g;
+    }
+
     // Mirror the source point through the water plane before projection
     // (x, y - z). Keep subpixel positions until the final sample.
     internal static bool TryMirror(Vector3 point, float waterZ, out float row)

@@ -61,6 +61,14 @@ internal static class RiverbankChecks
 
     internal static void Run(Action<bool, string> check)
     {
+        check(!WaterSurface.UnderWave(0xff154e8e) && !WaterSurface.UnderWave(0xff113778),
+            "the wave sheet leaves warm bank art dry");
+        check(WaterSurface.UnderWave(0) && WaterSurface.UnderWave(0xff5d6977) &&
+              WaterSurface.UnderWave(0xff24e5d5) && WaterSurface.UnderWave(0xffca9838),
+            "animated shallows include uncovered water, grey weeds and the green island bed");
+        check(WaterSurface.PaintedWater(0xffca9838) && !WaterSurface.PaintedWater(0xff154e8e) &&
+              !WaterSurface.PaintedWater(0xff24e5d5) && !WaterSurface.PaintedWater(0),
+            "still water follows blue map ink on mixed tiles");
         var s = Bank();
         var deck = s.Pick(36, 68);
         var high = Bank(16).Pick(36, 64);
