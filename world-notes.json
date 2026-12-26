@@ -1,12 +1,62 @@
 [
   {
-    "Id": "a04eea1c0dfb4ba59a2407881c51fee7",
+    "Id": "b1bb887e4b4f411a83aff1324fccc08b",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 630.39984,
-    "Y": 49.733643,
-    "Z": 4.7683716E-07,
-    "Text": "this should be high ground, right has correct elevation but not this left side",
-    "UpdatedUtc": "2026-12-26T14:49:01.9601889Z"
+    "X": 630.88434,
+    "Y": 78.67,
+    "Z": 32,
+    "Text": "both left and right side need to have top stenciled with sprite",
+    "UpdatedUtc": "2026-12-26T15:07:29.9658766Z"
+  },
+  {
+    "Id": "f6bdde11741e4e89bc69f1c4d100be65",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 619.6767,
+    "Y": 103.24599,
+    "Z": 27.181606,
+    "Text": "the cliff top here is a 45 but instead should go straight up. all cliffs should go staright up until the stenciled edge",
+    "UpdatedUtc": "2026-12-26T15:08:25.4326612Z"
+  },
+  {
+    "Id": "62e96775089744c3bbf3741a33c59179",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 539.8794,
+    "Y": 80.6204,
+    "Z": 1.335144E-05,
+    "Text": "the cave here is broken. if the cliff goes straight up everywhere the coave entrance will make more sense",
+    "UpdatedUtc": "2026-12-26T15:08:59.832846Z"
+  },
+  {
+    "Id": "a8b86377bafe400584d2d4051ade10ed",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 15.059665,
+    "Y": 332.36676,
+    "Z": 56.839886,
+    "Text": "again this cliff face should be straight up until the stenciled top",
+    "UpdatedUtc": "2026-12-26T15:09:41.5327999Z"
+  },
+  {
+    "Id": "d22bea979904432aa0a3ca25a98cd9bb",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 105.49194,
+    "Y": 527.18256,
+    "Z": 26.41011,
+    "Text": "this right edge should be stenciled with the sprite",
+    "UpdatedUtc": "2026-12-26T15:10:18.872035Z"
+  },
+  {
+    "Id": "2b8ba22283484501a32c675b612fce74",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 14.746933,
+    "Y": 637.3936,
+    "Z": 55.607655,
+    "Text": "again cliff go straight up",
+    "UpdatedUtc": "2026-12-26T15:10:35.2495507Z"
   }
 ]
