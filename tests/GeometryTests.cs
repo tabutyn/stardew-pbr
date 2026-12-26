@@ -185,6 +185,57 @@ internal static class GeometryTests
         }),"the fitted incline and stone toe retain the same unfolded surface in the game camera and scrolled view");
     }
 
+    static void UpperQuarryJoin(Action<bool,string> check)
+    {
+        var stone=new Dictionary<(int,int),int>
+        {
+            [(92,3)]=294,[(92,4)]=319,[(92,5)]=344,[(92,6)]=369,[(92,7)]=444,
+            [(91,10)]=518,[(91,11)]=543,[(92,10)]=519,[(92,11)]=544
+        };
+        int Stone(int x,int y)=>stone.GetValueOrDefault((x,y),-1);
+        int Floor(int x,int y)=>y==7 && x is 92 or 93?1597+x-92:-1;
+        check(QuarryShoulder.UpperJoin(Stone,Floor) &&
+            !QuarryShoulder.UpperJoin(Stone,(_,_)=>1597) &&
+            !QuarryShoulder.UpperJoin((x,y)=>(x,y)==(92,7)?419:Stone(x,y),Floor),
+            "the quarry foot and neighboring shelf must be the native rock and gorge courses");
+
+        const int w=64,h=224;
+        int worldX=92*16+8;
+        Scene View(int originX,int originY,bool join)
+        {
+            var tiles=new TileInfo[w*h/256];
+            for(int i=0;i<tiles.Length;i++)
+            {
+                int x=originX/16+i%(w/16),y=originY/16+i/(w/16);
+                int foot=(x,y) switch {(92,6)=>369,(92,11)=>544,_=>0};
+                tiles[i]=new(false,CliffFoot:foot,QuarryUpperToe:join && (x,y)==(92,7));
+            }
+            return new(new Frame(w,h,new byte[3*w*h],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,
+                Area:new MapWindow(originX,originY,w,h)));
+        }
+        var control=View(90*16,0,false);
+        var fitted=View(90*16,0,true);
+        var shifted=View(91*16,32,true);
+        Vector3 Contact(Scene s,int row)=>s.Pick(worldX-s.Frame.Area.X,row-s.Frame.Area.Y).Point;
+        check(Contact(control,32).Z==120 && Contact(fitted,32).Z==60 &&
+            Contact(fitted,109).Z==0 && Contact(fitted,120).Z is >20 and <40 &&
+            Contact(fitted,128).Z>59 && Contact(fitted,188).Z==0,
+            "the quarry separates the two rock courses and joins their slopes without lifting the canyon floor");
+
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new(40,120,30));
+        var orbit=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(fitted));
+        orbit.Draw(fitted);
+        const int sx=40;
+        check(Enumerable.Range(108,82).All(row=>
+        {
+            var hit=Contact(fitted,row);
+            return row+.5f+hit.Z<=row+1.5f+Contact(fitted,row+1).Z+.001f &&
+                Math.Abs(hit.Z-Contact(shifted,row).Z)<.001f &&
+                orbit.SurfaceAt(sx,row) is Vector3 q && Vector3.Distance(hit,q)<.009f;
+        }),"the upper quarry joint preserves its grade across capture origins and the game-angle inspector");
+    }
+
     static void ForestFarmCliff(Action<bool,string> check)
     {
         var bands=new (int Col,int First,int[] Stones)[]{
@@ -252,6 +303,7 @@ internal static class GeometryTests
         Quarry(check);
         WestGorge(check);
         EastQuarryShoulder(check);
+        UpperQuarryJoin(check);
         ForestFarmCliff(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
