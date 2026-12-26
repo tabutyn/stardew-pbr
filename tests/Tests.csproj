@@ -69,6 +69,7 @@
     <Compile Include="../src/QuarryShoulder.cs" />
     <Compile Include="../src/IslandOutlet.cs" />
     <Compile Include="../src/IslandJungleArt.cs" />
+    <Compile Include="../src/IslandTrailReturn.cs" />
     <Compile Include="../src/ForestFarmRim.cs" />
     <Compile Include="../src/WestGorgeSlope.cs" />
     <Compile Include="../src/Sections.cs" />

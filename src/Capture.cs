@@ -1149,6 +1149,10 @@ internal sealed partial class Capture
         }
         bool outdoorSheet=tex.Name.StartsWith("maps/") && tex.Name.EndsWith("outdoorstilesheet");
         bool outdoors=Standard && outdoorSheet;
+        bool trailStone=outdoorSheet && tex.Width==400 && tile is 394 or 419 or 444 &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
+            tileData[ty*tileColumns+tx].IslandTrailReturn;
         if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
@@ -1351,7 +1355,7 @@ internal sealed partial class Capture
                     mineral.B*light.B/255).PackedValue;
             }
         }
-        bool rock=portalTile || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+        bool rock=portalTile || trailStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
@@ -1447,7 +1451,7 @@ internal sealed partial class Capture
             {
                 var source=tex.Art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
-                if(rock || desertStone || mineWall || caveStone)profiles.Stone(x,y,tone,source.G>source.R+45 && source.G>source.B+8);
+                if(rock || desertStone || mineWall || caveStone)profiles.Stone(x,y,tone,source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}

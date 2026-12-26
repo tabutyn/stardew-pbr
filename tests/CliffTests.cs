@@ -42,6 +42,7 @@ internal static class CliffTests
         WaterfallArch(check);
         IslandOutletBank(check);
         IslandJungleForeground(check);
+        IslandTrailWall(check);
         IslandTentCliff(check);
 
         const int w=160,h=192;
@@ -255,7 +256,7 @@ internal static class CliffTests
             "the outlet bank requires the native arch, dock sides, and split southern end");
 
         const int w=224,h=224;
-        Scene View(int ox,int oy,bool fit)
+        Scene View(int ox,int oy,bool fit,bool trail=false)
         {
             var tiles=new TileInfo[w*h/256];
             var owners=new int[w*h];
@@ -266,7 +267,8 @@ internal static class CliffTests
                 bool wet=u is >=31 and <=34 && (v is >=52 and <=55 || v==56 && u is 31 or 34);
                 int? height=(u,v)==(28,54)?17:null;
                 tiles[y/16*(w/16)+x/16]=new(wet,SurfaceZ:height,
-                    QuarryLanding:!wet && height==null,IslandOutlet:fit && IslandOutlet.Covers(u,v));
+                    QuarryLanding:!wet && height==null,IslandOutlet:fit && IslandOutlet.Covers(u,v),
+                    IslandTrailReturn:trail && IslandTrailReturn.Covers(u,v));
                 if(wet)owners[y*w+x]=1;
             }
             return new(new Frame(w,h,new byte[3*w*h],owners,
@@ -288,6 +290,10 @@ internal static class CliffTests
         var orbit=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(shaped));
         orbit.Draw(shaped);
         var grades=Enumerable.Range(0,w*h).Where(land.OutletGrade).ToArray();
+        var joined=View(416,736,true,true).Terrain!;
+        check(grades.Any(i=>IslandTrailReturn.Covers((i%w+416)/16,(i/w+736)/16)) &&
+            grades.All(i=>joined.OutletGrade(i) && joined.Corners(i)==land.Corners(i)),
+            "the side of the upper cliff retains the water-side grade where both footprints meet");
         check(grades.Length>5000 && grades.All(i=>
         {
             int x=i%w,y=i/w;
@@ -311,6 +317,18 @@ internal static class CliffTests
         check(border is {Count:9} && !border.ContainsKey((34,60)) && !border.ContainsKey((32,61)) &&
             IslandJungleArt.Foreground((x,y)=>(x,y)==(31,58)?52:Tile(x,y))==null,
             "the foreground fit follows the connected native jungle border and leaves other palms alone");
+        tiles[(54,32)]=19;tiles[(54,33)]=51;tiles[(54,34)]=83;
+        tiles[(55,33)]=52;tiles[(53,33)]=50;tiles[(52,33)]=49;
+        for(int y=35;y<=38;y++)tiles[(54,y)]=17;
+        tiles[(54,39)]=115;tiles[(54,40)]=147;tiles[(54,41)]=17;tiles[(54,42)]=17;
+        tiles[(54,43)]=17;
+        var east=IslandJungleArt.Foreground(Tile)!;
+        check(east.ContainsKey((54,42)) && east.ContainsKey((28,57)) &&
+            !east.ContainsKey((54,43)) &&
+            !IslandJungleArt.Foreground((x,y)=>(x,y)==(52,33)?-1:Tile(x,y))!.ContainsKey((54,42)),
+            "the attached canopy above the tent has its own native layer signature and stops above the tent");
+        check(IslandJungleArt.Crown(19,54,32)==IslandJungleArt.Crown(83,54,34),
+            "the three rows of the tent's island-atlas foliage share a crown");
         var crown=IslandJungleArt.Crown(19,28,57);
         check(crown==IslandJungleArt.Crown(54,31,58) && crown==IslandJungleArt.Crown(86,31,59) &&
             IslandJungleArt.Matte(30,30,30) && !IslandJungleArt.Matte(24,43,22),
@@ -347,6 +365,60 @@ internal static class CliffTests
         check(near is Vector3 overlap && view.SurfaceAt(16,16) is Vector3 foreground &&
             overlap.Z>foreground.Z && Vector3.Distance(foreground,twoProps.Pick(16,16).Point)<.001f,
             "the original camera follows the native foreground order through intersecting volumes");
+    }
+
+    static void IslandTrailWall(Action<bool,string> check)
+    {
+        int Stone(int x,int y)=>x==38?y switch
+        {
+            >=38 and <=46=>y%2==0?419:394, 47=>444, 48=>469, 49=>494, 50=>519, 51=>544, _=>-1
+        }:-1;
+        int Front(int x,int y)=>(x,y)==(38,37)?438:-1;
+        int Sand(int x,int y)=>x==39?72:-1;
+        bool Walk(int x,int y)=>x==39;
+        check(IslandTrailReturn.Native(Stone,Front,Sand,Walk) &&
+            !IslandTrailReturn.Native((x,y)=>y==42?307:Stone(x,y),Front,Sand,Walk) &&
+            !IslandTrailReturn.Native(Stone,Front,Sand,(x,y)=>Walk(x,y) && y!=46),
+            "the side return requires the intact turf and rock sequence and adjacent walkable sand");
+
+        const int w=64,h=304,ox=592,oy=560;
+        Scene View(bool fit)
+        {
+            var tiles=new TileInfo[w*h/256];
+            var art=new SpriteProfiles(w,h);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                int col=(ox+x)/16,row=(oy+y)/16;
+                bool side=col==38;
+                tiles[y/16*(w/16)+x/16]=new(false,SurfaceZ:col==37?60:null,
+                    CliffFoot:side && row==51?544:0,Walkable:col==39,
+                    IslandTrailReturn:fit && IslandTrailReturn.Covers(col,row));
+                if(side && (ox+x)%16<15)art.Stone(x,y,99,(ox+x)%16<9);
+            }
+            return new(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+                Tiles:tiles,Area:new(ox,oy,w,h)){Profiles=art});
+        }
+        var original=View(false);
+        var fitted=View(true);
+        int y=700-oy;
+        check(original.Pick(30,y).Point.Z==60 && fitted.Pick(22,y).Point.Z==60 &&
+            fitted.Pick(29,y).Point.Z is >0 and <30 && fitted.Pick(31,y).Point.Z==0 &&
+            fitted.Pick(40,y).Point.Z==0 && fitted.Pick(6,y).Point.Z==60,
+            "the painted side descends inside its own tile and both walkable planes keep their levels");
+        var orbit=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(32,144,20)),Survey.Prepare(fitted));
+        orbit.Draw(fitted);
+        var land=fitted.Terrain!;
+        var wall=Enumerable.Range(0,w*h).Where(i=>land.GradedCourse(i) &&
+            land.Tile(i%w,i/w).IslandTrailReturn).ToArray();
+        check(wall.Length>700 && wall.All(i=>
+        {
+            var c=land.Corners(i);
+            return c.B<=1+c.C+.001f && c.A<=1+c.D+.001f &&
+                orbit.SurfaceAt(i%w,i/w) is Vector3 q && Vector3.Distance(q,fitted.Pick(i%w,i/w).Point)<.009f;
+        }),"the cut wall is continuous and keeps exact projection at the game angle");
     }
 
     static void WaterfallArch(Action<bool,string> check)
