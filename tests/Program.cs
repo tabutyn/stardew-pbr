@@ -21,6 +21,7 @@ CalderaForgeChecks.Run(Check);
 IslandTreehouseChecks.Run(Check);
 DesertArchitectureChecks.Run(Check);
 MarketChecks.Run(Check);
+ResortChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);
 RailChecks.Run(Check);

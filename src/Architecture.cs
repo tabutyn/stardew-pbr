@@ -57,6 +57,8 @@ internal sealed partial class Builder
         Design.MarketMermaidShip=>(271,62), Design.MarketRedBoat=>(143,45), Design.MarketPurpleBoat=>(216,56),
         Design.MarketGreenBoat=>(233,44), Design.MarketDinghy=>(56,57),
         Design.MarketFloatLantern=>(16,10),
+        Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
+        Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
         _=>default
     };
 
@@ -186,6 +188,10 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.MarketFloatLantern: MarketFloatLantern();break;
+            case Design.MapResortBar: ResortCabana(false);break;
+            case Design.MapResortCabana: ResortCabana(true);break;
+            case Design.MapResortUmbrella: ResortUmbrella();break;
+            case Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable: ResortFurniture(shape);break;
             case Design.MapSaloon: MapSaloon();break;
             case Design.MapMarket: MapMarket();break;
             case Design.MapFishShop: MapFishShop();break;

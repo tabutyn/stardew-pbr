@@ -1080,7 +1080,9 @@ internal sealed partial class Capture
             }
             if(full && (x<left || x>=right || y<top || y>=bottom))continue;
             int i=y*w+x;
-            if((landmark is {Design:Design.MapRanchStable} stable &&
+            if((landmark is { } resort && sample is Color furnitureInk &&
+                ResortArt.PaintOnly(resort.Design,furnitureInk.R,furnitureInk.G,furnitureInk.B) ||
+                landmark is {Design:Design.MapRanchStable} stable &&
                 RanchArt.BayFloor(x+region.X-stable.Left,stable.Bottom-y-region.Y) ||
                 landmark is {Design:Design.MapIslandTent} && shape?.Covers(x,y)==false) &&
                 sample is Color dirt)

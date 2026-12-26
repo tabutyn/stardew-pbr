@@ -19,7 +19,7 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast"))return;
+        if(location.Name is not ("Town" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -38,7 +38,7 @@ internal sealed class MapBuildings
                 RegisterPart(new(Design.MapCalderaForge,19*16,19*16,27*16,24*16),layers,sheet,CalderaArt.Tile);
             return;
         }
-        if(location.Name is "IslandWest" or "IslandNorth" or "IslandEast")
+        if(location.Name is "IslandWest" or "IslandNorth" or "IslandEast" or "IslandSouth")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
             if(sheet==null)return;
@@ -49,6 +49,7 @@ internal sealed class MapBuildings
                     Matches(walls,sheet,1011,24,13))
                     RegisterPart(new(Design.MapIslandTreehouse,17*16,6*16,25*16,14*16),layers,sheet,IslandTreehouseArt.Tile);
             }
+            else if(location.Name=="IslandSouth")RegisterResort(layers,sheet);
             else if(Matches(walls,sheet,1136,45,42) &&
                 layers.Any(layer=>Matches(layer,sheet,1201,46,44)))
             {
@@ -231,6 +232,18 @@ internal sealed class MapBuildings
         }
     }
 
+    void RegisterResort(MapLayer[] layers,TileSheet sheet)
+    {
+        foreach(var part in ResortArt.Parts)
+        {
+            if(!layers.Any(layer=>Matches(layer,sheet,part.First,part.X,part.Y)) ||
+                !layers.Any(layer=>Matches(layer,sheet,part.Foot,part.X+part.FootColumn,part.Y+part.Rows-1)))
+                continue;
+            RegisterPart(new(part.Model,part.X*16,part.Y*16,(part.X+part.Columns)*16,(part.Y+part.Rows)*16),
+                layers,sheet,part.Match);
+        }
+    }
+
     void RegisterRanch(int doorX,int doorY,MapLayer[] layers,TileSheet sheet)
     {
         void Register(Design design,int left,int top,int right,int bottom) =>
@@ -290,6 +303,7 @@ internal sealed class MapBuildings
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
         var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+            ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge or Design.MapIslandTreehouse
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
@@ -305,7 +319,8 @@ internal sealed class MapBuildings
                 int i=(v+y)*textureWidth+u+x;
                 int dx=x0+x,dy=y0+y;
                 if((uint)i>=sheet.Length || !SolidInk(site,dy+area.Y,sheet[i]) ||
-                    !Owns(site,u+x,v+y,sheet[i]))continue;
+                    !Owns(site,u+x,v+y,sheet[i]) ||
+                    ResortArt.PaintOnly(site.Design,sheet[i].R,sheet[i].G,sheet[i].B))continue;
                 uint ink=sheet[i].PackedValue;
                 if(tent && !IslandArt.TentCanvas(dx-left,dy-top,ink))continue;
                 art.Paint(dx,dy,ink);
