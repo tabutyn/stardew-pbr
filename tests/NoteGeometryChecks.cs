@@ -42,6 +42,10 @@ internal static class NoteGeometryChecks
             front.Any(f=>Math.Abs(f.A.Z-f.C.Z)>20),
             "unseen cliff faces remain vertical instead of falling back to an incline");
 
+        var lintel=profiles.CliffMesh(Proxy.Fit(new Sprite(Kind.Ridge,0,0,32,64,CliffLintel:true)))!;
+        check(lintel.Faces.All(f=>f.A.Z>=24 && f.B.Z>=24 && f.C.Z>=24),
+            "an unobserved cave lintel leaves the passage beneath it open");
+
         var bowl=Builder.Make(Design.Bowl,32,32,Designs.Depth(Design.Bowl,32,32,32));
         var rim=bowl.Faces.Where(f=>f.Normal.Z>.9f).ToArray();
         check(Designs.Building("pet bowl",0)==Design.Bowl && rim.Length>0 &&

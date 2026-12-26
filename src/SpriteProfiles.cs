@@ -381,9 +381,10 @@ internal sealed class SpriteProfiles
         if(p.Form!=Form.Cliff || p.Descending || s.Height is <16 or >256 || s.Width>1536)
             return null;
         if(cliffMeshes.TryGetValue(s,out var prior))return prior;
+        if(s.CliffLintel)return cliffMeshes[s]=Lintel(p);
         if(stone==null || p.Diagonal && (s.Depth<1 || s.Depth>s.Width || p.Depth<s.Depth+Proxy.FaceRun))
             return cliffMeshes[s]=Plumb(p);
-        return cliffMeshes[s]=s.CliffLintel?Lintel(p):p.Diagonal?Cliff(p):Straight(p);
+        return cliffMeshes[s]=p.Diagonal?Cliff(p):Straight(p);
     }
 
     // When the capture cannot see the rock, retain a vertical face rather
@@ -502,7 +503,17 @@ internal sealed class SpriteProfiles
         // The lower foreground tile shifts the sprite's anchor
         // forward. Include the lintel's rear footprint in shadow space.
         int rearDepth=Math.Max(0,s.Height-MapGeometry.Lift+16);
-        return count==0?null:new(faces.ToArray(),s.Width,s.Height,rearDepth,raisedParts:true,forwardDepth:32);
+        if(count==0)
+        {
+            // Keep the opening below an unseen cap clear.
+            var a=new Vector3(0,-16,32);var b=new Vector3(s.Width,-16,32);
+            var c=new Vector3(s.Width,0,32);var d=new Vector3(0,0,32);
+            var down=new Vector3(0,0,-8);
+            Quad(faces,a,b,c,d);Quad(faces,d+down,c+down,b+down,a+down);
+            Quad(faces,d,c,c+down,d+down);Quad(faces,b,a,a+down,b+down);
+            Quad(faces,a,d,d+down,a+down);Quad(faces,c,b,b+down,c+down);
+        }
+        return new(faces.ToArray(),s.Width,s.Height,rearDepth,raisedParts:true,forwardDepth:32);
     }
 
     Structure? Cliff(Proxy p)
