@@ -17,7 +17,7 @@ internal sealed partial class Builder
         Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or
         Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves or
         Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat or
-        Design.MapGlassShelf or Design.MapAnimalPen or Design.MapClinicCurtain or Design.MapClinicCurtainSide or Design.MapClinicBed or Design.MapClinicSeat or
+        Design.MapGlassShelf or Design.MapTradeBed or Design.MapTradeTable or Design.MapAnimalPen or Design.MapClinicCurtain or Design.MapClinicCurtainSide or Design.MapClinicBed or Design.MapClinicSeat or
         Design.MapShopGondola or Design.MapShopShelf or
         Design.MapCenterHearth or Design.MapCenterTank or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.MapCenterVault or
         Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildTable or Design.MapGuildStool or

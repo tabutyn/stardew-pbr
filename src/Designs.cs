@@ -60,7 +60,9 @@ internal enum Design
     MapAnimalPen, MapAnimalThreshold,
     MapScienceWalls, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
     MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
-    MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose
+    MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose,
+    MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, MapTradeCupboard, MapTradeBed,
+    MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack
 }
 
 internal static class Designs

@@ -31,6 +31,8 @@ internal sealed class MapBuildings
     internal bool AnimalRoom {get;private set;}
     internal bool ScienceRoom {get;private set;}
     internal bool GlassRoom {get;private set;}
+    internal bool TradeRoom {get;private set;}
+    internal bool FishInterior {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -40,7 +42,7 @@ internal sealed class MapBuildings
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
         bool animalHouse=location is AnimalHouse;
-        if(!dungeon && !animalHouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Greenhouse" or "ScienceHouse"))return;
+        if(!dungeon && !animalHouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -78,6 +80,17 @@ internal sealed class MapBuildings
             if(map.GetLayer("Front") is { } glassFront && map.GetLayer("Back") is { } glassBack &&
                 map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } glass)
                 RegisterGlassRoom(walls,glassFront,glassBack,layers,glass);
+            return;
+        }
+        if(location.Name is "Blacksmith" or "FishShop")
+        {
+            if(map.GetLayer("Front") is { } tradeFront && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } trade &&
+                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && ShopRoomArt.Secondary(s.ImageSource)) is { } extra)
+            {
+                var art=layers.Concat(new[]{map.GetLayer("Front2"),map.GetLayer("Front3")}.OfType<MapLayer>()).ToArray();
+                RegisterTradeRoom(location.Name=="FishShop",walls,tradeFront,art,trade,extra);
+            }
             return;
         }
         if(location.Name=="CommunityCenter")
@@ -868,6 +881,40 @@ internal sealed class MapBuildings
         Fit(Design.MapAnimalBarrel,15,6,1,2,id=>id is 1335 or 1367);
     }
 
+    void RegisterTradeRoom(bool fish,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet primary,TileSheet extra)
+    {
+        int Tile(MapLayer layer,TileSheet sheet,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        if(!TradesRoomArt.Native(fish,(x,y)=>Tile(walls,primary,x,y),(x,y)=>Tile(front,primary,x,y),
+            (x,y)=>Tile(front,extra,x,y)))return;
+        TradeRoom=true;
+        FishInterior=fish;
+        foreach(var part in (fish?TradesRoomArt.Fish:TradesRoomArt.Smith).OrderBy(p=>p.Model==Design.MapTradeWall))
+        {
+            var site=new Site(part.Model,part.X*16,part.Y*16,(part.X+part.Width)*16,(part.Y+part.Height)*16);
+            RegisterPart(site,layers,primary,(x,y,id)=>Array.IndexOf(part.Native,id)>=0 ||
+                part.Model==Design.MapTradeForge && TradesRoomArt.ForgeFlame(x,y,id));
+            if(part.Extra.Length>0)RegisterPart(site,layers,extra,(_,_,id)=>Array.IndexOf(part.Extra,id)>=0);
+        }
+        int Side(int x,int y)
+        {
+            int id=Tile(front,primary,x,y);
+            if(id<0)id=Tile(walls,primary,x,y);
+            return SideTile(id);
+        }
+        for(int x=0;x<front.LayerWidth;x++)
+        for(int y=0;y<front.LayerHeight;)
+        {
+            int start=y++,side=Side(x,start);
+            if(side==0)continue;
+            while(y<front.LayerHeight && Side(x,y)==side)y++;
+            if(y-start<2)continue;
+            var shape=side<0?Design.MapGuildLeftWall:Design.MapGuildRightWall;
+            RegisterPart(new(shape,x*16,start*16,(x+1)*16,y*16),layers,primary,(_,_,id)=>SideTile(id)==side);
+        }
+        static int SideTile(int id)=>id switch{64 or 2152=>-1,68 or 2153=>1,_=>0};
+    }
+
     void RegisterCenterRoom(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
     {
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
@@ -1186,7 +1233,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         bool fixedBounds=authored || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);

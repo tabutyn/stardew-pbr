@@ -91,6 +91,10 @@ internal sealed partial class Builder
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
         Design.MapGlassRear=>(256,5), Design.MapGlassLeft or Design.MapGlassRight=>(16,69),
         Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
+        Design.MapTradeWall=>(128,6), Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
+        Design.MapTradeCounter=>(80,23), Design.MapTradeCupboard=>(32,17), Design.MapTradeBed=>(32,30),
+        Design.MapTradeTable=>(48,23), Design.MapTradeTank=>(32,14), Design.MapTradeRodRack=>(16,10),
+        Design.MapTradeLeftRack or Design.MapTradeRightRack=>(16,28),
         Design.MapAnimalRear=>(100,5),
         Design.MapAnimalLeft or Design.MapAnimalRight=>(16,100),
         Design.MapAnimalThreshold=>(100,7),
@@ -325,6 +329,14 @@ internal sealed partial class Builder
             case Design.MapGuildStool: MapGuildStool();break;
             case Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight: MapGlassFrame(shape);break;
             case Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose: MapGlassFixture(shape);break;
+            case Design.MapTradeWall: MapShopBackWall();break;
+            case Design.MapTradeForge: MapTradeFurnace();break;
+            case Design.MapTradeAnvil: MapTradeAnvil();break;
+            case Design.MapTradeCounter: MapTradeCounter();break;
+            case Design.MapTradeBed: MapTradeBed();break;
+            case Design.MapTradeTable: MapFieldTable();break;
+            case Design.MapTradeCupboard or Design.MapTradeTank or Design.MapTradeRodRack or
+                 Design.MapTradeLeftRack or Design.MapTradeRightRack: MapTradeDisplay(shape);break;
             case Design.MapAnimalRear or Design.MapAnimalLeft or Design.MapAnimalRight or Design.MapAnimalThreshold:
                 MapAnimalWall(shape);break;
             case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
