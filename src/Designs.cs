@@ -47,7 +47,9 @@ internal enum Design
     MapMuseumCase, MapMuseumCornerCase, MapMuseumEndCase, MapMuseumLongCase,
     MapMuseumBookcase, MapMuseumFireplace, MapMuseumReadingTable, MapMuseumStudyDesk,
     MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider,
-    MapSummitGateRock
+    MapSummitGateRock,
+    MapSaloonWall, MapSaloonCounter, MapSaloonShelves, MapSaloonHearth, MapSaloonCooler, MapSaloonJukebox,
+    MapSaloonArcade, MapSaloonVendor, MapSaloonPool, MapSaloonStool, MapSaloonBear
 }
 
 internal static class Designs

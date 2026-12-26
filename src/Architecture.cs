@@ -96,6 +96,10 @@ internal sealed partial class Builder
         Design.MapMuseumReadingTable=>(48,14), Design.MapMuseumStudyDesk=>(32,14),
         Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or
             Design.MapMuseumRelicFlat or Design.MapMuseumEgg=>(16,11),
+        Design.MapSaloonWall=>(128,7), Design.MapSaloonCounter=>(192,24), Design.MapSaloonShelves=>(128,16),
+        Design.MapSaloonHearth=>(32,26), Design.MapSaloonCooler or Design.MapSaloonVendor or Design.MapSaloonJukebox=>(32,18),
+        Design.MapSaloonArcade=>(16,14), Design.MapSaloonPool=>(80,36),
+        Design.MapSaloonStool=>(16,16), Design.MapSaloonBear=>(32,24),
         Design.MapFieldTable=>(48,23), Design.MapFieldDesk=>(48,26), Design.MapFieldCabinet=>(16,35),
         Design.MapFieldPot=>(16,16), Design.MapFieldFoliage=>(32,20), Design.MapFieldSurvey or Design.MapFieldPlaque=>(32,6),
         Design.MapFieldSkeleton=>(46,20), Design.MapFieldSnake=>(14,32),
@@ -307,6 +311,17 @@ internal sealed partial class Builder
                 MapMuseumDesk(shape==Design.MapMuseumReadingTable);break;
             case Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or Design.MapMuseumRelicFlat or Design.MapMuseumEgg:
                 MapMuseumExhibit(shape);break;
+            case Design.MapSaloonWall: MapSaloonWall();break;
+            case Design.MapSaloonCounter: MapSaloonCounter();break;
+            case Design.MapSaloonShelves: MapSaloonShelves();break;
+            case Design.MapSaloonHearth: MapSaloonHearth();break;
+            case Design.MapSaloonCooler:
+            case Design.MapSaloonVendor: MapSaloonCabinet(false);break;
+            case Design.MapSaloonArcade: MapSaloonCabinet(true);break;
+            case Design.MapSaloonJukebox: MapSaloonJukebox();break;
+            case Design.MapSaloonPool: MapSaloonPool();break;
+            case Design.MapSaloonStool: MapSaloonStool();break;
+            case Design.MapSaloonBear: MapSaloonBear();break;
             case Design.MapFieldTable: MapFieldTable();break;
             case Design.MapFieldDesk: MapFieldDesk();break;
             case Design.MapFieldCabinet: MapFieldCabinet();break;

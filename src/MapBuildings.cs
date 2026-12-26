@@ -24,6 +24,7 @@ internal sealed class MapBuildings
     internal bool FieldOffice {get;private set;}
     internal bool RailStation {get;private set;}
     internal bool Museum {get;private set;}
+    internal bool Saloon {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
     internal bool Sewer {get;}
@@ -32,7 +33,7 @@ internal sealed class MapBuildings
     internal MapBuildings(GameLocation location)
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
-        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse"))return;
+        if(!dungeon && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -42,6 +43,14 @@ internal sealed class MapBuildings
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SewerArt.Columns && SewerArt.Sheet(s.ImageSource)) is { } sewer)
                 Sewer=RegisterSewer(walls,layers,sewer);
+            return;
+        }
+        if(location.Name=="Saloon")
+        {
+            if(map.GetLayer("Front") is { } saloonFront && map.TileSheets.FirstOrDefault(t=>
+                t.SheetWidth==SaloonArt.Columns && SaloonArt.Primary(t.ImageSource)) is { } saloon)
+                RegisterSaloon(map.GetLayer("Back"),walls,saloonFront,layers,saloon,map.TileSheets.FirstOrDefault(t=>
+                    t.SheetWidth==SaloonArt.Columns && SaloonArt.Secondary(t.ImageSource)));
             return;
         }
         if(location.Name=="IslandFieldOffice")
@@ -583,6 +592,58 @@ internal sealed class MapBuildings
         }
         else if(Matches(walls,sheet,213,16,7) && layers.Any(layer=>Matches(layer,sheet,112,13,1)))
             Model(Design.MapLeoTreehouse,13,1,7);
+    }
+
+    void RegisterSaloon(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? panel)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
+        if(!SaloonArt.Native((x,y)=>Tile(walls,x,y),(x,y)=>Tile(front,x,y)))return;
+        Saloon=true;
+        var wallArt=back==null?layers:new[]{back}.Concat(layers).ToArray();
+        foreach(var part in SaloonArt.Walls.Concat(SaloonArt.Furniture))
+        {
+            var site=new Site(part.Model,part.X*16,part.Y*16,(part.X+part.W)*16,(part.Y+part.H)*16);
+            var art=part.Model==Design.MapSaloonWall?wallArt:layers;
+            RegisterPart(site,art,sheet,(_,_,id)=>SaloonArt.Tile(part.Model,id,false));
+            if(panel!=null)RegisterPart(site,art,panel,(_,_,id)=>SaloonArt.Tile(part.Model,id,true));
+        }
+        // These are the same cutaway trims used in the Guild. Join each
+        // straight native run and stop wherever the authored doors break it.
+        for(int x=0;x<front.LayerWidth;x++)
+        for(int y=0;y<front.LayerHeight;)
+        {
+            int start=y++,id=Tile(front,x,start);
+            if(id is not (64 or 68))continue;
+            while(y<front.LayerHeight && Tile(front,x,y)==id)y++;
+            if(y-start<2)continue;
+            var model=id==64?Design.MapGuildLeftWall:Design.MapGuildRightWall;
+            RegisterPart(new(model,x*16,start*16,(x+1)*16,y*16),layers,sheet,(_,_,index)=>index==id);
+        }
+        for(int y=3;y<front.LayerHeight-1;y++)
+        for(int x=1;x<front.LayerWidth-1;x++)
+        {
+            int tile=Tile(front,x,y);
+            if(tile==854 && Tile(walls,x,y+1)==886)
+                RegisterPart(new(Design.MapSaloonStool,x*16,y*16,(x+1)*16,(y+2)*16),
+                    layers,sheet,(_,v,id)=>id==854+32*v);
+            if(tile==1297 && Tile(front,x+1,y)==1298 &&
+                Tile(walls,x,y+1)==887 && Tile(walls,x+1,y+1)==888)
+                RegisterPart(new(Design.MapGuildTable,x*16,y*16,(x+2)*16,(y+2)*16),
+                    layers,sheet,(u,v,id)=>id==(v==0?1297:887)+u);
+        }
+        for(int y=4;y<=9;y++)
+        for(int x=28;x<=36;x++)
+        {
+            int id=Tile(front,x,y);
+            if(id==1327 && Tile(front,x+1,y)==1328 && Tile(walls,x,y+1)==1359 &&
+                Tile(walls,x+1,y+1)==1360)
+                RegisterPart(new(Design.MapGuildBarrel,x*16,y*16,(x+2)*16,(y+2)*16),
+                    layers,sheet,(u,v,index)=>GuildArt.Tile(Design.MapGuildBarrel,u,v,index));
+            if(id==1335 && Tile(walls,x,y+1)==1367)
+                RegisterPart(new(Design.MapGuildKeg,x*16,y*16,(x+1)*16,(y+2)*16),
+                    layers,sheet,(_,v,index)=>index==1335+v*32);
+        }
     }
 
     void RegisterFieldOffice(MapLayer back,MapLayer walls,MapLayer[] layers,TileSheet sheet)

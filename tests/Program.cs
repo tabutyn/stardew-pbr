@@ -24,6 +24,7 @@ BackwoodsChecks.Run(Check);
 RailStationChecks.Run(Check);
 MuseumChecks.Run(Check);
 RailBluffChecks.Run(Check);
+SaloonChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);

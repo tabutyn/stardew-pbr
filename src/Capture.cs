@@ -710,7 +710,7 @@ internal sealed partial class Capture
                 museumExhibits[(x,y)]=(Pixels(data.GetTexture()),data.GetSourceRect(),
                     MuseumArt.Family(kind,data.InternalName));
             }
-        if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum)
+        if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon)
         {
             world.OrbitMatte=new bool[w*h];
             Array.Fill(world.OrbitMatte,true);
@@ -1062,7 +1062,7 @@ internal sealed partial class Capture
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapSummitGateRock=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
-                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design)=>Kind.Prop,
+                _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -1088,6 +1088,7 @@ internal sealed partial class Capture
         bool guildMatteTile=mapBuildings.Guild && GuildArt.Sheet(tex.Name) && xy.X<1 && xy.Y<1;
         bool museumMatteTile=mapBuildings.Museum && MuseumArt.Interior(tex.Name);
         bool fieldMatteTile=mapBuildings.FieldOffice && FieldOfficeArt.Sheet(tex.Name);
+        bool saloonTile=mapBuildings.Saloon && (SaloonArt.Primary(tex.Name) || SaloonArt.Secondary(tex.Name));
         var guildSide=landmark is { } rimSite && GuildArt.Side(rimSite.Design)?rimSite.Design:Design.None;
         bool summitTile=mapBuildings.Summit && SummitArt.Sheet(tex.Name) && r.X==16 && s.Y==16 && r.Y==0 && s.X==0;
         var summitProp=landmark is { } summitSite && SummitArt.Model(summitSite.Design)?summitSite.Design:Design.None;
@@ -1371,7 +1372,7 @@ internal sealed partial class Capture
         bool preserve=rotor || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !museumMatteTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -1410,7 +1411,8 @@ internal sealed partial class Capture
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||
-                museumMatteTile && sample is Color empty && MuseumArt.Matte(empty.R,empty.G,empty.B))
+                museumMatteTile && sample is Color empty && MuseumArt.Matte(empty.R,empty.G,empty.B) ||
+                saloonTile && sample is Color voidInk && GuildArt.Matte(voidInk.R,voidInk.G,voidInk.B))
             {
                 if(x>=left && x<right && y>=top && y<bottom)
                 {
@@ -1532,7 +1534,7 @@ internal sealed partial class Capture
             owner[i]=mineVoid?0:id;
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(world.OrbitMatte is { } matte)
-                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model);
+                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall;
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
                 !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
                 tex.Art is { } mat)
@@ -1642,6 +1644,22 @@ internal sealed partial class Capture
         draws.Clear();
         if(mapBuildings.Museum && world.OrbitMatte is { } museumBackdrop)
             MuseumArt.KeepBackdrop(museumBackdrop,w,h,region.X,region.Y);
+        if(mapBuildings.Saloon && world.OrbitMatte is { } saloonBackdrop)
+        {
+            SaloonArt.KeepBackdrop(saloonBackdrop,w,h,region.X,region.Y);
+            int columns=(w+15)/16;
+            // A black cutaway or an absent Back tile cannot provide a
+            // floor just because lighting or trim was drawn over it.
+            for(int i=0;i<saloonBackdrop.Length;i++)
+            {
+                var ground=floors[i/w/16*columns+i%w/16];
+                bool black=(pixels[i].PackedValue&0xffffffu)==0;
+                if((underlay[i]&0xffffffu)==0 && (black || SaloonArt.MissingFloor(ground.Columns,ground.Tile,ground.Sheet)))
+                    saloonBackdrop[i]=true;
+                if(black && saloonBackdrop[i] && kinds[owner[i]]==Kind.Decor && !designs.ContainsKey(owner[i]))
+                    owner[i]=0;
+            }
+        }
         var rgb=new byte[w*h*3];
         foreach(var ((x,y),id) in outputs)
             if((outputs.ContainsKey((x-1,y)) || outputs.ContainsKey((x+1,y))) &&

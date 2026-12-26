@@ -32,6 +32,7 @@
     <Compile Include="../src/SewerArt.cs" />
     <Compile Include="../src/GuildArt.cs" />
     <Compile Include="../src/MuseumArt.cs" />
+    <Compile Include="../src/SaloonArt.cs" />
     <Compile Include="../src/FieldOfficeArt.cs" />
     <Compile Include="../src/RailStationArt.cs" />
     <Compile Include="../src/SummitArt.cs" />
