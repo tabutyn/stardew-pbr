@@ -466,27 +466,37 @@ internal sealed class Terrain
     // Project these knots once. Height and orbit use the same segments.
     readonly record struct Rock(int Lip,int Toe,int High,int Low,int Plane)
     {
-        // Retain at least three projected rows on the steepest return.
-        // Most of the rock is one uninterrupted plane.
-        int Neck=>Math.Max(9,Lip+High-Plane+5);
-        int Root=>Math.Max(8,Plane-Low-Toe+3);
-        public int Shoulder=>Plane-High+Neck;
-        public int Base=>Plane-Low-Root;
-        public bool Knot(int row)=>row==Lip || row==Lip+2 || row==Shoulder || row==Base;
+        // Work in projected rows. Give an undercut enough run to keep
+        // Z decreasing, even at the deepest chip. The two short facets
+        // approach the common plane with a decreasing depth gradient.
+        int Upper=>Lip+High-Plane;
+        int Lower=>Toe+Low-Plane;
+        static int Reach(int retreat)=>Math.Max(6,2*retreat+2);
+        public int Shoulder=>Lip+2+Reach(-Upper);
+        public int Base=>Toe-Reach(Lower);
+        public bool Knot(int row)=>row==Lip || row==Lip+2 || row==Shoulder || row==Base ||
+            2*row==Lip+2+Shoulder || 2*row==Base+Toe;
+
+        static float Fade(float t)=>t<.5f?1-1.5f*t:.5f*(1-t);
+        public float Weight(int row)
+        {
+            if(row<=Lip+2 || row>=Toe)return 0;
+            if(row<Shoulder)return 1-Fade((row-Lip-2f)/(Shoulder-Lip-2));
+            if(row>Base)return 1-Fade((Toe-row)/(float)(Toe-Base));
+            return 1;
+        }
         public float Z(int row)
         {
             if(row>=Toe)return Low;
             if(row<=Lip+2)return High-Math.Max(0,row-Lip);
-            if(row<Shoulder)return High-2-(row-Lip-2)*(float)(Neck-2)/(Shoulder-Lip-2);
-            if(row<=Base)return Plane-row;
-            return Low+(Toe-row)*(float)Root/(Toe-Base);
+            return Plane-row+(row<Shoulder?Upper:Lower)*(1-Weight(row));
         }
     }
 
-    void StoneRow(int i,Rock rock,int y,bool cheek=false)
+    void StoneRow(int i,Rock rock,int y)
     {
         float a=rock.Z(y),b=rock.Z(y+1);
-        face[i]=cheek?(byte)10:rock.Knot(y)?(byte)12:(byte)8;
+        face[i]=rock.Knot(y)?(byte)12:(byte)8;
         traced[i]=(a,b);
         elevation[i]=(short)MathF.Floor((a+b)*.5f);
     }
@@ -527,8 +537,6 @@ internal sealed class Terrain
             if(!safe)continue;
             var rock=new Rock(lip,toe,high,low,end+low);
             if(rock.Shoulder>=rock.Base)continue;
-            float Blend(int row)=>Math.Clamp(Math.Min(
-                (row-lip-2f)/(rock.Shoulder-lip-2),(toe-row)/(float)(toe-rock.Base)),0,1);
             for(int j=first;j<last;j++)
             {
                 int i=j*w+x;
@@ -538,7 +546,7 @@ internal sealed class Terrain
                 {
                     // Keep the middle at the surveyed subpixel depth.
                     // Interpolate to the plumb cap and the exposed toe.
-                    float u=Blend(j),v=Blend(j+1);
+                    float u=rock.Weight(j),v=rock.Weight(j+1);
                     float a=rock.Z(j)+(edge-end)*u,b=rock.Z(j+1)+(edge-end)*v;
                     face[i]=rock.Knot(j)?(byte)12:(byte)8;
                     traced[i]=(a,b);
@@ -610,25 +618,30 @@ internal sealed class Terrain
                 // the upper shelf across the gap.
                 int first=Array.FindIndex(margin,v=>v>d);
                 if(first<0 || first>=64)continue;
+                // A one-texel hole on the inside of a row can still
+                // be open to the ground when approached from below.
+                int toe=bottom;
+                while(toe>top && art.Sample(x,toe-1)==0)toe--;
                 for(int y=top+first;y<bottom;y++)
                 {
                     int i=y*w+x;
                     traced.Remove(i);
-                    if(margin[y-top]>d){face[i]=13;elevation[i]=(short)low;continue;}
+                    if(y>=toe || margin[y-top]>d){face[i]=13;elevation[i]=(short)low;continue;}
                     int stop=y+1;
-                    while(stop<bottom && margin[stop-top]<=d)stop++;
+                    while(stop<toe && margin[stop-top]<=d)stop++;
+                    // Preserve small detached outcrops at their own depth.
+                    // On a long return fade only the last few rows into
+                    // its painted toe, leaving the middle flush with the wall.
+                    int plane=bottom-4;
                     int rise=Math.Min(60,stop-y);
+                    var side=new Rock(y,stop,low+rise,low,plane+low);
+                    bool flush=stop-y>=24 && stop<=plane && stop>=bottom-16 && side.Shoulder<side.Base;
                     for(int v=y;v<stop;v++)
                     {
                         int j=v*w+x;
-                        int height=Math.Min(rise,stop-v);
-                        if(stop-v>rise){face[j]=0;elevation[j]=(short)(low+rise);traced.Remove(j);}
-                        else
-                        {
-                            face[j]=10;
-                            traced[j]=(low+height,low+height-1);
-                            elevation[j]=(short)(low+height-1);
-                        }
+                        if(flush)StoneRow(j,side,v);
+                        else if(stop-v>60){face[j]=0;elevation[j]=(short)(low+60);traced.Remove(j);}
+                        else SetSpur(j,low+stop-v);
                     }
                     y=stop-1;
                 }
@@ -670,9 +683,7 @@ internal sealed class Terrain
             }
             if(!safe || Level(x,top-1)!=ramp.High || Level(x,bottom-1)!=ramp.Low)continue;
             // Read the rounded grass lip independently from the base.
-            int lip=start;
-            for(int y=top;y<Math.Min(bottom,start+10);y++)
-                if(art.Turf(x,y))lip=y+1;
+            int lip=art.Lip(x,top,Math.Min(bottom,start+10),start);
             int toe=bottom;
             // Follow this column's own toe, even when a protruding rock
             // closer to the stair hides a recess in a horizontal scan.
@@ -685,6 +696,7 @@ internal sealed class Terrain
             // Seat it at the bottom of that run, then cut straight up.
             // Extending the crest through a notch would cover the steps.
             float? front=null;
+            Rock? side=null;
             // If the upper cap ends over a tread, the opening below it
             // also limits the depth of the plateau seen from overhead.
             // Project that tread back to the high landing before cutting.
@@ -712,18 +724,39 @@ internal sealed class Terrain
                         int stop=y+1;
                         while(stop<toe && opening[stop-top]<=d)stop++;
                         front=stop+Floor(stop);
+                        // Side art can disappear and resume on the next
+                        // tread. Never carry a notch down into the wall.
+                        int planeY=foot+ramp.Low;
+                        int high=Math.Min(ramp.High,stop+ramp.Low-y);
+                        var run=new Rock(y,stop,high,ramp.Low,planeY);
+                        side=stop<=foot && stop>=ramp.Bottom && stop-y>=24 && run.Shoulder<run.Base?run:null;
                     }
-                    if(front is float plane)
+                    if(side is Rock exposed)StoneRow(i,exposed,y);
+                    else if(front is float plane)
                     {
                         float a=Math.Min(ramp.High,plane-y),b=Math.Min(ramp.High,plane-y-1);
                         if(a==b){face[i]=0;elevation[i]=(short)a;}
                         else {face[i]=10;traced[i]=(a,b);elevation[i]=(short)MathF.Floor((a+b)*.5f);}
                     }
                     else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
-                    else StoneRow(i,rock,y,true);
+                    else if(rock.Shoulder<rock.Base)StoneRow(i,rock,y);
+                    else
+                    {
+                        // A thin spur has no interior to blend into.
+                        float a=toe+Floor(toe)-y;
+                        if(a>ramp.High){face[i]=0;elevation[i]=(short)ramp.High;}
+                        else SetSpur(i,a);
+                    }
                 }
             }
         }
+    }
+
+    void SetSpur(int i,float a)
+    {
+        face[i]=10;
+        traced[i]=(a,a-1);
+        elevation[i]=(short)MathF.Floor(a-.5f);
     }
 
     public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12;

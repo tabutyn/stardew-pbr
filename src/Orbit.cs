@@ -575,7 +575,7 @@ internal sealed class Survey
         bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None && scene.Proxies[owner].Mesh!=null &&
             MathF.Abs(normal.Z)<.01f && (MathF.Abs(normal.X)>.99f || normal.Y<-.99f);
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
-            (owner<0 || scene.Proxies[owner].Art.Kind==Kind.Ridge);
+            (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         uint color=paint?0:Shade(normal,height);
         b-=a;c-=a;
         float det=b.X*c.Y-c.X*b.Y;
@@ -624,7 +624,7 @@ internal sealed class Survey
                     if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
                         int j=sy*w+sx;
-                        if((scene.Terrain?.IsFace(j)==true || scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Ridge)
+                        if((scene.Terrain?.IsFace(j)==true || scene.Proxies[scene.Frame.Owner[j]].Form==Form.Cliff)
                             && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
                             lightNormal=scene.Normal[j];
                     }

@@ -36,7 +36,7 @@ internal sealed class SpriteProfiles
     // Separate turf on the upper cap from the stone underneath it. Only
     // the source tile participates, before shadows and foliage are drawn.
     readonly HashSet<int> turf=new();
-    internal bool Turf(int x,int y)=>turf.Contains(y*width+x);
+    internal bool Turf(int x,int y)=>(uint)x<width && (uint)y<height && turf.Contains(y*width+x);
     internal void Stone(int x,int y,byte tone,bool grass=false)
     {
         if((uint)x>=width || (uint)y>=height)return;
@@ -46,23 +46,47 @@ internal sealed class SpriteProfiles
     }
     internal byte Sample(int x,int y)=>stone!=null && (uint)x<width && (uint)y<height?stone[y*width+x]:(byte)0;
 
-    // Convert the unlit rock artwork into a normal map. Keep the sample
-    // at a transparent neighbour equal to the centre (no false bevel),
-    // and never differentiate the colours of trees or actors in front.
+    // Only turf connected to the upper cap can move the rim. Allow a
+    // palette highlight inside the cap if a neighbouring column supports
+    // it. Once rock begins, green flecks are paint on that rock.
+    internal int Lip(int x,int first,int limit,int fallback)
+    {
+        int y=first;
+        while(y<limit && Sample(x,y)==0)y++;
+        if(y>=limit)return fallback;
+        int lip=y;
+        for(;y<limit;y++)
+        {
+            if(Turf(x,y)){lip=y+1;continue;}
+            if(Sample(x,y)==0 || y+1>=limit || !Turf(x,y+1) ||
+                !(Turf(x-1,y) || Turf(x+1,y)))break;
+        }
+        return lip>first && Turf(x,lip-1)?lip:fallback;
+    }
+
+    // Scharr gradients keep single-pixel seams legible, while the wider
+    // pair picks up the bulge across a cluster of stone pixels. Never
+    // differentiate across a transparent edge or sample a foreground prop.
     internal Vector3 RockNormal(int x,int y,Vector3 n)
     {
         byte center=Sample(x,y);
-        if(center==0)return n;
+        if(center==0 || n.Y<=0)return n;
         float Tone(int u,int v)
         {
-            byte value=Sample(u,v);
+            byte value=Sample(x+u,y+v);
             return value==0?center:value;
         }
-        float dx=(Tone(x-1,y)-Tone(x+1,y))/255f;
-        float dz=(Tone(x,y+1)-Tone(x,y-1))/255f;
+        float Gradient(int u,int v)
+        {
+            float Across(int side)=>Tone(-u-side*v,-v+side*u)-Tone(u-side*v,v+side*u);
+            float fine=(10*Across(0)+3*(Across(-1)+Across(1)))/16f;
+            float broad=(Sample(x-u,y-v)==0 || Sample(x+u,y+v)==0)?0:
+                Tone(-2*u,-2*v)-Tone(2*u,2*v);
+            return (1.15f*fine+.38f*broad)/255f;
+        }
         var tangent=Vector3.Normalize(new Vector3(n.Y,-n.X,0));
         var up=Vector3.Cross(tangent,n);
-        return Vector3.Normalize(n+.72f*(dx*tangent+dz*up));
+        return Vector3.Normalize(n+Gradient(1,0)*tangent+Gradient(0,-1)*up);
     }
 
     // Follow a single contiguous column from inside a known rock stack.
@@ -82,8 +106,7 @@ internal sealed class SpriteProfiles
         // A column that still reaches the search limit may be another
         // terrace, so don't extend the foot into it.
         if(b<end+10 && b>=end-16)toe=b;
-        for(int y=Math.Max(a,top-9);y<Math.Min(b,top+10);y++)
-            if(Turf(x,y))rim=y+1;
+        rim=Lip(x,a,Math.Min(b,top+10),rim);
         return true;
     }
 
@@ -220,20 +243,92 @@ internal sealed class SpriteProfiles
         return diagonals[s]=Cliff(p);
     }
 
-    // Standard Farm solids have a fixed-height shelf. Trace the toe
-    // at every column, then vary the shoulder and rock face independently.
+    // Stencil the two exposed sides independently at each art row.
+    // A gap open to air can separate the upper shelf from a low outcrop.
+    // Keep holes enclosed by the silhouette on the painted surface.
+    Structure? Straight(Proxy p)
+    {
+        var s=p.Art;
+        int w=s.Width,h=s.Height;
+        var left=new int[h];
+        var right=new int[h];
+        for(int y=0;y<h;y++)
+        {
+            int a=0,b=w;
+            while(a<b && Sample(s.X+a,s.Y+y)==0)a++;
+            while(b>a && Sample(s.X+b-1,s.Y+y)==0)b--;
+            left[y]=a;right[y]=b;
+        }
+        // A sparse or cropped capture cannot establish the shape of a
+        // whole wall. Require at least one connected column through it.
+        int measured=0;
+        var faces=new List<Facet>();
+        for(int x=0;x<w;x++)
+        {
+            int first=0,last=h;
+            while(first<last && Sample(s.X+x,s.Y+first)==0)first++;
+            while(last>first && Sample(s.X+x,s.Y+last-1)==0)last--;
+            if(Trace(s.X+x,s.Y,s.Y+h,out _,out int foot))
+            {
+                measured++;
+                last=Math.Min(last,foot-s.Y);
+            }
+            bool Inside(int y)=>y>=first && y<last && x>=left[y] && x<right[y];
+            int row=0;
+            while(row<h)
+            {
+                if(!Inside(row)){row++;continue;}
+                int start=row++;
+                while(row<h && Inside(row))row++;
+                int stop=row;
+                // A thin tip needs a little depth to have a top surface.
+                float rise=Min(h-p.Depth,stop-start-.5f);
+                float back=start+rise-h,toe=stop-h;
+                int cap=Lip(s.X+x,s.Y+start,s.Y+Math.Min(stop,start+10),s.Y+start)-s.Y;
+                float rim=Min(toe,cap+rise-h);
+                float core=Math.Clamp(-p.Depth*.5f,rim,toe);
+                // Horizontal cross sections make the two edge cuts plumb.
+                // Only the shoulder and footing vary with the artwork.
+                var a=new Vector3(x,back,rise);
+                var dx=Vector3.UnitX;
+                void Band(float depth,float z)
+                {
+                    var b=new Vector3(x,depth,z);
+                    Quad(faces,a,a+dx,b+dx,b);
+                    var c=new Vector3(x,back,z);
+                    var d=new Vector3(x,back,a.Z);
+                    Quad(faces,d,a,b,c);
+                    Quad(faces,c+dx,b+dx,a+dx,d+dx);
+                    a=b;
+                }
+                Band(rim,rise);
+                Band(rim,rise*.94f);
+                Band(core+(rim-core)*.25f,rise*.79f);
+                Band(core,rise*.64f);
+                Band(core,rise*.20f);
+                Band(core+(toe-core)*.25f,rise*.10f);
+                Band(toe,0);
+                var rear=new Vector3(x,back,0);
+                Quad(faces,a,a+dx,rear+dx,rear);
+                Quad(faces,rear,rear+dx,rear+dx+rise*Vector3.UnitZ,rear+rise*Vector3.UnitZ);
+            }
+        }
+        return measured==0?null:new(faces.ToArray(),w,h,(int)Ceiling(p.Depth));
+    }
+
     Structure? Cliff(Proxy p)
     {
         var s=p.Art;
         int w=s.Width,h=s.Height;
         if(h<16 || h>256 || w>1536)return null;
+        if(!p.Diagonal)return Straight(p);
         float rise=h-p.Depth;
         var faces=new List<Facet>();
         int measured=0;
         const int bands=12;
         var previous=new Vector3[bands+1];
         var next=new Vector3[bands+1];
-        int cap=p.Diagonal?Math.Min(w,((s.X+s.Depth+15)/16)*16-s.X):w;
+        int cap=Math.Min(w,((s.X+s.Depth+15)/16)*16-s.X);
         // The end tile may have a fully transparent outer column. It
         // contributes neither a tall rectangle in orbit nor a shadow.
         bool Empty(int col)
@@ -243,70 +338,46 @@ internal sealed class SpriteProfiles
             return true;
         }
         int extent=w;
-        if(p.Diagonal)
-            while(extent>cap && s.X+extent<=width && Empty(extent-1))extent--;
-        var toes=p.Diagonal?new float[extent]:Array.Empty<float>();
-        var starts=p.Diagonal?new float[extent]:Array.Empty<float>();
-        if(p.Diagonal)
+        while(extent>cap && s.X+extent<=width && Empty(extent-1))extent--;
+        var toes=new float[extent];
+        var starts=new float[extent];
+        for(int u=0;u<extent;u++)
         {
-            for(int u=0;u<extent;u++)
-            {
-                int x=s.X+u;
-                float expected=p.Front-Min(u+.5f,s.Depth);
-                int end=(int)Ceiling(expected);
-                toes[u]=expected-p.Front;
-                starts[u]=-p.Depth;
-                if(!Trace(x,end-MapGeometry.Lift-(int)Proxy.FaceRun,end,out _,out int foot))continue;
-                measured++;
-                // Limit alpha noise at the bend. Adjacent tiles can share
-                // opaque pixels above or below the actual cliff.
-                toes[u]=Math.Min(0,Math.Clamp(foot-expected,-4,6)+expected-p.Front);
-                if(u<cap)continue;
-                int row=s.Y;
-                while(row<end-20 && Sample(x,row)==0)row++;
-                starts[u]=row-s.Y-p.Depth;
-            }
+            int x=s.X+u;
+            float expected=p.Front-Min(u+.5f,s.Depth);
+            int end=(int)Ceiling(expected);
+            toes[u]=expected-p.Front;
+            starts[u]=-p.Depth;
+            if(!Trace(x,end-MapGeometry.Lift-(int)Proxy.FaceRun,end,out _,out int foot))continue;
+            measured++;
+            // Limit alpha noise at the bend. Adjacent tiles can share
+            // opaque pixels above or below the actual cliff.
+            toes[u]=Math.Min(0,Math.Clamp(foot-expected,-4,6)+expected-p.Front);
+            if(u<cap)continue;
+            int row=s.Y;
+            while(row<end-20 && Sample(x,row)==0)row++;
+            starts[u]=row-s.Y-p.Depth;
         }
         for(int u=0;u<=extent;u++)
         {
-            int x=s.X+Math.Min(u,extent-1);
-            if(p.Diagonal)
+            // Interpolate the two texel centers at their shared edge.
+            // No jump at an atlas boundary or the end of the run.
+            int l=Math.Max(0,u-1),r=Math.Min(extent-1,u);
+            float front=-Math.Min(u,s.Depth);
+            // Retain positive ground run even for a chipped toe.
+            float toe=u==0?0:Max(front-2.75f,(toes[l]+toes[r])*.5f);
+            float back=Math.Min(front-Proxy.FaceRun,(starts[l]+starts[r])*.5f);
+            next[0]=new(u,back,rise);
+            for(int k=1;k<=bands;k++)
             {
-                // Interpolate the two texel centers at their shared edge.
-                // No jump at an atlas boundary or the end of the run.
-                int l=Math.Max(0,u-1),r=Math.Min(extent-1,u);
-                float front=-Math.Min(u,s.Depth);
-                // Retain positive ground run even for a chipped toe.
-                float toe=u==0?0:Max(front-2.75f,(toes[l]+toes[r])*.5f);
-                float back=Math.Min(front-Proxy.FaceRun,(starts[l]+starts[r])*.5f);
-                next[0]=new(u,back,rise);
-                for(int k=1;k<=bands;k++)
-                {
-                    float t=(k-1f)/(bands-1);
-                    // Bevel the lip and round the toe. Fade measured
-                    // displacement in toward the ground so the central
-                    // plane has the same normal throughout the entire run.
-                    float bend=t*t*t*t;
-                    float d=front-Proxy.FaceRun*(1-t)+bend*(toe-front);
-                    next[k]=new(u,d,rise*(1-t*t*(3-2*t)));
-                }
-            }
-            else
-            {
-                int end=s.Y+h;
-                if(Trace(x,s.Y,end,out int lip,out int foot))measured++;
-                float toe=Math.Min(end,foot)-s.Y-h;
-                float shoulder=Math.Min(toe-1,Math.Clamp(lip-s.Y-h+rise,-p.Depth,0)+p.Depth*.27f);
-                next[0]=new(u,-p.Depth,rise);
-                for(int k=1;k<=bands;k++)
-                {
-                    float t=(k-1f)/(bands-1);
-                    float core=-Math.Min(4,p.Depth*.25f);
-                    float inset=Math.Clamp((t-.1f)/.3f,0,1);
-                    float baseBlend=Math.Clamp((t-.70f)/.30f,0,1);
-                    float depth=shoulder+(core-shoulder)*inset+(toe-core)*baseBlend;
-                    next[k]=new(u,depth,rise*(1-t));
-                }
+                float t=(k-1f)/(bands-1);
+                // Bevel the lip and round the toe. Fade measured
+                // displacement in toward the ground so the central
+                // plane has the same normal throughout the entire run.
+                float bend=Math.Clamp((t-.75f)*4,0,1);
+                bend*=bend;
+                float d=front-Proxy.FaceRun*(1-t)+bend*(toe-front);
+                next[k]=new(u,d,rise*(1-t*t*(3-2*t)));
             }
             if(u>0)
             {

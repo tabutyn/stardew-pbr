@@ -124,6 +124,44 @@ internal static class ProfileChecks
                 .All(q=>q.First==q.Second || MathF.Abs(q.First-q.Second)<.001f),
                 $"cached profile batches preserve coverage at yaw {angle.Yaw}");
         }
+        var moss=new SpriteProfiles(w,h);
+        foreach(int x in cols)
+        for(int y=42;y<End(x);y++)
+            moss.Stone(x,y,100,y<Top(x) || y is 55 or 56 && x is >=18 and <=23);
+        var clean=new Scene(frame with {Profiles=moss});
+        check(cols.All(x=>clean.Terrain!.IsFace(Top(x)*w+x) &&
+            !clean.Terrain.IsFace((Top(x)-1)*w+x) && clean.Terrain.IsFace(56*w+x)),
+            "a clump of weeds below the turf cannot extend the upper landing");
+        check(cols.All(x=>Enumerable.Range(64,31).All(y=>
+            clean.Pick(x,y).Point.Y==108 && clean.Pick(x,y).Normal==Vector3.UnitY)),
+            "a jagged rim and recessed toe share one plane through the whole cliff interior");
+        moss.Stone(22,76,240);
+        var facet=moss.RockNormal(22,78,Vector3.UnitY);
+        check(facet.Z<-.15f && Math.Abs(facet.Length()-1)<.001f &&
+            moss.RockNormal(21,77,Vector3.UnitY).X<0,
+            "rock normals resolve broad forms and diagonal pixel detail on the same plane");
+
+        var ends=new SpriteProfiles(w,h);
+        int L(int y)=>y is >=18 and <27?4:1;
+        int R(int y)=>y is >=27 and <34?12:15;
+        bool OnWall(int x,int y)=>x>=L(y) && x<R(y) && y<63-x%7;
+        for(int y=0;y<64;y++)
+        for(int x=0;x<16;x++)
+            if(OnWall(x,y))ends.Stone(16+x,48+y,120,y<3+x%4);
+        var block=new[]{Proxy.Fit(new Sprite(Kind.Ridge,16,48,16,64))};
+        ends.Fit(block,true);
+        var wall=block[0].Mesh!;
+        check(Enumerable.Range(0,64*16).All(i=>
+            wall.Hit(i%16,i/16,out _,out _)==OnWall(i%16,i/16)),
+            "both sides of a standard cliff stencil the open notches and the chipped foot");
+        check(Enumerable.Range(4,8).All(x=>wall.Hit(x,36,out float z,out var n) &&
+            Math.Abs(z-11.5f)<.001f && n==Vector3.UnitY),
+            "the standard shelf returns to a common vertical plane between the edge cuts");
+        var stampHeight=new byte[16*32];
+        wall.Stamp(1,0,32,0,16,32,stampHeight,new int[stampHeight.Length]);
+        check(Enumerable.Range(0,32).All(y=>stampHeight[y*16]==0 && stampHeight[y*16+15]==0),
+            "empty left and right silhouettes cast no phantom shadow");
+
         var cliff=Proxy.Fit(new Sprite(Kind.Ridge,16,48,16,64));
         var solids=new[]{cliff};
         art.Fit(solids,true);

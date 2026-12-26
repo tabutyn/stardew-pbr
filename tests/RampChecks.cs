@@ -113,11 +113,15 @@ internal static class RampChecks
                 art.Stone(47-d,y,110,y<104+d/2);
             if(d>=2 && y<End-d%4)art.Stone(80+d,y,100,y<109);
         }
+        art.Stone(38,120,132,true);
+        art.Stone(84,119,132,true);
         var cut=Make(profiles:art);
         var land=cut.Terrain!;
         check(Enumerable.Range(Start,End-Start).All(y=>land.IsRamp(y*W+48-Width(y)) &&
               !land.IsRamp(y*W+47-Width(y)) && land.IsRamp(y*W+81)),
               "both sides of the stair opening follow each row of end-cap alpha");
+        check(land.IsFace(111*W+38) && land.IsFace(111*W+84),
+            "isolated plants on either stair cheek cannot become an extension of the landing");
         check(land.IsFace(128*W+38) && !land.IsFace(107*W+39) && land.IsFace(108*W+39),
               "an interior fleck stays solid and the grass contour sets the shoulder");
         check(land.IsFace(157*W+39) && land.IsRamp(158*W+39) && Near(land.Support(39,158),Z(158)),

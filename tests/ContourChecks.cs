@@ -52,6 +52,17 @@ internal static class ContourChecks
             check(Enumerable.Range(18,44).All(x=>Enumerable.Range(60,22).All(y=>side.SurfaceAt(x,y)!=null)),
                 $"open end remains closed when inspecting the front or crest at {pitch} degrees");
         }
+        // A chipped toe on a long side return must not shift the centre
+        // of the face or leave a vertical groove all the way to the rim.
+        var sideArt=new SpriteProfiles(w,h);
+        for(int y=32;y<112;y++)
+        for(int x=y<57?22:18;x<32;x++)
+            if(y<108-x%5)sideArt.Stone(x,y,90,y<50);
+        var clipped=new Scene(frame with {Profiles=sideArt});
+        check(Enumerable.Range(18,4).All(x=>clipped.Terrain!.CutGround(56*w+x) &&
+            clipped.Pick(x,82).Point.Y==108 && clipped.Pick(x,82).Normal==Vector3.UnitY &&
+            clipped.Terrain.CutGround((108-x%5)*w+x)),
+            "a long side return keeps the exact toe and bends back to the common face");
         var hints=(TileInfo[])cells.Clone();
         hints[4*6+1]=new(false,SurfaceZ:12);
         check(new Scene(frame with {Tiles=hints}).Terrain!.Level(18,68)==12,
