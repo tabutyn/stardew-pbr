@@ -19,3 +19,4 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Work | Commit | Verification |
 | --- | --- | --- |
 | Native terrain feature updates for crops, grass and young trees, alongside the Island North terrain and canopy fixes | [f6eb5ba](https://github.com/tabutyn/stardew-pbr/commit/f6eb5ba221110dcb8e6d9265b65423ff1d2053f5) | Windows, macOS and Linux passed 1,245 Release checks and produced the same DLL. The Windows mixed replay completed 190,080 edits with zero scene rebuilds or ownership errors. |
+| Shared cross-platform task list | [4f970c9](https://github.com/tabutyn/stardew-pbr/commit/4f970c90226da49ad546d9b1b18b8b1d999f7f83) | macOS fast-forwarded, passed 1,245 Release checks, and rebuilt the same DLL as the shared cutoff. |
