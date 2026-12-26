@@ -2,7 +2,6 @@ using HarmonyLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
-using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.TerrainFeatures;
 using System.Reflection.Emit;
@@ -110,13 +109,13 @@ internal sealed class LiveGrass
         return patch.Tracked;
     }
 
-    // LiveCrops manages tilled ground and seeds independently.
-    public bool Apply(TerrainFeatureListChangedEventArgs e)
+    // LiveCrops and LiveSaplings track these features independently.
+    public bool Apply(TerrainDelta e)
     {
         bool structural=false;
         foreach(var (tile,feature) in e.Removed)
         {
-            if(feature is HoeDirt)continue;
+            if(feature is HoeDirt or Tree)continue;
             if(feature is not Grass tuft){structural=true;continue;}
             if(!Inside(tile))continue;
             if(patches.Remove(tuft,out var patch) && patch.Tracked)dirty=true;
@@ -124,7 +123,7 @@ internal sealed class LiveGrass
         }
         foreach(var (tile,feature) in e.Added)
         {
-            if(feature is HoeDirt)continue;
+            if(feature is HoeDirt or Tree)continue;
             if(feature is not Grass tuft){structural=true;continue;}
             if(Inside(tile) && !Add(tuft))structural=true;
         }

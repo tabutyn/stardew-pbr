@@ -220,7 +220,7 @@ internal sealed class SpriteProfiles
     static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY)
     {
         bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
-        bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy;
+        bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy or Kind.Seedling;
         bool stone=shape==Kind.Rock;
         var faces=new List<Facet>();
         int stride=w+1;

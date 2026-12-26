@@ -75,6 +75,7 @@ internal sealed partial class Capture
         foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
             harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTree)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteTreeShadows)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"drawWeather",new[]{typeof(GameTime),typeof(RenderTarget2D)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteWeather)));

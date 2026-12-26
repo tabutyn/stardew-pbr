@@ -71,7 +71,7 @@ internal sealed partial class LiveCrops
 
     public Cutout[] Include(Cutout[] actors,View view)=>layer.Include(actors,view);
 
-    public bool Apply(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
+    public bool Apply(TerrainDelta e)
     {
         bool changed=false,structural=false;
         foreach(var (tile,feature) in e.Removed)

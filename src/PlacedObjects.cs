@@ -45,7 +45,7 @@ internal sealed partial class Capture
             if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} && detached?.Crops.Owns(tile,crop)!=true &&
                 x>=-2 && y>=-1 && x*16<w+16 && y*16<h+48)
                 crops[(x,y)]=(crop.overrideTexturePath.Value,crop.raisedSeeds.Value);
-            if(feature is not StardewValley.TerrainFeatures.Tree)continue;
+            if(feature is not StardewValley.TerrainFeatures.Tree tree || detached?.Saplings.Owns(tree)==true)continue;
             if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
                 trees[(x,y)]=MapGeometry.TreeAt(x,y);
         }

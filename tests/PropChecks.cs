@@ -43,6 +43,23 @@ internal static class PropChecks
             sunlight.Project(view,sky,pose,shared,false);
             return exact.SequenceEqual(shared);
         }
+        check(SaplingFrame.ForStage(0)==new SaplingFrame(32,128,16) &&
+            SaplingFrame.ForStage(1)==new SaplingFrame(0,128,16) &&
+            SaplingFrame.ForStage(2)==new SaplingFrame(16,128,16) &&
+            SaplingFrame.ForStage(3)==new SaplingFrame(0,96,32) &&
+            SaplingFrame.ForStage(4)==SaplingFrame.ForStage(3),
+            "young wild trees select the native seed, sprout and juvenile growth frames");
+        check(SaplingFrame.ForStage(5)==null && SaplingFrame.ForStage(-1)==null &&
+            PropShape.Make(Kind.Seedling,new uint[16*24],false)==null,
+            "mature crowns and unexpected frames stay on the forest path");
+        var saplingInk=ink.Concat(ink).ToArray();
+        var shortTree=PropShape.Make(Kind.Seedling,ink,false)!.Place(32,32);
+        var sapling=PropShape.Make(Kind.Seedling,saplingInk,true)!;
+        var taller=sapling.Place(32,16);
+        check(taller.Y==shortTree.Y && taller.Top>shortTree.Top &&
+            Enumerable.Range(0,saplingInk.Length).All(i=>taller.Pixel(47-i%16,16+i/16)==saplingInk[i]),
+            "the taller mirrored tree keeps its roots and the holes in the juvenile crown");
+        check(Equivalent(new[]{shortTree,sapling.Place(48,16),sapling.Place(80,-9)},Sky.At(427,1100,1220,0,0)),"young tree shadows match the full projection through growth and clipping");
         var tuft=PropShape.Make(Kind.Brush,ink,true)!;
         var twig=PropShape.Make(Kind.Twig,ink,false)!;
         var mixed=new[]{rock,pair,flipped,shape.Place(0,0),tuft.Place(34,21),tuft.Place(33,21),

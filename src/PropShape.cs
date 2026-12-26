@@ -27,7 +27,7 @@ internal sealed class PropShape
             model.Art.Kind is Kind.Drum or Kind.Machine && Builder.RaisedParts(model.Art.Design);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
-        if(model.Art.Kind is Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
+        if(model.Art.Kind is Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
             mesh.Width==art.Width && mesh.Height==art.Height)
         {
             DepthStamp=new float[art.Width*art.Height];
@@ -53,6 +53,7 @@ internal sealed class PropShape
     {
         int rows=kind switch
         {
+            Kind.Seedling=>pixels.Length==256?16:32,
             Kind.Grass=>20,
             Kind.Plant or Kind.Trellis=>32,
             Kind.Twig or Kind.Rock or Kind.Brush=>16,

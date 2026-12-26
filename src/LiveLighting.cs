@@ -167,15 +167,6 @@ internal sealed class LiveLighting
         events.Player.Warped+=(_,e)=>{
             if(e.IsLocalPlayer && farm!=e.NewLocation)Reset();
         };
-        events.World.TerrainFeatureListChanged+=(_,e)=>{
-            if(e.Location!=farm)return;
-            try
-            {
-                bool structural=objects?.TerrainChanged(e)??false;
-                if(stagedObjects?.TerrainChanged(e)??structural)Invalidate(e.Location);
-            }
-            catch(Exception error){RefreshFailed(error);}
-        };
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.FurnitureListChanged+=(_,e)=>{
             if(e.Location!=farm)return;

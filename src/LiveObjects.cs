@@ -11,8 +11,10 @@ namespace StardewPBR;
 internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
+    readonly TerrainDelta terrain;
     public LiveFurniture Furniture {get;private set;}
     public LiveCrops Crops {get;private set;}
+    public LiveSaplings Saplings {get;private set;}
     public LiveGrass Pasture {get;private set;}
     public LiveResources Resources {get;}
     readonly Dictionary<Vector2,ItemObject> placed=new();
@@ -45,10 +47,12 @@ internal sealed partial class LiveObjects
     public LiveObjects(GameLocation location,MapWindow window)
     {
         area=window;
+        terrain=new(location);
         Background.Track(location.mapPath.Value);
         Furniture=new(location,area);
         Crops=new(location,area);
         Pasture=new(location,area);
+        Saplings=new(location,area);
         Resources=new(location,area,this);
         foreach(var (tile,obj) in location.objects.Pairs)
         {
@@ -252,11 +256,13 @@ internal sealed partial class LiveObjects
     }
 
     // Always refresh every layer, even when one needs a new background.
-    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | SyncFences(location);
+    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() | SyncFences(location);
 
-    public bool TerrainChanged(StardewModdingAPI.Events.TerrainFeatureListChangedEventArgs e)
+    public bool TerrainChanged(GameLocation location,HashSet<Vector2> tiles)
     {
-        return Crops.Apply(e) | Pasture.Apply(e);
+        terrain.Read(location,tiles);
+        try { return Crops.Apply(terrain) | Pasture.Apply(terrain) | Saplings.Apply(terrain); }
+        finally { terrain.Clear(); }
     }
 
     public Cutout[] Compose(Scene scene,Cutout[] actors,View view,out bool indicatorsChanged)
@@ -264,7 +270,7 @@ internal sealed partial class LiveObjects
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
         var props=Furniture.Include(Resources.Include(sheets.Include(actors,view),view),view);
-        var pose=Pasture.Include(Crops.Include(props,view),view);
+        var pose=Saplings.Include(Pasture.Include(Crops.Include(props,view),view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }
 }

@@ -123,6 +123,12 @@ internal sealed partial class LiveObjects
             Crops=crops;
         }
         if(Resources.Art.AffectedBy(batch))structural|=Resources.Sync(reload:true);
+        if(Saplings.Art.AffectedBy(batch) || batch.Contains("Data/WildTrees"))
+        {
+            var saplings=new LiveSaplings(location,area);
+            structural|=!Saplings.SameOwnership(saplings);
+            Saplings=saplings;
+        }
         if(Pasture.Art.AffectedBy(batch))
         {
             var pasture=new LiveGrass(location,area);
