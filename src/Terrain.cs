@@ -727,6 +727,8 @@ internal sealed partial class Terrain
     internal bool BlocksFloor(int i,float height)=>floor[i]>height &&
         (!cliffGaps.TryGetValue(i,out var gap) || !gap.Contains(height));
     internal bool UnderCliffLip(int i,float height)=>cliffGaps.TryGetValue(i,out var gap) && gap.Contains(height);
+    internal bool ClearsCliffLip(int i,float low,float high)=>cliffGaps.TryGetValue(i,out var gap) &&
+        low>=gap.Bottom && high<=gap.Top;
     // This slab already has a solid and painted geometry in MapGeometry.
     // Keep its height for joining the approach and anchoring objects.
     internal bool ExistingShelf(int i)=>rim?.Landings.Contains(i)==true;

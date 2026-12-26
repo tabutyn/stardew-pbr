@@ -42,10 +42,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
 
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
-        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes)
+        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,V3? lantern=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
-            scene.Pick(view.LampX,view.LampY,actors).Light,actors);
+            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
         ReloadNotes();
         feet=Foot();

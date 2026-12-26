@@ -26,6 +26,7 @@
     <Compile Include="../src/CritterArt.cs" />
     <Compile Include="../src/PropShape.cs" />
     <Compile Include="../src/LiveScene.cs" />
+    <Compile Include="../src/LanternMotion.cs" />
     <Compile Include="../src/Geometry.cs" />
     <Compile Include="../src/Structure.cs" />
     <Compile Include="../src/ShadowGap.cs" />

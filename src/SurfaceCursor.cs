@@ -31,7 +31,8 @@ internal static class SurfaceCursor
         Active=false;
     }
 
-    public static void Draw(SpriteBatch batch,Scene scene,int x,int y,Vector2 origin,float scale,Cutout[]? actors=null)
+    public static void Draw(SpriteBatch batch,Scene scene,int x,int y,Vector2 origin,float scale,
+        Cutout[]? actors=null,System.Numerics.Vector3? lantern=null)
     {
         var hit=scene.Pick(x,y,actors);
         void Pixel(int u,int v,Color color)
@@ -43,11 +44,13 @@ internal static class SurfaceCursor
         // Project the same source that illuminates the scene. Give it a
         // dark rim to keep the gold marker legible over the lit hotspot.
         {
-            var n=hit.Normal;
-            for(int j=6;j<Contact.StandOff;j+=2)
-                Pixel(x+(int)MathF.Round(j*n.X),y+(int)MathF.Round(j*(n.Y-n.Z)),new Color(42,31,24));
-            var p=hit.Light;
-            int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y-p.Z);
+            var p=ArtCamera.Project(lantern??hit.Light);
+            var span=p-hit.Screen;
+            float length=span.Length();
+            if(length<=28)
+                for(int j=6;j<length-2;j+=2)
+                    Pixel(x+(int)MathF.Round(j*span.X/length),y+(int)MathF.Round(j*span.Y/length),new Color(42,31,24));
+            int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y);
             for(int j=-2;j<=2;j++)
             for(int i=-2;i<=2;i++)
                 if(Math.Abs(i)+Math.Abs(j)<=2)
