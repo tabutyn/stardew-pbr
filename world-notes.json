@@ -1,73 +1,129 @@
 [
   {
-    "Id": "b1bb887e4b4f411a83aff1324fccc08b",
+    "Id": "68d3f62926134a9db08f4f17dba5a339",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 630.88434,
-    "Y": 78.67,
+    "X": 623.97125,
+    "Y": 108.368835,
     "Z": 32,
-    "Text": "both left and right side need to have top stenciled with sprite",
-    "UpdatedUtc": "2026-12-26T15:07:29.9658766Z"
+    "Text": "these and all cliffs need to go stright",
+    "UpdatedUtc": "2026-12-26T15:38:34.1159759Z",
+    "Resolved": true,
+    "Resolution": "Cliff faces now rise vertically to the painted grass edge, with separate cap and toe silhouettes.",
+    "ResolutionCommit": "d1c1c982d5ec44970a25205fef6870263a07299d",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
-    "Id": "f6bdde11741e4e89bc69f1c4d100be65",
+    "Id": "9dca75f406cc42938d98e0fd1abb9b8a",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 619.6767,
-    "Y": 103.24599,
-    "Z": 27.181606,
-    "Text": "the cliff top here is a 45 but instead should go straight up. all cliffs should go staright up until the stenciled edge",
-    "UpdatedUtc": "2026-12-26T15:08:25.4326612Z"
+    "X": 862.5164,
+    "Y": 129.31131,
+    "Z": 6.2126875,
+    "Text": "cat bowl geometry doesnt match cat bowl",
+    "UpdatedUtc": "2026-12-26T15:39:06.9996535Z",
+    "Resolved": true,
+    "Resolution": "Fitted the pet bowl as an inset dish on the back-right of its timber platform.",
+    "ResolutionCommit": "dc3e2c795eafc450e1ff247bfef3e6bed553e978",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
-    "Id": "62e96775089744c3bbf3741a33c59179",
+    "Id": "6447938248e84aa19db0be64dea8b5d4",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 539.8794,
-    "Y": 80.6204,
-    "Z": 0.00001335144,
-    "Text": "the cave here is broken. if the cliff goes straight up everywhere the coave entrance will make more sense",
-    "UpdatedUtc": "2026-12-26T15:08:59.832846Z"
+    "X": 1190.8384,
+    "Y": 906.433,
+    "Z": 30.278013,
+    "Text": "this should not be inclided here, should be flat ground on the playable area",
+    "UpdatedUtc": "2026-12-26T15:40:15.199066Z",
+    "Resolved": true,
+    "Resolution": "Removed the artificial slope from playable ground beside the raised shelf.",
+    "ResolutionCommit": "dc3e2c795eafc450e1ff247bfef3e6bed553e978",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
-    "Id": "a8b86377bafe400584d2d4051ade10ed",
+    "Id": "27de6bdd00cb4bc589624e5b229132c3",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 15.059665,
-    "Y": 332.36676,
-    "Z": 56.839886,
-    "Text": "again this cliff face should be straight up until the stenciled top",
-    "UpdatedUtc": "2026-12-26T15:09:41.5327999Z"
+    "X": 703.1839,
+    "Y": 1005.5017,
+    "Z": 30.834503,
+    "Text": "all this incline here is wrong, farm area is all low ground",
+    "UpdatedUtc": "2026-12-26T15:40:59.345546Z",
+    "Resolved": true,
+    "Resolution": "Kept the playable farm floor level while retaining the raised cliff shelf.",
+    "ResolutionCommit": "dc3e2c795eafc450e1ff247bfef3e6bed553e978",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
-    "Id": "d22bea979904432aa0a3ca25a98cd9bb",
+    "Id": "d114922a561d4c30b3586a0577b04c34",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 105.49194,
-    "Y": 527.18256,
-    "Z": 26.41011,
-    "Text": "this right edge should be stenciled with the sprite",
-    "UpdatedUtc": "2026-12-26T15:10:18.872035Z"
+    "X": 749.4134,
+    "Y": 866.77686,
+    "Z": -5.253585,
+    "Text": "I was wrong to direct this as 45 degree cliffs. 90 degree cliffs around lack and river water",
+    "UpdatedUtc": "2026-12-26T15:41:36.1956159Z",
+    "Resolved": true,
+    "Resolution": "Kept water level and made natural farm shore walls vertical.",
+    "ResolutionCommit": "dc3e2c795eafc450e1ff247bfef3e6bed553e978",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
-    "Id": "2b8ba22283484501a32c675b612fce74",
+    "Id": "7b859f30d9d74cf585ad69351501d0c6",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 14.746933,
-    "Y": 637.3936,
-    "Z": 55.607655,
-    "Text": "again cliff go straight up",
-    "UpdatedUtc": "2026-12-26T15:10:35.2495507Z"
+    "X": 18.16391,
+    "Y": 631.5698,
+    "Z": 64,
+    "Text": "this cliff needs to go strigh up to the grass which will mean bringing top forward to match original",
+    "UpdatedUtc": "2026-12-26T15:42:24.3289981Z",
+    "Resolved": true,
+    "Resolution": "Moved the cliff face to the grass edge and kept its rise vertical.",
+    "ResolutionCommit": "d1c1c982d5ec44970a25205fef6870263a07299d",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
-    "Id": "a04eea1c0dfb4ba59a2407881c51fee7",
+    "Id": "ec3e21459e6c4e2cb7af3a3e0e1bdb45",
     "Save": "330393898",
     "Map": "Farm",
-    "X": 630.39984,
-    "Y": 49.733643,
-    "Z": 4.7683716e-7,
-    "Text": "this should be high ground, right has correct elevation but not this left side",
-    "UpdatedUtc": "2026-12-26T14:49:01.9601889Z"
+    "X": 97.01401,
+    "Y": 535.4312,
+    "Z": 32,
+    "Text": "right edge stenciled better, cliff needs to go straight up to grass which means bgining top forward",
+    "UpdatedUtc": "2026-12-26T15:43:11.7790517Z",
+    "Resolved": true,
+    "Resolution": "Kept the right cliff edge on the painted silhouette with a vertical face.",
+    "ResolutionCommit": "d1c1c982d5ec44970a25205fef6870263a07299d",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
+  },
+  {
+    "Id": "3f17c9feed5749d580d72cebacbe1485",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 13.863117,
+    "Y": 324.695,
+    "Z": 63.999996,
+    "Text": "cliff straight up to grass meaning top forward",
+    "UpdatedUtc": "2026-12-26T15:43:30.5124194Z",
+    "Resolved": true,
+    "Resolution": "Kept the cliff face vertical beneath its grass cap.",
+    "ResolutionCommit": "d1c1c982d5ec44970a25205fef6870263a07299d",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
+  },
+  {
+    "Id": "45afb2796b324006b23ac0871a512501",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 1219.6981,
+    "Y": 999.8744,
+    "Z": 32,
+    "Text": "this cliff also needs to go straight up to grass",
+    "UpdatedUtc": "2026-12-26T15:44:18.7625527Z",
+    "Resolved": true,
+    "Resolution": "Kept the cliff vertical up to the grass edge.",
+    "ResolutionCommit": "d1c1c982d5ec44970a25205fef6870263a07299d",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "94bbf09423244dd4aabc16131c39f20c",
@@ -77,7 +133,11 @@
     "Y": 402.90927,
     "Z": 36,
     "Text": "This cliff needs more work, the edge is wrong all over the place.",
-    "UpdatedUtc": "2026-12-26T15:28:58.909503Z"
+    "UpdatedUtc": "2026-12-26T15:28:58.909503Z",
+    "Resolved": true,
+    "Resolution": "Fitted the cliff to the native rock and grass outlines.",
+    "ResolutionCommit": "56c8b34079d4c6d1d956ba1eae2d71e59454d5e0",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "a3ab50a1286c4ab7bbc1a0d375d06c9e",
@@ -87,7 +147,11 @@
     "Y": 371.5454,
     "Z": 44.849487,
     "Text": "This edge here in the pixel is where there should be a cliff, elsewhere is inclined",
-    "UpdatedUtc": "2026-12-26T15:29:28.626521Z"
+    "UpdatedUtc": "2026-12-26T15:29:28.626521Z",
+    "Resolved": true,
+    "Resolution": "Made the cliff face vertical beneath the painted crest.",
+    "ResolutionCommit": "56c8b34079d4c6d1d956ba1eae2d71e59454d5e0",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "fee148bdc38e464bb82fbef505a30df2",
@@ -97,7 +161,11 @@
     "Y": 387.29617,
     "Z": 72,
     "Text": "This incorrectly goes up",
-    "UpdatedUtc": "2026-12-26T15:29:59.093256Z"
+    "UpdatedUtc": "2026-12-26T15:29:59.093256Z",
+    "Resolved": true,
+    "Resolution": "Removed the false rise while preserving the intended upper shelf.",
+    "ResolutionCommit": "56c8b34079d4c6d1d956ba1eae2d71e59454d5e0",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "5115951b7af3451bbf5182f551396b4f",
@@ -107,7 +175,11 @@
     "Y": 202.77301,
     "Z": 36,
     "Text": "This should be high ground, make sure to stencil",
-    "UpdatedUtc": "2026-12-26T15:30:22.610137Z"
+    "UpdatedUtc": "2026-12-26T15:30:22.610137Z",
+    "Resolved": true,
+    "Resolution": "Traced the native grass cap to keep the upper shelf continuous.",
+    "ResolutionCommit": "56c8b34079d4c6d1d956ba1eae2d71e59454d5e0",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "a9ae91f54406475f95b69d4dbeeb2e5a",
@@ -117,7 +189,11 @@
     "Y": 150.24075,
     "Z": 94.92967,
     "Text": "This is incorrectly double high ground",
-    "UpdatedUtc": "2026-12-26T15:30:50.11251Z"
+    "UpdatedUtc": "2026-12-26T15:30:50.11251Z",
+    "Resolved": true,
+    "Resolution": "Removed the extra elevation from the overlapping cliff course.",
+    "ResolutionCommit": "56c8b34079d4c6d1d956ba1eae2d71e59454d5e0",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "a762b4d9c78e425b948fd1411e7cbca9",
@@ -127,7 +203,11 @@
     "Y": 367.23535,
     "Z": 41.955925,
     "Text": "This area needs more work. This should be inclined left to right, there is a horizontal edge that defines the cliff which isnt in the geometry",
-    "UpdatedUtc": "2026-12-26T15:51:25.034309Z"
+    "UpdatedUtc": "2026-12-26T15:51:25.034309Z",
+    "Resolved": true,
+    "Resolution": "Joined the cliff shoulder to the stair with the authored left-to-right grade.",
+    "ResolutionCommit": "474660c9e54e98a60338b28d5d5fe53d4fd0f574",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   },
   {
     "Id": "803a501282bd4162963ebac920b019cf",
@@ -137,6 +217,10 @@
     "Y": 406.31766,
     "Z": 53.699223,
     "Text": "this cliff edge will not do. it is disconnected many times, this needs to be a continuous edge",
-    "UpdatedUtc": "2026-12-26T15:51:48.484244Z"
+    "UpdatedUtc": "2026-12-26T15:51:48.484244Z",
+    "Resolved": true,
+    "Resolution": "Joined the painted cliff rim across the gap at the stair.",
+    "ResolutionCommit": "474660c9e54e98a60338b28d5d5fe53d4fd0f574",
+    "ResolvedUtc": "2026-12-26T16:10:05Z"
   }
 ]
