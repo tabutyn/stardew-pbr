@@ -880,7 +880,9 @@ internal sealed class Survey
                     int sample=sy*w+sx;
                     bool quarryWall=terrainSample && scene.Terrain?.QuarryWall(sample)==true;
                     bool westGorge=terrainSample && scene.Terrain?.WestGorgeSurface(sample)==true;
-                    bool cliffArt=artAngle && (quarryWall || westGorge);
+                    bool islandWest=artAngle && terrainSample && scene.Terrain is { } land &&
+                        land.GradedCourse(sample) && land.Tile(sx,sy).IslandWestLanding;
+                    bool cliffArt=artAngle && (quarryWall || westGorge || islandWest);
                     bool quarrySide=rock!=null && !artAngle && quarryWall &&
                         (scene.Terrain!.QuarryReturn(sample) && Abs(normal.Z)<.96f ||
                          Abs(normal.X)>.52f && Abs(normal.Z)<.48f);
