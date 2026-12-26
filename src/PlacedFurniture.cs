@@ -9,9 +9,9 @@ internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null);
-    readonly Dictionary<Texture2D,List<Piece>> textures=new();
+    readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
 
-    internal PlacedFurniture(GameLocation location,MapWindow area,LiveFurniture? dynamicLayer=null)
+    internal PlacedFurniture(GameLocation location,MapWindow area,Func<Texture2D,Capture.Atlas> pixelsFor,LiveFurniture? dynamicLayer=null)
     {
         foreach(var furniture in location.furniture)
         {
@@ -26,7 +26,8 @@ internal sealed class PlacedFurniture
             int depth=bounds.Height/4;
             int left=bounds.X/4-area.X,top=bounds.Bottom/4-area.Y-source.Height;
             var draw=new Rectangle(left,top,source.Width,source.Height);
-            if(!textures.TryGetValue(texture,out var pieces))textures[texture]=pieces=new();
+            var atlas=pixelsFor(texture);
+            if(!textures.TryGetValue(atlas,out var pieces))textures[atlas]=pieces=new();
             pieces.Add(furniture is RandomizedPlantFurniture plant
                 ?Plant(plant,texture,draw,depth)
                 :new(source,draw,depth,Turn(furniture),Model(furniture)));
@@ -77,7 +78,7 @@ internal sealed class PlacedFurniture
         };
     }
 
-    internal Piece? Match(Texture2D texture,Vector2 xy,Vector2 uv,Vector2 span)
+    internal Piece? Match(Capture.Atlas texture,Vector2 xy,Vector2 uv,Vector2 span)
     {
         if(!textures.TryGetValue(texture,out var pieces))return null;
         int u=(int)MathF.Round(uv.X),v=(int)MathF.Round(uv.Y);

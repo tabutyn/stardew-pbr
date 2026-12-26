@@ -25,7 +25,8 @@ internal sealed partial class LiveObjects
     {
         public readonly ItemObject Source;
         public string? Product;
-        public Machine(ItemObject source){Source=source;Product=Ready(source);}
+        public readonly string? AtCapture;
+        public Machine(ItemObject source){Source=source;Product=AtCapture=Ready(source);}
         public Cutout[] Layers=Array.Empty<Cutout>();
     }
 
@@ -55,10 +56,14 @@ internal sealed partial class LiveObjects
     public void Bind(Frame frame)
     {
         if(frame.Area!=area)throw new InvalidOperationException("Mismatched object window.");
-        // Keep the original layered tint for already finished products.
+        // A machine may have been collected or refilled while the image
+        // was being processed, even on the last tick before presentation.
+        // Keep the original tint only if it still applies.
+        foreach(var machine in machines.Values)machine.Product=Ready(machine.Source);
         foreach(var group in frame.World.Signs.Values.GroupBy(s=>new Vector2(
             (area.X+s.AnchorX)/16,(area.Y+s.AnchorY)/16)))
-            if(machines.TryGetValue(group.Key,out var machine))machine.Layers=group.ToArray();
+            if(machines.TryGetValue(group.Key,out var machine) && machine.Product==machine.AtCapture)
+                machine.Layers=group.ToArray();
         foreach(var (tile,machine) in machines)
             if(machine.Product!=null && machine.Layers.Length==0)MakeSign(tile,machine);
         PublishSigns();
@@ -197,7 +202,7 @@ internal sealed partial class LiveObjects
 
     // Machines change their held item in place, without a map list event.
     // Check just the subscribed objects, even during a pickup animation.
-    public bool Poll()
+    public void PollProducts()
     {
         bool dirty=false;
         foreach(var (tile,machine) in machines)
@@ -209,6 +214,10 @@ internal sealed partial class LiveObjects
             dirty=true;
         }
         if(dirty)PublishSigns();
+    }
+
+    public bool FencesChanged()
+    {
         foreach(var (f,gate,open,intact,attached) in fences)
             if(gate!=f.isGate.Value || intact!=(f.health.Value>0) || attached!=(f.heldObject.Value!=null) ||
                 (open!=(f.gatePosition.Value==Fence.gateOpenedPosition) && !gates.ContainsKey(f.TileLocation)))return true;

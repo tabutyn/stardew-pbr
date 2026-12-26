@@ -55,11 +55,13 @@ internal sealed class SceneSwap
         if(Building)throw new InvalidOperationException("Scene refresh already pending.");
         next=replacement;
     }
-    public bool Present()
+    public bool Present(Action<Frame>? bind=null)
     {
         if(next is not {IsCompleted:true} task)return false;
         next=null;
-        Active=task.GetAwaiter().GetResult();
+        var replacement=task.GetAwaiter().GetResult();
+        bind?.Invoke(replacement.Renderer.Scene.Frame);
+        Active=replacement;
         return true;
     }
     public Task? Clear()

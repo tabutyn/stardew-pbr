@@ -99,7 +99,7 @@ internal sealed class LiveLighting
             // Swap before capturing any UVs, including on a section boundary.
             try
             {
-                if(pending is not {IsCompleted:false} && scenes.Present())
+                if(pending is not {IsCompleted:false} && scenes.Ready && scenes.Present(stagedObjects!.Bind))
                 {
                     var live=scenes.Active!;
                     var next=live.Renderer.Scene.Frame.Area;
@@ -282,10 +282,10 @@ internal sealed class LiveLighting
             if(failed==location)return;
             if(e.IsMultipleOf(4))
             {
-                // Update indicators in both layers. Only the newest layer
-                // knows whether a gate moved again after its capture.
-                bool changed=objects?.Poll()==true;
-                if(stagedObjects?.Poll()??changed)Invalidate(location);
+                objects?.PollProducts();
+                // Only the newest layer knows whether fence geometry changed
+                // since capture. Its products are sampled at presentation.
+                if((stagedObjects??objects)?.FencesChanged()==true)Invalidate(location);
             }
             if(scenes.Building)return;
             // Don't block on the old map or stack up full scenes during
@@ -314,19 +314,18 @@ internal sealed class LiveLighting
             farm=location;
             repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
             var layer=new LiveObjects(location,Capture.Window(location));
-            var frame=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
-            layer.Bind(frame);
+            var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
             stagedObjects=layer;
-            var initial=Current(frame.Area);
-            var shapes=frame.Area==area?cursorActors:Array.Empty<Cutout>();
+            var initial=Current(capture.Area);
+            var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();
             var sky=LocalSky.Read(location);
             float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
             bool fishing=Fishing();
             // All game reads and texture operations are complete. Construct
             // geometry and the first light field on the same worker path
             // for both initial entry and in-place refreshes.
-            scenes.Stage(Task.Run(()=>LiveScene.Prepare(frame,initial,sky,seconds,fishing,shapes)));
-            log.Log($"Prepared capture for {location.Name} at {frame.Width} x {frame.Height}.",LogLevel.Trace);
+            scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(),initial,sky,seconds,fishing,shapes)));
+            log.Log($"Prepared capture for {location.Name} at {capture.Area.Width} x {capture.Area.Height}.",LogLevel.Trace);
         }
         catch(Exception ex){RefreshFailed(ex);}
     }

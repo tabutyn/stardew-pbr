@@ -76,8 +76,18 @@ internal static class ContinuityTests
             "during a transition an off-map cursor stays on the current scene boundary");
         var b=Make(frame with {Torches=new[]{new Vector2(10,34)}},sky);
         refresh.SetResult(b);
-        check(queue.Active==a && queue.Present() && queue.Active==b && !queue.Present(),
+        bool bound=false;
+        check(queue.Active==a && queue.Present(updated=>{
+                bound=ReferenceEquals(updated,b.Renderer.Scene.Frame) && queue.Active==a;
+            }) && queue.Active==b && !queue.Present(),
             "item refresh publishes the complete replacement exactly once at the next frame");
+        check(bound,"live items attach to the newly prepared frame before it becomes visible");
+        queue.Stage(Task.FromResult(a));
+        bool rejected=false;
+        try {queue.Present(_=>throw new InvalidOperationException("could not bind"));}
+        catch(InvalidOperationException){rejected=true;}
+        check(rejected && queue.Active==b && !queue.Building,
+            "a failed attachment leaves the entire active scene in place");
         b.Renderer.ComposeLive(b.First,actors);
         check(!b.First.Scale.SequenceEqual(previous) && b.First.Lamp.Max()>0,
             "changing a torch updates illumination without an intermediate unlit window");
@@ -87,6 +97,9 @@ internal static class ContinuityTests
         check(reported && queue.Active==b && !queue.Building,"failed refresh keeps the last playable scene");
         var late=new TaskCompletionSource<LiveScene>();
         queue.Stage(late.Task);
+        int binds=0;
+        check(!queue.Present(_=>binds++) && binds==0,
+            "a background map never reads live objects before it has finished");
         var old=queue.Clear();
         var room=Make(frame with {Area=new MapWindow(16,32,w,h)},Sky.Interior);
         queue.Stage(Task.FromResult(room));

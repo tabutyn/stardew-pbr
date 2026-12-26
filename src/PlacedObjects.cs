@@ -10,7 +10,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),int> objects=new();
     readonly Dictionary<(int,int),int> outputs=new();
     readonly Dictionary<(int,int),int> icons=new();
-    readonly Dictionary<int,Texture2D> stoneTextures=new();
+    readonly Dictionary<int,Atlas> stoneTextures=new();
     readonly record struct ClumpArt(Kind Kind,int Width,int Height,int Tile,string? Asset=null,Point Source=default);
     readonly Dictionary<(int X,int Y),ClumpArt> resourceClumps=new();
 
@@ -35,14 +35,17 @@ internal sealed partial class Capture
     // Read the actual placed entities before considering their draw calls.
     // Keep local atlas pixels so a rock revealed from the side never reads
     // the overlapping tree's paint from the composited map.
-    void ReadObjects()
+    void ReadObjects(GameLocation farm,Func<Texture2D,Atlas> pixelsFor)
     {
         // Register roots before rasterizing. A cap, leaf canopy and stump
         // may use different source rectangles and end on different ink rows.
         foreach(var (tile,feature) in farm.terrainFeatures.Pairs)
         {
-            if(feature is not StardewValley.TerrainFeatures.Tree)continue;
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
+            if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} &&
+                x>=-2 && y>=-1 && x*16<w+16 && y*16<h+48)
+                crops[(x,y)]=(crop.overrideTexturePath.Value,crop.raisedSeeds.Value);
+            if(feature is not StardewValley.TerrainFeatures.Tree)continue;
             if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
                 trees[(x,y)]=MapGeometry.TreeAt(x,y);
         }
@@ -72,6 +75,14 @@ internal sealed partial class Capture
         {
             if(detached?.Owns(tile)==true)continue;
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
+            // Allow art to overhang the window from neighbouring tiles.
+            if(x < -4 || y < -1 || x*16>=w+16 || y*16>=h+112)continue;
+            Atlas? loose=null;
+            if(live && LiveObjects.Loose(obj) && ItemRegistry.GetData(obj.QualifiedItemId)?.GetTexture() is {IsDisposed:false} sheet)
+                loose=pixelsFor(sheet);
+            var item=new Item(obj.Name,obj.QualifiedItemId,obj is StardewValley.Objects.Chest,
+                obj is Fence,obj.bigCraftable.Value,loose);
+            items[(x,y)]=item;
             int left=x*16,top=y*16;
             if(left<0 || top<0 || left>=w || top>=h)continue;
             int Add(Kind k)
@@ -96,15 +107,16 @@ internal sealed partial class Capture
             var rect=data.GetSourceRect();
             if(rect.Width!=16 || rect.Height is not (16 or 32) || tex.IsDisposed ||
                 !tex.Bounds.Contains(rect))continue;
-            var art=Pixels(tex).art;
+            var atlas=pixelsFor(tex);
+            var art=atlas.Art;
             if(art==null)continue;
-            var kind=stone?Kind.Rock:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,obj)??Kind.Box;
+            var kind=stone?Kind.Rock:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
             int owner=Add(kind);
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? stoneStamp=null;
             if(stone)
             {
-                stoneTextures[owner]=tex;
+                stoneTextures[owner]=atlas;
                 stoneStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height);
             }
             int l=16,r=0,u=rect.Height,b=0;
@@ -136,22 +148,22 @@ internal sealed partial class Capture
     // game's small bobbing offset. Two consecutive colored-object layers
     // share one panel. Do not treat the product as another placed object.
     readonly Dictionary<(int,int),Point> bubbles=new();
-    void LocateBubble(Quad q)
+    void LocateBubble(Draw q)
     {
-        if(q.Texture!=Game1.mouseCursors || MathF.Round(q.Uv.X)!=141 || MathF.Round(q.Uv.Y)!=465 ||
+        if(!q.Texture.Cursors || MathF.Round(q.Uv.X)!=141 || MathF.Round(q.Uv.Y)!=465 ||
             MathF.Abs(q.Right.X-20)>.1f || MathF.Abs(q.Down.Y-24)>.1f)return;
         int cx=(int)MathF.Round(q.Origin.X+10),y=(int)MathF.Round(q.Origin.Y);
         var key=(cx/16,(int)MathF.Round((y+29)/16f));
         if(outputs.ContainsKey(key))bubbles[key]=new(cx,y);
     }
 
-    int Sign(Quad q,Vector2 lo,Vector2 hi)
+    int Sign(Draw q,Vector2 lo,Vector2 hi)
     {
         if(bubbles.Count==0 || hi.X-lo.X>21 || hi.Y-lo.Y>25)return -1;
         int cx=(int)MathF.Round((lo.X+hi.X)/2),top=(int)MathF.Round(lo.Y);
         var key=(cx/16,(int)MathF.Round((top+28)/16f));
         if(!bubbles.TryGetValue(key,out var bubble) || Math.Abs(cx-bubble.X)>1)return -1;
-        bool back=q.Texture==Game1.mouseCursors && MathF.Round(q.Uv.X)==141 && MathF.Round(q.Uv.Y)==465;
+        bool back=q.Texture.Cursors && MathF.Round(q.Uv.X)==141 && MathF.Round(q.Uv.Y)==465;
         if(!back && (Math.Abs(top-bubble.Y-2)>1 || MathF.Abs(hi.X-lo.X-16)>.1f || MathF.Abs(hi.Y-lo.Y-16)>.1f))return -1;
         var stamp=(outputs[key],back?0:1);
         if(!icons.TryGetValue(stamp,out int id))
@@ -162,19 +174,5 @@ internal sealed partial class Capture
             world.Sign(id,panel,bubble.X,key.Item2*16+12,!back);
         }
         return id;
-    }
-
-    (string name,Color[]? art) Pixels(Texture2D tex)
-    {
-        if(!masks.TryGetValue(tex,out var data))
-        {
-            Color[]? art=detached?.Atlas(tex);
-            if(art==null && tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
-            {
-                art=new Color[tex.Width*tex.Height];tex.GetData(art);
-            }
-            masks.Add(tex,data=((tex.Name??"").Replace((char)92,'/').ToLowerInvariant(),art));
-        }
-        return data;
     }
 }
