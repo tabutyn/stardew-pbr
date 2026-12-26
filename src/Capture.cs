@@ -1320,10 +1320,11 @@ internal sealed partial class Capture
         }
         bool outdoorSheet=tex.Name.StartsWith("maps/") && tex.Name.EndsWith("outdoorstilesheet");
         bool outdoors=Standard && outdoorSheet;
-        bool trailStone=outdoorSheet && tex.Width==400 && tile is 394 or 419 or 444 &&
-            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
-            (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
-            tileData[ty*tileColumns+tx].IslandTrailReturn;
+        bool islandSide=outdoorSheet && tex.Width==400 && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            (uint)tx<tileColumns && (uint)ty<(h+15)/16;
+        var sideTile=islandSide?tileData[ty*tileColumns+tx]:default;
+        bool trailStone=sideTile.IslandTrailReturn && tile is 394 or 419 or 444 ||
+            sideTile.IslandEastReturn && IslandNortheast.GrassReturn((int)cellTile.X,(int)cellTile.Y,tile);
         if(outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
