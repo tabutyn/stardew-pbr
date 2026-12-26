@@ -398,6 +398,7 @@ internal sealed partial class Capture
     readonly Dictionary<Texture2D,byte[]> treeAlpha=new();
     bool Standard=>farm is Farm && Game1.whichFarm==0;
     readonly MapGeometry terrain;
+    readonly MapBuildings mapBuildings;
     readonly SpriteProfiles profiles;
     readonly bool live;
     readonly bool[]? actors;
@@ -405,7 +406,7 @@ internal sealed partial class Capture
     {
         this.farm=farm; this.w=w; this.h=h; this.pixels=pixels; owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
-        terrain=new(w,h);profiles=new(w,h);
+        terrain=new(w,h);mapBuildings=new(farm);profiles=new(w,h);
         if(live)actors=new bool[w*h];
     }
 
@@ -662,12 +663,30 @@ internal sealed partial class Capture
             if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
         }
         else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy or Kind.Railing)){tx=(int)lo.X;ty=(int)lo.Y;}
+        var landmark=k==Kind.Decor && data.art!=null && sign<0 && placed<0 && !transient &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
+            ?mapBuildings.Match(data.name,(int)cellTile.X,(int)cellTile.Y,
+                lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
+        if(landmark is { } site)
+        {
+            k=Kind.House;
+            model=site.Design;
+            tx=site.Left-region.X;
+            ty=site.Top-region.Y;
+            anchor=site.Bottom-region.Y;
+        }
         int id=sign>=0?sign:placed;
         if(id<0 && !parts.TryGetValue((k,tx,ty),out id))
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
+        if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
+        {
+            var paintedSite=mapBuildings.Paint(building,region,data.art!,tex.Width);
+            world.Paint[id]=shape=paintedSite.Art;
+            silhouettes[id]=paintedSite.Bounds;
+        }
         bool rotor=k==Kind.Prop && data.name=="buildings/mill" && MathF.Abs(hi.Y-lo.Y-32)<.01f;
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         if(anchor>0)anchors[id]=(anchor,depth);

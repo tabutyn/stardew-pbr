@@ -1,0 +1,118 @@
+using Microsoft.Xna.Framework;
+using StardewValley;
+using MapLayer=xTile.Layers.Layer;
+using xTile.Tiles;
+
+namespace StardewPBR;
+
+// A map landmark is painted in multiple tile layers. The door identifies
+// the building; adjacent tiles with the same atlas offset give its shell.
+internal sealed class MapBuildings
+{
+    internal readonly record struct Site(Design Design,int Left,int Top,int Right,int Bottom);
+    readonly record struct Cell(Site Site,string Sheet,int Columns,int Index);
+    readonly Dictionary<(int X,int Y),Cell> cells=new();
+
+    internal MapBuildings(GameLocation location)
+    {
+        if(location.Name is not ("Town" or "Beach" or "Desert"))return;
+        var map=location.Map;
+        var walls=map.GetLayer("Buildings");
+        if(walls==null)return;
+        var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
+            .OfType<MapLayer>().ToArray();
+        var claimed=new HashSet<(Design,int,int,string)>();
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not { } entry ||
+               (!entry.Properties.TryGetValue("Action",out var action) &&
+                !entry.TileIndexProperties.TryGetValue("Action",out action)))continue;
+            var design=Door(action.ToString());
+            if(design==Design.None)continue;
+            var sheet=entry.TileSheet;
+            int columns=sheet.SheetWidth;
+            if(columns<1)continue;
+            int offsetX=x-entry.TileIndex%columns,offsetY=y-entry.TileIndex/columns;
+            if(!claimed.Add((design,offsetX,offsetY,sheet.Id)))continue;
+
+            var found=new Dictionary<(int X,int Y),int>();
+            var todo=new Queue<(int X,int Y)>();
+            todo.Enqueue((x,y));
+            while(todo.TryDequeue(out var point) && found.Count<=256)
+            {
+                if(found.ContainsKey(point))continue;
+                int u=point.X-offsetX,v=point.Y-offsetY;
+                if((uint)u>=columns || v<0)continue;
+                int index=u+v*columns;
+                if(!layers.Any(layer=>Matches(layer,sheet,index,point.X,point.Y)))continue;
+                found.Add(point,index);
+                todo.Enqueue((point.X-1,point.Y));todo.Enqueue((point.X+1,point.Y));
+                todo.Enqueue((point.X,point.Y-1));todo.Enqueue((point.X,point.Y+1));
+            }
+            if(found.Count is <12 or >256)continue;
+            var site=new Site(design,found.Keys.Min(p=>p.X)*16,found.Keys.Min(p=>p.Y)*16,
+                (found.Keys.Max(p=>p.X)+1)*16,(found.Keys.Max(p=>p.Y)+1)*16);
+            if(Math.Abs(site.Right-site.Left-Builder.Shell(design).Width)>16 || site.Bottom-site.Top>224)
+                continue;
+            foreach(var (point,index) in found)
+            {
+                // The two freestanding signs between the market columns
+                // use the same atlas block as the building.
+                if(design==Design.MapMarket && point.Y*16==site.Bottom-16 &&
+                   point.X*16>site.Left && point.X*16<site.Right-16)continue;
+                cells.TryAdd(point,new(site,sheet.ImageSource,columns,index));
+            }
+        }
+    }
+
+    internal (Cutout Art,Rectangle Bounds) Paint(Site site,MapWindow area,Color[] sheet,int textureWidth)
+    {
+        int left=site.Left-area.X,top=site.Top-area.Y;
+        int right=site.Right-area.X,bottom=site.Bottom-area.Y;
+        var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
+        int l=right,r=left,t=bottom,b=top;
+        foreach(var (point,cell) in cells)
+        {
+            if(cell.Site!=site)continue;
+            int x0=point.X*16-area.X,y0=point.Y*16-area.Y;
+            int u=cell.Index%cell.Columns*16,v=cell.Index/cell.Columns*16;
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+            {
+                int i=(v+y)*textureWidth+u+x;
+                if((uint)i>=sheet.Length || sheet[i].A<128)continue;
+                int dx=x0+x,dy=y0+y;
+                art.Paint(dx,dy,sheet[i].PackedValue);
+                l=Math.Min(l,dx);r=Math.Max(r,dx+1);
+                t=Math.Min(t,dy);b=Math.Max(b,dy+1);
+            }
+        }
+        return (art,l<r && t<b?new(l,t,r-l,b-t):new(left,top,right-left,bottom-top));
+    }
+
+    static bool Matches(MapLayer layer,TileSheet sheet,int index,int x,int y)=>
+        (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+        layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet && tile.TileIndex==index;
+
+    static Design Door(string action)
+    {
+        if(action=="WarpCommunityCenter")return Design.MapCommunityHall;
+        var words=action.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        if(words.Length<4 || words[0] is not ("LockedDoorWarp" or "Warp"))return Design.None;
+        return words[3] switch
+        {
+            "Saloon"=>Design.MapSaloon,
+            "JojaMart"=>Design.MapMarket,
+            "FishShop"=>Design.MapFishShop,
+            "Hospital" or "SeedShop"=>Design.MapClinicShops,
+            "SandyHouse"=>Design.MapOasis,
+            _=>Design.None
+        };
+    }
+
+    internal Site? Match(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)=>
+        cells.TryGetValue((tileX,tileY),out var cell) &&
+        Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv)
+            ?cell.Site:null;
+}

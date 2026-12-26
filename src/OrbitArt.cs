@@ -62,6 +62,28 @@ internal static class OrbitArt
     // of the facade around that corner instead of stretching one column.
     public static Vector2 Wall(Proxy p,Vector3 point,Vector3 normal,float level,float corner=-1)
     {
+        // Only the facade was painted. Continue a strip of the siding
+        // onto unseen walls, keeping the door, signs and glass on the front.
+        (float Left,float Right,float Top,float Bottom) siding=p.Art.Design switch
+        {
+            Design.MapSaloon=>(.36f,.42f,.61f,.94f),
+            Design.MapMarket=>(.108f,.153f,.53f,.93f),
+            Design.MapFishShop=>(.16f,.20f,.61f,.90f),
+            Design.MapClinicShops=>(.63f,.68f,.56f,.89f),
+            Design.MapCommunityHall=>(.15f,.20f,.55f,.91f),
+            Design.MapOasis=>(.10f,.18f,.60f,.93f),
+            _=>default
+        };
+        if(siding.Right>0 && point.Z-level<p.Art.Height*.54f)
+        {
+            float run=normal.Y<-.99f?point.X-p.Art.X:p.Front+level-point.Y;
+            float width=p.Width*(siding.Right-siding.Left);
+            float t=MathF.Abs(run)%(2*width);
+            float u=p.Art.X+p.Width*siding.Left+MathF.Min(t,2*width-t);
+            float row=Math.Clamp(p.Front+level-point.Z,p.Art.Y+p.Art.Height*siding.Top,
+                p.Art.Y+p.Art.Height*siding.Bottom);
+            return new(u,row);
+        }
         if(corner>=0)
         {
             // Wrap paint from this part's own facade. Reaching across

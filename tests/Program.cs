@@ -12,6 +12,7 @@ ActorVolumeChecks.Run(Check);
 PropChecks.Run(Check);
 GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
+LandmarkChecks.Run(Check);
 LiveRayChecks.Run(Check);
 CombinedChecks.Run(Check);
 ProfileChecks.Run(Check);

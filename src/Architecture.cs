@@ -29,6 +29,12 @@ internal sealed partial class Builder
         Design.TripodBrazier=>(16,10),
         Design.FarmComputer=>(16,10),
         Design.Keg=>(16,12),
+        Design.MapSaloon=>(112,64),
+        Design.MapMarket=>(192,79),
+        Design.MapFishShop=>(149,62),
+        Design.MapClinicShops=>(240,68),
+        Design.MapCommunityHall=>(192,68),
+        Design.MapOasis=>(128,66),
         _=>default
     };
 
@@ -53,10 +59,115 @@ internal sealed partial class Builder
         }
     }
 
+    // The map sprites use the same tilted projection as farm buildings.
+    // Roof forms follow the visible ridge and front eaves. Paint carries
+    // signs, trim and brick joints without turning them into raised blocks.
+    void MapSaloon()
+    {
+        Box(4,80,0,19,0,7);
+        Box(94,109,0,17,0,5);
+        Box(93,108,4,17,5,8);
+        Gable(13,60,3,2,5,64,5,(1,36),(48,76),(63,76),(111,36));
+        Box(101,110,16,61,2,35);
+    }
+
+    void MapMarket()
+    {
+        Box(10,182,17,75,0,6);
+        Box(14,178,17,75,6,53);
+        Box(2,190,5,79,53,57);
+        Box(2,190,5,10,57,61);
+        Box(2,190,74,79,57,63);
+        Box(2,8,10,74,57,61);
+        Box(184,190,10,74,57,61);
+        Box(2,14,0,18,0,54);
+        Box(178,190,0,18,0,54);
+    }
+
+    void MapFishShop()
+    {
+        Box(12,133,12,57,0,8);
+        Box(12,23,0,18,0,38);
+        Box(128,140,0,18,0,38);
+        Gable(13,56,6,3,8,62,6,(2,26),(64,77),(89,77),(147,26));
+        Gable(5,24,8,2,3,25,4,(79,30),(107,54),(135,30));
+        Box(107,117,38,47,46,62);
+        Box(37,72,11,18,0,6);
+        // Keep the gap under the wooden bench at the east window.
+        Box(91,135,0,17,5,9);
+        Box(93,97,2,16,0,8);
+        Box(130,134,2,16,0,8);
+    }
+
+    void MapClinicShops()
+    {
+        // Two distinct ridges meet above a recessed gap in the facades.
+        Box(12,78,3,48,0,9);
+        Gable(10,59,6,1,8,64,5,(5,46),(47,95),(79,53));
+        Eaves(2,29,4,(13,32),(43,51),(77,31));
+
+        Box(81,237,0,60,0,9);
+        Gable(12,63,4,1,10,68,5,(81,66),(118,90),(181,90),(224,64));
+        Across(197,240,1,(4,40),(46,71),(62,75));
+        Box(191,204,40,53,57,106);
+    }
+
+    void MapCommunityHall()
+    {
+        Box(14,178,0,59,0,9);
+        Box(78,116,0,18,0,6);
+        Roof(13,62,4,(3,65),(10,73),(65,75),(77,65));
+        Roof(13,62,4,(115,66),(127,76),(182,73),(189,66));
+        Gable(6,65,5,2,4,68,6,(60,59),(94,97),(99,97),(132,59));
+    }
+
+    // The dry walls carry two recessed terraces, with a smaller octagon
+    // above the first. The stepped rim casts a shadow into its own well.
+    void MapOasis()
+    {
+        OctagonalTerrace(2,126,0,63,13,0,53,5);
+        OctagonalTerrace(26,102,20,66,10,39,103,4);
+    }
+
+    void OctagonalTerrace(float left,float right,float front,float back,float cut,
+        float floor,float lip,float rim)
+    {
+        var up=System.Numerics.Vector3.UnitZ;
+        System.Numerics.Vector3[] Loop(float inset,float height)
+        {
+            float l=left+inset,r=right-inset,f=front+inset,b=back-inset;
+            float c=cut-inset*.6f;
+            return new[]{P(l+c,f,height),P(r-c,f,height),P(r,f+c,height),P(r,b-c,height),
+                P(r-c,b,height),P(l+c,b,height),P(l,b-c,height),P(l,f+c,height)};
+        }
+        var baseRing=Loop(0,floor);
+        var outside=Loop(0,lip);
+        var inside=Loop(rim,lip);
+        var inset=Loop(rim,lip-5);
+        var center=P((left+right)*.5f,(front+back)*.5f,lip-5);
+        for(int i=0;i<8;i++)
+        {
+            int j=(i+1)%8;
+            var normal=(outside[i]+outside[j])*.5f-center;
+            normal.Z=0;
+            Quad(baseRing[i],baseRing[j],outside[j],outside[i],normal);
+            Tri(baseRing[i],baseRing[j],center with {Z=floor},-up);
+            Quad(outside[i],outside[j],inside[j],inside[i],up);
+            Quad(inside[i],inside[j],inset[j],inset[i],-normal);
+            Tri(inset[i],inset[j],center,up);
+        }
+    }
+
     void Architecture(Design shape)
     {
         switch(shape)
         {
+            case Design.MapSaloon: MapSaloon();break;
+            case Design.MapMarket: MapMarket();break;
+            case Design.MapFishShop: MapFishShop();break;
+            case Design.MapClinicShops: MapClinicShops();break;
+            case Design.MapCommunityHall: MapCommunityHall();break;
+            case Design.MapOasis: MapOasis();break;
             case Design.House: case Design.Cottage: case Design.Manor:
             {
                 // The starter house has a log stack under a low lean-to.

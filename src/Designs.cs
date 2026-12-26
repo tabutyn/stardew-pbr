@@ -10,7 +10,8 @@ internal enum Design
     Chest, Drum, Kiln, Jar, Pot, Hive, Press, Loom, Trough, Bench, Arcade,
     Post, Lamp, Sign, Scarecrow, Brazier, Hopper, Furnace, Smoker, Solar,
     Machine, Box, Vase, Plant, Log, Figure, Rod, Pedestal, Anvil, Flat, Sprinkler, Fence, Tapper, Cane, HookRight, Canes, RedCanes,
-    MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool, Torch, TextSign, TripodBrazier, FarmComputer, Keg
+    MixedCanes, Spears, CheesePress, Textile, FancyTable, Chair, Door, DarkSign, Spout, Stool, Torch, TextSign, TripodBrazier, FarmComputer, Keg,
+    MapSaloon, MapMarket, MapFishShop, MapClinicShops, MapCommunityHall, MapOasis
 }
 
 internal static class Designs

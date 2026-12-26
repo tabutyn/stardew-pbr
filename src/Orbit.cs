@@ -724,8 +724,10 @@ internal sealed class Survey
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
         if(max.X<0 || min.X>=rw || max.Y<0 || min.Y>=rh)return;
-        bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None && scene.Proxies[owner].Mesh!=null &&
-            MathF.Abs(normal.Z)<.01f && (MathF.Abs(normal.X)>.99f || normal.Y<-.99f);
+        bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None &&
+            scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
+            (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
+             scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
