@@ -14,6 +14,8 @@ internal sealed partial class Builder
         Design.MapSwampHut or Design.MapSwampTree or Design.MapSwampSapling or
         Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen or Design.MapFestivalArena or
         Design.MapFestivalWagon or Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront or
+        Design.MapPamChair or Design.MapRuinedMarket or Design.MapMarketClosedSign or Design.MapMarketVan or Design.MapDogHouse or Design.MapDogPen or
+        Design.MapLeoTreehouse or
         Design.FurnitureSeat or Design.FurnitureSofa or Design.FurnitureTable or Design.FurnitureBed or Design.FurnitureHearth or
         Design.MapResortBar or Design.MapResortUmbrella or Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable;
 

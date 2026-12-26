@@ -348,6 +348,8 @@ internal sealed partial class Builder
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
         if(shape is Design.MapWizardTower or Design.MapCarpenter)zScale=Min(1,zScale);
+        // The chimney does not change the height of the existing stump.
+        if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
         var triangles=new List<Facet>(b.faces.Count);
         foreach(var (a,c,d,outside) in b.faces)

@@ -887,7 +887,7 @@ internal sealed partial class Capture
         if(landmark is { } siteModel)
             k=siteModel.Design switch
             {
-                Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast or Design.MapLimousine=>Kind.Transport,
+                Design.MapWreck or Design.MapGorgeWest or Design.MapGorgeEast or Design.MapLimousine or Design.MapMarketVan=>Kind.Transport,
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
@@ -897,6 +897,9 @@ internal sealed partial class Capture
                 Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
                 Design.MapFestivalWagon=>Kind.Transport,
                 Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront=>Kind.Prop,
+                Design.MapPamPlanter or Design.MapPamChair or Design.MapMarketBin or
+                Design.MapMarketClosedSign or Design.MapDogBowl=>Kind.Prop,
+                Design.MapRaccoonStump=>Kind.Prop,
                 Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
                 Design.MapSpa=>Kind.Glasshouse,
                 Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,

@@ -97,6 +97,11 @@ internal sealed class MapBuildings
                         (x,y,tile)=>GorgeBridge.Part(x+span.Left/16,y+span.Top/16,tile));
             }
         }
+        if(location.Name is "Forest" or "Mountain")
+        {
+            var woodland=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && WoodlandArt.Sheet(s.ImageSource));
+            if(woodland!=null)RegisterWoodland(location.Name,walls,layers,woodland);
+        }
         if(location.Name=="Caldera")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==9 && CalderaArt.Sheet(s.ImageSource));
@@ -124,6 +129,11 @@ internal sealed class MapBuildings
                 RegisterPart(site,layers,sheet,(x,y,tile)=>IslandArt.Matches(site.Design,x,y,tile));
             }
             return;
+        }
+        if(location.Name=="Town")
+        {
+            var upgradeSheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && TownUpgradeArt.Sheet(s.ImageSource));
+            if(upgradeSheet!=null)RegisterTownUpgrades(walls,layers,upgradeSheet);
         }
         var claimed=new HashSet<(Design,int,int,string)>();
         for(int y=0;y<walls.LayerHeight;y++)
@@ -156,6 +166,9 @@ internal sealed class MapBuildings
                 continue;
             }
             if(command.Length==0)continue;
+            if(parts.TryGetValue((x,y),out var mapped) && mapped.Any(cell=>
+                TownUpgradeArt.Model(cell.Site.Design) && cell.Index==entry.TileIndex &&
+                cell.Sheet==entry.TileSheet.ImageSource))continue;
             var design=Door(command);
             if(design==Design.None)continue;
             var sheet=entry.TileSheet;
@@ -441,6 +454,53 @@ internal sealed class MapBuildings
         Fit(Design.MapFestivalCotFront,28,12,2,4,0,0,24,0,3,126);
     }
 
+    void RegisterTownUpgrades(MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        void Fit(Design design,int x,int y,int width,int height)=>
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,index)=>TownUpgradeArt.Tile(design,u,v,index));
+
+        if(Matches(walls,sheet,1595,72,68) && layers.Any(layer=>Matches(layer,sheet,1336,69,60)))
+        {
+            Fit(Design.MapPamHouse,69,60,8,9);
+            Fit(Design.MapPamPlanter,74,68,1,2);
+            Fit(Design.MapPamChair,75,68,1,2);
+        }
+        if(Matches(walls,sheet,1941,91,50) && layers.Any(layer=>Matches(layer,sheet,1684,90,42)))
+        {
+            Fit(Design.MapRuinedMarket,90,42,12,10);
+            Fit(Design.MapMarketBin,93,50,1,2);
+            Fit(Design.MapMarketBin,94,50,1,2);
+            Fit(Design.MapMarketClosedSign,97,51,2,1);
+        }
+        if(Matches(walls,sheet,1964,102,52) && layers.Any(layer=>Matches(layer,sheet,1740,102,45)))
+            Fit(Design.MapMarketVan,102,45,4,8);
+        if(Matches(walls,sheet,2069,53,67) && layers.Any(layer=>Matches(layer,sheet,2005,53,65)))
+        {
+            Fit(Design.MapDogHouse,52,65,3,3);
+            Fit(Design.MapDogPen,51,65,5,6);
+            Fit(Design.MapDogBowl,52,68,1,1);
+            Fit(Design.MapDogBowl,54,68,1,1);
+        }
+    }
+
+    void RegisterWoodland(string location,MapLayer walls,MapLayer[] layers,TileSheet sheet)
+    {
+        void Model(Design design,int x,int y,int height)=>
+            RegisterPart(new(design,x*16,y*16,(x+7)*16,(y+height)*16),layers,sheet,
+                (u,v,tile)=>WoodlandArt.Tile(design,u,v,tile));
+
+        if(location=="Forest")
+        {
+            if(Matches(walls,sheet,307,56,6) && layers.Any(layer=>Matches(layer,sheet,243,56,2)))
+                Model(Design.MapRaccoonStump,53,2,6);
+            if(Matches(walls,sheet,314,56,6) && layers.Any(layer=>Matches(layer,sheet,250,56,2)))
+                Model(Design.MapRaccoonHouse,53,2,6);
+        }
+        else if(Matches(walls,sheet,213,16,7) && layers.Any(layer=>Matches(layer,sheet,112,13,1)))
+            Model(Design.MapLeoTreehouse,13,1,7);
+    }
+
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
     {
         int left=site.Left/16,top=site.Top/16;
@@ -506,14 +566,15 @@ internal sealed class MapBuildings
         int left=site.Left-area.X,top=site.Top-area.Y;
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         bool tent=site.Design==Design.MapIslandTent,gorge=GorgeBridge.Model(site.Design);
+        bool landmark=TownUpgradeArt.Model(site.Design) || WoodlandArt.Model(site.Design);
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool fixedBounds=gorge || tent || theater || swamp || festival || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool fixedBounds=gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=gorge || theater || swamp || festival || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||

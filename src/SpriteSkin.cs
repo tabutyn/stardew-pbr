@@ -20,11 +20,13 @@ internal static class SpriteSkin
             bool tent=sprite.Design==Design.MapIslandTent;
             bool forge=sprite.Design==Design.MapCalderaForge;
             bool treehouse=sprite.Design==Design.MapIslandTreehouse;
+            bool upgrade=TownUpgradeArt.Model(sprite.Design);
+            bool woodland=WoodlandArt.Model(sprite.Design);
             bool festival=FestivalArt.Model(sprite.Design);
             bool swamp=SwampArt.Model(sprite.Design);
             bool theater=TheaterArt.Model(sprite.Design);
-            int limit=festival?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && sprite.Design!=Design.MarketFloatLantern &&
+            int limit=upgrade?224:festival?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !upgrade && !woodland && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
@@ -33,17 +35,28 @@ internal static class SpriteSkin
             int ink=0;
             for(int y=0;y<sprite.Height;y++)
             for(int x=0;x<sprite.Width;x++)
-                if(art.Covers(sprite.X+x,sprite.Y+y))
+            {
+                int sx=sprite.X+x,sy=sprite.Y+y;
+                if(!art.Covers(sx,sy))continue;
+                // Native grass can extend across the bottom of a stump.
+                // Leave its visible texels to the ground while keeping the
+                // complete bark volume for the rotated views and shadows.
+                if(woodland && (uint)sx<frame.Width && (uint)sy<frame.Height)
                 {
-                    mask[y*sprite.Width+x]=1;
-                    ink++;
+                    int front=frame.Owner[sy*frame.Width+sx];
+                    if(front!=id && (uint)front<frame.Sprites.Length &&
+                        frame.Sprites[front].Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Leaf)
+                        continue;
                 }
+                mask[y*sprite.Width+x]=1;
+                ink++;
+            }
             if(ink==0)continue;
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
             {
-                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival,
-                    wreck?.9f:cabin || theater || swamp || festival?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design));
+                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland,
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland?.6f:0,preserveSolid:TheaterArt.ClosedShell(sprite.Design) || woodland || TownUpgradeArt.ClosedShell(sprite.Design));
             }
             proxies[id]=proxy with { Mesh=skin };
         }

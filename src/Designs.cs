@@ -29,7 +29,10 @@ internal enum Design
     MapSwampHut, MapSwampTree, MapSwampSapling,
     MapWitchShrineLeft, MapWitchShrineCenter, MapWitchShrineRight, MapWitchCauldron,
     MapFestivalStall, MapFestivalEggTent, MapFestivalKitchen,
-    MapFestivalArena, MapFestivalAidTent, MapFestivalWagon, MapFestivalPig, MapFestivalCotSide, MapFestivalCotFront
+    MapFestivalArena, MapFestivalAidTent, MapFestivalWagon, MapFestivalPig, MapFestivalCotSide, MapFestivalCotFront,
+    MapPamHouse, MapPamPlanter, MapPamChair,
+    MapRuinedMarket, MapMarketBin, MapMarketClosedSign, MapDogHouse, MapDogPen, MapDogBowl, MapMarketVan,
+    MapRaccoonStump, MapRaccoonHouse, MapLeoTreehouse
 }
 
 internal static class Designs

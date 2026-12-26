@@ -1,0 +1,46 @@
+namespace StardewPBR;
+
+internal static class TownUpgradeChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        check(TownUpgradeArt.Sheet(@"Maps\winter_town") &&
+            TownUpgradeArt.Tile(Design.MapPamHouse,3,8,1595) &&
+            !TownUpgradeArt.Tile(Design.MapPamHouse,3,8,1515) &&
+            TownUpgradeArt.Tile(Design.MapPamChair,0,0,1141) &&
+            !TownUpgradeArt.Tile(Design.MapPamHouse,6,8,1141),
+            "upgraded Pam house claims the roof block without absorbing the porch chair or trailer art");
+        check(TownUpgradeArt.Tile(Design.MapRuinedMarket,5,8,2032) &&
+            TownUpgradeArt.Tile(Design.MapRuinedMarket,6,8,1946) &&
+            !TownUpgradeArt.Tile(Design.MapRuinedMarket,5,8,2033) &&
+            !TownUpgradeArt.Tile(Design.MapRuinedMarket,3,8,1938) &&
+            TownUpgradeArt.Tile(Design.MapMarketBin,0,0,1938),
+            "market door states retain the broken building and leave its bins in the forecourt");
+        var pam=Builder.Make(Design.MapPamHouse,128,144,61);
+        check(pam.Column(62,26)>pam.Column(22,26)+15 &&
+            pam.Column(108,19)>pam.Column(116,19)+8 && pam.Hit(54,141,out float step,out _) && step<6,
+            "Pam's house has two real gable slopes, a centred stoop and a separate chimney");
+        var market=Builder.Make(Design.MapRuinedMarket,192,160,79);
+        check(market.Column(83,34)>market.Column(121,34)+2 &&
+            market.Column(96,63)>10 && market.Underside(96,58)>20,
+            "ruined market debris seats on the roof past a separate recessed storefront opening");
+        check(TownUpgradeArt.Tile(Design.MapMarketVan,0,0,1740) &&
+            TownUpgradeArt.Tile(Design.MapMarketVan,3,2,1807) &&
+            !TownUpgradeArt.Tile(Design.MapMarketVan,0,1,929),
+            "the parcel van uses the native body tiles across all three layers and leaves road collision paint");
+        var van=Builder.Make(Design.MapMarketVan,64,128,89);
+        check(van.Column(32,van.Depth-66)>van.Column(32,van.Depth-14)+8 &&
+            van.Underside(32,van.Depth-51)>3 && van.Underside(7,van.Depth-21)<1,
+            "the square parcel box sits above a low hood with axle contact and space underneath");
+        check(TownUpgradeArt.Tile(Design.MapDogHouse,1,1,2037) &&
+            !TownUpgradeArt.Tile(Design.MapDogHouse,0,3,2007) &&
+            TownUpgradeArt.Tile(Design.MapDogBowl,0,0,2007) &&
+            !TownUpgradeArt.Tile(Design.MapDogPen,2,2,833),
+            "doghouse roof, bowls and open pen maintain their individual paint");
+        var kennel=Builder.Make(Design.MapDogHouse,48,48,30);
+        var pen=Builder.Make(Design.MapDogPen,80,96,72);
+        check(kennel.Underside(24,22)>10 && kennel.Underside(5,22)==0 &&
+            pen.Column(40,36)==0 && pen.Column(1,36)>15 && pen.Column(40,70)>15,
+            "air passes through the kennel entry and the enclosure remains open in plan");
+    }
+}

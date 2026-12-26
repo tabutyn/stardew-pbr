@@ -57,6 +57,10 @@ internal sealed partial class Builder
         Design.MapFestivalKitchen=>(FestivalArt.Width,62), Design.MapFestivalArena=>(112,57),
         Design.MapFestivalAidTent=>(80,39), Design.MapFestivalWagon=>(96,34), Design.MapFestivalPig=>(32,14),
         Design.MapFestivalCotSide=>(48,19), Design.MapFestivalCotFront=>(32,44),
+        Design.MapMarketVan=>(64,89), Design.MapPamHouse=>(128,61), Design.MapPamPlanter or Design.MapPamChair=>(16,13),
+        Design.MapRuinedMarket=>(192,79), Design.MapMarketBin=>(16,13), Design.MapMarketClosedSign=>(32,6),
+        Design.MapDogHouse=>(48,30), Design.MapDogPen=>(80,72), Design.MapDogBowl=>(16,10),
+        Design.MapRaccoonStump or Design.MapRaccoonHouse=>(112,52), Design.MapLeoTreehouse=>(112,59),
         Design.MarketSubmarine=>(165,64), Design.MarketPlantBoat=>(131,52), Design.MarketCoffeeBoat=>(108,43),
         Design.MarketMermaidShip=>(271,62), Design.MarketRedBoat=>(143,45), Design.MarketPurpleBoat=>(216,56),
         Design.MarketGreenBoat=>(233,44), Design.MarketDinghy=>(56,57),
@@ -262,6 +266,19 @@ internal sealed partial class Builder
             case Design.MapFestivalPig: MapFestivalPig();break;
             case Design.MapFestivalCotSide: MapFestivalCot(true);break;
             case Design.MapFestivalCotFront: MapFestivalCot(false);break;
+            case Design.MapPamHouse: MapPamHouse();break;
+            case Design.MapPamPlanter: MapPamPlanter();break;
+            case Design.MapPamChair: MapPamChair();break;
+            case Design.MapRuinedMarket: MapRuinedMarket();break;
+            case Design.MapMarketVan: MapMarketVan();break;
+            case Design.MapMarketBin: MapMarketBin();break;
+            case Design.MapMarketClosedSign: SignBoard(32,3,14,5,25);break;
+            case Design.MapDogHouse: MapDogHouse();break;
+            case Design.MapDogPen: MapDogPen();break;
+            case Design.MapDogBowl: MapDogBowl();break;
+            case Design.MapRaccoonStump: MapRaccoonStump(false);break;
+            case Design.MapRaccoonHouse: MapRaccoonStump(true);break;
+            case Design.MapLeoTreehouse: MapLeoTreehouse();break;
             case Design.MapRanchSilo: MapRanchSilo();break;
             case Design.MapRanchWing: MapRanchWing();break;
             case Design.MapRanchStable: MapRanchStable();break;
