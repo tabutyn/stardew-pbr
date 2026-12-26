@@ -43,7 +43,8 @@ public sealed class ModEntry : Mod
             {
                 // A geometry drag must not swing a tool underneath the inspector.
                 helper.Input.Suppress(e.Button);
-                grab=(new(default,Game1.getMouseX(),Game1.getMouseY()),
+                var screen=e.Cursor.ScreenPixels;
+                grab=(new(default,(int)screen.X,(int)screen.Y),
                     (e.Cursor.AbsolutePixels/4f).ToPoint(),live.VisibleMode);
                 return;
             }
@@ -59,14 +60,15 @@ public sealed class ModEntry : Mod
         helper.Events.Input.ButtonReleased+=(_,e)=>{
             if(e.Button==SButton.MouseLeft)grab=null;
         };
-        helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
+        helper.Events.Input.CursorMoved+=(_,e)=>{
             if(grab is not { } g)return;
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree || g.Mode!=live.VisibleMode)
             {
                 grab=null;
                 return;
             }
-            int x=Game1.getMouseX(),y=Game1.getMouseY();
+            var screen=e.NewPosition.ScreenPixels;
+            int x=(int)screen.X,y=(int)screen.Y;
             if(!g.Press.Moved(x,y))return;
             grab=null;
             live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y);
