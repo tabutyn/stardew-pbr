@@ -108,8 +108,80 @@ internal static class TerrainTests
             "desert pond draws recognise native atlas tiles with the game's UV inset");
     }
 
+    static void MountainMine(Action<bool,string> check)
+    {
+        var rock=new Dictionary<(int,int),int>{
+            {(53,2),468},{(54,2),467},{(55,2),446},{(52,5),543},{(56,5),543},
+            {(69,5),469},{(69,6),494},{(69,7),519},{(69,8),544},
+            {(71,0),467},{(71,1),447},{(71,2),517},{(71,3),542},{(70,4),113},{(71,4),114}};
+        for(int y=3;y<=5;y++)
+        for(int x=53;x<=55;x++)rock[(x,y)]=483+25*(y-3)+x-53;
+        for(int y=0;y<=3;y++)
+        {
+            rock[(69,y)]=294+25*y;
+            rock[(70,y)]=295+25*y;
+        }
+        int Rock(int x,int y)=>rock.GetValueOrDefault((x,y),-1);
+        int Ground(int x,int y)=>(x,y)==(54,3)?217:-1;
+        check(MinePortal.NativeWall(Rock,Ground) && MinePortal.NativeReturn(Rock),
+            "the mine timber threshold and the paired side return match the authored Mountain atlas");
+        rock[(55,4)]=507;
+        check(MinePortal.NativeWall(Rock,Ground) &&
+              MinePortal.Tile("Mountain","maps/spring_outdoorstilesheet",55,4,7*16,20*16),
+            "the live mine lamp variant keeps the same rock course as the static atlas");
+        check(!MinePortal.NativeWall(Rock,(_,_)=>-1) &&
+              !MinePortal.NativeReturn((x,y)=>(x,y)==(69,8)?543:Rock(x,y)),
+            "a missing threshold or mismatched lower toe leaves custom mountain terrain alone");
+
+        const int w=352,h=160,origin=51*16;
+        Scene Make(bool repaired)
+        {
+            var tiles=new TileInfo[w*h/256];
+            int c=w/16;
+            for(int i=0;i<tiles.Length;i++)
+            {
+                int x=i%c+origin/16,y=i/c;
+                int foot=(x,y) switch {
+                    (52 or 56,5)=>543,(69,8)=>544,(71,3)=>542,
+                    (69,3)=>repaired?0:369,(70,3)=>370,_=>0};
+                if(repaired && MinePortal.WallFoot(x,y))foot=543;
+                bool opening=repaired && MinePortal.Opening(x,y);
+                tiles[i]=new(false,CliffFoot:foot,CliffOpening:opening,MineCeiling:opening);
+            }
+            return new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,
+                Area:new MapWindow(origin,0,w,h)));
+        }
+        var fixedScene=Make(true);
+        var old=Make(false);
+        int X(int col)=>col*16+8-origin;
+        check(fixedScene.Pick(X(54),24).Point.Z==60 && old.Pick(X(54),24).Point.Z==0 &&
+              fixedScene.Pick(X(53),68).Normal==Vector3.UnitY &&
+              fixedScene.Pick(X(55),68).Normal==Vector3.UnitY,
+            "native rock joins above the doorway and around both jambs");
+        check(Enumerable.Range(48,48).All(y=>fixedScene.Pick(X(54),y).Point.Z==0) &&
+              fixedScene.Terrain!.Support(X(54),48)==0 &&
+              fixedScene.Blocks(91*w+X(53),12,int.MinValue) &&
+              !fixedScene.Blocks(91*w+X(54),12,int.MinValue) &&
+              fixedScene.Blocks(91*w+X(54),55,int.MinValue),
+            "the central mine passage remains walkable at grade and transmits low light");
+        check(fixedScene.Pick(X(69),8).Point.Z==60 &&
+              old.Pick(X(69),8).Point.Z>fixedScene.Pick(X(69),8).Point.Z &&
+              fixedScene.Pick(X(70),8).Point.Z==fixedScene.Pick(X(71),8).Point.Z &&
+              fixedScene.Pick(X(70),80).Point.Z==0 && fixedScene.Pick(X(69),95).Point.Z>30,
+            "one upper course meets the retaining wall without lifting the road or shortening the angled bluff");
+        var survey=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(w/2,h/2,0)),Survey.Prepare(fixedScene));
+        survey.Draw(fixedScene);
+        check(Enumerable.Range(0,112).All(y=>Enumerable.Range(X(52)-6,75).All(x=>
+            survey.SurfaceAt(x,y) is Vector3 p &&
+            Vector3.Distance(p,fixedScene.Pick(x,y).Point)<.009f)),
+            "the mine roof, jambs and passage agree with every original-camera terrain sample");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        MountainMine(check);
         DesertWater(check);
         ShoreCorner(check);
         check(Terrain.ParseHeight("12")==12 && Terrain.ParseHeight("-64")==-64 && Terrain.ParseHeight("96")==96,

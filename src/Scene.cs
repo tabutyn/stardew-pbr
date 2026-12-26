@@ -187,6 +187,12 @@ internal sealed class Scene
     readonly bool[] thin;
     readonly Dictionary<int,(int Owner,float Bottom)> overhangs=new();
     readonly Dictionary<int,(int Owner,ShadowGap Gap)> openings=new();
+    internal void OpenTerrainBelow(int i,float bottom)
+    {
+        if(BlockerOwner[i]==StardewPBR.Terrain.ShadowOwner && Blockers[i]>bottom)
+            overhangs[i]=(StardewPBR.Terrain.ShadowOwner,bottom);
+    }
+
     internal bool Blocks(int i,float z,int except,bool sheets=true)
     {
         int owner=BlockerOwner[i];

@@ -100,6 +100,10 @@ internal static class MapTerrain
             (x,y)=>Cell(buildings,x,y)!=null?IslandStone(x,y):Stone(Cell(always,x,y)),
             (x,y)=>(Cell(buildings,x,y)??Cell(always,x,y)) is {TileSheet:{SheetWidth:32} sheet} cell &&
                 IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1);
+        bool mine=location.Name=="Mountain";
+        bool mineWall=mine && MinePortal.NativeWall(
+            (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
+        bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
         var quarry=gorge && QuarryLanding.NativeRim(IslandStone)
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
@@ -183,6 +187,12 @@ internal static class MapTerrain
                     foot=541;
             }
             int? surfaceZ=Height("StardewPBR.Height");
+            bool nativeCliff=material==null && !water && !deck && surfaceZ==null;
+            if(nativeCliff)
+            {
+                if(mineWall && MinePortal.WallFoot(x,y))foot=543;
+                if(mineReturn && MinePortal.ReturnTrim(x,y))foot=0;
+            }
             bool tentOpening=false;
             if(foot==0 && islandNorth && buildings!=null && !water && !deck && material==null &&
                 !surfaceZ.HasValue && y>=7 && top?.TileIndex is null or 541 or >=1198 and <=1203)
@@ -249,6 +259,7 @@ internal static class MapTerrain
             bool orbitBackdrop=islandEast && dry && (floor==null ||
                 longStair && !walkable && IslandArt.IsSheet(floor.TileSheet.ImageSource) &&
                 IslandTreehouseArt.BackdropTile(x,y,floor.TileIndex));
+            bool mineOpening=nativeCliff && mineWall && walkable && MinePortal.Opening(x,y);
             bool gorgeBed=gorge && dry && GorgeBridge.BedTile(x,y,Stone(floor),Stone(top));
             bool quarryLanding=quarry!=null && dry && !gorgeBed && foot==0 && stair==0 &&
                 quarry.Contains((x,y));
@@ -258,11 +269,11 @@ internal static class MapTerrain
             if(quarryLanding)surfaceZ=WalkLevels.Rise;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 Height("StardewPBR.WaterZ"),material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
+                tentOpening && walkable || mineOpening,desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
-                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y));
+                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening);
         }
         return tiles;
     }

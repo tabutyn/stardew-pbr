@@ -1150,7 +1150,7 @@ internal sealed partial class Capture
                     mineral.B*light.B/255).PackedValue;
             }
         }
-        bool rock=tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+        bool rock=portalTile || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);

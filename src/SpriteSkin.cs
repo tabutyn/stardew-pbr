@@ -20,7 +20,7 @@ internal static class SpriteSkin
             bool tent=sprite.Design==Design.MapIslandTent;
             bool forge=sprite.Design==Design.MapCalderaForge;
             bool treehouse=sprite.Design==Design.MapIslandTreehouse;
-            bool mine=MineLobbyArt.Model(sprite.Design);
+            bool mine=MineLobbyArt.Model(sprite.Design) || sprite.Design==Design.MapMinePortal;
             bool upgrade=TownUpgradeArt.Model(sprite.Design);
             bool woodland=WoodlandArt.Model(sprite.Design);
             bool festival=FestivalArt.Model(sprite.Design);

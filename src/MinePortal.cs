@@ -11,8 +11,39 @@ internal static class MinePortal
         int col=x-53,row=y-3;
         return location=="Mountain" && asset.StartsWith("maps/",StringComparison.Ordinal) &&
             asset.EndsWith("_outdoorstilesheet",StringComparison.Ordinal) &&
-            (uint)col<3 && (uint)row<3 && u==(8+col)*16 && v==(19+row)*16;
+            (uint)col<3 && (uint)row<3 && v==(19+row)*16 &&
+            (u==(8+col)*16 || col==2 && row==1 && u==7*16);
     }
+
+    // The walkable opening is on Front. Both jambs overlay the native
+    // cliff course, whose two unmodified feet pin the rock behind it.
+    internal static bool NativeWall(Func<int,int,int> rock,Func<int,int,int> ground)
+    {
+        for(int y=3;y<=5;y++)
+        for(int x=53;x<=55;x++)
+        {
+            int id=rock(x,y);
+            if(id!=483+25*(y-3)+x-53 && (x!=55 || y!=4 || id!=507))return false;
+        }
+        return ground(54,3)==217 && rock(52,5)==543 && rock(56,5)==543 &&
+            (rock(53,2),rock(54,2),rock(55,2))==(468,467,446);
+    }
+
+    internal static bool WallFoot(int x,int y)=>x is >=53 and <=55 && y==5;
+    internal static bool Opening(int x,int y)=>x==54 && y is >=3 and <=5;
+
+    // One half of this paired return lands on an existing raised shelf.
+    // The longer course below it already accounts for that shelf's rise.
+    internal static bool NativeReturn(Func<int,int,int> rock)
+    {
+        for(int y=0;y<=3;y++)
+            if(rock(69,y)!=294+25*y || rock(70,y)!=295+25*y)return false;
+        return (rock(69,5),rock(69,6),rock(69,7),rock(69,8))==(469,494,519,544) &&
+            (rock(71,0),rock(71,1),rock(71,2),rock(71,3))==(467,447,517,542) &&
+            rock(70,4)==113 && rock(71,4)==114;
+    }
+
+    internal static bool ReturnTrim(int x,int y)=>x==69 && y==3;
 
     internal static bool Ink(int x,int y,int r,int g,int b)
     {

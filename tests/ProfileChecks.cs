@@ -51,6 +51,22 @@ internal static class ProfileChecks
             mesh.Hit(24,3,out _,out _) && !mesh.Hit(24,23,out _,out _) &&
             !mesh.Hit(24,40,out _,out _) && !mesh.Hit(3,40,out _,out _),
             "the mine has two rooted posts and a supported lintel above a real opening");
+        var art=new Cutout(24,43,48,43);
+        bool Timber(int x,int y)=>(y is >=2 and <=5 && x is >=2 and <=45) ||
+            (y is >=6 and <=41 && x is 12 or 13 or 33 or 34);
+        for(int y=0;y<43;y++)
+        for(int x=0;x<48;x++)
+            if(Timber(x,y))art.Paint(x,y,0xff463013);
+        var sprite=new Sprite(Kind.House,0,0,48,43,Design:Design.MapMinePortal);
+        var frame=new Frame(48,43,new byte[48*43*3],new int[48*43],new[]{sprite},Array.Empty<Vector2>());
+        frame.World.Paint[0]=art;
+        var proxies=Proxy.Build(frame.Sprites);
+        var original=proxies[0].Mesh!;
+        SpriteSkin.Fit(frame,proxies);
+        var shaped=proxies[0].Mesh!;
+        check(Enumerable.Range(0,48*43).All(i=>shaped.Hit(i%48,i/48,out _,out _)==Timber(i%48,i/48)) &&
+              shaped.WorldFaces.SequenceEqual(original.WorldFaces),
+            "the exterior portal stencil preserves the native opening while retaining its physical posts and lintel");
         var height=new byte[64*64];var owner=new int[height.Length];
         var raised=new Dictionary<int,(int Owner,float Bottom)>();
         mesh.Stamp(1,8,52,0,64,64,height,owner,raised);
