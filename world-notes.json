@@ -1166,5 +1166,19 @@
     "Resolution": "Stood the northwest rock upright and matched its grass shelf to the adjoining north shelf height.",
     "ResolutionCommit": "d2d1c3031be914b278f959959a35f3dec4b01f54",
     "ResolvedUtc": "2026-12-26T17:46:39.513Z"
+  },
+  {
+    "Id": "2d93411f6b64415a98a9fbfeafa7c691",
+    "Save": "394507221",
+    "Map": "StardewPBR_ReviewYard_1",
+    "X": 56.902718,
+    "Y": 208,
+    "Z": -4.044117,
+    "Text": "Both here and out in the world this sprit tile needs to be understood as flat where its yellow then droping down",
+    "UpdatedUtc": "2026-12-26T18:14:54.9592415Z",
+    "Resolved": true,
+    "Resolution": "Kept the yellow sand flat and dropped vertically at the painted edge. Checked the flat sand normal, dirt texture relief, and water plane in SMAPI on the yard and Forest.",
+    "ResolutionCommit": "d6662864a2b4d06865fb297b242f88327c469830",
+    "ResolvedUtc": "2026-12-26T18:29:28Z"
   }
 ]

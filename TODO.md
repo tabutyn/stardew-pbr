@@ -22,6 +22,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Painted native coast caps, texture normals and review note keyboard input | [d666286](https://github.com/tabutyn/stardew-pbr/commit/d6662864a2b4d06865fb297b242f88327c469830) | Debian Release 1,372 checks and clean build. Isolated SMAPI verified the marked yard corner and native Forest corner, 4,996 Forest reflective samples at one level, and H typing without an inspector switch while the note was open. |
 | River Test Mac window below the menu bar | [2c63726](https://github.com/tabutyn/stardew-pbr/commit/2c6372696c23e6eba096725953d06d0bbee57fe0) | Dock updated and rebuilt cleanly, then the original River Test profile loaded in a 1280 × 720 window at X 95, Y 118 instead of a display-sized borderless window. Terrain, notes and save files matched their original hashes. |
 | River Test Dock updates, same-room orbit and notes, indoor lantern clearance | [5107523](https://github.com/tabutyn/stardew-pbr/commit/5107523) | Mac Release build and 1,367 checks passed. Native FarmHouse accepted a note before the first orbit image and again after an in-room rebuild. The lantern cleared both sampled overhang paths. |
 | Cliff crests that can be drawn without a visible base | [9acaca9](https://github.com/tabutyn/stardew-pbr/commit/9acaca9943e326e21adcddf2ee8c813703c740fc) | Windows Release 1,365 checks and clean build. Six saved crest guides rebuilt in the offline farm with their bases unset. The base can be drawn later. |
