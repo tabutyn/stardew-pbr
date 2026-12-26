@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false);
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -369,7 +369,9 @@ internal sealed partial class Terrain
         face=new byte[n];
         distance=new byte[n];
         var walk=f.FarmCliffs?null:WalkLevels.Solve(tiles,columns);
-        int Datum(int x,int y)=>walk==null || (uint)y>=h?-1:walk[y/16*columns+x/16];
+        bool quarry=tiles.Any(t=>t.QuarryLanding);
+        int Datum(int x,int y)=>(uint)y>=h?-1:
+            quarry && Tile(x,y).QuarryLanding?WalkLevels.Rise:walk?[y/16*columns+x/16]??-1;
         Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
         for(int i=0;i<n;i++)
         {
@@ -619,6 +621,7 @@ internal sealed partial class Terrain
                 elevation[i]=(short)MathF.Floor(cell.Center);
             }
         }
+        if(quarry)FitQuarryRim(f);
         if(f.Profiles!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.

@@ -1,0 +1,53 @@
+namespace StardewPBR;
+
+internal static class QuarryLanding
+{
+    const int East=106, EntranceRow=26;
+
+    internal static bool NativeRim(Func<int,int,int> wall)=>
+        (wall(100,23),wall(101,23),wall(102,23),wall(103,23),wall(104,23))==(541,542,543,365,366) &&
+        (wall(106,17),wall(106,18),wall(106,19))==(491,516,541) &&
+        (wall(102,17),wall(104,17))==(1708,1710);
+
+    internal static bool SupportsScenery(int x,int y,int back,int building)=>
+        x is >=109 and <=130 && y is >=10 and <=37 && (back is 176 or 226 or 537 or >=560 and <=622) &&
+        !SpriteProfiles.RockTile(building);
+
+    // The climb across the broken gorge is already modeled by the two
+    // decks. Exclude the planks when finding the continuous east shore.
+    internal static HashSet<(int X,int Y)> Measure(Func<int,int,bool> passable,
+        Func<int,int,bool>? beneathScenery=null)
+    {
+        var cells=new HashSet<(int,int)>();
+        if(!passable(East,EntranceRow))return cells;
+        var queue=new Queue<(int X,int Y)>();
+        cells.Add((East,EntranceRow));
+        queue.Enqueue((East,EntranceRow));
+        Follow(passable);
+        if(beneathScenery!=null)
+        {
+            // Continue the same sand beneath blocked props. Do not use
+            // this pass to cross another chasm into more walkable ground.
+            foreach(var cell in cells)queue.Enqueue(cell);
+            Follow(beneathScenery);
+        }
+        return cells;
+
+        void Follow(Func<int,int,bool> includes)
+        {
+            while(queue.TryDequeue(out var point))
+            {
+                Visit(point.X-1,point.Y);
+                Visit(point.X+1,point.Y);
+                Visit(point.X,point.Y-1);
+                Visit(point.X,point.Y+1);
+            }
+
+            void Visit(int x,int y)
+            {
+                if(x<98 || x<=105 && y is 26 or 27 || !includes(x,y) || !cells.Add((x,y)))return;
+                queue.Enqueue((x,y));
+            }
+        }
+    }
+}

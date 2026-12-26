@@ -48,10 +48,46 @@ internal static class GeometryTests
         }),"separate bridge boards have a flat walking plane and light clearance below");
     }
 
+    static void Quarry(Action<bool,string> check)
+    {
+        var ground=new HashSet<(int,int)> {(106,26),(106,25),(107,25),(108,25),(108,24),
+            (109,24),(105,26),(104,26),(89,26),(110,27)};
+        var path=QuarryLanding.Measure((x,y)=>ground.Contains((x,y)));
+        check(path.Count==6 && path.Contains((109,24)) && !path.Contains((105,26)) &&
+            !path.Contains((89,26)) && !path.Contains((110,27)),
+            "quarry footing follows the native approach without connecting bridge planks or isolated ground");
+        var sand=new HashSet<(int,int)> {(109,23),(109,22),(109,20)};
+        var scenery=QuarryLanding.Measure((x,y)=>ground.Contains((x,y)),(x,y)=>sand.Contains((x,y)));
+        check(QuarryLanding.SupportsScenery(110,23,537,1673) &&
+            !QuarryLanding.SupportsScenery(110,23,537,544) && scenery.Contains((109,22)) &&
+            !scenery.Contains((109,20)),
+            "nearby quarry props share the sand floor while confirmed rock courses keep their faces");
+
+        const int w=192,h=352;
+        var area=new MapWindow(100*16,0,w,h);
+        var tiles=new TileInfo[w/16*(h/16)];
+        for(int y=0;y<h/16;y++)
+        for(int x=9;x<w/16;x++)
+            tiles[y*w/16+x]=new(false,SurfaceZ:60,Walkable:true,QuarryLanding:true);
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area));
+        var land=scene.Terrain!;
+        check(land.Support(152,200)==60 && land.Height(130*w+105)==180 &&
+            land.Height(206*w+68)+206.5f==348,
+            "the quarry wall rises from one walkable floor to one continuous upper shelf");
+        var wall=Enumerable.Range(0,w*h).Where(land.QuarryWall).ToArray();
+        check(wall.Length>1000 && wall.All(i=>
+        {
+            var cell=land.Corners(i);
+            return cell.C+1>=cell.B-.0001f && cell.D+1>=cell.A-.0001f;
+        }),"the cut quarry face preserves the original projected row order at every corner");
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Architecture(check);
         Gorge(check);
+        Quarry(check);
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));

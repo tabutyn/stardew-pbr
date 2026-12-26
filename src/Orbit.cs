@@ -867,7 +867,13 @@ internal sealed class Survey
                             && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
                             lightNormal=scene.Normal[j];
                     }
-                    bool exposedStone=sideRock || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool quarryWall=owner<0 && sheet==null && (uint)sx<w && (uint)sy<h &&
+                        scene.Terrain?.QuarryWall(sy*w+sx)==true;
+                    bool quarryArt=artAngle && quarryWall;
+                    bool quarrySide=rock!=null && !artAngle && quarryWall &&
+                        (scene.Terrain!.QuarryReturn(sy*w+sx) && Abs(normal.Z)<.96f ||
+                         Abs(normal.X)>.52f && Abs(normal.Z)<.48f);
+                    bool exposedStone=sideRock || quarrySide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;
                     if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
@@ -875,7 +881,7 @@ internal sealed class Survey
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
-                        uint ink=spriteInk!=0?spriteInk:gateInk!=0?gateInk:
+                        uint ink=quarryArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:gateInk!=0?gateInk:
                             timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             exposedStone?rockInk:
@@ -886,7 +892,7 @@ internal sealed class Survey
                             fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;
                             color=ink;
                         }
-                        else color=Pack(OrbitArt.Tint(ink,lightNormal));
+                        else color=quarryArt?ink:Pack(OrbitArt.Tint(ink,lightNormal));
                     }
                 }
                 pixels[i]=color;
