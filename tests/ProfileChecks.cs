@@ -8,6 +8,7 @@ internal static class ProfileChecks
     {
         CropShapes(check);
         OrchardShape(check);
+        ResourceShapes(check);
         const int w=64,h=128;
         var tiles=new TileInfo[w*h/256];
         tiles[6*4+1]=new(false,CliffFoot:542);
@@ -246,5 +247,49 @@ internal static class ProfileChecks
         check(gaps.Keys.Any(i=>i/80>68 && top[i]>28 && gaps[i].Bottom>13) &&
             top[67*80+25]>0,
             "the canopy casts at height without putting an invisible wall around the trunk");
+    }
+
+    private static void ResourceShapes(Action<bool,string> check)
+    {
+        const int width=64,height=80;
+        var profiles=new SpriteProfiles(width,height);
+        var proxies=Proxy.Build(new[]{
+            new Sprite(Kind.Rock,12,10,16,15),
+            new Sprite(Kind.Stump,12,37,30,29),
+            new Sprite(Kind.FallenLog,31,37,30,29),
+            new Sprite(Kind.GiantCrop,2,6,48,64)
+        });
+        bool Outline(int x,int y,int w,int h)=>x>=Math.Max(0,4-y/2) &&
+            x<w-Math.Max(0,6-y/2) && !(y>h-3 && x>w-5);
+        for(int index=0;index<proxies.Length;index++)
+        {
+            var sprite=proxies[index].Art;
+            var stamp=profiles.Shape(index,sprite.X,sprite.Y,sprite.Width,sprite.Height)!;
+            for(int y=0;y<sprite.Height;y++)
+                for(int x=0;x<sprite.Width;x++)
+                    if(Outline(x,y,sprite.Width,sprite.Height))stamp.Set(sprite.X+x,sprite.Y+y,128);
+        }
+        profiles.Fit(proxies,false);
+        check(proxies.All(p=>p.Mesh is { } mesh &&
+            Enumerable.Range(0,mesh.Width*mesh.Height).All(i=>mesh.Hit(i%mesh.Width,i/mesh.Width,out _,out _)==
+                Outline(i%mesh.Width,i/mesh.Width,mesh.Width,mesh.Height))),
+            "stone, stump and log volumes preserve chips and gaps in the captured sprite");
+
+        var stump=proxies[1].Mesh!;
+        var log=proxies[2].Mesh!;
+        var rock=proxies[0].Mesh!;
+        check(stump.Hit(15,2,out float upright,out _) && log.Hit(15,2,out float fallen,out _) &&
+            upright>fallen+6 && rock.Faces.Any(f=>f.Normal.Z>.1f) && rock.Faces.Any(f=>f.Normal.Z>.1f && f.Normal.Y<-.1f),
+            "rooted stump, fallen wood and stone have distinct lit surfaces");
+        var giant=proxies[3].Mesh!;
+        check(giant.Faces.Max(f=>f.A.Z)>35 && giant.Faces.Min(f=>f.A.Y)<-35 &&
+            giant.Faces.Any(f=>f.Normal.Z>.5f),
+            "a giant crop has a broad shoulder and its own deep ground footprint");
+        var heights=new byte[width*height];
+        var owners=new int[heights.Length];
+        rock.Stamp(1,12,25,0,width,height,heights,owners);
+        check(Enumerable.Range(12,16).Any(x=>heights[24*width+x]>0) &&
+            Enumerable.Range(12,16).All(x=>heights[25*width+x]==0),
+            "stone blockers reach their own base and stop at the next row");
     }
 }

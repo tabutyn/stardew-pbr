@@ -158,8 +158,8 @@ internal sealed class SpriteProfiles
             var key=(s.Kind,s.Width,s.Height,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind);
-            proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,
-                Form=s.Kind==Kind.Twig?Form.Branch:Form.Shrub };
+            var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
+            proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
     }
 
@@ -169,7 +169,7 @@ internal sealed class SpriteProfiles
     static Structure Foliage(int w,int h,byte[] pixels,Kind shape)
     {
         bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
-        bool fruitTree=shape==Kind.FruitTree;
+        bool fruitTree=shape==Kind.FruitTree, stone=shape==Kind.Rock;
         var faces=new List<Facet>();
         int stride=w+1;
         var front=new Vector3[stride*(h+1)];
@@ -208,6 +208,26 @@ internal sealed class SpriteProfiles
                 trellis?Min(1.6f,.38f+radius*.35f):
                 grass?Min(1.7f,.26f+radius*.56f):
                 crop?Min(h*.25f,.45f+Sqrt(radius)*1.3f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
+            if(shape is Kind.Stump or Kind.FallenLog)
+            {
+                // Seat broken wood along the base before rounding its top.
+                center=-row*(shape==Kind.Stump?.68f:.37f);
+                thickness=Min(h*.27f,.42f+radius*.92f);
+            }
+            if(shape==Kind.GiantCrop)
+            {
+                // Large vegetables sit on the dirt with rounded shoulders,
+                // unlike ordinary crops that stand over slender stems.
+                center=-row*.48f;
+                thickness=Min(w*.28f,.8f+Sqrt(radius)*3.0f);
+            }
+            if(stone)
+            {
+                // A rock's shoulder sits around its ground footprint.
+                // Keep chipped margins thin and give broad surfaces depth.
+                center=-row*.46f;
+                thickness=Min(h*.29f,.48f+radius*.93f);
+            }
             if(fruitTree)
             {
                 // Keep the lower trunk near the roots. Crown thickness

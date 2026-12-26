@@ -225,13 +225,13 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
-    (TreeState Trees,int Crops,int Grass,int Orchard) plants;
+    (TreeState Trees,int Crops,int Grass,int Orchard,int Clumps) plants;
     // A harvest, partial grass cut or stump can change the world without
     // adding or removing a terrain feature.
-    static (TreeState Trees,int Crops,int Grass,int Orchard) ReadPlants(GameLocation location)
+    static (TreeState Trees,int Crops,int Grass,int Orchard,int Clumps) ReadPlants(GameLocation location)
     {
         var trees=new TreeState();
-        int crops=0,grass=0,orchard=0;
+        int crops=0,grass=0,orchard=0,clumps=0;
         foreach(var (tile,feature) in location.terrainFeatures.Pairs)
         {
             if(feature is StardewValley.TerrainFeatures.Tree tree)
@@ -247,7 +247,10 @@ internal sealed class LiveLighting
             else if(feature is StardewValley.TerrainFeatures.FruitTree fruit)
                 orchard^=HashCode.Combine(tile,fruit.treeId.Value,fruit.growthStage.Value,fruit.fruit.Count,fruit.stump.Value);
         }
-        return (trees,crops,grass,orchard);
+        foreach(var clump in location.resourceClumps)
+            clumps^=HashCode.Combine(clump.Tile,clump.parentSheetIndex.Value,clump.width.Value,clump.height.Value,
+                (clump as StardewValley.TerrainFeatures.GiantCrop)?.Id);
+        return (trees,crops,grass,orchard,clumps);
     }
     void Tick(object? sender,UpdateTickedEventArgs e)
     {

@@ -10,6 +10,9 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),int> objects=new();
     readonly Dictionary<(int,int),int> outputs=new();
     readonly Dictionary<(int,int),int> icons=new();
+    readonly Dictionary<int,Texture2D> stoneTextures=new();
+    readonly record struct ClumpArt(Kind Kind,int Width,int Height,int Tile,string? Asset=null,Point Source=default);
+    readonly Dictionary<(int X,int Y),ClumpArt> resourceClumps=new();
 
     // Read the actual placed entities before considering their draw calls.
     // Keep local atlas pixels so a rock revealed from the side never reads
@@ -24,6 +27,28 @@ internal sealed partial class Capture
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
             if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
                 trees[(x,y)]=MapGeometry.TreeAt(x,y);
+        }
+        foreach(var clump in farm.resourceClumps)
+        {
+            int x=(int)clump.Tile.X-region.X/16,y=(int)clump.Tile.Y-region.Y/16;
+            var foot=(x,y+clump.height.Value-1);
+            int width=clump.width.Value*16,height=clump.height.Value*16;
+            if(clump is StardewValley.TerrainFeatures.GiantCrop giant && giant.GetData() is {Texture:{Length:>0} texture} data)
+            {
+                resourceClumps[foot]=new(Kind.GiantCrop,width,height+16,-1,
+                    texture.Replace((char)92,'/').ToLowerInvariant(),data.TexturePosition);
+                continue;
+            }
+            int index=clump.parentSheetIndex.Value;
+            Kind? kind=index switch
+            {
+                600=>Kind.Stump,
+                602=>Kind.FallenLog,
+                622 or 672 or 752 or 754 or 756 or 758=>Kind.Rock,
+                _=>null
+            };
+            if(kind is not Kind solid)continue;
+            resourceClumps[foot]=new(solid,width,height,index);
         }
         foreach(var (tile,obj) in farm.objects.Pairs)
         {
@@ -70,13 +95,21 @@ internal sealed partial class Capture
             var kind=stone?Kind.Rock:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,obj)??Kind.Box;
             int owner=Add(kind);
             var layer=new Cutout(left+8,top+16,16,rect.Height);
+            SpriteProfiles.Stamp? stoneStamp=null;
+            if(stone)
+            {
+                stoneTextures[owner]=tex;
+                stoneStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height);
+            }
             int l=16,r=0,u=rect.Height,b=0;
             for(int v=0;v<rect.Height;v++)
             for(int j=0;j<16;j++)
             {
                 var color=art[(v+rect.Y)*tex.Width+rect.X+j];
                 if(color.A<128)continue;
-                layer.Paint(left+j,top+16-rect.Height+v,color.PackedValue);
+                int xSample=left+j,ySample=top+16-rect.Height+v;
+                layer.Paint(xSample,ySample,color.PackedValue);
+                stoneStamp?.Set(xSample,ySample,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4));
                 l=Math.Min(l,j);r=Math.Max(r,j+1);u=Math.Min(u,v);b=Math.Max(b,v+1);
             }
             if(r>l)
