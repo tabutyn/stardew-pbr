@@ -146,10 +146,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         if(ElevationReview && !disposed && !returning)
         {
-            UpdateElevation(x,y,released:Mouse.GetState().LeftButton!=ButtonState.Pressed);
+            if(Mouse.GetState().LeftButton==ButtonState.Pressed)MoveTerrainPointer(x,y);
+            else ReleaseTerrainPointer(x,y);
             return;
         }
-        if(disposed || returning || ElevationReview || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
+        if(disposed || returning || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
         {
             press=null;drag=null;
             return;

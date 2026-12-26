@@ -126,8 +126,14 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
 
     internal bool SameGeometry(ElevationEdits other)=>ReferenceEquals(this,other) ||
         Pins.AsSpan().SequenceEqual(other.Pins) && Edges.AsSpan().SequenceEqual(other.Edges) &&
+        (CliffGuideHeights??Array.Empty<float?>()).AsSpan()
+            .SequenceEqual(other.CliffGuideHeights??Array.Empty<float?>()) &&
         Fronts.AsSpan().SequenceEqual(other.Fronts) && SingleEdges.AsSpan().SequenceEqual(other.SingleEdges) &&
         (Surfaces==null?other.Surfaces==null:Surfaces.SameGeometry(other.Surfaces));
+
+    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step)=>this with {
+        Fronts=Fronts.Select(front=>selection.Contains(front.Edge)?front.Nudge(line,step):front).ToArray()
+    };
 
     internal ElevationEdits Erase(Func<int,int,bool> hit)
     {

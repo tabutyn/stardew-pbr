@@ -32,6 +32,14 @@ internal static class TerrainOverlay
         var gray=new uint[art.Length];
         for(int i=0;previousArt==null && i<art.Length;i++)
         {
+            // The capture keeps map paint from before the foreground
+            // draws. This exposes the texture underneath foliage and debris.
+            if(scene.Frame.Underlay is { } layers)
+            {
+                art[i]=layers[i]==0?0:layers[i]|0xff000000u;
+                continue;
+            }
+            if(!scene.Ground[i] && !scene.CliffFace(i))continue;
             int p=i*3;
             art[i]=0xff000000u|rgb[p]|((uint)rgb[p+1]<<8)|((uint)rgb[p+2]<<16);
         }
@@ -72,7 +80,7 @@ internal static class TerrainOverlay
 
     static float Height(Scene scene,Terrain? terrain,int i)
     {
-        if(terrain==null)return scene.Height[i];
+        if(terrain==null)return scene.CliffFace(i) || scene.Ground[i]?scene.Height[i]:0;
         if(terrain==scene.Terrain || !terrain.Edited(i) && scene.Terrain?.Edited(i)!=true)
             return scene.CliffFace(i)?scene.Height[i]:terrain.Height(i);
         if(terrain.Edited(i) || terrain.IsFace(i))return terrain.Height(i);

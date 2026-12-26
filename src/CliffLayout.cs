@@ -6,28 +6,32 @@ namespace StardewPBR;
 // saving and undo, since their screen rows are the authored measurements.
 internal sealed class CliffLayout
 {
-    internal readonly record struct Side(CliffEdge Front,bool RaisedPositive);
+    internal readonly record struct Side(CliffEdge Front,bool RaisedPositive,bool LevelGround=false);
     readonly record struct Anchor(Vertex Point,CliffFront Front,bool LeftEnd);
     internal ElevationEdits Edits {get;}
     internal IReadOnlyDictionary<CliffEdge,Side> Returns {get;}
     readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
+    readonly Dictionary<CliffEdge,CliffEdge> source;
+    internal CliffEdge Source(CliffEdge edge)=>source.GetValueOrDefault(edge,edge);
     internal CliffFront? NextGuide(CliffEdge edge,bool end)=>
         neighbors.TryGetValue((edge,end),out var front)?front:null;
     const int Cell=ElevationEdits.Cell;
 
     CliffLayout(ElevationEdits edits,Dictionary<CliffEdge,Side> returns,
-        Dictionary<(CliffEdge,bool),CliffFront> neighbors)
+        Dictionary<(CliffEdge,bool),CliffFront> neighbors,Dictionary<CliffEdge,CliffEdge> source)
     {
         Edits=edits;
         Returns=returns;
         this.neighbors=neighbors;
+        this.source=source;
     }
 
     internal static CliffLayout Fit(ElevationEdits raw,float zScale=1)
     {
         var returns=new Dictionary<CliffEdge,Side>();
         var neighbors=new Dictionary<(CliffEdge,bool),CliffFront>();
-        if(raw.Fronts.Length==0)return new(raw,returns,neighbors);
+        var source=new Dictionary<CliffEdge,CliffEdge>();
+        if(raw.Fronts.Length==0)return new(raw,returns,neighbors,source);
 
         var guides=new Dictionary<CliffEdge,float?>();
         for(int i=0;i<raw.Edges.Length;i++)guides[raw.Edges[i]]=raw.GuideHeight(i);
@@ -58,6 +62,7 @@ internal sealed class CliffLayout
             {
                 var front=proposed[i];
                 fitted[front.Edge]=front;
+                source[front.Edge]=run[i].Edge;
                 guides[front.Edge]=Height(front);
                 if(i==0)continue;
                 var previous=proposed[i-1];
@@ -95,6 +100,26 @@ internal sealed class CliffLayout
             guides[edge]=guides[edges[0]];
             single.Add(edge);
             Link(edge);
+        }
+
+        // An endpoint drawn against the crest can inherit a different
+        // native depth on the same painted row. Join those ends in the
+        // source image before transferring them to the fitted plan.
+        foreach(var (end,anchor) in anchors.ToArray())
+        {
+            if(links.ContainsKey(end) || anchor.Front.Anchor(CliffLine.Crest) is not float row)continue;
+            Vertex? nearest=null;
+            float distance=CliffContours.SnapRadius*CliffContours.SnapRadius+1;
+            foreach(var (point,ends) in links)
+            {
+                if(ends.Count!=1 || !single.Contains(ends[0]) || anchors.ContainsKey(point) ||
+                    Math.Abs(end.Item2-point.Item2)>8 || guides[ends[0]] is not float level)continue;
+                float dx=(point.Item1-end.Item1)*Cell,dy=point.Item2*Cell-level-row;
+                float d=dx*dx+dy*dy;
+                if(d>=distance)continue;
+                nearest=point;distance=d;
+            }
+            if(nearest is Vertex candidate)anchors.TryAdd(candidate,anchor);
         }
 
         var walked=new HashSet<CliffEdge>();
@@ -140,7 +165,7 @@ internal sealed class CliffLayout
                 {
                     if(fitted.ContainsKey(fittedEdge))continue;
                     bool forward=fittedEdge.AlongX?previous.Item1<next.Item1:previous.Item2<next.Item2;
-                    replace.Add((fittedEdge,new(anchor.Front.Edge,fittedEdge.AlongX^(forward!=anchor.LeftEnd)),upper));
+                    replace.Add((fittedEdge,new(anchor.Front.Edge,fittedEdge.AlongX^(forward!=anchor.LeftEnd),LevelGround:true),upper));
                 }
                 walked.Add(segment.Edge);
                 previous=next;
@@ -154,7 +179,7 @@ internal sealed class CliffLayout
             single.Add(side.Edge);
         }
         return new(raw with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
-            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray()},returns,neighbors);
+            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray()},returns,neighbors,source);
 
         float? Height(CliffFront front)=>front.TargetHeight is float target?target/zScale:DrawnHeight(front);
 
@@ -175,7 +200,8 @@ internal sealed class CliffLayout
             {
                 int plan=Math.Abs(front.Edge.Y-next.Edge.Y);
                 if(plan>4)continue;
-                float? crest=Difference(front.CrestGuide,next.CrestGuide),toe=Difference(front.ToeGuide,next.ToeGuide);
+                float? crest=Difference(front.Anchor(CliffLine.Crest),next.Anchor(CliffLine.Crest));
+                float? toe=Difference(front.Anchor(CliffLine.Toe),next.Anchor(CliffLine.Toe));
                 if(crest==null && toe==null)continue;
                 var left=step>0?front:next;
                 var right=step>0?next:front;

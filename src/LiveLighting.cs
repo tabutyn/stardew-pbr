@@ -259,7 +259,11 @@ internal sealed class LiveLighting
                             var p=OrbitPointer(e.Cursor);
                             orbit.receiveLeftClick(p.X,p.Y);
                         }
-                        else if(orbit.ElevationReview)orbit.SampleElevation(Game1.getMouseX(true),Game1.getMouseY(true));
+                        else if(orbit.ElevationReview)
+                        {
+                            var p=OrbitPointer(e.Cursor);
+                            orbit.SampleElevation(p.X,p.Y);
+                        }
                         else orbit.receiveRightClick(Game1.getMouseX(true),Game1.getMouseY(true));
                     }
                     else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
@@ -270,7 +274,7 @@ internal sealed class LiveLighting
                     else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V ||
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.N ||
                         orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E or SButton.P) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {

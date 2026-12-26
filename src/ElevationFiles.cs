@@ -168,7 +168,9 @@ internal sealed class ElevationFiles
                pin.Height<ElevationEdits.Lowest || pin.Height>ElevationEdits.Highest) ||
            edits.Edges.Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
            edits.CliffGuideHeights?.Any(value=>value is float z && !float.IsFinite(z))==true ||
-           edits.Fronts?.Any(front=>!front.Edge.AlongX || front.Crest is float a && !float.IsFinite(a) ||
+           edits.Fronts?.Any(front=>!front.Edge.AlongX ||
+               front.CrestNudge is < -CliffFront.MaxNudge or > CliffFront.MaxNudge ||
+               front.ToeNudge is < -CliffFront.MaxNudge or > CliffFront.MaxNudge || front.Crest is float a && !float.IsFinite(a) ||
                front.Toe is float b && !float.IsFinite(b) ||
                front.TargetHeight is float z && (!float.IsFinite(z) || z<ElevationEdits.Lowest ||
                    z>ElevationEdits.Highest || !front.CrestGuide.HasValue))==true)

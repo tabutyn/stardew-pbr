@@ -136,6 +136,15 @@ internal static class ElevationEditorChecks
                 MathF.Abs(wall.A.Y-wall.A.Z-80)<.01f && MathF.Abs(wall.A.Z*z.ZScale-16)<.001f &&
                 wall.C.Z==0 && wall.D.Z==0),
             "a selected fractional height puts the model crest on the drawn line and preserves the lower floor");
+
+        var nudgedLine=selectedLine.Nudge(legacyEdges.ToHashSet(),CliffLine.Crest,-2);
+        var nudgedTerrain=stock.Terrain.WithEdits(frame with {ElevationEdits=nudgedLine});
+        var nudgedWalls=nudgedTerrain.AuthoredWalls
+            .Where(wall=>wall.Normal.Y>.5f && wall.A.X is >=72 and <76).ToArray();
+        check(nudgedWalls.Length==4 && nudgedWalls.All(wall=>
+                MathF.Abs(wall.A.Y-wall.A.Z-78)<.01f && MathF.Abs(wall.A.Z*z.ZScale-16)<.001f &&
+                wall.C.Z==0 && wall.D.Z==0),
+            "nudging a crest updates its projected line and keeps the selected height and lower floor");
         var crestHit=TerrainOverlay.Pick(stock,74,81,resolvedTerrain);
         var surfaceHit=preview.Pick(74,81).Point;
         var worldY=(int)MathF.Floor(80+16/z.ZScale)-1;
@@ -203,6 +212,7 @@ internal static class ElevationEditorChecks
             "drawing over a painted cliff uses its world contact while keeping the game-view projection");
 
         Joins(check,frame,native,locked);
+        NudgeAndArt(check,frame);
         Storage(check,frame,pinEdges,single);
     }
 
@@ -256,12 +266,74 @@ internal static class ElevationEditorChecks
         check(separated.Edits.Edges.Contains(other) && separated.NextGuide(west[^1],true)==null,
             "neighboring cliffs with different sprite contours retain their own levels");
 
+        // The right stroke was drawn at the same sprite endpoint even
+        // though it picked a different native depth from the front.
+        var offPlan=CliffEdge.Trace((right,front-3),(right,front+2)).ToArray();
+        var open=new ElevationEdits(Array.Empty<HeightPin>(),west.Concat(east).Concat(offPlan).ToArray()){
+            Fronts=guides,SingleEdges=offPlan,
+            CliffGuideHeights=west.Concat(east).Select(e=>(float?)24)
+                .Concat(offPlan.Select(e=>(float?)12)).ToArray()
+        };
+        var joined=CliffLayout.Fit(open);
+        var rightWall=new CliffEdge(right,front+1,false);
+        float? Guide(CliffEdge e,bool crest)
+        {
+            var f=joined.Edits.Fronts.FirstOrDefault(f=>f.Edge==e);
+            return e.Y*cell-(crest?f.CrestGuide:f.ToeGuide);
+        }
+        var raised=new ElevationField(0,0,40,40,native,locked,joined.Edits,frame.Reconstruction.ZScale,
+            e=>Guide(e,true)-Guide(e,false),e=>Guide(e,false),e=>Guide(e,true),joined.Returns);
+        check(joined.Returns.TryGetValue(rightWall,out var rightSide) && rightSide.RaisedPositive &&
+            raised.Sample(right+2,front+1,.5f,.5f)==24 && raised.Sample(right-1,front+1,1,.5f)==-12,
+            "the right edge attaches at the painted crest and extends level ground onto its raised side");
+
         var old=guides[0];
         var offset=old.Edge with {Y=old.Edge.Y+2};
         var redraw=CliffFront.Trace(offset,CliffLine.Toe,118,null);
         var updated=authored.WithCliffStroke(new[]{offset},-10,new Dictionary<CliffEdge,CliffFront>{{offset,redraw}});
         check(updated.Fronts.Length==guides.Length && updated.Fronts.Single(f=>f.Edge==old.Edge).Toe==118,
             "redrawing a nearby base updates the existing course");
+    }
+
+    static void NudgeAndArt(Action<bool,string> check,Frame frame)
+    {
+        var edge=new CliffEdge(18,26,true);
+        var front=new CliffFront(edge,80,116,true,true,CrestSnap:true,ToeSnap:true);
+        var traced=new ElevationEdits(Array.Empty<HeightPin>(),new[]{edge}){Fronts=new[]{front}};
+        var selected=new HashSet<CliffEdge>{edge};
+        var nudge=traced.Nudge(selected,CliffLine.Crest,2);
+        var adjusted=nudge.Fronts[0];
+        check(adjusted.Crest==80 && adjusted.CrestGuide==82 && adjusted.ToeGuide==116 &&
+            adjusted.GuidedRow(CliffLine.Crest,79)==81 && front.CrestNudge==0,
+            "a nudge persists as an offset after sprite snapping without moving the base or rewriting the original guide");
+        var redrawn=adjusted.Add(CliffFront.Trace(edge,CliffLine.Toe,118,117));
+        check(redrawn.CrestGuide==82 && redrawn.CrestNudge==2 && redrawn.ToeGuide==117 &&
+              adjusted.Nudge(CliffLine.Crest,32).Nudge(CliffLine.Crest,32).CrestNudge==32 &&
+              (front with {Toe=86}).Nudge(CliffLine.Toe,-8).ToeGuide==86,
+            "redrawing the opposite guide keeps the nudge and adjustments cannot cross the paired contour");
+
+        var serialized=System.Text.Json.JsonSerializer.Serialize(adjusted);
+        check(System.Text.Json.JsonSerializer.Deserialize<CliffFront>(serialized)==adjusted &&
+              !System.Text.Json.JsonSerializer.Serialize(front).Contains("Nudge",StringComparison.Ordinal),
+            "manual offsets round-trip while older untouched cliff strokes keep their existing shape");
+
+        var cover=new[]{Kind.Tree,Kind.Canopy,Kind.Bush,Kind.Grass,Kind.Twig,Kind.FallenLog,Kind.Rock,Kind.Brush};
+        var sprites=frame.Sprites.Concat(cover.Select((kind,i)=>new Sprite(kind,i+10,15,1,12))).ToArray();
+        var owner=new int[frame.Owner.Length];
+        var rgb=new byte[frame.Rgb.Length];
+        var below=new uint[owner.Length];
+        for(int i=0;i<cover.Length;i++)
+        {
+            int j=20*frame.Width+10+i;
+            owner[j]=i+1;rgb[j*3]=255;
+            if(i<cover.Length-1)below[j]=0xff377f90;
+        }
+        var scene=new Scene(frame with {Owner=owner,Rgb=rgb,Sprites=sprites,Underlay=below});
+        var (art,gray,_)=TerrainOverlay.Build(scene);
+        int first=20*frame.Width+10;
+        check(art.AsSpan(first,cover.Length-1).ToArray().All(p=>p==0xff377f90) &&
+              art[first+cover.Length-1]==0 && gray.AsSpan(first,cover.Length).ToArray().Distinct().Count()==1,
+            "terrain art and height both remove foreground foliage and debris while revealing real underlying paint");
     }
 
     static void Storage(Action<bool,string> check,Frame frame,ElevationEdits pinEdges,ElevationEdits guides)
