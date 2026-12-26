@@ -757,14 +757,22 @@ internal sealed partial class Capture
                     lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
                 k=Kind.Ground;
         }
+        if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
+            lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
         var landmark=k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
                 lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
         if(landmark is { } siteModel)
-            k=siteModel.Design==Design.MapWizardTower?Kind.Silo:
-                siteModel.Design==Design.MapSpa?Kind.Glasshouse:Kind.House;
+            k=siteModel.Design switch
+            {
+                Design.MapWreck=>Kind.Transport,
+                Design.MapWizardTower or Design.MapRanchSilo=>Kind.Silo,
+                Design.MapSpa=>Kind.Glasshouse,
+                Design.MapRanchWing or Design.MapRanchStable=>Kind.Barn,
+                _=>Kind.House
+            };
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         bool outdoorSheet=tex.Name.StartsWith("maps/") && tex.Name.EndsWith("outdoorstilesheet");
@@ -957,8 +965,8 @@ internal sealed partial class Capture
             int px=(int)(q.Uv.X+u*q.Span.X),py=(int)(q.Uv.Y+v*q.Span.Y);
             if((uint)px>=tex.Width || (uint)py>=tex.Height)continue;
             var sample=tex.Art?[px+py*tex.Width];
-            int alphaFloor=landmark is { } built?MapBuildings.AlphaFloor(built,y+region.Y):128;
-            bool transparent=sample?.A<alphaFloor;
+            bool transparent=sample is Color rawInk && (landmark is { } built?
+                !MapBuildings.SolidInk(built,y+region.Y,rawInk):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))

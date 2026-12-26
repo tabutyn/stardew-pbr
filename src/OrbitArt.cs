@@ -81,6 +81,8 @@ internal static class OrbitArt
             Design.MapTrailer=>(.59f,.66f,.56f,.83f),
             Design.MapBeachCabin=>(.08f,.14f,.61f,.92f),
             Design.MapLeahAnnex=>(.10f,.23f,.66f,.91f),
+            Design.MapIslandRuins=>(.11f,.24f,.58f,.79f),
+            Design.MapIslandCabin=>(.29f,.38f,.61f,.77f),
             Design.MapRanchWing=>(.03f,.08f,.66f,.89f),
             Design.MapRanchStable=>(.15f,.19f,.51f,.80f),
             Design.MapWizardTower=>(.17f,.23f,.56f,.83f),
@@ -142,6 +144,8 @@ internal static class OrbitArt
         float row=sprite.Height-z;
         switch(sprite.Design)
         {
+            case Design.MapWreck:
+                return IslandArt.WreckPaint(proxy,point,level);
             case Design.Bus:
                 if(z<7)return ArtCamera.Project(point);
                 if(z>=43)return new(sprite.X+65,sprite.Y+15);

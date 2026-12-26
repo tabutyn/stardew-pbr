@@ -15,8 +15,10 @@ internal static class SpriteSkin
         {
             var proxy=proxies[id];
             var sprite=proxy.Art;
-            int limit=sprite.Kind==Kind.Transport?256:128;
-            if(sprite.Kind is not (Kind.Furniture or Kind.Transport) || proxy.Mesh is not { } template ||
+            bool wreck=sprite.Design==Design.MapWreck;
+            bool cabin=IslandArt.IsCabin(sprite.Design);
+            int limit=wreck?320:sprite.Kind==Kind.Transport?256:cabin?160:128;
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !cabin) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit ||
                !frame.World.Paint.TryGetValue(id,out var art))continue;
 
@@ -32,12 +34,15 @@ internal static class SpriteSkin
             if(ink==0)continue;
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
-                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport);
+            {
+                cache[key]=skin=Shape(template,mask,sprite.Kind==Kind.Transport || cabin,
+                    wreck?.9f:cabin?.6f:0);
+            }
             proxies[id]=proxy with { Mesh=skin };
         }
     }
 
-    internal static Structure Shape(Structure template,byte[] mask,bool transport)
+    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -100,7 +105,7 @@ internal static class SpriteSkin
         // Never merge across an alpha edge or a change in the underlying
         // profile, including the rim between a shelf and its side.
         var coarse=new byte[mask.Length];
-        float deviation=transport?.40f:.30f;
+        float deviation=tolerance>0?tolerance:transport?.40f:.30f;
         // Power-of-two blocks share collinear edges with smaller patches.
         // A coarse edge therefore meets the original one-texel perimeter
         // without exposing a crack from an oblique camera angle.

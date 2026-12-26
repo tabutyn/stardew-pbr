@@ -18,7 +18,7 @@ internal enum Design
     MapSamHouse, MapHaleyHouse, MapAlexHouse, MapMayorHouse, MapMuseum, MapBlacksmith, MapTrailer, MapBeachCabin,
     MapWizardTower, MapLeahCabin, MapCarpenter, MapAdventureGuild, MapSpa,
     IslandSuspension,
-    MapRanchSilo, MapRanchWing, MapRanchStable, MapLeahAnnex, MapMinePortal
+    MapRanchSilo, MapRanchWing, MapRanchStable, MapLeahAnnex, MapMinePortal, MapWreck, MapIslandRuins, MapIslandCabin
 }
 
 internal static class Designs

@@ -758,6 +758,8 @@ internal sealed class Survey
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
         bool ranch=paint && owner>=0 && RanchArt.Model(scene.Proxies[owner].Art.Design);
+        bool islandThatch=paint && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandCabin &&
+            normal.Z>.03f && normal.Y+normal.Z<.23f && height>foundation+53;
         bool transportWall=paint && owner>=0 && scene.Proxies[owner].Art.Kind==Kind.Transport &&
             normal.Y+normal.Z<.15f && normal.Z>-.4f;
         bool rockLight=(paint || normals) && normal.Y>.15f && sheet==null &&
@@ -829,6 +831,7 @@ internal sealed class Survey
                     var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
+                    if(islandThatch)uv=IslandArt.CabinRoof(scene.Proxies[owner],p,foundation);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;

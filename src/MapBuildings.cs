@@ -15,15 +15,22 @@ internal sealed class MapBuildings
     readonly Dictionary<(int X,int Y),Cell> details=new();
 
     readonly Dictionary<(int X,int Y),List<Cell>> parts=new();
+    readonly Dictionary<(int X,int Y),Cell> waterPaint=new();
 
     internal MapBuildings(GameLocation location)
     {
-        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad"))return;
+        if(location.Name is not ("Town" or "Beach" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(location.Name=="IslandWest")
+        {
+            var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
+            if(sheet!=null)RegisterIsland(layers,sheet);
+            return;
+        }
         var claimed=new HashSet<(Design,int,int,string)>();
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
@@ -88,6 +95,38 @@ internal sealed class MapBuildings
         }
     }
 
+    void RegisterIsland(MapLayer[] layers,TileSheet sheet)
+    {
+        var wreck=new Site(Design.MapWreck,58*16,85*16,76*16,95*16);
+        if(layers.Any(layer=>Matches(layer,sheet,1517,71,85)) &&
+            layers.Any(layer=>Matches(layer,sheet,1765,63,93)))
+        {
+            RegisterPart(wreck,layers,sheet,(x,y,tile)=>IslandArt.Matches(wreck.Design,x,y,tile));
+
+            // The stock wreck's second atlas block is exclusively a
+            // translucent underwater tint. Let the native water below
+            // retain the surface and accept optical reflections.
+            for(int y=95;y<=97;y++)
+            for(int x=58;x<76;x++)
+            {
+                int index=x-58+32*(y-48);
+                if(layers.Any(layer=>Matches(layer,sheet,index,x,y)))
+                    waterPaint[(x,y)]=new(wreck,sheet.ImageSource,32,index);
+            }
+        }
+
+        var cabin=new Site(Design.MapIslandRuins,74*16,34*16,81*16,42*16);
+        if(layers.Any(layer=>Matches(layer,sheet,1024,74,34)) &&
+            layers.Any(layer=>Matches(layer,sheet,1187,77,39)))
+            RegisterPart(cabin,layers,sheet,(x,y,tile)=>IslandArt.Matches(cabin.Design,x,y,tile));
+        else if(layers.Any(layer=>Matches(layer,sheet,999,74,33)) &&
+            layers.Any(layer=>Matches(layer,sheet,1194,77,39)))
+        {
+            cabin=cabin with {Design=Design.MapIslandCabin,Top=33*16};
+            RegisterPart(cabin,layers,sheet,(x,y,tile)=>IslandArt.Matches(cabin.Design,x,y,tile));
+        }
+    }
+
     void RegisterRanch(int doorX,int doorY,MapLayer[] layers,TileSheet sheet)
     {
         void Register(Design design,int left,int top,int right,int bottom) =>
@@ -143,7 +182,8 @@ internal sealed class MapBuildings
         int right=site.Right-area.X,bottom=site.Bottom-area.Y;
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=RanchArt.Model(site.Design) || site.Design==Design.MapLeahAnnex
+        var paint=RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) ||
+            site.Design is Design.MapLeahAnnex or Design.MapWreck
             ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
         foreach(var (point,cell) in paint)
@@ -156,7 +196,7 @@ internal sealed class MapBuildings
             {
                 int i=(v+y)*textureWidth+u+x;
                 int dx=x0+x,dy=y0+y;
-                if((uint)i>=sheet.Length || sheet[i].A<AlphaFloor(site,dy+area.Y))continue;
+                if((uint)i>=sheet.Length || !SolidInk(site,dy+area.Y,sheet[i]))continue;
                 art.Paint(dx,dy,sheet[i].PackedValue);
                 l=Math.Min(l,dx);r=Math.Max(r,dx+1);
                 t=Math.Min(t,dy);b=Math.Max(b,dy+1);
@@ -169,6 +209,22 @@ internal sealed class MapBuildings
     // roof should not let the ground claim the corresponding world point.
     internal static byte AlphaFloor(Site site,int mapY) =>
         site.Design==Design.MapSpa && mapY-site.Top<8*16?(byte)12:(byte)128;
+
+    internal static bool SolidInk(Site site,int mapY,Color ink)
+    {
+        if(ink.A<AlphaFloor(site,mapY))return false;
+        return site.Design switch
+        {
+            Design.MapWreck=>IslandArt.WreckInk(ink.R,ink.G,ink.B,ink.A),
+            Design.MapIslandRuins or Design.MapIslandCabin=>
+                IslandArt.CabinInk(site.Design,mapY-site.Top,ink.R,ink.G,ink.B),
+            _=>true
+        };
+    }
+
+    internal bool WaterPaint(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv) =>
+        waterPaint.TryGetValue((tileX,tileY),out var cell) &&
+        Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
 
     static bool Matches(MapLayer layer,TileSheet sheet,int index,int x,int y)=>
         (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&

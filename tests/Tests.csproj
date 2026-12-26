@@ -23,6 +23,7 @@
     <Compile Include="../src/Structure.cs" />
     <Compile Include="../src/Designs.cs" />
     <Compile Include="../src/Architecture.cs" />
+    <Compile Include="../src/IslandArchitecture.cs" />
     <Compile Include="../src/TownArchitecture.cs" />
     <Compile Include="../src/RanchGeometry.cs" />
     <Compile Include="../src/RegionalArchitecture.cs" />
