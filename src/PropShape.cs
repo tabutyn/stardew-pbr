@@ -10,6 +10,8 @@ internal sealed class PropShape
     readonly Cutout art;
     readonly Proxy model;
     readonly Structure mesh;
+    readonly ShadowSpans? spans;
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
     public Form Form=>model.Form;
     public int Depth=>mesh.Depth;
 
@@ -18,6 +20,7 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
+        if(model.Art.Kind==Kind.Transport)spans=sharedSpans.GetValue(mesh,shape=>new(shape));
     }
 
     public static PropShape? Make(Kind kind,uint[] pixels,bool flip)
@@ -46,6 +49,10 @@ internal sealed class PropShape
             if(At(x,y)>>24>=128)art.Paint(x,y,At(x,y));
         return new(art,proxies[0]);
     }
+
+    internal static PropShape FromArt(Cutout art,Design design,Structure geometry) =>
+        new(art,new Proxy(new Sprite(Kind.Transport,art.Left,art.Y-art.Height,art.Width,art.Height,Design:design),
+            Form.Box,art.Y,geometry.Depth,geometry));
 
     public Cutout Place(int left,int top)=>new(art,left,top,this);
     public Proxy At(Cutout item)=>model with {
@@ -97,7 +104,7 @@ internal sealed class PropShape
     {
         const int Limit=32;
         readonly int width;
-        readonly Dictionary<(PropShape,Vector3),int> keys=new();
+        readonly Dictionary<(Structure,Vector3),int> keys=new();
         readonly List<(int Offset,float Amount)>[] stamps=new List<(int,float)>[Limit];
         float[] scratch=Array.Empty<float>();
         Vector3 direction;
@@ -115,8 +122,9 @@ internal sealed class PropShape
             int pad=2+(int)Ceiling((model.Center.Z+model.Radius.Z)*Max(Abs(sx),Abs(sy)));
             int w=model.Width+2*pad,rows=model.Depth+2*pad;
             // Keep original clipping semantics at the edge of a section.
-            if(x<pad || y<pad || x-pad+w>width || y-pad+rows>h || w*rows>8192)return false;
-            var key=(shape,new Vector3(sx,sy,edge));
+            int limit=shape.spans!=null?65536:8192;
+            if(x<pad || y<pad || x-pad+w>width || y-pad+rows>h || w*rows>limit)return false;
+            var key=(model,new Vector3(sx,sy,edge));
             if(!keys.TryGetValue(key,out int index))
             {
                 if(keys.Count==Limit)return false;
@@ -141,8 +149,62 @@ internal sealed class PropShape
         }
     }
 
+    // The wide carriage roofs consist of runs of equal-height columns.
+    // Move a run at once for each projected step. This gives the same
+    // max-coverage samples and soft perimeter as individual columns.
+    sealed class ShadowSpans
+    {
+        readonly record struct Run(int Left,int Right,int Row,float Roof);
+        readonly Run[] rows;
+        internal ShadowSpans(Structure mesh)
+        {
+            var list=new List<Run>();
+            for(int y=0;y<mesh.Depth;y++)
+            for(int x=0;x<mesh.Width;)
+            {
+                int left=x;
+                float top=mesh.Column(x++,y);
+                while(x<mesh.Width && mesh.Column(x,y)==top)x++;
+                if(top>0)list.Add(new(left,x,y,top));
+            }
+            rows=list.ToArray();
+        }
+
+        internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra)
+        {
+            float stretch=Max(Abs(sx),Abs(sy));
+            foreach(var row in rows)
+            {
+                int steps=(int)Ceiling(row.Roof*stretch);
+                for(int j=0;j<=steps;j++)
+                {
+                    float z=j==0?0:row.Roof*j/steps;
+                    int x=left+(int)Round(z*sx),y=top+row.Row+(int)Round(z*sy);
+                    int l=Math.Max(0,x+row.Left),r=Math.Min(w,x+row.Right);
+                    if((uint)y>=h || l>=r)continue;
+                    int start=y*w+l,end=y*w+r;
+                    float value=.96f-.16f*z/row.Roof;
+                    for(int i=start;i<end;i++)mask[i]=Max(mask[i],value);
+                    float edge=Min(.38f,penumbra*z);
+                    if(edge<=.01f)continue;
+                    if(l>0)mask[start-1]=Max(mask[start-1],edge);
+                    if(r<w)mask[end]=Max(mask[end],edge);
+                    if(y>0)
+                        for(int i=start-w;i<end-w;i++)mask[i]=Max(mask[i],edge);
+                    if(y+1<h)
+                        for(int i=start+w;i<end+w;i++)mask[i]=Max(mask[i],edge);
+                }
+            }
+        }
+    }
+
     internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra)
     {
+        if(spans!=null)
+        {
+            spans.Project(mask,w,h,left,top,sx,sy,penumbra);
+            return;
+        }
         for(int y=0;y<mesh.Depth;y++)
         for(int x=0;x<mesh.Width;x++)
         {

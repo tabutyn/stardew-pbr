@@ -21,11 +21,13 @@ internal static class TransportArt
         };
 
     internal static bool IsModel(Design design) => design is Design.Bus or Design.IslandBoat or Design.TunnelBoat or
-        Design.EastGangway or Design.SouthGangway or Design.ParrotStation or Design.TicketMachine;
+        Design.EastGangway or Design.SouthGangway or Design.ParrotStation or Design.TicketMachine or
+        Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight;
 
     internal static (int Width,int Height) Size(Design design) => design switch
     {
-        Design.Bus=>(128,64), Design.IslandBoat=>(96,208), Design.TunnelBoat=>(156,122),
+        Design.Bus or Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight=>(128,64),
+        Design.IslandBoat=>(96,208), Design.TunnelBoat=>(156,122),
         Design.EastGangway=>(32,16), Design.SouthGangway=>(16,32), Design.TicketMachine=>(17,33),
         Design.ParrotStation=>(48,68), _=>default
     };
@@ -71,6 +73,8 @@ internal sealed partial class Builder
     {
         switch(design)
         {
+            case Design.TrainEngine or Design.TrainPassenger or Design.TrainFreight:
+                return RailBody(design);
             case Design.Bus:
                 Roof(4,19,6,(0,37),(4,44),(124,45),(128,43));
                 Roof(4,18,43,(0,39),(4,44),(8,46),(125,46),(128,43));
@@ -121,21 +125,21 @@ internal sealed partial class Builder
 
     // The axle runs across the bus. Model the inner and outer tires
     // separately so the chassis leaves a clear route for low light.
-    void Wheel(int x,int front,int rear)
+    void Wheel(int x,int front,int rear,float radius=6.7f)
     {
         const int sides=16;
         Vector3 Point(int i,int depth)
         {
             float angle=i*(MathF.Tau/sides);
-            return new(x+6.7f*MathF.Cos(angle),-depth,MathF.Max(0,6.25f+6.7f*MathF.Sin(angle)));
+            return new(x+radius*MathF.Cos(angle),-depth,MathF.Max(0,radius-.45f+radius*MathF.Sin(angle)));
         }
         for(int i=0;i<sides;i++)
         {
             var a=Point(i,front);var b=Point(i+1,front);
             var c=Point(i+1,rear);var d=Point(i,rear);
-            Quad(a,b,c,d,(a+b)*.5f-new Vector3(x,-front,6.7f));
-            Tri(new(x,-front,6.7f),a,b,Vector3.UnitY);
-            Tri(new(x,-rear,6.7f),c,d,-Vector3.UnitY);
+            Quad(a,b,c,d,(a+b)*.5f-new Vector3(x,-front,radius));
+            Tri(new(x,-front,radius),a,b,Vector3.UnitY);
+            Tri(new(x,-rear,radius),c,d,-Vector3.UnitY);
         }
     }
 

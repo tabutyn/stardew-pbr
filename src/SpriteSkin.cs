@@ -37,7 +37,7 @@ internal static class SpriteSkin
         }
     }
 
-    private static Structure Shape(Structure template,byte[] mask,bool transport)
+    internal static Structure Shape(Structure template,byte[] mask,bool transport)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];

@@ -17,6 +17,7 @@ TownFormChecks.Run(Check);
 RegionalFormChecks.Run(Check);
 FurnitureGeometryChecks.Run(Check);
 TransportChecks.Run(Check);
+RailChecks.Run(Check);
 LiveRayChecks.Run(Check);
 ReadbackChecks.Run(Check);
 CombinedChecks.Run(Check);

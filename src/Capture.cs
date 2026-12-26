@@ -61,6 +61,9 @@ internal sealed partial class Capture
         foreach(var actorType in new[]{typeof(Farmer),typeof(FarmAnimal)})
             harmony.Patch(AccessTools.Method(actorType,"draw",new[]{typeof(SpriteBatch)}),
                 prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
+        var train=AccessTools.Method(typeof(StardewValley.BellsAndWhistles.Train),"draw",
+            new[]{typeof(SpriteBatch),typeof(GameLocation)});
+        if(train!=null)harmony.Patch(train,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
         foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
             harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
@@ -208,11 +211,13 @@ internal sealed partial class Capture
         if(recording!=null && (tex==Game1.rainTexture || tex==Game1.fadeToBlackRect ||
             tex==Game1.staminaRect || (tex.Width==1 && tex.Height==1)))return;
         var list=recording;
+        bool railway=false;
         if(list==null)
         {
             var name=tex.Name??"";
-            if(!IsFarmer(name)&&!IsAnimal(name))return;
-            list=actorPass!.Quads;
+            railway=actorPass!.TrackTrain && TrainCapture.Atlas(name);
+            if(!railway && !IsFarmer(name) && !IsAnimal(name))return;
+            list=actorPass.Quads;
         }
         var v=Game1.viewport;
         var offset=recording==null?actorPass!.Area:region;
@@ -227,9 +232,11 @@ internal sealed partial class Capture
             // Preserve a shadow-length margin beyond the visible viewport.
             if(recording==null && (a.Position.X < -640 || a.Position.Y < -640 ||
                 a.Position.X>v.Width+640 || a.Position.Y>v.Height+640))continue;
+            Vector2 uv=a.TextureCoordinate*size;
+            Vector2 span=new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size;
+            if(railway && !TrainCapture.Source(uv,span))continue;
             list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4-new Vector2(offset.X,offset.Y),
-                new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,a.TextureCoordinate*size,
-                new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size,a.Color));
+                new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,uv,span,a.Color));
         }
     }
 
@@ -241,6 +248,8 @@ internal sealed partial class Capture
         readonly List<Quad> last=new();
         readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D,Color[]> cache=new();
         Cutout[] result=Array.Empty<Cutout>();
+        readonly TrainCapture railway=new();
+        internal bool TrackTrain {get;private set;}
         internal bool HasFarmer {get;private set;}
         internal MapWindow Area;
         internal LiveObjects? Objects;
@@ -248,6 +257,7 @@ internal sealed partial class Capture
         {
             Objects=objects;
             Quads.Clear();
+            TrackTrain=Game1.currentLocation is StardewValley.Locations.Railroad rail && rail.train.Value!=null;
             actorPass=this;
         }
         internal void End()
@@ -396,6 +406,7 @@ internal sealed partial class Capture
             }
             HasFarmer=points.Count>0;
             FinishSheet(null,dx,dy);
+            if(TrackTrain)railway.Collect(Quads,t=>cache.GetValue(t,Alpha),sheets);
             // The worker may still be sampling the last pose for the cursor.
             result=sheets.ToArray();
             return result;
