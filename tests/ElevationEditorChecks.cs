@@ -40,6 +40,7 @@ internal static class ElevationEditorChecks
         PixelStencil(check);
         CliffRetracing(check);
         ReturnStrokes(check);
+        StraightStrokes(check);
         PaintedBaseGuides(check);
         CliffToolRole(check);
         SurveySeeds(check);
@@ -1040,6 +1041,72 @@ internal static class ElevationEditorChecks
 
         static (Vector2 A,Vector2 B) Project(CliffEdge edge,float? hint)=>
             (new(edge.X*cell,edge.Y*cell-(hint??0)),new(edge.Next.X*cell,edge.Next.Y*cell-(hint??0)));
+    }
+
+    static void StraightStrokes(Action<bool,string> check)
+    {
+        var map=new TerrainStrokeBounds(Vector2.Zero,new(96,96));
+        // A vertical drag sampled at high zoom. Some frames move only
+        // sideways, others cross several rows, ending at the map boundary.
+        var raw=new List<Vector2>();
+        int breaks=0;
+        for(int y=56;y>=0;y--)
+        {
+            int x=48+(y/6)%2;
+            Add(new(x,y));
+            if(y%3==0)Add(new(x+1,y));
+        }
+        void Add(Vector2 point)=>CrestSketch.AppendPoint(ElevationEdits.Empty,raw,point,
+            (draft,_)=>{breaks++;return draft;});
+        check(breaks==0 && raw[0].Y==56 && raw[^1].Y==0,
+            "one slow upward drag with sideways pointer jitter remains a single edit");
+
+        static bool Rock(int x,int y)=>x>=48+(y/5)%2;
+        var fitted=CliffContours.FitStroke(raw,Rock,CliffLine.Crest,map);
+        var down=CliffContours.FitStroke(raw.AsEnumerable().Reverse().ToArray(),Rock,CliffLine.Single,map);
+        check(fitted.Count==57 && fitted.Select((p,i)=>p==new Vector2(48+(56-i)/5%2,56-i)).All(ok=>ok) &&
+            down.SequenceEqual(fitted.Reverse()),
+            "crest and edge track the same rock pixels once per row in either direction through row zero");
+        static bool BrokenRock(int x,int y)=>y is >12 and <36 && x>=52;
+        var interrupted=CliffContours.FitStroke(raw,BrokenRock,CliffLine.Crest,map);
+        check(interrupted[32].X==52 && interrupted.Zip(interrupted.Skip(1)).All(pair=>
+            Math.Abs(pair.First.X-pair.Second.X)<=1) && interrupted.SequenceEqual(
+                CliffContours.FitStroke(raw.AsEnumerable().Reverse().ToArray(),BrokenRock,CliffLine.Crest,map).Reverse()),
+            "a missing band of cliff pixels cannot create a sideways jump or direction-dependent fit");
+        var right=CliffContours.FitStroke(raw.Select(p=>new Vector2(56-p.Y,p.X)).ToArray(),
+            (x,y)=>y<48+(x/5)%2,CliffLine.Toe,map);
+        check(right.Count==57 && right.Select((p,i)=>p==new Vector2(i,48+i/5%2)).All(ok=>ok),
+            "ground follows the base horizontally without folding back when the cursor pauses");
+        var turn=new Vector2[]{new(40,40),new(42,40),new(44,40),new(44,42),new(44,44)};
+        check(CliffContours.FitStroke(turn,(_,_)=>false,CliffLine.Crest,map).SequenceEqual(turn),
+            "a deliberate right angle stays free to turn when there is no rock to snap to");
+
+        var cuts=Enumerable.Range(0,14).Select(row=>new CliffEdge(12,row,false)).ToArray();
+        var initial=ElevationEdits.Empty.JoinCrest(cuts.ToDictionary(e=>e,_=>0f))
+            .WithStencil(cuts.Select(e=>new GuideStencil(e,CliffLine.Single,48,e.Y*4,48,
+                e.Y is >=4 and <=9?e.Y*4:e.Y*4+4)));
+        var middle=Draw(initial,Enumerable.Range(21,11).Select(y=>new Vector2(48,y)).Reverse().ToArray());
+        check(middle.Edges.SequenceEqual(initial.Edges) &&
+            middle.Stencils.Count(p=>p.AY>20 && p.AY<=31 && p.BY==p.AY-1)==10,
+            "drawing entirely inside a masked gap reuses hidden cuts and restores every covered row");
+
+        var side=new CliffEdge(12,14,false);
+        var arm=new GuideStencil(side,CliffLine.Single,48,56,47,57);
+        var joined=initial.JoinCrest(new Dictionary<CliffEdge,float>{{side,0}},crest:false)
+            .WithStencil(new[]{arm,new GuideStencil(side,CliffLine.Single,47,57,47,60)});
+        var repaired=Draw(joined,new[]{new Vector2(47,58),new Vector2(47,57)}.Concat(fitted).ToArray());
+        var visible=Ink(repaired).Segments.Where(p=>p.A!=p.B).ToArray();
+        var crest=visible.Where(p=>p.Part.Edge!=side).ToArray();
+        var links=crest.SelectMany(p=>new[]{p.A,p.B}).ToLookup(p=>p);
+        check(crest.Length==56 && crest.All(p=>p.A.Y-p.B.Y==1) &&
+            links.Count(g=>g.Count()==1)==2 && links.All(g=>g.Count()<=2) &&
+            links[new(48,56)].Count()==1 && visible.Any(p=>p.A==arm.A && p.B==arm.B),
+            "a redraw through a broken crest trims the overshoot at the existing side junction and keeps both arms");
+
+        static TerrainGuideInk Ink(ElevationEdits d)=>new(CliffLayout.Fit(d),(e,z)=>
+            (new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        static ElevationEdits Draw(ElevationEdits d,IReadOnlyList<Vector2> line)=>
+            CrestSketch.DrawStencil(d,line,0,Ink(d),d.Edges.ToHashSet(),CliffLine.Crest);
     }
 
     static void ReturnStrokes(Action<bool,string> check)
