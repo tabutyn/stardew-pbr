@@ -35,6 +35,7 @@ internal static class ElevationEditorChecks
         DoorAndStrokeContacts(check);
         StandardFarmDrawing(check);
         BackwoodsDrawing(check);
+        ForestDrawing(check);
         BaseJunctions(check);
         ProjectedGuides(check);
         ContourCourses(check);
@@ -1040,6 +1041,62 @@ internal static class ElevationEditorChecks
             sideOnly.SingleEdges.All(e=>!e.AlongX && e.X==10) &&
             CliffLayout.Fit(sideOnly).Edits.SingleEdges.Length==7 && !sideOnly.Authored().HasEdits,
             "a standalone native side course stays editable when its crest and base are outside the capture");
+    }
+
+    static void ForestDrawing(Action<bool,string> check)
+    {
+        var key=TerrainMapKey.From("Maps/Forest","Forest");
+        var landings=new[]{new StairGuide(true,76,480,116,480),new StairGuide(false,76,544,116,544),
+            new StairGuide(true,1564,1513,1604,1513),new StairGuide(false,1564,1584,1604,1584)};
+        foreach(string season in new[]{"spring","summer","fall","winter"})
+        {
+            var survey=ElevationFiles.Seed(key,season);
+            var network=new CliffNetwork(survey);
+            var faces=network.Faces().ToArray();
+            check(faces.Length==26 && faces.Count(ForestLines.Tall)==4 && faces.All(f=>CliffBand.Measure(f)!=null) &&
+                faces.Sum(f=>f.Openings.Length)==1 && network.Links.Count==0 && !survey.Authored().HasEdits,
+                $"{season} Forest connects 26 faces, the doorway and both banks without automatic gap repairs");
+            check(survey.Stairs.ToHashSet().SetEquals(landings) && landings.All(s=>
+                    s.Latch(survey.Stencils)==s && survey.Stencils.Any(p=>p.A==s.A || p.B==s.A) &&
+                    survey.Stencils.Any(p=>p.A==s.B || p.B==s.B)) &&
+                !survey.Stencils.Any(s=>s.AX>76 && s.AX<116 && s.AY>=480 && s.AY<=544 ||
+                    s.AX>1564 && s.AX<1604 && s.AY>=1513 && s.AY<=1584),
+                $"{season} Forest labels both ends of each native staircase and keeps the steps clear");
+            check(survey.Stencils.Select(s=>s.A.X<s.B.X || s.A.X==s.B.X && s.A.Y<s.B.Y?(s.A,s.B):(s.B,s.A))
+                .Distinct().Count()==survey.Stencils.Length && faces.Count(f=>f.Crest[0].X==754 && f.Crest[^1].X==1148)==2,
+                $"{season} Forest uses each shared side once and keeps the two river crossings separate");
+        }
+
+        var drawing=ElevationFiles.Seed(key,"fall");
+        Frame Crop(int top,bool native=true)
+        {
+            const int w=64,h=256;
+            var tiles=new TileInfo[w*h/256];
+            tiles[(1648-top)/16*4+3]=new(true);
+            var coast=new ShoreTile?[tiles.Length];
+            coast[(1648-top)/16*4]=new ShoreTile(Dry.N,-8,null);
+            return new(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(448,top,w,h))
+                {ElevationEdits=drawing,World=new(){ForestBluffs=native,Coast=coast}};
+        }
+        var frame=Crop(1488);
+        var whole=new Terrain(frame,frame.Tiles!);
+        var partial=Crop(1552);
+        var view=new Terrain(partial,partial.Tiles!);
+        var unmarked=new Terrain(frame with {ElevationEdits=ElevationEdits.Empty},frame.Tiles!);
+        var preview=unmarked.WithEdits(frame);
+        float Read(int y)=>whole.Height((y-1488)*64+32);
+        check(Read(1601)==60 && Read(1660) is >25 and <35 && Read(1725)==0 &&
+            Enumerable.Range(1602,121).All(y=>Read(y-1)>=Read(y) && Read(y-1)-Read(y)<=1) &&
+            whole.Height((1650-1488)*64+50)==unmarked.Height((1650-1488)*64+50),
+            "a missing Forest rock stack descends from the measured lip to its base without covering water");
+        check(whole.CoastAt(3,1648-1488)!=null && Enumerable.Range(0,16).All(u=>Enumerable.Range(0,16).All(v=>
+            whole.Height((1648-1488+v)*64+u)==unmarked.Height((1648-1488+v)*64+u))),
+            "the entire fitted shoreline stays intact even where the high bank overlaps dry samples");
+        check(Enumerable.Range(1584,150).All(y=>Read(y)==view.Height((y-1552)*64+32) &&
+            Read(y)==preview.Height((y-1488)*64+32)) && !new Terrain(Crop(1488,false),frame.Tiles!).HasElevationEdits &&
+            !ElevationFiles.Seed(new("maps/forest-icefestival"),"fall").Stairs.Any(),
+            "Forest bluffs agree across camera crops and live previews and stay out of other layouts");
     }
 
     static void BackwoodsDrawing(Action<bool,string> check)

@@ -23,7 +23,7 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 | Shortcut | Opens |
 | --- | --- |
 | **Stardew PBR - Latest** | Modded Stardew at the title screen. |
-| **Stardew PBR - Terrain Review** | The offline Standard Farm at the north cliff, with the cliff editor in Height Map view. The clock stays fixed. Only the line editor hides trees, debris and placed objects. Orbit and normal play keep them visible and support tool clicks. |
+| **Stardew PBR - Terrain Review** | The cliff editor on the offline save. It starts at the north cliff in Height Map by default, or at the [preferred map and view](tools/launch/README.md#terrain-review-start-view) for that profile. The clock stays fixed. Only the line editor hides trees, debris and placed objects. Orbit and normal play keep them visible and support tool clicks. |
 | **Stardew PBR - Object Review** | The custom model review yard, starting at the first page of the current queue. |
 
 ### How the aperture works
@@ -48,6 +48,8 @@ Press **H** in the game view or model preview. The editor opens centered on your
 - **I Auto:** From the game view, model preview or the terrain editor, refit nearby guides to the sprites and preview missing crest, base, side and back edges. In the terrain editor, **Shift+I** previews missing surveyed guides across the entire current map. Proposed lines keep their Crest, Base or Edge color and gain a white outline. Open tips are orange. **Enter** applies the preview and **Esc** cancels.
 
 **Backwoods** is directly north of the Standard Farm. Leave the editor with **Esc**, walk north through the exit, and press **H** on the trail. The starting map has five connected cliff faces, the tunnel return, a partial rim at the southern border and labels across both ends of the wooden stairs. The northwest plateau is high, the trail and both stair shoulders share the middle level, and the road and the farm entrance are low. The southern slope follows the drawn sides down to the exit. **V** switches between art and heights. Existing drawings take priority.
+
+**Cindersap Forest** is directly south of the Standard Farm. The initial drawing connects 26 rock faces and labels the steps near the Wizard’s Tower and the sewer. It keeps separate cliff outlines above and below the river. The editor fits the entire Forest in one view. Use the mouse wheel to zoom and **V** to switch between terrain art and heights. The four tall bluffs use the line drawing to fill missing rock, while the fitted shoreline and outdoor stair models keep their own geometry.
 
 On a fresh **Standard Farm Terrain Review**, six rock faces start with editable gold Crests, cyan Bases and pink Edges. The long returns show the Crest where the foot is hidden. The path between the north cliffs stays at Base height all the way to the map boundary. Draw a Base up to the side of a continuous Crest to join it with one dot. In the northwest, the strip beside the cave stays level with the ground above the cave. The Crest across the back of the next shelf marks a sharp step. The editor fills each connected shelf to its traced boundaries, including bends that close against a map border. When multiple walls measure the same shelf, the longest wall sets its height. A second cliff on that shelf rises from the shared level. Open outlines still use the local height estimate. The first tile below the Bases is level on dry ground, with water, banks, ramps, decks and explicit surface heights preserved. Existing drawings, including intentionally cleared drawings, take priority on reload.
 

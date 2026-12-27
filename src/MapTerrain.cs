@@ -25,6 +25,15 @@ internal static class MapTerrain
     static xTile.Tiles.Tile? Cell(xTile.Layers.Layer? layer,int x,int y)=>
         layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
 
+    internal static bool ForestBluffs(GameLocation location)
+    {
+        if(location.Name!="Forest" || TerrainMapKey.From(location.mapPath.Value,location.Name).Value!="maps/forest")
+            return false;
+        var layer=location.Map.GetLayer("Buildings");
+        return layer!=null && layer.LayerWidth*16==ForestLines.Size && layer.LayerHeight*16==ForestLines.Size &&
+            ForestLines.Matches((x,y)=>Stone(Cell(layer,x,y)));
+    }
+
     static int Stone(xTile.Tiles.Tile? tile)=>
         tile?.TileSheet is {SheetWidth:25} sheet &&
         Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))

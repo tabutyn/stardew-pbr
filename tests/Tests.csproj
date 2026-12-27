@@ -239,6 +239,7 @@
     <Compile Include="../src/StandardFarmLines.cs" />
     <Compile Include="../src/TerrainLineBuilder.cs" />
     <Compile Include="../src/BackwoodsLines.cs" />
+    <Compile Include="../src/ForestLines.cs" />
     <Compile Include="../src/BackwoodsTerraces.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />
