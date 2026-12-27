@@ -65,7 +65,9 @@ internal enum ForageForm
     PetLicense, GoldenAnimalCracker,
     FruitSaplingBag, GreenBean, WiltedBouquet, BokChoy, Poppy, Sunflower, Bouquet, Tulip, SummerSpangle,
     FairyRose, BlueJazz, RottenPlant, RottenLeaves, PickedTeaLeaves,
-    SecretNote, LostBook, JournalScrap, OrnateBook, FieldJournal, Guidebook, ReferenceBook
+    SecretNote, LostBook, JournalScrap, OrnateBook, FieldJournal, Guidebook, ReferenceBook,
+    IslandSkull, IslandSpine, IslandTail, IslandLeg, IslandRibs, SnakeSkull, SnakeVertebrae,
+    MummifiedBat, MummifiedFrog, DragonTooth, BoneFragment
 }
 
 internal static class ForageArt
@@ -190,7 +192,8 @@ internal static class ForageArt
         _ when QuestPickups.Frame(index) is var quest && quest!=ForageForm.None=>quest,
         _ when TradeMaterials.Frame(index) is var goods && goods!=ForageForm.None=>goods,
         _ when GatheredPlants.Frame(index) is var plant && plant!=ForageForm.None=>plant,
-        _=>BookPickups.Frame(index)
+        _ when BookPickups.Frame(index) is var book && book!=ForageForm.None=>book,
+        _=>FossilPickups.IslandFrame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -245,5 +248,6 @@ internal static class ForageArt
         art<=ForageForm.MissingStocklist?QuestPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.GoldenAnimalCracker?TradeMaterials.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.PickedTeaLeaves?GatheredPlants.Build(art,width,height,left,top,mask,mirror):
-        BookPickups.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.ReferenceBook?BookPickups.Build(art,width,height,left,top,mask,mirror):
+        FossilPickups.Build(art,width,height,left,top,mask,mirror);
 }

@@ -599,6 +599,16 @@ internal static class PropChecks
               ForageArt.Match("(O)Book_PriceCatalogue",8,3*16,14*16,secondary:true)==ForageForm.None,
             "native book frames seat thick sewn bindings and loose paper at different heights");
 
+        var fossilRibs=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)824"))!;
+        var dragonTooth=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)852"))!;
+        var boneChip=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)881"))!;
+        var ribFaces=fossilRibs.At(fossilRibs.Place(0,0)).Mesh!.WorldFaces;
+        check(Enumerable.Range(820,9).All(id=>ForageArt.Item($"(O){id}")!=ForageForm.None) &&
+              fossilRibs.NativeContacts && ribFaces.Any(f=>f.A.Z==0) &&
+              ribFaces.Any(f=>f.A.Z>2 && Math.Abs(f.Normal.Y)>.3f) &&
+              dragonTooth.Top>boneChip.Top+3 && boneChip.Top<2.5f,
+            "island finds retain rounded rib sections while a bone fragment sits lower than the tooth");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
