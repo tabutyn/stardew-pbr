@@ -17,6 +17,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Apply the 13 review yard building notes | Ready for review | Linux | src/ReviewedBuildings.cs | Correct the Big Shed, Stone Cabin, Coop, Big Coop, Deluxe Barn vent, Desert Obelisk and farmhouse. The native Fish Pond now keeps its blue water and stone rim together. Fix section bounds and note markers during warps. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
+| Lantern contact sliding and farmhouse rear window notes | In progress | macOS | mac/lantern-window (35bbfd3) | Solve light motion at walls, trees and changes in terrain height. Verify two local FarmHouse window notes and keep their original coordinates. |
 
 ## Recently merged
 
