@@ -40,22 +40,41 @@ internal sealed partial class Builder
                 HatCrown(7.5f,5.15f,22.1f,5.5f,3.55f,6.55f,3.45f);
                 break;
             case Design.AlienScarecrow:
-                Box(5.05f,8.95f,0,2.75f,0,13.2f);
-                Turn(7,4.35f,4.3f,3.2f,18,(5.75f,.86f),(8.95f,1),(13.9f,.83f));
-                Sleeve(3.4f,13.0f,1.15f,8.7f,3.8f,1.8f);
-                Sleeve(10.6f,13.0f,12.85f,8.7f,3.8f,1.8f);
-                Box(3.15f,6.6f,.6f,6.0f,4.3f,10.4f);
-                Box(7.4f,10.85f,.6f,6.0f,4.3f,10.4f);
-                Turn(7,4.6f,6.95f,4.29f,24,(12.85f,.61f),(15.25f,.85f),(19.6f,1),
-                    (22.25f,.91f),(24.45f,.63f),(25.1f,.28f));
+                // Rows 0..10 are the head, 11..24 the suit and feet.
+                // Keep the hands wide only at the ends of the sleeves.
+                Box(5,9,0,2,0,13);
+                Turn(7,4,4,2,20,(5.5f,.73f),(6,1),(11,1),(11.6f,.8f),(12,.68f));
+                Box(4,10,2,6,11,15);
+                // The two suit shoulders turn in by one pixel under
+                // the helmet. Keep the stepped collar behind the sleeves.
+                Box(2,12,3,5,10,11);
+                Box(3,11,3,5,11,12);
+                Box(3,11,2,4,6,8);
+                Sleeve(3.3f,11.25f,1.65f,9.45f,3,1.75f);
+                Sleeve(10.7f,11.25f,12.35f,9.45f,3,1.75f);
+                foreach(int wrist in new[]{0,11})Box(wrist,wrist+3,2,3,9,10);
+                foreach(int hand in new[]{1,11})Box(hand,hand+2,2,3,8,10);
+                foreach(int leg in new[]{4,8})
+                {
+                    Box(leg,leg+2,1,4,4,9);
+                    Box(leg-.75f,leg+2.75f,.5f,2,3.8f,4);
+                }
+                Turn(7,4.5f,6,3,24,(14.5f,.47f),(15.9f,.69f),(17.55f,1),(20,1),
+                    (21.6f,.87f),(22.6f,.66f),(23.3f,.32f));
                 break;
             case Design.SnowScarecrow:
-                Box(6.5f,9.5f,0,3.25f,0,15.1f);
-                Turn(8,6.0f,7.94f,5.85f,24,(5.0f,.59f),(6.55f,.83f),(9.35f,1),(12.6f,.94f),(15.0f,.63f));
-                Turn(8,5.65f,6.9f,4.85f,24,(12.7f,.67f),(14.5f,.89f),(17.1f,1),(19.65f,.85f),(20.85f,.66f));
-                Turn(8,5.3f,7.1f,4.5f,24,(12.15f,.85f),(14.45f,1));
-                Box(11.25f,14.15f,1.45f,4.2f,8.3f,13.8f);
-                TopHat(8,5.65f,19.8f,7.55f,5.1f,5.1f);
+                // The hat brim spans x2..13, the face x3..12. The
+                // snowball below the scarf alone spans the full tile.
+                Box(7,9,0,3,0,14);
+                Box(5,11,3,6,11,14);
+                Box(6,10,4,6,18,20);
+                Box(6,10,0,3,1,9);
+                Turn(8,5,8,3.25f,24,(4.55f,.43f),(5.65f,.75f),(8,1),(9,1),(11,.82f),(12,.56f));
+                Turn(8,5,5,2,24,(13,.68f),(14,.8f),(15.65f,1),(17,1),(18.6f,.95f));
+                Turn(8,4,5.1f,1.7f,24,(13,.88f),(14.2f,.96f));
+                Box(11,13,2,3.5f,8.4f,14);
+                Turn(8,4.75f,6,2,24,(19.6f,1),(21,1),(22,.9f));
+                Turn(8,5,3,1.9f,20,(20,1),(24,1),(24.5f,.78f));
                 break;
             case Design.HoodedScarecrow:
                 Box(4.0f,8.0f,0,3.1f,0,17.15f);

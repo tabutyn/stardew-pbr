@@ -22,14 +22,16 @@ internal static class HutchHardware
 
 internal sealed partial class Builder
 {
+    internal const int BorderRise=3;
+
     void RoomHardware(Design shape)
     {
         switch(shape)
         {
             case Design.MapGlassEdging:
-                // Continuous 16-texel courses. The top projects one row
-                // north of its footprint, so extend every board one row south.
-                Box(0,16,-1,15,0,1);break;
+                // Project the full board over its native tile. Offset the
+                // footprint by the rise so adjacent tops have no step.
+                Box(0,16,-BorderRise,16-BorderRise,0,BorderRise);break;
             case Design.MapGlassPot: ClayPot(8);break;
             case Design.MapGlassPalm:
                 Turn(8,7,6.3f,5.7f,20,(0,.45f),(3,1),(7,.88f),(8,.68f));

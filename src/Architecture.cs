@@ -649,7 +649,10 @@ internal sealed partial class Builder
                     // Leave the slot between the cabin and the right rail open.
                     int landing=shape==Design.House?14:10;
                     Box(128,134,front,31,0,landing);
-                    if(!starter)Box(128,134,17,31,landing,17);
+                    // The short dark end grain rises above the landing.
+                    // Behind it the boards continue at deck height.
+                    if(starter)Box(129,133,front,front+2,landing,26);
+                    else Box(128,134,17,31,landing,17);
                     Box(130,134,66,71,0,24);
                     Box(134,144,1,71,0,24);
                 }
@@ -697,9 +700,8 @@ internal sealed partial class Builder
                     // The pen is uncovered. Its fence is low enough to
                     // see the straw from above, even beside the large coop.
                     int bed=shape==Design.Coop?5:8;
-                    // On the large frame the straw begins at column 77,
-                    // three pixels inside the overhanging right eave.
-                    int pen=shape==Design.BigCoop?BigCoopPostEnd:end;
+                    // The last three columns under each eave are straw.
+                    int pen=shape==Design.BigCoop?BigCoopPostEnd:CoopPostEnd;
                     Box(pen,96,1,48,0,bed);
                     Box(pen,96,1,3,bed,16);
                     Box(pen,96,45,48,bed,16);
@@ -809,7 +811,7 @@ internal sealed partial class Builder
                 else if(PlanterArt.Model(shape))Planter(shape);
                 else if(DisplayArt.Model(shape))DisplayFixture(shape);
                 else if(OrnamentArt.Model(shape))Ornament(shape);
-                else if(MinePropArt.Model(shape))MineProp(shape);
+                else if(MinePropArt.Model(shape))MineProp(shape,frameHeight);
                 else if(SeasonalFieldArt.Model(shape))SeasonalField(shape);
                 else if(PortableArcades.Model(shape))PortableArcade(shape);
                 else if(IrrigationArt.Mounted(shape) is {Native:true} mount)MountedSprinkler(mount);

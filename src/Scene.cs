@@ -278,6 +278,12 @@ internal sealed class Scene
         (Frame.World.RoomTrim.ContainsKey(hit.Owner) ||
             GlassRoomArt.Frame(Proxies[hit.Owner].Art.Design) && Abs(hit.Point.Z-GlassRoomArt.RailHeight)<.01f);
 
+    // Only the top of a continuous planting-bed surround shares the
+    // cursor outline across owners. Its light stays in world space, unlike
+    // the cutaway walls at the outer edge of the room.
+    bool BedTop(Contact hit)=>hit.Owner>=0 && hit.Normal.Z>.99f &&
+        Proxies[hit.Owner].Art.Design==Design.MapGlassEdging;
+
     internal Vector3 LanternTarget(Contact contact)
     {
         if(!WallTop(contact))return contact.Light;
@@ -512,7 +518,7 @@ internal sealed class Scene
         int x=(int)Floor(hit.Screen.X),y=(int)Floor(hit.Screen.Y);
         ReadOnlySpan<int> neighbors=stackalloc int[]{-size,-1,1,size};
         stamp.Clear();
-        bool followCap=WallTop(hit);
+        bool followCap=WallTop(hit),followBed=BedTop(hit);
         if(hit.Form is not (Form.Plane or Form.Water))
         {
             // Clip the footprint against the visible sprite. A curved face
@@ -534,6 +540,7 @@ internal sealed class Scene
                     var p=Pick(u,v,actors);
                     bool sameFace=followCap
                         ?WallTop(p) && Abs(p.Point.Z-hit.Point.Z)<.01f
+                        :followBed?BedTop(p) && Abs(p.Point.Z-hit.Point.Z)<.01f
                         :p.Owner==hit.Owner && p.Form==hit.Form;
                     if(!sameFace || Vector3.DistanceSquared(p.Point,hit.Point)>12.25f)continue;
                     stamp[next]=3;
@@ -876,7 +883,7 @@ internal sealed class Scene
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
             if(s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
-            if(s.Design is Design.GoldClock or Design.Greenhouse &&
+            if(ArchitecturalRelief.HasPolish(s.Design) &&
                 ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i)))
                 m=s.Design==Design.GoldClock?new(.86f,.24f):new(.46f,.18f);
             Materials[i]=m;

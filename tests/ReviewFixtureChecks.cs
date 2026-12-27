@@ -8,6 +8,28 @@ internal static class ReviewFixtureChecks
     {
         static Structure Shape(Design d,int width,int height)=>
             Builder.Make(d,width,height,Builder.Shell(d).Depth);
+        // Counts are the opaque areas measured from the unscaled
+        // game frames. Check actual solids before SpriteSkin can fill gaps.
+        foreach(var (d,width,height,area) in new[]{
+            (Design.SodaCabinet,16,31,494),(Design.MineCrate,16,19,300),(Design.MineCrate,16,23,346),
+            (Design.SandCrate,16,19,300),(Design.MineBarrel,16,27,392),(Design.SandBarrel,16,27,392),
+            (Design.PreservesJar,16,26,350),(Design.StumpFireBowl,14,24,308),(Design.BarrelFireBowl,16,25,342),
+            (Design.PrairieCabinet,16,32,496),(Design.AlienScarecrow,14,29,254),(Design.SnowScarecrow,16,31,276)})
+        {
+            var solid=Shape(d,width,height);
+            check(Enumerable.Range(0,width*height).Count(i=>solid.Hit(i%width,i/width,out _,out _))==area,
+                $"the {width} by {height} {d} solid projects the measured area before fitting");
+        }
+        var king=Shape(Design.PrairieCabinet,16,32);
+        check(Enumerable.Range(16,5).All(y=>king.Hit(7,y,out float z,out var n) && z==11 && n==Vector3.UnitZ)
+            && king.Radius.Y*2<=9 && king.BlocksColumn(7,12,10,10) && !king.BlocksColumn(7,12,14,14),
+            "the arcade shelf is level and projects in front of the thin monitor case");
+        var barrel=Shape(Design.BarrelFireBowl,16,25);
+        var stump=Shape(Design.StumpFireBowl,14,24);
+        check(barrel.BlocksColumn(0,7,7,7) && !barrel.BlocksColumn(0,7,3,3) &&
+            !barrel.BlocksColumn(0,7,11,11) && stump.Column(0,0)==0 &&
+            stump.Column(0,7)>stump.Column(7,7)+1,
+            "a projecting barrel hoop and round stump opening replace square plinths");
         var mill=Shape(Design.Mill,64,128);
         check(Enumerable.Range(71,4).All(y=>mill.Hit(20,y,out _,out var n) && n==Vector3.UnitZ) &&
             mill.Hit(20,76,out _,out var lower) && lower==Vector3.UnitY &&
@@ -21,9 +43,9 @@ internal static class ReviewFixtureChecks
             hutch.Hit(36,53,out _,out var brick) && brick==Vector3.UnitY &&
             hutch.Hit(3,42,out var ornament,out _) && ornament>50,
             "Hutch roof, stone face and tall side finial follow their painted row breaks");
-        check(mill.Hit(41,102,out _,out var lip) && lip.X>.3f && lip.Y>.8f &&
+        check(mill.Hit(41,102,out _,out var lip) && lip.X<-.7f && lip.Y>.7f &&
             mill.Hit(55,113,out var band,out _) && band>13,
-            "mill chute narrows into the bin and its front band stays clear of the floor");
+            "mill chute projects toward the camera and its front band stays clear of the floor");
         var cabin=Shape(Design.StoneCabin,80,111);
         check(cabin.Hit(64,14,out _,out var flue) && flue==Vector3.UnitY &&
             cabin.Hit(65,13,out var lipZ,out var cap) && cap.Z>.89f && cap.Y>.44f &&
@@ -50,15 +72,46 @@ internal static class ReviewFixtureChecks
         check(house.Hit(131,105,out var deck,out var deckNormal) && deck==14 && deckNormal==Vector3.UnitZ &&
             !house.BlocksColumn(131,house.RearDepth-25,15,15),
             "the narrow rear landing continues the starter deck at the same height");
-        check(mill.BlocksColumn(42,31,26,26) && mill.BlocksColumn(42,25,26,26) &&
-            mill.BlocksColumn(42,28,24,24) &&
-            !mill.BlocksColumn(42,28,26,27) && !mill.BlocksColumn(42,28,11,17),
-            "the mill has two raised rails with a sloping open channel and empty air beneath it");
+        check(Enumerable.Range(1,5).All(i=>
+            mill.BlocksColumn(42+i,24+i,23,23) && !mill.BlocksColumn(42+i,24+i,24,25) &&
+            !mill.BlocksColumn(42+i,24+i,12,20) && mill.BlocksColumn(40+i,26+i,24,24) &&
+            mill.BlocksColumn(44+i,22+i,24,24)) &&
+            !mill.BlocksColumn(49,31,23,24),
+            "both rails and open bed leave the bevel along +X,+Y with air underneath and a short outlet");
+        check(house.Hit(130,125,out var endZ,out var board) && board==Vector3.UnitY && endZ>14 &&
+            house.Hit(130,111,out var landing,out _) && MathF.Abs(landing-14)<.001f,
+            "the starter porch has a vertical rail end above the continuous rear deck");
+        check(new[]{3,108}.All(x=>hutch.Hit(x,32,out float z,out var n) && z>50 && z<57 && n==Vector3.UnitY) &&
+            hutch.Hit(12,50,out float l,out _) && l==57 && hutch.Hit(99,51,out float r,out _) && r==57,
+            "the side stones show dark fronts and the crown follows both angled returns");
+        check(stable.Hit(31,40,out var wallZ,out var wall) && wallZ<30 && wall==Vector3.UnitY &&
+            Shape(Design.BigShed,112,127).Hit(87,6,out float chimney,out var flueFront) &&
+            flueFront==Vector3.UnitY && chimney>87,
+            "the stable eave clears the back wall and the large shed chimney turns down under its rim");
+        var small=Shape(Design.Coop,96,109);
+        check(Enumerable.Range(61,3).All(x=>small.Hit(x,80,out float z,out var n) && z==5 && n==Vector3.UnitZ),
+            "small coop straw lies beneath the last three overhanging roof columns");
         check(ArchitecturalRelief.Polished(Design.Greenhouse,0xffdb947a) &&
             !ArchitecturalRelief.Polished(Design.Greenhouse,0xff4a155b) &&
             ArchitecturalRelief.Polished(Design.GoldClock,0xff45abd8) &&
             !ArchitecturalRelief.Polished(Design.GoldClock,0xffe3c7de),
             "cool greenhouse glass and clock brass react separately from timber and enamel");
+        check(ArchitecturalRelief.Polished(Design.MapGlassRear,0xffffe39e) &&
+            !ArchitecturalRelief.Polished(Design.MapGlassLeft,0xff534ded) &&
+            !ArchitecturalRelief.Polished(Design.MapGlassEdging,0xffffe39e) &&
+            MachinePaint.MetalTexel(Design.StardewTrophy,16,9,9) &&
+            MachinePaint.MetalTexel(Design.FortuneCat,15,5,15),
+            "window glazing and polished awards respond to the lamp separately from the frame and soil bed");
+        var dial=new byte[48*80*3];
+        Array.Fill(dial,(byte)245);
+        Array.Fill(dial,(byte)35,3*(47*48+23),3);
+        var clock=new Frame(48,80,dial,new int[48*80],
+            new[]{new Sprite(Kind.Prop,0,0,48,80,Design:Design.GoldClock)},Array.Empty<Vector2>());
+        var relief=ArchitecturalRelief.Normal(clock,new float[48*80],23,47,Vector3.UnitY,
+            ArchitecturalRelief.Finish.Building);
+        check(relief.X>.1f && relief.Z<-.1f && relief.Y>.85f && ArchitecturalRelief.Classify(
+            new Sprite(Kind.Silo,0,0,48,128,Design:Design.Silo),false)==ArchitecturalRelief.Finish.Building,
+            "one-pixel clock strokes survive centered lighting and the silo uses painted normals");
         var plank=new Cutout(8,32,16,32);
         for(int v=0;v<32;v++)for(int u=0;u<16;u++)plank.Paint(u,v,u<8?0xff685544u:0xffaa9966u);
         var fitted=new PropShape(plank,Proxy.Build(new[]{
