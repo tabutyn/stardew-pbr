@@ -77,8 +77,6 @@ internal sealed class Reflections
     bool BankSurface(int i)=>land.Bank(i) && !map.Ground[i] && map.Frame.Sprites[map.Frame.Owner[i]].Kind is
         Kind.Water or Kind.Ground or Kind.Paving or Kind.Ridge;
 
-    // A bank can win the depth test without contributing its shoreline
-    // artwork. Moving reflections still test against that winning surface.
     internal int Source(int i)=>source[i]-1;
     internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
 
@@ -304,8 +302,10 @@ internal sealed class Reflections
         var waterTint=Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),depth);
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
-        if(s>=0 && !BankSurface(s))
+        if(s>=0)
         {
+            // The reflected cliff carries its dry rock material, without
+            // the foam or water painted over it in the original camera.
             uint ink=map.ShoreLayers?.At(s).Rock??0;
             if(ink==0)ink=OrbitArt.Rgb(map.Frame,s);
             var albedo=new Vector3((byte)ink,(byte)(ink>>8),(byte)(ink>>16));
