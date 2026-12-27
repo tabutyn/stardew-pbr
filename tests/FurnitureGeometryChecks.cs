@@ -85,6 +85,7 @@ internal static class FurnitureGeometryChecks
         NativeTables(check);
         CurvedTables(check);
         Beds(check);
+        Bookcases(check);
         SlatSeats(check);
     }
 
@@ -199,6 +200,54 @@ internal static class FurnitureGeometryChecks
               art.Sample(new(24,-layout.Head-layout.HeadThickness,headZ),-Vector3.UnitY)==wood &&
               BedLayout.Stock("(F)UnknownBed")==null,
             "bed materials stay on their own surfaces and other bed frames keep the existing fallback");
+    }
+
+    static void Bookcases(Action<bool,string> check)
+    {
+        const uint wood=0xff4e6082,lining=0xff241a31,book=0xff2e9c74,shadow=0x69000000;
+        const int width=32,depth=16;
+        Structure Fit(BookcaseLayout layout,Func<int,int,uint> paint,out BookcaseArt art)
+        {
+            art=new BookcaseArt(layout,paint);
+            var mask=Enumerable.Range(0,layout.Width*layout.Height).Select(i=>
+                BookcaseArt.Solid(paint(i%layout.Width,i/layout.Width))?(byte)1:(byte)0).ToArray();
+            return Builder.FitBookcase(art,
+                Builder.Make(Design.FurnitureCabinet,layout.Width,layout.Height,depth),mask);
+        }
+
+        uint Cabinet(int x,int y)
+        {
+            if(y==31)return shadow;
+            return y is >=10 and <17 && x is >=4 and <28
+                ?x is >=12 and <17 && y>=12?book:lining:wood;
+        }
+        var cabinet=Fit(BookcaseLayout.Stock("(F)ShortBookcase")!.Value,Cabinet,out var art);
+        float inBay=32-art.Front-13.5f,ledge=32-art.Front-18.5f;
+        int edge=depth-art.Front-1,behind=depth-art.Back;
+        check(cabinet.NativeContacts &&
+              !cabinet.BlocksColumn(15,edge,inBay,inBay) &&
+              cabinet.BlocksColumn(15,edge-1,inBay-1,inBay-1) &&
+              cabinet.BlocksColumn(9,behind,inBay,inBay) &&
+              cabinet.BlocksColumn(15,edge,ledge,ledge),
+            "the fitted bookcase casts from the shelf edge, recessed book spines and rear lining");
+        check(cabinet.Comparison.Hit(12,1,out float top,out var cap) && top==24 && cap==Vector3.UnitZ &&
+              cabinet.Comparison.Hit(1,18,out _,out var stile) && stile==Vector3.UnitY &&
+              !cabinet.Comparison.Hit(12,31,out _,out _) && BookcaseLayout.Stock("(F)CustomBookcase")==null,
+            "bookcase cap and face have different axes and the floor tint has no solid");
+
+        uint Artist(int x,int y)=>x is >=12 and <20 && y is >=14 and <21?0:y==47?shadow:wood;
+        var open=Fit(BookcaseLayout.Stock("(F)1283")!.Value,Artist,out _);
+        check(!open.Comparison.Hit(15,16,out _,out _) &&
+              open.Comparison.Hit(10,16,out _,out _) &&
+              !open.BlocksColumn(15,14,30,30) && open.BlocksColumn(10,14,30,30),
+            "a native transparent bookcase bay keeps its open sightline and casts along its wood border");
+
+        uint GableInk(int x,int row)=>row<Math.Max(0,14-Math.Min(x,width-1-x)) || row==47?0:wood;
+        var gable=Fit(BookcaseLayout.Stock("(F)1287")!.Value,GableInk,out _);
+        check(gable.Comparison.Hit(4,12,out _,out var slope) && slope.X<-.6f && slope.Z>.6f &&
+              gable.Comparison.Hit(27,12,out _,out var otherSlope) && otherSlope.X>.6f && otherSlope.Z>.6f &&
+              !gable.Comparison.Hit(4,9,out _,out _),
+            "the modern bookcase gable meets the native silhouette with two physical slopes");
     }
 
     static void CurvedTables(Action<bool,string> check)

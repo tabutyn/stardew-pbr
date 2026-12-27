@@ -84,6 +84,11 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=Builder.FitBed(bed,template,mask)};
                 continue;
             }
+            if(frame.World.Bookcases.TryGetValue(id,out var shelves) && sprite.Width==shelves.Width && sprite.Height==shelves.Height)
+            {
+                proxies[id]=proxy with {Mesh=Builder.FitBookcase(shelves,template,mask)};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

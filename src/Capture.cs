@@ -1806,6 +1806,13 @@ internal sealed partial class Capture
                     (x,y)=>bedInk[(source.Y+y)*tex.Width+source.X+x].PackedValue));
                 silhouettes[id]=decorated.Draw;
             }
+            if(decorated.Bookcase is { } shelves && tex.Art is { } shelfInk && !world.Bookcases.ContainsKey(id))
+            {
+                var source=decorated.Source;
+                world.Bookcases.Add(id,new BookcaseArt(shelves,
+                    (x,y)=>shelfInk[(source.Y+y)*tex.Width+source.X+x].PackedValue));
+                silhouettes[id]=decorated.Draw;
+            }
             if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
                 decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
                 wallMounts[id]=mount;
@@ -1962,6 +1969,7 @@ internal sealed partial class Capture
                 stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;
+            if(furnishing?.Bookcase!=null && sample is Color shelfPixel && !BookcaseArt.Solid(shelfPixel.PackedValue))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;

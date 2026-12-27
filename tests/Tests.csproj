@@ -62,6 +62,7 @@
     <Compile Include="../src/FarmObelisk.cs" />
     <Compile Include="../src/FarmPetBowl.cs" />
     <Compile Include="../src/FurnitureBeds.cs" />
+    <Compile Include="../src/FurnitureBookcases.cs" />
     <Compile Include="../src/ShippingLid.cs" />
     <Compile Include="../src/MineLobbyArt.cs" />
     <Compile Include="../src/DungeonArt.cs" />
