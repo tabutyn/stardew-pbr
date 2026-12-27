@@ -33,7 +33,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Mature field crops and trellis silhouettes | Ready for review | macOS | main | Separate grounded fruit bodies, low leaves, upright stems and the three trellis forms. Stock seed metadata and source atlas replay matched 22,436 contacts across 200 early, mature and mirrored poses. 1,592 combined Release checks. |
 | Outdoor containers and planter fixtures | In progress | macOS | mac/craftable-families | Measure native pot rims, soil seats, barrel heads and small storage fixtures. Check the three-quarter silhouettes and keep plant and lid state ownership intact. |
 
-| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 100 native layouts in 149 windows and bundled 33. Second pass traces the painted cap, preserves open map boundaries and checks 35,822 visible ink parts. Continue checking Island Secret, cave transitions, seasonal contacts and side joins. The saved Standard Farm draft stays separate. |
+| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 100 native layouts in 149 windows and bundled 34 with 36,098 visible ink parts. Added the Summit rim and whole-capture previews for unbundled layouts. The farm diagonal matches all four seasonal atlases. Island Secret now has a local artwork draft and still needs native height verification. The saved Standard Farm draft stays separate. |
 
 ## Recently merged
 

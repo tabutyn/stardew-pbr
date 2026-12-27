@@ -487,12 +487,25 @@ internal static class ElevationEditorChecks
         check(autoLayout.Geometry.Fronts.Length==8 && applied.Length>8 &&
             applied.SelectMany(e=>new[]{(e.X,e.Y),e.Next}).GroupBy(p=>p).All(p=>p.Count()>=2),
             "auto-fit activates a complete front and its returns without including stray side pieces");
+
+        var erased=perimeter.Edges.First();
+        var unsurveyed=ElevationEdits.Empty with {ErasedJoins=new[]{erased}};
+        var surveyed=CliffTracing.Survey(unsurveyed,view,Wall,(_,_)=>2,Shelf);
+        check(surveyed.Fronts.Length>0 && surveyed.SingleEdges.Length>0 &&
+            !surveyed.Edges.Contains(erased) && surveyed.ErasedJoins.Single()==erased &&
+            surveyed.NativeGuides.Length==surveyed.Edges.Length && !surveyed.Authored().HasEdits,
+            "scanning an unsurveyed capture fills native guides without restoring an erased edge or changing the terrain");
     }
 
     static void SurveySeeds(Action<bool,string> check)
     {
         var map=TerrainMapKey.From("Maps/Backwoods","Backwoods");
         var island=TerrainMapKey.From("Maps/Island_N","IslandNorth");
+        var summit=ElevationFiles.Seed(TerrainMapKey.From("Maps/Summit","Summit"));
+        var rim=CliffLayout.Fit(summit);
+        check(summit.SingleEdges.Length>0 && summit.Fronts.Length==0 &&
+            summit.SingleEdges.ToHashSet().SetEquals(rim.Edits.SingleEdges) && !summit.Authored().HasEdits,
+            "a surveyed rim keeps its full silhouette despite grid simplification and adds no imaginary base");
         var seed=ElevationFiles.Seed(map);
         var other=ElevationFiles.Seed(island);
         check(seed.Fronts.Length>0 && seed.SingleEdges.Length>0 && seed.Stencils.Length>0 &&

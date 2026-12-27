@@ -108,6 +108,11 @@ internal sealed class CliffLayout
             var keep=raw.Edges.ToHashSet();
             var sides=raw.SingleEdges.ToHashSet();
             CliffTracing.Trim(keep,e=>crests.Contains(e)?3:sides.Contains(e)?1:0);
+            // A sampled silhouette can cross several quarter-cell edges
+            // within one art pixel. Keep its editable path even if the
+            // plan graph simplifies a corner. Native guides leave the
+            // underlying surface untouched until edited.
+            keep.UnionWith(raw.NativeGuides);
             var indices=Enumerable.Range(0,raw.Edges.Length).Where(i=>keep.Contains(raw.Edges[i])).ToArray();
             if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source,coincident,requireClosed);
             return new(raw with {Edges=indices.Select(i=>raw.Edges[i]).ToArray(),
