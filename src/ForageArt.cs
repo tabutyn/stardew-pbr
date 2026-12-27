@@ -26,7 +26,9 @@ internal enum ForageForm
     DwarfScroll, ChippedAmphora, AncientDoll, ElvishJewelry, OrnamentalFan, RareDisc, ChickenRelic,
     DwarvishHelm, DwarfGadget, AncientDrum, GoldenMask, GoldenRelic, GreenDoll, RedDoll,
     Arrowhead, ChewingStick, AncientSword, RustySpoon, RustySpur, RustyCog, AncientSeed,
-    PrehistoricTool, DriedStarfish, Anchor, GlassShards, BoneFlute, PrehistoricHandaxe
+    PrehistoricTool, DriedStarfish, Anchor, GlassShards, BoneFlute, PrehistoricHandaxe,
+    Scapula, Tibia, PrehistoricSkull, SkeletalHand, PrehistoricRib, PrehistoricVertebra, SkeletalTail,
+    NautilusFossil, AmphibianFossil, PalmFossil, Trilobite
 }
 
 internal static class ForageArt
@@ -109,6 +111,9 @@ internal static class ForageArt
         111=>ForageForm.RustySpur,112=>ForageForm.RustyCog,114=>ForageForm.AncientSeed,115=>ForageForm.PrehistoricTool,
         116=>ForageForm.DriedStarfish,117=>ForageForm.Anchor,118=>ForageForm.GlassShards,119=>ForageForm.BoneFlute,
         120=>ForageForm.PrehistoricHandaxe,
+        579=>ForageForm.Scapula,580=>ForageForm.Tibia,581=>ForageForm.PrehistoricSkull,582=>ForageForm.SkeletalHand,
+        583=>ForageForm.PrehistoricRib,584=>ForageForm.PrehistoricVertebra,585=>ForageForm.SkeletalTail,
+        586=>ForageForm.NautilusFossil,587=>ForageForm.AmphibianFossil,588=>ForageForm.PalmFossil,589=>ForageForm.Trilobite,
         _=>ForageForm.None
     };
 
@@ -149,5 +154,6 @@ internal static class ForageArt
         art<ForageForm.SeedEnvelope?FieldSupplies.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.DwarfScroll?SeedPacketArt.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Arrowhead?RelicPickups.Build(art,width,height,left,top,mask,mirror):
-        ToolRelics.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Scapula?ToolRelics.Build(art,width,height,left,top,mask,mirror):
+        FossilPickups.Build(art,width,height,left,top,mask,mirror);
 }

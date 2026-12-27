@@ -393,6 +393,16 @@ internal static class PropChecks
               cutWood.Any(f=>f.A.Z==0 || f.B.Z==0 || f.C.Z==0) && ancientSeed.Top<1.5f,
             "rusted cog has an open bore, the wooden fork seats on the ground, and the tiny seed stays low");
 
+        var skull=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)581"))!;
+        var fossils=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)588"))!;
+        var bone=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)580"))!;
+        var boneFaces=bone.At(bone.Place(0,0)).Mesh!.WorldFaces;
+        check(ForageArt.Item("(O)589")==ForageForm.Trilobite && skull.Top>fossils.Top*2 &&
+              skull.NativeContacts && fossils.NativeContacts &&
+              boneFaces.All(f=>f.A.Z>=0 && f.B.Z>=0 && f.C.Z>=0) &&
+              boneFaces.Any(f=>f.A.Z==0 || f.B.Z==0 || f.C.Z==0),
+            "fossil marks stay shallow on their slab while bones keep physically seated joints and crania");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
