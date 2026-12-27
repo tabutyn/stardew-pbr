@@ -220,7 +220,7 @@ internal static class CliffLibraryChecks
             check(land.Height(edge)>18 && land.FaceNormal(edge).Y>.8f &&
                 scene.Blockers[209*w+140]>15 && scene.Blockers[209*w+144]==0,
                 "Recessed trail keeps the front of the corner rock and its shadow ends at the turn");
-            check(land.Height(28*w+288)<land.Height(28*w+266) && land.Height(28*w+266)<rise &&
+            check(land.Height(28*w+288)<land.Height(28*w+266) && land.Height(28*w+266)==rise &&
                 land.Height(31*w+241)==rise &&
                 land.Height(31*w+239)==rise,
                 "the ground dips behind the recessed stair and meets the level shelf at its outside corner");
@@ -300,9 +300,16 @@ internal static class CliffLibraryChecks
                 "both upper rocks wrap around the outline of the stair opening");
             // Tile 439, world (210.51,132.50,54) maps to the 78th row.
             check(land.Height(78*w+210)==rise && land.Height(78*w+301)==rise &&
-                land.Height(78*w+220)<rise && land.Height(78*w+256)<land.Height(78*w+246) &&
+                land.Height(78*w+220)==rise && land.Height(78*w+256)<land.Height(78*w+246) &&
                 land.Height(36*w+256)==rise && land.Height(12*w+256)==rise,
                 "the yellow stroke on 439 marks the full-height cutoff and the north meadow stays level");
+            // The marker positions on 438, 439 and 394 are on the
+            // flanking headlands, even inside the Gaussian radius.
+            check(Enumerable.Range(69,27).All(y=>Enumerable.Range(208,30).All(x=>
+                land.Height(w*y+x)==rise && land.Height(w*y+511-x)==rise)) &&
+                land.Height(64*w+213)==rise && land.Height(62*w+235)<rise &&
+                land.Height(75*w+256)<rise && land.Height(93*w+256)<rise,
+                "both grass shoulders stay at full height from the yellow tips down to the top tread");
             var radial=land.Corners(96*w+266);
             float radius=MathF.Sqrt(100+MathF.Pow(radial.A-.8f*rise,2));
             var rear=land.Corners(85*w+256);
@@ -319,7 +326,7 @@ internal static class CliffLibraryChecks
             var t=farm.Terrain!;
             check(t.Ramps.Single() is {Top:105,Bottom:176} &&
                 t.Corners(105*w+256).A==.8f*rise && t.Corners(104*w+246).Bottom==t.Edges(105*w+246).Top &&
-                t.Height(92*w+232)>t.Height(92*w+246) && t.Corners(92*w+279).B==t.Corners(92*w+232).A &&
+                t.Height(92*w+232)>t.Height(92*w+246) && t.Height(92*w+279)==rise && t.Height(92*w+232)==rise &&
                 t.Height(119*w+235)>48,
                 "the in-game Hill-top flight uses both fitted shoulders and its own landing height");
 
