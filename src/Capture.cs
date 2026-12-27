@@ -1813,12 +1813,14 @@ internal sealed partial class Capture
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
+        bool hollowLog=k==Kind.FallenLog && tex.Name=="maps/springobjects" && q.Span.X==32 && q.Span.Y==32;
         var stamp=tex.Art!=null && (k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis
             or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
-                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),boulder,cropForm)
+                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
+                boulder,cropForm,hollowLog)
             :null;
-        if(k==Kind.FruitTree && stamp!=null && !world.Paint.TryGetValue(id,out shape))
+        if((k==Kind.FruitTree || hollowLog) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
         {
             shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
             world.Paint.Add(id,shape);
@@ -1832,7 +1834,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=transport!=Design.None || boulder!=Boulder.None || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || boulder!=Boulder.None || hollowLog || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -1917,7 +1919,7 @@ internal sealed partial class Capture
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
-            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || k==Kind.FruitTree && shape!=null) && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (hollowLog || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;

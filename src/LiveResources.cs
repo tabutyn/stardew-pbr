@@ -197,7 +197,8 @@ internal sealed class LiveResources
                 // channels match, since the relief also depends on color.
                 if(previous!=null && previous.TryGetValue((rect,kind),out var old) &&
                     old.Pixels.AsSpan().SequenceEqual(packed))frame=old;
-                else frame=new(packed,PropShape.Resource(kind,w,h,packed));
+                else frame=new(packed,PropShape.Resource(kind,w,h,packed,
+                    hollowLog:kind==Kind.FallenLog && texture==Game1.objectSpriteSheet && w==32 && h==32));
                 if(shapes.Count>=128)shapes.Clear();
                 shapes.Add(key,frame);
             }

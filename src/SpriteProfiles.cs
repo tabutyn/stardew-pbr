@@ -144,10 +144,11 @@ internal sealed class SpriteProfiles
         public readonly int Left,Top,W,H;
         internal readonly Boulder Boulder;
         internal readonly CropForm CropProfile;
+        internal readonly bool HollowLog;
         readonly byte[] pixels;
-        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop)
+        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,bool hollowLog)
         {
-            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;pixels=new byte[W*H];
+            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;HollowLog=hollowLog;pixels=new byte[W*H];
         }
         public void Set(int x,int y,byte tone)
         {
@@ -162,10 +163,11 @@ internal sealed class SpriteProfiles
             return result;
         }
     }
-    internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None,CropForm crop=CropForm.Ordinary)
+    internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None,
+        CropForm crop=CropForm.Ordinary,bool hollowLog=false)
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
-        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop);
+        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop,hollowLog);
         return stamp;
     }
 
@@ -204,7 +206,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,bool,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -217,10 +219,13 @@ internal sealed class SpriteProfiles
             if(!shapes.TryGetValue(id,out var stamp) || s.X<stamp.Left || s.Y<stamp.Top ||
                 s.X+s.Width>stamp.Left+stamp.W || s.Y+s.Height>stamp.Top+stamp.H)continue;
             var pixels=stamp.Crop(s);
-            var offset=stamp.Boulder==Boulder.None?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
-            var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,Convert.ToBase64String(pixels));
+            var offset=stamp.Boulder==Boulder.None && !stamp.HollowLog?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
+            var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
+                stamp.HollowLog,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
-                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
+                cache[key]=mesh=stamp.HollowLog
+                    ?FieldWood.HollowLog(s.Width,s.Height,offset.Item1,offset.Item2,pixels)
+                    :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
             var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }

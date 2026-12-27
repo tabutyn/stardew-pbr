@@ -27,7 +27,8 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(Builder.AuthoredCraftablePaint(model.Art.Design))MachineTexture=MachinePaint.From(art,model.Art.Design);
+        if(Builder.AuthoredCraftablePaint(model.Art.Design) || model.Art.Kind==Kind.FallenLog && mesh.NativeContacts)
+            MachineTexture=MachinePaint.From(art,model.Art.Design);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
         if(model.Art.Kind is Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
@@ -67,18 +68,20 @@ internal sealed class PropShape
         return Fit(kind,width,rows,pixels,flip,crop);
     }
 
-    internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels)
+    internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels,bool hollowLog=false)
     {
         if(kind is not (Kind.Stump or Kind.FallenLog or Kind.GiantCrop or Kind.Rock) ||
             width is <16 or >128 || height is <16 or >128 || width%16!=0 || height%16!=0 ||
             pixels.Length!=width*height)return null;
-        return Fit(kind,width,height,pixels,false);
+        return Fit(kind,width,height,pixels,false,
+            hollowLog:hollowLog && kind==Kind.FallenLog && width==32 && height==32);
     }
 
-    static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,SpriteProfiles.CropForm crop=default)
+    static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,
+        SpriteProfiles.CropForm crop=default,bool hollowLog=false)
     {
         var profiles=new SpriteProfiles(width,rows);
-        var stamp=profiles.Shape(0,0,0,width,rows,crop:crop)!;
+        var stamp=profiles.Shape(0,0,0,width,rows,crop:crop,hollowLog:hollowLog)!;
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         for(int y=0;y<rows;y++)

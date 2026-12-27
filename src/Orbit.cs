@@ -909,7 +909,8 @@ internal sealed class Survey
             bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             MachinePaint? machine=paint?sheet?.Prop?.MachineTexture:null;
-            if(paint && owner>=0 && Builder.AuthoredCraftablePaint(p.Art.Design) &&
+            if(paint && owner>=0 && (Builder.AuthoredCraftablePaint(p.Art.Design) ||
+                p.Art.Kind==Kind.FallenLog && p.Mesh.NativeContacts) &&
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
                 machine=MachinePaint.From(art,p.Art.Design);
             // Compare with normals in stored coordinates, where the
