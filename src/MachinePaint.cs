@@ -139,6 +139,13 @@ internal sealed class MachinePaint
             x=local.X<width*.5f?1:width-2;
         if((StandingSign.Model(design) || NativeStorage.Model(design) || Builder.WorkshopModel(design)) && normal.Y<.42f)
             x=local.X<width*.5f?1:width-2;
+        if(PortableArcades.Model(design) && normal.Y<.16f && MathF.Abs(normal.Z)<.58f)
+        {
+            // Carry the native side paint around the cabinet at a fixed
+            // height. Projecting through the case would skew the bands.
+            x=normal.X<0?1:width-2;
+            y=(int)MathF.Floor(height-local.Z-1.15f);
+        }
         if((Builder.YardSculptureModel(design) || DisplayArt.Model(design) || OrnamentArt.Model(design)) && normal.Y<-.12f)
             x=local.X<width*.5f?1:width-2;
         if(Builder.IsScarecrow(design) && normal.Y<.22f && local.Z>5)

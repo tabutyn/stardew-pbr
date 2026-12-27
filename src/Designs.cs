@@ -96,7 +96,7 @@ internal enum Design
     VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
     MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
     DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
-    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch
+    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet
 }
 
 internal static class Designs
@@ -142,6 +142,7 @@ internal static class Designs
         if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
         var planter=PlanterArt.Frame(index);
         var mine=MinePropArt.Frame(index);
+        var cabinet=PortableArcades.Frame(index);
         return name switch
         {
             "Heater"=>Design.PanelHeater, "Incubator"=>Design.Incubator,
@@ -197,7 +198,10 @@ internal static class Designs
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
             "Torch"=>Design.Torch, "Tall Torch"=>Design.TallTorch, "Anvil"=>Design.Anvil,
+            "Prairie King Arcade System"=>Design.PrairieCabinet, "Junimo Kart Arcade System"=>Design.JunimoCabinet,
+            "Cursed P.K. Arcade System"=>Design.CursedCabinet,
             _ when mine!=Design.None=>mine,
+            _ when cabinet!=Design.None=>cabinet,
             _=>index switch
             {
                 >=0 and <=7 or >=184 and <=207=>planter,
@@ -243,7 +247,7 @@ internal static class Designs
                 >=304 and <=309=>Design.BigChest,
                 >=328 and <=331=>Design.BigStoneChest,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
-                141 or 142 or 159 or 219=>Design.Arcade, 152=>Design.TimberLantern, 153=>Design.IronLantern,
+                152=>Design.TimberLantern, 153=>Design.IronLantern,
                 101=>Design.Incubator, 104=>Design.PanelHeater,
                 221=>Design.Pedestal, 231=>Design.SolarCollector, >=248 and <=252=>Design.MiniShippingBin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
