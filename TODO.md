@@ -20,16 +20,16 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
 | Preserve the selected type when retracing cliff guides | Ready for review | Windows | main | Crest and Edge retraces apply the selected type to the covered sections. Untouched ends and separate Base guides survive save and reload. Release build and 1,530 checks passed. |
-| Sprite geometry by family | In progress | macOS and Linux | main (from fb80d7f) | Mac owns craftables, small outdoor props and field resources. Linux has been asked to own furniture and architectural fixtures. Compare native and orbit angles, silhouette, support and shadow openings. |
+| Sprite geometry by family | In progress | macOS and Linux | main (from fb80d7f) | Mac owns craftables, small outdoor props and field resources. Linux owns furniture and architectural fixtures. Compare native and orbit angles, silhouette, support and shadow openings. |
 | Feeders, processors and collection containers | In progress | macOS | mac/craftable-families (fb80d7f) | First craftable batch. Replace shared bin silhouettes with actual inlet, chamber and support profiles. Scope ReviewedMachines, craftable detection and tests. |
 
-| Apply six latest farm review notes | In progress | Linux | main (7f2fd26) | Sample the Fish Pond front stones, Barn roof, wooden Fence and Gate caps, Big Chest lid and Torch flame against native art. |
 | Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Survey the full map assets for pixel-aligned Crest, Base and Edge contours. Verify against native geometry and keep the hand-edited Standard Farm draft. Scope terrain guide extraction, persistence and review. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Six farm review notes | [8813799](https://github.com/tabutyn/stardew-pbr/commit/88137994d46198cfb5f6dfd193276a0680c0c399) | Debian 1,534 Release checks and clean mod build. Native SMAPI capture plus three orbit views checked the pond stone, Barn roof pitch, wooden post crowns, Big Chest lid and Torch flame. All six note locations retained. |
 | Latest Common machines and Fields notes | [25c4aed](https://github.com/tabutyn/stardew-pbr/commit/25c4aed8b1baf7195d2372e72481ac2e49469944) | Mac Release 1527 checks. Resolved 19 notes. Matched 24,051 original camera samples across 32 native frames, including four apple seasons. Checked machine paint over two different floor colors and projected oak, maple, pine, apple and stump root contacts. |
 | Visible surface cursor at cut edges | [6946be6](https://github.com/tabutyn/stardew-pbr/commit/6946be66be4adec2059312ab343625b9a9d0684e) | Debian Release 1,519 checks, clean build. Native SMAPI reproduced half a ring at the Fish Pond rim. The final cursor covers all quadrants there, keeps the normal open-water ring and retains the lantern and ground markers. |
 | Object and ground cursor projection | [0de3cac](https://github.com/tabutyn/stardew-pbr/commit/0de3cac3a8296cb69ffa273596c4cf26480781ae) | Mac Release 1,517 checks. Projection stays at the same world position under a raised object and follows a moving character. Dry ground, open water and stairs retain one ring. |
