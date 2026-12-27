@@ -30,8 +30,9 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
-        live=new LiveLighting(helper,Monitor);
-        var review=new ReviewYard(helper,Monitor,live,live.Notes);
+        var config=helper.ReadConfig<WorldNotesConfig>();
+        live=new LiveLighting(helper,Monitor,config);
+        var review=new ReviewYard(helper,Monitor,live,live.Notes,config.ReviewYardStartSection);
         live.ReviewNote=review.CreateNote;
         live.ReviewNotePosition=review.NotePosition;
         live.ReviewEditing=()=>review.Editing;

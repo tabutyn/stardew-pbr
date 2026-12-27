@@ -34,6 +34,7 @@ public sealed class WorldNotesConfig
     public string NotesFile { get; set; } = "world-notes.json";
     public string? TerrainEditsDirectory { get; set; }
     public bool StandardFarmTerrainReview { get; set; }
+    public int? ReviewYardStartSection { get; set; }
 }
 
 internal sealed class WorldNotes

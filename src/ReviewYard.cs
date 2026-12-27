@@ -37,6 +37,7 @@ internal sealed class ReviewYard
     xTile.Map? reviewMap;
     string? reviewAsset;
     bool crossing;
+    int? pendingStartSection;
     string SaveId=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
     internal bool Editing=>editor.Editing;
     internal bool Active=>yard!=null && ReferenceEquals(yard,Game1.currentLocation);
@@ -50,7 +51,7 @@ internal sealed class ReviewYard
         public V3 Anchor=>new(Left*16,FootY,0);
     }
 
-    internal ReviewYard(IModHelper helper,IMonitor log,LiveLighting live,WorldNotes notes)
+    internal ReviewYard(IModHelper helper,IMonitor log,LiveLighting live,WorldNotes notes,int? startSection)
     {
         this.helper=helper;
         this.log=log;
@@ -68,7 +69,9 @@ internal sealed class ReviewYard
         helper.Events.Input.ButtonPressed+=Input;
         helper.Events.Input.MouseWheelScrolled+=(_,e)=>editor.Wheel(e.Delta);
         helper.Events.Display.Rendered+=(_,e)=>Draw(e.SpriteBatch);
-        helper.Events.GameLoop.UpdateTicked+=(_,_)=>Walk();
+        if(startSection is int number && number>0)
+            helper.Events.GameLoop.SaveLoaded+=(_,_)=>pendingStartSection=number-1;
+        helper.Events.GameLoop.UpdateTicked+=(_,_)=>Update();
         helper.Events.Player.Warped+=(_,e)=>{
             if(!e.IsLocalPlayer)return;
             if(ReferenceEquals(e.NewLocation,yard))
@@ -80,7 +83,10 @@ internal sealed class ReviewYard
             else if(!crossing || ReferenceEquals(e.NewLocation,origin))
                 Clear();
         };
-        helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Clear();
+        helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{
+            pendingStartSection=null;
+            Clear();
+        };
     }
 
     void Command(string name,string[] args)
@@ -214,8 +220,14 @@ internal sealed class ReviewYard
         }
     }
 
-    void Walk()
+    void Update()
     {
+        if(pendingStartSection is int index && !crossing && !Game1.fadeToBlack &&
+            Context.IsPlayerFree && LiveLighting.Available())
+        {
+            pendingStartSection=null;
+            if(!Active)Open(index);
+        }
         if(!Active)return;
         // Leave plenty of time for reviewing without advancing the day.
         Game1.gameTimeInterval=0;

@@ -52,7 +52,7 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 ### Walkable proxy review yard
 
-Press **F10** from a loaded single-player save. Walk right along the near bank to review native models and their reflections. The channel uses Riverland’s bank tiles and drops one source tile from the dry path to the water. Continue past the end of a section, or press **[** and **]** to move between sections. The SMAPI command `pbr_review 3` jumps to section 3. **F10** returns to the spot where you entered. Toggle aperture with **F7** if you want the whole view sharp.
+Press **F10** from a loaded single-player save. Walk right along the near bank to review native models and their reflections. The channel uses Riverland’s bank tiles and drops one source tile from the dry path to the water. Continue past the end of a section, or press **[** and **]** to move between sections. The SMAPI command `pbr_review 3` jumps to section 3. **F10** returns to the spot where you entered. To open a section automatically after loading a single-player save, set `"ReviewYardStartSection": 1` in the mod’s `config.json`. Toggle aperture with **F7** if you want the whole view sharp.
 
 Right-click the specific part of a model you want to comment on. Right-click a gold marker to reopen an existing note. The yard uses the same editor and JSON file as the F6 outdoor inspector. Its notes also include the native building or item ID and the exact model-relative X, Y and Z in source pixels. Notes stay attached to the exhibit when its position changes.
 
