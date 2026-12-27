@@ -88,6 +88,12 @@ internal static class SpriteSkin
                 ink++;
             }
             if(ink==0)continue;
+            if(frame.World.IndoorPlants.TryGetValue(id,out var plant) && sprite.Width==plant.Width && sprite.Height==plant.Height)
+            {
+                var mesh=IndoorPlantGeometry.Fit(plant,mask);
+                proxies[id]=proxy with {Mesh=mesh,Depth=mesh.RearDepth};
+                continue;
+            }
             if(frame.World.Beds.TryGetValue(id,out var bed) && sprite.Width==bed.Width && sprite.Height==BedLayout.Height)
             {
                 proxies[id]=proxy with {Mesh=Builder.FitBed(bed,template,mask)};

@@ -1897,6 +1897,11 @@ internal sealed partial class Capture
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;
+            if(decorated.IndoorPlant is { } plant)
+            {
+                world.IndoorPlants.TryAdd(id,plant);
+                silhouettes[id]=decorated.Draw;
+            }
             if(decorated.Bed is { } layout && tex.Art is { } bedInk && !world.Beds.ContainsKey(id))
             {
                 var source=decorated.Source;

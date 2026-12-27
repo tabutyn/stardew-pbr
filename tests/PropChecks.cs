@@ -97,6 +97,52 @@ internal static class PropChecks
               ResourceChip.Frame(37)==ChipForm.None,
             "tiny coal keeps a point-sampled contact while real timber forks and decorative flecks remain distinct");
 
+        var shortPlant=IndoorPlantLayout.Match("(F)1362","TileSheets/furniture",32,288,672,16,16);
+        var longCactus=IndoorPlantLayout.Match("(F)984","TileSheets/furniture",32,384,480,16,48);
+        var cactusInk=new uint[16*48];
+        for(int y=2;y<46;y++)
+        for(int x=y<39?5:2;x<(y<39?10:14);x++)cactusInk[y*16+x]=0xff36764au;
+        var cactusPlant=IndoorPlantGeometry.Placeable(longCactus!.Value,cactusInk)!;
+        var upright=cactusPlant.Place(46,20);
+        var onStand=cactusPlant.Place(46,20,rise:12);
+        var cactusFaces=cactusPlant.At(upright).Mesh!.WorldFaces;
+        check(shortPlant?.Vessel==PlantVessel.Bowl &&
+              IndoorPlantLayout.Match("(F)1362","TileSheets/furniture_2",32,288,672,16,16)==null &&
+              IndoorPlantLayout.Match("(F)984","TileSheets/furniture",32,400,480,16,48)==null &&
+              cactusPlant.NativeContacts && cactusPlant.Top>30 &&
+              cactusFaces.Any(f=>f.A.Z==0) &&
+              cactusFaces.Where(f=>f.A.Z>30).Average(f=>f.A.Y)>-6 &&
+              Math.Abs(scene.Pick(52,28,new[]{onStand}).Point.Z-scene.Pick(52,28,new[]{upright}).Point.Z-12)<.012f,
+            "native potted cacti keep a vertical stem, seated pot and the same painted contacts on a table");
+
+        var cactusFrames=new IndoorCactusFrames(17,9,14);
+        var cactusAtlas=new uint[IndoorCactusFrames.Atlas*IndoorCactusFrames.Atlas];
+        for(int row=6;row<16;row++)
+        for(int col=5;col<11;col++)cactusAtlas[(32+row)*IndoorCactusFrames.Atlas+16+col]=0xff6ccd70u;
+        for(int row=0;row<14;row++)
+        for(int col=5;col<11;col++)cactusAtlas[(64+row)*IndoorCactusFrames.Atlas+16+col]=0xff479352u;
+        for(int row=4;row<14;row++)
+        for(int col=1;col<14;col++)cactusAtlas[(112+row)*IndoorCactusFrames.Atlas+96+col]=0xff4277a0u;
+        var cactusLayers=cactusFrames.Paint(cactusAtlas);
+        var cactusLayout=cactusFrames.Layout();
+        var layeredCactus=IndoorPlantGeometry.Placeable(cactusLayout,cactusLayers)!;
+        var tablePose=TabletopPlacement.At(192,192,false,0,0,12,16,furniture:true);
+        int cactusX=tablePose.Left+IndoorCactusFrames.Left,cactusY=tablePose.Top+IndoorCactusFrames.Top;
+        var cactusFloor=layeredCactus.Place(cactusX,cactusY);
+        var cactusTable=layeredCactus.Place(cactusX,cactusY,rise:tablePose.AnchorY-tablePose.Top-16);
+        var crownOnTable=scene.Pick(cactusX+5,cactusY+8,new[]{cactusTable});
+        var crownOnFloor=scene.Pick(cactusX+5,cactusY+8,new[]{cactusFloor});
+        check(cactusFrames.Valid && !(cactusFrames with {Body=24}).Valid &&
+              IndoorCactusFrames.Matches(@"tilesheets\FreeCactuses",128,128) &&
+              !IndoorCactusFrames.Matches("TileSheets/furniture",128,128) &&
+              cactusLayout.Vessel==PlantVessel.PlanterBox && layeredCactus.NativeContacts &&
+              cactusLayers[8*IndoorCactusFrames.Width+5]==0xff6ccd70u &&
+              cactusLayers[19*IndoorCactusFrames.Width+5]==0xff479352u &&
+              cactusLayers[34*IndoorCactusFrames.Width+3]==0xff4277a0u &&
+              crownOnTable.Owner==-1 && crownOnFloor.Owner==-1 &&
+              Math.Abs(crownOnTable.Point.Z-crownOnFloor.Point.Z-12)<.012f,
+            "randomized cactus layers keep their native offsets and rise together on a table");
+
         check(SaplingFrame.ForStage(0)==new SaplingFrame(32,128,16) &&
             SaplingFrame.ForStage(1)==new SaplingFrame(0,128,16) &&
             SaplingFrame.ForStage(2)==new SaplingFrame(16,128,16) &&
