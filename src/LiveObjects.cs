@@ -162,6 +162,27 @@ internal sealed partial class LiveObjects
         return layer;
     }
 
+    bool AddFieldBlock(Vector2 tile,ItemObject obj,int left,int top)
+    {
+        var id=obj.QualifiedItemId;
+        if(obj.GetType()!=typeof(ItemObject) || obj.showNextIndex.Value ||
+            ItemRegistry.GetData(id) is not { } data || data.GetTexture()!=Game1.objectSpriteSheet)return false;
+        var rect=data.GetSourceRect();
+        var design=FieldBlockArt.Match(id,Game1.objectSpriteSheet.Width/16,rect.X,rect.Y);
+        if(design==Design.None || rect.Width!=16 || rect.Height!=16)return false;
+        var key=(id,Kind.Prop,obj.flipped.Value);
+        if(!models.TryGetValue(key,out var shape))
+        {
+            var pixels=Pixels(id,false);
+            if(pixels==null)return false;
+            var body=PlacedShape.Fit(Kind.Prop,design,0,0,16,16,key.Item3,Array.ConvertAll(pixels,c=>c.PackedValue));
+            if(body==null)return false;
+            models.Add(key,shape=body);
+        }
+        pickups[tile]=shape.Place(left,top);
+        return true;
+    }
+
     bool Add(Vector2 tile,ItemObject obj)
     {
         if(obj is Fence)return false;
@@ -170,6 +191,7 @@ internal sealed partial class LiveObjects
         if(obj.bigCraftable.Value)return AddMachine(tile,obj);
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
+        if(id is "(O)463" or "(O)464" && AddFieldBlock(tile,obj,left,top))return true;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
         ForageForm forage=ForageForm.None;
         if((kind==Kind.Twig || kind==null && Loose(obj)) && obj.GetType()==typeof(ItemObject) &&

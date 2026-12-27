@@ -1647,8 +1647,10 @@ internal sealed partial class Capture
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)
         {
             model=Designs.Small(item.Name);
-            machineStencil=tex.Art!=null && model==Design.CrabPot &&
-                Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-16)<.02f;
+            bool wholeFrame=Math.Abs(Math.Abs(q.Span.X)-16)<.02f && Math.Abs(q.Span.Y-16)<.02f;
+            if(FieldBlockArt.Model(model))
+                model=wholeFrame?FieldBlockArt.Match(item.QualifiedItemId,tex.Width/16,(int)xy.X,(int)xy.Y):Design.None;
+            machineStencil=tex.Art!=null && wholeFrame && (model==Design.CrabPot || FieldBlockArt.Model(model));
             stencil=machineStencil;
         }
         else if(k==Kind.Decor && item?.Big==true && hi.X-lo.X<=17 && hi.Y-lo.Y>=16)

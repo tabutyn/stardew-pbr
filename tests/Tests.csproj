@@ -34,6 +34,7 @@
     <Compile Include="../src/ForageArt.cs" />
     <Compile Include="../src/GroundMaterials.cs" />
     <Compile Include="../src/MinePropArt.cs" />
+    <Compile Include="../src/FieldBlockArt.cs" />
     <Compile Include="../src/WildForage.cs" />
     <Compile Include="../src/WildTreeGeometry.cs" />
     <Compile Include="../src/BareTreeGeometry.cs" />
