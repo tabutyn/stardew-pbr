@@ -16,7 +16,7 @@ internal static class PlaceableChecks
         ("Barrel Brazier",150,16,25,Design.BarrelFireBowl),
         ("Bee House",10,16,31,Design.Hive),
         ("Big Chest",304,16,26,Design.BigChest),
-        ("Big Stone Chest",328,16,26,Design.Chest),
+        ("Big Stone Chest",328,16,26,Design.BigStoneChest),
         ("Bone Mill",90,16,29,Design.BoneMill),
         ("Campfire",146,16,17,Design.Campfire),
         ("Carved Brazier",148,14,24,Design.CarvedFireBowl),
@@ -55,6 +55,8 @@ internal static class PlaceableChecks
         ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
         ("Mini-Forge",294,16,28,Design.MiniForge),
         ("Mini-Jukebox",209,16,32,Design.MiniJukebox),
+        ("Mini-Fridge",216,16,32,Design.MiniFridge),
+        ("Junimo Chest",256,16,28,Design.JunimoChest),
         ("Mini-Obelisk",238,16,31,Design.MiniObelisk),
         ("Mushroom Log",283,16,22,Design.MushroomLog),
         ("Mushroom Log",284,16,29,Design.RipeMushroomLog),
@@ -89,7 +91,7 @@ internal static class PlaceableChecks
         ("Statue Of True Perfection",280,16,30,Design.HeartEffigy),
         ("Statue Of The Dwarf King",292,16,32,Design.DwarfFigure),
         ("Stone Brazier",144,14,24,Design.StoneFireBowl),
-        ("Stone Chest",232,16,22,Design.Chest),
+        ("Stone Chest",232,16,22,Design.StoneChest),
         ("Stone Frog",52,16,25,Design.StoneFrog),
         ("Stone Owl",54,14,24,Design.ClawedOwl),
         ("Stone Owl",95,15,28,Design.PlinthOwl),
@@ -123,6 +125,7 @@ internal static class PlaceableChecks
         PlacardProfiles(check);
         HardwareProfiles(check);
         CollectorProfiles(check);
+        StorageProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -160,6 +163,23 @@ internal static class PlaceableChecks
             check(covered>0 && aligned==covered && shadow>0,
                 $"{name} selects {design}, aligns with 45-degree picking and casts a bounded shadow");
         }
+    }
+
+    static void StorageProfiles(Action<bool,string> check)
+    {
+        check(NativeStorage.SolidColor(0xfd13223fu) && !NativeStorage.SolidColor(0xd120112bu),
+            "near-opaque Junimo boards retain their depth while chest contact tint stays flat");
+        var closed=Builder.Make(Design.StoneChest,16,32,11);
+        var open=Builder.Make(Design.StoneChest,16,32,11,turn:2);
+        check(closed.BlocksColumn(8,6,10,11) && !open.BlocksColumn(8,6,10,11) &&
+            open.BlocksColumn(8,6,0,2) && open.Center.Z+open.Radius.Z>closed.Center.Z+closed.Radius.Z,
+            "an open stone chest raises its lid above a real cavity while the foot stays on the ground");
+        var fridge=Builder.Make(Design.MiniFridge,16,32,12,turn:1);
+        check(fridge.ForwardDepth>0 && fridge.WorldFaces.Any(f=>f.A.Y>1 && f.A.Z<10) &&
+            fridge.WorldFaces.Where(f=>f.A.Z>12).All(f=>f.A.Y<=0) &&
+            NativeStorage.Opening(Design.MiniFridge,217,217)==0 &&
+            NativeStorage.Opening(Design.MiniFridge,217,218)==1,
+            "only the mini fridge's lower door opens forward, with the upper cabinet fixed");
     }
 
     static void CollectorProfiles(Action<bool,string> check)
@@ -303,7 +323,7 @@ internal static class PlaceableChecks
 
         var bigChest=Builder.Make(Design.BigChest,16,26,12);
         check(Designs.Craft(-1,chest:true,itemId:"(BC)BigChest")==Design.BigChest &&
-            Designs.Craft(-1,chest:true,itemId:"(BC)BigStoneChest")==Design.Chest &&
+            Designs.Craft(-1,chest:true,itemId:"(BC)BigStoneChest")==Design.BigStoneChest &&
             bigChest.Column(8,5)>bigChest.Column(8,1) &&
             bigChest.Column(8,5)-bigChest.Column(8,1)<2 &&
             !bigChest.Hit(3,0,out _,out _) && bigChest.Hit(4,0,out _,out _) &&

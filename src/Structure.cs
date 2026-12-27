@@ -370,6 +370,7 @@ internal sealed partial class Builder
         var shell=Shell(shape);
         if(shape==Design.MapAnimalTrough)b.MapAnimalTrough(width);
         else if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
+        else if(NativeStorage.Model(shape))b.StorageCase(shape,turn);
         else if(shell.Width>0)b.Architecture(shape,height,closedDoor);
         else if(sections!=default && Sections.Useful(shape))
         {
@@ -414,8 +415,11 @@ internal sealed partial class Builder
         if(shape==Design.Pond)PondWater(triangles,scale);
         if(shape==Design.Well)WellPailWater(triangles,scale);
         if(shape==Design.Stable)StablePailWater(triangles,scale);
+        int forwardDepth=shape switch {
+            Design.Pond=>1, Design.MiniFridge when turn>0=>5, _=>0
+        };
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),
-            forwardDepth:shape==Design.Pond?1:0,separateShadowParts:MeasuredCraftable(shape) || shape is Design.Shed or Design.Coop or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+            forwardDepth:forwardDepth,separateShadowParts:MeasuredCraftable(shape) || shape is Design.Shed or Design.Coop or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf

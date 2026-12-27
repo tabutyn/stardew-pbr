@@ -1,0 +1,123 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class NativeStorage
+{
+    internal static Design DesignFor(string? id,string? name)
+    {
+        return (id,name) switch
+        {
+            ("(BC)232",_) or (_,"Stone Chest")=>Design.StoneChest,
+            ("(BC)BigStoneChest",_) or (_,"Big Stone Chest")=>Design.BigStoneChest,
+            ("(BC)256",_) or (_,"Junimo Chest")=>Design.JunimoChest,
+            ("(BC)216",_) or (_,"Mini-Fridge")=>Design.MiniFridge,
+            _=>Design.None
+        };
+    }
+
+    internal static bool Model(Design design)=>design is Design.StoneChest or Design.BigStoneChest or
+        Design.JunimoChest or Design.MiniFridge;
+
+    // Junimo paint uses 253/255 alpha even on solid boards. The
+    // darker, much more transparent contact stamps stay on the floor.
+    internal static bool SolidColor(uint ink)=>ink>>24>=250;
+
+    internal static int Opening(Design design,int startingLid,int lid)=>
+        Math.Clamp(lid-startingLid,0,design==Design.MiniFridge?1:2);
+
+    internal static PropShape? Fit(Design design,int opening,ReadOnlySpan<uint> pixels)
+    {
+        if(!Model(design) || pixels.Length!=512)return null;
+        var art=new Cutout(8,32,16,32);
+        var mask=new byte[512];
+        for(int i=0;i<pixels.Length;i++)
+        {
+            if(pixels[i]>>24<128)continue;
+            art.Paint(i%16,i/16,pixels[i]|0xff000000u);
+            mask[i]=1;
+        }
+        if(art.Top==0)return null;
+        var sprite=new Sprite(Kind.Chest,0,0,16,32,Design:design,Turn:opening);
+        var proxy=Proxy.Build(new[]{sprite})[0];
+        var exact=SpriteSkin.Shape(proxy.Mesh!,mask,false,preserveSolid:true,
+            minimumHeight:.125f,measuredContacts:true);
+        return new(art,proxy with {Mesh=exact,Depth=exact.Depth});
+    }
+}
+
+internal sealed partial class Builder
+{
+    void StorageCase(Design design,int opening)
+    {
+        if(design==Design.MiniFridge)
+        {
+            Refrigerator(opening>0);
+            return;
+        }
+
+        bool large=design==Design.BigStoneChest;
+        bool junimo=design==Design.JunimoChest;
+        float rear=large?11.45f:10.4f;
+        float rim=large?12.2f:junimo?10.8f:9.75f;
+        float floor=large?2.9f:2.6f;
+        CornerBody(.4f,15.6f,.55f,rear,0,floor,1.45f,1.0f,3,.97f);
+        Box(.62f,15.38f,.5f,2.5f,floor,rim);
+        Box(.62f,2.45f,2.5f,rear-.6f,floor,rim);
+        Box(13.55f,15.38f,2.5f,rear-.6f,floor,rim);
+        Box(.7f,15.3f,rear-1.6f,rear,floor,rim);
+        Box(6.5f,9.5f,.16f,1.2f,rim-2.6f,rim-.65f);
+        if(junimo)
+        {
+            // Narrow raised green ribs frame the wooden center.
+            Box(1.65f,3.15f,.27f,1.3f,2.35f,rim+.25f);
+            Box(12.85f,14.35f,.27f,1.3f,2.35f,rim+.25f);
+        }
+        else
+        {
+            Box(1.45f,3.3f,.25f,1.6f,1.2f,rim-.15f);
+            Box(12.7f,14.55f,.25f,1.6f,1.2f,rim-.15f);
+        }
+
+        int panel=faces.Count;
+        CornerBody(.12f,15.88f,.25f,rear+.3f,rim-.05f,rim+(junimo?2.85f:2.35f),
+            .86f,.72f,3,.99f);
+        if(junimo)
+        {
+            Box(1.55f,3.2f,.15f,rear+.02f,rim+1.25f,rim+2.65f);
+            Box(12.8f,14.45f,.15f,rear+.02f,rim+1.25f,rim+2.65f);
+        }
+        else Box(5.9f,10.1f,.22f,1.8f,rim+.25f,rim+1.55f);
+        float angle=opening switch {1=>.68f,2=>1.08f,_=>0};
+        RotatePart(panel,P(8,rear,rim),Matrix4x4.CreateRotationX(angle));
+    }
+
+    void Refrigerator(bool open)
+    {
+        // A tall shell with separately supported upper door and a lower
+        // food compartment. The lower door pivots out from its left stile.
+        CornerBody(.55f,15.45f,.75f,11.6f,0,1.75f,1.15f,.95f,3);
+        Box(.85f,2.4f,1.25f,11.35f,1.65f,20.25f);
+        Box(13.6f,15.15f,1.25f,11.35f,1.65f,20.25f);
+        Box(1.9f,14.1f,9.7f,11.4f,1.65f,20.25f);
+        CornerBody(.6f,15.4f,.65f,11.55f,19.45f,20.45f,1.12f,.82f,3);
+        Box(2.1f,13.9f,1.3f,9.9f,9.7f,10.4f);
+        Box(2.2f,13.8f,1.75f,9.55f,4.65f,5.35f);
+        Box(1.1f,14.9f,.58f,2.15f,10.3f,19.55f);
+        Box(12.2f,13.15f,.13f,1.1f,13.6f,16.2f);
+        int door=faces.Count;
+        CornerBody(.99f,15.05f,.50f,2.02f,1.60f,9.85f,.78f,.46f,2);
+        Box(12.3f,13.2f,.12f,1.03f,4.15f,6.72f);
+        if(open)RotatePart(door,P(1.25f,1.2f,2),Matrix4x4.CreateRotationZ(.35f));
+    }
+
+    void RotatePart(int first,Vector3 hinge,Matrix4x4 turn)
+    {
+        Vector3 Rotate(Vector3 p)=>hinge+Vector3.Transform(p-hinge,turn);
+        for(int i=first;i<faces.Count;i++)
+        {
+            var (a,b,c,n)=faces[i];
+            faces[i]=(Rotate(a),Rotate(b),Rotate(c),Vector3.TransformNormal(n,turn));
+        }
+    }
+}

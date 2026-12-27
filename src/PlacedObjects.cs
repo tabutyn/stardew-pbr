@@ -128,6 +128,7 @@ internal sealed partial class Capture
             var model=stone?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
                 obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
             bool standing=StandingSign.Model(model);
+            bool storage=NativeStorage.Model(model) && rect.Height==32;
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? stoneStamp=null;
             if(stone)
@@ -140,7 +141,8 @@ internal sealed partial class Capture
             for(int j=0;j<16;j++)
             {
                 var color=art[(v+rect.Y)*tex.Width+rect.X+j];
-                if(color.A<128 || standing && StandingSign.FootPaint(v,color.PackedValue))continue;
+                if(color.A<128 || standing && StandingSign.FootPaint(v,color.PackedValue) ||
+                    storage && !NativeStorage.SolidColor(color.PackedValue))continue;
                 int xSample=left+j,ySample=top+16-rect.Height+v;
                 layer.Paint(xSample,ySample,color.PackedValue);
                 stoneStamp?.Set(xSample,ySample,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4));
@@ -149,7 +151,10 @@ internal sealed partial class Capture
             if(r>l)
             {
                 world.Paint[owner]=layer;
-                silhouettes[owner]=new Rectangle(left+l,top+16-rect.Height+u,r-l,b-u);
+                silhouettes[owner]=storage?new Rectangle(left,top-16,16,32):
+                    new Rectangle(left+l,top+16-rect.Height+u,r-l,b-u);
+                if(storage && obj is StardewValley.Objects.Chest chest && ChestArt.TryPose(chest,out var pose))
+                    turns[owner]=NativeStorage.Opening(model,pose.Start,pose.Lid);
                 if(model!=Design.None)designs[owner]=model;
                 if(TreeCollectors.IsTapper(model) && farm.terrainFeatures.TryGetValue(tile,out var host) &&
                     host is StardewValley.TerrainFeatures.Tree tree && tree.growthStage.Value>=5 && !tree.stump.Value)

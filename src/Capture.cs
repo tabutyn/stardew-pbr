@@ -1989,6 +1989,8 @@ internal sealed partial class Capture
                 stamp?.Set(x,y,tone);
             }
             if(StandingSign.Model(model) && sample is Color signToe && StandingSign.FootPaint(py%32,signToe.PackedValue))continue;
+            if(NativeStorage.Model(model) && sample is Color caseInk && !NativeStorage.SolidColor(caseInk.PackedValue) &&
+                shape?.Covers(x,y)!=true)continue;
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             // The translucent toe belongs to the ground. Retain the
             // full placement box so the opaque stones keep their anchor.

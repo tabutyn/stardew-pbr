@@ -28,6 +28,7 @@
     <Compile Include="../src/FarmHardware.cs" />
     <Compile Include="../src/PetterMotion.cs" />
     <Compile Include="../src/TreeCollectors.cs" />
+    <Compile Include="../src/NativeStorage.cs" />
     <Compile Include="../src/BoulderRelief.cs" />
     <Compile Include="../src/MinePortal.cs" />
     <Compile Include="../src/Scene.cs" />
