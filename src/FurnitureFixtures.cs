@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal enum FixtureKind
 {
     Fabric, Box, Globe, Ornate, Lantern, Tripod, Cup, Stump, Table,
-    Mushroom, Spindle, Cage, Bulb, Candle, Fan, Flush, Pendant, Branch, Letter
+    Mushroom, Spindle, Cage, Bulb, Candle, Fan, Flush, Pendant, Branch, Letter, Window
 }
 
 internal readonly record struct FixtureLayout(FixtureKind Kind,int Height,int ShadeTop,int ShadeBottom,int BulbRow,
@@ -20,6 +20,8 @@ internal readonly record struct FixtureLayout(FixtureKind Kind,int Height,int Sh
         "(F)1447"=>new(FixtureKind.Globe,48,12,25,18,12),
         "(F)1449" or "(F)1758"=>new(FixtureKind.Ornate,48,12,28,20,12),
         "(F)1751"=>new(FixtureKind.Lantern,48,13,33,22,12),
+        "(F)1614" or "(F)1616" or "(F)1673" or "(F)1678" or "(F)1682" or "(F)1749" or "(F)TriangleWindow"
+            =>new(FixtureKind.Window,32,0,32,0,3,Wall:true),
         "(F)2331"=>new(FixtureKind.Tripod,32,2,12,5,11,AlwaysLit:true),
         "(F)2397"=>new(FixtureKind.Cup,32,2,16,5,11,AlwaysLit:true),
         "(F)2398"=>new(FixtureKind.Stump,32,1,11,4,13,AlwaysLit:true),
@@ -39,7 +41,7 @@ internal readonly record struct FixtureLayout(FixtureKind Kind,int Height,int Sh
         "(F)WizardLamp"=>new(FixtureKind.Cage,48,5,24,15,10),
         _=>null
     };
-    internal bool Paired=>Kind is not (FixtureKind.Cup or FixtureKind.Tripod or FixtureKind.Stump);
+    internal bool Paired=>Kind is not (FixtureKind.Cup or FixtureKind.Tripod or FixtureKind.Stump or FixtureKind.Window);
 }
 
 internal readonly record struct FixtureEmitter(Vector3 Position,Vector3 Tint,float Reach);
@@ -48,16 +50,18 @@ internal sealed class FixtureArt
 {
     internal const int Width=16;
     readonly uint[] paint;
+    readonly bool[]? glass;
     readonly (int Left,int Right)[] rows;
     readonly int last;
     internal readonly FixtureLayout Layout;
     internal int Height=>Layout.Height;
     internal int Toe=>Height-last-1;
     internal readonly bool Lit;
-    internal FixtureArt(FixtureLayout layout,Func<int,int,uint> read,bool lit)
+    internal FixtureArt(FixtureLayout layout,Func<int,int,uint> read,bool lit,Func<int,int,bool>? windowGlass=null)
     {
         Layout=layout;Lit=lit;
         paint=new uint[Width*Height];
+        if(windowGlass!=null)glass=new bool[paint.Length];
         rows=new (int,int)[Height];
         for(int y=0;y<Height;y++)
         {
@@ -65,7 +69,9 @@ internal sealed class FixtureArt
             for(int x=0;x<Width;x++)
             {
                 uint rgba=read(x,y);
-                paint[y*Width+x]=rgba;
+                int i=y*Width+x;
+                paint[i]=rgba;
+                if(glass!=null)glass[i]=windowGlass!(x,y);
                 if(Opaque(rgba)){left=Math.Min(left,x);right=x+1;last=y;}
             }
             rows[y]=(left,right);
@@ -75,6 +81,16 @@ internal sealed class FixtureArt
     internal static bool Opaque(uint ink)=>ink>>24>=224;
     internal uint Ink(int x,int y)=>(uint)x<Width && (uint)y<Height?paint[y*Width+x]:0;
     internal bool Painted(int x,int y)=>Opaque(Ink(x,y));
+
+    internal static bool WindowPane(uint day,uint night)
+    {
+        // Vanilla changes the transmitted sky color across the pane.
+        // Differences in the trim and curtain are much smaller.
+        static int Light(uint color)=>(int)(2*(color&255)+3*(color>>8&255)+(color>>16&255))/6;
+        return Opaque(day) && Opaque(night) && Light(day)-Light(night)>=96;
+    }
+
+    internal bool Pane(int x,int y)=>glass!=null && (uint)x<Width && (uint)y<Height && glass[y*Width+x];
     internal (int Left,int Right) Row(int y)=>(uint)y<Height?rows[y]:(Width,0);
 
     bool Diffuser(int x,int row)
@@ -104,6 +120,13 @@ internal sealed class FixtureArt
     {
         int row=Height-1-d-z;
         if(z<0 || !Painted(x,row) || !Painted(x,row-1))return 0;
+        if(Layout.Kind==FixtureKind.Window)
+        {
+            // The glass is recessed out of the room. The sill and the
+            // frame come forward of it while the rear seats at the wall.
+            if(Pane(x,row) && Pane(x,row-1))return d==Layout.Depth-1?2:0;
+            return d>0 || row>=last-2?1:0;
+        }
         var (l,r)=rows[row];
         float across=(x+.5f-(l+r)*.5f)/Math.Max(1,(r-l)*.5f);
         float radius=Math.Clamp((r-l)*.39f,1,(Layout.Depth-.125f)*.5f);
