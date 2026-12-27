@@ -2,44 +2,27 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum TidalForm { None, Seaweed, Clam, Nautilus, Coral, Conch, Urchin, Cockle, Mussel, Oyster }
-
 internal static class TidalForage
 {
-    internal static TidalForm Item(string? id)=>id switch {
-        "(O)152"=>TidalForm.Seaweed, "(O)372"=>TidalForm.Clam, "(O)392"=>TidalForm.Nautilus,
-        "(O)393"=>TidalForm.Coral, "(O)394"=>TidalForm.Conch, "(O)397"=>TidalForm.Urchin,
-        "(O)718"=>TidalForm.Cockle, "(O)719"=>TidalForm.Mussel, "(O)723"=>TidalForm.Oyster, _=>TidalForm.None
-    };
-
-    internal static TidalForm Match(string? id,int columns,int x,int y)
-    {
-        var art=Item(id);
-        return art!=TidalForm.None && columns==24 && x>=0 && x<384 && y>=0 && x%16==0 && y%16==0 &&
-            int.TryParse(id.AsSpan(3),out int index) && index==x/16+y/16*columns?art:TidalForm.None;
-    }
-
-    internal static Form Surface(TidalForm art)=>art is TidalForm.Seaweed or TidalForm.Coral?Form.Shrub:Form.Stone;
-
-    internal static Structure Build(TidalForm art,int width,int height,int left,int top,byte[] mask,bool mirror)
+    internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)
     {
         var faces=new List<Facet>();
         Vector3 At(float x,float row,float z)=>ArtCamera.Surface(x-left,row-top-height,z);
         switch(art)
         {
-            case TidalForm.Clam:FanShell(false);break;
-            case TidalForm.Cockle:FanShell(true);break;
-            case TidalForm.Nautilus:CoilShell();break;
-            case TidalForm.Conch:HollowShell();break;
-            case TidalForm.Coral:Coral();break;
-            case TidalForm.Seaweed:Seaweed();break;
-            case TidalForm.Urchin:Urchin();break;
-            case TidalForm.Mussel:ValveShell(false);break;
-            case TidalForm.Oyster:ValveShell(true);break;
+            case ForageForm.Clam:FanShell(false);break;
+            case ForageForm.Cockle:FanShell(true);break;
+            case ForageForm.Nautilus:CoilShell();break;
+            case ForageForm.Conch:HollowShell();break;
+            case ForageForm.Coral:Coral();break;
+            case ForageForm.Seaweed:Seaweed();break;
+            case ForageForm.Urchin:Urchin();break;
+            case ForageForm.Mussel:ValveShell(false);break;
+            case ForageForm.Oyster:ValveShell(true);break;
         }
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,
-            separateShadowParts:art is TidalForm.Conch or TidalForm.Coral or TidalForm.Urchin);
+            separateShadowParts:art is ForageForm.Conch or ForageForm.Coral or ForageForm.Urchin);
 
         void FanShell(bool ridged)
         {

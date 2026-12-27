@@ -56,7 +56,7 @@ internal sealed class PropShape
     }
 
     public static PropShape? Make(Kind kind,uint[] pixels,bool flip,SpriteProfiles.CropForm crop=default,
-        Boulder boulder=Boulder.None,ShrubProfile shrub=default,TidalForm tidal=TidalForm.None)
+        Boulder boulder=Boulder.None,ShrubProfile shrub=default,ForageForm forage=ForageForm.None)
     {
         int rows=kind switch
         {
@@ -64,12 +64,12 @@ internal sealed class PropShape
             Kind.Grass=>20,
             Kind.Plant or Kind.Trellis=>32,
             Kind.Twig or Kind.Rock or Kind.Brush=>16,
-            Kind.Prop when tidal!=TidalForm.None=>16,
+            Kind.Prop when forage!=ForageForm.None=>16,
             _=>0
         };
         int width=kind==Kind.Grass?15:16;
         if(rows==0 || pixels.Length!=width*rows)return null;
-        return Fit(kind,width,rows,pixels,flip,crop,boulder:boulder,shrub:shrub,tidal:tidal);
+        return Fit(kind,width,rows,pixels,flip,crop,boulder:boulder,shrub:shrub,forage:forage);
     }
 
     internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels,FieldWoodForm wood=default,Boulder boulder=Boulder.None)
@@ -83,10 +83,10 @@ internal sealed class PropShape
 
     static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,
         SpriteProfiles.CropForm crop=default,FieldWoodForm wood=default,Boulder boulder=Boulder.None,
-        ShrubProfile shrub=default,TidalForm tidal=TidalForm.None)
+        ShrubProfile shrub=default,ForageForm forage=ForageForm.None)
     {
         var profiles=new SpriteProfiles(width,rows);
-        var stamp=profiles.Shape(0,0,0,width,rows,boulder,crop,wood,mirrored:flip,shrub:shrub,tidal:tidal)!;
+        var stamp=profiles.Shape(0,0,0,width,rows,boulder,crop,wood,mirrored:flip,shrub:shrub,forage:forage)!;
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         bool ore=OreGeometry.Model(boulder);
@@ -108,8 +108,8 @@ internal sealed class PropShape
         for(int y=t;y<b;y++)
         for(int x=l;x<r;x++)
             if(Solid(At(x,y)))art.Paint(x,y,At(x,y));
-        return new(art,proxies[0],foliage:shrub.NativeGround || tidal==TidalForm.Seaweed,
-            ownPaint:shrub.NativeGround || tidal!=TidalForm.None);
+        return new(art,proxies[0],foliage:shrub.NativeGround || forage!=ForageForm.None && ForageArt.Surface(forage)==Form.Shrub,
+            ownPaint:shrub.NativeGround || forage!=ForageForm.None);
     }
 
     internal static PropShape FromArt(Cutout art,Design design,Structure geometry,ShippingLid.Material? lidPaint=null) =>
