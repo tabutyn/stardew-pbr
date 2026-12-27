@@ -38,7 +38,11 @@ internal enum ForageForm
     LuckyLunch, FriedMushroom, GlazedYams, CarpSurprise, Hashbrowns, Pancakes, SalmonDinner, CrispyBass,
     PepperPoppers, Spaghetti, FriedEel, SpicyEel, Sashimi, MakiRoll, RedPlate, EggplantParmesan,
     AutumnBounty, SuperMeal, FarmersLunch, DishOfTheSea, RootsPlatter, RadishSalad, Bruschetta,
-    FiddleheadRisotto, CrabCakes
+    FiddleheadRisotto, CrabCakes,
+    ParsnipSoup, BeanHotpot, TomKhaSoup, TroutSoup, RicePudding, PumpkinSoup, CranberrySauce,
+    Stuffing, SeafoamPudding, AlgaeSoup, PaleBroth, ArtichokeDip, StirFry, RoastedHazelnuts,
+    FruitSalad, Coleslaw, Chowder, FishStew, Escargot, LobsterBisque, ShrimpCocktail,
+    BananaPudding, MangoStickyRice, Poi, TropicalCurry, SquidInkRavioli, MossSoup
 }
 
 internal static class ForageArt
@@ -61,6 +65,7 @@ internal static class ForageArt
         "(O)RiverJelly"=>(132,ForageForm.RiverJelly),
         "(O)CaveJelly"=>(133,ForageForm.CaveJelly),
         "(O)SeaJelly"=>(134,ForageForm.SeaJelly),
+        "(O)MossSoup"=>(144,ForageForm.MossSoup),
         _=>(-1,ForageForm.None)
     };
 
@@ -131,7 +136,8 @@ internal static class ForageArt
         _ when FishPickups.Frame(index) is var fish && fish!=ForageForm.None=>fish,
         _ when AquaticPickups.Frame(index) is var catchForm && catchForm!=ForageForm.None=>catchForm,
         _ when FishingBycatch.Frame(index) is var bycatch && bycatch!=ForageForm.None=>bycatch,
-        _=>PlatedMeals.Frame(index)
+        _ when PlatedMeals.Frame(index) is var plate && plate!=ForageForm.None=>plate,
+        _=>BowlMeals.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -177,5 +183,6 @@ internal static class ForageArt
         art<=ForageForm.Blobfish?FishPickups.Build(art,width,height,mask,mirror):
         art<=ForageForm.Stingray?AquaticPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.SeaJelly?FishingBycatch.Build(art,width,height,left,top,mask,mirror):
-        PlatedMeals.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.CrabCakes?PlatedMeals.Build(art,width,height,left,top,mask,mirror):
+        BowlMeals.Build(art,width,height,left,top,mask,mirror);
 }

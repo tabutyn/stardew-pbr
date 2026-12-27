@@ -57,6 +57,7 @@
     <Compile Include="../src/AquaticPickups.cs" />
     <Compile Include="../src/FishingBycatch.cs" />
     <Compile Include="../src/PlatedMeals.cs" />
+    <Compile Include="../src/BowlMeals.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />

@@ -462,6 +462,23 @@ internal static class PropChecks
               Enumerable.Range(0,rolls.Depth).Any(row=>rolls.Column(6,row)>1 && rolls.Column(10,row)>1),
             "individual maki rolls leave the empty center free for light");
 
+        var soup=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)199"))!;
+        var riceBowl=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)232"))!;
+        var broth=soup.At(soup.Place(0,0)).Mesh!.WorldFaces;
+        check(broth.Any(f=>Math.Abs(f.A.Z-4.53f)<.001f && Math.Abs(f.B.Z-f.A.Z)<.001f &&
+                  Math.Abs(f.C.Z-f.A.Z)<.001f && f.Normal.Z>.99f) && soup.Top>5.7f &&
+              riceBowl.Top>soup.Top+1.3f &&
+              ForageArt.Match("(O)MossSoup",8,0,18*16,secondary:true)==ForageForm.MossSoup,
+            "a bowl has a level interior below its rim and the pudding spoon rises independently");
+
+        var cocktail=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)733"))!;
+        var cocktailMesh=cocktail.At(cocktail.Place(0,0)).Mesh!;
+        bool ClearsStem(int x,int d)=>cocktailMesh.Column(x,d)>4 &&
+            !cocktailMesh.BlocksColumn(x,d,1.05f,2.2f) && cocktailMesh.BlocksColumn(x,d,4.0f,5.0f);
+        check(Enumerable.Range(0,cocktailMesh.Width*cocktailMesh.Depth).Any(i=>
+                ClearsStem(i%cocktailMesh.Width,i/cocktailMesh.Width)),
+            "the stemmed serving bowl casts above an open space beside its raised pedestal");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
