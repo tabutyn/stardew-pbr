@@ -78,6 +78,7 @@ internal sealed class Reflections
         Kind.Water or Kind.Ground or Kind.Paving or Kind.Ridge;
 
     internal int Source(int i)=>source[i]-1;
+    internal Vector3 Tint(int i)=>Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),waterDistance[i]/16f);
     internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
 
     // The shore distance used for ripples starts at the visible water,
@@ -299,21 +300,14 @@ internal sealed class Reflections
         // into the river. Reusing a neighboring ray here repeats the
         // bank's edge and can also paint objects up onto the cliff.
         int s=paintedEdge?-1:Source(j);
-        var waterTint=Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),depth);
+        var waterTint=Tint(plane);
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
         if(s>=0)
         {
             // The reflected cliff carries its dry rock material, without
             // the foam or water painted over it in the original camera.
-            uint ink=0;
-            if(map.Frame.World.ReviewBasin.HasValue && BankSurface(s))
-            {
-                float z=map.Height[s];
-                var point=new Vector3(s%w+.5f,s/w+.5f+z,z);
-                ink=OrbitArt.ReviewBasin(map,s,point,map.SurfaceNormal[s],false);
-            }
-            if(ink==0)ink=map.ShoreLayers?.At(s).Rock??0;
+            uint ink=map.ShoreLayers?.At(s).Rock??0;
             if(ink==0)ink=OrbitArt.Rgb(map.Frame,s);
             var albedo=new Vector3((byte)ink,(byte)(ink>>8),(byte)(ink>>16));
             var local=direct[s]+torches[s];

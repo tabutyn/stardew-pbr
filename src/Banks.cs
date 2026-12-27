@@ -36,7 +36,8 @@ internal sealed partial class Terrain
 
     Vector3 BankNormal(Scene scene,int i,int x,int y,Vector3 normal)
     {
-        if(!NativeRiser(i) || Tile(x,y).NorthBank==0)return normal;
+        bool yard=scene.Frame.World.ReviewBasin!=null;
+        if(!yard && (!NativeRiser(i) || Tile(x,y).NorthBank==0))return normal;
         float Luma(int j)
         {
             uint ink=scene.ShoreLayers?.At(j).Rock??0;
@@ -46,8 +47,9 @@ internal sealed partial class Terrain
         float Paint(int px,int py)
         {
             int j=py*w+px;
-            return (uint)px<w && (uint)py<h && Tile(px,py).NorthBank!=0 &&
-                NativeRiser(j) && scene.Frame.Owner[i]==scene.Frame.Owner[j] &&
+            return (uint)px<w && (uint)py<h &&
+                (yard?Bank(j):Tile(px,py).NorthBank!=0 && NativeRiser(j)) &&
+                scene.Frame.Owner[i]==scene.Frame.Owner[j] &&
                 Math.Abs(py+Shore(j).Center-y-Shore(i).Center)<=1.5f?Luma(j):Luma(i);
         }
         float dx=Paint(x-1,y)-Paint(x+1,y);
@@ -186,9 +188,8 @@ internal sealed partial class Terrain
 
     void BuildReviewBasin(Frame frame,ReviewRiver.Basin basin)
     {
-        // The art can cross this edge, but every quad must use the same
-        // four heights as its neighbors. The opacity of individual foam
-        // and sand pixels does not decide where the physical bank turns.
+        // Evaluate the same map-space vertices even at capture boundaries.
+        // Changing the wave frame must never change the receiving plane.
         var area=frame.Area;
         int top=Math.Max(0,basin.North-area.Y),bottom=Math.Min(h,basin.South-area.Y);
         for(int y=top;y<bottom;y++)
@@ -197,8 +198,7 @@ internal sealed partial class Terrain
             if(!Tile(x,y).Water)continue;
             int i=y*w+x;
             int u=x+area.X,v=y+area.Y;
-            var cell=new BankCell(basin.Height(u,v),basin.Height(u+1,v),
-                basin.Height(u+1,v+1),basin.Height(u,v+1));
+            var cell=basin.Sample(u,v);
             bool submerged=cell.Center<0;
             distance[i]=submerged?byte.MaxValue:(byte)0;
             elevation[i]=(short)MathF.Floor(cell.Center);

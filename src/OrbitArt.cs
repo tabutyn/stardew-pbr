@@ -102,31 +102,6 @@ internal static class OrbitArt
         }
         return Shoreline.WaterColor;
     }
-    internal static uint ReviewBasin(Scene scene,int sample,Vector3 point,Vector3 normal,bool artAngle)
-    {
-        var world=scene.Frame.World;
-        if(!world.ReviewBasin.HasValue || scene.Terrain is not { } land)return 0;
-        int x=sample%scene.W,y=sample/scene.W;
-        if(!land.Tile(x,y).Water || land.Edited(sample))return 0;
-        if(artAngle)return Sample(scene,-1,null,x,y);
-        if(land.Bank(sample) && world.ReviewBankPaint is { } rock)
-            return ReviewBank(rock,point,normal);
-        // Across the new bank, a former paint pixel can belong to a
-        // different surface. Use clean sand or water in the rotated view.
-        var detail=land.Visible(sample)?world.ReviewWaterPaint:world.ReviewSandPaint;
-        if(detail==null)return 0;
-        int u=(int)MathF.Floor(point.X+scene.Frame.Area.X)&15;
-        int v=(int)MathF.Floor(point.Y+scene.Frame.Area.Y)&15;
-        return detail[v*ReviewRiver.ArtSize+u];
-    }
-
-    internal static uint ReviewBank(uint[] paint,Vector3 point,Vector3 normal)
-    {
-        int u=(int)MathF.Floor(MathF.Abs(normal.X)>.5f?point.Y:point.X)&15;
-        int v=Math.Clamp((int)MathF.Floor(-point.Z),0,ReviewRiver.ArtSize-1);
-        return paint[v*ReviewRiver.ArtSize+u];
-    }
-
     // Preserve the painted colours on level ground. A soft key light
     // separates differently facing walls without drawing contours.
     public static Vector3 Tint(uint color,Vector3 n)

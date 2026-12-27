@@ -10,7 +10,7 @@ The title screen and open game menus use their native sprites for surface normal
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
-3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
+3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools. Held tools cast a shadow from the current swing pose.
 4. Press **Q** to cycle RGB lighting, normals, metalness and roughness. In model preview, the cycle also includes the untextured mesh.
 5. Left-drag a roof, sprite or cliff to enter model preview and orbit around that point. Click without dragging to use the selected item. Walk with **WASD**. The camera follows your farmer and keeps your pan, zoom and rotation. Drag sideways to turn, up or down to tilt, or drag a different surface to change the pivot. **Shift+left-drag** or middle-drag pans. Scroll to zoom and use **R** to reset the framing. **Esc** returns to the lit game.
 6. Press **F7** to toggle depth of field. Move the cursor from a nearby tree to the ground behind it. Focus follows the visible surface under the pointer, including the farmer when you point at them. The cursor and interface stay sharp. Depth of field stays on during pickups and menus. While a menu is open, the lantern and focus stay on the last world point so moving between buttons leaves the background steady. It pauses during inspection and when lighting is off.
@@ -72,6 +72,8 @@ With an absolute `NotesFile`, the mod saves approvals to `sprite-inventory.json`
 Each fixed yard section has a stable map asset and its own terrain-model JSON. Press **H** to author its ground in the elevation editor. The same section reloads those corrections when it is rebuilt or opened from a different save.
 
 The review channel has a shallow basin with continuous banks and a level water surface. The game angle keeps the native bank art. Rotated views wrap the stone and sand across the shared slopes.
+
+Use the front door of an enterable exhibit to open its interior. Inside, left-drag to orbit and press **Z** over a surface to leave a note. Walk through the entrance again or press **F10** to return to the same aisle. Interior notes stay on that building's room when stations move.
 
 The first four fixed sections bring common farm fixtures, machines, crops, trees and furniture to the entrance. The rest of the catalog follows by category. The Fish Pond is the first exhibit, and every model has one station. Review map-specific scenery and live characters in their original locations by left-dragging to enter model preview.
 

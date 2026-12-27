@@ -20,7 +20,7 @@ internal sealed class LiveLighting
     internal Action<System.Numerics.Vector3>? ReviewApprove;
     internal Func<bool>? ReviewEditing;
     internal bool EditingNote=>ReviewEditing?.Invoke()==true || orbit?.Editing==true;
-    internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
+    internal System.Numerics.Vector3? ReviewPick(Point worldPixel,bool includeFloor=false)
     {
         if(Renderer==null || farm!=Game1.currentLocation || shown==null)return null;
         var scene=Renderer.Scene;
@@ -28,8 +28,8 @@ internal sealed class LiveLighting
         int x=worldPixel.X-bounds.X,y=worldPixel.Y-bounds.Y;
         if((uint)x>=scene.W || (uint)y>=scene.H)return null;
         var hit=scene.Pick(x,y,cursorActors);
-        if(hit.Form is Form.Water or Form.Bank || hit.Owner>=0 &&
-            scene.Frame.Sprites[hit.Owner].Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water)return null;
+        if(!includeFloor && (hit.Form is Form.Water or Form.Bank || hit.Owner>=0 &&
+            scene.Frame.Sprites[hit.Owner].Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water))return null;
         return hit.Point+new System.Numerics.Vector3(bounds.X,bounds.Y,0);
     }
 
@@ -170,8 +170,8 @@ internal sealed class LiveLighting
                     if(farm==location)delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote,dragging,
-                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map,season,
-                ReviewYard.IsReviewMap(name)?ReviewApprove:null);
+                ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,map,season,
+                ReviewYard.IsObjectReviewMap(name)?ReviewApprove:null);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
