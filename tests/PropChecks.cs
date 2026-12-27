@@ -424,6 +424,16 @@ internal static class PropChecks
               fins.Any(f=>Math.Abs(f.A.Z)<.001f && f.Normal.Z<0),
             "fish fins and tail mirror as physical pieces and the belly sits on the support");
 
+        var curvedEel=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)148"))!;
+        var stingray=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)836"))!;
+        var octopus=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)149"))!;
+        var eelSolid=curvedEel.At(curvedEel.Place(0,0)).Mesh!;
+        check(ForageArt.Item("(O)162")==ForageForm.LavaEel && ForageArt.Item("(O)836")==ForageForm.Stingray &&
+              curvedEel.NativeContacts && stingray.NativeContacts && stingray.Top<octopus.Top*.55f &&
+              eelSolid.WorldFaces.Any(f=>f.Normal.X>.8f) && eelSolid.WorldFaces.Any(f=>f.Normal.X<-.8f) &&
+              eelSolid.WorldFaces.Any(f=>Math.Abs(f.A.Z)<.001f),
+            "curved eels keep both flanks seated and the ray is flatter than a rounded mantle");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
