@@ -271,8 +271,9 @@ internal static class MapTerrain
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
-            bool deck=beachPier || water && top!=null && Terrain.BridgeTile(top.TileIndex)
-                && top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
+            // 884 and 885 are planks on the first outdoor sheet and
+            // diagonal bank sprites on the second. Match the sheet too.
+            bool deck=beachPier || water && Terrain.BridgeTile(FirstStone(x,y));
             if(Property("StardewPBR.Deck") is string value)
             {
                 if(bool.TryParse(value,out bool flag))deck=flag;

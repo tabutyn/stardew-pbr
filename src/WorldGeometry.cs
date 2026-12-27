@@ -10,6 +10,7 @@ internal sealed class WorldGeometry
     internal readonly HashSet<int> TorchFlames=new();
     public uint[]? Rock, RockPaint, RailPaint;
     internal ReviewRiver.Basin? ReviewBasin;
+    internal ShoreTile?[]? Coast;
     internal readonly Dictionary<int,byte[]> ShoreToes=new();
     internal byte[]? MineWallPaint;
     internal bool CenterWarehouse, Maze;
