@@ -72,7 +72,7 @@ internal sealed partial class ReviewYard
         inventory=SpriteInventory.Open(helper.DirectoryPath,config.NotesFile,config.SpriteInventoryFile);
         editor=new(notes,log,enterSaves:true);
         notes.Changed+=()=>{if(Active)Reload();};
-        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|section].",Command);
+        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|shoreline|section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
             {
@@ -108,8 +108,9 @@ internal sealed partial class ReviewYard
     {
         if(args.Length==0)Switch();
         else if(args.Length==1 && string.Equals(args[0],"queue",StringComparison.OrdinalIgnoreCase))Open(0,rebuildQueue:true);
+        else if(args.Length==1 && args[0].Equals("shoreline",StringComparison.OrdinalIgnoreCase))Open(0,shoreline:true);
         else if(args.Length==1 && int.TryParse(args[0],out int number) && number>0)Open(number-1,rebuildQueue:false);
-        else log.Log("Usage: pbr_review [queue|section]",LogLevel.Info);
+        else log.Log("Usage: pbr_review [queue|shoreline|section]",LogLevel.Info);
     }
 
     void Input(object? sender,ButtonPressedEventArgs e)
@@ -129,7 +130,12 @@ internal sealed partial class ReviewYard
             return;
         }
         if(!Active || !Context.IsPlayerFree || live.Orbiting)return;
-        if(e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets)
+        if(e.Button==SButton.K && !InRoom)
+        {
+            helper.Input.Suppress(e.Button);
+            Open(0,rebuildQueue:true,shoreline:!ShorePages);
+        }
+        else if(e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets)
         {
             helper.Input.Suppress(e.Button);
             if(!InRoom)Open(section+(e.Button==SButton.OemCloseBrackets?1:-1));
@@ -138,7 +144,7 @@ internal sealed partial class ReviewYard
         {
             helper.Input.Suppress(e.Button);
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
-            if(live.ReviewPick(pixel,InRoom) is V3 hit)Approve(hit);
+            if(live.ReviewPick(pixel,InRoom || ShoreHit(pixel.X,pixel.Y)) is V3 hit)Approve(hit);
             else Hint("Point at a model to approve it.");
         }
         else if(e.Button==SButton.Z)
@@ -149,7 +155,7 @@ internal sealed partial class ReviewYard
             var existing=markers.LastOrDefault(n=>TryScreen(n,out var point) && Vector2.DistanceSquared(point,mouse)<144);
             if(existing!=null){editor.Open(existing,true);return;}
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
-            if(live.ReviewPick(pixel,InRoom) is not V3 contact)
+            if(live.ReviewPick(pixel,InRoom || ShoreHit(pixel.X,pixel.Y)) is not V3 contact)
             {
                 Hint("Point at a model and press Z once the scene loads.");
                 return;
@@ -165,7 +171,7 @@ internal sealed partial class ReviewYard
         else Open(0,rebuildQueue:true);
     }
 
-    void Open(int index,bool fromRight=false,bool? rebuildQueue=null)
+    void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false)
     {
         if(crossing || InRoom || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
@@ -176,7 +182,7 @@ internal sealed partial class ReviewYard
 
         try
         {
-            var pages=rebuildQueue.HasValue || sections.Count==0?BuildSections(rebuildQueue??true):sections;
+            var pages=shoreline?ShoreSections():rebuildQueue.HasValue || sections.Count==0?BuildSections(rebuildQueue??true):sections;
             if(index<0 || index>=pages.Count)
             {
                 Hint($"Review yard sections run from 1 to {pages.Count}.");
@@ -205,15 +211,12 @@ internal sealed partial class ReviewYard
                 catch(Exception error){log.Log($"Couldn't prepare {item.Id} for review. {error.Message}",LogLevel.Warn);}
             }
             int newWidth=next+RightMargin;
-            reviewMap=MakeMap(newWidth);
+            var wet=new bool[newWidth,MapRows];
+            reviewMap=MakeMap(newWidth,placements.Select(p=>p.Station),wet);
             reviewAsset=$"{MapAsset}/{page.Key}";
             helper.GameContent.InvalidateCache(reviewAsset);
             var location=new GameLocation(reviewAsset,TemporaryMapPrefix+page.Key);
             location.isOutdoors.Value=true;
-            var wet=new bool[newWidth,MapRows];
-            for(int y=WaterStart;y<WalkRow;y++)
-            for(int x=ReviewRiver.Left;x<newWidth-ReviewRiver.Left;x++)
-                wet[x,y]=true;
             location.waterTiles=new WaterTiles(wet);
 
             stations.Clear();
@@ -295,7 +298,7 @@ internal sealed partial class ReviewYard
 
     static void Hint(string text)=>Game1.addHUDMessage(new HUDMessage(text,2));
 
-    xTile.Map MakeMap(int width)
+    xTile.Map MakeMap(int width,IEnumerable<Station> exhibits,bool[,] water)
     {
         static bool OutdoorSheet(TileSheet sheet)=>sheet.SheetWidth==ReviewRiver.AtlasColumns &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource)
@@ -319,6 +322,7 @@ internal sealed partial class ReviewYard
         for(int x=0;x<width;x++)
         {
             bool wet=ReviewRiver.Wet(x,y,width,WaterStart,WalkRow);
+            water[x,y]=wet;
             var art=ReviewRiver.Art(x,y,width,WaterStart,WalkRow);
             var tile=new StaticTile(back,sheet,BlendMode.Alpha,art.Back);
             tile.Properties["StardewPBR.Material"]=wet?"water":"ground";
@@ -333,6 +337,7 @@ internal sealed partial class ReviewYard
             banks.Tiles[x,y]=art.Wave<0?bank:new AnimatedTile(banks,
                 new[]{bank,new StaticTile(banks,sheet,BlendMode.Alpha,art.Wave)},1000);
         }
+        PlaceShores(map,sheet,back,banks,exhibits,water);
         return map;
     }
 
@@ -354,7 +359,7 @@ internal sealed partial class ReviewYard
     List<Section> BuildSections(bool queue)
     {
         Reload();
-        var catalog=Catalog(queue).ToArray();
+        var catalog=Catalog(queue).Concat(ShoreExhibits()).ToArray();
         var pages=new List<Section>();
         if(queue)
         {
@@ -609,10 +614,13 @@ internal sealed partial class ReviewYard
         var station=InRoom?roomVisit!.Station:cursor.Y<FrontRow*16?stations.FirstOrDefault(s=>s.Covers(cursor.X)):null;
         string page=InRoom?$"{station!.Exhibit.Name} interior  ·  F10 returns to the aisle":
             $"{section+1}/{sections.Count}  ·  {sections[section].Label}";
+        if(!InRoom)page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
         DrawLabel(b,page,20);
         if(station!=null && !InRoom)
         {
             string name=station.Exhibit.Name;
+            if(station.Exhibit.Category==ShoreCatalog.Category)
+                name+=cursor.X<(station.Left+3.5f)*16?"  ·  Single":"  ·  Joined";
             var status=SpriteInventory.Label(Status(station.Exhibit.Id));
             if(status!=sections[section].Label)name+=$"  ·  {status}";
             DrawLabel(b,name,44);

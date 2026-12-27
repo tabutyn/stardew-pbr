@@ -973,6 +973,7 @@ internal sealed partial class Capture
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
+        if(bed!=null)ReadCoast(farm,Pixels);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
@@ -1398,6 +1399,10 @@ internal sealed partial class Capture
             }
         }
         var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
+        if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
+            coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) && edge.Art is { } bank &&
+            bank.Source==tex && (int)xy.X==bank.Id%bank.Columns*16 && (int)xy.Y==bank.Id/bank.Columns*16)
+            kind=Kind.Ground;
         if(locationName=="Desert" && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             DesertPond.Draw(tex.Name,xy.X,xy.Y))kind=Kind.Ground;
         // Match the crop at this tile as well as its art. That keeps custom
@@ -2470,6 +2475,7 @@ internal sealed partial class Capture
 
     internal Frame Finish(ElevationEdits? edits=null)
     {
+        FitCoast(edits);
         if(reviewBank is { } bank)world.ReviewBasin=FitReviewBank(bank.Width,bank.Source);
         if(tileData.Any(t=>t.IslandShore))
         {
@@ -2567,7 +2573,9 @@ internal sealed partial class Capture
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(tile.Water && world.ReviewBasin is { } basin)
+                if(world.Coast?[(y/16)*((w+15)/16)+x/16] is { } piece)
+                    owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
+                else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)
                 {
                     int u=x+region.X,v=y+region.Y;
                     owner[i]=basin.Height(u,v)==0?materials[Kind.Ground]:water;
@@ -2590,7 +2598,7 @@ internal sealed partial class Capture
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }
         }
-        if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground]);
+        if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground],world.Coast);
         if(masteryCave && w==MasteryCaveArt.Width && h==MasteryCaveArt.Height &&
             region.X==0 && region.Y==0 && world.MineWallPaint is { } chamber)
             MasteryCaveArt.CutDetached(chamber,w,h);

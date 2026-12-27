@@ -2,10 +2,11 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum MenuLayer { Backdrop, Scenery, Panel, Icon, Ink }
+internal enum MenuLayer { Backdrop, Cloud, Scenery, Panel, Icon, Ink }
+internal enum MenuCoin { None, TitleIcon, Gold }
 
 internal readonly record struct MenuSprite(uint[] Pixels,int Width,int Height,Vector2 At,Vector2 Right,
-    Vector2 Down,Vector2 Uv,Vector2 Span,float Opacity,MenuLayer Layer,MenuClip Clip=default);
+    Vector2 Down,Vector2 Uv,Vector2 Span,float Opacity,MenuLayer Layer,MenuClip Clip=default,MenuCoin Coin=MenuCoin.None);
 internal readonly record struct MenuClip(int Left,int Top,int Right,int Bottom);
 
 // The menu is drawn by Stardew. Sample its native sprite layers in paint
@@ -13,11 +14,29 @@ internal readonly record struct MenuClip(int Left,int Top,int Right,int Bottom);
 // readback. One cell represents a small group of presentation pixels.
 internal sealed class MenuRelief
 {
-    internal readonly record struct Sample(Vector3 Normal,Material Material,float Depth,bool Ink);
+    internal readonly record struct Sample(Vector3 Normal,Material Material,float Depth,bool Ink,bool Coin=false);
     internal readonly int Width,Height,Step;
     internal readonly Sample[] Cells;
     internal bool HasSurface {get;private set;}
     internal int Version {get;private set;}
+
+    // The title cloud atlas also holds the foreground trees and publisher art.
+    internal static bool TitleCloudFrame(float y,float span)=>Math.Max(y,y+span)<=540.01f;
+
+    // Native gold icon on the Exit button, in its normal and hover frames.
+    // The surrounding board, red ribbon and painted shadow keep their materials.
+    static readonly ushort[] exitGold={
+        0x03c0,0x0220,0x0190,0x01f8,0x7bfc,0xfffc,0xfffe,
+        0x7ffc,0xfffe,0xffff,0x7fff,0x7fff,0x7ffe,0x3ffc
+    };
+
+    static bool IsCoin(MenuCoin coin,int x,int y)
+    {
+        if(coin==MenuCoin.Gold)return true;
+        if(coin!=MenuCoin.TitleIcon || (uint)(x-250)>=16)return false;
+        int row=y>=280?y-280:y-222;
+        return (uint)row<exitGold.Length && (exitGold[row]&(1<<(x-250)))!=0;
+    }
 
     public MenuRelief(int width,int height)
     {
@@ -36,7 +55,7 @@ internal sealed class MenuRelief
 
     internal void Stamp(in MenuSprite sprite)
     {
-        var (pixels,width,height,at,right,down,uv,span,opacity,layer,clip)=sprite;
+        var (pixels,width,height,at,right,down,uv,span,opacity,layer,clip,coin)=sprite;
         float det=right.X*down.Y-right.Y*down.X;
         if(MathF.Abs(det)<.01f || opacity<.12f)return;
         var a=at/Step;var b=(at+right)/Step;var c=(at+down)/Step;var d=(at+right+down)/Step;
@@ -80,7 +99,8 @@ internal sealed class MenuRelief
             float dy=Brightness(pixels[Math.Min(sy+1,maxY)*width+sx])-
                 Brightness(pixels[Math.Max(sy-1,minY)*width+sx]);
             var gradient=tangent*dx*MathF.Sign(span.X)+bitangent*dy*MathF.Sign(span.Y);
-            var normal=Vector3.Normalize(new Vector3(-gradient*(layer==MenuLayer.Backdrop?.6f:1.85f),1));
+            float reliefStrength=layer is MenuLayer.Backdrop or MenuLayer.Cloud ? .6f : 1.85f;
+            var normal=Vector3.Normalize(new Vector3(-gradient*reliefStrength,1));
             byte red=(byte)paint,green=(byte)(paint>>8),blue=(byte)(paint>>16);
             var kind=layer switch
             {
@@ -90,9 +110,11 @@ internal sealed class MenuRelief
                 MenuLayer.Scenery=>Kind.Rock,
                 _=>Kind.Ground
             };
-            var material=Surface.Estimate(kind,red,green,blue,Math.Min(1,gradient.Length()));
-            float depth=layer switch {MenuLayer.Backdrop=>-960,MenuLayer.Scenery=>-620,MenuLayer.Panel=>0,_=>110};
-            Cells[index]=new(normal,material,depth+relief*38,false);
+            bool polished=IsCoin(coin,sx,sy);
+            var material=polished?new Material(1,.13f):Surface.Estimate(kind,red,green,blue,Math.Min(1,gradient.Length()));
+            float depth=layer switch {MenuLayer.Backdrop=>-960,MenuLayer.Cloud=>-800,MenuLayer.Scenery=>-620,
+                MenuLayer.Panel=>0,_=>110};
+            Cells[index]=new(normal,material,depth+(layer==MenuLayer.Cloud?0:relief*38),false,polished);
             HasSurface=true;
         }
     }
@@ -125,7 +147,7 @@ internal sealed class MenuRelief
         float incidence=Math.Max(0,Vector3.Dot(sample.Normal,direction));
         float spec=Lighting.MetalSpecular(sample.Normal,direction,Vector3.UnitZ,
             sample.Material.Metal,sample.Material.Rough,incidence);
-        return (Math.Min(1,.86f+falloff*incidence*.2f),
-            falloff*falloff*(incidence*.042f+Math.Min(.24f,spec*.08f)));
+        float reflection=sample.Coin?Math.Min(.85f,spec*.24f):Math.Min(.24f,spec*.08f);
+        return (Math.Min(1,.86f+falloff*incidence*.2f),falloff*falloff*(incidence*.042f+reflection));
     }
 }

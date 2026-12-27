@@ -99,10 +99,10 @@ internal sealed partial class Terrain
     // separated from the water by several rows of brown pixels. A stripe
     // must not start a second wall. Keep authored surfaces and deck gaps.
     internal static void RemoveFoam(int w,int h,int[] owners,List<Kind> kinds,
-        TileInfo[] tiles,int ground)
+        TileInfo[] tiles,int ground,ShoreTile?[]? fitted=null)
     {
         int columns=(w+15)/16;
-        bool Automatic(int x,int y)=>tiles[y/16*columns+x/16] is
+        bool Automatic(int x,int y)=>fitted?[y/16*columns+x/16]==null && tiles[y/16*columns+x/16] is
             {Water:true,Deck:false,Material:null,WaterZ:null,SurfaceZ:null};
         for(int x=0;x<w;x++)
         {
@@ -452,7 +452,7 @@ internal sealed partial class Terrain
         for(int i=0;i<n;i++)
         {
             var tile=Tile(i%w,i/w);
-            bool cap=tile.NorthBank!=0 && NativeCap(i%w,i/w);
+            bool cap=tile.NorthBank!=0 && f.World.Coast?[i/w/16*columns+i%w/16]==null && NativeCap(i%w,i/w);
             bool water=At(i)==Kind.Water && !cap;
             if(water && tile.Water)
             {
@@ -713,7 +713,7 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.BackwoodsBand!=0))FitBackwoodsTrail(f.Area);
         if(tiles.Any(t=>t.RailBluffBand!=0))FitRailBluff(f);
         FitNativeWalk(f.Area);
-        if(f.Profiles!=null || f.World.ReviewBasin!=null)BuildBanks(f);
+        if(f.Profiles!=null || f.World.ReviewBasin!=null || f.World.Coast!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
         // A bridge edge and foreground occlusion must not create a new bank.
@@ -747,6 +747,7 @@ internal sealed partial class Terrain
         FitGorgeFloor(f.Area);
         if(f.Reconstruction.Calibrated)RefitFrontStairs(f.Reconstruction);
         ApplyElevationEdits(f);
+        RespectCoastEdits();
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
         for(int pass=0;pass<2;pass++)
@@ -776,6 +777,7 @@ internal sealed partial class Terrain
         next.cliffGaps=new(cliffGaps);
         next.AuthoredWalls=new();
         next.ApplyElevationEdits(frame);
+        next.RespectCoastEdits();
         if(next.editedField!=null)
         {
             int first=next.editedLeft,end=next.editedRight;
@@ -794,7 +796,21 @@ internal sealed partial class Terrain
         {
             int i=y*w+x;
             var data=Tile(x,y);
-            if(data.Water && f.World.ReviewBasin is { } pool && !Edited(i))
+            if(data.Water && CoastAt(x,y) is { } mesh)
+            {
+                // A projected tile can begin up to one water depth north
+                // of its map row. Write only its covered world texels.
+                if(y%16==0)
+                {
+                    for(int v=Math.Max(data.WaterZ??DefaultWater,-y);v<16;v++)
+                    {
+                        short bed=mesh.Floor(x%16,v);
+                        if(bed!=sbyte.MaxValue && !Edited((y+v)*w+x))floor[(y+v)*w+x]=bed;
+                    }
+                }
+                continue;
+            }
+            if(data.Water && f.World.ReviewBasin is { } pool && y+f.Area.Y>=pool.North && y+f.Area.Y<pool.South && !Edited(i))
             {
                 floor[i]=pool.Floor(x+f.Area.X,y+f.Area.Y);
                 continue;
