@@ -591,9 +591,9 @@
     "ModelZ": 37,
     "UpdatedUtc": "2026-12-26T16:54:51.6828856Z",
     "Resolved": true,
-    "Resolution": "Added the round open chimney on the recessed hutch roof.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Seated the round chimney on the lower terrace at the painted position, with a separate rim and hollow flue.",
+    "ResolutionCommit": "6fbf05a00282282172692bb10d3ca2c5270e6cba",
+    "ResolvedUtc": "2026-12-27T04:43:57Z"
   },
   {
     "Id": "e5315b8ad89d4c6f98a386b459de7984",
@@ -610,9 +610,9 @@
     "ModelZ": 37,
     "UpdatedUtc": "2026-12-26T16:55:14.4995138Z",
     "Resolved": true,
-    "Resolution": "Built the projecting crenellation posts on both sides.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Fit the corner blocks and the individual front and rear pegs to their painted positions and heights.",
+    "ResolutionCommit": "6fbf05a00282282172692bb10d3ca2c5270e6cba",
+    "ResolvedUtc": "2026-12-27T04:43:57Z"
   },
   {
     "Id": "c97dcd5d3a8140c2b910bb696ca7d517",
@@ -629,9 +629,9 @@
     "ModelZ": 38,
     "UpdatedUtc": "2026-12-26T16:55:31.5995233Z",
     "Resolved": true,
-    "Resolution": "Separated the recessed terrace top from the front parapet.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "The marked fascia picks a vertical face below the separate roof terrace, with stone supporting the plaque.",
+    "ResolutionCommit": "6fbf05a00282282172692bb10d3ca2c5270e6cba",
+    "ResolvedUtc": "2026-12-27T04:43:57Z"
   },
   {
     "Id": "0c4a10e15c374fd8a483b50c62ea85a6",
@@ -648,9 +648,9 @@
     "ModelZ": 36.999996,
     "UpdatedUtc": "2026-12-26T16:55:48.4829501Z",
     "Resolved": true,
-    "Resolution": "Rebuilt the crown and separated it from the adjacent posts.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Rebuilt both crowns as distinct stone profiles and left physical air between them and the adjacent pegs.",
+    "ResolutionCommit": "6fbf05a00282282172692bb10d3ca2c5270e6cba",
+    "ResolvedUtc": "2026-12-27T04:43:57Z"
   },
   {
     "Id": "e3594275927442b89d3963bf0f3ebbcc",
@@ -667,9 +667,9 @@
     "ModelZ": 37,
     "UpdatedUtc": "2026-12-26T16:56:07.4829089Z",
     "Resolved": true,
-    "Resolution": "Turned the front hutch wall through the painted diagonal.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "The marked stone face now turns 45 degrees in plan and stays upright, with the angled course meeting the front fascia.",
+    "ResolutionCommit": "6fbf05a00282282172692bb10d3ca2c5270e6cba",
+    "ResolvedUtc": "2026-12-27T04:43:57Z"
   },
   {
     "Id": "b792b897cd6144c2a3fd01693ce1c952",
@@ -686,9 +686,9 @@
     "ModelZ": 27.779318,
     "UpdatedUtc": "2026-12-26T16:56:16.5996968Z",
     "Resolved": true,
-    "Resolution": "Modeled the paired round tanks and narrower pipe necks.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Seated both round tanks in separate footings and fitted matching bent tubes into the corner masonry.",
+    "ResolutionCommit": "6fbf05a00282282172692bb10d3ca2c5270e6cba",
+    "ResolvedUtc": "2026-12-27T04:43:57Z"
   },
   {
     "Id": "13032308eaf14eba83782422dcb0fdd9",
