@@ -462,6 +462,19 @@ internal static class GeometryTests
               timberBlock.Column(8,4)<timberBlock.Column(14,4) &&
               stoneBlock.BlocksColumn(8,4,1,1) && timberBlock.BlocksColumn(8,4,1,1),
             "the drum head and flute block panels sit below their rims on solid grounded cases");
+        var candy=Builder.Make(Designs.Craft(40),16,31,5);
+        var group=Builder.Make(Designs.Craft(42),16,25,16);
+        var tallTorch=Builder.Make(Designs.Craft(72),8,26,5);
+        check(Enumerable.Range(0,candy.Depth).Any(y=>candy.Column(3,y)>23 &&
+            candy.Underside(11,y)>12 && candy.Column(11,y)>candy.Underside(11,y)) &&
+            Enumerable.Range(0,group.Depth).Any(y=>group.Column(5,y)>5 && group.Underside(5,y)<.05f) &&
+            Enumerable.Range(10,group.Depth-10).Any(y=>group.Column(5,y)>2 && group.Underside(5,y)<.05f) &&
+            Enumerable.Range(5,4).Any(y=>group.Column(5,y)==0),
+            "rounded candy hooks leave clearance below their ends and separate rear and front feet");
+        check(tallTorch.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>21) &&
+            tallTorch.WorldFaces.Any(f=>f.CastsShadow && f.A.Z==0) &&
+            Enumerable.Range(0,tallTorch.Depth).Max(y=>tallTorch.Column(4,y))<20,
+            "the tall torch casts from its shaft and cup while light clears its flame");
         var pond=Builder.Make(Design.Pond,80,80,66);
         var basin=new byte[80*80];
         pond.Stamp(2,0,80,0,80,80,basin,new int[basin.Length]);
