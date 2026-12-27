@@ -89,8 +89,13 @@ internal static class FurnitureGeometryChecks
         {
             // Representative native silhouette: a rectangular slab with
             // a 1px cut rear corner and two opaque four-texel front legs.
-            bool InSprite(int x,int y)=>y==0?x>0 && x<w-1:y<h-apron ||
-                x>=left && x<left+4 || x>=w-left-4 && x<w-left;
+            bool InSprite(int x,int y)
+            {
+                if(y==0)return x>0 && x<w-1;
+                if(y<h-apron)return true;
+                int band=design==Design.FurnitureDiningTable && (h-1-y is 0 or 1 or 5 or 6 or 7)?1:0;
+                return x>=left-band && x<left+4+band || x>=w-left-4-band && x<w-left+band;
+            }
             var pixels=new uint[w*h];
             var art=new Cutout(w/2,h,w,h);
             for(int y=0;y<h;y++)
@@ -131,5 +136,10 @@ internal static class FurnitureGeometryChecks
               !tabletop.BlocksColumn(16,31,2,2) && tabletop.BlocksColumn(16,31,9,9) &&
               !tabletop.BlocksColumn(16,19,9,9) && tabletop.BlocksColumn(16,19,11.5f,11.5f),
             "the same shadow mesh contains four feet and the apron but leaves an open bay below the top");
+        var solid=dining.Comparison;
+        check(!solid.Hit(0,0,out _,out _) && solid.Hit(1,0,out _,out _) &&
+              solid.Hit(2,37,out _,out _) && !solid.Hit(2,35,out _,out _) &&
+              solid.Hit(2,43,out _,out _) && !solid.Hit(2,41,out _,out _),
+            "the rear top bevel and carved leg bands project to their own native pixels");
     }
 }

@@ -55,9 +55,13 @@ internal sealed partial class Builder
         var b=new Builder();
         // Use the painted rear bevel and a planar tabletop. Axis-aligned
         // faces stay planar when the inspector turns or a lantern moves.
-        float[] xs={0,backEdge.Left,backEdge.Right,w};
+        // Place the diagonal just outside the centers of the clipped
+        // texels. An exact tie would also hit the neighboring blank row.
+        float leftBevel=backEdge.Left==0?0:backEdge.Left+.125f;
+        float rightBevel=backEdge.Right==w?0:w-backEdge.Right+.125f;
+        float[] xs={0,leftBevel,w-rightBevel,w};
         b.Extrude(0,rear,top-1,0,xs.Distinct().Select(x=>(x,(float)top)).ToArray(),
-            backAt:x=>x==0?rear-backEdge.Left:x==w?rear-(w-backEdge.Right):rear);
+            backAt:x=>x==0?rear-leftBevel:x==w?rear-rightBevel:rear);
 
         // The apron is a ring of vertical boards. Leave the middle empty
         // below the solid top so side light can cross between the legs.
@@ -66,20 +70,8 @@ internal sealed partial class Builder
         b.Box(0,1,1,rear-backEdge.Left,apron,top-1);
         b.Box(w-1,w,1,rear-(w-backEdge.Right),apron,top-1);
         b.Box(backEdge.Left,backEdge.Right,rear-1,rear,apron,top-1);
-        foreach(bool left in new[]{true,false})
-        {
-            (int Left,int Right) At(int z)=>left?legs[z].Left:legs[z].Right;
-            for(int low=0;low<apron;)
-            {
-                var run=At(low);
-                int high=low+1;
-                while(high<apron && At(high)==run)high++;
-                float legDepth=run.Right-run.Left;
-                b.Box(run.Left,run.Right,0,legDepth,low,high);
-                b.Box(run.Left,run.Right,rear-legDepth,rear,low,high);
-                low=high;
-            }
-        }
+        b.TableLeg(legs.Select(p=>p.Left).ToArray(),rear);
+        b.TableLeg(legs.Select(p=>p.Right).ToArray(),rear);
 
         var faces=new Facet[b.faces.Count];
         for(int i=0;i<faces.Length;i++)
@@ -90,5 +82,61 @@ internal sealed partial class Builder
         }
         var solid=new Structure(faces,w,h,d,raisedParts:true,separateShadowParts:true);
         return SpriteSkin.Shape(solid,mask,false,preserveSolid:true,measuredContacts:true);
+    }
+
+    void TableLeg((int Left,int Right)[] profile,int rear)
+    {
+        int size=profile[^1].Right-profile[^1].Left;
+        int max=profile.Max(row=>row.Right);
+        for(int left=profile.Min(row=>row.Left);left<max;)
+        {
+            int levels=Levels(left),right=left+1;
+            while(right<max && Levels(right)==levels)right++;
+            int Levels(int x)
+            {
+                int bits=0;
+                for(int z=0;z<profile.Length;z++)
+                    if(x>=profile[z].Left && x<profile[z].Right)bits|=1<<z;
+                return bits;
+            }
+
+            for(int low=0;low<profile.Length;)
+            {
+                if((levels & (1<<low))==0){low++;continue;}
+                int high=low+1;
+                while(high<profile.Length && (levels & (1<<high))!=0)high++;
+                if(high==profile.Length)
+                {
+                    Box(left,right,0,size,low,high);
+                    Box(left,right,rear-size,rear,low,high);
+                }
+                else
+                {
+                    // The wide bands below the shaft have bevels. A full
+                    // square ring would project into the narrow painted
+                    // rows above and cast an extra lip at grazing angles.
+                    float inset=Math.Min(size,high-low-.125f);
+                    TableLegBevel(left,right,0,inset,low,high);
+                    TableLegBevel(left,right,rear,rear-inset,low,high);
+                }
+                low=high;
+            }
+            left=right;
+        }
+    }
+
+    void TableLegBevel(int left,int right,float edge,float inset,int low,int high)
+    {
+        var a=P(left,edge,high);var b=P(right,edge,high);
+        var c=P(right,inset,high-Math.Abs(inset-edge));var d=P(left,inset,c.Z);
+        var e=a with {Z=low};var f=b with {Z=low};
+        var g=c with {Z=low};var h=d with {Z=low};
+        var normal=Vector3.UnitY*Math.Sign(inset-edge);
+        Quad(a,b,c,d,Vector3.UnitZ);
+        Quad(e,h,g,f,-Vector3.UnitZ);
+        Quad(a,e,f,b,normal);
+        Quad(c,g,h,d,-normal);
+        Quad(a,d,h,e,-Vector3.UnitX);
+        Quad(b,f,g,c,Vector3.UnitX);
     }
 }
