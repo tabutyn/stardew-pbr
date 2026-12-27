@@ -22,7 +22,9 @@ internal enum ForageForm
     Acorn, MapleSeed, PineCone, MahoganySeed, MossySeed, MysticTreeSeed, MixedSeeds, MixedFlowerSeeds,
     Fiber, Moss, Hay, TeaSapling, Fertilizer, RetainingSoil, GrowthTonic, GrassStarter,
     SeedEnvelope, SmallSeedEnvelope, TrellisStarter, RiceShoot, TaroTuber, CoffeeBean, SunflowerSeeds,
-    AncientSeedPacket, RareSeedBag, FiberSeedBag, BurlapSeedBag, QiBean
+    AncientSeedPacket, RareSeedBag, FiberSeedBag, BurlapSeedBag, QiBean,
+    DwarfScroll, ChippedAmphora, AncientDoll, ElvishJewelry, OrnamentalFan, RareDisc, ChickenRelic,
+    DwarvishHelm, DwarfGadget, AncientDrum, GoldenMask, GoldenRelic, GreenDoll, RedDoll
 }
 
 internal static class ForageArt
@@ -97,6 +99,10 @@ internal static class ForageArt
         273=>ForageForm.RiceShoot,831=>ForageForm.TaroTuber,433=>ForageForm.CoffeeBean,
         431=>ForageForm.SunflowerSeeds,499=>ForageForm.AncientSeedPacket,
         347=>ForageForm.RareSeedBag,885=>ForageForm.FiberSeedBag,890=>ForageForm.QiBean,
+        >=96 and <=99=>ForageForm.DwarfScroll,100=>ForageForm.ChippedAmphora,103=>ForageForm.AncientDoll,
+        104=>ForageForm.ElvishJewelry,106=>ForageForm.OrnamentalFan,108=>ForageForm.RareDisc,113=>ForageForm.ChickenRelic,
+        121=>ForageForm.DwarvishHelm,122=>ForageForm.DwarfGadget,123=>ForageForm.AncientDrum,
+        124=>ForageForm.GoldenMask,125=>ForageForm.GoldenRelic,126=>ForageForm.GreenDoll,127=>ForageForm.RedDoll,
         _=>ForageForm.None
     };
 
@@ -135,5 +141,6 @@ internal static class ForageArt
         art<ForageForm.Melon?HarvestRoots.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Acorn?HarvestFruit.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.SeedEnvelope?FieldSupplies.Build(art,width,height,left,top,mask,mirror):
-        SeedPacketArt.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.DwarfScroll?SeedPacketArt.Build(art,width,height,left,top,mask,mirror):
+        RelicPickups.Build(art,width,height,left,top,mask,mirror);
 }

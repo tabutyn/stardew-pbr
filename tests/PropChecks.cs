@@ -365,6 +365,23 @@ internal static class PropChecks
               !beanStarter.Blocks(new Vector3(8.5f,-24,9),new Vector3(0,48,0)),
             "a trellis starter has a separate high stake with open space over the pouch");
 
+        var relicInk=Enumerable.Repeat(0xff634229u,256).ToArray();
+        var urn=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)100"))!;
+        var amphora=urn.At(urn.Place(0,0)).Mesh!;
+        float topRim=amphora.Column(10,amphora.RearDepth-3);
+        check(ForageArt.Item("(O)96")==ForageArt.Item("(O)99") && urn.NativeContacts &&
+              amphora.WorldFaces.Any(f=>f.A.Z>7.70f) && amphora.WorldFaces.Any(f=>f.A.Z==6.76f) &&
+              amphora.Column(8,amphora.RearDepth-3)<topRim &&
+              amphora.WorldFaces.Any(f=>f.A.Z==0),
+            "the stock amphora has a chipped mouth, a recessed interior and a seated foot");
+
+        var plate=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)108"))!;
+        var helmet=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)121"))!;
+        check(plate.Top<3 && helmet.Top>plate.Top*3 && helmet.NativeContacts &&
+              !helmet.Blocks(new Vector3(8.5f,1,2.35f),new Vector3(0,-4.20f,0)) &&
+              helmet.Blocks(new Vector3(8.5f,1,5.12f),new Vector3(0,-5.10f,0)),
+            "the artifact disc lies flat and helmet rays clear the open visor but stop at the dome");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
