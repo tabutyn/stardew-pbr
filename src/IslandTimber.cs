@@ -123,7 +123,10 @@ internal sealed partial class Terrain
                 int index=y*w+x;
                 if(tile.NativeGrade is WalkLevels.Grade grade)
                 {
-                    if(grade.IslandSouth && !IslandSouthSteps.Covers(area.X+x,area.Y+y))continue;
+                    if(grade.Shape==WalkLevels.GradeShape.IslandSouth && !IslandSouthSteps.Covers(area.X+x,area.Y+y))continue;
+                    if(grade.Shape==WalkLevels.GradeShape.FarmPassageCheek &&
+                        (face[index]!=0 && !CutGround(index) || elevation[index]!=0 ||
+                         !FourCornersPassages.Cheek(area.X+x)))continue;
                     float step=(grade.Bottom-grade.Top)/16f;
                     float z=grade.Top+(y-top)*step;
                     crossGrades.Remove(index);

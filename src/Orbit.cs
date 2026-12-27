@@ -811,8 +811,8 @@ internal sealed partial class Survey
             // A fitted stair can change width between two painted rows.
             // Its exposed join stays on that row instead of projecting
             // a flat cap over the adjoining treads or stone.
-            bool sandStair=land.IsRamp(i) && land.Tile(x,y).NativeGrade is {IslandSouth:true} ||
-                land.IsRamp(i-w) && land.Tile(x,y-1).NativeGrade is {IslandSouth:true};
+            bool shapedStair=land.IsRamp(i) && land.Tile(x,y).NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile} ||
+                land.IsRamp(i-w) && land.Tile(x,y-1).NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile};
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
                 var (_,b)=Edge(i-w,x,y-1,-.5f);
@@ -823,7 +823,7 @@ internal sealed partial class Survey
                 bool cavern=land.CavernCourse(i) || land.CavernCourse(i-w);
                 if(cavern && (land.CavernOpening(i) && land.CutGround(i) ||
                     land.CavernOpening(i-w) && land.CutGround(i-w)))continue;
-                if(cavern || sandStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                if(cavern || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing)
                 {
@@ -847,7 +847,7 @@ internal sealed partial class Survey
             // sand on this very row. A forward cap would extend over it.
             bool sandTurn=land.Tile(x,y).IslandSandCrossing &&
                 IslandSandCrossing.TurnRow(x+area.X,y+area.Y);
-            if(!sandTurn && !sandStair && (land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
+            if(!sandTurn && !shapedStair && (land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
                 land.CutGround(i) || land.CutGround(i-w)))
             {
                 var a=new Vector3(x,y+low,low);

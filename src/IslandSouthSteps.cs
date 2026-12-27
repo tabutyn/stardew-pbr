@@ -39,6 +39,6 @@ internal static class IslandSouthSteps
         // The first small apron below the painted tread gives the
         // flight enough projected depth to meet the sand continuously.
         int height=WalkLevels.Rise-y*WalkLevels.Rise/Rows;
-        return new((short)height,(short)(height-WalkLevels.Rise/Rows),IslandSouth:true);
+        return new((short)height,(short)(height-WalkLevels.Rise/Rows),WalkLevels.GradeShape.IslandSouth);
     }
 }
