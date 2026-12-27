@@ -12,7 +12,8 @@ internal enum ForageForm
     FrozenTear, EarthCrystal, Geode, FrozenGeode, MagmaGeode, OmniGeode,
     Bar, IridiumBar, RefinedQuartz, RadioactiveBar, CopperOre, IronOre, Coal, GoldOre, IridiumOre, RadioactiveOre, CinderShard,
     Egg, LargeEgg, DuckEgg, VoidEgg, GoldenEgg, DinosaurEgg, OstrichEgg,
-    CowMilk, LargeCowMilk, GoatMilk, LargeGoatMilk, Wool, Cloth, DuckFeather, RabbitFoot
+    CowMilk, LargeCowMilk, GoatMilk, LargeGoatMilk, Wool, Cloth, DuckFeather, RabbitFoot,
+    Honey, Mayo, DuckMayo, VoidMayo, DinosaurMayo, Pickles, Jelly, Caviar, AgedRoe, Roe, Cheese, GoatCheese
 }
 
 internal static class ForageArt
@@ -46,6 +47,9 @@ internal static class ForageArt
         305=>ForageForm.VoidEgg,928=>ForageForm.GoldenEgg,107=>ForageForm.DinosaurEgg,289=>ForageForm.OstrichEgg,
         184=>ForageForm.CowMilk,186=>ForageForm.LargeCowMilk,436=>ForageForm.GoatMilk,438=>ForageForm.LargeGoatMilk,
         440=>ForageForm.Wool,428=>ForageForm.Cloth,444=>ForageForm.DuckFeather,446=>ForageForm.RabbitFoot,
+        340=>ForageForm.Honey,306=>ForageForm.Mayo,307=>ForageForm.DuckMayo,308=>ForageForm.VoidMayo,807=>ForageForm.DinosaurMayo,
+        342=>ForageForm.Pickles,344=>ForageForm.Jelly,445=>ForageForm.Caviar,447=>ForageForm.AgedRoe,
+        812=>ForageForm.Roe,424=>ForageForm.Cheese,426=>ForageForm.GoatCheese,
         _=>ForageForm.None
     };
 
@@ -69,5 +73,6 @@ internal static class ForageArt
         art<ForageForm.Twig?WildForage.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Emerald?GroundMaterials.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Egg?MineralPickups.Build(art,width,height,left,top,mask,mirror):
-        FarmProducts.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Honey?FarmProducts.Build(art,width,height,left,top,mask,mirror):
+        ArtisanPickups.Build(art,width,height,left,top,mask,mirror);
 }

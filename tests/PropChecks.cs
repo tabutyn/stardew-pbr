@@ -248,6 +248,24 @@ internal static class PropChecks
               featherBody.WorldFaces.Length>0 && feather.Height(6,4)>0 && !feather.Place(0,0).Covers(8,5),
             "duck feather follows the thin native vane and folded cloth has a raised roll");
 
+        var mayo=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)306"))!;
+        var dinosaurMayo=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)807"))!;
+        var caviarCup=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)445"))!;
+        var inside=caviarCup.At(caviarCup.Place(0,0)).Mesh!.WorldFaces;
+        check(ForageArt.Match("(O)807",24,807%24*16,807/24*16)==ForageForm.DinosaurMayo &&
+              dinosaurMayo.Top>mayo.Top &&
+              inside.Any(f=>f.Normal.Z>.99f && f.A.Z==6.58f && f.B.Z==f.A.Z && f.C.Z==f.A.Z) &&
+              inside.Any(f=>f.A.Z>7.65f && f.B.Z>7.65f),
+            "preserves keep their lid dimensions and caviar has a bed below the open rim");
+
+        var wedge=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)424"))!;
+        var cheeseWheel=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)426"))!;
+        var cheese=wedge.At(wedge.Place(0,0)).Mesh!;
+        var wheel=cheeseWheel.At(cheeseWheel.Place(0,0)).Mesh!;
+        check(cheese.WorldFaces.Any(f=>f.Normal.Z>.75f && f.A.Z>1 && f.C.Z-f.A.Z>2) &&
+              cheese.WorldFaces.Any(f=>f.A.Z==0) && wheel.WorldFaces.Length>cheese.WorldFaces.Length,
+            "the diagonal cheese wedge has a sloping cut plane and the goat cheese has a rounded rind");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
