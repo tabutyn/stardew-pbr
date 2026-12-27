@@ -1241,6 +1241,18 @@ internal sealed partial class Capture
         return null;
     }
 
+    bool ClockHand(in Draw q,Vector2 lo,Vector2 hi)
+    {
+        if(!q.Texture.Cursors || !Builder.ClockHandFrame(q.Uv.X,q.Uv.Y,q.Span.X,q.Span.Y))return false;
+        foreach(var b in buildings)
+        {
+            if(b.Type!="Gold Clock")continue;
+            float x=b.X*16-region.X,bottom=(b.Y+b.Height)*16-region.Y;
+            if(Builder.ClockDialContains(new V2(lo.X,lo.Y),new V2(hi.X,hi.Y),x,bottom))return true;
+        }
+        return false;
+    }
+
     void Paint(Draw q)
     {
         var tex=q.Texture;
@@ -1255,6 +1267,9 @@ internal sealed partial class Capture
         int right=Math.Min(w,Math.Min(q.Clip.Right,(int)MathF.Ceiling(hi.X)));
         int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
         if(left>=right||top>=bottom)return;
+        // The original captured colors already include the hands.
+        // Keep the case's ownership so they share its vertical dial.
+        if(ClockHand(q,lo,hi))return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
         var orchardPiece=tex.Name=="tilesheets/fruittrees"?TreeRelief.Orchard(
             (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
@@ -1970,6 +1985,7 @@ internal sealed partial class Capture
             if(model==Design.Well && sample is Color wellInk && Builder.WellFootShadow(wellInk.PackedValue))continue;
             if(model==Design.Mill && sample is Color millInk && Builder.MillFootShadow(py,millInk.A))continue;
             if(model==Design.Hutch && sample is Color hutchInk && Builder.HutchToeShadow(py,hutchInk.A))continue;
+            if(model==Design.GoldClock && sample is Color clockInk && Builder.ClockToeShadow(py,clockInk.A))continue;
             if(binBody && sample is Color binInk && binInk.A<255)continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree) && shape!=null) && sample is Color paint)

@@ -673,6 +673,32 @@ internal static class GeometryTests
             "the unseen well slope borrows the matching shingle row from the front pitch");
 
 
+        var clock=Fit(Design.GoldClock,48,80,32);
+        check(clock.Hit(4,61,out var leftWing,out var leftGold) && clock.Hit(40,54,out var rightWing,out var rightGold) &&
+              leftWing==7.5f && rightWing==leftWing && leftGold==Vector3.UnitZ && rightGold==Vector3.UnitZ,
+            "both marked Gold Clock wings sit on a single horizontal plinth");
+        check(clock.Hit(24,39,out var faceHeight,out var dialNormal) &&
+              faceHeight==34.25f && dialNormal==Vector3.UnitY &&
+              clock.Hit(21,26,out var trimHeight,out var trimNormal) &&
+              80-26.5f-trimHeight<6.25f && trimNormal.Y>.7f && trimNormal.Z<-.2f,
+            "the Gold Clock's marked gold trim stands forward of the planar recessed dial");
+        check(clock.BlocksColumn(24,26,3,3) && !clock.BlocksColumn(24,26,12,12) &&
+              clock.BlocksColumn(9,26,36,36) && !clock.BlocksColumn(24,26,34,34),
+            "Gold Clock shadows retain the plinth and raised bezel without sealing the air between them");
+        var clockProxy=Proxy.Build(new[]{new Sprite(Kind.Prop,12,16,48,80,96,32,Design.GoldClock)})[0];
+        var plainGold=OrbitArt.GoldClockPaint(clockProxy,new Vector3(36,70,30),-Vector3.UnitY,0,new(36,40));
+        check(plainGold.X>=27 && plainGold.X<44 && plainGold.Y>=19 && plainGold.Y<32 &&
+              Builder.ClockToeShadow(79,128) && !Builder.ClockToeShadow(79,255),
+            "only the front of the Gold Clock samples the dial and the translucent toe stays on the ground");
+
+        check(Builder.ClockHandFrame(369.001f,399.001f,4.998f,8.998f) &&
+              Builder.ClockHandFrame(363.001f,395.001f,4.998f,12.998f) &&
+              Builder.ClockHandFrame(375.001f,404.001f,3.998f,3.998f) &&
+              !Builder.ClockHandFrame(375,404,4,5) &&
+              Builder.ClockDialContains(new(122,74),new(135,90),110,128) &&
+              !Builder.ClockDialContains(new(118,74),new(135,90),110,128),
+            "the three native clock hand quads are dial paint only inside their own clock");
+
         var shipping=Fit(Design.ShippingBin,32,32,16);
         check(shipping.Hit(16,16,out float binRim,out var rimNormal) && binRim==14 && rimNormal==Vector3.UnitZ &&
               shipping.BlocksColumn(16,14,10,10) && !shipping.BlocksColumn(16,8,10,10) &&

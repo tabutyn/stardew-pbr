@@ -232,42 +232,6 @@ internal sealed partial class Builder
         Eaves(0,48,6,eaves);
     }
 
-    void GoldClock()
-    {
-        // The gold plinth starts at row 48 beside the narrower case.
-        // Its bevel leaves three clear pixels on either side of its toe.
-        var edge=new[]{(0f,6f),(3f,6f),(45f,6f),(48f,6f)};
-        float Bevel(float x)=>Math.Max(0,3-Math.Min(x,48-x));
-        Extrude(0,26,0,0,edge,x=>Bevel(x)*1.15f,x=>26-Bevel(x)*1.33f);
-        Box(8,39,8,27,6,31);
-        var hood=new[]{(7f,46f),(14f,54f),(33f,54f),(40f,46f)};
-        Roof(9,26,30,hood);
-        // White face: x12–35, rows 27–49. The gold bezel extends
-        // out to x7–40 and rows 23–54, separate from the flat case.
-        Dial(23.5f,38.5f);
-    }
-
-    void Dial(float x,float row)
-    {
-        const int height=80,sides=32;
-        Vector3 Ring(int i,float depth,float rx,float rz)
-        {
-            float a=i*(2*MathF.PI/sides);
-            return P(x+rx*MathF.Cos(a),depth,height-row-depth+rz*MathF.Sin(a));
-        }
-        for(int i=0;i<sides;i++)
-        {
-            int j=i+1;
-            var a=Ring(i,8,18.5f,14.5f);var b=Ring(j,8,18.5f,14.5f);
-            var c=Ring(j,5,15,14);var d=Ring(i,5,15,14);
-            var e=Ring(i,6,12,11.5f);var f=Ring(j,6,12,11.5f);
-            var radial=(a+b)*.5f-P(x,8,height-row-8);
-            Quad(a,b,c,d,radial+Vector3.UnitY);
-            Quad(d,c,f,e,Vector3.UnitY-radial*.3f);
-            Tri(P(x,6,height-row-6),e,f,Vector3.UnitY);
-        }
-    }
-
     void JunimoHut()
     {
         // The open doorway, woody stump and leaf canopy meet at the

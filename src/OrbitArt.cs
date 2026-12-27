@@ -179,6 +179,20 @@ internal static class OrbitArt
         return ArtCamera.Project(point with {Y=2*center-point.Y});
     }
 
+    internal static Vector2 GoldClockPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        bool side=MathF.Abs(normal.X)>.66f && normal.Y<.45f;
+        if(!side && normal.Y>=-.28f)return uv;
+        float z=point.Z-level,d=proxy.Front+level-point.Y,x=point.X-proxy.Art.X;
+        float along=side?d:x;
+        Vector2 At(float u,float v)=>new(proxy.Art.X+u,proxy.Art.Y+v);
+        // The wing edges repeat the plinth's own border. Plain gold from
+        // the cap wraps around the case. Keep the numbers and gems forward.
+        if(z<=7.6f)return At(5+along%37,Math.Clamp(79-z,72,78));
+        if(d<8 && z>22 && z<52)return At(8+along%3,31+z%12);
+        return At(15+along%17,3+z%13);
+    }
+
     internal static Vector2 HutchPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         float x=point.X-proxy.Art.X,d=proxy.Front+level-point.Y,z=point.Z-level;
