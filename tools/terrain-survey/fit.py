@@ -250,16 +250,34 @@ def pieces(edge,line,points):
     if start!=before:result.append(point_piece(edge,line,start,before))
     return result
 
-def front_guides(tracks,scale,height):
+def interior_crests(p,track):
+    # A gradual change in wall pitch can cross the core detector's normal
+    # threshold halfway down the face. It does not define a second crest.
+    matches=[]
+    for x,top,_,_ in track:
+        if not 4<=top<p.shape[0]-4:
+            matches.append(False)
+            continue
+        strip=p[top-4:top+5,x]
+        y_normal=strip["ny"]
+        heights=strip["z"]
+        matches.append(((strip["flags"] & (BAD|2|128))==2).all() and
+            (strip["rock"]!=0).all() and 20<=y_normal[4]<=56 and
+            y_normal.min()>=12 and np.ptp(y_normal)<=22 and np.ptp(strip["nx"])<=24 and
+            abs(float(heights[8]+heights[0]-2*heights[4]))<=1.2)
+    return {j for a,b in ranges(matches) if b-a>=8 for j in range(a,b)}
+
+def front_guides(tracks,scale,height,pixels=None):
     guides={}
     front_samples=collections.defaultdict(list)
     # Prefer full painted courses if a thin fragment resolves to the same cut.
     for track in sorted(tracks,key=len,reverse=True):
+        inside=interior_crests(pixels,track) if pixels is not None else set()
         for col,group in itertools.groupby(range(len(track)),key=lambda j:track[j][0]//CELL):
             ids=list(group)
             if len(ids)<2:continue
             block=[track[i] for i in ids]
-            tops=[a for _,a,_,_ in block if a>0]
+            tops=[track[j][1] for j in ids if track[j][1]>0 and j not in inside]
             toes=[b for _,_,b,_ in block if b<height]
             if not tops and not toes:continue
             crest=float(np.median(tops)) if tops else None
@@ -274,11 +292,13 @@ def front_guides(tracks,scale,height):
             if crest is not None:mark["TargetHeight"]=round(high*scale,3)
             strokes=[]
             for role in (0,1):
-                visible=lambda y: 0<y<height
+                def visible(j):
+                    return 0<track[j][role+1]<height and (role!=0 or j not in inside)
+
                 points=[]
                 for j in ids:
                     px,y=track[j][0],track[j][role+1]
-                    if not visible(y):
+                    if not visible(j):
                         if points:
                             points.append((points[-1][0]+1,points[-1][1]))
                             strokes.extend(pieces(edge,role,points))
@@ -287,8 +307,8 @@ def front_guides(tracks,scale,height):
                     points.append((px,y))
                 if points:
                     end=ids[-1]+1
-                    next_y=track[end][role+1] if end<len(track) else points[-1][1]
-                    points.append((points[-1][0]+1,next_y if visible(next_y) else points[-1][1]))
+                    next_y=track[end][role+1] if end<len(track) and visible(end) else points[-1][1]
+                    points.append((points[-1][0]+1,next_y))
                     strokes.extend(pieces(edge,role,points))
             guides[edge]=(mark,round(high,3),strokes)
             for j in ids:
@@ -600,7 +620,7 @@ def run(data,out,base,csv_out,only):
         p,levels,scale=mosaic(paths)
         bridge_authored_vines(p)
         tracks=refit_rock_caps(p,pair_tracks(p))
-        fronts,front_samples=front_guides(tracks,scale,p.shape[0])
+        fronts,front_samples=front_guides(tracks,scale,p.shape[0],p)
         sides=side_guides(p,levels,fronts,front_samples)
         if key=="maps/summit":sides.update(rim_guides(p))
         filename="map-"+quote(key,safe="")+".json"
