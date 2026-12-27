@@ -7,7 +7,7 @@ internal enum PlantVessel { None, Bowl, Clay, TallPot, PlanterBox, Pedestal }
 internal enum HouseGrowth { Sprigs, Rosette, Broadleaf, Rush, Tree, Cactus, Trailing }
 
 internal readonly record struct IndoorPlantLayout(string Sheet,int Slot,int Width,int Height,int Rim,
-    PlantVessel Vessel,HouseGrowth Growth)
+    PlantVessel Vessel,HouseGrowth Growth,IndoorCactusFrames? Cactus=null)
 {
     internal static IndoorPlantLayout? Match(string id,string? sheet,int columns,int x,int y,int width,int height)
     {
@@ -108,7 +108,7 @@ internal static class IndoorPlantGeometry
         float stem=layout.Growth switch
         {
             HouseGrowth.Tree=>span*.12f,
-            HouseGrowth.Cactus=>span*.15f,
+            HouseGrowth.Cactus=>span*(layout.Cactus?.Body%8 is 2 or 4 ? .108f : .15f),
             HouseGrowth.Trailing=>span*.062f,
             _=>span*.071f
         };
@@ -119,6 +119,7 @@ internal static class IndoorPlantGeometry
         Pot();
         switch(layout.Growth)
         {
+            case HouseGrowth.Cactus when layout.Cactus is { } styled:StyledCactus(styled);break;
             case HouseGrowth.Cactus:Cactus();break;
             case HouseGrowth.Tree:Branches();break;
             case HouseGrowth.Sprigs:Sprigs();break;
@@ -235,6 +236,56 @@ internal static class IndoorPlantGeometry
                 Stalk(joint,elbow,stem*.62f,stem*.51f);
                 Stalk(elbow,tip,stem*.51f,stem*.41f);
                 PlantGeometry.Lobe(faces,tip,new(stem*.42f,stem*.42f,stem*.49f));
+            }
+        }
+
+        void StyledCactus(IndoorCactusFrames frames)
+        {
+            var head=Target(.5f,.19f,.12f);
+            var trunk=Vector3.Lerp(soil,head,.60f);
+            Stalk(soil,trunk,stem,stem*.97f);
+            Stalk(trunk,head,stem*.97f,stem*.79f);
+            PlantGeometry.Lobe(faces,head,new(stem*.93f,stem*.91f,stem*1.04f));
+
+            // Inspect just the middle of the native body for lateral
+            // arms. The painted pot and crown do not seed an arm.
+            for(int side=-1;side<=1;side+=2)
+            {
+                int outer=-1,upper=rim;
+                float extent=stem*1.66f;
+                for(int row=17;row<rim-1;row++)
+                for(int x=0;x<w;x++)
+                {
+                    float distance=(x+.5f-cx)*side;
+                    if(distance<extent || mask[row*w+x]==0)continue;
+                    extent=distance;outer=x;upper=row;
+                }
+                if(outer<0)continue;
+                var tip=ArtCamera.Surface(outer+.5f,upper+.5f-h,Max(.3f,soil.Y-upper-.5f+h+side*.45f));
+                var origin=soil+new Vector3(side*stem*.62f,side*.31f,Max(0,tip.Z-soil.Z)*.60f);
+                var bend=Vector3.Lerp(origin,tip,.70f)-Vector3.UnitZ*(above*.09f);
+                Stalk(origin,bend,stem*.63f,stem*.55f);
+                Stalk(bend,tip,stem*.55f,stem*.41f);
+                PlantGeometry.Lobe(faces,tip,new(stem*.45f,stem*.45f,stem*.55f));
+            }
+
+            var accent=Target(.51f,.04f,.29f);
+            if(frames.Crown is 1 or 5 or 9 or 10)
+            {
+                Stalk(head,accent,stem*.38f,stem*.22f);
+                PlantGeometry.Lobe(faces,accent,new(stem*.78f,stem*.68f,stem*.55f));
+                for(int i=0;i<4;i++)
+                {
+                    float a=i*Tau/4;
+                    PlantGeometry.Lobe(faces,accent+new Vector3(Cos(a),Sin(a),.13f)*stem*.70f,
+                        new(stem*.41f,stem*.36f,stem*.39f));
+                }
+            }
+            else
+            {
+                var cap=Vector3.Lerp(head,accent,.72f);
+                Stalk(head,cap,stem*.66f,stem*.49f);
+                PlantGeometry.Lobe(faces,cap,new(stem*.76f,stem*.59f,stem*.72f));
             }
         }
 

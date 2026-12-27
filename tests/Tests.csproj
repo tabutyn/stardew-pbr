@@ -69,6 +69,7 @@
     <Compile Include="../src/DropGeometry.cs" />
     <Compile Include="../src/ResourceChip.cs" />
     <Compile Include="../src/IndoorPlantGeometry.cs" />
+    <Compile Include="../src/IndoorCactusFrames.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />

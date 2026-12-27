@@ -114,6 +114,14 @@ internal sealed class PlacedFurniture
         return anchors.Contains(point) && Vector2.DistanceSquared(at,new(point.X,point.Y))<.0001f;
     }
 
+    internal static IndoorCactusFrames? Cactus(Furniture? furniture)
+    {
+        if(furniture is not RandomizedPlantFurniture plant || furniture.QualifiedItemId!="(F)FreeCactus" ||
+            furniture.flipped.Value)return null;
+        var result=new IndoorCactusFrames(plant.topIndex.Value,plant.middleIndex.Value,plant.bottomIndex.Value);
+        return result.Valid?result:null;
+    }
+
     static Piece Plant(RandomizedPlantFurniture plant,Texture2D texture,Rectangle draw,int depth)
     {
         int columns=texture.Width/16;
@@ -131,7 +139,10 @@ internal sealed class PlacedFurniture
         if(layers.Count==0)return new(plant.sourceRect.Value,draw,depth,0,Design.FurniturePlant);
         int x=layers.Min(t=>t.Draw.X),y=layers.Min(t=>t.Draw.Y);
         int right=layers.Max(t=>t.Draw.X+16),bottom=layers.Max(t=>t.Draw.Y+16);
-        return new(plant.sourceRect.Value,new(x,y,right-x,bottom-y),depth,0,Design.FurniturePlant,layers.ToArray());
+        var layout=Cactus(plant) is { } cactus && IndoorCactusFrames.Matches(texture.Name,texture.Width,texture.Height)
+            ?cactus.Layout():(IndoorPlantLayout?)null;
+        return new(plant.sourceRect.Value,new(x,y,right-x,bottom-y),depth,0,Design.FurniturePlant,layers.ToArray(),
+            IndoorPlant:layout);
     }
 
     // Two-frame pieces use frame 2 for a quarter turn. The game
