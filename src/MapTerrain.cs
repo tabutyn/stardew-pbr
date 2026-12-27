@@ -83,6 +83,7 @@ internal static class MapTerrain
         bool islandSouth=location is StardewValley.Locations.IslandSouth;
         int invalid=0;
         bool desert=location.Name=="Desert";
+        bool volcano=location is StardewValley.Locations.VolcanoDungeon;
         int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
             BeachPierArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool beach=location.Name=="Beach" && BeachPierArt.Native(BeachBack);
@@ -224,7 +225,9 @@ internal static class MapTerrain
             bool coveredRanchFoot=ranchRoof && x==RanchArt.CliffFootX && y==RanchArt.CliffFootY && m==null &&
                 Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
                 Property("StardewPBR.Deck")==null;
-            bool water=beachPier || sewerChannel || !coveredRanchFoot && location.isWaterTile(x,y) ||
+            bool molten=volcano && floor is {TileSheet:{SheetWidth:VolcanoArt.Columns} sheet} &&
+                VolcanoArt.LavaFloor(sheet.ImageSource,floor.TileIndex);
+            bool water=beachPier || sewerChannel || !coveredRanchFoot && !molten && location.isWaterTile(x,y) ||
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
@@ -305,7 +308,7 @@ internal static class MapTerrain
                 };
             // Query the map collision rule on the game thread. Temporary
             // obstacles (crops, actors, buildings) don't divide a terrace.
-            bool walkable=!water && floor!=null &&
+            bool walkable=!water && !molten && floor!=null &&
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
             byte railBand=railBluff && nativeCliff?RailBluff.Band(x,y,RailroadArt(buildings,x,y),
                 railTerrace?.Contains((x,y))==true,railUpper):(byte)0;
@@ -384,7 +387,7 @@ internal static class MapTerrain
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
                 RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
-                NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0);
+                NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water);
         }
         return tiles;
     }

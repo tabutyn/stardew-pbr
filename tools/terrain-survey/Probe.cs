@@ -173,6 +173,19 @@ public sealed class Probe : Mod
             locations.Add((MineShaft.GetMine($"UndergroundMine{floor}"),Game1.whichFarm));
         }
 
+        var volcanoFloors=(Environment.GetEnvironmentVariable("PBR_SURVEY_VOLCANO_LEVELS")??"").Split(',',
+            StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+        if(volcanoFloors.Length>0)
+        {
+            locations.Clear();
+            foreach(string number in volcanoFloors)
+            {
+                if(!int.TryParse(number,out int level) || level is <0 or >9)
+                    throw new InvalidDataException("Volcano floor must be from 0 through 9.");
+                locations.Add((VolcanoDungeon.GetLevel($"VolcanoDungeon{level}"),Game1.whichFarm));
+            }
+        }
+
         foreach(var (loc,layout) in locations.OrderBy(pair=>pair.Location.mapPath.Value,StringComparer.Ordinal))
         {
             if(string.IsNullOrEmpty(loc.mapPath.Value))continue;
@@ -180,7 +193,8 @@ public sealed class Probe : Mod
             if(filter.Count!=0 && !filter.Contains(loc.Name) || keys.Count!=0 && !keys.Contains(key))continue;
             try
             {
-                if(loc is not MineShaft)loc.reloadMap();
+                if(loc is VolcanoDungeon)key+="/"+loc.Name.ToLowerInvariant();
+                else if(loc is not MineShaft)loc.reloadMap();
                 if(compareMaps && season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
                 var before=compareMaps?MapData(loc):null;
                 if(restoredTerrain)RestoreTerrain(loc);
@@ -264,9 +278,16 @@ public sealed class Probe : Mod
 
     void VerifySurface(Job job,object frame,object native)
     {
-        var key=Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
+        bool fromCapture=job.Location is VolcanoDungeon;
+        var key=fromCapture?HarmonyLib.AccessTools.Method(T("LiveLighting"),"TerrainMap").Invoke(null,new object[]{job.Location,"probe"})!:
+            Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
         string? contourSeason=season?.ToString().ToLowerInvariant();
         var seed=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key,contourSeason})!;
+        if(fromCapture)
+            seed=HarmonyLib.AccessTools.Method(T("CliffTracing"),"SurveyCapture")
+                .Invoke(null,new[]{seed,native,Value(native,"Terrain")})!;
+        float Datum(object front)=>Value(front,"TargetHeight") is float saved?saved:
+            I(Value(front,"Edge")!,"Y")*4-(float)Value(front,"CrestGuide")!;
         var sourceHeights=(float[])Value(native,"Height")!;
         float scale=(float)Value(Value(frame,"Reconstruction")!,"ZScale")!;
 
@@ -283,7 +304,7 @@ public sealed class Probe : Mod
 
         var fronts=((Array)Value(seed,"Fronts")!).Cast<object>()
             .Where(mark=>Value(mark,"CrestGuide") is float top && Value(mark,"ToeGuide") is float bottom &&
-                Value(mark,"TargetHeight") is float datum && bottom-top>=12 && datum is >=6 and <=128 &&
+                bottom-top>=12 && Datum(mark) is >=6 and <=128 &&
                 top>job.Y && bottom<=job.Y+job.H-4 &&
                 I(Value(mark,"Edge")!,"X")*4>=job.X+16 && I(Value(mark,"Edge")!,"X")*4<=job.X+job.W-36)
             .ToArray();
@@ -313,7 +334,7 @@ public sealed class Probe : Mod
             var add=setType.GetMethod("Add")!;
             foreach(var mark in course)add.Invoke(selected,new[]{Value(mark,"Edge")});
             var edges=course.Select(mark=>Value(mark,"Edge")!).ToHashSet();
-            target=(float)Value(start,"TargetHeight")!+8;
+            target=Datum(start)+8;
             var retargeted=Method(seed,"RetargetCrests").Invoke(seed,new[]{selected,target})!;
             var preview=Build(retargeted);
             var land=Value(preview,"Terrain")!;
@@ -331,13 +352,29 @@ public sealed class Probe : Mod
                     float row=ay+(by-ay)*(x-ax)/(bx-ax);
                     if(MathF.Abs(row-y)<.025f)return true;
                 }
-                return false;
+                if(!fromCapture)return false;
+                return course.Any(mark=>
+                {
+                    int left=I(Value(mark,"Edge")!,"X")*4;
+                    float row=(float)Value(mark,"CrestGuide")!+Convert.ToSingle(Value(mark,"CrestNudge"));
+                    return x>=left && x<=left+4 && MathF.Abs(y-row)<=1.5f;
+                });
             }
             pinned=walls.Count(wall=>Anchor((V3)Value(wall,"A")!) || Anchor((V3)Value(wall,"B")!));
             if(pinned==0)continue;
 
             var files=Activator.CreateInstance(T("ElevationFiles"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
                 null,new object?[]{Path.Combine(output,"terrain-proof"),null},null)!;
+            var baseline=fromCapture?HarmonyLib.AccessTools.Field(T("ElevationEdits"),"Empty").GetValue(null)!:seed;
+            if(fromCapture)
+            {
+                var saved=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,baseline,seed,contourSeason})!;
+                var savedPreview=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name,contourSeason})!;
+                if(!(bool)Method(saved,"SameGeometry").Invoke(saved,new[]{savedPreview})! ||
+                    !sourceHeights.SequenceEqual((float[])Value(Build(savedPreview),"Height")!))
+                    throw new InvalidDataException("Importing a generated layout changed its native height.");
+                seed=savedPreview;
+            }
             var written=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,seed,retargeted,contourSeason})!;
             var reopened=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name,contourSeason})!;
             if(!(bool)Method(written,"SameGeometry").Invoke(written,new[]{reopened})!)
@@ -442,6 +479,7 @@ public sealed class Probe : Mod
         {
             Game1.currentLocation=loc;
             Game1.whichFarm=job.FarmLayout;
+            if(loc is VolcanoDungeon)loc.resetForPlayerEntry();
             Game1.viewport.X=4*(job.X+job.W/2)-Game1.viewport.Width/2;
             Game1.viewport.Y=4*(job.Y+job.H/2)-Game1.viewport.Height/2;
             loc.Map.LoadTileSheets(Game1.mapDisplayDevice);

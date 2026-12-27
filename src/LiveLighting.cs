@@ -41,6 +41,8 @@ internal sealed class LiveLighting
         string name=location.NameOrUniqueName;
         string? instance=name==location.Name?null:name;
         if(location is StardewValley.Locations.MineShaft)instance=save+"/"+name;
+        if(location is StardewValley.Locations.VolcanoDungeon volcano)
+            instance=VolcanoArt.TerrainInstance(save,name,volcano.level.Value,volcano.generationSeed.Value);
         return TerrainMapKey.From(location.mapPath.Value,location.Name,instance);
     }
 

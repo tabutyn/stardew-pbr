@@ -19,7 +19,7 @@ internal sealed class LiveFurniture
     readonly Queue<Variant> insertionOrder=new();
     readonly Dictionary<Variant,PropShape?> models=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
-    readonly Dictionary<(Texture2D Texture,Rectangle Source,bool Flip),PropShape?> displays=new();
+    readonly Dictionary<(Texture2D Texture,Rectangle Source,bool Flip,ForageForm Pickup),PropShape?> displays=new();
     readonly ObjectSheets layer=new();
     int generation;
 
@@ -108,15 +108,20 @@ internal sealed class LiveFurniture
         if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             source.Width is <2 or >64 || source.Height is <2 or >64 || !texture.Bounds.Contains(source))return null;
         bool flip=furniture?.flipped.Value==true;
-        var key=(texture,source,flip);
+        var pickup=held.GetType()==typeof(StardewValley.Object) && texture==Game1.objectSpriteSheet &&
+            source.Width==16 && source.Height==16
+            ?ForageArt.Match(held.QualifiedItemId,texture.Width/16,source.X,source.Y):ForageForm.None;
+        var key=(texture,source,flip,pickup);
         if(!displays.TryGetValue(key,out var display))
         {
             Art.Track(texture.Name);
             var pixels=new Color[source.Width*source.Height];
             texture.GetData(0,source,pixels,0,pixels.Length);
-            display=PlacedShape.Fit(Kind.Furniture,Design.FurniturePlant,
-                Math.Max(2,Math.Min(source.Width,source.Height)/2),0,source.Width,source.Height,
-                flip,Array.ConvertAll(pixels,pixel=>pixel.PackedValue));
+            var ink=Array.ConvertAll(pixels,pixel=>pixel.PackedValue);
+            display=pickup==ForageForm.None
+                ?PlacedShape.Fit(Kind.Furniture,Design.FurniturePlant,
+                    Math.Max(2,Math.Min(source.Width,source.Height)/2),0,source.Width,source.Height,flip,ink)
+                :PropShape.Make(Kind.Prop,ink,flip,forage:pickup);
             if(displays.Count>=CacheLimit)displays.Clear();
             displays[key]=display;
         }

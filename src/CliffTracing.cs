@@ -261,7 +261,7 @@ internal static class CliffTracing
             if(!view.Contains(x,y))return false;
             int i=Index(x,y);
             return scene.Ground[i] && !land.IsFace(i) && !land.OrbitBackdropAt(x-area.X,y-area.Y) &&
-                !land.Visible(i) && !land.Plank(i);
+                !land.Visible(i) && !land.Plank(i) && !land.Tile(x-area.X,y-area.Y).Molten;
         }
 
         bool Walkable(int x,int y)=>land.Tile(x-area.X,y-area.Y).Walkable;
@@ -373,7 +373,7 @@ internal static class CliffTracing
         int px=x*Cell+Cell/2-area.X,py=y*Cell+Cell/2-area.Y;
         if((uint)px>=scene.W || (uint)py>=scene.H)return null;
         var tile=land.Tile(px,py);
-        if(tile.Water || tile.Deck || land.OrbitBackdropAt(px,py))return null;
+        if(tile.Water || tile.Molten || tile.Deck || land.OrbitBackdropAt(px,py))return null;
         return land.PlanHeight(px+.5f,py+.5f);
     }
 
