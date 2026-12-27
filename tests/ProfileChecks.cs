@@ -158,6 +158,7 @@ internal static class ProfileChecks
         NativeStumpProfile(check);
         NativeFieldStone(check);
         NativeOreProfiles(check);
+        NativeGroundTufts(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -631,6 +632,24 @@ internal static class ProfileChecks
         check(a.Depth==b.Depth && a.Width==b.Width && Enumerable.Range(0,a.Width*a.Depth).All(i=>
               MathF.Abs(a.Column(i%a.Width,i/a.Width)-b.Column(a.Width-1-i%a.Width,i/a.Width))<.01f),
             "flipping a fitted mineral reverses its mineral clusters and shadow columns");
+    }
+
+    static void NativeGroundTufts(Action<bool,string> check)
+    {
+        var fern=GroundTuft.Match(true,8,0,96);
+        var sandstone=GroundTuft.Match(false,24,19*16,13*16);
+        check(fern==TuftForm.RainFern && sandstone==TuftForm.None &&
+              GroundTuft.Match(false,24,20*16,18*16)==TuftForm.Dried,
+            "green rain fern and dry weed use their native art without claiming the mine crystal");
+
+        var ink=Enumerable.Repeat(0xfd298623u,256).ToArray();
+        ink[16*14+1]=0x99000000;
+        var shape=PropShape.Make(Kind.Brush,ink,false,shrub:new(ShrubForm.GroundTuft,Tuft:fern))!;
+        var leaf=shape.Place(0,0);
+        var mesh=shape.At(leaf).Mesh!;
+        check(!leaf.Covers(1,14) && leaf.Covers(12,14) && mesh.NativeContacts &&
+              mesh.WorldFaces.Any(f=>f.A.Z==0) && mesh.WorldFaces.Any(f=>f.Normal.Z<-.4f && f.A.Z>1),
+            "native weed paint retains solid green, a grounded root and a curved leaf underside");
     }
 
     private static void ResourceShapes(Action<bool,string> check)

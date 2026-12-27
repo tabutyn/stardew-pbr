@@ -2,9 +2,9 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum ShrubForm { None, Compact, Berry, Broad, Ornamental, Pointed, Walnut, Tea }
+internal enum ShrubForm { None, Compact, Berry, Broad, Ornamental, Pointed, Walnut, Tea, GroundTuft }
 
-internal readonly record struct ShrubProfile(ShrubForm Form,TeaForm Tea=TeaForm.None)
+internal readonly record struct ShrubProfile(ShrubForm Form,TeaForm Tea=TeaForm.None,TuftForm Tuft=TuftForm.None)
 {
     internal bool Authored=>Form!=ShrubForm.None;
 }

@@ -5,12 +5,12 @@ namespace StardewPBR;
 
 internal static class PlantGeometry
 {
-    internal static Structure Stencil(List<Facet> faces,int width,int height,byte[] mask)
+    internal static Structure Stencil(List<Facet> faces,int width,int height,byte[] mask,float minimumHeight=0)
     {
         int back=Math.Max(1,(int)Ceiling(-faces.Min(f=>Min(f.A.Y,Min(f.B.Y,f.C.Y)))));
         int front=Math.Max(0,(int)Ceiling(faces.Max(f=>Max(f.A.Y,Max(f.B.Y,f.C.Y)))));
         return SpriteSkin.Shape(new Structure(faces.ToArray(),width,height,back,true,front),mask,false,
-            preserveSolid:true,measuredContacts:true);
+            preserveSolid:true,measuredContacts:true,minimumHeight:minimumHeight);
     }
 
     internal static void Stem(List<Facet> faces,Vector3 start,Vector3 end,float baseRadius,float tipRadius)

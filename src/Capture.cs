@@ -1331,7 +1331,7 @@ internal sealed partial class Capture
         if(sign<0 && objects.TryGetValue((tx,ty),out var objectId) &&
             ((tex.Name.StartsWith("loosesprites/fence") && item?.Fence==true) ||
              (item?.Big==true && tex.Name=="tilesheets/craftables") ||
-             (stoneTextures.TryGetValue(objectId,out var stoneTex) && stoneTex==tex)))
+             (resourceTextures.TryGetValue(objectId,out var resourceTex) && resourceTex==tex)))
             placed=objectId;
         // Gate rails can use an offset 24px quad spanning two tiles.
         if(placed<0 && tex.Name.StartsWith("loosesprites/fence"))
@@ -1946,8 +1946,9 @@ internal sealed partial class Capture
             }
             if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
                 profiles.SewerWet(x,y);
-            if(transparent || stamp!=null && OreGeometry.Model(stamp.Boulder) &&
-                sample is Color oreInk && !OreGeometry.Solid(oreInk.PackedValue))continue;
+            if(transparent || stamp!=null && sample is Color resourceInk &&
+                (OreGeometry.Model(stamp.Boulder) && !OreGeometry.Solid(resourceInk.PackedValue) ||
+                 stamp.Shrub.Tuft!=TuftForm.None && !GroundTuft.Solid(resourceInk.PackedValue)))continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||

@@ -12,7 +12,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),int> icons=new();
     readonly record struct PlacardDraw(int Owner,Atlas Atlas,Rectangle Source,bool Large);
     readonly Dictionary<(int,int),PlacardDraw> placards=new();
-    readonly Dictionary<int,Atlas> stoneTextures=new();
+    readonly Dictionary<int,Atlas> resourceTextures=new();
     readonly record struct ClumpArt(Kind Kind,int Width,int Height,int Tile,string? Asset=null,Point Source=default);
     readonly Dictionary<(int X,int Y),ClumpArt> resourceClumps=new();
 
@@ -112,7 +112,8 @@ internal sealed partial class Capture
                 continue;
             }
             bool stone=obj.IsBreakableStone() || obj.Name=="Stone";
-            if(!stone && !obj.bigCraftable.Value)continue;
+            bool weed=!stone && !obj.bigCraftable.Value && obj.IsWeeds();
+            if(!stone && !weed && !obj.bigCraftable.Value)continue;
             var data=ItemRegistry.GetData(obj.QualifiedItemId);
             if(data==null)continue;
             var tex=data.GetTexture();
@@ -123,21 +124,25 @@ internal sealed partial class Capture
             atlas.Coverage?.Include(rect.X,rect.Y,rect.Width,rect.Height);
             var art=atlas.Art;
             if(art==null)continue;
-            var kind=stone?Kind.Rock:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
+            bool secondary=tex==Game1.objectSpriteSheet_2;
+            bool native=rect.Height==16 && (tex==Game1.objectSpriteSheet || secondary);
+            var tuft=weed && native?GroundTuft.Match(secondary,tex.Width/16,rect.X,rect.Y):TuftForm.None;
+            if(weed && tuft==TuftForm.None)continue;
+            var kind=stone?Kind.Rock:weed?Kind.Brush:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
             int owner=Add(kind);
-            var model=stone?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
+            var model=stone||weed?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
                 obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
             bool standing=StandingSign.Model(model);
             bool storage=NativeStorage.Model(model) && rect.Height==32;
             var layer=new Cutout(left+8,top+16,16,rect.Height);
-            SpriteProfiles.Stamp? stoneStamp=null;
-            var ore=stone && rect.Height==16 && (tex==Game1.objectSpriteSheet || tex==Game1.objectSpriteSheet_2)
-                ?OreGeometry.Match(tex==Game1.objectSpriteSheet_2,tex.Width/16,rect.X,rect.Y):Boulder.None;
-            bool mirrored=ore!=Boulder.None && obj.flipped.Value;
-            if(stone)
+            SpriteProfiles.Stamp? resourceStamp=null;
+            var ore=stone && native?OreGeometry.Match(secondary,tex.Width/16,rect.X,rect.Y):Boulder.None;
+            bool mirrored=(ore!=Boulder.None || weed) && obj.flipped.Value;
+            if(stone || weed)
             {
-                stoneTextures[owner]=atlas;
-                stoneStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height,ore,mirrored:mirrored);
+                resourceTextures[owner]=atlas;
+                var profile=weed?new ShrubProfile(ShrubForm.GroundTuft,Tuft:tuft):default;
+                resourceStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height,ore,mirrored:mirrored,shrub:profile);
             }
             int l=16,r=0,u=rect.Height,b=0;
             for(int v=0;v<rect.Height;v++)
@@ -146,10 +151,11 @@ internal sealed partial class Capture
                 var color=art[(v+rect.Y)*tex.Width+rect.X+(mirrored?15-j:j)];
                 if(color.A<128 || standing && StandingSign.FootPaint(v,color.PackedValue) ||
                     storage && !NativeStorage.SolidColor(color.PackedValue) ||
-                    ore!=Boulder.None && !OreGeometry.Solid(color.PackedValue))continue;
+                    ore!=Boulder.None && !OreGeometry.Solid(color.PackedValue) ||
+                    weed && !GroundTuft.Solid(color.PackedValue))continue;
                 int xSample=left+j,ySample=top+16-rect.Height+v;
                 layer.Paint(xSample,ySample,color.PackedValue);
-                stoneStamp?.Set(xSample,ySample,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4));
+                resourceStamp?.Set(xSample,ySample,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4));
                 l=Math.Min(l,j);r=Math.Max(r,j+1);u=Math.Min(u,v);b=Math.Max(b,v+1);
             }
             if(r>l)

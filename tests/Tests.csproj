@@ -21,6 +21,7 @@
     <Compile Include="../src/FieldWood.cs" />
     <Compile Include="../src/FieldStone.cs" />
     <Compile Include="../src/OreGeometry.cs" />
+    <Compile Include="../src/GroundTuft.cs" />
     <Compile Include="../src/FieldGrowth.cs" />
     <Compile Include="../src/TeaBush.cs" />
     <Compile Include="../src/PlantGeometry.cs" />
