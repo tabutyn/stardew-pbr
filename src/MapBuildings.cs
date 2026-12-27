@@ -59,7 +59,7 @@ internal sealed class MapBuildings
         {
             if(map.GetLayer("Front") is { } animalFront && map.TileSheets.FirstOrDefault(s=>
                 s.SheetWidth==AnimalRoomArt.Columns && AnimalRoomArt.Sheet(s.ImageSource)) is { } room)
-                RegisterAnimalRoom(walls,animalFront,layers,room);
+                RegisterAnimalRoom(walls,animalFront,map.GetLayer("Back"),layers,room);
             return;
         }
         if(location.Name is "WizardHouse" or "WizardHouseBasement")
@@ -864,7 +864,7 @@ internal sealed class MapBuildings
         }
     }
 
-    void RegisterAnimalRoom(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    void RegisterAnimalRoom(MapLayer walls,MapLayer front,MapLayer? back,MapLayer[] layers,TileSheet sheet)
     {
         int width=walls.LayerWidth,height=walls.LayerHeight;
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
@@ -880,8 +880,11 @@ internal sealed class MapBuildings
             RegisterPart(new(model,x*16,y*16,(x+w)*16,(y+h)*16),layers,sheet,ink);
         // RoomPerimeter owns the walls independently of the fixtures.
         // Do not stencil a second, shorter wall from the trough or sill.
-        Fit(Design.MapAnimalTrough,trough,2,end-trough+1,2,
-            (_,row,id)=>row==0 && AnimalRoomArt.TroughTile(id));
+        var boards=new Site(Design.MapAnimalTrough,trough*16,32,(end+1)*16,64);
+        RegisterPart(boards,layers,sheet,(_,row,id)=>row==0 && AnimalRoomArt.TroughTile(id));
+        // The lower planks are painted on Back, between separate end fixtures.
+        if(back!=null)RegisterPart(boards,new[]{back},sheet,
+            (col,row,id)=>row==1 && col>0 && col<end-trough && id==33);
         for(int y=1;y<height;y++)
         for(int x=1;x<width-1;x++)
         {
@@ -1465,6 +1468,7 @@ internal sealed class MapBuildings
 
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
+        Design.MapAnimalTrough=>AnimalRoomArt.TroughInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)

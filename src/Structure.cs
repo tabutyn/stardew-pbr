@@ -379,7 +379,7 @@ internal sealed partial class Builder
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder();
         var shell=Shell(shape);
-        if(shape==Design.MapAnimalTrough)b.MapAnimalTrough(width);
+        if(shape==Design.MapAnimalTrough)b.MapAnimalTrough(width,turn!=0);
         else if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
         else if(WizardRoomArt.Model(shape))b.Box(0,100,0,100,0,100);
         else if(NativeStorage.Model(shape))b.StorageCase(shape,turn);
