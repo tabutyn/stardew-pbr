@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Cabin, Barn and shared sprite surface normals | In progress | Linux | main from 1d14408 | Check four marked surfaces in gameplay and orbit, including indoor wall and floor relief. Preserve shadow fixes and shoreline work. |
 | Native replay for menu lighting and loading transitions | Ready for review | Windows | main | Check title and load menus, a game menu, material views and focus on the menu layers. Verify the first revealed frame after save load and a door warp, plus the Greenhouse threshold and a house wall cap. Windows Release passed 1,965 checks. Native replay is pending while the machine is running another workload. |
 | Install and verify the three Stardew PBR launchers on Debian | Open | Linux | main, tools/launch | Follow [launcher setup](tools/launch/README.md) using the local isolated SMAPI game and a Standard Farm save for Terrain Review. Verify the three application entries open the modded title screen, clean cliff editor, and model review queue. Keep existing profiles, terrain drafts and notes. Record the results here. |
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Cursor-positioned point light and sprite-gradient normal detail. Local viewer refreshed from a2c561d; 501 entries and browser checks passed. Game imagery stays local. |
