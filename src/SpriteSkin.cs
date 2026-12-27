@@ -11,6 +11,7 @@ internal static class SpriteSkin
     internal static void Fit(Frame frame,Proxy[] proxies)
     {
         var cache=new Dictionary<(Structure,string),Structure>();
+        HashSet<(int,int)>? boards=null;
         for(int id=0;id<proxies.Length;id++)
         {
             var proxy=proxies[id];
@@ -196,7 +197,17 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=scienceFitting,Depth=scienceFitting.RearDepth};
                 continue;
             }
-            if(Builder.FitLeafRuns(sprite,mask) is { } plantBody)
+            if(sprite.Design==Design.MapGlassEdging && sprite.Width==16 && sprite.Height==16)
+            {
+                boards??=frame.Sprites.Where(s=>s.Design==Design.MapGlassEdging)
+                    .Select(s=>(s.X,s.Y)).ToHashSet();
+                if(!boards.Contains((sprite.X,sprite.Y+16)))
+                {
+                    proxies[id]=proxy with {Mesh=Builder.BedEnd(mask)};
+                    continue;
+                }
+            }
+            if(Builder.FitLeafRuns(sprite,mask,art) is { } plantBody)
             {
                 proxies[id]=proxy with {Mesh=plantBody,Depth=plantBody.RearDepth};
                 continue;

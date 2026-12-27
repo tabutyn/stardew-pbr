@@ -6,10 +6,32 @@ internal static class HutchHardware
 {
     internal static bool Model(Design d)=>d is Design.MapHutchBowl or Design.MapHutchTap
         or Design.MapHutchLamp or Design.MapHutchBars;
+}
+
+internal static class ModelLights
+{
+    // A glowing glass housing emits over its whole area. Its center
+    // point must not project its own tiny frame across the ground.
+    // Other emitters and the sun still see the complete ironwork.
+    internal static bool GlowingPost(Design d)=>d is Design.TimberLantern or Design.IronLantern;
+    internal static bool Emits(Design d)=>d is Design.Hutch or Design.MapHutchLamp ||
+        GlowingPost(d) || PortableArcades.Model(d);
 
     // Positions are in the fixture's own front-relative coordinates.
+    // Screens emit just ahead of the glass, between the hood and shelf.
+    // The fitted caps begin below Z23. Place the lamps in the clear
+    // glass interval, above both metal bases and below both caps.
     internal static IEnumerable<FixtureEmitter> Lamps(Design d)
     {
+        if(PortableArcades.Model(d))
+        {
+            bool kart=d==Design.JunimoCabinet;
+            var color=kart?new Vector3(.31f,.54f,.98f):
+                d==Design.CursedCabinet?new Vector3(.68f,.30f,.89f):new Vector3(.95f,.49f,.20f);
+            yield return new(new(8.5f,-3.5f,kart?13:16),color,Lighting.TorchReach);
+        }
+        if(GlowingPost(d))
+            yield return new(new(5.5f,-4.5f,21),new(1,.79f,.45f),Lighting.TorchReach);
         var tint=new Vector3(.36f,.81f,1);
         if(d==Design.MapHutchLamp)yield return new(new(8.5f,7.5f,27),tint,Lighting.TorchReach);
         if(d==Design.Hutch)
@@ -23,6 +45,16 @@ internal static class HutchHardware
 internal sealed partial class Builder
 {
     internal const int BorderRise=3;
+
+    // A board that ends against soil has a painted front edge. Spending
+    // the last three rows on that face keeps its shadow out of the soil
+    // cells beneath it. A continuing side rail still needs all 16 rows.
+    internal static Structure BedEnd(byte[] mask)
+    {
+        var builder=new Builder();
+        builder.Box(0,16,0,16-BorderRise,0,BorderRise);
+        return builder.SkinMeasuredFurniture(16,16,16,mask);
+    }
 
     void RoomHardware(Design shape)
     {
@@ -68,7 +100,7 @@ internal sealed partial class Builder
                 Box(3,27,1,12,10,31);
                 Box(5,25,.5f,1,13,28);
                 // The shallow vent sits above the flat screen housing.
-                Box(9,21,6,10,31,33);
+                Box(9,21,3,7,31,33);
                 break;
         }
     }
@@ -79,9 +111,9 @@ internal sealed partial class Builder
     // Each contiguous run of painted leaves is extruded around the stem.
     // A unit of depth trades one unit of height, keeping the exact native
     // silhouette, including holes and single-pixel branch tips, in projection.
-    void LeafRuns(byte[] mask,int width,int height,int rows,float depth,float thickness)
+    void LeafRuns(byte[] mask,int width,int height,int rows,float depth,float thickness,int firstRow=0)
     {
-        for(int y=0;y<rows;y++)
+        for(int y=firstRow;y<rows;y++)
         for(int x=0;x<width;)
         {
             if(mask[y*width+x]==0){x++;continue;}
@@ -89,8 +121,9 @@ internal sealed partial class Builder
             while(end<width && mask[y*width+end]!=0)end++;
             // Even the thinnest stem must cross an overhead sample center.
             float half=Math.Clamp((end-x)*.38f,.625f,thickness);
-            float near=depth-half,far=Math.Min(height-y-1,depth+half);
-            if(far>near)
+            float near=Math.Max(0,depth-half),far=Math.Min(height-y-1,depth+half);
+            if(y==height-1 && firstRow>0)Box(x,end,0,1,0,.9f);
+            else if(far>near)
             {
                 Vector3 Corner(float u,float d,float row)=>P(u,d,height-row-d);
                 var a=Corner(x,near,y);var b=Corner(end,near,y);
@@ -105,10 +138,28 @@ internal sealed partial class Builder
         }
     }
 
-    internal static Structure? FitLeafRuns(Sprite s,byte[] mask)
+    internal static Structure? FitLeafRuns(Sprite s,byte[] mask,Cutout? art=null)
     {
         if(s.Width!=16)return null;
         var b=new Builder();
+        // Near the rim the sprite includes both overhanging leaves and
+        // terracotta. Keep the complete contact mask, but do not extend
+        // the pot's paint into a second curtain in front of the pot.
+        byte[] Hanging(int first,int end)
+        {
+            if(art==null)return mask;
+            var foliage=(byte[])mask.Clone();
+            bool green=false;
+            for(int y=first;y<end;y++)
+            for(int x=0;x<16;x++)
+            {
+                if(mask[y*16+x]==0)continue;
+                uint ink=art.Pixel(s.X+x,s.Y+y);
+                if((byte)(ink>>8)>(byte)ink)green=true;
+                else foliage[y*16+x]=0;
+            }
+            return green?foliage:mask;
+        }
         switch(s.Design,s.Height)
         {
             case (Design.PottedFlowerSprigs,32):
@@ -117,6 +168,20 @@ internal sealed partial class Builder
             case (Design.PottedRosette,32):
                 b.RoundPot(5,6.4f,4.85f,4.65f);
                 b.LeafRuns(mask,16,32,24,5,3.6f);break;
+            case (Design.PottedVine,32):
+                b.RoundPot(4,4.8f,3.8f,5.7f);
+                b.LeafRuns(mask,16,32,23,5,3.2f);
+                // The two strings of hanging leaves reach the floor
+                // in front of the pot. Keep their clear gap.
+                b.LeafRuns(Hanging(23,32),16,32,32,1.7f,1.68f,23);break;
+            case (Design.SeasonBasket,32):
+                b.RoundPot(4.65f,5.35f,4.52f,5.65f,.91f);
+                b.LeafRuns(mask,16,32,23,5.4f,3.4f);
+                b.LeafRuns(Hanging(23,27),16,32,27,2.15f,1.4f,23);break;
+            case (Design.SeasonFern,32):
+                b.RoundPot(4.65f,6.6f,4.52f,6.3f,.91f);
+                b.LeafRuns(mask,16,32,22,5.1f,3.6f);
+                b.LeafRuns(Hanging(22,27),16,32,27,2.15f,1.5f,22);break;
             case (Design.MapGlassPalm,48):
                 b.RoomHardware(s.Design);b.LeafRuns(mask,16,48,20,7,4);break;
             case (Design.MapGlassFlower,32):

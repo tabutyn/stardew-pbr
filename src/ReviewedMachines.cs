@@ -51,8 +51,13 @@ internal sealed partial class Builder
                 LidPull(design);
                 break;
             case Design.Cask:
-                Turn(8,6.5f,8,6.5f,24,(0,.76f),(1.6f,.93f),(5,.93f),(6,.98f),(10,1),
-                    (10.6f,.96f),(12.35f,.93f),(13.25f,1),(14.5f,1),(15.25f,.88f));
+                // The lid is a full twelve-row ellipse. Seat the pull
+                // on that plane, with no missing stave rows at the foot.
+                BarrelFoot();
+                Turn(8,4.35f,8,4.35f,32,(3.3f,1),(10,1));
+                // The lid goes further behind the body than the foot.
+                // Keep one perimeter with straight sides between the arcs.
+                CaskLid();
                 LidPull(design);
                 break;
             case Design.MayonnaiseMachine:
@@ -93,17 +98,18 @@ internal sealed partial class Builder
                 LoomWheel();
                 break;
             case Design.RecyclingMachine:
-                Box(0,3,0,7.5f,0,4);
-                Box(11,14,0,7.5f,0,4);
-                CornerBody(.15f,13.85f,.5f,7.5f,3,16.55f,1.65f,1.15f,3);
+                CornerBody(0,3.9f,0,6,0,4,1,1,2);
+                CornerBody(10.1f,14,0,6,0,4,1,1,2);
+                // Fourteen across. Round the outer two columns only.
+                CornerBody(0,14,.5f,7.5f,3,16.5f,2.7f,3.15f,6);
                 break;
             case Design.OilMaker:
-                CornerBody(.5f,13.5f,.25f,7.05f,0,10.9f,1.35f,1,2);
-                CornerBody(1.35f,12.65f,1.15f,6.15f,10.2f,12,1.8f,1.05f,2);
-                Turn(3.7f,2.85f,3.1f,2.45f,16,(8,1),(12.8f,1),(15.25f,.58f));
-                Turn(4.4f,3.5f,1.15f,1.1f,12,(13.5f,1),(18.35f,1));
-                Turn(9.5f,3.5f,1.1f,1.05f,12,(9,1),(18.35f,1));
-                Box(4,10,2.5f,4.5f,17.25f,18.35f);
+                // One matte worktop at the line above the wooden legs.
+                CornerBody(0,14,.1f,7.9f,0,6,1.4f,1.35f,3);
+                Turn(3.65f,3.7f,3.38f,3.1f,24,(6,.92f),(7,1),(10.8f,1),(12,.55f));
+                Turn(4.4f,3.5f,1.15f,1.1f,12,(11,1),(17.55f,1));
+                Turn(9.5f,3.5f,1.1f,1.05f,12,(6,1),(17.55f,1));
+                DisplayRod(P(4.4f,3.5f,17.8f),P(9.5f,3.5f,17.8f),1.08f,1.08f,16);
                 break;
             case Design.Dehydrator:
                 Box(.5f,3.5f,0,9.5f,0,4);
@@ -183,23 +189,29 @@ internal sealed partial class Builder
                 Across(2.6f,13.4f,11.4f,(2.35f,12.35f),(9.55f,15.65f));
                 break;
             case Design.SlimePress:
-                CornerBody(.05f,15.95f,.1f,10.8f,0,7.15f,2,1.55f,3);
-                Turn(8,5,5.55f,4.15f,24,(6.25f,.99f),(8.75f,1),(10.55f,.63f),(9.5f,.49f));
-                Turn(8,5.5f,1.68f,1.6f,16,(9.5f,1),(21.6f,1),(23,1.55f));
-                Box(1.45f,14.55f,4.45f,6.15f,13,15.55f);
-                foreach(float x in new[]{1.65f,14.35f})
-                    Turn(x,5.35f,1.6f,1.15f,16,(11.05f,.77f),(11.9f,1),(16.5f,1),(17.6f,.66f));
-                Inlet(8,6.15f,24.35f,7.45f,4.2f,-MathF.PI/3.5f);
+                // The sight glasses run through rows 12..19, separated
+                // from the plinth by daylight. Keep the white ends with
+                // the liquid and connect them through the middle crossbar.
+                Roof(0,6.5f,0,(0,.6f),(4,2.9f),(12,2.9f),(16,.6f));
+                Turn(8,4,5.75f,3,24,(2,1),(4,1),(5,.53f));
+                Turn(8,4,1.95f,1.55f,16,(4,1),(17,1),(18.8f,1.58f));
+                Box(2,14,3.5f,4.5f,10,11.5f);
+                foreach(float x in new[]{2f,14f})
+                    Turn(x,4,2,1.15f,20,(7.8f,.68f),(8.6f,1),(13.35f,1),(14.15f,.62f));
+                // Fit the funnel in the actual 31-row solid frame. An
+                // oversized inlet used to scale the entire press down.
+                Turn(8,4.6f,7,4.4f,24,(15,.38f),(18,.68f),(20,.95f),(22,1),
+                    (22,.71f),(18.7f,.42f),(18,.23f));
                 break;
             case Design.GeodeCrusher:
-                Box(.05f,3.15f,.1f,9.75f,0,19.5f);
-                Box(11.2f,14.8f,.1f,9.75f,0,19.5f);
-                Box(3.15f,11.2f,7.15f,9.75f,3.2f,19.5f);
-                Box(3.15f,11.2f,.1f,9.75f,3.2f,7.45f);
-                Box(3.15f,11.2f,.1f,9.75f,11.85f,13.55f);
-                Box(3.15f,11.2f,.1f,9.75f,17.7f,19.5f);
-                Box(14.55f,16,1.4f,4.55f,11.3f,14.5f);
-                Box(14.55f,16,1.4f,4.55f,5.0f,7.75f);
+                // Only the bottom three rows split into feet. The
+                // front of the hopper cabinet is a single painted panel.
+                Box(0,3,0,9,0,3);
+                Box(11,14,0,9,0,3);
+                Box(0,14,0,9,3,15);
+                Box(14,16,0,1,7.2f,11);
+                Box(14,16,0,1,15.2f,19);
+                CrusherHopper();
                 break;
             case Design.SlimeIncubator:
                 CornerBody(.025f,15.975f,0,11.25f,0,4.4f,2.95f,1.6f,3);
@@ -254,6 +266,43 @@ internal sealed partial class Builder
             var (a,b,c,normal)=faces[i];
             faces[i]=(Transform(a),Transform(b),Transform(c),Vector3.TransformNormal(normal,rotation));
         }
+    }
+
+    void CaskLid()
+    {
+        Vector3 At(int i,float z)
+        {
+            int k=i%34;
+            float angle=(k<17?k:k-1)*MathF.PI/16;
+            float d=k<17?8.4f+4.35f*MathF.Sin(angle):5.2f+5.2f*MathF.Sin(angle);
+            return P(8+8*MathF.Cos(angle),d,z);
+        }
+        for(int i=0;i<34;i++)
+        {
+            var a=At(i,8.5f);var b=At(i+1,8.5f);
+            var c=At(i+1,15.25f);var d=At(i,15.25f);
+            Quad(a,b,c,d,(a+b)*.5f-P(8,6,8.5f));
+            Tri(P(8,6,15.25f),d,c,Vector3.UnitZ);
+            Tri(P(8,6,8.5f),b,a,-Vector3.UnitZ);
+        }
+    }
+
+    void CrusherHopper()
+    {
+        // Taper four sides to the recessed throat. This is also the
+        // surface used for top-down column and tool-light tests.
+        Vector3[] rim={P(2,1,19),P(12,1,19),P(12,8,19),P(2,8,19)};
+        Vector3[] throat={P(6,4,15),P(8,4,15),P(8,5,15),P(6,5,15)};
+        Box(0,2,0,9,15,19);
+        Box(12,14,0,9,15,19);
+        Box(2,12,0,1,15,19);
+        Box(2,12,8,9,15,19);
+        for(int i=0;i<4;i++)
+        {
+            int j=(i+1)%4;
+            Quad(rim[i],rim[j],throat[j],throat[i],Vector3.UnitZ);
+        }
+        Quad(throat[0],throat[1],throat[2],throat[3],Vector3.UnitZ);
     }
 
     void LidPull(Design design)

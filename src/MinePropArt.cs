@@ -34,17 +34,33 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.MineCrate:
-                // The green crate shares the plank layout but its moss
-                // projects two rows above the raised rear board.
-                bool moss=frameHeight==23;
-                Crate(frameHeight==19?9.1f:11.1f,false,false);
-                if(moss)CornerBody(4,12,6,10,10.5f,13,1.9f,2,2);
+                Crate(frameHeight==19?9.1f:11.1f);
+                // The mossy crate has an eight-pixel half log running
+                // north to south. Its lower half is buried in the lid.
+                if(frameHeight==23)
+                    Roof(.65f,10,9,Enumerable.Range(0,17).Select(i=>
+                    {
+                        float a=i*MathF.PI/16;
+                        return (8-4*MathF.Cos(a),11+2*MathF.Sin(a));
+                    }).ToArray());
                 break;
-            case Design.IceCrate:Crate(11.65f,true,false);break;
-            case Design.SandCrate:Crate(9.1f,false,true);break;
-            case Design.MineBarrel:FullBarrel(1.8f);break;
+            case Design.IceCrate:
+            case Design.SandCrate:
+                // Slats and hardware are painted on the plain faces.
+                Extrude(0,10,0,0,new[]{(0f,9f),(1f,9f),(15f,9f),(16f,9f)},
+                    x=>x is 0 or 16?1.5f:0,x=>x is 0 or 16?8.5f:10);
+                break;
+            case Design.MineBarrel:
+                // The two wide dark lines are paint, not projecting hoops.
+                BarrelFoot();
+                Turn(8,4.35f,8,4.35f,32,(3.3f,1),(18.35f,1),(18.35f,.8f),(16.55f,.75f));
+                break;
             case Design.IceBarrel:Barrel(16.7f,1.25f,.77f);break;
-            case Design.SandBarrel:FullBarrel(.78f);break;
+            case Design.SandBarrel:
+                // Solid sand reaches the upper rim. The base tapers to
+                // the six opaque pixels at the bottom of the frame.
+                SandTub();
+                break;
             case Design.CavernBarrel:Barrel(15.9f,2.15f,1.18f);break;
             case Design.UprightTimber:
                 Turn(8,4.4f,7.45f,4.3f,18,(0,.93f),(1.1f,1.0f),(3.4f,.94f),
@@ -55,16 +71,16 @@ internal sealed partial class Builder
         }
     }
 
-    void Crate(float top,bool ice,bool sand)
+    void Crate(float top)
     {
         const float front=.4f,back=9.6f;
         // Leave the grooves visible between the side boards and seat
         // the lid inside the edge rails of the crate.
         CornerBody(.52f,15.48f,front,back,.55f,top-1.3f,1.85f,1.2f,3,.9f);
         Box(1,15,0,9.3f,0,1.4f);
-        Box(1.1f,14.9f,1.15f,8.85f,top-1.65f,top-(sand?.20f:.84f));
+        Box(1.1f,14.9f,1.15f,8.85f,top-1.65f,top-.84f);
 
-        float post=ice?2.3f:1.85f;
+        const float post=1.85f;
         foreach(float rail in new[]{.46f,15.54f-post})
         {
             Box(rail,rail+post,front,back,.4f,top-.4f);
@@ -73,8 +89,8 @@ internal sealed partial class Builder
         }
         foreach(float edge in new[]{.14f,8.65f})
         {
-            float z=ice?1.55f:1.15f;
-            float middleInset=ice || sand?.17f:.38f;
+            const float z=1.15f;
+            const float middleInset=.38f;
             Box(.65f,15.35f,edge,edge+1.25f,top-z,top);
             for(int course=0;course<3;course++)
             {
@@ -84,23 +100,36 @@ internal sealed partial class Builder
                 Box(1.92f,14.08f,edge+inset,edge+1.21f-inset,start,end);
             }
         }
-        if(sand)
+    }
+
+    // Rim spans rows 3..14 in the tile. Its back arc follows the same
+    // four-pixel sweep as the mine barrel. The ochre front starts lower.
+    void SandTub()
+    {
+        Vector3 Ring(int i,int level)
         {
-            // Short lateral slats stay just proud of the sun-baked lid.
-            Box(2.3f,13.7f,2.65f,3.28f,top-.4f,top-.03f);
-            Box(2.3f,13.7f,6.65f,7.25f,top-.4f,top-.03f);
+            float angle=i*MathF.Tau/32;
+            float x=MathF.Cos(angle),d=MathF.Sin(angle);
+            return level switch {
+                0=>P(8+6.9f*x,4.7f*(1+d),0),
+                1=>P(8+8*x,4.35f*(1+d),3.3f),
+                _=>P(8+8*x,7.65f+(d>0?4.35f:7.65f)*d,15)
+            };
+        }
+        for(int i=0;i<32;i++)
+        {
+            var a=Ring(i,0);var b=Ring(i+1,0);
+            var c=Ring(i,1);var d=Ring(i+1,1);
+            var e=Ring(i,2);var f=Ring(i+1,2);
+            var outward=c-P(8,4.35f,3.3f);
+            Quad(a,b,d,c,outward);
+            Quad(c,d,f,e,outward);
+            Tri(P(8,6,15),e,f,Vector3.UnitZ);
+            Tri(P(8,4.7f,0),b,a,-Vector3.UnitZ);
         }
     }
 
-    void FullBarrel(float inset)
-    {
-        // Full-width staves between the hoops. Only the center
-        // six pixels touch the floor. The cap closes the rear arc.
-        Turn(8,4.7f,6.9f,4.7f,32,(0,1),(3.5f,1));
-        Turn(8,4.35f,8,4.35f,32,(3.3f,1),(4.4f,1),(4.65f,.97f),
-            (11.8f,.97f),(12.1f,1),(13.1f,1),(13.35f,.97f),
-            (18.35f,1),(18.35f,.80f),(18.35f-inset,.75f));
-    }
+    void BarrelFoot()=>Turn(8,4.7f,6.9f,4.7f,32,(0,1),(3.5f,1));
 
     void Barrel(float top,float inset,float band)
     {

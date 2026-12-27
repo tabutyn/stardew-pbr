@@ -39,8 +39,15 @@ internal sealed class MachinePaint
         _=>default
     };
 
+    internal static bool Matte(Design d)=>d is Design.Textile or Design.OilMaker;
+    internal static bool Gold(Design d)=>d is Design.GoldFireBowl or Design.GoldLewis;
+
     internal static bool MetalTexel(Design design,int width,int x,int rise)
     {
+        if(Gold(design))return (uint)x<width && rise>0;
+        // The soda cabinet has an enamel steel door, chrome grille
+        // and handle. Its side walls and base stay diffuse in orbit.
+        if(design==Design.SodaCabinet)return x is >=1 and <15 && rise is >=2 and <=30;
         if(design==Design.DriedSunflowers && width is 15 or 16)
             return rise is >0 and <=14 && x is >=3 and <=12;
         // The trophy includes the blue enamel plinth and its star.
@@ -104,7 +111,8 @@ internal sealed class MachinePaint
     internal uint Sample(Vector3 local,Vector3 normal,out bool shiny)
     {
         var pull=Pull(design);
-        shiny=design is Design.StardewTrophy or Design.FortuneCat || design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
+        shiny=Gold(design) || design==Design.SodaCabinet && normal.Y>.65f && local.Z>1 ||
+            design is Design.StardewTrophy or Design.FortuneCat || design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
             local.X>=pull.Left-.05f && local.X<=pull.Right+.05f &&
             MathF.Abs(-local.Y-pull.Depth)<=(design==Design.Cask?.73f:.54f);
 

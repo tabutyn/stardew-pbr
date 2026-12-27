@@ -44,12 +44,14 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
         var deadline=DateTime.UtcNow.AddSeconds(90);
         var (cliff,place)=view switch
         {
+            "backwoods" or "backwoods-height"=>(new Vector2(14,30),"Backwoods"),
             "walkway"=>(new Vector2(41,5),"north walkway"),
             "west"=>(new Vector2(9,34),"west cliffs"),
             "northwest"=>(new Vector2(7,10),"northwest corner"),
             _=>(new Vector2(39,10),"north cliff")
         };
         bool lit=view=="walkway";
+        string destination=view is "backwoods" or "backwoods-height"?"Backwoods":"Farm";
         live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
@@ -95,12 +97,12 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                     if(Game1.whichFarm!=0)
                         throw new InvalidOperationException("Terrain Review needs a Standard Farm save.");
                     warping=true;
-                    Game1.warpFarmer("Farm",(int)cliff.X,(int)cliff.Y,0);
+                    Game1.warpFarmer(destination,(int)cliff.X,(int)cliff.Y,0);
                     return;
                 }
                 if(!opening)
                 {
-                    if(!Context.IsPlayerFree || Game1.currentLocation is not Farm || Game1.player.Tile!=cliff)
+                    if(!Context.IsPlayerFree || Game1.currentLocation.Name!=destination || Game1.player.Tile!=cliff)
                         return;
                     if(lit)
                     {
@@ -112,7 +114,8 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                     opening=live.OpenLaunchTerrain(view);
                 }
                 if(!opening || !live.LaunchTerrainReady)return;
-                log.Log($"Terrain Review ready at the {place} in Height Map view.",LogLevel.Info);
+                var mode=view=="backwoods"?"terrain art":"Height Map";
+                log.Log($"Terrain Review ready at the {place} in {mode} view.",LogLevel.Info);
                 Finish();
             }
             catch(Exception error)

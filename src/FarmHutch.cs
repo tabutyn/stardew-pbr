@@ -89,12 +89,15 @@ internal sealed partial class Builder
 
     void HutchParapets(Func<float,float> foot)
     {
-        // The four straight front cap strips occupy rows 50..52, the
-        // matching rear strips rows 5..9. Solve d = 112 - row - Z at
-        // their common height. Carry the wall right up to the pegs.
-        (float X,float Z)[] course={(0,HutchCourse),(15,HutchCourse),
-            (97,HutchCourse),(112,HutchCourse)};
-        Extrude(2,6,HutchTerrace,0,course,foot,x=>foot(x)+4);
+        // Pale diagonals run from the side merlons at x7/105 to the
+        // first front merlons at x16/96. They are the LOW course.
+        // At Z50 the back edge follows source row 43 + (x - 7).
+        // Leave the dark roof behind that line and rise only at the ends.
+        (float X,float Z)[] course={(0,HutchCourse),(7,HutchCourse),(15,HutchCourse),
+            (16,HutchCourse),(18,HutchCourse),(94,HutchCourse),(96,HutchCourse),
+            (97,HutchCourse),(105,HutchCourse),(112,HutchCourse)};
+        float Rear(float x)=>x is >=18 and <=94 ? 6 : Math.Min(19,26-Math.Min(x,HutchWidth-x));
+        Extrude(2,10,HutchTerrace,0,course,foot,Rear);
         Box(7,105,45,HutchRear,HutchTerrace,HutchCourse);
         foreach(var (left,right) in hutchMerlons)
         {
@@ -108,9 +111,6 @@ internal sealed partial class Builder
             (float X,float Z)[] Edge(float z)=>new[]{((float)side,z),(side+7f,z)};
             Extrude(0,HutchRear,HutchTerrace,0,Edge(HutchCourse),x=>foot(x)+4);
             Extrude(0,19,HutchCourse,0,Edge(HutchPeg),foot);
-            float start=side==0?7:97;
-            // Wrap the crown around the 45-degree corner to the front.
-            Extrude(0,0,HutchCourse,0,new[]{(start,HutchPeg),(start+8,HutchPeg)},x=>foot(x)-1.25f,x=>foot(x)+4);
             Box(side,side+7,27,35,HutchCourse,HutchPeg);
             Box(side,side+7,42,48,HutchCourse,HutchPeg);
         }
