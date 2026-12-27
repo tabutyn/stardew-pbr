@@ -77,7 +77,8 @@ internal enum Design
     StoneFrog, ClawedOwl, PlinthOwl, WickedSculpture, SingingCrystal, MiniObelisk,
     FortuneCat, HeartEffigy, BlessingFigure, DwarfFigure,
     FurniturePubTable, FurnitureLuxuryTable, FurnitureTeaTable, FurnitureMahoganyTeaTable, FurnitureSlatChair, FurnitureSlatBench,
-    FurnitureMahoganyChair, FurnitureMahoganyBench
+    FurnitureMahoganyChair, FurnitureMahoganyBench,
+    GardenPlanter, FlowerTub, EmptyFlowerTub, DriedSunflowers, ObsidianVase, DecorativePitcher, Bongo, StorageBarrel
 }
 
 internal static class Designs
@@ -136,7 +137,10 @@ internal static class Designs
             "Loom"=>Design.Textile, "Sewing Machine"=>Design.Loom, "Auto-Petter"=>Design.Rod,
             "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.Solar,
             "Scarecrow"=>Design.FarmScarecrow, "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
-            "Garden Pot"=>Design.Pot, "Workbench"=>Design.Bench,
+            "Garden Pot"=>Design.GardenPlanter, "Tub o' Flowers"=>index==109?Design.EmptyFlowerTub:Design.FlowerTub,
+            "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
+            "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
+            "Barrel"=>Design.StorageBarrel, "Workbench"=>Design.Bench,
             "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker"=>Design.BaitMaker,
             "Worm Bin" or "Deluxe Worm Bin"=>Design.WormBin,
@@ -155,13 +159,14 @@ internal static class Designs
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
             _=>index switch
             {
-                >=0 and <=7 or >=184 and <=207 or 108 or 109 or 112=>Design.Plant,
+                >=0 and <=7 or >=184 and <=207=>Design.Plant,
+                108=>Design.FlowerTub, 109=>Design.EmptyFlowerTub, 112=>Design.DriedSunflowers,
                 8=>Design.FarmScarecrow,
                 110 or 113 or 126 or >=136 and <=140 or 167=>Design.Scarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.Tapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
-                12=>Design.Keg, 118 or 120 or 122 or 124 or 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
+                12=>Design.Keg, 118 or 120 or 122 or 124=>Design.StorageBarrel, 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289=>Design.HeavyFurnace, 294=>Design.MiniForge, 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
                 96 or 97 or 98=>Design.Jar, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
@@ -174,12 +179,12 @@ internal static class Designs
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
                 127 or 160=>Design.FortuneCat, 280=>Design.HeartEffigy,
                 290=>Design.BlessingFigure, 292=>Design.DwarfFigure,
-                37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
+                37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.GardenPlanter,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
                 147=>Design.StumpFireBowl, 148=>Design.CarvedFireBowl, 149=>Design.SkullFireBowl,
                 150=>Design.BarrelFireBowl, 151=>Design.MarbleFireBowl,
-                74 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
+                74 or 278=>Design.Brazier, 75=>Design.Bongo, 89=>Design.ObsidianVase, 111=>Design.DecorativePitcher,
                 90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
                 265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
                 154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114 or 115=>Design.Kiln,

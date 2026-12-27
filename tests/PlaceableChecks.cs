@@ -9,6 +9,8 @@ internal static class PlaceableChecks
     {
         ("Anvil",293,16,22,Design.Anvil),
         ("Bait Maker",285,16,28,Design.BaitMaker),
+        ("Barrel",118,16,27,Design.StorageBarrel),
+        ("Bongo",75,11,20,Design.Bongo),
         ("Barrel Brazier",150,16,25,Design.BarrelFireBowl),
         ("Bee House",10,16,31,Design.Hive),
         ("Big Chest",304,16,26,Design.BigChest),
@@ -27,13 +29,16 @@ internal static class PlaceableChecks
         ("Dehydrator",286,16,29,Design.Dehydrator),
         ("Deluxe Scarecrow",167,16,31,Design.Scarecrow),
         ("Deluxe Worm Bin",298,16,27,Design.WormBin),
+        ("Decorative Pitcher",111,16,23,Design.DecorativePitcher),
+        ("Dried Sunflowers",112,15,31,Design.DriedSunflowers),
+        ("Tub o' Flowers",109,16,21,Design.EmptyFlowerTub),
         ("Drum Block",-1,14,15,Design.Box),
         ("Farm Computer",239,16,30,Design.FarmComputer),
         ("Fish Smoker",296,15,32,Design.Smoker),
         ("Feed Hopper",99,16,32,Design.FeedHopper),
         ("Flute Block",-1,14,15,Design.Box),
         ("Furnace",13,14,28,Design.StandardFurnace),
-        ("Garden Pot",62,16,20,Design.Pot),
+        ("Garden Pot",62,16,20,Design.GardenPlanter),
         ("Geode Crusher",182,16,28,Design.GeodeCrusher),
         ("Gold Brazier",145,14,24,Design.GoldFireBowl),
         ("Heavy Furnace",288,14,30,Design.HeavyFurnace),
@@ -52,6 +57,7 @@ internal static class PlaceableChecks
         ("Mushroom Log",283,16,22,Design.Log),
         ("Oil Maker",19,14,23,Design.OilMaker),
         ("Ostrich Incubator",254,16,32,Design.OstrichIncubator),
+        ("Obsidian Vase",89,15,25,Design.ObsidianVase),
         ("Preserves Jar",15,16,26,Design.PreservesJar),
         ("Quality Sprinkler",-1,16,14,Design.QualitySprinkler),
         ("Recycling Machine",20,14,24,Design.RecyclingMachine),
@@ -79,7 +85,7 @@ internal static class PlaceableChecks
         ("Tapper",105,11,25,Design.FarmTapper),
         ("Text Sign",281,14,22,Design.TextSign),
         ("Torch",-1,3,5,Design.Torch),
-        ("Tub o' Flowers",108,16,30,Design.Plant),
+        ("Tub o' Flowers",108,16,30,Design.FlowerTub),
         ("Wicked Statue",83,16,31,Design.WickedSculpture),
         ("Wood Lamp-post",152,10,31,Design.TimberLantern),
         ("Wood Sign",37,16,31,Design.Sign),
@@ -97,6 +103,7 @@ internal static class PlaceableChecks
         HeatAndPressProfiles(check);
         FireFixtureProfiles(check);
         LanternProfiles(check);
+        ContainerProfiles(check);
         SculptureProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
@@ -474,6 +481,25 @@ internal static class PlaceableChecks
               dwarf.BlocksColumn(8,10,3,3) && heart.BlocksColumn(8,11,2,2) &&
               heart.WorldFaces.Any(f=>f.A.Y==-.55f && f.Normal.Y>.99f && f.A.Z>7 && f.A.Z<14),
             "the dwarf visor is recessed and the heart stands proud of a grounded figure");
+    }
+
+    static void ContainerProfiles(Action<bool,string> check)
+    {
+        var pot=Builder.Make(Design.GardenPlanter,16,20,12);
+        var tub=Builder.Make(Design.EmptyFlowerTub,16,21,12);
+        var filled=Builder.Make(Design.FlowerTub,16,30,12);
+        check(pot.Column(0,5)>pot.Column(8,5)+.6f && pot.Column(8,5)>7 &&
+              tub.Column(8,5)<9 && filled.Center.Z+filled.Radius.Z>20 &&
+              Designs.Craft(109,"Tub o' Flowers")==Design.EmptyFlowerTub,
+            "soil sits inside the pot rim and a bare tub has no tall flower volume");
+
+        var vase=Builder.Make(Design.ObsidianVase,15,25,10);
+        var barrel=Builder.Make(Design.StorageBarrel,16,27,12);
+        check(vase.Column(3,5)>vase.Column(7,5)+1 &&
+              barrel.Column(2,5)>barrel.Column(7,5)+.65f &&
+              barrel.BlocksColumn(7,5,1,1) &&
+              vase.WorldFaces.Any(f=>f.A.X<1.4f && f.A.Z>7 && f.Normal.Z<-.3f),
+            "the vase has an inset opening and loop handles while the barrel has a solid recessed head");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)
