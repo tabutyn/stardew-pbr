@@ -812,7 +812,7 @@ internal sealed partial class Capture
     readonly bool railBluff;
     readonly string locationName;
     readonly bool reviewChannel;
-    readonly bool[]? reviewLip;
+    readonly (int Width,Atlas Source)? reviewBank;
     readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop;
     readonly int caveColumns;
     readonly MapWindow region;
@@ -856,7 +856,6 @@ internal sealed partial class Capture
         w=area.Width;h=area.Height;
         locationName=farm.Name;
         reviewChannel=ReviewYard.IsReviewMap(locationName);
-        if(reviewChannel)reviewLip=ReadReviewBank(farm);
         Standard=farm is Farm && Game1.whichFarm==0;
         // Native Hill-top ledge courses use a 36-texel step. Terrain
         // measures the stair and landing separately from that course.
@@ -967,7 +966,8 @@ internal sealed partial class Capture
         if(Standard)terrain.ReadTiles(farm,region);
         tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
-        if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
+        if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
+        else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
@@ -1062,58 +1062,37 @@ internal sealed partial class Capture
         }
     }
 
-    bool[] ReadReviewBank(GameLocation location)
+    static (int Width,Atlas Source)? ReadReviewBank(GameLocation location,Func<Texture2D,Atlas> read)
     {
         const int size=ReviewRiver.ArtSize;
-        int south=ReviewYard.WalkRow-1;
-        int y=south*size-region.Y;
-        var lip=new bool[w*h];
         var layer=location.Map.GetLayer("Buildings");
-        if(layer==null || (uint)south>=layer.LayerHeight ||
-            layer.Tiles[ReviewRiver.Left,south] is not { } shore)return lip;
-
-        world.ReviewBasin=new ReviewRiver.Basin(layer.LayerWidth*size,ReviewYard.WaterStart*size,ReviewYard.WalkRow*size);
+        if(layer==null || layer.LayerHeight<ReviewYard.WalkRow || layer.LayerWidth<2*ReviewRiver.Left+3 ||
+            layer.Tiles[ReviewRiver.Left,ReviewYard.WalkRow-1] is not { } shore)return null;
         var sheet=shore.TileSheet;
-        var atlas=Game1.content.Load<Texture2D>(sheet.ImageSource);
-        Color[] Read(int index)
-        {
-            var pixels=new Color[size*size];
-            var area=new Rectangle(index%sheet.SheetWidth*size,index/sheet.SheetWidth*size,size,size);
-            atlas.GetData(0,area,pixels,0,pixels.Length);
-            return pixels;
-        }
+        var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
+        if(atlas.Art==null || sheet.SheetWidth!=ReviewRiver.AtlasColumns ||
+            atlas.Width<size*sheet.SheetWidth || atlas.Height<(260/sheet.SheetWidth+1)*size)return null;
+        return(layer.LayerWidth*size,atlas);
+    }
 
-        world.ReviewSandPaint=Array.ConvertAll(Read(587),color=>color.PackedValue|0xff000000u);
-        world.ReviewWaterPaint=Array.ConvertAll(Read(1246),color=>color.PackedValue|0xff000000u);
-        var face=Read(ReviewRiver.NorthFace);
-        var paint=world.ReviewBankPaint=new uint[face.Length];
-        // Extend the dirt color behind the transparent splash texels
-        // when the camera exposes the reverse side of the bank.
-        for(int u=0;u<size;u++)
+    // Fit the map-wide contours on the capture worker using only the
+    // immutable atlas. The render thread only needs to identify it.
+    static ReviewRiver.Basin FitReviewBank(int width,Atlas atlas)
+    {
+        const int size=ReviewRiver.ArtSize;
+        var pixels=atlas.Art!;
+        var masks=new Dictionary<int,uint[]>();
+        uint[] Mask(int tile)
         {
-            uint ink=face[size/2*size+u].PackedValue;
-            for(int v=0;v<size;v++)
-            {
-                int i=v*size+u;
-                if(WaterSurface.Reference(face[i].PackedValue)==WaterSurface.Bed.Land)ink=face[i].PackedValue;
-                paint[i]=ink|0xff000000u;
-            }
+            if(masks.TryGetValue(tile,out var ink))return ink;
+            int left=tile%ReviewRiver.AtlasColumns*size,top=tile/ReviewRiver.AtlasColumns*size;
+            ink=new uint[size*size];
+            for(int y=0;y<size;y++)
+            for(int x=0;x<size;x++)
+                ink[y*size+x]=pixels[(top+y)*atlas.Width+left+x].PackedValue;
+            return masks[tile]=ink;
         }
-
-        // Read the alpha from the placed tile. Its color is already in
-        // the capture, but its solid sand belongs to the upper ground.
-        var masks=new Dictionary<int,Color[]>();
-        for(int column=Math.Max(0,region.X/size);column<layer.LayerWidth && column*size<region.X+w;column++)
-        {
-            if(layer.Tiles[column,south] is not { } tile || !ReviewRiver.NearLip(tile.TileIndex))continue;
-            if(!masks.TryGetValue(tile.TileIndex,out var mask))
-                masks[tile.TileIndex]=mask=Read(tile.TileIndex);
-            int x=column*size-region.X;
-            for(int v=Math.Max(0,-y);v<Math.Min(size,h-y);v++)
-            for(int u=Math.Max(0,-x);u<Math.Min(size,w-x);u++)
-                if(mask[v*size+u].A>=128)lip[(y+v)*w+x+u]=true;
-        }
-        return lip;
+        return new(width,ReviewYard.WaterStart*size,ReviewYard.WalkRow*size,Mask);
     }
 
     void ReadRockPaint(uint[] rock,int tile,int x,int y)
@@ -2472,6 +2451,7 @@ internal sealed partial class Capture
 
     internal Frame Finish(ElevationEdits? edits=null)
     {
+        if(reviewBank is { } bank)world.ReviewBasin=FitReviewBank(bank.Width,bank.Source);
         if(tileData.Any(t=>t.IslandShore))
         {
             world.OrbitMatte=new bool[w*h];
@@ -2566,14 +2546,14 @@ internal sealed partial class Capture
             }
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
-            if(reviewLip?[i]==true && tile.Water)
-            {
-                owner[i]=materials[Kind.Ground];
-                continue;
-            }
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(tile.NorthBank!=0)
+                if(tile.Water && world.ReviewBasin is { } basin)
+                {
+                    int u=x+region.X,v=y+region.Y;
+                    owner[i]=basin.Height(u,v)==0?materials[Kind.Ground]:water;
+                }
+                else if(tile.NorthBank!=0)
                     owner[i]=ReviewRiver.NorthCap(tile.NorthBank,x,y)?materials[Kind.Ground]:water;
                 else if(tile.Material is Kind material)owner[i]=materials[material];
                 else if(tile.Deck)

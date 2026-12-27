@@ -405,6 +405,8 @@ internal sealed class OrbitLight
         return new Vector3(1,.77f,.58f)*shine;
     }
 
+    internal Vector3 Horizon=>sky.Horizon;
+
     internal Vector3 Exposure(Vector3 point,Vector3 n,int owner)
     {
         var calibration=scene.Frame.Reconstruction;
