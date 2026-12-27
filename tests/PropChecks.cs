@@ -97,6 +97,24 @@ internal static class PropChecks
               ResourceChip.Frame(37)==ChipForm.None,
             "tiny coal keeps a point-sampled contact while real timber forks and decorative flecks remain distinct");
 
+        var shortPlant=IndoorPlantLayout.Match("(F)1362","TileSheets/furniture",32,288,672,16,16);
+        var longCactus=IndoorPlantLayout.Match("(F)984","TileSheets/furniture",32,384,480,16,48);
+        var cactusInk=new uint[16*48];
+        for(int y=2;y<46;y++)
+        for(int x=y<39?5:2;x<(y<39?10:14);x++)cactusInk[y*16+x]=0xff36764au;
+        var cactusPlant=IndoorPlantGeometry.Placeable(longCactus!.Value,cactusInk)!;
+        var upright=cactusPlant.Place(46,20);
+        var onStand=cactusPlant.Place(46,20,rise:12);
+        var cactusFaces=cactusPlant.At(upright).Mesh!.WorldFaces;
+        check(shortPlant?.Vessel==PlantVessel.Bowl &&
+              IndoorPlantLayout.Match("(F)1362","TileSheets/furniture_2",32,288,672,16,16)==null &&
+              IndoorPlantLayout.Match("(F)984","TileSheets/furniture",32,400,480,16,48)==null &&
+              cactusPlant.NativeContacts && cactusPlant.Top>30 &&
+              cactusFaces.Any(f=>f.A.Z==0) &&
+              cactusFaces.Where(f=>f.A.Z>30).Average(f=>f.A.Y)>-6 &&
+              Math.Abs(scene.Pick(52,28,new[]{onStand}).Point.Z-scene.Pick(52,28,new[]{upright}).Point.Z-12)<.012f,
+            "native potted cacti keep a vertical stem, seated pot and the same painted contacts on a table");
+
         check(SaplingFrame.ForStage(0)==new SaplingFrame(32,128,16) &&
             SaplingFrame.ForStage(1)==new SaplingFrame(0,128,16) &&
             SaplingFrame.ForStage(2)==new SaplingFrame(16,128,16) &&

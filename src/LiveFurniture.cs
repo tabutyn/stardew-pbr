@@ -19,7 +19,7 @@ internal sealed class LiveFurniture
     readonly Queue<Variant> insertionOrder=new();
     readonly Dictionary<Variant,PropShape?> models=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
-    readonly Dictionary<(Texture2D Texture,Rectangle Source,Rectangle Overlay,bool Flip,ForageForm Pickup,uint? Tint),PropShape?>
+    readonly Dictionary<(Texture2D Texture,Rectangle Source,Rectangle Overlay,bool Flip,ForageForm Pickup,uint? Tint,IndoorPlantLayout? Plant),PropShape?>
         displays=new();
     readonly ObjectSheets layer=new();
     int generation;
@@ -135,7 +135,8 @@ internal sealed class LiveFurniture
         var overlay=dye is {Overlay:>=0} color?data.GetSourceRect(color.Overlay,color.Frame):default;
         if(dye is {Overlay:>=0} && (overlay.IsEmpty || overlay.Size!=source.Size || !texture.Bounds.Contains(overlay)))
             return null;
-        var key=(texture,source,overlay,flip,pickup,dye?.Tint);
+        var plant=furniture!=null?PlacedFurniture.IndoorPlant(furniture,texture,source):null;
+        var key=(texture,source,overlay,flip,pickup,dye?.Tint,plant);
         if(!displays.TryGetValue(key,out var display))
         {
             Art.Track(texture.Name);
@@ -154,7 +155,7 @@ internal sealed class LiveFurniture
                     TabletopPlacement.Tint(ink,Array.ConvertAll(pixels,pixel=>pixel.PackedValue),pigment.Tint);
                 }
             }
-            display=pickup==ForageForm.None
+            display=plant is { } layout?IndoorPlantGeometry.Placeable(layout,ink):pickup==ForageForm.None
                 ?PlacedShape.Fit(Kind.Furniture,Design.FurniturePlant,
                     Math.Max(2,Math.Min(source.Width,source.Height)/2),0,source.Width,source.Height,flip,ink)
                 :PropShape.Make(Kind.Prop,ink,flip,forage:pickup);

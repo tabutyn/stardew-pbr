@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null,IndoorPlantLayout? IndoorPlant=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     readonly HashSet<Point> hearthFlames=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
@@ -97,9 +97,13 @@ internal sealed class PlacedFurniture
                         ?tank:null,
                     Fixture:fixture,FixtureLit:fixture is { } emitter &&
                         (emitter.AlwaysLit || emitter.Kind!=FixtureKind.Window && furniture.lightSource!=null),
-                    Hearth:hearth,HearthLit:fire,WindowPair:windowPair));
+                    Hearth:hearth,HearthLit:fire,WindowPair:windowPair,IndoorPlant:IndoorPlant(furniture,texture,source)));
         }
     }
+
+    internal static IndoorPlantLayout? IndoorPlant(Furniture furniture,Texture2D texture,Rectangle source)=>
+        !furniture.flipped.Value?IndoorPlantLayout.Match(furniture.QualifiedItemId,texture.Name,texture.Width/16,
+            source.X,source.Y,source.Width,source.Height):null;
 
     internal bool HearthFlame(Vector2 at,Vector2 uv)=>
         HearthArt.FlameFrame((int)MathF.Round(uv.X),(int)MathF.Round(uv.Y)) && At(hearthFlames,at);
@@ -138,7 +142,7 @@ internal sealed class PlacedFurniture
     internal static Design Model(Furniture furniture)
     {
         if(furniture is FishTankFurniture)return Design.FurnitureTank;
-        if(furniture is RandomizedPlantFurniture ||
+        if(furniture is RandomizedPlantFurniture || IndoorPlantLayout.Stock(furniture.QualifiedItemId)!=null ||
             furniture.Name.StartsWith("House Plant",StringComparison.OrdinalIgnoreCase))return Design.FurniturePlant;
         return furniture.furniture_type.Value switch
         {
