@@ -51,6 +51,10 @@ internal static class ShopRoomChecks
         check(cases.WorldFaces.Count(face=>!face.CastsShadow)==24 &&
               !cases.BlocksColumn(40,18,14.5f,14.5f) && cases.BlocksColumn(29,18,14.5f,14.5f),
             "both checkout panes pass the light and their matching dividers still cast");
+        check(ShopRoomArt.CheckoutPack(114,272,255,1436) && ShopRoomArt.CheckoutPack(114,272,267,1436) &&
+              !ShopRoomArt.CheckoutPack(115,272,255,1436) && ShopRoomArt.CheckoutLabel(113,296,258,1449) &&
+              new[]{12,24,36}.Select(ShopRoomArt.CheckoutState).SequenceEqual(new[]{1,2,3}),
+            "both native backpack sprites and the sold-out label match their authored checkout states");
         var fittedShelf=Fit(Design.MapShopShelf,96,48);
         check(fittedShelf.BlocksColumn(50,13,16.5f,16.5f) &&
               !fittedShelf.BlocksColumn(50,13,19.5f,19.5f) && fittedShelf.BlocksColumn(50,2,19.5f,19.5f),

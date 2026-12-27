@@ -54,6 +54,10 @@ internal sealed partial class Builder
                 float z=h-row-11;
                 builder.Box(x,x+1,10.25f,10.65f,z+.10f,z+.30f);
             }
+            // A seam in the native strap is one painted texel high.
+            for(int x=66;x<78;x++)
+                if(Painted(x,0) && !Painted(x,1))
+                    builder.Box(x,x+1,7.25f,7.65f,24,24.3f);
         }
         return builder.SkinMeasuredFurniture(w,h,depth,mask);
     }
@@ -69,7 +73,13 @@ internal sealed partial class Builder
         if(chiller && row is >=7 and <=28)return d>=4 && d<=13 && Merchandise(ink);
         if(x is >=11 and <=23 && row is >=6 and <=16)return d is >=6 and <=14;
         if(x>=81 && row<=13)return d is >=8 and <=14;
-        if(x is >=63 and <=78 && row<=15)return d is >=5 and <=12;
+        if(x is >=63 and <=78 && row<=15)
+        {
+            // The upgrade pack occupies the recess on the counter. Its
+            // curved front gets shallower at the two painted edge columns.
+            float edge=(x-71.5f)/6;
+            return d>=5+2*edge*edge && d<=12;
+        }
         return d>=6;
     }
 

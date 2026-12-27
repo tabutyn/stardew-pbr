@@ -63,6 +63,15 @@ internal static class ShopRoomArt
     internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or Design.MapShopShelf or
         Design.MapShopGondola or Design.MapShopProduce or Design.MapShopProduceStand;
 
+    // SeedShop draws the upgrade display after the native checkout tiles.
+    internal static bool CheckoutPack(int x,int y,int u,int v)=>
+        x==114 && y==272 && u is 255 or 267 && v==1436;
+
+    internal static bool CheckoutLabel(int x,int y,int u,int v)=>
+        x==113 && y==296 && u==258 && v==1449;
+
+    internal static int CheckoutState(int capacity)=>capacity<24?1:capacity<36?2:3;
+
     internal static bool Secondary(string sheet)=>
         sheet.Replace((char)92,'/').Equals("Maps/townInterior_2",StringComparison.OrdinalIgnoreCase);
 

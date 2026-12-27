@@ -83,6 +83,7 @@ internal sealed class LiveLighting
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
     int petBowlState;
+    int checkoutState;
     bool pendingRipples;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
@@ -500,6 +501,7 @@ internal sealed class LiveLighting
                 var v=Game1.viewport;
                 if((location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
                     FieldOfficeRestoration(location)!=fieldOfficeRestoration ||
+                    (location.Name=="SeedShop" && ShopRoomArt.CheckoutState(Game1.player.MaxItems)!=checkoutState) ||
                     (location is Farm && Game1.mailbox.Count>0)!=mailIndicator ||
                     area.NeedsRefresh(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
@@ -514,6 +516,7 @@ internal sealed class LiveLighting
             mailIndicator=location is Farm && Game1.mailbox.Count>0;
             museumDisplay=MuseumState(location);
             petBowlState=PetBowlState(location);
+            checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
             var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),TerrainReview(location));

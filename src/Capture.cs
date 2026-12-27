@@ -1290,6 +1290,14 @@ internal sealed partial class Capture
         if(ClockHand(q,lo,hi))return;
         if(PaintPlacard(q,lo,hi,left,top,right,bottom))return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        bool checkoutPack=false;
+        if(mapBuildings.ShopRoom && locationName=="SeedShop" && tex.Cursors)
+        {
+            int x=(int)MathF.Round(lo.X)+region.X,y=(int)MathF.Round(lo.Y)+region.Y;
+            int u=(int)MathF.Round(xy.X),v=(int)MathF.Round(xy.Y);
+            checkoutPack=r==new Vector2(12,0) && s==new Vector2(0,14) && ShopRoomArt.CheckoutPack(x,y,u,v);
+            if(r==new Vector2(28,0) && s==new Vector2(0,5) && ShopRoomArt.CheckoutLabel(x,y,u,v))return;
+        }
         // The native flame and sunbeam supply captured color over the
         // furniture. They must not replace the depth of the room or trim.
         if(tex.Cursors && (r==new Vector2(12,0) && s==new Vector2(0,11) && furniture.HearthFlame(lo,xy) ||
@@ -1412,6 +1420,7 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
                 lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
+        if(checkoutPack)landmark=new(Design.MapShopCheckout,48,272,144,304);
         if(landmark is { } siteModel)
             k=siteModel.Design switch
             {
@@ -1914,7 +1923,7 @@ internal sealed partial class Capture
             tex.Width==400 && stationReference?.Length==tex.Art?.Length?stationReference:null;
         if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
         {
-            if(MuseumArt.Wall(building.Design))
+            if(MuseumArt.Wall(building.Design) || checkoutPack)
             {
                 var bounds=new Rectangle(building.Left-region.X,building.Top-region.Y,
                     building.Right-building.Left,building.Bottom-building.Top);
