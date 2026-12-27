@@ -19,12 +19,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Unify cliff strokes and keep joints connected during nudge | Ready for review | Windows | this commit | 1,448 Release checks. Covers one tool for all directions, diagonal and gap continuity, preserving retouched ends and moving a shared front-to-side joint while leaving the base in place. In-game review pending. |
-| Point-based cliff Nudge | In progress | macOS | mac/point-nudge (083017c) | Use a single visible point for click, drag and arrows. Preserve Windows contour joins and the existing terrain files. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Point handles for cliff Nudge | [e4f2a59](https://github.com/tabutyn/stardew-pbr/commit/e4f2a59c443566dbc4376bbc83580ea043374578) | Clean Mac Release and 1,452 checks. Replayed 55 single-point moves against a copy of the saved Hill-top map, including save, reopen and undo. All 240 plan edges preserved. Added checks for individual shared and interior points, unrelated overlapping guides and an exact rebuilt crest sample. |
 | Farmhouse perimeter, cursor, orbit pan and fireplace | [a17ad27](https://github.com/tabutyn/stardew-pbr/commit/a17ad278ee7d811b2d68030b89ac18c004d00951) | Clean Mac Release and 1,444 checks with the Windows crest and stencil editor included. Read the native farmhouse Front and Back layers and the original stone fireplace atlas. Verified equal sill height, light reaching the low floor, no copied backdrop silhouette, open hearth, and pan without a pivot change. |
 | Native review yard roofs, silo, sprinklers, scarecrow and wood fence | [38d05d1](https://github.com/tabutyn/stardew-pbr/commit/38d05d148dec1b8dba4ff04ef3e0501fb628c6ae) | Debian Release 1,437 checks and clean build. Isolated SMAPI matched native ownership and depth on 25,311 painted samples across all seven notes. Compared the original angle, two lit obliques and the top view. All 782 fence pixels kept their depth and three live post crowns stood above the ground. |
 | Unified crest tool, projected eraser and Standard Farm review | [7804981](https://github.com/tabutyn/stardew-pbr/commit/7804981) | Windows merged Release passed 1,427 checks. Native winter replay saved and undid a 24-edge outline and confirmed all 96 wall samples face the correct sides. The terrain editor paused the review clock and the original draft was preserved. |
