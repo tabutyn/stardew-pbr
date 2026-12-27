@@ -70,6 +70,21 @@ internal static class GroundReliefChecks
             scene.Blockers.All(v=>v==0) && scene.Pick(13,27).Point==new Vector3(13.5f,27.5f,0),
             "ground detail follows the static underlay, stays shallow and leaves depth, contacts and blockers flat");
 
+        var owners=(int[])frame.Owner.Clone();
+        var paint=(uint[])frame.Underlay!.Clone();
+        for(int y=10;y<20;y++)
+        for(int x=84;x<90;x++)
+        {
+            owners[y*w+x]=1;
+            paint[y*w+x]=0xff000000;
+        }
+        var post=new Scene(frame with {Owner=owners,Underlay=paint,
+            Sprites=new[]{frame.Sprites[0],new Sprite(Kind.Prop,84,10,6,10)}});
+        check(Enumerable.Range(10,10).All(y=>post.Normal[y*w+83]==Vector3.UnitZ &&
+            post.Normal[y*w+90]==Vector3.UnitZ) &&
+            post.PaintedNormal(new(85.5f,12.5f,0),Vector3.UnitZ,-1)==Vector3.UnitZ,
+            "a dark object does not emboss its silhouette into the path or the floor behind it");
+
         var p=scene.Pick(13,27).Point;
         float Light(int side,bool normals)
         {

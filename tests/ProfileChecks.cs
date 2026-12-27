@@ -860,6 +860,19 @@ internal static class ProfileChecks
             "grass discards light ground paint while translucent silk stays close to the cave floor");
         check(meadow.At(pasture).Mesh!.WorldFaces.Any(f=>f.A.Z==0) && meadow.NativeContacts && silk.NativeContacts,
             "pasture blades have grounded sections and both native forms retain their game-angle stencil");
+        for(int y=0;y<20;y++)ink[y*15+6]=0xff76cd76;
+        foreach(bool flip in new[]{false,true})
+        {
+            var blades=PropShape.Make(Kind.Grass,ink,flip,shrub:new(ShrubForm.Pasture,Grass:dense))!;
+            var patch=blades.Place(11,25);
+            int x=11+(flip?9:5),y=35;
+            var face=patch.LocalNormal(x,y);
+            var detail=patch.ShadingNormal(x,y,Reconstruction.Game,face);
+            check(Vector3.Distance(detail,face)>.05f && (flip?detail.X>face.X:detail.X<face.X) &&
+                patch.LocalNormal(x,y)==face && patch.ShadingNormal(x,y,Reconstruction.Game,-face)==-face &&
+                patch.ShadingNormal(11+(flip?11:3),34,Reconstruction.Game,face)==face,
+                $"moving grass follows its painted highlights and skips cutouts and rear faces, mirrored {flip}");
+        }
     }
 
     private static void ResourceShapes(Action<bool,string> check)

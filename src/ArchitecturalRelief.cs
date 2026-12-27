@@ -7,11 +7,12 @@ namespace StardewPBR;
 // It never moves the wall, a light's shadow origin, or a cursor contact.
 internal static class ArchitecturalRelief
 {
-    internal enum Finish : byte { None, Floor, Wall, Building }
+    internal enum Finish : byte { None, Floor, Wall, Building, Blades }
 
     internal static Finish Classify(Sprite s,bool indoors)
     {
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
+        if(s.Kind==Kind.Grass)return Finish.Blades;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
         if(s.Design==Design.GoldClock || s.Kind is Kind.Glasshouse or Kind.Furniture)return Finish.Building;
         if(s.Kind is Kind.House or Kind.Barn or Kind.Shed or Kind.Stable or Kind.Windmill)
@@ -30,6 +31,14 @@ internal static class ArchitecturalRelief
     internal static Vector3 Normal(Frame frame,float[] luma,int x,int y,Vector3 face,Finish finish)
     {
         int w=frame.Width,i=y*w+x,id=frame.Owner[i];
+        if(finish==Finish.Blades)
+        {
+            float Value(int j)=>(.26f*frame.Rgb[3*j]+.56f*frame.Rgb[3*j+1]+.18f*frame.Rgb[3*j+2])/255;
+            float value=Value(i);
+            float Blade(int j)=>frame.Owner[j]==id?Value(j):value;
+            return Apply(face,(x>0?Blade(i-1):value)-(x+1<w?Blade(i+1):value),
+                (y>0?Blade(i-w):value)-(y+1<frame.Height?Blade(i+w):value),frame.Reconstruction,finish);
+        }
         float center=Tone(frame.Rgb,i,luma[i]);
         float Read(int u,int v)
         {
@@ -72,7 +81,7 @@ internal static class ArchitecturalRelief
         var n=camera.Normal(face);
         var g=new Vector3(dx,dy,-dy/camera.ZScale);
         g-=n*Vector3.Dot(g,n);
-        float gain=finish==Finish.Floor?2.1f:finish==Finish.Wall?2.35f:1.95f;
+        float gain=finish switch { Finish.Blades=>1.35f,Finish.Floor=>2.1f,Finish.Wall=>2.35f,_=>1.95f };
         g*=gain;
         // Limit large paint transitions to a shallow bevel (at most 30°).
         g/=Sqrt(1+3*g.LengthSquared());

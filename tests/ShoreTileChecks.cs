@@ -26,6 +26,7 @@ static class ShoreTileChecks
 
         Assemblies(entries,check);
         Contacts(check);
+        SweptWater(check);
 
         var ink=new uint[256];
         for(int v=0;v<16;v++)
@@ -219,6 +220,37 @@ static class ShoreTileChecks
                 Vector3.Cross(p.B-p.A,p.C-p.A).Z>=0 && Vector3.Cross(p.C-p.A,p.D-p.A).Z>=0)),
                 $"narrow bends at {level} stay connected without backward triangles");
         }
+    }
+
+    static void SweptWater(Action<bool,string> check)
+    {
+        const int w=144,h=80;
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),
+            Tiles:Enumerable.Repeat(new TileInfo(true),w*h/256).ToArray()){Reconstruction=Reconstruction.Game});
+        var path=scene.Water!.Cursor;
+        for(int j=0;j<24;j++)
+        {
+            if(j==13)path.Update(scene,null,j*.03-.01);
+            path.Update(scene,scene.Pick(12+5*j,36+(int)(MathF.Sin(j*.27f)*18)).Point,j*.03);
+        }
+        int changed=0;
+        bool exact=true;
+        foreach(var now in new[]{.72,.96,1.36})
+        {
+            var field=path.Update(scene,null,now);
+            var full=field with {Nearby=null};
+            exact&=field.Nearby!=null;
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                var point=scene.Pick(x,y).Point;
+                float wave=field.Wave(scene,point);
+                if(wave!=0)changed++;
+                exact&=wave==full.Wave(scene,point);
+            }
+        }
+        check(exact && changed>500,"tile lookup matches the full wake across turns, separate strokes and fading ends");
     }
 
     static void Ripples(Scene scene,OrbitMesh mesh,Action<bool,string> check)

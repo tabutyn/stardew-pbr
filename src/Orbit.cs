@@ -588,7 +588,8 @@ internal sealed partial class Survey
         sheet=s;
         float support=scene.SheetSupport(s);
         float y=s.PlaneY+support,offset=y-s.Y;
-        if(artAngle && paint && (s.Gate?.NativeWood==true || s.Prop?.NativeContacts==true))
+        if(artAngle && (paint && (s.Gate?.NativeWood==true || s.Prop?.NativeContacts==true) ||
+            normals && s.Prop is {NativeContacts:true,HasRelief:true}))
         {
             NativeCutout(s,support);
             return;
@@ -1411,7 +1412,7 @@ internal sealed partial class Survey
                     {
                         if(detailed && (!buildingPaint || OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)))
                             lightNormal=scene.PaintedNormal(p,lightNormal,owner);
-                        if(sheet?.Prop?.Kind==Kind.Furniture)
+                        if(sheet?.Prop?.HasRelief==true)
                             lightNormal=sheet.ShadingNormal((int)Floor(p.X),(int)Floor(p.Y-p.Z),calibration,lightNormal);
                         color=Pack(Scene.EncodeNormal(calibration.Normal(lightNormal)));
                     }

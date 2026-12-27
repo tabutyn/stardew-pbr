@@ -8,14 +8,16 @@ internal sealed class CursorRipples
 {
     const double Lifetime=1.15;
     const float Radius=21;
-    const int Capacity=48;
+    const int Capacity=48; // one bit per segment in a water tile
+    const float TileSize=16;
     internal readonly record struct Drop(Vector3 Point,double Start,Vector3 Delta,double Duration,
-        float InverseLengthSquared,bool Joined);
-    Drop[] drops=Array.Empty<Drop>();
+        float InverseLengthSquared,int Stroke);
+    Field current;
     double? lastWet;
 
     internal Field Update(Scene scene,Vector3? hit,double now)
     {
+        var drops=current.Drops??Array.Empty<Drop>();
         if(drops.Length>0 && (now<drops[^1].Start || now-drops[^1].Start>=Lifetime))
         {
             drops=Array.Empty<Drop>();
@@ -40,13 +42,22 @@ internal sealed class CursorRipples
                 while(first<drops.Length && now-drops[first].Start>=Lifetime)first++;
                 var next=new Drop[drops.Length-first+1];
                 Array.Copy(drops,first,next,0,next.Length-1);
-                next[^1]=new(p,now,sweep?delta:default,duration,sweep?1/distance2:0,join);
+                next[^1]=new(p,now,sweep?delta:default,duration,sweep?1/distance2:0,
+                    join?previous.Stroke:previous.Stroke+1);
                 drops=next;
             }
             lastWet=now;
         }
         else lastWet=null;
-        if(drops.Length==0)return default;
+        if(drops.Length==0)return current=default;
+        if(current.Drops==drops)return current with {Now=now};
+        return current=Index(drops,now);
+    }
+
+    // Restrict projection to segments that can reach the sample even
+    // at maximum expansion. Reuse the index while the wave travels.
+    static Field Index(Drop[] drops,double now)
+    {
         var min=new Vector2(float.PositiveInfinity);
         var max=new Vector2(float.NegativeInfinity);
         foreach(var d in drops)
@@ -57,7 +68,23 @@ internal sealed class CursorRipples
             max=Vector2.Max(max,Vector2.Max(start,end));
         }
         var margin=new Vector2(Radius+3);
-        return new(drops,now,min-margin,max+margin);
+        min-=margin;
+        max+=margin;
+        if(drops.Length<5)return new(drops,now,min,max,null,0);
+        int stride=1+(int)((max.X-min.X)/TileSize);
+        var nearby=new ulong[stride*(1+(int)((max.Y-min.Y)/TileSize))];
+        for(int i=0;i<drops.Length;i++)
+        {
+            ref readonly var d=ref drops[i];
+            var end=new Vector2(d.Point.X,d.Point.Y);
+            var start=end-new Vector2(d.Delta.X,d.Delta.Y);
+            var lo=(Vector2.Min(start,end)-margin-min)/TileSize;
+            var hi=(Vector2.Max(start,end)+margin-min)/TileSize;
+            for(int y=(int)lo.Y;y<=(int)hi.Y;y++)
+            for(int x=(int)lo.X;x<=(int)hi.X;x++)
+                nearby[y*stride+x]|=1UL<<i;
+        }
+        return new(drops,now,min,max,nearby,stride);
     }
 
     static bool Wet(Scene scene,Vector3 p)
@@ -76,7 +103,7 @@ internal sealed class CursorRipples
         return true;
     }
 
-    internal readonly record struct Field(Drop[]? Drops,double Now,Vector2 Min,Vector2 Max)
+    internal readonly record struct Field(Drop[]? Drops,double Now,Vector2 Min,Vector2 Max,ulong[]? Nearby,int Stride)
     {
         internal bool Active=>Drops!=null;
         static float Profile(float offset)
@@ -87,12 +114,17 @@ internal sealed class CursorRipples
 
         internal float Wave(Scene scene,Vector3 p)
         {
-            if(Drops==null || p.X<Min.X || p.Y<Min.Y || p.X>Max.X || p.Y>Max.Y || !Wet(scene,p))return 0;
+            if(Drops==null || p.X<Min.X || p.Y<Min.Y || p.X>Max.X || p.Y>Max.Y)return 0;
+            ulong bits=Nearby==null?(1UL<<Drops.Length)-1:
+                Nearby[(int)((p.Y-Min.Y)/TileSize)*Stride+(int)((p.X-Min.X)/TileSize)];
+            if(bits==0 || !Wet(scene,p))return 0;
             float height=0,best=float.PositiveInfinity;
             Vector3 source=default;
             double time=0;
-            for(int i=0;i<Drops.Length;i++)
+            while(bits!=0)
             {
+                int i=BitOperations.TrailingZeroCount(bits);
+                bits&=bits-1;
                 // Project onto the entire stroke, interpolating both the
                 // pressure point and its emission time. Adjacent segments
                 // share one crest, including at corners and slow turns.
@@ -109,7 +141,7 @@ internal sealed class CursorRipples
                         time=d.Start-t*d.Duration;
                     }
                 }
-                if(i+1<Drops.Length && Drops[i+1].Joined)continue;
+                if(bits!=0 && Drops[BitOperations.TrailingZeroCount(bits)].Stroke==d.Stroke)continue;
                 float age=(float)((Now-time)/Lifetime);
                 float offset=MathF.Sqrt(best)-(1+age*Radius);
                 best=float.PositiveInfinity;

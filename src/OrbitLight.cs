@@ -403,7 +403,7 @@ internal sealed class OrbitLight
         int index=ActorRays.Owner(0)-owner;
         if((uint)index>=moving.Length)return scene.PaintedNormal(point,normal,owner);
         var actor=moving[index];
-        if(actor.Prop?.Kind!=Kind.Furniture)return normal;
+        if(actor.Prop?.HasRelief!=true)return normal;
         int x=(int)Floor(point.X),y=(int)Floor(point.Y-point.Z);
         if(!actor.Covers(x,y) || Abs(point.Z-scene.SheetSupport(actor)-actor.LocalHeight(x,y))>1)return normal;
         return actor.ShadingNormal(x,y,scene.Frame.Reconstruction,normal);

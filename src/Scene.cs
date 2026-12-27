@@ -91,7 +91,7 @@ internal sealed class Cutout
         Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume is { } body?body.DepthAt(x,y)+body.ShiftAt(x,y):0));
     internal Vector3 ShadingNormal(int x,int y,Reconstruction camera,Vector3 face)
     {
-        if(Prop?.Kind!=Kind.Furniture || face.Y+face.Z<=.001f || !Covers(x,y))return face;
+        if(Prop?.HasRelief!=true || face.Y+face.Z<=.001f || !Covers(x,y))return face;
         int u=x-Left,v=y-Y+Height;
         if(Vector3.Dot(face,Prop.Normal(u,v))<.995f)return face;
         return Prop.Detail(u,v,face,camera);
@@ -820,7 +820,7 @@ internal sealed class Scene
         Terrain?.ClearInferredBlockers(this);
         Terrain?.Apply(this);
         Fences.Apply(this);
-        groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Reconstruction.Calibrated && frame.Tiles!=null);
+        groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Tiles!=null);
         if(groundDetail)GroundRelief.Apply(this,luma);
         for(int i=0;i<count;i++)
             if(CliffFace(i)){HasCliffFaces=true;break;}

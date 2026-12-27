@@ -14,17 +14,19 @@ internal sealed class PropShape
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
     internal readonly float[]? DepthStamp;
     readonly Vector2[]? relief;
+    internal bool HasRelief=>relief!=null;
 
     internal Vector3 Detail(int u,int v,Vector3 face,Reconstruction camera)
     {
         if(relief==null)return face;
         var d=relief[v*art.Width+u];
-        return ArchitecturalRelief.Apply(face,d.X,d.Y,camera);
+        return ArchitecturalRelief.Apply(face,d.X,d.Y,camera,Kind==Kind.Grass?
+            ArchitecturalRelief.Finish.Blades:ArchitecturalRelief.Finish.Building);
     }
 
-    // Shared across placed copies. Sample the actual rotated art, ignoring
-    // transparent neighbours and objects placed on the tabletop.
-    static Vector2[] FurnitureRelief(Cutout art)
+    // Shared across placements of this rotated or mirrored frame. Keep
+    // relief inside each blade or furnishing, clear of transparent gaps.
+    static Vector2[] SpriteRelief(Cutout art)
     {
         var result=new Vector2[art.Width*art.Height];
         static float Tone(uint c)=>((byte)c*.26f+(byte)(c>>8)*.56f+(byte)(c>>16)*.18f)/255;
@@ -59,7 +61,7 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(model.Art.Kind==Kind.Furniture)relief=FurnitureRelief(art);
+        if(model.Art.Kind is Kind.Furniture or Kind.Grass)relief=SpriteRelief(art);
         if(ownPaint || Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
             MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default);
         // Shared resources repeat many times per frame. Store one depth
