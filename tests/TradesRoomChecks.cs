@@ -25,6 +25,30 @@ internal static class TradesRoomChecks
         check(anvil.Column(15,6)>anvil.Column(2,6) &&
             rack.Column(8,2)>rack.Column(10,2) && rack.Column(8,2)>30,
             "the anvil has a narrow pedestal and the rod rack casts separate shafts");
+        Structure? Fitted(Design design,int w,int h)
+        {
+            var sprite=new Sprite(Kind.Prop,0,0,w,h,Design:design);
+            var art=new Cutout(w/2,h,w,h);
+            var paint=new byte[w*h];
+            Array.Fill(paint,(byte)1);
+            var site=Array.Find(TradesRoomArt.Smith,t=>t.Model==design && t.Width*16==w && t.Height*16==h);
+            return Builder.FitBlacksmithFixture(sprite,new MapWindow(site.X*16,site.Y*16,w,h),
+                art,Builder.Make(design,w,h,24),paint);
+        }
+        bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
+        var fittedForge=Fitted(Design.MapTradeForge,64,96)!;
+        check(!At(fittedForge,30,15,18) && At(fittedForge,2,18,18) && At(fittedForge,30,37,18) &&
+            At(fittedForge,30,5,4) && At(fittedForge,30,37,52),
+            "the native Blacksmith forge has an open mouth, attached hearth and opaque jamb, back and flue");
+        var fittedAnvil=Fitted(Design.MapTradeAnvil,32,32)!;
+        check(At(fittedAnvil,27,7,11) && !At(fittedAnvil,27,7,6) && At(fittedAnvil,16,6,6),
+            "the anvil's tapered right horn overhangs its supporting waist");
+        var bench=Fitted(Design.MapTradeTable,48,48)!;
+        check(!At(bench,12,7,4) && At(bench,12,7,9) && At(bench,22,16,12) && At(bench,4,2,4),
+            "the native workbench supports its mug and has clearance between the legs");
+        check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null &&
+            Fitted(Design.MapTradeCupboard,16,48)==null,
+            "the native Fish Shop fittings retain their own dimensions and profiles");
         var mat=new bool[80*64];
         TradesRoomArt.KeepBackdrop(mat,80,64,32,16,false);
         check(mat[31*80+30] && !mat[32*80+30],
