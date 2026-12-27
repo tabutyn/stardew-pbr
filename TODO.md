@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Stair landing on tile 439 | In progress | macOS | mac/cliff-assemblies from 83c4c3d | Fit a single 2D Gaussian from the top step to the marked yellow rim in review, outdoor terrain and Backwoods. Preserve the existing guide lines. |
 | Native replay for menu lighting and loading transitions | Ready for review | Windows | main | Check title and load menus, a game menu, material views and focus on the menu layers. Verify the first revealed frame after save load and a door warp, plus the Greenhouse threshold and a house wall cap. Windows Release passed 1,965 checks. Native replay is pending while the machine is running another workload. |
 | Install and verify the three Stardew PBR launchers on Debian | Open | Linux | main, tools/launch | Follow [launcher setup](tools/launch/README.md) using the local isolated SMAPI game and a Standard Farm save for Terrain Review. Verify the three application entries open the modded title screen, clean cliff editor, and model review queue. Keep existing profiles, terrain drafts and notes. Record the results here. |
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Cursor-positioned point light and sprite-gradient normal detail. Local viewer refreshed from a2c561d; 501 entries and browser checks passed. Game imagery stays local. |
