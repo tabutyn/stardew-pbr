@@ -477,9 +477,9 @@
     "ModelZ": 18.09585,
     "UpdatedUtc": "2026-12-26T16:50:40.3153929Z",
     "Resolved": true,
-    "Resolution": "Separated the hut into a twig base with an open doorway, a lintel, and a rounded leaf canopy.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Fitted the separate twig wall, arched lintel and draped leaf canopy to all four native frames. Light enters the open arch in three seasons and stops at the wooden winter panel.",
+    "ResolutionCommit": "55fc290a9a353095d20e92c73266a7cd2308a5b7",
+    "ResolvedUtc": "2026-12-27T05:21:51Z"
   },
   {
     "Id": "203b7f75feda4023b797573ff4cf94ad",
