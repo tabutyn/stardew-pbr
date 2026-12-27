@@ -150,16 +150,16 @@ public sealed class Probe : Mod
         foreach(var (loc,layout) in locations.OrderBy(pair=>pair.Location.mapPath.Value,StringComparer.Ordinal))
         {
             if(string.IsNullOrEmpty(loc.mapPath.Value))continue;
+            string key=loc.mapPath.Value.Replace('\\','/').ToLowerInvariant();
+            if(filter.Count!=0 && !filter.Contains(loc.Name) || keys.Count!=0 && !keys.Contains(key))continue;
             try
             {
                 loc.reloadMap();
                 if(season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
                 if(loc.Map==null || loc.Map.DisplayWidth<=0 || loc.Map.DisplayHeight<=0)continue;
-                string key=loc.mapPath.Value.Replace('\\','/').ToLowerInvariant();
                 int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
                 catalog.Add(new(loc.Name,key,w,h,loc.IsOutdoors));
-                if((filter.Count!=0 && !filter.Contains(loc.Name)) ||
-                   (keys.Count!=0 && !keys.Contains(key)) || !targets.Add(key))continue;
+                if(!targets.Add(key))continue;
                 var width=Math.Min(w,1536);
                 var height=Math.Min(h,1280);
                 foreach(int y in Windows(h,height))
@@ -237,6 +237,18 @@ public sealed class Probe : Mod
         var pixels=Value(frame!,"Profiles")!;
         var rock=Method(pixels,"Sample").CreateDelegate<Func<int,int,byte>>(pixels);
         float zScale=(float)Value(Value(frame!,"Reconstruction")!,"ZScale")!;
+        var buildings=loc.Map.GetLayer("Buildings");
+        int vineColumns=(w+15)/16;
+        var authoredVines=new bool[vineColumns*((h+15)/16)];
+        for(int y=0;y<(h+15)/16;y++)
+        for(int x=0;x<vineColumns;x++)
+        {
+            int tx=ox/16+x,ty=oy/16+y;
+            if(buildings==null || (uint)tx>=buildings.LayerWidth || (uint)ty>=buildings.LayerHeight ||
+                buildings.Tiles[tx,ty] is not {TileIndex:697 or 729,TileSheet:{SheetWidth:32} sheet})continue;
+            authoredVines[y*vineColumns+x]=Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace('\\','/'))
+                .Equals("island_tilesheet_1",StringComparison.OrdinalIgnoreCase);
+        }
         string path=WindowPath(job),partial=path+".partial";
         using var outputFile=new BinaryWriter(File.Create(partial));
         outputFile.Write(w);outputFile.Write(h);outputFile.Write(ox);outputFile.Write(oy);
@@ -254,7 +266,8 @@ public sealed class Probe : Mod
                 var n=normals[i];
                 BinaryPrimitives.WriteSingleLittleEndian(record,wall || ground[i]?z[i]:depth(i));
                 record[4]=(byte)((ground[i]?1:0)|(wall || face?2:0)|(grade(i)?4:0)|
-                    (bank(i)?8:0)|(water(i)?16:0)|(voidPixel?32:0)|(plank(i)?64:0));
+                    (bank(i)?8:0)|(water(i)?16:0)|(voidPixel?32:0)|(plank(i)?64:0)|
+                    (authoredVines[y/16*vineColumns+x/16]?128:0));
                 record[5]=rock(x,y);
                 record[6]=unchecked((byte)Math.Clamp((int)MathF.Round(n.X*100),-100,100));
                 record[7]=unchecked((byte)Math.Clamp((int)MathF.Round(n.Y*100),-100,100));
