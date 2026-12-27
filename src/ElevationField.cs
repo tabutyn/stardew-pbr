@@ -19,7 +19,8 @@ internal sealed class ElevationField
         ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
         Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null,
         IReadOnlyDictionary<CliffEdge,CliffLayout.Side>? returns=null,Func<CliffEdge,float?>? selectedCrest=null,
-        IReadOnlyDictionary<CliffEdge,(bool RaisedPositive,float Height)>? perimeterCrests=null)
+        IReadOnlyDictionary<CliffEdge,(bool RaisedPositive,float Height)>? perimeterCrests=null,
+        IReadOnlySet<CliffEdge>? openFaces=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -101,6 +102,7 @@ internal sealed class ElevationField
                 fixedHeights[a]=fixedHeights[b]=true;
                 heights[b]=toe;
                 heights[a]=toe+rise;
+                if(openFaces?.Contains(edge)==true)selected.Add((a,b));
             }
             else if(crest.HasValue!=baseHeight.HasValue || (locked[a] || locked[b]) && crest.HasValue && baseHeight.HasValue)
             {
@@ -149,6 +151,23 @@ internal sealed class ElevationField
                     Hold(i,level);
                     cell=next;
                 }
+            }
+        }
+
+        // A measured open wall needs a seated lip and toe. Keep the
+        // immediately adjacent floor level before blending into stock.
+        foreach(var edge in ordered)
+        {
+            if(openFaces?.Contains(edge)!=true)continue;
+            int upper=IndexAt(edge.X,edge.Y-1),lower=IndexAt(edge.X,edge.Y);
+            if(!fixedHeights[upper] || !fixedHeights[lower] || heights[upper]<=heights[lower])continue;
+            for(int step=1;step<=3;step++)
+            {
+                int row=edge.Y-1-step;
+                int i=IndexAt(edge.X,row);
+                if(i<0 || locked[i] || fixedHeights[i] && Math.Abs(heights[i]-heights[upper])>.001f ||
+                    cuts.Contains(new(edge.X,row+1,true)))break;
+                Hold(i,heights[upper]);
             }
         }
 

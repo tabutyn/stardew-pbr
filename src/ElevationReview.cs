@@ -33,17 +33,14 @@ internal sealed partial class OrbitMenu
     HashSet<CliffEdge>? strokeEdges;
     float? cliffGuideHeight;
     CliffLine cliffLine;
-    Dictionary<CliffEdge,CliffFront>? strokeFronts;
     ElevationEdits? strokePreview,autoPreview;
     bool autoQueued;
     HashSet<CliffEdge>? autoPreviousEdges;
-    Dictionary<int,float>? frontGuide;
-    readonly List<V2> crestPoints=new();
+    readonly List<V2> guidePoints=new();
     readonly List<(Vector2 A,Vector2 B,Color Color)> visibleInk=new();
-    TerrainGuideInk? crestInk;
-    ElevationEdits? crestDraft;
-    HashSet<CliffEdge>? crestExisting;
-    Vector2? previousFront,previousCrest;
+    ElevationEdits? guideDraft;
+    (ElevationEdits Draft,TerrainGuideInk Ink,HashSet<CliffEdge> Edges)? guideInput;
+    Vector2? previousGuide;
     Point lastNudge;
     internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
     HashSet<(int X,int Y)>? strokeCells;
@@ -161,7 +158,7 @@ internal sealed partial class OrbitMenu
         {
             if(finished.IsCompletedSuccessfully && elevationRequested is TerrainRequest request &&
                request.Source==scene && (desired.SameGeometry(request.Edits) ||
-                   editingStroke && request.Stroke==elevationStroke))
+                   (editingStroke || nudgeDragStart!=null) && request.Stroke==elevationStroke))
             {
                 var ready=finished.Result;
                 int w=ready.Scene.W,h=ready.Scene.H;
@@ -238,9 +235,19 @@ internal sealed partial class OrbitMenu
             if(delta!=lastNudge)
             {
                 lastNudge=delta;
-                strokePreview=Nudged(nudgeInk!,delta.X,delta.Y,out nudgePreview);
-                editStatus=nudgePreview.HasValue?$"Point {delta.X:+#;-#;0}, {delta.Y:+#;-#;0} px":
-                    delta==Point.Zero?"Drag the selected point":"Keep the point between its neighbors";
+                if(delta==Point.Zero)
+                {
+                    strokePreview=null;
+                    nudgePreview=null;
+                    editStatus="Drag to refit the line";
+                }
+                else if(Nudged(nudgeInk!,delta.X,delta.Y,out var moved) is { } refitted)
+                {
+                    strokePreview=refitted;
+                    nudgePreview=moved;
+                    editStatus="Refitting the line";
+                }
+                else editStatus="The guide has reached its limit";
             }
         }
         else if(editingStroke)ExtendTerrainStroke(x,y);
@@ -283,9 +290,7 @@ internal sealed partial class OrbitMenu
         strokeHeight=brushHeight;
         elevationStroke++;
         strokeEdges=new();
-        strokeFronts=new();
         strokeCells=new();
-        frontGuide=new();
         previousStroke=null;
         ExtendTerrainStroke(x,y);
     }
@@ -308,13 +313,8 @@ internal sealed partial class OrbitMenu
                 RetargetAt(art);
                 return;
             }
-            if(cliffLine==CliffLine.Crest)
-            {
-                ExtendCrest(image,art);
-                return;
-            }
-            cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
-            ExtendFrontGuide(image,art,strokeSnap);
+            if(cliffLine==CliffLine.Toe)cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
+            ExtendGuide(image,art);
             return;
         }
 
@@ -344,46 +344,48 @@ internal sealed partial class OrbitMenu
         previousStroke=cell;
     }
 
-    void ExtendCrest(ElevationImage image,Vector2 art)
+    void ExtendGuide(ElevationImage image,Vector2 art)
     {
-        if(crestInk==null)
-        {
-            var layout=Layout(mapEdits);
-            crestInk=GetInk(layout,image);
-            crestExisting=layout.Edits.Edges.ToHashSet();
-        }
-        float height=strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
-        var from=previousCrest??art;
+        var from=previousGuide??art;
         var motion=art-from;
-        if(previousCrest.HasValue && motion.LengthSquared()<.45f)return;
+        if(previousGuide.HasValue && motion.LengthSquared()<.45f)return;
         int count=Math.Clamp((int)MathF.Ceiling(motion.Length()/2),1,128);
         for(int i=1;i<=count;i++)
         {
             var point=Vector2.Lerp(from,art,(float)i/count);
             if(strokeSnap)
             {
-                var snapped=CliffContours.SnapSingle((x,y)=>Stone(image,x,y),point.X,point.Y);
-                point=new(snapped.X,snapped.Y);
+                if(cliffLine==CliffLine.Crest)
+                {
+                    var snapped=CliffContours.SnapSingle((x,y)=>Stone(image,x,y),point.X,point.Y);
+                    point=new(snapped.X,snapped.Y);
+                }
+                else
+                {
+                    int x=(int)MathF.Round(point.X);
+                    if(CliffContours.SnapRow(y=>Stone(image,x,y),point.Y,CliffLine.Toe) is int row)point.Y=row;
+                }
             }
             var pixel=new V2(MathF.Round(point.X),MathF.Round(point.Y));
-            if(CrestSketch.DoublesBack(crestPoints,pixel))
-            {
-                // A return pass over the same line edits the earlier leg
-                // of this gesture. Both legs remain a single undo step.
-                crestDraft=CrestSketch.DrawStencil(crestDraft??mapEdits,crestPoints,height,crestInk,crestExisting!,CliffLine.Crest);
-                var tip=crestPoints[^1];
-                crestPoints.Clear();
-                crestPoints.Add(tip);
-                var layout=Layout(crestDraft);
-                crestInk=GetInk(layout,image);
-                crestExisting=layout.Edits.Edges.ToHashSet();
-            }
-            if(crestPoints.Count==0 || crestPoints[^1]!=pixel)crestPoints.Add(pixel);
+            guideDraft=CrestSketch.AppendPoint(guideDraft??mapEdits,guidePoints,pixel,DrawLeg);
         }
-        previousCrest=art;
+        previousGuide=art;
 
-        var draft=CrestSketch.DrawStencil(crestDraft??mapEdits,crestPoints,height,crestInk,crestExisting!,CliffLine.Crest);
+        var draft=DrawLeg(guideDraft??mapEdits,guidePoints);
         strokePreview=draft.SameGeometry(mapEdits)?null:draft;
+
+        ElevationEdits DrawLeg(ElevationEdits before,IReadOnlyList<V2> points)
+        {
+            if(guideInput is not { } input || !ReferenceEquals(input.Draft,before))
+            {
+                var layout=Layout(before);
+                input=(before,GetInk(layout,image),layout.Edits.Edges.ToHashSet());
+                guideInput=input;
+            }
+            if(cliffLine==CliffLine.Toe)return DrawBaseLeg(before,points,image,input.Ink);
+            float height=strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
+            return CrestSketch.DrawStencil(before,points,height,input.Ink,input.Edges,CliffLine.Crest);
+        }
     }
 
     void ExtendErase(ElevationImage image,Vector2 art)
@@ -423,53 +425,42 @@ internal sealed partial class OrbitMenu
 
     const float CliffTracingDistance=18*18;
 
-    void ExtendFrontGuide(ElevationImage image,Vector2 art,bool snap)
+    ElevationEdits DrawBaseLeg(ElevationEdits original,IReadOnlyList<V2> points,ElevationImage image,TerrainGuideInk ink)
     {
+        if(points.Count<2)return original;
         const int cell=ElevationEdits.Cell;
-        Vector2 from=previousFront??art;
-        if(previousFront.HasValue && Vector2.DistanceSquared(from,art)<.45f)return;
-        int first=(int)MathF.Floor(Math.Min(from.X,art.X)/cell),last=(int)MathF.Floor(Math.Max(from.X,art.X)/cell);
-        var rough=frontGuide!;
-        for(int col=first;col<=last;col++)
+        var rows=new Dictionary<int,float>();
+        for(int i=1;i<points.Count;i++)
         {
-            float x=(col+.5f)*cell;
-            float t=from.X==art.X?1:Math.Clamp((x-from.X)/(art.X-from.X),0,1);
-            rough[col]=from.Y+(art.Y-from.Y)*t;
+            var from=points[i-1];
+            var to=points[i];
+            int first=(int)MathF.Floor(Math.Min(from.X,to.X)/cell),last=(int)MathF.Floor(Math.Max(from.X,to.X)/cell);
+            for(int col=first;col<=last;col++)
+            {
+                float x=(col+.5f)*cell;
+                float t=from.X==to.X?1:Math.Clamp((x-from.X)/(to.X-from.X),0,1);
+                rows[col]=from.Y+(to.Y-from.Y)*t;
+            }
         }
 
-        int samples=Math.Clamp((int)MathF.Ceiling(Vector2.Distance(from,art)),1,256);
-        for(int i=1;i<=samples;i++)
-        {
-            var point=Vector2.Lerp(from,art,(float)i/samples);
-            if(snap)
-            {
-                int x=(int)MathF.Round(point.X);
-                if(CliffContours.SnapRow(y=>Stone(image,x,y),point.Y,CliffLine.Toe) is int row)point.Y=row;
-            }
-            var pixel=new V2(MathF.Round(point.X),MathF.Round(point.Y));
-            if(crestPoints.Count==0 || crestPoints[^1]!=pixel)crestPoints.Add(pixel);
-        }
-        previousFront=art;
-        var course=CliffTracing.Fit(rough,cliffLine,(x,y)=>Stone(image,x,y),snap,radius:CliffContours.SnapRadius);
-        strokeEdges!.Clear();
-        strokeFronts!.Clear();
-        int? before=null;
+        var course=CliffTracing.Fit(rows,CliffLine.Toe,(x,y)=>Stone(image,x,y),strokeSnap,radius:CliffContours.SnapRadius);
+        var marks=new Dictionary<CliffEdge,CliffFront>();
+        int? priorRow=null;
         foreach(var sample in course)
         {
             var key=CliffEdge.StrokeVertex(sample.Column*cell,sample.Row,cliffGuideHeight!.Value,
-                before.HasValue?(sample.Column,before.Value):null);
+                priorRow.HasValue?(sample.Column,priorRow.Value):null);
             var edge=new CliffEdge(sample.Column,key.Y,true);
-            strokeEdges.Add(edge);
-            strokeFronts.Add(edge,CliffFront.Trace(edge,cliffLine,sample.Row,
-                sample.Fitted?(int)MathF.Round(sample.Row):null,cliffLine==CliffLine.Crest?strokeHeight:null));
-            before=key.Y;
+            marks.Add(edge,CliffFront.Trace(edge,CliffLine.Toe,sample.Row,
+                sample.Fitted?(int)MathF.Round(sample.Row):null));
+            priorRow=key.Y;
         }
         var edited=new HashSet<CliffEdge>();
-        var draft=mapEdits.WithCliffStroke(strokeEdges,cliffGuideHeight!.Value,strokeFronts,
+        var draft=original.WithCliffStroke(marks.Keys,cliffGuideHeight!.Value,marks,
             zScale:image.Scene.Frame.Reconstruction.ZScale,editedFronts:edited);
-        // Splice against the original guides. Fitted toe hints are
-        // geometry inputs, not additional ink to keep after drawing.
-        strokePreview=CrestSketch.DrawBase(draft,crestPoints,GetInk(Layout(mapEdits),image),Layout(draft),edited);
+        // Fit the toe to its columns without treating extrapolated hints
+        // from that fit as painted ink. Return legs replace the old toe.
+        return CrestSketch.DrawBase(draft,points,ink,Layout(draft),edited);
     }
 
     void RetargetAt(Vector2 art)
@@ -562,8 +553,8 @@ internal sealed partial class OrbitMenu
         nudgeDragStart=at;
         lastNudge=default;
         elevationStroke++;
-        editStatus=nudgeSelection.Value.InsertOn.HasValue?"Click to subdivide or drag to move a new point":
-            "Drag the point or use the arrow keys";
+        editStatus=nudgeSelection.Value.InsertOn.HasValue?"Click to subdivide or drag to refit the line":
+            "Drag or use the arrows to refit the line";
     }
 
     ElevationEdits? Nudged(TerrainGuideInk ink,int dx,int dy,out TerrainGuidePoint? moved)
@@ -572,12 +563,11 @@ internal sealed partial class OrbitMenu
         if(nudgeSelection is not TerrainGuidePoint selected ||
             dx==0 && dy==0 && selected.InsertOn==null)return null;
         var at=selected.Point+new V2(dx,dy);
-        var pieces=ink.MovePoint(selected,at,NudgeEdges());
-        if(pieces.Length==0)return null;
-        moved=selected.At(at);
-        var draft=mapEdits.WithStencil(pieces);
+        if(ink.RefitPoint(selected,at,NudgeEdges()) is not { } refit)return null;
+        moved=refit.Point;
+        var draft=mapEdits.WithStencil(refit.Pieces);
         if(dx==0 && dy==0)return draft;
-        var fronts=pieces.Where(piece=>piece.Line!=CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
+        var fronts=refit.Pieces.Where(piece=>piece.Line!=CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
         return draft with {NativeGuides=draft.NativeGuides.Where(edge=>!fronts.Contains(edge)).ToArray()};
     }
 
@@ -593,7 +583,7 @@ internal sealed partial class OrbitMenu
         var after=Nudged(GetInk(Layout(before),image),x,y,out var moved);
         if(after==null)
         {
-            editStatus="Keep the point distinct from its neighbors";
+            editStatus="The guide has reached its limit";
             return;
         }
         if(!before.SameGeometry(after) && SaveTerrain(before,after))
@@ -608,12 +598,10 @@ internal sealed partial class OrbitMenu
         editingStroke=false;
         panStart=null;
         nudgeDragStart=null;nudgePreview=null;nudgeInk=null;
-        previousRetarget=null;previousFront=null;previousCrest=null;
+        previousRetarget=null;previousGuide=null;
         previousStroke=null;
-        frontGuide=null;
-        crestInk=null;crestDraft=null;crestExisting=null;crestPoints.Clear();
+        guideDraft=null;guideInput=null;guidePoints.Clear();
         strokeEdges=null;
-        strokeFronts=null;
         strokePreview=null;
         strokeCells=null;
         cliffGuideHeight=null;
@@ -884,6 +872,7 @@ internal sealed partial class OrbitMenu
             var displayed=DesiredTerrain;
             var layout=Layout(displayed);
             var ink=GetInk(layout,image);
+            var crests=displayed.CrestEdges.ToHashSet();
             var mouse=LiveLighting.TerrainPointer();
             if(terrainTool==TerrainTool.Nudge && nudgeDragStart==null && autoPreview==null &&
                 panStart==null && InElevationCanvas(mouse.X,mouse.Y))
@@ -899,9 +888,11 @@ internal sealed partial class OrbitMenu
                 bool preview=strokeEdges?.Contains(path.Part.Edge)==true &&
                     TerrainGuideInk.SameLine(cliffLine,path.Part.Line);
                 bool proposed=autoPreviousEdges!=null && !autoPreviousEdges.Contains(path.Part.Edge);
-                Color color=path.Part.Line==CliffLine.Toe
-                    ?(showGrayElevation?new(185,185,185):new(113,218,244))
-                    :(showGrayElevation?Color.White:new(255,201,94));
+                Color color=path.Part.Line switch {
+                    CliffLine.Toe=>new(113,218,244),
+                    CliffLine.Single when !crests.Contains(path.Part.Edge)=>new(132,219,154),
+                    _=>new(255,201,94)
+                };
                 color=preview?Color.White:proposed?new Color(132,239,154):color;
                 visibleInk.Add((a,b,color));
             }

@@ -8,6 +8,7 @@ internal readonly record struct TerrainGuidePoint(TerrainGuidePart Part,Vector2 
 {
     internal TerrainGuidePoint At(Vector2 point)=>new(Part,point);
 }
+internal readonly record struct TerrainGuideRefit(GuideStencil[] Pieces,TerrainGuidePoint Point);
 internal readonly record struct TerrainGuidePin((int X,int Y) Cell,Vector2 Point,float Height);
 internal readonly record struct TerrainCrestAnchor(CliffEdge Source,(int X,int Y) Vertex,Vector2 Point)
 {
@@ -239,112 +240,191 @@ internal sealed class TerrainGuideInk
         return new(segment.Part,point,point==ink.A || point==ink.B?null:segment);
     }
 
-    internal GuideStencil[] MovePoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable)
+    internal TerrainGuideRefit? RefitPoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable)
     {
-        if(destination==selected.Point && selected.InsertOn==null)return Array.Empty<GuideStencil>();
-        var paths=Segments.Where(segment=>editable.Contains(segment.Part.Edge) &&
-            SameLine(segment.Part.Line,selected.Part.Line)).ToArray();
-        if(selected.InsertOn==null && !paths.Any(path=>path.Part==selected.Part &&
-            (Snap(path.A)==selected.Point || Snap(path.B)==selected.Point)))return Array.Empty<GuideStencil>();
-        var changed=new HashSet<TerrainGuidePart>();
-        var neighbors=new HashSet<Vector2>();
-        var replacements=new GuideStencil[]?[paths.Length];
-        for(int i=0;i<paths.Length;i++)
+        var source=Segments.Where(path=>editable.Contains(path.Part.Edge) && SameLine(path.Part.Line,selected.Part.Line) &&
+            Snap(path.A)!=Snap(path.B)).ToArray();
+        var paths=source.Select(path=>GuideStencil.At(path.Part,path.A,path.B)).ToList();
+        int chosen=Array.FindIndex(source,path=>selected.InsertOn is { } split?path==split:
+            path.Part==selected.Part && (Snap(path.A)==selected.Point || Snap(path.B)==selected.Point));
+        if(chosen<0)return null;
+        var grabbed=paths[chosen];
+        if(selected.InsertOn.HasValue)
         {
+            paths[chosen]=GuideStencil.At(grabbed.Part,grabbed.A,selected.Point);
+            paths.Add(GuideStencil.At(grabbed.Part,selected.Point,grabbed.B));
+        }
+        if(destination==selected.Point)
+            return selected.InsertOn.HasValue
+                ?new(paths.Where(path=>path.Part==selected.Part).ToArray(),selected.At(destination)):null;
+
+        var links=Enumerable.Range(0,paths.Count)
+            .SelectMany(i=>new[]{(Point:paths[i].A,Index:i),(Point:paths[i].B,Index:i)})
+            .ToLookup(link=>link.Point,link=>link.Index);
+        var consumed=new HashSet<int>();
+        var outside=new List<GuideStencil>();
+        // Give larger moves room to redistribute consecutive spans.
+        // Start from the original stroke on each drag sample.
+        float reach=Math.Clamp(10+Vector2.Distance(selected.Point,destination)*1.25f,12,40);
+        var left=Walk(chosen).Reverse<GuideStencil>()
+            .Select(path=>GuideStencil.At(path.Part,path.B,path.A)).ToArray();
+        var opposite=Continue(selected.Point,left[^1].A,selected.Part,-1.01f);
+        var right=opposite<0?Array.Empty<GuideStencil>():Walk(opposite).ToArray();
+        var window=left.Concat(right).ToArray();
+        var a=window[0].A;
+        var b=window[^1].B;
+        if(right.Length==0)b=destination;
+        if(Vector2.DistanceSquared(a,b)<1)return null;
+
+        float length=Vector2.Distance(a,b);
+        var axis=(b-a)/length;
+        var normal=new Vector2(-axis.Y,axis.X);
+        float margin=Math.Min(1.5f,length*.25f);
+        float at=right.Length==0?length:Math.Clamp(Along(destination),margin,length-margin);
+        float rise=right.Length==0?0:Vector2.Dot(destination-a,normal);
+        var handle=Snap(a+axis*at+normal*rise);
+        var sections=new List<(float End,TerrainGuidePart Part)>();
+        bool followsAxis=right.Length!=0 && window.All(path=>Along(path.B)>=Along(path.A));
+        float total=window.Sum(path=>Vector2.Distance(path.A,path.B));
+        float walked=0;
+        foreach(var path in window)
+        {
+            walked+=Vector2.Distance(path.A,path.B);
+            float end=followsAxis?Math.Clamp(Along(path.B),0,length):walked/total*length;
+            if(sections.Count!=0 && sections[^1].Part==path.Part)sections[^1]=(end,path.Part);
+            else sections.Add((end,path.Part));
+        }
+        sections[^1]=(length,sections[^1].Part);
+
+        var affected=window.Select(path=>path.Part).ToHashSet();
+        var refit=new List<GuideStencil>();
+        var samples=new SortedSet<float>{at,length};
+        foreach(var section in sections)samples.Add(section.End);
+        int steps=Math.Clamp((int)MathF.Ceiling((length+2*Math.Abs(rise))/2.5f),1,256);
+        for(int i=1;i<steps;i++)samples.Add(length*i/steps);
+        float last=0;
+        var previous=a;
+        int sectionIndex=0;
+        TerrainGuidePart? owner=null;
+        foreach(float x in samples)
+        {
+            if(x<=last)continue;
+            var point=x==at?handle:x==length?b:Snap(a+axis*x+normal*Height(x));
+            if(point==previous)continue;
+            if(x!=at && x!=length && (Along(point)<=Along(previous) ||
+                x<at && Along(point)>=Along(handle) || x>at && Along(point)>=length))continue;
+            while(sectionIndex<sections.Count-1 && sections[sectionIndex].End<=(last+x)*.5f)sectionIndex++;
+            var part=sections[sectionIndex].Part;
+            refit.Add(GuideStencil.At(part,previous,point));
+            if(point==handle)owner=part;
+            last=x;
+            previous=point;
+        }
+        if(refit.Count==0 || owner==null)return null;
+
+        // Remove obsolete overlapping spans within this same contour.
+        // Close lines belonging to a different surface keep their ink.
+        for(int i=0;i<paths.Count;i++)
+        {
+            if(consumed.Contains(i))continue;
             var path=paths[i];
-            var ink=GuideStencil.At(path.Part,path.A,path.B);
-            if(ink.A==ink.B)continue;
-            if(selected.InsertOn is TerrainGuideSegment split)
+            bool inside=Along(path.A)>0 && Along(path.A)<length && Along(path.B)>0 && Along(path.B)<length;
+            if(inside && window.Any(old=>Joins(old.Part,path.Part)) &&
+                window.Min(old=>DistanceSquared(path.A,old.A,old.B))<=4 &&
+                window.Min(old=>DistanceSquared(path.B,old.A,old.B))<=4)
             {
-                if(path!=split)continue;
-                if(destination==ink.A || destination==ink.B)return Array.Empty<GuideStencil>();
-                replacements[i]=Rewrite(ink,before:true,after:true);
+                affected.Add(path.Part);
+                continue;
             }
-            else
-            {
-                if(!Joins(selected.Part,path.Part))continue;
-                bool a=ink.A==selected.Point,b=ink.B==selected.Point;
-                if(!a && !b)continue;
-                if(destination==(a?ink.B:ink.A))return Array.Empty<GuideStencil>();
-                replacements[i]=Rewrite(ink,before:b,after:a);
-            }
-            if(replacements[i]!.Length==0 ||
-                replacements[i]!.Any(piece=>Math.Abs(piece.BX-piece.AX)>256 || Math.Abs(piece.BY-piece.AY)>256))
-                return Array.Empty<GuideStencil>();
-            changed.Add(path.Part);
+            outside.Add(path);
         }
 
-        if(destination!=selected.Point && (neighbors.Contains(destination) || Folds(neighbors)))
-            return Array.Empty<GuideStencil>();
+        refit.AddRange(outside.Where(path=>affected.Contains(path.Part)));
+        var written=refit.Select(path=>path.Part).ToHashSet();
+        foreach(var part in affected)
+            if(!written.Contains(part))refit.Add(GuideStencil.At(part,a,a));
+        return new(refit.ToArray(),new(owner.Value,handle));
 
-        // Only rewrite parts whose selected vertex moved. Keep the rest of
-        // their ink so adjacent points and untouched contours stay fixed.
-        var result=new List<GuideStencil>();
-        for(int i=0;i<paths.Length;i++)
+        float Along(Vector2 point)=>Vector2.Dot(point-a,axis);
+
+        float Height(float x)
         {
-            var path=paths[i];
-            if(!changed.Contains(path.Part))continue;
-            if(replacements[i] is { } pieces)result.AddRange(pieces);
-            else result.Add(GuideStencil.At(path.Part,path.A,path.B));
-        }
-        return result.ToArray();
-
-        GuideStencil[] Rewrite(GuideStencil ink,bool before,bool after)
-        {
-            var pieces=new List<GuideStencil>(4);
-            var left=before?Support(ink.A):destination;
-            var right=after?Support(ink.B):destination;
-            if(before)
-            {
-                Add(ink.A,left);
-                Add(left,destination);
-            }
-            if(after)
-            {
-                Add(destination,right);
-                Add(right,ink.B);
-            }
-            return pieces.ToArray();
-
-            void Add(Vector2 a,Vector2 b)
-            {
-                if(a!=b)pieces.Add(GuideStencil.At(ink.Part,a,b));
-            }
+            if(right.Length==0)return 0;
+            if(x<at)return Blend(x/at,0,rise,Slope(window[0],rise,at)*at,0);
+            float width=length-at;
+            return Blend((x-at)/width,rise,0,0,Slope(window[^1],-rise,width)*width);
         }
 
-        Vector2 Support(Vector2 far)
+        float Slope(GuideStencil path,float delta,float width)
         {
-            var offset=far-selected.Point;
-            float length=offset.Length();
-            // Anchor the unchanged part of a long stroke close to the
-            // grab. A sideways nudge then bends just the local section.
-            var fixedPoint=destination!=selected.Point && length>ElevationEdits.Cell
-                ?Snap(selected.Point+offset*(ElevationEdits.Cell/length)):far;
-            neighbors.Add(fixedPoint);
-            return fixedPoint;
+            var tangent=path.B-path.A;
+            float dx=Vector2.Dot(tangent,axis);
+            if(dx<=0 || delta==0)return 0;
+            float sign=MathF.Sign(delta);
+            return sign*Math.Clamp(sign*Vector2.Dot(tangent,normal)/dx,0,3*MathF.Abs(delta)/width);
         }
 
-        bool Folds(HashSet<Vector2> fixedPoints)
+        static float Blend(float t,float start,float end,float m0,float m1)
         {
-            if(fixedPoints.Count!=2 || destination==selected.Point)return false;
-            var pair=fixedPoints.ToArray();
-            var first=pair[0]-selected.Point;
-            var second=pair[1]-selected.Point;
-            // Keep the order of points along a straight course. Corners
-            // can still pivot without moving either of the neighboring pins.
-            if(Vector2.Dot(first,second)>-.9f*first.Length()*second.Length())return false;
-            var axis=pair[1]-pair[0];
-            float along=Vector2.Dot(destination-pair[0],axis);
-            return along<0 || along>axis.LengthSquared();
+            float smooth=t*t*(3-2*t),back=1-t;
+            return start+(end-start)*smooth+t*back*(back*m0-t*m1);
+        }
+
+        List<GuideStencil> Walk(int index)
+        {
+            var leg=new List<GuideStencil>();
+            var point=selected.Point;
+            float remaining=reach;
+            while(index>=0 && remaining>0 && consumed.Add(index))
+            {
+                var span=paths[index];
+                var next=span.A==point?span.B:span.A;
+                var delta=next-point;
+                float distance=delta.Length();
+                if(distance==0)break;
+                if(distance>remaining)
+                {
+                    var end=Snap(point+delta*(remaining/distance));
+                    if(end!=point && end!=next)
+                    {
+                        leg.Add(GuideStencil.At(span.Part,point,end));
+                        outside.Add(span.A==point?GuideStencil.At(span.Part,end,next):
+                            GuideStencil.At(span.Part,next,end));
+                        break;
+                    }
+                }
+                leg.Add(GuideStencil.At(span.Part,point,next));
+                remaining-=distance;
+                index=Continue(next,point,span.Part);
+                point=next;
+            }
+            return leg;
+        }
+
+        int Continue(Vector2 atPoint,Vector2 from,TerrainGuidePart part,float alignment=-.2f)
+        {
+            int best=-1;
+            var direction=Vector2.Normalize(atPoint-from);
+            foreach(int index in links[atPoint])
+            {
+                if(consumed.Contains(index))continue;
+                var path=paths[index];
+                if(!Joins(part,path.Part))continue;
+                var end=path.A==atPoint?path.B:path.A;
+                float angle=Vector2.Dot(direction,Vector2.Normalize(end-atPoint));
+                if(angle<=alignment)continue;
+                alignment=angle;
+                best=index;
+            }
+            return best;
         }
 
         bool Joins(TerrainGuidePart first,TerrainGuidePart second)
         {
-            if(first==second)return true;
-            if(TouchesVertex(first.Edge,second.Edge))return true;
-            foreach(var a in fittedParts[first])
-            foreach(var b in fittedParts[second])
-                if(TouchesVertex(a,b) || layout.NextGuide(a,true)?.Edge==b || layout.NextGuide(a,false)?.Edge==b)
+            if(first==second || TouchesVertex(first.Edge,second.Edge))return true;
+            foreach(var x in fittedParts[first])
+            foreach(var y in fittedParts[second])
+                if(TouchesVertex(x,y) || layout.NextGuide(x,true)?.Edge==y || layout.NextGuide(x,false)?.Edge==y)
                     return true;
             return false;
         }

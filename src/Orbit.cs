@@ -1049,7 +1049,7 @@ internal sealed class Survey
                 if(editedTerrain?.HasElevationEdits==true)
                 {
                     var point=Unproject(x,y,z);
-                    if(editedTerrain.EditedWorld(point.X,point.Y))continue;
+                    if(editedTerrain.ReplacesInferredCliff(point))continue;
                 }
                 if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask)
                 {

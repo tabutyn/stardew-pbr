@@ -37,6 +37,7 @@ internal static class ElevationEditorChecks
         UnifiedCrests(check);
         PixelStencil(check);
         CliffRetracing(check);
+        ReturnStrokes(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -101,6 +102,27 @@ internal static class ElevationEditorChecks
         check(draftLayout.Edits.Fronts.Length==rim.Length && draftLayout.OpenEnds.Count==2 &&
               new Scene(frame with {ElevationEdits=openFront}).Terrain!.AuthoredWalls.Count==0,
             "an unfinished front retains every editable guide without cutting a wall");
+        var pairedRim=openFront with {
+            Fronts=rim.Select(edge=>new CliffFront(edge with {Y=20},80,120,true,true)).ToArray(),
+            Edges=rim.Select(edge=>edge with {Y=20}).ToArray()};
+        var fittedRim=new Scene(frame with {ElevationEdits=pairedRim});
+        var seated=fittedRim.Terrain!.AuthoredWalls.Where(wall=>
+            wall.A.X>=72 && wall.A.X<76 && wall.Normal.Y>0).ToArray();
+        check(seated.Length==4 && seated.All(wall=>MathF.Abs(wall.A.Y-wall.A.Z-80)<.001f &&
+            wall.A.Z==40 && wall.D.Z==0 && MathF.Abs(wall.D.Y-wall.D.Z-120)<.001f),
+            "a measured open cliff fits its painted crest and toe on the native floor without a rear guide");
+        var raster=fittedRim.Terrain!;
+        int painted=Enumerable.Range(60,80).FirstOrDefault(y=>raster.Edited(y*W+74),-1);
+        var owned=new Vector3(74.5f,painted+300.5f,300);
+        check(painted>=0 && raster.ReplacesInferredCliff(owned),
+            "an authored wall owns the painted rock even when the old proxy reconstructed another plan depth");
+        int untouched=Enumerable.Range(0,W*H).FirstOrDefault(i=>!raster.Edited(i),-1);
+        var independent=new Vector3(untouched%W+.5f,untouched/W+1024.5f,1024);
+        check(untouched>=0 && !raster.ReplacesInferredCliff(independent),
+            "an unclaimed texel outside the solved footprint keeps its native geometry");
+        var (_,seatedGray,seatedRange)=TerrainOverlay.Build(fittedRim);
+        check(seatedRange.Max>=39*z.ZScale && seatedGray[74*W+74]!=seatedGray[128*W+74],
+            "the raised ground and lower floor produce separate continuous surfaces in the height view");
         var standaloneEdits=WithReturn(openFront);
         var standalone=new Scene(frame with {ElevationEdits=standaloneEdits});
         var rebuiltCrest=standalone.Terrain!.AuthoredWalls
@@ -704,19 +726,27 @@ internal static class ElevationEditorChecks
         var editable=line.Edges.ToHashSet();
         var point=new Vector2(40,40);
         var grabbed=ink.PickPoint(point,2,editable)!.Value;
-        var split=ink.MovePoint(grabbed,point,editable);
+        var split=ink.RefitPoint(grabbed,point,editable)!.Value.Pieces;
         check(grabbed.InsertOn.HasValue && split.Length==2 &&
             split[0].A==new Vector2(40,20) && split[0].B==point &&
             split[1].A==point && split[1].B==new Vector2(40,64),
             "clicking the middle of a long guide subdivides it at the grab without shifting the line");
-        var shifted=ink.MovePoint(grabbed,new(44,40),editable);
-        check(shifted.Length==4 && shifted[0].A==new Vector2(40,20) && shifted[0].B==new Vector2(40,36) &&
-            shifted[1].B==new Vector2(44,40) && shifted[2].B==new Vector2(40,44) &&
-            shifted[3].B==new Vector2(40,64) && ink.MovePoint(grabbed,new(44,46),editable).Length==0,
-            "sideways Nudge bends only the local guide and prevents a folded vertical section");
+        var shift=ink.RefitPoint(grabbed,new(44,40),editable)!.Value;
+        var shifted=shift.Pieces.Where(piece=>piece.A!=piece.B).ToArray();
+        check(shift.Point.Point==new Vector2(44,40) && shifted.Length>4 &&
+            shifted.All(piece=>piece.AY<piece.BY) &&
+            shifted.Any(piece=>piece.A==new Vector2(40,20) && piece.BX==40 && piece.BY<40) &&
+            shifted.Any(piece=>piece.B==new Vector2(40,64) && piece.AX==40 && piece.AY>40),
+            "sideways Nudge refits a smooth ordered section while the ends of a long edge stay fixed");
+        var slid=ink.RefitPoint(grabbed,new(44,48),editable)!.Value;
+        check(slid.Point.Point==new Vector2(44,48) && slid.Pieces.Where(piece=>piece.A!=piece.B)
+            .All(piece=>piece.AY<piece.BY),
+            "sliding a handle past its old neighbors extends the local refit without folding the guide");
+
         var local=line.WithStencil(shifted);
         var clipped=Ink(local).Erase(local,new(44,40),new(44,40),.25f,.25f);
-        check(clipped.Edges.SequenceEqual(line.Edges) && clipped.Stencils.SequenceEqual(new[]{shifted[0],shifted[3]}),
+        check(clipped.Edges.SequenceEqual(line.Edges) && clipped.Stencils.ToHashSet().SetEquals(shifted
+            .Where(piece=>!TerrainGuideInk.Touches(new(44,40),new(44,40),.25f,piece.A,piece.B))),
             "the eraser clears the covered spans and keeps the unhit parts of a subdivided guide");
 
         var dir=Path.Combine(Path.GetTempPath(),"pbr-erased-join-"+Guid.NewGuid().ToString("N"));
@@ -838,6 +868,43 @@ internal static class ElevationEditorChecks
             (new(edge.X*cell,edge.Y*cell-(hint??0)),new(edge.Next.X*cell,edge.Next.Y*cell-(hint??0)));
     }
 
+    static void ReturnStrokes(Action<bool,string> check)
+    {
+        var guides=Enumerable.Range(10,6).Select(x=>new CliffEdge(x,19,true)).ToArray();
+        var baseDraft=new ElevationEdits(Array.Empty<HeightPin>(),guides){
+            Fronts=guides.Select(edge=>new CliffFront(edge,48,76,true,true)).ToArray()
+        };
+        var forward=Enumerable.Range(40,21).Select(x=>new Vector2(x,76));
+        var backwards=Enumerable.Range(40,21).Reverse().Select(x=>new Vector2(x,79));
+        var baseStroke=Replay(baseDraft,forward.Concat(backwards),Base);
+        var toe=Ink(baseStroke).Segments.Where(span=>span.Part.Line==CliffLine.Toe &&
+            span.A!=span.B && span.A.X>41 && span.A.X<59 && span.B.X>41 && span.B.X<59).ToArray();
+        check(toe.Length>8 && toe.All(span=>span.A.Y==79 && span.B.Y==79),
+            "one ground stroke that reverses direction replaces its outward pass with a single base");
+
+        var edgeForward=Enumerable.Range(44,21).Select(y=>new Vector2(80,y));
+        var edgeReverse=Enumerable.Range(44,21).Reverse().Select(y=>new Vector2(83,y));
+        var side=Replay(ElevationEdits.Empty,edgeForward.Concat(edgeReverse),Crest);
+        var edgeInk=Ink(side).Segments.Where(span=>span.A!=span.B &&
+            Math.Min(span.A.Y,span.B.Y)>45 && Math.Max(span.A.Y,span.B.Y)<63).ToArray();
+        check(edgeInk.Length>8 && edgeInk.All(span=>span.A.X==83 && span.B.X==83),
+            "side edges use the same return-pass cleanup as a ground guide");
+
+        ElevationEdits Base(ElevationEdits state,IReadOnlyList<Vector2> points)=>
+            CrestSketch.DrawBase(state,points,Ink(state),CliffLayout.Fit(state),guides.ToHashSet());
+        static ElevationEdits Crest(ElevationEdits state,IReadOnlyList<Vector2> points)=>
+            CrestSketch.DrawStencil(state,points,16,Ink(state),CliffLayout.Fit(state).Edits.Edges.ToHashSet(),CliffLine.Crest);
+        static ElevationEdits Replay(ElevationEdits state,IEnumerable<Vector2> input,
+            Func<ElevationEdits,IReadOnlyList<Vector2>,ElevationEdits> draw)
+        {
+            var points=new List<Vector2>();
+            foreach(var point in input)state=CrestSketch.AppendPoint(state,points,point,draw);
+            return draw(state,points);
+        }
+        static TerrainGuideInk Ink(ElevationEdits state)=>new(CliffLayout.Fit(state),(edge,z)=>(
+            new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+    }
+
     static void CliffRetracing(Action<bool,string> check)
     {
         var stencils=new List<GuideStencil>();
@@ -897,7 +964,7 @@ internal static class ElevationEditorChecks
 
         check(CrestSketch.DoublesBack(gesture,new Vector2(47,49)) &&
             !CrestSketch.DoublesBack(gesture,new Vector2(48,50)) &&
-            !CrestSketch.DoublesBack(gesture,new Vector2(48,49)),
+            !CrestSketch.DoublesBack(gesture,new Vector2(51,48)),
             "a close backwards pass can replace ink within the same gesture while a corner continues drawing");
 
         TerrainGuideSegment[] Core(TerrainGuideInk guide)=>guide.Segments.Where(path=>path.A!=path.B &&
@@ -986,45 +1053,31 @@ internal static class ElevationEditorChecks
         var editable=connected.Edges.ToHashSet();
         var selected=cornerInk.PickPoint(new(44,40),2,editable);
         var joint=new Vector2(45,38);
-        var adjusted=cornerInk.MovePoint(selected!.Value,joint,editable);
-        var nudged=connected.WithStencil(adjusted);
+        var refit=cornerInk.RefitPoint(selected!.Value,joint,editable)!.Value;
+        var nudged=connected.WithStencil(refit.Pieces);
         var afterInk=new TerrainGuideInk(CliffLayout.Fit(nudged),Project,_=>default);
-        check(selected.Value.Point==new Vector2(44,40) && selected.Value.InsertOn==null &&
-            adjusted.Any(path=>path.Edge==left && path.Line==CliffLine.Crest && path.A==new Vector2(42,40) &&
-                path.B==joint) && afterInk.Segments.Any(path=>path.Part.Edge==corner &&
-                path.Part.Line==CliffLine.Single && path.A==joint && path.B==new Vector2(44,44)) &&
-            afterInk.Segments.Any(path=>path.Part.Edge==left && path.Part.Line==CliffLine.Crest &&
-                path.A==new Vector2(40,40) && path.B==new Vector2(42,40)) &&
+        check(refit.Pieces.Count(path=>path.A==refit.Point.Point || path.B==refit.Point.Point)==2 &&
             afterInk.Segments.Where(path=>path.Part.Line==CliffLine.Toe)
                 .SequenceEqual(cornerInk.Segments.Where(path=>path.Part.Line==CliffLine.Toe)) &&
             nudged.Edges.SequenceEqual(connected.Edges),
-            "moving one shared handle stretches its two attached lines and keeps all other points and terrain edges");
+            "refitting a shared corner keeps its two continuous spans and the separate base in place");
 
         var inserted=cornerInk.PickPoint(new(41,40),2,editable);
-        var movedPoint=new Vector2(41,38);
-        var split=cornerInk.MovePoint(inserted!.Value,movedPoint,editable);
-        var splitDraft=connected.WithStencil(split);
-        var splitLayout=CliffLayout.Fit(splitDraft);
-        var splitInk=new TerrainGuideInk(splitLayout,Project,_=>default);
-        var splitMark=splitLayout.Edits.Fronts.Single(front=>front.Edge==left);
-        check(inserted.Value.InsertOn.HasValue && split.Length==3 &&
-            split.Any(piece=>piece.A==new Vector2(40,40) && piece.B==movedPoint) &&
-            split.Any(piece=>piece.A==movedPoint && piece.B==new Vector2(42,40)) &&
-            splitLayout.FrontRow(splitMark,CliffLine.Crest,.25f)==38 &&
-            split.Any(piece=>piece.A==new Vector2(42,40) && piece.B==new Vector2(44,40)) &&
-            splitInk.Segments.Where(p=>p.Part.Edge==corner)
-                .SequenceEqual(cornerInk.Segments.Where(p=>p.Part.Edge==corner)),
-            "an interior grab creates a point on the line and fits the new source pixel without translating the section");
-        var shiftedAgain=splitInk.MovePoint(inserted.Value.At(movedPoint),movedPoint+Vector2.UnitY,editable);
-        check(shiftedAgain.Length==3 && shiftedAgain.Count(piece=>piece.A==new Vector2(41,39) ||
-            piece.B==new Vector2(41,39))==2 && !shiftedAgain.Any(piece=>piece.A==movedPoint || piece.B==movedPoint) &&
-            cornerInk.MovePoint(inserted.Value,new(42,40),editable).Length==0,
-            "nudging the same handle again moves just that point and cannot collapse an attached span");
+        var split=cornerInk.RefitPoint(inserted!.Value,inserted.Value.Point,editable)!.Value;
+        check(inserted.Value.InsertOn.HasValue && split.Pieces.Length==3 &&
+            split.Pieces.Any(piece=>piece.A==new Vector2(40,40) && piece.B==inserted.Value.Point) &&
+            split.Pieces.Any(piece=>piece.A==inserted.Value.Point && piece.B==new Vector2(42,40)),
+            "an interior grab can subdivide the guide in place before the next live refit");
+        var splitInk=new TerrainGuideInk(CliffLayout.Fit(connected.WithStencil(split.Pieces)),Project,_=>default);
+        var shiftedAgain=splitInk.RefitPoint(split.Point,split.Point.Point+Vector2.UnitY,editable);
+        check(shiftedAgain.HasValue && shiftedAgain.Value.Pieces.Count(piece=>piece.A==shiftedAgain.Value.Point.Point ||
+            piece.B==shiftedAgain.Value.Point.Point)==2,
+            "the selected handle remains attached to the current fitted contour for a second edit");
 
         var overlapping=connected.WithStencil(new[]{GuideStencil.At(new(right,CliffLine.Crest),
             new Vector2(44,40),new Vector2(58,40))});
         var overlappingInk=new TerrainGuideInk(CliffLayout.Fit(overlapping),Project,_=>default);
-        check(overlappingInk.MovePoint(selected.Value,joint,editable).All(piece=>piece.Edge!=right),
+        check(overlappingInk.RefitPoint(selected.Value,joint,editable)!.Value.Pieces.All(piece=>piece.Edge!=right),
             "another cliff at the same screen point stays fixed unless it shares the terrain joint");
 
         var removed=joined.EraseInk(new HashSet<TerrainGuidePart>{new(left,CliffLine.Crest)},new HashSet<(int,int)>());

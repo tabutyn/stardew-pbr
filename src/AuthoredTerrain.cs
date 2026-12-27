@@ -18,6 +18,15 @@ internal sealed partial class Terrain
         Grid(x+editedArea.X),Grid(y+editedArea.Y))==true;
     static int Grid(float value)=>(int)Floor(value/ElevationField.Cell);
 
+    internal bool ReplacesInferredCliff(Vector3 point)
+    {
+        if(EditedWorld(point.X,point.Y))return true;
+        // A stock sprite proxy can assign a different plan depth to
+        // the same painted rock. The edited stencil owns those texels.
+        int x=(int)Floor(point.X),y=(int)Floor(point.Y-point.Z);
+        return (uint)x<w && (uint)y<h && Edited(y*w+x);
+    }
+
     void ApplyElevationEdits(Frame frame)
     {
         if(frame.ElevationEdits is not {HasEdits:true} raw || !raw.Authored().HasEdits)return;
@@ -25,10 +34,40 @@ internal sealed partial class Terrain
         var area=frame.Area;
         float zScale=frame.Reconstruction.ZScale;
         var layout=CliffLayout.Fit(raw,zScale);
+        var native=raw.NativeGuides.ToHashSet();
+        var toes=new Dictionary<CliffEdge,float>();
+        var toePlanes=new Dictionary<CliffEdge,float>();
+        foreach(var face in layout.Edits.Fronts)
+        {
+            var source=layout.Source(face.Edge);
+            if(!layout.OpenMeasuredFaces.Contains(face.Edge) || face.TargetHeight.HasValue || native.Contains(source) ||
+                layout.FrontRow(face,CliffLine.Toe,.5f) is not float toe)continue;
+            int x=face.Edge.X*cell+cell/2-area.X,y=(int)Floor(toe)-area.Y;
+            if((uint)x>=w || (uint)y>=h)continue;
+            for(int row=y;row<Math.Min(y+5,h);row++)
+            {
+                int i=row*w+x;
+                if(IsFace(i) || Protected(x,row))continue;
+                toes[source]=Height(i);
+                toePlanes[source]=toe+toes[source];
+                break;
+            }
+        }
+        // These paired strokes describe a measured rise off the native
+        // floor. Their first crest guess is not a lower-floor datum.
+        if(toePlanes.Count!=0)
+        {
+            layout=CliffLayout.Fit(raw,zScale,toePlanes);
+            foreach(var face in layout.Edits.Fronts)
+            {
+                var source=layout.Source(face.Edge);
+                if(toePlanes.TryGetValue(source,out float plane) && Abs(face.Edge.Y*cell-plane)>cell*.5f+.01f)
+                    toes.Remove(source);
+            }
+        }
         var outline=layout.Geometry;
         // Surveyed guides can complete a drawn outline without turning
         // an untouched part of the native terrain into a height edit.
-        var native=raw.NativeGuides.ToHashSet();
         var edits=(outline with {NativeGuides=outline.Edges.Where(edge=>native.Contains(layout.Source(edge)) ||
             layout.Returns.TryGetValue(edge,out var side) && !side.LevelGround &&
             native.Contains(layout.Source(side.Front))).ToArray()}).Authored();
@@ -117,30 +156,36 @@ internal sealed partial class Terrain
         var offsets=new Dictionary<(int X,int Y),(float Total,int Count)>();
         foreach(var (edge,mark) in fronts)
         {
-            if(!edge.AlongX || mark.TargetHeight is not float target || mark.CrestGuide is not float crest)continue;
+            if(!edge.AlongX || PlanRow(mark,.5f)==null)continue;
             Add(edge.X,0);Add(edge.X+1,1);
             void Add(int x,float u)
             {
-                float row=layout.FrontRow(mark,CliffLine.Crest,u)??crest;
-                float amount=row+target/zScale-edge.Y*cell;
+                float amount=PlanRow(mark,u)!.Value-edge.Y*cell;
                 var key=(x,edge.Y);
                 var old=offsets.GetValueOrDefault(key);
                 offsets[key]=(old.Total+amount,old.Count+1);
             }
         }
 
+        float? PlanRow(CliffFront front,float u)
+        {
+            if(front.TargetHeight is float target && layout.FrontRow(front,CliffLine.Crest,u) is float top)
+                return top+target/zScale;
+            return toes.TryGetValue(layout.Source(front.Edge),out float baseZ)
+                ?layout.FrontRow(front,CliffLine.Toe,u)+baseZ:null;
+        }
+
         float Offset(int x,int y)=>offsets.TryGetValue((x,y),out var entry)?entry.Total/entry.Count:0;
         float EdgeOffset(int x,int y,float u)
         {
             float a=Offset(x,y),b=Offset(x+1,y);
-            if(fronts.TryGetValue(new(x,y,true),out var mark) && mark.TargetHeight is float target &&
-                mark.CrestGuide is float crest)
+            if(fronts.TryGetValue(new(x,y,true),out var mark) && PlanRow(mark,.5f) is float middle)
             {
-                // Follow a moved stencil point even when it lies between
-                // the grid corner and midpoint of the same wall section.
-                if(u is >0 and <1 && layout.StencilRow(mark,CliffLine.Crest,u) is float traced)
-                    return traced+target/zScale-y*cell;
-                float mid=(layout.FrontRow(mark,CliffLine.Crest,.5f)??crest)+target/zScale-y*cell;
+                var line=mark.TargetHeight.HasValue?CliffLine.Crest:CliffLine.Toe;
+                // Keep the painted contour's subcell detail.
+                if(u is >0 and <1 && layout.StencilRow(mark,line,u).HasValue && PlanRow(mark,u) is float traced)
+                    return traced-y*cell;
+                float mid=middle-y*cell;
                 return u<=.5f?Mix(a,mid,u*2):Mix(mid,b,u*2-1);
             }
             return Mix(a,b,u);
@@ -172,7 +217,7 @@ internal sealed partial class Terrain
             if(!fronts.TryGetValue(edge,out var front))return null;
             if(crest && front.TargetHeight is float target)return target/zScale;
             var row=layout.FrontRow(front,crest?CliffLine.Crest:CliffLine.Toe,.5f);
-            float planY=edge.Y*cell+(front.TargetHeight.HasValue?EdgeOffset(edge.X,edge.Y,.5f):0);
+            float planY=edge.Y*cell+(PlanRow(front,.5f).HasValue?EdgeOffset(edge.X,edge.Y,.5f):0);
             return row.HasValue?planY-row.Value:null;
         }
 
@@ -180,7 +225,7 @@ internal sealed partial class Terrain
             zScale,VisibleRise,paintedToe:edge=>HeightAtGuide(edge,false),
             paintedCrest:edge=>HeightAtGuide(edge,true),
             selectedCrest:edge=>fronts.TryGetValue(edge,out var mark) && mark.TargetHeight is float z?z/zScale:null,
-            returns:layout.Returns,perimeterCrests:crestLevels);
+            returns:layout.Returns,perimeterCrests:crestLevels,openFaces:layout.OpenMeasuredFaces);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

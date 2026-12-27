@@ -52,6 +52,21 @@ internal static class CrestSketch
             ((int)MathF.Round(points[i].X/cell),(int)MathF.Round((points[i].Y+levels[i])/cell));
     }
 
+    internal static ElevationEdits AppendPoint(ElevationEdits draft,List<Vector2> points,Vector2 point,
+        Func<ElevationEdits,IReadOnlyList<Vector2>,ElevationEdits> drawLeg)
+    {
+        if(points.Count!=0 && points[^1]==point)return draft;
+        if(DoublesBack(points,point))
+        {
+            draft=drawLeg(draft,points);
+            var turn=points[^1];
+            points.Clear();
+            points.Add(turn);
+        }
+        points.Add(point);
+        return draft;
+    }
+
     internal static bool DoublesBack(IReadOnlyList<Vector2> stroke,Vector2 point)
     {
         if(stroke.Count<3)return false;
@@ -59,7 +74,8 @@ internal static class CrestSketch
         float length=step.Length();
         if(length==0)return false;
         float reach=0;
-        for(int i=stroke.Count-1;i>0 && reach<=8;i--)
+        const int cell=ElevationEdits.Cell;
+        for(int i=stroke.Count-1;i>0 && reach<=3*cell;i--)
         {
             var a=stroke[i-1];
             var b=stroke[i];
@@ -69,7 +85,7 @@ internal static class CrestSketch
             if(Vector2.Dot(step,run)>=-.65f*length*span)continue;
             float along=Vector2.Dot(point-a,run);
             if(along<0 || along>run.LengthSquared())continue;
-            if(TerrainGuideInk.DistanceSquared(point,a,b)<=2.25f)return true;
+            if(TerrainGuideInk.DistanceSquared(point,a,b)<=cell*cell)return true;
         }
         return false;
     }
@@ -382,8 +398,9 @@ internal static class CrestSketch
     {
         var result=new Dictionary<CliffEdge,bool>();
         if(outline.CrestEdges.Length==0)return result;
-        var crossings=outline.Edges.Where(edge=>!edge.AlongX).ToLookup(edge=>edge.Y,edge=>edge.X);
-        foreach(var edge in outline.CrestEdges)
+        var closed=CliffTracing.ClosedOutlines(outline.Edges);
+        var crossings=closed.Where(edge=>!edge.AlongX).ToLookup(edge=>edge.Y,edge=>edge.X);
+        foreach(var edge in outline.CrestEdges.Where(closed.Contains))
         {
             var (x,y)=edge.Across;
             bool other=Inside(x,y),positive=Inside(edge.X,edge.Y);

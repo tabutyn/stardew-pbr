@@ -11,6 +11,7 @@ internal sealed class CliffLayout
     internal ElevationEdits Edits {get;}
     internal ElevationEdits Geometry {get;}
     internal IReadOnlySet<CliffEdge> Pending {get;}
+    internal IReadOnlySet<CliffEdge> OpenMeasuredFaces {get;}
     internal IReadOnlySet<(int X,int Y)> OpenEnds {get;}
     internal IReadOnlyDictionary<CliffEdge,Side> Returns {get;}
     readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
@@ -63,6 +64,14 @@ internal sealed class CliffLayout
         var basesOnly=edits.Fronts.Where(front=>!front.CrestDrawn).Select(front=>front.Edge).ToHashSet();
         var cuts=edits.Edges.Where(edge=>!basesOnly.Contains(edge));
         var closed=requireClosed?CliffTracing.ClosedOutlines(cuts):cuts.ToHashSet();
+        // A paired lip and toe gives the wall a measured height even
+        // when its rear outline is outside the edited area. Single
+        // unfinished guides still need the rest of their outline.
+        OpenMeasuredFaces=edits.Fronts.Where(front=>front.Rise.HasValue && !closed.Contains(front.Edge))
+            .Select(front=>front.Edge).ToHashSet();
+        closed.UnionWith(OpenMeasuredFaces);
+        foreach(var (edge,side) in returns)
+            if(OpenMeasuredFaces.Contains(side.Front))closed.Add(edge);
         Pending=edits.Edges.Where(e=>!closed.Contains(e)).ToHashSet();
         var degree=new Dictionary<(int,int),int>();
         foreach(var edge in edits.Edges)
@@ -85,7 +94,7 @@ internal sealed class CliffLayout
         stencils=edits.Stencils.ToLookup(piece=>piece.Part);
     }
 
-    internal static CliffLayout Fit(ElevationEdits raw,float zScale=1)
+    internal static CliffLayout Fit(ElevationEdits raw,float zScale=1,IReadOnlyDictionary<CliffEdge,float>? toePlanes=null)
     {
         var returns=new Dictionary<CliffEdge,Side>();
         var neighbors=new Dictionary<(CliffEdge,bool),CliffFront>();
@@ -140,7 +149,7 @@ internal sealed class CliffLayout
             while(Neighbor(run[^1],1) is CliffFront next && Neighbor(next,-1)==run[^1] && seen.Add(next.Edge))
                 run.Add(next);
 
-            var proposed=FitRun(run,zScale);
+            var proposed=FitRun(run,zScale,toePlanes);
             var original=run.Select(f=>f.Edge).ToHashSet();
             if(proposed.Any(f=>fitted.ContainsKey(f.Edge) || input.ContainsKey(f.Edge) && !original.Contains(f.Edge)))
                 proposed=run.ToArray();
@@ -347,7 +356,7 @@ internal sealed class CliffLayout
         return result;
     }
 
-    static CliffFront[] FitRun(List<CliffFront> run,float zScale)
+    static CliffFront[] FitRun(List<CliffFront> run,float zScale,IReadOnlyDictionary<CliffEdge,float>? toePlanes)
     {
         // Crests and bases from a continuous course can start on different
         // native depths. Their sprite rows and one shared datum fit the
@@ -375,6 +384,8 @@ internal sealed class CliffLayout
             var front=result[i];
             if(front.TargetHeight is float height && front.CrestGuide is float row)
                 result[i]=front with {Edge=front.Edge with {Y=(int)MathF.Round((row+height/zScale)/Cell)}};
+            else if(toePlanes?.TryGetValue(run[i].Edge,out float plane)==true)
+                result[i]=front with {Edge=front.Edge with {Y=(int)MathF.Round(plane/Cell)}};
         }
         return result;
     }

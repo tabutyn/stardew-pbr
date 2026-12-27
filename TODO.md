@@ -18,7 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
-| Fix terrain erasing, local Nudge and continuous cliff bases | Ready for review | Windows | this commit | 1,478 Release checks. Saved-draft replay cleared 590 erase positions and preserved the exact crest and full base at 56 paired sections. Subdivision, sideways Nudge, reopen and undo have regression checks. |
+| Refit cliff guides live and rebuild measured north-cliff faces | Ready for review | Windows | this commit | 1,498 Release checks. Exact native draft replay increased north wall spans from 8 to 76 and height-map tones from 23 to 220 in the sampled crop. Live contour refits, return strokes and use of the native toe datum have regression checks. |
 
 ## Recently merged
 
