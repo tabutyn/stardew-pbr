@@ -9,6 +9,7 @@
     <EmbeddedResource Include="../src/TerrainSeeds/map-*.json" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../src/TerrainSeeds/*-map-*.json.gz" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
     <Compile Include="../src/WorldNotes.cs" />
+    <Compile Include="../src/MenuRelief.cs" />
     <Compile Include="../src/SpriteInventory.cs" />
     <EmbeddedResource Include="../sprite-inventory.json" LogicalName="StardewPBR.SpriteInventory" />
     <EmbeddedResource Include="../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />

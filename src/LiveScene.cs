@@ -47,6 +47,8 @@ internal struct SceneExposure
     double elapsed,last;
     bool started;
 
+    public void Prime() => elapsed=Duration;
+
     public float Advance(double now)
     {
         if(started)elapsed+=Math.Clamp(now-last,0,.05);
@@ -78,6 +80,16 @@ internal sealed class SceneSwap
     {
         if(Building)throw new InvalidOperationException("Scene refresh already pending.");
         next=replacement;
+    }
+    public void AwaitFirst()
+    {
+        if(Active==null && next is {IsCompleted:false} first)
+        {
+            // Present owns result validation and publishes the matching
+            // object snapshot. This only synchronizes the first draw.
+            try {first.GetAwaiter().GetResult();}
+            catch when(first.IsCompleted){ }
+        }
     }
     public bool Present(Action<Frame>? bind=null)
     {

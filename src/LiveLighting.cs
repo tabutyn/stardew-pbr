@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
+using StardewModdingAPI.Enums;
 using StardewModdingAPI.Events;
 using StardewValley;
 
@@ -33,6 +34,7 @@ internal sealed class LiveLighting
     }
 
     readonly ElevationFiles elevationFiles;
+    static bool saveRestored;
     readonly bool standardFarmTerrainReview;
     bool TerrainReview(GameLocation location)=>standardFarmTerrainReview && location is Farm && Game1.whichFarm==0;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -204,11 +206,15 @@ internal sealed class LiveLighting
                 if(farm!=null)SuspendWorld();
                 return;
             }
-            if(farm!=Game1.currentLocation)return;
             // Keep the old pass fully live through the last frame of a refresh.
             // Swap before capturing any UVs, including on a section boundary.
             try
             {
+                if(farm!=Game1.currentLocation)return;
+                bool entering=Renderer==null;
+                // The save/warp handlers begin preparation during the game's
+                // transition. The first uncovered world frame consumes it.
+                if(entering && Game1.fadeToBlackAlpha<.98f)scenes.AwaitFirst();
                 if(pending is not {IsCompleted:false} && scenes.Ready && scenes.Present(stagedObjects!.Bind))
                 {
                     var live=scenes.Active!;
@@ -229,6 +235,7 @@ internal sealed class LiveLighting
                     pendingRipples=false;
                     displayedActors=null;
                     shown=null;
+                    if(entering)exposure.Prime();
                 }
                 // Rotation is an in-place change. Resolve it after the
                 // game update, on the same draw that uses the new frame.
@@ -258,11 +265,18 @@ internal sealed class LiveLighting
         };
         events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
-        events.GameLoop.DayStarted+=(_,_)=>Reset();
-        // Warped can arrive a tick after the destination was drawn. Tick
-        // already notices a new location before rendering its first frame.
+        events.Specialized.LoadStageChanged+=(_,e)=>{
+            saveRestored=e.NewStage==LoadStage.Loaded;
+            if(e.NewStage is LoadStage.Loaded or LoadStage.Ready)PrepareEntry();
+        };
+        events.GameLoop.SaveLoaded+=(_,_)=>PrepareEntry();
+        events.GameLoop.DayStarted+=(_,_)=>{
+            if(Renderer==null && scenes.Building && farm==Game1.currentLocation)return;
+            Reset();
+            PrepareEntry();
+        };
         events.Player.Warped+=(_,e)=>{
-            if(e.IsLocalPlayer && farm!=e.NewLocation)Reset();
+            if(e.IsLocalPlayer && farm!=e.NewLocation)PrepareEntry();
         };
         events.World.BuildingListChanged+=(_,e)=>Invalidate(e.Location);
         events.World.FurnitureListChanged+=(_,e)=>{
@@ -351,7 +365,11 @@ internal sealed class LiveLighting
     internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,
         Game1.farmEvent!=null,Game1.eventUp,Game1.CurrentEvent?.playerControlSequence==true);
 
-    internal static bool Available()=>Context.IsWorldReady && Game1.currentLocation?.Map!=null &&
+    // During SMAPI's post-load countdown the native game can already draw.
+    // Use the restored location once its actual player and map are ready.
+    internal static bool Available()=>(Context.IsWorldReady || saveRestored &&
+        Game1.gameMode==Game1.playingGameMode && Game1.player?.currentLocation==Game1.currentLocation) &&
+        Game1.currentLocation?.Map!=null &&
         !Context.IsMultiplayer && !Context.IsSplitScreen && WorldCamera();
 
     // Some minigames never draw the world. Release the cursor and suspend
@@ -473,6 +491,61 @@ internal sealed class LiveLighting
                 office.batRestored.Value,office.frogRestored.Value,office.plantsRestoredLeft.Value,
                 office.plantsRestoredRight.Value):0;
 
+    bool Retired(bool wait=false)
+    {
+        if(retiring is {IsCompleted:false} old)
+        {
+            if(!wait)return false;
+            try {old.GetAwaiter().GetResult();}
+            catch when(old.IsCompleted){ }
+        }
+        if(retiring?.Exception is Exception error)
+            log.Log($"Retired scene failed. {error}",LogLevel.Trace);
+        retiring=null;
+        return true;
+    }
+
+    void PrepareEntry(bool waitForOld=false)
+    {
+        if(!enabled || !Game1.IsOnMainThread() || !Available() || Game1.game1.takingMapScreenshot)return;
+        try
+        {
+            var location=Game1.currentLocation;
+            if(farm!=null && farm!=location)Reset();
+            if(failed==location || Renderer!=null || scenes.Building || !Retired(waitForOld))return;
+            StageScene(location,ReadPlants(location));
+        }
+        catch(Exception error){RefreshFailed(error);}
+    }
+
+    void StageScene(GameLocation location,(TreeState Trees,int Orchard,int Shrubs) observed)
+    {
+        plants=observed;
+        farm=location;
+        delay=0;
+        repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
+        fieldOfficeRestoration=FieldOfficeRestoration(location);
+        mailIndicator=location is Farm && Game1.mailbox.Count>0;
+        museumDisplay=MuseumState(location);
+        petBowlState=PetBowlState(location);
+        checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
+        changes??=new ObjectChanges(location);
+        var layer=new LiveObjects(location,Capture.Window(location));
+        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),TerrainReview(location));
+        stagedObjects=layer;
+        var initial=Current(capture.Area);
+        var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();
+        var sky=LocalSky.Read(location);
+        float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
+        bool fishing=Fishing();
+        var edits=ElevationFor(location);
+        // All game reads are complete. Build geometry and its first light
+        // field together while the game finishes the transition.
+        scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(edits),
+            initial,sky,seconds,fishing,shapes)));
+        log.Log($"Prepared capture for {location.Name} at {capture.Area.Width} x {capture.Area.Height}.",LogLevel.Trace);
+    }
+
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
         if(orbit?.ElevationReview==true && Game1.currentLocation is { } editing && TerrainReview(editing))
@@ -487,23 +560,16 @@ internal sealed class LiveLighting
         try
         {
             var location=Game1.currentLocation;
-            if(farm!=null && farm!=location)Reset();
-            if(failed==location)return;
-            if(scenes.Building)return;
-            // Don't block on the old map or stack up full scenes during
-            // rapid warps. Leave the game in charge until the CPU is free.
-            if(retiring is {IsCompleted:false})return;
-            if(retiring?.Exception is Exception error)
-                log.Log($"Retired scene failed. {error}",LogLevel.Trace);
-            retiring=null;
-            bool entering=Renderer==null;
-            // Start on the first update in the destination, including the
-            // loading fade. Never recapture during a pickup pose or menu.
-            if(!entering && (!Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool))return;
-            if(!entering && delay<=0 && e.IsMultipleOf(12) &&
+            if(farm!=location || Renderer==null)
+            {
+                PrepareEntry(waitForOld:Game1.fadeToBlackAlpha<.98f);
+                return;
+            }
+            if(scenes.Building || !Retired() || !Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool)return;
+            if(delay<=0 && e.IsMultipleOf(12) &&
                 (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay ||
                  PetBowlState(location)!=petBowlState))delay=1;
-            if(!entering && delay<=0)
+            if(delay<=0)
             {
                 var v=Game1.viewport;
                 if((location is StardewValley.Locations.Beach beach && beach.bridgeFixed.Value!=repaired) ||
@@ -515,31 +581,8 @@ internal sealed class LiveLighting
             }
             if(delay<=0 || --delay>0)return;
             var observed=ReadPlants(location);
-            if(!entering && observed.Trees.Falling){delay=4;return;}
-            plants=observed;
-            farm=location;
-            repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
-            fieldOfficeRestoration=FieldOfficeRestoration(location);
-            mailIndicator=location is Farm && Game1.mailbox.Count>0;
-            museumDisplay=MuseumState(location);
-            petBowlState=PetBowlState(location);
-            checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
-            changes??=new ObjectChanges(location);
-            var layer=new LiveObjects(location,Capture.Window(location));
-            var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),TerrainReview(location));
-            stagedObjects=layer;
-            var initial=Current(capture.Area);
-            var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();
-            var sky=LocalSky.Read(location);
-            float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
-            bool fishing=Fishing();
-            // All game reads and texture operations are complete. Construct
-            // geometry and the first light field on the same worker path
-            // for both initial entry and in-place refreshes.
-            var edits=ElevationFor(location);
-            scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(edits),
-                initial,sky,seconds,fishing,shapes)));
-            log.Log($"Prepared capture for {location.Name} at {capture.Area.Width} x {capture.Area.Height}.",LogLevel.Trace);
+            if(observed.Trees.Falling){delay=4;return;}
+            StageScene(location,observed);
         }
         catch(Exception ex){RefreshFailed(ex);}
     }

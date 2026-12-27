@@ -119,6 +119,18 @@ internal sealed class ApertureRenderer : IDisposable
     public void Apply(RenderTarget2D world, Scene scene, Cutout[] actors, FocusView view, bool square = false, float strength = 1,
         ActorCoverage? coverage = null)
     {
+        needsUpload|=map.Update(scene,actors,view,coverage);
+        Apply(world,scene.Frame.Reconstruction,square,strength);
+    }
+
+    internal void ApplyMenu(RenderTarget2D screen,MenuRelief menu,Vector2 pointer)
+    {
+        needsUpload|=map.UpdateMenu(menu,pointer.X,pointer.Y);
+        if(map.Range>48)Apply(screen,default,false,.8f);
+    }
+
+    void Apply(RenderTarget2D world,Reconstruction reconstruction,bool square,float strength)
+    {
         var viewport = device.Viewport;
         var scissor = device.ScissorRectangle;
         var blend = device.BlendState;
@@ -129,7 +141,7 @@ internal sealed class ApertureRenderer : IDisposable
         var oldIndices = device.Indices;
         try
         {
-            if (map.Update(scene,actors,view,coverage) || needsUpload)
+            if (needsUpload)
             {
                 Upload();
                 needsUpload=false;
@@ -154,7 +166,7 @@ internal sealed class ApertureRenderer : IDisposable
             int w=atlas.Width/CameraFocus.Side,h=atlas.Height/CameraFocus.Side;
             for (int i=0; i<CameraFocus.Views; i++)
             {
-                var slope = CameraFocus.Slope(i,square,scene.Frame.Reconstruction);
+                var slope = CameraFocus.Slope(i,square,reconstruction);
                 var shear = Matrix.Identity;
                 shear.M31 = slope.X;
                 shear.M32 = slope.Y;

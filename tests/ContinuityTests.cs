@@ -100,6 +100,9 @@ internal static class ContinuityTests
         transition=default;
         check(transition.Advance(5)==0 && transition.Advance(20)<.2f && transition.Advance(20.2)<.51f,
             "a loading pause cannot skip the exposure ramp");
+        transition.Prime();
+        check(transition.Advance(30)==1 && transition.Advance(30.01)==1,
+            "the first destination field can be fully lit beneath the native loading fade");
         bool Visible(int x,int y,int width,int height)=>
             SceneExposure.Covers(view,new MapWindow(32,64,96,96),1024,1024,x,y,width,height);
         check(Visible(128,256,256,256) && Visible(140,264,244,248) &&

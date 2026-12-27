@@ -266,6 +266,8 @@ internal sealed partial class Capture
 
     static void Record(int __0,int __1,Texture __3,VertexPositionColorTexture[] ____vertexArray)
     {
+        if(__3 is Texture2D menuTexture)
+            MenuLighting.Record(menuTexture,__0,__1,____vertexArray);
         if((recording==null&&actorPass==null) || __3 is not Texture2D tex || tex is RenderTarget2D)return;
         // Weather and fades draw solid tint quads across screenshot chunks.
         // These have no world depth and must never replace the surface below.
@@ -907,13 +909,16 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
-        if(!farm.IsOutdoors && farm is StardewValley.Locations.DecoratableLocation)
+        if(!farm.IsOutdoors)
         {
             wallpaper=new(farm);
-            world.OrbitMatte=new bool[w*h];
-            for(int y=0;y<h;y++)
-            for(int x=0;x<w;x++)
-                world.OrbitMatte[y*w+x]=wallpaper.IsVoid((x+region.X)/16,(y+region.Y)/16);
+            if(wallpaper.HasWalls || farm is StardewValley.Locations.DecoratableLocation)
+            {
+                world.OrbitMatte=new bool[w*h];
+                for(int y=0;y<h;y++)
+                for(int x=0;x<w;x++)
+                    world.OrbitMatte[y*w+x]=wallpaper.IsVoid((x+region.X)/16,(y+region.Y)/16);
+            }
         }
         if(mapBuildings.RailStation)
             stationReference=Pixels(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet")).Art;

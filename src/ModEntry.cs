@@ -12,6 +12,7 @@ public sealed class ModEntry : Mod
 {
     LiveLighting? live;
     Aperture? aperture;
+    MenuLighting? menuLighting;
     public override void Entry(IModHelper helper)
     {
         try
@@ -50,6 +51,7 @@ public sealed class ModEntry : Mod
         live.ReviewEditing=()=>review.Editing;
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);
+        menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture);
         startup?.Open(helper,Monitor,live,review);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         helper.Events.Display.Rendered += live.DrawIndoorCursor;

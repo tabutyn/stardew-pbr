@@ -18,16 +18,12 @@ internal sealed class IndoorWallpaper
     static readonly FieldInfo? Tiles=typeof(DecoratableLocation).GetField("wallpaperTiles",
         BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);
 
-    static string Key(string s)
-    {
-        s=s.Replace('\\','/').ToLowerInvariant();
-        return s.EndsWith(".xnb")?s[..^4]:s;
-    }
-
     internal IndoorWallpaper(GameLocation location)
     {
-        if(location is not DecoratableLocation room ||
-            Tiles?.GetValue(room) is not Dictionary<string,List<Vector3>> groups)return;
+        var groups=location is DecoratableLocation room && Tiles?.GetValue(room) is Dictionary<string,List<Vector3>> areas
+            ?areas:new Dictionary<string,List<Vector3>>();
+        if(groups.Count==0 && !location.Map.TileSheets.Any(sheet=>
+            sheet.SheetWidth==32 && IndoorWall.TrimSheet(sheet.ImageSource)))return;
         var columns=new List<IndoorWall.Column>();
         foreach(var (name,tiles) in groups)
         {
@@ -52,32 +48,36 @@ internal sealed class IndoorWallpaper
                     layer.Tiles[x,y] is not { } t)continue;
                 var sheet=t.TileSheet;
                 if(!cells.TryGetValue((x,y),out var list))cells[(x,y)]=list=new();
-                list.Add(new(Key(sheet.ImageSource),t.TileIndex,sheet.SheetWidth,span));
+                list.Add(new(IndoorWall.AtlasKey(sheet.ImageSource),t.TileIndex,sheet.SheetWidth,span));
             }
         }
         var back=location.Map.GetLayer("Back");
         var front=location.Map.GetLayer("Front");
         var buildings=location.Map.GetLayer("Buildings");
-        if(back==null || front==null || wallSpans.Length==0)return;
+        if(back==null || front==null)return;
         for(int y=0;y<back.LayerHeight;y++)
         for(int x=0;x<back.LayerWidth;x++)
         {
             if(back.Tiles[x,y] is { } tile && (tile.TileIndex!=0 || tile.TileSheet.Id!="untitled tile sheet"))
                 floor.Add((x,y));
             if((uint)x>=front.LayerWidth || (uint)y>=front.LayerHeight ||
-                front.Tiles[x,y] is not { } cap || cap.TileSheet.Id!="indoor" || !IndoorWall.TrimTile(cap.TileIndex))
+                front.Tiles[x,y] is not { } cap || !IndoorWall.TrimTile(cap.TileIndex))
                 continue;
+            bool native=cap.TileSheet.SheetWidth==32 && IndoorWall.TrimSheet(cap.TileSheet.ImageSource);
+            if(!native && (wallSpans.Length==0 || cap.TileSheet.Id!="indoor"))continue;
             // A painted sill below an open exit is still part of the
             // front wall. The opening itself has no Front trim tile.
             int left=x*16,top=y*16;
-            var nearest=wallSpans.MinBy(w=>Math.Abs(w.Top-top)+2*Math.Max(0,Math.Max(w.Left-left,left-w.Right)));
+            var nearest=wallSpans.Length==0?(IndoorWall.Span?)null:
+                wallSpans.MinBy(w=>Math.Abs(w.Top-top)+2*Math.Max(0,Math.Max(w.Left-left,left-w.Right)));
+            if(nearest==null && cap.TileIndex is 9 or 10 or 11)continue;
             borders[(x,y)]=IndoorWall.ForTile(cap.TileIndex,top,nearest);
             var sources=borderTiles[(x,y)]=new();
             foreach(var layer in new[]{front,buildings,back})
             {
                 if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
                     layer.Tiles[x,y] is not { } edge)continue;
-                sources.Add(new(Key(edge.TileSheet.ImageSource),edge.TileIndex,edge.TileSheet.SheetWidth,
+                sources.Add(new(IndoorWall.AtlasKey(edge.TileSheet.ImageSource),edge.TileIndex,edge.TileSheet.SheetWidth,
                     default,ReferenceEquals(layer,front)));
             }
         }
@@ -110,7 +110,7 @@ internal sealed class IndoorWallpaper
         if(u<0 || v<0 ||
             MathF.Abs(u/16-MathF.Round(u/16))>.001f ||
             MathF.Abs(v/16-MathF.Round(v/16))>.001f)return null;
-        string key=Key(sheet);
+        string key=IndoorWall.AtlasKey(sheet);
         foreach(var cell in list)
             if(cell.Sheet==key && (int)MathF.Round(u/16)+cell.Columns*(int)MathF.Round(v/16)==cell.Tile)
                 return cell;

@@ -12,6 +12,7 @@ internal sealed class Aperture
     readonly RenderTargetBinding[] binding = new RenderTargetBinding[1];
     ApertureRenderer? renderer;
     bool enabled = true;
+    internal bool Enabled=>enabled;
 
     internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting)
     {
@@ -23,11 +24,13 @@ internal sealed class Aperture
         events.GameLoop.ReturnedToTitle += (_, _) => Reset();
         events.Input.ButtonPressed += (_, e) =>
         {
-            if (e.Button != SButton.F7 || lighting.EditingNote || !Context.IsPlayerFree || !Available()) return;
+            if (e.Button != SButton.F7 || lighting.EditingNote ||
+                !MenuLighting.Active && (!Context.IsPlayerFree || !Available())) return;
             helper.Input.Suppress(e.Button);
             enabled = !enabled;
             if (!enabled) Reset();
-            Game1.addHUDMessage(new HUDMessage(enabled ? "Aperture on" : "Aperture off", 2));
+            if(Context.IsWorldReady)
+                Game1.addHUDMessage(new HUDMessage(enabled ? "Aperture on" : "Aperture off", 2));
         };
     }
 

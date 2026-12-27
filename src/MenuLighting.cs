@@ -1,0 +1,343 @@
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Menus;
+using V2=System.Numerics.Vector2;
+
+namespace StardewPBR;
+
+internal sealed class MenuLighting : IDisposable
+{
+    const ColorWriteChannels Rgb=ColorWriteChannels.Red|ColorWriteChannels.Green|ColorWriteChannels.Blue;
+    [ThreadStatic] static MenuLighting? recording;
+    [ThreadStatic] static BatchState lastBatch;
+    static MenuLighting? instance;
+    static readonly BlendState multiply=new()
+        {ColorSourceBlend=Blend.DestinationColor,ColorDestinationBlend=Blend.Zero,ColorWriteChannels=Rgb};
+    static readonly BlendState add=new()
+        {ColorSourceBlend=Blend.One,ColorDestinationBlend=Blend.One,ColorWriteChannels=Rgb};
+
+    readonly record struct Layer(Texture2D Texture,V2 At,V2 Right,V2 Down,V2 Uv,V2 Span,float Opacity,MenuClip Clip);
+    readonly record struct BatchState(SpriteBatch Batch,SpriteSortMode Sort,BlendState Blend,SamplerState Sampler,
+        DepthStencilState Depth,RasterizerState Raster,Effect Effect,Matrix? Transform);
+    sealed record Atlas(uint[] Pixels);
+    readonly ConditionalWeakTable<Texture2D,Atlas> atlases=new();
+    readonly HashSet<Type> logged=new();
+    readonly RenderTargetBinding[] binding=new RenderTargetBinding[1];
+    List<Layer> current=new(),previous=new();
+    readonly LiveLighting world;
+    readonly Aperture aperture;
+    readonly IMonitor log;
+    MenuRelief? field;
+    Texture2D? scale,highlight;
+    RenderTarget2D? copy;
+    ApertureRenderer? lens;
+    Color[] scaleColors=Array.Empty<Color>(),highlightColors=Array.Empty<Color>();
+    DisplayMode mode,lastMode;
+    V2 lastPointer;
+    int lastVersion=-1;
+    IClickableMenu? capturedMenu;
+    bool disabled;
+    bool lensFailed;
+
+    internal MenuLighting(IModHelper helper,IMonitor log,Harmony harmony,LiveLighting world,Aperture aperture)
+    {
+        this.world=world;
+        this.aperture=aperture;
+        this.log=log;
+        instance=this;
+        harmony.Patch(AccessTools.Method(typeof(SpriteBatch),"Begin",new[]{
+            typeof(SpriteSortMode),typeof(BlendState),typeof(SamplerState),typeof(DepthStencilState),
+            typeof(RasterizerState),typeof(Effect),typeof(Matrix?)}),
+            postfix:new HarmonyMethod(typeof(MenuLighting),nameof(Batch)));
+        var game=typeof(Context).Assembly.GetType("StardewModdingAPI.Framework.SGame");
+        var buffer=game==null?null:AccessTools.DeclaredMethod(game,"ShouldDrawOnBuffer");
+        harmony.Patch(buffer??AccessTools.Method(typeof(Game1),"ShouldDrawOnBuffer"),
+            postfix:new HarmonyMethod(typeof(MenuLighting),nameof(UseScreenBuffer)));
+        helper.Events.Display.RenderingActiveMenu+=Begin;
+        helper.Events.Display.RenderedActiveMenu+=End;
+        helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Dispose();
+        helper.Events.Display.MenuChanged+=(_,e)=>{
+            mode=DisplayMode.Lit;lastVersion=-1;
+            if(e.NewMenu==null)DisposeTargets();
+        };
+        helper.Events.Input.ButtonPressed+=(_,e)=>{
+            if(!world.Enabled || disabled || !Active || e.Button!=SButton.Q ||
+                Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
+            helper.Input.Suppress(e.Button);
+            mode=mode switch
+            {
+                DisplayMode.Lit=>DisplayMode.SurfaceNormals,
+                DisplayMode.SurfaceNormals=>DisplayMode.Metalness,
+                DisplayMode.Metalness=>DisplayMode.Roughness,
+                _=>DisplayMode.Lit
+            };
+        };
+    }
+
+    internal static bool Active=>!Context.IsSplitScreen && !Game1.game1.takingMapScreenshot &&
+        Game1.activeClickableMenu is not (null or PreviewMenu or OrbitMenu);
+
+    static void UseScreenBuffer(Game1 __instance,ref bool __result)
+    {
+        // At native zoom the game can bypass its sampleable screen target.
+        // Use the same native buffer path it uses for zoomed views so the
+        // title menu and first world frame can both feed the lens.
+        if(!__result && instance is { } pass && pass.world.Enabled &&
+            !__instance.takingMapScreenshot && __instance.screen is {IsDisposed:false} &&
+            (Active && !pass.disabled || pass.aperture.Enabled && LiveLighting.Available()))
+            __result=true;
+    }
+
+    static void Batch(SpriteBatch __instance,SpriteSortMode __0,BlendState __1,SamplerState __2,
+        DepthStencilState __3,RasterizerState __4,Effect __5,Matrix? __6)=>
+        lastBatch=new(__instance,__0,__1,__2,__3,__4,__5,__6);
+
+    [EventPriority(EventPriority.Low)]
+    void Begin(object? sender,RenderingActiveMenuEventArgs args)
+    {
+        recording=null;
+        capturedMenu=null;
+        if(disabled || !world.Enabled || !Active)return;
+        capturedMenu=Game1.activeClickableMenu;
+        current.Clear();
+        recording=this;
+    }
+
+    // Capture only the menu's own native artwork. SpriteBatch still owns
+    // the actual draw order, clipping, translations and animations.
+    internal static void Record(Texture2D texture,int first,int end,VertexPositionColorTexture[] vertices)
+    {
+        if(recording is not { } target || texture is RenderTarget2D ||
+            texture.Width==1 && texture.Height==1 || texture.Format!=SurfaceFormat.Color)return;
+        var size=new V2(texture.Width,texture.Height);
+        var device=texture.GraphicsDevice;
+        var viewport=device.Viewport;
+        var transform=lastBatch.Transform??Matrix.Identity;
+        var scissor=device.ScissorRectangle;
+        var clip=device.RasterizerState.ScissorTestEnable?
+            new MenuClip(scissor.Left,scissor.Top,scissor.Right,scissor.Bottom):default;
+        for(int i=first;i+3<end;i+=4)
+        {
+            var a=vertices[i];var b=vertices[i+1];var c=vertices[i+2];
+            if(a.Color.A<30)continue;
+            V2 Point(Vector3 position)
+            {
+                var p=Vector2.Transform(new Vector2(position.X,position.Y),transform);
+                return new(p.X+viewport.X,p.Y+viewport.Y);
+            }
+            var at=Point(a.Position);
+            var right=Point(b.Position)-at;
+            var down=Point(c.Position)-at;
+            if(!float.IsFinite(at.X) || !float.IsFinite(at.Y) ||
+                !float.IsFinite(right.LengthSquared()+down.LengthSquared()))continue;
+            var uv=new V2(a.TextureCoordinate.X,a.TextureCoordinate.Y)*size;
+            var span=new V2(b.TextureCoordinate.X-a.TextureCoordinate.X,
+                c.TextureCoordinate.Y-a.TextureCoordinate.Y)*size;
+            target.current.Add(new(texture,at,right,down,uv,span,a.Color.A/255f,clip));
+        }
+    }
+
+    [EventPriority(EventPriority.High)]
+    void End(object? sender,RenderedActiveMenuEventArgs args)
+    {
+        if(recording!=this)return;
+        var batch=args.SpriteBatch;
+        var prior=lastBatch;
+        var device=batch.GraphicsDevice;
+        var viewport=device.Viewport;
+        var scissor=device.ScissorRectangle;
+        int targets=device.RenderTargetCount;
+        if(targets==1)device.GetRenderTargets(binding);
+        var target=targets==1?binding[0].RenderTarget as RenderTarget2D:null;
+        bool stopped=false;
+        try
+        {
+            batch.End();
+            stopped=true;
+            recording=null;
+            if(current.Count==0 || capturedMenu!=Game1.activeClickableMenu)return;
+            int width=target?.Width??viewport.Width,height=target?.Height??viewport.Height;
+            if(width<16 || height<16)return;
+            bool resized=field==null || scale==null || width!=(int)lastSize.X || height!=(int)lastSize.Y;
+            if(resized)
+            {
+                DisposeTargets();
+                field=new(width,height);
+                lastSize=new(width,height);
+                scale=new(device,field.Width,field.Height);
+                highlight=new(device,field.Width,field.Height);
+                scaleColors=new Color[field.Cells.Length];
+                highlightColors=new Color[scaleColors.Length];
+            }
+            var pointer=new V2(Game1.getMouseX(true)*width/(float)Math.Max(1,Game1.uiViewport.Width),
+                Game1.getMouseY(true)*height/(float)Math.Max(1,Game1.uiViewport.Height));
+            var relief=field!;
+            current.RemoveAll(sprite=>Cursor(sprite,pointer));
+            if(resized || !current.SequenceEqual(previous))
+            {
+                relief.Clear();
+                foreach(var sprite in current)
+                {
+                    var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
+                    var layer=Kind(sprite,width,height);
+                    relief.Stamp(new(pixels,sprite.Texture.Width,sprite.Texture.Height,sprite.At,sprite.Right,
+                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip));
+                }
+            }
+            (previous,current)=(current,previous);
+            if(!relief.HasSurface)return;
+            if(lastVersion!=relief.Version || mode!=lastMode || pointer!=lastPointer)
+                Shade(relief,pointer);
+            lastVersion=relief.Version;lastMode=mode;lastPointer=pointer;
+
+            var dest=new Rectangle(0,0,width,height);
+            if(target!=null && !lensFailed && aperture.Enabled && mode==DisplayMode.Lit && target.Bounds==viewport.Bounds)
+            {
+                var screen=target;
+                if(target.RenderTargetUsage!=RenderTargetUsage.PreserveContents)
+                {
+                    copy??=new(device,width,height,false,SurfaceFormat.Color,DepthFormat.None,0,
+                        RenderTargetUsage.PreserveContents);
+                    device.SetRenderTarget(copy);
+                    Draw(target,BlendState.Opaque);
+                    screen=copy;
+                }
+                Paint();
+                try
+                {
+                    lens??=new(device,width,height);
+                    lens.ApplyMenu(screen,relief,new Vector2(pointer.X,pointer.Y));
+                }
+                catch(Exception error)
+                {
+                    lensFailed=true;
+                    lens?.Dispose();
+                    lens=null;
+                    log.Log($"Menu aperture skipped. The menu light remains active. {error.Message}",LogLevel.Warn);
+                }
+                if(screen!=target)
+                {
+                    device.SetRenderTarget(target);
+                    Draw(screen,BlendState.Opaque);
+                }
+            }
+            else Paint();
+            if(logged.Add(capturedMenu!.GetType()))
+                log.Log($"Menu lighting ready for {capturedMenu.GetType().Name} ({previous.Count} sprites, lens target {target!=null}).",LogLevel.Trace);
+
+            void Paint()
+            {
+                if(mode==DisplayMode.Lit)
+                {
+                    Draw(scale!,multiply);
+                    Draw(highlight!,add);
+                }
+                else Draw(highlight!,BlendState.AlphaBlend);
+            }
+            void Draw(Texture2D texture,BlendState blend)
+            {
+                batch.Begin(SpriteSortMode.Deferred,blend,SamplerState.PointClamp);
+                try {batch.Draw(texture,dest,Color.White);}
+                finally {batch.End();}
+            }
+        }
+        catch(Exception error)
+        {
+            disabled=true;
+            log.Log($"Menu lighting skipped. {error}",LogLevel.Warn);
+        }
+        finally
+        {
+            recording=null;
+            if(target!=null && device.RenderTargetCount==1)
+            {
+                device.GetRenderTargets(binding);
+                if(binding[0].RenderTarget!=target)device.SetRenderTarget(target);
+            }
+            device.Viewport=viewport;
+            device.ScissorRectangle=scissor;
+            if(stopped)
+            {
+                if(prior.Batch==batch)
+                    batch.Begin(prior.Sort,prior.Blend,prior.Sampler,prior.Depth,prior.Raster,prior.Effect,prior.Transform);
+                else batch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
+            }
+        }
+    }
+
+    V2 lastSize;
+    static Atlas Read(Texture2D texture)
+    {
+        var data=new uint[texture.Width*texture.Height];
+        texture.GetData(data);
+        return new(data);
+    }
+
+    static bool Cursor(Layer sprite,V2 pointer)=>sprite.Texture==Game1.mouseCursors &&
+        sprite.Right.LengthSquared()<=8100 && sprite.Down.LengthSquared()<=8100 &&
+        V2.DistanceSquared(pointer,sprite.At)<144;
+
+    static MenuLayer Kind(Layer sprite,int width,int height)
+    {
+        var texture=sprite.Texture;
+        var name=texture.Name??"";
+        float w=sprite.Right.Length(),h=sprite.Down.Length();
+        if(texture==Game1.smallFont?.Texture || texture==Game1.dialogueFont?.Texture ||
+            name.Contains("font",StringComparison.OrdinalIgnoreCase))
+            return MenuLayer.Ink;
+        if(w>=width*.75f && h>=height*.35f)return MenuLayer.Backdrop;
+        if(name.Contains("title",StringComparison.OrdinalIgnoreCase) && sprite.Span.X>=128 &&
+            (sprite.At.Y<height*.52f && sprite.At.X<width*.05f || w>=width*.68f))
+            return MenuLayer.Scenery;
+        return w<=100 && h<=100?MenuLayer.Icon:MenuLayer.Panel;
+    }
+
+    void Shade(MenuRelief relief,V2 pointer)
+    {
+        float radius=Math.Clamp(lastSize.X*.40f,240,800);
+        for(int y=0,i=0;y<relief.Height;y++)
+        for(int x=0;x<relief.Width;x++,i++)
+        {
+            var sample=relief.Cells[i];
+            if(mode==DisplayMode.Lit)
+            {
+                var offset=pointer-new V2(x+.5f,y+.5f)*relief.Step;
+                var (brightness,shine)=MenuRelief.Light(sample,offset,radius);
+                scaleColors[i]=new Color(brightness,brightness,brightness);
+                highlightColors[i]=new Color(shine,shine*.78f,shine*.52f);
+            }
+            else if(sample.Ink || sample.Normal==System.Numerics.Vector3.Zero)
+                highlightColors[i]=Color.Transparent;
+            else
+            {
+                float value=mode==DisplayMode.Metalness?sample.Material.Metal:sample.Material.Rough;
+                highlightColors[i]=mode==DisplayMode.SurfaceNormals
+                    ?new Color(.5f+.5f*sample.Normal.X,.5f-.5f*sample.Normal.Y,.5f+.5f*sample.Normal.Z)
+                    :new Color(value,value,value);
+            }
+        }
+        if(mode==DisplayMode.Lit)scale!.SetData(scaleColors);
+        highlight!.SetData(highlightColors);
+    }
+
+    void DisposeTargets()
+    {
+        scale?.Dispose();highlight?.Dispose();copy?.Dispose();lens?.Dispose();
+        scale=highlight=null;copy=null;lens=null;lastVersion=-1;
+    }
+
+    public void Dispose()
+    {
+        if(recording==this)recording=null;
+        DisposeTargets();
+        field=null;
+        previous.Clear();
+        current.Clear();
+        lastSize=default;
+    }
+}
