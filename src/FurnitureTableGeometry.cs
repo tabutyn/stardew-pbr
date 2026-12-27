@@ -77,7 +77,7 @@ internal sealed partial class Builder
         return (left,right);
     }
 
-    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask)
+    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask,bool compareGlass=true)
     {
         var facets=new List<Facet>(faces.Count);
         for(int i=0;i<faces.Count;i++)
@@ -90,7 +90,10 @@ internal sealed partial class Builder
                 CastsShadow:transparentFaces?.Contains(i)!=true));
         }
         var solid=new Structure(facets.ToArray(),w,h,d,raisedParts:true,separateShadowParts:true);
-        return SpriteSkin.Shape(solid,mask,false,preserveSolid:true,measuredContacts:true);
+        var fitted=SpriteSkin.Shape(solid,mask,false,preserveSolid:true,measuredContacts:compareGlass);
+        if(!compareGlass)
+            fitted.CopyPaintedContacts(new Structure(facets.Where(face=>face.CastsShadow).ToArray(),w,h,d),mask);
+        return fitted;
     }
 
     void TableLeg((int Left,int Right)[] profile,int rear)

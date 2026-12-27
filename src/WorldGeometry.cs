@@ -13,6 +13,7 @@ internal sealed class WorldGeometry
     internal readonly Dictionary<int,byte[]> ShoreToes=new();
     internal byte[]? MineWallPaint;
     internal bool CenterWarehouse, Maze;
+    internal CenterRoomArt.Layout CenterLayout;
     internal bool[]? OrbitMatte;
     internal JunglePaint[]? Jungle;
     internal bool[]? CavernPaint;
@@ -28,8 +29,7 @@ internal sealed class WorldGeometry
     internal readonly Dictionary<int,DresserArt> Dressers=new();
     internal readonly Dictionary<int,UpholsteryArt> Upholstered=new();
     internal readonly Dictionary<int,AquariumArt> Aquariums=new();
-    internal int FishShopTank=-1;
-    internal readonly HashSet<int> GreenhouseGlazing=new();
+    internal readonly HashSet<int> FixtureGlazing=new();
     internal bool GreenhouseInterior;
     internal readonly Dictionary<int,FixtureArt> Fixtures=new();
     internal readonly Dictionary<int,HearthArt> Hearths=new();

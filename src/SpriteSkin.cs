@@ -149,6 +149,19 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=guildFitting,Depth=guildFitting.RearDepth};
                 continue;
             }
+            if(center && art!=null)
+            {
+                bool crate=CenterRoomArt.Box(sprite.Design);
+                var crateKey=(template,crate?Convert.ToBase64String(mask):"");
+                var fitted=crate && cache.TryGetValue(crateKey,out var existing)?existing:
+                    Builder.FitCenterFixture(sprite,frame.World.CenterLayout,art,mask);
+                if(fitted!=null)
+                {
+                    if(crate)cache[crateKey]=fitted;
+                    proxies[id]=proxy with {Mesh=fitted,Depth=fitted.RearDepth};
+                    continue;
+                }
+            }
             if(museum && Builder.FitMuseumCase(sprite,mask) is { } museumCase)
             {
                 proxies[id]=proxy with {Mesh=museumCase,Depth=museumCase.RearDepth};
