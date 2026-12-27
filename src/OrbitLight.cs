@@ -356,7 +356,9 @@ internal sealed class OrbitLight
         if(fall<=0 || dd<.01f)return 0;
         float cosine=Vector3.Dot(n,physical)/Sqrt(dd);
         if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner,lantern:light==lamp)))return 0;
-        return cosine*(torch?Lighting.TorchEnergy(dd):fall*fall/(1+dd/(range*10)));
+        // Orbit applies direct exposure to the whole color, while the
+        // live pass splits it across diffuse and additive channels.
+        return cosine*(torch?.46f*Lighting.TorchEnergy(dd):fall*fall/(1+dd/(range*10)));
     }
 
     internal Vector3 Exposure(Vector3 point,Vector3 n,int owner)
