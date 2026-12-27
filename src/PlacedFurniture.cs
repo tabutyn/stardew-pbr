@@ -147,8 +147,10 @@ internal sealed class PlacedFurniture
             {
                 "(F)0" or "(F)3" or "(F)6"=>Design.FurnitureSlatChair,
                 "(F)9"=>Design.FurnitureMahoganyChair,
+                "(F)12" or "(F)15"=>Design.FurnitureDinerChair,
                 "(F)24" or "(F)27"=>Design.FurnitureOfficeChair,
                 "(F)30" or "(F)31"=>Design.FurnitureOfficeStool,
+                "(F)91"=>Design.FurnitureMetalChair,
                 "(F)94"=>Design.FurnitureWoodStool,
                 "(F)95"=>Design.FurnitureMetalStool,
                 "(F)JojaStool"=>Design.FurnitureJojaStool,

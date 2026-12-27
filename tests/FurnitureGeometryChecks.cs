@@ -94,6 +94,7 @@ internal static class FurnitureGeometryChecks
         Windows(check);
         SlatSeats(check);
         StoolSupports(check);
+        FixedChairSupports(check);
     }
 
     static void StoolSupports(Action<bool,string> check)
@@ -129,6 +130,23 @@ internal static class FurnitureGeometryChecks
             swivel.BlocksColumn(8,swivel.RearDepth-4,3,5) &&
             !swivel.BlocksColumn(3,swivel.RearDepth-4,3,5),
             "swivel chair separates the curved rear pad, flat seat and central pedestal");
+    }
+
+    static void FixedChairSupports(Action<bool,string> check)
+    {
+        uint[] pixels=new uint[16*32];
+        for(int y=3;y<32;y++)
+        for(int x=1;x<16;x++)
+            if(x<=3 && y<26 || y is >=15 and <=27 || y>=28 && x is (<=4 or >=13))
+                pixels[y*16+x]=0xff59373f;
+        var left=FurnitureShape.Make(Design.FurnitureDinerChair,16,1,16,32,false,pixels)!;
+        var right=FurnitureShape.Make(Design.FurnitureDinerChair,16,3,16,32,true,pixels)!;
+        var a=left.At(left.Place(20,32)).Mesh!;
+        var b=right.At(right.Place(20,32)).Mesh!;
+        check(a.NativeContacts && b.NativeContacts && a.Column(1,12)>a.Column(12,12)+4 &&
+            b.Column(13,12)>b.Column(2,12)+4 &&
+            a.Underside(7,13)>4 && !a.BlocksColumn(7,13,1,2) && a.BlocksColumn(7,13,6,8),
+            "mirroring the diner chair moves the full side panel and preserves the opening below its flat seat");
     }
 
     static void Fixtures(Action<bool,string> check)

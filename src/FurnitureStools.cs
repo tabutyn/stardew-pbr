@@ -174,28 +174,7 @@ internal sealed partial class Builder
         bool side=(turn&1)!=0;
         float front=turn==2?1.625f:5.75f;
         int bottom=side?8:turn==2?6:5;
-        var crest=new List<(float X,float Z)>();
-        var sill=new List<(float X,float Z)>();
-        var back=new List<float>();
-        for(int x=0;x<w;x++)
-        {
-            int first=0,last=bottom;
-            while(first<=last && mask[first*w+x]==0)first++;
-            if(first>last)continue;
-            while(mask[last*w+x]==0)last--;
-            float rear=Math.Min(d,front+Math.Min(2.75f,.6f*(last-first+1)));
-            crest.Add((x+.5f,h-first-rear));
-            sill.Add((x+.5f,h-last-1-front));
-            back.Add(rear);
-        }
-        if(crest.Count<2)return;
-        crest.Insert(0,(crest[0].X-.5f,crest[0].Z-.25f));
-        crest.Add((crest[^1].X+.5f,crest[^1].Z-.25f));
-        sill.Insert(0,(crest[0].X,sill[0].Z+.125f));
-        sill.Add((crest[^1].X,sill[^1].Z+.125f));
-        back.Insert(0,back[0]);
-        back.Add(back[^1]);
-        Extrude(front,d,0,0,crest.ToArray(),backAt:x=>back[crest.FindIndex(v=>v.X==x)],underside:sill.ToArray());
+        FixedChairPanel(w,h,d,mask,bottom,front,2.75f);
         float center=side?(turn==3?13:3):8;
         float stemFront=side?front+1.5f:front+.5f;
         float baseZ=side?9:9.5f;

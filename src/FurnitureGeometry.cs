@@ -5,9 +5,10 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal static bool FurnitureModel(Design shape)=>
-        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace || TableModel(shape) || WoodSeatModel(shape) || StoolModel(shape);
+        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace || TableModel(shape) || WoodSeatModel(shape) || StoolModel(shape) || FixedChairModel(shape);
 
     internal static Structure? FitMeasuredFurniture(Sprite sprite,Structure template,byte[] mask)=>
+        FixedChairModel(sprite.Design)?FitFixedChair(sprite.Design,sprite.Turn,template,mask):
         StoolModel(sprite.Design)?FitStool(sprite.Design,sprite.Turn,template,mask):
         WoodSeatModel(sprite.Design)?FitWoodSeat(sprite.Design,sprite.Turn,template,mask):
         FitTable(sprite.Design,template,mask);
@@ -18,6 +19,7 @@ internal sealed partial class Builder
         {
             case Design.FurnitureSeat: case Design.FurnitureSlatChair: case Design.FurnitureSlatBench:
             case Design.FurnitureMahoganyChair: case Design.FurnitureMahoganyBench:
+            case Design.FurnitureDinerChair: case Design.FurnitureMetalChair:
             case Design.FurnitureOfficeChair: case Design.FurnitureOfficeStool:
             case Design.FurnitureWoodStool: case Design.FurnitureMetalStool: case Design.FurnitureJojaStool:
             case Design.FurnitureJunimoStool: case Design.FurnitureRetroStool: case Design.FurnitureWizardStool:
