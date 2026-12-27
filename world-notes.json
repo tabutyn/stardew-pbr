@@ -572,9 +572,9 @@
     "ModelZ": 8.879999,
     "UpdatedUtc": "2026-12-26T16:52:56.2824855Z",
     "Resolved": true,
-    "Resolution": "Separated the shipping bin rim, recessed center, and rear hinged panel.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Fit the marked front rim to the native edge, with a recessed floor and a separate lid that pivots from the same rear hinge in all thirteen phases.",
+    "ResolutionCommit": "0fa0b29c593cdfbf57bf17dd0273be5b4df9bb9f",
+    "ResolvedUtc": "2026-12-27T04:58:08Z"
   },
   {
     "Id": "11fbe273bda24f31b0347db7360c9e07",
