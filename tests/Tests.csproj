@@ -40,6 +40,7 @@
     <Compile Include="../src/OrchardGeometry.cs" />
     <Compile Include="../src/PortableArcades.cs" />
     <Compile Include="../src/MineralPickups.cs" />
+    <Compile Include="../src/FarmProducts.cs" />
     <Compile Include="../src/WildForage.cs" />
     <Compile Include="../src/WildTreeGeometry.cs" />
     <Compile Include="../src/BareTreeGeometry.cs" />

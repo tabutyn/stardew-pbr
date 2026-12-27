@@ -10,7 +10,9 @@ internal enum ForageForm
     Twig, ForkedTwig, Driftwood, Wood, Hardwood, Sap, Clay,
     Emerald, Aquamarine, Ruby, Amethyst, Topaz, Jade, Diamond, PrismaticShard, Quartz, FireQuartz,
     FrozenTear, EarthCrystal, Geode, FrozenGeode, MagmaGeode, OmniGeode,
-    Bar, IridiumBar, RefinedQuartz, RadioactiveBar, CopperOre, IronOre, Coal, GoldOre, IridiumOre, RadioactiveOre, CinderShard
+    Bar, IridiumBar, RefinedQuartz, RadioactiveBar, CopperOre, IronOre, Coal, GoldOre, IridiumOre, RadioactiveOre, CinderShard,
+    Egg, LargeEgg, DuckEgg, VoidEgg, GoldenEgg, DinosaurEgg, OstrichEgg,
+    CowMilk, LargeCowMilk, GoatMilk, LargeGoatMilk, Wool, Cloth, DuckFeather, RabbitFoot
 }
 
 internal static class ForageArt
@@ -39,7 +41,12 @@ internal static class ForageArt
         334 or 335 or 336=>ForageForm.Bar,337=>ForageForm.IridiumBar,338=>ForageForm.RefinedQuartz,
         910=>ForageForm.RadioactiveBar,378=>ForageForm.CopperOre,380=>ForageForm.IronOre,
         382=>ForageForm.Coal,384=>ForageForm.GoldOre,386=>ForageForm.IridiumOre,909=>ForageForm.RadioactiveOre,
-        848=>ForageForm.CinderShard,_=>ForageForm.None
+        848=>ForageForm.CinderShard,
+        176 or 180=>ForageForm.Egg,174 or 182=>ForageForm.LargeEgg,442=>ForageForm.DuckEgg,
+        305=>ForageForm.VoidEgg,928=>ForageForm.GoldenEgg,107=>ForageForm.DinosaurEgg,289=>ForageForm.OstrichEgg,
+        184=>ForageForm.CowMilk,186=>ForageForm.LargeCowMilk,436=>ForageForm.GoatMilk,438=>ForageForm.LargeGoatMilk,
+        440=>ForageForm.Wool,428=>ForageForm.Cloth,444=>ForageForm.DuckFeather,446=>ForageForm.RabbitFoot,
+        _=>ForageForm.None
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y)
@@ -55,11 +62,12 @@ internal static class ForageArt
 
     internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art)?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
-        ForageForm.SweetPea or ForageForm.Crocus?Form.Shrub:Form.Stone;
+        ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather?Form.Shrub:Form.Stone;
 
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Twig?WildForage.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Emerald?GroundMaterials.Build(art,width,height,left,top,mask,mirror):
-        MineralPickups.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Egg?MineralPickups.Build(art,width,height,left,top,mask,mirror):
+        FarmProducts.Build(art,width,height,left,top,mask,mirror);
 }
