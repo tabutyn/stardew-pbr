@@ -13,6 +13,12 @@ if(args.Contains("--survey-audit"))
     return;
 }
 
+if(args is ["--survey-draft",var folder,var asset])
+{
+    TerrainSurveyAudit.Draft(folder,asset);
+    return;
+}
+
 WorldNotesChecks.Run(Check);
 NoteGeometryChecks.Run(Check);
 ActorCoverageChecks.Run(Check);

@@ -34,7 +34,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Outdoor containers and planter fixtures | Ready for review | macOS | main | Planters seat soil behind their rims, flower tubs retain separate stalks, and vessel handles have open loops. Native replay verified 3,605 exact contacts across eleven frames and three rotated views. 1,607 combined Release checks. |
 | Farm and workshop utility fixtures | In progress | macOS | mac/craftable-families | Compare tilted collectors, tool supports, radiator gaps, machine recesses and trunk attachments with the native art. |
 
-| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 100 native layouts in 149 windows and bundled 34 with 36,098 visible ink parts. Added the Summit rim and whole-capture previews for unbundled layouts. The farm diagonal matches all four seasonal atlases. Island Secret now has a local artwork draft and still needs native height verification. The saved Standard Farm draft stays separate. |
+| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 100 native layouts in 149 windows, plus Island Secret from the installed map and atlas. Bundled 35 editable draft models. The actual Farm preview adds 188 sampled sections while retaining all 722 visible hand-drawn spans. Continue native verification of the Island Secret levels, cave transitions and side joins. The farm draft stays separate. |
 
 ## Recently merged
 
