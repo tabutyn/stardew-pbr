@@ -30,7 +30,7 @@ internal sealed class HearthArt
     readonly uint[] ink=new uint[Width*Height];
     readonly (int Left,int Right)[] outline=new (int,int)[Height];
     internal readonly HearthLayout Layout;
-    internal readonly bool Lit;
+    internal readonly bool Lit,CandleHandle;
 
     internal HearthArt(HearthLayout layout,Func<int,int,uint> read,bool lit)
     {
@@ -48,9 +48,12 @@ internal sealed class HearthArt
             }
             outline[y]=(left,right);
         }
+        CandleHandle=Layout.Shell==HearthShell.Mantel && SolidInk(Ink(11,36)) &&
+            Ink(10,34)==Ink(11,36) && Ink(10,35)==Ink(11,36) && Ink(12,37)==Ink(11,36);
     }
 
     internal static bool SolidInk(uint color)=>color>>24>=224;
+    internal static bool FlameFrame(int x,int y)=>y==1985 && x is >=240 and <=336 && (x-240)%12==0;
     uint Ink(int x,int y)=>(uint)x<Width && (uint)y<Height?ink[y*Width+x]:0;
 
     internal bool Mouth(int x,int y)
@@ -72,9 +75,6 @@ internal sealed class HearthArt
         }
         return x>=l && x<r;
     }
-
-    internal bool CandleHandle=>Layout.Shell==HearthShell.Mantel && SolidInk(Ink(11,36)) &&
-        Ink(10,35)==Ink(11,36) && Ink(12,37)==Ink(11,36);
 
     bool ShellInk(int x,int row)=>SolidInk(Ink(x,row)) &&
         !(CandleHandle && x is >=10 and <=12 && row==x+25);
@@ -154,6 +154,7 @@ internal sealed partial class Builder
     {
         // The three diagonal handle pixels meet the mantel underneath.
         // The strip stays in the candle's plane as the camera rotates.
+        Box(10,11,4.75f,5.25f,40.1f,41);
         var a=P(10,4.75f,40.25f);var b=P(13,4.75f,37.25f);
         var c=P(13,5.25f,37.25f);var d=P(10,5.25f,40.25f);
         var down=-Vector3.UnitZ*.5f;

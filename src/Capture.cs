@@ -1290,6 +1290,9 @@ internal sealed partial class Capture
         if(ClockHand(q,lo,hi))return;
         if(PaintPlacard(q,lo,hi,left,top,right,bottom))return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        // Lit furniture draws two cursor-atlas flame quads over the
+        // hearth. Keep the captured color and the existing solid depth.
+        if(tex.Cursors && r==new Vector2(12,0) && s==new Vector2(0,11) && furniture.HearthFlame(lo,xy))return;
         var orchardPiece=tex.Name=="tilesheets/fruittrees"?TreeRelief.Orchard(
             (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
             (int)MathF.Round(Math.Abs(q.Span.X)),(int)MathF.Round(Math.Abs(q.Span.Y))):TreeRelief.OrchardPiece.Other;

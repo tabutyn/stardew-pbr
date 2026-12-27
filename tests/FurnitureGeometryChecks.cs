@@ -162,7 +162,9 @@ internal static class FurnitureGeometryChecks
         var fire=art.Sources().Single().Position;
         check(fire.X==16 && fire.Y==-8 && fire.Z>3 &&
               !new HearthArt(layout,BrickInk,false).Sources().Any() &&
-              HearthLayout.Stock("(F)CustomFireplace")==null,
+              HearthLayout.Stock("(F)CustomFireplace")==null &&
+              HearthArt.FlameFrame(252,1985) && HearthArt.FlameFrame(276,1985) &&
+              !HearthArt.FlameFrame(253,1985) && !HearthArt.FlameFrame(252,1986),
             "the orbit flame stays in the native cavity and follows the fireplace switch");
     }
 

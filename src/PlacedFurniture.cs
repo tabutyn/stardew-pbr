@@ -11,6 +11,7 @@ internal sealed class PlacedFurniture
     internal readonly record struct Layer(Rectangle Source,Point Draw);
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
+    readonly HashSet<Point> hearthFlames=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
 
@@ -54,6 +55,14 @@ internal sealed class PlacedFurniture
             var fixture=FixtureLayout.Stock(furniture.QualifiedItemId);
             if(fixture is { } layout && (source.Width!=FixtureArt.Width || source.Height!=layout.Height || furniture.flipped.Value))
                 fixture=null;
+            var hearth=source.Width==HearthArt.Width && source.Height==HearthArt.Height && !furniture.flipped.Value
+                ?HearthLayout.Stock(furniture.QualifiedItemId):null;
+            bool fire=hearth!=null && furniture.IsOn;
+            if(fire)
+            {
+                hearthFlames.Add(new(left+7,top+56));
+                hearthFlames.Add(new(left+13,top+56));
+            }
             if(!textures.TryGetValue(atlas,out var pieces))textures[atlas]=pieces=new();
             pieces.Add(furniture is RandomizedPlantFurniture plant
                 ?Plant(plant,texture,draw,depth)
@@ -79,9 +88,15 @@ internal sealed class PlacedFurniture
                         ?tank:null,
                     Fixture:fixture,FixtureLit:fixture is { } emitter &&
                         (emitter.AlwaysLit || furniture.lightSource!=null),
-                    Hearth:source.Width==HearthArt.Width && source.Height==HearthArt.Height && !furniture.flipped.Value
-                        ?HearthLayout.Stock(furniture.QualifiedItemId):null,HearthLit:furniture.IsOn));
+                    Hearth:hearth,HearthLit:fire));
         }
+    }
+
+    internal bool HearthFlame(Vector2 at,Vector2 uv)
+    {
+        var point=new Point((int)MathF.Round(at.X),(int)MathF.Round(at.Y));
+        return hearthFlames.Contains(point) && Vector2.DistanceSquared(at,new(point.X,point.Y))<.0001f &&
+            HearthArt.FlameFrame((int)MathF.Round(uv.X),(int)MathF.Round(uv.Y));
     }
 
     static Piece Plant(RandomizedPlantFurniture plant,Texture2D texture,Rectangle draw,int depth)
