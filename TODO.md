@@ -20,6 +20,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
 | Preserve the selected type when retracing cliff guides | Ready for review | Windows | main | Crest and Edge retraces apply the selected type to the covered sections. Untouched ends and separate Base guides survive save and reload. Release build and 1,530 checks passed. |
+| Sprite geometry by family | In progress | macOS and Linux | main (from fb80d7f) | Mac owns craftables, small outdoor props and field resources. Linux has been asked to own furniture and architectural fixtures. Compare native and orbit angles, silhouette, support and shadow openings. |
+| Feeders, processors and collection containers | In progress | macOS | mac/craftable-families (fb80d7f) | First craftable batch. Replace shared bin silhouettes with actual inlet, chamber and support profiles. Scope ReviewedMachines, craftable detection and tests. |
 
 ## Recently merged
 
