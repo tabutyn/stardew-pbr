@@ -11,7 +11,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Simplify review yard and separate model preview controls | In progress | macOS | 7254df5 | Keep the review label on screen, add a front aisle and cycle the PBR material channels with Q. |
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Cursor-positioned point light and sprite-gradient normal detail. Local viewer refreshed from a2c561d; 501 entries and browser checks passed. Game imagery stays local. |
 | Apply proxy review comments to models | Ready for review | Linux | src/Architecture.cs, src/Structure.cs | Applied both exported barn notes. Native 112-pixel frames exclude the door animation strip, and barn meshes follow the fascia and open animal entrances. Release build, 1,281 checks and 501 viewer entries passed. Local viewer refreshed. |
 | Walkable in-game proxy review yard | Ready for review | Linux | main | F10 opens the original review area. Native fixtures face a reflection channel. Right-click world notes retain model identity and local surface coordinates. |
@@ -108,6 +107,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `4117c97` shortens the review HUD, adds an aisle in front of the exhibits, and separates drag-to-orbit from the Q material cycle. Release build clean, 1,949 checks including live/orbit material parity.
 - `0454217` draws the review pointer above the note panel. Isolated SMAPI verified the ring over Delete, and the merged Release suite passed 1,946 checks. The Linux shortcut uses its existing local note file alongside the shared sprite inventory.
 - `9905aae` keeps terrain redraws continuous, joins Edges to Crests, and fits walls to the saved Crest and Base strokes. Height view uses a plain cursor and distinct guide colors. Nudge and Crest Height were removed. The combined Windows build passed 1,941 Release checks.
 - `b7cc8a3` adds the 1,751-entry sprite inventory and the revision-aware in-game review queue. Approvals persist for the exact geometry revision and existing model notes retain their IDs and coordinates. Combined macOS Release build passed 1,942 checks.
