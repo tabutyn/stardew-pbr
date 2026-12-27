@@ -286,6 +286,12 @@ internal static class PlaceableChecks
 
     static void YardSculptureProfiles(Action<bool,string> check)
     {
+        var bonfire=Builder.Make(Design.Bonfire,16,32,12);
+        check(Builder.MeasuredCraftable(Designs.Craft(74,"Bonfire")) &&
+              !bonfire.BlocksColumn(8,5,6,8) && bonfire.BlocksColumn(8,5,.1f,1.0f) &&
+              bonfire.WorldFaces.Any(f=>f.A.Z>15),
+            "the bonfire's peaked logs leave an open cavity above the seated ember bed");
+
         var flamingo=Builder.Make(Design.YardFlamingo,16,27,8);
         int Cells(Structure mesh,float low,float high)=>Enumerable.Range(0,mesh.Width*mesh.Depth).Count(i=>
             mesh.BlocksColumn(i%mesh.Width,i/mesh.Width,low,high));
@@ -309,6 +315,10 @@ internal static class PlaceableChecks
 
     static void SeasonalPlanters(Action<bool,string> check)
     {
+        check(new[]{Design.SpringFlowerBarrel,Design.SummerDecorPot,Design.FallSunflowerPot,Design.WinterSnowFigure}
+              .SequenceEqual(Enumerable.Range(48,4).Select(slot=>Designs.Craft(slot,"Seasonal Decor"))) &&
+              Enumerable.Range(48,4).All(slot=>Builder.OpaqueCraftable(Designs.Craft(slot))),
+            "all four original seasonal decoration frames retain their individual shape and floor shadow mask");
         check(Enumerable.Range(0,8).Concat(Enumerable.Range(184,24)).All(i=>PlanterArt.Model(Designs.Craft(i))) &&
               PlanterArt.Frame(183)==Design.None && PlanterArt.Frame(208)==Design.None,
             "all 32 stock house and seasonal planter frames select their own supported plant profile");

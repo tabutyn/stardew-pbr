@@ -10,7 +10,7 @@ internal sealed partial class Builder
         Design.TripodBrazier=>(16,10),
         Design.StoneFireBowl or Design.GoldFireBowl or Design.CarvedFireBowl or
         Design.SkullFireBowl or Design.MarbleFireBowl=>(14,11),
-        Design.StumpFireBowl=>(14,12), Design.BarrelFireBowl or Design.Campfire=>(16,12),
+        Design.StumpFireBowl=>(14,12), Design.BarrelFireBowl or Design.Campfire or Design.Bonfire=>(16,12),
         Design.TimberLantern or Design.IronLantern=>(10,9),
         _=>default
     };
@@ -74,6 +74,20 @@ internal sealed partial class Builder
                 }
                 Firewood(8,5.65f,.35f);
                 Firewood(8,5.65f,-.75f);
+                break;
+            case Design.Bonfire:
+                // A teepee of tapered split logs. Leave the center
+                // open at its feet, where the embers are painted.
+                for(int i=0;i<9;i++)
+                {
+                    float a=(i+.2f)*MathF.Tau/9;
+                    float x=MathF.Cos(a),y=MathF.Sin(a);
+                    var foot=P(8+5.70f*x,6+4.15f*y,.58f);
+                    var tip=P(7.68f+1.10f*x,6+.82f*y,13.55f+(i%4)*.96f);
+                    Beam(foot,tip,1.0f+(i%3)*.15f,.54f+(i%3)*.1f);
+                }
+                CornerBody(5.97f,8.86f,4.97f,7.42f,0,1.25f,.66f,.64f,2);
+                CornerBody(7.95f,10.19f,6.82f,8.30f,0,.77f,.58f,.55f,2);
                 break;
             case Design.TimberLantern:
                 CornerBody(.1f,9.9f,0,8.45f,0,2.15f,1.85f,1.5f,2);

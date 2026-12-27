@@ -4,12 +4,14 @@ namespace StardewPBR;
 
 internal static class PlanterArt
 {
-    internal static bool Model(Design design)=>design is >=Design.PottedFlowerSprigs and <=Design.BoxedConifer;
+    internal static bool Model(Design design)=>design is >=Design.PottedFlowerSprigs and <=Design.BoxedConifer or
+        Design.SpringFlowerBarrel or Design.SummerDecorPot or Design.FallSunflowerPot;
 
     internal static Design Frame(int slot)=>slot switch
     {
         0=>Design.PottedFlowerSprigs,1=>Design.PottedRosette,2=>Design.PottedVine,3=>Design.PottedSapling,
         4=>Design.PottedBroadleaf,5=>Design.PottedSucculent,6=>Design.PottedForkCactus,7=>Design.PottedRushes,
+        48=>Design.SpringFlowerBarrel,49=>Design.SummerDecorPot,50=>Design.FallSunflowerPot,
         184 or 186 or 187=>Design.SeasonBasket,185=>Design.SeasonBlossoms,
         188 or 189 or 190=>Design.SeasonFern,191=>Design.SeasonEmptyPot,
         192=>Design.SeasonDaisy,193=>Design.SeasonSunflower,194=>Design.SeasonBouquet,195=>Design.SeasonBranches,
@@ -27,7 +29,8 @@ internal sealed partial class Builder
         Design.PottedFlowerSprigs or Design.PottedSapling or Design.PottedRushes=>(16,9),
         Design.PottedVine or Design.PottedBroadleaf or Design.PottedSucculent or
         Design.SeasonFern or Design.SeasonEmptyPot or Design.SeasonHedge=>(16,10),
-        Design.PottedRosette or Design.PottedForkCactus or Design.SeasonBasket or Design.SeasonBlossoms=>(16,11),
+        Design.PottedRosette or Design.PottedForkCactus or Design.SeasonBasket or Design.SeasonBlossoms or
+        Design.SpringFlowerBarrel or Design.SummerDecorPot or Design.FallSunflowerPot=>(16,11),
         Design.SeasonDaisy or Design.SeasonSunflower or Design.SeasonBouquet or Design.SeasonBranches=>(16,12),
         _=>(16,13)
     };
@@ -39,6 +42,20 @@ internal sealed partial class Builder
         float soil;
         switch(design)
         {
+            case Design.SpringFlowerBarrel:
+                Turn(8,center,7.32f,5.26f,24,(0,.72f),(1.30f,.85f),(3.78f,.94f),(7.62f,1),
+                    (10.08f,.98f),(11.08f,.91f),(11.64f,.91f),(11.64f,.74f),(9.90f,.73f));
+                foreach(float band in new[]{2.65f,7.55f})
+                    TurnRings(8,center,7.59f,5.38f,24,false,(band,.94f),(band+.65f,1),
+                        (band+1.04f,.97f),(band+1.23f,.92f));
+                soil=9.90f;
+                break;
+            case Design.SummerDecorPot:
+                soil=RoundPot(center,7.51f,5.36f,9.12f);
+                break;
+            case Design.FallSunflowerPot:
+                soil=RoundPot(center,6.82f,5.25f,6.32f);
+                break;
             case Design.BoxedCactus or Design.BoxedCactusBloom or Design.BoxedEmpty:
                 soil=SquarePlanter(depth,8.15f);
                 break;
@@ -76,6 +93,22 @@ internal sealed partial class Builder
         var root=P(8,center,soil);
         switch(design)
         {
+            case Design.SpringFlowerBarrel:
+                Fan(5.8f,1.3f,7,3.0f);
+                Sprig(3.83f,center+.11f,16.95f,2.12f);
+                Sprig(10.03f,center+1.35f,24.5f,2.2f);
+                Sprig(11.60f,center-1.99f,17.61f,1.97f);
+                Sprig(8.34f,center-2.12f,14.49f,1.8f);
+                break;
+            case Design.SummerDecorPot:
+                Fan(8.95f,1.28f,7,3.15f);
+                Fan(12.12f,1.25f,6,3.0f);
+                Leaf(root,P(6.2f,center+.88f,21.70f),1.35f,1.34f);
+                Leaf(root,P(12.85f,center-.24f,19.8f),1.01f,.78f);
+                break;
+            case Design.FallSunflowerPot:
+                FaceFlower(4.42f,22.55f);
+                break;
             case Design.PottedFlowerSprigs:
                 Sprig(5.0f,center-1.1f,15.1f,1.45f);
                 Sprig(8.55f,center+1.6f,17.8f,1.35f);

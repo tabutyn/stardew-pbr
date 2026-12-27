@@ -97,7 +97,8 @@ internal enum Design
     MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
     DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
     EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet, FiringKiln,
-    PortalFigure, SlimeBall, MechanicalFigure, PinkFigure, GreenFigure, LeverCrate
+    PortalFigure, SlimeBall, MechanicalFigure, PinkFigure, GreenFigure, LeverCrate,
+    SpringFlowerBarrel, SummerDecorPot, FallSunflowerPot, WinterSnowFigure, Bonfire
 }
 
 internal static class Designs
@@ -149,6 +150,7 @@ internal static class Designs
         {
             "Heater"=>Design.PanelHeater, "Incubator"=>Design.Incubator,
             "House Plant" or "Seasonal Plant"=>planter==Design.None?Design.Plant:planter,
+            "Seasonal Decor" when planter!=Design.None=>planter,
             "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Cask,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
             "Stone Brazier"=>Design.StoneFireBowl, "Gold Brazier"=>Design.GoldFireBowl,
@@ -207,7 +209,7 @@ internal static class Designs
             _ when curio!=Design.None=>curio,
             _=>index switch
             {
-                >=0 and <=7 or >=184 and <=207=>planter,
+                >=0 and <=7 or >=48 and <=50 or >=184 and <=207=>planter,
                 108=>Design.FlowerTub, 109=>Design.EmptyFlowerTub, 112=>Design.DriedSunflowers,
                 8=>Design.FarmScarecrow,
                 110 or 113 or 126 or >=136 and <=140=>Rarecrow(index), 167=>Design.DeluxeScarecrow,
@@ -240,7 +242,7 @@ internal static class Designs
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
                 147=>Design.StumpFireBowl, 148=>Design.CarvedFireBowl, 149=>Design.SkullFireBowl,
                 150=>Design.BarrelFireBowl, 151=>Design.MarbleFireBowl,
-                74 or 278=>Design.Brazier, 75=>Design.Bongo, 89=>Design.ObsidianVase, 111=>Design.DecorativePitcher,
+                74=>Design.Bonfire, 278=>Design.Brazier, 75=>Design.Bongo, 89=>Design.ObsidianVase, 111=>Design.DecorativePitcher,
                 90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
                 265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
                 154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114=>Design.Kiln,115=>Design.FiringKiln,
