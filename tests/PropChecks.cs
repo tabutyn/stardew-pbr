@@ -591,6 +591,14 @@ internal static class PropChecks
               Enumerable.Range(628,6).Concat(new[]{69,835}).All(id=>ForageArt.Item($"(O){id}")==ForageForm.FruitSaplingBag),
             "loose flowers, leaves and orchard saplings use their own native rooted shapes");
 
+        var paper=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)79"))!;
+        var hardback=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)Book_PriceCatalogue"))!;
+        check(paper.NativeContacts && hardback.NativeContacts && paper.Top<1.25f && hardback.Top>3 &&
+              hardback.At(hardback.Place(0,0)).Mesh!.WorldFaces.Any(f=>Math.Abs(f.A.Z-2.88f)<.01f) &&
+              ForageArt.Match("(O)Book_PriceCatalogue",8,2*16,14*16,secondary:true)==ForageForm.ReferenceBook &&
+              ForageArt.Match("(O)Book_PriceCatalogue",8,3*16,14*16,secondary:true)==ForageForm.None,
+            "native book frames seat thick sewn bindings and loose paper at different heights");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
