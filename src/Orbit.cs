@@ -930,7 +930,7 @@ internal sealed partial class Survey
             // Geometry and normal inspection always show the caster.
             var world=scene.Frame.World;
             bool glazed=paint && !artAngle && owner>=0 &&
-                (world.Aquariums.ContainsKey(owner) || owner==world.FishShopTank || world.GreenhouseGlazing.Contains(owner));
+                (world.Aquariums.ContainsKey(owner) || world.FixtureGlazing.Contains(owner));
             foreach(var f in artAngle && paint?p.Mesh.Faces:p.Mesh.WorldFaces)
             {
                 if(glazed && !f.CastsShadow)continue;

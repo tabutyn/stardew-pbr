@@ -918,6 +918,7 @@ internal sealed partial class Capture
                 museumExhibits[(x,y)]=(Pixels(data.GetTexture()),data.GetSourceRect(),
                     MuseumArt.Family(kind,data.InternalName));
             }
+        world.CenterLayout=mapBuildings.Center;
         world.CenterWarehouse=mapBuildings.Center==CenterRoomArt.Layout.Warehouse;
         world.Maze=mapBuildings.Maze;
         if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom || mapBuildings.TradeRoom || mapBuildings.GlassRoom || mapBuildings.ScienceRoom)
@@ -1841,8 +1842,8 @@ internal sealed partial class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
-        if(model==Design.MapTradeTank)world.FishShopTank=id;
-        if(GlassRoomArt.Frame(model))world.GreenhouseGlazing.Add(id);
+        if(model is Design.MapTradeTank or Design.MapCenterTank || GlassRoomArt.Frame(model))
+            world.FixtureGlazing.Add(id);
         if(pondLayer is { } pondBounds)
         {
             if(!world.Paint.TryGetValue(id,out shape))
@@ -2118,6 +2119,8 @@ internal sealed partial class Capture
             bool tankGlass=furnishing?.Aquarium!=null && sample is Color glass && glass.A>0 &&
                 world.Aquariums.TryGetValue(id,out var aquariumArt) &&
                 aquariumArt.Window(x-furnishing.Value.Draw.X,y-furnishing.Value.Draw.Y);
+            if(model is Design.MapCenterPipe or Design.MapCenterFloorPipe &&
+                sample is Color pipePaint && CenterRoomArt.PipeBackdrop(pipePaint.PackedValue))continue;
             if(transparent && !tankGlass || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
                 !OreGeometry.Solid(resourceInk.PackedValue))continue;
             bool greenhouseMatte=GlassRoomArt.Frame(model) && sample is Color dark &&

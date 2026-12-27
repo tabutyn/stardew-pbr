@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace StardewPBR;
 
 internal static class CenterRoomArt
@@ -80,6 +82,21 @@ internal static class CenterRoomArt
             int bottom=Math.Min(height,(site.Y+3)*16-originY);
             for(int y=top;y<bottom;y++)Array.Fill(matte,true,y*width+left,right-left);
         }
+    }
+
+    internal static bool PipeBackdrop(uint ink)=>(ink&0xffffff) is
+        0x393e4a or 0x444d5d or 0x566677 or 0x576684 or 0x6b7e8d or 0x658290;
+
+    internal static uint Glaze(Cutout art,Sprite sprite,Vector3 local,Vector3 normal)
+    {
+        int x=Math.Clamp((int)local.X,8,81);
+        int row=Math.Clamp((int)MathF.Floor(sprite.Height+local.Y-local.Z),0,sprite.Height-1);
+        uint ink=normal.Y>.6f || normal.Z>.6f?art.Pixel(sprite.X+x,sprite.Y+row):0;
+        bool clear=ink>>24==0;
+        if(clear)ink=art.Pixel(sprite.X+6,sprite.Y+1);
+        uint alpha=clear?35u:normal.Z>.6f?121u:158u;
+        uint Channel(int shift)=>((ink>>shift&255)*alpha+127)/255;
+        return alpha<<24 | Channel(16)<<16 | Channel(8)<<8 | Channel(0);
     }
 
     internal static bool Box(Design model)=>model is Design.MapCenterCrate or Design.MapCenterPallet;

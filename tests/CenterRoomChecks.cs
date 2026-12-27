@@ -44,6 +44,29 @@ internal static class CenterRoomChecks
         check(CenterRoomArt.CrateTop(2067) && !CenterRoomArt.CrateTop(2099) &&
             CenterRoomArt.Paired(1975,1976) && !CenterRoomArt.Paired(1975,2067),
             "warehouse crate tops join only their matching halves");
+        Structure Fitted(Design design,CenterRoomArt.Layout layout,int width,int height,byte[]? sample=null)
+        {
+            var paint=sample??new byte[width*height];
+            if(sample==null)Array.Fill(paint,(byte)1);
+            var sprite=new Sprite(Kind.Prop,0,0,width,height,Design:design);
+            return Builder.FitCenterFixture(sprite,layout,new Cutout(width/2,height,width,height),paint)!;
+        }
+        bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
+        const CenterRoomArt.Layout restored=CenterRoomArt.Layout.Restored,ruins=CenterRoomArt.Layout.Ruins;
+        var fittedTank=Fitted(Design.MapCenterTank,restored,96,48);
+        check(!At(fittedTank,40,8,15) && At(fittedTank,2,6,15) && At(fittedTank,40,1,2) &&
+            fittedTank.WorldFaces.Count(f=>!f.CastsShadow && f.Normal.Z>.99f && f.A.Z==27.5f)==2,
+            "the native restored aquarium has one level water plane and a solid rim and base");
+        var cracked=new byte[96*48];
+        Array.Fill(cracked,(byte)1);
+        for(int row=16;row<=23;row++)Array.Clear(cracked,row*96+11,16);
+        var broken=Fitted(Design.MapCenterTank,ruins,96,48,cracked);
+        check(!broken.Comparison.Hit(20,20,out _,out _) && broken.Comparison.Hit(32,20,out _,out _),
+            "the missing glass in the ruined aquarium remains open in the physical scene");
+        var floorPipe=Fitted(Design.MapCenterFloorPipe,restored,16,96);
+        check(At(floorPipe,7,20,7) && !At(floorPipe,7,20,1) &&
+            floorPipe.WorldFaces.All(f=>f.A.Z<=14 && f.B.Z<=14 && f.C.Z<=14),
+            "the floor pipe runs in depth and its shadow clears underneath the pipe span");
         const int w=80,h=80,x=35,y=47;
         var owners=new int[w*h];
         owners[y*w+x]=2;
