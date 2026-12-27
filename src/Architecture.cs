@@ -160,6 +160,7 @@ internal sealed partial class Builder
         _ when AuthoredHardware(shape)=>HardwareShell(shape),
         _ when WorkshopModel(shape)=>WorkshopShell(shape),
         _ when PlanterArt.Model(shape)=>PlanterShell(shape),
+        _ when DisplayArt.Model(shape)=>DisplayShell(shape),
         _ when MushroomLog(shape)=>(16,12),
         _=>MachineShell(shape)
     };
@@ -208,7 +209,7 @@ internal sealed partial class Builder
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
-        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) || YardSculptureModel(design) || PlanterArt.Model(design);
+        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) || YardSculptureModel(design) || PlanterArt.Model(design) || DisplayArt.Model(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
@@ -756,6 +757,7 @@ internal sealed partial class Builder
                 else if(WorkshopModel(shape))Workshop(shape);
                 else if(CapsuleArt.Model(shape))Capsule(shape==Design.BrokenCapsule);
                 else if(PlanterArt.Model(shape))Planter(shape);
+                else if(DisplayArt.Model(shape))DisplayFixture(shape);
                 else CraftableGeometry(shape);
                 break;
         }

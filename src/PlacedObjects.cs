@@ -143,7 +143,7 @@ internal sealed partial class Capture
             bool standing=StandingSign.Model(model);
             bool storage=NativeStorage.Model(model) && rect.Height==32;
             bool capsule=CapsuleArt.Model(model) && rect.Height==32;
-            bool yardSculpture=Builder.YardSculptureModel(model);
+            bool opaqueOnly=Builder.YardSculptureModel(model) || DisplayArt.Model(model);
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? resourceStamp=null;
             var ore=stone && native?OreGeometry.Match(secondary,tex.Width/16,rect.X,rect.Y):Boulder.None;
@@ -159,7 +159,7 @@ internal sealed partial class Capture
             for(int j=0;j<16;j++)
             {
                 var color=art[(v+rect.Y)*tex.Width+rect.X+(mirrored?15-j:j)];
-                if((capsule?!CapsuleArt.Solid(color.PackedValue):yardSculpture?color.A!=255:color.A<128) ||
+                if((capsule?!CapsuleArt.Solid(color.PackedValue):opaqueOnly?color.A!=255:color.A<128) ||
                     standing && StandingSign.FootPaint(v,color.PackedValue) ||
                     storage && !NativeStorage.SolidColor(color.PackedValue) ||
                     ore!=Boulder.None && !OreGeometry.Solid(color.PackedValue) ||
@@ -172,7 +172,7 @@ internal sealed partial class Capture
             if(r>l)
             {
                 world.Paint[owner]=layer;
-                silhouettes[owner]=storage || capsule?new Rectangle(left,top-16,16,32):
+                silhouettes[owner]=storage || capsule || DisplayArt.Sloth(model)?new Rectangle(left,top-16,16,32):
                     new Rectangle(left+l,top+16-rect.Height+u,r-l,b-u);
                 if(storage && obj is StardewValley.Objects.Chest chest && ChestArt.TryPose(chest,out var pose))
                     turns[owner]=NativeStorage.Opening(model,pose.Start,pose.Lid);

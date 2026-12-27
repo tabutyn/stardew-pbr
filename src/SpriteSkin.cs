@@ -95,7 +95,7 @@ internal static class SpriteSkin
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Builder.AuthoredHardware(sprite.Design) || Builder.WorkshopModel(sprite.Design) ||
                         NativeStorage.Model(sprite.Design) || CapsuleArt.Model(sprite.Design) || Builder.YardSculptureModel(sprite.Design) ||
-                        PlanterArt.Model(sprite.Design)
+                        PlanterArt.Model(sprite.Design) || DisplayArt.Model(sprite.Design)
                         ? .125f : FieldOfficeArt.Support(sprite.Design),
                     measuredContacts:measured);
             }
