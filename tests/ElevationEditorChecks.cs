@@ -34,6 +34,7 @@ internal static class ElevationEditorChecks
         JoinedElevations(check);
         DoorAndStrokeContacts(check);
         StandardFarmDrawing(check);
+        BaseJunctions(check);
         ProjectedGuides(check);
         ContourCourses(check);
         TerrainCanvas(check);
@@ -288,6 +289,105 @@ internal static class ElevationEditorChecks
         NudgeAndArt(check,frame);
         GuidedTracing(check);
         Storage(check,frame,pinEdges,single);
+    }
+
+    static void BaseJunctions(Action<bool,string> check)
+    {
+        static TerrainGuideInk Ink(ElevationEdits d)=>new(CliffLayout.Fit(d),
+            (e,z)=>(new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        var upper=new CliffEdge(11,12,false);
+        var edge=new CliffEdge(36,12,false);
+        var foot=new CliffEdge(12,24,true);
+        var door=new CliffEdge(21,24,false);
+        var back=new CliffEdge(0,7,true);
+        var left=new CliffEdge(0,20,false);
+        var right=new CliffEdge(6,20,false);
+        var lower=new CliffEdge(0,30,true);
+        var spans=new List<GuideStencil>();
+        void Path(CliffEdge owner,CliffLine role,params Vector2[] points)
+        {
+            for(int i=1;i<points.Length;i++)
+            {
+                var a=points[i-1];
+                int n=(int)MathF.Ceiling(Vector2.Distance(a,points[i]));
+                for(int k=1;k<=n;k++)
+                {
+                    var b=Vector2.Lerp(points[i-1],points[i],(float)k/n);
+                    var s=GuideStencil.At(new(owner,role),a,b);
+                    if(s.A!=s.B)spans.Add(s);
+                    a=b;
+                }
+            }
+        }
+        Path(upper,CliffLine.Single,new(44,152),new(44,48),new(144,48));
+        Path(edge,CliffLine.Single,new(144,48),new(144,96));
+        Path(door,CliffLine.Single,new(84,96),new(84,68),new(100,68),new(100,96));
+        Path(back,CliffLine.Single,new(0,28),new(12,28),new(13,29),new(24,29),new(24,80),new(0,80));
+        Path(left,CliffLine.Single,new(0,80),new(0,120));
+        Path(right,CliffLine.Single,new(24,80),new(24,120));
+        Path(lower,CliffLine.Toe,new(0,120),new(24,120));
+        var sides=new[]{upper,edge,door,back,left,right};
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),sides.Append(lower).ToArray()){
+            SingleEdges=sides,CrestEdges=new[]{upper,back},Stencils=spans.ToArray(),
+            Fronts=new[]{new CliffFront(lower,null,120,false,true)}
+        };
+        foreach(bool reverse in new[]{false,true})
+        {
+            var line=Enumerable.Range(45,100).Select(x=>new Vector2(x,96)).ToArray();
+            if(reverse)Array.Reverse(line);
+            var fresh=CrestSketch.TraceBase(draft,line,0,1,Ink(draft),(_,_)=>false,false);
+            var graph=new CliffNetwork(CliffNetwork.CommitLinks(draft,fresh));
+            check(graph.Dots.Contains(new(44,96)) && graph.Faces().Count()==2 &&
+                draft.Stencils.All(s=>graph.Drawing.Stencils.Contains(s)),
+                $"a Base ending one pixel from the middle of a Crest connects without breaking either arm (reverse {reverse})");
+            var parallel=Enumerable.Range(60,42).Select(x=>new Vector2(x,50)).ToArray();
+            if(reverse)Array.Reverse(parallel);
+            var nearby=CrestSketch.TraceBase(draft,parallel,0,1,Ink(draft),(_,_)=>false,false);
+            check(!new CliffNetwork(nearby).Dots.Any(p=>p.X>=60 && p.X<=101 && p.Y==48),
+                $"a nearby parallel Base stays separate from the Crest (reverse {reverse})");
+        }
+
+        Path(foot,CliffLine.Toe,new(44,97),new(44,96),new(144,96));
+        Path(foot,CliffLine.Toe,new(52,96),new(53,95),new(54,96));
+        Path(foot,CliffLine.Toe,new(56,96),new(55,96));
+        var old=draft with {Edges=draft.Edges.Append(foot).ToArray(),Stencils=spans.ToArray(),
+            Fronts=draft.Fronts.Append(new CliffFront(foot,null,96,false,true)).ToArray()};
+        var repaired=new CliffNetwork(old);
+        var contacts=repaired.Dots.Where(p=>p.X>=44 && p.X<80 && p.Y>80).ToArray();
+        check(contacts.SequenceEqual(new[]{new Vector2(44,96)}) && repaired.Faces().Count()==2 &&
+            repaired.Drawing.Stencils.Count(s=>s.Edge==foot && s.A!=s.B)==100 &&
+            old.Stencils.Length==spans.Count && BaseContacts.Resolve(repaired.Drawing).SameGeometry(repaired.Drawing),
+            "repeated Base ink, a small fork and an overshoot resolve to one stable contact without changing the saved drawing");
+        var cross=ElevationEdits.Empty with {Stencils=new[]{
+            new GuideStencil(upper,CliffLine.Crest,43,95,44,96),
+            new GuideStencil(upper,CliffLine.Crest,44,96,44,97),
+            new GuideStencil(foot,CliffLine.Toe,45,94,44,95),
+            new GuideStencil(foot,CliffLine.Toe,44,95,43,96)}};
+        check(new CliffNetwork(cross).Dots.SequenceEqual(new[]{new Vector2(44,96)}),
+            "opposite diagonals meeting between pixels resolve to one exact Crest junction");
+
+        var sided=cross with {Stencils=cross.Stencils.Append(new GuideStencil(edge,CliffLine.Single,43,96,43,98)).ToArray()};
+        check(BaseContacts.Resolve(sided).SameGeometry(sided),
+            "a Base already attached to an Edge remains anchored even beside a diagonal Crest");
+
+        const int w=160,h=160;
+        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[w*h/256],Area:new(0,0,w,h),FarmCliffs:true)
+            {TerrainReview=true,Reconstruction=Reconstruction.Game};
+        var changed=frame with {ElevationEdits=old};
+        var preview=new Scene(frame).Terrain!.WithEdits(changed);
+        var built=new Scene(changed);
+        float Z(int x,int y)=>preview.Height(y*w+x);
+        check(Enumerable.Range(0,152).All(y=>Enumerable.Range(24,20).All(x=>Z(x,y)==48)) &&
+            Enumerable.Range(0,48).All(y=>Enumerable.Range(44,100).All(x=>Z(x,y)==48)),
+            "the strip beyond a course ending at a continuing gold Crest shares the entire cave shelf level");
+        check(Z(2,27)==48 && Z(2,28)==88 && Z(20,28)==48 && Z(20,29)==88 &&
+            Enumerable.Range(29,51).All(y=>Enumerable.Range(0,24).All(x=>Z(x,y)==88)) && Z(10,120)==48,
+            "the upper shelf steps sharply at every back Crest pixel and returns to the host shelf at its Base");
+        check(Enumerable.Range(48,48).All(y=>Enumerable.Range(44,100).All(x=>
+            Z(x,y)==(x>=84 && x<100 && y>=68?0:95.5f-y))) &&
+            Enumerable.Range(0,w*h).All(i=>preview.Height(i)==built.Height[i]),
+            "a repaired Base supports a monotonic cave face and flat cutout with identical preview and rebuilt heights");
     }
 
     static void StandardFarmDrawing(Action<bool,string> check)

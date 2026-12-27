@@ -10,7 +10,9 @@ namespace StardewPBR;
 // The normal mod runs without a startup action.
 internal sealed record ReviewStartup(bool Terrain,string Slot)
 {
-    static readonly Vector2 NorthCliff=new(39,10);
+    // Optional one-run view for inspecting the western end of the north wall.
+    // Do not persist the view in the farm or the shared launcher settings.
+    readonly bool northwest=Environment.GetEnvironmentVariable("PBR_TERRAIN_VIEW")=="northwest";
 
     internal static ReviewStartup? Read(IMonitor log)
     {
@@ -40,6 +42,7 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
     internal void Open(IModHelper helper,IMonitor log,LiveLighting live,ReviewYard review)
     {
         var deadline=DateTime.UtcNow.AddSeconds(90);
+        var cliff=northwest?new Vector2(7,10):new Vector2(39,10);
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
         helper.Events.GameLoop.UpdateTicked+=Update;
@@ -83,17 +86,18 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                     if(Game1.whichFarm!=0)
                         throw new InvalidOperationException("Terrain Review needs a Standard Farm save.");
                     warping=true;
-                    Game1.warpFarmer("Farm",(int)NorthCliff.X,(int)NorthCliff.Y,0);
+                    Game1.warpFarmer("Farm",(int)cliff.X,(int)cliff.Y,0);
                     return;
                 }
                 if(!opening)
                 {
-                    if(!Context.IsPlayerFree || Game1.currentLocation is not Farm || Game1.player.Tile!=NorthCliff)
+                    if(!Context.IsPlayerFree || Game1.currentLocation is not Farm || Game1.player.Tile!=cliff)
                         return;
-                    opening=live.OpenLaunchTerrain();
+                    opening=live.OpenLaunchTerrain(northwest);
                 }
                 if(!opening || !live.LaunchTerrainReady)return;
-                log.Log("Terrain Review ready at the north cliff in Height Map view.",LogLevel.Info);
+                log.Log(northwest?"Terrain Review ready at the northwest corner in Height Map view.":
+                    "Terrain Review ready at the north cliff in Height Map view.",LogLevel.Info);
                 Finish();
             }
             catch(Exception error)

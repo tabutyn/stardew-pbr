@@ -47,17 +47,18 @@ internal sealed partial class Terrain
         var native=raw.NativeGuides.ToHashSet();
         if(raw.Stencils.Length!=0)
         {
-            foreach(var face in new CliffNetwork(raw).Faces())
+            var network=new CliffNetwork(raw);
+            raw=network.Drawing;
+            foreach(var face in network.Faces())
             {
                 if(face.Owners.All(native.Contains) || CliffBand.Measure(face) is not { } band ||
-                    band.Right<=area.X-sides || band.Left>=area.X+w+sides || band.North>=area.Y+h || band.South<=area.Y-below)continue;
+                    band.Right<=area.X-sides || band.Left>=area.X+w+sides || band.North>=area.Y+h || Math.Max(band.South,band.WestEnd)<=area.Y-below)continue;
                 // Explicit height pins in this wall retain priority over
                 // automatic measurements and use the constrained plan solve.
                 if(raw.Pins.Any(pin=>pin.X*ElevationEdits.Cell>=band.Left && pin.X*ElevationEdits.Cell<band.Right &&
                     pin.Y*ElevationEdits.Cell>=band.North && pin.Y*ElevationEdits.Cell<band.South+192))continue;
-                // All six rock faces on the Standard Farm meet the
-                // same field. A native bevel, or a crop ending halfway
-                // down the face, cannot supply its floor height.
+                // Start on the field datum. A closed return on another
+                // shelf can raise the entire band in the second pass.
                 if(frame.FarmCliffs)
                 {
                     band.Floor=0;
@@ -101,6 +102,17 @@ internal sealed partial class Terrain
         editedArea=area;
         bandMask=new byte[w*h];
         var rear=frame.FarmCliffs?RearCrests(remaining):null;
+        if(frame.FarmCliffs)
+        {
+            // A continuing gold side carries the upper floor around the
+            // end of the face. A smaller shelf enclosed on that floor
+            // measures its rise from there, even on a partial capture.
+            foreach(var upper in bands.Where(b=>b.HasBack && b.Left==0))
+            foreach(var host in bands)
+                if(host.North<=0 && host.Left<=PassWidth && host.WestEnd>upper.South && host.Left>=upper.Right &&
+                    host.Left-upper.Right<=PassWidth)
+                    upper.Floor=host.Rise(host.Left);
+        }
         foreach(var band in bands)ApplyBand(band,rear);
         if(frame.FarmCliffs)LevelFarmGround(bands,raw);
     }
@@ -130,7 +142,7 @@ internal sealed partial class Terrain
             {
                 int foot=band.BaseRow(col);
                 for(int row=Math.Max(foot,area.Y);row<Math.Min(bottom,foot+BaseStrip);row++)
-                    Ground(col,row);
+                    Ground(col,row,band.Floor);
             }
         }
 
@@ -142,25 +154,42 @@ internal sealed partial class Terrain
         foreach(var b in ordered)
         {
             if(b.Left<=a.Left || b.Left-a.Right is < -8 or >PassWidth)continue;
+            if(b.WestEnd>0 && b.North<=0 && b.Left<=PassWidth)continue;
             int start=Math.Max(area.Y,Math.Max(a.North,b.North));
             int stop=Math.Min(bottom,Math.Min(a.South,b.South));
             for(int y=start;y<stop;y++)
             {
                 int left=a.End(y),right=b.Start(y);
                 if(right-left is <=0 or >PassWidth)continue;
-                for(int x=Math.Max(area.X,left);x<Math.Min(area.X+w,right);x++)Ground(x,y);
+                for(int x=Math.Max(area.X,left);x<Math.Min(area.X+w,right);x++)Ground(x,y,0);
             }
         }
 
-        void Ground(int col,int row)
+        // Follow both arms of a T. The western strip is on the high
+        // side of a continuous Crest. Pink side Edges still descend
+        // into the low path between the two front faces.
+        foreach(var host in bands)
+        {
+            if(host.North>0 || host.WestEnd<=0 || host.Left>PassWidth)continue;
+            float height=host.Rise(host.Left);
+            for(int y=area.Y;y<Math.Min(bottom,host.WestEnd);y++)
+            {
+                int right=Math.Min(area.X+w,host.WestLimit(y));
+                for(int x=area.X;x<right;x++)Ground(x,y,height);
+            }
+        }
+
+        void Ground(int col,int row,float height)
         {
             int x=col-area.X,y=row-area.Y,i=y*w+x;
             if((bandMask![i]&Projected)!=0 || ProtectedSurface(x,y))return;
             if(raw.Pins.Length!=0 && editedField?.Changed(Grid(col),Grid(row))==true)return;
-            SetHilltopFlat(x,y,0);
+            if(height==0)SetHilltopFlat(x,y,0);
+            else SetHilltopCell(x,y,new(height,height,height,height),false);
             if(editedGround==null){editedGround=new bool[w*h];editedLeft=x;editedRight=x+1;}
             editedGround[i]=true;
-            bandMask[i]|=Plan;
+            int worldY=(int)Floor(y+.5f+height);
+            if((uint)worldY<h)bandMask[worldY*w+x]|=Plan;
             editedLeft=Math.Min(editedLeft,x);
             editedRight=Math.Max(editedRight,x+1);
         }
@@ -190,19 +219,20 @@ internal sealed partial class Terrain
             float foot=(band.Bottom(col)+band.Bottom(col+1))*.5f;
             bool face=false;
             int? ceiling=null;
-            int north=band.North;
+            int north=band.Back(col)??band.North;
             if(rearCrests!=null)
                 foreach(int rim in rearCrests[col])
                     if(rim>north && rim<=top-32)north=rim;
             int start=Math.Max(0,north-editedArea.Y);
-            // Blend the distant back of an inland shelf into the existing
-            // ground. At the map boundary the drawn shelf stays level.
+            // A painted rear rim is a hard boundary. Only blend the
+            // distant end of an unmarked inland shelf.
+            bool hardBack=north>band.North || band.HasBack;
             float Rear(int u)=>start>0?Height((start-1)*w+Math.Clamp(u,0,w-1)):0;
             float left=Rear(x),right=Rear(x+1);
             float VertexZ(int dx,int row)
             {
                 float z=band.Z(col+dx,row);
-                if(start==0 || row>=north+32)return z;
+                if(hardBack || start==0 || row>=north+32)return z;
                 float t=(row-north)/32f;
                 float rear=dx==0?left:right;
                 return rear+(z-rear)*t*t*(3-2*t);
