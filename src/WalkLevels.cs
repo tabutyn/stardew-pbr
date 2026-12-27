@@ -65,7 +65,10 @@ internal static class WalkLevels
             }
             if(flush && (!Dry(tiles[i]) || !Dry(tiles[i+width])))return false;
         }
-        flight=new(last,left,right,cap/width,flush?16:GroundRamp.CapInset);
+        // With four full rows of boards the short inset board belongs
+        // to the landing. Start the run at the first full-width board.
+        bool extended=cap==first-5*width;
+        flight=new(last,left,right,cap/width,flush || extended?16:GroundRamp.CapInset);
         return true;
     }
 

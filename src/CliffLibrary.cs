@@ -51,6 +51,13 @@ internal sealed class CliffProfile
     readonly float[] relief=new float[16*81];
     internal float Relief(int u,int row)=>row is >=-16 and <=64?relief[(row+16)*16+u]:0;
 
+    // Loose chips have a second contact with the lower floor, separated
+    // from the wall by clear air or painted shadow.
+    internal readonly byte[] Contact=new byte[16];
+    readonly float[] chips=new float[16*16];
+    internal float Chip(int u,int row)=>row is >=48 and <64?chips[(row-48)*16+u]:0;
+    internal bool HasChips {get;private set;}
+
     // Autumn turf and snow cannot be identified by a green threshold.
     // Exclude shared mineral colours before matching contiguous cap ink.
     internal static HashSet<uint> TurfPalette(Func<int,int,int,uint> texel)
@@ -80,12 +87,15 @@ internal sealed class CliffProfile
             for(int u=0;u<16;u++)
             {
                 uint ink=texel(id,u,row%16);
-                if(ink>>24<128)continue;
+                // Semitransparent paint under the foot can bridge the
+                // black outline to a pebble and make a false rock column.
+                if(ink>>24<(row>=64?200:128))continue;
                 int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
                 mask.Stone(u,row,(byte)Math.Max(1,(r+2*g+b)/4),
                     g>r+45 && g>b+8 || turf?.Contains(ink)==true);
             }
         }
+        Footprint(mask);
         for(int u=0;u<16;u++)
         {
             int foot=(int)MathF.Round(CliffArt.Edge(art.Foot,80,u+.5f));
@@ -94,11 +104,10 @@ internal sealed class CliffProfile
             int a=mid,b=mid+1;
             while(a>0 && mask.Sample(u,a-1)!=0)a--;
             while(b<80 && mask.Sample(u,b)!=0)b++;
-            // Chips below the continuous stone are loose paint on the floor.
             // Only connected grass on the top surface can change the crest.
             int lip=mask.Lip(u,a,Math.Min(b,a+15),a);
             if(b-lip<32 || Math.Abs(b-foot)>16)continue;
-            Columns[u]=new Slice(lip-16,b-16);
+            Columns[u]=new Slice(lip-16,Math.Max(b-16,Contact[u]));
         }
         // Work out the common plane from this season's actual stone.
         // A shared cell reaches the earlier lip and later toe of its
@@ -124,6 +133,46 @@ internal sealed class CliffProfile
         Sculpt(mask);
     }
 
+    // Follow opaque stone sideways as well as down. A narrow notch at
+    // the top of a boulder must not allow the floor to cut through it.
+    void Footprint(SpriteProfiles mask)
+    {
+        Span<int> pending=stackalloc int[256];
+        var joined=new bool[256];
+        int size=0;
+        bool Attach(int i)
+        {
+            if(joined[i] || mask.Sample(i%16,64+i/16)==0 || mask.Turf(i%16,64+i/16))return false;
+            joined[i]=true;
+            return true;
+        }
+        for(int u=0;u<16;u++)
+            if(mask.Sample(u,63)!=0 && Attach(u))pending[size++]=u;
+        while(size>0)
+        {
+            int i=pending[--size],x=i%16;
+            Contact[x]=Math.Max(Contact[x],(byte)(49+i/16));
+            if(x>0 && Attach(i-1))pending[size++]=i-1;
+            if(x<15 && Attach(i+1))pending[size++]=i+1;
+            if(i>15 && Attach(i-16))pending[size++]=i-16;
+            if(i<240 && Attach(i+16))pending[size++]=i+16;
+        }
+        for(int x=0;x<16;x++)
+        for(int row=Math.Max(48,(int)Contact[x]);row<64;row++)
+        {
+            if(mask.Sample(x,row+16)==0 || mask.Turf(x,row+16))continue;
+            int start=row;
+            while(row<64 && mask.Sample(x,row+16)!=0 && !mask.Turf(x,row+16))row++;
+            // Keep isolated flecks flat. Each stone has its own crown
+            // and settles back to the lower floor at its front edge.
+            for(int v=start+1;v<row;v++)
+            {
+                chips[(v-48)*16+x]=Math.Min(1.5f*(v-start),.92f*(row-v));
+                HasChips=true;
+            }
+        }
+    }
+
     void Sculpt(SpriteProfiles mask)
     {
         // Subtract broad local tone so the baked fade toward the base
@@ -135,7 +184,8 @@ internal sealed class CliffProfile
         for(int x=0;x<16;x++)
         {
             int i=(y+1)*17+x+1;
-            bool stone=Columns[x] is { } c && y>=c.Lip+16 && y<c.Toe+16 && !mask.Turf(x,y);
+            bool stone=Columns[x] is { } c && y>=c.Lip+16 && y<c.Toe+16 &&
+                mask.Sample(x,y)!=0 && !mask.Turf(x,y);
             tone[i]=tone[i-1]+tone[i-17]-tone[i-18]+(stone?mask.Sample(x,y):0);
             count[i]=count[i-1]+count[i-17]-count[i-18]+(stone?1:0);
         }
@@ -146,56 +196,74 @@ internal sealed class CliffProfile
             int Sum(int[] t)=>t[b+r]-t[b+l]-t[a+r]+t[a+l];
             return Sum(tone)/(float)Math.Max(1,Sum(count));
         }
+        // Find the lit mass within each ring of dark joints, then round
+        // it in both axes. A vertical clamp per column pulls sharp edges
+        // into long grooves, particularly where grass and soil interrupt it.
+        var mound=new float[16*81];
         for(int x=0;x<16;x++)
         {
             if(Columns[x] is not { } slice)continue;
             int lip=slice.Lip+16,toe=slice.Toe+16;
-            // A short raised tuft follows each painted blade. Keep the
-            // walking plane and its junction with the rock exactly flat.
             for(int y=lip-1;y>=Math.Max(lip-4,1) && mask.Turf(x,y);y--)
             {
                 float height=.45f+mask.Sample(x,y)/255f;
                 relief[y*16+x]=height*(1-(lip-y-1)*.25f);
             }
-            for(int y=lip+1;y<toe;y++)
+            for(int y=lip;y<=toe;y++)
             {
-                float shape=Mean(x,y,2)-Mean(x,y,7);
-                float accent=Mean(x,y,1)-Mean(x,y,2);
-                float depth=Math.Clamp(.065f*shape+.027f*accent,-1.65f,1.85f);
-                float edge=Math.Min(1,Math.Min(y-lip,toe-y)*.2f);
-                relief[y*16+x]=depth*edge;
+                float mass=Mean(x,y,2)-Mean(x,y,7);
+                float ridge=Mean(x,y,1)-Mean(x,y,3);
+                mound[y*16+x]=Math.Clamp(.15f*mass+.052f*ridge,-2.2f,4.4f);
             }
         }
-        // Broad horizontal bands in the paint are lighting, not
-        // terraces. Keep each stone's shape relative to its neighbours.
-        for(int y=1;y<80;y++)
+        // Compensate for the broad baked shading under a whole course.
+        // Leave the local contrast between a stone and its joints intact.
+        for(int y=0;y<=80;y++)
         {
             float sum=0;
             int n=0;
             for(int x=0;x<16;x++)
-                if(Columns[x] is { } c && y>c.Lip+16 && y<c.Toe+16)
+                if(Columns[x] is { } c && y>=c.Lip+16 && y<=c.Toe+16)
                 {
-                    sum+=relief[y*16+x];
+                    sum+=mound[y*16+x];
                     n++;
                 }
-            if(n<8)continue;
-            for(int x=0;x<16;x++)
-                if(Columns[x] is { } c && y>c.Lip+16 && y<c.Toe+16)
-                    relief[y*16+x]-=sum/n;
+            if(n>=8)
+                for(int x=0;x<16;x++)mound[y*16+x]-=.72f*sum/n;
         }
         for(int x=0;x<16;x++)
         {
             if(Columns[x] is not { } slice)continue;
             int lip=slice.Lip+16,toe=slice.Toe+16;
-            // Limit local curvature in both directions. A dark joint
-            // between bright stones must never turn the wall upside down.
-            for(int y=lip+1;y<toe;y++)Limit(y,y-1);
-            for(int y=toe-1;y>lip;y--)Limit(y,y+1);
-            void Limit(int y,int near)
+            for(int y=lip+1;y<toe;y++)
             {
-                int i=y*16+x;
-                float center=relief[near*16+x];
-                relief[i]=Math.Clamp(relief[i],center-.46f,center+.46f);
+                float sum=0,weight=0;
+                for(int u=Math.Max(0,x-2);u<=Math.Min(15,x+2);u++)
+                {
+                    if(Columns[u] is not { } c)continue;
+                    for(int v=Math.Max(y-2,c.Lip+16);v<=Math.Min(y+2,c.Toe+16);v++)
+                    {
+                        int k=(3-Math.Abs(x-u))*(3-Math.Abs(y-v));
+                        sum+=mound[v*16+u]*k;
+                        weight+=k;
+                    }
+                }
+                float depth=.30f+sum/weight;
+                // Roll each boulder into its contacts, retaining its
+                // rounded belly all the way down to the dark outline.
+                float edge=Math.Clamp(Math.Min(y-lip,toe-y)/5f,0,1);
+                relief[y*16+x]=depth*edge*(2-edge);
+            }
+            // Relax steep creases from both sides so a bright centre
+            // projects beyond its base without curling up from below.
+            for(int pass=0;pass<12;pass++)
+            for(int y=lip+pass%2;y<toe;y+=2)
+            {
+                int a=y*16+x,b=a+16;
+                float delta=relief[b]-relief[a];
+                float excess=delta-Math.Clamp(delta,-.90f,.52f);
+                if(y!=lip)relief[a]+=y+1==toe?excess:excess*.5f;
+                if(y+1!=toe)relief[b]-=y==lip?excess:excess*.5f;
             }
         }
     }
@@ -211,15 +279,58 @@ internal sealed partial class Terrain
     {
         internal float Z(int y)
         {
-            if(y>=Toe)return Low;
+            if(y>=Toe)return Low+Profile.Chip(Column,y-Origin);
             float relief=Profile.Relief(Column,y-Origin);
             if(y<=Lip)return High+relief;
             float t=(y-Lip)/(float)(Toe-Lip);
             float nominal=1-(Axis+Profile.ToeOffset-y)/Profile.Span;
-            float blend=4*t*(1-t);
-            float depth=t+Math.Clamp(nominal-t,-.06f,.06f)*blend*blend;
+            float blend=Math.Min(1,Math.Min(y-Lip,Toe-y)/7f);
+            float depth=t+Math.Clamp(nominal-t,-.06f,.06f)*blend*(2-blend);
             return Math.Clamp(High-(High-Low)*depth+relief,Low,High);
         }
+    }
+
+    // The paired corner tiles run two tiles out from a long stair.
+    // Lower the entry across the whole approach, returning smoothly
+    // to the undisturbed shelf at both corners behind the cliff.
+    bool FitStairApproach(GroundRamp original,GroundRamp ramp)
+    {
+        const int shoulder=32;
+        int left=ramp.Left-shoulder,right=ramp.Right+shoulder;
+        int top=ramp.Top,landing=top-16+GroundRamp.CapInset;
+        if(ramp.Bottom-top!=80 || original.High-ramp.High is <1 or >4 ||
+            left<0 || right>w || top<16 || Tile(ramp.Left-1,top).Side!=-1 ||
+            Tile(ramp.Right,top).Side!=1)return false;
+        bool Shelf(int x,int y)=>HilltopDry(Tile(x,y)) && face[y*w+x]==0 &&
+            Level(x,y)==original.High && !Tile(x,y).Molten && Tile(x,y).NativeGrade==null;
+        int first=top;
+        while(first>Math.Max(0,top-40))
+        {
+            int x=left;
+            while(x<right && Shelf(x,first-1))x++;
+            if(x!=right)break;
+            first--;
+        }
+        if(first>=landing-4)return false;
+        static float Ease(float t)
+        {
+            t=Math.Clamp(t,0,1);
+            return t*t*(3-2*t);
+        }
+        float Drop(int x)=>(ramp.High-original.High)*Ease(Math.Min(x-left,right-x)/(float)shoulder);
+        float Fade(int y)=>y<=top?Ease((y-first)/(float)(landing-first)):Ease(1-(y-top)/16f);
+        for(int x=left;x<right;x++)
+        {
+            float a=Drop(x),b=Drop(x+1);
+            for(int y=first;y<top+16;y++)
+            {
+                if(y>=top && (x>=ramp.Left && x<ramp.Right || !Shelf(x,y)))break;
+                float p=Fade(y),q=Fade(y+1);
+                SetHilltopCell(x,y,new(original.High+a*p,original.High+b*p,
+                    original.High+b*q,original.High+a*q),false);
+            }
+        }
+        return true;
     }
 
     // Join a complete pair of painted end caps to the treads. Work from
@@ -255,7 +366,7 @@ internal sealed partial class Terrain
             if(Traced(i) || IsRamp(i))return Edges(i).Top;
             return IsFace(i)?Height(i)+.5f:Level(outer,y);
         }
-        float ceiling=Math.Max(ramp.High,Level(outer,top-1));
+        float ceiling=Math.Max(ramp.High,ramp.Low+terraceRise);
         float Z(int d,int y)
         {
             float floor=Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
@@ -268,6 +379,7 @@ internal sealed partial class Terrain
             if(y<top+8 && HasCorners(above))
             {
                 float landing=step<0?Corners(above).C:Corners(above).D;
+                if(y==top)return landing;
                 float offset=landing-(ramp.High+(Boundary(top)-ramp.High)*u);
                 return floor+(wall-floor)*u+offset*(1-(y-top)/8f);
             }
@@ -280,7 +392,13 @@ internal sealed partial class Terrain
             float a=Z(d,y),b=Z(d+1,y),c=Z(d+1,y+1),bottom=Z(d,y+1);
             bool board=d<tread && y<ramp.Bottom;
             if(board && a==b && c==bottom)SetIncline(i,a,bottom);
-            else SetHilltopCell(x,y,step<0?new(b,a,bottom,c):new(a,b,c,bottom),!board);
+            else
+            {
+                // The shallow shoulder at the first tread is ground.
+                var cell=step<0?new BankCell(b,a,bottom,c):new BankCell(a,b,c,bottom);
+                bool approach=y<top+16 && cell.Normal.Z>.9f;
+                SetHilltopCell(x,y,cell,!board && !approach);
+            }
         }
     }
 
@@ -320,38 +438,51 @@ internal sealed partial class Terrain
         foreach(var (key,current) in sections)
         {
             int x=key%w;
-            CliffSection Neighbor(int step)
+            CliffSection Neighbor(CliffSection from,int col,int step)
             {
-                if((uint)(x+step)>=w)return current;
+                if((uint)(col+step)>=w)return from;
+                int start=(from.Origin+64)*w+col+step;
                 for(int r=-1;r<=1;r++)
-                    if(sections.TryGetValue(key+step+r*16*w,out var next) &&
-                        next.Low==current.Low && Math.Abs(next.Axis-current.Axis)<=1.01f)return next;
-                return current;
+                    if(sections.TryGetValue(start+r*16*w,out var next) &&
+                        next.Low==from.Low && Math.Abs(next.Axis-from.Axis)<=1.01f)return next;
+                return from;
             }
-            var west=Neighbor(-1);
-            var east=Neighbor(1);
+            var west=Neighbor(current,x,-1);
+            var east=Neighbor(current,x,1);
+            var left=west.Column==current.Column?west:Neighbor(west,x-1,-1);
+            var right=east.Column==current.Column?east:Neighbor(east,x+1,1);
             int firstLip=Math.Min(current.Lip,Math.Min(west.Lip,east.Lip));
             int a=Math.Max(0,Math.Min(current.FootRow-terraceRise,firstLip-5));
             int b=Math.Max(current.FootRow,Math.Max(current.Toe,Math.Max(west.Toe,east.Toe)));
+            if(current.Profile.HasChips || west.Profile.HasChips || east.Profile.HasChips)
+                b=Math.Min(h,Math.Max(b,current.Origin+64));
+            b=Math.Min(h,Math.Max(b,Math.Max(left.Toe,right.Toe)));
+            // Filter across atlas boundaries using the same four
+            // samples on both sides. Preserve turf tips and loose chips.
+            (float L,float R) Row(int y)
+            {
+                float p=current.Z(y),q=west.Z(y),r=east.Z(y);
+                float Corner(CliffSection adjacent,float near,float other,CliffSection far)
+                {
+                    if(y<Math.Min(current.Lip,adjacent.Lip))return (p+near)*.5f;
+                    float pair=Math.Min(current.High,p)+Math.Min(current.High,near);
+                    if(y>=Math.Min(current.Toe,adjacent.Toe) || adjacent.Column==current.Column)
+                        return pair*.5f;
+                    return (3*pair+(Math.Min(current.High,other)+Math.Min(current.High,far.Z(y))))*.125f;
+                }
+                return (Corner(west,q,r,left),Corner(east,r,q,right));
+            }
+            var next=Row(a);
             for(int y=a;y<b;y++)
             {
+                var top=next;
+                next=Row(y+1);
                 int i=y*w+x;
                 var tile=Tile(x,y);
                 if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening ||
                     IsRamp(i) || HasCorners(i) || Traced(i) || IsFace(i) &&
                     (y<current.FootRow-terraceRise || y>=current.FootRow))continue;
-                float Corner(float z,CliffSection neighbor,int row)
-                {
-                    float adjacent=neighbor.Z(row);
-                    // A blade beside an earlier drop belongs on top. Its
-                    // height must never lift the stone below that corner.
-                    if(neighbor.Column==current.Column || row>=current.Lip || row>=neighbor.Lip)
-                        return (Math.Min(current.High,z)+Math.Min(current.High,adjacent))*.5f;
-                    return (z+adjacent)*.5f;
-                }
-                float p=current.Z(y),q=current.Z(y+1);
-                var cell=new BankCell(Corner(p,west,y),Corner(p,east,y),
-                    Corner(q,east,y+1),Corner(q,west,y+1));
+                var cell=new BankCell(top.L,top.R,next.R,next.L);
                 if(y<firstLip || cell.Center>=current.High)
                 {
                     if(cell.A!=current.High || cell.B!=current.High || cell.C!=current.High || cell.D!=current.High)

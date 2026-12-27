@@ -5,6 +5,9 @@ internal sealed partial class Terrain
     // The few texels along a return are the edge of the turf. When
     // turned, use the map's adjoining rock for the exposed stone wall.
     readonly HashSet<int> returnTiles=new();
+    readonly Dictionary<int,BankCell[]> returnDetail=new();
+    internal BankCell[]? ReturnDetail(int i)=>returnDetail.Count==0?null:returnDetail.GetValueOrDefault(i);
+
     internal bool CliffReturn(int x,int y)=>returnTiles.Count!=0 &&
         GradedCourse(y*w+x) && returnTiles.Contains(y/16*columns+x/16);
 
@@ -120,39 +123,101 @@ internal sealed partial class Terrain
             }
             var west=Boundary(left);
             var east=Boundary(right);
-            // Keep the raised blades on the rim. Only the shelf height
-            // continues across the exposed face of the return.
-            float ceiling=square?Math.Max(west[0],east[0]):float.MaxValue;
-            float Blend(float a,float b,float t)
+            // The end tile carries a complete painted front. Keep its
+            // individual rocks up to the last few pixels of the turn.
+            // Read both edges before replacing any cells on this row.
+            var corner=square?Tile(start,rows.B).Cliff:null;
+            var side=square?Tile(eastShelf?right:left,rows.B).Cliff:null;
+            int origin=rows.B+1-64;
+            float ceiling=Math.Max(west[0],east[0]);
+            // A single projected column on the side can span a dozen
+            // world pixels. Sample the rock in world space at roughly
+            // one row per vertex instead of dragging it down that span.
+            int steps=side==null?1:Math.Max(1,(int)MathF.Ceiling(terraceRise/(16f-crest)));
+            int first=eastShelf?0:crest,last=eastShelf?16-crest:16;
+            float Rock(float along,float row)
             {
-                if(t==0)return a;
-                if(t==1)return b;
-                a=Math.Min(a,ceiling);b=Math.Min(b,ceiling);
-                return a+(b-a)*t;
+                // Wrap the adjacent sheet and interpolate both axes so
+                // fractional samples cannot step across a stone joint.
+                int u=(int)MathF.Floor(along),v=(int)row;
+                float Column(int x)=>side!.Relief(x&15,v)*(1-(row-v))+side.Relief(x&15,v+1)*(row-v);
+                float a=Column(u),b=Column(u+1),t=along-u;
+                return .15f*((Column(u-1)+2*a+b)*(1-t)+(a+2*b+Column(u+2))*t);
             }
+            void Row(int y,float[] vertices)
+            {
+                float a=west[y-top],b=east[y-top];
+                vertices[0]=a;vertices[16*steps]=b;
+                if(corner==null)
+                {
+                    for(int u=1;u<16;u++)vertices[u]=a+(b-a)*Fraction(start+u);
+                    return;
+                }
+                float face=Math.Min(ceiling,eastShelf?b:a),outside=eastShelf?a:b;
+                // Cut the full end rock with a transverse rock face.
+                // Both faces stand on the same floor. Interpolating the
+                // drop between them stretches a single row down the side.
+                for(int d=1;d<16;d++)
+                {
+                    int u=eastShelf?16-d:d;
+                    int i=y*w+start+u-(eastShelf?0:1);
+                    if(y>=origin-16 && y<origin+64 && HasCorners(i))
+                        face=eastShelf?Corners(i).A:Corners(i).B;
+                    // Beyond the last full column, use the actual toe
+                    // footprint. A gap beside the bottom boulder must
+                    // reveal the path and the chips resting on it.
+                    int v=y-origin;
+                    float front=face;
+                    if(v>=0 && (corner.Columns[u-1]==null || corner.Columns[u]==null))
+                    {
+                        int toe=Math.Max(48,Math.Max((int)corner.Contact[u-1],corner.Contact[u]));
+                        float chip=(corner.Chip(u-1,v)+corner.Chip(u,v))*.5f;
+                        float cap=outside+Math.Max(0,toe-v)*1.2f+chip;
+                        front=v>=toe?outside+chip:Math.Min(front,cap);
+                    }
+                    vertices[u*steps]=front;
+                }
+                float previous=vertices[(eastShelf?16-crest:crest)*steps];
+                for(int d=crest;d<16;d++)
+                {
+                    int u=eastShelf?16-d:d,dir=eastShelf?-1:1;
+                    float next=d==15?previous:vertices[(u+dir)*steps];
+                    for(int j=1;j<=steps;j++)
+                    {
+                        if(d==15 && j==steps)break;
+                        float t=(d-crest+j/(float)steps)/(16-crest);
+                        float flank=ceiling-terraceRise*t;
+                        if(side!=null)flank+=Rock(y+flank,t*side.Span);
+                        float front=previous+(next-previous)*(j/(float)steps);
+                        vertices[u*steps+dir*j]=Math.Max(outside,Math.Min(front,flank));
+                    }
+                    previous=next;
+                }
+            }
+            var near=new float[16*steps+1];
+            var far=new float[near.Length];
+            Row(top,near);
             for(int y=top;y<end;y++)
             {
-                if(!Ground(start,y))continue;
-                if(square)returnTiles.Add(y/16*columns+start/16);
-                int row=y-top;
-                float a=west[row],b=east[row],c=east[row+1],d=west[row+1];
-                if(a==b && b==c && c==d)
+                Row(y+1,far);
+                if(Ground(start,y))
                 {
-                    for(int x=start;x<right;x++)
+                    if(square)returnTiles.Add(y/16*columns+start/16);
+                    for(int u=0;u<16;u++)
                     {
-                        int i=y*w+x;
+                        int i=y*w+start+u;
                         if(!CanFit(i))continue;
-                        SetRockCourseCell(i,new(a,a,a,a));
+                        int l=u*steps,r=l+steps;
+                        var cell=new BankCell(near[l],near[r],far[r],far[l]);
+                        SetRockCourseCell(i,cell);
+                        if(steps<=1 || u<first || u>=last || !GradedCourse(i))continue;
+                        var parts=new BankCell[steps];
+                        for(int j=0;j<steps;j++,l++)
+                            parts[j]=new(near[l],near[l+1],far[l+1],far[l]);
+                        returnDetail[i]=parts;
                     }
-                    continue;
                 }
-                for(int x=start;x<right;x++)
-                {
-                    int i=y*w+x;
-                    if(!CanFit(i))continue;
-                    float u=Fraction(x),v=Fraction(x+1);
-                    SetRockCourseCell(i,new(Blend(a,b,u),Blend(a,b,v),Blend(d,c,v),Blend(d,c,u)));
-                }
+                (near,far)=(far,near);
             }
         }
     }

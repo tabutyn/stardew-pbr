@@ -386,6 +386,7 @@ internal sealed partial class Terrain
             for(int x=ramp.Left;x<ramp.Right;x++)
                 SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
 
+            if(FitStairApproach(original,ramp))continue;
             for(int x=Math.Max(0,ramp.Left-shoulder);x<Math.Min(w,ramp.Right+shoulder);x++)
             {
                 // Stop at the edge of the continuous dirt or grass landing.
@@ -1237,7 +1238,7 @@ internal sealed partial class Terrain
         gradedCourses.Remove(i);
         face[i]=0;
         elevation[i]=(short)MathF.Floor(cell.Center);
-        if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)return;
+        if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D && cell.A==elevation[i])return;
         face[i]=16;
         gradedCourses[i]=cell;
     }
