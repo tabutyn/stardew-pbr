@@ -208,6 +208,22 @@ internal static class PropChecks
               frozenGeode.Top>caveGeode.Top && frozenGeode.NativeContacts && caveGeode.NativeContacts,
             "quartz has separate raised tips and the frozen geode tapers above its planted foot");
 
+        var copperBar=ForageArt.Match("(O)334",24,334%24*16,334/24*16);
+        var bronze=PropShape.Make(Kind.Prop,ink,false,forage:copperBar)!;
+        var refined=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)338"))!;
+        var barBody=bronze.At(bronze.Place(0,0)).Mesh!;
+        var points=barBody.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C}).ToArray();
+        check(copperBar==ForageForm.Bar && ForageArt.Item("(O)335")==copperBar &&
+              ForageArt.Item("(O)336")==copperBar && refined.Top<bronze.Top &&
+              points.MinBy(p=>p.X).Y>points.MaxBy(p=>p.X).Y+2 &&
+              barBody.WorldFaces.Count(f=>f.Normal.Z>.98f)>=8 &&
+              points.Any(p=>p.Z==0),
+            "matched metal bars share a grounded diagonal mold while refined quartz stays narrow");
+        var cinder=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)848"))!;
+        var ore=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)386"))!;
+        check(cinder.Top>ore.Top+4 && cinder.NativeContacts && ore.NativeContacts,
+            "cinder shards have tall separate plates above the smaller iridium ore grains");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
