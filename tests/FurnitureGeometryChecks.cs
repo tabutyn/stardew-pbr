@@ -88,6 +88,7 @@ internal static class FurnitureGeometryChecks
         Bookcases(check);
         Dressers(check);
         Upholstery(check);
+        Aquariums(check);
         SlatSeats(check);
     }
 
@@ -202,6 +203,82 @@ internal static class FurnitureGeometryChecks
               art.Sample(new(24,-layout.Head-layout.HeadThickness,headZ),-Vector3.UnitY)==wood &&
               BedLayout.Stock("(F)UnknownBed")==null,
             "bed materials stay on their own surfaces and other bed frames keep the existing fallback");
+    }
+
+    static void Aquariums(Action<bool,string> check)
+    {
+        var layout=AquariumLayout.Stock("(F)2322")!.Value;
+        const uint wood=0xff4d2e13,sand=0xff96cef5,glass=0x694c3410;
+        uint Art(int x,int y)
+        {
+            bool front=x>=layout.Width;
+            x%=layout.Width;
+            if(x<2 || x>=30 || y<13 || y>=41)return wood;
+            return !front && y>=29?sand:glass;
+        }
+        var tank=new AquariumArt(layout,Art);
+        int width=tank.Width,depth=tank.Back;
+        var mask=new byte[width*AquariumArt.Height];
+        for(int i=0;i<mask.Length;i++)if(tank.Painted(i%width,i/width))mask[i]=1;
+        var mesh=Builder.FitAquarium(tank,mask);
+
+        check(mesh.NativeContacts && mesh.WorldFaces.Any(f=>!f.CastsShadow && f.Normal==Vector3.UnitY) &&
+              mesh.WorldFaces.Any(f=>!f.CastsShadow && f.Normal==Vector3.UnitZ &&
+                  f.A.Z==tank.Water && f.B.Z==tank.Water && f.C.Z==tank.Water) &&
+              mesh.WorldFaces.Any(f=>f.CastsShadow && f.A.Z==tank.Floor),
+            "the aquarium has distinct upright glass, level water and an opaque gravel tray");
+        float water=tank.Water-1;
+        check(!mesh.BlocksColumn(width/2,depth-tank.Front-1,water,water) &&
+              !mesh.BlocksColumn(width/2,depth/2,water,water) &&
+              mesh.BlocksColumn(0,depth-tank.Front-1,water,water) &&
+              mesh.BlocksColumn(width/2,depth/2,tank.Floor-.25f,tank.Floor-.25f),
+            "light crosses the aquarium pane and water while the posts and tray occlude it");
+
+        var modern=AquariumLayout.Stock("(F)2414")!.Value;
+        uint Circle(int x,int y)=>Vector2.DistanceSquared(new(x%32+.5f,y+.5f),new(16,27.5f))<100?glass:wood;
+        var porthole=new AquariumArt(modern,Circle);
+        check(porthole.Window(16,27) && !porthole.Window(5,17) && porthole.Rim(5,17) &&
+              AquariumLayout.Stock("(F)UnmeasuredTank")==null,
+            "the modern aquarium follows its painted circular opening and retains fallback for other tanks");
+
+        // Overlapping transparent tanks use the same result when the
+        // inspector divides the screen into disjoint raster strips.
+        const int w=96,h=96;
+        var sprites=new[]{
+            new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Furniture,26,13,width,48,61,16,Design.FurnitureTank),
+            new Sprite(Kind.Furniture,33,20,width,48,68,16,Design.FurnitureTank)
+        };
+        var owners=new int[w*h];
+        var frame=new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>())
+            {Reconstruction=Reconstruction.Game};
+        for(int i=1;i<sprites.Length;i++)
+        {
+            var sprite=sprites[i];
+            var art=new Cutout(sprite.X+width/2,sprite.Y+48,width,48);
+            var source=i==1?tank:new AquariumArt(layout,(x,y)=>Art(x,y)==glass?0x6919344bu:Art(x,y));
+            for(int y=0;y<48;y++)
+            for(int x=0;x<width;x++)
+            {
+                if(!source.Painted(x,y))continue;
+                art.Paint(sprite.X+x,sprite.Y+y,wood);
+                owners[(sprite.Y+y)*w+sprite.X+x]=i;
+            }
+            frame.World.Aquariums.Add(i,source);
+            frame.World.Paint.Add(i,art);
+        }
+        var scene=new Scene(frame);
+        var ground=Survey.Prepare(scene);
+        var a=new uint[w*h];var b=new uint[w*h];
+        var lens=new OrbitLens(w,h,new(48,53,18),new(w*.5f,h*.5f),1);
+        var view=new Orbit(14,20);
+        var serial=new Survey(w,h,view,false,a,mesh:ground,lens:lens,calibration:frame.Reconstruction);
+        var parallel=new Survey(w,h,view,false,b,mesh:ground,lens:lens,calibration:frame.Reconstruction);
+        serial.DrawBands(scene,null,null,1);
+        parallel.DrawBands(scene,null,null,4);
+        check(a.SequenceEqual(b) && serial.Depth.SequenceEqual(parallel.Depth) &&
+              serial.Depth.Count(float.IsFinite)>250,
+            "overlapping aquarium panes keep the same color and depth in serial and strip rendering");
     }
 
     static void Upholstery(Action<bool,string> check)

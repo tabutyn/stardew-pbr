@@ -1840,6 +1840,13 @@ internal sealed partial class Capture
                     (x,y)=>cushionInk[start+y*tex.Width+x].PackedValue));
                 silhouettes[id]=decorated.Draw;
             }
+            if(decorated.Aquarium is { } aquarium && tex.Art is { } glassInk && !world.Aquariums.ContainsKey(id))
+            {
+                var source=decorated.Source;
+                world.Aquariums.Add(id,new AquariumArt(aquarium,
+                    (x,y)=>glassInk[(source.Y+y)*tex.Width+source.X+x].PackedValue));
+                silhouettes[id]=decorated.Draw;
+            }
             if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
                 decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
                 wallMounts[id]=mount;
@@ -2017,7 +2024,10 @@ internal sealed partial class Capture
             }
             if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
                 profiles.SewerWet(x,y);
-            if(transparent || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
+            bool tankGlass=furnishing?.Aquarium!=null && sample is Color glass && glass.A>0 &&
+                world.Aquariums.TryGetValue(id,out var aquariumArt) &&
+                aquariumArt.Window(x-furnishing.Value.Draw.X,y-furnishing.Value.Draw.Y);
+            if(transparent && !tankGlass || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
                 !OreGeometry.Solid(resourceInk.PackedValue))continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
@@ -2154,10 +2164,10 @@ internal sealed partial class Capture
             {
                 var c=tex.Art[px+py*tex.Width];var t=q.Tint;
                 uint rgba=new Color(c.R*t.R/255,c.G*t.G/255,c.B*t.B/255).PackedValue;
-                if(pondLayer.HasValue && shape!=null)
+                if((pondLayer.HasValue || tankGlass) && shape!=null)
                 {
-                    // Use the composite so tinted water and translucent
-                    // waves are sampled with the same colors as the game.
+                    // Read the complete native composite under translucent
+                    // water and aquarium glass.
                     var pondColor=pixels[i];
                     shape.Paint(x,y,new Color(pondColor.R,pondColor.G,pondColor.B).PackedValue);
                 }

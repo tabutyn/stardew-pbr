@@ -101,6 +101,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fittedSeat,Depth=fittedSeat.RearDepth};
                 continue;
             }
+            if(frame.World.Aquariums.TryGetValue(id,out var tank) && sprite.Width==tank.Width && sprite.Height==AquariumArt.Height)
+            {
+                var mesh=Builder.FitAquarium(tank,mask);
+                proxies[id]=proxy with {Mesh=mesh,Depth=mesh.RearDepth};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

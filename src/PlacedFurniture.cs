@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
@@ -69,7 +69,11 @@ internal sealed class PlacedFurniture
                         source.Width==cushions.FrameWidth(turn) && source.Height==cushions.FrameHeight(turn) &&
                         furniture.flipped.Value==(turn==3) &&
                         texture.Bounds.Contains(new Rectangle(source.X-cushions.Offset(turn),source.Y,cushions.AtlasWidth,cushions.Width))
-                        ?cushions:null));
+                        ?cushions:null,
+                    Aquarium:furniture is FishTankFurniture && AquariumLayout.Stock(furniture.QualifiedItemId) is { } tank &&
+                        source.Width==tank.Width && source.Height==AquariumArt.Height &&
+                        source.Right+source.Width<=texture.Width && !furniture.flipped.Value
+                        ?tank:null));
         }
     }
 

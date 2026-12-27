@@ -70,7 +70,7 @@ internal sealed class OrbitBuffers
     }
 }
 
-internal sealed class Survey
+internal sealed partial class Survey
 {
     readonly int w,h,rw,rh;
     readonly float[] depth;
@@ -208,8 +208,12 @@ internal sealed class Survey
             strip.endRow=rh*(i+1)/bands;
             strip.Raster(actors,signs);
         });
-        if(fragmentNormal==null || light==null)return;
-        // Lighting runs only once per pixel after depth testing. Discarded
+        if(fragmentNormal==null || light==null)
+        {
+            DrawTankGlaze();
+            return;
+        }
+        // Lighting runs only once per opaque pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
         var eye=new Vector3(sin*forward,cos*forward,up);
         Parallel.For(0,rh,lightWorkers,y=>
@@ -226,6 +230,7 @@ internal sealed class Survey
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor+glint));
             }
         });
+        DrawTankGlaze();
     }
 
     bool InView(Vector3 point,Vector3 radius)
@@ -923,8 +928,10 @@ internal sealed class Survey
             var eye=calibration.Stored(new Vector3(sin*forward,cos*forward,up));
             // The native color view can match authored sprite edges.
             // Geometry and normal inspection always show the caster.
+            bool tank=paint && !artAngle && owner>=0 && scene.Frame.World.Aquariums.ContainsKey(owner);
             foreach(var f in artAngle && paint?p.Mesh.Faces:p.Mesh.WorldFaces)
             {
+                if(tank && !f.CastsShadow)continue;
                 if((closed || p.Art.Kind==Kind.Transport) && Vector3.Dot(f.Normal,eye)<=0)continue;
                 // A chimney or inset gable starts at its own front edge.
                 float corner=building && Abs(f.Normal.X)>.99f
@@ -1231,6 +1238,11 @@ internal sealed class Survey
                                 var proxy=scene.Proxies[owner];
                                 shelfInk=couch.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                             }
+                        }
+                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Aquariums.TryGetValue(owner,out var tankArt))
+                        {
+                            var proxy=scene.Proxies[owner];
+                            shelfInk=tankArt.SolidInk(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
                         uint ink=shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:

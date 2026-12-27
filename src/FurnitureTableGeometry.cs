@@ -80,12 +80,14 @@ internal sealed partial class Builder
     Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask)
     {
         var facets=new List<Facet>(faces.Count);
-        foreach(var (a,c,e,outside) in faces)
+        for(int i=0;i<faces.Count;i++)
         {
+            var (a,c,e,outside)=faces[i];
             var cross=Vector3.Cross(c-a,e-a);
             if(cross.LengthSquared()<1e-10f)continue;
             var normal=Vector3.Normalize(cross);
-            facets.Add(new(a,c,e,Vector3.Dot(normal,outside)<0?-normal:normal));
+            facets.Add(new(a,c,e,Vector3.Dot(normal,outside)<0?-normal:normal,
+                CastsShadow:transparentFaces?.Contains(i)!=true));
         }
         var solid=new Structure(facets.ToArray(),w,h,d,raisedParts:true,separateShadowParts:true);
         return SpriteSkin.Shape(solid,mask,false,preserveSolid:true,measuredContacts:true);
