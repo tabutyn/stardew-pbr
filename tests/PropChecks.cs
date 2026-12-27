@@ -87,6 +87,16 @@ internal static class PropChecks
               noDropShadow.SequenceEqual(noObjects),
             "a falling pickup moves its cast shadow and removal restores the original ground lighting");
 
+        var chipInk=new uint[256];
+        chipInk[1]=chipInk[16]=chipInk[17]=chipInk[18]=chipInk[33]=0xff45565au;
+        var coalChip=new DropGeometry.Art(chipInk,ForageForm.None,ResourceChip.Frame(4)).Fit(.5f,0,0,false)!;
+        var timberChip=new DropGeometry.Art(ink,ForageForm.None,ResourceChip.Frame(35)).Fit(1,.25f,.75f,false)!;
+        check(coalChip.NativeContacts && coalChip.Top<1 && timberChip.NativeContacts && timberChip.Top>2 &&
+              coalChip.Form==Form.Stone && timberChip.Form==Form.Branch &&
+              ResourceChip.Frame(8)==ChipForm.None && ResourceChip.Frame(27)==ChipForm.None &&
+              ResourceChip.Frame(37)==ChipForm.None,
+            "tiny coal keeps a point-sampled contact while real timber forks and decorative flecks remain distinct");
+
         check(SaplingFrame.ForStage(0)==new SaplingFrame(32,128,16) &&
             SaplingFrame.ForStage(1)==new SaplingFrame(0,128,16) &&
             SaplingFrame.ForStage(2)==new SaplingFrame(16,128,16) &&

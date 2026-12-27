@@ -9,9 +9,10 @@ namespace StardewPBR;
 // collected chunk cannot persist in a landscape capture or a shadow cache.
 internal sealed class PickupDrops
 {
+    readonly record struct Source(Rectangle Frame,ForageForm Item,ChipForm Chip,uint Tint);
     readonly record struct Variant(DropGeometry.Art Art,float Scale,float X,float Y,bool Flip);
 
-    readonly ConditionalWeakTable<Texture2D,Dictionary<Rectangle,DropGeometry.Art>> textures=new();
+    readonly ConditionalWeakTable<Texture2D,Dictionary<Source,DropGeometry.Art>> textures=new();
     readonly Dictionary<Variant,PropShape?> variants=new();
     readonly List<Cutout> next=new(),last=new();
 
@@ -47,7 +48,11 @@ internal sealed class PickupDrops
             if(item!=null && (item.GetType()!=typeof(StardewValley.Object) ||
                 ((StardewValley.Object)item).bigCraftable.Value || item.IsRecipe))continue;
             string? id=item?.QualifiedItemId??drop.itemId.Value;
-            if(id==null)continue;
+            if(id==null)
+            {
+                if(drop.debrisType.Value==Debris.DebrisType.CHUNKS)ReadChips(drop,area);
+                continue;
+            }
             if(!id.StartsWith('('))id="(O)"+id;
             if(ForageArt.Item(id)==ForageForm.None || ItemRegistry.GetData(id) is not { } data)continue;
             var texture=data.GetTexture();
@@ -64,9 +69,7 @@ internal sealed class PickupDrops
             {
                 var chunk=drop.Chunks[i];
                 var position=chunk.GetVisualPosition();
-                if(!float.IsFinite(position.X) || !float.IsFinite(position.Y) ||
-                    position.X<view.X-640 || position.X>view.X+view.Width+640 ||
-                    position.Y<view.Y-640 || position.Y>view.Y+view.Height+640)continue;
+                if(!NearView(position))continue;
                 var source=data.GetSourceRect(resource?chunk.randomOffset:0,
                     menu?((StardewValley.Object)item!).ParentSheetIndex:null);
                 if(source.Width!=16 || source.Height!=16 || !texture.Bounds.Contains(source))continue;
@@ -75,24 +78,66 @@ internal sealed class PickupDrops
 
                 var p=DropGeometry.Project(position.X,position.Y,drop.chunkFinalYLevel,scale,menu,
                     fish && chunk.bounces%2==0,view.X,view.Y,area.X,area.Y);
-                var atlas=textures.GetOrCreateValue(texture);
-                if(!atlas.TryGetValue(source,out var art))
-                {
-                    var colors=new Color[256];
-                    texture.GetData(0,source,colors,0,colors.Length);
-                    art=new(Array.ConvertAll(colors,color=>color.PackedValue),form);
-                    atlas[source]=art;
-                }
-                var key=new Variant(art,p.Scale,p.PhaseX,p.PhaseY,p.Flip);
-                if(!variants.TryGetValue(key,out var model))
-                {
-                    model=art.Fit(key.Scale,key.X,key.Y,key.Flip);
-                    if(variants.Count>=384)variants.Clear();
-                    variants[key]=model;
-                }
-                if(model!=null)
-                    next.Add(model.Place(p.Left,p.Top,next.Count<last.Count?last[next.Count]:null,p.Rise));
+                Add(texture,new(source,form,ChipForm.None,uint.MaxValue),p);
             }
         }
+    }
+
+    void ReadChips(Debris drop,MapWindow area)
+    {
+        var texture=Game1.debrisSpriteSheet;
+        const int size=16;
+        if(texture==null || texture.IsDisposed || texture.Format!=SurfaceFormat.Color || texture.Width!=2*size)return;
+        var view=Game1.viewport;
+        float scale=drop.scale.Value;
+        // The stock chunk frames use whole, half and quarter scales.
+        // Leave custom interpolated scales to the native draw.
+        if(!float.IsFinite(scale) || scale is <.25f or >2 ||
+            Math.Abs(scale*20-MathF.Round(scale*20))>.0001f)return;
+        foreach(var chunk in drop.Chunks)
+        {
+            int index=drop.chunkType.Value+chunk.randomOffset;
+            var chip=ResourceChip.Frame(index);
+            if(chip==ChipForm.None)continue;
+            var position=chunk.position.Value;
+            if(!NearView(position))continue;
+            var source=new Rectangle(index%2*size,index/2*size,size,size);
+            if(!texture.Bounds.Contains(source))continue;
+            var p=DropGeometry.Project(position.X,position.Y,drop.chunkFinalYLevel,scale,false,false,
+                view.X,view.Y,area.X,area.Y);
+            Add(texture,new(source,ForageForm.None,chip,drop.chunksColor.Value.PackedValue),p);
+        }
+    }
+
+    static bool NearView(Vector2 position)
+    {
+        var view=Game1.viewport;
+        return float.IsFinite(position.X) && float.IsFinite(position.Y) &&
+            position.X>=view.X-640 && position.X<=view.X+view.Width+640 &&
+            position.Y>=view.Y-640 && position.Y<=view.Y+view.Height+640;
+    }
+
+    void Add(Texture2D texture,Source source,DropGeometry.Projection pose)
+    {
+        var atlas=textures.GetOrCreateValue(texture);
+        if(!atlas.TryGetValue(source,out var art))
+        {
+            var colors=new Color[256];
+            texture.GetData(0,source.Frame,colors,0,colors.Length);
+            var ink=Array.ConvertAll(colors,color=>color.PackedValue);
+            if(source.Tint!=uint.MaxValue)TabletopPlacement.Tint(ink,ReadOnlySpan<uint>.Empty,source.Tint);
+            art=new(ink,source.Item,source.Chip);
+            if(atlas.Count>=192)atlas.Clear();
+            atlas[source]=art;
+        }
+        var key=new Variant(art,pose.Scale,pose.PhaseX,pose.PhaseY,pose.Flip);
+        if(!variants.TryGetValue(key,out var model))
+        {
+            model=art.Fit(key.Scale,key.X,key.Y,key.Flip);
+            if(variants.Count>=384)variants.Clear();
+            variants[key]=model;
+        }
+        if(model!=null)
+            next.Add(model.Place(pose.Left,pose.Top,next.Count<last.Count?last[next.Count]:null,pose.Rise));
     }
 }
