@@ -191,7 +191,7 @@ internal sealed partial class Builder
 
     internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
-        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well;
+        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well or Design.Mill;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) || AuthoredSculpture(design);
 
@@ -206,14 +206,6 @@ internal sealed partial class Builder
         Design.DeluxeCoop=>(25,16,16),
         _=>default
     };
-
-    // The mill's separate 32px sail quad turns about a hub 17 rows
-    // below the crown. Place its plane one unit ahead of the cap.
-    const int MillCapFront=7;
-    internal static int MillPlane(float hubY)=>(int)System.MathF.Round(hubY)+128-17-MillCapFront+1;
-    internal static bool MillSail(float u,float v,float width,float height)=>
-        Math.Abs(width-32)<.02f && Math.Abs(height-32)<.02f &&
-        u>=63.98f && v>=-.02f && v<64;
 
     // The two side tips and two end tips surround the colored union.
     // The measured silver heads are centered at x1.5/14.5 and x8.
@@ -247,22 +239,6 @@ internal sealed partial class Builder
         Turn(8,3.25f,5.25f,2.75f,20,(18+foot,.90f),(23+foot,1),(25+foot,.88f));
         Turn(8,4,8,4,24,(22+foot,.80f),(25+foot,1),(26+foot,.74f),
             (28+foot,.71f),(28.5f+foot,.59f));
-    }
-
-    void MillFooting()
-    {
-        var ring=new[]{P(8,1,0),P(38,1,0),P(47,10,0),P(47,24,0),
-            P(39,32,0),P(8,32,0),P(0,24,0),P(0,9,0)};
-        var up=System.Numerics.Vector3.UnitZ;
-        var rise=up*4;
-        var center=P(23.5f,16,0);
-        for(int i=0;i<ring.Length;i++)
-        {
-            var a=ring[i];var b=ring[(i+1)%ring.Length];
-            Quad(a,b,b+rise,a+rise,(a+b)*.5f-center);
-            Tri(center+rise,a+rise,b+rise,up);
-            Tri(center,a,b,-up);
-        }
     }
 
     // The map sprites use the same tilted projection as farm buildings.
@@ -725,13 +701,7 @@ internal sealed partial class Builder
                 Eaves(0,32,4,(0,48),(64,64));
                 break;
             case Design.Mill:
-                // The painted stone footing has a broad, flat front and
-                // clipped corners, even where the timber tower curves away.
-                MillFooting();
-                Turn(24,16,23,15,20,(0,.96f),(4,1),(46,1),(51,.95f),(90,.4f),(96,.34f));
-                Box(16,32,MillCapFront,20,88,108);
-                Turn(24,16,23.5f,15.5f,24,(48,.96f),(50,1),(52,1),(53,.94f));
-                Box(46,64,0,16,0,14);
+                FarmMill();
                 break;
             case Design.Hutch:
                 SlimeHutch();

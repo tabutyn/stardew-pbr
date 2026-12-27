@@ -17,6 +17,7 @@ internal static class SpriteSkin
             var sprite=proxy.Art;
             bool stencil=frame.World.StencilOwners.Contains(id);
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design) || sprite.Design==Design.CrabPot;
+            bool completePaint=machine || sprite.Design==Design.Mill;
             bool measured=Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
@@ -61,7 +62,7 @@ internal static class SpriteSkin
             for(int x=0;x<sprite.Width;x++)
             {
                 int sx=sprite.X+x,sy=sprite.Y+y;
-                bool captured=measured && (!machine || art==null) && (uint)sx<frame.Width && (uint)sy<frame.Height;
+                bool captured=measured && (!completePaint || art==null) && (uint)sx<frame.Width && (uint)sy<frame.Height;
                 bool covered=captured?frame.Owner[sy*frame.Width+sx]==id:art?.Covers(sx,sy)==true;
                 if(!covered)continue;
                 // Native grass and planks can cover the bottom of a model.

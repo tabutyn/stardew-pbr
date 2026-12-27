@@ -179,6 +179,22 @@ internal static class OrbitArt
         return ArtCamera.Project(point with {Y=2*center-point.Y});
     }
 
+    internal static Vector2 MillPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        if(normal.Y>=-.25f)return uv;
+        float x=point.X-proxy.Art.X;
+        float z=point.Z-level;
+        Vector2 At(float col,float row)=>new(proxy.Art.X+col,proxy.Art.Y+row);
+        // Wrap the visible shingles around the tapered roof. On the back
+        // wall and crown use plain boards so the front recess and hub
+        // don't appear on the opposite side.
+        if(z>=49 && z<=89 && x<47)
+            return At(x,128-z-(2.5f+4.5f*(z-49)/40));
+        if(z>89)return At(17+MathF.Abs(x-24)%4,Math.Clamp(121-z,1,21));
+        if(x>=48 || z<5 || z>44)return uv;
+        return At(9+x%6,Math.Clamp(124-z,81,118));
+    }
+
     internal static Vector2 TheaterPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         float x=point.X-proxy.Art.X,z=point.Z-level,d=proxy.Front+level-point.Y;

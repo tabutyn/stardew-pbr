@@ -1787,6 +1787,12 @@ internal sealed partial class Capture
         bool millBody=MillAtlas(tex.Name);
         bool rotor=millBody && Builder.MillSail(xy.X,xy.Y,q.Span.X,q.Span.Y);
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
+        if(model==Design.Mill && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
+        {
+            int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
+            int width=(int)MathF.Round(hi.X-lo.X),height=(int)MathF.Round(hi.Y-lo.Y);
+            world.Paint[id]=shape=new Cutout(l+width/2,t+height,width,height);
+        }
         if(anchor>0)anchors[id]=(anchor,depth);
         if(torchFlame)world.TorchFlames.Add(id);
         if(transient || placed>=0 && k==Kind.Fence)model=Design.None;
@@ -1922,6 +1928,7 @@ internal sealed partial class Capture
             // The translucent toe belongs to the ground. Retain the
             // full placement box so the opaque stones keep their anchor.
             if(model==Design.Well && sample is Color wellInk && Builder.WellFootShadow(wellInk.PackedValue))continue;
+            if(model==Design.Mill && sample is Color millInk && Builder.MillFootShadow(py,millInk.A))continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {
@@ -1979,7 +1986,7 @@ internal sealed partial class Capture
             if(k==Kind.Water && !WaterSurface.Wave(bed?[i]??default,underlay[i]))continue;
             // Keep the lower layer where a tree, building or actor covers
             // it. Otherwise the foreground would also be painted on the floor.
-            if(tex.Art!=null && (shape!=null || millBody && !rotor ||
+            if(tex.Art!=null && (shape!=null ||
                 k is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge or Kind.Leaf))
             {
                 var c=tex.Art[px+py*tex.Width];var t=q.Tint;
@@ -2193,7 +2200,14 @@ internal sealed partial class Capture
             var c=pixels[i]; int x=i%w,y=i/w;
             if(terrainOnly)c=new Color{PackedValue=underlay[i]};
             else if(live && actors![i])
-                c=underlay[i]!=0?new Color{PackedValue=underlay[i]}:new Color(140,120,100);
+            {
+                // Restore masonry behind the moving sails from the body
+                // layer. The lower ground layer must stay clear in orbit.
+                uint background=kinds[owner[i]]==Kind.Windmill &&
+                    world.Paint.TryGetValue(owner[i],out var mill)?mill.Pixel(x,y):0;
+                if(background==0)background=underlay[i];
+                c=background!=0?new Color{PackedValue=background}:new Color(140,120,100);
+            }
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
             if(reviewLip?[i]==true && tile.Water)

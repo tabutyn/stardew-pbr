@@ -673,12 +673,31 @@ internal static class GeometryTests
             "the unseen well slope borrows the matching shingle row from the front pitch");
 
 
+        var mill=Fit(Design.Mill,64,128,32);
+        check(mill.Hit(24,0,out _,out var crown) && crown.Z>.95f &&
+              mill.Hit(13,94,out _,out var frontWall) && frontWall==Vector3.UnitY &&
+              mill.Hit(5,94,out _,out var cornerWall) && cornerWall.X<-.5f,
+            "mill crown is level and the painted wall break divides the flat front from the bevel");
+        check(mill.BlocksColumn(13,27,14,14) && !mill.BlocksColumn(24,27,14,14) &&
+              mill.BlocksColumn(24,23,14,14),
+            "mill access is recessed behind the front wall and closed by its back panel");
+        check(mill.BlocksColumn(56,22,1,1) && !mill.BlocksColumn(56,22,8,8) &&
+              mill.BlocksColumn(56,15,8,8),
+            "mill flour bin has a physical floor and an open top inside the rim");
+        check(mill.BlocksColumn(24,25,105,105) && !mill.BlocksColumn(20,25,105,105) &&
+              Builder.MillFootShadow(126,89) && !Builder.MillFootShadow(126,255),
+            "mill axle meets the native sail at the center and the translucent ground ink cannot cast");
+        var millProxy=Proxy.Build(new[]{new Sprite(Kind.Windmill,12,16,64,128,144,32,Design.Mill)})[0];
+        var rearWall=OrbitArt.MillPaint(millProxy,new Vector3(36,118,20),-Vector3.UnitY,0,new(36,98));
+        check(rearWall.X>=21 && rearWall.X<27 && rearWall.Y==120,
+            "mill rear wall borrows plain timber beside the opening");
+
         const int width=100,height=170,front=144;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),
                 new Sprite(Kind.Windmill,12,16,64,128,front,32,Design.Mill)},Array.Empty<Vector2>());
         var farm=new Scene(frame);
-        var row=Enumerable.Range(20,30).ToArray();
+        var row=Enumerable.Range(22,28).ToArray();
         check(row.All(x=>farm.Blockers[(front-2)*width+x]>=4 &&
             farm.BlockerOwner[(front-2)*width+x]==1 && farm.Blockers[(front-1)*width+x]==0),
             "mill stone footing spans the flat front and ends at the visible ground line");
