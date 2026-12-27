@@ -63,6 +63,7 @@
     <Compile Include="../src/SmallCrafts.cs" />
     <Compile Include="../src/QuestPickups.cs" />
     <Compile Include="../src/TradeMaterials.cs" />
+    <Compile Include="../src/GatheredPlants.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />
