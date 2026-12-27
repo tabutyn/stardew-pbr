@@ -23,11 +23,17 @@ internal sealed class TerrainGuideInk
     readonly ILookup<int,TerrainCrestAnchor> anchorsByColumn;
     readonly Dictionary<TerrainGuidePart,List<CliffEdge>> fittedParts=new();
     readonly CliffLayout layout;
+    readonly HashSet<CliffEdge> crests;
+
+    internal CliffLine Line(TerrainGuidePart part)=>
+        part.Line==CliffLine.Single && crests.Contains(part.Edge)?CliffLine.Crest:part.Line;
 
     internal TerrainGuideInk(CliffLayout layout,Func<CliffEdge,float?,(Vector2 A,Vector2 B)> edgePoints,
         Func<HeightPin,Vector2> pinPoint,Func<Vector2,bool>? nativeObscured=null)
     {
         this.layout=layout;
+        var raw=layout.SourceEdits;
+        crests=raw.CrestEdges.ToHashSet();
         var result=new List<TerrainGuideSegment>();
         var anchors=new List<TerrainCrestAnchor>();
         var frontTips=new Dictionary<(int X,int Y),Vector2>();
@@ -77,8 +83,11 @@ internal sealed class TerrainGuideInk
         // A measured side can cross a grid connector that the fitted
         // front uses internally. Keep the source stencil editable there.
         var native=displayed.NativeGuides.ToHashSet();
-        var stencils=displayed.Stencils.Where(piece=>visibleParts.Contains(piece.Part) ||
-            piece.Line==CliffLine.Single && native.Contains(piece.Edge)).ToLookup(piece=>piece.Part);
+        var sourceEdges=raw.Edges.ToHashSet();
+        var stencils=raw.Stencils.Where(piece=>visibleParts.Contains(piece.Part) ||
+            piece.Line==CliffLine.Single && native.Contains(piece.Edge) ||
+            sourceEdges.Contains(piece.Edge) && !native.Contains(piece.Edge) && !layout.IsAlias(piece.Edge))
+            .ToLookup(piece=>piece.Part);
         foreach(var group in stencils)
             if(!visibleParts.Contains(group.Key))Remember(group.Key,group.Key.Edge);
         Segments=result.Where(segment=>!stencils.Contains(segment.Part))
@@ -635,7 +644,7 @@ internal sealed class TerrainGuideInk
     internal static float DistanceSquared(Vector2 point,Vector2 start,Vector2 end)=>
         Vector2.DistanceSquared(point,ClosestPoint(point,start,end));
 
-    static Vector2 ClosestPoint(Vector2 point,Vector2 start,Vector2 end)
+    internal static Vector2 ClosestPoint(Vector2 point,Vector2 start,Vector2 end)
     {
         var delta=end-start;
         float length=delta.LengthSquared();

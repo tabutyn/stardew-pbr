@@ -1178,6 +1178,58 @@ internal static class ElevationEditorChecks
             !CrestSketch.DoublesBack(gesture,new Vector2(51,48)),
             "a close backwards pass can replace ink within the same gesture while a corner continues drawing");
 
+        var front=new CliffEdge(10,16,true);
+        var line=new ElevationEdits(Array.Empty<HeightPin>(),new[]{front}) {
+            Fronts=new[]{new CliffFront(front,40,64,true,true,TargetHeight:24)},
+            Stencils=new[]{new GuideStencil(front,CliffLine.Crest,40,40,44,40),
+                new GuideStencil(front,CliffLine.Toe,40,64,44,64)}
+        };
+        var meet=CrestSketch.DrawStencil(line,new Vector2[]{new(42,50),new(42,44),new(42,41)},
+            24,Ink(line),line.Edges.ToHashSet(),CliffLine.Single);
+        var meeting=Ink(meet);
+        var point=new Vector2(42,40);
+        var lip=meeting.Segments.Where(path=>meeting.Line(path.Part)==CliffLine.Crest).ToArray();
+        check(lip.Length==2 && lip.Count(path=>path.A==point || path.B==point)==2 &&
+            meeting.Segments.Any(path=>meeting.Line(path.Part)==CliffLine.Single && (path.A==point || path.B==point)) &&
+            meet.Fronts.Single()==line.Fronts.Single(),
+            "a side meets the middle of a crest at one junction without altering its two arms or height");
+
+        var pass=new Vector2[]{new(40,62),new(41,62),new(42,62),new(43,62),new(44,62)};
+        var base1=CrestSketch.TraceBase(line,pass,0,1,Ink(line),(_,_)=>false,false);
+        var base2=CrestSketch.TraceBase(base1,pass.Reverse().ToArray(),0,1,Ink(base1),(_,_)=>false,false);
+        var repairedBase=Ink(base2).Segments.Where(path=>path.Part.Line==CliffLine.Toe && path.A!=path.B).ToArray();
+        check(base2.Edges.SequenceEqual(line.Edges) && base2.Fronts.Single().ToeGuide==62 &&
+            repairedBase.Length==4 && repairedBase.All(path=>path.A.Y==62 && path.B.Y==62) &&
+            repairedBase.SelectMany(path=>new[]{path.A,path.B}).GroupBy(p=>p).Count(g=>g.Count()==1)==2,
+            "redrawing an entire base and retracing in reverse leaves a single course with no extra column");
+
+        var leg=new List<Vector2>();
+        var oneDrag=line;
+        foreach(var position in pass.Concat(pass.Reverse().Skip(1).Select(p=>p-Vector2.UnitY)))
+            oneDrag=CrestSketch.AppendPoint(oneDrag,leg,position,DrawBaseLeg);
+        var completed=DrawBaseLeg(oneDrag,leg);
+        var reversal=Ink(completed).Segments.Where(path=>path.Part.Line==CliffLine.Toe && path.A!=path.B).ToArray();
+        var joints=reversal.SelectMany(path=>new[]{path.A,path.B}).GroupBy(point=>point).ToArray();
+        check(joints.Count(group=>group.Count()==1)==2 && joints.All(group=>group.Count()<=2),
+            "reversing direction within one base gesture replaces the section without a loose branch");
+
+        static ElevationEdits DrawBaseLeg(ElevationEdits before,IReadOnlyList<Vector2> points)=>
+            CrestSketch.TraceBase(before,points,0,1,Ink(before),(_,_)=>false,false);
+
+        var surveyed=line with {NativeGuides=line.Edges};
+        var retraced=CrestSketch.DrawStencil(surveyed,
+            Enumerable.Range(40,5).Select(x=>new Vector2(x,38)).ToArray(),24,
+            Ink(surveyed),surveyed.Edges.ToHashSet(),CliffLine.Crest);
+        const int w=96,h=96;
+        var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+            Tiles:new TileInfo[w*h/256]){ElevationEdits=retraced};
+        var scene=new Scene(frame);
+        var rise=scene.Terrain!.AuthoredRise(41,48);
+        check(retraced.NativeGuides.Length==0 && retraced.Fronts.Single().CrestGuide==38 &&
+            rise is >24 && TerrainOverlay.Pick(scene,41,48)?.Z>0,
+            "redrawing a surveyed crest updates its height field and gray view with the original base still in place");
+
         TerrainGuideSegment[] Core(TerrainGuideInk guide)=>guide.Segments.Where(path=>path.A!=path.B &&
             path.Part.Edge.X!=14 && Math.Min(path.A.Y,path.B.Y)>=35 && Math.Max(path.A.Y,path.B.Y)<=45).ToArray();
         static TerrainGuideInk Ink(ElevationEdits state)=>new(CliffLayout.Fit(state),(edge,z)=>

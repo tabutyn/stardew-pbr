@@ -108,6 +108,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `9905aae` keeps terrain redraws continuous, joins Edges to Crests, and fits walls to the saved Crest and Base strokes. Height view uses a plain cursor and distinct guide colors. Nudge and Crest Height were removed. The combined Windows build passed 1,941 Release checks.
 - `b7cc8a3` adds the 1,751-entry sprite inventory and the revision-aware in-game review queue. Approvals persist for the exact geometry revision and existing model notes retain their IDs and coordinates. Combined macOS Release build passed 1,942 checks.
 - The review cursor draws one contact ring. The Linux before-and-after SMAPI replay covered eight spots on the native Fish Pond. Each retained all four marker quadrants. Only the teal ground ring pixels disappeared. The Release build passed 1,934 checks.
 - `bd98f58` fits the Wizard basement’s straight rear wall, front sill, wall sconce and ladder. The merged build passed 1,938 Release checks. Isolated SMAPI matched all 21,263 native fixture and wall contacts, preserved the original RGB exactly and found zero floor spill.

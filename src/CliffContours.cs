@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace StardewPBR;
 
-internal enum CliffLine { Crest,Toe,Single,Retarget }
+internal enum CliffLine { Crest,Toe,Single }
 
 internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? Toe,bool CrestDrawn,bool ToeDrawn,
     bool CrestSnap=false,bool ToeSnap=false,

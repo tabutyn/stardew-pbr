@@ -201,7 +201,9 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
 
     internal ElevationEdits WithStencil(IEnumerable<GuideStencil> trace)
     {
-        var added=trace.Distinct().ToArray();
+        var added=trace.DistinctBy(piece=>(piece.Part,
+            (piece.AX,piece.AY).CompareTo((piece.BX,piece.BY))<=0?(piece.AX,piece.AY,piece.BX,piece.BY):
+                (piece.BX,piece.BY,piece.AX,piece.AY))).ToArray();
         if(added.Length==0)return this;
         var parts=added.Select(piece=>piece.Part).ToHashSet();
         return this with {Stencils=Stencils.Where(piece=>!parts.Contains(piece.Part)).Concat(added).ToArray()};
