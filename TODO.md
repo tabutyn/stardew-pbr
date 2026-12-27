@@ -19,12 +19,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
-| Latest Common machines and Fields review notes | In progress | macOS | mac/yard-grounded-proxies (2f183e3) | Refit the five marked craftables and ground the marked roots and crops in Fields. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Latest Common machines and Fields notes | [25c4aed](https://github.com/tabutyn/stardew-pbr/commit/25c4aed8b1baf7195d2372e72481ac2e49469944) | Mac Release 1527 checks. Resolved 19 notes. Matched 24,051 original camera samples across 32 native frames, including four apple seasons. Checked machine paint over two different floor colors and projected oak, maple, pine, apple and stump root contacts. |
 | Visible surface cursor at cut edges | [6946be6](https://github.com/tabutyn/stardew-pbr/commit/6946be66be4adec2059312ab343625b9a9d0684e) | Debian Release 1,519 checks, clean build. Native SMAPI reproduced half a ring at the Fish Pond rim. The final cursor covers all quadrants there, keeps the normal open-water ring and retains the lantern and ground markers. |
 | Object and ground cursor projection | [0de3cac](https://github.com/tabutyn/stardew-pbr/commit/0de3cac3a8296cb69ffa273596c4cf26480781ae) | Mac Release 1,517 checks. Projection stays at the same world position under a raised object and follows a moving character. Dry ground, open water and stairs retain one ring. |
 | Shallow review river, Fish Pond and Coop follow-up | [a49ce31](https://github.com/tabutyn/stardew-pbr/commit/a49ce3142f315ace683621e20ffe6622d2f13a91) | Debian 1,509 Release checks and clean build. Native SMAPI verified the three local markers, dry-to-wet joins, and zero overhang samples in the yard, Forest, Mountain and Beach. The yard water is 6 source pixels below ground. |
