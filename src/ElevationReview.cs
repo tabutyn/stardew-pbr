@@ -661,13 +661,7 @@ internal sealed partial class OrbitMenu
         bool hasSurvey=surveyed.HasEdits;
         var draft=mapEdits.AddSurvey(surveyed);
         if(!hasSurvey && elevationImage is ElevationImage image && image.Scene.Terrain is Terrain land)
-        {
-            var area=image.Scene.Frame.Area;
-            var region=new MapRegion(area.X,area.Y,image.Scene.W,image.Scene.H);
-            draft=CliffTracing.Survey(mapEdits,region,(x,y)=>Stone(image,x,y),
-                (x,y)=>TerrainOverlay.Pick(image.Scene,x-area.X,y-area.Y,land)?.Z,
-                (x,y)=>NativePlan(image,land,x,y));
-        }
+            draft=CliffTracing.SurveyCapture(mapEdits,image.Scene,land);
         int added=draft.Edges.Length-mapEdits.Edges.Length;
         if(added==0)
         {
@@ -708,7 +702,7 @@ internal sealed partial class OrbitMenu
         var refitted=CliffTracing.Refit(mapEdits,original,bounds,(x,y)=>Stone(image,x,y));
         var draft=CliffTracing.Initialize(refitted,bounds,(x,y)=>Stone(image,x,y),
             (x,y)=>TerrainOverlay.Pick(image.Scene,x-area.X,y-area.Y,land)?.Z,
-            (x,y)=>NativePlan(image,land,x,y));
+            (x,y)=>CliffTracing.NativePlan(image.Scene,land,x,y));
         autoPreview=draft;
         int fronts=draft.Fronts.Length-mapEdits.Fronts.Length;
         int edges=draft.SingleEdges.Length-mapEdits.SingleEdges.Length;
@@ -718,17 +712,6 @@ internal sealed partial class OrbitMenu
             $"{fronts} new pairs · {adjusted} refit · {edges} edges · Enter apply";
         if(open>0)editStatus+=$" · {open} open tips to join";
         log.Log(editStatus,StardewModdingAPI.LogLevel.Trace);
-    }
-
-    static float? NativePlan(ElevationImage image,Terrain land,int x,int y)
-    {
-        const int cell=ElevationEdits.Cell;
-        var area=image.Scene.Frame.Area;
-        int px=x*cell+cell/2-area.X,py=y*cell+cell/2-area.Y;
-        if((uint)px>=image.Scene.W || (uint)py>=image.Scene.H)return null;
-        var tile=land.Tile(px,py);
-        if(tile.Water || tile.Deck || land.OrbitBackdropAt(px,py))return null;
-        return land.PlanHeight(px+.5f,py+.5f);
     }
 
     void ApplyAutomaticGuides()

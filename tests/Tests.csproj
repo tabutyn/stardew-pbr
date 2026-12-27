@@ -25,6 +25,8 @@
     <Compile Include="../src/PlantGeometry.cs" />
     <Compile Include="../src/ShrubGeometry.cs" />
     <Compile Include="../src/StandingSign.cs" />
+    <Compile Include="../src/FarmHardware.cs" />
+    <Compile Include="../src/PetterMotion.cs" />
     <Compile Include="../src/BoulderRelief.cs" />
     <Compile Include="../src/MinePortal.cs" />
     <Compile Include="../src/Scene.cs" />

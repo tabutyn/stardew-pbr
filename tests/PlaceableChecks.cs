@@ -8,6 +8,8 @@ internal static class PlaceableChecks
     static readonly (string Name,int Index,int Width,int Height,Design Expected)[] Items=
     {
         ("Anvil",293,16,22,Design.Anvil),
+        ("Auto-Grabber",165,16,31,Design.AutoGrabber),
+        ("Auto-Petter",273,15,20,Design.AutoPetter),
         ("Bait Maker",285,16,28,Design.BaitMaker),
         ("Barrel",118,16,27,Design.StorageBarrel),
         ("Bongo",75,11,20,Design.Bongo),
@@ -47,7 +49,7 @@ internal static class PlaceableChecks
         ("Iridium Sprinkler",-1,16,15,Design.IridiumSprinkler),
         ("Iron Lamp-post",153,10,31,Design.IronLantern),
         ("Keg",12,16,29,Design.Keg),
-        ("Lightning Rod",9,7,27,Design.Post),
+        ("Lightning Rod",9,7,27,Design.LightningRod),
         ("Loom",17,16,24,Design.Textile),
         ("Marble Brazier",151,14,25,Design.MarbleFireBowl),
         ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
@@ -118,6 +120,7 @@ internal static class PlaceableChecks
         UtilityProfiles(check);
         SculptureProfiles(check);
         PlacardProfiles(check);
+        HardwareProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -155,6 +158,25 @@ internal static class PlaceableChecks
             check(covered>0 && aligned==covered && shadow>0,
                 $"{name} selects {design}, aligns with 45-degree picking and casts a bounded shadow");
         }
+    }
+
+    static void HardwareProfiles(Action<bool,string> check)
+    {
+        var bin=Builder.Make(Design.AutoGrabber,16,31,11);
+        check(!bin.BlocksColumn(8,5,21,23) && bin.BlocksColumn(8,5,8,12) &&
+            bin.BlocksColumn(8,1,5,6),
+            "the grabber has an open upper throat with a solid bin and separate chute sill");
+        var hands=new uint[16*32];
+        for(int y=5;y<26;y++)
+        for(int x=6;x<9;x++)hands[y*16+x]=0xff2090d0u;
+        var vertical=PetterMotion.Fit(hands,0)!;
+        var horizontal=PetterMotion.Fit(hands,PetterMotion.Phases/4)!;
+        var up=vertical.Place(32,42);
+        var across=horizontal.Place(32,42);
+        check(up.Covers(40,38) && across.Covers(40,38) &&
+              up.Top>across.Top && !up.Covers(46,38) && across.Covers(46,38) &&
+              vertical.At(up).Mesh!.WorldFaces.Min(f=>f.A.Z)<horizontal.At(across).Mesh!.WorldFaces.Min(f=>f.A.Z),
+            "both brushes turn around the same fitted axle and their shadow geometry rotates with their paint");
     }
 
     static void PlacardProfiles(Action<bool,string> check)

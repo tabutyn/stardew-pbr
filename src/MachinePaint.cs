@@ -119,7 +119,7 @@ internal sealed class MachinePaint
             x=local.X<width*.5f?2:width-3;
         if(design==Design.GeodeCrusher && normal.Y<.3f && (normal.Z<.65f || local.Z>17.65f))
             x=0;
-        if(design==Design.MiniForge && normal.Y<.3f && normal.Z<.65f)
+        if(design is Design.MiniForge or Design.AutoGrabber && normal.Y<.3f && normal.Z<.65f)
             x=local.X<width*.5f?1:width-2;
         if(design is Design.Workbench or Design.MiniJukebox or Design.SolarCollector && normal.Y<.23f)
             x=local.X<width*.5f?1:width-2;

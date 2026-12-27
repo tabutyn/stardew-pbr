@@ -9,7 +9,8 @@ internal static class DungeonArt
         const string folder="maps/mines/";
         var asset=name.Replace((char)92,'/').ToLowerInvariant();
         return asset.StartsWith(folder,StringComparison.Ordinal) && asset[folder.Length..] is
-            "mine" or "mine_dark" or "mine_frost" or "mine_lava" or "mine_lava_dark" or "mine_desert";
+            "mine" or "mine_dark" or "mine_frost" or "mine_lava" or "mine_lava_dark" or
+            "mine_desert" or "mine_desert_dark";
     }
 
     internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator;
@@ -21,7 +22,7 @@ internal static class DungeonArt
         _=>false
     };
 
-    // The same rails and steps are drawn into all six palettes. Use the
+    // The same rails and steps are drawn into the native palettes. Use the
     // source alignment to leave their painted rock backing with the cave.
     internal static bool Ink(Design design,int u,int v)
     {

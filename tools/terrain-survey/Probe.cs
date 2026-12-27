@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+using StardewValley.Locations;
 using StardewValley.Menus;
 using V3=System.Numerics.Vector3;
 
@@ -19,7 +20,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
-    bool verifySurface;
+    bool verifySurface,verifyFallback;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -44,6 +45,7 @@ public sealed class Probe : Mod
         output=Path.GetFullPath(folder);
         saveSlot=slot;
         verifySurface=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_SURFACE")=="1";
+        verifyFallback=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_FALLBACK")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
         if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
            Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
@@ -149,6 +151,16 @@ public sealed class Probe : Mod
                 locations.Add((new GameLocation(fields[0],fields[1]),Game1.whichFarm));
             }
         }
+        var mineFloors=(Environment.GetEnvironmentVariable("PBR_SURVEY_MINES")??"").Split(',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if(mineFloors.Length!=0)locations.Clear();
+        foreach(string number in mineFloors)
+        {
+            if(!int.TryParse(number,out int floor) || floor is <1 or >999)
+                throw new InvalidDataException("Mine floors must be positive numbers below 1000.");
+            locations.Add((MineShaft.GetMine($"UndergroundMine{floor}"),Game1.whichFarm));
+        }
+
         foreach(var (loc,layout) in locations.OrderBy(pair=>pair.Location.mapPath.Value,StringComparer.Ordinal))
         {
             if(string.IsNullOrEmpty(loc.mapPath.Value))continue;
@@ -156,7 +168,7 @@ public sealed class Probe : Mod
             if(filter.Count!=0 && !filter.Contains(loc.Name) || keys.Count!=0 && !keys.Contains(key))continue;
             try
             {
-                loc.reloadMap();
+                if(loc is not MineShaft)loc.reloadMap();
                 if(season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
                 if(loc.Map==null || loc.Map.DisplayWidth<=0 || loc.Map.DisplayHeight<=0)continue;
                 int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
@@ -166,8 +178,9 @@ public sealed class Probe : Mod
                 var height=Math.Min(h,1280);
                 var rowStarts=Windows(h,height);
                 var colStarts=Windows(w,width);
-                foreach(int y in verifySurface?rowStarts.Take(1):rowStarts)
-                foreach(int x in verifySurface?colStarts.Take(1):colStarts)
+                bool firstWindow=verifySurface || verifyFallback;
+                foreach(int y in firstWindow?rowStarts.Take(1):rowStarts)
+                foreach(int x in firstWindow?colStarts.Take(1):colStarts)
                     {
                     var job=new Job(loc,key,x,y,width,height,w,h,layout);
                     if(!File.Exists(WindowPath(job)))jobs.Enqueue(job);
@@ -258,9 +271,15 @@ public sealed class Probe : Mod
             pinned=walls.Count(wall=>Anchor((V3)Value(wall,"A")!) || Anchor((V3)Value(wall,"B")!));
             if(pinned==0)continue;
 
+            var files=Activator.CreateInstance(T("ElevationFiles"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
+                null,new object?[]{Path.Combine(output,"terrain-proof"),null},null)!;
+            var written=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,seed,retargeted})!;
+            var reopened=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name})!;
+            if(!(bool)Method(written,"SameGeometry").Invoke(written,new[]{reopened})!)
+                throw new InvalidDataException("The stored crest changed when it was read back.");
             var a=(float[])Value(preview,"Height")!;
-            var b=(float[])Value(Build(retargeted),"Height")!;
-            if(!a.SequenceEqual(b))throw new InvalidDataException("The same saved contour rebuilt a different height field.");
+            var b=(float[])Value(Build(reopened),"Height")!;
+            if(!a.SequenceEqual(b))throw new InvalidDataException("The saved crest rebuilt a different height field.");
             changed=a.Zip(sourceHeights).Count(pair=>MathF.Abs(pair.First-pair.Second)>.01f);
             if(changed==0)throw new InvalidDataException("A retargeted crest produced no elevation change.");
             count=course.Length;
@@ -270,6 +289,27 @@ public sealed class Probe : Mod
         if(pinned==0)throw new InvalidDataException("No painted crest held its source row at the selected height.");
         var result=new {Map=job.Key,job.X,job.Y,initial,selected=count,target,wallCount,pinned,changed,rebuildMatches=true};
         File.WriteAllText(WindowPath(job)+".surface.json",JsonSerializer.Serialize(result));
+    }
+
+    void VerifyFallback(Job job,object scene,object land)
+    {
+        var empty=HarmonyLib.AccessTools.Field(T("ElevationEdits"),"Empty").GetValue(null)!;
+        var scan=HarmonyLib.AccessTools.Method(T("CliffTracing"),"SurveyCapture");
+        var guide=scan.Invoke(null,new[]{empty,scene,land})!;
+        var merged=scan.Invoke(null,new[]{guide,scene,land})!;
+        var edges=(Array)Value(guide,"Edges")!;
+        var fronts=((Array)Value(guide,"Fronts")!).Cast<object>().ToArray();
+        var sides=(Array)Value(guide,"SingleEdges")!;
+        var blank=Method(guide,"Authored").Invoke(guide,null)!;
+        if(edges.Length!=((Array)Value(guide,"NativeGuides")!).Length ||
+           (bool)Value(blank,"HasEdits")! ||
+           !(bool)Method(guide,"SameGeometry").Invoke(guide,new[]{merged})!)
+            throw new InvalidDataException("A fallback scan produced an active or unstable terrain edit.");
+        var result=new {Map=job.Key,Location=job.Location.Name,job.X,job.Y,edges=edges.Length,sides=sides.Length,
+            crests=fronts.Count(front=>Value(front,"CrestGuide")!=null),
+            bases=fronts.Count(front=>Value(front,"ToeGuide")!=null),
+            sheets=job.Location.Map.TileSheets.Select(sheet=>new{sheet.ImageSource,sheet.SheetWidth,sheet.SheetHeight})};
+        File.WriteAllText(WindowPath(job)+".fallback.json",JsonSerializer.Serialize(result));
     }
 
     void Capture(Job job)
@@ -301,6 +341,7 @@ public sealed class Probe : Mod
             null,new[]{frame},null)!;
         if(verifySurface)VerifySurface(job,frame!,scene);
         var land=Value(scene,"Terrain")!;
+        if(verifyFallback)VerifyFallback(job,scene,land);
         var area=Value(frame!,"Area")!;
         int w=I(scene,"W"),h=I(scene,"H"),ox=I(area,"X"),oy=I(area,"Y");
         if((w,h,ox,oy)!=(job.W,job.H,job.X,job.Y))throw new InvalidDataException($"Unexpected window: {ox},{oy} {w}x{h}.");

@@ -495,6 +495,28 @@ internal static class ElevationEditorChecks
             !surveyed.Edges.Contains(erased) && surveyed.ErasedJoins.Single()==erased &&
             surveyed.NativeGuides.Length==surveyed.Edges.Length && !surveyed.Authored().HasEdits,
             "scanning an unsurveyed capture fills native guides without restoring an erased edge or changing the terrain");
+
+        var crestOnly=CliffTracing.Survey(ElevationEdits.Empty,new MapRegion(12,16,48,32),
+            Wall,(_,y)=>62-y,Shelf);
+        check(crestOnly.Fronts.Length==8 && crestOnly.Fronts.All(f=>f.CrestGuide==30 && f.ToeGuide==null &&
+            f.Edge.Y==16) && !crestOnly.Authored().HasEdits,
+            "a survey clipped below the wall seats its visible crest on the native depth and leaves the base open");
+
+        var toeOnly=CliffTracing.Survey(ElevationEdits.Empty,new MapRegion(12,42,48,42),Wall,(_,_)=>2,Shelf);
+        check(toeOnly.Fronts.Length==8 && toeOnly.Fronts.All(f=>f.ToeGuide==62 && f.CrestGuide==null &&
+            f.Edge.Y==16) && !toeOnly.Authored().HasEdits,
+            "a survey clipped above the wall keeps the measured base without creating a crest at the crop boundary");
+
+        var inside=CliffTracing.Survey(ElevationEdits.Empty,new MapRegion(12,38,48,14),Wall,(_,_)=>2,Shelf);
+        check(inside.Fronts.Length==0 && !inside.Authored().HasEdits,
+            "a wall section with both ends cropped adds no invented front guides");
+
+        var sideOnly=CliffTracing.Survey(ElevationEdits.Empty,new MapRegion(12,20,48,48),
+            (x,y)=>x is 39 or 40 && y is >=30 and <58,(_,_)=>0,(x,_)=>x>=10?20:0);
+        check(sideOnly.Fronts.Length==0 && sideOnly.SingleEdges.Length==7 &&
+            sideOnly.SingleEdges.All(e=>!e.AlongX && e.X==10) &&
+            CliffLayout.Fit(sideOnly).Edits.SingleEdges.Length==7 && !sideOnly.Authored().HasEdits,
+            "a standalone native side course stays editable when its crest and base are outside the capture");
     }
 
     static void SurveySeeds(Action<bool,string> check)

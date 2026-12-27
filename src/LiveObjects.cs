@@ -237,6 +237,7 @@ internal sealed partial class LiveObjects
                 live|=RemovePot(tile);
                 if(machines.Remove(tile,out var machine))
                 {
+                    pettersDirty|=petters.Remove(tile);
                     live|=machine.Body!=null;
                     signsDirty|=machine.Layers.Length>0;
                 }
@@ -297,7 +298,8 @@ internal sealed partial class LiveObjects
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        var props=Furniture.Include(Resources.Include(potSheets.Include(sheets.Include(actors,view),view),view),view);
+        var placements=potSheets.Include(petterSheets.Include(sheets.Include(actors,view),view),view);
+        var props=Furniture.Include(Resources.Include(placements,view),view);
         var pose=Saplings.Include(Pasture.Include(Crops.Include(props,view),view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }

@@ -235,19 +235,48 @@ internal static class CliffTracing
         return changed?draft with {Fronts=draft.Fronts.Select(f=>source[f.Edge]).ToArray()}:draft;
     }
 
-    readonly record struct Face(int Column,int Crest,int Toe);
+    readonly record struct Face(int Column,int Crest,int Toe,bool CrestVisible,bool ToeVisible);
+
+    internal static ElevationEdits SurveyCapture(ElevationEdits draft,Scene scene,Terrain land)
+    {
+        if(scene.Frame.Profiles is not { } profiles)return draft;
+        var area=scene.Frame.Area;
+        var view=new MapRegion(area.X,area.Y,scene.W,scene.H);
+        return Survey(draft,view,Stone,
+            (x,y)=>TerrainOverlay.Pick(scene,x-area.X,y-area.Y,land)?.Z,
+            (x,y)=>NativePlan(scene,land,x,y));
+
+        bool Stone(int x,int y)
+        {
+            int px=x-area.X,py=y-area.Y;
+            if((uint)px>=scene.W || (uint)py>=scene.H ||
+                profiles.Sample(px,py)==0 || profiles.Turf(px,py))return false;
+            int i=py*scene.W+px;
+            return !land.IsRamp(i) && !land.Bank(i) && !land.Visible(i) && !land.Plank(i);
+        }
+    }
+
+    internal static float? NativePlan(Scene scene,Terrain land,int x,int y)
+    {
+        var area=scene.Frame.Area;
+        int px=x*Cell+Cell/2-area.X,py=y*Cell+Cell/2-area.Y;
+        if((uint)px>=scene.W || (uint)py>=scene.H)return null;
+        var tile=land.Tile(px,py);
+        if(tile.Water || tile.Deck || land.OrbitBackdropAt(px,py))return null;
+        return land.PlanHeight(px+.5f,py+.5f);
+    }
 
     internal static ElevationEdits Survey(ElevationEdits draft,MapRegion view,Func<int,int,bool> stone,
         Func<int,int,float?> floor,Func<int,int,float?> plan)
     {
-        var found=Initialize(draft,view,stone,floor,plan);
+        var found=Initialize(draft,view,stone,floor,plan,survey:true);
         if(ReferenceEquals(found,draft))return draft;
         var discovered=found.Edges.Except(draft.Edges).ToArray();
         return draft.AddSurvey(found with {NativeGuides=discovered});
     }
 
     internal static ElevationEdits Initialize(ElevationEdits draft,MapRegion view,Func<int,int,bool> stone,
-        Func<int,int,float?> floor,Func<int,int,float?> plan)
+        Func<int,int,float?> floor,Func<int,int,float?> plan,bool survey=false)
     {
         var fronts=new List<CliffFront>();
         var active=new List<List<Face>>();
@@ -257,19 +286,28 @@ internal static class CliffTracing
         {
             int x=col*Cell+Cell/2, bottom=view.Y+view.Height;
             const int margin=48;
+            int start=survey?view.Y:view.Y-margin,limit=survey?bottom:bottom+margin;
             var next=new List<List<Face>>();
-            for(int y=view.Y-margin;y<bottom;y++)
+            for(int y=start;y<bottom;y++)
             {
-                if(!Boundary(stone,x,y,1))continue;
-                int end=y+1, lastSolid=y;
-                while(end<bottom+margin && end-lastSolid<=3)
+                bool clippedCrest=survey && y==start && stone(x,y);
+                if(!clippedCrest && !Boundary(stone,x,y,1))continue;
+                int end=y+1,lastSolid=y;
+                while(end<limit && end-lastSolid<=3)
                 {
                     if(stone(x,end))lastSolid=end;
                     end++;
                 }
                 int toe=lastSolid+1;
-                if(toe-y<9 || toe<view.Y || toe>=bottom+margin || !Boundary(stone,x,toe,-1))continue;
-                var face=new Face(col,y,toe);
+                if(toe-y<9 || toe<view.Y)continue;
+                bool crestVisible=!survey || y>=start+2;
+                bool toeVisible=!survey || toe<=limit-2;
+                if(!crestVisible && !toeVisible || toeVisible && (toe>=limit || !Boundary(stone,x,toe,-1)))
+                {
+                    if(survey)y=lastSolid;
+                    continue;
+                }
+                var face=new Face(col,y,toe,crestVisible,toeVisible);
                 var best=active.Where(run=>Math.Abs(run[^1].Crest-y)<=10 && Math.Abs(run[^1].Toe-toe)<=10)
                     .OrderBy(run=>Math.Abs(run[^1].Crest-y)+Math.Abs(run[^1].Toe-toe)).FirstOrDefault();
                 if(best!=null)active.Remove(best);
@@ -281,7 +319,7 @@ internal static class CliffTracing
             active=next;
         }
         foreach(var run in active)Finish(run);
-        if(fronts.Count==0 && draft.Fronts.Length==0)return draft;
+        if(!survey && fronts.Count==0 && draft.Fronts.Length==0)return draft;
 
         var edges=draft.Edges.ToHashSet();
         var singles=draft.SingleEdges.ToHashSet();
@@ -294,6 +332,7 @@ internal static class CliffTracing
             guides[front.Edge]=front.Edge.Y*Cell-front.CrestGuide;added.Add(front);
         }
         var edgeInk=new Dictionary<CliffEdge,float>();
+        var separate=new HashSet<CliffEdge>();
         for(int y=Math.Max(0,view.Y/Cell-16);y<=(view.Y+view.Height)/Cell+64;y++)
         for(int x=from;x<to;x++)
         {
@@ -312,32 +351,65 @@ internal static class CliffTracing
             var point=end;
             while(true)
             {
-                var choices=new[]{new CliffEdge(point.Item1,point.Item2,true),new CliffEdge(point.Item1-1,point.Item2,true),
-                    new CliffEdge(point.Item1,point.Item2,false),new CliffEdge(point.Item1,point.Item2-1,false)}
-                    .Where(edge=>edgeInk.ContainsKey(edge) && !edges.Contains(edge)).ToArray();
+                var choices=Incident(point).Where(edge=>edgeInk.ContainsKey(edge) && !edges.Contains(edge)).ToArray();
                 if(choices.Length!=1)break;
                 var edge=choices[0];
-                edges.Add(edge);singles.Add(edge);guides[edge]=edgeInk[edge];
+                AddSide(edge);
                 point=(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
             }
         }
+        // A rear ledge or side return can be fully visible while its
+        // front is outside the capture. Keep a measured course on its own.
+        separate.ExceptWith(edges);
+        foreach(var edge in separate.ToArray())
+        {
+            if(!separate.Remove(edge))continue;
+            var course=new List<CliffEdge>{edge};
+            for(int i=0;i<course.Count;i++)
+            {
+                var current=course[i];
+                foreach(var neighbor in Incident((current.X,current.Y)).Concat(Incident(current.Next)))
+                    if(separate.Contains(neighbor) && Math.Abs(edgeInk[neighbor]-edgeInk[current])<=5)
+                    {
+                        separate.Remove(neighbor);
+                        course.Add(neighbor);
+                    }
+            }
+            if(course.Count>=3)
+                foreach(var side in course)AddSide(side);
+        }
+        if(edges.Count==draft.Edges.Length)return draft;
         return draft with {Edges=edges.ToArray(),SingleEdges=singles.ToArray(),
             Fronts=draft.Fronts.Concat(added).ToArray(),CliffGuideHeights=edges.Select(e=>guides[e]).ToArray()};
+
+        static CliffEdge[] Incident((int X,int Y) point)=>new[]{
+            new CliffEdge(point.X,point.Y,true),new CliffEdge(point.X-1,point.Y,true),
+            new CliffEdge(point.X,point.Y,false),new CliffEdge(point.X,point.Y-1,false)};
+
+        void AddSide(CliffEdge edge)
+        {
+            edges.Add(edge);
+            singles.Add(edge);
+            guides[edge]=edgeInk[edge];
+        }
 
         void Finish(List<Face> run)
         {
             if(run.Count<3)return;
-            var level=run.Select(f=>floor(f.Column*Cell+Cell/2,f.Toe+1))
+            var level=run.Where(f=>f.ToeVisible).Select(f=>floor(f.Column*Cell+Cell/2,f.Toe+1))
                 .OfType<float>().Where(float.IsFinite).OrderBy(z=>z).ToArray();
-            if(level.Length==0)return;
-            float toeLevel=level[level.Length/2];
+            float? toeLevel=level.Length==0?null:level[level.Length/2];
             foreach(var f in run)
             {
                 if(draft.Fronts.Any(old=>old.Edge.X==f.Column &&
-                    (old.CrestGuide is float upper && Math.Abs(upper-f.Crest)<=10 ||
-                     old.ToeGuide is float lower && Math.Abs(lower-f.Toe)<=10)))continue;
-                var edge=new CliffEdge(f.Column,(int)MathF.Round((f.Toe+toeLevel)/Cell),true);
-                fronts.Add(new(edge,f.Crest,f.Toe,true,true,true,true));
+                    (f.CrestVisible && old.CrestGuide is float upper && Math.Abs(upper-f.Crest)<=10 ||
+                     f.ToeVisible && old.ToeGuide is float lower && Math.Abs(lower-f.Toe)<=10)))continue;
+                int sample=f.Crest+4;
+                float? plane=f.ToeVisible?f.Toe+toeLevel:sample+floor(f.Column*Cell+Cell/2,sample);
+                if(plane is not float depth || !float.IsFinite(depth))continue;
+                var edge=new CliffEdge(f.Column,(int)MathF.Round(depth/Cell),true);
+                fronts.Add(new(edge,f.CrestVisible?f.Crest:null,f.ToeVisible?f.Toe:null,
+                    f.CrestVisible,f.ToeVisible,f.CrestVisible,f.ToeVisible));
             }
         }
 
@@ -350,6 +422,11 @@ internal static class CliffTracing
             int sx=edge.X*Cell+(edge.AlongX?Cell/2:0),sy=(int)MathF.Round(edge.Y*Cell+(edge.AlongX?0:Cell/2)-high);
             if(!view.Contains(sx,sy))return;
             edgeInk[edge]=high;
+            // The far side of a horizontal step is a rear edge only
+            // when the lower plan height lies above it on the map.
+            if(survey && (!edge.AlongX || b>a) &&
+                (stone(sx,sy) || (edge.AlongX?stone(sx,sy-1):stone(sx-1,sy))))
+                separate.Add(edge);
         }
     }
 }

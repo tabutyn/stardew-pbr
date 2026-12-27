@@ -82,7 +82,7 @@ internal enum Design
     Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation,
     TopHatScarecrow, WitchScarecrow, AlienScarecrow, SnowScarecrow, HoodedScarecrow,
     CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
-    StoneSign
+    StoneSign, LightningRod, AutoGrabber, AutoPetter
 }
 
 internal static class Designs
@@ -138,8 +138,8 @@ internal static class Designs
             "Oil Maker"=>Design.OilMaker, "Tapper"=>Design.FarmTapper, "Heavy Tapper"=>Design.HeavyTapper,
             "Cheese Press"=>Design.CheesePress, "Slime Egg-Press"=>Design.SlimePress, "Geode Crusher"=>Design.GeodeCrusher,
             "Slime Incubator"=>Design.SlimeIncubator, "Ostrich Incubator"=>Design.OstrichIncubator,
-            "Loom"=>Design.Textile, "Sewing Machine"=>Design.SewingStation, "Auto-Petter"=>Design.Rod,
-            "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.SolarCollector,
+            "Loom"=>Design.Textile, "Sewing Machine"=>Design.SewingStation, "Auto-Petter"=>Design.AutoPetter, "Auto-Grabber"=>Design.AutoGrabber,
+            "Lightning Rod"=>Design.LightningRod, "Solar Panel"=>Design.SolarCollector,
             "Scarecrow"=>Design.FarmScarecrow, "Rarecrow"=>Rarecrow(index), "Deluxe Scarecrow"=>Design.DeluxeScarecrow,
             "Garden Pot"=>Design.GardenPlanter, "Tub o' Flowers"=>index==109?Design.EmptyFlowerTub:Design.FlowerTub,
             "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
@@ -169,20 +169,21 @@ internal static class Designs
                 110 or 113 or 126 or >=136 and <=140=>Rarecrow(index), 167=>Design.DeluxeScarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.HeavyTapper,
-                9 or 72=>Design.Post, 10 or 11=>Design.Hive,
+                72=>Design.Post, 10 or 11=>Design.Hive,
                 12=>Design.Keg, 118 or 120 or 122 or 124=>Design.StorageBarrel, 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289=>Design.HeavyFurnace, 294=>Design.MiniForge, 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
                 96 or 97 or 98=>Design.Jar, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
                 16=>Design.CheesePress, 158=>Design.SlimePress, 182=>Design.GeodeCrusher, 17 or 18=>Design.Textile, 247=>Design.SewingStation,
                 20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
-                21 or 165 or 246=>Design.Machine, 209=>Design.MiniJukebox,
+                21 or 246=>Design.Machine, 209=>Design.MiniJukebox,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46 or 283=>Design.Log,
                 52=>Design.StoneFrog, 54=>Design.ClawedOwl, 83 or 84=>Design.WickedSculpture,
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
                 127 or 160=>Design.FortuneCat, 280=>Design.HeartEffigy,
                 290=>Design.BlessingFigure, 292=>Design.DwarfFigure,
+                9=>Design.LightningRod, 165 or 166=>Design.AutoGrabber, 272 or 273=>Design.AutoPetter,
                 37=>Design.Sign, 38=>Design.StoneSign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.GardenPlanter,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
