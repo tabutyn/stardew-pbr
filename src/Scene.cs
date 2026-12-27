@@ -621,6 +621,20 @@ internal sealed class Scene
                    Terrain.SuspensionAt(p.Art.X,(int)p.Front) is not { } slope)continue;
                 Proxies[id]=p with {Mesh=slope.Fit(p.Mesh)};
             }
+        if(frame.World.TreeMounts.Count>0 && frame.Trees!=null)
+        {
+            var roots=new Dictionary<(int X,int Y),Cutout>();
+            foreach(var tree in frame.Trees)roots.TryAdd((tree.AnchorX,tree.AnchorY),tree);
+            foreach(var (id,root) in frame.World.TreeMounts)
+            {
+                if(!roots.TryGetValue(root,out var bark))continue;
+                var vessel=Proxies[id];
+                Proxy? trunk=(uint)bark.ProxyOwner<Proxies.Length?Proxies[bark.ProxyOwner]:null;
+                int lift=TreeCollectors.Lift(vessel,trunk,bark,TerrainSupport(vessel),
+                    trunk is { } tree?Support(tree):SheetSupport(bark));
+                Proxies[id]=vessel with {Art=vessel.Art with {Level=frame.Sprites[id].Level+lift}};
+            }
+        }
         Fences=new(W,H,frame.World,Terrain);
         var fittedSigns=new Dictionary<int,Cutout>(frame.World.Signs);
         foreach(int id in frame.World.ScenerySigns)
@@ -751,7 +765,7 @@ internal sealed class Scene
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;
-            Height[i]=z+s.Level;SurfaceNormal[i]=normal;
+            Height[i]=z+proxy.Art.Level;SurfaceNormal[i]=normal;
             float relief=material switch {
                 Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
                 _ when normal.Y>.98f && s.Design is Design.Coop or Design.BigCoop=>.22f,

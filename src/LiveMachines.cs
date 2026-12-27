@@ -40,7 +40,7 @@ internal sealed partial class LiveObjects
         if(obj.GetType()!=typeof(ItemObject) || obj.isLamp.Value || !MachinePose.Supported)return false;
         var design=Designs.Craft(-1,obj.Name,false,obj.QualifiedItemId);
         if(design==Design.AutoPetter)return AddPetter(tile,machine);
-        bool reviewedProcessor=design==Design.AutoGrabber || Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
+        bool reviewedProcessor=design is Design.AutoGrabber or Design.MushroomLog || Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
         if(!reviewedProcessor && design is not (Design.Jar or Design.Press or Design.Kiln or Design.Furnace or Design.Machine))
             return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
@@ -58,13 +58,15 @@ internal sealed partial class LiveObjects
     {
         var obj=machine.Source;
         int index=obj.ParentSheetIndex;
-        if(machine.Design==Design.AutoGrabber && (index!=165 || offset is <0 or >1))return false;
+        if(machine.Design==Design.AutoGrabber && (index!=165 || offset is <0 or >1) ||
+            machine.Design==Design.MushroomLog && (index!=283 || offset is <0 or >1))return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
         var texture=Game1.bigCraftableSpriteSheet;
         if(data==null || texture==null || data.GetTexture()!=texture)return false;
         var rect=data.GetSourceRect(offset,index);
         if(rect.Width!=16 || rect.Height!=32 || !texture.Bounds.Contains(rect))return false;
-        var key=(machine.Design,rect);
+        var design=machine.Design==Design.MushroomLog && offset==1?Design.RipeMushroomLog:machine.Design;
+        var key=(design,rect);
         if(!machineFrames.TryGetValue(key,out var model))
         {
             if(Atlas(texture) is not { } atlas)return false;
@@ -73,7 +75,7 @@ internal sealed partial class LiveObjects
             for(int y=0;y<32;y++)
             for(int x=0;x<16;x++)
                 samples[16*y+x]=atlas[(rect.Y+y)*texture.Width+rect.X+x].PackedValue;
-            model=PlacedShape.Machine(machine.Design,samples);
+            model=PlacedShape.Machine(design,samples);
             machineFrames[key]=model;
         }
         if(model==null)return false;

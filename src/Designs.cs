@@ -82,7 +82,7 @@ internal enum Design
     Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation,
     TopHatScarecrow, WitchScarecrow, AlienScarecrow, SnowScarecrow, HoodedScarecrow,
     CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
-    StoneSign, LightningRod, AutoGrabber, AutoPetter
+    StoneSign, LightningRod, AutoGrabber, AutoPetter, MushroomLog, RipeMushroomLog
 }
 
 internal static class Designs
@@ -141,6 +141,7 @@ internal static class Designs
             "Loom"=>Design.Textile, "Sewing Machine"=>Design.SewingStation, "Auto-Petter"=>Design.AutoPetter, "Auto-Grabber"=>Design.AutoGrabber,
             "Lightning Rod"=>Design.LightningRod, "Solar Panel"=>Design.SolarCollector,
             "Scarecrow"=>Design.FarmScarecrow, "Rarecrow"=>Rarecrow(index), "Deluxe Scarecrow"=>Design.DeluxeScarecrow,
+            "Mushroom Log"=>index==284?Design.RipeMushroomLog:Design.MushroomLog,
             "Garden Pot"=>Design.GardenPlanter, "Tub o' Flowers"=>index==109?Design.EmptyFlowerTub:Design.FlowerTub,
             "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
             "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
@@ -178,7 +179,8 @@ internal static class Designs
                 20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
                 21 or 246=>Design.Machine, 209=>Design.MiniJukebox,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
-                29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46 or 283=>Design.Log,
+                29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46=>Design.Log,
+                283=>Design.MushroomLog, 284=>Design.RipeMushroomLog,
                 52=>Design.StoneFrog, 54=>Design.ClawedOwl, 83 or 84=>Design.WickedSculpture,
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
                 127 or 160=>Design.FortuneCat, 280=>Design.HeartEffigy,
