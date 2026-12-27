@@ -79,7 +79,9 @@ internal enum Design
     FurniturePubTable, FurnitureLuxuryTable, FurnitureTeaTable, FurnitureMahoganyTeaTable, FurnitureSlatChair, FurnitureSlatBench,
     FurnitureMahoganyChair, FurnitureMahoganyBench,
     GardenPlanter, FlowerTub, EmptyFlowerTub, DriedSunflowers, ObsidianVase, DecorativePitcher, Bongo, StorageBarrel,
-    Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation
+    Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation,
+    TopHatScarecrow, WitchScarecrow, AlienScarecrow, SnowScarecrow, HoodedScarecrow,
+    CritterScarecrow, MaskScarecrow, DeluxeScarecrow
 }
 
 internal static class Designs
@@ -137,7 +139,7 @@ internal static class Designs
             "Slime Incubator"=>Design.SlimeIncubator, "Ostrich Incubator"=>Design.OstrichIncubator,
             "Loom"=>Design.Textile, "Sewing Machine"=>Design.SewingStation, "Auto-Petter"=>Design.Rod,
             "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.SolarCollector,
-            "Scarecrow"=>Design.FarmScarecrow, "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
+            "Scarecrow"=>Design.FarmScarecrow, "Rarecrow"=>Rarecrow(index), "Deluxe Scarecrow"=>Design.DeluxeScarecrow,
             "Garden Pot"=>Design.GardenPlanter, "Tub o' Flowers"=>index==109?Design.EmptyFlowerTub:Design.FlowerTub,
             "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
             "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
@@ -163,7 +165,7 @@ internal static class Designs
                 >=0 and <=7 or >=184 and <=207=>Design.Plant,
                 108=>Design.FlowerTub, 109=>Design.EmptyFlowerTub, 112=>Design.DriedSunflowers,
                 8=>Design.FarmScarecrow,
-                110 or 113 or 126 or >=136 and <=140 or 167=>Design.Scarecrow,
+                110 or 113 or 126 or >=136 and <=140=>Rarecrow(index), 167=>Design.DeluxeScarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.HeavyTapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
@@ -200,6 +202,12 @@ internal static class Designs
             }
         };
     }
+
+    static Design Rarecrow(int index)=>index switch {
+        110=>Design.TopHatScarecrow, 113=>Design.WitchScarecrow, 126=>Design.AlienScarecrow,
+        136=>Design.SnowScarecrow, 137=>Design.FarmScarecrow, 138=>Design.HoodedScarecrow,
+        139=>Design.CritterScarecrow, 140=>Design.MaskScarecrow, _=>Design.Scarecrow
+    };
 
     internal static Design Small(string? name) => name switch
     {

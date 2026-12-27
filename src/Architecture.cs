@@ -150,6 +150,7 @@ internal sealed partial class Builder
         _ when AuthoredFireFixture(shape)=>FireFixtureShell(shape),
         _ when AuthoredSculpture(shape)=>SculptureShell(shape),
         _ when AuthoredContainer(shape)=>ContainerShell(shape),
+        _ when ScarecrowShell(shape).Width>0=>ScarecrowShell(shape),
         _ when AuthoredUtility(shape)=>UtilityShell(shape),
         _=>MachineShell(shape)
     };
@@ -196,10 +197,11 @@ internal sealed partial class Builder
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
-        AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design);
+        AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
+        IsScarecrow(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
-        Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow or Design.CrabPot;
+        Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
     {

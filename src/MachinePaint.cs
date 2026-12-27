@@ -93,6 +93,8 @@ internal sealed class MachinePaint
             x=local.X<width*.5f?1:width-2;
         if(design is Design.Workbench or Design.MiniJukebox or Design.SolarCollector && normal.Y<.23f)
             x=local.X<width*.5f?1:width-2;
+        if(Builder.IsScarecrow(design) && normal.Y<.22f && local.Z>5)
+            x=local.X<width*.5f?2:width-3;
         if(design==Design.SingingCrystal)
         {
             // Keep the crystal color off the timber plinth, including
