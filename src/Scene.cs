@@ -42,6 +42,7 @@ internal sealed class Cutout
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
     internal bool OrchardFruit;
+    internal WildTreeProfile WildTree;
     // A fruit sheet sits in front of its crown but uses the root's ground.
     internal int? PanelY;
     internal (int X,int Y)? SupportAnchor {get;init;}
