@@ -41,6 +41,7 @@
     <Compile Include="../src/FarmWell.cs" />
     <Compile Include="../src/FarmMill.cs" />
     <Compile Include="../src/FarmStable.cs" />
+    <Compile Include="../src/FarmHutch.cs" />
     <Compile Include="../src/MineLobbyArt.cs" />
     <Compile Include="../src/DungeonArt.cs" />
     <Compile Include="../src/DungeonSlope.cs" />

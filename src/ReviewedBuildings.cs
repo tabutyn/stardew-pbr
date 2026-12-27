@@ -292,28 +292,6 @@ internal sealed partial class Builder
         Across(1,31,8,(12,10),(15,13));
     }
 
-    void SlimeHutch()
-    {
-        const int width=112;
-        var terrace=new[]{(0f,45f),(9f,48f),(103f,48f),(112f,45f)};
-        float Return(float x)=>2+Math.Max(0,9-Math.Min(x,width-x));
-        Extrude(2,62,0,0,terrace,Return);
-        Eaves(3,13,3,(0,45),(9,51),(44,51),(50,58),(60,58),(68,51),(103,51),(112,45));
-        foreach(int x in new[]{1,16,31,72,88,104})
-        {
-            Box(x,x+7,57,64,41,47);
-            Box(x,x+7,8,13,47,53);
-        }
-        Roof(56,64,41,(45,47),(52,55),(60,55),(67,47));
-        Turn(26,36,4.4f,3.3f,20,(46,.86f),(52,.86f),(54,1),(55,1),(55,.67f),(49,.61f));
-        Roof(0,7,37,(41,40),(46,44),(64,44),(70,40));
-        foreach(int x in new[]{7,105})
-        {
-            Turn(x,4,5,4,20,(1,.78f),(4,1),(24,1),(28,.65f));
-            Turn(x,4,2.65f,2.65f,12,(24,1),(31,1));
-        }
-    }
-
     // Trace the native water boundary at the prominent changes in the
     // painted stone course. At Z4, source row v gives setback 76-v.
     // The ring is shared by the stone walls and the flat basin surface.

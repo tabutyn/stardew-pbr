@@ -1936,6 +1936,7 @@ internal sealed partial class Capture
             // full placement box so the opaque stones keep their anchor.
             if(model==Design.Well && sample is Color wellInk && Builder.WellFootShadow(wellInk.PackedValue))continue;
             if(model==Design.Mill && sample is Color millInk && Builder.MillFootShadow(py,millInk.A))continue;
+            if(model==Design.Hutch && sample is Color hutchInk && Builder.HutchToeShadow(py,hutchInk.A))continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {

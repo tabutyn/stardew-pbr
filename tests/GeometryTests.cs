@@ -673,6 +673,29 @@ internal static class GeometryTests
             "the unseen well slope borrows the matching shingle row from the front pitch");
 
 
+        var hutch=Fit(Design.Hutch,112,112,64);
+        check(hutch.Hit(49,67,out _,out var lintel) && lintel==Vector3.UnitY &&
+              hutch.Hit(10,57,out _,out var hutchCorner) && hutchCorner.X<-.7f && hutchCorner.Y>.7f &&
+              hutchCorner.Z==0,
+            "hutch front trim is upright and the adjacent stone course turns 45 degrees in plan");
+        check(hutch.Hit(56,1,out var crownTop,out var crownNormal) && crownTop==50 && crownNormal==Vector3.UnitZ &&
+              hutch.BlocksColumn(19,3,43,43) && !hutch.BlocksColumn(26,3,43,43) &&
+              hutch.BlocksColumn(19,47,43,43) && !hutch.BlocksColumn(26,47,43,43),
+            "hutch crown and individual front and rear merlons stand above open gaps");
+        check(hutch.BlocksColumn(25,26,45,45) && !hutch.BlocksColumn(25,26,49,49) &&
+              hutch.BlocksColumn(22,26,49,49) && hutch.BlocksColumn(55,17,36,36) &&
+              !hutch.BlocksColumn(57,17,36,36),
+            "hutch flue and rooftop grate keep their hollow centers and solid walls");
+        check(hutch.Hit(8,70,out var leftPipe,out var pipeNormal) && hutch.Hit(103,70,out var rightPipe,out _) &&
+              MathF.Abs(leftPipe-rightPipe)<.001f && leftPipe>34 && pipeNormal.Y>.5f &&
+              hutch.Hit(7,82,out var tankTop,out _) && tankTop<29,
+            "the measured pipe turns connect to two fixed mirrored tank volumes");
+        var hutchProxy=Proxy.Build(new[]{new Sprite(Kind.Prop,12,16,112,112,128,64,Design.Hutch)})[0];
+        var stoneUv=OrbitArt.HutchPaint(hutchProxy,new Vector3(124,98,14),Vector3.UnitX,0,new(124,84));
+        check(stoneUv.X>=28 && stoneUv.X<53 && stoneUv.Y>=110 && stoneUv.Y<126 &&
+              Builder.HutchToeShadow(110,128) && !Builder.HutchToeShadow(110,255),
+            "hutch side material samples bare stone and the translucent toe cannot cast");
+
         var stable=Fit(Design.Stable,64,96,32);
         check(stable.Hit(30,93,out var stableDeck,out var stableDeckNormal) && stableDeck==2 &&
               stableDeckNormal==Vector3.UnitZ && stable.Hit(12,24,out _,out var roofNear) &&

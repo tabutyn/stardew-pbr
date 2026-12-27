@@ -179,6 +179,29 @@ internal static class OrbitArt
         return ArtCamera.Project(point with {Y=2*center-point.Y});
     }
 
+    internal static Vector2 HutchPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        float x=point.X-proxy.Art.X,d=proxy.Front+level-point.Y,z=point.Z-level;
+        Vector2 At(float u,float v)=>new(proxy.Art.X+u,proxy.Art.Y+v);
+        float center=x<56?8:104;
+        bool tank=MathF.Abs(x-center)<7.75f && d<8.5f && z<29;
+        if(tank && (normal.Y<.2f || normal.Z<-.5f))
+        {
+            // Only the two real cylinders get the glass paint. Borrow a
+            // front strip at the same height for the side turned away.
+            float u=center+Math.Clamp(x-center,-4.5f,4.5f);
+            return At(u,Math.Clamp(110.5f-z,80,109));
+        }
+        if(z<43 && d>=9 && (normal.Y<-.25f || (MathF.Abs(normal.X)>.62f && normal.Y<.35f)))
+        {
+            // Side and rear courses use plain stone. The door, plaque,
+            // bars and luminous tanks are all on the original front.
+            float along=MathF.Abs(normal.X)>.62f?d:x;
+            return At(16+along%25,94+((int)MathF.Floor(112-z)&15));
+        }
+        return uv;
+    }
+
     internal static Vector2 StablePaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         float z=point.Z-level,d=proxy.Front+level-point.Y;
