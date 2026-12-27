@@ -4,6 +4,49 @@ namespace StardewPBR;
 
 internal static class IndoorChecks
 {
+    static void FarmhouseWindow(Action<bool,string> check)
+    {
+        const int w=192,h=192,x=53,y=33;
+        var span=new IndoorWall.Span(16,16,176,64);
+        var window=new Sprite(Kind.Furniture,49,20,15,24,Design:Design.FurniturePanel,
+            Level:IndoorWall.MountLift(span,44,0));
+        var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Prop,16,16,160,48,Design:Design.RoomWall),window,
+            new Sprite(Kind.Prop,48,0,16,16)};
+        var owners=new int[w*h];
+        for(int row=16;row<64;row++)
+        for(int col=16;col<176;col++)owners[row*w+col]=1;
+        var paint=new Cutout(56,44,15,24);
+        for(int row=20;row<44;row++)
+        for(int col=49;col<64;col++)
+        {
+            paint.Paint(col,row);
+            owners[row*w+col]=2;
+        }
+        for(int row=0;row<16;row++)
+        for(int col=48;col<64;col++)owners[row*w+col]=3;
+        var world=new WorldGeometry();
+        world.RoomTrim[3]=new(48,true);
+        world.Paint[2]=paint;
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>()){
+            Indoors=true,World=world,Reconstruction=Reconstruction.Game
+        });
+        var contact=scene.Pick(x,y);
+        check(contact.Owner==2 && contact.Point.Y>span.Bottom && contact.Normal.Y>.9f &&
+            MathF.Abs(contact.Screen.Y-y-.5f)<.001f,
+            "the Metal Window's painted position is unchanged and its surface faces the room in front of the wallpaper");
+        bool visible=true;
+        for(int row=(int)MathF.Ceiling(contact.Point.Y);row<span.Bottom+24;row++)
+            visible &= !scene.Blocks(row*w+x,contact.Point.Z,2);
+        check(visible,"the rear wall leaves a direct room-side light path to the farmhouse window");
+
+        var rim=scene.Pick(x,8);
+        var target=scene.LanternTarget(rim);
+        check(rim.Normal==Vector3.UnitZ && rim.Light.Z>48 && target.Z<48 &&
+            target.Y>span.Bottom && scene.LanternFits(target,LanternMotion.Radius),
+            "aiming at the rear wall cap keeps the lantern on the room side below the wall top");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         var spans=IndoorWall.Join(new[]{
@@ -43,6 +86,8 @@ internal static class IndoorChecks
         float backOfFrame=decoration.Mesh!.WorldFaces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y)));
         check(decoration.Front+lift+backOfFrame>mount.Bottom,
             "the cropped decoration mesh sits completely in front of the wallpaper");
+        FarmhouseWindow(check);
+
         var high=TabletopPlacement.At(400,320,false,16,8,12);
         var low=TabletopPlacement.At(400,320,true,16,8,12);
         check(high==new TabletopPlacement.Placement(76,51,79) &&

@@ -10,7 +10,7 @@ internal sealed record LiveScene(Lighting Renderer,LightWindow First)
         var window=new LightWindow(view.Width,view.Height)
             { View=view,Sky=sky,Seconds=seconds,Fishing=fishing,Actors=actors };
         var contact=renderer.Scene.Pick(view.LampX,view.LampY,actors);
-        window.RequestedLantern=LanternMotion.FindSpace(renderer.Scene,contact.Light);
+        window.RequestedLantern=LanternMotion.FindSpace(renderer.Scene,renderer.Scene.LanternTarget(contact));
         renderer.PrepareLive(window);
         return new(renderer,window);
     }

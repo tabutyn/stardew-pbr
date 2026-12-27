@@ -543,7 +543,7 @@ internal sealed class LiveLighting
             cursorActors=shapes;
             double clock=Game1.currentGameTime.TotalGameTime.TotalSeconds;
             var contact=renderer.Scene.Pick(v.LampX,v.LampY,shapes);
-            var source=lantern.Advance(renderer.Scene,contact.Light,clock);
+            var source=lantern.Advance(renderer.Scene,renderer.Scene.LanternTarget(contact),clock);
             lanternPosition=source;
             if(v.Mode==DisplayMode.Lit)
             {

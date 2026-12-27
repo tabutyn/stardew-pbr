@@ -235,45 +235,110 @@ internal sealed class Scene
         return false;
     }
 
-    // Test the sphere against the same XY footprints and vertical openings
-    // used by lighting. Closest points on cell edges keep corners solid.
-    internal bool LanternFits(Vector3 center,float radius)
+    internal Vector3 LanternTarget(Contact contact)
     {
-        if(center.X<0 || center.X>=W || center.Y<0 || center.Y>=H)return false;
-        float rs=radius*radius;
+        if(Frame.Indoors && contact.Owner>=0 && contact.Normal.Z>.8f &&
+            Frame.World.RoomTrim.TryGetValue(contact.Owner,out var trim) && trim.Rear && !trim.Cutaway)
+        {
+            // The visible rear cap projects over the room. Approach it from
+            // the room side, just below the top of the physical wall.
+            var wall=Proxies[contact.Owner];
+            float top=Support(wall)+trim.Height;
+            return new(contact.Point.X,wall.Front+top+Contact.StandOff,
+                top-LanternMotion.Radius/Frame.Reconstruction.ZScale);
+        }
+        return contact.Light;
+    }
+
+    // Report the physical contact normal from the same column or gap used
+    // by the collision check. The spring can then keep its tangent motion.
+    internal bool LanternFits(Vector3 center,float radius)=>LanternClear(center,radius,false,out _);
+
+    internal bool LanternFits(Vector3 center,float radius,out Vector3 normal)=>
+        LanternClear(center,radius,true,out normal);
+
+    bool LanternClear(Vector3 center,float radius,bool findNormal,out Vector3 normal)
+    {
+        normal=Vector3.Zero;
+        if(center.X<0 || center.X>=W || center.Y<0 || center.Y>=H)
+        {
+            normal=center.X<0?Vector3.UnitX:center.X>=W?-Vector3.UnitX:center.Y<0?Vector3.UnitY:-Vector3.UnitY;
+            return false;
+        }
+        float rs=radius*radius,zScale=Frame.Reconstruction.ZScale;
+        float closest=float.PositiveInfinity;
+        Vector3 contact=Vector3.Zero;
         for(int y=Math.Max(0,(int)Floor(center.Y-radius));y<=Math.Min(H-1,(int)Floor(center.Y+radius));y++)
         for(int x=Math.Max(0,(int)Floor(center.X-radius));x<=Math.Min(W-1,(int)Floor(center.X+radius));x++)
         {
             float dx=center.X-Math.Clamp(center.X,x,x+1),dy=center.Y-Math.Clamp(center.Y,y,y+1);
             float reach=rs-dx*dx-dy*dy;
             if(reach<=0)continue;
-            float half=Sqrt(reach)/Frame.Reconstruction.ZScale,low=center.Z-half,high=center.Z+half;
+            float half=Sqrt(reach)/zScale,low=center.Z-half,high=center.Z+half;
             int i=y*W+x;
             if(Terrain is { } land)
             {
                 float floor=land.FloorAt(i);
-                if(floor>low && !land.ClearsCliffLip(i,low,Math.Min(high,floor)))return false;
-                if(land.BlocksDeck(x+.5f,y+.5f,low,new Vector3(0,0,2*half)))return false;
+                if(floor>low && !land.ClearsCliffLip(i,low,Math.Min(high,floor)))
+                {
+                    if(!findNormal)return false;
+                    Hit(dx,dy,Math.Max(0,center.Z-floor)*zScale,Vector3.UnitZ);
+                }
+                if(land.BlocksDeck(x+.5f,y+.5f,low,new Vector3(0,0,2*half),out float deck))
+                {
+                    float z=center.Z-Math.Clamp(center.Z,deck-1,deck);
+                    if(!findNormal)return false;
+                    Hit(dx,dy,z*zScale,center.Z<deck-.5f?-Vector3.UnitZ:Vector3.UnitZ);
+                }
             }
-            else if(low<0 && !Shore.Basin[i])return false;
+            else if(low<0 && !Shore.Basin[i])
+            {
+                if(!findNormal)return false;
+                Hit(dx,dy,Math.Max(0,center.Z)*zScale,Vector3.UnitZ);
+            }
             if(Blockers[i]>low && Blockers[i]>0)
             {
                 int owner=BlockerOwner[i];
-                float bottom=overhangs.TryGetValue(i,out var raised) && raised.Owner==owner
-                    ?Math.Max(low,raised.Bottom):low;
-                float top=Math.Min(high,Blockers[i]);
-                if(top>bottom &&
-                    !(openings.TryGetValue(i,out var opening) && opening.Owner==owner &&
-                      bottom>=opening.Gap.Bottom && top<=opening.Gap.Top) &&
+                float baseZ=overhangs.TryGetValue(i,out var raised) && raised.Owner==owner
+                    ?raised.Bottom:float.NegativeInfinity;
+                float bottom=Math.Max(low,baseZ);
+                float ceiling=Blockers[i],top=Math.Min(high,ceiling);
+                bool hasGap=openings.TryGetValue(i,out var opening) && opening.Owner==owner;
+                if(top>bottom && !(hasGap && bottom>=opening.Gap.Bottom && top<=opening.Gap.Top) &&
                     !(owner==StardewPBR.Terrain.ShadowOwner && Terrain?.ClearsCliffLip(i,bottom,top)==true))
-                    return false;
+                {
+                    if(hasGap && center.Z>=opening.Gap.Bottom && center.Z<=opening.Gap.Top)
+                    {
+                        if(bottom<opening.Gap.Bottom)ceiling=opening.Gap.Bottom;
+                        else baseZ=opening.Gap.Top;
+                    }
+                    float z=center.Z-Math.Clamp(center.Z,baseZ,ceiling);
+                    if(!findNormal)return false;
+                    Hit(dx,dy,z*zScale,Vector3.Zero);
+                }
             }
             if(!thin[i])continue;
-            for(float z=low;z<high;z+=.4f)
-                if(Blocks(i,z,-1))return false;
-            if(Blocks(i,high,-1))return false;
+            for(float z=low;z<=high;z=Math.Min(z+.4f,high))
+            {
+                if(Blocks(i,z,-1))
+                {
+                    if(!findNormal)return false;
+                    Hit(dx,dy,(center.Z-z)*zScale,Vector3.Zero);
+                }
+                if(z==high)break;
+            }
         }
-        return true;
+        normal=contact;
+        return float.IsPositiveInfinity(closest);
+
+        void Hit(float x,float y,float z,Vector3 fallback)
+        {
+            var delta=new Vector3(x,y,z);
+            float d=delta.LengthSquared();
+            if(d>=closest)return;
+            closest=d;
+            contact=d>1e-8f?delta/Sqrt(d):fallback;
+        }
     }
     void FitOrchardFruit(Cutout panel)
     {
