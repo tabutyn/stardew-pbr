@@ -93,7 +93,7 @@ internal static class RampChecks
         var top=new Survey(W,H,new(0,90),false,elevation,null,topLens,Survey.Prepare(scene),
             calibration:calibration,elevationMap:true);
         top.Draw(scene);
-        int upper=ramp.Top+ramp.High-1,lower=ramp.Bottom+ramp.Low;
+        int upper=ramp.Top+(int)ramp.High-1,lower=ramp.Bottom+ramp.Low;
         check(top.SurfaceAt(Mid,upper) is Vector3 high && top.SurfaceAt(Mid,lower) is Vector3 low &&
             Near(high.Y,upper+.5f) && high.Z>low.Z && Near(low.Z,ramp.Low) &&
             elevation[upper*W+Mid]==ElevationScale.Color(high.Z*calibration.ZScale) &&

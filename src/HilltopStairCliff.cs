@@ -56,7 +56,7 @@ internal sealed partial class Terrain
             JoinHilltopCourse(firstJoined,course);
             // A complete crown is fitted across both sides after the
             // calibrated treads have established the actual entry height.
-            if(!shared)FitHilltopShoulder(art,ramp.Right,shoulderRow,ramp.High);
+            if(!shared)FitHilltopShoulder(art,ramp.Right,shoulderRow,ramp.Shelf);
         }
 
         void FitStairColumn(int x,int expectedToe,int blend)

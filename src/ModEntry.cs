@@ -15,6 +15,9 @@ public sealed class ModEntry : Mod
     MenuLighting? menuLighting;
     public override void Entry(IModHelper helper)
     {
+        var revision=new DirectoryInfo(helper.DirectoryPath).Parent?.Parent?.Name;
+        if(revision is {Length:40} && revision.All(Uri.IsHexDigit))
+            Monitor.Log($"Loaded Stardew PBR build {revision[..12]}.",LogLevel.Info);
         try
         {
             var harmony=new Harmony(ModManifest.UniqueID);

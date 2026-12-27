@@ -8,9 +8,8 @@ internal sealed partial class CliffRegions
     // A turn can be both the side of one wall and the start of another.
     // Walk the enclosed pixels instead of choosing one outgoing arm at a
     // junction. This also keeps short extra arms from losing a whole wall.
-    internal List<(CliffBand Band,(int Top,int Foot)[] Span)> BackwoodsCourses(CliffNetwork network)
+    internal List<(CliffBand Band,(int Top,int Foot)[] Span)> BackwoodsCourses(CliffNetwork network,int rise)
     {
-        const int rise=WalkLevels.Rise;
         var high=At(0,0)!;
         var road=At(BackwoodsLines.Width-1,BackwoodsLines.Height-1)!;
         var trail=At((BackwoodsTrail.Left+BackwoodsTrail.Right)/2,BackwoodsTrail.Top-16)!;
@@ -64,7 +63,7 @@ internal sealed partial class CliffRegions
                     spans[x].Foot=y+1;
                 }
             }
-            if(right<=left || root.Area>(right-left)*rise*2)continue;
+            if(right<=left || root.Area>(right-left)*WalkLevels.Rise*2)continue;
             var span=spans[left..right];
             int floor=votes.Low*2>votes.Base?0:rise;
             if(Fit(span,left) is not { } band)continue;
@@ -110,7 +109,8 @@ internal sealed partial class Terrain
     {
         var network=new CliffNetwork(raw);
         var regions=new CliffRegions(network,BackwoodsLines.Width,BackwoodsLines.Height);
-        var courses=regions.BackwoodsCourses(network);
+        int rise=frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise;
+        var courses=regions.BackwoodsCourses(network,rise);
         if(courses.Count==0)return false;
         var area=editedArea=frame.Area;
         editedGround=new bool[w*h];
@@ -124,14 +124,19 @@ internal sealed partial class Terrain
             int x=col-area.X,y=row-area.Y,i=y*w+x;
             var tile=Tile(x,y);
             if(tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop)continue;
-            if(tile.BackwoodsBand==BackwoodsTrail.Shortcut && IsRamp(i))continue;
+            if(tile.BackwoodsBand==BackwoodsTrail.Shortcut && IsRamp(i))
+            {
+                float Z(int v)=>BackwoodsTrail.ShortcutHeight(v)*rise/WalkLevels.Rise;
+                SetIncline(i,Z(row),Z(row+1));
+                continue;
+            }
             int z=tile.BackwoodsBand==BackwoodsTrail.Foot && row<BackwoodsTrail.Top?0:(int)level;
             SetHilltopFlat(x,y,z);
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
         foreach(var (band,span) in courses)ApplyBand(band,null,regions,span);
-        FitSouthFlight(network.Drawing,area);
+        FitSouthFlight(network.Drawing,area,rise);
         for(int i=0;i<editedGround.Length;i++)
         {
             if(!editedGround[i])continue;
@@ -146,10 +151,11 @@ internal sealed partial class Terrain
             editedLeft=0;
             editedRight=w;
         }
+        FitDrawnRocks(courses.Select(c=>c.Band).ToList());
         return true;
     }
 
-    void FitSouthFlight(ElevationEdits drawing,MapWindow area)
+    void FitSouthFlight(ElevationEdits drawing,MapWindow area,int rise)
     {
         const int west=BackwoodsTrail.Left,east=BackwoodsTrail.Right;
         const int center=(west+east)/2;
@@ -214,7 +220,7 @@ internal sealed partial class Terrain
                 if(!Edited(i))continue;
                 float Row(StairGuide s)=>s.AY+(s.BY-s.AY)*Math.Clamp((col+.5f-s.AX)/(s.BX-s.AX),0,1);
                 float start=Row(top),end=Row(foot);
-                float Z(int row)=>WalkLevels.Rise*Math.Clamp((end-row)/(end-start),0,1);
+                float Z(int row)=>rise*Math.Clamp((end-row)/(end-start),0,1);
                 int row=j+first;
                 if(row+1<=start)continue;
                 if(row>=end)SetHilltopFlat(x,y,0);

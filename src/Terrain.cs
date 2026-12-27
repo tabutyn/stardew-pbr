@@ -12,12 +12,28 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
-internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom,int High,int Low,
+internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom,int Shelf,int Low,
     int LeftFoot,int RightFoot)
 {
     // The first nine rows of the upper cap are dirt on all four sheets.
     public const int CapInset=9;
-    public float Z(float screenY)=>Low+(Bottom-screenY)*(High-Low)/(Bottom-Top);
+    // The surrounding terrace and the first board have different heights.
+    // Keep fractional values all the way to picking and shadow geometry.
+    public float High {get;init;}=Shelf;
+    internal float Ease {get;init;}=0;
+    public float Z(float screenY)
+    {
+        float span=Bottom-Top,t=screenY-Top;
+        if(t<=0)return High;
+        if(t>=span)return Low;
+        if(Ease<=0)return Low+(Bottom-screenY)*(High-Low)/span;
+        // Keep the middle at the calibrated grade. Absorb any extra
+        // painted length in a smooth transition at either end.
+        float d=Math.Min(t,span-t);
+        float run=d<Ease?d*d/(2*Ease):d-.5f*Ease;
+        float z=run*(High-Low)/(span-Ease);
+        return t<span*.5f?High-z:Low+z;
+    }
 }
 
 internal sealed partial class Terrain
@@ -375,18 +391,24 @@ internal sealed partial class Terrain
         for(int index=0;index<Ramps.Count;index++)
         {
             var original=Ramps[index];
-            int rise=(int)MathF.Round(calibration.StairRise(original.Bottom-original.Top));
-            // A one-pixel rounding difference is preferable to introducing
-            // a slope across an otherwise level grass landing.
-            if(Math.Abs(rise-(original.High-original.Low))<=1)continue;
-            var ramp=original with {High=original.Low+rise};
-            int shift=ramp.High-original.High;
+            int spanRows=original.Bottom-original.Top;
+            int rise=original.Shelf-original.Low;
+            var ramp=original with {High=original.Low+.8f*rise,
+                Ease=Math.Clamp(spanRows-.8f*rise*(1+calibration.ZScale),0,spanRows*.5f)};
+            bool bowl=art!=null && rise==calibration.CliffRise && FitStairApproach(art,ramp);
+            if(!bowl)
+            {
+                int lift=(int)MathF.Round(calibration.StairRise(spanRows));
+                if(Math.Abs(lift-rise)<=1)continue;
+                ramp=original with {High=original.Low+lift};
+            }
             Ramps[index]=ramp;
             for(int y=ramp.Top;y<ramp.Bottom;y++)
             for(int x=ramp.Left;x<ramp.Right;x++)
                 SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
 
-            if(art!=null && FitStairApproach(art,original,ramp))continue;
+            if(bowl)continue;
+            float shift=ramp.High-original.High;
             for(int x=Math.Max(0,ramp.Left-shoulder);x<Math.Min(w,ramp.Right+shoulder);x++)
             {
                 // Stop at the edge of the continuous dirt or grass landing.
@@ -783,6 +805,8 @@ internal sealed partial class Terrain
     // editor. Only the authored area needs a new floor and cliff field.
     internal Terrain WithEdits(Frame frame)
     {
+        // Do not overlay a new drawing on already fitted terrain.
+        if(HasElevationEdits)return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();
@@ -1121,7 +1145,7 @@ internal sealed partial class Terrain
     // cannot punch through to the path. Missing art keeps the solved wall.
     void CutStair(SpriteProfiles art,GroundRamp ramp,int edge,int step,int foot)
     {
-        int start=foot-(ramp.High-ramp.Low),top=ramp.Top;
+        int start=foot-(ramp.Shelf-ramp.Low),top=ramp.Top;
         int bottom=Math.Min(h,foot+4);
         if(top<1 || foot>=h || edge+15*step<0 || edge+15*step>=w)return;
         var opening=new int[bottom-top];
@@ -1147,7 +1171,7 @@ internal sealed partial class Terrain
                 if(t.Water || t.Deck || t.SurfaceZ.HasValue || t.Material.HasValue || IsRamp(y*w+x))
                 {safe=false;break;}
             }
-            if(!safe || Level(x,top-1)!=ramp.High || Level(x,bottom-1)!=ramp.Low)continue;
+            if(!safe || Level(x,top-1)!=ramp.Shelf || Level(x,bottom-1)!=ramp.Low)continue;
             // Read the rounded grass lip independently from the base.
             int lip=art.Lip(x,top,Math.Min(bottom,start+10),start);
             int toe=bottom;
@@ -1156,8 +1180,8 @@ internal sealed partial class Terrain
             while(toe>lip && art.Sample(x,toe-1)==0)toe--;
             // A column completely outside the rock stays on the incline.
             // Otherwise let the rock meet the same grade at its last pixel.
-            float Floor(float y)=>Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
-            var rock=new Rock(lip,toe,ramp.High,ramp.Low,foot+ramp.Low);
+            float Floor(float y)=>Math.Clamp(ramp.Z(y),ramp.Low,ramp.Shelf);
+            var rock=new Rock(lip,toe,ramp.Shelf,ramp.Low,foot+ramp.Low);
             // A ledge reappearing below an opening has its own front.
             // Seat it at the bottom of that run, then cut straight up.
             // Extending the crest through a notch would cover the steps.
@@ -1176,7 +1200,7 @@ internal sealed partial class Terrain
                 float seat=top+notch+Floor(top+notch);
                 // Allow a small horizontal stone lip. A deep overhang
                 // would fill the opening above the tread in plan view.
-                front=Math.Clamp(lip+ramp.High,seat,seat+3);
+                front=Math.Clamp(lip+ramp.Shelf,seat,seat+3);
             }
             for(int y=top;y<bottom;y++)
             {
@@ -1197,24 +1221,24 @@ internal sealed partial class Terrain
                         // Side art can disappear and resume on the next
                         // tread. Never carry a notch down into the wall.
                         int planeY=foot+ramp.Low;
-                        int high=Math.Min(ramp.High,stop+ramp.Low-y);
+                        int high=Math.Min(ramp.Shelf,stop+ramp.Low-y);
                         var run=new Rock(y,stop,high,ramp.Low,planeY);
                         side=stop<=foot && stop>=ramp.Bottom && stop-y>=24 && run.Shoulder<run.Base?run:null;
                     }
                     if(side is Rock exposed)StoneRow(i,exposed,y);
                     else if(front is float plane)
                     {
-                        float a=Math.Min(ramp.High,plane-y),b=Math.Min(ramp.High,plane-y-1);
+                        float a=Math.Min(ramp.Shelf,plane-y),b=Math.Min(ramp.Shelf,plane-y-1);
                         if(a==b){face[i]=0;elevation[i]=(short)a;}
                         else {face[i]=10;traced[i]=(a,b);elevation[i]=(short)MathF.Floor((a+b)*.5f);}
                     }
-                    else if(y<lip){face[i]=0;elevation[i]=(short)ramp.High;}
+                    else if(y<lip){face[i]=0;elevation[i]=(short)ramp.Shelf;}
                     else if(rock.Shoulder<rock.Base)StoneRow(i,rock,y);
                     else
                     {
                         // A thin spur has no interior to blend into.
                         float a=toe+Floor(toe)-y;
-                        if(a>ramp.High){face[i]=0;elevation[i]=(short)ramp.High;}
+                        if(a>ramp.Shelf){face[i]=0;elevation[i]=(short)ramp.Shelf;}
                         else SetSpur(i,a);
                     }
                 }

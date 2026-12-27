@@ -33,6 +33,14 @@ internal sealed class CliffBand
     internal float Rise(int x)=>shelfRise??At(rise,x);
     float? shelfRise;
     internal void SetRise(float value)=>shelfRise=value;
+    // A painted course has one physical height. Only the short return
+    // where both lines actually meet should taper to zero.
+    internal void FitCourse(int height)
+    {
+        if(rise[0]>0 && rise[^1]>0){SetRise(height);return;}
+        float scale=height/rise.Max();
+        for(int i=0;i<rise.Length;i++)rise[i]*=scale;
+    }
     float At(float[] values,int x)=>values[Math.Clamp(x-first,0,values.Length-1)];
     internal int Start(int y)=>Boundary(west,y);
     internal int End(int y)=>Boundary(east,y);

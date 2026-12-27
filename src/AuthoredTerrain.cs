@@ -14,7 +14,7 @@ internal sealed partial class Terrain
     int editedLeft,editedRight;
     // One mask for the XY footprint and the projected cells. Neighboring
     // plan edits have their own side quads, a band boundary still needs a join.
-    const byte Plan=1,Projected=2,Passage=4,Shelf=8,Walkway=16;
+    const byte Plan=1,Projected=2,Passage=4,Shelf=8,Walkway=16,Sculpted=32;
     const int BaseStrip=16,PassWidth=64;
     byte[]? bandMask;
     internal bool HasElevationEdits=>editedGround!=null;
@@ -39,7 +39,13 @@ internal sealed partial class Terrain
 
     void ApplyElevationEdits(Frame frame)
     {
-        if(frame.ElevationEdits is not {HasEdits:true} raw)return;
+        var raw=frame.ElevationEdits;
+        // Normal play can have only the original surface corrections.
+        // Use the same closed regions as a fresh review without writing
+        // anything back into the user's drawing or the seed file.
+        if(frame.NativeFarmCourses && !frame.TerrainReview && raw?.HasEdits!=true)
+            raw=StandardFarmLines.Initial.Value;
+        if(raw?.HasEdits!=true)return;
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
             ApplyBackwoodsTerraces(frame,raw))return;
         if(!raw.Authored().HasEdits)return;
@@ -68,6 +74,8 @@ internal sealed partial class Terrain
                 // shelf can raise the entire band in the second pass.
                 if(frame.FarmCliffs)
                 {
+                    if(frame.NativeFarmCourses && frame.Reconstruction.Calibrated)
+                        band.FitCourse(frame.Reconstruction.CliffRise);
                     band.Floor=0;
                     bands.Add(band);
                     continue;
@@ -124,7 +132,11 @@ internal sealed partial class Terrain
         }
         regions?.Solve(bands);
         foreach(var band in bands)ApplyBand(band,rear,regions);
-        if(regions!=null)LevelFarmGround(bands,raw,regions);
+        if(regions!=null)
+        {
+            LevelFarmGround(bands,raw,regions);
+            FitDrawnRocks(bands);
+        }
     }
 
     // A separate back crest can run behind a recessed face, as at
@@ -304,7 +316,7 @@ internal sealed partial class Terrain
                 SetHilltopCell(x,y,cell,wall);
                 editedGround[y*w+x]=true;
                 int worldY=(int)Floor(y+.5f+cell.Center);
-                bandMask![y*w+x]|=Projected;
+                bandMask![y*w+x]=(byte)((bandMask[y*w+x]&~Shelf)|Projected);
                 if((uint)worldY<h)bandMask[worldY*w+x]|=Plan;
             }
             if(!face)continue;

@@ -10,9 +10,13 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     // Only the full, same-sheet silhouette qualifies for a shared profile.
     internal bool Known=>Foot switch {
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
-        542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448,
+        542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
+            (Crest,Upper,Lower) is (467,492,518) or (294,319,344),
         543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518,
-        544=>Crest==469 && Upper==494 && Lower==519,
+        544=>(Crest,Upper,Lower) is (469,494,519) or (446,492,346),
+        1708 or 1710=>Crest==Foot-75 && Upper==Foot-50 && Lower==Foot-25,
+        1956 or 1958=>Crest==467 && Upper==Foot-50 && Lower==Foot-25,
+        1957=>Crest==468 && Upper==1907 && Lower==1932,
         442=>Crest==367 && Upper==392 && Lower==417 && Cap==342,
         443=>Crest==368 && Upper==393 && Lower is 418 or 448,
         539=>Crest==464 && (Upper,Lower) is (489,514) or (493,518),
@@ -284,9 +288,10 @@ internal sealed partial class Terrain
     // One continuous grade from the painted lip to the painted toe.
     // Ease each endpoint's small deviation toward the shared course
     // line, so no pixel of the grass outline extrudes down the wall.
-    readonly record struct CliffSection(int Lip,int Toe,int High,int Low,float Axis,int FootRow,
+    readonly record struct CliffSection(int Lip,int Toe,float High,float Low,float Axis,int FootRow,
         CliffProfile Profile,int Column,int Origin)
     {
+        internal int? DrawnTop {get;init;}=null;
         internal float Z(int y)
         {
             if(y>=Toe)return Low+Profile.Chip(Column,y-Origin);
@@ -317,24 +322,23 @@ internal sealed partial class Terrain
         return t*t*(3-2*t);
     }
 
-    bool FitStairApproach(SpriteProfiles art,GroundRamp original,GroundRamp ramp)
+    bool FitStairApproach(SpriteProfiles art,GroundRamp ramp)
     {
-        if(!StairCrown(ramp,out int cap))return FitShortLanding(original,ramp);
-        if(original.High-ramp.High is <1 or >10)return false;
+        if(!StairCrown(ramp,out int cap))return FitShortLanding(ramp);
         const int shoulder=32;
         int left=ramp.Left-shoulder,right=ramp.Right+shoulder;
         int top=ramp.Top,landing=cap+16+GroundRamp.CapInset;
         bool Shelf(int x,int y)=>HilltopDry(Tile(x,y)) && face[y*w+x]==0 &&
-            Level(x,y)==original.High && !Tile(x,y).Molten && Tile(x,y).NativeGrade==null;
+            Level(x,y)==ramp.Shelf && !Tile(x,y).Molten && Tile(x,y).NativeGrade==null;
         int first=top;
-        while(first>Math.Max(0,cap-8))
+        while(first>Math.Max(0,cap-48))
         {
             int x=left;
             while(x<right && Shelf(x,first-1))x++;
             if(x!=right)break;
             first--;
         }
-        if(first>cap+4)return false;
+        if(first>cap)return false;
 
         // Trace the yellow line from the source sheet. Average adjoining
         // columns at a vertex, and ignore the occasional isolated blade.
@@ -345,24 +349,28 @@ internal sealed partial class Terrain
                 if(art.Sample(x,y)!=0 && art.Sample(x,y+1)!=0)return y;
             return cap+7;
         }
+        // The hollow has a level low point at the first board. Its
+        // sides and rear meet the full terrace. Beyond the yellow ridge
+        // the grass sits halfway between the board and the crest.
         float Z(int x,int y)
         {
             int d=Math.Max(ramp.Left-x,x-ramp.Right);
-            float basin=Smooth((shoulder-d)/16f);
-            float cut=original.High-ramp.High;
-            float rim=(Rim(x-1)+Rim(x))*.5f;
-            float lip=Smooth((y-rim)/3)*(1-Smooth((y-cap-16)/9f));
-            float center=Smooth((y-first)/(float)(landing-first));
-            float inside=Smooth((5-d)/4f);
-            float depth=Math.Min(2.2f,cut)*lip;
-            depth+=(cut*center-depth)*inside;
-            return original.High-basin*depth;
+            float rim=MathF.Min(landing-18,MathF.Round((Rim(x-1)+Rim(x))*.5f));
+            float cut=ramp.Shelf-ramp.High;
+            if(y<rim)
+            {
+                float north=Smooth((rim-y)/5f);
+                float meadow=first==0?1:Smooth((y-first)/Math.Min(20f,rim-first));
+                return ramp.Shelf-.5f*cut*north*meadow*Smooth((shoulder-d)/12f);
+            }
+            float along=Smooth((y-rim)/(landing-rim));
+            return ramp.Shelf-cut*along*Smooth((6-d)/6f);
         }
         for(int x=left;x<right;x++)
         for(int y=first;y<top;y++)
         {
             var cell=new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1));
-            bool rim=y>=cap+4 && y<cap+16 && cell.Normal.Z<.97f;
+            bool rim=y>=cap-1 && y<cap+12 && cell.Normal.Z<.97f;
             SetHilltopCell(x,y,cell,rim);
         }
         return true;
@@ -372,7 +380,7 @@ internal sealed partial class Terrain
     // already be rising beside the landing. End the crossfall on the
     // actual shared rock vertex instead of grading each column alone.
     const int StairShoulder=10;
-    bool FitShortLanding(GroundRamp original,GroundRamp ramp)
+    bool FitShortLanding(GroundRamp ramp)
     {
         int top=ramp.Top,first=top-32;
         int left=ramp.Left-StairShoulder,right=ramp.Right+StairShoulder;
@@ -389,15 +397,15 @@ internal sealed partial class Terrain
             int i=y*w+x;
             var tile=Tile(x,y);
             if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening ||
-                (face[i]==0?Level(x,y)!=original.High:y<first || !CrossGrade(i) && !GradedCourse(i)))return false;
+                (face[i]==0?Level(x,y)!=ramp.Shelf:y<first || !CrossGrade(i) && !GradedCourse(i)))return false;
         }
         float Z(int x,int y)
         {
-            float center=original.High+(ramp.High-original.High)*Smooth((y-first)/32f);
+            float center=ramp.Shelf+(ramp.High-ramp.Shelf)*Smooth((y-first)/32f);
             if(x>=ramp.Left && x<=ramp.Right)return center;
             bool west=x<ramp.Left;
             int i=y*w+(west?left-1:right);
-            float outer=HasCorners(i)?(west?Corners(i).B:Corners(i).A):original.High;
+            float outer=HasCorners(i)?(west?Corners(i).B:Corners(i).A):ramp.Shelf;
             int d=west?ramp.Left-x:x-ramp.Right;
             return d==StairShoulder?outer:center+(outer-center)*Smooth(d/(float)StairShoulder);
         }
@@ -447,7 +455,7 @@ internal sealed partial class Terrain
         // finely than a source pixel so it can carry the side of a rock
         // without a wall across the open stair or the path at its foot.
         const int parts=8;
-        int origin=end-64,high=Math.Max(ramp.High,ramp.Low+terraceRise);
+        int origin=end-64,high=Math.Max(ramp.Shelf,(int)MathF.Ceiling(ramp.High));
         var near=new float[parts*width+1];
         var far=new float[near.Length];
         void Row(int y,float[] vertices)
@@ -567,6 +575,107 @@ internal sealed partial class Terrain
                 sections[bottom*w+x]=new(lip,toe,high,low,axis,end,profile,u,bottom-64);
             }
         }
+        BuildRockFaces(sections);
+    }
+
+    // The outlines identify the low and high regions. A complete native
+    // course between them supplies the full surface, including the turf
+    // above the drawn line and fragments below the drawn base.
+    void FitDrawnRocks(List<CliffBand> bands)
+    {
+        if(editedGround==null || bandMask==null)return;
+        var sections=new Dictionary<int,CliffSection>();
+        for(int j=0;j<tiles.Length;j++)
+        {
+            if(tiles[j].Cliff is not { } profile)continue;
+            int bottom=(j/columns+1)*16,first=j%columns*16;
+            for(int u=0;u<16 && first+u<w;u++)
+            {
+                if(profile.Columns[u] is not { } slice)continue;
+                int x=first+u,col=x+editedArea.X;
+                int lip=bottom-64+slice.Lip,toe=bottom-64+slice.Toe;
+                int mid=(lip+toe)/2;
+                if((uint)mid>=h || !IsFace(mid*w+x) || !Edited(mid*w+x))continue;
+                foreach(var band in bands)
+                {
+                    if(col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;
+                    int start=(int)MathF.Floor(band.Top(col))-editedArea.Y;
+                    int end=band.BaseRow(col)-editedArea.Y;
+                    if(start>=mid || end<=mid || Math.Abs(start-lip)>16 || Math.Abs(end-toe)>16)continue;
+                    float axis=CliffArt.Edge(profile.Art.Foot,bottom,u+.5f);
+                    sections[bottom*w+x]=new(lip,toe,band.Floor+band.Rise(col),band.Floor,
+                        axis,end,profile,u,bottom-64){DrawnTop=start};
+                    break;
+                }
+            }
+        }
+        if(sections.Count==0)return;
+        BuildRockFaces(sections);
+        WeldDrawnRocks();
+    }
+
+    // At a missing or cropped stack (a cave jamb, for example), the
+    // planar infill must meet the rock at the very same vertex. Keep
+    // separate vertices on opposite sides of a deliberate hard edge.
+    void WeldDrawnRocks()
+    {
+        bool Face(int i)=>(bandMask![i]&(Projected|Passage|Walkway))==Projected && !IsRamp(i);
+        BankCell Read(int i)
+        {
+            if(HasCorners(i))return Corners(i);
+            float z=Height(i);
+            return new(z,z,z,z);
+        }
+        void Weld(int x,int y)
+        {
+            int i=y*w+x;
+            bool nw=y>0 && x>0 && Face(i-w-1),ne=y>0 && x<w && Face(i-w);
+            bool sw=y<h && x>0 && Face(i-1),se=y<h && x<w && Face(i);
+            var a=nw?Read(i-w-1):default;
+            var b=ne?Read(i-w):default;
+            var c=sw?Read(i-1):default;
+            var d=se?Read(i):default;
+            float sum=0,stone=0;
+            int count=0,fitted=0;
+            void Add(int index,float z)
+            {
+                if((bandMask![index]&Sculpted)!=0){stone+=z;fitted++;}
+                sum+=z;
+                count++;
+            }
+            if(nw)Add(i-w-1,a.C);
+            if(ne)Add(i-w,b.D);
+            if(sw)Add(i-1,c.B);
+            if(se)Add(i,d.A);
+            float z=fitted>0?stone/fitted:sum/count;
+            if(nw && a.C!=z)SetHilltopCell(x-1,y-1,a with {C=z},IsFace(i-w-1));
+            if(ne && b.D!=z)SetHilltopCell(x,y-1,b with {D=z},IsFace(i-w));
+            if(sw && c.B!=z)SetHilltopCell(x-1,y,c with {B=z},IsFace(i-1));
+            if(se && d.A!=z)SetHilltopCell(x,y,d with {A=z},IsFace(i));
+        }
+        for(int y=0;y<h;y++)
+        for(int x=editedLeft;x<editedRight;x++)
+        {
+            int i=y*w+x;
+            if(!Face(i))continue;
+            var a=Read(i);
+            if(x>0 && Face(i-1))
+            {
+                var b=Read(i-1);
+                if(a.A!=b.B)Weld(x,y);
+                if(a.D!=b.C)Weld(x,y+1);
+            }
+            if(y>0 && Face(i-w))
+            {
+                var b=Read(i-w);
+                if(a.A!=b.D)Weld(x,y);
+                if(a.B!=b.C)Weld(x+1,y);
+            }
+        }
+    }
+
+    void BuildRockFaces(Dictionary<int,CliffSection> sections)
+    {
         foreach(var (key,current) in sections)
         {
             int x=key%w;
@@ -584,7 +693,7 @@ internal sealed partial class Terrain
             var left=west.Column==current.Column?west:Neighbor(west,x-1,-1);
             var right=east.Column==current.Column?east:Neighbor(east,x+1,1);
             int firstLip=Math.Min(current.Lip,Math.Min(west.Lip,east.Lip));
-            int a=Math.Max(0,Math.Min(current.FootRow-terraceRise,firstLip-5));
+            int a=Math.Max(0,Math.Min(current.DrawnTop??(current.FootRow-terraceRise),firstLip-5));
             int b=Math.Max(current.FootRow,Math.Max(current.Toe,Math.Max(west.Toe,east.Toe)));
             if(current.Profile.HasChips || west.Profile.HasChips || east.Profile.HasChips)
                 b=Math.Min(h,Math.Max(b,current.Origin+64));
@@ -611,10 +720,22 @@ internal sealed partial class Terrain
                 next=Row(y+1);
                 int i=y*w+x;
                 var tile=Tile(x,y);
-                if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening ||
-                    IsRamp(i) || HasCorners(i) || Traced(i) || IsFace(i) &&
-                    (y<current.FootRow-terraceRise || y>=current.FootRow))continue;
+                if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening || IsRamp(i))continue;
                 var cell=new BankCell(top.L,top.R,next.R,next.L);
+                if(current.DrawnTop.HasValue)
+                {
+                    // Do not fill a path through a wall or turn an edge
+                    // between adjoining regions into additional rock.
+                    if(!Edited(i) || (bandMask![i]&(Passage|Walkway))!=0 || ProtectedSurface(x,y))continue;
+                    if(!IsFace(i) && Height(i)!=current.Low && Height(i)!=current.High)continue;
+                    SetHilltopCell(x,y,cell,y>=firstLip && cell.Center<current.High);
+                    bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);
+                    int v=(int)MathF.Floor(y+.5f+cell.Center);
+                    if((uint)v<h)bandMask[v*w+x]|=Plan;
+                    continue;
+                }
+                if(HasCorners(i) || Traced(i) || IsFace(i) &&
+                    (y<current.FootRow-terraceRise || y>=current.FootRow))continue;
                 if(y<firstLip || cell.Center>=current.High)
                 {
                     if(cell.A!=current.High || cell.B!=current.High || cell.C!=current.High || cell.D!=current.High)
