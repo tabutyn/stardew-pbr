@@ -68,6 +68,16 @@ internal sealed partial class OrbitMenu
     Cutout? farmerDrawn;
     readonly uint[] farmerPixels=new uint[FarmerWidth*FarmerHeight];
 
+    internal bool ElevationReady=>ElevationReview && elevationGray!=null && !mapRebuilding;
+
+    internal void FocusTerrainReview()
+    {
+        mapCenter=FarmerArt();
+        mapZoom=DefaultMapZoom;
+        showGrayElevation=true;
+        terrainTool=TerrainTool.Cliff;
+    }
+
     void ToggleElevation()
     {
         drag=null;

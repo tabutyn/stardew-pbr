@@ -118,6 +118,18 @@ internal sealed class LiveLighting
     internal bool CanStartOrbit=>enabled && Available() && farm==Game1.currentLocation &&
         shown.HasValue && Renderer!=null && !Game1.fadeToBlack && !Game1.player.UsingTool;
 
+    internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
+
+    internal bool OpenLaunchTerrain()
+    {
+        var cursor=TerrainPointer();
+        var feet=Game1.player.GetBoundingBox();
+        if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),
+            cursor.X,cursor.Y,elevation:true))return false;
+        orbit!.FocusTerrainReview();
+        return true;
+    }
+
     // Called after the world pass. Geometry is immutable after the build,
     // and cursorActors belongs to this draw, not the previous light upload.
     internal Func<Scene,Cutout[],ActorCoverage,Action?>? LensWork;

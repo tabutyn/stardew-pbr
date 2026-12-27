@@ -31,6 +31,17 @@ public sealed class ModEntry : Mod
             return;
         }
         var config=helper.ReadConfig<WorldNotesConfig>();
+        if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
+            Path.IsPathFullyQualified(notes))config.NotesFile=notes;
+        if(Environment.GetEnvironmentVariable("PBR_LAUNCH_TERRAIN_EDITS") is string terrainEdits &&
+            Path.IsPathFullyQualified(terrainEdits))config.TerrainEditsDirectory=terrainEdits;
+        var startup=ReviewStartup.Read(Monitor);
+        if(startup!=null)
+        {
+            config.StandardFarmTerrainReview=startup.Terrain;
+            config.ReviewYardStartQueue=!startup.Terrain;
+            config.ReviewYardStartSection=null;
+        }
         live=new LiveLighting(helper,Monitor,config);
         var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
         live.ReviewNote=review.CreateNote;
@@ -39,6 +50,7 @@ public sealed class ModEntry : Mod
         live.ReviewEditing=()=>review.Editing;
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);
+        startup?.Open(helper,Monitor,live,review);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         helper.Events.Display.Rendered += live.DrawIndoorCursor;
         (OrbitDrag Press,Point Hit,GameLocation Location,bool Dragged,Point? Release)? grab=null;

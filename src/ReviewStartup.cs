@@ -1,0 +1,107 @@
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace StardewPBR;
+
+// The shortcuts opt into a single startup action on a named offline save.
+// The normal mod runs without a startup action.
+internal sealed record ReviewStartup(bool Terrain,string Slot)
+{
+    static readonly Vector2 NorthCliff=new(39,10);
+
+    internal static ReviewStartup? Read(IMonitor log)
+    {
+        string? mode=Environment.GetEnvironmentVariable("PBR_LAUNCH_MODE");
+        if(mode is null or "" or "game")return null;
+        if(mode is not ("terrain" or "objects"))
+        {
+            log.Log($"Unknown Stardew PBR launch mode '{mode}'.",LogLevel.Error);
+            return null;
+        }
+
+        string? slot=Environment.GetEnvironmentVariable("PBR_LAUNCH_SAVE");
+        string? saves=Environment.GetEnvironmentVariable("PBR_LAUNCH_SAVES");
+        var comparison=OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
+        if(string.IsNullOrWhiteSpace(slot) || slot is "." or ".." || slot.IndexOfAny(new[]{'/','\\'})>=0 ||
+           string.IsNullOrWhiteSpace(saves) || !Path.IsPathFullyQualified(saves) ||
+           !Path.TrimEndingDirectorySeparator(Path.GetFullPath(saves)).Equals(
+               Path.TrimEndingDirectorySeparator(Path.GetFullPath(Constants.SavesPath)),comparison) ||
+           !File.Exists(Path.Combine(saves,slot,slot)))
+        {
+            log.Log("Review startup could not find the specified save in the offline profile.",LogLevel.Error);
+            return null;
+        }
+        return new(mode=="terrain",slot);
+    }
+
+    internal void Open(IModHelper helper,IMonitor log,LiveLighting live,ReviewYard review)
+    {
+        var deadline=DateTime.UtcNow.AddSeconds(90);
+        bool loading=false,warping=false,opening=false;
+        bool? previousPause=null;
+        helper.Events.GameLoop.UpdateTicked+=Update;
+
+        void Finish()
+        {
+            if(previousPause.HasValue)Game1.options.pauseWhenOutOfFocus=previousPause.Value;
+            helper.Events.GameLoop.UpdateTicked-=Update;
+        }
+
+        void Update(object? sender,UpdateTickedEventArgs tick)
+        {
+            try
+            {
+                if(DateTime.UtcNow>deadline)
+                    throw new InvalidOperationException("The review scene did not finish opening.");
+                if(!loading)
+                {
+                    if(tick.Ticks<70 || Game1.activeClickableMenu is not TitleMenu)return;
+                    loading=true;
+                    SaveGame.Load(Slot);
+                    Game1.exitActiveMenu();
+                    return;
+                }
+                if(!Context.IsWorldReady)return;
+                if(!previousPause.HasValue)
+                {
+                    previousPause=Game1.options.pauseWhenOutOfFocus;
+                    Game1.options.pauseWhenOutOfFocus=false;
+                }
+                if(!Terrain)
+                {
+                    if(!review.Active)return;
+                    log.Log("Object Review ready in the model review yard.",LogLevel.Info);
+                    Finish();
+                    return;
+                }
+                if(!warping)
+                {
+                    if(!Context.IsPlayerFree)return;
+                    if(Game1.whichFarm!=0)
+                        throw new InvalidOperationException("Terrain Review needs a Standard Farm save.");
+                    warping=true;
+                    Game1.warpFarmer("Farm",(int)NorthCliff.X,(int)NorthCliff.Y,0);
+                    return;
+                }
+                if(!opening)
+                {
+                    if(!Context.IsPlayerFree || Game1.currentLocation is not Farm || Game1.player.Tile!=NorthCliff)
+                        return;
+                    opening=live.OpenLaunchTerrain();
+                }
+                if(!opening || !live.LaunchTerrainReady)return;
+                log.Log("Terrain Review ready at the north cliff in Height Map view.",LogLevel.Info);
+                Finish();
+            }
+            catch(Exception error)
+            {
+                log.Log($"Could not open Stardew PBR review. {error.Message}",LogLevel.Error);
+                if(Context.IsWorldReady)Game1.showRedMessage(error.Message);
+                Finish();
+            }
+        }
+    }
+}

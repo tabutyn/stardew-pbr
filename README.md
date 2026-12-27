@@ -14,9 +14,15 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 6. Press **F7** to toggle depth of field. Move the cursor from a nearby tree to the ground behind it. Focus follows the visible surface under the pointer, including the farmer when you point at them. The cursor and interface stay sharp. Depth of field stays on during pickups and menus. While a menu is open, the lantern and focus stay on the last world point so moving between buttons leaves the background steady. It pauses during inspection and when lighting is off.
 7. Press **F8** to switch live lighting off or back on. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
 
-### River Test Dock launcher on Mac
+### Launch Stardew PBR
 
-The **River Test** Dock app pulls GitHub’s `main` and builds the mod in its own checkout each time it opens the game. Your River Test save, world notes and terrain edits carry over to the new build. The Mac launcher opens River Test in a resizable window below the menu bar. Clicking again while the game is open brings that session forward. If an update fails, the launcher shows the path to its log and waits for the next launch to retry.
+The [desktop launchers](tools/launch/README.md) use the latest shared build.
+
+| Shortcut | Opens |
+| --- | --- |
+| **Stardew PBR - Latest** | Modded Stardew at the title screen. |
+| **Stardew PBR - Terrain Review** | The offline Standard Farm at the north cliff, with the cliff editor in Height Map view. The inspection view hides trees, debris and placed objects. |
+| **Stardew PBR - Object Review** | The custom model review yard, starting at the first page of the current queue. |
 
 ### How the aperture works
 
@@ -53,7 +59,7 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 ### Walkable proxy review yard
 
-Press **F10** from a loaded single-player save to open the sprite review queue. It shows revised geometry first, followed by models ready for their first review, models that need work, and approved models. The order refreshes when the queue opens so stations stay in place during a review. Walk along the aisle in front of the models or use **[** and **]** to move between pages. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Set `"ReviewYardStartQueue": true` in the mod’s `config.json` to open the queue after loading. River Test also opens it with the existing `"ReviewYardStartSection": 1` setting. **F7** toggles aperture.
+Press **F10** from a loaded single-player save to open the sprite review queue. It shows revised geometry first, followed by models ready for their first review, models that need work, and approved models. The order refreshes when the queue opens so stations stay in place during a review. Walk along the aisle in front of the models or use **[** and **]** to move between pages. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Use the **Stardew PBR - Object Review** shortcut to open the queue directly. **F7** toggles aperture.
 
 Point at a model and press **P** to approve the displayed geometry revision. Right-click a model to leave feedback, or right-click a marker to reopen its note. Both controls work in the yard and in model preview. Use the game’s action key or **Shift+right-click** in the yard to interact with an exhibit. Open feedback moves the model to Needs work. Resolution brings it back for review. Notes keep the model ID, revision, and model-relative X, Y, and Z so they follow the model when its station moves.
 

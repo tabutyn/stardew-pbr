@@ -1,0 +1,52 @@
+# Stardew PBR launchers
+
+The three shortcuts build the current shared `main` and reuse that build until it changes. Each machine uses its own offline SMAPI copy and an existing local save. Terrain Review requires a Standard Farm. Object Review can use any configured single-player save. The shortcuts keep the save folders and terrain drafts in place.
+
+## Windows
+
+Create `%LOCALAPPDATA%\StardewPBRLauncher\settings.json` with your local paths. The `Game` folder contains `StardewModdingAPI.exe`. The `Profile` folder contains `StardewValley\Saves`. Set `Save` to the name of a folder in `Saves`. If you have a separate terrain review profile, use the optional `TerrainRuntime` and point `TerrainEdits` at its existing draft directory. `GitHubAccount` is optional when the default account has access to the repo.
+
+```json
+{
+  "Repo": "C:/Repos/stardew-pbr",
+  "Runtime": {
+    "Game": "D:/StardewOffline/Game",
+    "Profile": "D:/StardewOffline/Profile",
+    "Save": "MyFarm_123456789"
+  },
+  "TerrainEdits": "C:/Repos/stardew-pbr/terrain-edits"
+}
+```
+
+Run once from the checkout to install or refresh the three Start menu entries.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch/Launch.ps1 -Install
+```
+
+Use `-Mode game`, `-Mode terrain` or `-Mode objects` to launch directly. Add `-PrepareOnly` to verify the build and offline save without opening the game.
+
+## macOS and Linux
+
+Save the machine's paths in `~/.config/stardew-pbr-launcher/settings.sh` or under your configured `XDG_CONFIG_HOME`. Use the isolated profile directory containing `StardewValley/Saves`. On macOS, the game directory is usually the offline bundle's `Game/MacOS` directory. On Linux, use the offline directory with the executable `StardewModdingAPI`. Set `dotnet` to the SDK's full path when it is outside the desktop session's search path.
+
+```bash
+repo='/absolute/path/to/stardew-pbr'
+game='/absolute/path/to/offline/game'
+profile='/absolute/path/to/offline/profile/.config'
+save='MyFarm_123456789'
+dotnet='/absolute/path/to/dotnet'
+# Optional overrides for an existing separate terrain review profile.
+# terrain_game='/absolute/path/to/terrain/game'
+# terrain_profile='/absolute/path/to/terrain/profile/.config'
+# terrain_save='MyTerrainFarm_987654321'
+# terrain_edits='/absolute/path/to/existing/terrain-edits'
+```
+
+```bash
+bash tools/launch/launch.sh install
+```
+
+On macOS, the three `.command` files appear in **Applications → Stardew PBR** in your home folder. On Linux, the three entries appear in the application menu. The scripts use SMAPI's documented environment settings to select the built mod directory. [SMAPI launcher settings](https://github.com/Pathoschild/SMAPI/blob/develop/docs/technical/smapi.md#environment-variables)
+
+Run `bash tools/launch/launch.sh terrain --prepare` for a build and save check. Use `game` or `objects` in place of `terrain` to check the other modes. Omit `--prepare` to open the game.
