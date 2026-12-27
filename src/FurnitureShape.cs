@@ -41,7 +41,8 @@ internal static class PlacedShape
         int l=width,r=0,t=height,b=0;
         bool capsule=CapsuleArt.Model(design) && width==16 && height==32;
         bool planter=PlanterArt.Model(design) && width==16 && height==32;
-        bool opaqueOnly=Builder.YardSculptureModel(design) || planter;
+        bool display=DisplayArt.Model(design);
+        bool opaqueOnly=Builder.YardSculptureModel(design) || planter || display;
         bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):opaqueOnly?ink>>24==255:
             ink>>24>=128 && (!StandingSign.Model(design) || !StandingSign.FootPaint(y,ink));
         for(int y=0;y<height;y++)
@@ -54,7 +55,7 @@ internal static class PlacedShape
             t=Math.Min(t,y);b=Math.Max(b,y+1);
         }
         if(r-l<2 || b-t<2)return null;
-        if(capsule || planter){l=t=0;r=width;b=height;}
+        if(capsule || planter || DisplayArt.Sloth(design)){l=t=0;r=width;b=height;}
         int w=r-l,h=b-t;
         if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);

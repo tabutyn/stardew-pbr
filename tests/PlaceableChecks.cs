@@ -130,6 +130,7 @@ internal static class PlaceableChecks
         CapsuleAndShippingProfiles(check);
         YardSculptureProfiles(check);
         SeasonalPlanters(check);
+        DisplayFixtures(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -270,6 +271,24 @@ internal static class PlaceableChecks
         check(pot.WorldFaces.SequenceEqual(fern.WorldFaces.Take(pot.WorldFaces.Length)) &&
               !pot.BlocksColumn(8,5,6.5f,7.15f) && pot.BlocksColumn(3,5,6.5f,7.15f),
             "the fern and dormant pot share a hollow rim with recessed soil and stable depth");
+    }
+
+    static void DisplayFixtures(Action<bool,string> check)
+    {
+        var camera=Builder.Make(Design.TripodCamera,16,28,12);
+        int center=camera.RearDepth-6,front=camera.RearDepth-2;
+        check(!camera.BlocksColumn(8,center,2.1f,5.1f) && camera.BlocksColumn(8,center,15.25f,17f) &&
+              camera.BlocksColumn(1,front,.15f,.55f),
+            "the camera stands on individual tripod feet and passes light below its body");
+
+        var head=Builder.Make(Design.SlothHead,16,32,11);
+        var ribs=Builder.Make(Design.SlothRibs,16,32,11);
+        var tail=Builder.Make(Design.SlothTail,16,32,11);
+        bool Has(Structure mesh,Vector3 p)=>mesh.WorldFaces.Any(f=>
+            Vector3.Distance(f.A,p)<.01f || Vector3.Distance(f.B,p)<.01f || Vector3.Distance(f.C,p)<.01f);
+        check(Has(head,new(16,-6.85f,21.1f)) && Has(ribs,new(0,-6.85f,21.1f)) &&
+              Has(ribs,new(16,-6.85f,18.5f)) && Has(tail,new(0,-6.85f,18.5f)),
+            "both sloth skeleton joins share the neighboring display's physical spine endpoint");
     }
 
     static void CollectorProfiles(Action<bool,string> check)

@@ -1786,7 +1786,7 @@ internal sealed partial class Capture
             {
                 var bounds=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,model==Design.CrabPot?16:32);
                 world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
-                if(PlanterArt.Model(model))silhouettes[id]=bounds;
+                if(PlanterArt.Model(model) || DisplayArt.Sloth(model))silhouettes[id]=bounds;
             }
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree)shape.ProxyOwner=id;
@@ -1965,7 +1965,7 @@ internal sealed partial class Capture
             bool transparent=sample is Color rawInk && (landmark is { } built?
                 !MapBuildings.SolidInk(built,y+region.Y,rawInk):
                 CapsuleArt.Model(model)?!CapsuleArt.Solid(rawInk.PackedValue):
-                Builder.YardSculptureModel(model) || PlanterArt.Model(model)?rawInk.A!=255:
+                Builder.YardSculptureModel(model) || PlanterArt.Model(model) || DisplayArt.Model(model)?rawInk.A!=255:
                 stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;

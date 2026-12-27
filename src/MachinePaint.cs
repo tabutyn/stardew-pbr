@@ -125,7 +125,7 @@ internal sealed class MachinePaint
             x=local.X<width*.5f?1:width-2;
         if((StandingSign.Model(design) || NativeStorage.Model(design) || Builder.WorkshopModel(design)) && normal.Y<.42f)
             x=local.X<width*.5f?1:width-2;
-        if(Builder.YardSculptureModel(design) && normal.Y<-.12f)
+        if((Builder.YardSculptureModel(design) || DisplayArt.Model(design)) && normal.Y<-.12f)
             x=local.X<width*.5f?1:width-2;
         if(Builder.IsScarecrow(design) && normal.Y<.22f && local.Z>5)
             x=local.X<width*.5f?2:width-3;
