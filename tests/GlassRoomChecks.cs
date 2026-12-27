@@ -18,6 +18,31 @@ internal static class GlassRoomChecks
             openings.TryGetValue(2*256+30,out var pane) && pane.Owner==3 &&
             pane.Gap.Contains(20) && pane.Gap.Contains(75) && !pane.Gap.Contains(95),
             "the mullion blocks lighting while the glazed bay passes light between the sill and roof rail");
+        var wallSprite=new Sprite(Kind.Prop,0,0,256,112,Design:Design.MapGlassRear);
+        var wallArt=new Cutout(128,112,256,112);
+        var wallPaint=new byte[256*112];
+        Array.Fill(wallPaint,(byte)1);
+        for(int y=0;y<112;y++)
+        for(int x=0;x<256;x++)
+            wallArt.Paint(x,y,y<6?0xff040305u:y<15 || x is >=22 and <26?0xff2c72ddu:0xffffae66u);
+        var fitted=Builder.FitGlassRoomFrame(wallSprite,wallArt,wallPaint)!;
+        int front=fitted.Depth-1;
+        check(!fitted.Comparison.Hit(12,2,out _,out _) &&
+            fitted.Comparison.Hit(12,20,out _,out _) &&
+            !fitted.BlocksColumn(12,front,91,91) && fitted.BlocksColumn(23,front,91,91) &&
+            fitted.BlocksColumn(12,front,100,100),
+            "native Greenhouse paint leaves the backdrop empty, transmits light through glass and blocks it at the timber");
+        var basinArt=new Cutout(16,32,32,32);
+        var basinPaint=new byte[32*32];
+        Array.Fill(basinPaint,(byte)1);
+        for(int y=0;y<32;y++)
+        for(int x=0;x<32;x++)basinArt.Paint(x,y,0xffffae66u);
+        var basin=Builder.FitGreenhouseFixture(new(Kind.Prop,0,0,32,32,Design:Design.MapAnimalBasin),
+            basinArt,basinPaint)!;
+        var water=basin.WorldFaces.Where(f=>!f.CastsShadow).ToArray();
+        check(water.Length==2 && water.All(f=>f.A.Z==7.5f && f.B.Z==f.A.Z && f.C.Z==f.A.Z) &&
+            !basin.BlocksColumn(16,basin.Depth-1-8,6,6) && basin.BlocksColumn(1,basin.Depth-1-8,6,6),
+            "the trough contains one level water surface and its stone sides cast independently");
         var matte=new bool[50*50];
         GlassRoomArt.KeepBackdrop(matte,50,50,32,96);
         check(matte[15*50+20] && !matte[16*50+20],

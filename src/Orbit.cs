@@ -210,7 +210,7 @@ internal sealed partial class Survey
         });
         if(fragmentNormal==null || light==null)
         {
-            DrawTankGlaze();
+            DrawGlazing();
             return;
         }
         // Lighting runs only once per opaque pixel after depth testing. Discarded
@@ -230,7 +230,7 @@ internal sealed partial class Survey
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor+glint));
             }
         });
-        DrawTankGlaze();
+        DrawGlazing();
     }
 
     bool InView(Vector3 point,Vector3 radius)
@@ -928,11 +928,12 @@ internal sealed partial class Survey
             var eye=calibration.Stored(new Vector3(sin*forward,cos*forward,up));
             // The native color view can match authored sprite edges.
             // Geometry and normal inspection always show the caster.
-            bool tank=paint && !artAngle && owner>=0 &&
-                (scene.Frame.World.Aquariums.ContainsKey(owner) || owner==scene.Frame.World.FishShopTank);
+            var world=scene.Frame.World;
+            bool glazed=paint && !artAngle && owner>=0 &&
+                (world.Aquariums.ContainsKey(owner) || owner==world.FishShopTank || world.GreenhouseGlazing.Contains(owner));
             foreach(var f in artAngle && paint?p.Mesh.Faces:p.Mesh.WorldFaces)
             {
-                if(tank && !f.CastsShadow)continue;
+                if(glazed && !f.CastsShadow)continue;
                 if((closed || p.Art.Kind==Kind.Transport) && Vector3.Dot(f.Normal,eye)<=0)continue;
                 // A chimney or inset gable starts at its own front edge.
                 float corner=building && Abs(f.Normal.X)>.99f

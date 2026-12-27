@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace StardewPBR;
 
 internal static class GlassRoomArt
@@ -11,6 +13,20 @@ internal static class GlassRoomArt
         >=2042 and <=2045 or 2074 or 2077;
     internal static bool Frame(Design shape)=>shape is Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight;
     internal static bool Model(Design shape)=>Frame(shape) || shape is Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose;
+
+    internal static bool Backdrop(int r,int g,int b)=>r<8 && g<8 && b<8;
+    internal static bool Glazing(int r,int g,int b)=>g>=r+14 && b+8>=g;
+
+    internal static uint Glaze(Cutout art,Sprite sprite,Vector3 local)
+    {
+        int x=Math.Clamp((int)local.X,0,sprite.Width-1);
+        int y=Math.Clamp((int)MathF.Floor(sprite.Height+local.Y-local.Z),0,sprite.Height-1);
+        uint ink=art.Pixel(sprite.X+x,sprite.Y+y);
+        if(!Glazing((int)(ink&255),(int)(ink>>8&255),(int)(ink>>16&255)))return 0;
+        const uint alpha=106;
+        uint Channel(int shift)=>((ink>>shift&255)*alpha+127)/255;
+        return alpha<<24 | Channel(16)<<16 | Channel(8)<<8 | Channel(0);
+    }
 
     // The native images behind the glazed wall have no floor behind the
     // walkable boundary. The original angle composites the painted panes.

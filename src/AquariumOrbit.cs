@@ -12,10 +12,11 @@ internal sealed partial class Survey
     // Blend only after the opaque frame and its lighting have settled.
     // Two tanks can overlap when the camera turns. Sort actual fragment
     // depths so the near pane never receives the colour of a hidden one.
-    void DrawTankGlaze()
+    void DrawGlazing()
     {
         var world=scene.Frame.World;
-        if(!paint || artAngle || world.Aquariums.Count==0 && world.FishShopTank<0)return;
+        if(!paint || artAngle || world.Aquariums.Count==0 && world.FishShopTank<0 &&
+            world.GreenhouseGlazing.Count==0)return;
         var panels=new List<GlazePanel>();
         int top=rh,bottom=0;
         foreach(var (id,tank) in world.Aquariums)AddPanels(id,tank.Glaze);
@@ -25,6 +26,13 @@ internal sealed partial class Survey
             var sprite=scene.Proxies[display].Art;
             AddPanels(display,(local,normal)=>FishShopFittings.Glaze(art,sprite,local,normal));
         }
+
+        foreach(int id in world.GreenhouseGlazing)
+            if(world.Paint.TryGetValue(id,out var window))
+            {
+                var sprite=scene.Proxies[id].Art;
+                AddPanels(id,(local,_)=>GlassRoomArt.Glaze(window,sprite,local));
+            }
 
         void AddPanels(int id,Func<Vector3,Vector3,uint> glaze)
         {

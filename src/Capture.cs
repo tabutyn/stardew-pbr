@@ -1842,6 +1842,7 @@ internal sealed partial class Capture
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
         if(model==Design.MapTradeTank)world.FishShopTank=id;
+        if(GlassRoomArt.Frame(model))world.GreenhouseGlazing.Add(id);
         if(pondLayer is { } pondBounds)
         {
             if(!world.Paint.TryGetValue(id,out shape))
@@ -2119,16 +2120,20 @@ internal sealed partial class Capture
                 aquariumArt.Window(x-furnishing.Value.Draw.X,y-furnishing.Value.Draw.Y);
             if(transparent && !tankGlass || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
                 !OreGeometry.Solid(resourceInk.PackedValue))continue;
+            bool greenhouseMatte=GlassRoomArt.Frame(model) && sample is Color dark &&
+                GlassRoomArt.Backdrop(dark.R,dark.G,dark.B);
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||
                 museumMatteTile && sample is Color empty && MuseumArt.Matte(empty.R,empty.G,empty.B) ||
-                (saloonTile || shopTile || centerTile || animalRoomTile || tradeRoomTile || glassRoomTile || scienceTile) && sample is Color voidInk && GuildArt.Matte(voidInk.R,voidInk.G,voidInk.B))
+                (saloonTile || shopTile || centerTile || animalRoomTile || tradeRoomTile || glassRoomTile || scienceTile) && sample is Color voidInk && GuildArt.Matte(voidInk.R,voidInk.G,voidInk.B) ||
+                greenhouseMatte)
             {
                 if(x>=left && x<right && y>=top && y<bottom)
                 {
                     int index=y*w+x;
                     world.OrbitMatte![index]=true;
+                    if(greenhouseMatte && sample is Color matteInk)shape?.Paint(x,y,matteInk.PackedValue);
                     owner[index]=0;
                     if(actors!=null)actors[index]=false;
                 }
@@ -2405,6 +2410,7 @@ internal sealed partial class Capture
         terrain.TraceCorners();
         foreach(var q in draws)Paint(q);
         draws.Clear();
+        world.GreenhouseInterior=mapBuildings.GlassRoom;
         if(mapBuildings.Museum && world.OrbitMatte is { } museumBackdrop)
             MuseumArt.KeepBackdrop(museumBackdrop,w,h,region.X,region.Y);
         if((mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom || mapBuildings.TradeRoom || mapBuildings.GlassRoom || mapBuildings.ScienceRoom) && world.OrbitMatte is { } roomBackdrop)
