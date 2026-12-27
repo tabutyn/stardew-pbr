@@ -11,6 +11,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
     internal bool ReviewChannel {get;init;}
+    internal WaterSurface.Bed[]? ShoreReference {get;init;}
     internal bool TerrainReview {get;init;}
     internal bool Indoors {get;init;}
     internal bool PlumbBanks=>FarmCliffs || ReviewChannel;
@@ -203,6 +204,7 @@ internal sealed class Scene
     public readonly Frame Frame;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
+    internal readonly ShorePaint? ShoreLayers;
     public readonly FenceGeometry Fences;
     public Cutout[] Signs {get; internal set;}
     readonly IReadOnlyDictionary<int,Cutout> sceneSigns;
@@ -501,6 +503,7 @@ internal sealed class Scene
     {
         Frame = frame;
         if(frame.Tiles!=null)Terrain=solvedTerrain??new Terrain(frame,frame.Tiles);
+        if(Terrain?.HasWater==true && frame.ShoreReference!=null)ShoreLayers=ShorePaint.Build(frame,Terrain);
         W = frame.Width;
         H = frame.Height;
         int count = checked(W * H);

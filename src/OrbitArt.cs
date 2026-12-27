@@ -32,6 +32,29 @@ internal static class OrbitArt
         var rgb=f.Rgb;
         return 0xff000000u | rgb[i*3] | (uint)rgb[i*3+1]<<8 | (uint)rgb[i*3+2]<<16;
     }
+    internal static uint Shore(Scene scene,int i,Vector3 normal,bool artAngle)
+    {
+        if(scene.ShoreLayers is not { } shore)return 0;
+        var layers=shore.At(i);
+        bool horizontal=normal.Z>.99f;
+        if(horizontal)
+        {
+            if(scene.Water?.Receiver(i)!=true)return 0;
+            if(artAngle)return layers.Water==0?0:layers.Composed;
+            return shore.Plane(i,Rgb(scene.Frame,i));
+        }
+        if(layers.Rock!=0)return artAngle?layers.Composed:layers.Rock;
+        if(!artAngle && scene.Water?.Receiver(i)==true)
+        {
+            uint dry=shore.RockAtEdge(i,scene.W,scene.H);
+            if(dry!=0)return dry;
+            if(scene.Frame.World.RockPaint is { } stone)
+                return stone[(i%scene.W&15)+16*(i/scene.W&31)];
+            return 0xff514845u;
+        }
+        return 0;
+    }
+
     // Boards hide the river in the captured frame. Continue a nearby
     // patch of the same water plane when the camera looks under a span.
     internal static uint River(Scene scene,int x,int y,float z)

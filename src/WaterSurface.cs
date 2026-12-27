@@ -50,3 +50,152 @@ internal static class WaterSurface
     internal static bool Receives(bool water, bool deck, bool foreground) =>
         water && !deck && !foreground;
 }
+
+// The two pieces of a native shoreline. Rock is the dry underpaint;
+// water is a premultiplied foreground layer. In the native camera the
+// projection of both pieces reconstructs the captured sprite.
+internal sealed class ShorePaint
+{
+    internal readonly record struct Layers(uint Rock,uint Water)
+    {
+        internal uint Composed=>Over(Water,Rock);
+    }
+
+    readonly Dictionary<int,Layers> samples=new();
+    readonly Dictionary<int,uint> foamOnPlane=new();
+    internal Layers At(int i)=>samples.GetValueOrDefault(i);
+
+    internal uint RockAtEdge(int i,int width,int height)
+    {
+        int x=i%width,y=i/width;
+        for(int d=1;d<=8;d++)
+        {
+            if(y>=d && At(i-d*width).Rock is uint above && above!=0)return above;
+            if(x>=d && At(i-d).Rock is uint left && left!=0)return left;
+            if(x+d<width && At(i+d).Rock is uint right && right!=0)return right;
+            if(y+d<height && At(i+d*width).Rock is uint below && below!=0)return below;
+        }
+        return 0;
+    }
+
+    internal uint Plane(int i,uint fallback)=>
+        foamOnPlane.TryGetValue(i,out uint foam)?Over(foam,fallback):fallback;
+
+    internal static uint Over(uint foreground,uint background)
+    {
+        int inverse=255-(byte)(foreground>>24);
+        static uint Blend(uint front,uint back,int t,int shift)
+        {
+            int value=(byte)(front>>shift)+((byte)(back>>shift)*t+127)/255;
+            return (uint)Math.Min(255,value)<<shift;
+        }
+        return Blend(foreground,background,inverse,0)|Blend(foreground,background,inverse,8)|
+               Blend(foreground,background,inverse,16)|Blend(foreground,background,inverse,24);
+    }
+
+    // An opaque atlas may already mix foam and stone. Given nearby dry
+    // rock, solve the premultiplied residual. Choose enough opacity to
+    // represent every channel, retaining the original color exactly.
+    internal static Layers Split(uint original,uint rock,int opacity)
+    {
+        rock|=0xff000000u;
+        int Channel(int shift,int alpha)=>
+            (byte)(original>>shift)-((byte)(rock>>shift)*(255-alpha)+127)/255;
+        bool Fits(int a)=>(uint)Channel(0,a)<=a && (uint)Channel(8,a)<=a && (uint)Channel(16,a)<=a;
+        int lo=Math.Clamp(opacity,0,255),hi=255;
+        // When opacity increases a residual grows by at most one, so
+        // once the channels fit, every greater opacity also fits.
+        while(lo<hi)
+        {
+            int mid=(lo+hi)/2;
+            if(Fits(mid))hi=mid;
+            else lo=mid+1;
+        }
+        return new(rock,(uint)(Channel(0,lo)|Channel(8,lo)<<8|Channel(16,lo)<<16|lo<<24));
+    }
+
+    internal static ShorePaint Build(Frame frame,Terrain land)
+    {
+        var paint=new ShorePaint();
+        int w=frame.Width,h=frame.Height;
+        var reference=frame.ShoreReference!;
+        var under=frame.Underlay;
+        if(under==null)return paint;
+        bool Wall(int i)=>land.Bank(i) || land.IsFace(i);
+        bool Lake(int i)=>land.Visible(i) && frame.Sprites[frame.Owner[i]].Kind==Kind.Water;
+        bool TerrainArt(int i)=>frame.Sprites[frame.Owner[i]].Kind is Kind.Water or Kind.Ground or Kind.Ridge or Kind.Paving;
+        uint Ink(int i)=>OrbitArt.Rgb(frame,i);
+        bool NearLake(int x,int y)
+        {
+            for(int dy=0;dy<=8;dy++)
+            {
+                int row=y+dy;
+                if(row>=h)break;
+                if(Lake(row*w+x) || x>=2 && Lake(row*w+x-2) || x+2<w && Lake(row*w+x+2))
+                    return true;
+            }
+            return false;
+        }
+
+        for(int x=0;x<w;x++)
+        {
+            int waterRow=h+16;
+            for(int y=h-1;y>=0;y--)
+            {
+                int i=y*w+x;
+                if(Lake(i))
+                {
+                    waterRow=y;
+                    if(land.ShoreDistance(i)<=24)
+                        paint.samples[i]=new(0,Ink(i));
+                    continue;
+                }
+                if(!Wall(i) || !TerrainArt(i) || waterRow-y>8 && !NearLake(x,y))continue;
+                uint native=Ink(i),back=under[i];
+                int red=(byte)native,green=(byte)(native>>8),blue=(byte)(native>>16);
+                bool blueWater=WaterSurface.PaintedWater(native) &&
+                    reference[i] is not (WaterSurface.Bed.Land or WaterSurface.Bed.Unknown);
+                // A neutral crest over warm backing is the wave pass on
+                // the stone. An isolated gray rock in a gray bank stays rock.
+                bool foam=(byte)back-(byte)(back>>16)>=30 &&
+                    Math.Abs(red-green)<=24 && Math.Abs(blue-green)<=24 &&
+                    Math.Abs(red-(byte)back)+Math.Abs(green-(byte)(back>>8))+
+                    Math.Abs(blue-(byte)(back>>16))>=34;
+                if(!blueWater && !foam)
+                {
+                    paint.samples[i]=new(native,0);
+                    continue;
+                }
+
+                uint rock=reference[i]==WaterSurface.Bed.Land && (byte)(back>>24)!=0 &&
+                    !WaterSurface.PaintedWater(back)?back:DryBacking(x,y);
+                var split=Split(native,rock,foam?96:144);
+                paint.samples[i]=split;
+
+                // Unfold the coat at the toe onto the water plane. The
+                // sprite retains its original coverage at the game angle.
+                int target=waterRow+(waterRow-y-1);
+                if(waterRow-y<=5 && target<h && Lake(target*w+x))
+                    paint.foamOnPlane[target*w+x]=split.Water;
+            }
+        }
+        return paint;
+
+        uint DryBacking(int x,int y)
+        {
+            for(int d=1;d<=12;d++)
+            {
+                if(y>=d && Dry((y-d)*w+x,out uint ink))return ink;
+                if(x>=d && Dry(y*w+x-d,out ink))return ink;
+                if(x+d<w && Dry(y*w+x+d,out ink))return ink;
+            }
+            return 0xff514845u;
+        }
+        bool Dry(int i,out uint ink)
+        {
+            ink=under[i];
+            return Wall(i) && TerrainArt(i) && reference[i]==WaterSurface.Bed.Land &&
+                (byte)(ink>>24)!=0 && !WaterSurface.PaintedWater(ink);
+        }
+    }
+}

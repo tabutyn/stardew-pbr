@@ -904,6 +904,7 @@ internal sealed partial class Capture
         if(!terrainOnly)ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
         tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
+        if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
@@ -997,7 +998,7 @@ internal sealed partial class Capture
             for(int v=0;v<size;v++)
             {
                 int i=v*size+u;
-                if(face[i].A>=128)ink=face[i].PackedValue;
+                if(WaterSurface.Reference(face[i].PackedValue)==WaterSurface.Bed.Land)ink=face[i].PackedValue;
                 paint[i]=ink|0xff000000u;
             }
         }
@@ -1157,8 +1158,8 @@ internal sealed partial class Capture
                 if(c.A<128 || Foam(dst,c.A))continue;
                 underlay[dst]=tint==Color.White?c.PackedValue|0xff000000u:
                     new Color(c.R*tint.R/255,c.G*tint.G/255,c.B*tint.B/255).PackedValue;
-                if(bed!=null)bed[dst]=q.Texture.Shore is { } shore?
-                    WaterSurface.Reference(shore[src].PackedValue):default;
+                if(bed!=null)bed[dst]=WaterSurface.Reference(
+                    (q.Texture.Shore?[src]??c).PackedValue);
                 if(actors!=null)actors[dst]=false;
                 owner[dst]=id;
                 if(world.Jungle is { } junglePaint)junglePaint[dst]=JunglePaint.None;
@@ -1909,8 +1910,8 @@ internal sealed partial class Capture
                 else if(shape==null)
                 {
                     underlay[i]=rgba;
-                    if(bed!=null)bed[i]=tex.Shore is { } shore?
-                        WaterSurface.Reference(shore[px+py*tex.Width].PackedValue):default;
+                    if(bed!=null && k!=Kind.Water)bed[i]=WaterSurface.Reference(
+                        (tex.Shore?[px+py*tex.Width]??c).PackedValue);
                 }
             }
             else shape?.Paint(x,y);
@@ -2179,6 +2180,6 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,TerrainReview=terrainOnly,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

@@ -76,6 +76,7 @@ internal static class NoteGeometryChecks
             "an unobserved cave lintel leaves the passage beneath it open");
 
         PaintedCoast(check,frame);
+        LayeredCoast(check,frame);
         NorthCrest(check);
         OrchardFruit(check);
 
@@ -136,6 +137,54 @@ internal static class NoteGeometryChecks
             survey.Ground.Any(p=>p.A.X==x && p.A.Y==crease && p.B.Y==crease+1 &&
                 p.A.Z==ReviewRiver.WaterLevel && p.C.Z==0 && p.N==Vector3.UnitX),
             "review yard retains its water depth and closes the corner between staggered crest columns");
+    }
+
+    static void LayeredCoast(Action<bool,string> check,Frame frame)
+    {
+        const int crest=35,toe=40,x=52;
+        const uint stone=0xff1a5fc0,sea=0xffad7a30,foam=0xffc0b8a8;
+        int w=frame.Width,h=frame.Height;
+        var tiles=(TileInfo[])frame.Tiles!.Clone();
+        tiles[2*(w/16)+3]=new(true,NorthBank:184);
+        var owner=(int[])frame.Owner.Clone();
+        var reference=new WaterSurface.Bed[w*h];
+        var rgb=new byte[w*h*3];
+        var backing=new uint[w*h];
+        for(int y=0;y<h;y++)
+        for(int u=0;u<w;u++)
+        {
+            int i=y*w+u;
+            bool wet=owner[i]==1 && y>=toe;
+            uint native=wet?sea:y==toe-1?foam:stone;
+            rgb[i*3]=(byte)native;rgb[i*3+1]=(byte)(native>>8);rgb[i*3+2]=(byte)(native>>16);
+            backing[i]=wet?sea:stone;
+            reference[i]=WaterSurface.Reference(backing[i]);
+        }
+        var scene=new Scene(frame with {FarmCliffs=false,Tiles=tiles,Rgb=rgb,
+            Owner=owner,Underlay=backing,ShoreReference=reference});
+        int wall=(toe-1)*w+x,water=toe*w+x;
+        var bank=scene.Pick(x,toe-1);
+        var surface=scene.Pick(x,toe);
+        check(bank.Form==Form.Bank && bank.Normal==Vector3.UnitY &&
+            surface.Form==Form.Water && surface.Normal==Vector3.UnitZ &&
+            bank.Point.Y==toe+Terrain.DefaultWater && bank.Point.Z==Terrain.DefaultWater+.5f &&
+            surface.Point.Z==Terrain.DefaultWater && scene.Terrain!.ShoreWallCap(crest*w+x,out _),
+            "the painted waterline joins a vertical wall to a horizontal plane without extending the wall over the water");
+
+        var layers=scene.ShoreLayers!.At(wall);
+        check(layers.Rock==stone && layers.Water!=0 && layers.Composed==foam &&
+            scene.ShoreLayers.At(water)==new ShorePaint.Layers(0,sea),
+            "premultiplied water and dry underpaint recompose the original foam and the adjacent water exactly");
+        check(scene.Water!.Source(water)==wall && OrbitArt.Shore(scene,wall,Vector3.UnitY,true)==foam &&
+            OrbitArt.Shore(scene,wall,Vector3.UnitY,false)==stone &&
+            OrbitArt.Shore(scene,water,Vector3.UnitZ,false)!=sea,
+            "a rotated view places the separated foam on the plane while reflections keep the dry rock color");
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0));
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],lens:lens);
+        view.Draw(scene);
+        check(view.SurfaceAt(x,toe-1) is { } projectedRock && view.SurfaceAt(x,toe) is { } projectedWater &&
+            Math.Abs(projectedRock.Z-bank.Point.Z)<.005f && Math.Abs(projectedWater.Z-surface.Point.Z)<.005f,
+            "both shoreline surfaces keep their own depth from the native camera");
     }
 
     static void NorthCrest(Action<bool,string> check)

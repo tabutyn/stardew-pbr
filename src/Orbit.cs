@@ -558,6 +558,9 @@ internal sealed class Survey
                     }
                     Quad(new(first,y+cell.A,cell.A),new(x,y+topRight,topRight),
                         new(x,y+1+bottomRight,bottomRight),new(first,y+1+cell.D,cell.D),cell.Normal);
+                    if(land.ShoreWallCap(i,out float top))
+                        Quad(new(first,y+cell.A,cell.A),new(x,y+cell.A,cell.A),
+                            new(x,y+cell.A,top),new(first,y+cell.A,top),Vector3.UnitY);
                     continue;
                 }
                 // Batch only identical stair spans. A rock can project
@@ -734,7 +737,8 @@ internal sealed class Survey
             {
                 int riser=land.NativeRiser(i)?i:i-1;
                 int bottom=reviewChannel?ReviewRiver.WaterLevel:Terrain.DefaultWater;
-                Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
+                float edge=land.ShoreWallCap(riser,out _)?y+land.Shore(riser).Top:y;
+                Quad(new(x,edge,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,edge,0),
                     riser==i?Vector3.UnitX:-Vector3.UnitX);
                 continue;
             }
@@ -1157,7 +1161,8 @@ internal sealed class Survey
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
                         uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
-                        uint ink=cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
+                        uint shoreInk=terrainSample && paint?OrbitArt.Shore(scene,sample,normal,artAngle):0;
+                        uint ink=shoreInk!=0?shoreInk:cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&
                                 scene.Frame.Owner[sy*w+sx]==owner

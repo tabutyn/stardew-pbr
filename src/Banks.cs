@@ -26,6 +26,10 @@ internal sealed partial class Terrain
 
     readonly HashSet<int> nativeRisers=new();
     internal bool NativeRiser(int i)=>nativeRisers.Contains(i);
+    // A dry lip can hide the upper end of the physical wall at the
+    // original pitch. Keep that extension for the rotated views.
+    readonly Dictionary<int,float> shoreWallCaps=new();
+    internal bool ShoreWallCap(int i,out float top)=>shoreWallCaps.TryGetValue(i,out top);
     internal bool NativeCap(int x,int y)=>ReviewRiver.NorthCap(Tile(x,y).NorthBank,x,y);
     bool NativeCrest(int x,int y)
     {
@@ -39,8 +43,9 @@ internal sealed partial class Terrain
         if(!NativeRiser(i) || Tile(x,y).NorthBank==0)return normal;
         float Luma(int j)
         {
-            var rgb=scene.Frame.Rgb;
-            return (.213f*rgb[j*3]+.715f*rgb[j*3+1]+.072f*rgb[j*3+2])/255f;
+            uint ink=scene.ShoreLayers?.At(j).Rock??0;
+            if(ink==0)ink=OrbitArt.Rgb(scene.Frame,j);
+            return (.213f*(byte)ink+.715f*(byte)(ink>>8)+.072f*(byte)(ink>>16))/255f;
         }
         float Paint(int px,int py)
         {
@@ -75,8 +80,10 @@ internal sealed partial class Terrain
 
     // Each projected row on a vertical bank changes Z by one, keeping
     // world Y constant. The review channel has a full tile of bank art.
-    void BuildPlumbBanks(bool allPlumb,bool reviewChannel,MapRegion[]? graded,MapWindow window)
+    void BuildPlumbBanks(Frame frame,MapRegion[]? graded)
     {
+        bool allPlumb=frame.PlumbBanks,reviewChannel=frame.ReviewChannel;
+        var window=frame.Area;
         bool Graded(int x,int y)=>graded?.Any(r=>r.Contains(window.X+x,window.Y+y))==true;
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
         int level=reviewChannel?ReviewRiver.WaterLevel:DefaultWater;
@@ -96,16 +103,42 @@ internal sealed partial class Terrain
             if(y==0 || Wet(i-w) || Graded(x,y))continue;
             int above=i-w;
             if(face[above]!=0 || elevation[above]!=0)continue;
-            for(int d=0;d<-level && y+d<h;d++)
+            int toe=WaterToe(x,y,y-level);
+            int top=toe+level-y;
+            for(int row=y;row<toe && row<h;row++)
             {
-                int j=(y+d)*w+x;
-                if(!Wet(j) || !Default(j) || face[j]!=0 || Graded(x,y+d))break;
-                var cell=new BankCell(-d,-d,-d-1,-d-1);
+                int j=row*w+x;
+                if(!Wet(j) || !Default(j) || face[j]!=0 || Graded(x,row))break;
+                float z=top-(row-y);
+                var cell=new BankCell(z,z,z-1,z-1);
                 face[j]=14;
                 banks.Add(j,cell);
-                if(native)nativeRisers.Add(j);
+                if(native || top!=0)nativeRisers.Add(j);
                 elevation[j]=(short)MathF.Floor(cell.Center);
+                if(row==y && top<0)shoreWallCaps.Add(j,0);
             }
+        }
+
+        int WaterToe(int x,int crest,int predicted)
+        {
+            var ink=frame.ShoreReference;
+            if(ink==null)return predicted;
+            // Require a run of open water connected to the basin. The
+            // isolated blue-grey foam in the atlas is not a waterline.
+            const int run=3;
+            for(int y=Math.Max(crest+1,predicted-6);y<predicted && y+run<=h;y++)
+            {
+                bool SameWater(int row)
+                {
+                    int i=row*w+x;
+                    return Wet(i) && Default(i) && !Plank(i) && face[i]==0 &&
+                        ink[i]==WaterSurface.Bed.Lake &&
+                        frame.Sprites[frame.Owner[i]].Kind==Kind.Water &&
+                        WaterSurface.PaintedWater(OrbitArt.Rgb(frame,i));
+                }
+                if(SameWater(y) && SameWater(y+1) && SameWater(y+2))return y;
+            }
+            return predicted;
         }
     }
 
@@ -117,7 +150,7 @@ internal sealed partial class Terrain
         var authored=f.ElevationEdits?.Surfaces?.PondBanks;
         bool EditedShore(int x,int y)=>authored?.Any(r=>r.Contains(f.Area.X+x,f.Area.Y+y))==true;
         if(f.PlumbBanks || tiles.Any(tile=>tile.NorthBank!=0))
-            BuildPlumbBanks(f.PlumbBanks,f.ReviewChannel,authored,f.Area);
+            BuildPlumbBanks(f,authored);
         if(f.PlumbBanks && authored is not {Length:>0})return;
         int stride=w+1;
         var vertices=new Dictionary<int,float>();

@@ -33,7 +33,7 @@ internal sealed class Reflections
         lowest=planes.Length>0?planes.Min():0;
         for(int i=0;i<source.Length;i++)
         {
-            if(scene.Ground[i] && !land.Tile(i%w,i/w).Deck)continue;
+            if(Receiver(i) || scene.Ground[i] && !land.Tile(i%w,i/w).Deck)continue;
             int x=i%w,y=i/w;
             float z=scene.Height[i];
             foreach(int level in planes)
@@ -185,8 +185,9 @@ internal sealed class Reflections
         float mix,actorMix=.60f;
         if(s>=0)
         {
-            var rgb=map.Frame.Rgb;
-            var albedo=new Vector3(rgb[3*s],rgb[3*s+1],rgb[3*s+2]);
+            uint ink=map.ShoreLayers?.At(s).Rock??0;
+            if(ink==0)ink=OrbitArt.Rgb(map.Frame,s);
+            var albedo=new Vector3((byte)ink,(byte)(ink>>8),(byte)(ink>>16));
             var local=direct[s]+torches[s];
             color=albedo*ambient+(snapshot?local:albedo*local)+shine[s]+glints[s];
             if(sky is Sky light)
