@@ -7,16 +7,17 @@ namespace StardewPBR;
 internal sealed class CliffNetwork
 {
     internal sealed record Face(Vector2[] Crest,Vector2[] Ground,Vector2[] Left,Vector2[] Right,
-        Vector2[] LeftRim,Vector2[] RightRim,HashSet<CliffEdge> Owners,Vector2[][] Openings);
+        Vector2[] LeftRim,Vector2[] RightRim,HashSet<CliffEdge> Owners,Vector2[][] Openings,
+        Vector2[]? WestContinuation=null);
     internal readonly List<TerrainGuideSegment> Links=new();
     internal readonly List<Vector2> Dots=new();
     readonly Dictionary<Vector2,List<Arm>> nodes=new();
-    readonly ElevationEdits source;
+    internal readonly ElevationEdits Drawing;
     readonly record struct Arm(Vector2 To,CliffLine Role,TerrainGuidePart Part);
 
     internal CliffNetwork(ElevationEdits draft)
     {
-        source=draft;
+        Drawing=draft=BaseContacts.Resolve(draft);
         var crests=draft.CrestEdges.ToHashSet();
         foreach(var span in draft.Stencils)
         {
@@ -120,6 +121,7 @@ internal sealed class CliffNetwork
     internal static ElevationEdits CommitLinks(ElevationEdits before,ElevationEdits after)
     {
         var network=new CliffNetwork(after);
+        after=network.Drawing;
         if(network.Links.Count==0)return after;
         var touched=after.Stencils.Except(before.Stencils).Where(s=>s.A!=s.B)
             .SelectMany(s=>new[]{s.A,s.B}).ToHashSet();
@@ -216,8 +218,38 @@ internal sealed class CliffNetwork
                 frames.Any(f=>f.Min(v=>v.X)<top[0].X || f.Max(v=>v.X)>top[^1].X))continue;
             var a=Has(left[^1],CliffLine.Single)?Walk(top[0],CliffLine.Crest,owners,skip:top[1]):new[]{top[0]};
             var b=Has(right[^1],CliffLine.Single)?Walk(top[^1],CliffLine.Crest,owners,skip:top[^2]):new[]{top[^1]};
-            yield return new(top,bottom.ToArray(),left,right,a,b,owners,frames.ToArray());
+            // A Base can meet the middle of a continuing side Crest.
+            // Peel its nearly vertical part off the front profile for
+            // the solve only. Its ink and tool type remain unchanged.
+            Vector2[]? west=null;
+            if(left.Length==1 && Has(p,CliffLine.Crest) && nodes[p].Count>2)
+            {
+                SplitReturn(ref top,ref left,false);
+                if(left.Length>1)
+                    west=Walk(p,CliffLine.Crest,owners,left[1],p.X-6,p.X+6);
+            }
+            if(right.Length==1 && Has(q,CliffLine.Crest) && nodes[q].Count>2)
+                SplitReturn(ref top,ref right,true);
+            if(a.Length==1)a[0]=top[0];
+            if(b.Length==1)b[0]=top[^1];
+            yield return new(top,bottom.ToArray(),left,right,a,b,owners,frames.ToArray(),west);
         }
+    }
+
+    static void SplitReturn(ref Vector2[] top,ref Vector2[] side,bool reverse)
+    {
+        var path=reverse?top.Reverse().ToArray():top;
+        int end=0;
+        for(int i=1;i<path.Length-1;i++)
+        {
+            var d=path[i]-path[0];
+            if(MathF.Abs(d.X)>ElevationEdits.Cell || d.Y>1)break;
+            // The last point before the diagonal turns into the front.
+            if(d.Y<=-8 && MathF.Abs(d.X)<=1)end=i;
+        }
+        if(end==0)return;
+        side=path[..(end+1)];
+        top=reverse?top[..^end]:top[end..];
     }
 
     Vector2[] Above(Vector2[] frame,float left,float right,HashSet<CliffEdge> owners)
@@ -247,8 +279,8 @@ internal sealed class CliffNetwork
         // survey. Follow contiguous matching front cells up to the foot.
         var result=path.Where(v=>v.X>=left && v.X<=right).ToList();
         if(result.Count<2)return Array.Empty<Vector2>();
-        var exact=source.Stencils.Where(s=>s.Line==CliffLine.Crest).Select(s=>s.Edge).ToHashSet();
-        var survey=source.Fronts.Where(f=>f.CrestGuide.HasValue && !exact.Contains(f.Edge)).ToLookup(f=>f.Edge.X);
+        var exact=Drawing.Stencils.Where(s=>s.Line==CliffLine.Crest).Select(s=>s.Edge).ToHashSet();
+        var survey=Drawing.Fronts.Where(f=>f.CrestGuide.HasValue && !exact.Contains(f.Edge)).ToLookup(f=>f.Edge.X);
         Extend(-1,left);
         Extend(1,right);
         return result.ToArray();
@@ -267,6 +299,36 @@ internal sealed class CliffNetwork
                 if(direction<0)result.Insert(0,tip);
                 else result.Add(tip);
             }
+        }
+    }
+
+    // Measure the local course over several pixels. A one-pixel stair
+    // step in a parallel crest isn't an invitation to snap across it.
+    internal bool AcrossCrest(Vector2 at,Vector2 tip,Vector2 approach)
+    {
+        if(!nodes.TryGetValue(at,out var arms))return false;
+        var crest=arms.Where(a=>a.Role==CliffLine.Crest).ToArray();
+        if(crest.Length!=2)return false;
+        var tangent=Follow(crest[0])-Follow(crest[1]);
+        if(tangent.LengthSquared()<1 || approach==Vector2.Zero)return false;
+        var direction=Vector2.Normalize(approach);
+        if(MathF.Abs(Vector2.Dot(direction,Vector2.Normalize(tangent)))>.88f)return false;
+        var shift=at-tip;
+        float forward=Vector2.Dot(shift,direction);
+        return forward>=-1.5f && (shift-direction*forward).LengthSquared()<=2.25f;
+
+        Vector2 Follow(Arm arm)
+        {
+            var prior=at;
+            var p=arm.To;
+            for(int n=1;n<5 && Vector2.DistanceSquared(at,p)<16;n++)
+            {
+                var next=nodes[p].Where(a=>a.Role==CliffLine.Crest && a.To!=prior).Take(2).ToArray();
+                if(next.Length!=1)break;
+                prior=p;
+                p=next[0].To;
+            }
+            return p;
         }
     }
 

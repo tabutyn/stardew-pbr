@@ -72,10 +72,16 @@ internal sealed partial class OrbitMenu
 
     internal bool ElevationReady=>ElevationReview && elevationGray!=null && !mapRebuilding;
 
-    internal void FocusTerrainReview()
+    internal void FocusTerrainReview(bool northwest)
     {
         mapCenter=FarmerArt();
         mapZoom=DefaultMapZoom;
+        if(northwest)
+        {
+            var view=Game1.uiViewport;
+            mapZoom=Math.Min(view.Width/240f,view.Height/225f);
+            mapCenter=new((view.Width*.5f-36)/mapZoom,(view.Height*.5f-56)/mapZoom);
+        }
         showGrayElevation=true;
         terrainTool=TerrainTool.Cliff;
     }

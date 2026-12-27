@@ -124,13 +124,13 @@ internal sealed class LiveLighting
 
     internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
 
-    internal bool OpenLaunchTerrain()
+    internal bool OpenLaunchTerrain(bool northwest)
     {
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
         if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),
             cursor.X,cursor.Y,elevation:true))return false;
-        orbit!.FocusTerrainReview();
+        orbit!.FocusTerrainReview(northwest);
         return true;
     }
 

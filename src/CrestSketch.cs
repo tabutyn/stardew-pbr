@@ -382,7 +382,7 @@ internal static class CrestSketch
         var unused=edited.Where(e=>!old.Contains(e) && !exact.Contains(e))
             .Select(e=>new TerrainGuidePart(e,CliffLine.Toe)).ToHashSet();
         if(unused.Count!=0)drawn=drawn.EraseInk(unused,new HashSet<(int,int)>());
-        return AddJunctions(drawn,ink,firstJoint,lastJoint);
+        return BaseContacts.Resolve(AddJunctions(drawn,ink,firstJoint,lastJoint));
     }
 
     internal static ElevationEdits DrawBase(ElevationEdits draft,IReadOnlyList<Vector2> points,
@@ -518,18 +518,22 @@ internal static class CrestSketch
                 if(role==line || delta==Vector2.Zero)continue;
                 var at=TerrainGuideInk.ClosestPoint(tip,other.A,other.B);
                 bool baseContact=role==CliffLine.Toe || line==CliffLine.Toe;
+                bool crossing=false;
                 if(baseContact)
                 {
                     // A base can end on a side or converge to a crest.
                     // Keep closely spaced parallel runs independent.
                     if(!other.Exact || Vector2.DistanceSquared(tip,at)>9)continue;
-                    if(role!=CliffLine.Single && line!=CliffLine.Single &&
+                    if(line==CliffLine.Toe && role==CliffLine.Crest)
+                        crossing=ink.Connections.AcrossCrest(other.A,tip,approach) ||
+                            ink.Connections.AcrossCrest(other.B,tip,approach);
+                    if(!crossing && role!=CliffLine.Single && line!=CliffLine.Single &&
                         !ink.Connections.IsTip(other.A) && !ink.Connections.IsTip(other.B))continue;
                 }
                 bool tipContact=ink.Connections.IsTip(other.A) || ink.Connections.IsTip(other.B);
                 bool corner=contacts.Contains(other.A) || contacts.Contains(other.B);
                 if(Math.Abs(Vector2.Dot(Vector2.Normalize(approach),Vector2.Normalize(delta)))>.75f &&
-                    !(baseContact && tipContact) && !corner &&
+                    !crossing && !(baseContact && tipContact) && !corner &&
                     !(ink.Connections.IsTip(at) && Vector2.DistanceSquared(at,tip)<=2 && Vector2.Dot(at-tip,approach)>=0 &&
                         Vector2.Dot((other.A+other.B)*.5f-at,approach)>0))continue;
                 float da=Vector2.DistanceSquared(at,other.A),db=Vector2.DistanceSquared(at,other.B);

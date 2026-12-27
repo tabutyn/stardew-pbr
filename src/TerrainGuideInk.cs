@@ -36,6 +36,7 @@ internal sealed class TerrainGuideInk
         var raw=layout.SourceEdits;
         crests=raw.CrestEdges.ToHashSet();
         Connections=new(raw);
+        raw=Connections.Drawing;
         var endpointInk=raw.Stencils.Where(s=>s.A!=s.B)
             .SelectMany(s=>new[]{(s.Part,s.A),(s.Part,s.B)}).ToLookup(v=>v.Part,v=>v.Item2);
         var result=new List<TerrainGuideSegment>();
@@ -88,7 +89,8 @@ internal sealed class TerrainGuideInk
         // front uses internally. Keep the source stencil editable there.
         var native=displayed.NativeGuides.ToHashSet();
         var sourceEdges=raw.Edges.ToHashSet();
-        var stencils=raw.Stencils.Where(piece=>visibleParts.Contains(piece.Part) ||
+        bool tracedOnly=sourceEdges.Count>0 && sourceEdges.SetEquals(raw.Stencils.Select(s=>s.Edge));
+        var stencils=raw.Stencils.Where(piece=>tracedOnly || visibleParts.Contains(piece.Part) ||
             piece.Line==CliffLine.Single && native.Contains(piece.Edge) ||
             sourceEdges.Contains(piece.Edge) && !native.Contains(piece.Edge) && !layout.IsAlias(piece.Edge))
             .ToLookup(piece=>piece.Part);
@@ -96,7 +98,6 @@ internal sealed class TerrainGuideInk
             if(!visibleParts.Contains(group.Key))Remember(group.Key,group.Key.Edge);
         // With an entirely traced drawing the extra plan-grid returns
         // have no editable owner and would double the visible Edge.
-        bool tracedOnly=sourceEdges.Count>0 && sourceEdges.SetEquals(raw.Stencils.Select(s=>s.Edge));
         Segments=result.Where(segment=>!stencils.Contains(segment.Part) &&
                 (!tracedOnly || sourceEdges.Contains(segment.Part.Edge)))
             .Concat(stencils.SelectMany(group=>group.Select(piece=>new TerrainGuideSegment(piece.Part,piece.A,piece.B,true))))

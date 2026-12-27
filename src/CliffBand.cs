@@ -10,6 +10,14 @@ internal sealed class CliffBand
     readonly int first;
     readonly float[] crest,ground,rise;
     readonly float[] west,east;
+    readonly int?[] rear;
+    internal readonly bool HasBack;
+    internal readonly int WestEnd;
+    readonly float[]? continuation;
+    internal int WestLimit(int y)=>continuation!=null && y>=continuationStart?
+        PixelLimit(continuation,y-continuationStart):Start(y);
+    readonly int continuationStart;
+    internal int? Back(int x)=>(uint)(x-Left)<rear.Length?rear[x-Left]:null;
     readonly Dictionary<int,List<(float Left,float Right)>>? openings;
     internal bool Open(int x,int y)
     {
@@ -28,10 +36,13 @@ internal sealed class CliffBand
     internal int End(int y)=>Boundary(east,y);
     int Boundary(float[] rim,int y)
     {
-        int row=y-North;
+        return PixelLimit(rim,y-North);
+    }
+    static int PixelLimit(float[] rim,int row)
+    {
         return (int)Ceiling((rim[row]+rim[row+1]-1)*.5f);
     }
-    internal bool Inside(int x,int y)=>y>=North && y<South && x>=Start(y) && x<End(y);
+    internal bool Inside(int x,int y)=>y>=(Back(x)??North) && y<South && x>=Start(y) && x<End(y);
     internal int BaseRow(int x)=>(int)Ceiling((Bottom(x)+Bottom(x+1)-1)*.5f);
 
     internal float Z(int x,int y)
@@ -39,6 +50,9 @@ internal sealed class CliffBand
         float top=Top(x),bottom=Bottom(x);
         float level=Rise(x);
         if(level==0)return Floor;
+        // Do not pull a shelf vertex down to the neighboring Edge
+        // while it is still on the high side of its own drawn Crest.
+        if(y<=top)return Floor+level;
         // An Edge is the end of the wall. Even if the rock outline
         // wiggles left and right, its descent must remain monotonic.
         int row=Math.Clamp(y-North,0,west.Length-1);
@@ -75,10 +89,51 @@ internal sealed class CliffBand
         Right=(int)Max(last,right.Max(p=>p.X));
         // The upper ground continues behind the lip. A drawn return
         // determines its lateral extent all the way to the map boundary.
-        North=(int)Min(Min(left[0].Y,right[0].Y),crest.Min()-ElevationField.Reach*ElevationEdits.Cell);
+        North=(int)Min(Min(left.Min(p=>p.Y),right.Min(p=>p.Y)),crest.Min()-ElevationField.Reach*ElevationEdits.Cell);
         South=(int)Ceiling(ground.Max());
-        west=Profile(left,North,South,true);
-        east=Profile(right,North,South,true);
+        // A return that turns across the back of the shelf has two
+        // boundaries. Sample its horizontal part by column, independently
+        // of the side. Averaging a whole horizontal span into one X makes
+        // an unintended ramp and clips off the corners.
+        rear=new int?[Right-Left];
+        west=Profile(BackTurn(left,1),North,South,true);
+        east=Profile(BackTurn(right,-1),North,South,true);
+        HasBack=rear.Any(row=>row.HasValue);
+        if(face.WestContinuation is {Length:>1} run && run[^1].Y>South)
+        {
+            continuationStart=(int)run[0].Y;
+            WestEnd=(int)run[^1].Y;
+            // End the strip at the next turn rather than following
+            // the horizontal arm into a different cliff.
+            continuation=Profile(run.TakeWhile(p=>p.Y<WestEnd).Append(run.First(p=>p.Y==WestEnd)).ToArray(),
+                continuationStart,WestEnd,true);
+        }
+
+        Vector2[] BackTurn(Vector2[] path,int inward)
+        {
+            int k=0;
+            float limit=crest.Min()-16;
+            for(int i=1;i<path.Length;i++)
+            {
+                var d=path[i]-path[0];
+                if(MathF.Abs(d.Y)>4 || path[i].Y>limit)break;
+                if(d.X*inward<-4 && (k==0 || (path[i].X-path[k].X)*inward<0))k=i;
+            }
+            if(k==0)return path;
+            for(int i=1;i<=k;i++)
+            {
+                var a=path[i-1];
+                var b=path[i];
+                if(a.X>b.X)(a,b)=(b,a);
+                for(int x=(int)a.X;x<b.X;x++)
+                {
+                    if((uint)(x-Left)>=rear.Length)continue;
+                    float t=(x+.5f-a.X)/(b.X-a.X);
+                    rear[x-Left]=(int)Ceiling(a.Y+t*(b.Y-a.Y)-.5f);
+                }
+            }
+            return path[k..];
+        }
         if(face.Openings.Length!=0)
         {
             openings=new();
