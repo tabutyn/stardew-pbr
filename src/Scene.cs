@@ -265,27 +265,23 @@ internal sealed class Scene
         return false;
     }
 
+    bool WallTop(Contact hit)=>Frame.Indoors && hit.Owner>=0 && hit.Normal.Z>.8f &&
+        (Frame.World.RoomTrim.ContainsKey(hit.Owner) ||
+            GlassRoomArt.Frame(Proxies[hit.Owner].Art.Design) && Abs(hit.Point.Z-GlassRoomArt.RailHeight)<.01f);
+
     internal Vector3 LanternTarget(Contact contact)
     {
-        if(Frame.Indoors && contact.Owner>=0 && contact.Normal.Z>.8f &&
-            Frame.World.RoomTrim.TryGetValue(contact.Owner,out var trim) && (!trim.Cutaway || trim.Strip.HasValue))
-        {
-            // The painted cutaway is wider than the wall underneath.
-            // Keep the light over the walkable floor when crossing it.
-            var wall=Proxies[contact.Owner];
-            float level=Support(wall),x=contact.Point.X;
-            float y=Math.Clamp(contact.Point.Y-trim.Height,wall.Art.Y,wall.Front);
-            float inset=trim.GlassTile>=0 || trim.Strip.HasValue?wall.Width:0;
-            if(trim.Side==IndoorWall.Side.Left)x=wall.Art.X+inset+Contact.StandOff;
-            else if(trim.Side==IndoorWall.Side.Right)x=wall.Art.X+wall.Width-inset-Contact.StandOff;
-            else y=wall.Front-Contact.StandOff;
-            if(trim.Rear)
-                return new(x,wall.Front+level+trim.Height+Contact.StandOff,
-                    level+trim.Height-LanternMotion.Radius/Frame.Reconstruction.ZScale);
-            if(trim.Cutaway)y=contact.Point.Y-level+Contact.StandOff;
-            return new(x,y+level,level+Contact.StandOff/Frame.Reconstruction.ZScale);
-        }
-        return contact.Light;
+        if(!WallTop(contact))return contact.Light;
+        // The side cutaways are drawn in plan, the rear trim in elevation.
+        // Both have the same *visible* top. Never restart from a tile's
+        // front edge or switch to a floor target at a corner.
+        var target=contact.Point+Vector3.UnitZ*(Contact.StandOff/Frame.Reconstruction.ZScale);
+        // One rear course projects at full height. Ease out its extra Y
+        // over two wall heights so the side meets the near sill in plan.
+        // Use room coordinates, including in a cropped viewport.
+        float run=Math.Max(0,contact.Screen.Y+Frame.Area.Y-16);
+        target.Y=Math.Clamp(target.Y-Math.Min(contact.Point.Z,run*.5f),0,H-.001f);
+        return target;
     }
 
     // Report the physical contact normal from the same column or gap used
@@ -507,6 +503,7 @@ internal sealed class Scene
         int x=(int)Floor(hit.Screen.X),y=(int)Floor(hit.Screen.Y);
         ReadOnlySpan<int> neighbors=stackalloc int[]{-size,-1,1,size};
         stamp.Clear();
+        bool followCap=WallTop(hit);
         if(hit.Form is not (Form.Plane or Form.Water))
         {
             // Clip the footprint against the visible sprite. A curved face
@@ -526,8 +523,10 @@ internal sealed class Scene
                     int u=x+next%size-half,v=y+next/size-half;
                     if((uint)u>=W || (uint)v>=H || Abs(u-x)>5 || Abs(v-y)>5)continue;
                     var p=Pick(u,v,actors);
-                    if(p.Owner!=hit.Owner || p.Form!=hit.Form ||
-                        Vector3.DistanceSquared(p.Point,hit.Point)>12.25f)continue;
+                    bool sameFace=followCap
+                        ?WallTop(p) && Abs(p.Point.Z-hit.Point.Z)<.01f
+                        :p.Owner==hit.Owner && p.Form==hit.Form;
+                    if(!sameFace || Vector3.DistanceSquared(p.Point,hit.Point)>12.25f)continue;
                     stamp[next]=3;
                     queue[tail++]=next;
                 }
@@ -831,6 +830,8 @@ internal sealed class Scene
             var m=MachinePaint.MetalTexel(s.Design,s.Width,x-s.X,s.Y+s.Height-y)
                 ?new Material(.86f,.24f)
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
+            if(s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
+                m=new(0,.97f);
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;

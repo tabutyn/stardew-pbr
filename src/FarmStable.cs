@@ -64,26 +64,7 @@ internal sealed partial class Builder
     {
         // Rounded ends face along Y. The painted dark center sits low
         // above the deck, to the left of the square trough.
-        const float cx=15.5f,cz=6.5f,rx=5.5f,rz=4.5f;
-        const int sides=20;
-        for(int i=0;i<sides;i++)
-        {
-            Vector3 At(int sample,float d,float scale)
-            {
-                float angle=2*MathF.PI*sample/sides;
-                return P(cx+rx*scale*MathF.Cos(angle),d,cz+rz*scale*MathF.Sin(angle));
-            }
-            var a=At(i,19,.84f);var b=At(i+1,19,.84f);
-            var c=At(i,20,1);var d=At(i+1,20,1);
-            var e=At(i,24,1);var f=At(i+1,24,1);
-            var g=At(i,25,.86f);var h=At(i+1,25,.86f);
-            var side=(c+d)*.5f-P(cx,20,cz);
-            Quad(a,b,d,c,side+Vector3.UnitY);
-            Quad(c,d,f,e,side);
-            Quad(e,f,h,g,side-Vector3.UnitY);
-            Tri(P(cx,19,cz),a,b,Vector3.UnitY);
-            Tri(P(cx,25,cz),h,g,-Vector3.UnitY);
-        }
+        DisplayRod(P(15.5f,19,7),P(15.5f,29,7),5.3f,5.3f,24);
     }
 
     // The blue water occupies x50–56, rows 63–67. This ellipse is

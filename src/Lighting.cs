@@ -56,7 +56,8 @@ internal sealed class Lighting
     // Signed (pixel+1) stores the result without losing pixel 0. This
     // cache belongs to composition alone, separate from the terrain job.
     (int Pixel,float Height)[] sunHits=Array.Empty<(int,float)>();
-    sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
+    sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse,Vector3 Tint);
+    Vector3[]? fixtureShade;
     readonly List<Torch> torches=new();
     // A light's Z lifts both Y and Z by the same amount. Its centre in
     // artwork stays (X,Y-TorchAltitude), with a wider projected radius in Y.
@@ -71,7 +72,7 @@ internal sealed class Lighting
     Torch[][] nearby=Array.Empty<Torch[]>();
     void IndexTorches()
     {
-        if(torches.Count==0)return;
+        if(torches.Count==0){nearby=Array.Empty<Torch[]>();return;}
         tileStride=(w+LightCell-1)/LightCell;
         int rows=(h+LightCell-1)/LightCell;
         var cells=new List<Torch>?[tileStride*rows];
@@ -174,17 +175,17 @@ internal sealed class Lighting
             target[b]+=energy*(fall*fall*inv);
         }
     }
-    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null)
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null)
     {
         var lightPosition=source??(torch?new Vector3(px+.5f,py+TorchAltitude+.5f,TorchAltitude):map.Pick(px,py).Light);
-        if(torch && map.Terrain!=null){
+        if(torch && !source.HasValue && map.Terrain!=null){
             float baseZ=map.Terrain.Support(px,py+TorchAltitude+1);
             lightPosition+=new Vector3(0,baseZ,baseZ);
         }
         float altitude=lightPosition.Z;
         float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
         int radius=torch?TorchReach:133;
-        var tint=torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f);
+        var tint=emitterTint??(torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f));
         // Bound the work by the projected light sphere. Even an elevated
         // source can light the ground or a neighbouring roof.
         int midX=(int)Round(lampX);
@@ -195,7 +196,7 @@ internal sealed class Lighting
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
             int t=Math.Clamp(top,0,bottom+1);
-            patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
+            patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)],tint);
             torches.Add(patch);
         }
         if(o.Shadows)
@@ -285,12 +286,37 @@ internal sealed class Lighting
         });
     }
 
+    // The same model-local sources light the live image and the survey.
+    // Keep their altitude and tint through visibility and moving shadows.
+    void IlluminateHutch(Options options,bool moving)
+    {
+        foreach(var proxy in map.Proxies)
+        {
+            if(proxy.Mesh==null || proxy.Art.Design is not (Design.MapHutchLamp or Design.Hutch))continue;
+            float z=map.Support(proxy)+proxy.Lift;
+            foreach(var lamp in HutchHardware.Lamps(proxy.Art.Design))
+            {
+                var pos=new Vector3(proxy.Art.X,proxy.Front+z,z)+lamp.Position;
+                var pixel=ArtCamera.Project(pos);
+                int x=(int)MathF.Floor(pixel.X),y=(int)MathF.Floor(pixel.Y);
+                if(x<=-TorchReach || x>=w+TorchReach ||
+                    pixel.Y>=h+TorchReach*calibration.ProjectedRadius || pos.Y<=-TorchReach)continue;
+                if(moving)fixtureShade??=new Vector3[w*h];
+                Illuminate(x,y,true,options,fixedLight,fixedBounce,fixedShade,moving,pos,lamp.Tint);
+            }
+        }
+    }
+
     // A walking animal can cross a torch beam without moving the lantern.
     // Subtract only the occluded torch's own direct contribution. Overlapping
     // actors share a coverage mask instead of subtracting the light twice.
     void MovingShadows(View region,Cutout[] actors,float[] shade)
     {
-        for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(fixedShade,y*w+region.X,region.Width);
+        for(int y=region.Y;y<region.Y+region.Height;y++)
+        {
+            Array.Clear(fixedShade,y*w+region.X,region.Width);
+            if(fixtureShade!=null)Array.Clear(fixtureShade,y*w+region.X,region.Width);
+        }
         foreach(var t in torches)
         {
             int left=Math.Max(t.Left,region.X),right=Math.Min(t.Right,region.X+region.Width);
@@ -314,7 +340,11 @@ internal sealed class Lighting
             {
                 int i=y*w+x;
                 if(shade[i]>0 && map.Ground[i])
-                    fixedShade[i]+=shade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
+                {
+                    float amount=shade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
+                    fixedShade[i]+=amount;
+                    if(fixtureShade!=null)fixtureShade[i]+=amount*t.Tint;
+                }
             }
         }
     }
@@ -337,6 +367,7 @@ internal sealed class Lighting
             Array.Clear(fixedLight);Array.Clear(fixedBounce);
             foreach(var t in map.Frame.Torches)
                 Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade,true);
+            IlluminateHutch(o,true);
             IndexTorches();
         }
         int x=region.LampX,y=region.LampY;
@@ -698,7 +729,7 @@ internal sealed class Lighting
                 }
                 if(ground)
                 {
-                    factor-=torchTint*fixedShade[i]+tint*(shade[i]*window.Lamp[j]);
+                    factor-=(fixtureShade==null?torchTint*fixedShade[i]:fixtureShade[i])+tint*(shade[i]*window.Lamp[j]);
                     factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
                 }
                 else if(cliffShadow)
@@ -782,7 +813,7 @@ internal sealed class Lighting
                     float facing=Max(0,Vector3.Dot(normal,physicalTorch)/Sqrt(Max(.001f,d)));
                     float power=(.14f+.92f*facing)*TorchEnergy(d);
                     if(power>0 && casters?.Blocked(point,tr,id)!=true)
-                        factor+=torchTint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
+                        factor+=t.Tint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
                 }
             }
             if(nearFruit)
@@ -849,6 +880,7 @@ internal sealed class Lighting
                 Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
                 if(o.Torches)foreach(var t in map.Frame.Torches)
                     Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade);
+                if(o.Torches)IlluminateHutch(o,false);
                 cache=o;
             }
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);

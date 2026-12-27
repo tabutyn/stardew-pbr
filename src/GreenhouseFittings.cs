@@ -51,7 +51,8 @@ internal sealed partial class Builder
                 while(right<width && sections[y*width+right]==material)right++;
                 while(bottom<height && Same(bottom))bottom++;
                 for(int row=y;row<bottom;row++)Array.Clear(sections,row*width+x,right-x);
-                float low=height-bottom-adjust,high=height-y-adjust;
+                float low=height-bottom-adjust,high=Math.Min(GlassRoomArt.RailHeight,height-y-adjust);
+                if(low>=high){x=right;continue;}
                 if(material==1)
                     builder.GlassTimber(x,right,Depth(x),Depth(right),low,high,normal);
                 else
@@ -70,7 +71,27 @@ internal sealed partial class Builder
             }
             if(material==2)builder.transparentFaces=new(Enumerable.Range(start,builder.faces.Count-start));
         }
-        return builder.SkinMeasuredFurniture(width,height,slope==0?2:18,paint);
+        // The orange strip turns in plan over both diagonal bays. Trace
+        // each column to the first pane, excluding black backdrop. The top
+        // spans those exact projected rows at one height across all bays.
+        const int cap=GlassRoomArt.RailHeight;
+        for(int x=0;x<width;x++)
+        {
+            int first=0;
+            while(first<32 && paint[first*width+x]==0)first++;
+            if(first>=32)continue;
+            int end=first;
+            while(end<32 && paint[end*width+x]!=0)
+            {
+                var ink=art.Pixel(sprite.X+x,sprite.Y+end);
+                if(GlassRoomArt.Glazing((int)(ink&255),(int)(ink>>8&255),(int)(ink>>16&255)))break;
+                end++;
+            }
+            // A full-height mullion still has only one rail.
+            end=Math.Min(end,height-cap-(int)Depth(x+.5f)+8);
+            if(end>first)builder.Box(x,x+1,height-cap-end,height-cap-first,cap-1,cap);
+        }
+        return builder.SkinMeasuredFurniture(width,height,slope==0?8:24,paint,forward:8);
     }
 
     void GlassTimber(int left,int right,float start,float finish,float low,float high,Vector3 normal)
@@ -114,20 +135,33 @@ internal sealed partial class Builder
                 Design.MapGlassPlanter=>GreenhousePlanter(x,d,z,row,Ink(x,row)),
                 Design.MapGlassShelf=>GreenhouseTools(x,d,z,row),
                 Design.MapGlassHose=>GreenhouseHose(x,d,z,row),
-                Design.MapAnimalBasin=>GreenhouseBasin(x,d,z,row,Ink(x,row)),
-                _=>GreenhouseBarrel(x,d)
+                _=>false
             };
         }
-        builder.FurnitureVolume(width,height,depth,Solid,exterior:true);
-        if(sprite.Design==Design.MapAnimalBasin)
+        if(sprite.Design==Design.MapAnimalBarrel)
         {
+            // Lid spans rows 3..12, with a flat ring at Z19.
+            builder.Turn(8,6.75f,7.9f,6.2f,24,(0,.8f),(4,.96f),(11,1),(17,.92f),(19,.86f));
+        }
+        else if(sprite.Design==Design.MapAnimalBasin)
+        {
+            // Both livestock and glasshouse atlas frames put the blue
+            // strip at rows 15..20. End the front lip exactly at row 21.
+            builder.Box(2,30,2,13,0,3);
+            builder.Box(1,31,2,3,3,8);
+            builder.Box(1,31,10,13,3,9);
+            builder.Box(1,3,3,10,3,8);
+            builder.Box(29,31,3,10,3,8);
             int water=builder.faces.Count;
             const float level=7.5f;
-            builder.Quad(P(2,4.5f,level),P(30,4.5f,level),P(30,10.5f,level),P(2,10.5f,level),Vector3.UnitZ);
+            builder.Quad(P(3,3,level),P(29,3,level),P(29,10,level),P(3,10,level),Vector3.UnitZ);
             builder.transparentFaces=new(Enumerable.Range(water,builder.faces.Count-water));
         }
+        else builder.FurnitureVolume(width,height,depth,Solid,exterior:true);
         if(sprite.Design==Design.MapGlassShelf)
         {
+            builder.ClayPot(24);
+            builder.DisplayRod(P(8.5f,6,6),P(8.5f,10.4f,19),1.3f,1.35f,16);
             // The top of the rake is a thin grip. Its three-texel
             // opening remains clear between the crosspieces and shaft.
             foreach(var (left,right,row) in new[]{(6,11,0),(6,7,1),(10,11,1),(6,11,2)})
@@ -159,23 +193,8 @@ internal sealed partial class Builder
         return d>=3 && (g>r+2 && g>b+3 || r==59 && g==59 && b==59) && (z<=10 || d>=5);
     }
 
-    static bool GreenhouseTools(int x,int d,int z,int row)
-    {
-        if(x<16)
-        {
-            if(row<3)return false;
-            // The narrow handle tapers back into the long shaft. The
-            // fork's tines meet the lower band above the floor.
-            if(row<19)return x is >=7 and <=9 && d>=7;
-            return z<=1 && d<=2 || d is >=2 and <=8 && (z>=3 || x is 4 or 6 or 8 or 10 or 12);
-        }
-        // Empty terra-cotta pot: flare into the rim and leave the
-        // recessed center open above the bottom of the vessel.
-        if(z>9)return false;
-        float radius=6.2f+.36f*z,across=(x+.5f-24)/radius,along=(d+.5f-6f)/(6.1f+.13f*z);
-        float distance=across*across+along*along;
-        return distance<=1.20f && (z<=2 || distance>=.39f);
-    }
+    static bool GreenhouseTools(int x,int d,int z,int row)=>
+        x<16 && row>=19 && (z<=1 && d<=2 || d is >=2 and <=8 && (z>=3 || x is 4 or 6 or 8 or 10 or 12));
 
     static bool GreenhouseHose(int x,int d,int z,int row)
     {
@@ -183,21 +202,5 @@ internal sealed partial class Builder
         float across=(x+.5f-5.5f)/5.65f,along=(d+.5f-4.75f)/3.65f;
         float radius=across*across+along*along;
         return z<=4 && radius is >=.19f and <=1.12f || x is >=4 and <=7 && d>=5 && z<=6;
-    }
-
-    static bool GreenhouseBasin(int x,int d,int z,int row,uint ink)
-    {
-        if(d<2 || z>8)return false;
-        if(z<=2)return true;
-        int r=(int)(ink&255),b=(int)(ink>>16&255);
-        bool water=x is >=2 and <30 && row is >=15 and <=20 && b>r+70;
-        if(water)return false;
-        return x is <3 or >28 || d is <=5 or >=11 || z>=7 && row<=15;
-    }
-
-    static bool GreenhouseBarrel(int x,int d)
-    {
-        float across=(x+.5f-8)/7.85f,along=(d+.5f-6f)/6.5f;
-        return across*across+along*along<=1.16f;
     }
 }

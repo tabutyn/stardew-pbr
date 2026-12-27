@@ -115,7 +115,9 @@ internal enum Design
     MapWizardRoomBasementWall, MapWizardRoomBasementFront,
     FurnitureStoneSlab, FurnitureModernTeaTable, FurnitureClothTable, FurnitureFeastTable,
     FurnitureSquareTable, FurnitureShortTable, FurnitureLowEndTable, FurnitureJunimoTable, FurnitureJunimoEndTable,
-    MapAnimalAutoTrough, MapAnimalRoll, MapAnimalBale
+    MapAnimalAutoTrough, MapAnimalRoll, MapAnimalBale,
+    MapGlassPalm, MapGlassFlower, MapGlassPot, MapGlassSprout, MapGlassEdging,
+    MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV
 }
 
 internal static class Designs

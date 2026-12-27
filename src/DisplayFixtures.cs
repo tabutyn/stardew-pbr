@@ -180,8 +180,7 @@ internal sealed partial class Builder
         Turn(8.1f,6.02f,2.65f,2.1f,16,(12.7f,.79f),(13.65f,1),(14.2f,.76f));
         CornerBody(.65f,15.35f,2.05f,9.77f,14.0f,21.8f,1.24f,1.22f,3);
         CornerBody(4.05f,11.95f,4.05f,8.11f,21.55f,23.25f,.76f,.78f,2);
-        DisplayRod(P(8,2.6f,18.0f),P(8,.77f,18.0f),2.5f,2.05f,14);
-        Box(10.35f,12.55f,2.0f,2.88f,19.2f,20.12f);
+        // The red front panel carries a painted latch on a flush face.
     }
 
     void DisplayRod(Vector3 start,Vector3 finish,float a,float b,int sides=10)

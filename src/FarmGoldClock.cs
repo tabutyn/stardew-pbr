@@ -38,7 +38,8 @@ internal sealed partial class Builder
 
         // The lower flourishes and vertical gold rails are all paint
         // on the same panel. Only the dial projects from the case.
-        Roof(8,26,ClockSeat,(7,46),(14,54),(33,54),(40,46));
+        Roof(4,26,ClockSeat,(7,19),(40,19));
+        Roof(8,26,19,(7,46),(14,54),(33,54),(40,46));
         ClockBezel();
     }
 

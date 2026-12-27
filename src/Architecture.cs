@@ -103,6 +103,11 @@ internal sealed partial class Builder
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
         Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
+        Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot=>(16,14),
+        Design.MapGlassSprout=>(16,10), Design.MapGlassEdging=>(16,16),
+        Design.MapHutchBowl=>(16,13), Design.MapHutchTap=>(16,12),
+        Design.MapHutchBars=>(16,2), Design.MapHutchLamp=>(16,5),
+        Design.FurnitureTubeTV=>(30,12),
         Design.MapGlassRear=>(256,5), Design.MapGlassLeft or Design.MapGlassRight=>(16,69),
         Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
         Design.MapTradeWall=>(128,6), Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
@@ -391,7 +396,7 @@ internal sealed partial class Builder
         if(closedDoor)
         {
             var door=AnimalDoor(shape);
-            if(door.Width>0)Box(door.Left,door.Left+door.Width,1,3,0,door.Height);
+            if(door.Width>0)Box(door.Left,door.Left+door.Width,shape==Design.DeluxeCoop?0:1,3,0,door.Height);
         }
         switch(shape)
         {
@@ -467,6 +472,9 @@ internal sealed partial class Builder
             case Design.MapGuildKeg: MapGuildBarrel(true);break;
             case Design.MapGuildTable: MapGuildTable();break;
             case Design.MapGuildStool: MapGuildStool();break;
+            case Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout
+                or Design.MapGlassEdging or Design.MapHutchBowl or Design.MapHutchTap or Design.MapHutchBars
+                or Design.MapHutchLamp or Design.FurnitureTubeTV: RoomHardware(shape);break;
             case Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight: MapGlassFrame(shape);break;
             case Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose: MapGlassFixture(shape);break;
             case Design.MapTradeWall: MapShopBackWall();break;

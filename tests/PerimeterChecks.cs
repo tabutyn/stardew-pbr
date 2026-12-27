@@ -42,7 +42,7 @@ internal static class PerimeterChecks
             int id=sprites.Count;
             world.RoomTrim[id]=trim;
             sprites.Add(new(Kind.Prop,x*16,y*16,16,16));
-            owner[(y*16+14)*w+x*16+10]=id;
+            for(int j=0;j<16;j++)Array.Fill(owner,id,(y*16+j)*w+x*16,16);
         }
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],owner,sprites.ToArray(),Array.Empty<Vector2>())
             {Indoors=true,World=world,Reconstruction=Reconstruction.Game});
@@ -57,6 +57,27 @@ internal static class PerimeterChecks
             m.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.Normal==Vector3.UnitZ && f.A.Z==32 && f.B.Z==32 && f.C.Z==32)) &&
             plan.Caps.Keys.All(p=>scene.Pick(p.X*16+10,p.Y*16+14).Point.Z==32),
             "the native border and all physical wall tops agree including the lower door and upper corners");
+        bool Sweep(int x,int y,int dx,int dy,int length)
+        {
+            var start=scene.Pick(x,y);
+            var lamp=scene.LanternTarget(start);
+            var stencil=new byte[Scene.CursorStampSize*Scene.CursorStampSize];
+            var other=new byte[stencil.Length];
+            scene.CursorStamp(start,null,stencil);
+            if(!stencil.Contains((byte)2) || lamp.Z<=32)return false;
+            for(int k=1;k<length;k++)
+            {
+                var next=scene.Pick(x+k*dx,y+k*dy);
+                scene.CursorStamp(next,null,other);
+                var goal=scene.LanternTarget(next);
+                if(!stencil.SequenceEqual(other) || !scene.LanternFits(goal,LanternMotion.Radius) ||
+                    goal.Z!=lamp.Z || goal.X!=lamp.X+dx || goal.Y-lamp.Y<dy*.5f || goal.Y-lamp.Y>dy)return false;
+                lamp=goal;
+            }
+            return true;
+        }
+        check(Sweep(24,10,1,0,152) && Sweep(11,8,0,1,144) && Sweep(w-10,8,0,1,144),
+            "wall stamp and lamp glide through differently owned rear, corner, cutaway, side and divider tiles");
         var beam=Builder.Make(Design.MapAnimalBeam,16,48,Designs.Depth(Design.MapAnimalBeam,16,48,0));
         check(beam.Depth==16 && beam.Column(8,0)==32 && beam.Column(8,15)==32,
             "the livestock support beam meets the wall top without projecting above the enclosure");

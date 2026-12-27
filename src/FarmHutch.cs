@@ -27,7 +27,10 @@ internal sealed partial class Builder
         HutchRoof();
 
         // The lower terrace cap does not replace the plumb stone face.
-        Box(shoulder,HutchWidth-shoulder,HutchFront,14,HutchTerrace,43);
+        // Continue the diagonal course right up to the crenellations.
+        // The front stones below them are a single upright face.
+        Extrude(HutchFront,20,HutchTerrace,0,
+            new[]{(0f,43f),(shoulder,43f),(HutchWidth-shoulder,43f),(112f,43f)},Foot);
         HutchParapets();
         HutchFacade();
         HutchChimney();
@@ -94,10 +97,10 @@ internal sealed partial class Builder
         Box(11,101,13,19,HutchTerrace,38);
         // The front corners turn through the painted 45-degree courses.
         // Both walls have vertical faces and a common roofward course.
-        (float X,float Z)[] west={(0,41),(15,42)};
-        (float X,float Z)[] east={(97,42),(112,41)};
-        Extrude(10,14,HutchTerrace,0,west,x=>25-x,x=>29-x);
-        Extrude(10,14,HutchTerrace,0,east,x=>x-87,x=>x-83);
+        (float X,float Z)[] west={(0,50),(15,50)};
+        (float X,float Z)[] east={(97,50),(112,50)};
+        Extrude(2,6,43,0,west,x=>17-x,x=>21-x);
+        Extrude(2,6,43,0,east,x=>x-95,x=>x-91);
         foreach(var (left,right) in hutchMerlons)
         {
             Box(left,right,57,63,37,44.25f);
@@ -123,8 +126,7 @@ internal sealed partial class Builder
         // A shallow projecting stone hood sits above the centered doors.
         // The dark grille and timber door paint stay on the upright wall.
         Roof(.25f,4,32,(39,32),(44,37),(68,37),(73,32));
-        Roof(1.25f,14,43,(48,44),(51,50),(61,50),(64,44));
-        Box(50,62,.75f,2,40,49.25f);
+        Roof(2,14,43,(44,43),(48,49),(52,60.5f),(60,60.5f),(64,49),(68,43));
         Box(43,47,1,3,0,32);
         Box(65,69,1,3,0,32);
     }

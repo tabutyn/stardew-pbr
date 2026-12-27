@@ -47,6 +47,7 @@ CenterRoomChecks.Run(Check);
 WizardRoomChecks.Run(Check);
 AnimalRoomChecks.Run(Check);
 PerimeterChecks.Run(Check);
+ReviewFixtureChecks.Run(Check);
 ScienceRoomChecks.Run(Check);
 GlassRoomChecks.Run(Check);
 TradesRoomChecks.Run(Check);

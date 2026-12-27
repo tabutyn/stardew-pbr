@@ -129,7 +129,11 @@ internal sealed partial class Builder
             case Design.MapAnimalBucket:
                 Turn(8,5,6.3f,4.7f,12,(0,.62f),(8,.98f),(10,1));break;
             case Design.MapAnimalWood:
-                Turn(8,7,6.8f,6,10,(0,.94f),(2,1),(7,.85f),(10,.35f));break;
+                // Three parallel log ends per course, offset over the pair below.
+                foreach(int x in new[]{4,8,12})FeedLog(x,1.95f,8);
+                foreach(int x in new[]{6,10})DisplayRod(P(x,1,5.35f),P(x,9,5.35f),1.97f,1.97f,14);
+                DisplayRod(P(8,1,8.7f),P(8,9,8.7f),1.96f,1.96f,14);
+                break;
             case Design.MapAnimalTools: MapAnimalTools();break;
             case Design.MapAnimalHopper:
             case Design.MapAnimalRoll:
@@ -143,9 +147,9 @@ internal sealed partial class Builder
                 if(shape==Design.MapAnimalBale)Box(5,15,1,9,0,5);
                 else
                 {
-                    FeedLog(6,1.85f,10);
+                    FeedLog(6,1.97f,10.5f);
                     FeedLog(10,1.95f,11);
-                    FeedLog(14,1.8f,9);
+                    FeedLog(14,1.97f,9);
                 }
                 break;
             case Design.MapAnimalPen: MapAnimalPen();break;

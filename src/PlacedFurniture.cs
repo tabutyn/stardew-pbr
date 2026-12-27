@@ -176,6 +176,7 @@ internal sealed class PlacedFurniture
     {
         if(!furniture.isGroundFurniture())return Design.FurniturePanel;
         if(furniture is FishTankFurniture)return Design.FurnitureTank;
+        if(furniture is TV && furniture.QualifiedItemId=="(F)1466")return Design.FurnitureTubeTV;
         if(furniture is RandomizedPlantFurniture || IndoorPlantLayout.Stock(furniture.QualifiedItemId)!=null ||
             furniture.Name.StartsWith("House Plant",StringComparison.OrdinalIgnoreCase))return Design.FurniturePlant;
         return furniture.furniture_type.Value switch

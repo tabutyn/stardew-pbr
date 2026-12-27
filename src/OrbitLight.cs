@@ -337,10 +337,16 @@ internal sealed class OrbitLight
         foreach(var (id,fixture) in scene.Frame.World.Fixtures)Index(id,fixture.Sources());
         foreach(var (id,hearth) in scene.Frame.World.Hearths)if(hearth.Lit)Index(id,hearth.Sources());
 
-        void Index(int id,IEnumerable<FixtureEmitter> sources)
+        for(int id=0;id<scene.Proxies.Length;id++)
+        {
+            var d=scene.Proxies[id].Art.Design;
+            if(d is Design.Hutch or Design.MapHutchLamp)Index(id,HutchHardware.Lamps(d),true);
+        }
+
+        void Index(int id,IEnumerable<FixtureEmitter> sources,bool housing=false)
         {
             var proxy=scene.Proxies[id];
-            if(proxy.Mesh?.NativeContacts!=true)return;
+            if(proxy.Mesh==null || !housing && !proxy.Mesh.NativeContacts)return;
             float support=scene.Support(proxy)+proxy.Lift;
             Vector3 origin=new(proxy.Art.X,proxy.Front+support,support);
             foreach(var source in sources)

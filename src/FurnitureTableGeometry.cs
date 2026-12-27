@@ -94,7 +94,7 @@ internal sealed partial class Builder
         return (left,right);
     }
 
-    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask,bool compareGlass=true)
+    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask,bool compareGlass=true,int forward=0)
     {
         var facets=new List<Facet>(faces.Count);
         for(int i=0;i<faces.Count;i++)
@@ -106,7 +106,7 @@ internal sealed partial class Builder
             facets.Add(new(a,c,e,Vector3.Dot(normal,outside)<0?-normal:normal,
                 CastsShadow:transparentFaces?.Contains(i)!=true));
         }
-        var solid=new Structure(facets.ToArray(),w,h,d,raisedParts:true,separateShadowParts:true);
+        var solid=new Structure(facets.ToArray(),w,h,d,raisedParts:true,forwardDepth:forward,separateShadowParts:true);
         var fitted=SpriteSkin.Shape(solid,mask,false,preserveSolid:true,measuredContacts:compareGlass);
         if(!compareGlass)
             fitted.CopyPaintedContacts(new Structure(facets.Where(face=>face.CastsShadow).ToArray(),w,h,d),mask);

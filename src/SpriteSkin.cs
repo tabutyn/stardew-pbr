@@ -23,7 +23,7 @@ internal static class SpriteSkin
             bool stencil=frame.World.StencilOwners.Contains(id);
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
-            bool measured=Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
+            bool measured=sprite.Design==Design.FurnitureTubeTV || Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
             bool tent=sprite.Design==Design.MapIslandTent;
@@ -40,7 +40,7 @@ internal static class SpriteSkin
             bool shop=ShopRoomArt.Model(sprite.Design);
             bool stableInterior=AnimalRoomArt.Model(sprite.Design);
             bool workshop=ScienceRoomArt.Model(sprite.Design);
-            bool greenhouse=GlassRoomArt.Model(sprite.Design);
+            bool greenhouse=(GlassRoomArt.Model(sprite.Design) || HutchHardware.Model(sprite.Design));
             bool trades=TradesRoomArt.Model(sprite.Design);
             bool maze=MazeArt.Model(sprite.Design);
             bool saloon=SaloonArt.Model(sprite.Design);
@@ -196,13 +196,18 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=scienceFitting,Depth=scienceFitting.RearDepth};
                 continue;
             }
+            if(Builder.FitLeafRuns(sprite,mask) is { } plantBody)
+            {
+                proxies[id]=proxy with {Mesh=plantBody,Depth=plantBody.RearDepth};
+                continue;
+            }
             if(GlassRoomArt.Frame(sprite.Design) && art!=null &&
                 Builder.FitGlassRoomFrame(sprite,art,mask) is { } glassFrame)
             {
                 proxies[id]=proxy with {Mesh=glassFrame,Depth=glassFrame.RearDepth};
                 continue;
             }
-            if(frame.World.GreenhouseInterior && art!=null &&
+            if((frame.World.GreenhouseInterior || sprite.Design==Design.MapAnimalBasin) && art!=null &&
                 Builder.FitGreenhouseFixture(sprite,art,mask) is { } greenhouseFitting)
             {
                 proxies[id]=proxy with {Mesh=greenhouseFitting,Depth=greenhouseFitting.RearDepth};
@@ -241,7 +246,8 @@ internal static class SpriteSkin
                     wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
-                    measuredContacts:measured);
+                    measuredContacts:measured || HutchHardware.Model(sprite.Design) ||
+                        sprite.Design is Design.MapAnimalWood or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
             }
             proxies[id]=proxy with { Mesh=skin };
         }

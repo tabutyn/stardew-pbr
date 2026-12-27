@@ -42,9 +42,9 @@ internal static class IndoorChecks
 
         var rim=scene.Pick(x,8);
         var target=scene.LanternTarget(rim);
-        check(rim.Normal==Vector3.UnitZ && rim.Light.Z>48 && target.Z<48 &&
-            target.Y>span.Bottom && scene.LanternFits(target,LanternMotion.Radius),
-            "aiming at the rear wall cap keeps the lantern on the room side below the wall top");
+        check(rim.Normal==Vector3.UnitZ && rim.Light.Z>48 && target==rim.Light &&
+            target.Y==rim.Point.Y && scene.LanternFits(target,LanternMotion.Radius),
+            "aiming at the rear wall cap keeps the lantern above the hit on the continuous wall top");
     }
 
     static void FurnitureSupport(Action<bool,string> check)
@@ -140,7 +140,7 @@ internal static class IndoorChecks
             "the side cap has a continuous thin wall on the outside edge");
         var floor=new Vector3(70,153,0);
         var lighting=new Lighting(scene);
-        check(target.Y==160-Contact.StandOff && scene.LanternFits(target,LanternMotion.Radius) &&
+        check(target.Y==hit.Screen.Y && target.Z>48 && scene.LanternFits(target,LanternMotion.Radius) &&
             lighting.Visibility(0,floor.X,floor.Y,floor.Z,target-floor,0)==1 &&
             !scene.Blocks(153*w+70,0,-1) && scene.FootSupport(70,153)==0,
             "the lantern stays in free air at the front cap and reaches the low floor under the cutaway");
