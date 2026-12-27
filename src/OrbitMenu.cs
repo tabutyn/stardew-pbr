@@ -237,6 +237,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         if(Editing){NoteKey(key);return;}
         if(ElevationReview && key==Keys.Escape && CancelAutomaticGuides())return;
+        if(key==Keys.I && !returning && !ElevationReview)
+        {
+            ToggleElevation();
+            QueueAutoFit();
+            return;
+        }
         if(key is Keys.Escape or Keys.F6 or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}

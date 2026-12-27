@@ -32,6 +32,7 @@ internal static class ElevationEditorChecks
             "diagonal strokes form the same connected edges in either drawing direction");
 
         ProjectedGuides(check);
+        UnifiedCrests(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -91,13 +92,31 @@ internal static class ElevationEditorChecks
             Tiles:new TileInfo[W/16*(H/16)]){Reconstruction=z,Area=new(0,0,W,H)};
         var rim=CliffEdge.Trace((9,plan.Y),(32,plan.Y)).ToArray();
         var rimGuides=rim.Select(edge=>fromTop with {Edge=edge}).ToArray();
-        var standaloneEdits=new ElevationEdits(Array.Empty<HeightPin>(),rim){Fronts=rimGuides};
+        var openFront=new ElevationEdits(Array.Empty<HeightPin>(),rim){Fronts=rimGuides};
+        var draftLayout=CliffLayout.Fit(openFront,z.ZScale);
+        check(draftLayout.Edits.Fronts.Length==rim.Length && draftLayout.OpenEnds.Count==2 &&
+              new Scene(frame with {ElevationEdits=openFront}).Terrain!.AuthoredWalls.Count==0,
+            "an unfinished front retains every editable guide without cutting a wall");
+        var standaloneEdits=WithReturn(openFront);
         var standalone=new Scene(frame with {ElevationEdits=standaloneEdits});
         var rebuiltCrest=standalone.Terrain!.AuthoredWalls
-            .Where(wall=>wall.A.X>=plan.X*C && wall.A.X<plan.Next.X*C).ToArray();
+            .Where(wall=>wall.Normal.Y>.5f && wall.A.X>=plan.X*C && wall.A.X<plan.Next.X*C).ToArray();
         check(rebuiltCrest.Length==C && rebuiltCrest.All(wall=>wall.A.Z==36 && wall.B.Z==36 &&
                 wall.C.Z==0 && wall.D.Z==0 && wall.A.Y-wall.A.Z==fromTop.CrestGuide),
             "rebuilding a crest-only wall uses the drawn top and leaves the native lower ground at its height");
+
+        ElevationEdits WithReturn(ElevationEdits edits)
+        {
+            var first=edits.Edges[0];
+            var last=edits.Edges[^1].Next;
+            int rear=first.Y-9;
+            var sides=CliffEdge.Trace((first.X,first.Y),(first.X,rear))
+                .Concat(CliffEdge.Trace((first.X,rear),(last.X,rear)))
+                .Concat(CliffEdge.Trace((last.X,rear),last));
+            float height=edits.Fronts[0].TargetHeight is float target?target/z.ZScale:
+                first.Y*C-edits.Fronts[0].CrestGuide!.Value;
+            return edits.WithCliffStroke(sides.ToArray(),height,single:true);
+        }
 
         var obscured=(bool[])locked.Clone();
         obscured[plan.Y*Cells+plan.X]=true;
@@ -135,7 +154,8 @@ internal static class ElevationEditorChecks
         check(surveyed.Height.SequenceEqual(stock.Height) && surveyed.Blockers.SequenceEqual(stock.Blockers) &&
             reshaped.Authored().Edges.SequenceEqual(selectedSet) && nudgedNative.Authored().Edges.SequenceEqual(selectedSet),
             "native survey guides preserve the initial model and only a touched crest edits the terrain");
-        var revised=frame with {ElevationEdits=selectedLine};
+        var closedLine=WithReturn(selectedLine);
+        var revised=frame with {ElevationEdits=closedLine};
         var resolvedTerrain=stock.Terrain!.WithEdits(revised);
         var preview=new Scene(revised,resolvedTerrain,stock);
         var later=new Scene(revised);
@@ -146,8 +166,8 @@ internal static class ElevationEditorChecks
                 wall.C.Z==0 && wall.D.Z==0),
             "a selected fractional height puts the model crest on the drawn line and preserves the lower floor");
 
-        var nudgedLine=selectedLine.Nudge(legacyEdges.ToHashSet(),CliffLine.Crest,-2);
-        var nudgedTerrain=stock.Terrain.WithEdits(frame with {ElevationEdits=nudgedLine});
+        var nudgedLine=closedLine.Nudge(legacyEdges.ToHashSet(),CliffLine.Crest,-2);
+        var nudgedTerrain=stock.Terrain.WithEdits(frame with {ElevationEdits=WithReturn(nudgedLine)});
         var nudgedWalls=nudgedTerrain.AuthoredWalls
             .Where(wall=>wall.Normal.Y>.5f && wall.A.X is >=72 and <76).ToArray();
         check(nudgedWalls.Length==4 && nudgedWalls.All(wall=>
@@ -319,8 +339,16 @@ internal static class ElevationEditorChecks
         var redrawn=adjusted.Add(CliffFront.Trace(edge,CliffLine.Toe,118,117));
         check(redrawn.CrestGuide==82 && redrawn.CrestNudge==2 && redrawn.ToeGuide==117 &&
               adjusted.Nudge(CliffLine.Crest,32).Nudge(CliffLine.Crest,32).CrestNudge==32 &&
-              (front with {Toe=86}).Nudge(CliffLine.Toe,-8).ToeGuide==86,
+              (front with {Toe=86}).Nudge(CliffLine.Toe,-8).ToeGuide==82,
             "redrawing the opposite guide keeps the nudge and adjustments cannot cross the paired contour");
+
+        var guides=Enumerable.Range(10,11).Select(x=>front with {Edge=edge with {X=x}}).ToArray();
+        var brushStroke=traced with {Edges=guides.Select(guide=>guide.Edge).ToArray(),Fronts=guides};
+        var brushed=brushStroke.Nudge(new HashSet<CliffEdge>{guides[5].Edge},CliffLine.Crest,-10,
+            CliffLayout.Fit(brushStroke));
+        check(brushed.Fronts.Select(g=>g.CrestNudge).SequenceEqual(new[]{0,-1,-4,-6,-9,-10,-9,-6,-4,-1,0}) &&
+            brushed.Fronts.All(g=>g.ToeGuide==116 && g.Crest==80) && guides.All(g=>g.CrestNudge==0),
+            "dragging one handle blends the correction into the neighboring sprite course");
 
         var serialized=System.Text.Json.JsonSerializer.Serialize(adjusted);
         check(System.Text.Json.JsonSerializer.Deserialize<CliffFront>(serialized)==adjusted &&
@@ -372,6 +400,14 @@ internal static class ElevationEditorChecks
         check(tips.Contains(head) && !tips.Contains(new(13,14,false)) && !ring.Append(head).All(tips.Contains),
             "derived cliff topology keeps the front through a junction and rejects a square and its spur");
 
+        var closed=Loop(4).Concat(Loop(10)).ToHashSet();
+        var linked=closed.Concat(CliffEdge.Trace((7,6),(10,6))).Concat(CliffEdge.Trace((4,6),(1,6)));
+        check(CliffTracing.ClosedOutlines(linked).SetEquals(closed),
+            "closed cliff outlines reject both hanging whiskers and a loose bridge between two plateaus");
+        static IEnumerable<CliffEdge> Loop(int x)=>CliffEdge.Trace((x,6),(x+3,6))
+            .Concat(CliffEdge.Trace((x+3,6),(x+3,9))).Concat(CliffEdge.Trace((x+3,9),(x,9)))
+            .Concat(CliffEdge.Trace((x,9),(x,6)));
+
         var square=ring.Append(head).ToArray();
         var legacy=CliffLayout.Fit(new ElevationEdits(Array.Empty<HeightPin>(),square){SingleEdges=square});
         check(legacy.Edits.Edges.Length==3,"a side-only draft cannot produce a closed one-cell ring");
@@ -399,10 +435,21 @@ internal static class ElevationEditorChecks
         check(revised.Fronts.Length==1 && revised.Edges.Single()==existing &&
             revised.Fronts[0].CrestGuide==30 && revised.Fronts[0].TargetHeight==24,
             "retracing one painted crest revises its course instead of starting a second cliff at another depth");
+        var roughFront=manual with {Crest=36,CrestNudge=2,TargetHeight=24};
+        var roughDraft=draft with {Fronts=new[]{roughFront}};
+        var refitted=CliffTracing.Refit(roughDraft,CliffLayout.Fit(roughDraft),view,Wall);
+        check(refitted.Fronts[0] is {Crest:30,CrestNudge:2,Toe:null,TargetHeight:24,CrestSnap:true} &&
+            roughDraft.Fronts[0]==roughFront,
+            "auto-fit previews a corrected existing crest and carries the selected height and manual offset");
         var perimeter=CliffTracing.Initialize(ElevationEdits.Empty,view,Wall,(_,_)=>2,Shelf);
         check(perimeter.Fronts.Length==8 && perimeter.SingleEdges.Length>4 &&
             perimeter.SingleEdges.Any(e=>e.AlongX && e.Y==10),
             "initialize follows the native height steps to add side and back edges around the paired front");
+        var autoLayout=CliffLayout.Fit(perimeter);
+        var applied=autoLayout.Geometry.Edges;
+        check(autoLayout.Geometry.Fronts.Length==8 && applied.Length>8 &&
+            applied.SelectMany(e=>new[]{(e.X,e.Y),e.Next}).GroupBy(p=>p).All(p=>p.Count()>=2),
+            "auto-fit activates a complete front and its returns without including stray side pieces");
     }
 
     static void Storage(Action<bool,string> check,Frame frame,ElevationEdits pinEdges,ElevationEdits guides)
@@ -533,6 +580,15 @@ internal static class ElevationEditorChecks
                 restoredGuide.NativeGuides.SequenceEqual(previous.Edges) && !restoredGuide.Authored().HasEdits,
                 "reopening preserves an activated native guide and undo restores its native status");
 
+            var crestSide=new CliffEdge(4,5,false);
+            var tracedSide=restoredGuide.JoinCrest(new Dictionary<CliffEdge,float>{{crestSide,20}});
+            installed.Update(nextSection,"1","StardewPBR_ReviewYard_2",restoredGuide,tracedSide);
+            var reloadedSide=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2");
+            check(reloadedSide.CrestEdges.SequenceEqual(new[]{crestSide}) &&
+                reloadedSide.GuideHeight(Array.IndexOf(reloadedSide.Edges,crestSide))==20 &&
+                reloadedSide.Fronts.SequenceEqual(restoredGuide.Fronts),
+                "a unified side crest survives reload alongside existing saved front and base profiles");
+
             string future=Path.Combine(shared,hilltop.FileName);
             const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";
             File.WriteAllText(future,unsupported);
@@ -595,5 +651,47 @@ internal static class ElevationEditorChecks
         check(direct.Select(p=>p.Row).SequenceEqual(rough.Values) &&
             local.Select(p=>p.Row).SequenceEqual(rough.Values),
             "a north cliff stroke follows the pointer and optional snapping misses a distant course");
+    }
+
+    static void UnifiedCrests(Action<bool,string> check)
+    {
+        const int cell=ElevationEdits.Cell;
+        var left=new CliffEdge(10,16,true);
+        var right=new CliffEdge(14,16,true);
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),new[]{left,right}) {
+            Fronts=new[]{new CliffFront(left,40,64,true,true,TargetHeight:24),
+                new CliffFront(right,40,64,true,true,TargetHeight:24)}
+        };
+        var layout=CliffLayout.Fit(draft);
+        var ink=new TerrainGuideInk(layout,Project,_=>default);
+        var stroke=CrestSketch.Trace(new Vector2[]{new(42,40),new(46,40),new(50,40),new(54,40),new(58,40)},
+            8,ink,layout.Edits.Edges.ToHashSet());
+        var joined=draft.JoinCrest(stroke);
+        check(stroke.Count==3 && stroke.Keys.All(edge=>edge.Y==16 && edge.AlongX) &&
+            stroke.Values.All(value=>value==24) && CliffLayout.Fit(joined).OpenEnds.Count==2 &&
+            joined.Fronts.SequenceEqual(draft.Fronts),
+            "a single crest stroke stitches two saved fronts at their height and preserves both bases");
+        var empty=new TerrainGuideInk(CliffLayout.Fit(ElevationEdits.Empty),Project,_=>default);
+        var loop=CrestSketch.Trace(new Vector2[]{new(48,32),new(64,32),new(64,48),new(48,48),new(48,32)},
+            16,empty,new HashSet<CliffEdge>());
+        var plateau=CliffLayout.Fit(ElevationEdits.Empty.JoinCrest(loop));
+        var direction=CrestSketch.Orient(plateau.Geometry);
+        var back=new CliffEdge(13,12,true);var front=new CliffEdge(13,16,true);
+        var leftSide=new CliffEdge(12,13,false);var rightSide=new CliffEdge(16,13,false);
+        const int size=24;
+        var field=new ElevationField(0,0,size,size,new float[size*size],new bool[size*size],
+            plateau.Geometry,1,_=>null,perimeterCrests:direction.ToDictionary(pair=>pair.Key,pair=>(pair.Value,16f)));
+        check(loop.Count==16 && plateau.OpenEnds.Count==0 && direction.Count==16 && direction[back] &&
+            !direction[front] && direction[leftSide] && !direction[rightSide] &&
+            field.Sample(12,13,0,.5f)==16 && field.Sample(11,13,1,.5f)==0 &&
+            field.Sample(13,12,.5f,0)==16 && field.Sample(13,11,.5f,1)==0,
+            "the same crest tool defines front, side and rear height cuts around one plateau");
+        var edited=joined.EraseInk(new HashSet<TerrainGuidePart>{new(stroke.Keys.First(),CliffLine.Single)},
+            new HashSet<(int,int)>());
+        check(edited.CrestEdges.Length==2 && edited.Fronts.SequenceEqual(draft.Fronts),
+            "erasing a joined perimeter crest keeps the separate saved base data");
+
+        static (Vector2 A,Vector2 B) Project(CliffEdge edge,float? hint)=>
+            (new(edge.X*cell,edge.Y*cell-(hint??0)),new(edge.Next.X*cell,edge.Next.Y*cell-(hint??0)));
     }
 }

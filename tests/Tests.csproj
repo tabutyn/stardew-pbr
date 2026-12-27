@@ -112,6 +112,7 @@
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffTracing.cs" />
     <Compile Include="../src/TerrainGuideInk.cs" />
+    <Compile Include="../src/CrestSketch.cs" />
     <Compile Include="../src/CliffLayout.cs" />
     <Compile Include="../src/ElevationFiles.cs" />
     <Compile Include="../src/MapSurfaceEdits.cs" />

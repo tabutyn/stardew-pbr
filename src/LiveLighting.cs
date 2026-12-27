@@ -277,9 +277,9 @@ internal sealed class LiveLighting
                         orbit.receiveKeyPress(noteKey);
                     }
                     else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
-                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
+                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.I or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.N or SButton.I or SButton.Enter ||
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.N or SButton.Enter ||
                         orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E or SButton.P) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {
@@ -289,13 +289,19 @@ internal sealed class LiveLighting
                     return;
                 }
             }
-            if(e.Button==SButton.H && Context.IsPlayerFree && VisibleMode!=DisplayMode.Lit)
+            if(e.Button is SButton.H or SButton.I && Context.IsPlayerFree && InspectionMode!=DisplayMode.Lit)
             {
                 helper.Input.Suppress(e.Button);
+                if(VisibleMode==DisplayMode.Lit)
+                {
+                    if(e.Button==SButton.I)Game1.addHUDMessage(new HUDMessage("Wait for the F6 geometry to appear, then press I",2));
+                    return;
+                }
                 int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
                 var hit=new Point((Game1.viewport.X+Game1.getMouseX(false))/4,
                     (Game1.viewport.Y+Game1.getMouseY(false))/4);
-                BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true);
+                if(BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true) && e.Button==SButton.I)
+                    orbit?.QueueAutoFit();
                 return;
             }
             if(e.Button==SButton.F6 && Context.IsPlayerFree && Available())
@@ -308,7 +314,7 @@ internal sealed class LiveLighting
                 }
                 mode=(DisplayMode)(((int)mode+1)%3);
                 Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Color geometry · O or left drag to orbit · right click to note · H elevation",DisplayMode.SurfaceNormals=>"Surface normals · O or left drag to orbit · right click to note · H elevation",_=>"Live lighting"
+                    DisplayMode.Geometry=>"Color geometry · O or left drag to orbit · right click to note · H elevation · I auto-fit",DisplayMode.SurfaceNormals=>"Surface normals · O or left drag to orbit · right click to note · H elevation · I auto-fit",_=>"Live lighting"
                 },2));
                 log.Log($"F6 view: {mode}.",LogLevel.Trace);
                 return;
@@ -441,6 +447,8 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
+        if(orbit?.ElevationReview==true && Game1.currentLocation is { } editing && TerrainReview(editing))
+            Game1.gameTimeInterval=0;
         if(!enabled || Game1.game1.takingMapScreenshot ||
             Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
         if(!Available())

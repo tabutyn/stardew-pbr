@@ -43,11 +43,16 @@ internal readonly record struct CliffFront(CliffEdge Edge,float? Crest,float? To
 
     internal CliffFront Nudge(CliffLine line,int step)
     {
-        if(line==CliffLine.Single || Anchor(line)==null)return this;
+        if(line is not (CliffLine.Crest or CliffLine.Toe) || Anchor(line) is not float row)return this;
         int shift=Math.Clamp(Offset(line)+step,-MaxNudge,MaxNudge);
-        var next=line==CliffLine.Crest?this with {CrestNudge=shift}:this with {ToeNudge=shift};
-        // A precision adjustment cannot cross the opposite drawn edge.
-        return Rise.HasValue && !next.Rise.HasValue?this:next;
+        if(Rise.HasValue)
+        {
+            // Stop at the opposite guide rather than discarding the drag.
+            shift=line==CliffLine.Crest
+                ?Math.Min(shift,(int)MathF.Floor(ToeGuide!.Value-2-row))
+                :Math.Max(shift,(int)MathF.Ceiling(CrestGuide!.Value+2-row));
+        }
+        return line==CliffLine.Crest?this with {CrestNudge=shift}:this with {ToeNudge=shift};
     }
 
     internal float? GuidedRow(CliffLine line,int? snap)=>

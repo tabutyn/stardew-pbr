@@ -9,6 +9,9 @@ internal sealed class CliffLayout
     internal readonly record struct Side(CliffEdge Front,bool RaisedPositive,bool LevelGround=false);
     readonly record struct Anchor(Vertex Point,CliffFront Front,bool LeftEnd);
     internal ElevationEdits Edits {get;}
+    internal ElevationEdits Geometry {get;}
+    internal IReadOnlySet<CliffEdge> Pending {get;}
+    internal IReadOnlySet<(int X,int Y)> OpenEnds {get;}
     internal IReadOnlyDictionary<CliffEdge,Side> Returns {get;}
     readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
     readonly Dictionary<CliffEdge,CliffEdge> source;
@@ -31,10 +34,27 @@ internal sealed class CliffLayout
 
     CliffLayout(ElevationEdits edits,Dictionary<CliffEdge,Side> returns,
         Dictionary<(CliffEdge,bool),CliffFront> neighbors,Dictionary<CliffEdge,CliffEdge> source,
-        Dictionary<CliffEdge,List<CliffEdge>> coincident)
+        Dictionary<CliffEdge,List<CliffEdge>> coincident,bool requireClosed)
     {
         Edits=edits;
         Returns=returns;
+        var closed=requireClosed?CliffTracing.ClosedOutlines(edits.Edges):edits.Edges.ToHashSet();
+        Pending=edits.Edges.Where(e=>!closed.Contains(e)).ToHashSet();
+        var degree=new Dictionary<(int,int),int>();
+        foreach(var edge in edits.Edges)
+        foreach(var point in new[]{(edge.X,edge.Y),edge.Next})
+            degree[point]=degree.GetValueOrDefault(point)+1;
+        OpenEnds=degree.Where(p=>p.Value==1).Select(p=>p.Key).ToHashSet();
+        if(Pending.Count==0)Geometry=edits;
+        else
+        {
+            var keep=Enumerable.Range(0,edits.Edges.Length).Where(i=>closed.Contains(edits.Edges[i])).ToArray();
+            Geometry=edits with {Edges=keep.Select(i=>edits.Edges[i]).ToArray(),
+                CliffGuideHeights=keep.Select(edits.GuideHeight).ToArray(),
+                Fronts=edits.Fronts.Where(f=>closed.Contains(f.Edge)).ToArray(),
+                SingleEdges=edits.SingleEdges.Where(closed.Contains).ToArray(),
+                CrestEdges=edits.CrestEdges.Where(closed.Contains).ToArray()};
+        }
         this.neighbors=neighbors;
         this.source=source;
         this.coincident=coincident;
@@ -46,17 +66,20 @@ internal sealed class CliffLayout
         var neighbors=new Dictionary<(CliffEdge,bool),CliffFront>();
         var source=new Dictionary<CliffEdge,CliffEdge>();
         var coincident=new Dictionary<CliffEdge,List<CliffEdge>>();
+        bool requireClosed=raw.Fronts.Length!=0 || raw.SingleEdges.Length!=0;
+        var crests=raw.CrestEdges.ToHashSet();
         if(raw.Fronts.Length==0)
         {
-            if(raw.Edges.Length<4)return new(raw,returns,neighbors,source,coincident);
+            if(raw.Edges.Length<4)return new(raw,returns,neighbors,source,coincident,requireClosed);
             var keep=raw.Edges.ToHashSet();
             var sides=raw.SingleEdges.ToHashSet();
-            CliffTracing.Trim(keep,e=>sides.Contains(e)?1:0);
+            CliffTracing.Trim(keep,e=>crests.Contains(e)?3:sides.Contains(e)?1:0);
             var indices=Enumerable.Range(0,raw.Edges.Length).Where(i=>keep.Contains(raw.Edges[i])).ToArray();
-            if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source,coincident);
+            if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source,coincident,requireClosed);
             return new(raw with {Edges=indices.Select(i=>raw.Edges[i]).ToArray(),
                 CliffGuideHeights=indices.Select(raw.GuideHeight).ToArray(),
-                SingleEdges=raw.SingleEdges.Where(keep.Contains).ToArray()},returns,neighbors,source,coincident);
+                SingleEdges=raw.SingleEdges.Where(keep.Contains).ToArray(),
+                CrestEdges=raw.CrestEdges.Where(keep.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed);
         }
 
         var guides=new Dictionary<CliffEdge,float?>();
@@ -126,7 +149,7 @@ internal sealed class CliffLayout
         // A one-cell break is enough to lose an entire rear edge, so close
         // that break between unambiguous neighboring ends of single strokes.
         var sideEdges=raw.Edges.Where(e=>!e.AlongX || single.Contains(e))
-            .Where(e=>guides.ContainsKey(e) && !native.Contains(e) && !returns.ContainsKey(e)).ToHashSet();
+            .Where(e=>guides.ContainsKey(e) && !native.Contains(e) && !crests.Contains(e) && !returns.ContainsKey(e)).ToHashSet();
         var links=new Dictionary<Vertex,List<CliffEdge>>();
         foreach(var edge in sideEdges)Link(edge);
         foreach(var (point,edges) in links.ToArray())
@@ -223,13 +246,14 @@ internal sealed class CliffLayout
             single.Add(side.Edge);
         }
         var usable=guides.Keys.ToHashSet();
-        CliffTracing.Trim(usable,e=>fitted.ContainsKey(e)?3:returns.ContainsKey(e)?2:single.Contains(e)?1:0);
+        CliffTracing.Trim(usable,e=>fitted.ContainsKey(e) || crests.Contains(e)?3:returns.ContainsKey(e)?2:single.Contains(e)?1:0);
         foreach(var stray in guides.Keys.Where(e=>!usable.Contains(e)).ToArray())
         {
             guides.Remove(stray);single.Remove(stray);returns.Remove(stray);
         }
         return new(raw with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
-            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray()},returns,neighbors,source,coincident);
+            Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray(),
+            CrestEdges=raw.CrestEdges.Where(usable.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed);
 
         static bool SameContour(CliffFront a,CliffFront b)
         {
@@ -270,6 +294,31 @@ internal sealed class CliffLayout
             }
             return best;
         }
+    }
+
+    internal Dictionary<CliffEdge,int> Brush(IReadOnlySet<CliffEdge> selected,CliffLine role,int pixels)
+    {
+        const int reach=5;
+        var distance=new Dictionary<CliffEdge,int>();
+        var queue=new Queue<CliffEdge>();
+        foreach(var front in Edits.Fronts)
+        {
+            if(front.Anchor(role)==null || !selected.Contains(Source(front.Edge)))continue;
+            if(distance.TryAdd(front.Edge,0))queue.Enqueue(front.Edge);
+        }
+        var result=new Dictionary<CliffEdge,int>();
+        while(queue.TryDequeue(out var edge))
+        {
+            int steps=distance[edge];
+            float t=1-steps/(float)reach;
+            int offset=(int)MathF.Round(pixels*t*t*(3-2*t));
+            if(offset!=0)result[Source(edge)]=offset;
+            if(steps+1>=reach)continue;
+            foreach(bool after in new[]{false,true})
+                if(NextGuide(edge,after) is CliffFront next && next.Anchor(role).HasValue &&
+                    distance.TryAdd(next.Edge,steps+1))queue.Enqueue(next.Edge);
+        }
+        return result;
     }
 
     static CliffFront[] FitRun(List<CliffFront> run,float zScale)

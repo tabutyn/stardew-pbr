@@ -22,8 +22,9 @@ internal sealed class ElevationFiles
 {
     const int Version=1;
     sealed record MapFile(int Version,string Map,HeightPin[] Pins,CliffEdge[] Edges,
-        float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null,MapSurfaceEdits? Surfaces=null,CliffEdge[]? NativeGuides=null);
-    readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single,bool NativeGuide);
+        float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null,MapSurfaceEdits? Surfaces=null,CliffEdge[]? NativeGuides=null,
+        CliffEdge[]? CrestEdges=null);
+    readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single,bool NativeGuide,bool Crest);
 
     readonly string root;
     readonly string[] legacyRoots;
@@ -115,7 +116,7 @@ internal sealed class ElevationFiles
         return Normalize(new ElevationEdits(data.Pins,data.Edges){
             CliffGuideHeights=data.CliffGuideHeights,Fronts=data.Fronts??Array.Empty<CliffFront>(),
             SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>(),Surfaces=data.Surfaces,
-            NativeGuides=data.NativeGuides??Array.Empty<CliffEdge>()});
+            NativeGuides=data.NativeGuides??Array.Empty<CliffEdge>(),CrestEdges=data.CrestEdges??Array.Empty<CliffEdge>()});
     }
 
     ElevationEdits? ReadLegacy(string save,string location)
@@ -151,7 +152,7 @@ internal sealed class ElevationFiles
     {
         var data=new MapFile(Version,map.Value,edits.Pins,edits.Edges,
             edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges,edits.Surfaces,
-            edits.NativeGuides.Length==0?null:edits.NativeGuides);
+            edits.NativeGuides.Length==0?null:edits.NativeGuides,edits.CrestEdges.Length==0?null:edits.CrestEdges);
         string temporary=Path.Combine(Path.GetDirectoryName(path)!,".terrain-model-"+Guid.NewGuid().ToString("N")+".tmp");
         try
         {
@@ -189,12 +190,14 @@ internal sealed class ElevationFiles
             .ToDictionary(group=>group.Key,group=>group.Last());
         var single=(edits.SingleEdges??Array.Empty<CliffEdge>()).ToHashSet();
         var native=edits.NativeGuides.ToHashSet();
+        var crests=edits.CrestEdges.ToHashSet();
         var edges=new Dictionary<CliffEdge,EdgeEdit>();
         for(int i=0;i<edits.Edges.Length;i++)
         {
             var edge=edits.Edges[i];
             CliffFront? front=fronts.TryGetValue(edge,out var value)?value:null;
-            edges[edge]=new(edits.GuideHeight(i),front,front==null && single.Contains(edge),native.Contains(edge));
+            edges[edge]=new(edits.GuideHeight(i),front,front==null && single.Contains(edge),native.Contains(edge),
+                front==null && single.Contains(edge) && crests.Contains(edge));
         }
         return edges;
     }
@@ -207,7 +210,8 @@ internal sealed class ElevationFiles
             CliffGuideHeights=guides.Any(guide=>guide.HasValue)?guides:null,
             Fronts=ordered.Where(pair=>pair.Value.Front.HasValue).Select(pair=>pair.Value.Front!.Value).ToArray(),
             SingleEdges=ordered.Where(pair=>pair.Value.Single).Select(pair=>pair.Key).ToArray(),
-            NativeGuides=ordered.Where(pair=>pair.Value.NativeGuide).Select(pair=>pair.Key).ToArray()
+            NativeGuides=ordered.Where(pair=>pair.Value.NativeGuide).Select(pair=>pair.Key).ToArray(),
+            CrestEdges=ordered.Where(pair=>pair.Value.Crest).Select(pair=>pair.Key).ToArray()
         };
     }
 

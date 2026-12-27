@@ -18,7 +18,8 @@ internal sealed class ElevationField
     internal ElevationField(int x,int y,int width,int height,float[] native,bool[] locked,
         ElevationEdits edits,float zScale,Func<CliffEdge,float?> visibleRise,
         Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null,
-        IReadOnlyDictionary<CliffEdge,CliffLayout.Side>? returns=null,Func<CliffEdge,float?>? selectedCrest=null)
+        IReadOnlyDictionary<CliffEdge,CliffLayout.Side>? returns=null,Func<CliffEdge,float?>? selectedCrest=null,
+        IReadOnlyDictionary<CliffEdge,(bool RaisedPositive,float Height)>? perimeterCrests=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -48,8 +49,18 @@ internal sealed class ElevationField
         var ordered=cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX).ToArray();
         foreach(var edge in ordered)
         {
-            if(returns?.ContainsKey(edge)==true)continue;
             int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
+            if(perimeterCrests?.TryGetValue(edge,out var perimeter)==true)
+            {
+                int upper=perimeter.RaisedPositive?b:a,lower=perimeter.RaisedPositive?a:b;
+                if(perimeter.Height>native[lower])
+                {
+                    Hold(upper,perimeter.Height);
+                    Hold(lower,native[lower]);
+                }
+                continue;
+            }
+            if(returns?.ContainsKey(edge)==true)continue;
             float? crest=paintedCrest?.Invoke(edge),baseHeight=paintedToe?.Invoke(edge);
             if(selectedCrest?.Invoke(edge) is float target)
             {

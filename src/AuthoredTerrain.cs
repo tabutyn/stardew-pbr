@@ -20,12 +20,24 @@ internal sealed partial class Terrain
 
     void ApplyElevationEdits(Frame frame)
     {
-        if(frame.ElevationEdits?.Authored() is not {HasEdits:true} edits)return;
+        if(frame.ElevationEdits is not {HasEdits:true} raw || !raw.Authored().HasEdits)return;
         const int cell=ElevationField.Cell;
         var area=frame.Area;
         float zScale=frame.Reconstruction.ZScale;
-        var layout=CliffLayout.Fit(edits,zScale);
-        edits=layout.Edits;
+        var layout=CliffLayout.Fit(raw,zScale);
+        var outline=layout.Geometry;
+        // Surveyed guides can complete a drawn outline without turning
+        // an untouched part of the native terrain into a height edit.
+        var native=raw.NativeGuides.ToHashSet();
+        var edits=(outline with {NativeGuides=outline.Edges.Where(edge=>native.Contains(layout.Source(edge)) ||
+            layout.Returns.TryGetValue(edge,out var side) && !side.LevelGround &&
+            native.Contains(layout.Source(side.Front))).ToArray()}).Authored();
+        if(!edits.HasEdits)return;
+        var orientation=CrestSketch.Orient(outline);
+        var crestLevels=new Dictionary<CliffEdge,(bool RaisedPositive,float Height)>();
+        for(int i=0;i<edits.Edges.Length;i++)
+            if(orientation.TryGetValue(edits.Edges[i],out bool raised) && edits.GuideHeight(i) is float level)
+                crestLevels[edits.Edges[i]]=(raised,level);
         int left=Grid(area.X),top=Grid(area.Y),right=Grid(area.X+w-1),bottom=Grid(area.Y+h-1)+256/cell;
         int x0=right+1,y0=bottom+1,x1=left-1,y1=top-1;
         foreach(var pin in edits.Pins)Include(pin.X,pin.Y);
@@ -163,7 +175,7 @@ internal sealed partial class Terrain
             zScale,VisibleRise,paintedToe:edge=>HeightAtGuide(edge,false),
             paintedCrest:edge=>HeightAtGuide(edge,true),
             selectedCrest:edge=>fronts.TryGetValue(edge,out var mark) && mark.TargetHeight is float z?z/zScale:null,
-            returns:layout.Returns);
+            returns:layout.Returns,perimeterCrests:crestLevels);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

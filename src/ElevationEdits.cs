@@ -58,6 +58,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
     public MapSurfaceEdits? Surfaces {get;init;}
     public CliffEdge[] SingleEdges {get;init;}=Array.Empty<CliffEdge>();
     public CliffEdge[] NativeGuides {get;init;}=Array.Empty<CliffEdge>();
+    public CliffEdge[] CrestEdges {get;init;}=Array.Empty<CliffEdge>();
     internal float? GuideHeight(int edge)=>CliffGuideHeights is { } guides &&
         (uint)edge<guides.Length?guides[edge]:null;
 
@@ -70,6 +71,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         foreach(var front in Fronts)fronts[front.Edge]=front;
         var singles=SingleEdges.ToHashSet();
         var native=NativeGuides.ToHashSet();
+        var crests=CrestEdges.ToHashSet();
         bool newFront=false;
         foreach(var edge in stroke)
         {
@@ -78,10 +80,15 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
                 var target=Pair(mark);
                 native.Remove(target);
                 if(target==edge)newFront|=!fronts.ContainsKey(edge);
+                bool existingFront=fronts.TryGetValue(target,out var existing);
+                if(mark.ToeDrawn && !existingFront && crests.Remove(target) && guides[target] is float level)
+                {
+                    existing=CliffFront.Trace(target,CliffLine.Crest,target.Y*Cell-level,null,level*zScale);
+                    existingFront=true;
+                }
                 if(mark.CrestDrawn || !guides.ContainsKey(target))guides[target]=height;
                 singles.Remove(target);
-                fronts[target]=fronts.TryGetValue(target,out var existing)
-                    ?existing.Add(mark):mark with {Edge=target};
+                fronts[target]=existingFront?existing.Add(mark):mark with {Edge=target};
             }
             else if(single)
             {
@@ -94,7 +101,8 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             foreach(var edge in stroke)
                 if(observations?.ContainsKey(edge)!=true && !guides.ContainsKey(edge))guides.Add(edge,height);
         return this with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
-            Fronts=fronts.Values.ToArray(),SingleEdges=singles.ToArray(),NativeGuides=NativeGuides.Where(native.Contains).ToArray()};
+            Fronts=fronts.Values.ToArray(),SingleEdges=singles.ToArray(),CrestEdges=CrestEdges.Where(crests.Contains).ToArray(),
+            NativeGuides=NativeGuides.Where(native.Contains).ToArray()};
 
         CliffEdge Pair(CliffFront mark)
         {
@@ -134,8 +142,35 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
                 best=distance;
                 edge=candidate.Edge;
             }
+            if(!float.IsPositiveInfinity(best))return edge;
+            foreach(var candidate in CrestEdges)
+            {
+                if(!candidate.AlongX || candidate.X!=mark.Edge.X ||
+                    guides.GetValueOrDefault(candidate) is not float level ||
+                    newToe-(candidate.Y*Cell-level) is <2 or >192)continue;
+                float distance=Math.Abs(candidate.Y*Cell-mark.Edge.Y*Cell);
+                if(distance>24 || distance>=best)continue;
+                best=distance;edge=candidate;
+            }
             return edge;
         }
+    }
+
+    internal ElevationEdits JoinCrest(IReadOnlyDictionary<CliffEdge,float> added)
+    {
+        if(added.Count==0)return this;
+        var guides=new Dictionary<CliffEdge,float?>();
+        for(int i=0;i<Edges.Length;i++)guides[Edges[i]]=GuideHeight(i);
+        var crests=CrestEdges.ToHashSet();
+        var sides=SingleEdges.ToHashSet();
+        foreach(var (edge,height) in added)
+        {
+            if(!guides.TryAdd(edge,height))continue;
+            crests.Add(edge);
+            sides.Add(edge);
+        }
+        return this with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
+            SingleEdges=sides.ToArray(),CrestEdges=crests.ToArray()};
     }
 
     internal ElevationEdits RetargetCrests(IReadOnlySet<CliffEdge> selected,float height)=>this with {
@@ -149,16 +184,18 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         (CliffGuideHeights??Array.Empty<float?>()).AsSpan()
             .SequenceEqual(other.CliffGuideHeights??Array.Empty<float?>()) &&
         Fronts.AsSpan().SequenceEqual(other.Fronts) && SingleEdges.AsSpan().SequenceEqual(other.SingleEdges) &&
-        NativeGuides.AsSpan().SequenceEqual(other.NativeGuides) &&
+        NativeGuides.AsSpan().SequenceEqual(other.NativeGuides) && CrestEdges.AsSpan().SequenceEqual(other.CrestEdges) &&
         (Surfaces==null?other.Surfaces==null:Surfaces.SameGeometry(other.Surfaces));
 
-    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step)
+    internal ElevationEdits Nudge(IReadOnlySet<CliffEdge> selection,CliffLine line,int step,CliffLayout? layout=null)
     {
+        var brush=layout?.Brush(selection,line,step);
         var nudged=new HashSet<CliffEdge>();
         var fronts=Fronts.Select(front=>
         {
-            if(!selection.Contains(front.Edge))return front;
-            var next=front.Nudge(line,step);
+            int move=brush?.GetValueOrDefault(front.Edge)??(selection.Contains(front.Edge)?step:0);
+            if(move==0)return front;
+            var next=front.Nudge(line,move);
             if(next!=front)nudged.Add(front.Edge);
             return next;
         }).ToArray();
@@ -180,6 +217,8 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         var moving=SingleEdges.Where(selection.Contains).ToHashSet();
         if(moving.Count==0)return this;
         var singles=SingleEdges.Where(e=>!moving.Contains(e)).ToHashSet();
+        var crests=CrestEdges.Where(e=>!moving.Contains(e)).ToHashSet();
+        var originalCrests=CrestEdges.ToHashSet();
         var guards=new HashSet<(int,int)>();
         var guides=new Dictionary<CliffEdge,float?>();
         for(int i=0;i<Edges.Length;i++)
@@ -194,19 +233,23 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             var edge=Edges[i];
             if(!moving.Contains(edge))continue;
             float? z=GuideHeight(i);
-            Add(edge with {X=edge.X+dx,Y=edge.Y+dy},z);
+            bool crest=originalCrests.Contains(edge);
+            Add(edge with {X=edge.X+dx,Y=edge.Y+dy},z,crest);
             foreach(var endpoint in new[]{(edge.X,edge.Y),edge.Next})
             {
                 if(!guards.Contains(endpoint))continue;
-                foreach(var join in CliffEdge.Trace(endpoint,(endpoint.Item1+dx,endpoint.Item2+dy)))Add(join,z);
+                foreach(var join in CliffEdge.Trace(endpoint,(endpoint.Item1+dx,endpoint.Item2+dy)))Add(join,z,crest);
             }
         }
         return this with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
-            SingleEdges=singles.ToArray(),NativeGuides=NativeGuides.Where(e=>!moving.Contains(e)).ToArray()};
+            SingleEdges=singles.ToArray(),CrestEdges=crests.ToArray(),
+            NativeGuides=NativeGuides.Where(e=>!moving.Contains(e)).ToArray()};
 
-        void Add(CliffEdge edge,float? height)
+        void Add(CliffEdge edge,float? height,bool crest)
         {
-            if(guides.TryAdd(edge,height))singles.Add(edge);
+            if(!guides.TryAdd(edge,height))return;
+            singles.Add(edge);
+            if(crest)crests.Add(edge);
         }
     }
 
@@ -248,6 +291,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         return this with {Pins=pins,Edges=remaining,
             CliffGuideHeights=CliffGuideHeights==null?null:keep.Select(GuideHeight).ToArray(),
             Fronts=Fronts.Where(mark=>set.Contains(mark.Edge)).ToArray(),
-            SingleEdges=SingleEdges.Where(set.Contains).ToArray(),NativeGuides=NativeGuides.Where(set.Contains).ToArray()};
+            SingleEdges=SingleEdges.Where(set.Contains).ToArray(),NativeGuides=NativeGuides.Where(set.Contains).ToArray(),
+            CrestEdges=CrestEdges.Where(set.Contains).ToArray()};
     }
 }

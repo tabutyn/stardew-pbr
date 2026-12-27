@@ -5,16 +5,24 @@ namespace StardewPBR;
 internal readonly record struct TerrainGuidePart(CliffEdge Edge,CliffLine Line);
 internal readonly record struct TerrainGuideSegment(TerrainGuidePart Part,Vector2 A,Vector2 B);
 internal readonly record struct TerrainGuidePin((int X,int Y) Cell,Vector2 Point,float Height);
+internal readonly record struct TerrainCrestAnchor(CliffEdge Source,(int X,int Y) Vertex,Vector2 Point)
+{
+    internal float Height=>Vertex.Y*ElevationEdits.Cell-Point.Y;
+}
 
 internal sealed class TerrainGuideInk
 {
     internal readonly TerrainGuideSegment[] Segments;
     internal readonly TerrainGuidePin[] Pins;
+    internal readonly TerrainCrestAnchor[] CrestAnchors;
+    readonly ILookup<int,TerrainCrestAnchor> anchorsByColumn;
 
     internal TerrainGuideInk(CliffLayout layout,Func<CliffEdge,float?,(Vector2 A,Vector2 B)> edgePoints,
         Func<HeightPin,Vector2> pinPoint)
     {
         var result=new List<TerrainGuideSegment>();
+        var anchors=new List<TerrainCrestAnchor>();
+        var frontTips=new Dictionary<(int X,int Y),Vector2>();
         var displayed=layout.Edits;
         var fronts=displayed.Fronts.Select(front=>front.Edge).ToHashSet();
         foreach(var front in displayed.Fronts)
@@ -31,7 +39,15 @@ internal sealed class TerrainGuideInk
             // A vertical connector across two front grid rows is an
             // implementation detail of one sloped wall, not a third guide.
             if(fronts.Contains(edge) || layout.Returns.TryGetValue(edge,out var join) && !join.LevelGround)continue;
-            sides.Add(edge,edgePoints(edge,displayed.GuideHeight(i)));
+            var points=edgePoints(edge,displayed.GuideHeight(i));
+            if(frontTips.TryGetValue((edge.X,edge.Y),out var start) &&
+                Vector2.DistanceSquared(start,points.A)<=16)points.A=start;
+            if(frontTips.TryGetValue(edge.Next,out var end) &&
+                Vector2.DistanceSquared(end,points.B)<=16)points.B=end;
+            sides.Add(edge,points);
+            var source=layout.Source(edge);
+            anchors.Add(new(source,(edge.X,edge.Y),points.A));
+            anchors.Add(new(source,edge.Next,points.B));
             Link((edge.X,edge.Y),edge);
             Link(edge.Next,edge);
         }
@@ -49,6 +65,8 @@ internal sealed class TerrainGuideInk
             }
         }
         Segments=result.ToArray();
+        CrestAnchors=anchors.Distinct().ToArray();
+        anchorsByColumn=CrestAnchors.ToLookup(anchor=>anchor.Vertex.X);
         Pins=displayed.Pins.Select(pin=>new TerrainGuidePin((pin.X,pin.Y),pinPoint(pin),pin.Height)).ToArray();
 
         void AddFront(CliffFront front,CliffLine line)
@@ -58,6 +76,18 @@ internal sealed class TerrainGuideInk
             float mid=layout.FrontRow(front,line,.5f)!.Value;
             float a=layout.FrontRow(front,line,0)!.Value;
             float b=layout.FrontRow(front,line,1)!.Value;
+            if(line==CliffLine.Crest)
+            {
+                var source=layout.Source(front.Edge);
+                var start=(front.Edge.X,front.Edge.Y);
+                var end=front.Edge.Next;
+                var first=new Vector2(left,a);
+                var last=new Vector2(left+ElevationEdits.Cell,b);
+                anchors.Add(new(source,start,first));
+                anchors.Add(new(source,end,last));
+                frontTips.TryAdd(start,first);
+                frontTips.TryAdd(end,last);
+            }
             var part=new TerrainGuidePart(layout.Source(front.Edge),line);
             var middle=new Vector2(left+ElevationEdits.Cell*.5f,mid);
             result.Add(new(part,new(left,a),middle));
@@ -81,6 +111,21 @@ internal sealed class TerrainGuideInk
             if(Vector2.DistanceSquared(point,end)>1)return point;
             return (middle+(path.A+path.B)*.5f)*.5f;
         }
+    }
+
+    internal TerrainCrestAnchor? NearestCrest(Vector2 point)
+    {
+        int column=(int)MathF.Floor(point.X/ElevationEdits.Cell);
+        float best=16;
+        TerrainCrestAnchor? result=null;
+        for(int x=column-1;x<=column+2;x++)
+        foreach(var anchor in anchorsByColumn[x])
+        {
+            float distance=Vector2.DistanceSquared(anchor.Point,point);
+            if(distance>=best)continue;
+            result=anchor;best=distance;
+        }
+        return result;
     }
 
     // The same shape is used for a click and for the swept brush between

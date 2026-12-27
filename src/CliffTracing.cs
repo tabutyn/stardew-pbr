@@ -144,6 +144,97 @@ internal static class CliffTracing
         static (int,int) Other(CliffEdge edge,(int,int) point)=>(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
     }
 
+    // A grid edge can cut the surface only when it belongs to a circuit.
+    // Run depth-first iteratively so long imported outlines are safe too.
+    internal static HashSet<CliffEdge> ClosedOutlines(IEnumerable<CliffEdge> edges)
+    {
+        var solid=edges.ToHashSet();
+        var graph=new Dictionary<(int X,int Y),List<CliffEdge>>();
+        foreach(var edge in solid)
+        {
+            Link((edge.X,edge.Y),edge);
+            Link(edge.Next,edge);
+        }
+        var depth=new Dictionary<(int,int),int>();
+        var low=new Dictionary<(int,int),int>();
+        var stack=new Stack<((int X,int Y) At,CliffEdge? From,int Next)>();
+        int clock=0;
+        foreach(var root in graph.Keys)
+        {
+            if(depth.ContainsKey(root))continue;
+            Visit(root,null);
+            while(stack.TryPop(out var visit))
+            {
+                var (point,from,next)=visit;
+                if(next==graph[point].Count)
+                {
+                    if(from is not CliffEdge parentEdge)continue;
+                    var parent=Other(parentEdge,point);
+                    if(low[point]>depth[parent])solid.Remove(parentEdge);
+                    low[parent]=Math.Min(low[parent],low[point]);
+                    continue;
+                }
+                var edge=graph[point][next];
+                stack.Push((point,from,next+1));
+                if(edge==from)continue;
+                var other=Other(edge,point);
+                if(depth.TryGetValue(other,out int prior))low[point]=Math.Min(low[point],prior);
+                else Visit(other,edge);
+            }
+        }
+        return solid;
+
+        void Visit((int,int) point,CliffEdge? from)
+        {
+            depth[point]=low[point]=clock++;
+            stack.Push((point,from,0));
+        }
+        void Link((int,int) point,CliffEdge edge)
+        {
+            if(!graph.TryGetValue(point,out var incident))graph[point]=incident=new();
+            incident.Add(edge);
+        }
+        static (int,int) Other(CliffEdge edge,(int,int) point)=>(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
+    }
+
+    internal static ElevationEdits Refit(ElevationEdits draft,CliffLayout layout,MapRegion view,
+        Func<int,int,bool> stone)
+    {
+        var source=draft.Fronts.ToDictionary(f=>f.Edge);
+        bool changed=false;
+        foreach(var role in new[]{CliffLine.Crest,CliffLine.Toe})
+        {
+            var visited=new HashSet<CliffEdge>();
+            foreach(var front in layout.Edits.Fronts.OrderBy(f=>f.Edge.X))
+            {
+                var course=new List<CliffFront>();
+                CliffFront? next=front;
+                while(next is CliffFront f && InView(f) && visited.Add(f.Edge))
+                {
+                    course.Add(f);
+                    next=layout.NextGuide(f.Edge,true);
+                }
+                if(course.Count==0)continue;
+                var rough=course.ToDictionary(f=>f.Edge.X,f=>f.Anchor(role)!.Value);
+                var result=Fit(rough,role,stone,true,8);
+                for(int i=0;i<result.Length;i++)
+                {
+                    var sample=result[i];
+                    if(!sample.Fitted)continue;
+                    var old=source[layout.Source(course[i].Edge)];
+                    var fitted=role==CliffLine.Crest?old with {Crest=sample.Row,CrestSnap=true}:
+                        old with {Toe=sample.Row,ToeSnap=true};
+                    if(fitted==old || old.Rise.HasValue && !fitted.Rise.HasValue)continue;
+                    source[old.Edge]=fitted;
+                    changed=true;
+                }
+            }
+            bool InView(CliffFront f)=>f.Anchor(role) is float row &&
+                view.Contains(f.Edge.X*Cell+Cell/2,(int)MathF.Round(row+f.Offset(role)));
+        }
+        return changed?draft with {Fronts=draft.Fronts.Select(f=>source[f.Edge]).ToArray()}:draft;
+    }
+
     readonly record struct Face(int Column,int Crest,int Toe);
     internal static ElevationEdits Initialize(ElevationEdits draft,MapRegion view,Func<int,int,bool> stone,
         Func<int,int,float?> floor,Func<int,int,float?> plan)
@@ -155,18 +246,19 @@ internal static class CliffTracing
         for(int col=from;col<to;col++)
         {
             int x=col*Cell+Cell/2, bottom=view.Y+view.Height;
+            const int margin=48;
             var next=new List<List<Face>>();
-            for(int y=view.Y;y<bottom-1;y++)
+            for(int y=view.Y-margin;y<bottom;y++)
             {
                 if(!Boundary(stone,x,y,1))continue;
                 int end=y+1, lastSolid=y;
-                while(end<bottom && end-lastSolid<=3)
+                while(end<bottom+margin && end-lastSolid<=3)
                 {
                     if(stone(x,end))lastSolid=end;
                     end++;
                 }
                 int toe=lastSolid+1;
-                if(toe-y<9 || toe>=bottom || !Boundary(stone,x,toe,-1))continue;
+                if(toe-y<9 || toe<view.Y || toe>=bottom+margin || !Boundary(stone,x,toe,-1))continue;
                 var face=new Face(col,y,toe);
                 var best=active.Where(run=>Math.Abs(run[^1].Crest-y)<=10 && Math.Abs(run[^1].Toe-toe)<=10)
                     .OrderBy(run=>Math.Abs(run[^1].Crest-y)+Math.Abs(run[^1].Toe-toe)).FirstOrDefault();
@@ -179,7 +271,7 @@ internal static class CliffTracing
             active=next;
         }
         foreach(var run in active)Finish(run);
-        if(fronts.Count==0)return draft;
+        if(fronts.Count==0 && draft.Fronts.Length==0)return draft;
 
         var edges=draft.Edges.ToHashSet();
         var singles=draft.SingleEdges.ToHashSet();
@@ -197,12 +289,16 @@ internal static class CliffTracing
         {
             TryEdge(new(x,y,true));TryEdge(new(x,y,false));
         }
-        var draftCuts=draft.Edges.ToHashSet();
-        var outline=added.Select(f=>f.Edge).ToHashSet();
-        foreach(var front in added)
+        var outline=draft.Fronts.Concat(added).ToArray();
+        var endpoints=new Dictionary<(int,int),int>();
+        foreach(var f in outline)
+        foreach(var vertex in new[]{(f.Edge.X,f.Edge.Y),f.Edge.Next})
+            endpoints[vertex]=endpoints.GetValueOrDefault(vertex)+1;
+        foreach(var front in outline)
         foreach(var end in new[]{(front.Edge.X,front.Edge.Y),front.Edge.Next})
         {
-            if(added.Count(f=>(f.Edge.X,f.Edge.Y)==end || f.Edge.Next==end)!=1)continue;
+            if(endpoints[end]!=1 || front.CrestGuide is not float crest ||
+                !view.Contains(end.Item1*Cell,(int)MathF.Round(crest)))continue;
             var point=end;
             while(true)
             {
@@ -211,7 +307,6 @@ internal static class CliffTracing
                     .Where(edge=>edgeInk.ContainsKey(edge) && !edges.Contains(edge)).ToArray();
                 if(choices.Length!=1)break;
                 var edge=choices[0];
-                if(outline.Contains(edge) || draftCuts.Contains(edge))break;
                 edges.Add(edge);singles.Add(edge);guides[edge]=edgeInk[edge];
                 point=(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
             }
