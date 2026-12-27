@@ -93,14 +93,27 @@ internal static class PropChecks
             .Place(28+i%5*10,28+i%4*10)).ToArray();
         check(Equivalent(variants,dawn) && Equivalent(mixed,dawn),
             "extra art variants beyond the bounded shadow cache retain their full silhouette");
-        var ocean=TidalForage.Match("(O)394",24,10*16,16*16);
-        var conch=PropShape.Make(Kind.Prop,Enumerable.Repeat(0xff6583bdu,256).ToArray(),false,tidal:ocean)!;
+        var ocean=ForageArt.Match("(O)394",24,10*16,16*16);
+        var conch=PropShape.Make(Kind.Prop,Enumerable.Repeat(0xff6583bdu,256).ToArray(),false,forage:ocean)!;
         var lip=new Vector3(10.75f,-1.72f,3.48f);
         var axis=Vector3.Normalize(new Vector3(3.42f,-5.72f,5.3f)-lip);
-        check(TidalForage.Match("(O)394",8,10*16,16*16)==TidalForm.None &&
-              TidalForage.Match("(O)393",24,10*16,16*16)==TidalForm.None && conch.NativeContacts &&
+        check(ForageArt.Match("(O)394",8,10*16,16*16)==ForageForm.None &&
+              ForageArt.Match("(O)393",24,10*16,16*16)==ForageForm.None && conch.NativeContacts &&
               !conch.Blocks(lip-axis*1.1f,axis*4.8f) && conch.Blocks(lip-axis*1.1f,axis*7),
             "the stock conch keeps an open mouth and a solid enclosure further inside");
+
+        const int mushroomSlot=281;
+        var nativeMushroom=ForageArt.Match("(O)281",24,mushroomSlot%24*16,mushroomSlot/24*16);
+        var warmInk=Enumerable.Repeat(0xff638fafu,256).ToArray();
+        var chanterelle=PropShape.Make(Kind.Prop,warmInk,false,forage:nativeMushroom)!;
+        var morel=PropShape.Make(Kind.Prop,warmInk,false,forage:ForageArt.Item("(O)257"))!;
+        check(nativeMushroom==ForageForm.Chanterelle && morel.Top>chanterelle.Top+2 &&
+              ForageArt.Match("(O)281",24,mushroomSlot%24*16+1,mushroomSlot/24*16)==ForageForm.None &&
+              !chanterelle.Blocks(new(4,-8,2.2f),new(0,7,0)) && chanterelle.Blocks(new(4,-8,7.05f),new(0,7,0)),
+            "wild mushrooms retain distinct cap heights and light passes below the flared chanterelle cap");
+        check(ForageArt.Item("(O)430")==ForageForm.Truffle && ForageArt.Item("(BC)430")==ForageForm.None &&
+              ForageArt.Surface(ForageForm.Holly)==Form.Shrub && ForageArt.Surface(ForageForm.Grape)==Form.Stone,
+            "native picked foliage, fruit and truffles retain their own physical forms");
 
         var beach=new ObjectSheets();
         var emptyActors=Array.Empty<Cutout>();
