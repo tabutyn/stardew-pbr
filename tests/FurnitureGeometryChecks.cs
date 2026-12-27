@@ -108,8 +108,12 @@ internal static class FurnitureGeometryChecks
               !mesh.BlocksColumn(8,middle,21.5f,21.5f) &&
               mesh.BlocksColumn(8,middle,23.5f,23.5f) && mesh.BlocksColumn(2,middle,21.5f,21.5f),
             "paper panels pass light while their edge uprights and crossbars cast from the same mesh");
+        var bulb=shade.Sources().Single().Position;
+        int bulbDepth=(int)MathF.Floor(-bulb.Y),bulbZ=(int)MathF.Floor(bulb.Z);
         check(mesh.Comparison.Hit(8,21,out _,out _) && !mesh.Comparison.Hit(8,46,out _,out _) &&
-              shade.Sources() is [{Position:{X:8,Y:-6,Z:20.5f}}],
+              bulb.X==8 && Math.Abs(shade.Height+bulb.Y-bulb.Z-21.5f)<.01f &&
+              shade.Body(8,bulbDepth,bulbZ)==2 &&
+              Enumerable.Range(0,bulbDepth).All(d=>shade.Body(8,d,bulbZ)!=1),
             "the box lamp emitter sits behind its native painted shade and floor tint is excluded");
 
         var branches=FixtureLayout.Stock("(F)2750")!.Value;

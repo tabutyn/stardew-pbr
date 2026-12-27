@@ -103,7 +103,7 @@ internal sealed class FixtureArt
     internal int Body(int x,int d,int z)
     {
         int row=Height-1-d-z;
-        if(!Painted(x,row) || !Painted(x,row-1))return 0;
+        if(z<0 || !Painted(x,row) || !Painted(x,row-1))return 0;
         var (l,r)=rows[row];
         float across=(x+.5f-(l+r)*.5f)/Math.Max(1,(r-l)*.5f);
         float radius=Math.Clamp((r-l)*.39f,1,(Layout.Depth-.125f)*.5f);
@@ -157,11 +157,45 @@ internal sealed class FixtureArt
         float reach=Layout.Wall?64:Layout.Kind==FixtureKind.Table?71:76;
         Vector3 tint=Layout.Kind==FixtureKind.Globe?new(1,.89f,.76f):
             Layout.Kind==FixtureKind.Letter?new(.58f,.81f,1):new(1,.73f,.42f);
-        FixtureEmitter Source(float x,int y)=>new(new(x,-depth,Height-y-.5f-depth),tint,reach);
+        FixtureEmitter Source(float x,int y)
+        {
+            float inset=depth;
+            if(!Layout.AlwaysLit)
+            {
+                // Locate the painted luminous surface from the room side.
+                // The lamp starts inside that volume, clear of its frame.
+                int column=(int)MathF.Floor(x);
+                for(int d=0;d<Layout.Depth;d++)
+                {
+                    int z=Height-1-y-d;
+                    if(Body(column,d,z)!=2)continue;
+                    inset=d+.25f;
+                    break;
+                }
+            }
+            return new(new(x,-inset,Height-y-.5f-inset),tint,reach);
+        }
         if(Layout.Kind==FixtureKind.Branch)return new[]{Source(2.5f,row-1),Source(8.5f,row),Source(13.5f,row-1)};
-        if(Layout.Kind is FixtureKind.Tripod or FixtureKind.Cup or FixtureKind.Stump)row-=3;
-        var (l,r)=Row(Layout.BulbRow);
-        return new[]{Source(Layout.Kind==FixtureKind.Letter?10.5f:(l+r)*.5f,row)};
+        var (l,r)=Row(row);
+        float x=Layout.Kind switch
+        {
+            FixtureKind.Letter=>10.5f,
+            FixtureKind.Cage=>7.5f,
+            _=>(l+r)*.5f
+        };
+        var light=Source(x,row);
+        if(Layout.AlwaysLit)
+        {
+            // The flame sits above the painted torch cup. Use the same
+            // crown profile as the caster to leave the forward ray clear.
+            float z=light.Position.Z;
+            int column=(int)MathF.Floor(light.Position.X);
+            for(int d=0;d<=depth;d++)
+            for(int h=Math.Max(0,(int)MathF.Floor(z));h<Height;h++)
+                if(Body(column,d,h)==1)z=h+1.5f;
+            light=light with {Position=light.Position with {Z=z}};
+        }
+        return new[]{light};
     }
 
     internal uint Sample(Vector3 p,Vector3 normal)
