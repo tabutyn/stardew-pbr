@@ -2,9 +2,19 @@ using System.Numerics;
 
 namespace StardewPBR;
 
+internal enum FieldWoodForm { None, HollowLog, Stump }
+
 internal static class FieldWood
 {
-    internal static Structure HollowLog(int width,int height,int left,int top,byte[] ink)
+    internal static FieldWoodForm Match(Kind kind,bool native,int width,int height) =>
+        native && width==32 && height==32?kind switch {
+            Kind.FallenLog=>FieldWoodForm.HollowLog, Kind.Stump=>FieldWoodForm.Stump, _=>FieldWoodForm.None
+        }:FieldWoodForm.None;
+
+    internal static Structure Build(FieldWoodForm form,int width,int height,int left,int top,byte[] ink) =>
+        form==FieldWoodForm.Stump?Stump(width,height,left,top,ink):HollowLog(width,height,left,top,ink);
+
+    static Structure HollowLog(int width,int height,int left,int top,byte[] ink)
     {
         var faces=new List<Facet>();
         Vector3 At(float x,float row,float z)=>ArtCamera.Surface(x-left,row-top-height,z);
@@ -64,10 +74,7 @@ internal static class FieldWood
         Branch(At(29.65f,24.25f,2.85f),At(25.75f,27.4f,1.6f),1.12f,.71f);
         Branch(At(25.75f,27.4f,1.6f),At(22.0f,26.8f,.85f),1.0f,.55f);
 
-        int rear=(int)MathF.Ceiling(MathF.Max(0,-faces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y)))));
-        int front=(int)MathF.Ceiling(MathF.Max(0,faces.Max(f=>MathF.Max(f.A.Y,MathF.Max(f.B.Y,f.C.Y)))));
-        var solid=new Structure(faces.ToArray(),width,height,rear,true,front,separateShadowParts:true);
-        return SpriteSkin.Shape(solid,ink,false,preserveSolid:true,measuredContacts:true);
+        return Finish(faces,width,height,ink);
 
         void Branch(Vector3 start,Vector3 finish,float first,float last)
         {
@@ -92,16 +99,108 @@ internal static class FieldWood
             }
         }
 
-        void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 outward)
+        void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 outward)=>
+            Quad(faces,a,b,c,d,outward);
+        void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 outward)=>
+            Tri(faces,a,b,c,outward);
+    }
+
+    static Structure Stump(int width,int height,int left,int top,byte[] ink)
+    {
+        var faces=new List<Facet>();
+        Vector3 At(float x,float row,float z)=>ArtCamera.Surface(x-left,row-top-height,z);
+        var cut=At(15.7f,8.6f,14.5f);
+        var foot=cut with {Z=0};
+        const int sides=28;
+        Vector3 Ring(float z,float rx,float ry,int i)
         {
-            Triangle(a,b,c,outward);
-            Triangle(a,c,d,outward);
+            float angle=i*MathF.Tau/sides;
+            return new(cut.X+rx*MathF.Cos(angle),cut.Y+ry*MathF.Sin(angle),z);
         }
-        void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 outward)
+        for(int i=0;i<sides;i++)
         {
-            var n=Vector3.Cross(b-a,c-a);
-            if(n.LengthSquared()<1e-8f)return;
-            faces.Add(Vector3.Dot(n,outward)<0?new(a,c,b,-Vector3.Normalize(n)):new(a,b,c,Vector3.Normalize(n)));
+            var a=Ring(0,11.15f,8.2f,i);
+            var b=Ring(0,11.15f,8.2f,i+1);
+            var c=Ring(6.75f,11.6f,8.6f,i+1);
+            var d=Ring(6.75f,11.6f,8.6f,i);
+            var e=Ring(13.2f,12.3f,8.1f,i);
+            var f=Ring(13.2f,12.3f,8.1f,i+1);
+            var g=Ring(cut.Z,11.35f,7.5f,i);
+            var h=Ring(cut.Z,11.35f,7.5f,i+1);
+            var outward=(a+b)*.5f-foot;
+            Quad(faces,a,b,c,d,outward);
+            Quad(faces,d,c,f,e,outward);
+            Quad(faces,e,f,h,g,outward);
+            Tri(faces,foot,b,a,-Vector3.UnitZ);
+            Tri(faces,cut,g,h,Vector3.UnitZ);
         }
+
+        // Each thick root starts on the trunk and ends on the actual
+        // bottom edge of its own painted toe, including the side roots.
+        Root(At(9,12,9),At(.9f,13.25f,0),3.65f,1.0f);
+        Root(At(8.1f,15.6f,8.3f),At(1.1f,20.9f,0),4.05f,1.1f);
+        Root(At(10.45f,18.1f,7.9f),At(1.3f,31.1f,0),4.25f,1.40f);
+        Root(At(15.7f,19.8f,8.35f),At(15.85f,31.85f,0),3.7f,1.15f);
+        Root(At(21.65f,18.25f,7.95f),At(30.95f,29.8f,0),4.23f,1.2f);
+        Root(At(22.65f,15.75f,8.1f),At(31.0f,21.45f,0),3.65f,1.2f);
+        Root(At(22.95f,13.75f,8.75f),At(31.0f,14.25f,0),4.05f,.85f);
+        return Finish(faces,width,height,ink);
+
+        void Root(Vector3 shoulder,Vector3 toe,float widthAtTree,float widthAtToe)
+        {
+            var span=toe-shoulder;
+            var side=Vector3.Normalize(new Vector3(-span.Y,span.X,0));
+            var foot=shoulder with {Z=0};
+            var middle=Vector3.Lerp(shoulder,toe,.54f) with {Z=shoulder.Z*.42f};
+            const int arcs=8;
+            Vector3 CrossSection(Vector3 peak,float halfWidth,int i)
+            {
+                float angle=i*MathF.PI/arcs;
+                return (peak with {Z=peak.Z*MathF.Max(0,MathF.Sin(angle))})+side*(halfWidth*MathF.Cos(angle));
+            }
+            for(int i=0;i<arcs;i++)
+            {
+                var a=CrossSection(shoulder,widthAtTree,i);
+                var b=CrossSection(shoulder,widthAtTree,i+1);
+                var c=CrossSection(middle,widthAtTree*.68f,i+1);
+                var d=CrossSection(middle,widthAtTree*.68f,i);
+                var e=CrossSection(toe,widthAtToe,i);
+                var f=CrossSection(toe,widthAtToe,i+1);
+                var outside=(a+b)*.5f-foot;
+                Quad(faces,a,b,c,d,outside);
+                Quad(faces,d,c,f,e,outside);
+                Tri(faces,foot,a,b,-span);
+            }
+            var a0=CrossSection(shoulder,widthAtTree,0);
+            var b0=CrossSection(shoulder,widthAtTree,arcs);
+            var a1=CrossSection(middle,widthAtTree*.68f,0);
+            var b1=CrossSection(middle,widthAtTree*.68f,arcs);
+            var a2=CrossSection(toe,widthAtToe,0);
+            var b2=CrossSection(toe,widthAtToe,arcs);
+            Quad(faces,a0,a1,b1,b0,-Vector3.UnitZ);
+            Quad(faces,a1,a2,b2,b1,-Vector3.UnitZ);
+        }
+    }
+
+    static Structure Finish(List<Facet> faces,int width,int height,byte[] ink)
+    {
+        int rear=(int)MathF.Ceiling(MathF.Max(0,-faces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y)))));
+        int front=(int)MathF.Ceiling(MathF.Max(0,faces.Max(f=>MathF.Max(f.A.Y,MathF.Max(f.B.Y,f.C.Y)))));
+        var solid=new Structure(faces.ToArray(),width,height,rear,true,front,separateShadowParts:true);
+        return SpriteSkin.Shape(solid,ink,false,preserveSolid:true,measuredContacts:true);
+    }
+
+    static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 outward)
+    {
+        Tri(faces,a,b,c,outward);
+        Tri(faces,a,c,d,outward);
+    }
+
+    static void Tri(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 outward)
+    {
+        var n=Vector3.Cross(b-a,c-a);
+        if(n.LengthSquared()<1e-8f)return;
+        n=Vector3.Normalize(n);
+        faces.Add(Vector3.Dot(n,outward)<0?new(a,c,b,-n):new(a,b,c,n));
     }
 }

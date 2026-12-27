@@ -155,6 +155,7 @@ internal static class ProfileChecks
         ForestCrown(check);
         ResourceShapes(check);
         HollowLogProfile(check);
+        NativeStumpProfile(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -536,7 +537,7 @@ internal static class ProfileChecks
         for(int y=2;y<31;y++)
         for(int x=1;x<31;x++)
             if(Math.Abs(x+y-33)<10 && (x!=26 || y!=14))ink[y*32+x]=0xff3967a5;
-        var body=PropShape.Resource(Kind.FallenLog,32,32,ink,hollowLog:true)!;
+        var body=PropShape.Resource(Kind.FallenLog,32,32,ink,wood:FieldWoodForm.HollowLog)!;
         var log=body.Place(20,32);
         var shell=body.At(log).Mesh!;
         check(log.Covers(37,48) && !log.Covers(46,46) &&
@@ -551,6 +552,21 @@ internal static class ProfileChecks
         check(!body.Blocks(start,intoMouth) && body.Blocks(start,intoMouth*3) &&
               body.Blocks(start+Vector3.UnitZ*4,intoMouth),
             "a ray enters the hollow log until it meets the back, while the rim blocks higher light");
+    }
+
+    static void NativeStumpProfile(Action<bool,string> check)
+    {
+        var ink=Enumerable.Repeat(0xff3967a5u,32*32).ToArray();
+        var body=PropShape.Resource(Kind.Stump,32,32,ink,wood:FieldWood.Match(Kind.Stump,true,32,32))!;
+        var stump=body.At(body.Place(0,0)).Mesh!;
+        bool Flat(int x)=>stump.Hit(x,8,out float z,out var n) && z==14.5f && n==Vector3.UnitZ;
+        check(Flat(8) && Flat(15) && Flat(22),
+            "the visible cut of the stump is one horizontal plane");
+        var roots=stump.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C}).Where(p=>p.Z==0).ToArray();
+        check(roots.Any(p=>p.X<2.4f && p.Y>-3) && roots.Any(p=>p.X>29 && p.Y>-4) &&
+              roots.Any(p=>p.X is >14 and <18 && p.Y>-.3f) &&
+              FieldWood.Match(Kind.Stump,false,32,32)==FieldWoodForm.None,
+            "the stock stump roots land independently while custom stump art keeps the fallback");
     }
 
     private static void ResourceShapes(Action<bool,string> check)
