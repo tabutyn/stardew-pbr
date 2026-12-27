@@ -146,7 +146,7 @@ internal sealed partial class LiveCrops
         int x=(int)MathF.Ceiling(pose.Position.X/4-.5f)-8-area.X;
         int y=(int)MathF.Ceiling(pose.Position.Y/4-.5f)-24-area.Y;
         if(shape==null)return null;
-        return pot==null?shape.Place(x,y):PlacedShape.PottedCrop(shape,pot,x,y);
+        return pot==null?shape.Place(x,y):PlacedShape.OnPotSoil(shape,pot,x,y);
     }
 
     PropShape? Build(Variant key)

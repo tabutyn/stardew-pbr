@@ -20,7 +20,7 @@ internal static class PlacedShape
     // The fitted stock pot has a recessed soil plane at 7.12 source pixels.
     internal const int PotSoilHeight=7;
 
-    internal static Cutout PottedCrop(PropShape shape,Cutout pot,int left,int top)=>
+    internal static Cutout OnPotSoil(PropShape shape,Cutout pot,int left,int top)=>
         shape.Place(left,top,rise:PotSoilHeight,support:(pot.AnchorX,pot.AnchorY));
 
     internal static PropShape? Machine(Design design,ReadOnlySpan<uint> pixels)

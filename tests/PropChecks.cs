@@ -132,7 +132,7 @@ internal static class PropChecks
         for(int x=5;x<=8;x++)seedInk[y*16+x]=0xff50991a;
         var seed=PropShape.Make(Kind.Plant,seedInk,false)!;
         var lowSeed=seed.Place(48,18);
-        var potSeed=PlacedShape.PottedCrop(seed,pot,48,18);
+        var potSeed=PlacedShape.OnPotSoil(seed,pot,48,18);
         check(lowSeed.Left==potSeed.Left && lowSeed.Y==potSeed.Y && lowSeed.Pixel(54,38)==potSeed.Pixel(54,38) &&
             potSeed.LocalHeight(54,38)==lowSeed.LocalHeight(54,38)+PlacedShape.PotSoilHeight,
             "potted crop rises from recessed soil without shifting its native pixels");
@@ -149,6 +149,19 @@ internal static class PropChecks
             ledgeScene.Pick(54,38,afterHarvest).Owner!=-2 && Equivalent(together,dawn) &&
             Equivalent(afterHarvest,dawn),
             "harvesting removes the raised crop and its shadow while keeping the same clay planter");
+        check(TeaBush.Frame(0,256,16,32)==TeaForm.Shoot && TeaBush.Frame(16,288,16,32)==TeaForm.Young &&
+            TeaBush.Frame(32,256,16,32)==TeaForm.Mature && TeaBush.Frame(112,256,16,32)==TeaForm.Flush &&
+            TeaBush.Frame(112,288,16,32)==TeaForm.Dormant && TeaBush.Frame(0,224,16,32)==TeaForm.None,
+            "tea pose selection follows the native seasonal growth rows");
+        var summerTea=TeaBush.Fit(TeaForm.Flush,stalk,false)!;
+        var winterTea=TeaBush.Fit(TeaForm.Dormant,stalk,true)!;
+        var foliage=PlacedShape.OnPotSoil(summerTea,pot,48,18);
+        var forks=PlacedShape.OnPotSoil(winterTea,pot,48,18);
+        check(Enumerable.Range(0,512).All(i=>foliage.Pixel(48+i%16,18+i/16)==stalk[i] &&
+              forks.Pixel(63-i%16,18+i/16)==stalk[i]) &&
+              summerTea.At(foliage).Mesh!.WorldFaces.Length>winterTea.At(forks).Mesh!.WorldFaces.Length &&
+              winterTea.At(forks).Mesh!.WorldFaces.Any(f=>f.A.Z==0 && f.B.Z==0 && f.C.Z==0),
+            "seasonal tea preserves the mirrored paint while swapping round leaves for rooted forks");
         var vine=PropShape.Make(Kind.Trellis,stalk,true)!;
         var leaf=vine.Place(48,32);
         var tiles=new TileInfo[w*h/256];
