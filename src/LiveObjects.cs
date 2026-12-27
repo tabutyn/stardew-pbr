@@ -58,7 +58,12 @@ internal sealed partial class LiveObjects
         public Cutout[] Layers=Array.Empty<Cutout>();
     }
 
-    public static bool Loose(ItemObject obj)=>!obj.bigCraftable.Value && obj is not Fence &&
+    // These use the current native draw. Their presence and animation
+    // come from the actor pass instead of a captured scene or a loose icon.
+    static bool DrawnProp(ItemObject obj)=>obj.GetType()==typeof(StardewValley.Objects.CrabPot) ||
+        obj.GetType()==typeof(ItemObject) && obj.QualifiedItemId is "(O)590" or "(O)SeedSpot";
+
+    public static bool Loose(ItemObject obj)=>!obj.bigCraftable.Value && obj is not Fence && !DrawnProp(obj) &&
         (obj.isSpawnedObject.Value || obj.QualifiedItemId=="(O)430") && !obj.IsBreakableStone();
 
     public LiveObjects(GameLocation location,MapWindow window)
@@ -186,6 +191,7 @@ internal sealed partial class LiveObjects
     bool Add(Vector2 tile,ItemObject obj)
     {
         if(obj is Fence)return false;
+        if(DrawnProp(obj))return true;
         if(obj is StardewValley.Objects.IndoorPot pot)return AddPot(tile,pot);
         if(obj is StardewValley.Objects.Chest chest && AddChest(tile,chest))return true;
         if(obj.bigCraftable.Value)return AddMachine(tile,obj);
@@ -282,7 +288,7 @@ internal sealed partial class LiveObjects
             }
             else if(before!=null)
             {
-                bool live=pickups.Remove(tile);
+                bool live=DrawnProp(before) || pickups.Remove(tile);
                 if(irrigation.Remove(tile,out var sprinkler))live|=sprinkler.Body!=null;
                 live|=chests.Remove(tile);
                 live|=RemovePot(tile);

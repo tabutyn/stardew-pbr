@@ -14,6 +14,9 @@ internal static class CrabBasket
             x+y*columns is >=710 and <=714;
     }
 
+    // The art projector samples source pixel centres.
+    internal static int ScreenOrigin(float coordinate)=>(int)Ceiling(coordinate-.5f);
+
     // The stock draw adds its shoreline offset, then bobs by up to four
     // source pixels. These bounds also admit subpixel shake.
     internal static bool Position(Vector2 expected,Vector2 actual)

@@ -612,6 +612,15 @@ internal static class PlaceableChecks
         check(marsh.Support(marsh.Proxies[1])==-11 && marsh.Terrain!.Height(slat)==-11 &&
               !marsh.Terrain.WaterPixels.Contains(slat) && marsh.Terrain.WaterPixels.Contains(slat+1),
             "a basket occludes just its water samples while the underlying water remains at its native level");
+        var trapInk=new uint[16*16];
+        for(int y=2;y<15;y++)for(int x=1;x<15;x++)trapInk[y*16+x]=0xff724934;
+        var trap=PlacedShape.Fit(Kind.Prop,Design.CrabPot,0,0,16,16,false,trapInk)!;
+        var moved=trap.Place(CrabBasket.ScreenOrigin(8.25f),CrabBasket.ScreenOrigin(7.75f),support:(16,16));
+        var initial=trap.Place(8,5,support:(16,13));
+        check(moved.Left==8 && moved.Y==24 && moved.Covers(16,15) && !initial.Covers(16,5) &&
+              marsh.ActorSupport(moved)==-11 && marsh.ActorSupport(initial)==-11 &&
+              trap.At(moved).Mesh!.WorldFaces.SequenceEqual(trap.At(initial).Mesh!.WorldFaces),
+            "the moving basket follows the native bob while its shape and seated water height stay stable");
 
     }
 

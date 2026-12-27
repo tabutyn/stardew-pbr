@@ -14,6 +14,7 @@ internal sealed class PropShape
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
     internal readonly float[]? DepthStamp;
     public Form Form=>model.Form;
+    internal Design Design=>model.Art.Design;
     internal bool NativeContacts=>mesh.NativeContacts;
     internal MachinePaint? MachineTexture { get; }
     internal ShippingLid.Material? LidPaint { get; }

@@ -76,7 +76,7 @@ internal static class PlacedShape
             t=Math.Min(t,y);b=Math.Max(b,y+1);
         }
         if(r-l<2 || b-t<2)return null;
-        if(capsule || planter || DisplayArt.Sloth(design)){l=t=0;r=width;b=height;}
+        if(capsule || planter || DisplayArt.Sloth(design) || design==Design.CrabPot){l=t=0;r=width;b=height;}
         int w=r-l,h=b-t;
         if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);

@@ -414,6 +414,8 @@ internal sealed class Scene
     internal float ActorSupport(Cutout actor)
     {
         var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
+        if(actor.Prop?.Design==Design.CrabPot && Terrain?.Tile(x,y-1) is {Water:true} water)
+            return water.WaterZ??StardewPBR.Terrain.DefaultWater;
         return actor.IsFarmer?FootSupport(x,y):Terrain?.Support(x,y)??0;
     }
 

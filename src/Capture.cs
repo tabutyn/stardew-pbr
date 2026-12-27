@@ -13,7 +13,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
-        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint);
+        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint,NativeProp Prop=NativeProp.None);
     [ThreadStatic] static List<Quad>? recording;
     [ThreadStatic] static bool backgroundOnly;
     [ThreadStatic] static LiveObjects? detached;
@@ -35,11 +35,13 @@ internal sealed partial class Capture
     {
         HookIslandActors(harmony);
         HookCalderaActors(harmony);
+        HookCrabPots(harmony);
         // Suppress moving drops before SpriteBatch enqueues them. Filtering
         // later leaves their colour in the static RGB and reflection maps.
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGroundMarkers)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.IndoorPot),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
@@ -319,6 +321,7 @@ internal sealed partial class Capture
             {
                 if(!batch.Contains(texture.Name))continue;
                 cache.Remove(texture);
+                nativeProps.Remove(texture);
                 if(ShippingLidAtlas(texture.Name??""))shippingLids.Clear();
                 last.Clear();
                 lastFoot=int.MinValue;
@@ -667,6 +670,7 @@ internal sealed partial class Capture
             for(int i=0;i<Quads.Count;i++)
             {
                 var q=Quads[i];
+                if(q.Prop!=NativeProp.None){ReadNativeProp(q);continue;}
                 if(ReadShippingLid(q))continue;
                 if(MillAtlas(q.Texture.Name??""))
                 {
@@ -1853,7 +1857,7 @@ internal sealed partial class Capture
                     new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,
                         model==Design.CrabPot || FieldBlockArt.Model(model)?16:32);
                 world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
-                if(PlanterArt.Model(model) || DisplayArt.Sloth(model))silhouettes[id]=bounds;
+                if(PlanterArt.Model(model) || DisplayArt.Sloth(model) || basket)silhouettes[id]=bounds;
             }
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree)shape.ProxyOwner=id;
