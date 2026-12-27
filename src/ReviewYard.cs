@@ -345,6 +345,17 @@ internal sealed class ReviewYard
         }
     }
 
+    sealed class ReviewShippingBin : ShippingBin
+    {
+        internal ReviewShippingBin(Vector2 tile) : base(tile)=>initLid();
+
+        // Keep the native proximity animation in the yard without
+        // placing any of the player's items into that day's shipment.
+        public override bool CanLeftClick(int x,int y)=>false;
+        public override bool leftClicked()=>false;
+        public override bool doAction(Vector2 tile,Farmer who)=>false;
+    }
+
     static IEnumerable<Exhibit> Catalog()
     {
         var buildings=DataLoader.Buildings(Game1.content);
@@ -353,7 +364,12 @@ internal sealed class ReviewYard
             if(string.IsNullOrEmpty(data.Texture) || data.Size.X<=0 || data.Size.Y is <1 or >8)continue;
             yield return new($"building:{id}",id,"Buildings",x=>{
                 var tile=new Vector2(x,WaterStart-data.Size.Y);
-                Building model=id=="Fish Pond"?new FishPond(tile){nettingStyle={Value=3}}:new Building(id,tile);
+                Building model=id switch
+                {
+                    "Fish Pond"=>new FishPond(tile){nettingStyle={Value=3}},
+                    "Shipping Bin"=>new ReviewShippingBin(tile),
+                    _=>new Building(id,tile)
+                };
                 // Model fixtures never need a real building interior.
                 model.indoors.Value=null;
                 model.daysOfConstructionLeft.Value=0;

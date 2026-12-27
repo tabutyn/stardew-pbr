@@ -281,17 +281,6 @@ internal sealed partial class Builder
         Turn(32,17,7,8,12,(29,.74f),(36,1),(44,.4f));
     }
 
-    void ShippingBin()
-    {
-        // The boards step back above the front rim into the recessed
-        // opening. The narrow rear panel holds the hinges.
-        Box(1,31,1,15,0,4);
-        Box(1,31,0,3,4,10);
-        Box(0,3,3,15,4,10);
-        Box(29,32,3,15,4,10);
-        Across(1,31,8,(12,10),(15,13));
-    }
-
     // Trace the native water boundary at the prominent changes in the
     // painted stone course. At Z4, source row v gives setback 76-v.
     // The ring is shared by the stone walls and the flat basin surface.

@@ -249,13 +249,14 @@ internal sealed partial class Capture
         if(recording!=null && (tex==Game1.rainTexture || tex==Game1.fadeToBlackRect ||
             tex==Game1.staminaRect || (tex.Width==1 && tex.Height==1)))return;
         var list=recording;
-        bool railway=false,mill=false;
+        bool railway=false,mill=false,shipping=false;
         if(list==null)
         {
             var name=tex.Name??"";
             railway=actorPass!.TrackTrain && TrainCapture.Atlas(name);
             mill=MillAtlas(name);
-            if(!railway && !mill && !IsFarmer(name) && !IsAnimal(name) && !actorPass.HasIslandActor(tex))return;
+            shipping=ShippingLidAtlas(name);
+            if(!railway && !mill && !shipping && !IsFarmer(name) && !IsAnimal(name) && !actorPass.HasIslandActor(tex))return;
             list=actorPass.Quads;
         }
         var v=Game1.viewport;
@@ -274,7 +275,9 @@ internal sealed partial class Capture
             Vector2 uv=a.TextureCoordinate*size;
             Vector2 span=new Vector2(b.TextureCoordinate.X-a.TextureCoordinate.X,d.TextureCoordinate.Y-a.TextureCoordinate.Y)*size;
             if(railway && !TrainCapture.Source(uv,span) ||
-                mill && !Builder.MillSail(uv.X,uv.Y,span.X,span.Y))continue;
+                mill && !Builder.MillSail(uv.X,uv.Y,span.X,span.Y) ||
+                shipping && (ShippingLid.Phase(uv.X,uv.Y,span.X,span.Y)<0 ||
+                    Math.Abs(r.X/4-ShippingLid.FrameWidth)>.02f || Math.Abs(s.Y/4-ShippingLid.FrameHeight)>.02f))continue;
             list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4-new Vector2(offset.X,offset.Y),
                 new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,uv,span,a.Color));
         }
@@ -301,6 +304,7 @@ internal sealed partial class Capture
             {
                 if(!batch.Contains(texture.Name))continue;
                 cache.Remove(texture);
+                if(ShippingLidAtlas(texture.Name??""))shippingLids.Clear();
                 last.Clear();
                 lastFoot=int.MinValue;
             }
@@ -648,6 +652,7 @@ internal sealed partial class Capture
             for(int i=0;i<Quads.Count;i++)
             {
                 var q=Quads[i];
+                if(ReadShippingLid(q))continue;
                 if(MillAtlas(q.Texture.Name??""))
                 {
                     AddPixels(q);
@@ -1790,11 +1795,15 @@ internal sealed partial class Capture
         bool millBody=MillAtlas(tex.Name);
         bool rotor=millBody && Builder.MillSail(xy.X,xy.Y,q.Span.X,q.Span.Y);
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
-        if(model==Design.Mill && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
+        bool binBody=model==Design.ShippingBin && Math.Abs(r.X-32)<.02f && Math.Abs(s.Y-32)<.02f;
+        if((model==Design.Mill || binBody) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
         {
             int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
             int width=(int)MathF.Round(hi.X-lo.X),height=(int)MathF.Round(hi.Y-lo.Y);
             world.Paint[id]=shape=new Cutout(l+width/2,t+height,width,height);
+            // The lid is measured against the full box canvas, including
+            // the one-pixel margin on both sides of the wooden boards.
+            if(binBody)silhouettes[id]=new Rectangle(l,t,width,height);
         }
         if(anchor>0)anchors[id]=(anchor,depth);
         if(torchFlame)world.TorchFlames.Add(id);
@@ -1940,6 +1949,7 @@ internal sealed partial class Capture
             if(model==Design.Well && sample is Color wellInk && Builder.WellFootShadow(wellInk.PackedValue))continue;
             if(model==Design.Mill && sample is Color millInk && Builder.MillFootShadow(py,millInk.A))continue;
             if(model==Design.Hutch && sample is Color hutchInk && Builder.HutchToeShadow(py,hutchInk.A))continue;
+            if(binBody && sample is Color binInk && binInk.A<255)continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {

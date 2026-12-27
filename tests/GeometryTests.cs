@@ -673,6 +673,27 @@ internal static class GeometryTests
             "the unseen well slope borrows the matching shingle row from the front pitch");
 
 
+        var shipping=Fit(Design.ShippingBin,32,32,16);
+        check(shipping.Hit(16,16,out float binRim,out var rimNormal) && binRim==14 && rimNormal==Vector3.UnitZ &&
+              shipping.BlocksColumn(16,14,10,10) && !shipping.BlocksColumn(16,8,10,10) &&
+              shipping.BlocksColumn(16,8,2,2),
+            "shipping bin picks the marked rim and casts from its walls and recessed floor");
+        var closedLid=ShippingLid.Mesh(0);
+        var raisedLid=ShippingLid.Mesh(12);
+        var hinge=new Vector3(1,-ShippingLid.HingeDepth,ShippingLid.HingeHeight);
+        bool AtHinge(Structure mesh)=>mesh.WorldFaces.Any(face=>
+            face.A==hinge || face.B==hinge || face.C==hinge);
+        check(Enumerable.Range(0,13).All(phase=>
+                ShippingLid.Phase(134.001f+30*phase,226.001f,29.998f,24.998f)==phase &&
+                AtHinge(ShippingLid.Mesh(phase))) &&
+              ShippingLid.Phase(524,226,30,25)<0 && ShippingLid.Phase(134,225,30,25)<0 &&
+              ShippingLid.Phase(134,226,32,25)<0,
+            "only the thirteen native shipping lid quads turn about the same crosswise hinge");
+        check(closedLid.BlocksColumn(7,8,13.6f,13.6f) &&
+              !raisedLid.BlocksColumn(7,8,13.6f,13.6f) &&
+              raisedLid.Center.Z+raisedLid.Radius.Z>25 && closedLid.Center.Z+closedLid.Radius.Z<18,
+            "the open shipping lid raises the casting edge and clears the mouth");
+
         var hutch=Fit(Design.Hutch,112,112,64);
         check(hutch.Hit(49,67,out _,out var lintel) && lintel==Vector3.UnitY &&
               hutch.Hit(10,57,out _,out var hutchCorner) && hutchCorner.X<-.7f && hutchCorner.Y>.7f &&

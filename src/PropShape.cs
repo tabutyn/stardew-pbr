@@ -16,14 +16,16 @@ internal sealed class PropShape
     public Form Form=>model.Form;
     internal bool NativeContacts=>mesh.NativeContacts;
     internal MachinePaint? MachineTexture { get; }
+    internal ShippingLid.Material? LidPaint { get; }
     internal bool MetalAt(int x,int rise)=>MachinePaint.MetalTexel(model.Art.Design,art.Width,x,rise);
     public int Depth=>mesh.Depth;
     internal int RearDepth=>mesh.RearDepth;
     internal int ForwardDepth=>mesh.ForwardDepth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
 
-    internal PropShape(Cutout art,Proxy model)
+    internal PropShape(Cutout art,Proxy model,ShippingLid.Material? lidPaint=null)
     {
+        LidPaint=lidPaint;
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
@@ -105,9 +107,9 @@ internal sealed class PropShape
         return new(art,proxies[0]);
     }
 
-    internal static PropShape FromArt(Cutout art,Design design,Structure geometry) =>
+    internal static PropShape FromArt(Cutout art,Design design,Structure geometry,ShippingLid.Material? lidPaint=null) =>
         new(art,new Proxy(new Sprite(Kind.Transport,art.Left,art.Y-art.Height,art.Width,art.Height,Design:design),
-            Form.Box,art.Y,geometry.Depth,geometry));
+            Form.Box,art.Y,geometry.Depth,geometry),lidPaint);
 
     // The same opaque lid may appear in many colors. Retain the exact
     // mesh only if the replacement has identical coverage, including holes.

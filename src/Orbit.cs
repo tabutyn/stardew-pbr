@@ -1196,6 +1196,7 @@ internal sealed class Survey
                             exposedStone?rockInk:
                             shoreRock && (!terrainSample || scene.Terrain?.NativeRiser(sample)!=true)?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             machine!=null?machine.Sample(p-machineOrigin,normal,out metal):
+                            sheet?.Prop?.LidPaint is { } lidPaint?lidPaint.Sample(p-machineOrigin,normal):
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(Soil!=null && owner<0 && sheet==null && normal.Z>.7f && !underDeck)
                             ink=Soil.Sample(sx,sy,ink);
