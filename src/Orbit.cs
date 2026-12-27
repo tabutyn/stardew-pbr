@@ -1215,6 +1215,11 @@ internal sealed class Survey
                             var proxy=scene.Proxies[owner];
                             shelfInk=shelves.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
+                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Dressers.TryGetValue(owner,out var cabinet))
+                        {
+                            var proxy=scene.Proxies[owner];
+                            shelfInk=cabinet.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
+                        }
                         uint ink=shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:

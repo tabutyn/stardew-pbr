@@ -86,6 +86,7 @@ internal static class FurnitureGeometryChecks
         CurvedTables(check);
         Beds(check);
         Bookcases(check);
+        Dressers(check);
         SlatSeats(check);
     }
 
@@ -200,6 +201,49 @@ internal static class FurnitureGeometryChecks
               art.Sample(new(24,-layout.Head-layout.HeadThickness,headZ),-Vector3.UnitY)==wood &&
               BedLayout.Stock("(F)UnknownBed")==null,
             "bed materials stay on their own surfaces and other bed frames keep the existing fallback");
+    }
+
+    static void Dressers(Action<bool,string> check)
+    {
+        const uint front=0xff534080,back=0xff33405a,side=0xff196182,handle=0xff467caf;
+        const uint shadow=0x69000000;
+        uint Stock(int u,int y)
+        {
+            bool quarter=u>=32 && u<48;
+            int h=quarter?48:32,w=quarter?16:32;
+            int x=u-(quarter?32:u>=48?48:0);
+            if(y<4 || y>=h)return 0;
+            if(y>=h-2 && x>=4 && x<w-4)return shadow;
+            if(u<32 && y==16 && x is >=14 and <18)return handle;
+            return quarter?side:u>=48?back:front;
+        }
+        var layout=DresserLayout.Stock("(F)704")!.Value;
+        var poses=new Structure[4];
+        for(int i=0;i<poses.Length;i++)
+        {
+            var art=new DresserArt(layout,i,Stock);
+            int w=art.Width,h=art.Height;
+            int Offset(int x)=>DresserLayout.Offset(i)+(i==3?w-1-x:x);
+            var mask=Enumerable.Range(0,w*h).Select(k=>
+                DresserArt.Solid(Stock(Offset(k%w),k/w))?(byte)1:(byte)0).ToArray();
+            poses[i]=Builder.FitDresser(art,mask);
+        }
+        check(poses.All(mesh=>mesh.NativeContacts &&
+                  mesh.Comparison.Hit(mesh.Width/2,8,out var z,out var n) && z==21 && n==Vector3.UnitZ &&
+                  !mesh.Comparison.Hit(mesh.Width/2,mesh.Height-1,out _,out _)),
+            "each dresser rotation retains the same planar cap height and excludes the painted floor tint");
+        var face=poses[0];
+        check(face.Comparison.Hit(8,16,out var inset,out var drawerNormal) && drawerNormal==Vector3.UnitY &&
+              face.Comparison.Hit(15,16,out var pull,out var pullNormal) && pullNormal==Vector3.UnitY && pull>inset+1,
+            "dresser pull sits on the painted span ahead of the recessed drawer face");
+        check(poses.All(mesh=>!mesh.BlocksColumn(mesh.Width/2,mesh.Depth/2,1,1) &&
+            mesh.BlocksColumn(mesh.Width/2,mesh.Depth/2,5,5)),
+            "dresser feet preserve low clearance while the cabinet casts across its body");
+        var source=new DresserArt(layout,0,Stock);
+        check(source.Sample(new(16,0,15.5f),Vector3.UnitY)==handle &&
+              source.Sample(new(16,-face.Depth,15.5f),-Vector3.UnitY)==back &&
+              DresserLayout.Stock("(F)UnknownDresser")==null,
+            "turned dressers use the painted back instead of copying their drawer fronts");
     }
 
     static void Bookcases(Action<bool,string> check)

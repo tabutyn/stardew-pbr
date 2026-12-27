@@ -180,24 +180,24 @@ internal sealed partial class Builder
             float ridge=height-back-.125f;
             model.Roof(front,back,ridgeLimit,(0,ridgeLimit),(14,ridge),(18,ridge),(32,ridgeLimit));
         }
-        if(art.Layout.Foliage)model.BookcaseVines(art);
+        if(art.Layout.Foliage)model.FurnitureVines(width,height,(x,y)=>y<24 && art.Leaf(x,y),front,back);
         return model.SkinMeasuredFurniture(width,height,template.RearDepth,mask);
     }
 
-    void BookcaseVines(BookcaseArt art)
+    void FurnitureVines(int width,int height,Func<int,int,bool> covered,int front,int back)
     {
         // Keep leaf openings in the projection. The three vine groups
         // round in and out over the top instead of spanning a flat panel.
-        bool Leaf(int x,int row)=>(uint)x<art.Width && (uint)row<24 && art.Leaf(x,row);
+        bool Leaf(int x,int row)=>(uint)x<width && (uint)row<height && covered(x,row);
         float Depth(float x,int row)
         {
-            float center=x<10?5:x<22?16:27;
+            float center=x<width*.3125f?width*.15625f:x<width*.6875f?width*.5f:width*.84375f;
             float edge=Math.Min(1,Math.Abs(x-center)/6);
-            return art.Front+1.5f+edge*edge*2.2f+(row<8?1.2f:0);
+            return Math.Min(back-2.4f,front+1.5f+edge*edge*2.2f+(row<8?1.2f:0));
         }
-        Vector3 At(int x,int row,float d)=>P(x,d,art.Height-row-d);
-        for(int y=0;y<24;y++)
-        for(int x=0;x<art.Width;x++)
+        Vector3 At(int x,int row,float d)=>P(x,d,height-row-d);
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
         {
             if(!Leaf(x,y))continue;
             float near=Depth(x,y),right=Depth(x+1,y);
