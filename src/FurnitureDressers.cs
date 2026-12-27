@@ -129,7 +129,8 @@ internal sealed class DresserArt
         DresserStyle.Plain=>x is >=5 and <27 && row is (>=14 and <18) or (>=22 and <26),
         DresserStyle.Joja=>x is >=5 and <27 && row is (>=13 and <18) or (>=21 and <26),
         DresserStyle.Mahogany=>x is (>=6 and <13) or (>=19 and <26) && row is >=18 and <25,
-        DresserStyle.Junimo=>x is (>=7 and <15) or (>=17 and <26) && row is >=13 and <25 && row%5!=0,
+        DresserStyle.Junimo=>x is (>=7 and <15) or (>=17 and <26) &&
+            row is (>=13 and <=15) or (>=17 and <=20) or (>=22 and <=25),
         DresserStyle.Retro=>x is (>=2 and <9) or (>=10 and <18) && row is (>=15 and <17) or (>=19 and <21) or (>=23 and <25) ||
             x is >=19 and <30 && row is (>=15 and <19) or (>=21 and <25),
         _=>false
