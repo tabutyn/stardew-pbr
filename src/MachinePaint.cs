@@ -12,6 +12,7 @@ internal sealed class MachinePaint
     readonly uint[] metal;
     readonly Design design;
     readonly LeafWrap leaves;
+    readonly WildTreeGeometry.CrownInk crown;
     readonly FaceDecal decal;
     static readonly ConditionalWeakTable<Cutout,MachinePaint> stencils=new();
 
@@ -52,6 +53,7 @@ internal sealed class MachinePaint
     {
         this.design=design;
         this.leaves=leaves;
+        crown=WildTreeGeometry.Ink(art.WildTree.Form);
         this.decal=decal;
         width=art.Width;height=art.Height;
         body=new uint[width*height];
@@ -114,6 +116,16 @@ internal sealed class MachinePaint
             u+=(across-u)*side;
             x=leaves.LeftOffset+(int)MathF.Floor(Math.Clamp(u,.02f,.98f)*leaves.Width);
             y+=leaves.BottomOffset;
+            if(crown.Covers(local.Z))
+            {
+                // Give the exposed side and top a range of real foliage
+                // rows, including geometry beyond the front projection.
+                float stand=1-Math.Clamp((local.Z-crown.Floor)/(crown.Peak-crown.Floor),0,1);
+                float upper=Math.Clamp(normal.Z,0,1);
+                float t=stand+(depth-stand)*upper*.79f;
+                x=width/2-16+(int)MathF.Floor(Math.Clamp(u,.04f,.96f)*32);
+                y=height-WildTreeGeometry.Height+crown.Top+(int)MathF.Floor(t*(crown.Bottom-crown.Top));
+            }
         }
         if(design==Design.HeavyFurnace && normal.Y<.3f)
             x=local.X<width*.5f?2:width-3;
