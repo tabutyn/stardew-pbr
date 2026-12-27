@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal static bool FurnitureModel(Design shape)=>
-        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace;
+        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace || TableModel(shape);
 
     void FurnitureGeometry(Design shape,int turn)
     {
@@ -27,6 +27,8 @@ internal sealed partial class Builder
                 Across(7,93,27,(73,45),(85,73),(94,70));
                 break;
             case Design.FurnitureTable:
+            case Design.FurniturePlankTable: case Design.FurnitureEndTable:
+            case Design.FurnitureCoffeeTable: case Design.FurnitureDiningTable: case Design.FurnitureSteelDiningTable:
                 FurnitureLegs(7,9,8,7,49);
                 Box(7,93,9,91,41,50);
                 Box(0,100,0,100,50,57);

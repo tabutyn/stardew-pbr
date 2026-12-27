@@ -69,7 +69,8 @@ internal enum Design
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
     QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
     StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, CrabPot, BigChest,
-    BoneMill, WoodChipper, Deconstructor, FeedHopper, ItemHopper, BaitMaker, WormBin
+    BoneMill, WoodChipper, Deconstructor, FeedHopper, ItemHopper, BaitMaker, WormBin,
+    FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable
 }
 
 internal static class Designs
@@ -186,6 +187,7 @@ internal static class Designs
         if(design==Design.MapMuseumDivider)return Math.Max(1,h-24);
         if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));
         if(GuildArt.Side(design))return GuildArt.WallDepth(h);
+        if(Builder.TableModel(design) && footprint>0)return Math.Clamp(footprint,1,h);
         if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
         if(Builder.FurnitureModel(design))
         {

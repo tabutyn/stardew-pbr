@@ -91,7 +91,16 @@ internal sealed class PlacedFurniture
             Furniture.rug=>Design.None,
             Furniture.chair or Furniture.bench=>Design.FurnitureSeat,
             Furniture.couch or Furniture.armchair=>Design.FurnitureSofa,
-            Furniture.table or Furniture.longTable=>Design.FurnitureTable,
+            Furniture.table or Furniture.longTable=>furniture.QualifiedItemId switch
+            {
+                "(F)1120" or "(F)1122" or "(F)1124" or "(F)1126"=>Design.FurniturePlankTable,
+                "(F)1391" or "(F)1393" or "(F)1395" or "(F)1397" or
+                    "(F)JojaEndTable" or "(F)GrayJojaEndTable"=>Design.FurnitureEndTable,
+                "(F)724" or "(F)JojaCoffeeTable" or "(F)GrayJojaCoffeeTable"=>Design.FurnitureCoffeeTable,
+                "(F)814"=>Design.FurnitureDiningTable,
+                "(F)821"=>Design.FurnitureSteelDiningTable,
+                _=>Design.FurnitureTable
+            },
             Furniture.dresser or Furniture.bookcase or Furniture.other=>Design.FurnitureCabinet,
             Furniture.fireplace=>furniture.QualifiedItemId=="(F)1794"?Design.StoneFireplace:Design.FurnitureHearth,
             Furniture.bed=>Design.FurnitureBed,

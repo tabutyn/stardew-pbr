@@ -80,5 +80,56 @@ internal static class FurnitureGeometryChecks
         check(FurnitureShape.Make(Design.FurnitureSeat,16,0,8,8,false,new uint[64])==null &&
             FurnitureShape.Make(Design.FurnitureSeat,16,0,18,32,false,pixels)==null,
             "empty or incomplete furniture frames stay on the fallback path");
+        NativeTables(check);
+    }
+
+    static void NativeTables(Action<bool,string> check)
+    {
+        Structure Fit(Design design,int w,int h,int d,int turn,int apron,int left,bool live)
+        {
+            // Representative native silhouette: a rectangular slab with
+            // a 1px cut rear corner and two opaque four-texel front legs.
+            bool InSprite(int x,int y)=>y==0?x>0 && x<w-1:y<h-apron ||
+                x>=left && x<left+4 || x>=w-left-4 && x<w-left;
+            var pixels=new uint[w*h];
+            var art=new Cutout(w/2,h,w,h);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                pixels[y*w+x]=InSprite(x,y)?0xff815d40u:0x69000000u;
+                if(InSprite(x,y))art.Paint(x,y,pixels[y*w+x]);
+            }
+            if(live)
+            {
+                var prop=FurnitureShape.Make(design,d,turn,w,h,false,pixels)!;
+                return prop.At(prop.Place(0,0)).Mesh!;
+            }
+            var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
+                new[]{new Sprite(Kind.Furniture,0,0,w,h,Depth:d,Design:design,Turn:turn)},
+                Array.Empty<System.Numerics.Vector2>());
+            var proxy=Proxy.Build(frame.Sprites);
+            frame.World.Paint.Add(0,art);
+            SpriteSkin.Fit(frame,proxy);
+            return proxy[0].Mesh!;
+        }
+        var coffee=Fit(Design.FurnitureCoffeeTable,32,21,16,0,4,1,true);
+        var turned=Fit(Design.FurnitureCoffeeTable,16,39,32,1,4,1,true);
+        var dining=Fit(Design.FurnitureDiningTable,80,44,32,0,10,3,true);
+        var turnedDining=Fit(Design.FurnitureDiningTable,31,76,64,1,10,3,true);
+        check(coffee.NativeContacts && turned.NativeContacts && dining.NativeContacts && turnedDining.NativeContacts &&
+            coffee.Column(16,8)==8 && turned.Column(8,16)==8 &&
+            dining.Column(40,16)==14 && turnedDining.Column(15,32)==14,
+            "turning the measured coffee or dining table preserves the calibrated slab height");
+        var tabletop=Fit(Design.FurniturePlankTable,32,39,32,0,8,2,false);
+        var moved=Fit(Design.FurniturePlankTable,32,39,32,0,8,2,true);
+        check(tabletop.WorldFaces.SequenceEqual(moved.WorldFaces) && tabletop.Hit(16,26,out float surface,out var up) &&
+              surface==12 && up==System.Numerics.Vector3.UnitZ &&
+              tabletop.Hit(16,28,out _,out var front) && front==System.Numerics.Vector3.UnitY &&
+              !tabletop.Hit(16,37,out _,out _),
+            "native tabletop, apron and translucent contact shadow get separate contacts in both furniture paths");
+        check(tabletop.BlocksColumn(4,31,1,1) && tabletop.BlocksColumn(4,7,1,1) &&
+              !tabletop.BlocksColumn(16,31,2,2) && tabletop.BlocksColumn(16,31,9,9) &&
+              !tabletop.BlocksColumn(16,19,9,9) && tabletop.BlocksColumn(16,19,11.5f,11.5f),
+            "the same shadow mesh contains four feet and the apron but leaves an open bay below the top");
     }
 }
