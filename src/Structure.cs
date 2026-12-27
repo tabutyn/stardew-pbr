@@ -409,6 +409,7 @@ internal sealed partial class Builder
             triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:b.transparentFaces?.Contains(i)!=true));
         }
         if(shape==Design.Pond)PondWater(triangles,scale);
+        if(shape==Design.Well)WellPailWater(triangles,scale);
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),
             forwardDepth:shape==Design.Pond?1:0,separateShadowParts:MeasuredCraftable(shape) || shape is Design.Shed or Design.Coop or Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide

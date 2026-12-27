@@ -659,6 +659,19 @@ internal static class GeometryTests
         check(MathF.Abs(canopy.Min(p=>p.Y)+canopy.Max(p=>p.Y)-2*middle)<.001f &&
             canopy.Any(p=>p.Y<middle-10) && canopy.Any(p=>p.Y>middle+10),
             "well eaves have equal front and back overhang");
+        check(Enumerable.Range(47,5).All(row=>well.Hit(24,row,out var water,out var normal) &&
+                MathF.Abs(water-12.3f)<.001f && normal==Vector3.UnitZ) &&
+              well.WorldFaces.Count(f=>!f.CastsShadow)==8,
+            "the five blue pail rows pick the same non-casting horizontal water inside the wooden rim");
+        check(!well.Hit(0,0,out _,out _) && !well.Hit(47,0,out _,out _) &&
+              !well.Hit(24,74,out _,out _) && Builder.WellFootShadow(0xa307050fu),
+            "the well ridge ends and baked falloff keep their true transparent edges");
+        var wellArt=Proxy.Build(new[]{new Sprite(Kind.Prop,48,42,48,75,Design:Design.Well)})[0];
+        var backShingle=new Vector3(72,95,53);
+        check(OrbitArt.WellRoofPaint(wellArt,backShingle,new(0,-.707f,.707f),0,ArtCamera.Project(backShingle))==
+                ArtCamera.Project(new(72,111,53)),
+            "the unseen well slope borrows the matching shingle row from the front pitch");
+
 
         const int width=100,height=170,front=144;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],

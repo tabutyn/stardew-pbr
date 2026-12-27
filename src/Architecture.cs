@@ -191,7 +191,7 @@ internal sealed partial class Builder
 
     internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
-        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
+        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) || AuthoredSculpture(design);
 
@@ -765,14 +765,7 @@ internal sealed partial class Builder
                 FarmScarecrow(frameHeight);
                 break;
             case Design.Well:
-                // The ridge, posts and basin share one center line. Raise the
-                // ridge to keep the crown at row zero in the art camera.
-                const int center=17;
-                Turn(24,center,24,17,28,(0,.97f),(4,1),(17,1),(17,.77f),(5,.7f));
-                foreach(int x in new[]{0,45})Box(x,x+3,center-2,center+2,4,46);
-                Across(0,48,43,(center-13,45),(center,58),(center+13,45));
-                Turn(24,center,1,1,8,(20,1),(47,1));
-                Turn(24,center,5.5f,4,20,(15,.82f),(21,1),(21,.73f),(16,.68f));
+                FarmWell();
                 break;
             case Design.CrabPot:
                 Turn(8,5,8,5,24,(0,.63f),(1.25f,.82f),(4.25f,1),(5.75f,1),

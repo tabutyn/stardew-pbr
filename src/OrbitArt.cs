@@ -170,6 +170,15 @@ internal static class OrbitArt
         }
         return new(x,p.Front+level-point.Z);
     }
+    internal static Vector2 WellRoofPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        // The art camera sees the near shingles. The same rows wrap onto
+        // the reconstructed far slope without repeating the ridge texel.
+        if(normal.Y>=-.25f || normal.Z<=.45f || point.Z-level<proxy.Art.Height*.60f)return uv;
+        float center=proxy.Front+level-Builder.WellCenter*proxy.Depth/34f;
+        return ArtCamera.Project(point with {Y=2*center-point.Y});
+    }
+
     internal static Vector2 TheaterPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         float x=point.X-proxy.Art.X,z=point.Z-level,d=proxy.Front+level-point.Y;

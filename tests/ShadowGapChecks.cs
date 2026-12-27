@@ -29,15 +29,15 @@ internal static class ShadowGapChecks
             new(Kind.Ground,0,0,w,h),
             new(Kind.Prop,48,42,48,75,Design:Design.Well)
         },Array.Empty<Vector2>()));
-        int center=100*w+72,air=center+8,post=100*w+49;
-        check(scene.Blocks(air,2,-1,false) && !scene.Blocks(air,29,-1,false) &&
+        int center=103*w+72,air=center+8,post=103*w+49;
+        check(scene.Blocks(air,.5f,-1,false) && !scene.Blocks(air,2,-1,false) && !scene.Blocks(air,29,-1,false) &&
             scene.Blocks(center,29,-1,false) && scene.Blocks(center,49,-1,false) && scene.Blocks(post,29,-1,false),
             "the well blocks light at the floor, rope, roof and posts and passes light beside the rope");
 
         var well=PropShape.FromArt(new Cutout(24,75,48,75),Design.Well,scene.Proxies[1].Mesh!);
         var ray=new Vector3(.2f,0,0);
-        check(!well.Blocks(new(32.2f,-16.5f,29),ray) && well.Blocks(new(32.2f,-16.5f,2),ray) &&
-            well.Blocks(new(24.2f,-16.5f,29),ray),
+        check(!well.Blocks(new(32.2f,-13.5f,29),ray) && well.Blocks(new(32.2f,-13.5f,.5f),ray) &&
+            well.Blocks(new(24.2f,-13.5f,29),ray),
             "a live prop resolves the same well rim, gap and rope as the static mesh");
 
         var faces=new List<Facet>();

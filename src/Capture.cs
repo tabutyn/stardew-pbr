@@ -1916,6 +1916,9 @@ internal sealed partial class Capture
                 stamp?.Set(x,y,tone);
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
+            // The translucent toe belongs to the ground. Retain the
+            // full placement box so the opaque stones keep their anchor.
+            if(model==Design.Well && sample is Color wellInk && Builder.WellFootShadow(wellInk.PackedValue))continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || k==Kind.FruitTree && shape!=null) && sample is Color paint)
             {
