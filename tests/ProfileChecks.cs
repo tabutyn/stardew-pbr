@@ -157,6 +157,7 @@ internal static class ProfileChecks
         HollowLogProfile(check);
         NativeStumpProfile(check);
         NativeFieldStone(check);
+        NativeOreProfiles(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -607,6 +608,29 @@ internal static class ProfileChecks
               FieldStone.Match(752,32)!=FieldStone.Match(754,32) &&
               FieldStone.Match(622,16)==Boulder.None,
             "stock rock clumps share a shape only with their corresponding palette variant");
+    }
+
+    static void NativeOreProfiles(Action<bool,string> check)
+    {
+        var topaz=OreGeometry.Match(false,24,10*16,0);
+        var egg=OreGeometry.Match(true,8,2*16,16);
+        check(topaz==Boulder.OreTopaz && egg==Boulder.OreEggTall &&
+              OreGeometry.Match(true,24,10*16,0)==Boulder.None && OreGeometry.Match(false,24,10*16+1,0)==Boulder.None,
+            "native mineral geometry uses the correct sheet and aligned source slot");
+
+        var ink=Enumerable.Repeat(0xff8ab755u,256).ToArray();
+        ink[14*16+2]=0x99000000;
+        var rock=PropShape.Make(Kind.Rock,ink,false,boulder:topaz)!;
+        var stone=rock.Place(0,0);
+        var mirrored=PropShape.Make(Kind.Rock,ink,true,boulder:topaz)!;
+        var flipped=mirrored.Place(0,0);
+        check(!stone.Covers(2,14) && !flipped.Covers(13,14) && stone.Covers(3,14) && flipped.Covers(12,14),
+            "mineral meshes keep the opaque ore while leaving translucent floor stamps flat");
+        var a=rock.At(stone).Mesh!;
+        var b=mirrored.At(flipped).Mesh!;
+        check(a.Depth==b.Depth && a.Width==b.Width && Enumerable.Range(0,a.Width*a.Depth).All(i=>
+              MathF.Abs(a.Column(i%a.Width,i/a.Width)-b.Column(a.Width-1-i%a.Width,i/a.Width))<.01f),
+            "flipping a fitted mineral reverses its mineral clusters and shadow columns");
     }
 
     private static void ResourceShapes(Action<bool,string> check)

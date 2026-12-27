@@ -131,18 +131,22 @@ internal sealed partial class Capture
             bool storage=NativeStorage.Model(model) && rect.Height==32;
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? stoneStamp=null;
+            var ore=stone && rect.Height==16 && (tex==Game1.objectSpriteSheet || tex==Game1.objectSpriteSheet_2)
+                ?OreGeometry.Match(tex==Game1.objectSpriteSheet_2,tex.Width/16,rect.X,rect.Y):Boulder.None;
+            bool mirrored=ore!=Boulder.None && obj.flipped.Value;
             if(stone)
             {
                 stoneTextures[owner]=atlas;
-                stoneStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height);
+                stoneStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height,ore,mirrored:mirrored);
             }
             int l=16,r=0,u=rect.Height,b=0;
             for(int v=0;v<rect.Height;v++)
             for(int j=0;j<16;j++)
             {
-                var color=art[(v+rect.Y)*tex.Width+rect.X+j];
+                var color=art[(v+rect.Y)*tex.Width+rect.X+(mirrored?15-j:j)];
                 if(color.A<128 || standing && StandingSign.FootPaint(v,color.PackedValue) ||
-                    storage && !NativeStorage.SolidColor(color.PackedValue))continue;
+                    storage && !NativeStorage.SolidColor(color.PackedValue) ||
+                    ore!=Boulder.None && !OreGeometry.Solid(color.PackedValue))continue;
                 int xSample=left+j,ySample=top+16-rect.Height+v;
                 layer.Paint(xSample,ySample,color.PackedValue);
                 stoneStamp?.Set(xSample,ySample,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4));

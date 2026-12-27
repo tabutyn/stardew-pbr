@@ -188,6 +188,15 @@ internal sealed partial class LiveObjects
             {
                 var pixels=Pixels(id,false);
                 if(pixels==null)return false;
+                if(resource==Kind.Rock && mineral==Boulder.None && ItemRegistry.GetData(id) is { } data)
+                {
+                    var texture=data.GetTexture();
+                    if(texture==Game1.objectSpriteSheet || texture==Game1.objectSpriteSheet_2)
+                    {
+                        var rect=data.GetSourceRect();
+                        mineral=OreGeometry.Match(texture==Game1.objectSpriteSheet_2,texture.Width/16,rect.X,rect.Y);
+                    }
+                }
                 var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral);
                 if(model==null)return false;
                 models.Add(key,shape=model);

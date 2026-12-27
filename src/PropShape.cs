@@ -87,11 +87,13 @@ internal sealed class PropShape
         var stamp=profiles.Shape(0,0,0,width,rows,boulder,crop,wood,mirrored:flip)!;
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
+        bool ore=OreGeometry.Model(boulder);
+        bool Solid(uint c)=>ore?OreGeometry.Solid(c):c>>24>=128;
         for(int y=0;y<rows;y++)
         for(int x=0;x<width;x++)
         {
             uint c=At(x,y);
-            if(c>>24<128)continue;
+            if(!Solid(c))continue;
             stamp.Set(x,y,(byte)Max(1,((c&255)+2*((c>>8)&255)+((c>>16)&255))/4));
             l=Math.Min(x,l);r=Math.Max(x+1,r);t=Math.Min(y,t);b=Math.Max(y+1,b);
         }
@@ -103,7 +105,7 @@ internal sealed class PropShape
         var art=new Cutout(l+sprite.Width/2,b,sprite.Width,sprite.Height);
         for(int y=t;y<b;y++)
         for(int x=l;x<r;x++)
-            if(At(x,y)>>24>=128)art.Paint(x,y,At(x,y));
+            if(Solid(At(x,y)))art.Paint(x,y,At(x,y));
         return new(art,proxies[0]);
     }
 

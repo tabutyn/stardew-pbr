@@ -1938,7 +1938,8 @@ internal sealed partial class Capture
             }
             if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
                 profiles.SewerWet(x,y);
-            if(transparent)continue;
+            if(transparent || stamp!=null && OreGeometry.Model(stamp.Boulder) &&
+                sample is Color oreInk && !OreGeometry.Solid(oreInk.PackedValue))continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||

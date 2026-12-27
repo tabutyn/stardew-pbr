@@ -3,7 +3,13 @@ namespace StardewPBR;
 internal enum Boulder
 {
     None, MinePile, Glittering, Meteorite, FarmHeap, RoundClump, ClusterClump,
-    TallCrystal, LowCrystal, CrystalGroup
+    TallCrystal, LowCrystal, CrystalGroup,
+    OreDiamond, OreRuby, OreJade, OreAmethyst, OreTopaz, OreEmerald, OreAquamarine, OreMussel,
+    OreRidge, OreSpur, OreRounded, OreGemShell, OreMystic, OreIcePoint, OreLow, OreIceSplit,
+    OreGeode, OreFrozenGeode, OreMagmaGeode, OreRadioactive, OreIron, OreDebris, OreBroken,
+    OreCoalBand, OreCoalAngled, OreCopper, OreGold, OreIridium, OreFossilGray, OreFossilRust, OreClay,
+    OreOmniGeode, OreCinderSplit, OreCinderPoint, OreCoalSharp, OreCoalRound, OreCoalBlock,
+    OreCopperTall, OreIronBlue, OreEggTall, OreEggLow, OreVolcanoGold
 }
 
 internal static class BoulderRelief
