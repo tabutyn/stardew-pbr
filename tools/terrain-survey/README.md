@@ -23,10 +23,13 @@ Install the probe DLL and its manifest alongside Stardew PBR in the offline copy
 | `PBR_SURVEY_SEASON` | Optional Spring, Summer, Fall, or Winter override for the disposable run. Use a separate output directory for each season. |
 | `PBR_SURVEY_MINES` | Optional comma-separated mine levels such as `12,55,90,125`. Replaces the default world catalog with native generated floors. |
 | `PBR_SURVEY_VERIFY_FALLBACK` | Set to 1 to check the F6 unsurveyed-map preview on the first window of each selected layout. |
+| `PBR_SURVEY_VERIFY_CAMERA` | Set to 1 to sample cave and terrain depth at the native camera angle and save both native and rotated pixel views. |
 
 The probe exits when the batch finishes. Start it again with the same output directory to resume. It skips complete windows and writes `finished.txt` with the batch count and remaining work. `catalog.json` records dimensions and map names. Check `errors.txt` if a window repeatedly fails. The probe leaves the save files untouched.
 
 To test a small crest adjustment against native geometry, use a fresh output directory and set `PBR_SURVEY_VERIFY_SURFACE=1` for a selection of bundled maps with paired crest and base guides, such as `maps/farm,maps/island_secret`. The probe checks the first window of each map. The untouched overlay must leave the reconstructed height field identical. A raised crest must still project onto the painted crest. The preview and the terrain rebuilt from the saved JSON must agree. Results are in `*.surface.json` beside the capture.
+
+The camera check reports which matte, rock, ground and water samples match the captured terrain depth in `*.camera.json`. The two `*.rgba` images contain row-major RGBA bytes at the reported width and height.
 
 The fallback check uses the same terrain scan as **Shift+I** in the editor. It requires a fresh output directory, checks that rereading the capture adds no duplicate guides, and reports native crest, base and side counts in `*.fallback.json`. Use it on generated mine layouts or other maps without a bundled starter.
 
@@ -35,6 +38,8 @@ Run the contour fit with Python, NumPy, and Pillow. The optional base directory 
 ```sh
 python tools/terrain-survey/fit.py /path/to/native-samples /path/to/local-output --base terrain-edits
 ```
+
+Use `--cave maps/farmcave` for an authored cave with a native stone and floor mask. Repeat `--cave` for other cave layouts. It follows visible stone caps and floor seams around the chamber.
 
 Compare `previews` against the game art and check `survey-summary.json` for coverage. Run `audit_art.py` with the native sample directory, candidate model directory, and a report path to measure pixel contacts and find outliers. Package the coordinate-only map JSON with `pack.py` using the candidate model directory and `src/TerrainSeeds` as arguments. Run the editor audit to find overlaps and strokes that its contour solver hides.
 

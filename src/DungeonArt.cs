@@ -13,6 +13,9 @@ internal static class DungeonArt
             "mine_desert" or "mine_desert_dark";
     }
 
+    internal static bool FixedCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
+        "maps/farmcave" or "maps/island_farmcave" or "maps/skullcave" or "maps/witchwarpcave" or "maps/islandsoutheastcave";
+
     internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator;
 
     internal static bool Tile(Design design,int row,int tile)=>design switch

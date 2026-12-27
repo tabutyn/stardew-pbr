@@ -789,7 +789,7 @@ internal sealed partial class Capture
     readonly string locationName;
     readonly bool reviewChannel;
     readonly bool[]? reviewLip;
-    readonly bool outdoorsMap,Standard,generatedMine,Hilltop;
+    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,Hilltop;
     readonly MapWindow region;
     readonly List<Draw> draws;
     internal MapWindow Area=>region;
@@ -837,7 +837,8 @@ internal sealed partial class Capture
         // measures the stair and landing separately from that course.
         Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
-        generatedMine=farm is StardewValley.Locations.MineShaft && farm.Map.TileSheets.Any(
+        fixedCave=DungeonArt.FixedCave(farm.mapPath.Value);
+        dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource));
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];
@@ -892,7 +893,7 @@ internal sealed partial class Capture
                     ?tile.TileIndex:-1);
             if(jungle!=null)world.Jungle=new JunglePaint[w*h];
         }
-        if(mapBuildings.MineLobby || generatedMine)world.MineWallPaint=new byte[w*h];
+        if(mapBuildings.MineLobby || dungeonWalls)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Museum && farm is StardewValley.Locations.LibraryMuseum museum)
             foreach(var (tile,item) in museum.museumPieces.Pairs)
             {
@@ -1116,8 +1117,11 @@ internal sealed partial class Capture
             if(SewerArt.Masonry(tile))return Kind.Ridge;
             if(SewerArt.Channel(tile) || tile==0)return Kind.Ground;
         }
-        if(generatedMine && DungeonArt.Sheet(name))
-            return DungeonArt.Surface(u/16+DungeonArt.Columns*(v/16));
+        if(dungeonWalls && DungeonArt.Sheet(name))
+        {
+            var surface=DungeonArt.Surface(u/16+DungeonArt.Columns*(v/16));
+            if(!fixedCave || surface!=Kind.Ground)return surface;
+        }
         if(mapBuildings.Tunnel && TunnelArt.Sheet(name))
         {
             int index=u/16+TunnelArt.Columns*(v/16);
@@ -1363,7 +1367,8 @@ internal sealed partial class Capture
         bool transient=live && (sign>=0 && !world.ScenerySigns.Contains(sign) || placed<0 && item?.Loose==tex);
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
-        if(k==Kind.Decor && Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
+        if((k==Kind.Decor || fixedCave && k==Kind.Ridge) &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
         {
             int width=(w+15)/16;
             if((uint)tx<width && (uint)ty<(h+15)/16 &&
@@ -1378,7 +1383,7 @@ internal sealed partial class Capture
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
         var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) ||
-            (mapBuildings.Sewer || mapBuildings.Tunnel || generatedMine) && k==Kind.Ridge) &&
+            (mapBuildings.Sewer || mapBuildings.Tunnel || dungeonWalls) && k==Kind.Ridge) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
@@ -1845,7 +1850,8 @@ internal sealed partial class Capture
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
-        bool dungeonTile=generatedMine && DungeonArt.Sheet(tex.Name) && tex.Width==DungeonArt.Columns*16;
+        bool dungeonTile=dungeonWalls && DungeonArt.Sheet(tex.Name) && tex.Width==DungeonArt.Columns*16 &&
+            (!fixedCave || k is Kind.Ground or Kind.Paving or Kind.Ridge);
         bool mineWall=k==Kind.Ridge && (dungeonTile || mapBuildings.MineLobby && MineLobbyArt.Sheet(tex.Name));
         if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
         {

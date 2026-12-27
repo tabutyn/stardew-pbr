@@ -74,7 +74,13 @@ internal sealed class TerrainGuideInk
             }
         }
         var visibleParts=result.Select(segment=>segment.Part).ToHashSet();
-        var stencils=displayed.Stencils.Where(piece=>visibleParts.Contains(piece.Part)).ToLookup(piece=>piece.Part);
+        // A measured side can cross a grid connector that the fitted
+        // front uses internally. Keep the source stencil editable there.
+        var native=displayed.NativeGuides.ToHashSet();
+        var stencils=displayed.Stencils.Where(piece=>visibleParts.Contains(piece.Part) ||
+            piece.Line==CliffLine.Single && native.Contains(piece.Edge)).ToLookup(piece=>piece.Part);
+        foreach(var group in stencils)
+            if(!visibleParts.Contains(group.Key))Remember(group.Key,group.Key.Edge);
         Segments=result.Where(segment=>!stencils.Contains(segment.Part))
             .Concat(stencils.SelectMany(group=>group.Select(piece=>new TerrainGuideSegment(piece.Part,piece.A,piece.B,true))))
             .ToArray();
