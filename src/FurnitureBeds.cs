@@ -22,7 +22,7 @@ internal readonly record struct BedLayout(int HeadRows,int FootRow,int PillowRow
         "(F)2186"=>new(19,43,18,CarvedFoot:true),
         "(F)2192"=>new(23,50,0,Platform:true,DeepHead:true),
         "(F)2496" or "(F)2514"=>new(18,41,19,Slots:45),
-        "(F)2502"=>new(17,44,19,CarvedFoot:true,FineHead:true),
+        "(F)2502"=>new(18,44,19,CarvedFoot:true,FineHead:true),
         "(F)2508"=>new(20,40,20,CarvedFoot:true),
         "(F)BluePinstripeBed" or "(F)BluePinstripeDoubleBed"=>new(19,37,20,Slots:41),
         "(F)JojaBed"=>new(19,44,20),
