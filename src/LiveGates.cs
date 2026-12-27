@@ -176,14 +176,14 @@ internal sealed partial class LiveObjects
         return gateLayer.Include(actors,view);
     }
 
-    readonly Dictionary<(Links Links,uint Ink,Artwork? Sprite),FenceStamp> postArt=new();
+    readonly Dictionary<(Links Links,uint Ink,bool Wood,Artwork? Sprite),FenceStamp> postArt=new();
 
     Cutout Picture(GateBody body,FenceCell cell,Layers? native)
     {
         if(cell.Gate || native?.Second!=null)return DrawFence(body,cell,native);
         Artwork? frame=native?.First;
         if(frame is { } a)frame=a with {Left=a.Left-cell.X,Top=a.Top-cell.Y};
-        var key=(cell.Links,cell.Ink,frame);
+        var key=(cell.Links,cell.Ink,cell.NativeWood,frame);
         if(!postArt.TryGetValue(key,out var stamp))
         {
             stamp=new(DrawFence(body,cell,native));

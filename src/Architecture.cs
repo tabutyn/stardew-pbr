@@ -23,7 +23,9 @@ internal sealed partial class Builder
         Design.Greenhouse or Design.RuinedGreenhouse=>(112,96),
         Design.Stable or Design.Mill=>(64,32),
         Design.Hutch=>(112,64),
-        Design.Silo=>(48,38),
+        Design.Silo=>(48,25),
+        Design.QualitySprinkler or Design.IridiumSprinkler=>(16,11),
+        Design.FarmScarecrow=>(16,8),
         Design.Well=>(48,34),
         Design.Sign=>(16,4),
         Design.TextSign=>(14,4),
@@ -153,7 +155,8 @@ internal sealed partial class Builder
         // fascia. Upgraded barns share the roof frame; their visible
         // foundation rows differ by eight pixels below the animal door.
         (float X,int Top,int Bottom)[] trim=width==96
-            ?new[]{(0f,78,80),(17f,63,65),(35f,58,65),(61f,58,65),(80f,63,65),(96f,78,80)}
+            ?new[]{(0f,73,77),(2f,71,75),(15f,58,63),(20f,56,62),(34f,51,62),
+                (48f,51,62),(62f,51,62),(76f,56,62),(81f,59,63),(95f,73,76),(96f,74,77)}
             :new[]{(0f,71,73),(15f,56,58),(38f,50,57),(76f,50,57),(96f,56,58),(112f,71,73)};
         var roof=trim.Select(p=>(p.X,Z:height-(float)p.Top)).ToArray();
         var underside=trim.Select(p=>(p.X,Z:height-(float)p.Bottom)).ToArray();
@@ -162,21 +165,33 @@ internal sealed partial class Builder
         float Tip(float x)=>Math.Max(0,9-2*Math.Min(x,width-x));
         float Back(float x)=>depth-Math.Max(0,3-.25f*Math.Min(x,width-x));
         float Rise(float x)=>Math.Clamp((Math.Min(x,width-x)-23)/8,0,2);
-        if(width==96)Extrude(0,depth,0,0,roof,underside:underside);
+        if(width==96)
+        {
+            // The back edge has its own outline. Lifting the whole roof
+            // to meet the painted front fascia would extend past the crown.
+            int[] rearRows={28,26,13,11,6,0,7,11,14,28,29};
+            var rear=trim.Select((p,i)=>(p.X,Z:(float)(height-52-rearRows[i]))).ToArray();
+            var rearHeight=rear.ToDictionary(p=>p.X,p=>p.Z);
+            var frontHeight=roof.ToDictionary(p=>p.X,p=>p.Z);
+            Extrude(0,depth,0,0,roof,underside:underside,rearRise:x=>rearHeight[x]-frontHeight[x]);
+            Roof(depth-3,depth-1,0,rear.Select(p=>(p.X,p.Z-3)).ToArray());
+        }
         else Extrude(0,depth,0,0,roof,Tip,Back,underside,Rise);
         Roof(1,3,22,underside);
         Box(1,doorLeft,1,3,0,22);
         Box(doorLeft+32,width-1,1,3,0,22);
         Box(1,3,3,depth-3,0,height-trim[0].Bottom);
         Box(width-3,width-1,3,depth-3,0,height-trim[^1].Bottom);
-        if(width==96)Roof(depth-3,depth-1,0,underside);
-        else Extrude(depth-3,depth-1,0,0,
+        if(width!=96)Extrude(depth-3,depth-1,0,0,
             underside.Select(p=>(p.X,p.Z+Rise(p.X))).ToArray(),x=>Back(x)-3,x=>Back(x)-1);
     }
 
     internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.BigShed or
-        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond;
+        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
+
+    internal static bool MeasuredCraftable(Design design)=>design is
+        Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
     {
@@ -194,6 +209,40 @@ internal sealed partial class Builder
     internal static bool MillSail(float u,float v,float width,float height)=>
         Math.Abs(width-32)<.02f && Math.Abs(height-32)<.02f &&
         u>=63.98f && v>=-.02f && v<64;
+
+    // The two side tips and two end tips surround the colored union.
+    // The measured silver heads are centered at x1.5/14.5 and x8.
+    void SprinklerHead(int height,bool iridium)
+    {
+        float phase=height-(iridium?15:14),side=iridium?1.16f:1.48f;
+        float railTop=3.75f+phase,railBase=2+phase;
+        Box(7,9,.1f,2.8f,0,railTop);
+        Box(6,10,.5f,2.8f,.75f,railBase+1);
+        Box(side,16-side,4.25f,iridium?6.9f:6,railBase,railTop);
+        Box(6.4f,9.6f,1.8f,8.75f,railBase,railTop);
+        Turn(8,4.9f,iridium?3.6f:2.75f,2.5f,20,
+            (railBase,.86f),(railTop,1),(railTop+.65f,.78f));
+        foreach(float x in new[]{side,16-side})
+            Turn(x,5.1f,side,side,20,(railBase-.25f,1),(5.25f+phase,1),(5.7f+phase,.8f));
+        float front=iridium?2.65f:2.1f,rear=iridium?2.9f:1.96f;
+        Turn(8,iridium?2.7f:2.15f,front,front,20,(railBase,1),(railTop+.15f,1),(railTop+.55f,.85f));
+        Turn(8,iridium?8.1f:8.65f,rear,rear,20,
+            (railBase+.8f,.70f),(railTop,1),(railTop+.15f,.74f));
+    }
+
+    void FarmScarecrow(int height)
+    {
+        // The four ink columns at the boot are the wooden peg. The sleeves
+        // and the overalls begin above it, where the sprite widens.
+        float foot=height-31;
+        Box(6,10,0,2.75f,0,13+foot);
+        Box(4,12,1,6,7.5f+foot,18+foot);
+        Box(.5f,4.75f,1.25f,4.5f,9+foot,18+foot);
+        Box(11.25f,15.5f,1.25f,4.5f,9+foot,18+foot);
+        Turn(8,3.25f,5.25f,2.75f,20,(18+foot,.90f),(23+foot,1),(25+foot,.88f));
+        Turn(8,4,8,4,24,(22+foot,.80f),(25+foot,1),(26+foot,.74f),
+            (28+foot,.71f),(28.5f+foot,.59f));
+    }
 
     void MillFooting()
     {
@@ -601,7 +650,7 @@ internal sealed partial class Builder
                 break;
             case Design.Coop: case Design.BigCoop: case Design.DeluxeCoop:
             {
-                int end=shape==Design.Coop?61:shape==Design.BigCoop?80:96;
+                int end=shape==Design.Coop?64:shape==Design.BigCoop?80:96;
                 CoopShell(shape,end);
                 if(end<96)
                 {
@@ -683,7 +732,17 @@ internal sealed partial class Builder
                 SlimeHutch();
                 break;
             case Design.Silo:
-                Turn(24,19,24,19,28,(0,.97f),(4,1),(80,1),(87,.91f),(91,.68f),(93,.4f));
+                // The masonry-to-shingles seam reaches row 39 at the
+                // front. The taper above it follows the actual 48px contour.
+                Turn(24,12.5f,24,12.5f,64,(0,1),(89.25f,1),(93,.974f),(95,.95f),
+                    (98,.91f),(102,.86f),(105,.79f),(106.5f,.70f),(108,.59f),
+                    (109.7f,.47f),(111.5f,.35f),(113,.22f),(115,.10f),(115.5f,.04f));
+                break;
+            case Design.QualitySprinkler: case Design.IridiumSprinkler:
+                SprinklerHead(frameHeight,shape==Design.IridiumSprinkler);
+                break;
+            case Design.FarmScarecrow:
+                FarmScarecrow(frameHeight);
                 break;
             case Design.Well:
                 // The ridge, posts and basin share one center line. Raise the

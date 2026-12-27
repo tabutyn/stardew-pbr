@@ -247,6 +247,7 @@ internal sealed class Survey
             if(elevationMap && p.Art.Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge or Kind.DescendingRidge) &&
                p.Art.Design!=Design.IslandSuspension && !GorgeBridge.Model(p.Art.Design))continue;
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
+            if(artAngle && p.Mesh?.NativeContacts==true)continue;
             if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
             float support=scene.Support(p);
             float level=support+p.Lift;
@@ -267,7 +268,10 @@ internal sealed class Survey
             Solid(p,support);
         }
         if(elevationMap)return;
-        foreach(var part in scene.Fences.Parts)Bar(part);
+        foreach(var part in scene.Fences.Parts)
+            if(!artAngle || !scene.Fences.UsesNativeWood(part.Owner))Bar(part);
+        if(artAngle && (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
+            NativeSurfaces();
         timber=default;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
         if(actors!=null)
@@ -302,9 +306,59 @@ internal sealed class Survey
         sheet=null;
     }
 
+    void NativeSurfaces()
+    {
+        for(int y=firstRow;y<endRow;y++)
+        for(int x=0;x<rw;x++)
+        {
+            int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
+            int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
+            if((uint)sx>=w || (uint)sy>=h)continue;
+            int i=sy*w+sx,id=scene.Frame.Owner[i];
+            if(!scene.Fences.UsesNativeWood(id) && scene.Proxies[id].Mesh?.NativeContacts!=true)continue;
+            // Preserve the capture's paint order with the same fitted
+            // depth as live picking. Rotated views use the physical mesh.
+            NativePixel(x,y,scene.Height[i],scene.Normal[i],OrbitArt.Rgb(scene.Frame,i),id,true);
+        }
+    }
+
+    void NativePixel(int x,int y,float z,Vector3 normal,uint ink,int id,bool authoredOrder)
+    {
+        float worldY=pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale+z;
+        float d=Project(new(pivot.X,worldY,z)).Z;
+        int i=y*rw+x;
+        if(!authoredOrder && d<=depth[i])return;
+        depth[i]=d;
+        pixels[i]=paint?(fragmentNormal==null?Pack(OrbitArt.Tint(ink,normal)):ink):
+            Shade(normal,z);
+        if(fragmentNormal==null)return;
+        fragmentNormal[i]=normal;fragmentOwner![i]=id;
+    }
+
     void Bar(Timber bar)
     {
         owner=bar.Owner;timber=bar;
+        if(bar.Bevel>0)
+        {
+            var lo=bar.Lo;var hi=bar.Hi;float cut=bar.Bevel;
+            Span<Vector3> ring=stackalloc Vector3[]{
+                new(lo.X+cut,lo.Y,lo.Z),new(hi.X-cut,lo.Y,lo.Z),
+                new(hi.X,lo.Y+cut,lo.Z),new(hi.X,hi.Y-cut,lo.Z),
+                new(hi.X-cut,hi.Y,lo.Z),new(lo.X+cut,hi.Y,lo.Z),
+                new(lo.X,hi.Y-cut,lo.Z),new(lo.X,lo.Y+cut,lo.Z)};
+            var center=(lo+hi)*.5f;center.Z=lo.Z;
+            var dz=Vector3.UnitZ*(hi.Z-lo.Z);
+            for(int i=0;i<ring.Length;i++)
+            {
+                var start=ring[i];var end=ring[(i+1)%ring.Length];
+                var edge=end-start;
+                var side=Vector3.Normalize(new Vector3(edge.Y,-edge.X,0));
+                Quad(start,end,end+dz,start+dz,side);
+                Triangle(Project(center),Project(start),Project(end),-Vector3.UnitZ,lo.Z);
+                Triangle(Project(center+dz),Project(start+dz),Project(end+dz),Vector3.UnitZ,hi.Z);
+            }
+            return;
+        }
         var a=bar.Lo;var b=new Vector3(bar.Hi.X,a.Y,a.Z);
         var c=new Vector3(b.X,bar.Hi.Y,a.Z);var d=new Vector3(a.X,c.Y,a.Z);
         var rise=Vector3.UnitZ*(bar.Hi.Z-a.Z);
@@ -371,6 +425,25 @@ internal sealed class Survey
         if(s.Gate is { } gate)
         {
             int id=owner;
+            if(artAngle && gate.NativeWood)
+            {
+                int left=Math.Max(0,(int)Floor(Project(new(s.Left,pivot.Y,pivot.Z)).X));
+                int right=Math.Min(rw,(int)Ceiling(Project(new(s.Left+s.Width,pivot.Y,pivot.Z)).X));
+                for(int row=firstRow;row<endRow;row++)
+                {
+                    int sy=(int)Floor(pivot.Y-pivot.Z+(row+.5f-anchor.Y)/scale);
+                    if(sy<s.Y-s.Height || sy>=s.Y)continue;
+                    for(int col=left;col<right;col++)
+                    {
+                        int sx=(int)Floor(pivot.X+(col+.5f-anchor.X)/scale);
+                        uint ink=s.Pixel(sx,sy);
+                        if(ink==0)continue;
+                        float z=gate.Height(sx,sy,out var fenceNormal)+support;
+                        NativePixel(col,row,z,fenceNormal,ink,id,false);
+                    }
+                }
+                return;
+            }
             var offset3=new Vector3(0,support,support);
             void Rail(in Timber b)=>Bar(b with {Owner=id,Lo=b.Lo+offset3,Hi=b.Hi+offset3});
             foreach(var part in gate.Parts)Rail(part);
@@ -1081,7 +1154,9 @@ internal sealed class Survey
                         uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
                         uint ink=cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
-                            timber.Ink!=0?timber.Sample(scene.Frame.World.RailPaint,p,normal):
+                            timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&
+                                scene.Frame.Owner[sy*w+sx]==owner
+                                ?OrbitArt.Rgb(scene.Frame,sy*w+sx):timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             reviewBank?OrbitArt.ReviewBank(scene.Frame.World.ReviewBankPaint!,p,normal):
                             exposedStone?rockInk:

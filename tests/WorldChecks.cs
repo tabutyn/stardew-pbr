@@ -33,6 +33,21 @@ internal static class WorldChecks
         check(turn.Blocks(102*w+24,8,0) && turn.Blocks(102*w+24,16,0) &&
             !turn.Blocks(102*w+24,2,0) && !turn.Blocks(102*w+24,13,0),
             "the fence return casts from both rails with air beneath and between them");
+        var posts=new WorldGeometry();
+        posts.Fence(new(1,24,32,Links.None,false,false,0xff62441a,NativeWood:true));
+        var owners=new int[w*h];
+        owners[16*w+24]=1;
+        var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Fence,16,18,16,16)};
+        var wood=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>()){World=posts});
+        var survey=new Survey(w,h,new Orbit(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0)));
+        survey.Draw(wood);
+        var crown=wood.Pick(24,16).Point;
+        check(crown.Z>15 && survey.SurfaceAt(24,16) is { } cap && Vector3.Distance(cap,crown)<.001f &&
+            wood.Pick(23,16).Point.Z==0,
+            "native fence ink above the capture box retains post depth without covering the adjacent ground");
+        check(wood.Fences.Blocks(32*w+24,15,0) && !wood.Fences.Blocks(29*w+20,15,0),
+            "wooden fence shadows clear the clipped post corners");
         terrain.Register(409,7,6);terrain.Register(384,7,7);
         check(terrain.FenceFoot(409,7,6)==7 && terrain.FenceFoot(384,7,7)==7,
             "broken upper rail retains the lower post alignment");

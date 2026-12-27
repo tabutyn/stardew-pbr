@@ -16,7 +16,7 @@ internal static class SpriteSkin
             var proxy=proxies[id];
             var sprite=proxy.Art;
             bool stencil=frame.World.StencilOwners.Contains(id);
-            bool measured=Builder.MeasuredBuilding(sprite.Design);
+            bool measured=Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
             bool tent=sprite.Design==Design.MapIslandTent;

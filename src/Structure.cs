@@ -70,6 +70,7 @@ internal sealed class Structure
     readonly float[]? underside;
     readonly ShadowGap[]? gaps;
     internal bool SeparateShadowParts=>gaps!=null;
+    internal bool NativeContacts { get; private set; }
     readonly int rearDepth;
 
     public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null,
@@ -176,6 +177,7 @@ internal sealed class Structure
     // use the fitted contact surface.
     internal void CopyPaintedContacts(Structure original,byte[] mask)
     {
+        NativeContacts=true;
         for(int i=0;i<mask.Length;i++)
         {
             if(mask[i]==0 || !float.IsFinite(original.visible[i]))continue;
@@ -373,7 +375,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape is Design.House or Design.BigShed or Design.Coop or Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        if(MeasuredCraftable(shape) || shape is Design.Silo or Design.House or Design.BigShed or Design.Coop or Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
@@ -387,7 +389,7 @@ internal sealed partial class Builder
             triangles.Add(new(a*scale,c*scale,d*scale,n));
         }
         if(shape==Design.Pond)PondWater(triangles,scale);
-        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),separateShadowParts:MeasuredCraftable(shape) || shape is Design.Well or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf

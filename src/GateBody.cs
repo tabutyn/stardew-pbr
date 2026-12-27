@@ -10,9 +10,11 @@ internal sealed class GateBody
 {
     internal readonly Timber[] Parts;
     internal readonly Vector3 MinPoint,MaxPoint;
+    internal readonly bool NativeWood;
 
     internal GateBody(FenceCell cell,bool pairedStart,bool pairedEnd)
     {
+        NativeWood=cell.NativeWood && !cell.Gate;
         Parts=cell.Gate && cell.Links!=Links.None?Leaves(cell,pairedStart,pairedEnd):Post(cell);
         MinPoint=new(float.PositiveInfinity);
         MaxPoint=new(float.NegativeInfinity);
@@ -28,18 +30,32 @@ internal sealed class GateBody
     internal static Timber[] Post(FenceCell cell)
     {
         int x=cell.X,y=cell.Y;
-        var parts=new Timber[2+2*BitOperations.PopCount((uint)cell.Links)];
-        parts[0]=new(cell.Owner,new(x-2,y-2,0),new(x+2,y+2,14),cell.Ink);
-        parts[1]=new(cell.Owner,new(x-2,y-2,14),new(x+2,y+2,15),cell.Ink);
-        int i=2;
+        // The native wooden post is eight texels across, narrowing to
+        // six under its four-texel cap. Its boot sits three texels beyond
+        // the old generic post. Other fence materials keep their profiles.
+        bool wood=cell.NativeWood && !cell.Gate;
+        var parts=new Timber[(wood?3:2)+2*BitOperations.PopCount((uint)cell.Links)];
+        int i=0;
+        if(wood)
+        {
+            parts[i++]=new(cell.Owner,new(x-3,y-1,0),new(x+3,y+5,2),cell.Ink,Bevel:1);
+            parts[i++]=new(cell.Owner,new(x-4,y-3,2),new(x+4,y+4,20),cell.Ink,Bevel:1.5f);
+            parts[i++]=new(cell.Owner,new(x-3,y-2,20),new(x+3,y+3,22),cell.Ink,Bevel:1);
+        }
+        else
+        {
+            parts[i++]=new(cell.Owner,new(x-2,y-2,0),new(x+2,y+2,14),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x-2,y-2,14),new(x+2,y+2,15),cell.Ink);
+        }
         void Rail(Links dir,int dx,int dy)
         {
             if((cell.Links&dir)==0)return;
-            int ax=x+dx*2,ay=y+dy*2,bx=x+dx*8,by=y+dy*8;
+            int start=wood?3:2,along=wood?1:0;
+            int ax=x+dx*start,ay=y+dy*start,bx=x+dx*8,by=y+dy*8;
             int rx=dx==0?1:0,ry=dy==0?1:0;
-            float x0=Min(ax,bx)-rx,y0=Min(ay,by)-ry,x1=Max(ax,bx)+rx,y1=Max(ay,by)+ry;
-            parts[i++]=new(cell.Owner,new(x0,y0,8),new(x1,y1,11),cell.Ink);
-            parts[i++]=new(cell.Owner,new(x0,y0,3),new(x1,y1,5),cell.Ink);
+            float x0=Min(ax,bx)-rx,y0=Min(ay,by)-ry+along,x1=Max(ax,bx)+rx,y1=Max(ay,by)+ry+along;
+            parts[i++]=new(cell.Owner,new(x0,y0,wood?10:8),new(x1,y1,wood?15:11),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x0,y0,wood?2:3),new(x1,y1,wood?7:5),cell.Ink);
         }
         Rail(Links.West,-1,0);Rail(Links.East,1,0);
         Rail(Links.North,0,-1);Rail(Links.South,0,1);
@@ -100,9 +116,10 @@ internal sealed class GateBody
         foreach(var part in Parts)
         {
             float dx=Max(0,Max(part.Lo.X-x-.5f,x+.5f-part.Hi.X));
-            float dy=Max(0,Max(part.Lo.Y-part.Hi.Z-y-.5f,y+.5f-part.Hi.Y+part.Lo.Z));
+            float inset=part.Inset(Math.Clamp(x+.5f,part.Lo.X,part.Hi.X));
+            float dy=Max(0,Max(part.Lo.Y+inset-part.Hi.Z-y-.5f,y+.5f-part.Hi.Y+inset+part.Lo.Z));
             float distance=dx*dx+dy*dy;
-            float front=part.Hi.Y-y-.5f;
+            float front=part.Hi.Y-inset-y-.5f;
             float z=Math.Clamp(front,part.Lo.Z,part.Hi.Z);
             if(distance>best || distance==best && z<=height)continue;
             best=distance;
@@ -124,9 +141,12 @@ internal sealed class GateBody
         bool Cross(in Timber bar)
         {
             float from=.00001f,to=.99999f;
-            return Slab(p.X,ray.X,bar.Lo.X,bar.Hi.X,ref from,ref to) &&
-                Slab(p.Y,ray.Y,bar.Lo.Y,bar.Hi.Y,ref from,ref to) &&
-                Slab(p.Z,ray.Z,bar.Lo.Z,bar.Hi.Z,ref from,ref to);
+            if(!Slab(p.X,ray.X,bar.Lo.X,bar.Hi.X,ref from,ref to) ||
+               !Slab(p.Y,ray.Y,bar.Lo.Y,bar.Hi.Y,ref from,ref to) ||
+               !Slab(p.Z,ray.Z,bar.Lo.Z,bar.Hi.Z,ref from,ref to))return false;
+            return bar.Bevel==0 ||
+                Slab(p.X+p.Y,ray.X+ray.Y,bar.Lo.X+bar.Lo.Y+bar.Bevel,bar.Hi.X+bar.Hi.Y-bar.Bevel,ref from,ref to) &&
+                Slab(p.X-p.Y,ray.X-ray.Y,bar.Lo.X-bar.Hi.Y+bar.Bevel,bar.Hi.X-bar.Lo.Y-bar.Bevel,ref from,ref to);
         }
         foreach(var part in Parts)if(Cross(part))return true;
         return false;
@@ -147,6 +167,7 @@ internal sealed class GateBody
                 for(int y=top;y<bottom;y++)
                 for(int x=left;x<right;x++)
                 {
+                    if(p.Bevel!=0 && !p.Contains(x-dx+.5f,y-dy+.5f))continue;
                     int k=y*width+x;
                     mask[k]=Max(mask[k],.86f);
                     if(x==left && x>0)mask[k-1]=Max(mask[k-1],edge);

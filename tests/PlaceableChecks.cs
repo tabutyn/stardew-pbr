@@ -37,7 +37,7 @@ internal static class PlaceableChecks
         ("Heavy Furnace",288,14,30,Design.Furnace),
         ("Heavy Tapper",264,15,26,Design.Tapper),
         ("Hopper",275,16,27,Design.Hopper),
-        ("Iridium Sprinkler",-1,16,15,Design.Sprinkler),
+        ("Iridium Sprinkler",-1,16,15,Design.IridiumSprinkler),
         ("Iron Lamp-post",153,10,31,Design.Lamp),
         ("Keg",12,16,29,Design.Keg),
         ("Lightning Rod",9,7,27,Design.Post),
@@ -51,9 +51,9 @@ internal static class PlaceableChecks
         ("Oil Maker",19,14,23,Design.Jar),
         ("Ostrich Incubator",254,16,32,Design.Jar),
         ("Preserves Jar",15,16,26,Design.Jar),
-        ("Quality Sprinkler",-1,16,14,Design.Sprinkler),
+        ("Quality Sprinkler",-1,16,14,Design.QualitySprinkler),
         ("Recycling Machine",20,14,24,Design.Machine),
-        ("Scarecrow",8,16,31,Design.Scarecrow),
+        ("Scarecrow",8,16,31,Design.FarmScarecrow),
         ("Seed Maker",25,14,24,Design.Machine),
         ("Skull Brazier",149,14,23,Design.Brazier),
         ("Slime Egg-Press",158,16,32,Design.Press),
@@ -152,6 +152,19 @@ internal static class PlaceableChecks
         check(cup.Blockers[gap]>10 && !cup.Blocks(gap,2,-1) && cup.Blocks(gap,11,-1),
             "the brazier bowl casts above the open space between the legs");
 
+        foreach(var (design,rows) in new[]{(Design.QualitySprinkler,14),(Design.IridiumSprinkler,15)})
+        {
+            var mesh=Builder.Make(design,16,rows,11);
+            check(mesh.Column(1,5)>3 && mesh.Column(14,5)>3 &&
+                mesh.Column(8,9)>3 && mesh.Column(8,2)>3 &&
+                mesh.Column(1,2)==0 && mesh.Column(14,8)==0,
+                $"{design} has four short nozzles in a cross with open diagonal corners");
+        }
+        var scarecrow=With(new Sprite(Kind.Prop,12,front-31,16,31,front,0,Design.FarmScarecrow));
+        check(!scarecrow.Blocks((front-2)*width+15,2,-1) &&
+            scarecrow.Blocks((front-2)*width+15,11,-1) &&
+            scarecrow.Blocks((front-2)*width+19,2,-1),
+            "the scarecrow casts a narrow peg shadow below its overhanging sleeve");
         var keg=Builder.Make(Design.Keg,16,29,12);
         check(keg.Faces.Any(face=>face.Normal.Y>.999f && face.A.Z>6 && face.B.Z>6 && face.C.Z>6) &&
             keg.Faces.Any(face=>face.Normal.Z>.4f && Math.Abs(face.Normal.Y)<.001f),

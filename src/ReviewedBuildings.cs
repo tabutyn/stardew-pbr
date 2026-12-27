@@ -116,7 +116,7 @@ internal sealed partial class Builder
     {
         (float X,float Z)[] roof=design switch
         {
-            Design.Coop=>new[]{(0f,37f),(16f,51f),(30f,65f),(34f,65f),(48f,52f),((float)width,36f)},
+            Design.Coop=>new[]{(0f,37f),(16f,51f),(30f,65f),(34f,65f),(48f,52f),(64f,35f)},
             // Rows 2 and 49 bound the crown; the eaves run to
             // about row 80 at both tips. Keep each roof pitch planar.
             Design.DeluxeCoop=>new[]{(0f,31f),(31f,62f),(65f,62f),(96f,30f)},

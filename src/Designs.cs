@@ -66,7 +66,8 @@ internal enum Design
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
-    RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator
+    RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
+    QualitySprinkler, IridiumSprinkler, FarmScarecrow
 }
 
 internal static class Designs
@@ -114,18 +115,20 @@ internal static class Designs
             "Cheese Press"=>Design.CheesePress, "Slime Egg-Press" or "Geode Crusher"=>Design.Press,
             "Loom"=>Design.Textile, "Sewing Machine"=>Design.Loom, "Auto-Petter"=>Design.Rod,
             "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.Solar,
-            "Scarecrow" or "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
+            "Scarecrow"=>Design.FarmScarecrow, "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
             "Garden Pot"=>Design.Pot, "Workbench"=>Design.Bench,
             "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker" or "Worm Bin" or "Deluxe Worm Bin"=>Design.Trough,
             "Dehydrator" or "Recycling Machine" or "Seed Maker" or "Crystalarium"=>Design.Machine,
             "Wood Chipper" or "Hopper" or "Bone Mill" or "Deconstructor"=>Design.Hopper,
-            "Iridium Sprinkler" or "Quality Sprinkler" or "Sprinkler"=>Design.Sprinkler,
+            "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
+            "Sprinkler"=>Design.Sprinkler,
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
             _=>index switch
             {
                 >=0 and <=7 or >=184 and <=207 or 108 or 109 or 112=>Design.Plant,
-                8 or 110 or 113 or 126 or >=136 and <=140 or 167=>Design.Scarecrow,
+                8=>Design.FarmScarecrow,
+                110 or 113 or 126 or >=136 and <=140 or 167=>Design.Scarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105 or 264=>Design.Tapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
@@ -154,7 +157,8 @@ internal static class Designs
 
     internal static Design Small(string? name) => name switch
     {
-        "Sprinkler" or "Quality Sprinkler" or "Iridium Sprinkler"=>Design.Sprinkler,
+        "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
+        "Sprinkler"=>Design.Sprinkler,
         "Drum Block" or "Flute Block"=>Design.Box, "Crab Pot"=>Design.Trough,
         "Torch"=>Design.Torch, _=>Design.None
     };

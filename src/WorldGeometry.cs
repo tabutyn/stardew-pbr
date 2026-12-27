@@ -134,13 +134,21 @@ internal sealed class ObjectSheets
 
 [Flags]
 internal enum Links { None=0, West=1, East=2, North=4, South=8 }
-internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0)
+internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false)
 {
     // The footprint sits four pixels south of the centre of the rails.
     public int SupportY=>Y+4;
 }
-internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1)
+internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0)
 {
+    internal float Inset(float x)=>MathF.Max(0,Bevel-MathF.Min(x-Lo.X,Hi.X-x));
+
+    internal bool Contains(float x,float y)
+    {
+        float inset=Inset(x);
+        return x>=Lo.X && x<Hi.X && y>=Lo.Y+inset && y<Hi.Y-inset;
+    }
+
     // Turn the horizontal outdoor sprite through 90 degrees. The first
     // half of the source contains the post, the second half the rails.
     public uint Sample(uint[]? pixels,Vector3 p,Vector3 normal)
@@ -163,6 +171,9 @@ internal sealed class FenceGeometry
 {
     public readonly List<Timber> Parts=new();
     readonly Dictionary<int,List<int>> columns=new();
+    readonly Dictionary<int,(GateBody Body,float Support)> wooden=new();
+    internal bool HasNativeWood=>wooden.Count!=0;
+    internal bool UsesNativeWood(int owner)=>wooden.ContainsKey(owner);
     readonly int width;
     public FenceGeometry(int w,int h,WorldGeometry data,Terrain? land)
     {
@@ -171,13 +182,13 @@ internal sealed class FenceGeometry
         {
             int x=cell.X,y=cell.Y;
             float z=land?.Support(x,cell.SupportY)??0;
-            void Box(int ax,int ay,int bx,int by,int low,int high,uint ink)
+            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0)
             {
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);
                 var b=new Vector3(Math.Max(ax,bx),Math.Max(ay,by)+z,z+high);
                 int id=Parts.Count;
                 int row=cell.ReturnLength==0?-1:low switch { 0=>4, 14=>10, _=>18 };
-                Parts.Add(new(cell.Owner,a,b,ink,row));
+                Parts.Add(new(cell.Owner,a,b,ink,row,bevel));
                 for(int v=Math.Max(0,(int)a.Y);v<Math.Min(h,b.Y);v++)
                 for(int u=Math.Max(0,(int)a.X);u<Math.Min(w,(int)b.X);u++)
                 {
@@ -195,8 +206,7 @@ internal sealed class FenceGeometry
                 Box(x-3,y,x+3,end,14,20,cell.Ink);
                 continue;
             }
-            void Add(in Timber part)=>Box((int)part.Lo.X,(int)part.Lo.Y,(int)part.Hi.X,(int)part.Hi.Y,
-                (int)part.Lo.Z,(int)part.Hi.Z,part.Ink);
+            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel);
             if(cell.Gate && cell.Links!=Links.None)
             {
                 int dx=(cell.Links&(Links.West|Links.East))!=0?16:0,dy=16-dx;
@@ -215,7 +225,9 @@ internal sealed class FenceGeometry
             }
             Link(Links.West,-1,0);Link(Links.East,1,0);
             Link(Links.North,0,-1);Link(Links.South,0,1);
-            foreach(var part in GateBody.Post(cell with {Links=connected}))Add(part);
+            var body=new GateBody(cell with {Links=connected},false,false);
+            foreach(var part in body.Parts)Add(part);
+            if(cell.NativeWood && !cell.Gate)wooden.Add(cell.Owner,(body,z));
         }
     }
     public IEnumerable<int> Occupied=>columns.Keys;
@@ -225,24 +237,47 @@ internal sealed class FenceGeometry
             foreach(int index in list)
             {
                 var p=Parts[index];
-                if(p.Owner!=except && z>=p.Lo.Z && z<p.Hi.Z)return true;
+                if(p.Owner!=except && z>=p.Lo.Z && z<p.Hi.Z &&
+                   (p.Bevel==0 || p.Contains(i%width+.5f,i/width+.5f)))return true;
             }
         return false;
     }
 
     public void Apply(Scene scene)
     {
-        foreach(var p in Parts)
-        for(int y=Math.Max(0,(int)MathF.Floor(p.Lo.Y-p.Hi.Z));y<Math.Min(scene.H,p.Hi.Y-p.Lo.Z);y++)
-        for(int x=Math.Max(0,(int)p.Lo.X);x<Math.Min(width,p.Hi.X);x++)
+        // The capture owns the native silhouette, including the top
+        // pixels just past a cut corner. Give those pixels fence depth
+        // instead of leaving them on the background floor.
+        foreach(var (id,(body,support)) in wooden)
         {
-            int i=y*width+x;
-            if(!scene.Frame.World.FenceOwners.Contains(scene.Frame.Owner[i]))continue;
-            float front=p.Hi.Y-y-.5f;
-            float z=MathF.Min(front,p.Hi.Z);
-            if(z<scene.Height[i])continue;
-            scene.Height[i]=z;
-            scene.SurfaceNormal[i]=scene.Normal[i]=front>p.Hi.Z?Vector3.UnitZ:Vector3.UnitY;
+            var art=scene.Frame.Sprites[id];
+            int left=Math.Min(art.X,(int)body.MinPoint.X-2);
+            int right=Math.Max(art.X+art.Width,(int)body.MaxPoint.X+2);
+            int top=Math.Min(art.Y,(int)(body.MinPoint.Y-body.MaxPoint.Z)-2);
+            int bottom=Math.Max(art.Y+art.Height,(int)body.MaxPoint.Y+2);
+            for(int y=Math.Max(0,top);y<Math.Min(scene.H,bottom);y++)
+            for(int x=Math.Max(0,left);x<Math.Min(width,right);x++)
+            {
+                int i=y*width+x;
+                if(scene.Frame.Owner[i]!=id)continue;
+                scene.Height[i]=body.Height(x,y,out var normal)+support;
+                scene.SurfaceNormal[i]=scene.Normal[i]=normal;
+            }
+        }
+        foreach(var p in Parts)
+        {
+            if(UsesNativeWood(p.Owner))continue;
+            for(int y=Math.Max(0,(int)MathF.Floor(p.Lo.Y-p.Hi.Z));y<Math.Min(scene.H,p.Hi.Y-p.Lo.Z);y++)
+            for(int x=Math.Max(0,(int)p.Lo.X);x<Math.Min(width,p.Hi.X);x++)
+            {
+                int i=y*width+x;
+                if(UsesNativeWood(scene.Frame.Owner[i]) || !scene.Frame.World.FenceOwners.Contains(scene.Frame.Owner[i]))continue;
+                float front=p.Hi.Y-y-.5f;
+                float z=MathF.Min(front,p.Hi.Z);
+                if(z<scene.Height[i])continue;
+                scene.Height[i]=z;
+                scene.SurfaceNormal[i]=scene.Normal[i]=front>p.Hi.Z?Vector3.UnitZ:Vector3.UnitY;
+            }
         }
     }
 }

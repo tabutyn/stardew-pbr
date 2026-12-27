@@ -516,9 +516,10 @@ internal static class GeometryTests
             Flat(barn,72,34,64,1) && Flat(barn,100,3,46,1) &&
             !barn.Hit(60,100,out _,out _),
             "barn front follows the painted fascia and leaves the animal entrance open");
-        check(Flat(barn,69,10,11,0) && Flat(barn,72,10,11,1) &&
-            Flat(barn,64,40,60,0) && Flat(barn,65,40,60,1),
-            "the marked left barn trim is thin while the center fascia follows the lower painted edge");
+        var nativeBarn=Fit(Design.Barn,112,107,52);
+        check(Flat(nativeBarn,65,11,12,0) && Flat(nativeBarn,70,11,12,1) &&
+            Flat(nativeBarn,59,40,60,0) && Flat(nativeBarn,64,40,60,1),
+            "the two measured barn fascia bands separate the roof and red siding");
         check(Flat(bigBarn,100,20,62,1) && !bigBarn.Hit(80,100,out _,out _) &&
             Flat(deluxeBarn,100,20,62,1) && !deluxeBarn.Hit(80,100,out _,out _),
             "upgraded barn doors use the native tile and do not cast a solid wall");
