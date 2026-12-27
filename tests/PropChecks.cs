@@ -582,6 +582,15 @@ internal static class PropChecks
               ForageArt.Match("(O)DriedFruit",8,16,8*16,secondary:true)==ForageForm.None,
             "native trade items distinguish flat tokens, a seated tea tray and its raised vessels");
 
+        var cutFlowers=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)458"))!;
+        var wilted=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)277"))!;
+        var teaLeaves=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)815"))!;
+        var bokChoy=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)278"))!;
+        check(cutFlowers.NativeContacts && cutFlowers.Top>wilted.Top+2 &&
+              teaLeaves.Form==Form.Shrub && bokChoy.Top>teaLeaves.Top+1 &&
+              Enumerable.Range(628,6).Concat(new[]{69,835}).All(id=>ForageArt.Item($"(O){id}")==ForageForm.FruitSaplingBag),
+            "loose flowers, leaves and orchard saplings use their own native rooted shapes");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

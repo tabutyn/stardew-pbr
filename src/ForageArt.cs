@@ -62,7 +62,9 @@ internal enum ForageForm
     TradeChest, SugarBowl, FlourSack, ArtifactTrove, TeaSet, RicePackage, BatteryPack, IridiumMilk, TreeFertilizer,
     MovieTicket, Enricher, PressureNozzle, QiSeasoning, MysticSyrup, Raisins, DriedFruit, DriedMushrooms,
     StardropTea, PrizeTicket, GoldCoin, MysteryBox, GoldenMysteryBox, ButterflyPowder, TroutDerbyTag,
-    PetLicense, GoldenAnimalCracker
+    PetLicense, GoldenAnimalCracker,
+    FruitSaplingBag, GreenBean, WiltedBouquet, BokChoy, Poppy, Sunflower, Bouquet, Tulip, SummerSpangle,
+    FairyRose, BlueJazz, RottenPlant, RottenLeaves, PickedTeaLeaves
 }
 
 internal static class ForageArt
@@ -185,7 +187,8 @@ internal static class ForageArt
         _ when FishingTackle.Frame(index) is var tackle && tackle!=ForageForm.None=>tackle,
         _ when SmallCrafts.Frame(index) is var craft && craft!=ForageForm.None=>craft,
         _ when QuestPickups.Frame(index) is var quest && quest!=ForageForm.None=>quest,
-        _=>TradeMaterials.Frame(index)
+        _ when TradeMaterials.Frame(index) is var goods && goods!=ForageForm.None=>goods,
+        _=>GatheredPlants.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -206,7 +209,7 @@ internal static class ForageArt
     internal static bool Solid(ForageForm art,byte alpha)=>
         art is ForageForm.Twig or ForageForm.ForkedTwig?alpha==255:alpha>=128;
 
-    internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art) || art==ForageForm.ChewingStick?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
+    internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art) || art==ForageForm.ChewingStick?Form.Branch:GatheredPlants.Foliage(art) || art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
         ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather or ForageForm.Kale or ForageForm.Wheat or
         ForageForm.Amaranth or ForageForm.Rhubarb or ForageForm.Fiber or ForageForm.Moss or ForageForm.Hay or
@@ -238,5 +241,6 @@ internal static class ForageArt
         art<=ForageForm.GoldenBobber?FishingTackle.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.TentKit?SmallCrafts.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.MissingStocklist?QuestPickups.Build(art,width,height,left,top,mask,mirror):
-        TradeMaterials.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.GoldenAnimalCracker?TradeMaterials.Build(art,width,height,left,top,mask,mirror):
+        GatheredPlants.Build(art,width,height,left,top,mask,mirror);
 }
