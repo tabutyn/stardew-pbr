@@ -41,8 +41,7 @@ internal static class PlacedShape
         int l=width,r=0,t=height,b=0;
         bool capsule=CapsuleArt.Model(design) && width==16 && height==32;
         bool planter=PlanterArt.Model(design) && width==16 && height==32;
-        bool display=DisplayArt.Model(design);
-        bool opaqueOnly=Builder.YardSculptureModel(design) || planter || display;
+        bool opaqueOnly=Builder.OpaqueCraftable(design);
         bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):opaqueOnly?ink>>24==255:
             ink>>24>=128 && (!StandingSign.Model(design) || !StandingSign.FootPaint(y,ink));
         for(int y=0;y<height;y++)
@@ -73,8 +72,7 @@ internal static class PlacedShape
         }
         var mesh=Builder.FitMeasuredFurniture(sprite,template,mask) ?? SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable || Builder.TableModel(design),
-            minimumHeight:Builder.AuthoredHardware(design) || Builder.WorkshopModel(design) ||
-                CapsuleArt.Model(design) || opaqueOnly ? .125f : 0,
+            minimumHeight:Builder.CraftableContactMinimum(design),
             measuredContacts:Builder.AuthoredCraftablePaint(design) || design==Design.BigChest);
         return new(art,proxy with {Mesh=mesh},foliage:planter);
     }
