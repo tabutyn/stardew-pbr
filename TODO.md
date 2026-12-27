@@ -19,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Fix terrain erasing, local Nudge and continuous cliff bases | Ready for review | Windows | this commit | 1,478 Release checks. Saved-draft replay cleared 590 erase positions and preserved the exact crest and full base at 56 paired sections. Subdivision, sideways Nudge, reopen and undo have regression checks. |
+| Address Common machines review yard notes | In progress | macOS | mac/review-machines (8bcdc46) | Refit 13 native craftable proxies, verify captured and live geometry, and relaunch River Test. |
 
 ## Recently merged
 
