@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace StardewPBR;
 
 internal sealed partial class Builder
@@ -30,6 +28,7 @@ internal sealed partial class Builder
             int row=height-1-d-z;
             if(!Painted(x,row) || !Painted(x,row-1))return false;
             float y=d+.5f,level=z+.5f;
+            if(sprite.Design!=Design.MapSaloonPool && z==0 && row>=height-5)return true;
             if(arcade)
             {
                 // Both cases have a level control shelf and a rearward
@@ -67,8 +66,20 @@ internal sealed partial class Builder
             // projected endpoints follow the visible inset rows.
             float upper=height-screenTop-topD;
             float lower=height-screenBottom-bottomD;
-            model.Quad(P(4,bottomD,lower),P(12,bottomD,lower),
-                P(12,topD,upper),P(4,topD,upper),Vector3.UnitY);
+            model.Screen(4,12,bottomD,topD,lower,upper);
+            if(kart)
+            {
+                model.Box(2.5f,4.75f,2.25f,3.75f,8,9.25f);
+                model.Box(11.25f,13.5f,2.25f,3.75f,8,9.25f);
+            }
+            else
+                model.Turn(12.5f,2.75f,.65f,.55f,10,(9.2f,.82f),(10.5f,.60f),(11f,1),(11.55f,.66f));
+        }
+        if(sprite.Design==Design.MapSaloonPool)
+        {
+            // The cue occupies its own narrow horizontal row of pixels
+            // and rests on the felt. Its grip protrudes past the rail.
+            model.Box(41,80,5.4f,5.85f,16,16.45f);
         }
         return model.SkinMeasuredFurniture(width,height,depth,mask);
     }
@@ -77,7 +88,9 @@ internal sealed partial class Builder
     {
         // The native dark pocket mouths sit at x 7, 40 and 73 at each
         // rail. Keep the shallow pocket recess separate from the bed.
-        bool pocket=(Math.Abs(x-7)<=1 || Math.Abs(x-40)<=1 || Math.Abs(x-73)<=1) && (d<=2 || d>=19);
+        bool pocket=(Math.Abs(x-7)<=1 || Math.Abs(x-40)<=1 || Math.Abs(x-73)<=1) &&
+            d is >=1 and <=3 or >=19 and <=21;
+        if(z==0 && row>=46 && (x<8 || x>=72))return true;
         bool rail=x<7 || x>=73 || d<=2 || d>=20;
         if(pocket && z>=13)return false;
         if(z>=14 && z<(rail?18:16))return true;

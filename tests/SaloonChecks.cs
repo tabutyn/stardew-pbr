@@ -42,5 +42,34 @@ internal static class SaloonChecks
         check(tabletop is >=11 and <=16 && pool.Column(4,5)==tabletop && pool.SeparateShadowParts &&
             pool.Underside(40,18)>6 && pool.Underside(4,5)==0,
             "pool tabletop casts a continuous shadow while the space between its legs passes light");
+        check(SaloonArt.Tile(Design.MapSaloonVendor,1444,false) &&
+              SaloonArt.Tile(Design.MapSaloonVendor,1445,false) &&
+              !SaloonArt.Tile(Design.MapSaloonVendor,1446,false) &&
+              !SaloonArt.JukeboxInk(24*16+3,22*16+5) && SaloonArt.JukeboxInk(24*16+8,22*16+12),
+            "vending uses the authored middle tiles and the shared jukebox tile keeps its foot separate from the stairs");
+        Structure Model(Design design,int w,int h)
+        {
+            var sprite=new Sprite(Kind.Furniture,0,0,w,h,Design:design);
+            var native=new Cutout(w/2,h,w,h);
+            var mask=new byte[w*h];
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                if(design==Design.MapSaloonPool && y>40 && x is >8 and <71)continue;
+                mask[y*w+x]=1;
+                native.Paint(x,y,0xff4935a1);
+            }
+            return Builder.FitSaloonFixture(sprite,native,mask)!;
+        }
+        var arcade=Model(Design.MapSaloonArcade,16,32);
+        check(arcade.WorldFaces.Any(face=>face.Normal.Y>.55f && face.Normal.Z>.4f) &&
+              arcade.BlocksColumn(8,13,.5f,.5f) &&
+              arcade.Comparison.Hit(8,31,out _,out _),
+            "the fixed arcade lays a sloped screen behind its shelf and seats its painted base");
+        var fittedPool=Model(Design.MapSaloonPool,80,48);
+        check(fittedPool.Column(40,13)==16 && fittedPool.Underside(40,13)>=12 &&
+              fittedPool.Column(20,2)>fittedPool.Column(40,2) &&
+              !fittedPool.BlocksColumn(40,13,3,3) && fittedPool.BlocksColumn(4,20,.5f,.5f),
+            "the measured pool table keeps level felt, recessed pockets and clearance between the feet");
     }
 }
