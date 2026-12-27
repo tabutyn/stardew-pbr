@@ -88,8 +88,8 @@ internal sealed partial class OrbitMenu
             mapZoom=Math.Min(view.Width/240f,view.Height/(west?380f:225f));
             mapCenter=new((view.Width*.5f-36)/mapZoom,west?485:(view.Height*.5f-56)/mapZoom);
         }
-        if(location is "backwoods" or "backwoods-height")FitMap();
-        showGrayElevation=location!="backwoods";
+        if(location is "backwoods" or "backwoods-height" or "forest" or "forest-height")FitMap();
+        showGrayElevation=location is not ("backwoods" or "forest");
         terrainTool=TerrainTool.Cliff;
         if(location=="backwoods-steps")
         {

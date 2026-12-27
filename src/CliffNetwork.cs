@@ -189,8 +189,8 @@ internal sealed class CliffNetwork
             }
             var q=bottom[^1];
             if(q.X-p.X<ElevationEdits.Cell)continue;
-            var left=Side(p,owners);
-            var right=Side(q,owners);
+            var left=Side(p,owners,1);
+            var right=Side(q,owners,-1);
             Vector2[] top;
             if(Has(left[^1],CliffLine.Crest) && Has(right[^1],CliffLine.Crest))
                 top=CrestBetween(left[^1],right[^1],owners);
@@ -339,12 +339,15 @@ internal sealed class CliffNetwork
 
     bool Has(Vector2 p,CliffLine role)=>nodes.TryGetValue(p,out var arms) && arms.Any(arm=>arm.Role==role);
 
-    Vector2[] Side(Vector2 foot,HashSet<CliffEdge> owners)
+    Vector2[] Side(Vector2 foot,HashSet<CliffEdge> owners,int inward)
     {
         // A second, lower crest can start at the foot of this wall.
         // Follow the drawn side up to its lip before treating the toe
         // as a tapered tip. A doorway has no crest at its other foot.
-        var side=Walk(foot,CliffLine.Single,owners);
+        // A shared vertical edge may carry several shorter courses on
+        // one side. Start upward at a T and pass lips facing away from
+        // this wall until its own crest branches into the interior.
+        var side=Walk(foot,CliffLine.Single,owners,inward:inward);
         return Has(foot,CliffLine.Crest) && !Has(side[^1],CliffLine.Crest)?new[]{foot}:side;
     }
 
@@ -377,7 +380,7 @@ internal sealed class CliffNetwork
     }
 
     Vector2[] Walk(Vector2 start,CliffLine role,HashSet<CliffEdge> owners,Vector2? skip=null,
-        float left=float.NegativeInfinity,float right=float.PositiveInfinity)
+        float left=float.NegativeInfinity,float right=float.PositiveInfinity,int inward=0)
     {
         var path=new List<Vector2>{start};
         var seen=new HashSet<Vector2>{start};
@@ -385,6 +388,11 @@ internal sealed class CliffNetwork
         while(true)
         {
             var next=nodes[p].Where(arm=>arm.Role==role && arm.To!=skip).ToArray();
+            if(p==start && next.Length==2 && nodes[p].Count>2)
+            {
+                if(inward!=0)next=next.Where(a=>a.To.Y<p.Y).ToArray();
+                else if(role==CliffLine.Toe)next=next.Where(a=>a.To.X>p.X).ToArray();
+            }
             if(next.Length!=1)break;
             var arm=next[0];
             if(arm.To.X<left || arm.To.X>right || !seen.Add(arm.To))break;
@@ -392,7 +400,10 @@ internal sealed class CliffNetwork
             skip=p;
             p=arm.To;
             path.Add(p);
-            if(role==CliffLine.Single && Has(p,CliffLine.Crest))break;
+            if(role==CliffLine.Toe && nodes[p].Count>2 && Has(p,CliffLine.Single))break;
+            if(role==CliffLine.Single && Has(p,CliffLine.Crest) &&
+                (inward==0 || nodes[p].Count(a=>a.Role==role)<2 ||
+                 nodes[p].Any(a=>a.Role==CliffLine.Crest && (a.To.X-p.X)*inward>=0)))break;
             if(role==CliffLine.Crest && nodes[p].Count!=2)break;
         }
         return path.ToArray();

@@ -48,8 +48,11 @@ internal sealed partial class Terrain
         if(raw?.HasEdits!=true)return;
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
             ApplyBackwoodsTerraces(frame,raw))return;
-        if(!raw.Authored().HasEdits)return;
         var area=frame.Area;
+        bool forest=frame.World.ForestBluffs && area.Y+h>ForestLines.BluffStart && raw.Stencils.Length!=0;
+        bool authored=raw.Authored().HasEdits;
+        if(!forest && !authored)return;
+        var bluffs=forest?new HashSet<CliffBand>():null;
         var bands=new List<CliffBand>();
         CliffRegions? regions=null;
         // A capture can contain the path or just the floor in front
@@ -61,7 +64,12 @@ internal sealed partial class Terrain
             raw=network.Drawing;
             foreach(var face in network.Faces())
             {
-                if(face.Owners.All(native.Contains) || CliffBand.Measure(face) is not { } band)continue;
+                bool tall=forest && ForestLines.Tall(face);
+                if(!tall && (!authored || face.Owners.All(native.Contains)))continue;
+                // A neighboring lip at a shared Edge belongs to a separate
+                // course, never to the back of this long wall.
+                var profile=tall?face with {LeftRim=new[]{face.Crest[0]},RightRim=new[]{face.Crest[^1]}}:face;
+                if(CliffBand.Measure(profile) is not { } band)continue;
                 // On the farm a wall outside the current capture may be
                 // the only height measurement for a visible plateau.
                 if(!frame.FarmCliffs && (band.Right<=area.X || band.Left>=area.X+w ||
@@ -72,6 +80,13 @@ internal sealed partial class Terrain
                     pin.Y*ElevationEdits.Cell>=band.North && pin.Y*ElevationEdits.Cell<band.South+192))continue;
                 // Start on the field datum. A closed return on another
                 // shelf can raise the entire band in the second pass.
+                if(tall)
+                {
+                    band.SetRise(terraceRise);
+                    bluffs!.Add(band);
+                    bands.Add(band);
+                    continue;
+                }
                 if(frame.FarmCliffs)
                 {
                     if(frame.NativeFarmCourses && frame.Reconstruction.Calibrated)
@@ -100,7 +115,18 @@ internal sealed partial class Terrain
             if(frame.FarmCliffs && bands.Count>0)
                 regions=new(network,StandardFarmLines.Width,StandardFarmLines.Height);
         }
-        if(bands.Count==0){ApplyPlanEdits(frame,raw);return;}
+        if(bands.Count==0)
+        {
+            if(authored)ApplyPlanEdits(frame,raw);
+            return;
+        }
+        if(!authored)
+        {
+            editedArea=area;
+            bandMask=new byte[w*h];
+            foreach(var band in bands)ApplyBand(band,null,null,bluff:true);
+            return;
+        }
 
         // Grid cuts underneath a connected face are editing handles. They
         // must not make a second cliff, even when the old preview stored
@@ -131,7 +157,7 @@ internal sealed partial class Terrain
                     upper.Floor=host.Rise(host.Left);
         }
         regions?.Solve(bands);
-        foreach(var band in bands)ApplyBand(band,rear,regions);
+        foreach(var band in bands)ApplyBand(band,rear,regions,bluff:bluffs?.Contains(band)==true);
         if(regions!=null)
         {
             LevelFarmGround(bands,raw,regions);
@@ -241,7 +267,7 @@ internal sealed partial class Terrain
     }
 
     void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests,CliffRegions? regions,
-        (int Top,int Foot)[]? coverage=null)
+        (int Top,int Foot)[]? coverage=null,bool bluff=false)
     {
         // The four shared vertices below feed picking, floor support,
         // shadow rays, the orbit mesh and the height editor alike.
@@ -256,13 +282,16 @@ internal sealed partial class Terrain
             int col=x+editedArea.X;
             float top=(band.Top(col)+band.Top(col+1))*.5f;
             float foot=(band.Bottom(col)+band.Bottom(col+1))*.5f;
-            bool face=false;
+            bool hasFace=false;
             int? ceiling=null;
             int north=band.Back(col)??band.North;
             if(rearCrests!=null)
                 foreach(int rim in rearCrests[col])
                     if(rim>north && rim<=top-32)north=rim;
             if(bounded)north=coverage?[col-band.Left].Top??(int)Floor(top);
+            var west=bluff?ForestLines.Approach(band,col):default;
+            var east=bluff?ForestLines.Approach(band,col+1):default;
+            if(bluff)north=Math.Min(west.Start,east.Start);
             int start=Math.Max(0,north-editedArea.Y);
             if(start>=h)continue;
             // A painted rear rim is a hard boundary. Only blend the
@@ -273,6 +302,13 @@ internal sealed partial class Terrain
             float VertexZ(int dx,int row)
             {
                 float z=band.Z(col+dx,row);
+                if(bluff)
+                {
+                    var (begin,length)=dx==0?west:east;
+                    if(length==0 || row>=begin+length)return z;
+                    float u=Max(0,(row-begin)/(float)length);
+                    return z*u*u*(3-2*u);
+                }
                 if(hardBack || start==0 || row>=north+32)return z;
                 float t=(row-north)/32f;
                 float rear=dx==0?left:right;
@@ -289,6 +325,10 @@ internal sealed partial class Terrain
                 // The restored trail also owns the flat tiles immediately
                 // below its treads, even when the drawn Base extends farther.
                 if(ProtectedSurface(x,y) || coverage!=null && Tile(x,y).BackwoodsBand==BackwoodsTrail.Foot)continue;
+                // Fill missing rock only. A coast tile is a single fitted
+                // mesh, even where a few of its samples happen to be dry.
+                if(bluff && (face[y*w+x]!=0 || CoastAt(x,y)!=null || Tile(x,y).Material!=null ||
+                    Tile(x,y).CliffOpening || row+.5f<top && Height(y*w+x)>=band.Rise(col)))continue;
                 var cell=open?new BankCell(band.Floor,band.Floor,band.Floor,band.Floor):
                     new BankCell(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1));
                 bool wall=!open && row+.5f>=top && row+.5f<foot;
@@ -312,14 +352,14 @@ internal sealed partial class Terrain
                         }
                     }
                 }
-                face|=wall;
+                hasFace|=wall;
                 SetHilltopCell(x,y,cell,wall);
                 editedGround[y*w+x]=true;
                 int worldY=(int)Floor(y+.5f+cell.Center);
                 bandMask![y*w+x]=(byte)((bandMask[y*w+x]&~Shelf)|Projected);
                 if((uint)worldY<h)bandMask[worldY*w+x]|=Plan;
             }
-            if(!face)continue;
+            if(!hasFace)continue;
             Vector3 Vertex(int dx,bool upper)
             {
                 if(!upper && ceiling is int lintel)
