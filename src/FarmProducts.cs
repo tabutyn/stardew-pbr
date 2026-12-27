@@ -1,12 +1,11 @@
 using System.Numerics;
 using static System.MathF;
+using Ring = StardewPBR.PickupVessel.Ring;
 
 namespace StardewPBR;
 
 internal static class FarmProducts
 {
-    readonly record struct Ring(float Z,float Scale,float Shift=0);
-
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)
     {
         var faces=new List<Facet>();
@@ -144,25 +143,8 @@ internal static class FarmProducts
             Handle(At(12.25f,8.23f,2.05f),1.85f,1.4f,.50f);
         }
 
-        void Turn(Vector3 foot,float width,float depth,int sides,bool squared,params Ring[] rings)
-        {
-            Vector3 Point(int i,Ring ring)
-            {
-                float angle=(i%sides)*Tau/sides;
-                float u=Cos(angle),v=Sin(angle);
-                if(squared){u=CopySign(Pow(Abs(u),.73f),u);v=CopySign(Pow(Abs(v),.73f),v);}
-                return foot+new Vector3(ring.Shift+width*ring.Scale*u,depth*ring.Scale*v,ring.Z);
-            }
-            int end=rings.Length-1;
-            for(int i=0;i<sides;i++)
-            {
-                for(int j=0;j<end;j++)
-                    SpriteProfiles.Quad(faces,Point(i,rings[j]),Point(i+1,rings[j]),
-                        Point(i+1,rings[j+1]),Point(i,rings[j+1]));
-                Cap(foot+new Vector3(rings[0].Shift,0,rings[0].Z),Point(i+1,rings[0]),Point(i,rings[0]));
-                Cap(foot+new Vector3(rings[end].Shift,0,rings[end].Z),Point(i,rings[end]),Point(i+1,rings[end]));
-            }
-        }
+        void Turn(Vector3 foot,float width,float depth,int sides,bool squared,params Ring[] rings)=>
+            PickupVessel.Turn(faces,foot,width,depth,sides,squared,rings);
 
         void Cylinder(Vector3 start,Vector3 end,float a,float b)
         {
@@ -182,15 +164,9 @@ internal static class FarmProducts
                 var p=Point(start,a,i);var q=Point(start,a,i+1);
                 var r=Point(end,b,i+1);var s=Point(end,b,i);
                 SpriteProfiles.Quad(faces,p,q,r,s);
-                Cap(start,q,p);
-                Cap(end,s,r);
+                PickupVessel.Cap(faces,start,q,p);
+                PickupVessel.Cap(faces,end,s,r);
             }
-        }
-
-        void Cap(Vector3 a,Vector3 b,Vector3 c)
-        {
-            var n=Vector3.Cross(b-a,c-a);
-            if(n.LengthSquared()>1e-8f)faces.Add(new(a,b,c,Vector3.Normalize(n)));
         }
 
         void Tuft(Vector3 center,Vector3 radii)=>PlantGeometry.Lobe(faces,center,radii);
