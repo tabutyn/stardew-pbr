@@ -13,9 +13,9 @@ if(args.Contains("--survey-audit"))
     return;
 }
 
-if(args is ["--survey-draft",var folder,var asset])
+if(args.Length is 3 or 4 && args[0]=="--survey-draft")
 {
-    TerrainSurveyAudit.Draft(folder,asset);
+    TerrainSurveyAudit.Draft(args[1],args[2],args.Length==4?args[3]:null);
     return;
 }
 

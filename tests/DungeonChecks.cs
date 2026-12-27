@@ -19,6 +19,27 @@ internal static class DungeonChecks
               DungeonArt.CompactSurface(8)==Kind.Ridge && DungeonArt.CompactSurface(34)==Kind.Ground &&
               DungeonArt.CompactMatte(6,1,7) && !DungeonArt.CompactMatte(30,32,44),
             "small island caves use their own backdrop and keep puzzle stones out of the wall course");
+        check(MasteryCaveArt.Native("Maps\\MasteryCave") && MasteryCaveArt.Sheet("Maps/MasteryCaveTilesheet") &&
+              !MasteryCaveArt.Native("Mods/Caves/Maps/MasteryCave") &&
+              MasteryCaveArt.Surface(120,78,58,40)==MineLobbyArt.Rock &&
+              MasteryCaveArt.Surface(120,97,58,40)==MineLobbyArt.Floor &&
+              MasteryCaveArt.Surface(120,189,33,20)==MineLobbyArt.Floor &&
+              MasteryCaveArt.Surface(100,189,33,20)==MineLobbyArt.Rock &&
+              MasteryCaveArt.Surface(43,44,19,64)==MineLobbyArt.Void &&
+              MasteryCaveArt.Surface(120,13,5,3)==MineLobbyArt.Void,
+            "Mastery Cave fits the altar wall and the entrance between painted foliage and rock");
+        check(DungeonArt.Lair("Maps/BugLand") && DungeonArt.LairSheet("Maps\\BugLandTiles") &&
+              !DungeonArt.Lair("Maps/BugLandTiles") && DungeonArt.LairSurface(41)==Kind.Ridge &&
+              DungeonArt.LairSurface(50)==Kind.Ridge && DungeonArt.LairSurface(32)==Kind.Ground &&
+              DungeonArt.LairSurface(40)==Kind.Ground && DungeonArt.LairSurface(76)==Kind.Ground,
+            "Bug Lair ledges use their native ridge rows and leave floor shadows and props separate");
+        byte[] rim={MineLobbyArt.Void,MineLobbyArt.Rock,MineLobbyArt.Rock,MineLobbyArt.Void,
+            MineLobbyArt.Void,MineLobbyArt.Floor,MineLobbyArt.Rock,MineLobbyArt.Void,
+            MineLobbyArt.Rock,MineLobbyArt.Void,MineLobbyArt.Void,MineLobbyArt.Rock};
+        MasteryCaveArt.CutDetached(rim,4,3);
+        check(rim[1]==MineLobbyArt.Rock && rim[2]==MineLobbyArt.Rock && rim[5]==MineLobbyArt.Floor &&
+              rim[6]==MineLobbyArt.Rock && rim[8]==MineLobbyArt.Void && rim[11]==MineLobbyArt.Void,
+            "Mastery Cave retains the connected stone shell without isolated flecks in orbit");
         var chamber=new byte[8*6];
         for(int y=0;y<6;y++)
         {

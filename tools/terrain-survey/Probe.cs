@@ -257,7 +257,8 @@ public sealed class Probe : Mod
     void VerifySurface(Job job,object frame,object native)
     {
         var key=Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
-        var seed=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key})!;
+        string? contourSeason=season?.ToString().ToLowerInvariant();
+        var seed=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key,contourSeason})!;
         var sourceHeights=(float[])Value(native,"Height")!;
         float scale=(float)Value(Value(frame,"Reconstruction")!,"ZScale")!;
 
@@ -279,11 +280,20 @@ public sealed class Probe : Mod
                 I(Value(mark,"Edge")!,"X")*4>=job.X+16 && I(Value(mark,"Edge")!,"X")*4<=job.X+job.W-36)
             .ToArray();
 
-        int count=0,changed=0,wallCount=0,pinned=0;
-        float target=0;
+        int count=0,changed=0,wallCount=0,pinned=0,verifiedX=0;
+        float target=0,verifiedRow=0;
+        int focusX=job.X+job.W/2;
+        int? focusY=null;
+        string[]? focus=Environment.GetEnvironmentVariable("PBR_SURVEY_CREST_NEAR")?.Split(',');
+        if(focus is {Length:2} && int.TryParse(focus[0],out int requestedX) && int.TryParse(focus[1],out int requestedY))
+        {
+            focusX=requestedX;
+            focusY=requestedY;
+        }
+        float Distance(object mark)=>Math.Abs(I(Value(mark,"Edge")!,"X")*4-focusX)+
+            (focusY is int row?Math.Abs((float)Value(mark,"CrestGuide")!-row):0);
         var setType=typeof(HashSet<>).MakeGenericType(T("CliffEdge"));
-        foreach(var start in fronts.OrderBy(mark=>Math.Abs(I(Value(mark,"Edge")!,"X")*4
-            -(job.X+job.W/2))).Take(12))
+        foreach(var start in fronts.OrderBy(Distance).Take(12))
         {
             int first=I(Value(start,"Edge")!,"X");
             float crest=(float)Value(start,"CrestGuide")!,toe=(float)Value(start,"ToeGuide")!;
@@ -320,8 +330,8 @@ public sealed class Probe : Mod
 
             var files=Activator.CreateInstance(T("ElevationFiles"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
                 null,new object?[]{Path.Combine(output,"terrain-proof"),null},null)!;
-            var written=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,seed,retargeted})!;
-            var reopened=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name})!;
+            var written=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,seed,retargeted,contourSeason})!;
+            var reopened=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name,contourSeason})!;
             if(!(bool)Method(written,"SameGeometry").Invoke(written,new[]{reopened})!)
                 throw new InvalidDataException("The stored crest changed when it was read back.");
             var a=(float[])Value(preview,"Height")!;
@@ -331,10 +341,13 @@ public sealed class Probe : Mod
             if(changed==0)throw new InvalidDataException("A retargeted crest produced no elevation change.");
             count=course.Length;
             wallCount=walls.Length;
+            verifiedX=first*4;
+            verifiedRow=crest;
             break;
         }
         if(pinned==0)throw new InvalidDataException("No painted crest held its source row at the selected height.");
-        var result=new {Map=job.Key,job.X,job.Y,initial,selected=count,target,wallCount,pinned,changed,rebuildMatches=true};
+        var result=new {Map=job.Key,job.X,job.Y,initial,crestX=verifiedX,crestRow=verifiedRow,
+            selected=count,target,wallCount,pinned,changed,rebuildMatches=true};
         File.WriteAllText(WindowPath(job)+".surface.json",JsonSerializer.Serialize(result));
     }
 

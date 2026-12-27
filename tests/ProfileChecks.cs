@@ -154,6 +154,8 @@ internal static class ProfileChecks
         GroundedRoots(check);
         ForestCrown(check);
         NativeWildTreeProfiles(check);
+        SeasonalWoodlandProfiles(check);
+        DormantWoodlandProfiles(check);
         ResourceShapes(check);
         HollowLogProfile(check);
         NativeStumpProfile(check);
@@ -599,6 +601,83 @@ internal static class ProfileChecks
         check(coconuts.WorldFaces.Length>barren.WorldFaces.Length &&
               coconuts.WorldFaces.Take(barren.WorldFaces.Length).SequenceEqual(barren.WorldFaces),
             "the native coconut frame adds separate fruit without shifting the rooting or fronds");
+    }
+
+    static void SeasonalWoodlandProfiles(Action<bool,string> check)
+    {
+        WildTreeProfile Match(string name,int width=144,int x=0)=>
+            WildTreeGeometry.Match("terrainfeatures/"+name,width,160,x,0,48,96,false);
+        var oak=Match("tree1_spring");
+        var pine=Match("tree3_spring");
+        var smallRain=Match("tree1_greenrain");
+        var broadRain=Match("tree2_greenrain");
+        check(oak.Form==WildTreeForm.Oak && Match("tree1_fall",x:96)==oak &&
+              Match("tree2_summer").Form==WildTreeForm.Maple &&
+              Match("tree8_spring",48).Form==WildTreeForm.Mahogany &&
+              pine.Form==WildTreeForm.Pine && Match("tree3_winter",48)==pine &&
+              Match("tree1_winter",48).Form==WildTreeForm.BareOak && !Match("tree1_summer",x:48).Authored,
+            "native leafed, mossy and snowy woodland frames use calibrated crown forms");
+        var mask=Enumerable.Repeat((byte)1,48*96).ToArray();
+        Structure Build(WildTreeProfile profile)=>WildTreeGeometry.Build(profile,48,96,0,0,mask);
+        var needles=Build(pine);
+        var leaves=Build(oak);
+        check(needles.NativeContacts && leaves.NativeContacts &&
+              needles.WorldFaces.Count(f=>f.Normal.Z<-.1f && f.A.Z>=30)>60 &&
+              !needles.WorldFaces.SequenceEqual(leaves.WorldFaces) &&
+              Enumerable.Range(0,needles.Depth).Any(y=>needles.Underside(5,y)>30 &&
+                  needles.Column(5,y)>needles.Underside(5,y)),
+            "pine boughs descend in separate tiers and shade above open space alongside the trunk");
+        var shorter=Build(smallRain);
+        var fuller=Build(broadRain);
+        check(smallRain.Form==WildTreeForm.RainOak && broadRain.Form==WildTreeForm.RainMaple &&
+              fuller.WorldFaces.Length>shorter.WorldFaces.Length &&
+              Enumerable.Range(0,fuller.Depth).Any(y=>fuller.Column(24,y)>55 && fuller.Underside(24,y)==0),
+            "green rain maples add their low leaf curtain around the same rooted crown axis");
+
+        var painted=new Cutout(24,96,48,96){WildTree=oak};
+        const uint bark=0xff344872u;
+        for(int y=12;y<96;y++)
+        for(int x=4;x<44;x++)
+            painted.Paint(x,y,y>65?bark:0xff1d1314u+(uint)(y<<8));
+        var color=MachinePaint.From(painted,Design.None,new MachinePaint.LeafWrap(48,24,16,0,0));
+        uint behind=color.Sample(new(24,-19,80),Vector3.UnitZ,out _);
+        uint ahead=color.Sample(new(24,11,80),Vector3.UnitZ,out _);
+        check(behind!=ahead && color.Sample(new(24,0,8),Vector3.UnitY,out _)==bark,
+            "the crown top samples distinct native leaf rows and the trunk keeps its own bark");
+    }
+
+    static void DormantWoodlandProfiles(Action<bool,string> check)
+    {
+        WildTreeProfile Match(string name,int width=48,int x=0,bool mirror=false)=>
+            WildTreeGeometry.Match("terrainfeatures/"+name,width,160,x,0,48,96,mirror);
+        var oak=Match("tree1_winter");
+        var rain=Match("tree1_greenrain_fall",144,96,true);
+        var fern=Match("tree3_greenrain_winter");
+        check(oak.Form==WildTreeForm.BareOak && rain is {Form:WildTreeForm.BareRainOak,Mirror:true} &&
+              Match("tree2_greenrain_winter").Form==WildTreeForm.BareRainMaple &&
+              Match("tree8_winter").Form==WildTreeForm.BareMahogany &&
+              fern.Form==WildTreeForm.Fiddlehead && Match("tree3_greenrain_fall")==fern,
+            "leafless hardwoods and the curled fern use only their native seasonal poses");
+        var mask=new byte[48*96];
+        for(int y=0;y<96;y++)
+        for(int x=0;x<48;x++)
+            if(x is >=22 and <=26 && y>=12 ||
+                y is >=18 and <=68 && Math.Abs(x-24)==(68-y)/4)
+                mask[y*48+x]=1;
+        var branches=WildTreeGeometry.Build(oak,48,96,0,0,mask);
+        check(branches.NativeContacts && branches.SeparateShadowParts &&
+              branches.WorldFaces.SequenceEqual(branches.Faces) &&
+              Enumerable.Range(0,mask.Length).All(i=>branches.Hit(i%48,i/48,out _,out _)==(mask[i]!=0)),
+            "open winter forks use the same cut edges for camera contacts and the shadow mesh");
+
+        var curled=WildTreeGeometry.Build(fern,48,96,0,0,mask);
+        var curledFaces=curled.WorldFaces;
+        check(curled.NativeContacts && !curledFaces.SequenceEqual(curled.Faces) &&
+              curledFaces.Any(f=>f.A.Z==0 && Math.Abs(f.A.X-24)<5) &&
+              curledFaces.Where(f=>f.A.Z>65).Select(f=>f.Normal.X).Min()<-.8f &&
+              curledFaces.Where(f=>f.A.Z>65).Select(f=>f.Normal.X).Max()>.8f &&
+              curledFaces.Where(f=>f.A.Z<47).Select(f=>f.A.X).Min()<15,
+            "the fern has a rooted stem, separated side curls and a round coiled head");
     }
 
     static void HollowLogProfile(Action<bool,string> check)

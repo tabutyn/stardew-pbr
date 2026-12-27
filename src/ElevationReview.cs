@@ -668,7 +668,7 @@ internal sealed partial class OrbitMenu
         CancelTerrainStroke();
         CancelAutomaticGuides();
         nudgeSelection=null;
-        var surveyed=ElevationFiles.Seed(terrainMap);
+        var surveyed=ElevationFiles.Seed(terrainMap,terrainSeason);
         bool hasSurvey=surveyed.HasEdits;
         var draft=mapEdits.AddSurvey(surveyed);
         if(!hasSurvey && elevationImage is ElevationImage image && image.Scene.Terrain is Terrain land)
