@@ -51,19 +51,21 @@ internal static class TerrainSurveyAudit
         int added=preview.Edges.Length-draft.Edges.Length;
         var before=Exact(draft);
         var after=Exact(preview);
-        var lost=before.Except(after).ToArray();
+        var lost=before.Keys.Except(after.Keys).ToArray();
+        int repeated=after.Count(pair=>pair.Value>Math.Max(1,before.GetValueOrDefault(pair.Key)));
         if(!preview.Pins.SequenceEqual(draft.Pins) || !ReferenceEquals(preview.Surfaces,draft.Surfaces) ||
             !preview.ErasedJoins.SequenceEqual(draft.ErasedJoins) || !preview.AddSurvey(survey).SameGeometry(preview) ||
             !preview.Stencils.Take(draft.Stencils.Length).SequenceEqual(draft.Stencils))
             throw new InvalidDataException("Adding a survey changed the existing stored draft.");
-        Console.WriteLine($"{key.Value}: {draft.Edges.Length} saved edges, {added} proposed, {before.Count-lost.Length}/{before.Count} existing exact spans displayed.");
+        Console.WriteLine($"{key.Value}: {draft.Edges.Length} saved edges, {added} proposed, {before.Count-lost.Length}/{before.Count} existing exact spans displayed, {repeated} new repeated spans.");
         foreach(var lostSpan in lost.Take(12))Console.WriteLine($"missing from preview: {lostSpan}");
-        if(lost.Length!=0)throw new InvalidDataException("A new surveyed section obscures a drawn stroke.");
+        if(lost.Length!=0 || repeated!=0)
+            throw new InvalidDataException("The proposed survey obscures or repeats an existing stroke.");
 
-        static HashSet<(Vector2,Vector2,CliffLine)> Exact(ElevationEdits edits)=>
+        static Dictionary<(Vector2,Vector2,CliffLine),int> Exact(ElevationEdits edits)=>
             Ink(CliffLayout.Fit(edits,Reconstruction.Game.ZScale)).Segments
                 .Where(span=>span.Exact && span.A!=span.B)
-                .Select(span=>Canonical(span.A,span.B,span.Part.Line)).ToHashSet();
+                .GroupBy(span=>Canonical(span.A,span.B,span.Part.Line)).ToDictionary(group=>group.Key,group=>group.Count());
     }
 
     static TerrainGuideInk Ink(CliffLayout layout)=>new(layout,(edge,z)=>(

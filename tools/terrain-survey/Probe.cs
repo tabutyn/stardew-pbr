@@ -21,7 +21,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
-    bool verifySurface,verifyFallback,verifyCamera;
+    bool verifySurface,verifyFallback,verifyCamera,restoredTerrain;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -48,6 +48,7 @@ public sealed class Probe : Mod
         verifySurface=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_SURFACE")=="1";
         verifyFallback=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_FALLBACK")=="1";
         verifyCamera=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_CAMERA")=="1";
+        restoredTerrain=Environment.GetEnvironmentVariable("PBR_SURVEY_RESTORED_MAPS")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
         if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
            Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
@@ -171,6 +172,7 @@ public sealed class Probe : Mod
             try
             {
                 if(loc is not MineShaft)loc.reloadMap();
+                if(restoredTerrain)RestoreTerrain(loc);
                 if(season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
                 if(loc.Map==null || loc.Map.DisplayWidth<=0 || loc.Map.DisplayHeight<=0)continue;
                 int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
@@ -204,6 +206,26 @@ public sealed class Probe : Mod
             int x=Math.Min(start,size-width);
             yield return x;
             if(x+width>=size)yield break;
+        }
+    }
+
+    // Exercise the native map overlays without advancing the copied save.
+    static void RestoreTerrain(GameLocation location)
+    {
+        switch(location)
+        {
+            case Forest forest:forest.removeSewerTrash();break;
+            case Mountain mountain:Method(mountain,"restoreBridge").Invoke(mountain,null);break;
+            case IslandNorth north:north.ApplyIslandTraderHut();break;
+            case IslandSouth south:south.ApplyResortRestore();break;
+            case {Name:"Backwoods"}:
+                const string flag="communityUpgradeShortcuts";
+                var mail=Game1.MasterPlayer.mailReceived;
+                bool needed=!mail.Contains(flag);
+                if(needed)mail.Add(flag);
+                try {location.MakeMapModifications(true);}
+                finally {if(needed)mail.Remove(flag);}
+                break;
         }
     }
 

@@ -1375,7 +1375,7 @@ internal sealed partial class Capture
         bool transient=live && (sign>=0 && !world.ScenerySigns.Contains(sign) || placed<0 && item?.Loose==tex);
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
-        if((k==Kind.Decor || fixedCave && k==Kind.Ridge) &&
+        if((k==Kind.Decor || (fixedCave || mapBuildings.MineLobby) && k==Kind.Ridge) &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
         {
             int width=(w+15)/16;
