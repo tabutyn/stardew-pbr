@@ -631,10 +631,19 @@ internal static class GeometryTests
             bigShed.Column(20,45)>0 && bigShed.Column(90,9)>0,
             "the big shed shadow respects the clipped roof corners");
         var deluxeCoop=Fit(Design.DeluxeCoop,96,111,48);
-        check(deluxeCoop.Hit(8,103,out float leftPanel,out _) && deluxeCoop.Hit(74,103,out float rightPanel,out _) &&
-            deluxeCoop.Hit(6,103,out float post,out _) && leftPanel<post-2 && rightPanel<post-2 &&
+        check(Flat(deluxeCoop,103,9,25,0) && Flat(deluxeCoop,103,41,87,0) &&
             !deluxeCoop.Hit(32,105,out _,out _),
-            "the two painted deluxe coop panels recede behind the posts and leave the animal opening clear");
+            "Deluxe Coop boards and painted posts share one front on both sides of the animal opening");
+        check(deluxeCoop.Hit(2,103,out float leftEnd,out var leftCurve) &&
+            deluxeCoop.Hit(93,103,out float rightEnd,out var rightCurve) &&
+            MathF.Abs(leftEnd-rightEnd)<.001f && leftEnd is >3 and <4 &&
+            leftCurve.X<-.6f && rightCurve.X>.6f &&
+            !deluxeCoop.BlocksColumn(2,47,4,4) && deluxeCoop.BlocksColumn(2,43,4,4),
+            "Deluxe Coop side boards start behind both curved corners");
+        check(deluxeCoop.ForwardDepth==3 && deluxeCoop.RearDepth==48 &&
+            !deluxeCoop.BlocksColumn(48,49,59,59) && deluxeCoop.BlocksColumn(48,49,62,62) &&
+            deluxeCoop.Hit(48,51,out var overhang,out var soffit) && overhang>62 && soffit.Y>.99f,
+            "the Deluxe Coop roof projects three pixels past the facade with clear air underneath");
 
         foreach(var design in new[]{Design.EarthObelisk,Design.DesertObelisk,Design.WaterObelisk,Design.IslandObelisk})
         {
@@ -697,10 +706,9 @@ internal static class GeometryTests
 
         var nativePond=Fit(Design.Pond,80,80,80);
         var crownPond=Builder.Make(Design.Pond,80,80,71);
-        check(crownPond.Hit(22,74,out _,out var stoneCrown) && stoneCrown.Z>.15f &&
-            crownPond.Hit(29,74,out _,out var stoneSeam) && stoneSeam.X<-.15f &&
-            crownPond.Hit(22,79,out float stoneFoot,out _) && stoneFoot>0,
-            "the marked pond crown rolls into the adjacent seam and keeps the painted bottom row supported");
+        check(Enumerable.Range(73,7).All(y=>Flat(crownPond,y,5,56,0)) &&
+            crownPond.Hit(22,71,out _,out var stoneCrown) && stoneCrown.Z>.75f,
+            "pond front stones have one vertical face up to their individual caps without a raised bevel");
         check(crownPond.Hit(48,12,out float wetRear,out var wetTop) &&
             wetRear==Builder.PondWaterZ && wetTop==Vector3.UnitZ &&
             crownPond.Hit(48,11,out float rearStone,out _) && rearStone>wetRear,
@@ -723,16 +731,26 @@ internal static class GeometryTests
             "the captured closed Barn panel restores a caster only when the native draw covers its opening");
 
         var farmhouse=Fit(Design.House,144,144,80);
-        check(farmhouse.Column(82,71)==2.25f && farmhouse.Column(82,68)==6.75f &&
-            farmhouse.Column(82,64)==9 && farmhouse.Hit(22,63,out _,out var leanTo) && leanTo.Y>.18f &&
-            Upright(farmhouse,110,12),
-            "farmhouse treads rise to the landing and the lean-to follows a shallow pitch");
+        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,71-d)==(d<4?4:d<7?8:9)) &&
+            farmhouse.Hit(22,63,out _,out var leanTo) && leanTo.Y>.18f && Upright(farmhouse,110,12),
+            "two farmhouse steps rise to the landing and the lean-to follows a shallow pitch");
+        check(Enumerable.Range(0,128).All(x=>farmhouse.Hit(x,120,out float z,out var n) && z==9 && n==Vector3.UnitZ),
+            "the farmhouse deck is level from the woodpile across both marked boards");
+        var mail=Fit(Design.Mailbox,12,32,0);
+        check(mail.Hit(5,22,out _,out _) && !mail.Hit(1,22,out _,out _) &&
+              mail.Hit(11,4,out _,out _) && !mail.Hit(11,10,out _,out _) &&
+              mail.BlocksColumn(4,5,3,3) && !mail.BlocksColumn(1,5,3,3),
+            "farmhouse mailbox retains a side flag, narrower post and air under the box");
 
         var ruin=Fit(Designs.Building("greenhouse",0),112,126,96);
         var glass=Fit(Designs.Building("greenhouse",160),112,160,96);
         check(!ruin.Hit(55,15,out _,out _) && ruin.Hit(55,55,out float slab,out _) &&
             MathF.Abs(slab-4)<.001f && glass.Hit(55,15,out float roof,out _) && roof>60,
             "repairing the greenhouse replaces the open slab with glazing");
+        check(Enumerable.Range(5,27).All(x=>new[]{x,111-x}.All(u=>
+              glass.Hit(u,121-x,out _,out var aboveTrim) && aboveTrim.Z>.6f &&
+              Enumerable.Range(122-x,6).All(row=>Flat(glass,row,u,u+1,0)))),
+            "the two greenhouse eaves start on the six painted trim rows with glazing above");
         var mask=new byte[112*96];
         ruin.Stamp(1,0,96,0,112,96,mask,new int[mask.Length]);
         check(mask[48*112+55]==4 && mask[10*112+1]>30,
@@ -794,6 +812,8 @@ internal static class GeometryTests
         check(clock.Hit(4,61,out var leftWing,out var leftGold) && clock.Hit(40,54,out var rightWing,out var rightGold) &&
               leftWing==7.5f && rightWing==leftWing && leftGold==Vector3.UnitZ && rightGold==Vector3.UnitZ,
             "both marked Gold Clock wings sit on a single horizontal plinth");
+        check(Enumerable.Range(57,7).All(y=>Flat(clock,y,7,40,8)),
+            "the Gold Clock lower scrollwork and rails are flush with its case");
         check(clock.Hit(24,39,out var faceHeight,out var dialNormal) &&
               faceHeight==34.25f && dialNormal==Vector3.UnitY &&
               clock.Hit(24,46,out var lowerDial,out var lowerDialNormal) &&
@@ -859,6 +879,26 @@ internal static class GeometryTests
               !Builder.HutFloorInk(35,253) && Builder.HutFloorInk(52,201) &&
               !Builder.HutFloorInk(52,255),
             "only the four full hut frames own the stencil, with portal shadow kept on the ground");
+        check(Enumerable.Range(0,Builder.HutCount).Select(i=>Builder.HutReviewU(i,false)).SequenceEqual(new[]{0,48,96}) &&
+              Enumerable.Range(0,Builder.HutCount).Select(i=>Builder.HutReviewU(i,true)).SequenceEqual(new[]{0,48,144}) &&
+              !Builder.HutFrame("buildings/junimo hut",0,0,256,64),
+            "the yard selects three individual hut frames and never the full seasonal sheet");
+        const int yardWidth=224;
+        var huts=Enumerable.Range(0,Builder.HutCount).Select(i=>hutSprite with {X=hutLeft+i*Builder.HutStride}).ToArray();
+        var pixels=new int[yardWidth*hutMap];
+        for(int i=0;i<huts.Length;i++)
+        for(int v=0;v<64;v++)
+        for(int u=0;u<48;u++)
+            if(hut.Hit(u,v,out _,out _))pixels[(huts[i].Y+v)*yardWidth+huts[i].X+u]=i+1;
+        var yardFrame=new Frame(yardWidth,hutMap,new byte[3*pixels.Length],pixels,
+            new[]{new Sprite(Kind.Ground,0,0,yardWidth,hutMap)}.Concat(huts).ToArray(),Array.Empty<Vector2>());
+        var yardScene=new Scene(yardFrame);
+        var yardLight=new OrbitLight(yardScene,new Sky(-Vector3.UnitY,Vector3.One,Vector3.One,Vector3.Zero,0),Vector3.Zero);
+        check(Enumerable.Range(0,3).All(i=>yardScene.Proxies[i+1].Mesh is {Width:48,Height:64,Depth:32} &&
+              yardScene.Pick(huts[i].X+24,hutFront-32).Owner==i+1 &&
+              HutShadow(yardLight,i*64+16.25f,5.25f,13) && !HutShadow(yardLight,i*64+24.25f,5.25f,13)) &&
+              !HutShadow(yardLight,56,8,36) && !HutShadow(yardLight,120,8,36),
+            "three hut owners have separate jambs, entrances and clear ground between shadow volumes");
         var hutProxy=Proxy.Build(new[]{hutSprite})[0];
         var bark=OrbitArt.HutPaint(hutProxy,new Vector3(hutLeft+22,hutFront-28,8),-Vector3.UnitY,0,Vector2.Zero);
         var hiddenLeaf=OrbitArt.HutPaint(hutProxy,new Vector3(hutLeft+23,hutFront-25,28),

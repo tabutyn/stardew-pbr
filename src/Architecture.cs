@@ -15,6 +15,7 @@ internal sealed partial class Builder
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
         _ when FarmObeliskModel(shape)=>(ObeliskWidth,ObeliskDepth), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
         _ when PetBowlModel(shape)=>(PetBowlSize,PetBowlDepth),
+        Design.Mailbox=>(12,8),
         Design.Hut=>(HutWidth,HutDepth), Design.ShippingBin=>(32,16),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
@@ -211,7 +212,7 @@ internal sealed partial class Builder
 
     internal static bool MeasuredBuilding(Design design)=>FarmObeliskModel(design) || PetBowlModel(design) || design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
-        Design.StoneCabin or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
+        Design.StoneCabin or Design.Mailbox or Design.Greenhouse or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) || NativeUtilityFixtures.Model(design) ||
@@ -398,6 +399,7 @@ internal sealed partial class Builder
         {
             case Design.StoneCabin: StoneCabin();break;
             case var obelisk when FarmObeliskModel(obelisk): ObeliskShaft();break;
+            case Design.Mailbox: HouseMailbox();break;
             case Design.GoldClock: GoldClock();break;
             case Design.Hut: JunimoHut(closedDoor);break;
             case var bowl when PetBowlModel(bowl): FarmPetBowl(bowl);break;
@@ -690,7 +692,7 @@ internal sealed partial class Builder
                     Box(end,96,45,48,bed,16);
                     Box(93,96,3,45,bed,16);
                 }
-                if(shape!=Design.Coop)
+                if(shape==Design.BigCoop)
                 {
                     // The rooster on the far eave is a thin weather vane.
                     Box(9,10,47,48,39,58);
@@ -708,11 +710,17 @@ internal sealed partial class Builder
                 Eaves(corner,48,6,(110,33),(112,31));
                 break;
             case Design.Greenhouse:
-                Gable(0,94,0,2,0,96,3,(0,31),(33,64),(79,64),(112,31));
-                Eaves(0,3,3,(0,34),(33,67),(79,67),(112,34));
+                // On either slope the front band covers exactly rows
+                // 122-u through 127-u, u measured from the nearer edge.
+                // One continuous eave stops the glazing crossing the trim.
+                // The 96px footprint projects to 89 rows of roof. Join
+                // the front crest at Z71 to the rear at Z64, keeping the
+                // full sheet on the same plane along each course.
+                Extrude(0,96,0,6,new[]{(0f,37.5f),(33.5f,71f),(78.5f,71f),(112f,37.5f)},rearRise:_=>-7);
+                Extrude(0,96,7,0,new[]{(2f,33.5f),(33.5f,65f),(78.5f,65f),(110f,33.5f)},rearRise:_=>-7);
+                Box(2,110,0,96,0,7);
                 // The rear has no doorway. Carry the glazing and its
                 // frame all the way to the last row of the footprint.
-                Roof(94,95,0,(2,30),(33,61),(79,61),(110,30));
                 Box(2,110,94,96,0,3);
                 foreach(int x in new[]{2,17,33,48,63,78,94,108})
                 {

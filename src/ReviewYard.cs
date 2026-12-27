@@ -442,6 +442,17 @@ internal sealed partial class ReviewYard
         public override bool doAction(Vector2 tile,Farmer who)=>false;
     }
 
+    // A plain Building draws the entire 256px sheet, including the winter
+    // panel, light and bag. Use the same 48px source windows as JunimoHut
+    // without running harvesting or creating a hut inventory in the yard.
+    sealed class ReviewHut : Building
+    {
+        readonly int u;
+        internal ReviewHut(Vector2 tile,int u):base("Junimo Hut",tile)=>this.u=u;
+        public override Rectangle getSourceRect()=>new(u,0,Builder.HutWidth,Builder.HutHeight);
+        public override bool doAction(Vector2 tile,Farmer who)=>false;
+    }
+
     IEnumerable<Exhibit> Catalog(bool expanded)
     {
         var buildings=DataLoader.Buildings(Game1.content);
@@ -450,6 +461,22 @@ internal sealed partial class ReviewYard
             if(string.IsNullOrEmpty(data.Texture) || data.Size.X<=0 || data.Size.Y is <1 or >8)continue;
             yield return new($"building:{id}",id,"Buildings",x=>{
                 var tile=new Vector2(x,FrontRow-data.Size.Y);
+                if(id=="Junimo Hut" && data.Size.X*16==Builder.HutWidth && data.Size.Y*16==Builder.HutDepth)
+                {
+                    // One inventory entry, three independent buildings. A
+                    // tile of ground between the footprints exposes the sides.
+                    const int stride=Builder.HutStride/16;
+                    return new((Builder.HutCount-1)*stride+data.Size.X,FrontRow*16,location=>{
+                        bool winter=Game1.GetSeasonIndexForLocation(location)==3;
+                        for(int i=0;i<Builder.HutCount;i++)
+                        {
+                            var hut=new ReviewHut(tile+new Vector2(i*stride,0),Builder.HutReviewU(i,winter));
+                            hut.daysOfConstructionLeft.Value=0;
+                            hut.daysUntilUpgrade.Value=0;
+                            location.buildings.Add(hut);
+                        }
+                    });
+                }
                 Building model=id switch
                 {
                     "Fish Pond"=>new FishPond(tile){nettingStyle={Value=3}},

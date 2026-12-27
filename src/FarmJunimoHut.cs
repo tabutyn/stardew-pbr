@@ -6,6 +6,12 @@ internal sealed partial class Builder
 {
     internal const int HutWidth=48,HutHeight=64,HutDepth=32;
 
+    // The first three atlas slots have open doors. In winter only
+    // substitute the last exhibit, so the others keep their note anchors.
+    internal const int HutCount=3,HutStride=HutWidth+16;
+    internal static int HutReviewU(int index,bool winter)=>
+        (winter && index==HutCount-1?3:index)*HutWidth;
+
     internal static bool HutFrame(string texture,float u,float v,float width,float height)
     {
         float frame=MathF.Round(u/HutWidth);

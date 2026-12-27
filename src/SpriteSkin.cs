@@ -219,7 +219,7 @@ internal static class SpriteSkin
                 continue;
             }
             if(measured && ClosedDoor(sprite,mask))
-                template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
+                template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.RearDepth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
             if(wizard && art!=null && Builder.FitWizardFixture(sprite,art,mask) is { } wizardFixture)
             {

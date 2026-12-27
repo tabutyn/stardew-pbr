@@ -36,15 +36,9 @@ internal sealed partial class Builder
     {
         ClockPlinth();
 
-        // Sit the narrow panel inside the broad base. The projecting
-        // lower moulding and the rails have their own flat faces.
-        Box(7,40,4,26,ClockSeat,9.75f);
-        Box(8.5f,38.5f,8,26,9.75f,34);
-        Box(7.25f,10,4.75f,24,9.75f,30.5f);
-        Box(37,39.75f,4.75f,24,9.75f,30.5f);
-
-        // The wide top is level between the two sloped gold shoulders.
-        Roof(9,26,31,(7,46),(14,54),(33,54),(40,46));
+        // The lower flourishes and vertical gold rails are all paint
+        // on the same panel. Only the dial projects from the case.
+        Roof(8,26,ClockSeat,(7,46),(14,54),(33,54),(40,46));
         ClockBezel();
     }
 
