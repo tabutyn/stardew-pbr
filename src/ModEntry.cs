@@ -18,6 +18,7 @@ public sealed class ModEntry : Mod
         try
         {
             var harmony=new Harmony(ModManifest.UniqueID);
+            ShadowTextures.Warn=message=>Monitor.Log(message,LogLevel.Warn);
             Capture.Hook(harmony);
             LiveGrass.Hook(harmony,Monitor);
             ChestArt.Hook(harmony,Monitor);

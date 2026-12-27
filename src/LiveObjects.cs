@@ -119,8 +119,12 @@ internal sealed partial class LiveObjects
             texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             (long)texture.Width*texture.Height>4_194_304)return null;
         if(atlases.TryGetValue(texture,out var data))return data;
-        data=new Color[texture.Width*texture.Height];
-        texture.GetData(data);
+        if(ShadowTextures.Art(texture) is { } clean)data=clean;
+        else
+        {
+            data=new Color[texture.Width*texture.Height];
+            texture.GetData(data);
+        }
         atlases.Add(texture,data);
         return data;
     }

@@ -83,6 +83,7 @@ internal sealed partial class Survey
     readonly DisplayMode channel;
     readonly bool materialChannel;
     internal SoilPaint? Soil {get;init;}
+    internal SoilPaint? OriginalInk {get;init;}
     readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
     readonly OrbitMesh? mesh;
@@ -1463,8 +1464,11 @@ internal sealed partial class Survey
                             machine!=null?machine.Sample(p-machineOrigin,normal,out metal):
                             sheet?.Prop?.LidPaint is { } lidPaint?lidPaint.Sample(p-machineOrigin,normal):
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
-                        if(Soil!=null && owner<0 && sheet==null && normal.Z>.7f && !underDeck)
-                            ink=Soil.Sample(sx,sy,ink);
+                        if(owner<0 && sheet==null && normal.Z>.7f && !underDeck)
+                        {
+                            if(Soil!=null)ink=Soil.Sample(sx,sy,ink);
+                            if(channel==DisplayMode.Original && OriginalInk!=null)ink=OriginalInk.Sample(sx,sy,ink);
+                        }
                         if(materialChannel)color=MaterialPixel(owner,sx,sy,ink,metal,underDeck);
                         else if(fragmentNormal!=null)
                         {
