@@ -16,7 +16,9 @@ internal enum ForageForm
     Honey, Mayo, DuckMayo, VoidMayo, DinosaurMayo, Pickles, Jelly, Caviar, AgedRoe, Roe, Cheese, GoatCheese,
     Wine, Juice, Beer, PaleAle, Mead, Coffee, Espresso, GreenTea, MapleSyrup, OakResin, PineTar, Oil, Vinegar, TruffleOil,
     Parsnip, Potato, Garlic, Radish, Yam, Beet, Taro, Cauliflower, Kale, RedCabbage, Corn, Eggplant, Artichoke,
-    Rhubarb, Wheat, UnmilledRice, Amaranth, Hops, HotPepper, Carrot, SummerSquash, Broccoli
+    Rhubarb, Wheat, UnmilledRice, Amaranth, Hops, HotPepper, Carrot, SummerSquash, Broccoli,
+    Melon, Tomato, Blueberry, Starfruit, Pumpkin, Cranberries, Strawberry, SweetGemBerry, AncientFruit,
+    Apple, Apricot, Orange, Peach, Pomegranate, Cherry, Banana, Pineapple, Mango, Powdermelon
 }
 
 internal static class ForageArt
@@ -29,6 +31,7 @@ internal static class ForageArt
         "(O)Carrot"=>(80,ForageForm.Carrot),
         "(O)SummerSquash"=>(81,ForageForm.SummerSquash),
         "(O)Broccoli"=>(82,ForageForm.Broccoli),
+        "(O)Powdermelon"=>(83,ForageForm.Powdermelon),
         _=>(-1,ForageForm.None)
     };
 
@@ -68,6 +71,12 @@ internal static class ForageArt
         284=>ForageForm.Beet,830=>ForageForm.Taro,190=>ForageForm.Cauliflower,250=>ForageForm.Kale,266=>ForageForm.RedCabbage,
         270=>ForageForm.Corn,272=>ForageForm.Eggplant,274=>ForageForm.Artichoke,252=>ForageForm.Rhubarb,262=>ForageForm.Wheat,
         271=>ForageForm.UnmilledRice,300=>ForageForm.Amaranth,304=>ForageForm.Hops,260=>ForageForm.HotPepper,
+        254=>ForageForm.Melon,256=>ForageForm.Tomato,258=>ForageForm.Blueberry,268=>ForageForm.Starfruit,
+        276=>ForageForm.Pumpkin,282=>ForageForm.Cranberries,400=>ForageForm.Strawberry,
+        417=>ForageForm.SweetGemBerry,454=>ForageForm.AncientFruit,
+        613=>ForageForm.Apple,634=>ForageForm.Apricot,635=>ForageForm.Orange,636=>ForageForm.Peach,
+        637=>ForageForm.Pomegranate,638=>ForageForm.Cherry,91=>ForageForm.Banana,832=>ForageForm.Pineapple,
+        834=>ForageForm.Mango,
         _=>ForageForm.None
     };
 
@@ -102,5 +111,6 @@ internal static class ForageArt
         art<ForageForm.Honey?FarmProducts.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Wine?ArtisanPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Parsnip?DrinkPickups.Build(art,width,height,left,top,mask,mirror):
-        HarvestRoots.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Melon?HarvestRoots.Build(art,width,height,left,top,mask,mirror):
+        HarvestFruit.Build(art,width,height,left,top,mask,mirror);
 }
