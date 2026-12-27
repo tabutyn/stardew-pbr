@@ -56,7 +56,8 @@ internal static class PlaceableChecks
         ("Mini-Forge",294,16,28,Design.MiniForge),
         ("Mini-Jukebox",209,16,32,Design.MiniJukebox),
         ("Mini-Obelisk",238,16,31,Design.MiniObelisk),
-        ("Mushroom Log",283,16,22,Design.Log),
+        ("Mushroom Log",283,16,22,Design.MushroomLog),
+        ("Mushroom Log",284,16,29,Design.RipeMushroomLog),
         ("Oil Maker",19,14,23,Design.OilMaker),
         ("Ostrich Incubator",254,16,32,Design.OstrichIncubator),
         ("Obsidian Vase",89,15,25,Design.ObsidianVase),
@@ -121,6 +122,7 @@ internal static class PlaceableChecks
         SculptureProfiles(check);
         PlacardProfiles(check);
         HardwareProfiles(check);
+        CollectorProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -158,6 +160,37 @@ internal static class PlaceableChecks
             check(covered>0 && aligned==covered && shadow>0,
                 $"{name} selects {design}, aligns with 45-degree picking and casts a bounded shadow");
         }
+    }
+
+    static void CollectorProfiles(Action<bool,string> check)
+    {
+        const int w=64,h=72,left=20,foot=54;
+        var vessel=new Sprite(Kind.Prop,left,foot-25,11,25,foot,Design:Design.FarmTapper);
+        var gray=new Sprite(Kind.Tree,left-1,foot-32,13,32,foot);
+        var bark=new Cutout(left+5,foot,16,32){ProxyOwner=1};
+        for(int y=foot-32;y<foot;y++)
+        for(int x=left+2;x<left+9;x++)bark.Paint(x,y,0xff59412f);
+        var owners=new int[w*h];
+        owners[(foot-15)*w+left+5]=2;
+        var paint=new WorldGeometry();
+        paint.TreeMounts[2]=(bark.AnchorX,bark.AnchorY);
+        var frame=new Frame(w,h,new byte[3*w*h],owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),gray,vessel},Array.Empty<Vector2>(),new[]{bark});
+        var grounded=new Scene(frame);
+        var mounted=new Scene(frame with {World=paint});
+        var atGround=grounded.Pick(left+5,foot-15);
+        var onTrunk=mounted.Pick(left+5,foot-15);
+        check(onTrunk.Point.Z>atGround.Point.Z && Vector2.Distance(atGround.Screen,onTrunk.Screen)<.001f &&
+              Math.Abs((onTrunk.Point.Y-atGround.Point.Y)-(onTrunk.Point.Z-atGround.Point.Z))<.001f &&
+              mounted.Proxies[2].Art.Level>0,
+            "a tree-mounted tapper rises into the bark and picks at the same painted pixel");
+
+        var bare=Builder.Make(Design.MushroomLog,16,22,12);
+        var ripe=Builder.Make(Design.RipeMushroomLog,16,29,12);
+        check(bare.WorldFaces.Length<ripe.WorldFaces.Length &&
+            bare.WorldFaces.Any(f=>f.Normal.Z==1 && f.A.Z>9 && f.A.Z==f.B.Z && f.B.Z==f.C.Z) &&
+            bare.WorldFaces.Any(f=>f.A.Z==0 && f.B.Z==0 && f.C.Z==0),
+            "the mushroom log keeps grounded roots and a flat cut, and ripe caps add separate solid surfaces");
     }
 
     static void HardwareProfiles(Action<bool,string> check)

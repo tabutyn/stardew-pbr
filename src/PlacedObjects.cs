@@ -151,6 +151,9 @@ internal sealed partial class Capture
                 world.Paint[owner]=layer;
                 silhouettes[owner]=new Rectangle(left+l,top+16-rect.Height+u,r-l,b-u);
                 if(model!=Design.None)designs[owner]=model;
+                if(TreeCollectors.IsTapper(model) && farm.terrainFeatures.TryGetValue(tile,out var host) &&
+                    host is StardewValley.TerrainFeatures.Tree tree && tree.growthStage.Value>=5 && !tree.stump.Value)
+                    world.TreeMounts[owner]=(left+8,top+16);
                 if(standing && obj is StardewValley.Objects.Sign sign &&
                     sign.displayItem.Value is StardewValley.Object shown && shown.GetType()==typeof(StardewValley.Object) &&
                     ItemRegistry.GetData(shown.QualifiedItemId) is { } display)

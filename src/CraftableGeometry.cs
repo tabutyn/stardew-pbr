@@ -73,6 +73,7 @@ internal sealed partial class Builder
                 else if(AuthoredContainer(shape))ContainerGeometry(shape);
                 else if(AuthoredUtility(shape))UtilityGeometry(shape);
                 else if(AuthoredHardware(shape))HardwareGeometry(shape);
+                else if(MushroomLog(shape))MushroomLogGeometry(shape);
                 else if(ScarecrowShell(shape).Width>0)ScarecrowGeometry(shape);
                 break;
         }
