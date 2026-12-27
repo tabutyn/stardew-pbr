@@ -80,9 +80,107 @@ internal static class NoteGeometryChecks
         PaintedCoast(check,frame);
         LayeredCoast(check,frame);
         NorthCrest(check);
+        ConnectedReviewBasin(check);
         OrchardFruit(check);
 
         PetBowlChecks(check);
+    }
+
+    static void ConnectedReviewBasin(Action<bool,string> check)
+    {
+        const int tilesAcross=14,w=tilesAcross*16,h=128,top=32,bottom=96;
+        const int fall=-ReviewRiver.WaterLevel;
+        const uint stone=0xff124478,sea=0xff7b5220;
+        var basin=new ReviewRiver.Basin(w,top,bottom);
+        Scene Yard(int offset,int width,bool brokenPaint)
+        {
+            int columns=width/16;
+            var tiles=new TileInfo[columns*h/16];
+            int[] owners=new int[width*h];
+            byte[] rgb=new byte[owners.Length*3];
+            for(int y=0;y<h;y++)
+            for(int x=0;x<width;x++)
+            {
+                int world=offset+x;
+                bool wet=ReviewRiver.Wet(world/16,y/16,tilesAcross,top/16,bottom/16);
+                var art=ReviewRiver.Art(world/16,y/16,tilesAcross,top/16,bottom/16);
+                int i=y*width+x;
+                tiles[y/16*columns+x/16]=new TileInfo(wet,
+                    WaterZ:wet?ReviewRiver.WaterLevel:null,Material:wet?Kind.Water:Kind.Ground,
+                    NorthBank:ReviewRiver.NorthBank(art.Bank)?art.Bank:0);
+                bool cap=ReviewRiver.NorthCap(art.Bank,world,y);
+                bool sand=brokenPaint && (y>bottom-16 && (x+y)%4==0 ||
+                    y<top+20 && (x-y)%7==0);
+                owners[i]=wet && !cap && !sand?1:0;
+                rgb[i*3]=(byte)(owners[i]==0?145:30);
+                rgb[i*3+1]=(byte)(owners[i]==0?91:82);
+                rgb[i*3+2]=(byte)(owners[i]==0?20:123);
+            }
+            return new Scene(new Frame(width,h,rgb,owners,
+                new[]{new Sprite(Kind.Ground,0,0,width,h),new Sprite(Kind.Water,0,0,width,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(offset,0,width,h)){
+                ReviewChannel=true,World=new(){
+                    ReviewBasin=basin,
+                    ReviewBankPaint=Enumerable.Repeat(stone,256).ToArray(),
+                    ReviewSandPaint=Enumerable.Repeat(0xff1d5098u,256).ToArray(),
+                    ReviewWaterPaint=Enumerable.Repeat(sea,256).ToArray()
+                }});
+        }
+        var smooth=Yard(0,w,false);
+        var noisy=Yard(0,w,true);
+        var land=smooth.Terrain!;
+        var mesh=Survey.Prepare(smooth);
+        var noisyMesh=Survey.Prepare(noisy);
+        check(mesh.Ground.SequenceEqual(noisyMesh.Ground),
+            "changing sand cuts and foam in the review yard cannot split the river mesh");
+        check(mesh.Ground.All(p=>p.N.Z>0) &&
+            mesh.Ground.Any(p=>p.B.X-p.A.X>=64 && p.N.Y>.5f) &&
+            mesh.Ground.Any(p=>p.B.X-p.A.X>=64 && p.N.Y<-.5f),
+            "both river banks form continuous inward slopes with long uninterrupted faces");
+        check(Enumerable.Range(0,w*h).All(i=>{
+            if(i%w+1>=w || i/w+1>=h || !land.Bank(i))return true;
+            var q=land.Shore(i);
+            var right=land.Bank(i+1)?land.Shore(i+1):new Terrain.BankCell(land.Height(i+1),0,0,land.Height(i+1));
+            var next=land.Bank(i+w)?land.Shore(i+w):new Terrain.BankCell(land.Height(i+w),land.Height(i+w),0,0);
+            return q.B==right.A && q.C==right.D && q.D==next.A && q.C==next.B &&
+                1+q.D-q.A>0 && 1+q.C-q.B>0;
+        }),"each river-bank cell shares its edges with the next cell and never folds in world space");
+
+        int bankX=w/2,bankY=top+7,bank=bankY*w+bankX;
+        int waterY=top+22,water=waterY*w+bankX;
+        check(land.Bank(bank) && !noisy.Water!.Receiver(bank) &&
+            smooth.Water!.Receiver(water) && smooth.Pick(bankX,waterY).Point.Z==-fall &&
+            OrbitArt.ReviewBasin(smooth,bank,smooth.Pick(bankX,bankY).Point,Vector3.UnitY,false)==stone &&
+            OrbitArt.ReviewBasin(smooth,water,smooth.Pick(bankX,waterY).Point,Vector3.UnitZ,false)==sea &&
+            OrbitArt.ReviewBasin(smooth,bank,smooth.Pick(bankX,bankY).Point,Vector3.UnitY,true)==OrbitArt.Rgb(smooth.Frame,bank),
+            "the continuous bank excludes reflections and rotated paint follows the surface while the game angle uses native art");
+
+        bool RotatedShore(float yaw)
+        {
+            const int size=96;
+            var focus=smooth.Pick(bankX,waterY).Point;
+            var lens=new OrbitLens(size,size,focus,new Vector2(size/2,size/2));
+            var cleanInk=new uint[size*size];
+            var noisyInk=new uint[size*size];
+            var view=new Orbit(yaw,55);
+            var camera=new Survey(w,h,view,false,cleanInk,lens:lens,mesh:mesh);
+            var alternate=new Survey(w,h,view,false,noisyInk,lens:lens,mesh:noisyMesh);
+            camera.Draw(smooth);
+            alternate.Draw(noisy);
+            return camera.SurfaceAt(size/2,size/2) is Vector3 hit && Math.Abs(hit.Z+fall)<.001f &&
+                cleanInk.SequenceEqual(noisyInk) && camera.Depth.SequenceEqual(alternate.Depth);
+        }
+        check(new[]{35f,85f,145f,240f}.All(RotatedShore),
+            "rotating the yard keeps the channel surface and paint stable when shoreline pixels change");
+
+        bool SharedDepth(int offset,int width,int y)
+        {
+            var cropped=Yard(offset,width,false);
+            return Enumerable.Range(0,width).All(x=>
+                cropped.Pick(x,y).Point.Z==smooth.Pick(x+offset,y).Point.Z);
+        }
+        check(SharedDepth(48,128,top+6) && SharedDepth(48,128,bottom-5),
+            "cropping the review yard preserves the world-space shape of both river banks");
     }
 
     static void PetBowlChecks(Action<bool,string> check)

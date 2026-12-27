@@ -69,6 +69,8 @@ With an absolute `NotesFile`, the mod saves approvals to `sprite-inventory.json`
 
 Each fixed yard section has a stable map asset and its own terrain-model JSON. Press **H** to author its ground in the elevation editor. The same section reloads those corrections when it is rebuilt or opened from a different save.
 
+The review channel has a shallow basin with continuous banks and a level water surface. The game angle keeps the native bank art. Rotated views wrap the stone and sand across the shared slopes.
+
 The first four fixed sections bring common farm fixtures, machines, crops, trees and furniture to the entrance. The rest of the catalog follows by category. The Fish Pond is the first exhibit, and every model has one station. Review map-specific scenery and live characters in their original locations by left-dragging to enter model preview.
 
 ### Outdoor inspector controls

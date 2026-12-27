@@ -26,7 +26,8 @@ internal sealed class ReviewYard
         ?name["Temp_".Length..]:name;
     internal static bool IsReviewMap(string name)=>SavedMapName(name).StartsWith(MapPrefix,StringComparison.Ordinal);
     internal static bool IsQueueMap(string name)=>SavedMapName(name).StartsWith(MapPrefix+QueueKey,StringComparison.Ordinal);
-    const int WaterStart=13, MapRows=20, LeftStart=4, RightMargin=7;
+    internal const int WaterStart=13;
+    const int MapRows=20, LeftStart=4, RightMargin=7;
     internal const int WalkRow=17;
     const int FrontRow=WaterStart-1;
     const int ExhibitsPerSection=14;
