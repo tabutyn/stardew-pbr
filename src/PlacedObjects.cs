@@ -113,7 +113,8 @@ internal sealed partial class Capture
             }
             bool stone=obj.IsBreakableStone() || obj.Name=="Stone";
             bool weed=!stone && !obj.bigCraftable.Value && obj.IsWeeds();
-            if(!stone && !weed && !obj.bigCraftable.Value)continue;
+            bool beach=LiveObjects.Loose(obj) && TidalForage.Item(obj.QualifiedItemId)!=TidalForm.None;
+            if(!stone && !weed && !beach && !obj.bigCraftable.Value)continue;
             var data=ItemRegistry.GetData(obj.QualifiedItemId);
             if(data==null)continue;
             var tex=data.GetTexture();
@@ -127,9 +128,11 @@ internal sealed partial class Capture
             bool secondary=tex==Game1.objectSpriteSheet_2;
             bool native=rect.Height==16 && (tex==Game1.objectSpriteSheet || secondary);
             var tuft=weed && native?GroundTuft.Match(secondary,tex.Width/16,rect.X,rect.Y):TuftForm.None;
-            if(weed && tuft==TuftForm.None)continue;
-            var kind=stone?Kind.Rock:weed?Kind.Brush:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
-            var model=stone||weed?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
+            var tide=beach && rect.Height==16 && tex==Game1.objectSpriteSheet
+                ?TidalForage.Match(obj.QualifiedItemId,tex.Width/16,rect.X,rect.Y):TidalForm.None;
+            if(weed && tuft==TuftForm.None || beach && tide==TidalForm.None)continue;
+            var kind=stone?Kind.Rock:weed?Kind.Brush:beach?Kind.Prop:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
+            var model=stone||weed||beach?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
                 obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
             // The rendered atlas cell supplies the seasonal pot and foliage.
             // Reading the registry's spring frame here would leave old leaves
@@ -147,12 +150,12 @@ internal sealed partial class Capture
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? resourceStamp=null;
             var ore=stone && native?OreGeometry.Match(secondary,tex.Width/16,rect.X,rect.Y):Boulder.None;
-            bool mirrored=(ore!=Boulder.None || weed) && obj.flipped.Value;
-            if(stone || weed)
+            bool mirrored=(ore!=Boulder.None || weed || beach) && obj.flipped.Value;
+            if(stone || weed || beach)
             {
                 resourceTextures[owner]=atlas;
                 var profile=weed?new ShrubProfile(ShrubForm.GroundTuft,Tuft:tuft):default;
-                resourceStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height,ore,mirrored:mirrored,shrub:profile);
+                resourceStamp=profiles.Shape(owner,left,top+16-rect.Height,16,rect.Height,ore,mirrored:mirrored,shrub:profile,tidal:tide);
             }
             int l=16,r=0,u=rect.Height,b=0;
             for(int v=0;v<rect.Height;v++)

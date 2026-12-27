@@ -152,11 +152,13 @@ internal sealed class SpriteProfiles
         internal readonly FieldWoodForm Wood;
         internal readonly bool Mirrored;
         internal readonly ShrubProfile Shrub;
+        internal readonly TidalForm Tidal;
         readonly byte[] pixels;
         public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,FieldWoodForm wood,
-            bool mirrored,ShrubProfile shrub)
+            bool mirrored,ShrubProfile shrub,TidalForm tidal)
         {
-            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;Wood=wood;Mirrored=mirrored;Shrub=shrub;pixels=new byte[W*H];
+            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;Wood=wood;Mirrored=mirrored;Shrub=shrub;
+            Tidal=tidal;pixels=new byte[W*H];
         }
         public void Set(int x,int y,byte tone)
         {
@@ -172,11 +174,12 @@ internal sealed class SpriteProfiles
         }
     }
     internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None,
-        CropForm crop=CropForm.Ordinary,FieldWoodForm wood=default,bool mirrored=false,ShrubProfile shrub=default)
+        CropForm crop=CropForm.Ordinary,FieldWoodForm wood=default,bool mirrored=false,ShrubProfile shrub=default,
+        TidalForm tidal=TidalForm.None)
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
         if(!shapes.TryGetValue(id,out var stamp))
-            shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood,(FieldStone.Authored(boulder) || shrub.Authored) && mirrored,shrub);
+            shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood,(FieldStone.Authored(boulder) || shrub.Authored || tidal!=TidalForm.None) && mirrored,shrub,tidal);
         return stamp;
     }
 
@@ -215,7 +218,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,bool,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,TidalForm,bool,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -228,15 +231,17 @@ internal sealed class SpriteProfiles
             if(!shapes.TryGetValue(id,out var stamp) || s.X<stamp.Left || s.Y<stamp.Top ||
                 s.X+s.Width>stamp.Left+stamp.W || s.Y+s.Height>stamp.Top+stamp.H)continue;
             var pixels=stamp.Crop(s);
-            var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None && !stamp.Shrub.NativeGround
+            var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None && !stamp.Shrub.NativeGround && stamp.Tidal==TidalForm.None
                 ?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
-                stamp.Wood,stamp.Shrub,stamp.Mirrored,Convert.ToBase64String(pixels));
+                stamp.Wood,stamp.Shrub,stamp.Tidal,stamp.Mirrored,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=stamp.Wood!=FieldWoodForm.None
                     ?FieldWood.Build(stamp.Wood,s.Width,s.Height,offset.Item1,offset.Item2,pixels)
                     :FieldStone.Authored(stamp.Boulder)
                         ?FieldStone.Build(stamp.Boulder,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
+                    :stamp.Tidal!=TidalForm.None
+                        ?TidalForage.Build(stamp.Tidal,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
                     :stamp.Shrub.Grass!=GrassForm.None
                         ?GrassArt.Build(stamp.Shrub.Grass,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
                     :stamp.Shrub.Tuft!=TuftForm.None
@@ -244,7 +249,8 @@ internal sealed class SpriteProfiles
                     :stamp.Shrub.Authored
                         ?ShrubGeometry.Build(stamp.Shrub,s.Width,s.Height,pixels,stamp.Mirrored)
                         :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
-            var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
+            var form=stamp.Tidal!=TidalForm.None?TidalForage.Surface(stamp.Tidal):
+                s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
     }

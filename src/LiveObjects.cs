@@ -171,6 +171,16 @@ internal sealed partial class LiveObjects
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
+        TidalForm tidal=TidalForm.None;
+        if(kind==null && obj.GetType()==typeof(ItemObject) && !obj.showNextIndex.Value && Loose(obj) &&
+            TidalForage.Item(id)!=TidalForm.None && ItemRegistry.GetData(id) is { } ocean &&
+            ocean.GetTexture()==Game1.objectSpriteSheet)
+        {
+            var source=ocean.GetSourceRect();
+            if(source.Width==16 && source.Height==16)
+                tidal=TidalForage.Match(id,Game1.objectSpriteSheet.Width/16,source.X,source.Y);
+            if(tidal!=TidalForm.None)kind=Kind.Prop;
+        }
         var mineral=kind==Kind.Brush?FieldStone.Crystal(id):Boulder.None;
         if(mineral!=Boulder.None)
         {
@@ -204,7 +214,7 @@ internal sealed partial class LiveObjects
                         }
                     }
                 }
-                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral,shrub:shrub);
+                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral,shrub:shrub,tidal:tidal);
                 if(model==null)return false;
                 models.Add(key,shape=model);
             }
