@@ -1,0 +1,272 @@
+using System.Buffers.Binary;
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Menus;
+using V3=System.Numerics.Vector3;
+
+namespace TerrainSurveyCheck;
+public sealed class Probe : Mod
+{
+    string saveSlot="";
+    ulong saveId;
+    string assetsFile="";
+    readonly Queue<Job> jobs=new();
+    string output="";
+    int stage;
+    int captured,failed;
+    Season? season;
+    int limit=16;
+    Assembly mod=null!;
+    record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
+    record Map(string Name,string Key,int Width,int Height,bool Outdoors);
+    static object? Value(object subject,string name)=>
+        HarmonyLib.AccessTools.Field(subject.GetType(),name)?.GetValue(subject) ??
+        HarmonyLib.AccessTools.Property(subject.GetType(),name)?.GetValue(subject);
+    static MethodInfo Method(object subject,string name)=>HarmonyLib.AccessTools.Method(subject.GetType(),name);
+    Type T(string name)=>mod.GetType("StardewPBR."+name)!;
+    static int I(object subject,string name)=>(int)Value(subject,name)!;
+
+    public override void Entry(IModHelper helper)
+    {
+        if(Environment.GetEnvironmentVariable("PBR_MAP_SURVEY") is not {Length:>0} folder ||
+           Environment.GetEnvironmentVariable("PBR_SURVEY_OFFLINE_GAME") is not {Length:>0} game ||
+           Environment.GetEnvironmentVariable("PBR_SURVEY_OFFLINE_SAVES") is not {Length:>0} saves ||
+           Environment.GetEnvironmentVariable("PBR_SURVEY_SAVE") is not {Length:>0} slot ||
+           !Directory.Exists(folder) || Path.GetFileName(slot)!=slot ||
+           !SamePath(Constants.GamePath,game) || !SamePath(Constants.SavesPath,saves) ||
+           !ulong.TryParse(slot.Split('_').Last(),out saveId) ||
+           !File.Exists(Path.Combine(saves,slot,slot)))return;
+        output=Path.GetFullPath(folder);
+        saveSlot=slot;
+        assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
+        if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
+           Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
+            season=parsed;
+        if(int.TryParse(Environment.GetEnvironmentVariable("PBR_SURVEY_WINDOW_LIMIT"),out int count))
+            limit=Math.Clamp(count,1,32);
+        helper.Events.GameLoop.UpdateTicked+=Step;
+    }
+
+    static bool SamePath(string a,string b)=>string.Equals(
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+        OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
+
+    void Step(object? sender,UpdateTickedEventArgs e)
+    {
+        try
+        {
+            if(stage==0)
+            {
+                if(e.Ticks<70 || Game1.activeClickableMenu is not TitleMenu)return;
+                stage=1;SaveGame.Load(saveSlot);Game1.exitActiveMenu();
+                return;
+            }
+            if(stage==1 && Context.IsWorldReady)
+            {
+                if(Game1.uniqueIDForThisGame!=saveId)throw new InvalidDataException("Wrong offline save.");
+                Game1.options.pauseWhenOutOfFocus=false;
+                if(season is Season selected)Game1.season=selected;
+                var info=Helper.ModRegistry.Get("BallRoller.StardewPBR")!;
+                mod=Value(info,"Mod")!.GetType().Assembly;
+                Catalog();
+                stage=2;
+            }
+            if(stage!=2 || !Context.IsWorldReady)return;
+            if(captured>=limit || !jobs.TryDequeue(out var job))
+            {
+                File.WriteAllText(Path.Combine(output,"finished.txt"),
+                    $"Captured {captured-failed} windows, {jobs.Count+failed} remaining. Failed {failed}.");
+                Game1.game1.Exit();
+                stage=3;
+                return;
+            }
+            captured++;
+            try{Capture(job);}
+            catch(Exception error)
+            {
+                failed++;
+                var line=job.Key+" "+job.X+","+job.Y+" "+error.GetBaseException();
+                File.AppendAllText(Path.Combine(output,"errors.txt"),line+Environment.NewLine);
+                Monitor.Log(line,LogLevel.Warn);
+            }
+        }
+        catch(Exception error)
+        {
+            File.WriteAllText(Path.Combine(output,"fatal.txt"),error.ToString());
+            Monitor.Log(error.ToString(),LogLevel.Error);
+            Game1.game1.Exit();
+            stage=3;
+        }
+    }
+
+    void Catalog()
+    {
+        var filter=(Environment.GetEnvironmentVariable("PBR_SURVEY_LOCATIONS")??"").Split(',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var keys=(Environment.GetEnvironmentVariable("PBR_SURVEY_ASSETS")??"").Split(',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var catalog=new List<Map>();
+        var targets=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var locations=Game1.locations.AsEnumerable().Select(loc=>(Location:loc,Layout:Game1.whichFarm)).ToList();
+        if(Environment.GetEnvironmentVariable("PBR_SURVEY_VARIANTS")=="1")
+        {
+            int prior=Game1.whichFarm;
+            var layouts=new[]{"Farm_Fishing","Farm_Foraging","Farm_Mining","Farm_Combat",
+                "Farm_FourCorners","Farm_Island","Farm_Ranching"};
+            try
+            {
+                for(int i=0;i<layouts.Length;i++)
+                {
+                    Game1.whichFarm=i+1;
+                    locations.Add((new Farm("Maps/"+layouts[i],"Farm"),i+1));
+                }
+            }
+            finally {Game1.whichFarm=prior;}
+            foreach(var entry in new[]{
+                ("Beach-NightMarket","BeachNightMarket"),("Mountain-BridgeFixed","Mountain"),
+                ("Forest-FlowerFestival","Forest"),("Forest-FlowerFestival2","Forest"),
+                ("Forest-IceFestival","Forest"),("Forest-IceFestival2","Forest"),
+                ("Desert-Festival","Desert"),("Town-EggFestival","Town"),("Town-EggFestival2","Town"),
+                ("Town-Fair","Town"),("Town-Fair2","Town"),("Town-Christmas","Town"),("Town-Christmas2","Town"),
+                ("Town-Halloween","Town"),("Town-Halloween2","Town")})
+                locations.Add((new GameLocation("Maps/"+entry.Item1,entry.Item2),prior));
+        }
+        if(!string.IsNullOrWhiteSpace(assetsFile))
+        {
+            foreach(var line in File.ReadLines(assetsFile))
+            {
+                if(string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))continue;
+                var fields=line.Split('\t',2,StringSplitOptions.TrimEntries);
+                if(fields.Length!=2 || !fields[0].StartsWith("Maps/",StringComparison.OrdinalIgnoreCase) ||
+                   fields[0].Contains("..",StringComparison.Ordinal) || string.IsNullOrEmpty(fields[1]))
+                    throw new InvalidDataException("An extra map needs a map asset followed by its native name.");
+                locations.Add((new GameLocation(fields[0],fields[1]),Game1.whichFarm));
+            }
+        }
+        foreach(var (loc,layout) in locations.OrderBy(pair=>pair.Location.mapPath.Value,StringComparer.Ordinal))
+        {
+            if(string.IsNullOrEmpty(loc.mapPath.Value))continue;
+            try
+            {
+                loc.reloadMap();
+                if(season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
+                if(loc.Map==null || loc.Map.DisplayWidth<=0 || loc.Map.DisplayHeight<=0)continue;
+                string key=loc.mapPath.Value.Replace('\\','/').ToLowerInvariant();
+                int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
+                catalog.Add(new(loc.Name,key,w,h,loc.IsOutdoors));
+                if((filter.Count!=0 && !filter.Contains(loc.Name)) ||
+                   (keys.Count!=0 && !keys.Contains(key)) || !targets.Add(key))continue;
+                var width=Math.Min(w,1536);
+                var height=Math.Min(h,1280);
+                foreach(int y in Windows(h,height))
+                foreach(int x in Windows(w,width))
+                    {
+                    var job=new Job(loc,key,x,y,width,height,w,h,layout);
+                    if(!File.Exists(WindowPath(job)))jobs.Enqueue(job);
+                }
+            }
+            catch(Exception error)
+            {
+                File.AppendAllText(Path.Combine(output,"catalog-errors.txt"),loc.Name+" "+error.GetBaseException().Message+Environment.NewLine);
+            }
+        }
+        File.WriteAllText(Path.Combine(output,"catalog.json"),JsonSerializer.Serialize(catalog,new JsonSerializerOptions{WriteIndented=true}));
+        Monitor.Log($"Found {catalog.Count} native location maps, surveying {jobs.Count} windows.",LogLevel.Info);
+    }
+
+    static IEnumerable<int> Windows(int size,int width)
+    {
+        for(int start=0;;start+=width-256)
+        {
+            int x=Math.Min(start,size-width);
+            yield return x;
+            if(x+width>=size)yield break;
+        }
+    }
+
+    string WindowPath(Job job)=>Path.Combine(output,$"{Uri.EscapeDataString(job.Key)}.{job.X}.{job.Y}.bin");
+
+    void Capture(Job job)
+    {
+        var loc=job.Location;
+        GameLocation old=Game1.currentLocation;
+        var previous=Game1.viewport;
+        int farmLayout=Game1.whichFarm;
+        object? frame=null;
+        try
+        {
+            Game1.currentLocation=loc;
+            Game1.whichFarm=job.FarmLayout;
+            Game1.viewport.X=4*(job.X+job.W/2)-Game1.viewport.Width/2;
+            Game1.viewport.Y=4*(job.Y+job.H/2)-Game1.viewport.Height/2;
+            loc.Map.LoadTileSheets(Game1.mapDisplayDevice);
+            var warn=(Action<string>)(msg=>Monitor.Log(msg,LogLevel.Warn));
+            var record=HarmonyLib.AccessTools.Method(T("Capture"),"RecordMap")
+                .Invoke(null,new object?[]{loc,false,warn,true})!;
+            frame=Method(record,"Finish").Invoke(record,new object?[]{null})!;
+        }
+        finally
+        {
+            Game1.whichFarm=farmLayout;
+            Game1.currentLocation=old;
+            Game1.viewport=previous;
+        }
+        var scene=Activator.CreateInstance(T("Scene"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
+            null,new[]{frame},null)!;
+        var land=Value(scene,"Terrain")!;
+        var area=Value(frame!,"Area")!;
+        int w=I(scene,"W"),h=I(scene,"H"),ox=I(area,"X"),oy=I(area,"Y");
+        if((w,h,ox,oy)!=(job.W,job.H,job.X,job.Y))throw new InvalidDataException($"Unexpected window: {ox},{oy} {w}x{h}.");
+        var art=(uint[])Value(frame!,"Underlay")!;
+        var z=(float[])Value(scene,"Height")!;
+        var normals=(V3[])Value(scene,"SurfaceNormal")!;
+        var ground=(bool[])Value(scene,"Ground")!;
+        var cliff=Method(scene,"CliffFace").CreateDelegate<Func<int,bool>>(scene);
+        var native=Method(land,"IsFace").CreateDelegate<Func<int,bool>>(land);
+        var grade=Method(land,"IsRamp").CreateDelegate<Func<int,bool>>(land);
+        var bank=Method(land,"Bank").CreateDelegate<Func<int,bool>>(land);
+        var water=Method(land,"Visible").CreateDelegate<Func<int,bool>>(land);
+        var plank=Method(land,"Plank").CreateDelegate<Func<int,bool>>(land);
+        var matte=Method(land,"OrbitBackdropAt").CreateDelegate<Func<int,int,bool>>(land);
+        var depth=Method(land,"Height").CreateDelegate<Func<int,float>>(land);
+        var floor=Method(land,"PlanHeight").CreateDelegate<Func<float,float,float>>(land);
+        var pixels=Value(frame!,"Profiles")!;
+        var rock=Method(pixels,"Sample").CreateDelegate<Func<int,int,byte>>(pixels);
+        float zScale=(float)Value(Value(frame!,"Reconstruction")!,"ZScale")!;
+        string path=WindowPath(job),partial=path+".partial";
+        using var outputFile=new BinaryWriter(File.Create(partial));
+        outputFile.Write(w);outputFile.Write(h);outputFile.Write(ox);outputFile.Write(oy);
+        outputFile.Write(job.FullWidth);outputFile.Write(job.FullHeight);outputFile.Write(zScale);
+        const int stride=12;
+        var row=new byte[w*stride];
+        for(int y=0;y<h;y++)
+        {
+            for(int x=0;x<w;x++)
+            {
+                int i=y*w+x;
+                var record=row.AsSpan(x*stride,stride);
+                bool wall=cliff(i),face=native(i);
+                bool voidPixel=art[i]==0 || matte(x,y);
+                var n=normals[i];
+                BinaryPrimitives.WriteSingleLittleEndian(record,wall || ground[i]?z[i]:depth(i));
+                record[4]=(byte)((ground[i]?1:0)|(wall || face?2:0)|(grade(i)?4:0)|
+                    (bank(i)?8:0)|(water(i)?16:0)|(voidPixel?32:0)|(plank(i)?64:0));
+                record[5]=rock(x,y);
+                record[6]=unchecked((byte)Math.Clamp((int)MathF.Round(n.X*100),-100,100));
+                record[7]=unchecked((byte)Math.Clamp((int)MathF.Round(n.Y*100),-100,100));
+                BinaryPrimitives.WriteUInt32LittleEndian(record[8..],art[i]);
+            }
+            outputFile.Write(row);
+        }
+        for(int y=2;y<h;y+=4)
+        for(int x=2;x<w;x+=4)
+            outputFile.Write(floor(x+.5f,y+.5f));
+        outputFile.Dispose();
+        File.Move(partial,path,true);
+        Monitor.Log($"{job.Key} {ox},{oy} {w} by {h}. {w*h:N0} source samples.",LogLevel.Info);
+    }
+}

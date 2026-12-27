@@ -1,0 +1,39 @@
+# Rebuilding the terrain surveys
+
+The probe samples native surfaces in a disposable game installation with a disposable save. It walks every capture window of each map in the selected catalog and saves numeric geometry and source paint samples locally. Keep those captures outside Git. The mod ships only the contour coordinates in [TerrainSeeds](../../src/TerrainSeeds/README.md).
+
+Build the probe and the mod against the same local Stardew and SMAPI references.
+
+```sh
+dotnet build tools/terrain-survey/TerrainSurveyProbe.csproj -c Release -p:GamePath=/path/to/offline/game
+```
+
+Install the probe DLL and its manifest alongside Stardew PBR in the offline copy. Point the probe at the offline game and profile with the following environment variables.
+
+| Variable | Value |
+| --- | --- |
+| `PBR_MAP_SURVEY` | Existing output folder for local measurements |
+| `PBR_SURVEY_OFFLINE_GAME` | Exact game directory expected by the probe |
+| `PBR_SURVEY_OFFLINE_SAVES` | Exact Saves directory in the offline profile |
+| `PBR_SURVEY_SAVE` | Folder of the copied save to load |
+| `PBR_SURVEY_VARIANTS` | Set to 1 to include the other farms and festival maps |
+| `PBR_SURVEY_ASSETS` | Optional comma-separated asset keys such as `maps/farm,maps/mountain` |
+| `PBR_SURVEY_EXTRA_MAPS` | Optional file with a map asset and native location name separated by a tab |
+| `PBR_SURVEY_WINDOW_LIMIT` | Maximum windows per launch, from 1 to 32. Defaults to 16. |
+| `PBR_SURVEY_SEASON` | Optional Spring, Summer, Fall, or Winter override for the disposable run. Use a separate output directory for each season. |
+
+The probe exits when the batch finishes. Start it again with the same output directory to resume. It skips complete windows and writes `finished.txt` with the batch count and remaining work. `catalog.json` records dimensions and map names. Check `errors.txt` if a window repeatedly fails. The probe leaves the save files untouched.
+
+Run the contour fit with Python, NumPy, and Pillow. The optional base directory supplies existing map corrections. Use the shared baseline when preparing bundled surveys. Point at a local draft only when making a private review copy.
+
+```sh
+python tools/terrain-survey/fit.py /path/to/native-samples /path/to/local-output --base terrain-edits
+```
+
+Compare `previews` against the game art and check `survey-summary.json` for coverage. Run `audit_art.py` with the native sample directory, candidate model directory, and a report path to measure pixel contacts and find outliers. Package the coordinate-only map JSON with `pack.py` using the candidate model directory and `src/TerrainSeeds` as arguments. Run the editor audit to find overlaps and strokes that its contour solver hides.
+
+```sh
+dotnet run --project tests/Tests.csproj -c Release -- --survey-audit
+```
+
+If the audit reports a `hidden` row for a side piece already represented by a front connection, save the audit output and rerun `pack.py` with `--layout-audit` and that file. Inspect any hidden crest, hidden base, or repeated visible span before replacing the bundled drafts. After packaging, rerun the audit to confirm that all stencils remain visible.

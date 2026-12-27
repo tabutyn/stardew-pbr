@@ -31,7 +31,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Fallen hollow logs and stumps | Ready for review | macOS | main | Hollow logs have a recessed end and forked branches. Stumps have a planar cut surface and individually seated roots. All 1,400 native contacts agree with the moving and stationary meshes. Four rotated views of each and 1,585 combined Release checks. |
 | Resource rock clumps and crystal debris | In progress | macOS | mac/craftable-families | Distinguish rounded boulders, faceted ore and crystal groups. Check the original silhouettes and split lobes in rotated views. |
 
-| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | First pass sampled 100 native layouts in 149 windows. Bundled 33 maps with editable cliff lines and a Shift+I preview for existing drafts. Continue checking gaps, false side edges, map variants and natural cave faces. The saved Standard Farm draft stays separate. |
+| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 100 native layouts in 149 windows and bundled 33. Second pass traces the painted cap, preserves open map boundaries and checks 35,822 visible ink parts. Continue checking Island Secret, cave transitions, seasonal contacts and side joins. The saved Standard Farm draft stays separate. |
 
 ## Recently merged
 

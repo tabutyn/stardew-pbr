@@ -27,7 +27,9 @@ internal static class TerrainSurveyAudit
             var hidden=expected.Except(drawn).ToArray();
             var duplicates=visible.Select(s=>Canonical(s.A,s.B,s.Part.Line)).GroupBy(s=>s).Count(group=>group.Count()>1);
             if(edits.NativeGuides.Length!=edits.Edges.Length || edits.Authored().HasEdits ||
-                edits.Fronts.Any(mark=>mark.Rise==null) || edits.Stencils.Any(stroke=>stroke.A==stroke.B) ||
+                edits.Fronts.Any(mark=>mark.CrestGuide==null && mark.ToeGuide==null ||
+                    mark.CrestGuide.HasValue && mark.ToeGuide.HasValue && mark.Rise==null) ||
+                edits.Stencils.Any(stroke=>stroke.A==stroke.B) ||
                 visible.Length==0)
                 throw new InvalidDataException($"Invalid surveyed contour in {key.Value}.");
             Console.WriteLine($"{key.Value}\t{edits.Fronts.Length}\t{edits.SingleEdges.Length}\t{expected.Count}\t{hidden.Length}\t{duplicates}");

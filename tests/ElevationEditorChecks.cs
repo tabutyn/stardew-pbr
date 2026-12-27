@@ -508,7 +508,7 @@ internal static class ElevationEditorChecks
             check(first.SameGeometry(seed) && !Directory.Exists(path),
                 "reading the initial map survey does not create or rewrite a draft");
 
-            var front=first.Fronts.First();
+            var front=first.Fronts.First(mark=>mark.CrestDrawn);
             var sample=first.Stencils.First(piece=>piece.Edge==front.Edge);
             var shifted=front.Edge with {Y=front.Edge.Y+30};
             var own=new ElevationEdits(new[]{new HeightPin(5,14,16)},new[]{shifted}){
