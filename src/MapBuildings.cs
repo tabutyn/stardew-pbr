@@ -44,9 +44,12 @@ internal sealed class MapBuildings
     internal MapBuildings(GameLocation location)
     {
         bool dungeon=location is StardewValley.Locations.MineShaft;
-        bool animalHouse=location is AnimalHouse;
+        string? reviewRoom=ReviewYard.IsInteriorMap(location.NameOrUniqueName)
+            ?System.IO.Path.GetFileName(location.mapPath.Value.Replace((char)92,'/')):null;
+        bool animalHouse=location is AnimalHouse || reviewRoom is "Barn" or "Barn2" or "Barn3" or "Coop" or "Coop2" or "Coop3";
+        bool greenhouse=location.Name=="Greenhouse" || reviewRoom=="Greenhouse";
         bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
-        if(!dungeon && !animalHouse && !festivalMap && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        if(!dungeon && !animalHouse && !festivalMap && !greenhouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -93,7 +96,7 @@ internal sealed class MapBuildings
             }
             return;
         }
-        if(location.Name=="Greenhouse")
+        if(greenhouse)
         {
             if(map.GetLayer("Front") is { } glassFront && map.GetLayer("Back") is { } glassBack &&
                 map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } glass)
