@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Cliff relief, level turf and gentler stairs | In progress | macOS | mac/cliff-assemblies from dc0509b | Fit the whole rock face to a common 80° grade and model surface detail from the outdoor atlas. Lower front stairs to 45°. Only Cliffs revisions in the inventory. |
 | Buildings and placeables, 27 review markers | In progress | Linux | main from 72586a7 | Fit the nine buildings and 14 marked craftables from native sprites. This pass handles the specific review notes in the shared geometry family, including materials and continuous edging. Keep cliff assemblies intact. |
 | Native replay for menu lighting and loading transitions | Ready for review | Windows | main | Check title and load menus, a game menu, material views and focus on the menu layers. Verify the first revealed frame after save load and a door warp, plus the Greenhouse threshold and a house wall cap. Windows Release passed 1,965 checks. Native replay is pending while the machine is running another workload. |
 | Install and verify the three Stardew PBR launchers on Debian | Open | Linux | main, tools/launch | Follow [launcher setup](tools/launch/README.md) using the local isolated SMAPI game and a Standard Farm save for Terrain Review. Verify the three application entries open the modded title screen, clean cliff editor, and model review queue. Keep existing profiles, terrain drafts and notes. Record the results here. |
