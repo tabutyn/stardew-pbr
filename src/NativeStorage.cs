@@ -122,18 +122,20 @@ internal sealed partial class Builder
     {
         // A tall shell with separately supported upper door and a lower
         // food compartment. The lower door pivots out from its left stile.
-        CornerBody(.55f,15.45f,.75f,11.6f,0,1.75f,1.15f,.95f,3);
-        Box(.85f,2.4f,1.25f,11.35f,1.65f,20.25f);
-        Box(13.6f,15.15f,1.25f,11.35f,1.65f,20.25f);
-        Box(1.9f,14.1f,9.7f,11.4f,1.65f,20.25f);
-        CornerBody(.6f,15.4f,.65f,11.55f,19.45f,20.45f,1.12f,.82f,3);
-        Box(2.1f,13.9f,1.3f,9.9f,9.7f,10.4f);
-        Box(2.2f,13.8f,1.75f,9.55f,4.65f,5.35f);
-        Box(1.1f,14.9f,.58f,2.15f,10.3f,19.55f);
-        Box(12.2f,13.15f,.13f,1.1f,13.6f,16.2f);
+        // Only the first six painted rows are the top. The dark
+        // separator at rows 15–16 lies on the front, above the hinge.
+        CornerBody(.55f,15.45f,.75f,5.9f,0,1.75f,1.15f,.95f,3);
+        Box(.5f,2.4f,.85f,5.85f,1.65f,26);
+        Box(13.6f,15.5f,.85f,5.85f,1.65f,26);
+        Box(1.9f,14.1f,4.8f,5.85f,1.65f,26);
+        CornerBody(0,16,.25f,6,25,26,2,1.85f,4);
+        Box(2.1f,13.9f,1.3f,5,14,15);
+        Box(2.1f,13.9f,1.3f,5,7.5f,8.2f);
+        Box(.55f,15.45f,.38f,2.15f,15,25.8f);
+        Box(12,13,.13f,1.1f,20,22);
         int door=faces.Count;
-        CornerBody(.99f,15.05f,.50f,2.02f,1.60f,9.85f,.78f,.46f,2);
-        Box(12.3f,13.2f,.12f,1.03f,4.15f,6.72f);
+        CornerBody(.6f,15.4f,.50f,2.02f,1.60f,14.6f,.78f,.46f,2);
+        Box(12,13,.12f,1.03f,9,11);
         if(open)RotatePart(door,P(1.25f,1.2f,2),Matrix4x4.CreateRotationZ(.35f));
     }
 

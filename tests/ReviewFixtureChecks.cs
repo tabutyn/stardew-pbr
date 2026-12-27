@@ -23,6 +23,37 @@ internal static class ReviewFixtureChecks
             check(Enumerable.Range(0,width*height).Count(i=>solid.Hit(i%width,i/width,out _,out _))==area,
                 $"the {width} by {height} {d} solid projects the measured area before fitting");
         }
+        var ice=Shape(Design.IceCrate,16,19);
+        var sand=Shape(Design.SandCrate,16,19);
+        var moss=Shape(Design.MineCrate,16,23);
+        check(ice.Hit(6,11,out var iceZ,out var iceN) && iceN==Vector3.UnitZ && iceZ==7 &&
+            sand.Column(9,10)==8 && sand.Hit(9,10,out _,out var sandN) && sandN==Vector3.UnitZ &&
+            Enumerable.Range(0,11).All(row=>moss.Hit(7,12+row,out _,out var n) && n==Vector3.UnitY),
+            "the ice and sand lids cover their last painted rows and the mossy box has one flat front");
+        var recycle=Shape(Design.RecyclingMachine,14,24);
+        check(recycle.Hit(6,3,out _,out var recycleTop) && recycleTop==Vector3.UnitZ &&
+            recycle.Hit(6,12,out _,out var recycleFront) && recycleFront==Vector3.UnitY &&
+            recycle.WorldFaces.Any(f=>f.Normal.Y>.4f && f.Normal.Z>.6f) &&
+            recycle.WorldFaces.Any(f=>f.Normal.Y>.4f && f.Normal.Z<-.6f),
+            "recycler rolls into both edges while keeping the top and door planar");
+        var station=Shape(Design.Workbench,16,27);
+        check(station.Hit(7,8,out var shelf,out var shelfN) && shelf==11.25f && shelfN==Vector3.UnitZ &&
+            station.Hit(7,6,out _,out var backN) && backN==Vector3.UnitY &&
+            station.Column(10,7)>station.Column(6,7)+1,
+            "the workbench stands its tool board behind a shelf and raises the hammer above the worktop");
+        var chipper=Shape(Design.WoodChipper,16,31);
+        check(chipper.Column(8,5)<16 && chipper.Column(1,5)>19 && chipper.Column(14,5)>19 &&
+            chipper.WorldFaces.Any(f=>f.Normal.X>.6f && f.Normal.Z>.3f) &&
+            chipper.WorldFaces.Any(f=>f.Normal.X<-.6f && f.Normal.Z>.3f),
+            "the wide chute slopes inward toward an uncapped throat on both sides");
+        var phone=Shape(Design.Telephone,16,27);
+        var crystal=Shape(Design.Crystalarium,16,26);
+        var jukebox=Shape(Design.MiniJukebox,16,32);
+        check(phone.Column(7,3)>18 && phone.Column(7,5)<17 && phone.Hit(7,17,out _,out var facade) && facade==Vector3.UnitY &&
+            phone.Hit(1,13,out _,out var phoneTable) && phoneTable==Vector3.UnitZ &&
+            crystal.Column(0,4)>14 && crystal.Column(3,5)>crystal.Column(8,5)+1 &&
+            jukebox.Column(7,5)>jukebox.Column(0,5)+2 && jukebox.Column(7,9)>12,
+            "the receiver sits above a flat cabinet, the crystal lid clears its case and the jukebox selector projects");
         var shed=Shape(Design.BigShed,112,127);
         check(shed.Hit(7,76,out _,out var west) && west.Z>.6f && west.X<-.6f &&
             shed.Hit(103,74,out _,out var east) && east.Z>.6f && east.X>.6f,
@@ -57,12 +88,25 @@ internal static class ReviewFixtureChecks
         check(mill.Hit(41,102,out _,out var lip) && lip.X<-.7f && lip.Y>.7f &&
             mill.Hit(55,113,out var band,out _) && band>13,
             "mill chute projects toward the camera and its front band stays clear of the floor");
+        var smallCoop=Shape(Design.Coop,96,109);
+        check(smallCoop.Hit(81,65,out var rim,out _) && rim==13 &&
+            smallCoop.Hit(82,63,out var bucket,out var pailTop) && bucket==11 && pailTop==Vector3.UnitZ &&
+            smallCoop.Column(76,13)>12 && smallCoop.Column(82,13)==11 &&
+            smallCoop.Hit(3,72,out _,out var eave) && eave.Z>.6f,
+            "the small coop has a seated pail with a raised rim, a flat interior and a low left eave");
+        check(Enumerable.Range(10,28).All(x=>mill.Hit(x,59,out _,out var n) && Math.Abs(n.X)<.001f) &&
+            Enumerable.Range(38,36).All(x=>hutch.Hit(x,64,out var z,out var n) && n==Vector3.UnitY && Math.Abs(z-45.5f)<.001f),
+            "the mill boards share one face and the hutch emblem is flush with the flanking stone");
+        check(new[]{4,107}.All(x=>shed.Hit(x,80,out _,out var n) && n.Y>.65f),
+            "both pairs of ochre shed corner pixels are fascia below the red roof");
         var cabin=Shape(Design.StoneCabin,80,111);
         check(cabin.Hit(64,14,out _,out var flue) && flue==Vector3.UnitY &&
             cabin.Hit(65,13,out var lipZ,out var cap) && cap.Z>.89f && cap.Y>.44f &&
             lipZ<77 && cabin.Hit(65,12,out var topZ,out _) && topZ==77,
             "the stone cabin bevel keeps the cap edge on row thirteen and the wall on fourteen");
         var stable=Shape(Design.Stable,64,96);
+        check(new[]{1,8,56,62}.All(x=>stable.Hit(x,78,out var z,out var n) && n==Vector3.UnitY && z==17.5f),
+            "the stable bindings project in front of the deck on both sides of each post");
         check(stable.Hit(15,62,out _,out var back) && back==Vector3.UnitY &&
             stable.Hit(15,72,out var hay,out var end) && hay<10 && end==Vector3.UnitY &&
             stable.Hit(58,55,out var beam,out _) && beam==40.5f,
@@ -201,9 +245,13 @@ internal static class ReviewFixtureChecks
             "the exposed bed rail turns down within its own tile and leaves the next soil row open");
         check(MachinePaint.MetalTexel(Design.GoldLewis,16,7,13) &&
             MachinePaint.MetalTexel(Design.GoldFireBowl,14,7,10) &&
-            MachinePaint.MetalTexel(Design.SodaCabinet,16,6,11) &&
+            !MachinePaint.MetalTexel(Design.SodaCabinet,16,6,11) &&
+            MachinePaint.MetalTexel(Design.SodaCabinet,16,12,11) &&
+            Enumerable.Range(0,496).Count(i=>MachinePaint.MetalTexel(Design.SodaCabinet,16,i%16,i/16+1))==28 &&
+            MachinePaint.MetalTexel(Design.Workbench,16,10,13) && !MachinePaint.MetalTexel(Design.Workbench,16,7,13) &&
+            MachinePaint.MetalTexel(Design.MiniObelisk,16,8,25) && !MachinePaint.MetalTexel(Design.MiniObelisk,16,8,14) &&
             MachinePaint.Matte(Design.Textile) && MachinePaint.Matte(Design.OilMaker),
-            "gold and the soda door are reflective while the two worktables stay diffuse");
+            "only the soda grip, hammer head and obelisk orb reflect alongside solid gold");
         var kart=Shape(Design.JunimoCabinet,16,32);
         check(Enumerable.Range(18,5).All(row=>kart.Hit(6,row,out float z,out var n) &&
             z==9 && n==Vector3.UnitZ) && kart.Hit(6,23,out _,out var door) && door==Vector3.UnitY,

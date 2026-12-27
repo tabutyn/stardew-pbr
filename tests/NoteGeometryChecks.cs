@@ -273,6 +273,41 @@ internal static class NoteGeometryChecks
             turned.ink.SequenceEqual(serial.ink) && turned.z.SequenceEqual(serial.z),
             "the lit review pool reflects the current pose without moving picks or painting the sloped bank");
 
+        // A wake straddling the join between two fitted river tiles.
+        // Rotating used to expose holes where the panels had diagonal edges.
+        var focus=smooth.Pick(112,56).Point;
+        var ripple=new CursorRipples();
+        ripple.Update(smooth,focus,5);
+        var wake=ripple.Update(smooth,null,5.22);
+        foreach(var (yaw,pitch,paint) in new[]{(0,30,true),(40,24,true),(75,16,false)})
+        {
+            Survey Surface(CursorRipples.Field field)
+            {
+                var camera=new Survey(w,h,new(yaw,pitch),false,new uint[w*h],
+                    lens:new(w,h,focus,new(w/2,h/2),4),mesh:mesh,paint:paint,
+                    calibration:Reconstruction.Game,channel:paint?DisplayMode.Lit:DisplayMode.Mesh){Rings=field};
+                camera.DrawBands(smooth,null,light,4);
+                return camera;
+            }
+            var calm=Surface(default);
+            var rolling=Surface(wake);
+            int moved=0;
+            bool closed=true;
+            float low=0,high=0;
+            for(int i=0;i<w*h;i++)
+            {
+                closed&=float.IsFinite(calm.Depth[i])==float.IsFinite(rolling.Depth[i]);
+                if(!(MathF.Abs(rolling.Depth[i]-calm.Depth[i])>.01f))continue;
+                if(rolling.SurfaceAt(i%w,i/w) is not Vector3 p)continue;
+                moved++;
+                high=Math.Max(high,p.Z-focus.Z);
+                low=Math.Min(low,p.Z-focus.Z);
+                closed&=MathF.Abs(rolling.WaterHit(p).Z-focus.Z)<.001f;
+            }
+            check(closed && moved>100 && high>.4f && low<-.2f,
+                $"review river wake spans angled panels without holes or pointer drift at yaw {yaw}");
+        }
+
         bool SharedDepth(int offset,int width,int y)
         {
             var cropped=Yard(offset,width,false);

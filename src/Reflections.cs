@@ -79,6 +79,13 @@ internal sealed class Reflections
         Kind.Water or Kind.Ground or Kind.Paving or Kind.Ridge;
 
     internal int Source(int i)=>source[i]-1;
+    internal ReadOnlySpan<int> Levels=>planes;
+    internal float Freedom(int vertex)
+    {
+        int near=Math.Min(waterDistance[vertex],waterDistance[vertex-1]);
+        int far=Math.Min(waterDistance[vertex-w],waterDistance[vertex-w-1]);
+        return Math.Clamp((Math.Min(near,far)-1)*.4f,0,1);
+    }
     internal Vector3 Tint(int i)=>Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),waterDistance[i]/16f);
     internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
 
@@ -286,12 +293,20 @@ internal sealed class Reflections
         // after a full texel of water separates it from dry paint.
         float amplitude=Math.Clamp((waterDistance[plane]-2)/4f,0,1);
         float level=map.Height[plane];
-        float ring=paintedEdge || !rings.Active?0:rings.Wave(map,new(x+.5f,y+.5f+level,level));
-        int dy=(int)Round((swell*(.45f+1.25f*depth)+ring*2)*amplitude);
-        int dx=(int)Round(drift*amplitude);
-        int column=Math.Clamp(x+dx,0,w-1);
-        int j=y*w+column;
-        if(waterDistance[j]==0 || map.Height[j]!=map.Height[plane])j=plane;
+        var (rise,tilt)=paintedEdge || !rings.Active ? default : rings.Surface(map,new(x,y+level,level));
+        float ring=rise/CursorRipples.Amplitude;
+        if(tilt!=Vector2.Zero)n=Vector3.Normalize(n+new Vector3(tilt*.64f,0));
+        int dy=(int)Round(swell*(.45f+1.25f*depth)*amplitude+rise+tilt.Y*1.6f);
+        int dx=(int)Round(drift*amplitude+tilt.X*1.7f);
+        int j=plane;
+        int horizontal=Math.Sign(dx);
+        for(int k=0;k<Math.Abs(dx);k++)
+        {
+            int next=j+horizontal;
+            if(next/w!=y || (uint)next>=waterDistance.Length || waterDistance[next]==0 ||
+                map.Height[next]!=level)break;
+            j=next;
+        }
         int step=Math.Sign(dy)*w;
         for(int k=0;k<Math.Abs(dy);k++)
         {

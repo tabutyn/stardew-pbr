@@ -18,6 +18,14 @@ internal static class LanternMotionChecks
             float gap=d-(6+(dots-1)*LanternMotion.DotPitch);
             return dots==45 && gap>=3 && gap<3+LanternMotion.DotPitch;
         }),"long displaced HUD guide reaches the lamp at every zoom");
+        var far=new Vector2(96,-72);
+        var cap=LanternMotion.DisplayOffset(far,Reconstruction.Game,true);
+        check(MathF.Abs(cap.Length()-Contact.StandOff/Reconstruction.Game.ZScale)<.001f &&
+            Vector2.Dot(Vector2.Normalize(cap),Vector2.Normalize(far))>.999f &&
+            LanternMotion.GuideDots(cap.Length())==9 &&
+            LanternMotion.DisplayOffset(far,Reconstruction.Game,false)==far &&
+            LanternMotion.DisplayOffset(new(0,-12),Reconstruction.Game,true)==new Vector2(0,-12),
+            "the indoor perimeter guide ends at its diamond within one lift, preserving short and outdoor guides");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},

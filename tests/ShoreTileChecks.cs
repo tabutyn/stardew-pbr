@@ -374,6 +374,14 @@ static class ShoreTileChecks
             survey.Draw(scene,null,light);
             return pixels;
         }
+        var geometry=new Survey(w,h,new Orbit(0,30),false,new uint[w*h],mesh:mesh,
+            lens:new(w,h,hit,new(hit.X,hit.Y-hit.Z)),calibration:Reconstruction.Game){Rings=wake};
+        geometry.Draw(scene,null,light);
+        var lifted=Enumerable.Range(0,w*h).Where(water.Receiver)
+            .Select(i=>geometry.SurfaceAt(i%w,i/w)!.Value).ToArray();
+        check(lifted.Any(p=>p.Z>hit.Z+.55f) && lifted.Any(p=>p.Z<hit.Z-.35f) &&
+            lifted.Where(p=>MathF.Abs(p.Z-hit.Z)>.01f).All(p=>MathF.Abs(geometry.WaterHit(p).Z-hit.Z)<.001f),
+            "real wave crests and troughs change survey depth without losing the cursor receiver");
         var still=Render(DisplayMode.Lit,default);
         var disturbed=Render(DisplayMode.Lit,wake);
         var changes=Enumerable.Range(0,w*h).Where(i=>still[i]!=disturbed[i]).ToArray();

@@ -41,11 +41,14 @@ internal static class SurfaceCursor
         {
             var p=ArtCamera.Project(lantern??hit.Light);
             int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y);
-            // The indoor cutaway can move the ring in HUD space. Join the
-            // actual stamp centres, including while the emitter catches up.
+            // Keep the projected diamond and the dotted line together
+            // even when the pointer moves outside a cutaway room.
             var ring=overlay??origin+new Vector2(x+.5f,y+.5f)*scale;
             var delta=origin+new Vector2(u+.5f,v+.5f)*scale-ring;
-            float distance=delta.Length()/scale;
+            var offset=LanternMotion.DisplayOffset(new(delta.X/scale,delta.Y/scale),
+                scene.Frame.Reconstruction,scene.Frame.Indoors);
+            delta=new Vector2(offset.X,offset.Y)*scale;
+            float distance=offset.Length();
             int dots=LanternMotion.GuideDots(distance);
             for(int i=0;i<dots;i++)
             {
@@ -56,7 +59,8 @@ internal static class SurfaceCursor
             for(int j=-2;j<=2;j++)
             for(int i=-2;i<=2;i++)
                 if(Math.Abs(i)+Math.Abs(j)<=2)
-                    Pixel(u+i,v+j,Math.Abs(i)+Math.Abs(j)==2?new Color(61,37,22):new Color(255,172,57));
+                    ScreenPixel(batch,ring.X+delta.X+(i-.5f)*scale,ring.Y+delta.Y+(j-.5f)*scale,
+                        scale,Math.Abs(i)+Math.Abs(j)==2?new Color(61,37,22):new Color(255,172,57));
         }
         if(overlay is Vector2 pointer)
         {

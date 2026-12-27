@@ -8,6 +8,7 @@ internal sealed class CursorRipples
 {
     const double Lifetime=1.15;
     const float Radius=21;
+    internal const float Amplitude=1.85f;
     const int Capacity=48; // one bit per segment in a water tile
     const float TileSize=16;
     internal readonly record struct Drop(Vector3 Point,double Start,Vector3 Delta,double Duration,
@@ -87,7 +88,7 @@ internal sealed class CursorRipples
         return new(drops,now,min,max,nearby,stride);
     }
 
-    static bool Wet(Scene scene,Vector3 p)
+    internal static bool Wet(Scene scene,Vector3 p)
     {
         int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(p.Y-p.Z);
         if((uint)x>=scene.W || (uint)y>=scene.H)return false;
@@ -110,6 +111,52 @@ internal sealed class CursorRipples
         {
             float t=MathF.Max(0,1-MathF.Abs(offset)*.72f);
             return t*t*(3-2*t);
+        }
+
+        // The same four displaced corners drive the game reflection and
+        // the two physical triangles in orbit. Pin the perimeter at rest
+        // so adjacent decks and bank texels can never move with the water.
+        internal float Lift(Scene scene,Vector3 vertex)
+        {
+            if(!Active || vertex.X<Min.X || vertex.X>Max.X || vertex.Y<Min.Y || vertex.Y>Max.Y)return 0;
+            int x=(int)vertex.X,y=(int)(vertex.Y-vertex.Z);
+            if(x<=0 || y<=0 || x>=scene.W || y>=scene.H)return 0;
+            int i=x+y*scene.W;
+            float edge=scene.Water!.Freedom(i);
+            return edge==0 ? 0 : Amplitude*edge*Wave(scene,vertex);
+        }
+
+        // A shoreline knot can be halfway along an edge of the next
+        // panel. Its height must interpolate the same two grid vertices.
+        internal float At(Scene scene,Vector3 p)
+        {
+            Vector3 a=new(MathF.Floor(p.X),MathF.Floor(p.Y),p.Z);
+            float x=p.X-a.X,y=p.Y-a.Y;
+            float l=Lift(scene,a);
+            if(x!=0)l+=(Lift(scene,a+Vector3.UnitX)-l)*x;
+            if(y==0)return l;
+            a.Y++;
+            float r=Lift(scene,a);
+            if(x!=0)r+=(Lift(scene,a+Vector3.UnitX)-r)*x;
+            return l+(r-l)*y;
+        }
+
+        internal bool Reaches(Vector3 lo,Vector3 hi)
+        {
+            if(hi.X<Min.X || lo.X>Max.X || hi.Y<Min.Y || lo.Y>Max.Y)return false;
+            if(Nearby==null || hi.X-lo.X>TileSize || hi.Y-lo.Y>TileSize)return true;
+            int x=(int)((MathF.Max(lo.X,Min.X)-Min.X)/TileSize);
+            int y=(int)((MathF.Max(lo.Y,Min.Y)-Min.Y)/TileSize);
+            int u=(int)((MathF.Min(hi.X,Max.X)-Min.X)/TileSize);
+            int v=(int)((MathF.Min(hi.Y,Max.Y)-Min.Y)/TileSize);
+            return (Nearby[y*Stride+x]|Nearby[v*Stride+x]|Nearby[y*Stride+u]|Nearby[v*Stride+u])!=0;
+        }
+
+        internal (float Rise,Vector2 Tilt) Surface(Scene scene,Vector3 corner)
+        {
+            float a=Lift(scene,corner),b=Lift(scene,corner+Vector3.UnitX);
+            float c=Lift(scene,corner+new Vector3(1,1,0)),d=Lift(scene,corner+Vector3.UnitY);
+            return ((a+b+c+d)*.25f,new Vector2(a+d-b-c,a+b-c-d)*.5f);
         }
 
         internal float Wave(Scene scene,Vector3 p)
@@ -145,8 +192,12 @@ internal sealed class CursorRipples
                 float age=(float)((Now-time)/Lifetime);
                 float offset=MathF.Sqrt(best)-(1+age*Radius);
                 best=float.PositiveInfinity;
-                if(age>=1 || offset is < -3.2f or > 1.4f || !Connected(scene,source,p))continue;
-                height+=(Profile(offset)-.65f*Profile(offset+1.8f))*(1-age);
+                if(age>=1 || offset is < -7.5f or > 1.4f || !Connected(scene,source,p))continue;
+                // A smaller return wave follows the trough. Fade it in
+                // behind the moving pressure point, never ahead of it.
+                float tail=Profile(offset+4.1f)-.55f*Profile(offset+6.1f);
+                height+=(Profile(offset)-.65f*Profile(offset+1.8f)+
+                    .42f*tail*MathF.Min(1,age*4))*(1-age);
             }
             return Math.Clamp(height,-1,1);
         }

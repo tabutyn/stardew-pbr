@@ -706,6 +706,13 @@ internal sealed partial class Builder
                     Box(pen,96,1,3,bed,16);
                     Box(pen,96,45,48,bed,16);
                     Box(93,96,3,45,bed,16);
+                    if(shape==Design.Coop)
+                    {
+                        // Native pail x76..88. The rim centers 46 rows
+                        // above the foot and the base rests on the straw.
+                        Turn(82.5f,34,6.5f,4.55f,24,(bed,.68f),(11.6f,.94f),
+                            (12,1),(13,1),(13,.78f),(11,.78f));
+                    }
                 }
                 if(shape==Design.BigCoop)
                 {

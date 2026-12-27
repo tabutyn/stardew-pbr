@@ -765,7 +765,7 @@ internal static class GeometryTests
             turnZ<roundedZ && roundedZ<facingZ && turnNormal.X<-.3f &&
             roundedNormal.Y>.6f && facingNormal==Vector3.UnitY,
             "the standard coop's left timber turns smoothly into a continuous flat front");
-        check(coop.Hit(78,71,out float pen,out var n) && n.Z>.99f && MathF.Abs(pen-5)<.001f &&
+        check(coop.Hit(68,71,out float pen,out var n) && n.Z>.99f && MathF.Abs(pen-5)<.001f &&
             !coop.Hit(78,28,out _,out _),"the open chicken pen exposes straw instead of a second roof");
         var big=Fit(Design.BigCoop,96,111,48);
         check(big.Hit(9,16,out _,out _) && !big.Hit(7,16,out _,out _) &&

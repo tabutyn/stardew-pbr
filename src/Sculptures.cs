@@ -56,7 +56,11 @@ internal sealed partial class Builder
                 Turn(8,6,8,5.98f,4,(0,1),(2.8f,1),(6.45f,.92f),
                     (11.25f,.63f),(18.7f,.26f),(20.05f,.13f));
                 Turn(8,5.6f,1.25f,1.15f,10,(18.6f,1),(22.25f,1));
-                Turn(7.95f,6.05f,6.55f,3.55f,8,(20.15f,.24f),(23.2f,1),(26.65f,.14f));
+                // Central ball at (8,6) in the native tile. The bright
+                // points belong to the finial and the two side lugs.
+                Turn(8,5.6f,4,2.3f,20,(20,.34f),(20.8f,.76f),(22.1f,.97f),
+                    (22.9f,1),(24.1f,.91f),(25.3f,.64f),(25.9f,.17f));
+                DisplayRod(P(2,5.6f,22.9f),P(14,5.6f,22.9f),.75f,.75f);
                 break;
             case Design.FortuneCat:
                 Turn(7.5f,5.2f,5.6f,4.35f,16,(0,.8f),(3.6f,1),(9.7f,1),(14.4f,.68f));

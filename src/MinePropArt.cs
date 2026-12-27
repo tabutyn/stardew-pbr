@@ -16,7 +16,7 @@ internal static class MinePropArt
     internal static bool Model(Design shape)=>Shell(shape).Width>0;
 
     internal static (int Width,int Depth) Shell(Design shape)=>shape switch {
-        Design.MineCrate or Design.IceCrate or Design.SandCrate=>(16,10),
+        Design.MineCrate=>(16,10),Design.IceCrate=>(16,12),Design.SandCrate=>(16,11),
         Design.MineBarrel or Design.IceBarrel or Design.SandBarrel or Design.CavernBarrel=>(16,12),
         Design.UprightTimber=>(16,9),Design.SawnLog=>(16,12),Design.StoneHeap=>(16,11),
         _=>default
@@ -34,7 +34,14 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.MineCrate:
-                Crate(frameHeight==19?9.1f:11.1f);
+                if(frameHeight==23)
+                {
+                    // One flat moss-covered face. The projecting half-log
+                    // above it is separate from the painted plank seams.
+                    Extrude(0,10,0,0,new[]{(0f,11f),(1f,11f),(15f,11f),(16f,11f)},
+                        x=>x is 0 or 16?1.5f:0,x=>x is 0 or 16?8.5f:10);
+                }
+                else Crate(frameHeight==19?9.1f:11.1f);
                 // The mossy crate has an eight-pixel half log running
                 // north to south. Its lower half is buried in the lid.
                 if(frameHeight==23)
@@ -46,9 +53,11 @@ internal sealed partial class Builder
                 break;
             case Design.IceCrate:
             case Design.SandCrate:
-                // Slats and hardware are painted on the plain faces.
-                Extrude(0,10,0,0,new[]{(0f,9f),(1f,9f),(15f,9f),(16f,9f)},
-                    x=>x is 0 or 16?1.5f:0,x=>x is 0 or 16?8.5f:10);
+                // The ice lid includes the white line at row 21.
+                // The taller sand-colored lid ends one row earlier.
+                float edge=shape==Design.IceCrate?7:8;
+                Extrude(0,19-edge,0,0,new[]{(0f,edge),(1f,edge),(15f,edge),(16f,edge)},
+                    x=>x is 0 or 16?1.5f:0,x=>19-edge-(x is 0 or 16?1.5f:0));
                 break;
             case Design.MineBarrel:
                 // The two wide dark lines are paint, not projecting hoops.

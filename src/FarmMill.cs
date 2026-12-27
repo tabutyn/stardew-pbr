@@ -33,11 +33,14 @@ internal sealed partial class Builder
         var eave=MillOutline(23,2.5f,30.5f,8,8,16.8f);
         var soffit=MillOutline(22,3.75f,29.25f,7,8,14);
         var neck=MillOutline(9,MillCapFront,20,2,3,3);
-        var roofTip=MillOutline(9.25f,MillCapFront,20,2,3,3);
+        // The painted horizontal boards run continuously to the two
+        // outer columns. Keep the taper in X, without a second bevel
+        // cutting diagonally through the face at x12 and x35.
+        var roofTip=MillOutline(9.25f,MillCapFront,20,.75f,3,3);
         MillCourses((soffit,44),(eave,47),(eave,49));
         // At x20 the gold band at rows 70..75 is a walk-back in
         // depth between two upright courses, before the roof slope.
-        var upper=MillOutline(21.5f,8,29,7,7,12);
+        var upper=MillOutline(21.5f,8,29,.75f,7,12);
         MillCourses((eave,49),(eave,50),(upper,50),(upper,54),(roofTip,89));
 
         // The crown's first row is the rear edge of its narrow top. Its
