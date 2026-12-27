@@ -278,7 +278,7 @@ public sealed class Probe : Mod
 
     void VerifySurface(Job job,object frame,object native)
     {
-        bool fromCapture=job.Location is VolcanoDungeon;
+        bool fromCapture=job.Location is MineShaft or VolcanoDungeon;
         var key=fromCapture?HarmonyLib.AccessTools.Method(T("LiveLighting"),"TerrainMap").Invoke(null,new object[]{job.Location,"probe"})!:
             Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
         string? contourSeason=season?.ToString().ToLowerInvariant();
@@ -352,7 +352,7 @@ public sealed class Probe : Mod
                     float row=ay+(by-ay)*(x-ax)/(bx-ax);
                     if(MathF.Abs(row-y)<.025f)return true;
                 }
-                if(!fromCapture)return false;
+                if(!fromCapture || art.Length!=0)return false;
                 return course.Any(mark=>
                 {
                     int left=I(Value(mark,"Edge")!,"X")*4;
