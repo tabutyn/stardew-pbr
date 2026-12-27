@@ -41,7 +41,7 @@ internal sealed partial class CliffRegions
     internal bool Solved(CliffBand band)=>walls.ContainsKey(band);
     internal bool FaceAt(CliffBand band,int x,int y)=>At(x,y)==walls[band];
 
-    internal CliffRegions(CliffNetwork network,int width,int height)
+    internal CliffRegions(CliffNetwork network,int width,int height,IEnumerable<(Vector2 A,Vector2 B)>? seams=null)
     {
         // A crossing between two pixel centers blocks movement in that
         // direction. Use the same tie break on both axes at a diagonal.
@@ -49,6 +49,7 @@ internal sealed partial class CliffRegions
         var stops=new HashSet<int>?[height];
         foreach(var s in network.Drawing.Stencils)Cut(s.A,s.B);
         foreach(var s in network.Links)Cut(s.A,s.B);
+        if(seams!=null)foreach(var s in seams)Cut(s.A,s.B);
 
         void Cut(Vector2 a,Vector2 b)
         {
@@ -122,6 +123,38 @@ internal sealed partial class CliffRegions
         if((uint)y>=rows.Length || x<0)return null;
         foreach(var run in rows[y])if(x<run.Right)return run.Root;
         return null;
+    }
+
+    Dictionary<Run,(int Top,int Base,int Low)> Contacts(CliffNetwork network,int width,Run? road=null)
+    {
+        var contacts=new Dictionary<Run,(int Top,int Base,int Low)>();
+        var crests=network.Drawing.CrestEdges.ToHashSet();
+        foreach(var s in network.Drawing.Stencils)
+        {
+            if(s.Line==CliffLine.Single && !crests.Contains(s.Edge))continue;
+            var a=s.A;
+            var b=s.B;
+            if(a.X>b.X)(a,b)=(b,a);
+            for(int x=Math.Max(0,(int)a.X);x<b.X && x<width;x++)
+            {
+                float v=a.Y+(b.Y-a.Y)*(x+.5f-a.X)/(b.X-a.X);
+                int y=FirstRow(v,b.Y>a.Y);
+                var above=At(x,y-1);
+                var below=At(x,y);
+                if(above==null || below==null || above==below)continue;
+                bool foot=s.Line==CliffLine.Toe;
+                var wall=foot?above:below;
+                var count=contacts.GetValueOrDefault(wall);
+                if(foot)
+                {
+                    count.Base++;
+                    if(below==road)count.Low++;
+                }
+                else count.Top++;
+                contacts[wall]=count;
+            }
+        }
+        return contacts;
     }
 
     // A paired face supplies a relative height from the region below

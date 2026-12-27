@@ -1097,6 +1097,76 @@ internal static class ElevationEditorChecks
             Read(y)==preview.Height((y-1488)*64+32)) && !new Terrain(Crop(1488,false),frame.Tiles!).HasElevationEdits &&
             !ElevationFiles.Seed(new("maps/forest-icefestival"),"fall").Stairs.Any(),
             "Forest bluffs agree across camera crops and live previews and stay out of other layouts");
+
+        var bank=new ForestBank((x,y)=>x==64 || y==42 || x==88 && y==86);
+        check(bank.Grade(100*16,82*16)==1 && bank.Grade(88*16,86*16)==0 &&
+            bank.Grade(86*16,86*16)<1 && bank.Grade(63*16,80*16)==0,
+            "only the connected south bank rises inland from the river");
+        const int rise=54;
+        Frame Sample(int x,int y,int width,int height,ElevationEdits e)
+        {
+            var cells=new TileInfo[width*height/256];
+            return new(width,height,Array.Empty<byte>(),new int[width*height],new[]{new Sprite(Kind.Ground,0,0,width,height)},
+                Array.Empty<Vector2>(),Tiles:cells,Area:new(x,y,width,height))
+                {ElevationEdits=e,World=new(){ForestBluffs=true,ForestBank=bank},Reconstruction=Reconstruction.Game};
+        }
+        Func<int,int,float> Heights(Frame f)
+        {
+            var t=new Terrain(f,f.Tiles!);
+            return (x,y)=>t.Height((y-f.Area.Y)*f.Width+x-f.Area.X);
+        }
+        var north=Heights(Sample(1152,0,768,368,drawing));
+        check(Enumerable.Range(1184,736).All(x=>north(x,8)==rise) && north(1500,128)==0 &&
+            north(1800,204) is >18 and <36 && north(1900,308) is >25 and <45,
+            "the five ranch turns share one north shelf right through their returns");
+        var east=Heights(Sample(1488,896,432,608,drawing));
+        check(east(1560,1000)==2*rise && east(1896,960)==3*rise && east(1760,1110)==2*rise &&
+            east(1890,1344)==2*rise && east(1900,1480)==rise && east(1740,1300)==rise,
+            "the connected eastern terraces meet at a common landing through every turn");
+        check(east(1624,1112)>rise && east(1624,1140)==rise && east(1624,1170)==rise &&
+            east(1608,1140)>rise && east(1640,1140)>rise,
+            "the cabin sill stays flat inside the door under the raised lintel");
+
+        var west=Heights(Sample(0,320,288,1056,drawing));
+        check(west(100,400)==rise && west(96,479)==rise && west(96,510) is >22 and <32 &&
+            west(96,544)==0 && west(20,800)==rise+rise/2 && west(140,900)==rise &&
+            west(172,1040)==0 && west(20,1210)==rise/2 && west(20,1368)==0,
+            "western steps, raised spur and lower stone shelf have flat connected landings");
+
+        // Retrace the continuous front across both forks of the river.
+        // The upper course no longer has its own pair of side strokes.
+        var connected=drawing with {Stencils=drawing.Stencils.Where(s=>!(s.Line==CliffLine.Single &&
+            s.AX==s.BX && s.AX is 754 or 1148 && Math.Min(s.AY,s.BY)>=1602 && Math.Max(s.AY,s.BY)<=1660)).ToArray()};
+        check(connected.Stencils.Length<drawing.Stencils.Length,"the Forest replay really removes the shared river sides");
+        var south=Sample(112,1424,1808,384,connected);
+        var heights=Heights(south);
+        check(heights(480,1599)==rise && heights(480,1662) is >22 and <32 && heights(480,1725)==0 &&
+            heights(1280,1598)==rise && heights(1280,1660) is >22 and <32 && heights(1280,1725)==0,
+            "both long southern bluffs still descend across the full front after a redraw");
+        check(heights(850,1580)==rise && heights(850,1614) is >32 and <48 && heights(850,1680)==rise/2 &&
+            heights(850,1744) is >7 and <21 && heights(850,1772)==0,
+            "the two southern river walls meet the intermediate shelf without a hole");
+        check(heights(1584,1512)==rise && heights(1584,1550) is >32 and <48 && heights(1584,1592)==rise/2 &&
+            heights(1584,1640) is >5 and <24 && heights(1584,1680)==0 && heights(1870,1590)>0,
+            "the sewer flight descends to the apron above the second drop");
+        var river=Sample(832,1536,96,256,connected);
+        var floor=new Terrain(river with {ElevationEdits=ElevationEdits.Empty},river.Tiles!).WithEdits(river);
+        check(Enumerable.Range(1536,256).All(y=>heights(850,y)==floor.Height((y-1536)*96+18)),
+            "Forest walls and the dry landing agree between a live partial preview and a full capture");
+        var wet=river with {Tiles=Enumerable.Repeat(new TileInfo(true),river.Tiles!.Length).ToArray(),
+            Sprites=new[]{new Sprite(Kind.Water,0,0,river.Width,river.Height)}};
+        var crossing=new Terrain(wet,wet.Tiles!);
+        int Pixel(int y)=>(y-1536)*96+32;
+        check(crossing.IsFace(Pixel(1610)) && !crossing.Visible(Pixel(1610)) &&
+            crossing.IsFace(Pixel(1740)) && !crossing.Visible(Pixel(1740)) &&
+            crossing.Visible(Pixel(1680)) && crossing.Height(Pixel(1680))==-8,
+            "each Forest rock crossing masks its submerged tile only inside the wall");
+        var gap=drawing with {Stencils=drawing.Stencils.Where(s=>!(s.Line==CliffLine.Toe &&
+            Math.Min(s.AX,s.BX)<34 && s.AY is >=536 and <=544)).ToArray()};
+        var ledge=Heights(Sample(0,368,160,208,gap));
+        check(gap.Stencils.Length<drawing.Stencils.Length && ledge(48,436)==rise &&
+            ledge(48,510) is >10 and <45 && ledge(48,548)==0,
+            "a short Base ending beside the western stair return keeps the shelf sealed");
     }
 
     static void BackwoodsDrawing(Action<bool,string> check)

@@ -15,39 +15,13 @@ internal sealed partial class CliffRegions
         var trail=At((BackwoodsTrail.Left+BackwoodsTrail.Right)/2,BackwoodsTrail.Top-16)!;
         var result=new List<(CliffBand,(int,int)[])>();
         if(high==trail)return result;
-        var contacts=new Dictionary<Run,(int Top,int Base,int Low)>();
-        var crests=network.Drawing.CrestEdges.ToHashSet();
-        foreach(var s in network.Drawing.Stencils)
-        {
-            if(s.Line==CliffLine.Single && !crests.Contains(s.Edge))continue;
-            var a=s.A;
-            var b=s.B;
-            if(a.X>b.X)(a,b)=(b,a);
-            for(int x=Math.Max(0,(int)a.X);x<b.X && x<BackwoodsLines.Width;x++)
-            {
-                float v=a.Y+(b.Y-a.Y)*(x+.5f-a.X)/(b.X-a.X);
-                int y=FirstRow(v,b.Y>a.Y);
-                var above=At(x,y-1);
-                var below=At(x,y);
-                if(above==null || below==null || above==below)continue;
-                bool foot=s.Line==CliffLine.Toe;
-                var wall=foot?above:below;
-                if(wall==high || wall==trail || wall==road)continue;
-                var count=contacts.GetValueOrDefault(wall);
-                if(foot)
-                {
-                    count.Base++;
-                    if(below==road && road!=trail)count.Low++;
-                }
-                else count.Top++;
-                contacts[wall]=count;
-            }
-        }
+        var contacts=Contacts(network,BackwoodsLines.Width,road==trail?null:road);
 
         // Derive the exact coverage from the whole map, even for a small
         // camera window. A face needs both a traced crest and a base.
         foreach(var (root,votes) in contacts)
         {
+            if(root==high || root==trail || root==road)continue;
             if(votes.Top<4 || votes.Base<4)continue;
             var spans=new (int Top,int Foot)[BackwoodsLines.Width];
             int left=spans.Length,right=0;
@@ -81,13 +55,13 @@ internal sealed partial class CliffRegions
         return result;
     }
 
-    static CliffBand? Fit((int Top,int Foot)[] span,int left)
+    static CliffBand? Fit((int Top,int Foot)[] span,int left,Vector2[][]? openings=null,int minimum=WalkLevels.Rise*2/3)
     {
         // At a wavy side only part of the wall is visible. Continue the
         // adjacent full profile through the clipped columns, then cut
         // exactly at the outline. Never squeeze a full drop into a sliver.
-        int a=Array.FindIndex(span,s=>s.Foot-s.Top>=WalkLevels.Rise*2/3);
-        int b=Array.FindLastIndex(span,s=>s.Foot-s.Top>=WalkLevels.Rise*2/3);
+        int a=Array.FindIndex(span,s=>s.Foot-s.Top>=minimum);
+        int b=Array.FindLastIndex(span,s=>s.Foot-s.Top>=minimum);
         if(a<0 || b-a<3)return null;
         var top=new Vector2[span.Length+1];
         var foot=new Vector2[top.Length];
@@ -99,7 +73,7 @@ internal sealed partial class CliffRegions
             foot[i]=new(left+i,(l.Foot+r.Foot)*.5f);
         }
         return CliffBand.Measure(new(top,foot,new[]{foot[0],top[0]},new[]{foot[^1],top[^1]},
-            new[]{top[0]},new[]{top[^1]},new(),Array.Empty<Vector2[]>()));
+            new[]{top[0]},new[]{top[^1]},new(),openings??Array.Empty<Vector2[]>()));
     }
 }
 
@@ -137,11 +111,17 @@ internal sealed partial class Terrain
         }
         foreach(var (band,span) in courses)ApplyBand(band,null,regions,span);
         FitSouthFlight(network.Drawing,area,rise,frame.Reconstruction);
-        for(int i=0;i<editedGround.Length;i++)
+        FinishTerraces(frame,raw,courses);
+        return true;
+    }
+
+    void FinishTerraces(Frame frame,ElevationEdits raw,List<(CliffBand Band,(int Top,int Foot)[] Span)> courses)
+    {
+        for(int i=0;i<editedGround!.Length;i++)
         {
             if(!editedGround[i])continue;
             int point=i+(int)Floor(Height(i)+.5f)*w;
-            if((uint)point<bandMask.Length)bandMask[point]|=Plan;
+            if((uint)point<bandMask!.Length)bandMask[point]|=Plan;
         }
         if(raw.Pins.Length>0)
         {
@@ -151,8 +131,7 @@ internal sealed partial class Terrain
             editedLeft=0;
             editedRight=w;
         }
-        FitDrawnRocks(courses.Select(c=>c.Band).ToList());
-        return true;
+        FitDrawnRocks(courses.Select(c=>c.Band).ToList(),frame.World.ForestBluffs);
     }
 
     void FitSouthFlight(ElevationEdits drawing,MapWindow area,int rise,Reconstruction calibration)
