@@ -167,17 +167,8 @@ internal static class FishPickups
             PickupVessel.Bottle(faces,a,b,start,start*.9f,new Ring(0,1),new Ring(distance,tip/start));
         }
 
-        void Fin(Vector3 a,Vector3 b,Vector3 c,float thickness)
-        {
-            var n=Vector3.Cross(b-a,c-a);
-            if(n.LengthSquared()<.00001f)return;
-            var rise=Vector3.Normalize(n)*thickness*.5f;
-            PickupVessel.Cap(faces,a+rise,b+rise,c+rise);
-            PickupVessel.Cap(faces,c-rise,b-rise,a-rise);
-            SpriteProfiles.Quad(faces,a-rise,b-rise,b+rise,a+rise);
-            SpriteProfiles.Quad(faces,b-rise,c-rise,c+rise,b+rise);
-            SpriteProfiles.Quad(faces,c-rise,a-rise,a+rise,c+rise);
-        }
+        void Fin(Vector3 a,Vector3 b,Vector3 c,float thickness)=>PickupVessel.ThinTriangle(faces,a,b,c,thickness);
+
     }
 
     sealed class Outline

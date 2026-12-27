@@ -424,6 +424,31 @@ internal static class PropChecks
               fins.Any(f=>Math.Abs(f.A.Z)<.001f && f.Normal.Z<0),
             "fish fins and tail mirror as physical pieces and the belly sits on the support");
 
+        var curvedEel=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)148"))!;
+        var stingray=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)836"))!;
+        var octopus=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)149"))!;
+        var eelSolid=curvedEel.At(curvedEel.Place(0,0)).Mesh!;
+        check(ForageArt.Item("(O)162")==ForageForm.LavaEel && ForageArt.Item("(O)836")==ForageForm.Stingray &&
+              curvedEel.NativeContacts && stingray.NativeContacts && stingray.Top<octopus.Top*.55f &&
+              eelSolid.WorldFaces.Any(f=>f.Normal.X>.8f) && eelSolid.WorldFaces.Any(f=>f.Normal.X<-.8f) &&
+              eelSolid.WorldFaces.Any(f=>Math.Abs(f.A.Z)<.001f),
+            "curved eels keep both flanks seated and the ray is flatter than a rounded mantle");
+
+        var shades=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)170"))!;
+        var brokenDisc=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)171"))!;
+        var colaCan=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)167"))!;
+        var glassesMesh=shades.At(shades.Place(0,0)).Mesh!;
+        check(shades.Top<2 && brokenDisc.Top<2 && colaCan.Top>8 &&
+              glassesMesh.WorldFaces.Any(f=>!f.CastsShadow) && glassesMesh.WorldFaces.Any(f=>f.CastsShadow),
+            "broken glasses keep light through lens remnants and a disk stays thin beside the upright can");
+        var riverForm=ForageArt.Match("(O)RiverJelly",8,4*16,16*16,secondary:true);
+        var jelly=PropShape.Make(Kind.Prop,relicInk,false,forage:riverForm)!;
+        var gel=jelly.At(jelly.Place(0,0)).Mesh!.WorldFaces;
+        check(riverForm==ForageForm.RiverJelly &&
+              ForageArt.Match("(O)RiverJelly",8,5*16,16*16,secondary:true)==ForageForm.None &&
+              gel.Any(f=>!f.CastsShadow && f.A.Z>5) && gel.Any(f=>f.CastsShadow && f.A.Z==0),
+            "native river jelly uses its own frame and only its seated center casts a hard shadow");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

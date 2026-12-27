@@ -29,7 +29,11 @@ internal enum ForageForm
     PrehistoricTool, DriedStarfish, Anchor, GlassShards, BoneFlute, PrehistoricHandaxe,
     Scapula, Tibia, PrehistoricSkull, SkeletalHand, PrehistoricRib, PrehistoricVertebra, SkeletalTail,
     NautilusFossil, AmphibianFossil, PalmFossil, Trilobite,
-    NarrowFish, StreamFish, DeepFish, BarbelFish, FlatFish, AnglerFish, SpinedFish, PufferFish, Blobfish
+    NarrowFish, StreamFish, DeepFish, BarbelFish, FlatFish, AnglerFish, SpinedFish, PufferFish, Blobfish,
+    Eel, LavaEel, SeaCucumber, SuperCucumber, Octopus, Squid, MidnightSquid,
+    Lobster, Crayfish, Crab, Shrimp, Snail, Periwinkle, Stingray,
+    GreenAlgae, WhiteAlgae, ColaCan, FishingTrash, BrokenGlasses, BrokenDisc, SoggyNewspaper,
+    RiverJelly, CaveJelly, SeaJelly
 }
 
 internal static class ForageArt
@@ -49,6 +53,9 @@ internal static class ForageArt
         "(O)CarrotSeeds"=>(84,ForageForm.BurlapSeedBag), "(O)SummerSquashSeeds"=>(85,ForageForm.BurlapSeedBag),
         "(O)BroccoliSeeds"=>(86,ForageForm.BurlapSeedBag), "(O)PowdermelonSeeds"=>(87,ForageForm.BurlapSeedBag),
         "(O)Goby"=>(135,ForageForm.NarrowFish),
+        "(O)RiverJelly"=>(132,ForageForm.RiverJelly),
+        "(O)CaveJelly"=>(133,ForageForm.CaveJelly),
+        "(O)SeaJelly"=>(134,ForageForm.SeaJelly),
         _=>(-1,ForageForm.None)
     };
 
@@ -116,7 +123,9 @@ internal static class ForageArt
         579=>ForageForm.Scapula,580=>ForageForm.Tibia,581=>ForageForm.PrehistoricSkull,582=>ForageForm.SkeletalHand,
         583=>ForageForm.PrehistoricRib,584=>ForageForm.PrehistoricVertebra,585=>ForageForm.SkeletalTail,
         586=>ForageForm.NautilusFossil,587=>ForageForm.AmphibianFossil,588=>ForageForm.PalmFossil,589=>ForageForm.Trilobite,
-        _=>FishPickups.Frame(index)
+        _ when FishPickups.Frame(index) is var fish && fish!=ForageForm.None=>fish,
+        _ when AquaticPickups.Frame(index) is var catchForm && catchForm!=ForageForm.None=>catchForm,
+        _=>FishingBycatch.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -141,7 +150,8 @@ internal static class ForageArt
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
         ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather or ForageForm.Kale or ForageForm.Wheat or
         ForageForm.Amaranth or ForageForm.Rhubarb or ForageForm.Fiber or ForageForm.Moss or ForageForm.Hay or
-        ForageForm.GrassStarter or ForageForm.TeaSapling or ForageForm.RiceShoot or ForageForm.TaroTuber?Form.Shrub:Form.Stone;
+        ForageForm.GrassStarter or ForageForm.TeaSapling or ForageForm.RiceShoot or ForageForm.TaroTuber or
+        ForageForm.GreenAlgae or ForageForm.WhiteAlgae?Form.Shrub:Form.Stone;
 
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
@@ -158,5 +168,7 @@ internal static class ForageArt
         art<ForageForm.Arrowhead?RelicPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Scapula?ToolRelics.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.Trilobite?FossilPickups.Build(art,width,height,left,top,mask,mirror):
-        FishPickups.Build(art,width,height,mask,mirror);
+        art<=ForageForm.Blobfish?FishPickups.Build(art,width,height,mask,mirror):
+        art<=ForageForm.Stingray?AquaticPickups.Build(art,width,height,left,top,mask,mirror):
+        FishingBycatch.Build(art,width,height,left,top,mask,mirror);
 }

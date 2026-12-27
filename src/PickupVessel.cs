@@ -70,6 +70,18 @@ internal static class PickupVessel
     }
 
 
+    internal static void ThinTriangle(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,float thickness)
+    {
+        var n=Vector3.Cross(b-a,c-a);
+        if(n.LengthSquared()<.00001f)return;
+        var rise=Vector3.Normalize(n)*thickness*.5f;
+        Cap(faces,a+rise,b+rise,c+rise);
+        Cap(faces,c-rise,b-rise,a-rise);
+        SpriteProfiles.Quad(faces,a-rise,b-rise,b+rise,a+rise);
+        SpriteProfiles.Quad(faces,b-rise,c-rise,c+rise,b+rise);
+        SpriteProfiles.Quad(faces,c-rise,a-rise,a+rise,c+rise);
+    }
+
     internal static void Cap(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c)
     {
         var n=Vector3.Cross(b-a,c-a);
