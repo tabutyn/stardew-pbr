@@ -110,6 +110,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `cd58df598af1` opens temporary native interiors from the Object Review doors and keeps interior notes in their own room. Debian SMAPI tested the Barn twice, Coop, Shed, Greenhouse, farmhouse, Cabin and Slime Hutch. Both walking to the exit and F10 returned to the same aisle.
+- `29d99147eaff` traces held-tool casters from native swing quads and roots them at the farmer's support. Debian SMAPI checked the scythe, axe, pickaxe, hoe and watering can in two directions. All had shadow coverage and cleared their casters at idle. Release built clean and passed 1,970 checks.
 - `3e81a7271ff8` lets the orbit replay use Stardew’s fresh-press check for scythes and other melee tools. Debian native SMAPI verified one mouse click cuts one grass tuft, the keyboard binding still cuts grass, and left drag opens orbit with zero swings. Release built clean and passed 1,963 checks.
 - macOS verified the three shared launchers on `4c8ffbb`. Latest reached the modded title screen. Terrain Review loaded a disposable Standard Farm at the north cliff in Height Map view. Object Review opened the revision queue. A second launch was blocked during testing. The Stardew PBR Dock folder replaces River Test, and the existing save, terrain edits, notes and inventory matched their original checksums.
 - `09768d7` gives the review yard one continuous basin, rounded bank returns and a flat reflection plane. Native atlas replay across four seasons removed 470, 470, 1,167 and 60 interior side walls respectively, with 9,224 valid reflection receivers per replay and identical rotated geometry across wave frames. Release build passed 1,963 checks.
