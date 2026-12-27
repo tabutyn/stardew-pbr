@@ -163,6 +163,7 @@ internal sealed partial class Builder
         _ when WorkshopModel(shape)=>WorkshopShell(shape),
         _ when MinePropArt.Model(shape)=>MinePropArt.Shell(shape),
         _ when SeasonalFieldArt.Model(shape)=>SeasonalFieldArt.Shell(shape),
+        _ when PortableArcades.Model(shape)=>(16,14),
         _ when PlanterArt.Model(shape)=>PlanterShell(shape),
         _ when DisplayArt.Model(shape)=>DisplayShell(shape),
         _ when OrnamentArt.Model(shape)=>OrnamentShell(shape),
@@ -218,7 +219,7 @@ internal sealed partial class Builder
         MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
-        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design);
+        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design);
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
@@ -783,6 +784,7 @@ internal sealed partial class Builder
                 else if(OrnamentArt.Model(shape))Ornament(shape);
                 else if(MinePropArt.Model(shape))MineProp(shape);
                 else if(SeasonalFieldArt.Model(shape))SeasonalField(shape);
+                else if(PortableArcades.Model(shape))PortableArcade(shape);
                 else if(IrrigationArt.Mounted(shape) is {Native:true} mount)MountedSprinkler(mount);
                 else CraftableGeometry(shape);
                 break;

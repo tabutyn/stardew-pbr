@@ -475,6 +475,31 @@ internal static class GeometryTests
             tallTorch.WorldFaces.Any(f=>f.CastsShadow && f.A.Z==0) &&
             Enumerable.Range(0,tallTorch.Depth).Max(y=>tallTorch.Column(4,y))<20,
             "the tall torch casts from its shaft and cup while light clears its flame");
+        var prairie=Designs.Craft(141);
+        var racer=Designs.Craft(159);
+        var cursed=Designs.Craft(219);
+        check(prairie==Design.PrairieCabinet && Designs.Craft(142)==prairie &&
+              racer==Design.JunimoCabinet && cursed==Design.CursedCabinet && Designs.Craft(220)==cursed &&
+              !PortableArcades.Model(Design.MapSaloonArcade),
+            "portable arcade pairs retain the same geometry when their signs light");
+        var cabinetInk=Enumerable.Repeat(0xff5a6c86u,16*32).ToArray();
+        var cabinet=PlacedShape.Machine(prairie,cabinetInk)!;
+        var racerBody=Builder.Make(racer,16,32,14);
+        var prairieBody=Builder.Make(prairie,16,32,14);
+        check(cabinet.NativeContacts && !cabinet.Blocks(new(8,0,17),new(0,-3,0)) &&
+              cabinet.Blocks(new(8,0,17),new(0,-12,0)) &&
+              prairieBody.Center.Z>racerBody.Center.Z &&
+              prairieBody.WorldFaces.Any(f=>f.A.X>12 && f.A.Y> -2 && f.A.Z>13),
+            "the arcade bezel recesses the screen behind the raised control deck");
+        var panelPaint=new Cutout(8,32,16,32);
+        for(int y=0;y<32;y++)
+        for(int x=0;x<16;x++)
+            panelPaint.Paint(x,y,0xff301729u+(uint)(y<<8));
+        var sidePaint=MachinePaint.From(panelPaint,prairie);
+        uint nearSide=sidePaint.Sample(new(14,-1,8),Vector3.UnitX,out _);
+        uint farSide=sidePaint.Sample(new(14,-11,8),Vector3.UnitX,out _);
+        check(nearSide==farSide && nearSide!=sidePaint.Sample(new(14,-1,12),Vector3.UnitX,out _),
+            "native paint bands stay level along the arcade cabinet sides");
         var pond=Builder.Make(Design.Pond,80,80,66);
         var basin=new byte[80*80];
         pond.Stamp(2,0,80,0,80,80,basin,new int[basin.Length]);
