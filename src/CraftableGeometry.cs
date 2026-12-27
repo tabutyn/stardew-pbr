@@ -77,12 +77,15 @@ internal sealed partial class Builder
 
     void BigChestLid()
     {
-        Box(.65f,15.35f,.75f,11.25f,0,13);
+        // The sides reach the full 16px across the body. Only the
+        // two end pixels of the lowest painted row tuck into the foot.
+        Box(.75f,15.25f,.1f,11.25f,0,1.15f);
+        Box(0,16,.1f,11.25f,1.05f,13);
         Box(6,10,0,.8f,6.5f,10.75f);
         // Native lid pixels reach x4–11 at the rear crown, x2–13
         // one row lower, and the full width across the forward band.
         (float D,float Z,float Inset)[] lid={(0,13,0),(1.5f,14.25f,0),(4,14.9f,0),
-            (7,15.05f,0),(9.5f,14.7f,.75f),(11,14.25f,1.75f),(12,13.5f,3.5f)};
+            (7,15.05f,0),(9.5f,14.7f,1.35f),(11,14.25f,2.15f),(12,13.5f,3.75f)};
         const float low=12.25f;
         for(int i=1;i<lid.Length;i++)
         {

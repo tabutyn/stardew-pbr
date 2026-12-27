@@ -189,7 +189,8 @@ internal static class PlaceableChecks
             Designs.Craft(-1,chest:true,itemId:"(BC)BigStoneChest")==Design.Chest &&
             bigChest.Column(8,5)>bigChest.Column(8,1) &&
             bigChest.Column(8,5)-bigChest.Column(8,1)<2 &&
-            bigChest.Column(0,1)==0 && bigChest.Column(8,1)>12,
+            !bigChest.Hit(3,0,out _,out _) && bigChest.Hit(4,0,out _,out _) &&
+            !bigChest.Hit(0,25,out _,out _) && bigChest.Hit(1,25,out _,out _),
             "the Big Chest has a shallow lid arch and inset rear corners in the shadow mesh");
         DynamicMachine(check);
         MovingChest(check);
