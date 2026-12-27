@@ -9,7 +9,7 @@ namespace StardewPBR;
 
 internal sealed partial class OrbitMenu
 {
-    enum TerrainTool { Height,Cliff,Erase }
+    enum TerrainTool { Height,Cliff,Erase,Stairs }
     readonly record struct ElevationImage(Scene Scene,Terrain? Land,ElevationEdits Edits,
         uint[] Art,uint[] Gray,TerrainHeightRange Range);
     readonly record struct TerrainRequest(Scene Source,ElevationEdits Edits,int Stroke);
@@ -37,7 +37,12 @@ internal sealed partial class OrbitMenu
     (ElevationEdits Draft,TerrainGuideInk Ink,HashSet<CliffEdge> Edges)? guideInput;
     Vector2? previousGuide;
     Vector2? previousTerrainPointer;
-    internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
+    bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
+    bool StairEditing=>ElevationReview && terrainTool==TerrainTool.Stairs;
+    internal bool GuideEditing=>CliffEditing || StairEditing;
+    bool stairTop=true,eraseStairs;
+    V2? stairStart;
+    static readonly Color TopColor=new(119,255,141),BaseColor=new(255,128,85);
     HashSet<(int X,int Y)>? strokeCells;
     (int X,int Y)? previousStroke;
     TerrainTool terrainTool;
@@ -83,8 +88,16 @@ internal sealed partial class OrbitMenu
             mapZoom=Math.Min(view.Width/240f,view.Height/(west?380f:225f));
             mapCenter=new((view.Width*.5f-36)/mapZoom,west?485:(view.Height*.5f-56)/mapZoom);
         }
-        showGrayElevation=true;
+        if(location is "backwoods" or "backwoods-height")FitMap();
+        showGrayElevation=location!="backwoods";
         terrainTool=TerrainTool.Cliff;
+    }
+
+    void FitMap()
+    {
+        var area=scene.Frame.Area;
+        mapCenter=new(area.X+area.Width*.5f,area.Y+area.Height*.5f);
+        mapZoom=.93f*Math.Min(Game1.uiViewport.Width/(float)area.Width,Game1.uiViewport.Height/(float)area.Height);
     }
 
     void ToggleElevation()
@@ -109,9 +122,7 @@ internal sealed partial class OrbitMenu
             mapCenter=FarmerArt();
             if(scene.Frame.TerrainReview)
             {
-                var area=scene.Frame.Area;
-                mapCenter=new(area.X+area.Width*.5f,area.Y+area.Height*.5f);
-                mapZoom=.93f*Math.Min(Game1.uiViewport.Width/(float)area.Width,Game1.uiViewport.Height/(float)area.Height);
+                FitMap();
                 showGrayElevation=false;
                 terrainTool=TerrainTool.Cliff;
             }
@@ -306,6 +317,11 @@ internal sealed partial class OrbitMenu
 
     void FinishVisibleLeg()
     {
+        if(StairEditing)
+        {
+            guideDraft=strokePreview??guideDraft;
+            stairStart=null;
+        }
         if(terrainTool==TerrainTool.Cliff)
         {
             guideDraft=strokePreview??guideDraft;
@@ -323,6 +339,27 @@ internal sealed partial class OrbitMenu
         if(terrainTool==TerrainTool.Erase)
         {
             ExtendErase(image,art);
+            return;
+        }
+        if(StairEditing)
+        {
+            var before=guideDraft??mapEdits;
+            var point=new V2(art.X,art.Y);
+            if(strokeSnap)
+            {
+                var ink=GetInk(Layout(before),image);
+                float best=Math.Min(16,64/(mapZoom*mapZoom));
+                foreach(var joint in ink.Connections.Dots)
+                {
+                    float distance=V2.DistanceSquared(new(art.X,art.Y),joint);
+                    if(distance>best)continue;
+                    point=joint;
+                    best=distance;
+                }
+            }
+            stairStart??=point;
+            var mark=StairGuide.Across(stairTop,stairStart.Value,point,strokeSnap);
+            strokePreview=mark.HasValue?before.MarkStair(mark.Value):guideDraft;
             return;
         }
         var area=image.Scene.Frame.Area;
@@ -408,6 +445,16 @@ internal sealed partial class OrbitMenu
     void ExtendErase(ElevationImage image,Vector2 art)
     {
         var from=previousErase??art;
+        float lineRadius=(EraseRadius+GuideOutlineWidth*.5f)/mapZoom;
+        bool Hit(StairGuide s)=>TerrainGuideInk.Touches(new(from.X,from.Y),new(art.X,art.Y),lineRadius,s.A,s.B);
+        if(!previousErase.HasValue)eraseStairs=DesiredTerrain.Stairs.Any(Hit);
+        if(eraseStairs)
+        {
+            previousErase=art;
+            var before=DesiredTerrain;
+            strokePreview=before with {Stairs=before.Stairs.Where(s=>!Hit(s)).ToArray()};
+            return;
+        }
         if(previousErase==null)
         {
             // Start on a connection dot to peel off the Edge. Keep the
@@ -417,7 +464,6 @@ internal sealed partial class OrbitMenu
                 V2.DistanceSquared(p,new V2(art.X,art.Y))*mapZoom*mapZoom<=36);
         }
         previousErase=art;
-        float lineRadius=(EraseRadius+GuideOutlineWidth*.5f)/mapZoom;
         var draft=DesiredTerrain;
         // Refitting can reveal another guide under the same sweep. Test
         // the ink the editor is showing now, including after removals.
@@ -452,7 +498,9 @@ internal sealed partial class OrbitMenu
 
     CliffLayout Layout(ElevationEdits raw)
     {
-        if(!ReferenceEquals(raw,fittedStrokes))
+        // A stair label changes only the overlay. Reuse the cliff network
+        // during the drag and avoid rebuilding it for every pointer sample.
+        if(fittedStrokes==null || !raw.SameGeometry(fittedStrokes))
         {
             fittedStrokes=raw;
             fittedCliffs=CliffLayout.Fit(raw,scene.Frame.Reconstruction.ZScale);
@@ -492,6 +540,7 @@ internal sealed partial class OrbitMenu
     void CancelTerrainStroke()
     {
         editingStroke=false;
+        stairStart=null;
         panStart=null;
         previousGuide=null;
         previousTerrainPointer=null;
@@ -507,7 +556,7 @@ internal sealed partial class OrbitMenu
     {
         var updated=DesiredTerrain;
         CancelTerrainStroke();
-        if(updated.SameGeometry(mapEdits))return;
+        if(updated.SameDrawing(mapEdits))return;
         var before=mapEdits;
         if(terrainTool==TerrainTool.Cliff)updated=CliffNetwork.CommitLinks(before,updated);
         if(SaveTerrain(before,updated))
@@ -521,7 +570,7 @@ internal sealed partial class OrbitMenu
         try
         {
             mapEdits=saveElevation(before,after);
-            mapRebuilding=true;
+            mapRebuilding=!mapEdits.SameGeometry(before);
             editStatus="Saved";
             return true;
         }
@@ -633,6 +682,9 @@ internal sealed partial class OrbitMenu
             case Keys.D1:terrainTool=TerrainTool.Height;break;
             case Keys.D2:terrainTool=TerrainTool.Cliff;break;
             case Keys.D3:terrainTool=TerrainTool.Erase;break;
+            case Keys.D4:terrainTool=TerrainTool.Stairs;break;
+            case Keys.T when StairEditing:stairTop=true;break;
+            case Keys.B when StairEditing:stairTop=false;break;
             case Keys.T when CliffEditing:cliffLine=CliffLine.Crest;break;
             case Keys.E when CliffEditing:
                 cliffLine=CliffLine.Single;
@@ -703,10 +755,14 @@ internal sealed partial class OrbitMenu
     }
 
     static readonly (Keys Key,string Text)[] TerrainButtons={
-        (Keys.D1,"1 Height"),(Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.OemOpenBrackets,"−"),
+        (Keys.D1,"1 Height"),(Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.D4,"4 Stairs"),(Keys.OemOpenBrackets,"−"),
         (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View"),(Keys.I,"I Auto-fit"),(Keys.G,"G Hide")
     };
 
+    static readonly (Keys Key,string Text)[] StairButtons={
+        (Keys.T,"T Stair Top"),(Keys.B,"B Stair Base")
+    };
+    (Keys Key,string Text)[] GuideButtons=>StairEditing?StairButtons:CliffButtons;
     static readonly (Keys Key,string Text)[] CliffButtons={
         (Keys.T,"T Crest"),(Keys.B,"B Base"),(Keys.E,"E Edge")
     };
@@ -714,7 +770,7 @@ internal sealed partial class OrbitMenu
     static string HeightLabel(float height)=>FormattableString.Invariant($"{height:0.#}");
     string ButtonLabel(int i)=>TerrainButtons[i].Key==Keys.OemCloseBrackets?HeightLabel(brushHeight)+" +":TerrainButtons[i].Text;
     int ButtonWidth(int i,bool cliff=false)=>(int)MathF.Ceiling(
-        Game1.smallFont.MeasureString(cliff?CliffButtons[i].Text:ButtonLabel(i)).X)+14;
+        Game1.smallFont.MeasureString(cliff?GuideButtons[i].Text:ButtonLabel(i)).X)+14;
 
     Rectangle ToolBounds()
     {
@@ -726,10 +782,10 @@ internal sealed partial class OrbitMenu
 
     Rectangle CliffToolBounds()
     {
-        if(!showTerrainTools || !CliffEditing)return Rectangle.Empty;
+        if(!showTerrainTools || !GuideEditing)return Rectangle.Empty;
         var tools=ToolBounds();
         int width=4;
-        for(int i=0;i<CliffButtons.Length;i++)width+=ButtonWidth(i,true);
+        for(int i=0;i<GuideButtons.Length;i++)width+=ButtonWidth(i,true);
         return new(tools.X,tools.Bottom+3,width,tools.Height);
     }
 
@@ -737,7 +793,7 @@ internal sealed partial class OrbitMenu
     {
         var bounds=cliff?CliffToolBounds():ToolBounds();
         int left=bounds.X+2;
-        var buttons=cliff?CliffButtons:TerrainButtons;
+        var buttons=cliff?GuideButtons:TerrainButtons;
         for(int i=0;i<buttons.Length;i++)
         {
             int right=left+ButtonWidth(i,cliff);
@@ -789,6 +845,16 @@ internal sealed partial class OrbitMenu
                 if(path.Highlight)Line(batch,path.A,path.B,Color.White,GuideOutlineWidth);
             }
             foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
+            foreach(var mark in displayed.Stairs)
+            {
+                if(!limits.Clip(mark.A,mark.B,out var start,out var end) || start==end)continue;
+                var a=cam.At(start.X,start.Y);
+                var b=cam.At(end.X,end.Y);
+                Line(batch,a,b,Color.Black,5);
+                Line(batch,a,b,mark.Top?TopColor:BaseColor,2.5f);
+                Dot(batch,a,4,Color.Black);Dot(batch,b,4,Color.Black);
+                Dot(batch,a,2,Color.White);Dot(batch,b,2,Color.White);
+            }
             foreach(var joint in ink.Connections.Dots)
             {
                 if(!limits.Contains(joint))continue;
@@ -856,23 +922,25 @@ internal sealed partial class OrbitMenu
         if(showTerrainTools)
         {
             DrawButtons(bounds,false);
-            if(CliffEditing)DrawButtons(CliffToolBounds(),true);
+            if(GuideEditing)DrawButtons(CliffToolBounds(),true);
         }
         void DrawButtons(Rectangle bar,bool cliff)
         {
             batch.Draw(Game1.staminaRect,bar,shade);
-            int x=bar.X+2,count=cliff?CliffButtons.Length:TerrainButtons.Length;
+            int x=bar.X+2,count=cliff?GuideButtons.Length:TerrainButtons.Length;
             for(int i=0;i<count;i++)
             {
                 int width=ButtonWidth(i,cliff);
-                var activeCliff=cliffLine switch {CliffLine.Toe=>Keys.B,CliffLine.Single=>Keys.E,
+                var selected=StairEditing?(stairTop?Keys.T:Keys.B):cliffLine switch {CliffLine.Toe=>Keys.B,CliffLine.Single=>Keys.E,
                     _=>Keys.T};
-                if(cliff?CliffButtons[i].Key==activeCliff:i==(int)terrainTool)
+                if(cliff?GuideButtons[i].Key==selected:i==(int)terrainTool)
                     batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),showGrayElevation?new Color(74,74,74):new Color(53,82,88));
-                batch.DrawString(Game1.smallFont,cliff?CliffButtons[i].Text:ButtonLabel(i),
-                    new Vector2(x+7,bar.Y+2),cliff?GuideColor(CliffButtons[i].Key switch {
+                Color color=!cliff?Color.White:StairEditing?(GuideButtons[i].Key==Keys.T?TopColor:BaseColor):
+                    GuideColor(GuideButtons[i].Key switch {
                         Keys.B=>CliffLine.Toe,Keys.E=>CliffLine.Single,_=>CliffLine.Crest
-                    }):Color.White);
+                    });
+                batch.DrawString(Game1.smallFont,cliff?GuideButtons[i].Text:ButtonLabel(i),
+                    new Vector2(x+7,bar.Y+2),color);
                 x+=width;
             }
         }
@@ -881,7 +949,7 @@ internal sealed partial class OrbitMenu
         if(autoQueued || autoPreview!=null)
         {
             var message=Game1.smallFont.MeasureString(status);
-            int bannerTop=showTerrainTools?bounds.Bottom+(CliffEditing?CliffToolBounds().Height+8:6):8;
+            int bannerTop=showTerrainTools?bounds.Bottom+(GuideEditing?CliffToolBounds().Height+8:6):8;
             batch.Draw(Game1.staminaRect,new Rectangle(8,bannerTop,(int)MathF.Ceiling(message.X)+14,(int)message.Y+6),shade);
             batch.DrawString(Game1.smallFont,status,new Vector2(15,bannerTop+2),Color.LightGreen);
             return;
@@ -903,6 +971,7 @@ internal sealed partial class OrbitMenu
                 mouse.X>=mark.Edge.X*ElevationEdits.Cell && mouse.X<mark.Edge.Next.X*ElevationEdits.Cell))
                 Append("No editable drop at this height");
         }
+        if(StairEditing)Append(stairTop?"Drag across the top landing":"Drag across the bottom landing");
         if(showGrayElevation && elevationImage is ElevationImage view)
             Append($"Range {HeightLabel(view.Range.Min)} to {HeightLabel(view.Range.Max)}");
         void Append(string value)=>status=status.Length==0?value:status+"  ·  "+value;

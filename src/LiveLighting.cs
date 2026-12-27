@@ -36,15 +36,15 @@ internal sealed class LiveLighting
     readonly ElevationFiles elevationFiles;
     static bool saveRestored;
     readonly bool standardFarmTerrainReview;
-    bool TerrainReview(GameLocation location)=>standardFarmTerrainReview && location is Farm && Game1.whichFarm==0;
+    bool TerrainReview(GameLocation location)=>standardFarmTerrainReview &&
+        (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods");
     // The editor needs a bare map. In play the game draws every tree
     // and building again, so the lens and the lights need their owners too.
     internal bool LaunchBareMap { get; set; }
-    (OrbitDrag Press,Point Hit,int X,int Y,bool Editor,bool Fit)? awaitingMap;
+    (OrbitDrag Press,Point Hit,int X,int Y,bool Fit)? awaitingEditor;
     bool BareMap(GameLocation location)=>TerrainReview(location) &&
-        (LaunchBareMap || awaitingMap.HasValue || orbit!=null);
+        (LaunchBareMap || awaitingEditor.HasValue || TerrainEditorOpen);
     internal bool TerrainEditorOpen=>orbit?.ElevationReview==true;
-    internal bool TerrainClockPaused=>Context.IsWorldReady && standardFarmTerrainReview;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     static TerrainMapKey TerrainMap(GameLocation location,string save)
@@ -159,9 +159,9 @@ internal sealed class LiveLighting
         try
         {
             var scene=renderer.Scene;
-            if(TerrainReview(Game1.currentLocation) && !scene.Frame.TerrainReview)
+            if(elevation && TerrainReview(Game1.currentLocation) && !scene.Frame.TerrainReview)
             {
-                awaitingMap=(drag,hit,x,y,elevation,fit);
+                awaitingEditor=(drag,hit,x,y,fit);
                 delay=1;
                 return true;
             }
@@ -180,7 +180,7 @@ internal sealed class LiveLighting
                 orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,edits,(before,after)=>
                 {
                     var saved=elevationFiles.Update(map,save,name,before,after,season);
-                    if(farm==location)delay=1;
+                    if(farm==location && !saved.SameGeometry(before))delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote,dragging,
                 ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,map,season,
@@ -205,6 +205,10 @@ internal sealed class LiveLighting
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
             ElevationFiles.LegacyInstallations(helper.DirectoryPath),farmReview:standardFarmTerrainReview);
         var events=helper.Events;
+        // Hold the offline review clock without telling the game to pause
+        // tool swings, charged tools, movement or other gameplay updates.
+        if(standardFarmTerrainReview)
+            events.GameLoop.UpdateTicking+=(_,_)=>{if(Context.IsWorldReady)Game1.gameTimeInterval=0;};
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
         events.Content.AssetsInvalidated+=(_,e)=>{
@@ -330,9 +334,9 @@ internal sealed class LiveLighting
                     }
                     else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.Z or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.I or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
-                        orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
+                        orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3 or SButton.D4
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.G or SButton.V or SButton.Enter ||
-                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E ||
+                        orbit.GuideEditing && e.Button is SButton.T or SButton.B or SButton.E ||
                         e.Button==SButton.P && orbit.CanApproveSprite) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {
@@ -426,7 +430,7 @@ internal sealed class LiveLighting
         var building=scenes.Clear();
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
-        failed=null;orbitMesh=null;awaitingMap=null;
+        failed=null;orbitMesh=null;awaitingEditor=null;
         pointer=default;Aim=default;
         lantern.Reset();lanternPosition=null;
         exposure=default;
@@ -584,10 +588,10 @@ internal sealed class LiveLighting
             if(standardFarmTerrainReview)
             {
                 bool bare=Renderer.Scene.Frame.TerrainReview;
-                if(bare && awaitingMap is { } request && CanStartOrbit)
+                if(bare && awaitingEditor is { } request && CanStartOrbit)
                 {
-                    awaitingMap=null;
-                    BeginOrbit(request.Press,request.Hit,request.X,request.Y,request.Editor,fit:request.Fit);
+                    awaitingEditor=null;
+                    BeginOrbit(request.Press,request.Hit,request.X,request.Y,elevation:true,fit:request.Fit);
                 }
                 if(bare!=BareMap(location) && delay<=0)delay=1;
             }

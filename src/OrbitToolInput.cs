@@ -58,7 +58,6 @@ internal static class TerrainReviewInput
         Patch("drawMouseCursor",nameof(DrawCursor),Type.EmptyTypes);
         Patch("pressUseToolButton",nameof(Interact),Type.EmptyTypes);
         Patch("pressActionButton",nameof(Interact),new[]{typeof(KeyboardState),typeof(MouseState),typeof(GamePadState)});
-        Patch("shouldTimePass",nameof(Clock),new[]{typeof(bool)});
 
         void Patch(string native,string prefix,Type[] signature)
         {
@@ -71,14 +70,7 @@ internal static class TerrainReviewInput
 
     static bool Interact(ref bool __result)
     {
-        if(view?.TerrainEditorOpen!=true && view?.TerrainClockPaused!=true)return true;
-        __result=false;
-        return false;
-    }
-
-    static bool Clock(ref bool __result)
-    {
-        if(view?.TerrainClockPaused!=true)return true;
+        if(view?.TerrainEditorOpen!=true)return true;
         __result=false;
         return false;
     }
