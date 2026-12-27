@@ -20,14 +20,6 @@ internal static class SpriteSkin
                 proxies[id]=TabletopPlacement.Frozen(body);
                 continue;
             }
-            if(sprite.Design==Design.MapAnimalTrough && proxy.Mesh is { } trough)
-            {
-                // Only the automatic feed tiles paint a bracket above the boards.
-                if(frame.World.Paint.TryGetValue(id,out var feeder) && feeder.Covers(sprite.X+24,sprite.Y+3))
-                    proxies[id]=proxy with {Mesh=Builder.Make(sprite.Design,sprite.Width,sprite.Height,
-                        trough.RearDepth,turn:1)};
-                continue;
-            }
             bool stencil=frame.World.StencilOwners.Contains(id);
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
