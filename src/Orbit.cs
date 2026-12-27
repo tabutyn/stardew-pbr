@@ -919,7 +919,7 @@ internal sealed partial class Survey
                 Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
                     land.OpenWater(i)?Vector3.UnitX:-Vector3.UnitX);
             }
-            else if(x>0 && !Fitted(x-1,y) && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            else if(x>0 && !Fitted(x-1,y) && !land.SharedEdit(i,i-1) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -948,7 +948,7 @@ internal sealed partial class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || Fitted(x,y-1) || land.Edited(i) && land.Edited(i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
+            if(y==0 || Fitted(x,y-1) || land.SharedEdit(i,i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             // The generated mine courses already share their corners with

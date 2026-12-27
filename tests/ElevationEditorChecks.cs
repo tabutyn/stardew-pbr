@@ -31,6 +31,7 @@ internal static class ElevationEditorChecks
         check(CliffEdge.Trace((2,6),(8,1)).ToHashSet().SetEquals(CliffEdge.Trace((8,1),(2,6))),
             "diagonal strokes form the same connected edges in either drawing direction");
 
+        JoinedElevations(check);
         ProjectedGuides(check);
         ContourCourses(check);
         TerrainCanvas(check);
@@ -285,6 +286,99 @@ internal static class ElevationEditorChecks
         NudgeAndArt(check,frame);
         GuidedTracing(check);
         Storage(check,frame,pinEdges,single);
+    }
+
+    static void JoinedElevations(Action<bool,string> check)
+    {
+        // Vertical crest, T at a corner, a level lip, then a falling
+        // crest and a single shared tip on the ground. Stop just short
+        // of the three contacts as a hand-drawn stroke often does.
+        var strokes=new[]{
+            Enumerable.Range(0,33).Select(y=>new Vector2(24,y)).Concat(
+                Enumerable.Range(25,71).Select(x=>new Vector2(x,Math.Max(32,x-40)))).ToArray(),
+            Enumerable.Range(25,70).Select(x=>new Vector2(x,56)).ToArray(),
+            Enumerable.Range(33,23).Select(y=>new Vector2(24,y)).ToArray()
+        };
+        static TerrainGuideInk Ink(ElevationEdits d)=>new(CliffLayout.Fit(d),(e,z)=>
+            (new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        var all=new List<ElevationEdits>();
+        foreach(string order in new[]{"012","021","102","120","201","210"})
+        foreach(bool reverse in new[]{false,true})
+        {
+            var draft=ElevationEdits.Empty;
+            foreach(char tool in order)
+            {
+                var line=(CliffLine)(tool-'0');
+                var points=strokes[(int)line];
+                if(reverse)points=points.Reverse().ToArray();
+                var ink=Ink(draft);
+                var after=line==CliffLine.Toe?CrestSketch.TraceBase(draft,points,0,1,ink,(_,_)=>false,false):
+                    CrestSketch.DrawStencil(draft,points,line==CliffLine.Crest?24:0,ink,draft.Edges.ToHashSet(),line);
+                draft=CliffNetwork.CommitLinks(draft,after);
+            }
+            all.Add(draft);
+        }
+        check(all.All(d=>{
+            var graph=Ink(d).Connections;
+            return graph.Dots.Count==3 && graph.Dots.Contains(new(24,32)) && graph.Links.Count==0 &&
+                graph.Faces().Count()==1;
+        }),"all six crest, base and side drawing orders in either direction store three actual joins, including the T");
+        var original=all[0];
+        var stencils=original.Stencils.ToArray();
+        var broken=Ink(original).Erase(original,new(24,32),new(24,32),2,1);
+        check(!Ink(broken).Connections.Dots.Contains(new(24,32)) && !Ink(broken).Connections.Faces().Any(),
+            "erasing a joined corner removes its dot and opens the outline");
+        var root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        var key=new TerrainMapKey("test/connected");
+        try
+        {
+            var store=new ElevationFiles(root);
+            store.Update(key,"test","test",ElevationEdits.Empty,original);
+            var saved=store.Read(key,"test","test");
+            check(Ink(saved).Connections.Dots.ToHashSet().SetEquals(Ink(original).Connections.Dots) &&
+                Ink(saved).Connections.Faces().Count()==1,"save and reopen keeps the same three line contacts");
+        }
+        finally
+        {
+            if(Directory.Exists(root))Directory.Delete(root,true);
+        }
+
+        const int w=128,h=128;
+        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[w*h/256]){Reconstruction=Reconstruction.Game};
+        var source=new Scene(frame);
+        var changed=frame with {ElevationEdits=original};
+        var preview=source.Terrain!.WithEdits(changed);
+        var scene=new Scene(changed);
+        var terrain=scene.Terrain!;
+        float Z(int x,int y)=>terrain.Height(y*w+x);
+        check(Enumerable.Range(0,32).All(y=>Z(24,y)==24 && Z(23,y)==0) &&
+            Z(42,0)==24 && Z(62,31)==24 && Z(42,56)==0 && terrain.Support(42,25)==24,
+            "the vertical crest carries one level across the whole upper shelf while the base seats at zero");
+        check(Enumerable.Range(32,23).All(y=>Z(25,y)>Z(25,y+1)) &&
+            Enumerable.Range(73,22).All(x=>Z(x,30)>Z(x+1,30)) && Z(95,30)==0,
+            "the edge descends strictly and the converging end reaches the common ground level");
+        var heights=TerrainOverlay.Build(source,preview).Gray;
+        check(preview.HasElevationEdits && terrain.AuthoredWalls.SequenceEqual(preview.AuthoredWalls) &&
+            terrain.AuthoredRise(44,45)==24 && Z(44,45)==10.5f && scene.Height[45*w+44]==10.5f &&
+            heights.SequenceEqual(TerrainOverlay.Build(scene).Gray) &&
+            TerrainOverlay.Pick(source,44,45,preview)?.Z==10.5f && original.Stencils.SequenceEqual(stencils),
+            "connected wall height is shared by the live preview, picked height, mesh and rebuilt lighting surface");
+        var lens=new OrbitLens(w,h,Vector3.Zero,Vector2.Zero,1);
+        var mesh=Survey.Prepare(scene);
+        var view=new Survey(w,h,new(0,90),false,new uint[w*h],lens:lens,mesh:mesh,
+            calibration:frame.Reconstruction,elevationMap:true);
+        view.Draw(scene);
+        check(view.SurfaceAt(44,48) is { } shelf && Math.Abs(shelf.Z-24)<.01f &&
+            view.SurfaceAt(44,62) is {Z:0} && view.SurfaceAt(22,48) is {Z:0} &&
+            mesh.Ground.Any(p=>p.N.X<-.9f && p.A.X==24 && p.A.Z!=p.B.Z),
+            "the orbit mesh has a closed side, an elevated shelf, and lower ground in front of the joined face");
+        var protectedTiles=(TileInfo[])frame.Tiles!.Clone();
+        protectedTiles[2*w/16+3]=new TileInfo(Water:true);
+        var wet=source.Terrain.WithEdits(changed);
+        var pond=new Scene(changed with {Tiles=protectedTiles});
+        check(!pond.Terrain!.Edited(40*w+50) && wet.Edited(40*w+50),
+            "a measured wall cannot take ownership of water");
     }
 
     static void ContourCourses(Action<bool,string> check)

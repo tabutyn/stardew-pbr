@@ -18,6 +18,7 @@ internal readonly record struct TerrainCrestAnchor(CliffEdge Source,(int X,int Y
 internal sealed class TerrainGuideInk
 {
     internal readonly TerrainGuideSegment[] Segments;
+    internal readonly CliffNetwork Connections;
     internal readonly TerrainGuidePin[] Pins;
     internal readonly TerrainCrestAnchor[] CrestAnchors;
     readonly ILookup<int,TerrainCrestAnchor> anchorsByColumn;
@@ -34,6 +35,7 @@ internal sealed class TerrainGuideInk
         this.layout=layout;
         var raw=layout.SourceEdits;
         crests=raw.CrestEdges.ToHashSet();
+        Connections=new(raw);
         var result=new List<TerrainGuideSegment>();
         var anchors=new List<TerrainCrestAnchor>();
         var frontTips=new Dictionary<(int X,int Y),Vector2>();
@@ -218,6 +220,10 @@ internal sealed class TerrainGuideInk
     internal ElevationEdits Erase(ElevationEdits draft,Vector2 from,Vector2 to,float guideRadius,float pinRadius)
     {
         var hit=Segments.Where(path=>path.A!=path.B && Touches(from,to,guideRadius,path.A,path.B)).ToHashSet();
+        foreach(var link in Connections.Links)
+            if(Touches(from,to,guideRadius,link.A,link.B))
+                foreach(var span in Segments)
+                    if(span.A==link.A || span.B==link.A || span.A==link.B || span.B==link.B)hit.Add(span);
         var marks=new HashSet<TerrainGuidePart>();
         var keep=new List<GuideStencil>();
         if(hit.Count!=0)
