@@ -40,7 +40,8 @@ internal static class PlacedShape
     {
         int l=width,r=0,t=height,b=0;
         bool capsule=CapsuleArt.Model(design) && width==16 && height==32;
-        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):
+        bool yardSculpture=Builder.YardSculptureModel(design);
+        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):yardSculpture?ink>>24==255:
             ink>>24>=128 && (!StandingSign.Model(design) || !StandingSign.FootPaint(y,ink));
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
@@ -70,7 +71,8 @@ internal static class PlacedShape
         }
         var mesh=Builder.FitMeasuredFurniture(sprite,template,mask) ?? SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable || Builder.TableModel(design),
-            minimumHeight:Builder.AuthoredHardware(design) || Builder.WorkshopModel(design) || CapsuleArt.Model(design) ? .125f : 0,
+            minimumHeight:Builder.AuthoredHardware(design) || Builder.WorkshopModel(design) ||
+                CapsuleArt.Model(design) || yardSculpture ? .125f : 0,
             measuredContacts:Builder.AuthoredCraftablePaint(design) || design==Design.BigChest);
         return new(art,proxy with {Mesh=mesh});
     }

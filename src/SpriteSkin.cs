@@ -89,7 +89,8 @@ internal static class SpriteSkin
                     wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:measured || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Builder.AuthoredHardware(sprite.Design) || Builder.WorkshopModel(sprite.Design) ||
-                        NativeStorage.Model(sprite.Design) || CapsuleArt.Model(sprite.Design) ? .125f : FieldOfficeArt.Support(sprite.Design),
+                        NativeStorage.Model(sprite.Design) || CapsuleArt.Model(sprite.Design) || Builder.YardSculptureModel(sprite.Design)
+                        ? .125f : FieldOfficeArt.Support(sprite.Design),
                     measuredContacts:measured);
             }
             proxies[id]=proxy with { Mesh=skin };
@@ -252,7 +253,7 @@ internal static class SpriteSkin
         var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
             forwardDepth:template.ForwardDepth,physicalFaces:preserveSolid?template.WorldFaces:null,
             separateShadowParts:preserveSolid && template.SeparateShadowParts);
-        if(measuredContacts)fitted.CopyPaintedContacts(template,mask);
+        if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight);
         return fitted;
     }
 }

@@ -25,6 +25,7 @@
     <Compile Include="../src/GrassArt.cs" />
     <Compile Include="../src/WorkshopFixtures.cs" />
     <Compile Include="../src/CapsuleArt.cs" />
+    <Compile Include="../src/YardSculptures.cs" />
     <Compile Include="../src/FieldGrowth.cs" />
     <Compile Include="../src/TeaBush.cs" />
     <Compile Include="../src/PlantGeometry.cs" />

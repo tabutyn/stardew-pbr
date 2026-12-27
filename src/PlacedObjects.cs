@@ -135,6 +135,7 @@ internal sealed partial class Capture
             bool standing=StandingSign.Model(model);
             bool storage=NativeStorage.Model(model) && rect.Height==32;
             bool capsule=CapsuleArt.Model(model) && rect.Height==32;
+            bool yardSculpture=Builder.YardSculptureModel(model);
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? resourceStamp=null;
             var ore=stone && native?OreGeometry.Match(secondary,tex.Width/16,rect.X,rect.Y):Boulder.None;
@@ -150,7 +151,7 @@ internal sealed partial class Capture
             for(int j=0;j<16;j++)
             {
                 var color=art[(v+rect.Y)*tex.Width+rect.X+(mirrored?15-j:j)];
-                if((capsule?!CapsuleArt.Solid(color.PackedValue):color.A<128) ||
+                if((capsule?!CapsuleArt.Solid(color.PackedValue):yardSculpture?color.A!=255:color.A<128) ||
                     standing && StandingSign.FootPaint(v,color.PackedValue) ||
                     storage && !NativeStorage.SolidColor(color.PackedValue) ||
                     ore!=Boulder.None && !OreGeometry.Solid(color.PackedValue) ||

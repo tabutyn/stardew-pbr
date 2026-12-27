@@ -128,6 +128,7 @@ internal static class PlaceableChecks
         StorageProfiles(check);
         WorkshopProfiles(check);
         CapsuleAndShippingProfiles(check);
+        YardSculptureProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -226,6 +227,29 @@ internal static class PlaceableChecks
         check(CapsuleArt.Solid(0x78444444u) && !CapsuleArt.Solid(0xab281218u) &&
               CapsuleArt.Frame(96)==Design.StrangeCapsule && CapsuleArt.Frame(98)==Design.BrokenCapsule,
             "the pale fracture is visible while the painted floor shadow stays out of the capsule");
+    }
+
+    static void YardSculptureProfiles(Action<bool,string> check)
+    {
+        var flamingo=Builder.Make(Design.YardFlamingo,16,27,8);
+        int Cells(Structure mesh,float low,float high)=>Enumerable.Range(0,mesh.Width*mesh.Depth).Count(i=>
+            mesh.BlocksColumn(i%mesh.Width,i/mesh.Width,low,high));
+        check(Cells(flamingo,4,6) is >0 and <9 && Cells(flamingo,12,14)>Cells(flamingo,4,6)*3,
+            "the flamingo uses a single narrow upright beneath the rounded bird");
+
+        var trophy=Builder.Make(Design.StardewTrophy,16,29,11);
+        int handle=trophy.RearDepth-6;
+        check(!trophy.BlocksColumn(2,handle,17.0f,17.8f) &&
+              trophy.BlocksColumn(2,handle,16.0f,16.4f) && trophy.BlocksColumn(2,handle,18.55f,19.0f),
+            "a side ray can pass through the center of the trophy handle");
+
+        // The lowest paint can meet a measured solid at exactly Z=0.
+        // Keep its shallow fitted depth so it is picked over the ground.
+        var flat=new Structure(new[]{new Facet(new(0,-1,0),new(1,-1,0),new(1,0,0),Vector3.UnitZ),
+            new Facet(new(0,-1,0),new(1,0,0),new(0,0,0),Vector3.UnitZ)},1,1,1);
+        var fitted=SpriteSkin.Shape(flat,new byte[]{1},false,preserveSolid:true,minimumHeight:.125f,measuredContacts:true);
+        check(fitted.Hit(0,0,out float depth,out _) && depth>0 && fitted.WorldFaces.All(f=>f.A.Z==0),
+            "a painted plinth touching the floor keeps its contact while physical geometry remains grounded");
     }
 
     static void CollectorProfiles(Action<bool,string> check)

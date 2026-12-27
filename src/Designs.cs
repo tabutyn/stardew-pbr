@@ -87,7 +87,8 @@ internal enum Design
     WaterObelisk, IslandObelisk,
     Crystalarium, CoffeeMaker, Telephone, SodaCabinet, MushroomTray,
     StoneBowl, HayBowl, WetBowl, WetStoneBowl, WetHayBowl,
-    MiniShippingBin, StrangeCapsule, BrokenCapsule
+    MiniShippingBin, StrangeCapsule, BrokenCapsule,
+    ChickenFigure, StoneParrot, StoneJunimo, YardFlamingo, StoneCairn, GraveMarker, StardewTrophy, GoldLewis, ArmorDisplay
 }
 
 internal static class Designs
@@ -166,6 +167,9 @@ internal static class Designs
             "Wood Chipper"=>Design.WoodChipper, "Hopper"=>Design.ItemHopper, "Feed Hopper"=>Design.FeedHopper,
             "Bone Mill"=>Design.BoneMill, "Deconstructor"=>Design.Deconstructor,
             "Stone Frog"=>Design.StoneFrog, "Stone Owl"=>index==54?Design.ClawedOwl:Design.PlinthOwl,
+            "Chicken Statue"=>Design.ChickenFigure, "Stone Parrot"=>Design.StoneParrot, "Stone Junimo"=>Design.StoneJunimo,
+            "Lawn Flamingo"=>Design.YardFlamingo, "Stone Cairn"=>Design.StoneCairn, "Grave Stone"=>Design.GraveMarker,
+            "Stardew Hero Trophy"=>Design.StardewTrophy, "Solid Gold Lewis"=>Design.GoldLewis, "Suit Of Armor"=>Design.ArmorDisplay,
             "Wicked Statue"=>Design.WickedSculpture, "Singing Stone"=>Design.SingingCrystal,
             "Mini-Obelisk"=>Design.MiniObelisk,
             "Statue Of Endless Fortune" or "Statue Of Perfection"=>Design.FortuneCat,
@@ -194,7 +198,9 @@ internal static class Designs
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46=>Design.Log,
                 283=>Design.MushroomLog, 284=>Design.RipeMushroomLog,
-                52=>Design.StoneFrog, 54=>Design.ClawedOwl, 83 or 84=>Design.WickedSculpture,
+                31=>Design.ChickenFigure, 32=>Design.StoneCairn, 33=>Design.ArmorDisplay, 36=>Design.YardFlamingo,
+                47=>Design.GraveMarker, 52=>Design.StoneFrog, 53=>Design.StoneParrot, 54=>Design.ClawedOwl,
+                55=>Design.StoneJunimo, 83 or 84=>Design.WickedSculpture, 116=>Design.StardewTrophy, 164=>Design.GoldLewis,
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
                 127 or 160=>Design.FortuneCat, 280=>Design.HeartEffigy,
                 290=>Design.BlessingFigure, 292=>Design.DwarfFigure,

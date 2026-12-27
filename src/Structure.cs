@@ -192,13 +192,15 @@ internal sealed class Structure
 
     // Keep the measured contact and normal for native art that already
     // intersects the physical feature. Only the silhouette corrections
-    // use the fitted contact surface.
-    internal void CopyPaintedContacts(Structure original,byte[] mask)
+    // use the fitted contact surface. A caller can also retain a painted
+    // pixel's shallow clearance when the original geometry hits the floor.
+    internal void CopyPaintedContacts(Structure original,byte[] mask,float minimumHeight=0)
     {
         measuredSolid=original;
         for(int i=0;i<mask.Length;i++)
         {
             if(mask[i]==0 || !float.IsFinite(original.visible[i]))continue;
+            if(original.visible[i]<Math.Min(minimumHeight,Height-i/Width-.5f) && float.IsFinite(visible[i]))continue;
             visible[i]=original.visible[i];
             normals[i]=original.normals[i];
         }

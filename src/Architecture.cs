@@ -153,6 +153,7 @@ internal sealed partial class Builder
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _ when AuthoredFireFixture(shape)=>FireFixtureShell(shape),
         _ when AuthoredSculpture(shape)=>SculptureShell(shape),
+        _ when YardSculptureModel(shape)=>YardSculptureShell(shape),
         _ when AuthoredContainer(shape)=>ContainerShell(shape),
         _ when ScarecrowShell(shape).Width>0=>ScarecrowShell(shape),
         _ when AuthoredUtility(shape)=>UtilityShell(shape),
@@ -206,7 +207,7 @@ internal sealed partial class Builder
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
-        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design);
+        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) || YardSculptureModel(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
