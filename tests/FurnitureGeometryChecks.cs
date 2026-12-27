@@ -96,6 +96,7 @@ internal static class FurnitureGeometryChecks
         StoolSupports(check);
         FixedChairSupports(check);
         OutdoorSeatSupports(check);
+        PaddedChairSupports(check);
     }
 
     static void StoolSupports(Action<bool,string> check)
@@ -178,6 +179,28 @@ internal static class FurnitureGeometryChecks
             molded.Hit(6,11,out _,out _) && !molded.Comparison.Hit(6,10,out _,out _) &&
             !molded.BlocksColumn(7,molded.RearDepth-3,1,2),
             "molded chair preserves the native opening between both rails and a clear underside");
+    }
+
+    static void PaddedChairSupports(Action<bool,string> check)
+    {
+        var front=new uint[16*32];
+        for(int y=0;y<32;y++)
+        for(int x=0;x<16;x++)
+            if((y<=25 || x is >=1 and <=4 or >=11 and <=14) && !(y is 12 or 13 && x is 7 or 8))
+                front[y*16+x]=0xff723721;
+        var wood=FurnitureShape.Make(Design.FurnitureDesertChair,16,0,16,32,false,front)!;
+        var carved=wood.At(wood.Place(0,0)).Mesh!;
+        var along=new Vector3(0,-2,0);
+        check(carved.NativeContacts && !carved.Comparison.Hit(7,12,out _,out _) &&
+            !wood.Blocks(new(7.5f,-6.25f,12),along) && wood.Blocks(new(6.5f,-6.25f,12),along),
+            "Desert chair's carved opening admits a light ray while the adjacent wood blocks it");
+
+        var flush=FurnitureShape.Make(Design.FurniturePlushSeat,16,0,16,32,false,
+            Enumerable.Repeat(0xffa95d8au,16*32).ToArray())!;
+        var covered=flush.At(flush.Place(0,0)).Mesh!;
+        check(covered.NativeContacts && covered.Comparison.Hit(8,31,out _,out _) &&
+            covered.BlocksColumn(8,covered.RearDepth-1,.25f,.75f),
+            "the opaque upholstered skirt meets the floor and retains its low shadow");
     }
 
     static void Fixtures(Action<bool,string> check)

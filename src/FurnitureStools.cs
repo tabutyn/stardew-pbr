@@ -53,7 +53,7 @@ internal sealed partial class Builder
     }
 
     float SeatDeck(int w,int h,int d,byte[] mask,int firstRow,int lastRow,float bottom,float top,
-        Func<int,bool>? firstColumns=null,Func<int,bool>? lastColumns=null,int inset=0)
+        Func<int,bool>? firstColumns=null,Func<int,bool>? lastColumns=null,int inset=0,bool fixedBase=false)
     {
         var profile=new List<(float X,float Z)>();
         var underside=new List<(float X,float Z)>();
@@ -68,7 +68,7 @@ internal sealed partial class Builder
             while(mask[last*w+x]==0)last--;
             int rows=last-first+1;
             float rise=top-(rows<5?.5f:0);
-            float floor=Math.Max(bottom,rise-Math.Max(.5f,.7f*rows));
+            float floor=fixedBase?bottom:Math.Max(bottom,rise-Math.Max(.5f,.7f*rows));
             float front=Math.Clamp(h-last-1-floor,0,d-1);
             float rear=Math.Clamp(h-first-rise,front+.25f,d);
             profile.Add((x+.5f,rise));

@@ -89,7 +89,7 @@ internal sealed partial class Builder
     }
 
     void FixedChairPanel(int w,int h,int d,byte[] mask,int lastRow,float front,float thickness,Func<int,bool>? column=null,
-        (float Depth,float Drop)[]? crown=null)
+        (float Depth,float Drop)[]? crown=null,int firstRow=0)
     {
         var tops=new List<(float X,float Z)>();
         var bottoms=new List<(float X,float Z)>();
@@ -97,7 +97,7 @@ internal sealed partial class Builder
         for(int x=0;x<w;x++)
         {
             if(column?.Invoke(x)==false)continue;
-            int first=0,last=lastRow;
+            int first=firstRow,last=lastRow;
             while(first<=last && mask[first*w+x]==0)first++;
             if(first>last)continue;
             while(mask[last*w+x]==0)last--;
@@ -106,7 +106,7 @@ internal sealed partial class Builder
             bottoms.Add((x+.5f,h-last-1-front));
             far.Add(rear);
         }
-        if(tops.Count<2)return;
+        if(tops.Count==0)return;
         tops.Insert(0,(tops[0].X-.5f,tops[0].Z-.25f));
         tops.Add((tops[^1].X+.5f,tops[^1].Z-.25f));
         bottoms.Insert(0,(tops[0].X,bottoms[0].Z+.125f));
