@@ -19,12 +19,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Refit cliff guides live and rebuild measured north-cliff faces | Ready for review | Windows | this commit | 1,498 Release checks. Exact native draft replay increased north wall spans from 8 to 76 and height-map tones from 23 to 220 in the sampled crop. Live contour refits, return strokes and use of the native toe datum have regression checks. |
-| Follow-up on 12 Common machines notes | In progress | macOS | mac/common-machines-refit (3d3806c) | Refine the outlines, metal handles, and front panels; constrain orbit texture sampling to the native object. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Common machines shape, stencil and handle follow-up | [0b409e1](https://github.com/tabutyn/stardew-pbr/commit/0b409e10ea03ee539033ecaa627b85d749ca73a9) | Mac Release 1506 checks. The 12 marked models and two unchanged controls verified across 18 native frames, with 6,067 exact game-angle samples. Three lit orbit angles and two swapped floor colors per frame produced identical machine pixels. |
 | Sprite-fitted shoreline inclination and reflection coverage | [383c6c2](https://github.com/tabutyn/stardew-pbr/commit/383c6c2c2e13ee8bc07c3f73f475d2d97de5f2ab) | Debian Release 1,491 checks, clean build and isolated native review yard, Forest, Mountain and Beach. All 1,440 review-bank columns meet one water level, with 4,176 exact game-angle picks. The lit render keeps nearby scenery reflections and removes the repeated shore texture. |
 | Common machines review yard notes | [8ef0386](https://github.com/tabutyn/stardew-pbr/commit/8ef038670076ac0c65709019dc26768ced5d522b) | Mac clean Release and 1,489 checks. All 13 marked machines, 17 native sprite frames and 5,651 covered samples matched stationary and live picking at the game camera angle without spill. Checked the shadow columns and three orbit angles per frame. |
 | Painted shoreline reflections and six review-yard models | [e8c1688](https://github.com/tabutyn/stardew-pbr/commit/e8c1688cd396236601798893f325e5f45cc74cf0) | Debian Release 1,483 checks, clean build and native SMAPI review yard, Forest, Mountain and Beach. The water reflection follows the separated paint, including 2,600 partial receivers at the yard rim. Verified the six marked sprites in game and lit orbit views, plus both rail shadows and the Shed eave gap. |
