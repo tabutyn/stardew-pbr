@@ -105,11 +105,18 @@ internal sealed class RoomPerimeter
             // horizontal part is offset to the seat of the rear wall.
             if(animal && id==0 && Tile(x,y-1)==8){rear=false;top=0;}
             var side=left?IndoorWall.Side.Left:right?IndoorWall.Side.Right:IndoorWall.Side.Front;
+            // Floor items can occupy the last row underneath the Front
+            // ink. Seat the inside of that wall at the tile boundary.
+            // The recessed threshold ends at the actual map limit.
+            bool south=!stone && !rear && !divider && y+1<height &&
+                (animal?id is 3 or 7 or 8 or 9 or 10:id is >=160 and <=167) &&
+                !(animal && id==8 && Tile(x,y+1)==0);
             bool hidden=!rear && result.Behind.Contains((x,y));
             result.Caps[(x,y)]=(id,new(rise,rear || divider,hidden,side,
                 Strip:new(l,top,r,Face(x,y),
                     animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
-                    animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0)));
+                    animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0,
+                    South:south?frontDepth:0)));
             if(rear)
                 for(int dy=0;dy<=rows;dy++)result.Behind.Add((x,y+dy));
         }

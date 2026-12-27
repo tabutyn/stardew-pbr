@@ -57,6 +57,9 @@ internal static class PerimeterChecks
             m.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.Normal==Vector3.UnitZ && f.A.Z==32 && f.B.Z==32 && f.C.Z==32)) &&
             plan.Caps.Keys.All(p=>scene.Pick(p.X*16+10,p.Y*16+14).Point.Z==32),
             "the native border and all physical wall tops agree including the lower door and upper corners");
+        check(Enumerable.Range(0,5).All(d=>!Solid(24,175-d) && Solid(24,176+d)) &&
+            Solid(13,180) && Solid(w-13,180) && !Solid(7*16+8,180),
+            "the front wall leaves the whole last floor tile usable and meets its corner returns");
         bool Sweep(int x,int y,int dx,int dy,int length)
         {
             var start=scene.Pick(x,y);

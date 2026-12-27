@@ -818,15 +818,16 @@ internal static class GeometryTests
               clock.Hit(10,69,out var cornerZ,out var curve) && cornerZ>7.5f && curve.X<0 && curve.Y>.8f,
             "the Gold Clock scrollwork meets its curved case at the painted lower edge");
         check(clock.Hit(24,39,out var faceHeight,out var dialNormal) &&
-              faceHeight==34.25f && dialNormal==Vector3.UnitY &&
+              faceHeight==39 && dialNormal==Vector3.UnitY &&
               clock.Hit(24,46,out var lowerDial,out var lowerDialNormal) &&
-              lowerDial==27.25f && lowerDialNormal==dialNormal &&
+              lowerDial==32 && lowerDialNormal==dialNormal &&
               clock.Hit(21,26,out var trimHeight,out var trimNormal) &&
-              80-26.5f-trimHeight<6.25f && trimNormal.Y>.7f && trimNormal.Z<-.2f,
+              80-26.5f-trimHeight<1.5f && trimNormal.Y>.7f && trimNormal.Z<-.2f,
             "the Gold Clock's marked gold trim stands forward of the planar recessed dial");
-        check(clock.BlocksColumn(24,26,3,3) && clock.BlocksColumn(24,26,12,12) && !clock.BlocksColumn(24,26,23,23) &&
-              clock.BlocksColumn(9,26,36,36) && !clock.BlocksColumn(24,26,34,34),
-            "Gold Clock shadows retain the plinth and raised bezel without sealing the air between them");
+        check(clock.BlocksColumn(24,26,3,3) && clock.BlocksColumn(24,26,12,12) && clock.BlocksColumn(24,26,23,23) &&
+              clock.BlocksColumn(9,26,36,36) && clock.BlocksColumn(24,26,34,34) &&
+              clock.BlocksColumn(18,29,20,22) && !clock.BlocksColumn(18,31,20,22),
+            "the clock panel continues behind the bezel without the old recessed shelf");
         var clockProxy=Proxy.Build(new[]{new Sprite(Kind.Prop,12,16,48,80,96,32,Design.GoldClock)})[0];
         var plainGold=OrbitArt.GoldClockPaint(clockProxy,new Vector3(36,70,30),-Vector3.UnitY,0,new(36,40));
         check(plainGold.X>=27 && plainGold.X<44 && plainGold.Y>=19 && plainGold.Y<32 &&
@@ -936,13 +937,17 @@ internal static class GeometryTests
               hutch.Hit(10,57,out _,out var hutchCorner) && hutchCorner.X<-.7f && hutchCorner.Y>.7f &&
               hutchCorner.Z==0 && hutch.BlocksColumn(55,58,46,46),
             "the upright hutch trim supports the plaque and joins a 45-degree corner course");
-        check(hutch.Hit(56,1,out var crownTop,out var crownNormal) && crownTop==50 && crownNormal==Vector3.UnitZ &&
-              hutch.BlocksColumn(19,3,43,43) && !hutch.BlocksColumn(26,3,43,43) &&
-              hutch.BlocksColumn(19,47,43,43) && !hutch.BlocksColumn(26,47,43,43),
+        check(hutch.Hit(56,1,out var crownTop,out var crownNormal) && crownTop==63 && crownNormal==Vector3.UnitZ &&
+              new[]{19,36,75,91}.All(x=>hutch.Column(x,60)==57 && hutch.Column(x,16)==57) &&
+              new[]{28,84}.All(x=>hutch.Column(x,60)==50 && hutch.Column(x,16)==50),
             "hutch crown and individual front and rear merlons stand above open gaps");
-        check(hutch.BlocksColumn(25,26,45,45) && !hutch.BlocksColumn(25,26,49,49) &&
-              hutch.BlocksColumn(22,26,49,49) && hutch.BlocksColumn(55,17,36,36) &&
-              !hutch.BlocksColumn(57,17,36,36),
+        check(new[]{3,108}.All(x=>new[]{17,23,31,45}.All(d=>hutch.Column(x,63-d)==57) &&
+              new[]{20,26,38}.All(d=>hutch.Column(x,63-d)==50)) &&
+              Enumerable.Range(53,20).All(y=>Flat(hutch,y,33,41,2)),
+            "both side runs have four equal pegs and the front stones extend vertically to the cap");
+        check(hutch.BlocksColumn(25,36,55,55) && !hutch.BlocksColumn(25,36,59,59) &&
+              hutch.BlocksColumn(22,36,59,59) && hutch.BlocksColumn(55,27,46,46) &&
+              !hutch.BlocksColumn(57,27,46,46),
             "hutch flue and rooftop grate keep their hollow centers and solid walls");
         check(hutch.Hit(8,70,out var leftPipe,out var pipeNormal) && hutch.Hit(103,70,out var rightPipe,out _) &&
               MathF.Abs(leftPipe-rightPipe)<.001f && leftPipe>34 && pipeNormal.Y>.5f &&
@@ -986,10 +991,10 @@ internal static class GeometryTests
                 StableShadow(x,z)==(z==27.5f) && StableSunShadow(x,z)==(z==27.5f))) &&
               StableShadow(44.5f,24) && StableShadow(44.5f,31),
             "orbit and live rays pass through all four rear panes and stop at their two rails");
-        check(!stableLight.Blocked(new Vector3(11,109,25),new Vector3(65,0,0),-1) &&
+        check(stableLight.Blocked(new Vector3(11,109,25),new Vector3(65,0,0),-1) &&
               !stableLight.Blocked(new Vector3(11,94,25),new Vector3(65,0,0),-1) &&
-              stableLight.Blocked(new Vector3(11,106,25),new Vector3(65,0,0),-1),
-            "the stable side stays open in front of the two fitted posts");
+              !stableLight.Blocked(new Vector3(11,106,25),new Vector3(65,0,0),-1),
+            "the stable posts reach the front edge and the side stays open behind them");
 
         var mill=Fit(Design.Mill,64,128,32);
         check(mill.Hit(24,0,out _,out var crown) && crown.Z>.95f &&

@@ -56,11 +56,18 @@ internal static class AnimalRoomChecks
             "basin surface sits below the rim and both sidewalls");
         var pen=Builder.Make(Design.MapAnimalPen,32,32,Builder.Shell(Design.MapAnimalPen).Depth);
         check(pen.Column(16,0)==16 && pen.Column(15,8)==0 && pen.SeparateShadowParts &&
-            Enumerable.Range(0,16).All(d=>pen.Column(1,d)==16 && pen.Column(30,d)==16),
-            "a continuous level U of boards encloses the open stall floor");
+            Enumerable.Range(0,16).All(d=>pen.Column(1,d)==pen.Column(30,d)) &&
+            pen.Column(1,3)==16 && pen.Column(1,5)==14.5f && pen.Column(1,8)==12,
+            "the pen rails turn at mid-run and meet both short end posts");
+        var wood=Builder.Make(Design.MapAnimalWood,16,32,13);
+        check(new[]{3,8,13}.All(x=>wood.Hit(x,24,out var high,out var n) && high==7.25f &&
+            n==System.Numerics.Vector3.UnitY && wood.Hit(x,29,out var low,out _) && low==2.5f) &&
+            wood.Column(8,2)>9 && wood.Column(3,2)==0 && wood.SeparateShadowParts,
+            "both log courses have full-size round ends and the central bark reaches row eleven");
         check(pen.Hit(16,14,out _,out var rear) && rear==System.Numerics.Vector3.UnitY &&
-            pen.Hit(1,18,out _,out var side) && side==rear,
-            "painted back and ends of both sideboards are vertical");
+            pen.Hit(1,18,out _,out var side) && side==System.Numerics.Vector3.UnitZ &&
+            pen.Hit(1,21,out _,out var post) && post==rear,
+            "the horizontal cap meets the upright post at the painted break");
         var barrel=Builder.Make(Design.MapAnimalBarrel,16,32,13);
         check(Enumerable.Range(4,8).All(x=>barrel.Hit(x,7,out var lid,out var n) && lid==19 && n==System.Numerics.Vector3.UnitZ),
             "the livestock barrel lid is one flat disk across the planks");

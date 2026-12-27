@@ -103,7 +103,10 @@ internal static class IndoorPlantGeometry
         float cx=(left+right)*.5f,span=Math.Max(2,right-left),potWidth=span*.47f;
         float potDepth=potWidth*(layout.Vessel==PlantVessel.PlanterBox?.61f:.77f);
         float rise=layout.Vessel==PlantVessel.None?0:Math.Max(2,(toe-rim+.5f)*.81f);
-        var foot=ArtCamera.Surface(cx,toe+.22f-h,0);
+        // A floor plant gets one tile of depth, even under a Front
+        // layer. The last painted row is the near edge of the vessel,
+        // not its axis. Aim the shoots from the seated pot.
+        var foot=new Vector3(cx,Min(toe+.22f-h,-potDepth),0);
         var soil=foot+Vector3.UnitZ*(rise*.85f);
         float stem=layout.Growth switch
         {
@@ -128,6 +131,24 @@ internal static class IndoorPlantGeometry
             default:Leaves(layout.Growth==HouseGrowth.Broadleaf);break;
         }
         PlantGeometry.Seat(faces);
+        // Broad leaves may reach beyond the rim. Use any spare space at
+        // the back of the tile before allowing a canopy to overhang it.
+        float near=0,back=0;
+        foreach(var f in faces)
+        {
+            near=Max(near,Max(f.A.Y,Max(f.B.Y,f.C.Y)));
+            back=Min(back,Min(f.A.Y,Min(f.B.Y,f.C.Y)));
+        }
+        float inset=Min(near,16+back);
+        if(inset>0)
+        {
+            var shift=Vector3.UnitY*inset;
+            for(int i=0;i<faces.Count;i++)
+            {
+                var f=faces[i];
+                faces[i]=f with {A=f.A-shift,B=f.B-shift,C=f.C-shift};
+            }
+        }
         return PlantGeometry.Stencil(faces,w,h,mask,.125f,separateShadowParts:true);
 
         // Follow the painted row from the soil's real vertical axis.

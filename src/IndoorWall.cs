@@ -9,10 +9,10 @@ internal static class IndoorWall
     internal readonly record struct Column(string Room,int X,int Top,int Bottom);
     internal readonly record struct Span(int Left,int Top,int Right,int Bottom);
     internal enum Side { Front, Left, Right }
-    internal readonly record struct Band(int Left,int Top,int Right,bool PaintedFace=false,int StraightOffset=0);
+    internal readonly record struct Band(int Left,int Top,int Right,bool PaintedFace=false,int StraightOffset=0,int South=0);
     internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null)
     {
-        internal int PaintShift=>Rear?0:Height;
+        internal int PaintShift=>Rear?0:Height-(Strip?.South??0);
     }
 
     internal static Dictionary<(string Room,int X,int Top),Span> Join(IEnumerable<Column> columns)
@@ -63,6 +63,7 @@ internal static class IndoorWall
         var visible=new List<Facet>();
         var physical=new List<Facet>();
         float height=trim.Height;
+        int end=trim.Rear?trim.Height:trim.Strip?.South??0;
         void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal)
         {
             faces.Add(new(a,b,c,normal));
@@ -77,7 +78,7 @@ internal static class IndoorWall
         Top(visible,0,width,height-depth,height);
         Structure Finish()
         {
-            var mesh=new Structure(visible.ToArray(),width,depth,depth,forwardDepth:trim.Rear?trim.Height:0,
+            var mesh=new Structure(visible.ToArray(),width,depth,depth,forwardDepth:end,
                 physicalFaces:physical.ToArray());
             // The native cap can be painted over a log pile or end halfway
             // through a transparent doorway tile. Only use its own pixels.
@@ -90,12 +91,13 @@ internal static class IndoorWall
         const float thickness=4;
         float left=trim.Side==Side.Right?Math.Max(0,width-thickness):0;
         float right=trim.Side==Side.Left?Math.Min(width,thickness):width;
-        float end=trim.Rear?height:0;
         float back=end-(trim.Side==Side.Front?Math.Min(thickness,depth):depth);
         if(trim.Strip is { } strip)
         {
             left=strip.Left;right=strip.Right;
-            back=end-depth+strip.Top;
+            // The horizontal board moves as a unit. The two corner
+            // returns extend to it without opening their northern joint.
+            back=end-depth+strip.Top-(trim.Side==Side.Front?0:strip.South);
         }
         Top(physical,left,right,back,end);
         var a=new Vector3(left,back,0);

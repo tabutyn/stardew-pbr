@@ -11,19 +11,20 @@ internal sealed partial class Builder
 
     void FarmStable()
     {
-        // The planks in rows 78–95 form a low level deck. The yellow
-        // paint at the left and the diagonal board are in that floor plane.
+        // The two front posts and knee brace rise from the plank deck.
         Box(2,62,0,32,0,StableDeck);
         Extrude(0,20,0,0,new[]{(0f,StableDeck),(2f,StableDeck)},backAt:x=>18.5f+1.25f*x);
         Extrude(0,20,0,0,new[]{(62f,StableDeck),(64f,StableDeck)},backAt:x=>20.5f+1.25f*(64-x));
 
         // Opposite roof edges follow the same 1:4 rise along X. The cover
         // has one pitch and does not lean from front to back.
-        Eaves(3.75f,32,3,(0,StableRoofAt(0)),(64,StableRoofAt(64)));
+        Eaves(0,32,3,(0,StableRoofAt(0)),(64,StableRoofAt(64)));
         StablePost(2,8);
         StablePost(57,62);
-        Box(1,9,4,9,StableDeck,4);
-        Box(55,63,4,9,StableDeck,4.5f);
+        Box(1,9,0,5,StableDeck,4);
+        Box(56,63,0,5,StableDeck,4.5f);
+        // At x49..57 the dark diagonal runs up eight rows to the post.
+        Extrude(0,2,0,3,new[]{(49f,4.75f),(57f,12.75f)});
 
         // The four open panes come from the transparent sections of the
         // back wall. A thin horizontal rail splits both pairs of panes.
@@ -43,7 +44,7 @@ internal sealed partial class Builder
     }
 
     void StablePost(float left,float right)=>
-        Roof(4.5f,8.5f,StableDeck,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
+        Roof(0,4,StableDeck,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
 
     void StableWall(float left,float right,float bottom)=>
         Roof(StableWallNear,StableWallFar,bottom,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
@@ -66,7 +67,9 @@ internal sealed partial class Builder
         // above the deck, to the left of the square trough.
         // In the 96-row frame hay begins at row 63. Keep the upper
         // tangent on that row and the bottom tangent on the deck.
-        DisplayRod(P(15.5f,19,6),P(15.5f,23,6),4,4,24);
+        DisplayRod(P(15.5f,15,6),P(15.5f,23,6),4,4,24);
+        // The loose golden course continues at x8..14, rows 81..91.
+        Across(8,15,StableDeck,(1,3),(3,5),(9,5),(11,4));
     }
 
     // The blue water occupies x50–56, rows 63–67. This ellipse is

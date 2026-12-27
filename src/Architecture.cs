@@ -214,7 +214,7 @@ internal sealed partial class Builder
     }
 
     internal static bool MeasuredBuilding(Design design)=>FarmObeliskModel(design) || PetBowlModel(design) || design is Design.House or Design.Barn or
-        Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
+        Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
         Design.StoneCabin or Design.Mailbox or Design.Greenhouse or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
@@ -649,7 +649,7 @@ internal sealed partial class Builder
                     // Leave the slot between the cabin and the right rail open.
                     int landing=shape==Design.House?14:10;
                     Box(128,134,front,31,0,landing);
-                    Box(128,134,17,31,landing,17);
+                    if(!starter)Box(128,134,17,31,landing,17);
                     Box(130,134,66,71,0,24);
                     Box(134,144,1,71,0,24);
                 }
@@ -697,9 +697,12 @@ internal sealed partial class Builder
                     // The pen is uncovered. Its fence is low enough to
                     // see the straw from above, even beside the large coop.
                     int bed=shape==Design.Coop?5:8;
-                    Box(end,96,1,48,0,bed);
-                    Box(end,96,1,3,bed,16);
-                    Box(end,96,45,48,bed,16);
+                    // On the large frame the straw begins at column 77,
+                    // three pixels inside the overhanging right eave.
+                    int pen=shape==Design.BigCoop?BigCoopPostEnd:end;
+                    Box(pen,96,1,48,0,bed);
+                    Box(pen,96,1,3,bed,16);
+                    Box(pen,96,45,48,bed,16);
                     Box(93,96,3,45,bed,16);
                 }
                 if(shape==Design.BigCoop)

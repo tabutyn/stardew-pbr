@@ -98,18 +98,16 @@ internal sealed partial class Builder
 
     void MillChute()
     {
-        // The tan channel begins at x37, row94 and falls diagonally
-        // toward the bin opening. Leave the dark channel between its lips.
-        // The dark slot is x41–49, between two parallel raised edges.
-        // Its floor descends into the opening and the outer lip steps
-        // in towards the bin, leaving the underside clear.
-        (float X,float Z)[] top={(37,24),(40,22),(42,20),(48,14),(50,12.5f),(51,12.25f)};
-        float Near(float x)=>5+Math.Clamp(x-40,0,11)*.47f;
-        float Far(float x)=>Near(x)+5;
-        Extrude(5,10,0,1.5f,top,Near,Far);
-        var lips=top.Select(p=>(p.X,p.Z+2)).ToArray();
-        Extrude(3,5,0,4.5f,lips,x=>Near(x)-2,Near);
-        Extrude(10,12,0,3.5f,lips,Far,x=>Far(x)+1.5f);
+        // Move the trough forward of the beveled tower. Its outside
+        // starts in the wall at x39, its open bed crosses the dark stripe
+        // at x42..49 and the low end tips over the bin's inner edge.
+        (float X,float Z)[] bed={(39,29),(40,28),(42,25.5f),(48,18),(51,14.25f)};
+        float Near(float x)=>Math.Max(0,x-40)*.70f;
+        float Far(float x)=>Near(x)+4.25f;
+        Extrude(0,5,0,1.5f,bed,Near,Far);
+        var lips=bed.Select(p=>(p.X,p.Z+2.25f)).ToArray();
+        Extrude(0,1,0,3.75f,lips,x=>Near(x)-1.5f,Near);
+        Extrude(0,1,0,3.75f,lips,Far,x=>Far(x)+1.25f);
     }
 
     void MillBin()

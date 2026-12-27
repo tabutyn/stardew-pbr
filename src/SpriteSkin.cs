@@ -247,7 +247,7 @@ internal static class SpriteSkin
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:measured || HutchHardware.Model(sprite.Design) ||
-                        sprite.Design is Design.MapAnimalBarrel or Design.MapAnimalPen or Design.MapAnimalWood or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
+                        sprite.Design is Design.MapAnimalBarrel or Design.MapAnimalPen or Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
             }
             proxies[id]=proxy with { Mesh=skin };
         }

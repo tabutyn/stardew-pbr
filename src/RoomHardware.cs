@@ -27,7 +27,9 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.MapGlassEdging:
-                Box(0,16,0,15,0,1);break;
+                // Continuous 16-texel courses. The top projects one row
+                // north of its footprint, so extend every board one row south.
+                Box(0,16,-1,15,0,1);break;
             case Design.MapGlassPot: ClayPot(8);break;
             case Design.MapGlassPalm:
                 Turn(8,7,6.3f,5.7f,20,(0,.45f),(3,1),(7,.88f),(8,.68f));

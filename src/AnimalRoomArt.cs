@@ -105,8 +105,10 @@ internal sealed partial class Builder
     {
         // The repeating vertical boards in the back occupy rows
         // 0–15. The straw at the front of the stall sits on the floor.
-        Box(0,4,0,16,0,16);
-        Box(28,32,0,16,0,16);
+        // The light rails change to dark upright end grain at row
+        // 20 on both sides. Rise the last four units into the back.
+        foreach(int x in new[]{0,28})
+            Across(x,x+4,0,(0,12),(8,12),(12,16),(16,16));
         Box(4,28,14,16,0,16);
     }
 
@@ -131,10 +133,13 @@ internal sealed partial class Builder
             case Design.MapAnimalBucket:
                 Turn(8,5,6.3f,4.7f,12,(0,.62f),(8,.98f),(10,1));break;
             case Design.MapAnimalWood:
-                // Three parallel log ends per course, offset over the pair below.
-                foreach(int x in new[]{4,8,12})FeedLog(x,1.95f,8);
-                foreach(int x in new[]{6,10})DisplayRod(P(x,1,5.35f),P(x,9,5.35f),1.97f,1.97f,14);
-                DisplayRod(P(8,1,8.7f),P(8,9,8.7f),1.96f,1.96f,14);
+                // CoopTiles 58/62 shows two courses of three cut ends
+                // at columns 3, 8 and 13. The middle log reaches row 11.
+                foreach(int x in new[]{3,8,13})
+                {
+                    DisplayRod(P(x,0,2.5f),P(x,10,2.5f),2.5f,2.5f,20);
+                    DisplayRod(P(x,.25f,7.5f),P(x,x==8?11:8,7.5f),2.5f,2.5f,20);
+                }
                 break;
             case Design.MapAnimalTools: MapAnimalTools();break;
             case Design.MapAnimalHopper:

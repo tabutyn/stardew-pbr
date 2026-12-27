@@ -40,6 +40,11 @@ internal static class GlassRoomChecks
             Enumerable.Range(360,24).All(y=>Full(159,y) && Full(176,y) && Enumerable.Range(160,16).All(x=>!Full(x,y))) &&
             Full(12,355) && Full(307,355) && !Full(8,367) && !Full(311,367),
             "the continuous greenhouse perimeter turns at both corners and admits light through the entire door");
+        var edging=Builder.Make(Design.MapGlassEdging,16,16,Designs.Depth(Design.MapGlassEdging,16,16,0));
+        check(Enumerable.Range(0,256).All(i=>edging.Hit(i%16,i/16,out float z,out var n) && z==1 &&
+              n==System.Numerics.Vector3.UnitZ && edging.Column(i%16,i/16+1)==1) &&
+              edging.ForwardDepth==1 && edging.Column(7,0)==0,
+            "the glasshouse timber frame has a full tile of level contacts and no overlap at the joints");
         var rim=IndoorWall.Cap(16,16,IndoorWall.ForTile(96,368,null));
         check(IndoorWall.TrimSheet("maps/towninterior") &&
             IndoorWall.AtlasKey("townInterior")==IndoorWall.AtlasKey("Maps\\townInterior.xnb") &&
