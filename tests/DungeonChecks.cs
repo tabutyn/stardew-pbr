@@ -112,6 +112,21 @@ internal static class DungeonChecks
               !sides.Authored().HasEdits && CliffTracing.CaveSides(sides,viewArea,Wall,Floor,(_,_)=>0).SameGeometry(sides),
             "a level cave plan keeps exact side and rear stone contacts but ignores tiny isolated flecks");
 
+        var caveView=new MapRegion(0,0,48,50);
+        int Cap(int x)=>12+x/9-(x%6==2?1:0);
+        int Base(int x)=>36+x/13;
+        bool CaveStone(int x,int y)=>caveView.Contains(x,y) && y>=Cap(x) && y<Base(x);
+        var traced=CliffTracing.Survey(ElevationEdits.Empty,caveView,CaveStone,(_,_)=>0,(_,_)=>0,detail:true);
+        var caps=traced.Stencils.Where(line=>line.Line==CliffLine.Crest).OrderBy(line=>line.AX).ToArray();
+        var bases=traced.Stencils.Where(line=>line.Line==CliffLine.Toe).OrderBy(line=>line.AX).ToArray();
+        bool Joined(GuideStencil[] lines)=>lines.Zip(lines.Skip(1)).All(pair=>
+            (pair.First.BX,pair.First.BY)==(pair.Second.AX,pair.Second.AY));
+        check(caps.Any(line=>line.AX%4!=0 && line.AY==Cap(line.AX)) &&
+              bases.Any(line=>line.AX%4!=0 && line.AY==Base(line.AX)) &&
+              Joined(caps) && Joined(bases) && !traced.Authored().HasEdits &&
+              CliffTracing.Survey(traced,caveView,CaveStone,(_,_)=>0,(_,_)=>0,detail:true).SameGeometry(traced),
+            "native cave guides join across cell boundaries and follow details inside each cell");
+
         const int width=32,height=32;
         var paint=new byte[width*height];
         var owners=new int[paint.Length];
