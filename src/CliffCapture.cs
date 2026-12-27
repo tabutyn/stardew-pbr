@@ -33,6 +33,7 @@ internal sealed partial class Capture
                 tile.TileSheet.SheetWidth!=25)continue;
             // Some transition stones, the cave jambs and the shrine
             // replace the ordinary foot. They are art, not extra rises.
+            if(farmCourses && tileData[i].TaperFoot!=0)foot=tile.TileIndex;
             if(foot==0 && tile.TileIndex is 542 or 544 or 1708 or 1710 or >=1956 and <=1958)
                 foot=tile.TileIndex;
             if(foot==0 || tile.TileIndex!=foot ||

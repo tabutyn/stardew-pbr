@@ -14,6 +14,8 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
             (Crest,Upper,Lower) is (467,492,518) or (294,319,344),
         543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518,
         544=>(Crest,Upper,Lower) is (469,494,519) or (446,492,346),
+        >=545 and <=548=>Crest==(Foot==545?470:-1) && Upper==(Foot<=546?Foot-50:-1) &&
+            Lower==(Foot<=547?Foot-25:-1),
         1708 or 1710=>Crest==Foot-75 && Upper==Foot-50 && Lower==Foot-25,
         1956 or 1958=>Crest==467 && Upper==Foot-50 && Lower==Foot-25,
         1957=>Crest==468 && Upper==1907 && Lower==1932,
@@ -29,6 +31,11 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     internal static CliffArt? Match(int foot,Func<int,int> above)
     {
         if(foot==0)return null;
+        if(foot is >=545 and <=548)
+        {
+            var taper=new CliffArt(foot==545?above(3):-1,foot<=546?above(2):-1,foot<=547?above(1):-1,foot);
+            return taper.Known?taper:null;
+        }
         int cap=foot switch {442=>342,540=>440,541=>441,544=>444,_=>-1};
         var art=new CliffArt(above(3),above(2),above(1),foot,cap>=0 && above(4)==cap?cap:-1);
         return art.Known?art:null;
@@ -103,14 +110,15 @@ internal sealed class CliffProfile
         for(int u=0;u<16;u++)
         {
             int foot=(int)MathF.Round(CliffArt.Edge(art.Foot,80,u+.5f));
-            int mid=foot-30;
+            bool taper=art.Foot is >=545 and <=548;
+            int mid=taper?foot-Math.Max(2,(int)CliffTaper.Rise((art.Foot-545)*16+u)/2):foot-30;
             if(mask.Sample(u,mid)==0)continue;
             int a=mid,b=mid+1;
             while(a>0 && mask.Sample(u,a-1)!=0)a--;
             while(b<80 && mask.Sample(u,b)!=0)b++;
             // Only connected grass on the top surface can change the crest.
             int lip=mask.Lip(u,a,Math.Min(b,a+15),a);
-            if(b-lip<32 || Math.Abs(b-foot)>16)continue;
+            if(b-lip<(taper?4:32) || Math.Abs(b-foot)>16)continue;
             Columns[u]=new Slice(lip-16,Math.Max(b-16,Contact[u]));
         }
         // Work out the common plane from this season's actual stone.
@@ -581,6 +589,7 @@ internal sealed partial class Terrain
     // The outlines identify the low and high regions. A complete native
     // course between them supplies the full surface, including the turf
     // above the drawn line and fragments below the drawn base.
+    internal int FittedRockColumns {get;private set;}
     void FitDrawnRocks(List<CliffBand> bands)
     {
         if(editedGround==null || bandMask==null)return;
@@ -609,6 +618,7 @@ internal sealed partial class Terrain
                 }
             }
         }
+        FittedRockColumns=sections.Count;
         if(sections.Count==0)return;
         BuildRockFaces(sections);
         WeldDrawnRocks();

@@ -42,7 +42,73 @@ internal static class CliffLibraryChecks
         check(stock.Trace(17,32,96,out int lip,out int toe) && lip==34 && toe==92 &&
             !stock.Trace(1,32,96,out _,out _) && !stock.Trace(17,0,64,out _,out _),
             "Standard Farm solid proxies use the same contacts without borrowing another course");
+        FarmCourses(quarry,check);
         foreach(var page in pages)Assembly(page,check);
+    }
+
+    static void FarmCourses(CliffProfile rock,Action<bool,string> check)
+    {
+        const int w=64,h=160;
+        int rise=Reconstruction.Game.CliffRise;
+        var tiles=new TileInfo[w*h/256];
+        var profiles=new SpriteProfiles(w,h);
+        for(int x=1;x<=2;x++)
+        {
+            tiles[7*4+x]=new(false,CliffFoot:542,Cliff:rock);
+            profiles.RegisterCliff(x,7,rock);
+        }
+        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles,Area:new(144,0,w,h),FarmCliffs:true)
+            {Reconstruction=Reconstruction.Game,Profiles=profiles,NativeFarmCourses=true};
+        var review=frame with {TerrainReview=true,ElevationEdits=StandardFarmLines.Initial.Value};
+        var live=new Scene(frame);
+        var rebuilt=new Scene(review);
+        var bare=new Terrain(review with {ElevationEdits=ElevationEdits.Empty},tiles);
+        var preview=bare.WithEdits(review);
+        var yard=new Terrain(frame with {FarmCliffs=false,NativeFarmCourses=false},tiles);
+        check(Enumerable.Range(0,w*h).All(i=>live.Height[i]==rebuilt.Height[i] && live.Height[i]==preview.Height(i)) &&
+            !bare.HasElevationEdits && preview.Height(20)==rise && preview.Height(130*w+20)==0 &&
+            preview.AuthoredRise(24,93)==rise,
+            "game, Terrain Review and live edits use the same mesh rise without changing the stored Farm drawing");
+        check(Enumerable.Range(64,64).All(y=>Enumerable.Range(18,28).All(x=>
+            preview.Height(y*w+x)==yard.Height(y*w+x))) &&
+            preview.Height(126*w+25)>0 && preview.Height(126*w+22)==0,
+            "the full rock profile wins over the drawn wall from the turf to loose stones below the Base");
+        check(new[]{16,32,48}.All(x=>Enumerable.Range(70,46).All(y=>{
+            var a=preview.Corners(y*w+x-1);
+            var b=preview.Corners(y*w+x);
+            return a.B==b.A && a.C==b.D;
+        })), "Farm stone shares both edge vertices with the next stack and with missing-art infill");
+        var seasonal=frame with {ElevationEdits=ElevationFiles.Seed(new("maps/farm"),"spring")};
+        var loaded=new Terrain(seasonal,tiles);
+        check(seasonal.ElevationEdits!.NativeGuides.Length>0 && loaded.FittedRockColumns==32 &&
+            Enumerable.Range(0,w*h).All(i=>loaded.Height(i)==preview.Height(i)),
+            "a bundled seasonal survey loads the same Farm rock mesh as Terrain Review");
+        // Include an adjoining measured stack so this crop uses the fitted course.
+        const int caveWidth=128;
+        var caveTiles=new TileInfo[caveWidth*h/256];
+        caveTiles[7*8+2]=new(false,CliffFoot:542,Cliff:rock);
+        var cave=new Scene(new Frame(caveWidth,h,new byte[3*caveWidth*h],new int[caveWidth*h],
+            new[]{new Sprite(Kind.Ground,0,0,caveWidth,h)},Array.Empty<Vector2>(),
+            Tiles:caveTiles,Area:new(480,0,caveWidth,h),FarmCliffs:true)
+            {Reconstruction=Reconstruction.Game,NativeFarmCourses=true,TerrainReview=true,
+             ElevationEdits=StandardFarmLines.Initial.Value,Profiles=new SpriteProfiles(caveWidth,h)});
+        var survey=new Survey(caveWidth,h,new Orbit(32,26),false,new uint[280*200],
+            lens:new OrbitLens(280,200,new Vector3(72,117,22),new Vector2(140,100),8),
+            mesh:new OrbitMesh(),calibration:Reconstruction.Game,paint:false);
+        survey.Draw(cave);
+        int mouth=102*caveWidth+72;
+        check(survey.Depth.All(float.IsFinite) && cave.Terrain!.PassageAt(mouth) &&
+            cave.Height[mouth]==0 && !cave.Blocks(mouth,12,-1),
+            "the stepped Farm cave ceiling closes in profile and lets light through the entrance below");
+        var custom=frame with {NativeFarmCourses=false};
+        check(!new Terrain(custom,tiles).HasElevationEdits && !StandardFarmLines.Native((x,y)=>543),
+            "a custom Farm does not inherit stock terrace outlines from individual rock tiles");
+        check(new CliffArt(446,492,346,544).Known && new CliffArt(467,492,518,542).Known &&
+            new CliffArt(1633,1658,1683,1708).Known && new CliffArt(468,1907,1932,1957).Known &&
+            new CliffArt(-1,496,521,546).Known && !new CliffArt(-1,496,520,546).Known &&
+            !new CliffArt(467,1907,1932,1957).Known,
+            "Farm cave jambs, shrine, taper and Backwoods repairs require matching atlas sequences");
     }
 
     // Deliberately uneven grass and broken stone with one floating fleck.

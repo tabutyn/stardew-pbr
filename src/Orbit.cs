@@ -1035,7 +1035,12 @@ internal sealed partial class Survey
                 bool cavern=land.CavernCourse(i) || land.CavernCourse(i-w);
                 if(cavern && (land.CavernOpening(i) && land.CutGround(i) ||
                     land.CavernOpening(i-w) && land.CutGround(i-w)))continue;
-                if(cavern || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                // A one-pixel turn in a drawn side stays on its shared
+                // ray. Boxing it back to the other shelf creates a long
+                // horizontal sliver in front of the exposed wall.
+                bool side=land.Edited(i) && land.Edited(i-w) &&
+                    (land.FittedRockColumns>0 || scene.Frame.NativeFarmCourses || land.Tile(x,y).BackwoodsBand!=0);
+                if(side || cavern || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing)
                 {

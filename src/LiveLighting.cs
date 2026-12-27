@@ -139,6 +139,9 @@ internal sealed class LiveLighting
         if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),
             cursor.X,cursor.Y,elevation:true))return false;
         orbit!.FocusTerrainReview(location);
+        if(Renderer?.Scene is {Terrain: { } terrain} scene &&
+            (scene.Frame.FarmCliffs || Game1.currentLocation.Name=="Backwoods"))
+            log.Log($"Terrain Review fitted {terrain.FittedRockColumns} rock columns on {Game1.currentLocation.Name}.",LogLevel.Info);
         return true;
     }
 

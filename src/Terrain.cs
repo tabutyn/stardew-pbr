@@ -21,18 +21,22 @@ internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom
     // Keep fractional values all the way to picking and shadow geometry.
     public float High {get;init;}=Shelf;
     internal float Ease {get;init;}=0;
-    public float Z(float screenY)
+    internal static float ApproachEase(float span,float rise,Reconstruction calibration)=>
+        Math.Clamp(span-rise*(1+calibration.ZScale),0,span*.5f);
+
+    public float Z(float screenY)=>Low+Grade(screenY-Top,Bottom-Top,High-Low,Ease);
+
+    internal static float Grade(float t,float span,float rise,float ease)
     {
-        float span=Bottom-Top,t=screenY-Top;
-        if(t<=0)return High;
-        if(t>=span)return Low;
-        if(Ease<=0)return Low+(Bottom-screenY)*(High-Low)/span;
+        if(t<=0)return rise;
+        if(t>=span)return 0;
+        if(ease<=0)return (span-t)*rise/span;
         // Keep the middle at the calibrated grade. Absorb any extra
         // painted length in a smooth transition at either end.
         float d=Math.Min(t,span-t);
-        float run=d<Ease?d*d/(2*Ease):d-.5f*Ease;
-        float z=run*(High-Low)/(span-Ease);
-        return t<span*.5f?High-z:Low+z;
+        float run=d<ease?d*d/(2*ease):d-.5f*ease;
+        float z=run*rise/(span-ease);
+        return t<span*.5f?rise-z:z;
     }
 }
 
@@ -394,7 +398,7 @@ internal sealed partial class Terrain
             int spanRows=original.Bottom-original.Top;
             int rise=original.Shelf-original.Low;
             var ramp=original with {High=original.Low+.8f*rise,
-                Ease=Math.Clamp(spanRows-.8f*rise*(1+calibration.ZScale),0,spanRows*.5f)};
+                Ease=GroundRamp.ApproachEase(spanRows,.8f*rise,calibration)};
             bool bowl=art!=null && rise==calibration.CliffRise && FitStairApproach(art,ramp);
             if(!bowl)
             {

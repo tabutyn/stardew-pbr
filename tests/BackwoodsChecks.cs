@@ -102,6 +102,20 @@ internal static class BackwoodsChecks
                 Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){ElevationEdits=data};
         }
 
+        var calibrated=Window(0,0,800,640,seed) with {Reconstruction=Reconstruction.Game,FixedTerraces=true};
+        var calibratedLand=new Terrain(calibrated,calibrated.Tiles!);
+        int rise=calibrated.Reconstruction.CliffRise;
+        check(calibratedLand.Height(40*800+400)==2*rise && calibratedLand.Height(280*800+400)==rise &&
+            calibratedLand.Height(490*800+600)==0 && calibratedLand.AuthoredRise(550,100)==rise &&
+            calibratedLand.AuthoredRise(550,334)==rise,
+            "the north trail infills two matching rock courses even when the painted faces differ in length");
+        int head=BackwoodsTrail.Top*800+228;
+        check(Math.Abs(calibratedLand.Edges(head).Top-.8f*rise)<.001f &&
+            Math.Abs(calibratedLand.Corners(head-800).Bottom-calibratedLand.Edges(head).Top)<.001f &&
+            calibratedLand.Corners(head-32*800).Top==rise &&
+            Math.Abs(calibratedLand.Height(head-44*800)-.9f*rise)<.001f &&
+            calibratedLand.Edges((BackwoodsTrail.Bottom-1)*800+228).Bottom==0,
+            "Backwoods follows the labelled boards into an 80 percent bowl with a full rim and 90 percent grass");
         var frame=Window(0,0,800,640,edited);
         var land=new Terrain(frame,frame.Tiles!);
         float Z(int x,int y)=>land.Height(y*800+x);

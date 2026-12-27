@@ -136,7 +136,7 @@ internal sealed partial class Terrain
             bandMask[i]|=Shelf;
         }
         foreach(var (band,span) in courses)ApplyBand(band,null,regions,span);
-        FitSouthFlight(network.Drawing,area,rise);
+        FitSouthFlight(network.Drawing,area,rise,frame.Reconstruction);
         for(int i=0;i<editedGround.Length;i++)
         {
             if(!editedGround[i])continue;
@@ -155,7 +155,7 @@ internal sealed partial class Terrain
         return true;
     }
 
-    void FitSouthFlight(ElevationEdits drawing,MapWindow area,int rise)
+    void FitSouthFlight(ElevationEdits drawing,MapWindow area,int rise,Reconstruction calibration)
     {
         const int west=BackwoodsTrail.Left,east=BackwoodsTrail.Right;
         const int center=(west+east)/2;
@@ -172,6 +172,27 @@ internal sealed partial class Terrain
         {
             top=new(true,west,BackwoodsTrail.Top,east,BackwoodsTrail.Top);
             foot=new(false,west,BackwoodsTrail.Bottom,east,BackwoodsTrail.Bottom);
+        }
+        // Keep the landing on the labelled plank. The shallow hollow
+        // meets the full trail to either side and at the painted rim.
+        float Row(StairGuide s,float x)=>s.AY+(s.BY-s.AY)*Math.Clamp((x-s.AX)/(s.BX-s.AX),0,1);
+        float board=calibration.Calibrated?.8f*rise:rise;
+        if(calibration.Calibrated)
+        {
+            float Z(int x,int y)
+            {
+                float from=Row(top,x)-y;
+                int d=Math.Max(top.AX-x,x-top.BX);
+                if(from<=32)return rise-(rise-board)*Smooth(1-from/32)*Smooth((6-d)/6f);
+                return rise-.1f*rise*Smooth((from-32)/6)*Smooth((64-from)/16)*Smooth((20-d)/14f);
+            }
+            for(int col=Math.Max(area.X,top.AX-20);col<Math.Min(area.X+w,top.BX+20);col++)
+            for(int row=Math.Max(area.Y,(int)Floor(Row(top,col))-64);row<Math.Min(area.Y+h,Row(top,col+.5f));row++)
+            {
+                int x=col-area.X,y=row-area.Y,i=y*w+x;
+                if(!Edited(i) || IsFace(i) || Height(i)!=rise || ProtectedSurface(x,y))continue;
+                SetHilltopCell(x,y,new(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1)),false);
+            }
         }
         int first=Math.Min(top.AY,top.BY);
         var sides=new (int Left,int Right)[BackwoodsLines.Height-first];
@@ -218,9 +239,9 @@ internal sealed partial class Terrain
             {
                 int x=col-area.X,i=y*w+x;
                 if(!Edited(i))continue;
-                float Row(StairGuide s)=>s.AY+(s.BY-s.AY)*Math.Clamp((col+.5f-s.AX)/(s.BX-s.AX),0,1);
-                float start=Row(top),end=Row(foot);
-                float Z(int row)=>rise*Math.Clamp((end-row)/(end-start),0,1);
+                float start=Row(top,col+.5f),end=Row(foot,col+.5f);
+                float ease=calibration.Calibrated?GroundRamp.ApproachEase(end-start,board,calibration):0;
+                float Z(int row)=>GroundRamp.Grade(row-start,end-start,board,ease);
                 int row=j+first;
                 if(row+1<=start)continue;
                 if(row>=end)SetHilltopFlat(x,y,0);

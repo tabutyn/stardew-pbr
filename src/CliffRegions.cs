@@ -164,10 +164,10 @@ internal sealed partial class CliffRegions
             walls.Add(band,face);
         }
 
-        // Measure each shelf once. Prefer the longest measured frontage
-        // when rubble or an oblique view gives two different estimates.
+        // The attached mesh sets the step between connected floors.
+        // Use frontage to break ties between equally reliable sources.
         var incoming=courses.GroupBy(c=>c.High).ToDictionary(g=>g.Key,
-            g=>g.MaxBy(c=>c.Band.Right-c.Band.Left));
+            g=>g.MaxBy(c=>(c.Band.MeasuredCourse,c.Band.Right-c.Band.Left)));
         foreach(var c in courses)
             if(!incoming.ContainsKey(c.Low) && c.Low!=field)c.Low.Height=0;
         for(int i=0;i<incoming.Count;i++)
