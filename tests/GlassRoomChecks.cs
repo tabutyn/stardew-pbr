@@ -63,7 +63,7 @@ internal static class GlassRoomChecks
         for(int x=0;x<256;x++)
             wallArt.Paint(x,y,y<6?0xff040305u:y<15 || y>=108 || x is >=22 and <26?0xff2c72ddu:0xffffae66u);
         var fitted=Builder.FitGlassRoomFrame(wallSprite,wallArt,wallPaint)!;
-        int front=fitted.Depth-1;
+        int front=fitted.RearDepth-1;
         check(!fitted.Comparison.Hit(12,2,out _,out _) &&
             fitted.Comparison.Hit(12,20,out _,out _) &&
             !fitted.BlocksColumn(12,front,91,91) && fitted.BlocksColumn(23,front,91,91) &&
@@ -87,10 +87,13 @@ internal static class GlassRoomChecks
         var sharedHeights=new byte[256*132];
         var sharedOwners=new int[sharedHeights.Length];
         var sharedOpenings=new Dictionary<int,(int Owner,ShadowGap Gap)>();
-        fitted.Stamp(1,0,112,0,256,132,sharedHeights,sharedOwners,openings:sharedOpenings);
-        planter.Stamp(2,0,128,0,256,132,sharedHeights,sharedOwners,openings:sharedOpenings);
+        var raised=new Dictionary<int,(int Owner,float Bottom)>();
+        fitted.Stamp(1,0,112,0,256,132,sharedHeights,sharedOwners,raised,sharedOpenings);
+        planter.Stamp(2,0,128,0,256,132,sharedHeights,sharedOwners,raised,sharedOpenings);
         check(sharedOpenings.TryGetValue(111*256+12,out var lightGap) && lightGap.Owner==1 &&
-            lightGap.Gap.Contains(91) && sharedOwners[112*256+12]==2,
+            lightGap.Gap.Contains(91) && sharedOwners[112*256+12]==1 &&
+            sharedOpenings.TryGetValue(112*256+12,out var under) && under.Gap.Contains(91) &&
+            !under.Gap.Contains(1) && !under.Gap.Contains(103.5f),
             "a fitted planter sits in front of the sill without closing the rear glass shadow gap");
         var matte=new bool[50*50];
         GlassRoomArt.KeepBackdrop(matte,50,50,32,96);

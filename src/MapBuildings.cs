@@ -47,14 +47,35 @@ internal sealed class MapBuildings
         string? reviewRoom=ReviewYard.IsInteriorMap(location.NameOrUniqueName)
             ?System.IO.Path.GetFileName(location.mapPath.Value.Replace((char)92,'/')):null;
         bool animalHouse=location is AnimalHouse || reviewRoom is "Barn" or "Barn2" or "Barn3" or "Coop" or "Coop2" or "Coop3";
+        bool slime=location is SlimeHutch || reviewRoom=="SlimeHutch";
         bool greenhouse=location.Name=="Greenhouse" || reviewRoom=="Greenhouse";
         bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
-        if(!dungeon && !animalHouse && !festivalMap && !greenhouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        if(!dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(slime)
+        {
+            if(walls.LayerWidth==18 && walls.LayerHeight==14 &&
+                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } atlas &&
+                Matches(walls,atlas,2160,4,3) && Matches(walls,atlas,2111,16,4))
+            {
+                void Item(Design model,int x,int y,int tile,int rows=1)
+                {
+                    if(Matches(walls,atlas,tile,x,y))
+                        RegisterPart(new(model,x*16,y*16,x*16+16,(y+rows)*16),new[]{walls},atlas,
+                            (_,row,id)=>row==0 && id==tile);
+                }
+                for(int y=6;y<=9;y++)Item(Design.MapHutchBowl,16,y,2134);
+                foreach(int y in new[]{4,11})Item(Design.MapHutchTap,16,y,2111);
+                // Rear hardware stands at the foot of the masonry course.
+                foreach(int x in new[]{2,15})Item(Design.MapHutchBars,x,2,2133,2);
+                foreach(int x in new[]{5,12})Item(Design.MapHutchLamp,x,2,2129,2);
+            }
+            return;
+        }
         if(animalHouse)
         {
             if(map.GetLayer("Front") is { } animalFront && map.TileSheets.FirstOrDefault(s=>
@@ -1016,6 +1037,21 @@ internal sealed class MapBuildings
         }
         Fit(Design.MapAnimalBasin,9,6,2,2,GlassRoomArt.Basin);
         Fit(Design.MapGlassHose,8,7,1,1,id=>id==2111);
+        // Front leaves and Buildings roots must use the same support.
+        if(Front(18,6)==1136 && Front(18,7)==1168 && Wall(18,8)==1200)
+            Fit(Design.MapGlassPalm,18,6,1,3,id=>id is 1136 or 1168 or 1200);
+        if(Front(14,6)==503 && Wall(14,7)==535)
+            Fit(Design.MapGlassFlower,14,6,1,2,id=>id is 503 or 535);
+        for(int y=8;y<=22;y++)
+        foreach(int x in new[]{1,18})
+        {
+            if(Wall(x,y)==1919)Fit(Design.MapGlassPot,x,y,1,1,id=>id==1919);
+            if(Wall(x,y) is 432 or 433 or 434)Fit(Design.MapGlassSprout,x,y,1,1,id=>id is 432 or 433 or 434);
+        }
+        for(int y=9;y<=20;y++)
+        for(int x=3;x<=16;x++)
+            if((x is 3 or 16 || y is 9 or 20) && Tile(back,x,y) is 2078 or 1885 or 2079 or 2106)
+                Fit(Design.MapGlassEdging,x,y,1,1,id=>id is 2078 or 1885 or 2079 or 2106,true);
         Fit(Design.MapGlassShelf,4,6,2,2,id=>id is 1886 or 1918 or 1919);
         Fit(Design.MapAnimalBarrel,15,6,1,2,id=>id is 1335 or 1367);
     }
@@ -1414,7 +1450,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=WizardRoomArt.Boundary(site.Design);
         bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;

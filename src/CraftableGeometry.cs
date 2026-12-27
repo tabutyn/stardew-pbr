@@ -4,7 +4,7 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool RaisedParts(Design shape) => FixedTableRise(shape)>0 || FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || StandingSign.Model(shape) || shape is
+    internal static bool RaisedParts(Design shape) => shape is Design.MapHutchBars or Design.MapHutchLamp || FixedTableRise(shape)>0 || FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || StandingSign.Model(shape) || shape is
         Design.Shed or Design.Coop or Design.DeluxeCoop or Design.Mailbox or Design.Hut or Design.Pond or Design.MapFieldTable or Design.MapFieldDesk or
         Design.TripodBrazier or
         Design.FarmComputer or Design.Solar or Design.Well or Design.MapFishShop or

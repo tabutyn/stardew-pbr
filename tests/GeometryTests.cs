@@ -706,9 +706,10 @@ internal static class GeometryTests
 
         var nativePond=Fit(Design.Pond,80,80,80);
         var crownPond=Builder.Make(Design.Pond,80,80,71);
-        check(Enumerable.Range(73,7).All(y=>Flat(crownPond,y,5,56,0)) &&
-            crownPond.Hit(22,71,out _,out var stoneCrown) && stoneCrown.Z>.75f,
-            "pond front stones have one vertical face up to their individual caps without a raised bevel");
+        check(Enumerable.Range(75,5).All(y=>Flat(crownPond,y,5,56,0)) &&
+            Enumerable.Range(69,6).All(y=>crownPond.Hit(24,y,out float z,out var n) && n==Vector3.UnitZ && z==5) &&
+            crownPond.Hit(22,71,out _,out var stoneCrown) && stoneCrown==Vector3.UnitZ,
+            "pond front stones have one vertical face up to their shared level cap without a raised bevel");
         check(crownPond.Hit(48,12,out float wetRear,out var wetTop) &&
             wetRear==Builder.PondWaterZ && wetTop==Vector3.UnitZ &&
             crownPond.Hit(48,11,out float rearStone,out _) && rearStone>wetRear,
@@ -731,7 +732,7 @@ internal static class GeometryTests
             "the captured closed Barn panel restores a caster only when the native draw covers its opening");
 
         var farmhouse=Fit(Design.House,144,144,80);
-        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,71-d)==(d<4?4:d<7?8:9)) &&
+        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,71-d)==(d<3?4.5f:9)) &&
             farmhouse.Hit(22,63,out _,out var leanTo) && leanTo.Y>.18f && Upright(farmhouse,110,12),
             "two farmhouse steps rise to the landing and the lean-to follows a shallow pitch");
         check(Enumerable.Range(0,128).All(x=>farmhouse.Hit(x,120,out float z,out var n) && z==9 && n==Vector3.UnitZ),
@@ -812,7 +813,7 @@ internal static class GeometryTests
         check(clock.Hit(4,61,out var leftWing,out var leftGold) && clock.Hit(40,54,out var rightWing,out var rightGold) &&
               leftWing==7.5f && rightWing==leftWing && leftGold==Vector3.UnitZ && rightGold==Vector3.UnitZ,
             "both marked Gold Clock wings sit on a single horizontal plinth");
-        check(Enumerable.Range(57,7).All(y=>Flat(clock,y,7,40,8)),
+        check(Enumerable.Range(57,11).All(y=>Flat(clock,y,7,40,4)),
             "the Gold Clock lower scrollwork and rails are flush with its case");
         check(clock.Hit(24,39,out var faceHeight,out var dialNormal) &&
               faceHeight==34.25f && dialNormal==Vector3.UnitY &&
@@ -821,7 +822,7 @@ internal static class GeometryTests
               clock.Hit(21,26,out var trimHeight,out var trimNormal) &&
               80-26.5f-trimHeight<6.25f && trimNormal.Y>.7f && trimNormal.Z<-.2f,
             "the Gold Clock's marked gold trim stands forward of the planar recessed dial");
-        check(clock.BlocksColumn(24,26,3,3) && !clock.BlocksColumn(24,26,12,12) &&
+        check(clock.BlocksColumn(24,26,3,3) && clock.BlocksColumn(24,26,12,12) && !clock.BlocksColumn(24,26,23,23) &&
               clock.BlocksColumn(9,26,36,36) && !clock.BlocksColumn(24,26,34,34),
             "Gold Clock shadows retain the plinth and raised bezel without sealing the air between them");
         var clockProxy=Proxy.Build(new[]{new Sprite(Kind.Prop,12,16,48,80,96,32,Design.GoldClock)})[0];

@@ -41,6 +41,8 @@ internal sealed class MachinePaint
 
     internal static bool MetalTexel(Design design,int width,int x,int rise)
     {
+        if(design==Design.DriedSunflowers && width is 15 or 16)
+            return rise is >0 and <=14 && x is >=3 and <=12;
         if(width!=16)return false;
         return design switch {
             Design.PreservesJar=>rise==22 && x is 7 or 8 ||
@@ -98,7 +100,7 @@ internal sealed class MachinePaint
     internal uint Sample(Vector3 local,Vector3 normal,out bool shiny)
     {
         var pull=Pull(design);
-        shiny=metal.Length>0 && local.Z>pull.Lid+.09f &&
+        shiny=design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
             local.X>=pull.Left-.05f && local.X<=pull.Right+.05f &&
             MathF.Abs(-local.Y-pull.Depth)<=(design==Design.Cask?.73f:.54f);
 
@@ -175,7 +177,7 @@ internal sealed class MachinePaint
             if(design==Design.Smoker && local.Z>17)y=Math.Min(y,4);
         }
         int i=Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1);
-        if(shiny)
+        if(shiny && metal.Length>0)
         {
             if(metal[i]!=0)return metal[i];
             return design==Design.Cask?0xff596e7fu:0xff778272u;

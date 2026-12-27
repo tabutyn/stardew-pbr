@@ -35,7 +35,10 @@ internal sealed partial class Builder
         var neck=MillOutline(9,MillCapFront,20,2,3,3);
         var roofTip=MillOutline(9.25f,MillCapFront,20,2,3,3);
         MillCourses((soffit,44),(eave,47),(eave,49));
-        MillCourses((eave,49),(roofTip,89));
+        // At x20 the gold band at rows 70..75 is a walk-back in
+        // depth between two upright courses, before the roof slope.
+        var upper=MillOutline(21.5f,8,29,7,7,12);
+        MillCourses((eave,49),(eave,50),(upper,50),(upper,54),(roofTip,89));
 
         // The crown's first row is the rear edge of its narrow top. Its
         // straight front carries the hub and the small projecting axle.

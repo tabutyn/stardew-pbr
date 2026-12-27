@@ -148,6 +148,7 @@
     <Compile Include="../src/ScienceFittings.cs" />
     <Compile Include="../src/GlassRoomArt.cs" />
     <Compile Include="../src/GreenhouseFittings.cs" />
+    <Compile Include="../src/RoomHardware.cs" />
     <Compile Include="../src/TradesRoomArt.cs" />
     <Compile Include="../src/BlacksmithFittings.cs" />
     <Compile Include="../src/FishShopFittings.cs" />

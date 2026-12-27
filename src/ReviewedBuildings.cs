@@ -45,10 +45,21 @@ internal sealed partial class Builder
         // The front band at rows 128–143 is vertical fascia beside
         // two eight-row steps. All three sections share the row 127 deck.
         Box(0,128,7,52,0,9);
-        Box(0,63,2,7,0,9);
-        Box(112,128,2,7,0,9);
-        Box(63,112,0,4,0,4);
-        Box(63,112,4,7,0,8);
+        // The upright boards reach row 128. Their fronts are seven
+        // units behind the stair toe, flush with the top landing.
+        Fascia(0,63);Fascia(112,128);
+        void Fascia(float left,float right)
+        {
+            // A short splayed foot joins the vertical boards to the toe.
+            // The upright portion shares its upper edge with the deck.
+            var a=P(left,2,0);var b=P(right,2,0);var c=P(right,7,2);var d=P(left,7,2);
+            Quad(a,b,c,d,Vector3.UnitY);
+            Tri(a,d,P(left,7,0),-Vector3.UnitX);
+            Tri(b,c,P(right,7,0),Vector3.UnitX);
+            Quad(a,b,P(right,7,0),P(left,7,0),-Vector3.UnitZ);
+        }
+        Box(63,112,0,3.5f,0,4.5f);
+        Box(63,112,3.5f,7,0,9);
     }
 
     void HouseMailbox()
@@ -215,28 +226,25 @@ internal sealed partial class Builder
     };
     void PondRim()
     {
-        // Rear cap follows the painted stone silhouettes rather than
-        // connecting the two outer corners with a single raised strip.
-        // Each rear crest height is projected against the same row as its
-        // stone in the native 80px composite.
-        (float X,float D,float Z)[] outline={
-            (4,0,7),(10,0,7.5f),(16,0,7),(20,0,8.1f),(24,0,8.3f),
-            (29,0,7),(34,0,8.6f),(39,0,7.4f),(44,0,8.1f),
-            (50,0,7.4f),(56,0,8.55f),(76,0,7),(80,5,7),
-            (80,20,8),(79,36,8),(80,59,8),(77,66,8),(69,72,8),(53,72,8.75f),
-            (51,72,8.65f),(43,72,8.1f),(42,72,8),(34,72,9),(23,71.5f,8),(9,70,9),(3,61,8),
-            (1,47,8),(.5f,23,8),(0,5,7)
+        // Move the irregular silhouette into plan. Row differences
+        // describe each block's depth, never a slope across its top.
+        static float Rim(int k)=>k<=11?5:8;
+        (float X,float D)[] outline={
+            (4,0),(10,0),(16,0),(20,0),(24,0),(29,0),(34,0),(39,0),(44,0),
+            (50,0),(56,0),(76,0),(80,5),(80,20),(79,36),(80,59),(77,66),
+            (69,72),(53,72),(51,72),(43,72),(42,72),(34,72),(23,71.5f),(9,70),
+            (3,64),(1,47),(.5f,23),(0,5)
         };
         var center=P(40,36,0);
         for(int i=0;i<outline.Length;i++)
         {
             int j=(i+1)%outline.Length;
-            Vector3 Outer(int k)=>P(outline[k].X,outline[k].D,outline[k].Z);
+            Vector3 Outer(int k)=>P(outline[k].X,outline[k].D,Rim(k));
             Vector3 Inner(int k)
             {
                 // The front stones occlude the water up to their inner
                 // top edge. Keep that edge on the measured waterline.
-                float z=outline[k].Z;
+                float z=Rim(k);
                 float d=PondInside[k].D-(k<=11?z-PondWaterZ:0);
                 return P(PondInside[k].X,d,z);
             }

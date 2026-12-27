@@ -34,9 +34,9 @@ internal sealed partial class Builder
     {
         // Tall octagonal cradle. The top is a straw bed below the lip,
         // so a placed egg and the rim do not cast from a solid cap.
-        TurnRings(7.33f,5,6.62f,4.82f,16,true,
-            (0,.84f),(.68f,.92f),(2.3f,1),(17.40f,.96f),(20.49f,.90f),
-            (22.13f,.85f),(22.60f,.73f),(22.0f,.59f),(19.86f,.54f));
+        TurnRings(7.5f,5,7.49f,4.99f,20,true,
+            (0,.88f),(.68f,.96f),(2.3f,1),(17.40f,.96f),(20.49f,.96f),
+            (22.13f,.97f),(22.60f,.89f),(22.60f,.70f),(19.86f,.62f));
         for(int i=0;i<8;i++)
         {
             float angle=Tau*i/8;
@@ -75,7 +75,7 @@ internal sealed partial class Builder
             if(Sin(Tau*(i-.5f)/sides)<-.72f)Quad(e,a,d,h,new(Sin(t),Cos(t),0));
             if(Sin(Tau*(i+1.5f)/sides)<-.72f)Quad(b,f,g,c,new(-Sin(t),-Cos(t),0));
         }
-        Turn(7.93f,5.02f,6.80f,4.68f,24,(12.62f,.99f),(14.28f,1),(17.40f,.92f),(19.05f,.77f),(19.99f,.64f));
+        Turn(7.93f,5.02f,6.80f,4.68f,24,(12.62f,.99f),(14.28f,1),(18.65f,.98f),(19.25f,.94f));
         Turn(10.24f,5.92f,2.30f,2.21f,18,(18.92f,.91f),(23.06f,.86f),
             (24.76f,1),(25.52f,.84f),(25.52f,.53f),(23.80f,.50f));
         if(firing)

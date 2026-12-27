@@ -107,7 +107,9 @@ internal sealed class RoomPerimeter
             var side=left?IndoorWall.Side.Left:right?IndoorWall.Side.Right:IndoorWall.Side.Front;
             bool hidden=!rear && result.Behind.Contains((x,y));
             result.Caps[(x,y)]=(id,new(rise,rear || divider,hidden,side,
-                Strip:new(l,top,r,Face(x,y))));
+                Strip:new(l,top,r,Face(x,y),
+                    animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
+                    animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0)));
             if(rear)
                 for(int dy=0;dy<=rows;dy++)result.Behind.Add((x,y+dy));
         }
