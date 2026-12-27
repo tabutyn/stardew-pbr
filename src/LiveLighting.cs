@@ -632,18 +632,39 @@ internal sealed class LiveLighting
         }
         catch(Exception ex){Fail(ex);}
     }
+    bool CursorReady()=>enabled && Available() && farm==Game1.currentLocation &&
+        !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu==null && Context.IsPlayerFree &&
+        !Game1.fadeToBlack && shown.HasValue && Renderer!=null && !Orbiting;
+
     [EventPriority(EventPriority.Low)]
     internal void DrawCursor(object? sender,RenderedWorldEventArgs e)
     {
-        if(!enabled || !Available() || farm!=Game1.currentLocation ||
-            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null || !Context.IsPlayerFree ||
-            Game1.fadeToBlack || shown is not View last || Renderer==null)return;
-        if(Orbiting)return;
-        var cursor=Current();
-        SurfaceCursor.Draw(e.SpriteBatch,Renderer.Scene,cursor.LampX,cursor.LampY,
-            new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y),4,cursorActors,
-            last.Mode==DisplayMode.Lit?ready?.Source:lanternPosition);
+        if(!CursorReady())return;
         SurfaceCursor.Active=true;
+        if(!Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,false);
+    }
+
+    internal void DrawIndoorCursor(object? sender,RenderedEventArgs e)
+    {
+        if(CursorReady() && Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,true);
+    }
+
+    void DrawCursor(SpriteBatch batch,bool overlay)
+    {
+        var cursor=Current();
+        var origin=new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y);
+        float scale=4;
+        Vector2? pointer=null;
+        if(overlay)
+        {
+            var ui=new Vector2((float)Game1.uiViewport.Width/Game1.viewport.Width,
+                (float)Game1.uiViewport.Height/Game1.viewport.Height);
+            origin*=ui;
+            scale*=ui.X;
+            pointer=new(Game1.getMouseX(true),Game1.getMouseY(true));
+        }
+        SurfaceCursor.Draw(batch,Renderer!.Scene,cursor.LampX,cursor.LampY,origin,scale,cursorActors,
+            shown!.Value.Mode==DisplayMode.Lit?ready?.Source:lanternPosition,pointer);
     }
 
     void Upload(LightWindow result)

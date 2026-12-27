@@ -11,6 +11,7 @@ internal readonly record struct OrbitLens(int Width,int Height,Vector3 Pivot,Vec
     // Preserve the point under the orbit pivot relative to the walking
     // farmer, including the vertical translation on stairs.
     public OrbitLens Follow(Vector3 before,Vector3 after)=>this with {Pivot=Pivot+(after-before)};
+    internal OrbitLens Pan(Vector2 before,Vector2 after)=>this with {Anchor=Anchor+after-before};
     public OrbitLens Approach(OrbitLens target,float fraction)
     {
         if(Pivot!=target.Pivot || Vector2.DistanceSquared(Anchor,target.Anchor)<.0001f &&
@@ -292,7 +293,9 @@ internal static class OrbitArt
         int w=scene.W,h=scene.H;
         x=Math.Clamp(x,0,w-1);y=Math.Clamp(y,0,h-1);
         int i=y*w+x;
-        if(owner<0 && f.World.Jungle?[i]==JunglePaint.Matte && f.Underlay?[i] is uint floorInk && floorInk!=0)
+        if(owner<0 && sheet==null &&
+            (f.World.Jungle?[i]==JunglePaint.Matte || f.World.RoomTrim.Count>0) &&
+            f.Underlay?[i] is uint floorInk && floorInk!=0)
             return floorInk;
         if(sheet!=null || owner==f.Owner[i])return Rgb(f,i);
         // The same shelf can be covered by several overlapping pieces

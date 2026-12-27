@@ -1924,9 +1924,8 @@ internal sealed partial class Capture
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(shoreLip)world.OrbitMatte![i]=false;
             else if(world.OrbitMatte is { } wallMatte &&
-                (wallSpan.HasValue || border.Trim.HasValue ||
-                 wallpaper?.IsVoid((x+region.X)/16,(y+region.Y)/16)==true))wallMatte[i]=true;
-            else if(locationName!="IslandNorth" && world.OrbitMatte is { } matte)
+                (wallSpan.HasValue || wallpaper?.IsVoid((x+region.X)/16,(y+region.Y)/16)==true))wallMatte[i]=true;
+            else if(locationName!="IslandNorth" && wallpaper?.HasWalls!=true && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || AnimalRoomArt.Back(model) || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
                 !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&

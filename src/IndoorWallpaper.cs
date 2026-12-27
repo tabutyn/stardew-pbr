@@ -67,14 +67,11 @@ internal sealed class IndoorWallpaper
             if((uint)x>=front.LayerWidth || (uint)y>=front.LayerHeight ||
                 front.Tiles[x,y] is not { } cap || cap.TileSheet.Id!="indoor" || !IndoorWall.TrimTile(cap.TileIndex))
                 continue;
-            // The cutaway can draw a lip below the doorway. The native
-            // warp and matching open tile above it stay clear.
-            if(location.warps.Any(w=>w.X==x && Math.Abs(w.Y-y)<=1))continue;
+            // A painted sill below an open exit is still part of the
+            // front wall. The opening itself has no Front trim tile.
             int left=x*16,top=y*16;
             var nearest=wallSpans.MinBy(w=>Math.Abs(w.Top-top)+2*Math.Max(0,Math.Max(w.Left-left,left-w.Right)));
-            bool rear=top+16==nearest.Top && cap.TileIndex is 9 or 10 or 11;
-            bool cutaway=cap.TileIndex is 64 or 68 && top<nearest.Bottom-16;
-            borders[(x,y)]=new(nearest.Bottom-nearest.Top,rear,cutaway);
+            borders[(x,y)]=IndoorWall.ForTile(cap.TileIndex,top,nearest);
             var sources=borderTiles[(x,y)]=new();
             foreach(var layer in new[]{front,buildings,back})
             {
@@ -86,7 +83,8 @@ internal sealed class IndoorWallpaper
         }
     }
 
-    internal bool IsVoid(int x,int y)=>wallSpans.Length!=0 && !floor.Contains((x,y));
+    internal bool HasWalls=>wallSpans.Length!=0;
+    internal bool IsVoid(int x,int y)=>HasWalls && (!floor.Contains((x,y)) || cells.ContainsKey((x,y)));
 
     internal IndoorWall.Span? Mount(int x,int y)
     {

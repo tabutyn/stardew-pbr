@@ -4,7 +4,8 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool FurnitureModel(Design shape)=>shape is >=Design.FurnitureSeat and <=Design.FurniturePanel;
+    internal static bool FurnitureModel(Design shape)=>
+        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace;
 
     void FurnitureGeometry(Design shape,int turn)
     {
@@ -46,6 +47,18 @@ internal sealed partial class Builder
                 Box(2,98,3,98,0,21);
                 Box(4,96,5,94,21,72);
                 Box(0,100,0,99,72,77);
+                break;
+            case Design.StoneFireplace:
+                // The native stone frame widens below the chimney. The
+                // mantel has a projecting top and a recessed underside.
+                Box(0,100,0,100,0,7);
+                Box(0,23,14,100,7,61);
+                Box(77,100,14,100,7,61);
+                Box(23,77,79,100,7,66);
+                Eaves(16,78,6,(14,54),(24,61),(37,66),(63,66),(76,61),(86,54));
+                Box(3,97,10,100,59,64);
+                Box(0,100,0,100,64,69);
+                Box(19,81,51,100,69,100);
                 break;
             case Design.FurnitureHearth:
                 Box(1,99,2,96,0,10);

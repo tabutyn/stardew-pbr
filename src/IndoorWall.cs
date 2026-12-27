@@ -8,7 +8,8 @@ internal static class IndoorWall
 {
     internal readonly record struct Column(string Room,int X,int Top,int Bottom);
     internal readonly record struct Span(int Left,int Top,int Right,int Bottom);
-    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false)
+    internal enum Side { Front, Left, Right }
+    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front)
     {
         internal int PaintShift=>Rear?0:Height;
     }
@@ -42,6 +43,13 @@ internal static class IndoorWall
 
     internal static bool TrimTile(int id)=>id is 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167;
 
+    internal static Trim ForTile(int id,int top,Span wall)
+    {
+        bool rear=top+16==wall.Top && id is 9 or 10 or 11;
+        var side=id==64?Side.Left:id==68?Side.Right:Side.Front;
+        return new(wall.Bottom-wall.Top,rear,Side:side);
+    }
+
     internal static Structure Cap(int width,int depth,Trim trim)
     {
         var visible=new List<Facet>();
@@ -52,20 +60,24 @@ internal static class IndoorWall
             faces.Add(new(a,b,c,normal));
             faces.Add(new(c,d,a,normal));
         }
-        void Top(List<Facet> faces,float front)
+        void Top(List<Facet> faces,float left,float right,float back,float front)
         {
-            var a=new Vector3(0,front-depth,height);
-            var b=new Vector3(width,front-depth,height);
-            Quad(faces,a,b,b+Vector3.UnitY*depth,a+Vector3.UnitY*depth,Vector3.UnitZ);
+            var a=new Vector3(left,back,height);
+            var b=new Vector3(right,back,height);
+            Quad(faces,a,b,new(right,front,height),new(left,front,height),Vector3.UnitZ);
         }
-        Top(visible,height);
+        Top(visible,0,width,height-depth,height);
         if(trim.Cutaway)return new(visible.ToArray(),width,depth,depth,physicalFaces:Array.Empty<Facet>());
+        const float thickness=4;
+        float left=trim.Side==Side.Right?Math.Max(0,width-thickness):0;
+        float right=trim.Side==Side.Left?Math.Min(width,thickness):width;
         float end=trim.Rear?height:0;
-        Top(physical,end);
-        var a=new Vector3(0,end-depth,0);
-        var b=new Vector3(width,end-depth,0);
-        var c=b+Vector3.UnitY*depth;
-        var d=a+Vector3.UnitY*depth;
+        float back=end-(trim.Side==Side.Front?Math.Min(thickness,depth):depth);
+        Top(physical,left,right,back,end);
+        var a=new Vector3(left,back,0);
+        var b=new Vector3(right,back,0);
+        var c=new Vector3(right,end,0);
+        var d=new Vector3(left,end,0);
         var up=Vector3.UnitZ*height;
         Quad(physical,a,b,b+up,a+up,-Vector3.UnitY);
         Quad(physical,b,c,c+up,b+up,Vector3.UnitX);

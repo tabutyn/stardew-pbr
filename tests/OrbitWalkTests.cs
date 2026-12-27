@@ -12,6 +12,9 @@ internal static class OrbitWalkTests
         check(moved.Pivot-end==lens.Pivot-feet && moved.Anchor==lens.Anchor && moved.Zoom==lens.Zoom,
             "walking up a landing keeps the orbit offset, pan and zoom");
         check(moved.Follow(end,feet)==lens,"walking back restores the orbit camera");
+        var panned=lens.Pan(new(15,25),new(42,19));
+        check(panned.Anchor==lens.Anchor+new Vector2(27,-6) && panned.Pivot==lens.Pivot && panned.Zoom==lens.Zoom,
+            "panning moves the current view over the screen without moving the orbit pivot or changing zoom");
 
         const int w=144,n=w*w;
         var floor=new int[n];

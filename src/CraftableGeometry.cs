@@ -30,7 +30,7 @@ internal sealed partial class Builder
         Design.MapFestivalWagon or Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront or
         Design.MapPamChair or Design.MapRuinedMarket or Design.MapMarketClosedSign or Design.MapMarketVan or Design.MapDogHouse or Design.MapDogPen or
         Design.MapLeoTreehouse or
-        Design.FurnitureSeat or Design.FurnitureSofa or Design.FurnitureTable or Design.FurnitureBed or Design.FurnitureHearth or
+        Design.FurnitureSeat or Design.FurnitureSofa or Design.FurnitureTable or Design.FurnitureBed or Design.FurnitureHearth or Design.StoneFireplace or
         Design.MapResortBar or Design.MapResortUmbrella or Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable;
 
     // Narrow sign boards and open supports keep their actual depth when

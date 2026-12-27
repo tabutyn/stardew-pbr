@@ -47,6 +47,80 @@ internal static class IndoorChecks
             "aiming at the rear wall cap keeps the lantern on the room side below the wall top");
     }
 
+    static void Cutaway(Action<bool,string> check)
+    {
+        const int w=192,h=192;
+        const uint pink=0xffff00ff,wood=0xff995522;
+        var room=new IndoorWall.Span(16,16,176,64);
+        var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Prop,64,144,16,16),
+            new Sprite(Kind.Prop,48,160,16,16),new Sprite(Kind.Furniture,100,20,0,0),
+            new Sprite(Kind.Prop,0,96,16,16)};
+        var world=new WorldGeometry {OrbitMatte=new bool[w*h]};
+        world.RoomTrim[1]=IndoorWall.ForTile(163,144,room);
+        world.RoomTrim[2]=IndoorWall.ForTile(165,160,room);
+        world.RoomTrim[4]=IndoorWall.ForTile(64,96,room);
+        var owners=new int[w*h];
+        void Fill(int id)
+        {
+            var s=sprites[id];
+            var paint=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height);
+            for(int y=s.Y;y<s.Y+s.Height;y++)
+            for(int x=s.X;x<s.X+s.Width;x++)
+            {
+                owners[y*w+x]=id;
+                paint.Paint(x,y,wood);
+            }
+            world.Paint[id]=paint;
+        }
+        Fill(1);Fill(2);Fill(4);
+        const int ghost=22*w+102,follow=120*w+102;
+        owners[ghost]=owners[follow]=3;
+        world.OrbitMatte![ghost]=true;
+        var rgb=new byte[w*h*3];
+        rgb[ghost*3]=rgb[ghost*3+2]=rgb[follow*3]=rgb[follow*3+2]=255;
+        var underlay=new uint[w*h];
+        underlay[follow]=wood;
+        var scene=new Scene(new Frame(w,h,rgb,owners,sprites,Array.Empty<Vector2>(),
+            Tiles:new TileInfo[(w/16)*(h/16)],Underlay:underlay){World=world,Indoors=true,Reconstruction=Reconstruction.Game});
+        var hit=scene.Pick(70,151);
+        var target=scene.LanternTarget(hit);
+        var sill=scene.Pick(56,168);
+        check(sill.Point.Z==hit.Point.Z && hit.Point.Z==48 && scene.Blocks(174*w+56,20,-1) &&
+            !scene.Blocks(157*w+56,0,-1) && scene.FootSupport(56,157)==0,
+            "the outer sill below the doorway has the same wall height and leaves the doorway floor open");
+        check(scene.Blocks(102*w+1,20,-1) && !scene.Blocks(102*w+8,20,-1),
+            "the side cap has a continuous thin wall on the outside edge");
+        var floor=new Vector3(70,153,0);
+        var lighting=new Lighting(scene);
+        check(target.Y==148 && scene.LanternFits(target,LanternMotion.Radius) &&
+            lighting.Visibility(0,floor.X,floor.Y,floor.Z,target-floor,0)==1 &&
+            !scene.Blocks(153*w+70,0,-1) && scene.FootSupport(70,153)==0,
+            "the lantern stays in free air at the front cap and reaches the low floor under the cutaway");
+        var pixels=new uint[w*h];
+        var camera=new Survey(w,h,new Orbit(0,30),false,pixels,
+            lens:new OrbitLens(w,h,Vector3.Zero,Vector2.Zero),paint:true,calibration:Reconstruction.Game);
+        camera.Draw(scene);
+        check(!float.IsFinite(camera.Depth[ghost]) && pixels[ghost]!=pink &&
+            OrbitArt.Sample(scene,-1,null,follow%w,follow/w)==wood,
+            "the viewer does not copy a flattened furniture stencil onto the backdrop or floor");
+    }
+
+    static void StoneMantel(Action<bool,string> check)
+    {
+        var mesh=Builder.Make(Design.StoneFireplace,32,78,16);
+        float shelf=mesh.Column(16,15);
+        check(shelf is >38 and <46 && mesh.Column(16,1)>60 &&
+            mesh.Column(1,1)<mesh.Column(16,1) &&
+            mesh.WorldFaces.Any(f=>f.Normal.Z<-.99f && f.A.Z>36 && f.A.Z<shelf && f.A.Y==0),
+            "the stone fireplace has an overhanging mantel and a narrower chimney");
+        var room=new Scene(new Frame(96,96,new byte[96*96*3],new int[96*96],
+            new[]{new Sprite(Kind.Ground,0,0,96,96),
+                  new Sprite(Kind.Furniture,30,0,32,78,BaseY:78,Depth:16,Design:Design.StoneFireplace)},
+            Array.Empty<Vector2>()));
+        check(!room.Blocks(75*96+46,20,-1) && room.Blocks(64*96+46,20,-1) &&
+            room.Blocks(74*96+32,20,-1),"light enters the open hearth up to its rear stonework and side pillars");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         var spans=IndoorWall.Join(new[]{
@@ -73,10 +147,11 @@ internal static class IndoorChecks
         var trim=IndoorWall.Cap(16,16,new(48,false));
         check(trim.Hit(7,5,out float cap,out var capNormal) && cap==48 && capNormal==Vector3.UnitZ &&
             trim.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.A.Y<=0 && f.B.Y<=0 && f.C.Y<=0) &&
-            trim.Column(7,5)==48 && trim.WorldFaces.Any(f=>f.Normal.X!=0 && f.A.Z==0),
-            "the room border is a horizontal cap with a continuous wall below it");
+            trim.Column(7,5)==0 && trim.Column(7,11)==0 && trim.Column(7,12)==48 &&
+            trim.WorldFaces.Any(f=>f.Normal.X!=0 && f.A.Z==0),
+            "the visible border is horizontal while its narrow physical wall leaves the inner floor open");
         var rear=IndoorWall.Cap(16,16,new(48,true));
-        check(rear.Column(7,60)==48 && rear.Column(7,20)==0,
+        check(rear.Column(7,60)==48 && rear.Column(7,59)==0 && rear.Column(7,20)==0,
             "the rear cap meets the wallpaper plane while side and front caps sit above their footprints");
         var mount=spans[("back",2,1)];
         const int inkBottom=39;
@@ -87,6 +162,8 @@ internal static class IndoorChecks
         check(decoration.Front+lift+backOfFrame>mount.Bottom,
             "the cropped decoration mesh sits completely in front of the wallpaper");
         FarmhouseWindow(check);
+        Cutaway(check);
+        StoneMantel(check);
 
         var high=TabletopPlacement.At(400,320,false,16,8,12);
         var low=TabletopPlacement.At(400,320,true,16,8,12);

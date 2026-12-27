@@ -67,7 +67,7 @@ internal enum Design
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
-    QualitySprinkler, IridiumSprinkler, FarmScarecrow
+    QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace
 }
 
 internal static class Designs

@@ -239,14 +239,20 @@ internal sealed class Scene
     internal Vector3 LanternTarget(Contact contact)
     {
         if(Frame.Indoors && contact.Owner>=0 && contact.Normal.Z>.8f &&
-            Frame.World.RoomTrim.TryGetValue(contact.Owner,out var trim) && trim.Rear && !trim.Cutaway)
+            Frame.World.RoomTrim.TryGetValue(contact.Owner,out var trim) && !trim.Cutaway)
         {
-            // The visible rear cap projects over the room. Approach it from
-            // the room side, just below the top of the physical wall.
+            // The painted cutaway is wider than the wall underneath.
+            // Keep the light over the walkable floor when crossing it.
             var wall=Proxies[contact.Owner];
-            float top=Support(wall)+trim.Height;
-            return new(contact.Point.X,wall.Front+top+Contact.StandOff,
-                top-LanternMotion.Radius/Frame.Reconstruction.ZScale);
+            float level=Support(wall),x=contact.Point.X;
+            float y=Math.Clamp(contact.Point.Y-trim.Height,wall.Art.Y,wall.Front);
+            if(trim.Rear)
+                return new(x,wall.Front+level+trim.Height+Contact.StandOff,
+                    level+trim.Height-LanternMotion.Radius/Frame.Reconstruction.ZScale);
+            if(trim.Side==IndoorWall.Side.Left)x=wall.Art.X+Contact.StandOff;
+            else if(trim.Side==IndoorWall.Side.Right)x=wall.Art.X+wall.Width-Contact.StandOff;
+            else y=wall.Front-Contact.StandOff;
+            return new(x,y+level,level+Contact.StandOff/Frame.Reconstruction.ZScale);
         }
         return contact.Light;
     }

@@ -294,6 +294,9 @@ internal sealed class Survey
                 int source=sy*w+sx;
                 bool overlay=jungle?[source]==JunglePaint.Matte;
                 if(!overlay && (float.IsFinite(depth[i]) || land?.OrbitBackdropAt(sx,sy)!=true))continue;
+                if(scene.Frame.World.RoomTrim.Count>0 && !overlay &&
+                    scene.Frame.Sprites[scene.Frame.Owner[source]].Kind is not (Kind.Ground or Kind.Paving or Kind.Wood))
+                    continue;
                 pixels[i]=OrbitArt.Rgb(scene.Frame,source);
                 if(overlay && fragmentOwner!=null)fragmentOwner[i]=-2;
             }
@@ -958,7 +961,8 @@ internal sealed class Survey
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
         if(roomTrim && normal.Z<.8f)spriteInk=0xff808080u;
-        if(owner>=0 && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal))
+        if(owner>=0 && (IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
+            !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));

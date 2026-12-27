@@ -43,7 +43,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float[]? spare;
     Task<Survey>? render;
     OrbitDrag? drag,press;
-    bool settleClick;
+    bool settleClick,shiftPan;
     V2? pan;
     bool disposed,discard,returning;
     float returnTime;
@@ -154,7 +154,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         if(disposed || returning || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
         {
-            press=null;drag=null;
+            press=null;drag=null;shiftPan=false;
+            return;
+        }
+        if(shiftPan)
+        {
+            MovePan(x,y);
+            if(Mouse.GetState().LeftButton!=ButtonState.Pressed){shiftPan=false;pan=null;}
             return;
         }
         if(Mouse.GetState().LeftButton!=ButtonState.Pressed)
@@ -212,14 +218,29 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(Editing){NoteClick(x,y);return;}
         if(returning || drag!=null)return;
         if(ElevationReview){BeginTerrainStroke(x,y);return;}
+        var keys=Keyboard.GetState();
+        if(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift))
+        {
+            press=null;shiftPan=true;pan=Pixel(x,y);
+            return;
+        }
         settleClick=false;
         press=new(current.View,x,y);
     }
     public override void releaseLeftClick(int x,int y)
     {
+        if(shiftPan){MovePan(x,y);shiftPan=false;pan=null;return;}
         if(drag is OrbitDrag d)target=target with {View=d.At(x,y)};
         drag=null;
     }
+
+    void MovePan(int x,int y)
+    {
+        var point=Pixel(x,y);
+        if(pan is V2 last)target=target with {Lens=target.Lens.Pan(last,point)};
+        pan=point;
+    }
+
     public override void receiveScrollWheelAction(int direction)
     {
         if(Editing){NoteWheel(direction);return;}
@@ -265,7 +286,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(key==Keys.D0)target=target with {Normals=true};
         if(key is Keys.R or Keys.Home)
         {
-            drag=null;pan=null;
+            drag=null;pan=null;shiftPan=false;
             var lens=OrbitLens.FromGame(home.Lens.Width,home.Lens.Height,origin,current.Lens.Pivot);
             target=target with {View=home.View,Lens=lens};
         }
@@ -293,16 +314,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             UpdateTerrainPreview();
             return;
         }
-        else if(!Game1.game1.IsActive){drag=null;pan=null;}
-        else if(drag!=null)pan=null;
-        else if(!Editing && mouse.MiddleButton==ButtonState.Pressed)
+        else if(!Game1.game1.IsActive){drag=null;pan=null;shiftPan=false;}
+        else if(!shiftPan)
         {
-            var p=Pixel(x,y);
-            if(pan is V2 last)
-                target=target with {Lens=target.Lens with {Anchor=target.Lens.Anchor+p-last}};
-            pan=p;
+            if(!Editing && drag==null && mouse.MiddleButton==ButtonState.Pressed)MovePan(x,y);
+            else pan=null;
         }
-        else pan=null;
 
         // Present colour and depth together. One worker consumes only the
         // latest request. No graphics-device calls leave the game thread.
@@ -378,7 +395,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    Click Use    Drag Orbit    RMB Note    H Elevation    MMB Pan    Esc Back";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    Click Use    Drag Orbit    RMB Note    H Elevation    Shift+Drag Pan    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);

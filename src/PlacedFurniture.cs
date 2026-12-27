@@ -93,7 +93,7 @@ internal sealed class PlacedFurniture
             Furniture.couch or Furniture.armchair=>Design.FurnitureSofa,
             Furniture.table or Furniture.longTable=>Design.FurnitureTable,
             Furniture.dresser or Furniture.bookcase or Furniture.other=>Design.FurnitureCabinet,
-            Furniture.fireplace=>Design.FurnitureHearth,
+            Furniture.fireplace=>furniture.QualifiedItemId=="(F)1794"?Design.StoneFireplace:Design.FurnitureHearth,
             Furniture.bed=>Design.FurnitureBed,
             Furniture.painting or Furniture.window or Furniture.sconce=>Design.FurniturePanel,
             Furniture.lamp or Furniture.torch=>Design.Lamp,

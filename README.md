@@ -10,7 +10,7 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.
 4. Press **F6** to cycle between the lit game, a color geometry view and the surface normals. In all three views a dotted line connects the contact ring to a gold cross at the light. The two marks can overlap if the light points directly toward the camera.
-5. In either **F6** inspection view, left-drag a roof, sprite or cliff to orbit that point. Press **O** to open orbit at the cursor and turn with the arrow keys. Walk with **WASD** while you orbit. A left-click without dragging uses the selected item at the point under the cursor. Movement follows the game's map directions and collision rules. The view follows your farmer and keeps your pan, zoom and rotation. Time continues to pass. Drag sideways to turn, up or down to tilt. Drag a different surface to change the pivot. Middle-drag to pan and use the wheel to zoom. **C** switches between color and unpainted geometry. **9** shows color and **0** shows normals. **R** resets the framing around your current position. **Esc** returns to the regular F6 view.
+5. In either **F6** inspection view, left-drag a roof, sprite or cliff to orbit that point. Press **O** to open orbit at the cursor and turn with the arrow keys. Walk with **WASD** while you orbit. A left-click without dragging uses the selected item at the point under the cursor. Movement follows the game's map directions and collision rules. The view follows your farmer and keeps your pan, zoom and rotation. Time continues to pass. Drag sideways to turn, up or down to tilt. Drag a different surface to change the pivot. **Shift+left-drag** or middle-drag to pan and use the wheel to zoom. **C** switches between color and unpainted geometry. **9** shows color and **0** shows normals. **R** resets the framing around your current position. **Esc** returns to the regular F6 view.
 6. Press **F7** to toggle depth of field. Move the cursor from a nearby tree to the ground behind it. Focus follows the visible surface under the pointer, including the farmer when you point at them. The cursor and interface stay sharp. Depth of field stays on during pickups and menus. While a menu is open, the lantern and focus stay on the last world point so moving between buttons leaves the background steady. It pauses during inspection and when lighting is off.
 7. Press **F8** to switch live lighting off or back on. **F6** can still open the geometry view after you switch lighting off. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
 
@@ -46,7 +46,7 @@ On first load, legacy edits for the active save and location are imported if tha
 
 ### World notes in F6
 
-In either **F6** inspection view or in orbit, right-click a surface to add a note. Right-click a marker to edit it. Gold markers are open and green markers are fixed. The larger description field wraps automatically and scrolls for longer notes. Enter adds a line, Ctrl+Enter saves, and Escape cancels. Use **Mark fixed** or **Reopen** to change status, or **Delete** to remove a note. Fixed notes retain their original comment and location for review. Middle-drag pans the view. Left-drag to rotate.
+In either **F6** inspection view or in orbit, right-click a surface to add a note. Right-click a marker to edit it. Gold markers are open and green markers are fixed. The larger description field wraps automatically and scrolls for longer notes. Enter adds a line, Ctrl+Enter saves, and Escape cancels. Use **Mark fixed** or **Reopen** to change status, or **Delete** to remove a note. Fixed notes retain their original comment and location for review. **Shift+left-drag** or middle-drag pans the view. Left-drag to rotate.
 
 Notes are stored as JSON with the save ID, map name and world-space X, Y and Z in source pixels. Z is height. The default `world-notes.json` lives in the installed StardewPBR folder. To share notes with a source checkout, set `NotesFile` in the mod's `config.json` to the absolute path of the checkout's `world-notes.json`. Commit that file with the fixes. Agents record the resolution and source commit on each fixed note. The viewer reloads the file when opening an editor.
 
@@ -70,7 +70,7 @@ The following controls apply only inside the inspector. Normal lit gameplay keep
 | Left click | Pin or release the light in the game projection |
 | Left drag in 9 or 0 | Rotate and tilt around the surface where you started dragging |
 | Wheel or + / − | Zoom around the cursor, up to 32× |
-| Right drag | Pan |
+| Shift+left-drag or right drag | Pan |
 | Home | Fit the captured region |
 | 1 / 2 | Lit scene / original artwork |
 | 3 / 4 | Normalized grayscale height / detailed lighting normals including the texture relief |

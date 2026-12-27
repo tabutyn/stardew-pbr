@@ -38,6 +38,7 @@ public sealed class ModEntry : Mod
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
+        helper.Events.Display.Rendered += live.DrawIndoorCursor;
         (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         (Point Hit,DisplayMode Mode,GameLocation Location)? note=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
@@ -154,7 +155,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     float zoom=1;
     Vector2 center;
     Point lamp,last;
-    bool pinned,drag,disposed;
+    bool pinned,drag,disposed,shiftPan;
     bool Reviewing=>layer is Layer.Geometry or Layer.SurfaceNormals;
     OrbitDrag? press;
     bool rotating;
@@ -208,6 +209,14 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
         if(press!=null || drag || y<31 || y>=Height-58)return;
+        var keys=Keyboard.GetState();
+        if(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift))
+        {
+            shiftPan=true;
+            drag=true;
+            last=new(x,y);
+            return;
+        }
         var p=World(new(x,y));
         if(!orbit.Active && (p.X<0||p.Y<0||p.X>=w||p.Y>=h))return;
         if(!Reviewing){lamp=p.ToPoint();pinned=!pinned;return;}
@@ -238,6 +247,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     public override void leftClickHeld(int x,int y)=>ContinueDrag(x,y);
     public override void releaseLeftClick(int x,int y)
     {
+        if(shiftPan){shiftPan=false;drag=false;return;}
         if(press==null)return;
         ContinueDrag(x,y);
         if(!rotating && !orbit.Active){lamp=pressedPixel;pinned=!pinned;}
@@ -291,7 +301,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             else if(Mouse.GetState().LeftButton==ButtonState.Pressed)ContinueDrag(p.X,p.Y);
             else releaseLeftClick(p.X,p.Y);
         }
-        bool pan=press==null && Panning();
+        if(!Game1.game1.IsActive || Mouse.GetState().LeftButton!=ButtonState.Pressed)shiftPan=false;
+        bool pan=press==null && (Panning() || shiftPan);
         if(pan&&drag){center+=(last.ToVector2()-p.ToVector2())/Scale;Clamp();}
         if(!orbit.Active&&!pinned&&!pan&&press==null && visibleCamera==null)
         {

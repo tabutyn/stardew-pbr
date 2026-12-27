@@ -79,7 +79,7 @@ internal sealed partial class OrbitMenu
     void ToggleElevation()
     {
         drag=null;
-        pan=null;
+        pan=null;shiftPan=false;
         CancelTerrainStroke();
         autoPreview=null;autoPreviousEdges=null;autoQueued=false;
         discard=render!=null;
