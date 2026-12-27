@@ -534,9 +534,9 @@
     "ModelZ": 6.0784297,
     "UpdatedUtc": "2026-12-26T16:52:23.6989345Z",
     "Resolved": true,
-    "Resolution": "Lowered the timber platform beneath the dish.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "The marked plank now picks a level surface 1.45 source pixels above ground. Stone and hay have separate low supports, the dish has its own rim and interior, and the filled surface stays horizontal.",
+    "ResolutionCommit": "23e07654136b36dae987e1cab09eeec3253c3446",
+    "ResolvedUtc": "2026-12-27T05:51:18Z"
   },
   {
     "Id": "87d7cf65a1524b5fa23c4288cd6634c4",
