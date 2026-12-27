@@ -113,6 +113,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=mesh,Depth=mesh.RearDepth};
                 continue;
             }
+            if(frame.World.Hearths.TryGetValue(id,out var hearth) && sprite.Width==HearthArt.Width && sprite.Height==HearthArt.Height)
+            {
+                var solid=Builder.FitHearth(hearth,mask);
+                proxies[id]=proxy with {Mesh=solid,Depth=solid.RearDepth};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

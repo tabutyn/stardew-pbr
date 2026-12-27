@@ -90,6 +90,7 @@ internal static class FurnitureGeometryChecks
         Upholstery(check);
         Aquariums(check);
         Fixtures(check);
+        Hearths(check);
         SlatSeats(check);
     }
 
@@ -134,6 +135,35 @@ internal static class FurnitureGeometryChecks
         check(tripod.AlwaysLit && torch.Body(2,4,0)==1 && torch.Body(13,4,0)==1 &&
               torch.Body(5,4,0)==0 && torch.Sources().Single().Position.Z>22,
             "the torch has spread supports, open spaces between them and a light above the bowl");
+    }
+
+    static void Hearths(Action<bool,string> check)
+    {
+        const uint stone=0xff8e7770, mortar=0xff231b29, floorTint=0x70000000;
+        var layout=HearthLayout.Stock("(F)1794")!.Value;
+        uint BrickInk(int x,int y)
+        {
+            if(y>=78)return floorTint;
+            if(y<layout.FlueEnd && (x<6 || x>=26))return 0;
+            return x is >=6 and <26 && y is >=46 and <74?mortar:stone;
+        }
+        var art=new HearthArt(layout,BrickInk,true);
+        byte[] mask=Enumerable.Range(0,HearthArt.Width*HearthArt.Height)
+            .Select(i=>HearthArt.SolidInk(BrickInk(i%HearthArt.Width,i/HearthArt.Width))?(byte)1:(byte)0).ToArray();
+        var shape=Builder.FitHearth(art,mask);
+        check(art.Mouth(16,41) && !art.Mouth(6,41) && art.Mouth(6,64) && !art.Mouth(6,74) &&
+              !shape.BlocksColumn(16,12,12.5f,12.5f) && shape.BlocksColumn(3,12,12.5f,12.5f) &&
+              shape.BlocksColumn(16,1,9.5f,9.5f) && shape.BlocksColumn(16,9,2.5f,2.5f),
+            "the stone arch clears its open firebox while jamb, backing and floor use the physical caster");
+        check(shape.NativeContacts && shape.Comparison.Hit(16,60,out _,out _) &&
+              !shape.Comparison.Hit(16,79,out _,out _) &&
+              !shape.BlocksColumn(16,12,56.5f,56.5f) && shape.BlocksColumn(16,3,56.5f,56.5f),
+            "the native masonry flue sits behind the mantel and soft floor paint casts no geometry");
+        var fire=art.Sources().Single().Position;
+        check(fire.X==16 && fire.Y==-8 && fire.Z>3 &&
+              !new HearthArt(layout,BrickInk,false).Sources().Any() &&
+              HearthLayout.Stock("(F)CustomFireplace")==null,
+            "the orbit flame stays in the native cavity and follows the fireplace switch");
     }
 
     static void SlatSeats(Action<bool,string> check)

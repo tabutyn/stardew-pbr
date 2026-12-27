@@ -78,6 +78,7 @@
     <Compile Include="../src/FurnitureUpholstery.cs" />
     <Compile Include="../src/FurnitureAquariums.cs" />
     <Compile Include="../src/FurnitureFixtures.cs" />
+    <Compile Include="../src/FurnitureHearths.cs" />
     <Compile Include="../src/AquariumOrbit.cs" />
     <Compile Include="../src/ShippingLid.cs" />
     <Compile Include="../src/MineLobbyArt.cs" />

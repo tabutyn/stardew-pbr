@@ -1,0 +1,167 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal enum HearthShell { Masonry, Boiler, Maw, Adobe, Burrow, Mantel, BentFlue }
+
+internal readonly record struct HearthLayout(HearthShell Shell,int FlueEnd,int MantelEnd,
+    int MouthTop,int JambTop,int Left,int Right,int Sill)
+{
+    // The opening is drawn in the front of the masonry. Dark pixels
+    // inside it depict the back of the hearth rather than a flat door.
+    internal static HearthLayout? Stock(string id)=>id switch
+    {
+        "(F)1792" or "(F)1794" or "(F)1796"=>new(HearthShell.Masonry,28,35,40,51,6,26,74),
+        "(F)1798"=>new(HearthShell.Boiler,43,54,55,61,8,25,74),
+        "(F)1800"=>new(HearthShell.Maw,0,39,49,58,7,26,73),
+        "(F)1866"=>new(HearthShell.Masonry,15,27,31,39,6,26,74),
+        "(F)DesertFireplace"=>new(HearthShell.Adobe,42,50,51,55,7,25,72),
+        "(F)JojaFireplace"=>new(HearthShell.Masonry,36,48,50,55,6,26,74),
+        "(F)JunimoFireplace"=>new(HearthShell.Burrow,0,46,46,57,7,25,73),
+        "(F)RetroFireplace"=>new(HearthShell.Mantel,0,49,51,55,7,25,72),
+        "(F)WizardFireplace"=>new(HearthShell.BentFlue,43,50,51,58,7,26,72),
+        _=>null
+    };
+}
+
+internal sealed class HearthArt
+{
+    internal const int Width=32,Height=80,Depth=16;
+    readonly uint[] ink=new uint[Width*Height];
+    readonly (int Left,int Right)[] outline=new (int,int)[Height];
+    internal readonly HearthLayout Layout;
+    internal readonly bool Lit;
+
+    internal HearthArt(HearthLayout layout,Func<int,int,uint> read,bool lit)
+    {
+        Layout=layout;Lit=lit;
+        for(int y=0;y<Height;y++)
+        {
+            int left=Width,right=0;
+            for(int x=0;x<Width;x++)
+            {
+                uint pixel=read(x,y);
+                ink[y*Width+x]=pixel;
+                if(!SolidInk(pixel))continue;
+                left=Math.Min(left,x);
+                right=x+1;
+            }
+            outline[y]=(left,right);
+        }
+    }
+
+    internal static bool SolidInk(uint color)=>color>>24>=224;
+    uint Ink(int x,int y)=>(uint)x<Width && (uint)y<Height?ink[y*Width+x]:0;
+
+    internal bool Mouth(int x,int y)
+    {
+        if(y<Layout.MouthTop || y>=Layout.Sill)return false;
+        var (l,r)=(Layout.Left,Layout.Right);
+        if(y<Layout.JambTop)
+        {
+            float t=(y-Layout.MouthTop+.5f)/(Layout.JambTop-Layout.MouthTop);
+            float half=(r-l)*.5f;
+            float recess=half*(1-MathF.Sqrt(t*(2-t)));
+            l+=(int)MathF.Round(recess);
+            r-=(int)MathF.Round(recess);
+        }
+        if(y>=Layout.Sill-3 && Layout.Shell is HearthShell.Boiler or HearthShell.Maw or HearthShell.Burrow)
+        {
+            l+=y-Layout.Sill+4;
+            r-=y-Layout.Sill+4;
+        }
+        return x>=l && x<r;
+    }
+
+    internal bool CandleHandle=>Layout.Shell==HearthShell.Mantel && SolidInk(Ink(11,36)) &&
+        Ink(10,35)==Ink(11,36) && Ink(12,37)==Ink(11,36);
+
+    bool ShellInk(int x,int row)=>SolidInk(Ink(x,row)) &&
+        !(CandleHandle && x is >=10 and <=12 && row==x+25);
+
+    internal bool Body(int x,int d,int z)
+    {
+        int row=Height-1-d-z;
+        if(!ShellInk(x,row) || !ShellInk(x,row-1))return false;
+        var (left,right)=outline[row];
+        float side=(x+.5f-(left+right)*.5f)/Math.Max(1,(right-left)*.5f);
+        float depth=d+.5f;
+        if(row<Layout.FlueEnd)
+        {
+            if(Layout.Shell==HearthShell.Masonry)return depth>=7;
+            // Each pipe cross-section follows the painted lateral run.
+            // The stove and Wizard bends move across X along that run.
+            float radius=Math.Clamp((right-left)*.42f,1,5.75f);
+            return Math.Abs(depth-10.5f)<=radius*MathF.Sqrt(Math.Max(.1f,1-side*side));
+        }
+
+        if(Mouth(x,row) && Mouth(x,row-1))
+        {
+            // A solid back and a level firebed sit inside the opening.
+            if(d>=Depth-3 || z<=3)return true;
+            // The native Monster teeth hang from the upper jaw. Their
+            // lighter tips stand in front of the nearly black recess.
+            uint color=Ink(x,row);
+            int red=(int)(color&255),green=(int)((color>>8)&255),blue=(int)((color>>16)&255);
+            return Layout.Shell==HearthShell.Maw && row is >=52 and <=55 &&
+                red+green+blue>=112 && depth<3.5f;
+        }
+        if(row>=Layout.Sill)return true;
+        if(Layout.Shell is HearthShell.Boiler or HearthShell.Maw or HearthShell.Adobe or HearthShell.Burrow)
+        {
+            float lip=3*(1-MathF.Sqrt(Math.Max(0,1-side*side)));
+            return depth>=lip;
+        }
+
+        // The ledge projects in front of the chimney and narrow jambs.
+        return row<=Layout.MantelEnd || depth>=1;
+    }
+
+    internal IEnumerable<FixtureEmitter> Sources()
+    {
+        if(!Lit)yield break;
+        float depth=8;
+        float x=(Layout.Left+Layout.Right)*.5f;
+        yield return new(new(x,-depth,Height-(Layout.Sill-11)-.5f-depth),new(1,.62f,.25f),88);
+    }
+
+    internal uint Sample(Vector3 local,Vector3 normal)
+    {
+        int row=Math.Clamp((int)MathF.Floor(Height+local.Y-local.Z),0,Height-1);
+        int x=Math.Clamp((int)MathF.Floor(local.X),0,Width-1);
+        uint color=Ink(x,row);
+        if(normal.Y>.45f && SolidInk(color))return color;
+        var (l,r)=outline[row];
+        if(r<=l)return 0;
+        // Continue the brick, clay or metal from the end of this course.
+        // The recessed coals and firebox paint stay on the inside.
+        int side=normal.X<0?l+2:r-3;
+        return Ink(Math.Clamp(side,l,r-1),row);
+    }
+}
+
+internal sealed partial class Builder
+{
+    internal static Structure FitHearth(HearthArt art,byte[] paint)
+    {
+        var builder=new Builder();
+        builder.FurnitureVolume(HearthArt.Width,HearthArt.Height,HearthArt.Depth,art.Body,exterior:true);
+        if(art.CandleHandle)builder.HearthHandle();
+        return builder.SkinMeasuredFurniture(HearthArt.Width,HearthArt.Height,HearthArt.Depth,paint);
+    }
+
+    void HearthHandle()
+    {
+        // The three diagonal handle pixels meet the mantel underneath.
+        // The strip stays in the candle's plane as the camera rotates.
+        var a=P(10,4.75f,40.25f);var b=P(13,4.75f,37.25f);
+        var c=P(13,5.25f,37.25f);var d=P(10,5.25f,40.25f);
+        var down=-Vector3.UnitZ*.5f;
+        Quad(a,b,c,d,Vector3.UnitZ);
+        Quad(a,b,b+down,a+down,Vector3.UnitY);
+        Quad(c,d,d+down,c+down,-Vector3.UnitY);
+        Quad(d,a,a+down,d+down,-Vector3.UnitX);
+        Quad(b,c,c+down,b+down,Vector3.UnitX);
+        Quad(d+down,c+down,b+down,a+down,-Vector3.UnitZ);
+    }
+}

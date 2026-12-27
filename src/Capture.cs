@@ -1860,6 +1860,13 @@ internal sealed partial class Capture
                     (x,y)=>fixtureInk[(source.Y+y)*tex.Width+source.X+x].PackedValue,decorated.FixtureLit));
                 silhouettes[id]=decorated.Draw;
             }
+            if(decorated.Hearth is { } hearth && tex.Art is { } hearthInk && !world.Hearths.ContainsKey(id))
+            {
+                var source=decorated.Source;
+                world.Hearths.Add(id,new HearthArt(hearth,
+                    (x,y)=>hearthInk[(source.Y+y)*tex.Width+source.X+x].PackedValue,decorated.HearthLit));
+                silhouettes[id]=decorated.Draw;
+            }
             if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
                 decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
                 wallMounts[id]=mount;
@@ -2025,6 +2032,7 @@ internal sealed partial class Capture
             if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;
             if(furnishing?.Bookcase!=null && sample is Color shelfPixel && !BookcaseArt.Solid(shelfPixel.PackedValue))continue;
             if(furnishing?.Dresser!=null && sample is Color dresserPixel && !DresserArt.Solid(dresserPixel.PackedValue))continue;
+            if(furnishing?.Hearth!=null && sample is Color hearthPixel && !HearthArt.SolidInk(hearthPixel.PackedValue))continue;
             if(furnishing?.Fixture!=null && sample is Color fixturePixel && !FixtureArt.Opaque(fixturePixel.PackedValue))continue;
             if(furnishing?.Upholstery!=null && sample is Color cushionPixel && !UpholsteryArt.Solid(cushionPixel.PackedValue))continue;
             if(transport!=Design.None && sample is Color color &&

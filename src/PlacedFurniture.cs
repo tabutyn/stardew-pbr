@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
@@ -78,7 +78,9 @@ internal sealed class PlacedFurniture
                         source.Right+source.Width<=texture.Width && !furniture.flipped.Value
                         ?tank:null,
                     Fixture:fixture,FixtureLit:fixture is { } emitter &&
-                        (emitter.AlwaysLit || furniture.lightSource!=null)));
+                        (emitter.AlwaysLit || furniture.lightSource!=null),
+                    Hearth:source.Width==HearthArt.Width && source.Height==HearthArt.Height && !furniture.flipped.Value
+                        ?HearthLayout.Stock(furniture.QualifiedItemId):null,HearthLit:furniture.IsOn));
         }
     }
 
