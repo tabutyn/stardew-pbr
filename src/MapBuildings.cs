@@ -1372,12 +1372,12 @@ internal sealed class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
-        bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
+        bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);
         var art=new Cutout((left+right)/2,bottom,right-left,bottom-top);
         int l=right,r=left,t=bottom,b=top;
-        var paint=authored || gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
+        var paint=authored || ShopRoomArt.Fixture(site.Design) || gorge || theater || swamp || festival || landmark || RanchArt.Model(site.Design) || IslandArt.IsCabin(site.Design) || DesertArt.IsModel(site.Design) ||
             ResortArt.IsModel(site.Design) ||
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||
@@ -1421,6 +1421,7 @@ internal sealed class MapBuildings
     {
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
+        _ when ShopRoomArt.Fixture(site.Design)=>!GuildArt.Matte(ink.R,ink.G,ink.B),
         _ when RailStationArt.Model(site.Design)=>RailStationArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
         _ when FieldOfficeArt.Model(site.Design)=>FieldOfficeArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),

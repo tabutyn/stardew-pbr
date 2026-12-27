@@ -60,6 +60,9 @@ internal static class ShopRoomArt
         Design.MapShopProduceStand or Design.MapShopShrine or Design.MapClinicDesk or Design.MapClinicBed or Design.MapClinicCurtain or
         Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat;
 
+    internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or Design.MapShopShelf or
+        Design.MapShopGondola or Design.MapShopProduce or Design.MapShopProduceStand;
+
     internal static bool Secondary(string sheet)=>
         sheet.Replace((char)92,'/').Equals("Maps/townInterior_2",StringComparison.OrdinalIgnoreCase);
 
@@ -88,7 +91,7 @@ internal static class ShopRoomArt
                 1926 or 1927 or 1928 or 1930 or 1931 or 1958 or 1959 or 1961 or 1962 or 1963 or
                 >=1990 and <=1993 or >=2022 and <=2025,
             Design.MapShopProduce=>tile is 858 or 859 or 890 or 891 or 922 or 923,
-            Design.MapShopProduceStand=>tile is 889 or 921 or 953 or 985 or 1017,
+            Design.MapShopProduceStand=>tile is 889 or 921 or 953 or 985 or 1017 or 1335,
             Design.MapShopShrine=>tile is >=752 and <=754 or >=784 and <=786 or >=816 and <=818,
             Design.MapClinicDesk=>tile is 972 or 973 or 1003 or 1005 or 1006 or 971,
             Design.MapClinicBed=>tile is 1035 or 1036 or 1067 or 1068 or 1099 or 1100,

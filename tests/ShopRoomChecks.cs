@@ -37,5 +37,28 @@ internal static class ShopRoomChecks
         var room=Builder.Make(Design.MapClinicRear,144,64,6);
         check(room.Column(20,3)==room.Column(125,3) && room.Column(20,3)>32,
             "clinic rear face runs continuously behind the ward");
+        Structure Fit(Design design,int w,int h)
+        {
+            var sprite=new Sprite(Kind.Furniture,0,0,w,h,Design:design);
+            var art=new Cutout(w/2,h,w,h);
+            var mask=new byte[w*h];
+            Array.Fill(mask,(byte)1);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)art.Paint(x,y,0xffb8abad);
+            return Builder.FitShopFixture(sprite,art,mask)!;
+        }
+        var cases=Fit(Design.MapShopCheckout,96,32);
+        check(cases.WorldFaces.Count(face=>!face.CastsShadow)==24 &&
+              !cases.BlocksColumn(40,18,14.5f,14.5f) && cases.BlocksColumn(29,18,14.5f,14.5f),
+            "both checkout panes pass the light and their matching dividers still cast");
+        var fittedShelf=Fit(Design.MapShopShelf,96,48);
+        check(fittedShelf.BlocksColumn(50,13,16.5f,16.5f) &&
+              !fittedShelf.BlocksColumn(50,13,19.5f,19.5f) && fittedShelf.BlocksColumn(50,2,19.5f,19.5f),
+            "stock rails cast independently and the visible shelf opening has real space in front of its back");
+        var produce=Fit(Design.MapShopProduce,32,48);
+        check(produce.Column(8,7)>produce.Column(8,15) &&
+              ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
+              !ShopRoomArt.Tile(Design.MapShopProduce,1335,false),
+            "the two produce banks incline and the native front basket belongs to the aisle stand");
     }
 }
