@@ -40,8 +40,9 @@ internal static class PlacedShape
     {
         int l=width,r=0,t=height,b=0;
         bool capsule=CapsuleArt.Model(design) && width==16 && height==32;
-        bool yardSculpture=Builder.YardSculptureModel(design);
-        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):yardSculpture?ink>>24==255:
+        bool planter=PlanterArt.Model(design) && width==16 && height==32;
+        bool opaqueOnly=Builder.YardSculptureModel(design) || planter;
+        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):opaqueOnly?ink>>24==255:
             ink>>24>=128 && (!StandingSign.Model(design) || !StandingSign.FootPaint(y,ink));
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
@@ -53,7 +54,7 @@ internal static class PlacedShape
             t=Math.Min(t,y);b=Math.Max(b,y+1);
         }
         if(r-l<2 || b-t<2)return null;
-        if(capsule){l=t=0;r=width;b=height;}
+        if(capsule || planter){l=t=0;r=width;b=height;}
         int w=r-l,h=b-t;
         if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);
@@ -72,8 +73,8 @@ internal static class PlacedShape
         var mesh=Builder.FitMeasuredFurniture(sprite,template,mask) ?? SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable || Builder.TableModel(design),
             minimumHeight:Builder.AuthoredHardware(design) || Builder.WorkshopModel(design) ||
-                CapsuleArt.Model(design) || yardSculpture ? .125f : 0,
+                CapsuleArt.Model(design) || opaqueOnly ? .125f : 0,
             measuredContacts:Builder.AuthoredCraftablePaint(design) || design==Design.BigChest);
-        return new(art,proxy with {Mesh=mesh});
+        return new(art,proxy with {Mesh=mesh},foliage:planter);
     }
 }

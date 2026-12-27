@@ -129,9 +129,17 @@ internal sealed partial class Capture
             var tuft=weed && native?GroundTuft.Match(secondary,tex.Width/16,rect.X,rect.Y):TuftForm.None;
             if(weed && tuft==TuftForm.None)continue;
             var kind=stone?Kind.Rock:weed?Kind.Brush:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
-            int owner=Add(kind);
             var model=stone||weed?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
                 obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
+            // The rendered atlas cell supplies the seasonal pot and foliage.
+            // Reading the registry's spring frame here would leave old leaves
+            // in the winter vessel even after the draw was captured.
+            if(PlanterArt.Model(model))
+            {
+                if(tex==Game1.bigCraftableSpriteSheet)continue;
+                model=Design.Plant;
+            }
+            int owner=Add(kind);
             bool standing=StandingSign.Model(model);
             bool storage=NativeStorage.Model(model) && rect.Height==32;
             bool capsule=CapsuleArt.Model(model) && rect.Height==32;

@@ -129,6 +129,7 @@ internal static class PlaceableChecks
         WorkshopProfiles(check);
         CapsuleAndShippingProfiles(check);
         YardSculptureProfiles(check);
+        SeasonalPlanters(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -250,6 +251,25 @@ internal static class PlaceableChecks
         var fitted=SpriteSkin.Shape(flat,new byte[]{1},false,preserveSolid:true,minimumHeight:.125f,measuredContacts:true);
         check(fitted.Hit(0,0,out float depth,out _) && depth>0 && fitted.WorldFaces.All(f=>f.A.Z==0),
             "a painted plinth touching the floor keeps its contact while physical geometry remains grounded");
+    }
+
+    static void SeasonalPlanters(Action<bool,string> check)
+    {
+        check(Enumerable.Range(0,8).Concat(Enumerable.Range(184,24)).All(i=>PlanterArt.Model(Designs.Craft(i))) &&
+              PlanterArt.Frame(183)==Design.None && PlanterArt.Frame(208)==Design.None,
+            "all 32 stock house and seasonal planter frames select their own supported plant profile");
+
+        var empty=Builder.Make(Design.BoxedEmpty,16,32,13);
+        var cactus=Builder.Make(Design.BoxedCactusBloom,16,32,13);
+        check(empty.WorldFaces.SequenceEqual(cactus.WorldFaces.Take(empty.WorldFaces.Length)) &&
+              cactus.Center.Z+cactus.Radius.Z>empty.Center.Z+empty.Radius.Z+12,
+            "summer cactus flowers and the winter empty planter keep the same vessel and soil");
+
+        var pot=Builder.Make(Design.SeasonEmptyPot,16,32,10);
+        var fern=Builder.Make(Design.SeasonFern,16,32,10);
+        check(pot.WorldFaces.SequenceEqual(fern.WorldFaces.Take(pot.WorldFaces.Length)) &&
+              !pot.BlocksColumn(8,5,6.5f,7.15f) && pot.BlocksColumn(3,5,6.5f,7.15f),
+            "the fern and dormant pot share a hollow rim with recessed soil and stable depth");
     }
 
     static void CollectorProfiles(Action<bool,string> check)
