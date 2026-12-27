@@ -96,7 +96,8 @@ internal enum Design
     VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
     MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
     DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
-    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet, FiringKiln
+    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet, FiringKiln,
+    PortalFigure, SlimeBall, MechanicalFigure, PinkFigure, GreenFigure, LeverCrate
 }
 
 internal static class Designs
@@ -143,6 +144,7 @@ internal static class Designs
         var planter=PlanterArt.Frame(index);
         var mine=MinePropArt.Frame(index);
         var cabinet=PortableArcades.Frame(index);
+        var curio=CurioFigures.Frame(index);
         return name switch
         {
             "Heater"=>Design.PanelHeater, "Incubator"=>Design.Incubator,
@@ -202,6 +204,7 @@ internal static class Designs
             "Cursed P.K. Arcade System"=>Design.CursedCabinet,
             _ when mine!=Design.None=>mine,
             _ when cabinet!=Design.None=>cabinet,
+            _ when curio!=Design.None=>curio,
             _=>index switch
             {
                 >=0 and <=7 or >=184 and <=207=>planter,
@@ -220,7 +223,7 @@ internal static class Designs
                 21=>Design.Crystalarium, 246=>Design.CoffeeMaker, 214 or 215=>Design.Telephone,
                 117=>Design.SodaCabinet, 128=>Design.MushroomTray, 209=>Design.MiniJukebox,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
-                29=>Design.Obelisk, 238=>Design.MiniObelisk,
+                238=>Design.MiniObelisk,
                 283=>Design.MushroomLog, 284=>Design.RipeMushroomLog,
                 28=>Design.SkeletonReplica, 31=>Design.ChickenFigure, 32=>Design.StoneCairn,
                 33=>Design.ArmorDisplay, 34=>Design.VesselEmblem, 36=>Design.YardFlamingo,
@@ -251,7 +254,7 @@ internal static class Designs
                 101 or 102=>Design.Incubator, 104=>Design.PanelHeater,
                 221=>Design.Pedestal, 231=>Design.SolarCollector, >=248 and <=252=>Design.MiniShippingBin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
-                64 or 79 or 80 or 81 or 175 or 216=>Design.Box,
+                64 or 79 or 80 or 81 or 216=>Design.Box,
                 _=>Design.Figure
             }
         };
