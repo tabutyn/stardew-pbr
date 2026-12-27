@@ -68,7 +68,7 @@ internal sealed partial class Terrain
     }
 
     Dictionary<int,BankCell> crossGrades=new();
-    internal bool CrossGrade(int i)=>face[i]==15 || OutletGrade(i);
+    internal bool CrossGrade(int i)=>face[i] is 15 or BowlTread || OutletGrade(i);
     internal bool HasCorners(int i)=>Bank(i)||CrossGrade(i)||GradedCourse(i);
     internal BankCell Corners(int i)=>CrossGrade(i)?crossGrades[i]:GradedCourse(i)?gradedCourses[i]:Shore(i);
 }

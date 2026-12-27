@@ -330,12 +330,61 @@ internal sealed partial class Terrain
         return t*t*(3-2*t);
     }
 
-    bool FitStairApproach(SpriteProfiles art,GroundRamp ramp)
+    // The yellow outside stroke on 439 is three pixels in from the
+    // outer edge of the two-tile shoulder. At Hillside this puts the
+    // marked texel about 46 ground pixels from the first board's centre.
+    const int CrownReach=32-3;
+
+    // Evaluate a round Gaussian in ground coordinates. Subtract its
+    // tangent at the cutoff so height AND slope meet the flat shelf.
+    // The source row is world Y minus Z. Solve for Z on that ray so
+    // the bowl stays circular in plan without moving a painted pixel.
+    readonly record struct StairBowl(float Shelf,float Board,float Radius)
+    {
+        const float K=2.5f;
+        static readonly float tail=MathF.Exp(-K);
+        static readonly float scale=1/(1-(1+K)*tail);
+        internal float Height(float dx,float row)
+        {
+            float cut=Shelf-Board,dy=row+cut;
+            float rr=Radius*Radius;
+            if(dx*dx+dy*dy>=rr)return Shelf;
+            if(dx==0 && row==0)return Board;
+            float lo=Board,hi=Shelf;
+            for(int j=0;j<17;j++)
+            {
+                float z=(lo+hi)*.5f;
+                dy=row+(z-Board);
+                float t=Math.Min(1,(dx*dx+dy*dy)/rr);
+                float weight=(MathF.Exp(-K*t)-tail*(1+K*(1-t)))*scale;
+                if(z<Shelf-cut*weight)lo=z;
+                else hi=z;
+            }
+            return (lo+hi)*.5f;
+        }
+    }
+
+    // The very top of the flight shares the actual curved edge of the
+    // bowl. Spend the extra height gradually on the outer treads. Even
+    // the shortest flight drops .675 per row down the centre. Distribute
+    // up to 10.8 extra units over 38 effective rows so Y never reverses.
+    const int TreadBlend=44;
+    void SetBowlTread(int i,float from,float a,float b,float west,float east)
+    {
+        float u=GroundRamp.Grade(from,TreadBlend,1,6),v=GroundRamp.Grade(from+1,TreadBlend,1,6);
+        var cell=new BankCell(a+west*u,a+east*u,b+east*v,b+west*v);
+        SetIncline(i,cell.Top,cell.Bottom);
+        if(cell.A==cell.B && cell.C==cell.D)return;
+        face[i]=BowlTread;
+        crossGrades[i]=cell;
+    }
+
+    bool FitStairApproach(GroundRamp ramp)
     {
         if(!StairCrown(ramp,out int cap))return FitShortLanding(ramp);
         const int shoulder=32;
         int left=ramp.Left-shoulder,right=ramp.Right+shoulder;
-        int top=ramp.Top,landing=cap+16+GroundRamp.CapInset;
+        int top=ramp.Top,mid=(ramp.Left+ramp.Right)/2;
         bool Shelf(int x,int y)=>HilltopDry(Tile(x,y)) && face[y*w+x]==0 &&
             Level(x,y)==ramp.Shelf && !Tile(x,y).Molten && Tile(x,y).NativeGrade==null;
         int first=top;
@@ -348,38 +397,40 @@ internal sealed partial class Terrain
         }
         if(first>cap)return false;
 
-        // Trace the yellow line from the source sheet. Average adjoining
-        // columns at a vertex, and ignore the occasional isolated blade.
-        int Rim(int x)
-        {
-            if(x<left || x>=right || !Tile(x,cap).StairCrown)return cap+7;
-            for(int y=cap+4;y<cap+11;y++)
-                if(art.Sample(x,y)!=0 && art.Sample(x,y+1)!=0)return y;
-            return cap+7;
-        }
-        // The hollow has a level low point at the first board. Its
-        // sides and rear meet the full terrace. Beyond the yellow ridge
-        // the grass sits halfway between the board and the crest.
-        float Z(int x,int y)
-        {
-            int d=Math.Max(ramp.Left-x,x-ramp.Right);
-            float rim=MathF.Min(landing-18,MathF.Round((Rim(x-1)+Rim(x))*.5f));
-            float cut=ramp.Shelf-ramp.High;
-            if(y<rim)
-            {
-                float north=Smooth((rim-y)/5f);
-                float meadow=first==0?1:Smooth((y-first)/Math.Min(20f,rim-first));
-                return ramp.Shelf-.5f*cut*north*meadow*Smooth((shoulder-d)/12f);
-            }
-            float along=Smooth((y-rim)/(landing-rim));
-            return ramp.Shelf-cut*along*Smooth((6-d)/6f);
-        }
-        for(int x=left;x<right;x++)
+        int reach=CrownReach;
+        // On the outer flanks a nearby obstacle can shorten the clear
+        // landing. Keep the cutoff inside the available level turf.
+        const int apron=12;
+        for(int d=StairShoulder;d<reach;d++)
+        for(int y=top;y<top+apron;y++)
+            if(!Shelf(ramp.Left-1-d,y) || !Shelf(ramp.Right+d,y))reach=d;
+        float radius=mid-ramp.Left+reach;
+        if(first>0)radius=Math.Min(radius,top-first-(ramp.Shelf-ramp.High));
+        var bowl=new StairBowl(ramp.Shelf,ramp.High,radius);
+        float Z(int x,int y)=>bowl.Height(x-mid,y-top);
+        // Adjacent cells read the same solved vertex, including the
+        // outside edge where the two stair cheeks attach.
+        var north=new float[right-left+1];
+        var south=new float[north.Length];
+        for(int x=left;x<=right;x++)north[x-left]=Z(x,first);
         for(int y=first;y<top;y++)
         {
-            var cell=new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1));
-            bool rim=y>=cap-1 && y<cap+12 && cell.Normal.Z<.97f;
-            SetHilltopCell(x,y,cell,rim);
+            for(int x=left;x<=right;x++)south[x-left]=Z(x,y+1);
+            for(int x=left;x<right;x++)
+            {
+                int k=x-left;
+                var cell=new BankCell(north[k],north[k+1],south[k+1],south[k]);
+                if(cell.A!=ramp.Shelf || cell.B!=ramp.Shelf || cell.C!=ramp.Shelf || cell.D!=ramp.Shelf)
+                    SetHilltopCell(x,y,cell,false);
+            }
+            (north,south)=(south,north);
+        }
+        for(int x=ramp.Left-reach;x<ramp.Right+reach;x++)
+        {
+            if(x>=ramp.Left-StairShoulder && x<ramp.Right+StairShoulder)continue;
+            float At(int u,int v)=>ramp.Shelf+(north[u-left]-ramp.Shelf)*Smooth(1-v/(float)apron);
+            for(int j=0;j<apron;j++)
+                SetHilltopCell(x,top+j,new(At(x,j),At(x+1,j),At(x+1,j+1),At(x,j+1)),false);
         }
         return true;
     }
@@ -407,15 +458,17 @@ internal sealed partial class Terrain
             if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening ||
                 (face[i]==0?Level(x,y)!=ramp.Shelf:y<first || !CrossGrade(i) && !GradedCourse(i)))return false;
         }
+        int mid=(ramp.Left+ramp.Right)/2;
+        var bowl=new StairBowl(ramp.Shelf,ramp.High,Math.Min(mid-left,top-first-(ramp.Shelf-ramp.High)));
         float Z(int x,int y)
         {
-            float center=ramp.Shelf+(ramp.High-ramp.Shelf)*Smooth((y-first)/32f);
+            float center=bowl.Height(x-mid,y-top);
             if(x>=ramp.Left && x<=ramp.Right)return center;
             bool west=x<ramp.Left;
             int i=y*w+(west?left-1:right);
             float outer=HasCorners(i)?(west?Corners(i).B:Corners(i).A):ramp.Shelf;
             int d=west?ramp.Left-x:x-ramp.Right;
-            return d==StairShoulder?outer:center+(outer-center)*Smooth(d/(float)StairShoulder);
+            return d==StairShoulder?outer:center+(outer-ramp.Shelf)*Smooth(d/(float)StairShoulder);
         }
         for(int x=left;x<right;x++)
         for(int y=first;y<top;y++)
@@ -468,7 +521,10 @@ internal sealed partial class Terrain
         var far=new float[near.Length];
         void Row(int y,float[] vertices)
         {
-            float floor=Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
+            int tread=y*w+edge-step;
+            float floor=y<ramp.Bottom && face[tread]==BowlTread
+                ?step<0?Corners(tread).A:Corners(tread).B
+                :Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
             float boundary=Boundary(y);
             vertices[0]=floor;
             vertices[^1]=boundary;

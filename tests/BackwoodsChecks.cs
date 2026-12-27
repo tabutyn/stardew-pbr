@@ -109,13 +109,14 @@ internal static class BackwoodsChecks
             calibratedLand.Height(490*800+600)==0 && calibratedLand.AuthoredRise(550,100)==rise &&
             calibratedLand.AuthoredRise(550,334)==rise,
             "the north trail infills two matching rock courses even when the painted faces differ in length");
-        int head=BackwoodsTrail.Top*800+228;
-        check(Math.Abs(calibratedLand.Edges(head).Top-.8f*rise)<.001f &&
+        int head=BackwoodsTrail.Top*800+232;
+        check(Math.Abs(calibratedLand.Corners(head).A-.8f*rise)<.001f &&
             Math.Abs(calibratedLand.Corners(head-800).Bottom-calibratedLand.Edges(head).Top)<.001f &&
-            calibratedLand.Corners(head-32*800).Top==rise &&
-            Math.Abs(calibratedLand.Height(head-44*800)-.9f*rise)<.001f &&
+            calibratedLand.Height(head-10*800)<calibratedLand.Height(head-10*800+16) &&
+            Enumerable.Range(1,63).All(d=>calibratedLand.Height(head-d*800)<=calibratedLand.Height(head-(d+1)*800)) &&
+            calibratedLand.Height(head-60*800)==rise &&
             calibratedLand.Edges((BackwoodsTrail.Bottom-1)*800+228).Bottom==0,
-            "Backwoods follows the labelled boards into an 80 percent bowl with a full rim and 90 percent grass");
+            "Backwoods follows the labelled boards into one 80 percent hollow with a level meadow beyond");
         var frame=Window(0,0,800,640,edited);
         var land=new Terrain(frame,frame.Tiles!);
         float Z(int x,int y)=>land.Height(y*800+x);

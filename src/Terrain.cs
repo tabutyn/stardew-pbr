@@ -399,7 +399,7 @@ internal sealed partial class Terrain
             int rise=original.Shelf-original.Low;
             var ramp=original with {High=original.Low+.8f*rise,
                 Ease=GroundRamp.ApproachEase(spanRows,.8f*rise,calibration)};
-            bool bowl=art!=null && rise==calibration.CliffRise && FitStairApproach(art,ramp);
+            bool bowl=art!=null && rise==calibration.CliffRise && FitStairApproach(ramp);
             if(!bowl)
             {
                 int lift=(int)MathF.Round(calibration.StairRise(spanRows));
@@ -407,9 +407,19 @@ internal sealed partial class Terrain
                 ramp=original with {High=original.Low+lift};
             }
             Ramps[index]=ramp;
-            for(int y=ramp.Top;y<ramp.Bottom;y++)
             for(int x=ramp.Left;x<ramp.Right;x++)
-                SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
+            {
+                int above=(ramp.Top-1)*w+x;
+                var lip=bowl && HasCorners(above)?Corners(above):
+                    new BankCell(ramp.Shelf,ramp.Shelf,ramp.Shelf,ramp.Shelf);
+                for(int y=ramp.Top;y<ramp.Bottom;y++)
+                {
+                    float a=ramp.Z(y),b=ramp.Z(y+1);
+                    if(bowl && y<ramp.Top+TreadBlend)
+                        SetBowlTread(y*w+x,y-ramp.Top,a,b,lip.D-ramp.High,lip.C-ramp.High);
+                    else SetIncline(y*w+x,a,b);
+                }
+            }
 
             if(bowl)continue;
             float shift=ramp.High-original.High;
@@ -1278,9 +1288,11 @@ internal sealed partial class Terrain
         elevation[i]=(short)MathF.Floor((a+b)*.5f);
         face[i]=6;
     }
-    public bool IsRamp(int i)=>face[i]==6;
+    const byte BowlTread=18;
+    public bool IsRamp(int i)=>face[i] is 6 or BowlTread;
     public Vector3 RampNormal(int i)
     {
+        if(face[i]==BowlTread)return Corners(i).Normal;
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }

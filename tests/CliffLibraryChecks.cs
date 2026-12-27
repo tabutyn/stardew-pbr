@@ -172,13 +172,13 @@ internal static class CliffLibraryChecks
                 land.Height((h-1)*w+x)==0),
             label+"the connected landings rise once per flight across the whole formation");
         check(land.Ramps.Sum(r=>r.Right-r.Left)==page.Steps.Count/6*16 && land.Ramps.All(ramp=>{
-            int walk=ramp.Left+8;
+            int walk=(ramp.Left+ramp.Right)/2;
             int mid=(ramp.Top+ramp.Bottom)/2;
             float delta=ramp.Z(mid)-ramp.Z(mid+1);
             float angle=MathF.Atan2(delta*f.Reconstruction.ZScale,1-delta)*180/MathF.PI;
             return Math.Abs(angle-45)<.01f && Math.Abs(ramp.High-ramp.Low-.8f*rise)<.001f &&
-                land.Support(walk,ramp.Top)==ramp.High &&
-                land.Edges(ramp.Top*w+walk).Top==ramp.High &&
+                land.Corners(ramp.Top*w+walk).A==ramp.High &&
+                land.Edges(ramp.Top*w+walk).Top==land.Support(walk,ramp.Top) &&
                 land.Edges((ramp.Bottom-1)*w+walk).Bottom==ramp.Low &&
                 !land.IsRamp(ramp.Bottom*w+walk) && land.Height(ramp.Bottom*w+walk)==ramp.Low;
         }) && land.Ramps.Any(r=>r.Low==0 && r.Left==page.Entrance.X*16) &&
@@ -192,21 +192,36 @@ internal static class CliffLibraryChecks
                 Enumerable.Range(1,12).All(d=>land.IsRamp(first+step*d) || land.GradedCourse(first+step*d));
         })),label+"both retaining walls meet the treads without separate vertical strips");
         check(land.Ramps.All(r=>{
-            int cap=r.Top-32,mid=(r.Left+r.Right)/2;
-            float Z(int x,int y)=>(land.Support(x,y)-r.Low)/rise;
-            return Math.Abs(Z(mid,r.Top)-.8f)<.001f &&
-                Math.Abs(Z(mid,cap+7)-1)<.001f &&
-                Math.Abs(Z(mid,cap+1)-.9f)<.001f &&
-                Z(r.Left-8,r.Top)==1 && Z(r.Right+8,r.Top)==1 &&
-                Z(mid,cap+12)>Z(mid,cap+18) && Z(mid,cap+18)>Z(mid,r.Top);
-        }),label+"the bowl rises to the full rim in three directions with 90% grass beyond the north lip");
+            int mid=(r.Left+r.Right)/2;
+            float Z(int dx,int north)=>land.Support(mid+dx,r.Top-north);
+            return Math.Abs((Z(0,0)-r.Low)/rise-.8f)<.001f &&
+                Z(0,0)<Z(6,0) && Z(6,0)<Z(12,0) && Z(0,10)<Z(12,10) &&
+                Math.Abs(Z(-13,10)-Z(12,10))<.001f &&
+                Enumerable.Range(0,Math.Min(r.Top,64)).All(d=>Z(0,d)<=Z(0,d+1)+.001f) &&
+                Enumerable.Range(0,r.Right-mid+28).All(d=>Z(d,0)<=Z(d+1,0)+.001f);
+        }),label+"the landing has one round minimum at 80% and never dips again behind the rim");
+        check(land.Ramps.All(r=>Enumerable.Range(r.Left,r.Right-r.Left).All(x=>{
+            int first=r.Top*w+x;
+            var a=land.Corners(first-w);
+            var b=land.Corners(first);
+            if(a.D!=b.A || a.C!=b.B)return false;
+            for(int i=first;i<r.Bottom*w;i+=w)
+            {
+                if(!land.IsRamp(i))return false;
+                if(!land.HasCorners(i))continue;
+                var c=land.Corners(i);
+                if(c.A-c.D>=1 || c.B-c.C>=1)return false;
+            }
+            return true;
+        })),label+"the entire first board joins the bowl with no folded outer treads");
         if(page.Rock.ContainsValue(366))
         {
             int edge=194*w+140;
             check(land.Height(edge)>18 && land.FaceNormal(edge).Y>.8f &&
                 scene.Blockers[209*w+140]>15 && scene.Blockers[209*w+144]==0,
                 "Recessed trail keeps the front of the corner rock and its shadow ends at the turn");
-            check(land.Height(28*w+266)>53 && Math.Abs(land.Height(31*w+241)-rise)<.1f &&
+            check(land.Height(28*w+288)<land.Height(28*w+266) && land.Height(28*w+266)<rise &&
+                land.Height(31*w+241)==rise &&
                 land.Height(31*w+239)==rise,
                 "the ground dips behind the recessed stair and meets the level shelf at its outside corner");
         }
@@ -283,9 +298,17 @@ internal static class CliffLibraryChecks
             check(land.Height(119*w+235)>48 && land.Height(115*w+276)>48 &&
                 land.ReturnDetail(119*w+237)!=null && land.ReturnDetail(115*w+274)!=null,
                 "both upper rocks wrap around the outline of the stair opening");
-            check(land.Height(76*w+232)==rise && land.Height(84*w+246) is >43 and <46 &&
-                Math.Abs(land.Height(55*w+246)-.9f*rise)<.001f && Enumerable.Range(119,10).Any(y=>scene.Blockers[y*w+232]>=rise-1),
-                "the yellow lip casts a shadow into the curved landing above the first board");
+            // Tile 439, world (210.51,132.50,54) maps to the 78th row.
+            check(land.Height(78*w+210)==rise && land.Height(78*w+301)==rise &&
+                land.Height(78*w+220)<rise && land.Height(78*w+256)<land.Height(78*w+246) &&
+                land.Height(36*w+256)==rise && land.Height(12*w+256)==rise,
+                "the yellow stroke on 439 marks the full-height cutoff and the north meadow stays level");
+            var radial=land.Corners(96*w+266);
+            float radius=MathF.Sqrt(100+MathF.Pow(radial.A-.8f*rise,2));
+            var rear=land.Corners(85*w+256);
+            float north=11+.8f*rise-rear.A;
+            check(Math.Abs(radius-north)<1 && Math.Abs(radial.A-rear.A)<.4f,
+                "similar ground distances along and across the slope give similar heights");
 
             // Shorten the fixture to the three-board Hill-top layout. Give
             // it the native origin to exercise the older eastern shoulder.
@@ -295,8 +318,9 @@ internal static class CliffLibraryChecks
             var farm=new Scene(f with {Tiles=native,Area=new(48*16,15*16,w,h)});
             var t=farm.Terrain!;
             check(t.Ramps.Single() is {Top:105,Bottom:176} &&
-                t.Edges(105*w+246).Top==.8f*rise && t.Corners(104*w+246).Bottom==.8f*rise &&
-                t.Height(92*w+232)==rise && t.Height(92*w+279)==rise && t.Height(119*w+235)>48,
+                t.Corners(105*w+256).A==.8f*rise && t.Corners(104*w+246).Bottom==t.Edges(105*w+246).Top &&
+                t.Height(92*w+232)>t.Height(92*w+246) && t.Corners(92*w+279).B==t.Corners(92*w+232).A &&
+                t.Height(119*w+235)>48,
                 "the in-game Hill-top flight uses both fitted shoulders and its own landing height");
 
             var shortFlight=(TileInfo[])native.Clone();
@@ -308,9 +332,11 @@ internal static class CliffLibraryChecks
             var town=new Terrain(f with {TerraceRise=WalkLevels.Rise,Tiles=shortFlight},shortFlight);
             check(Enumerable.Range(230,52).All(x=>{
                 int i=105*w+x;
-                var above=town.Corners(i-w);
-                return town.HasCorners(i) ? town.Corners(i).A==above.D && town.Corners(i).B==above.C :
-                    town.IsRamp(i) && above.D==town.Edges(i).Top && above.C==town.Edges(i).Top;
+                float left=town.HasCorners(i-w)?town.Corners(i-w).D:town.Height(i-w);
+                float right=town.HasCorners(i-w)?town.Corners(i-w).C:town.Height(i-w);
+                if(town.HasCorners(i))return town.Corners(i).A==left && town.Corners(i).B==right;
+                float top=town.IsRamp(i)?town.Edges(i).Top:town.Height(i);
+                return left==top && right==top;
             }), "the short entrance meets the rock at each end and meets the first board across its width");
 
             var mesh=Survey.Prepare(scene);

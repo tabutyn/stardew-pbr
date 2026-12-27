@@ -177,15 +177,13 @@ internal sealed partial class Terrain
         // meets the full trail to either side and at the painted rim.
         float Row(StairGuide s,float x)=>s.AY+(s.BY-s.AY)*Math.Clamp((x-s.AX)/(s.BX-s.AX),0,1);
         float board=calibration.Calibrated?.8f*rise:rise;
+        float mid=(top.AX+top.BX)*.5f;
+        // The drawn cheeks on this flight already include part of
+        // each shoulder. Stop the bowl within the remaining grass.
+        var bowl=new StairBowl(rise,board,Math.Min(52,mid-top.AX+20));
+        float Z(int x,int y)=>bowl.Height(x-mid,y-Row(top,x));
         if(calibration.Calibrated)
         {
-            float Z(int x,int y)
-            {
-                float from=Row(top,x)-y;
-                int d=Math.Max(top.AX-x,x-top.BX);
-                if(from<=32)return rise-(rise-board)*Smooth(1-from/32)*Smooth((6-d)/6f);
-                return rise-.1f*rise*Smooth((from-32)/6)*Smooth((64-from)/16)*Smooth((20-d)/14f);
-            }
             for(int col=Math.Max(area.X,top.AX-20);col<Math.Min(area.X+w,top.BX+20);col++)
             for(int row=Math.Max(area.Y,(int)Floor(Row(top,col))-64);row<Math.Min(area.Y+h,Row(top,col+.5f));row++)
             {
@@ -241,11 +239,14 @@ internal sealed partial class Terrain
                 if(!Edited(i))continue;
                 float start=Row(top,col+.5f),end=Row(foot,col+.5f);
                 float ease=calibration.Calibrated?GroundRamp.ApproachEase(end-start,board,calibration):0;
-                float Z(int row)=>GroundRamp.Grade(row-start,end-start,board,ease);
+                float Step(int v)=>GroundRamp.Grade(v-start,end-start,board,ease);
                 int row=j+first;
                 if(row+1<=start)continue;
                 if(row>=end)SetHilltopFlat(x,y,0);
-                else SetIncline(i,Z(row),Z(row+1));
+                else if(calibration.Calibrated && row<start+TreadBlend)
+                    SetBowlTread(i,row-start,Step(row),Step(row+1),
+                        bowl.Height(col-mid,0)-board,bowl.Height(col+1-mid,0)-board);
+                else SetIncline(i,Step(row),Step(row+1));
             }
         }
     }
