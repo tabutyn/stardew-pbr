@@ -10,6 +10,8 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),int> objects=new();
     readonly Dictionary<(int,int),int> outputs=new();
     readonly Dictionary<(int,int),int> icons=new();
+    readonly record struct PlacardDraw(int Owner,Atlas Atlas,Rectangle Source,bool Large);
+    readonly Dictionary<(int,int),PlacardDraw> placards=new();
     readonly Dictionary<int,Atlas> stoneTextures=new();
     readonly record struct ClumpArt(Kind Kind,int Width,int Height,int Tile,string? Asset=null,Point Source=default);
     readonly Dictionary<(int X,int Y),ClumpArt> resourceClumps=new();
@@ -123,6 +125,9 @@ internal sealed partial class Capture
             if(art==null)continue;
             var kind=stone?Kind.Rock:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
             int owner=Add(kind);
+            var model=stone?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
+                obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
+            bool standing=StandingSign.Model(model);
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? stoneStamp=null;
             if(stone)
@@ -135,7 +140,7 @@ internal sealed partial class Capture
             for(int j=0;j<16;j++)
             {
                 var color=art[(v+rect.Y)*tex.Width+rect.X+j];
-                if(color.A<128)continue;
+                if(color.A<128 || standing && StandingSign.FootPaint(v,color.PackedValue))continue;
                 int xSample=left+j,ySample=top+16-rect.Height+v;
                 layer.Paint(xSample,ySample,color.PackedValue);
                 stoneStamp?.Set(xSample,ySample,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4));
@@ -145,14 +150,54 @@ internal sealed partial class Capture
             {
                 world.Paint[owner]=layer;
                 silhouettes[owner]=new Rectangle(left+l,top+16-rect.Height+u,r-l,b-u);
-                if(!stone)
+                if(model!=Design.None)designs[owner]=model;
+                if(standing && obj is StardewValley.Objects.Sign sign &&
+                    sign.displayItem.Value is StardewValley.Object shown && shown.GetType()==typeof(StardewValley.Object) &&
+                    ItemRegistry.GetData(shown.QualifiedItemId) is { } display)
                 {
-                    var model=Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
-                    if(model!=Design.None)designs[owner]=model;
+                    var displayAtlas=display.GetTexture();
+                    var source=display.GetSourceRect(0,shown.ParentSheetIndex);
+                    bool large=shown.bigCraftable.Value;
+                    if(!displayAtlas.IsDisposed && source.Width==16 && source.Height==(large?32:16) &&
+                        displayAtlas.Bounds.Contains(source) && sign.displayType.Value==(large?3:1))
+                        placards[(x,y)]=new(owner,pixelsFor(displayAtlas),source,large);
                 }
             }
             if(obj.readyForHarvest.Value && obj.heldObject.Value!=null)outputs[(x,y)]=owner;
         }
+    }
+
+    bool PaintPlacard(Draw q,Vector2 lo,Vector2 hi,int left,int top,int right,int bottom)
+    {
+        if(placards.Count==0 || q.Texture.Art is not { } atlas || q.Right.Y!=0 || q.Down.X!=0 ||
+            hi.X-lo.X>17 || hi.Y-lo.Y>17 || q.Right.X<=0 || q.Down.Y<=0)return false;
+        int tileX=(int)MathF.Floor((lo.X+hi.X)/32);
+        int row=(int)MathF.Floor(lo.Y/16);
+        for(int tileY=row;tileY<=row+1;tileY++)
+        {
+            if(!placards.TryGetValue((tileX,tileY),out var display) || display.Atlas!=q.Texture ||
+                Math.Abs(q.Uv.X-display.Source.X)>.02f || Math.Abs(q.Uv.Y-display.Source.Y)>.02f ||
+                Math.Abs(q.Span.X-display.Source.Width)>.02f || Math.Abs(q.Span.Y-display.Source.Height)>.02f ||
+                !StandingSign.DisplayPlacement(lo.X-tileX*16,lo.Y-tileY*16,hi.X-lo.X,hi.Y-lo.Y,display.Large))continue;
+            int id=display.Owner;
+            var face=world.Paint[id];
+            if(lo.X<face.Left-1 || hi.X>face.Left+face.Width+1 || lo.Y<face.Y-30 || hi.Y>face.Y-7)continue;
+            if(!world.PlacardInk.TryGetValue(id,out var overlay))
+                world.PlacardInk[id]=overlay=new Cutout(face.X,face.Y,face.Width,face.Height);
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+            {
+                if(!face.Covers(x,y))continue;
+                float u=(x+.5f-q.Origin.X)/q.Right.X,v=(y+.5f-q.Origin.Y)/q.Down.Y;
+                if(u<0 || v<0 || u>=1 || v>=1)continue;
+                int sx=(int)(q.Uv.X+u*q.Span.X),sy=(int)(q.Uv.Y+v*q.Span.Y);
+                if((uint)sx>=q.Texture.Width || (uint)sy>=q.Texture.Height)continue;
+                uint ink=atlas[sy*q.Texture.Width+sx].PackedValue;
+                if(ink!=0)overlay.Paint(x,y,WorldGeometry.IconInk(overlay.Pixel(x,y),ink,q.Tint.PackedValue));
+            }
+            return true;
+        }
+        return false;
     }
 
     // Resolve the output relative to its actual parent, including the

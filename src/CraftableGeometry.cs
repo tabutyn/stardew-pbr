@@ -4,9 +4,9 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool RaisedParts(Design shape) => FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || shape is
+    internal static bool RaisedParts(Design shape) => FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || StandingSign.Model(shape) || shape is
         Design.Shed or Design.Coop or Design.Pond or Design.MapFieldTable or Design.MapFieldDesk or
-        Design.Sign or Design.TextSign or Design.DarkSign or Design.TripodBrazier or
+        Design.TripodBrazier or
         Design.FarmComputer or Design.Solar or Design.Well or Design.MapFishShop or
         Design.MapDesertBench or Design.MapDesertSkull or Design.MapDesertStop or
         Design.MapMayorHouse or Design.MapMuseum or Design.MapTrailer or Design.MapRanchStable or Design.MapMinePortal or Design.MapIslandCabin or
@@ -39,13 +39,8 @@ internal sealed partial class Builder
     {
         switch(shape)
         {
-            case Design.Sign:
-                SignBoard(16,8,26,5,10);
-                Box(4,10,0,3,0,3);
-                break;
-            case Design.TextSign:
-                SignBoard(14,8,17,4,9);
-                Box(3,9,0,3,0,3);
+            case Design.Sign or Design.StoneSign or Design.TextSign or Design.DarkSign:
+                StandingBoard(shape);
                 break;
             case Design.Torch:
                 // Native x1 is the stem and the cup's center. The

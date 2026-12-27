@@ -12,6 +12,7 @@ internal sealed class MachinePaint
     readonly uint[] metal;
     readonly Design design;
     readonly LeafWrap leaves;
+    readonly FaceDecal decal;
     static readonly ConditionalWeakTable<Cutout,MachinePaint> stencils=new();
 
     internal readonly record struct LeafWrap(int Width,int Rear,int Front,int LeftOffset,int BottomOffset)
@@ -20,8 +21,14 @@ internal sealed class MachinePaint
             p.Mesh.ForwardDepth,p.Art.X-art.Left,(int)p.Front-art.Y);
     }
 
-    internal static MachinePaint From(Cutout art,Design design,LeafWrap leaves=default)=>
-        stencils.GetValue(art,texture=>new(texture,design,leaves));
+    internal readonly record struct FaceDecal(Cutout? Paint,int Left,int Foot)
+    {
+        internal uint At(Vector3 local)=>Paint?.Pixel(Left+(int)MathF.Floor(local.X),
+            Foot+(int)MathF.Floor(local.Y-local.Z))??0;
+    }
+
+    internal static MachinePaint From(Cutout art,Design design,LeafWrap leaves=default,FaceDecal decal=default)=>
+        stencils.GetValue(art,texture=>new(texture,design,leaves,decal));
 
     internal readonly record struct Handle(float Left,float Right,float Depth,float Lid,float Rise);
     internal static Handle Pull(Design design)=>design switch {
@@ -41,10 +48,11 @@ internal sealed class MachinePaint
         };
     }
 
-    MachinePaint(Cutout art,Design design,LeafWrap leaves)
+    MachinePaint(Cutout art,Design design,LeafWrap leaves,FaceDecal decal)
     {
         this.design=design;
         this.leaves=leaves;
+        this.decal=decal;
         width=art.Width;height=art.Height;
         body=new uint[width*height];
         metal=Pull(design).Rise>0?new uint[body.Length]:Array.Empty<uint>();
@@ -115,6 +123,8 @@ internal sealed class MachinePaint
             x=local.X<width*.5f?1:width-2;
         if(design is Design.Workbench or Design.MiniJukebox or Design.SolarCollector && normal.Y<.23f)
             x=local.X<width*.5f?1:width-2;
+        if(StandingSign.Model(design) && normal.Y<.42f)
+            x=local.X<width*.5f?1:width-2;
         if(Builder.IsScarecrow(design) && normal.Y<.22f && local.Z>5)
             x=local.X<width*.5f?2:width-3;
         if(design==Design.SingingCrystal)
@@ -147,6 +157,8 @@ internal sealed class MachinePaint
             if(metal[i]!=0)return metal[i];
             return design==Design.Cask?0xff596e7fu:0xff778272u;
         }
-        return body[i]!=0?body[i]:0xff808080u;
+        uint backing=body[i]!=0?body[i]:0xff808080u;
+        return decal.Paint!=null && normal.Y>.72f
+            ?WorldGeometry.IconInk(backing,decal.At(local),uint.MaxValue):backing;
     }
 }

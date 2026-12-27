@@ -43,7 +43,8 @@ internal static class PlacedShape
         for(int x=0;x<width;x++)
         {
             int u=flip?width-1-x:x;
-            if(pixels[y*width+u]>>24<128)continue;
+            uint color=pixels[y*width+u];
+            if(color>>24<128 || StandingSign.Model(design) && StandingSign.FootPaint(y,color))continue;
             l=Math.Min(l,x);r=Math.Max(r,x+1);
             t=Math.Min(t,y);b=Math.Max(b,y+1);
         }
@@ -59,7 +60,7 @@ internal static class PlacedShape
         for(int x=l;x<r;x++)
         {
             uint pixel=pixels[y*width+(flip?width-1-x:x)];
-            if(pixel>>24<128)continue;
+            if(pixel>>24<128 || StandingSign.Model(design) && StandingSign.FootPaint(y,pixel))continue;
             mask[(y-t)*w+x-l]=1;
             art.Paint(x,y,pixel|0xff000000u);
         }
