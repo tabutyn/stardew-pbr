@@ -153,6 +153,8 @@ internal sealed partial class LiveObjects
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
+        if(kind==Kind.Brush && SpriteProfiles.CrystalDebris(id) &&
+            ItemRegistry.GetData(id)?.GetTexture()==Game1.objectSpriteSheet)kind=Kind.Rock;
         Cutout? sheet;
         if(kind is Kind resource)
         {

@@ -1150,6 +1150,7 @@ internal sealed partial class Capture
                     _=>height>16?Kind.Box:Kind.Prop
                 },
             "maps/springobjects" when item?.QualifiedItemId is "(O)294" or "(O)295" =>Kind.Twig,
+            "maps/springobjects" when SpriteProfiles.CrystalDebris(item?.QualifiedItemId)=>Kind.Rock,
             "maps/springobjects"=>item?.Name switch {
                 "Twig" or "Stick"=>Kind.Twig,
                 "Stone" or "Stone Owl"=>Kind.Rock, "Weeds"=>Kind.Brush, "Torch"=>Kind.Torch,
