@@ -1837,6 +1837,7 @@ internal sealed partial class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
+        if(model==Design.MapTradeTank)world.FishShopTank=id;
         if(pondLayer is { } pondBounds)
         {
             if(!world.Paint.TryGetValue(id,out shape))

@@ -5,7 +5,7 @@ namespace StardewPBR;
 
 internal sealed partial class Survey
 {
-    readonly record struct GlazePanel(Vector3 A,Vector3 B,Vector3 C,int Owner,AquariumArt Tank,
+    readonly record struct GlazePanel(Vector3 A,Vector3 B,Vector3 C,int Owner,Func<Vector3,Vector3,uint> Glaze,
         Vector3 Origin,Vector3 Normal,int Left,int Right,int Top,int Bottom);
     readonly record struct GlazeHit(int X,float Depth,int Panel);
 
@@ -14,13 +14,22 @@ internal sealed partial class Survey
     // depths so the near pane never receives the colour of a hidden one.
     void DrawTankGlaze()
     {
-        if(!paint || artAngle || scene.Frame.World.Aquariums.Count==0)return;
+        var world=scene.Frame.World;
+        if(!paint || artAngle || world.Aquariums.Count==0 && world.FishShopTank<0)return;
         var panels=new List<GlazePanel>();
         int top=rh,bottom=0;
-        foreach(var (id,tank) in scene.Frame.World.Aquariums)
+        foreach(var (id,tank) in world.Aquariums)AddPanels(id,tank.Glaze);
+        int display=world.FishShopTank;
+        if(display>=0 && world.Paint.TryGetValue(display,out var art))
+        {
+            var sprite=scene.Proxies[display].Art;
+            AddPanels(display,(local,normal)=>FishShopFittings.Glaze(art,sprite,local,normal));
+        }
+
+        void AddPanels(int id,Func<Vector3,Vector3,uint> glaze)
         {
             var proxy=scene.Proxies[id];
-            if(proxy.Mesh is not { NativeContacts:true } mesh)continue;
+            if(proxy.Mesh is not { NativeContacts:true } mesh)return;
             float support=scene.Support(proxy)+proxy.Lift;
             var origin=new Vector3(proxy.Art.X,proxy.Front+support,support);
             foreach(var face in mesh.WorldFaces)
@@ -33,7 +42,7 @@ internal sealed partial class Survey
                 if(l>=r || t>=v)continue;
                 var ab=b-a;var ac=c-a;
                 if(Abs(ab.X*ac.Y-ac.X*ab.Y)<.0001f)continue;
-                panels.Add(new(a,ab,ac,id,tank,origin,face.Normal,l,r,t,v));
+                panels.Add(new(a,ab,ac,id,glaze,origin,face.Normal,l,r,t,v));
                 top=Math.Min(top,t);bottom=Math.Max(bottom,v);
             }
         }
@@ -64,7 +73,7 @@ internal sealed partial class Survey
                 if(hit.Depth<=depth[i]+.0001f)continue;
                 var panel=panels[hit.Panel];
                 Vector3 local=Unproject(hit.X,y,hit.Depth)-panel.Origin;
-                uint film=panel.Tank.Glaze(local,panel.Normal);
+                uint film=panel.Glaze(local,panel.Normal);
                 if(film==0)continue;
                 pixels[i]=WorldGeometry.IconInk(pixels[i],film,uint.MaxValue);
                 depth[i]=hit.Depth;

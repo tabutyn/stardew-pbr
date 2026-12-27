@@ -49,6 +49,30 @@ internal static class TradesRoomChecks
         check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null &&
             Fitted(Design.MapTradeCupboard,16,48)==null,
             "the native Fish Shop fittings retain their own dimensions and profiles");
+        Structure FishFixture(Design design)
+        {
+            var site=Array.Find(TradesRoomArt.Fish,s=>s.Model==design);
+            int w=site.Width*16,h=site.Height*16;
+            var area=new MapWindow(site.X*16,site.Y*16,w,h);
+            var sprite=new Sprite(Kind.Prop,0,0,w,h,Design:design);
+            var paint=new byte[w*h];
+            Array.Fill(paint,(byte)1);
+            return Builder.FitFishShopFixture(sprite,area,new Cutout(w/2,h,w,h),paint)!;
+        }
+        var tank=FishFixture(Design.MapTradeTank);
+        var water=tank.WorldFaces.Where(f=>!f.CastsShadow && f.Normal.Z>.95f).ToArray();
+        check(!At(tank,16,4,7) && !At(tank,16,9,12) && At(tank,16,7,.5f) && At(tank,0,6,7) &&
+            water.Length==2 && water.All(f=>f.A.Z==FishShopFittings.WaterLevel &&
+                f.B.Z==f.A.Z && f.C.Z==f.A.Z),
+            "the authored Fish Shop tank only casts from the frame and has one level water surface");
+        var counter=FishFixture(Design.MapTradeCounter);
+        check(At(counter,9,3,5) && At(counter,59,3,5) && At(counter,69,3,5) &&
+            !At(counter,16,3,5) && !At(counter,40,3,5),
+            "the bait counter bays do not cast an invisible wall through the separate fish tank");
+        var worktop=FishFixture(Design.MapTradeTable);
+        check(!At(worktop,25,6,3) && At(worktop,25,5,10) && At(worktop,20,3,.5f) &&
+            At(worktop,39,9,19),
+            "the Fish Shop table supports its tray and scoop with space between the real legs");
         var mat=new bool[80*64];
         TradesRoomArt.KeepBackdrop(mat,80,64,32,16,false);
         check(mat[31*80+30] && !mat[32*80+30],

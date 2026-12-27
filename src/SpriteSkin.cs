@@ -148,6 +148,11 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=smithFitting,Depth=smithFitting.RearDepth};
                 continue;
             }
+            if(trades && art!=null && Builder.FitFishShopFixture(sprite,frame.Area,art,mask) is { } fishFitting)
+            {
+                proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

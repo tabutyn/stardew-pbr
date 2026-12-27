@@ -928,7 +928,8 @@ internal sealed partial class Survey
             var eye=calibration.Stored(new Vector3(sin*forward,cos*forward,up));
             // The native color view can match authored sprite edges.
             // Geometry and normal inspection always show the caster.
-            bool tank=paint && !artAngle && owner>=0 && scene.Frame.World.Aquariums.ContainsKey(owner);
+            bool tank=paint && !artAngle && owner>=0 &&
+                (scene.Frame.World.Aquariums.ContainsKey(owner) || owner==scene.Frame.World.FishShopTank);
             foreach(var f in artAngle && paint?p.Mesh.Faces:p.Mesh.WorldFaces)
             {
                 if(tank && !f.CastsShadow)continue;

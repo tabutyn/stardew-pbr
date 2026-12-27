@@ -37,6 +37,10 @@ internal static class TradesRoomArt
         new(Design.MapTradeCupboard,1,6,1,3,new[]{360,392},new[]{336,368})
     };
 
+    internal static bool MatchesSite(Site[] sites,Sprite sprite,MapWindow area)=>Array.Exists(sites,
+        site=>site.Model==sprite.Design && site.X*16==sprite.X+area.X && site.Y*16==sprite.Y+area.Y &&
+            site.Width*16==sprite.Width && site.Height*16==sprite.Height);
+
     internal static bool Native(bool fish,Func<int,int,int> walls,Func<int,int,int> front,
         Func<int,int,int> secondary)=>fish?
         walls(4,5)==1349 && walls(7,7)==1352 && front(7,2)==1129 && secondary(10,3)==1250:

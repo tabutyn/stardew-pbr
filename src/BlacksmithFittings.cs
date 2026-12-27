@@ -6,9 +6,7 @@ internal sealed partial class Builder
     {
         var model=sprite.Design;
         int width=sprite.Width,height=sprite.Height;
-        int mapX=sprite.X+area.X,mapY=sprite.Y+area.Y;
-        if(!TradesRoomArt.Smith.Any(site=>site.Model==model && site.X*16==mapX && site.Y*16==mapY &&
-            site.Width*16==width && site.Height*16==height))return null;
+        if(!TradesRoomArt.MatchesSite(TradesRoomArt.Smith,sprite,area))return null;
         uint Ink(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
         if((model,width,height)==(Design.MapTradeBed,32,64))
             return FitBed(new(new(23,43,21,CarvedFoot:true),width,Ink),template,paint);
@@ -27,7 +25,7 @@ internal sealed partial class Builder
         };
         if(depth==0)return null;
 
-        bool television=model==Design.MapTradeCupboard && mapX==32 && mapY==48;
+        bool television=model==Design.MapTradeCupboard && sprite.X+area.X==32 && sprite.Y+area.Y==48;
         var builder=new Builder();
         bool Painted(int x,int row)=>(uint)row<height && paint[row*width+x]!=0;
         bool Solid(int x,int d,int z)
