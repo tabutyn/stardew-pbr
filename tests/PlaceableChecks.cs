@@ -8,12 +8,12 @@ internal static class PlaceableChecks
     static readonly (string Name,int Index,int Width,int Height,Design Expected)[] Items=
     {
         ("Anvil",293,16,22,Design.Anvil),
-        ("Bait Maker",285,16,28,Design.Trough),
+        ("Bait Maker",285,16,28,Design.BaitMaker),
         ("Barrel Brazier",150,16,25,Design.Brazier),
         ("Bee House",10,16,31,Design.Hive),
         ("Big Chest",304,16,26,Design.BigChest),
         ("Big Stone Chest",328,16,26,Design.Chest),
-        ("Bone Mill",90,16,28,Design.Hopper),
+        ("Bone Mill",90,16,29,Design.BoneMill),
         ("Campfire",146,16,17,Design.Brazier),
         ("Carved Brazier",148,14,24,Design.Brazier),
         ("Cask",163,16,28,Design.Cask),
@@ -23,12 +23,14 @@ internal static class PlaceableChecks
         ("Crab Pot",-1,16,15,Design.CrabPot),
         ("Crystalarium",21,16,26,Design.Machine),
         ("Dark Sign",39,16,31,Design.DarkSign),
+        ("Deconstructor",265,16,31,Design.Deconstructor),
         ("Dehydrator",286,16,29,Design.Dehydrator),
         ("Deluxe Scarecrow",167,16,31,Design.Scarecrow),
-        ("Deluxe Worm Bin",298,16,27,Design.Trough),
+        ("Deluxe Worm Bin",298,16,27,Design.WormBin),
         ("Drum Block",-1,14,15,Design.Box),
         ("Farm Computer",239,16,30,Design.FarmComputer),
         ("Fish Smoker",296,15,32,Design.Smoker),
+        ("Feed Hopper",99,16,32,Design.FeedHopper),
         ("Flute Block",-1,14,15,Design.Box),
         ("Furnace",13,14,28,Design.StandardFurnace),
         ("Garden Pot",62,16,20,Design.Pot),
@@ -36,7 +38,7 @@ internal static class PlaceableChecks
         ("Gold Brazier",145,14,24,Design.Brazier),
         ("Heavy Furnace",288,14,30,Design.Furnace),
         ("Heavy Tapper",264,15,26,Design.Tapper),
-        ("Hopper",275,16,27,Design.Hopper),
+        ("Hopper",275,16,27,Design.ItemHopper),
         ("Iridium Sprinkler",-1,16,15,Design.IridiumSprinkler),
         ("Iron Lamp-post",153,10,31,Design.Lamp),
         ("Keg",12,16,29,Design.Keg),
@@ -75,7 +77,8 @@ internal static class PlaceableChecks
         ("Wood Lamp-post",152,10,31,Design.Lamp),
         ("Wood Sign",37,16,31,Design.Sign),
         ("Wooden Brazier",143,16,24,Design.TripodBrazier),
-        ("Worm Bin",154,16,25,Design.Trough),
+        ("Wood Chipper",211,16,30,Design.WoodChipper),
+        ("Worm Bin",154,16,25,Design.WormBin),
     };
 
     public static void Run(Action<bool,string> check)
@@ -83,6 +86,7 @@ internal static class PlaceableChecks
         CheckOverhangs(check);
         ReviewedMachineSurfaces(check);
         MachinePaintOwnership(check);
+        FeedAndCollectionProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -324,6 +328,40 @@ internal static class PlaceableChecks
         check(crabPot.Column(7,5)<crabPot.Column(2,5) && crabPot.Column(0,0)==0 &&
               crabPot.WorldFaces.Any(f=>f.Normal.X>.4f && f.Normal.Y>.2f),
             "the crab pot has an inset opening and a rounded barrel instead of square corners");
+    }
+
+    static void FeedAndCollectionProfiles(Action<bool,string> check)
+    {
+        var wood=Builder.Make(Design.WoodChipper,16,31,11);
+        check(wood.BlocksColumn(2,7,3,3) && wood.BlocksColumn(13,7,3,3) &&
+              !wood.BlocksColumn(8,7,3,3) && wood.BlocksColumn(8,7,11,11) &&
+              wood.Column(1,4)>wood.Column(8,4)+4,
+            "the chipper has open leg space and a feed trough between two sloped cheeks");
+
+        var hopper=Builder.Make(Design.ItemHopper,16,27,11);
+        check(!hopper.BlocksColumn(8,10,2,2) && hopper.BlocksColumn(8,6,2,2) &&
+              hopper.BlocksColumn(2,10,2,2) && hopper.BlocksColumn(13,10,2,2) &&
+              hopper.WorldFaces.Any(face=>face.Normal.Y>.25f && face.Normal.Z>.25f),
+            "the item hopper has a recessed outlet and a sloped, solid hood");
+
+        var feed=Builder.Make(Design.FeedHopper,16,32,10);
+        check(!feed.BlocksColumn(8,7,10,10) && feed.BlocksColumn(8,7,5,5) &&
+              feed.BlocksColumn(1,7,10,10) && feed.BlocksColumn(8,1,10,10),
+            "the feed hopper leaves the front bay clear under the chute");
+
+        var mill=Builder.Make(Design.BoneMill,16,29,12);
+        var deconstructor=Builder.Make(Design.Deconstructor,16,32,11);
+        check(!deconstructor.BlocksColumn(8,8,2,2) && deconstructor.BlocksColumn(3,8,2,2) &&
+              mill.BlocksColumn(8,8,2,2) &&
+              mill.WorldFaces.Any(face=>face.Normal.Y>.55f && face.Normal.Z>.3f && face.A.Z>18),
+            "the mill has a raised tilted inlet and the deconstructor stands on two feet");
+
+        var bait=Builder.Make(Design.BaitMaker,16,28,12);
+        var worm=Builder.Make(Design.WormBin,16,26,12);
+        check(bait.Column(4,6)>bait.Column(8,6)+.8f && bait.Column(11,6)>bait.Column(8,6)+.8f &&
+              worm.Column(3,5)>worm.Column(8,5)+1 &&
+              worm.WorldFaces.Any(face=>face.Normal.X>.4f && face.Normal.Y>.4f),
+            "the bait maker has two raised fittings and the worm bin an inset lid within curved sides");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)

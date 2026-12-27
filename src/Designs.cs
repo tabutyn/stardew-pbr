@@ -68,7 +68,8 @@ internal enum Design
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
     QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
-    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, CrabPot, BigChest
+    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, CrabPot, BigChest,
+    BoneMill, WoodChipper, Deconstructor, FeedHopper, ItemHopper, BaitMaker, WormBin
 }
 
 internal static class Designs
@@ -123,10 +124,12 @@ internal static class Designs
             "Scarecrow"=>Design.FarmScarecrow, "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
             "Garden Pot"=>Design.Pot, "Workbench"=>Design.Bench,
             "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
-            "Mini-Shipping Bin"=>Design.Bin, "Bait Maker" or "Worm Bin" or "Deluxe Worm Bin"=>Design.Trough,
+            "Mini-Shipping Bin"=>Design.Bin, "Bait Maker"=>Design.BaitMaker,
+            "Worm Bin" or "Deluxe Worm Bin"=>Design.WormBin,
             "Dehydrator"=>Design.Dehydrator, "Recycling Machine"=>Design.RecyclingMachine,
             "Seed Maker"=>Design.SeedMaker, "Crystalarium"=>Design.Machine,
-            "Wood Chipper" or "Hopper" or "Bone Mill" or "Deconstructor"=>Design.Hopper,
+            "Wood Chipper"=>Design.WoodChipper, "Hopper"=>Design.ItemHopper, "Feed Hopper"=>Design.FeedHopper,
+            "Bone Mill"=>Design.BoneMill, "Deconstructor"=>Design.Deconstructor,
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
@@ -150,8 +153,9 @@ internal static class Designs
                 37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 74 or >=144 and <=151 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
-                90 or 211 or 212 or 213 or 265 or 275=>Design.Hopper,
-                99 or 154 or 285 or 298=>Design.Trough, 114 or 115=>Design.Kiln,
+                90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
+                265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
+                154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114 or 115=>Design.Kiln,
                 >=304 and <=309=>Design.BigChest,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
                 141 or 142 or 159 or 219=>Design.Arcade, 152 or 153=>Design.Lamp,

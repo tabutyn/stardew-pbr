@@ -13,7 +13,10 @@ internal sealed partial class Builder
         Design.FarmTapper=>(11,7), Design.SeedMaker=>(14,8),
         Design.Textile=>(16,8), Design.RecyclingMachine=>(14,8),
         Design.OilMaker=>(14,8), Design.Dehydrator=>(16,10),
-        Design.Smoker=>(15,12), _=>default
+        Design.Smoker=>(15,12),
+        Design.BoneMill=>(16,12), Design.WoodChipper=>(16,11), Design.Deconstructor=>(16,11),
+        Design.FeedHopper=>(16,10), Design.ItemHopper=>(16,11), Design.BaitMaker=>(16,12),
+        Design.WormBin=>(16,12), _=>default
     };
 
     // Source-pixel profiles use the cropped sprite's lower edge as the
@@ -111,6 +114,74 @@ internal sealed partial class Builder
                     (10.1f,24.5f),(13.5f,22.1f),(14.25f,17.8f));
                 Across(2,13,17.1f,(6.9f,20.8f),(10.5f,20.8f),(11.5f,17.8f));
                 break;
+            case Design.BoneMill:
+                CornerBody(.4f,15.6f,.25f,11,0,9.5f,2,1.6f,2);
+                Roof(.55f,10.4f,8.5f,(.9f,10.5f),(3,15),(12.5f,15),(15.1f,10.5f));
+                Inlet(8,6.25f,18.5f,5.7f,4.65f,-MathF.PI/3);
+                break;
+            case Design.WoodChipper:
+                Box(.75f,6,0,8,0,10);
+                Box(10,15.25f,0,8,0,10);
+                CornerBody(.45f,15.55f,.25f,7.45f,4.9f,12.5f,1.85f,1.3f,2);
+                Box(3,13,7.3f,9.8f,11.5f,17);
+                // The inlet tilts back from the cutter. Retain the two
+                // cheeks, the thin floor and the open mouth between them.
+                Across(.25f,2.1f,13.4f,(.55f,17.4f),(9.6f,21));
+                Across(13.9f,15.75f,13.4f,(.55f,17.4f),(9.6f,21));
+                Across(2.1f,13.9f,12.9f,(.55f,13.7f),(9.6f,16.6f));
+                Box(2.1f,13.9f,8.4f,9.6f,15,21);
+                break;
+            case Design.Deconstructor:
+                Box(1.1f,6.75f,0,7.85f,0,8);
+                Box(9.25f,14.9f,0,7.85f,0,8);
+                CornerBody(.25f,15.75f,.65f,10.2f,4.5f,14,1.5f,1.15f,2);
+                Inlet(8,6.2f,22.5f,7.95f,3.65f,-MathF.PI/3.5f);
+                break;
+            case Design.FeedHopper:
+                CornerBody(.25f,15.75f,.1f,9.7f,0,8,1.4f,1.15f,2);
+                Box(.8f,2.1f,.6f,9.5f,7.5f,16.5f);
+                Box(13.9f,15.2f,.6f,9.5f,7.5f,16.5f);
+                Box(2.1f,13.9f,7.3f,9.5f,7.5f,16.5f);
+                Across(.4f,15.6f,14,(.35f,14.8f),(8.7f,21));
+                Box(6.15f,9.85f,5.75f,8.65f,18.8f,23.3f);
+                break;
+            case Design.ItemHopper:
+                Box(1,4,.15f,7.7f,0,8.5f);
+                Box(12,15,.15f,7.7f,0,8.5f);
+                Box(4,12,0,7.7f,0,1.25f);
+                Box(4,12,2.5f,7.7f,1.25f,9.5f);
+                CornerBody(.35f,15.65f,.5f,10.25f,7.8f,13.5f,1.15f,1.5f,2,.58f);
+                Across(.35f,15.65f,12.5f,(.45f,15.1f),(5.9f,19.8f),(9.65f,17.1f));
+                break;
+            case Design.BaitMaker:
+                CornerBody(.05f,15.95f,0,10.9f,0,7.65f,3.1f,1.55f,3);
+                Turn(8,6.3f,8,5.25f,24,(7.45f,.77f),(10.5f,.98f),(15.3f,1),(18.4f,.78f),(19.2f,.59f));
+                Turn(4.05f,6.1f,2.35f,1.65f,12,(17.5f,1),(20.75f,1));
+                Turn(11.95f,6.1f,2.35f,1.65f,12,(17.5f,1),(20.75f,1));
+                break;
+            case Design.WormBin:
+                CornerBody(.05f,15.95f,0,10.7f,0,12,2.35f,1.35f,3);
+                Turn(8,5.7f,8,5.4f,24,(10.8f,.8f),(12.75f,1),(15,1),(15.5f,.43f),(13.45f,.4f));
+                Box(4.4f,11.6f,8.2f,10.15f,14.3f,16.4f);
+                break;
+        }
+    }
+
+    // A hollow ring with an inset floor follows the painted opening.
+    // Tilt about X so the throat points toward the front and upward.
+    void Inlet(float x,float depth,float height,float radiusX,float radiusD,float pitch)
+    {
+        int start=faces.Count;
+        Turn(x,depth,radiusX,radiusD,24,(-4,.64f),(-1,.86f),(1.65f,1),
+            (2.3f,.89f),(2.3f,.66f),(.05f,.56f));
+        var pivot=P(x,depth,0);
+        var offset=Vector3.UnitZ*height;
+        var rotation=Matrix4x4.CreateRotationX(pitch);
+        Vector3 Transform(Vector3 point)=>Vector3.Transform(point-pivot,rotation)+pivot+offset;
+        for(int i=start;i<faces.Count;i++)
+        {
+            var (a,b,c,normal)=faces[i];
+            faces[i]=(Transform(a),Transform(b),Transform(c),Vector3.TransformNormal(normal,rotation));
         }
     }
 
