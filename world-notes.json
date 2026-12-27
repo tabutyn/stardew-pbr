@@ -325,9 +325,9 @@
     "ModelZ": 101.05263,
     "UpdatedUtc": "2026-12-26T16:42:54.2135622Z",
     "Resolved": true,
-    "Resolution": "Lowered the center inside the obelisk crown.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Lowered the center 3.75 pixels below the rim and fitted the inner wall to the native dark band. The center remains horizontal.",
+    "ResolutionCommit": "e955ebf2a8e58288e45505eabafbba085856ccc1",
+    "ResolvedUtc": "2026-12-27T05:33:06Z"
   },
   {
     "Id": "b904eac6c6ec4f7aa495a505a4e6aea3",
@@ -344,9 +344,9 @@
     "ModelZ": 73.37282,
     "UpdatedUtc": "2026-12-26T16:43:07.4967706Z",
     "Resolved": true,
-    "Resolution": "Increased the shaft to 48 radial segments to smooth the lighting.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Smoothed the actual shaft faces between native columns while retaining the exact opaque silhouette and grounded foot.",
+    "ResolutionCommit": "e955ebf2a8e58288e45505eabafbba085856ccc1",
+    "ResolvedUtc": "2026-12-27T05:33:06Z"
   },
   {
     "Id": "a58e6ae27cb042e1bb9ac91575191677",
@@ -458,9 +458,9 @@
     "ModelZ": 101.05263,
     "UpdatedUtc": "2026-12-26T16:49:33.3819044Z",
     "Resolved": true,
-    "Resolution": "Recessed the Island Obelisk crown and rounded the shaft with 48 radial segments.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Seated the spiral on a flat floor 3.75 pixels below the rim. Smoothed the actual round shaft through the native profile; the palm and island scenery remain paint.",
+    "ResolutionCommit": "e955ebf2a8e58288e45505eabafbba085856ccc1",
+    "ResolvedUtc": "2026-12-27T05:33:06Z"
   },
   {
     "Id": "84afb77f68274e198e1f96bf5661f823",
@@ -743,9 +743,9 @@
     "ModelZ": 101.05263,
     "UpdatedUtc": "2026-12-26T16:56:46.3330942Z",
     "Resolved": true,
-    "Resolution": "Recessed the Water Obelisk crown inside its outer rim.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Lowered the spiral 3.75 pixels below the real rim. A low point-light ray hits the rim; a higher ray clears it and reaches the spiral.",
+    "ResolutionCommit": "e955ebf2a8e58288e45505eabafbba085856ccc1",
+    "ResolvedUtc": "2026-12-27T05:33:06Z"
   },
   {
     "Id": "643a87bab53047b5949bad16264488bf",
@@ -1310,9 +1310,9 @@
     "ModelZ": 14.1282215,
     "UpdatedUtc": "2026-12-26T19:21:53.0435882Z",
     "Resolved": true,
-    "Resolution": "Traced the 44×128 Desert Obelisk from its upper and lower sprite contours. Its physical mesh covers all 5,418 painted pixels with zero extra coverage at the game angle.",
-    "ResolutionCommit": "db677746a5ae8f4f1f5399e918833f5b2d59879e",
-    "ResolvedUtc": "2026-12-26T19:50:44Z"
+    "Resolution": "Fitted the physical outline to all 5,409 opaque pixels. The faint painted shadow remains on the ground outside the shaft mesh.",
+    "ResolutionCommit": "e955ebf2a8e58288e45505eabafbba085856ccc1",
+    "ResolvedUtc": "2026-12-27T05:33:06Z"
   },
   {
     "Id": "74e4dfd9781d4372aa187e6841e25330",
@@ -1329,9 +1329,9 @@
     "ModelZ": 34.83297,
     "UpdatedUtc": "2026-12-26T19:22:14.7769943Z",
     "Resolved": true,
-    "Resolution": "Traced the 44×128 Earth Obelisk from its upper and lower sprite contours. Its physical mesh covers all 5,418 painted pixels with zero extra coverage at the game angle.",
-    "ResolutionCommit": "db677746a5ae8f4f1f5399e918833f5b2d59879e",
-    "ResolvedUtc": "2026-12-26T19:50:44Z"
+    "Resolution": "Matched all 5,409 opaque pixels in the original game projection and kept the translucent ground shadow out of the shaft.",
+    "ResolutionCommit": "e955ebf2a8e58288e45505eabafbba085856ccc1",
+    "ResolvedUtc": "2026-12-27T05:33:06Z"
   },
   {
     "Id": "ecc5268f719a4716a7a5bf0ef79dad67",
