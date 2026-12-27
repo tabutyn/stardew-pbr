@@ -63,6 +63,9 @@ internal static class ShopRoomArt
     internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or Design.MapShopShelf or
         Design.MapShopGondola or Design.MapShopProduce or Design.MapShopProduceStand;
 
+    internal static bool ClinicFixture(Design model)=>model is Design.MapClinicBed or Design.MapClinicCurtain or
+        Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat or Design.MapClinicDesk;
+
     // SeedShop draws the upgrade display after the native checkout tiles.
     internal static bool CheckoutPack(int x,int y,int u,int v)=>
         x==114 && y==272 && u is 255 or 267 && v==1436;
@@ -106,7 +109,7 @@ internal static class ShopRoomArt
             Design.MapClinicBed=>tile is 1035 or 1036 or 1067 or 1068 or 1099 or 1100,
             Design.MapClinicCurtain=>tile is >=1132 and <=1135 or >=1165 and <=1167 or >=1197 and <=1199,
             Design.MapClinicCurtainSide=>tile is 1101 or 1133 or 1165 or 1197,
-            Design.MapClinicLab=>tile is 707 or 907 or 908 or 939 or 940 or 1007,
+            Design.MapClinicLab=>tile is 432 or 675 or 707 or 833 or 875 or 876 or 907 or 908 or 939 or 940 or 1007,
             Design.MapClinicSeat=>tile is 842 or 843 or 874 or 810 or 811 or 812,
             _=>false
         };

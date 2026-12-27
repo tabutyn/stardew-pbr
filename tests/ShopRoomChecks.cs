@@ -64,5 +64,40 @@ internal static class ShopRoomChecks
               ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
               !ShopRoomArt.Tile(Design.MapShopProduce,1335,false),
             "the two produce banks incline and the native front basket belongs to the aisle stand");
+        Structure Clinic(Design design,int w,int h,Func<int,int,uint> paint)
+        {
+            var sprite=new Sprite(Kind.Furniture,0,0,w,h,Design:design);
+            var art=new Cutout(w/2,h,w,h);
+            var mask=new byte[w*h];
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                uint ink=paint(x,y);
+                if(ink==0)continue;
+                mask[y*w+x]=1;
+                art.Paint(x,y,ink);
+            }
+            return Builder.FitClinicFixture(sprite,art,mask)!;
+        }
+        var ward=Clinic(Design.MapClinicBed,32,48,(x,y)=>x is >=9 and <=22 && y is >=7 and <=13
+            ?0xffd9edeeu:0xff8b714du);
+        check(ward.Column(16,22)==13 && !ward.BlocksColumn(16,22,2,2) &&
+              ward.BlocksColumn(2,28,2,2) && ward.Column(16,4)>ward.Column(16,22),
+            "the measured ward bed has a level mattress, raised headboard and floor clearance between the feet");
+        var fittedCurtain=Clinic(Design.MapClinicCurtain,32,48,(x,y)=>y switch
+        {
+            >=14 and <=34=>0xff58ab4cu,
+            >=8 and <14 when x>=27=>0xff696060u,
+            >=35 when x>=25=>0xff696060u,
+            _=>0u
+        });
+        check(fittedCurtain.BlocksColumn(16,5,14.5f,14.5f) &&
+              !fittedCurtain.BlocksColumn(16,5,2.5f,2.5f) &&
+              fittedCurtain.BlocksColumn(28,13,2.5f,2.5f),
+            "the fitted privacy screen casts from its narrow folds and leaves light clearance underneath");
+        check(ShopRoomArt.Tile(Design.MapClinicLab,875,false) &&
+              ShopRoomArt.Tile(Design.MapClinicLab,833,false) &&
+              !ShopRoomArt.Tile(Design.MapClinicLab,1010,false),
+            "clinic equipment joins the tabletop while the native hallway floor stays separate");
     }
 }

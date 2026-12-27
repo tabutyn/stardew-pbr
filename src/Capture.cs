@@ -1298,10 +1298,13 @@ internal sealed partial class Capture
             checkoutPack=r==new Vector2(12,0) && s==new Vector2(0,14) && ShopRoomArt.CheckoutPack(x,y,u,v);
             if(r==new Vector2(28,0) && s==new Vector2(0,5) && ShopRoomArt.CheckoutLabel(x,y,u,v))return;
         }
-        // The native flame and sunbeam supply captured color over the
-        // furniture. They must not replace the depth of the room or trim.
+        // The native effects supply captured color without replacing
+        // the depth of the furniture or room. The same daylight sprite
+        // is used by placed windows and by authored maps.
         if(tex.Cursors && (r==new Vector2(12,0) && s==new Vector2(0,11) && furniture.HearthFlame(lo,xy) ||
-            r==new Vector2(41,0) && s==new Vector2(0,67) && furniture.WindowRay(lo,xy)))return;
+            r==new Vector2(41,0) && s==new Vector2(0,67) &&
+            Math.Abs(q.Span.X-41)<.01f && Math.Abs(q.Span.Y-67)<.01f &&
+            Vector2.DistanceSquared(xy,new(21,1695))<.0001f))return;
         var orchardPiece=tex.Name=="tilesheets/fruittrees"?TreeRelief.Orchard(
             (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
             (int)MathF.Round(Math.Abs(q.Span.X)),(int)MathF.Round(Math.Abs(q.Span.Y))):TreeRelief.OrchardPiece.Other;

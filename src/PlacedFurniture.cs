@@ -12,7 +12,6 @@ internal sealed class PlacedFurniture
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     readonly HashSet<Point> hearthFlames=new();
-    readonly HashSet<Point> windowRays=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
 
@@ -62,10 +61,7 @@ internal sealed class PlacedFurniture
                 var day=furniture.sourceRect.Value;
                 if((source.X==day.X || source.X==day.Right) &&
                     texture.Bounds.Contains(new Rectangle(day.X,day.Y,day.Width*2,day.Height)))
-                {
                     windowPair=day;
-                    if(source.X==day.X)windowRays.Add(new(left-11,top-6));
-                }
                 else fixture=null;
             }
             var hearth=source.Width==HearthArt.Width && source.Height==HearthArt.Height && !furniture.flipped.Value
@@ -107,9 +103,6 @@ internal sealed class PlacedFurniture
 
     internal bool HearthFlame(Vector2 at,Vector2 uv)=>
         HearthArt.FlameFrame((int)MathF.Round(uv.X),(int)MathF.Round(uv.Y)) && At(hearthFlames,at);
-
-    internal bool WindowRay(Vector2 at,Vector2 uv)=>
-        Vector2.DistanceSquared(uv,new(21,1695))<.0001f && At(windowRays,at);
 
     static bool At(HashSet<Point> anchors,Vector2 at)
     {
