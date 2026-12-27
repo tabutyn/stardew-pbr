@@ -110,6 +110,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- Title clouds have their own depth behind the menu, and the gold icon and currency use polished gold. Windows Release passed 1,986 checks. A disposable native title run verified both focus distances, the gold material and an active aperture pass.
 - `18d06b0` fits level crests, graded edges and tapering walls from the saved guide spacing. The editor snaps to native pixels, clips strokes at the map border, and suppresses item placement. Windows Terrain Review uses an isolated Fall profile and retains the existing draft. World and menu aperture ease toward the cursor target using elapsed time, including when a new capture moves the origin.
 - `6e0c3e6` connects the Object Review bank with diagonal triangles between the flat sand and the sprite-fitted waterline. The lit preview reflects the current scene and keeps the native bank art during rotation. Merged with `56f191d` on macOS. Release passed 1,976 checks including shared edges, projected depths, shadow floors and moving reflections. Offline replay matched 270,530 visible bank samples across four seasons and seven angles. Live review at the barn corner remains open for visual feedback.
 - `cd58df598af1` opens temporary native interiors from the Object Review doors and keeps interior notes in their own room. Debian SMAPI tested the Barn twice, Coop, Shed, Greenhouse, farmhouse, Cabin and Slime Hutch. Both walking to the exit and F10 returned to the same aisle.

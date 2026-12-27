@@ -41,5 +41,44 @@ internal static class MenuReliefChecks
             "the aperture converges on the hovered menu plane while distant art shifts across its edge");
         check(new MenuRelief(3840,2160).Cells.Length<=400*240,
             "menu material cell count stays bounded at 4K");
+
+        var title=new MenuRelief(48,32);
+        title.Stamp(Layer(MenuLayer.Backdrop,Vector2.Zero,new(48,32)));
+        title.Stamp(Layer(MenuLayer.Cloud,new(4,4),new(24,16)));
+        title.Stamp(Layer(MenuLayer.Panel,new(20,8),new(20,20)));
+        float cloudFocus=title.Focus(10,10),panelFocus=title.Focus(22,10);
+        var titleLens=new ApertureMap(48,32);
+        check(MenuRelief.TitleCloudFrame(0,337) && MenuRelief.TitleCloudFrame(471,66) &&
+            !MenuRelief.TitleCloudFrame(543,153) && !MenuRelief.TitleCloudFrame(849,153) &&
+            title.Focus(2,10)<cloudFocus && cloudFocus<panelFocus-700 &&
+            title.Focus(6,10)==title.Focus(18,10),
+            "the native title cloud frames share a distant plane without moving foreground atlas art");
+        check(titleLens.UpdateMenu(title,cloudFocus) && ApertureTests.Front(titleLens,10,10)==0 &&
+            ApertureTests.Front(titleLens,22,10)>700 &&
+            titleLens.UpdateMenu(title,panelFocus) && ApertureTests.Front(titleLens,10,10)<-700 &&
+            ApertureTests.Front(titleLens,22,10)==0,
+            "hovering a cloud and hovering a menu panel converge at different aperture distances");
+
+        const int buttonsWide=400,buttonsHigh=303;
+        var buttons=Enumerable.Repeat(0xff67b8efU,buttonsWide*buttonsHigh).ToArray();
+        var exit=new MenuRelief(592,232);
+        for(int frame=0;frame<2;frame++)
+            exit.Stamp(new(buttons,buttonsWide,buttonsHigh,new(frame*296,0),new(296,0),new(0,232),
+                new(222,187+58*frame),new(74,58),1,MenuLayer.Panel,Coin:MenuCoin.TitleIcon));
+        int iconRow=232-187;
+        var metal=exit.Cells[iconRow*exit.Width+258-222];
+        var hover=exit.Cells[iconRow*exit.Width+74+258-222];
+        var board=exit.Cells[iconRow*exit.Width+246-222];
+        var ribbon=exit.Cells[(223-187)*exit.Width+257-222];
+        var highlight=MenuRelief.Light(metal,Vector2.Zero,140);
+        var offAxis=MenuRelief.Light(metal,new Vector2(90,0),140);
+        check(metal.Coin && hover==metal && metal.Material.Metal==1 && metal.Material.Rough<.2f &&
+            !board.Coin && !ribbon.Coin && board.Depth==metal.Depth &&
+            highlight.Shine>.6f && highlight.Shine>MenuRelief.Light(board,Vector2.Zero,140).Shine &&
+            offAxis.Shine<highlight.Shine,
+            "the title gold icon reflects the cursor more strongly than its board and ribbon in both button states");
+        title.Stamp(Layer(MenuLayer.Icon,new(40,0),new(8,8)) with {Coin=MenuCoin.Gold});
+        check(title.Cells[10].Coin && title.Cells[10].Material==metal.Material && !title.Cells[9].Coin,
+            "standalone currency uses the same polished gold without affecting neighboring sprites");
     }
 }

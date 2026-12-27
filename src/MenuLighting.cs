@@ -182,12 +182,18 @@ internal sealed class MenuLighting : IDisposable
             if(resized || !current.SequenceEqual(previous))
             {
                 relief.Clear();
+                var title=capturedMenu as TitleMenu;
+                var gold=Context.IsWorldReady?ItemRegistry.GetData("(O)GoldCoin"):null;
+                var goldAtlas=gold?.GetTexture();
+                var goldFrame=gold?.GetSourceRect();
                 foreach(var sprite in current)
                 {
                     var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
-                    var layer=Kind(sprite,width,height);
+                    var layer=Kind(sprite,title,width,height);
+                    var coin=sprite.Texture==title?.titleButtonsTexture?MenuCoin.TitleIcon:
+                        GoldCoin(sprite,goldAtlas,goldFrame)?MenuCoin.Gold:MenuCoin.None;
                     relief.Stamp(new(pixels,sprite.Texture.Width,sprite.Texture.Height,sprite.At,sprite.Right,
-                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip));
+                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip,coin));
                 }
             }
             (previous,current)=(current,previous);
@@ -285,7 +291,18 @@ internal sealed class MenuLighting : IDisposable
         sprite.Right.LengthSquared()<=8100 && sprite.Down.LengthSquared()<=8100 &&
         V2.DistanceSquared(pointer,sprite.At)<144;
 
-    static MenuLayer Kind(Layer sprite,int width,int height)
+    static bool GoldCoin(Layer sprite,Texture2D? itemAtlas,Rectangle? itemFrame)=>
+        sprite.Texture==Game1.mouseCursors && SourceFrame(sprite,new(193,373,9,10)) ||
+        sprite.Texture==itemAtlas && itemFrame is Rectangle frame && SourceFrame(sprite,frame);
+
+    static bool SourceFrame(Layer sprite,Rectangle frame)
+    {
+        var corner=V2.Min(sprite.Uv,sprite.Uv+sprite.Span);
+        return V2.DistanceSquared(corner,new(frame.X,frame.Y))<.01f &&
+            V2.DistanceSquared(V2.Abs(sprite.Span),new(frame.Width,frame.Height))<.01f;
+    }
+
+    static MenuLayer Kind(Layer sprite,TitleMenu? title,int width,int height)
     {
         var texture=sprite.Texture;
         var name=texture.Name??"";
@@ -293,6 +310,8 @@ internal sealed class MenuLighting : IDisposable
         if(texture==Game1.smallFont?.Texture || texture==Game1.dialogueFont?.Texture ||
             name.Contains("font",StringComparison.OrdinalIgnoreCase))
             return MenuLayer.Ink;
+        if(texture==title?.cloudsTexture && MenuRelief.TitleCloudFrame(sprite.Uv.Y,sprite.Span.Y))
+            return MenuLayer.Cloud;
         if(w>=width*.75f && h>=height*.35f)return MenuLayer.Backdrop;
         if(name.Contains("title",StringComparison.OrdinalIgnoreCase) && sprite.Span.X>=128 &&
             (sprite.At.Y<height*.52f && sprite.At.X<width*.05f || w>=width*.68f))
