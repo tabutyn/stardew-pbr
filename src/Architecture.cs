@@ -159,6 +159,7 @@ internal sealed partial class Builder
         _ when AuthoredUtility(shape)=>UtilityShell(shape),
         _ when AuthoredHardware(shape)=>HardwareShell(shape),
         _ when WorkshopModel(shape)=>WorkshopShell(shape),
+        _ when MinePropArt.Model(shape)=>MinePropArt.Shell(shape),
         _ when PlanterArt.Model(shape)=>PlanterShell(shape),
         _ when DisplayArt.Model(shape)=>DisplayShell(shape),
         _ when OrnamentArt.Model(shape)=>OrnamentShell(shape),
@@ -210,14 +211,15 @@ internal sealed partial class Builder
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
-        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) || OpaqueCraftable(design);
+        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) ||
+        MinePropArt.Model(design) || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
         DisplayArt.Model(design) || OrnamentArt.Model(design);
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
-        CapsuleArt.Model(design) || OpaqueCraftable(design)?.125f:0;
+        CapsuleArt.Model(design) || MinePropArt.Model(design) || OpaqueCraftable(design)?.125f:0;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
@@ -767,6 +769,7 @@ internal sealed partial class Builder
                 else if(PlanterArt.Model(shape))Planter(shape);
                 else if(DisplayArt.Model(shape))DisplayFixture(shape);
                 else if(OrnamentArt.Model(shape))Ornament(shape);
+                else if(MinePropArt.Model(shape))MineProp(shape);
                 else CraftableGeometry(shape);
                 break;
         }
