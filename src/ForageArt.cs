@@ -6,7 +6,8 @@ internal enum ForageForm
     Horseradish, Daffodil, Leek, Dandelion, CaveCarrot, Coconut, CactusFruit,
     Morel, Fiddlehead, Chanterelle, Holly, Salmonberry, SpiceBerry, Grape, Onion,
     SweetPea, Mushroom, Plum, Hazelnut, Blackberry, WinterRoot, CrystalFruit,
-    SnowYam, Crocus, RedCap, PurpleCap, Truffle, Ginger, MagmaCap
+    SnowYam, Crocus, RedCap, PurpleCap, Truffle, Ginger, MagmaCap,
+    Twig, ForkedTwig, Driftwood, Wood, Hardwood, Sap, Clay
 }
 
 internal static class ForageArt
@@ -25,7 +26,9 @@ internal static class ForageArt
         402=>ForageForm.SweetPea,404=>ForageForm.Mushroom,406=>ForageForm.Plum,408=>ForageForm.Hazelnut,
         410=>ForageForm.Blackberry,412=>ForageForm.WinterRoot,414=>ForageForm.CrystalFruit,416=>ForageForm.SnowYam,
         418=>ForageForm.Crocus,420=>ForageForm.RedCap,422=>ForageForm.PurpleCap,430=>ForageForm.Truffle,
-        829=>ForageForm.Ginger,851=>ForageForm.MagmaCap,_=>ForageForm.None
+        829=>ForageForm.Ginger,851=>ForageForm.MagmaCap,
+        294=>ForageForm.Twig,295=>ForageForm.ForkedTwig,169=>ForageForm.Driftwood,388=>ForageForm.Wood,
+        709=>ForageForm.Hardwood,92=>ForageForm.Sap,330=>ForageForm.Clay,_=>ForageForm.None
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y)
@@ -35,11 +38,16 @@ internal static class ForageArt
             int.TryParse(id.AsSpan(3),out int index) && index==x/16+y/16*columns?art:ForageForm.None;
     }
 
-    internal static Form Surface(ForageForm art)=>art is ForageForm.Seaweed or ForageForm.Coral or
+    // Both native twigs include translucent dirt marks below the bark.
+    internal static bool Solid(ForageForm art,byte alpha)=>
+        art is ForageForm.Twig or ForageForm.ForkedTwig?alpha==255:alpha>=128;
+
+    internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art)?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
         ForageForm.SweetPea or ForageForm.Crocus?Form.Shrub:Form.Stone;
 
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
-        WildForage.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Twig?WildForage.Build(art,width,height,left,top,mask,mirror):
+        GroundMaterials.Build(art,width,height,left,top,mask,mirror);
 }

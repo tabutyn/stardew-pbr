@@ -92,7 +92,7 @@ internal sealed class PropShape
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         bool ore=OreGeometry.Model(boulder);
-        bool Solid(uint c)=>ore?OreGeometry.Solid(c):shrub.NativeGround?shrub.Solid(c):c>>24>=128;
+        bool Solid(uint c)=>ore?OreGeometry.Solid(c):shrub.NativeGround?shrub.Solid(c):ForageArt.Solid(forage,(byte)(c>>24));
         for(int y=0;y<rows;y++)
         for(int x=0;x<width;x++)
         {

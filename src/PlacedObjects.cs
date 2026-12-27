@@ -113,8 +113,9 @@ internal sealed partial class Capture
             }
             bool stone=obj.IsBreakableStone() || obj.Name=="Stone";
             bool weed=!stone && !obj.bigCraftable.Value && obj.IsWeeds();
-            bool looseForage=LiveObjects.Loose(obj) && ForageArt.Item(obj.QualifiedItemId)!=ForageForm.None;
-            if(!stone && !weed && !looseForage && !obj.bigCraftable.Value)continue;
+            bool twig=!stone && !weed && obj.IsTwig();
+            bool material=(twig || LiveObjects.Loose(obj)) && ForageArt.Item(obj.QualifiedItemId)!=ForageForm.None;
+            if(!stone && !weed && !material && !obj.bigCraftable.Value)continue;
             var data=ItemRegistry.GetData(obj.QualifiedItemId);
             if(data==null)continue;
             var tex=data.GetTexture();
@@ -128,11 +129,11 @@ internal sealed partial class Capture
             bool secondary=tex==Game1.objectSpriteSheet_2;
             bool native=rect.Height==16 && (tex==Game1.objectSpriteSheet || secondary);
             var tuft=weed && native?GroundTuft.Match(secondary,tex.Width/16,rect.X,rect.Y):TuftForm.None;
-            var forage=looseForage && rect.Height==16 && tex==Game1.objectSpriteSheet
+            var forage=material && rect.Height==16 && tex==Game1.objectSpriteSheet
                 ?ForageArt.Match(obj.QualifiedItemId,tex.Width/16,rect.X,rect.Y):ForageForm.None;
-            if(weed && tuft==TuftForm.None || looseForage && forage==ForageForm.None)continue;
-            var kind=stone?Kind.Rock:weed?Kind.Brush:looseForage?Kind.Prop:Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
-            var model=stone||weed||looseForage?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
+            if(weed && tuft==TuftForm.None || material && forage==ForageForm.None)continue;
+            var kind=stone?Kind.Rock:weed?Kind.Brush:material?(twig?Kind.Twig:Kind.Prop):Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
+            var model=stone||weed||material?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,
                 obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
             // The rendered atlas cell supplies the seasonal pot and foliage.
             // Reading the registry's spring frame here would leave old leaves
@@ -150,8 +151,8 @@ internal sealed partial class Capture
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? resourceStamp=null;
             var ore=stone && native?OreGeometry.Match(secondary,tex.Width/16,rect.X,rect.Y):Boulder.None;
-            bool mirrored=(ore!=Boulder.None || weed || looseForage) && obj.flipped.Value;
-            if(stone || weed || looseForage)
+            bool mirrored=(ore!=Boulder.None || weed || material) && obj.flipped.Value;
+            if(stone || weed || material)
             {
                 resourceTextures[owner]=atlas;
                 var profile=weed?new ShrubProfile(ShrubForm.GroundTuft,Tuft:tuft):default;
@@ -162,7 +163,7 @@ internal sealed partial class Capture
             for(int j=0;j<16;j++)
             {
                 var color=art[(v+rect.Y)*tex.Width+rect.X+(mirrored?15-j:j)];
-                if((capsule?!CapsuleArt.Solid(color.PackedValue):opaqueOnly?color.A!=255:color.A<128) ||
+                if((capsule?!CapsuleArt.Solid(color.PackedValue):opaqueOnly?color.A!=255:!ForageArt.Solid(forage,color.A)) ||
                     standing && StandingSign.FootPaint(v,color.PackedValue) ||
                     storage && !NativeStorage.SolidColor(color.PackedValue) ||
                     ore!=Boulder.None && !OreGeometry.Solid(color.PackedValue) ||
