@@ -16,6 +16,48 @@ internal static class DungeonArt
     internal static bool FixedCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
         "maps/farmcave" or "maps/island_farmcave" or "maps/skullcave" or "maps/witchwarpcave" or "maps/islandsoutheastcave";
 
+    internal const int CompactColumns=6;
+    internal static bool CompactCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
+        "maps/islandnorthcave1" or "maps/islandwestcave1";
+    internal static bool CompactSheet(string name)=>
+        name.Replace('\\','/').Equals("maps/cave",StringComparison.OrdinalIgnoreCase);
+    internal static bool CompactMatte(int red,int green,int blue)=>(red,green,blue)==(6,1,7);
+    // The compact atlas also contains freestanding stones and puzzle art.
+    internal static Kind CompactSurface(int tile)=>tile is >=0 and <=4 or >=6 and <=12 or 17 or 18 or
+        >=23 and <=29 or 35 or 41?Kind.Ridge:Kind.Ground;
+
+    // A complete cave capture can include disconnected Back-layer strips
+    // along its outside edges. They remain paint, with no floor behind it.
+    internal static void CutDetachedBorderFloor(byte[] paint,int width,int height,Func<int,bool> water)
+    {
+        var visited=new bool[paint.Length];
+        foreach(int edge in new[]{0,width-1})
+        {
+            if(visited[edge] || Enumerable.Range(0,height).Any(y=>paint[y*width+edge]!=MineLobbyArt.Floor))continue;
+            var floor=new List<int>{edge};
+            visited[edge]=true;
+            bool outside=true;
+            for(int j=0;j<floor.Count;j++)
+            {
+                int i=floor[j],x=i%width,y=i/width;
+                if(x==width/2 || water(i))outside=false;
+                if(x>0)Visit(i-1);
+                if(x+1<width)Visit(i+1);
+                if(y>0)Visit(i-width);
+                if(y+1<height)Visit(i+width);
+            }
+            if(outside)
+                foreach(int i in floor)paint[i]=MineLobbyArt.Void;
+
+            void Visit(int i)
+            {
+                if(visited[i] || paint[i]!=MineLobbyArt.Floor)return;
+                visited[i]=true;
+                floor.Add(i);
+            }
+        }
+    }
+
     internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator;
 
     internal static bool Tile(Design design,int row,int tile)=>design switch
