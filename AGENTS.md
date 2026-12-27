@@ -6,7 +6,7 @@ See the [development instructions](README.md#development) for the build and test
 
 ## Model preview notes
 
-Read `world-notes.json` on the latest branch before addressing viewer comments. Skip notes with `Resolved: true`. Keep the original text and coordinates so the user can inspect the result. After fixing and testing a note, set `Resolved` to true, add a short `Resolution`, the source commit in `ResolutionCommit`, and a UTC timestamp in `ResolvedUtc`. Commit the notes with the work. Reopen a note only when its fix is being revisited. Preserve new notes and user deletions when merging.
+Read `world-notes.json` on the latest branch before addressing viewer comments. Skip notes with `Resolved: true`. Keep the original text and coordinates so the user can inspect the result. After fixing and testing a note, set `Resolved` to true, add a short `Resolution`, the source commit in `ResolutionCommit`, and a UTC timestamp in `ResolvedUtc`. Commit the notes with the work. Reopen a note only when its fix is being revisited. Preserve new notes and user deletions when merging. Combine all deleted IDs in [world-note-deletions.json](world-note-deletions.json) and omit their records from the shared notes.
 
 
 ## Sprite review inventory

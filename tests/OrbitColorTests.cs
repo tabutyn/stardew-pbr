@@ -86,9 +86,13 @@ internal static class OrbitColorTests
               pixels[At(25,26)]==Pack(Scene.EncodeNormal(Vector3.UnitZ)),
             "normal inspection preserves geometric directions independently of paint");
         var channels=new[]{DisplayMode.Lit,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
-        check(channels.Select(ReviewLayers.Next).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)) &&
+        check(channels.Select(mode=>ReviewLayers.Next(mode)).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)) &&
               ReviewLayers.Next(DisplayMode.Geometry)==DisplayMode.SurfaceNormals,
-            "Q cycles RGB, normal, metal and roughness without an extra geometry mode");
+            "Q cycles RGB, normal, metal and roughness in the game view");
+        var previewChannels=channels.Append(DisplayMode.Mesh).ToArray();
+        check(previewChannels.Select(mode=>ReviewLayers.Next(mode,preview:true))
+                .SequenceEqual(previewChannels.Skip(1).Append(DisplayMode.Lit)),
+            "Q adds the untextured mesh to the model preview cycle");
         foreach(var channel in channels.Where(ReviewLayers.IsMaterial))
         {
             var sample=new Survey(w,h,game,false,pixels,null,lens,mesh,channel:channel);

@@ -13,7 +13,7 @@ namespace StardewPBR;
 // inspector. No second capture or change of scale on the first mouse move.
 internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
-    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Paint,bool Elevation=false);
+    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Elevation=false);
     Scene scene;
     OrbitLight lighting;
     Scene lightScene;
@@ -79,7 +79,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         origin=new(MathF.Floor(corner.X),MathF.Floor(corner.Y));
         inset=origin-corner;
         var lens=OrbitLens.FromGame((worldWidth+3)/4+1,(worldHeight+3)/4+1,origin,focus);
-        home=current=new(new Orbit(0,scene.Frame.Reconstruction.Pitch),lens,view.Mode,true);
+        home=current=new(new Orbit(0,scene.Frame.Reconstruction.Pitch),lens,view.Mode);
         var from=start with {Start=home.View};
         drag=dragging?from:null;
         target=current with {View=from.At(x,y)};
@@ -290,6 +290,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             return;
         }
         if(target.Elevation){ElevationKey(key);return;}
+        if(key==Keys.Z)
+        {
+            EditNoteAt(Game1.getMouseX(true),Game1.getMouseY(true));
+            return;
+        }
         if(key==Keys.P && reviewApprove!=null)
         {
             if(NoteHit(Game1.getMouseX(true),Game1.getMouseY(true)) is V3 hit)reviewApprove(hit);
@@ -297,12 +302,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         if(key==Keys.Q)
         {
-            target=target with {Channel=ReviewLayers.Next(target.Channel),Paint=true};
+            target=target with {Channel=ReviewLayers.Next(target.Channel,preview:true)};
             Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(target.Channel),2));
         }
-        if(key==Keys.C)target=target with {Channel=DisplayMode.Lit,Paint=target.Channel!=DisplayMode.Lit || !target.Paint};
-        if(key==Keys.D9)target=target with {Channel=DisplayMode.Lit,Paint=true};
-        if(key==Keys.D0)target=target with {Channel=DisplayMode.SurfaceNormals,Paint=true};
+        if(key==Keys.D9)target=target with {Channel=DisplayMode.Lit};
+        if(key==Keys.D0)target=target with {Channel=DisplayMode.SurfaceNormals};
         if(key is Keys.R or Keys.Home)
         {
             drag=null;pan=null;shiftPan=false;
@@ -383,8 +387,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
         submittedArea=source.Frame.Area;
-        var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,prepared?.Result??orbitTerrainGeometry,next.Paint,
-            source.Frame.Reconstruction,channel:next.Channel){Soil=soil};
+        var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
+            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil};
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;

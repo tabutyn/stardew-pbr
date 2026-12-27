@@ -13,8 +13,7 @@ internal sealed class WorldNoteEditor
     readonly bool enterSaves;
     WorldNote? editing;
     NoteText? input;
-    Action? saved;
-    bool existing;
+    bool existing,openingKeyHeld;
     int noteScroll;
     string noteError="";
     internal bool Editing=>editing!=null;
@@ -26,13 +25,13 @@ internal sealed class WorldNoteEditor
         this.enterSaves=enterSaves;
     }
 
-    internal void Open(WorldNote note,bool existing,Action? saved=null)
+    internal void Open(WorldNote note,bool existing)
     {
         Close();
         editing=note.Copy();
         this.existing=existing;
-        this.saved=saved;
         input=new NoteText(note.Text);
+        openingKeyHeld=Keyboard.GetState().IsKeyDown(Keys.Z);
         KeepCaret(NoteLines());
         Game1.game1.Window.TextInput+=OnNoteTextInput;
     }
@@ -61,7 +60,7 @@ internal sealed class WorldNoteEditor
 
     void OnNoteTextInput(object? sender,TextInputEventArgs e)
     {
-        if(input==null || char.IsControl(e.Character))return;
+        if(input==null || char.IsControl(e.Character) || openingKeyHeld && e.Character is ('z' or 'Z'))return;
         input.Insert(e.Character.ToString());
         KeepCaret(NoteLines());
     }
@@ -70,7 +69,6 @@ internal sealed class WorldNoteEditor
     {
         if(input!=null)Game1.game1.Window.TextInput-=OnNoteTextInput;
         input=null;editing=null;noteError="";noteScroll=0;
-        saved=null;
     }
 
     internal void Save(bool delete=false,bool? resolved=null)
@@ -89,10 +87,12 @@ internal sealed class WorldNoteEditor
         }
         try
         {
-            notes.Save(editing,delete);
-            var notify=saved;
+            if(!notes.Save(editing,delete))
+            {
+                noteError="This note was deleted. Copy any new text before closing.";
+                return;
+            }
             Close();
-            notify?.Invoke();
         }
         catch(Exception ex)
         {
@@ -166,6 +166,7 @@ internal sealed class WorldNoteEditor
     internal void Draw(SpriteBatch b)
     {
         if(editing==null || input==null)return;
+        if(openingKeyHeld && Keyboard.GetState().IsKeyUp(Keys.Z))openingKeyHeld=false;
         var panel=Panel;var boxRect=InputRect;
         b.Draw(Game1.staminaRect,panel,new Color(24,29,35));
         string status=editing.Resolved?"Fixed":"Open";
