@@ -51,6 +51,7 @@
     <Compile Include="../src/RelicPickups.cs" />
     <Compile Include="../src/ToolRelics.cs" />
     <Compile Include="../src/FossilPickups.cs" />
+    <Compile Include="../src/NativeUtilityFixtures.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />

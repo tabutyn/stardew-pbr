@@ -322,11 +322,27 @@ internal sealed class TerrainGuideInk
     internal TerrainGuideRefit? RefitPoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable,
         Func<int,int,bool>? baseStone=null)
     {
-        var source=Segments.Where(path=>editable.Contains(path.Part.Edge) && SameLine(path.Part.Line,selected.Part.Line) &&
-            Snap(path.A)!=Snap(path.B)).ToArray();
-        var paths=source.Select(path=>GuideStencil.At(path.Part,path.A,path.B)).ToList();
-        int chosen=Array.FindIndex(source,path=>selected.InsertOn is { } split?path==split:
-            path.Part==selected.Part && (Snap(path.A)==selected.Point || Snap(path.B)==selected.Point));
+        // The drag always starts from this immutable ink. Only vertices
+        // within a walk's reach can participate in the live reshaping.
+        float reach=Math.Clamp(10+Vector2.Distance(selected.Point,destination)*1.25f,12,40);
+        float margin=reach+12;
+        bool Nearby(TerrainGuideSegment path)=>
+            Math.Min(path.A.X,path.B.X)<=selected.Point.X+margin &&
+            Math.Max(path.A.X,path.B.X)>=selected.Point.X-margin &&
+            Math.Min(path.A.Y,path.B.Y)<=selected.Point.Y+margin &&
+            Math.Max(path.A.Y,path.B.Y)>=selected.Point.Y-margin;
+        bool Editable(TerrainGuideSegment path)=>SameLine(path.Part.Line,selected.Part.Line) &&
+            editable.Contains(path.Part.Edge) && Snap(path.A)!=Snap(path.B);
+
+        var source=new List<(TerrainGuideSegment Segment,int Order)>();
+        for(int i=0;i<Segments.Length;i++)
+        {
+            var path=Segments[i];
+            if(Nearby(path) && Editable(path))source.Add((path,i));
+        }
+        var paths=source.Select(item=>GuideStencil.At(item.Segment.Part,item.Segment.A,item.Segment.B)).ToList();
+        int chosen=source.FindIndex(item=>selected.InsertOn is { } split?item.Segment==split:
+            item.Segment.Part==selected.Part && (Snap(item.Segment.A)==selected.Point || Snap(item.Segment.B)==selected.Point));
         if(chosen<0)return null;
         var grabbed=paths[chosen];
         if(selected.InsertOn.HasValue)
@@ -336,16 +352,13 @@ internal sealed class TerrainGuideInk
         }
         if(destination==selected.Point)
             return selected.InsertOn.HasValue
-                ?new(paths.Where(path=>path.Part==selected.Part).ToArray(),selected.At(destination)):null;
+                ?new(SplitPieces(),selected.At(destination)):null;
 
         var links=Enumerable.Range(0,paths.Count)
             .SelectMany(i=>new[]{(Point:paths[i].A,Index:i),(Point:paths[i].B,Index:i)})
             .ToLookup(link=>link.Point,link=>link.Index);
         var consumed=new HashSet<int>();
         var outside=new List<GuideStencil>();
-        // Give larger moves room to redistribute consecutive spans.
-        // Start from the original stroke on each drag sample.
-        float reach=Math.Clamp(10+Vector2.Distance(selected.Point,destination)*1.25f,12,40);
         if(selected.Part.Line!=CliffLine.Toe)baseStone=null;
         var left=Walk(chosen,selected.Point).Reverse<GuideStencil>()
             .Select(path=>GuideStencil.At(path.Part,path.B,path.A)).ToArray();
@@ -366,9 +379,9 @@ internal sealed class TerrainGuideInk
         float length=Vector2.Distance(a,b);
         var axis=(b-a)/length;
         var normal=new Vector2(-axis.Y,axis.X);
-        float margin=Math.Min(1.5f,length*.25f);
+        float endMargin=Math.Min(1.5f,length*.25f);
         bool holdEnd=right.Count!=0;
-        float at=holdEnd?Math.Clamp(Along(destination),margin,length-margin):length;
+        float at=holdEnd?Math.Clamp(Along(destination),endMargin,length-endMargin):length;
         float rise=holdEnd?Vector2.Dot(destination-a,normal):0;
         var handle=Snap(a+axis*at+normal*rise);
         var sections=new List<(float End,TerrainGuidePart Part)>();
@@ -420,6 +433,7 @@ internal sealed class TerrainGuideInk
 
         // Remove obsolete overlapping spans within this same contour.
         // Close lines belonging to a different surface keep their ink.
+        var nearbyUnchanged=new List<(int Order,GuideStencil Piece)>();
         for(int i=0;i<paths.Count;i++)
         {
             if(consumed.Contains(i))continue;
@@ -432,14 +446,37 @@ internal sealed class TerrainGuideInk
                 affected.Add(path.Part);
                 continue;
             }
-            outside.Add(path);
+            nearbyUnchanged.Add((i<source.Count?source[i].Order:Segments.Length,path));
         }
 
+        // An exact guide can have painted pieces well outside the drag
+        // window. Keep every untouched piece of the affected guides.
+        for(int i=0;i<Segments.Length;i++)
+        {
+            var path=Segments[i];
+            if(affected.Contains(path.Part) && !Nearby(path) && Editable(path))
+                nearbyUnchanged.Add((i,GuideStencil.At(path.Part,path.A,path.B)));
+        }
         refit.AddRange(outside.Where(path=>affected.Contains(path.Part)));
+        refit.AddRange(nearbyUnchanged.Where(item=>affected.Contains(item.Piece.Part))
+            .OrderBy(item=>item.Order).Select(item=>item.Piece));
         var written=refit.Select(path=>path.Part).ToHashSet();
         foreach(var part in affected)
             if(!written.Contains(part))refit.Add(GuideStencil.At(part,a,a));
         return new(refit.ToArray(),new(owner.Value,handle));
+
+        GuideStencil[] SplitPieces()
+        {
+            var result=new List<GuideStencil>();
+            for(int i=0;i<Segments.Length;i++)
+            {
+                var path=Segments[i];
+                if(path.Part!=selected.Part || !Editable(path))continue;
+                result.Add(i==source[chosen].Order?paths[chosen]:GuideStencil.At(path.Part,path.A,path.B));
+            }
+            result.Add(paths[^1]);
+            return result.ToArray();
+        }
 
         float Along(Vector2 point)=>Vector2.Dot(point-a,axis);
 

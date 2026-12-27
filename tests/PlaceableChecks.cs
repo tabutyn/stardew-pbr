@@ -127,6 +127,7 @@ internal static class PlaceableChecks
         CollectorProfiles(check);
         StorageProfiles(check);
         WorkshopProfiles(check);
+        NativeUtilityProfiles(check);
         CapsuleAndShippingProfiles(check);
         YardSculptureProfiles(check);
         SeasonalPlanters(check);
@@ -206,6 +207,36 @@ internal static class PlaceableChecks
         check(!tray.BlocksColumn(8,8,5.55f,6.55f) && tray.BlocksColumn(8,8,3.75f,4.05f) &&
               tray.BlocksColumn(1,8,5.55f,6.55f),
             "the mushroom tray soil is recessed below the physical rim");
+    }
+
+    static void NativeUtilityProfiles(Action<bool,string> check)
+    {
+        var kiln=Builder.Make(Design.Kiln,16,32,10);
+        var firing=Builder.Make(Design.FiringKiln,16,32,10);
+        check(Designs.Craft(114,"Charcoal Kiln")==Design.Kiln &&
+              Designs.Craft(115,"Charcoal Kiln")==Design.FiringKiln &&
+              NativeUtilityFixtures.KilnFrame(8,32,448)==Design.Kiln &&
+              NativeUtilityFixtures.KilnFrame(8,48,448)==Design.FiringKiln &&
+              NativeUtilityFixtures.KilnFrame(8,64,448)==Design.None &&
+              !kiln.BlocksColumn(8,8,6.75f,7.25f) && firing.BlocksColumn(8,8,6.75f,7.25f) &&
+              kiln.BlocksColumn(8,0,6.75f,7.25f) && firing.BlocksColumn(8,0,6.75f,7.25f),
+            "the native charcoal kiln closes its front without removing the back of the chamber");
+
+        var incubator=Builder.Make(Design.Incubator,16,32,10);
+        check(Designs.Craft(101)==Design.Incubator && Designs.Craft(102)==Design.Incubator &&
+              !incubator.BlocksColumn(7,5,20.25f,21.65f) && incubator.BlocksColumn(7,5,18.5f,19.5f) &&
+              incubator.BlocksColumn(12,5,20.25f,21.65f),
+            "both native egg poses use a recessed bed and a raised incubator rim");
+
+        var computer=Builder.Make(Design.FarmComputer,16,32,10);
+        check(!computer.BlocksColumn(8,5,2,4) && computer.BlocksColumn(8,5,5,6) &&
+              computer.BlocksColumn(2,1,2,4),
+            "the computer desk casts its own shadow and admits light between its feet");
+
+        var anvil=Builder.Make(Design.Anvil,16,32,10);
+        check(!anvil.BlocksColumn(3,5,6,8) && anvil.BlocksColumn(3,5,11.1f,12.3f) &&
+              anvil.BlocksColumn(8,5,6,8),
+            "the anvil horn overhangs a solid narrow pedestal");
     }
 
     static void CapsuleAndShippingProfiles(Action<bool,string> check)

@@ -74,6 +74,11 @@ internal sealed partial class LiveObjects
             design=CapsuleArt.Frame(rect.Y/32*(texture.Width/16)+rect.X/16);
             if(design==Design.None)return false;
         }
+        if(design==Design.Kiln)
+        {
+            design=NativeUtilityFixtures.KilnFrame(texture.Width/16,rect.X,rect.Y);
+            if(design==Design.None)return false;
+        }
         var key=(design,rect);
         if(!machineFrames.TryGetValue(key,out var model))
         {

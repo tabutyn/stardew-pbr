@@ -56,17 +56,6 @@ internal sealed partial class Builder
                 SplayedLeg(13.25f,16,.75f,3,-4,1.5f,10);
                 SplayedLeg(7,9,7,10,0,-3,10);
                 break;
-            case Design.FarmComputer:
-                Box(1,4,0,10,0,5);
-                Box(11,15,1,10,0,5);
-                Across(0,16,4,(0,9),(4,13),(10,13));
-                Roof(4,10,12,(1,20),(6,21),(11,21),(15,18));
-                Across(6,15,12,(3,16),(6,21),(10,21));
-                Box(4,6,7,9,19,29);
-                Roof(7,9,24,(0,25),(2,28),(6,29));
-                Box(9,11,5,7,20,28);
-                Box(8,12,5,7,27,29);
-                break;
             default:
                 if(AuthoredFireFixture(shape))FireFixture(shape);
                 else if(AuthoredSculpture(shape))Sculpture(shape);
