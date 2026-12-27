@@ -16,7 +16,7 @@ internal static class SpriteSkin
             var proxy=proxies[id];
             var sprite=proxy.Art;
             bool stencil=frame.World.StencilOwners.Contains(id);
-            bool machine=Builder.AuthoredCraftablePaint(sprite.Design) || sprite.Design==Design.CrabPot;
+            bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
             bool measured=Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
             bool wreck=sprite.Design==Design.MapWreck;

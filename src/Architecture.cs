@@ -216,7 +216,7 @@ internal sealed partial class Builder
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
         MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) ||
-        MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || OpaqueCraftable(design);
+        MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || design==Design.CrabPot || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
         DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design);
@@ -224,10 +224,10 @@ internal sealed partial class Builder
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
         CapsuleArt.Model(design) || MinePropArt.Model(design) || FieldBlockArt.Model(design) ||
-        IrrigationArt.Model(design) || IrrigationArt.BaseModel(design) || OpaqueCraftable(design)?.125f:0;
+        IrrigationArt.Model(design) || IrrigationArt.BaseModel(design) || design==Design.CrabPot || OpaqueCraftable(design)?.125f:0;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
-        Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
+        Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
     {
@@ -772,8 +772,7 @@ internal sealed partial class Builder
                 FieldBlock(shape);
                 break;
             case Design.CrabPot:
-                Turn(8,5,8,5,24,(0,.63f),(1.25f,.82f),(4.25f,1),(5.75f,1),
-                    (6.25f,.89f),(6.25f,.64f),(3.5f,.59f));
+                CrabPotBasket();
                 break;
             default:
                 if(AuthoredMachine(shape))ReviewedMachine(shape);
