@@ -276,6 +276,23 @@ internal static class PropChecks
               beer.At(beer.Place(0,0)).Mesh!.WorldFaces.Length>coffee.At(coffee.Place(0,0)).Mesh!.WorldFaces.Length,
             "wine lies across its heel, oil stands upright, and the mug has separate foam");
 
+        var carrot=ForageArt.Match("(O)Carrot",8,0,160,secondary:true);
+        var rawCarrot=PropShape.Make(Kind.Prop,ink,false,forage:carrot)!;
+        var beet=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)284"))!;
+        var broccoli=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)Broccoli"))!;
+        var branches=broccoli.At(broccoli.Place(0,0)).Mesh!;
+        check(carrot==ForageForm.Carrot && rawCarrot.NativeContacts && beet.NativeContacts &&
+              ForageArt.Match("(O)Carrot",24,0,160)==ForageForm.None &&
+              ForageArt.Match("(O)Carrot",8,16,160,secondary:true)==ForageForm.None &&
+              ForageArt.Match("(O)80",8,0,160,secondary:true)==ForageForm.None,
+            "the modern carrot binds only its authenticated secondary atlas slot");
+
+        check(branches.WorldFaces.Any(f=>f.A.Z==0 && f.B.Z==0) &&
+              branches.WorldFaces.Any(f=>f.A.Z>8 && f.B.Z>8) &&
+              !broccoli.Blocks(new Vector3(4.5f,-20,1.0f),new Vector3(0,40,0)) &&
+              broccoli.Blocks(new Vector3(7.5f,-20,1.0f),new Vector3(0,40,0)),
+            "broccoli crowns stay above the floor with a rooted stalk and clear space beside it");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

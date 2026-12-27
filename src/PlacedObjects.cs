@@ -130,8 +130,7 @@ internal sealed partial class Capture
             bool secondary=tex==Game1.objectSpriteSheet_2;
             bool native=rect.Height==16 && (tex==Game1.objectSpriteSheet || secondary);
             var tuft=weed && native?GroundTuft.Match(secondary,tex.Width/16,rect.X,rect.Y):TuftForm.None;
-            var forage=material && rect.Height==16 && tex==Game1.objectSpriteSheet
-                ?ForageArt.Match(obj.QualifiedItemId,tex.Width/16,rect.X,rect.Y):ForageForm.None;
+            var forage=material && native?ForageArt.Match(obj.QualifiedItemId,tex.Width/16,rect.X,rect.Y,secondary):ForageForm.None;
             if(weed && tuft==TuftForm.None || material && forage==ForageForm.None)continue;
             var kind=stone?Kind.Rock:weed?Kind.Brush:material?(twig?Kind.Twig:Kind.Prop):Classify("tilesheets/craftables",rect.X,rect.Y,rect.Height,x,y,item)??Kind.Box;
             var model=stone||weed||material?Design.None:Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,

@@ -196,12 +196,13 @@ internal sealed partial class LiveObjects
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
         ForageForm forage=ForageForm.None;
         if((kind==Kind.Twig || kind==null && Loose(obj)) && obj.GetType()==typeof(ItemObject) &&
-            !obj.showNextIndex.Value && ForageArt.Item(id)!=ForageForm.None && ItemRegistry.GetData(id) is { } nativeItem &&
-            nativeItem.GetTexture()==Game1.objectSpriteSheet)
+            !obj.showNextIndex.Value && ForageArt.Item(id)!=ForageForm.None && ItemRegistry.GetData(id) is { } nativeItem)
         {
             var source=nativeItem.GetSourceRect();
-            if(source.Width==16 && source.Height==16)
-                forage=ForageArt.Match(id,Game1.objectSpriteSheet.Width/16,source.X,source.Y);
+            var texture=nativeItem.GetTexture();
+            bool secondary=texture==Game1.objectSpriteSheet_2;
+            if((texture==Game1.objectSpriteSheet || secondary) && source.Width==16 && source.Height==16)
+                forage=ForageArt.Match(id,texture.Width/16,source.X,source.Y,secondary);
             if(forage!=ForageForm.None)kind??=Kind.Prop;
         }
         var mineral=kind==Kind.Brush?FieldStone.Crystal(id):Boulder.None;

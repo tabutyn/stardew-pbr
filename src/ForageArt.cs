@@ -14,14 +14,23 @@ internal enum ForageForm
     Egg, LargeEgg, DuckEgg, VoidEgg, GoldenEgg, DinosaurEgg, OstrichEgg,
     CowMilk, LargeCowMilk, GoatMilk, LargeGoatMilk, Wool, Cloth, DuckFeather, RabbitFoot,
     Honey, Mayo, DuckMayo, VoidMayo, DinosaurMayo, Pickles, Jelly, Caviar, AgedRoe, Roe, Cheese, GoatCheese,
-    Wine, Juice, Beer, PaleAle, Mead, Coffee, Espresso, GreenTea, MapleSyrup, OakResin, PineTar, Oil, Vinegar, TruffleOil
+    Wine, Juice, Beer, PaleAle, Mead, Coffee, Espresso, GreenTea, MapleSyrup, OakResin, PineTar, Oil, Vinegar, TruffleOil,
+    Parsnip, Potato, Garlic, Radish, Yam, Beet, Taro, Cauliflower, Kale, RedCabbage, Corn, Eggplant, Artichoke,
+    Rhubarb, Wheat, UnmilledRice, Amaranth, Hops, HotPepper, Carrot, SummerSquash, Broccoli
 }
 
 internal static class ForageArt
 {
     internal static ForageForm Item(string? id)=>
-        id?.StartsWith("(O)",StringComparison.Ordinal)==true && int.TryParse(id.AsSpan(3),out int index)
-            ?Frame(index):ForageForm.None;
+        id?.StartsWith("(O)",StringComparison.Ordinal)!=true?ForageForm.None:
+        int.TryParse(id.AsSpan(3),out int index)?Frame(index):Modern(id).Form;
+
+    static (int Slot,ForageForm Form) Modern(string? id)=>id switch {
+        "(O)Carrot"=>(80,ForageForm.Carrot),
+        "(O)SummerSquash"=>(81,ForageForm.SummerSquash),
+        "(O)Broccoli"=>(82,ForageForm.Broccoli),
+        _=>(-1,ForageForm.None)
+    };
 
     static ForageForm Frame(int index)=>index switch {
         152=>ForageForm.Seaweed,372=>ForageForm.Clam,392=>ForageForm.Nautilus,393=>ForageForm.Coral,
@@ -55,14 +64,25 @@ internal static class ForageArt
         395=>ForageForm.Coffee,253=>ForageForm.Espresso,614=>ForageForm.GreenTea,
         724=>ForageForm.MapleSyrup,725=>ForageForm.OakResin,726=>ForageForm.PineTar,
         247=>ForageForm.Oil,419=>ForageForm.Vinegar,432=>ForageForm.TruffleOil,
+        24=>ForageForm.Parsnip,192=>ForageForm.Potato,248=>ForageForm.Garlic,264=>ForageForm.Radish,280=>ForageForm.Yam,
+        284=>ForageForm.Beet,830=>ForageForm.Taro,190=>ForageForm.Cauliflower,250=>ForageForm.Kale,266=>ForageForm.RedCabbage,
+        270=>ForageForm.Corn,272=>ForageForm.Eggplant,274=>ForageForm.Artichoke,252=>ForageForm.Rhubarb,262=>ForageForm.Wheat,
+        271=>ForageForm.UnmilledRice,300=>ForageForm.Amaranth,304=>ForageForm.Hops,260=>ForageForm.HotPepper,
         _=>ForageForm.None
     };
 
-    internal static ForageForm Match(string? id,int columns,int x,int y)
+    internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
     {
-        var art=Item(id);
-        return art!=ForageForm.None && columns==24 && x>=0 && x<384 && y>=0 && x%16==0 && y%16==0 &&
-            int.TryParse(id.AsSpan(3),out int index) && index==x/16+y/16*columns?art:ForageForm.None;
+        if(columns!=(secondary?8:24) || x<0 || y<0 || x%16!=0 || y%16!=0 || x/16>=columns)
+            return ForageForm.None;
+        int slot=x/16+y/16*columns;
+        if(secondary)
+        {
+            var modern=Modern(id);
+            return modern.Slot==slot?modern.Form:ForageForm.None;
+        }
+        return id?.StartsWith("(O)",StringComparison.Ordinal)==true && int.TryParse(id.AsSpan(3),out int index) &&
+            index==slot?Frame(index):ForageForm.None;
     }
 
     // Both native twigs include translucent dirt marks below the bark.
@@ -71,7 +91,8 @@ internal static class ForageArt
 
     internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art)?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
-        ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather?Form.Shrub:Form.Stone;
+        ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather or ForageForm.Kale or ForageForm.Wheat or
+        ForageForm.Amaranth or ForageForm.Rhubarb?Form.Shrub:Form.Stone;
 
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
@@ -80,5 +101,6 @@ internal static class ForageArt
         art<ForageForm.Egg?MineralPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Honey?FarmProducts.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Wine?ArtisanPickups.Build(art,width,height,left,top,mask,mirror):
-        DrinkPickups.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Parsnip?DrinkPickups.Build(art,width,height,left,top,mask,mirror):
+        HarvestRoots.Build(art,width,height,left,top,mask,mirror);
 }

@@ -108,9 +108,10 @@ internal sealed class LiveFurniture
         if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             source.Width is <2 or >64 || source.Height is <2 or >64 || !texture.Bounds.Contains(source))return null;
         bool flip=furniture?.flipped.Value==true;
-        var pickup=held.GetType()==typeof(StardewValley.Object) && texture==Game1.objectSpriteSheet &&
+        bool secondObjectSheet=texture==Game1.objectSpriteSheet_2;
+        var pickup=held.GetType()==typeof(StardewValley.Object) && (texture==Game1.objectSpriteSheet || secondObjectSheet) &&
             source.Width==16 && source.Height==16
-            ?ForageArt.Match(held.QualifiedItemId,texture.Width/16,source.X,source.Y):ForageForm.None;
+            ?ForageArt.Match(held.QualifiedItemId,texture.Width/16,source.X,source.Y,secondObjectSheet):ForageForm.None;
         var key=(texture,source,flip,pickup);
         if(!displays.TryGetValue(key,out var display))
         {
