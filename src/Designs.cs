@@ -78,7 +78,8 @@ internal enum Design
     FortuneCat, HeartEffigy, BlessingFigure, DwarfFigure,
     FurniturePubTable, FurnitureLuxuryTable, FurnitureTeaTable, FurnitureMahoganyTeaTable, FurnitureSlatChair, FurnitureSlatBench,
     FurnitureMahoganyChair, FurnitureMahoganyBench,
-    GardenPlanter, FlowerTub, EmptyFlowerTub, DriedSunflowers, ObsidianVase, DecorativePitcher, Bongo, StorageBarrel
+    GardenPlanter, FlowerTub, EmptyFlowerTub, DriedSunflowers, ObsidianVase, DecorativePitcher, Bongo, StorageBarrel,
+    Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation
 }
 
 internal static class Designs
@@ -120,7 +121,7 @@ internal static class Designs
         if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
         return name switch
         {
-            "Heater"=>Design.Heater, "Incubator"=>Design.Incubator,
+            "Heater"=>Design.PanelHeater, "Incubator"=>Design.Incubator,
             "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Cask,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
             "Stone Brazier"=>Design.StoneFireBowl, "Gold Brazier"=>Design.GoldFireBowl,
@@ -131,16 +132,16 @@ internal static class Designs
             "Furnace"=>Design.StandardFurnace, "Heavy Furnace"=>Design.HeavyFurnace, "Mini-Forge"=>Design.MiniForge,
             "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
             "Preserves Jar"=>Design.PreservesJar, "Mayonnaise Machine"=>Design.MayonnaiseMachine,
-            "Oil Maker"=>Design.OilMaker, "Tapper"=>Design.FarmTapper,
+            "Oil Maker"=>Design.OilMaker, "Tapper"=>Design.FarmTapper, "Heavy Tapper"=>Design.HeavyTapper,
             "Cheese Press"=>Design.CheesePress, "Slime Egg-Press"=>Design.SlimePress, "Geode Crusher"=>Design.GeodeCrusher,
             "Slime Incubator"=>Design.SlimeIncubator, "Ostrich Incubator"=>Design.OstrichIncubator,
-            "Loom"=>Design.Textile, "Sewing Machine"=>Design.Loom, "Auto-Petter"=>Design.Rod,
-            "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.Solar,
+            "Loom"=>Design.Textile, "Sewing Machine"=>Design.SewingStation, "Auto-Petter"=>Design.Rod,
+            "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.SolarCollector,
             "Scarecrow"=>Design.FarmScarecrow, "Rarecrow" or "Deluxe Scarecrow"=>Design.Scarecrow,
             "Garden Pot"=>Design.GardenPlanter, "Tub o' Flowers"=>index==109?Design.EmptyFlowerTub:Design.FlowerTub,
             "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
             "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
-            "Barrel"=>Design.StorageBarrel, "Workbench"=>Design.Bench,
+            "Barrel"=>Design.StorageBarrel, "Workbench"=>Design.Workbench, "Mini-Jukebox"=>Design.MiniJukebox,
             "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker"=>Design.BaitMaker,
             "Worm Bin" or "Deluxe Worm Bin"=>Design.WormBin,
@@ -164,16 +165,16 @@ internal static class Designs
                 8=>Design.FarmScarecrow,
                 110 or 113 or 126 or >=136 and <=140 or 167=>Design.Scarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
-                43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.Tapper,
+                43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.HeavyTapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
                 12=>Design.Keg, 118 or 120 or 122 or 124=>Design.StorageBarrel, 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289=>Design.HeavyFurnace, 294=>Design.MiniForge, 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
                 96 or 97 or 98=>Design.Jar, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
-                16=>Design.CheesePress, 158=>Design.SlimePress, 182=>Design.GeodeCrusher, 17 or 18=>Design.Textile, 247=>Design.Loom,
+                16=>Design.CheesePress, 158=>Design.SlimePress, 182=>Design.GeodeCrusher, 17 or 18=>Design.Textile, 247=>Design.SewingStation,
                 20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
-                21 or 165 or 209 or 246=>Design.Machine,
-                239=>Design.FarmComputer, 22 or 23 or 26 or 66 or 208=>Design.Bench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
+                21 or 165 or 246=>Design.Machine, 209=>Design.MiniJukebox,
+                239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46 or 283=>Design.Log,
                 52=>Design.StoneFrog, 54=>Design.ClawedOwl, 83 or 84=>Design.WickedSculpture,
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
@@ -191,8 +192,8 @@ internal static class Designs
                 >=304 and <=309=>Design.BigChest,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
                 141 or 142 or 159 or 219=>Design.Arcade, 152=>Design.TimberLantern, 153=>Design.IronLantern,
-                101=>Design.Incubator, 104=>Design.Heater,
-                221=>Design.Pedestal, 231=>Design.Solar, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,
+                101=>Design.Incubator, 104=>Design.PanelHeater,
+                221=>Design.Pedestal, 231=>Design.SolarCollector, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
                 64 or 79 or 80 or 81 or 117 or 119 or 121 or 123 or 125 or 175 or 216 or 263=>Design.Box,
                 _=>Design.Figure

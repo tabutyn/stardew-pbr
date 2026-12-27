@@ -84,6 +84,7 @@
     <Compile Include="../src/FireFixtures.cs" />
     <Compile Include="../src/Sculptures.cs" />
     <Compile Include="../src/FieldContainers.cs" />
+    <Compile Include="../src/UtilityFixtures.cs" />
     <Compile Include="../src/ReviewedMachines.cs" />
     <Compile Include="../src/MachinePaint.cs" />
     <Compile Include="../src/FurnitureGeometry.cs" />
