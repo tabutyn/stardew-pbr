@@ -24,6 +24,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Feeders, processors and collection containers | In progress | macOS | mac/craftable-families (fb80d7f) | First craftable batch. Replace shared bin silhouettes with actual inlet, chamber and support profiles. Scope ReviewedMachines, craftable detection and tests. |
 
 | Apply six latest farm review notes | In progress | Linux | main (7f2fd26) | Sample the Fish Pond front stones, Barn roof, wooden Fence and Gate caps, Big Chest lid and Torch flame against native art. |
+| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Survey the full map assets for pixel-aligned Crest, Base and Edge contours. Verify against native geometry and keep the hand-edited Standard Farm draft. Scope terrain guide extraction, persistence and review. |
 
 ## Recently merged
 
