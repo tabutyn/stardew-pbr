@@ -50,10 +50,9 @@ internal sealed partial class Builder
 
         for(int side=0;side<2;side++)
         {
-            bool right=side==1;
-            int half=w/2;
-            var foot=LegRun(h-1,right);
-            var shaft=LegRun(h-2,right);
+            int leftBound=side==0?0:w/2,rightBound=side==0?w/2:w;
+            var foot=TableRun(mask,w,h-1,leftBound,rightBound);
+            var shaft=TableRun(mask,w,h-2,leftBound,rightBound);
             if(foot.Right-foot.Left is <2 or >4 || shaft.Right-shaft.Left is <3 or >5 ||
                 shaft.Left>foot.Left || shaft.Right<foot.Right)return null;
             // Keep the feet beneath the observed positions and move the
