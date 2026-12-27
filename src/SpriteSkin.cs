@@ -119,6 +119,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=solid,Depth=solid.RearDepth};
                 continue;
             }
+            if(SaloonArt.Fixture(sprite.Design) && art!=null &&
+                Builder.FitSaloonFixture(sprite,art,mask) is { } cabinet)
+            {
+                proxies[id]=proxy with {Mesh=cabinet,Depth=cabinet.RearDepth};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

@@ -91,6 +91,7 @@
     <Compile Include="../src/GuildArt.cs" />
     <Compile Include="../src/MuseumArt.cs" />
     <Compile Include="../src/SaloonArt.cs" />
+    <Compile Include="../src/SaloonFixtures.cs" />
     <Compile Include="../src/ShopRoomArt.cs" />
     <Compile Include="../src/CenterRoomArt.cs" />
     <Compile Include="../src/AnimalRoomArt.cs" />

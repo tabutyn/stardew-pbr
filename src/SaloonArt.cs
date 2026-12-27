@@ -69,12 +69,23 @@ internal static class SaloonArt
             Design.MapSaloonHearth=>tile is 666 or 667 or 698 or 699 or 730 or 731 or 762 or 763 or 794 or 795,
             Design.MapSaloonJukebox=>tile is 664 or 665 or 696 or 697 or 728 or 729,
             Design.MapSaloonArcade=>tile is 1410 or 1411 or 1442 or 1443 or 1474 or 1475,
-            Design.MapSaloonVendor=>tile is 1412 or 1413 or 1476 or 1477,
+            Design.MapSaloonVendor=>tile is 1412 or 1413 or 1444 or 1445 or 1476 or 1477,
             Design.MapSaloonPool=>tile is >=1415 and <=1419 or >=1447 and <=1451 or >=1479 and <=1483,
             Design.MapSaloonStool=>tile is 854 or 886,
             Design.MapSaloonBear=>tile is 1376 or 1377 or 1408 or 1409 or 1440 or 1441 or 1472 or 1473,
             _=>false
         };
+    }
+
+    internal static bool Fixture(Design model)=>model is Design.MapSaloonArcade or Design.MapSaloonVendor or
+        Design.MapSaloonJukebox or Design.MapSaloonPool;
+
+    internal static bool JukeboxInk(int u,int v)
+    {
+        if(u/16+Columns*(v/16)!=728)return true;
+        int x=u&15,y=v&15;
+        // The left foot shares a native atlas tile with the stair.
+        return y<12?x>=5:y==12?x is >=5 and <=9:y==13 && x is >=6 and <=8;
     }
 
     internal static bool MissingFloor(int columns,int tile,string? sheet)=>
