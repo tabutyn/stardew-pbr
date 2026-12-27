@@ -47,11 +47,19 @@ internal sealed partial class Builder
             {
                 if(!Painted(x,row) || Painted(x,row-1) || Painted(x,row+1) ||
                     !Fabric(art.Pixel(sprite.X+x,sprite.Y+row)))continue;
-                float z=h-1-row-8;
-                builder.Box(x,x+1,8.25f,8.65f,z+.10f,z+.30f);
+                LeafTip(x,row);
             }
         }
+        if(model==Design.MapClinicDesk)
+            foreach(var (x,row) in new[]{(10,0),(11,0),(0,1)})
+                if(Painted(x,row))LeafTip(x,row);
         return builder.SkinMeasuredFurniture(w,h,depth,mask);
+
+        void LeafTip(int x,int row)
+        {
+            float z=h-1-row-8;
+            builder.Box(x,x+1,8.25f,8.65f,z+.10f,z+.30f);
+        }
     }
 
     static bool WardBed(int x,int d,int z,int row,uint ink)
