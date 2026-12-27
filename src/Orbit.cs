@@ -31,6 +31,7 @@ internal sealed class OrbitMesh
 {
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck);
     internal readonly List<Patch> Ground=new();
+    internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
     internal readonly record struct Batch(int Start,int End,Vector3 Center,Vector3 Radius);
     internal readonly List<Batch> Batches=new();
@@ -625,6 +626,7 @@ internal sealed partial class Survey
     {
         if(scene.Terrain is Terrain land)
         {
+            if(collecting)mesh!.CoastNormals.Clear();
             var basin=scene.Frame.World.ReviewBasin;
             var area=scene.Frame.Area;
             bool loft=basin!=null && !land.HasElevationEdits && area.Y<=basin.North && area.Y+h>=basin.South;
@@ -641,13 +643,34 @@ internal sealed partial class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
-            bool BackdropAt(int x,int y)=>backdrop && land.OrbitBackdropAt(x,y);
+            bool BackdropAt(int x,int y)=>backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
             for(int y=0;y<h;y++)
             for(int x=0;x<w;)
             {
                 if(loft && y+area.Y>=basin!.North && y+area.Y<basin.South)break;
+                if(Fitted(x,y))
+                {
+                    if(y%16==0)
+                    {
+                        var offset=new Vector3(x,y,0);
+                        foreach(var p in land.CoastAt(x,y)!.Panels)
+                        {
+                            Vector3 n=p.Normal;
+                            Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n);
+                            if(!collecting || n.Z>=.9999f)continue;
+                            // Accumulate in map coordinates so the clay
+                            // highlight crosses a boundary between frames.
+                            var normals=mesh!.CoastNormals;
+                            void Sum(Vector3 v)=>normals[v+offset]=normals.GetValueOrDefault(v+offset)+n;
+                            Sum(p.A);Sum(p.B);Sum(p.C);Sum(p.D);
+                        }
+                    }
+                    x+=16;
+                    continue;
+                }
                 int first=x,i=y*w+x;
                 if(land.ExistingShelf(i) || BackdropAt(x,y)){x++;continue;}
                 if(land.HasCorners(i))
@@ -876,10 +899,11 @@ internal sealed partial class Survey
             return (new(x,a,z),new(x,b,z));
         }
         bool backdrop=land.HasOrbitBackdrop;
+        bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
-            if(backdrop && land.OrbitBackdropAt(x,y))continue;
+            if(backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y))continue;
             int i=y*w+x;
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
@@ -895,7 +919,7 @@ internal sealed partial class Survey
                 Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
                     land.OpenWater(i)?Vector3.UnitX:-Vector3.UnitX);
             }
-            else if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            else if(x>0 && !Fitted(x-1,y) && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -924,7 +948,7 @@ internal sealed partial class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || land.Edited(i) && land.Edited(i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
+            if(y==0 || Fitted(x,y-1) || land.Edited(i) && land.Edited(i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             // The generated mine courses already share their corners with
@@ -1115,13 +1139,15 @@ internal sealed partial class Survey
         float height=(a.Z+b.Z+c.Z+d.Z)*.25f;
         if(up<0 && height==ReviewRiver.WaterLevel && owner==-1)return;
         if(!paint && !normals && !elevationMap && owner==-1 && height<0 && normal.Z<.9999f &&
-            scene.Frame.World.ReviewBasin is { } basin)
+            (scene.Frame.World.ReviewBasin!=null || mesh?.CoastNormals.ContainsKey(a)==true))
         {
             // One continuous clay highlight across the turn. A top key
             // keeps the shallow face distinct from the horizontal water.
             var area=scene.Frame.Area;
             var offset=new Vector3(area.X,area.Y,0);
-            float Tone(Vector3 p)=>112+Vector3.Dot(calibration.Normal(basin.VertexNormal(p+offset,normal)),
+            Vector3 At(Vector3 p)=>mesh!=null && mesh.CoastNormals.TryGetValue(p,out var sum)
+                ?Vector3.Normalize(sum):scene.Frame.World.ReviewBasin?.VertexNormal(p+offset,normal)??normal;
+            float Tone(Vector3 p)=>112+Vector3.Dot(calibration.Normal(At(p)),
                 new Vector3(-22,-10,71))+p.Z*calibration.ZScale*.48f;
             float l=Tone(a),r=Tone(b),s=Tone(c),t=Tone(d);
             a=Project(a);b=Project(b);c=Project(c);d=Project(d);
@@ -1167,7 +1193,8 @@ internal sealed partial class Survey
         bool unseenBank=reviewGround && height<0 && Abs(normal.Y+normal.Z)<.0001f;
         if(unseenBank && artAngle)return;
         if(unseenBank)spriteInk=OrbitArt.UnpaintedBuilding;
-        bool rockLight=!unseenBank && (paint || normals) && (normal.Y>.15f || reviewGround) && sheet==null &&
+        bool coastGround=owner<0 && height<0 && scene.Frame.World.Coast!=null;
+        bool rockLight=!unseenBank && (paint || normals) && (normal.Y>.15f || reviewGround || coastGround) && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
         var stonePaint=scene.Frame.World.RockPaint??rock;
@@ -1329,7 +1356,8 @@ internal sealed partial class Survey
                     if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
                         int j=sy*w+sx;
-                        if(reviewGround && scene.Terrain?.Bank(j)==true)lightNormal=scene.Normal[j];
+                        if((reviewGround || coastGround && scene.Terrain?.CoastAt(sx,sy)!=null) &&
+                            scene.Terrain?.Bank(j)==true)lightNormal=scene.Normal[j];
                         else if((scene.Terrain is { } normalLand && (normalLand.IsFace(j) || normalLand.NativeRiser(j)) ||
                             scene.Proxies[scene.Frame.Owner[j]].Form==Form.Cliff)
                             && Vector3.Dot(scene.SurfaceNormal[j],normal)>.99f)
@@ -1368,7 +1396,8 @@ internal sealed partial class Survey
                         // The fitted channel is a single-valued surface in
                         // sprite space. Every rotation has the same painted
                         // UV, including the two different rock courses.
-                        uint shoreInk=terrainSample && paint && scene.Frame.World.ReviewBasin==null
+                        uint shoreInk=terrainSample && paint && scene.Frame.World.ReviewBasin==null &&
+                            scene.Terrain?.CoastAt(sx,sy)==null
                             ?OrbitArt.Shore(scene,sample,normal,artAngle):0;
                         uint obeliskInk=obelisk?OrbitArt.ObeliskBack(scene,owner,p,normal,foundation):0;
                         uint bowlInk=0;

@@ -21,6 +21,7 @@ if(args.Length is 3 or 4 && args[0]=="--survey-draft")
 
 WorldNotesChecks.Run(Check);
 SpriteInventoryChecks.Run(Check);
+ShoreTileChecks.Run(Check);
 NoteGeometryChecks.Run(Check);
 ActorCoverageChecks.Run(Check);
 ActorVolumeChecks.Run(Check);

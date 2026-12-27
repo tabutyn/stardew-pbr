@@ -97,8 +97,11 @@ internal static class IndoorWall
             physicalFaces:physical.ToArray());
     }
 
-    internal static int MountLift(Span wall,int artBottom,int originY)=>
-        wall.Bottom-originY+3-artBottom;
+    // Seat the final physical back against the room plane. Moving Y
+    // and Z together preserves every native Y-Z projection, including
+    // frames whose transparent bottom rows were cropped.
+    internal static int MountLift(Span wall,int artBottom,int originY,int rearDepth)=>
+        wall.Bottom-originY+rearDepth-artBottom;
 
     internal static Structure Build(int width,int height)
     {

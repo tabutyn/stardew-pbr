@@ -46,10 +46,7 @@ internal sealed partial class Builder
                 Across(7,93,27,(73,45),(85,73),(94,70));
                 break;
             case Design.FurnitureTable:
-            case Design.FurniturePlankTable: case Design.FurnitureEndTable:
-            case Design.FurnitureCoffeeTable: case Design.FurnitureDiningTable: case Design.FurnitureSteelDiningTable:
-            case Design.FurniturePubTable: case Design.FurnitureLuxuryTable:
-            case Design.FurnitureTeaTable: case Design.FurnitureMahoganyTeaTable:
+            case var table when TableModel(table):
                 FurnitureLegs(7,9,8,7,49);
                 Box(7,93,9,91,41,50);
                 Box(0,100,0,100,50,57);
@@ -96,7 +93,9 @@ internal sealed partial class Builder
                 Turn(52,48,27,32,10,(29,.58f),(54,.94f),(84,1),(100,.51f));
                 break;
             case Design.FurniturePanel:
-                Box(0,100,35,65,0,85);
+                // A flat hanging lies flush against its mount. Sculpted
+                // fixtures replace this backing with their own depth.
+                Box(0,100,0,100,0,100);
                 break;
         }
 

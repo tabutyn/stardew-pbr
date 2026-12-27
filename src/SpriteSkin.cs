@@ -15,6 +15,11 @@ internal static class SpriteSkin
         {
             var proxy=proxies[id];
             var sprite=proxy.Art;
+            if(sprite.FurnitureFoot.HasValue && frame.World.Paint.GetValueOrDefault(id) is {Prop:not null} body)
+            {
+                proxies[id]=TabletopPlacement.Frozen(body);
+                continue;
+            }
             bool stencil=frame.World.StencilOwners.Contains(id);
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
@@ -233,7 +238,7 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:measured || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:measured);

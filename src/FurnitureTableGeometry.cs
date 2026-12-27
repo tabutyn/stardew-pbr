@@ -4,7 +4,24 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool TableModel(Design design)=>design is Design.FurniturePlankTable or Design.FurnitureEndTable or
+    // Stock flat-top supports in source pixels, including the validated
+    // contact heights for the square tables. A new crop, texture or turn
+    // must not lift the object attached to the same tabletop.
+    internal static int FixedTableRise(Design design)=>design switch
+    {
+        Design.FurnitureStoneSlab=>8,
+        Design.FurnitureModernTeaTable=>5,
+        Design.FurnitureClothTable=>12,
+        Design.FurnitureFeastTable=>14,
+        Design.FurnitureSquareTable=>11,
+        Design.FurnitureShortTable=>9,
+        Design.FurnitureLowEndTable=>6,
+        Design.FurnitureJunimoTable=>12,
+        Design.FurnitureJunimoEndTable=>10,
+        _=>0
+    };
+
+    internal static bool TableModel(Design design)=>FixedTableRise(design)>0 || design is Design.FurniturePlankTable or Design.FurnitureEndTable or
         Design.FurnitureCoffeeTable or Design.FurnitureDiningTable or Design.FurnitureSteelDiningTable or
         Design.FurniturePubTable or Design.FurnitureLuxuryTable or Design.FurnitureTeaTable or Design.FurnitureMahoganyTeaTable;
 

@@ -9,9 +9,27 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null,IndoorPlantLayout? IndoorPlant=null);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null,IndoorPlantLayout? IndoorPlant=null,IndoorWall.Span? Mount=null)
+    {
+        internal (int X,int Y) Foot {get;init;}=default;
+    }
+
+    internal static (int X,int Y) Footprint(Rectangle bounds,MapWindow area)=>
+        (bounds.Center.X/4-area.X,bounds.Bottom/4-area.Y);
+
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     readonly HashSet<Point> hearthFlames=new();
+    readonly Dictionary<(Capture.Atlas,Rectangle,Point),Cutout> frozen=new();
+
+    internal Cutout? TableDraw(Capture.Atlas atlas,Vector2 at,Vector2 uv,Vector2 span)
+    {
+        if(frozen.Count==0)return null;
+        var source=new Rectangle((int)MathF.Round(uv.X),(int)MathF.Round(uv.Y),
+            (int)MathF.Round(Math.Abs(span.X)),(int)MathF.Round(Math.Abs(span.Y)));
+        var position=new Point((int)MathF.Round(at.X),(int)MathF.Round(at.Y));
+        return frozen.GetValueOrDefault((atlas,source,position));
+    }
+
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
 
@@ -33,8 +51,10 @@ internal sealed class PlacedFurniture
         DrawOrigin?.GetValue(furniture) is Netcode.NetVector2 native
             ?native.Value/4:new Vector2(bounds.X/4f,bounds.Bottom/4f-source.Height);
 
-    internal PlacedFurniture(GameLocation location,MapWindow area,Func<Texture2D,Capture.Atlas> pixelsFor,LiveFurniture? dynamicLayer=null)
+    internal PlacedFurniture(GameLocation location,MapWindow area,Func<Texture2D,Capture.Atlas> pixelsFor,IndoorWallpaper? walls,LiveFurniture? dynamicLayer=null)
     {
+        if(dynamicLayer==null && location.furniture.Any(f=>f.IsTable()))
+            LiveFurniture.CaptureTables(location,area,(texture,rect,at,body)=>frozen[(pixelsFor(texture),rect,at)]=body);
         foreach(var furniture in location.furniture)
         {
             if(dynamicLayer?.Owns(furniture)==true)continue;
@@ -73,7 +93,7 @@ internal sealed class PlacedFurniture
                 hearthFlames.Add(new(left+13,top+56));
             }
             if(!textures.TryGetValue(atlas,out var pieces))textures[atlas]=pieces=new();
-            pieces.Add(furniture is RandomizedPlantFurniture plant
+            Piece piece=furniture is RandomizedPlantFurniture plant
                 ?Plant(plant,texture,draw,depth)
                 :new(source,draw,depth,turn,Model(furniture),Bed:source.Height==BedLayout.Height &&
                     source.Width is 32 or 48 && source.Right+source.Width<=texture.Width && !furniture.flipped.Value
@@ -97,7 +117,9 @@ internal sealed class PlacedFurniture
                         ?tank:null,
                     Fixture:fixture,FixtureLit:fixture is { } emitter &&
                         (emitter.AlwaysLit || emitter.Kind!=FixtureKind.Window && furniture.lightSource!=null),
-                    Hearth:hearth,HearthLit:fire,WindowPair:windowPair,IndoorPlant:IndoorPlant(furniture,texture,source)));
+                    Hearth:hearth,HearthLit:fire,WindowPair:windowPair,IndoorPlant:IndoorPlant(furniture,texture,source),
+                    Mount:walls?.Mount(furniture));
+            pieces.Add(piece with {Foot=Footprint(bounds,area)});
         }
     }
 
@@ -152,6 +174,7 @@ internal sealed class PlacedFurniture
 
     internal static Design Model(Furniture furniture)
     {
+        if(!furniture.isGroundFurniture())return Design.FurniturePanel;
         if(furniture is FishTankFurniture)return Design.FurnitureTank;
         if(furniture is RandomizedPlantFurniture || IndoorPlantLayout.Stock(furniture.QualifiedItemId)!=null ||
             furniture.Name.StartsWith("House Plant",StringComparison.OrdinalIgnoreCase))return Design.FurniturePlant;
@@ -205,18 +228,29 @@ internal sealed class PlacedFurniture
                 "(F)1391" or "(F)1393" or "(F)1395" or "(F)1397" or
                     "(F)JojaEndTable" or "(F)GrayJojaEndTable"=>Design.FurnitureEndTable,
                 "(F)724" or "(F)JojaCoffeeTable" or "(F)GrayJojaCoffeeTable"=>Design.FurnitureCoffeeTable,
+                "(F)727"=>Design.FurnitureStoneSlab,
+                "(F)800" or "(F)807"=>Design.FurnitureClothTable,
+                "(F)BountifulDiningTable"=>Design.FurnitureFeastTable,
+                "(F)1224"=>Design.FurnitureModernTeaTable,
                 "(F)814"=>Design.FurnitureDiningTable,
                 "(F)821"=>Design.FurnitureSteelDiningTable,
                 "(F)1134"=>Design.FurniturePubTable,
                 "(F)1136"=>Design.FurnitureLuxuryTable,
                 "(F)1216" or "(F)1218" or "(F)1220"=>Design.FurnitureTeaTable,
                 "(F)1222"=>Design.FurnitureMahoganyTeaTable,
+                "(F)1128" or "(F)1130" or "(F)1132" or "(F)1138" or "(F)1142" or "(F)1144" or
+                    "(F)1146" or "(F)1148" or "(F)1150" or "(F)DesertTable" or "(F)JojaTable" or
+                    "(F)WizardTable" or "(F)RetroTable"=>Design.FurnitureSquareTable,
+                "(F)1140" or "(F)1226" or "(F)1399" or "(F)1400" or "(F)1401" or
+                    "(F)DesertEndTable"=>Design.FurnitureShortTable,
+                "(F)WizardEndTable" or "(F)RetroEndTable"=>Design.FurnitureLowEndTable,
+                "(F)JunimoTable"=>Design.FurnitureJunimoTable,
+                "(F)JunimoEndTable"=>Design.FurnitureJunimoEndTable,
                 _=>Design.FurnitureTable
             },
             Furniture.dresser or Furniture.bookcase or Furniture.other=>Design.FurnitureCabinet,
             Furniture.fireplace=>furniture.QualifiedItemId=="(F)1794"?Design.StoneFireplace:Design.FurnitureHearth,
             Furniture.bed=>Design.FurnitureBed,
-            Furniture.painting or Furniture.window or Furniture.sconce=>Design.FurniturePanel,
             Furniture.lamp or Furniture.torch=>Design.Lamp,
             _ when furniture.Name.EndsWith("Pillar",StringComparison.Ordinal)=>Design.Post,
             _=>Design.Figure
@@ -251,7 +285,7 @@ internal sealed class PlacedFurniture
                 source.Offset(source.Width,0);
             }
             float distance=Distance(source,piece.Draw.Location);
-            if(distance>=nearest)continue;
+            if(distance>=nearest || piece.Mount!=null && distance>.5f)continue;
             found=piece;
             nearest=distance;
         }

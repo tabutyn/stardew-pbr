@@ -36,7 +36,7 @@ internal sealed partial class Terrain
 
     Vector3 BankNormal(Scene scene,int i,int x,int y,Vector3 normal)
     {
-        bool yard=scene.Frame.World.ReviewBasin!=null;
+        bool yard=scene.Frame.World.ReviewBasin!=null || CoastAt(x,y)!=null;
         if(!yard && (!NativeRiser(i) || Tile(x,y).NorthBank==0))return normal;
         float Luma(int j)
         {
@@ -95,7 +95,7 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(!Wet(i) || !Default(i) || Plank(i) || Bank(i))continue;
+            if(!Wet(i) || !Default(i) || Plank(i) || Bank(i) || CoastAt(x,y)!=null)continue;
             bool native=NativeCrest(x,y);
             if(!allBanks && !native)continue;
             elevation[i]=(short)level;
@@ -109,7 +109,7 @@ internal sealed partial class Terrain
             while(end<Math.Min(toe,h))
             {
                 int j=end*w+x;
-                if(!Wet(j) || !Default(j) || face[j]!=0 || Graded(x,end))break;
+                if(!Wet(j) || !Default(j) || face[j]!=0 || CoastAt(x,end)!=null || Graded(x,end))break;
                 end++;
             }
             if(end==y)continue;
@@ -208,10 +208,50 @@ internal sealed partial class Terrain
         }
     }
 
+    ShoreTile?[]? coast;
+    internal ShoreTile? CoastAt(int x,int y)=>coast?[y/16*columns+x/16];
+
+    // Keep the editor's original, per-pixel path anywhere a brush touched
+    // a tile. WithEdits clones the terrain, so detach the lookup first.
+    void RespectCoastEdits()
+    {
+        if(coast==null || editedGround==null)return;
+        coast=(ShoreTile?[])coast.Clone();
+        for(int j=0;j<coast.Length;j++)
+        {
+            if(coast[j]==null)continue;
+            int first=j/columns*16*w+j%columns*16;
+            for(int v=0;v<16;v++)
+                if(editedGround.AsSpan(first+v*w,16).Contains(true)){coast[j]=null;break;}
+        }
+    }
+
+    void BuildCoast(ShoreTile?[] pieces)
+    {
+        coast=pieces;
+        for(int j=0;j<pieces.Length;j++)
+        {
+            if(pieces[j] is not { } mesh)continue;
+            int x=j%columns*16,y=j/columns*16;
+            for(int v=0;v<16;v++)
+            for(int u=0;u<16;u++)
+            {
+                int i=(y+v)*w+x+u;
+                var cell=mesh.Sample(u,v);
+                distance[i]=cell.Center<0?byte.MaxValue:(byte)0;
+                elevation[i]=(short)MathF.Floor(cell.Center);
+                if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)continue;
+                face[i]=14;
+                banks[i]=cell;
+            }
+        }
+    }
+
     // Only wet/dry boundaries seed the distance field. Ignore floating
     // decorations and bridge planks when finding the underlying shore.
     void BuildBanks(Frame f)
     {
+        if(f.World.Coast is { } pieces)BuildCoast(pieces);
         if(f.World.ReviewBasin is { } basin)
         {
             BuildReviewBasin(f,basin);
@@ -231,7 +271,7 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(!Wet(i) || !Default(i) || Bank(i) || f.PlumbBanks && !EditedShore(x,y))continue;
+            if(!Wet(i) || !Default(i) || Bank(i) || CoastAt(x,y)!=null || f.PlumbBanks && !EditedShore(x,y))continue;
             if(!Plank(i))elevation[i]=DefaultWater;
             if((x==0 || Wet(i-1)) && (x==w-1 || Wet(i+1)) &&
                (y==0 || Wet(i-w)) && (y==h-1 || Wet(i+w)))continue;
@@ -248,7 +288,7 @@ internal sealed partial class Terrain
                 }
             }
         }
-        bool Eligible(int i)=>face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
+        bool Eligible(int i)=>CoastAt(i%w,i/w)==null && face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
             (EditedShore(i%w,i/w) || !f.PlumbBanks && !NativeCap(i%w,i/w)) &&
             f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge);
         // Keep the distance field continuous at a cliff or landing. A

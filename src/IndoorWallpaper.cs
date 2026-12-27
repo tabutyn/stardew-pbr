@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.Locations;
@@ -15,13 +14,11 @@ internal sealed class IndoorWallpaper
     readonly Dictionary<(int X,int Y),IndoorWall.Trim> borders=new();
     readonly HashSet<(int X,int Y)> floor=new();
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
-    static readonly FieldInfo? Tiles=typeof(DecoratableLocation).GetField("wallpaperTiles",
-        BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);
+    readonly Dictionary<(int X,int Y),IndoorWall.Span> mounts=new();
 
     internal IndoorWallpaper(GameLocation location,bool greenhouse=false)
     {
-        var groups=location is DecoratableLocation room && Tiles?.GetValue(room) is Dictionary<string,List<Vector3>> areas
-            ?areas:new Dictionary<string,List<Vector3>>();
+        var groups=(location as DecoratableLocation)?.wallpaperTiles??new();
         if(groups.Count==0 && !location.Map.TileSheets.Any(sheet=>
             sheet.SheetWidth==32 && IndoorWall.TrimSheet(sheet.ImageSource)))return;
         var columns=new List<IndoorWall.Column>();
@@ -42,6 +39,9 @@ internal sealed class IndoorWallpaper
         {
             int x=(int)tile.X,y=(int)tile.Y;
             if(!spans.TryGetValue((name,x,(int)(tile.Y-tile.Z)),out var span) || y*16<span.Top || y*16>=span.Bottom)continue;
+            // A mounting tile belongs to its native wallpaper group even
+            // when the furnishing covers every pixel painted behind it.
+            mounts.TryAdd((x,y),span);
             foreach(var layer in layers)
             {
                 if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
@@ -105,11 +105,11 @@ internal sealed class IndoorWallpaper
     internal bool HasWalls=>wallSpans.Length!=0;
     internal bool IsVoid(int x,int y)=>HasWalls && (!floor.Contains((x,y)) || cells.ContainsKey((x,y)));
 
-    internal IndoorWall.Span? Mount(int x,int y)
+    internal IndoorWall.Span? Mount(StardewValley.Objects.Furniture item)
     {
-        foreach(var wall in wallSpans)
-            if(x>=wall.Left && x<wall.Right && y>=wall.Top-16 && y<=wall.Bottom+8)return wall;
-        return null;
+        if(item.isGroundFurniture())return null;
+        var tile=item.TileLocation.ToPoint();
+        return mounts.TryGetValue((tile.X,tile.Y),out var span)?span:null;
     }
 
     internal (IndoorWall.Trim? Trim,bool Underlay) Border(string sheet,int x,int y,float u,float v)
