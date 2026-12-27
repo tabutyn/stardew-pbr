@@ -2001,6 +2001,7 @@ internal sealed partial class Capture
         bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || fittedShrub || fittedTree || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
+        bool mineProp=MinePropArt.Model(model);
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
         for(int y=y0;y<y1;y++)
         for(int x=x0;x<x1;x++)
@@ -2014,8 +2015,10 @@ internal sealed partial class Capture
             bool transparent=sample is Color rawInk && (landmark is { } built?
                 !MapBuildings.SolidInk(built,y+region.Y,rawInk):
                 CapsuleArt.Model(model)?!CapsuleArt.Solid(rawInk.PackedValue):
+                mineProp?!MinePropArt.Solid(rawInk.A):
                 Builder.OpaqueCraftable(model)?rawInk.A!=255:
-                stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
+                stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):
+                !ForageArt.Solid(stamp?.Forage??ForageForm.None,rawInk.A));
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;
             if(furnishing?.Bookcase!=null && sample is Color shelfPixel && !BookcaseArt.Solid(shelfPixel.PackedValue))continue;

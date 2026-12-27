@@ -61,8 +61,10 @@ internal static class PlacedShape
         int l=width,r=0,t=height,b=0;
         bool capsule=CapsuleArt.Model(design) && width==16 && height==32;
         bool planter=PlanterArt.Model(design) && width==16 && height==32;
+        bool mineProp=MinePropArt.Model(design);
         bool opaqueOnly=Builder.OpaqueCraftable(design);
-        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):opaqueOnly?ink>>24==255:
+        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):
+            mineProp?MinePropArt.Solid((byte)(ink>>24)):opaqueOnly?ink>>24==255:
             ink>>24>=128 && (!StandingSign.Model(design) || !StandingSign.FootPaint(y,ink));
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)

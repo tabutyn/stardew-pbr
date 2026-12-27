@@ -435,6 +435,21 @@ internal static class GeometryTests
             Designs.Craft(299,"Keg")==Design.Keg && Designs.Craft(10,null,true)==Design.Chest &&
             Designs.Small("Sprinkler")==Design.Sprinkler && Designs.Small("Weeds")==Design.None,
             "atlas, object and chest selection keep small objects distinct");
+        var crate=Builder.Make(Designs.Craft(119,"Crate"),16,21,10);
+        var barrel=Builder.Make(Designs.Craft(118,"Barrel"),16,27,12);
+        var upright=Builder.Make(Designs.Craft(35,"Basic Log"),16,21,9);
+        var sawn=Builder.Make(Designs.Craft(46,"Log Section"),16,20,12);
+        check(Designs.Craft(121,"Crate")==Design.IceCrate && Designs.Craft(125,"Crate")==Design.SandCrate &&
+              Designs.Craft(262,"Barrel")==Design.CavernBarrel && Designs.Craft(78)==Design.StoneHeap &&
+              MinePropArt.Solid(253) && !MinePropArt.Solid(171),
+            "native mine props keep their painted slime and separate translucent floor marks");
+        check(crate.Column(8,5)<crate.Column(1,5) && crate.Column(8,5)>9 &&
+              barrel.Column(7,5)<barrel.Column(14,5) && barrel.Column(7,5)>10,
+            "crate lids and barrel caps sit below their actual surrounding rims");
+        check(upright.WorldFaces.Max(f=>f.A.Z)>sawn.WorldFaces.Max(f=>f.A.Z)+2 &&
+              sawn.WorldFaces.Any(f=>f.Normal==Vector3.UnitY && f.A.Y>-.9f) &&
+              sawn.WorldFaces.Any(f=>f.A.Z==0),
+            "the upright timber sits on its foot and the low log has an end grain face");
         var pond=Builder.Make(Design.Pond,80,80,66);
         var basin=new byte[80*80];
         pond.Stamp(2,0,80,0,80,80,basin,new int[basin.Length]);

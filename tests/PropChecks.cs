@@ -130,6 +130,35 @@ internal static class PropChecks
         check(Equivalent(onSand,dawn) && !solidShadow.SequenceEqual(bareShadow) && clearShadow.SequenceEqual(bareShadow),
             "collecting a shell removes the cast shadow with its geometry");
 
+        const int twigSlot=294;
+        var nativeTwig=ForageArt.Match("(O)294",24,twigSlot%24*16,twigSlot/24*16);
+        var forkInk=new uint[256];
+        for(int row=2;row<15;row++)
+        {
+            forkInk[row*16+16-row]=0xff204987u;
+            forkInk[row*16+17-row]=0x99204987u;
+        }
+        var nativeFork=PropShape.Make(Kind.Twig,forkInk,false,forage:nativeTwig)!;
+        var branch=nativeFork.Place(32,32);
+        var mirroredBranch=PropShape.Make(Kind.Twig,forkInk,true,forage:nativeTwig)!.Place(32,32);
+        check(nativeTwig==ForageForm.Twig && nativeFork.NativeContacts && nativeFork.Form==Form.Branch &&
+              ForageArt.Item("(O)295")==ForageForm.ForkedTwig &&
+              Enumerable.Range(2,13).All(row=>branch.Covers(48-row,32+row) &&
+                  !branch.Covers(49-row,32+row) && mirroredBranch.Covers(31+row,32+row) &&
+                  scene.Pick(48-row,32+row,new[]{branch}).Owner==-1),
+            "native twigs keep rounded branch volume and exclude translucent ground paint in each orientation");
+
+        var yard=new ObjectSheets();
+        var lump=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)330"))!.Place(48,32);
+        yard.Replace(new[]{branch,lump});
+        sunlight.Project(beachView,dawn,yard.Include(emptyActors),solidShadow);
+        yard.Replace(new[]{lump});
+        sunlight.Project(beachView,dawn,yard.Include(emptyActors),clearShadow);
+        sunlight.Project(beachView,dawn,new[]{lump},bareShadow);
+        check(!solidShadow.SequenceEqual(clearShadow) && clearShadow.SequenceEqual(bareShadow) &&
+            ForageArt.Surface(ForageArt.Item("(O)709"))==Form.Branch && ForageArt.Item("(O)92")==ForageForm.Sap,
+            "removing a native twig clears its shadow while the neighboring raw material retains its volume");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

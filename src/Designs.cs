@@ -93,7 +93,8 @@ internal enum Design
     SeasonBasket, SeasonBlossoms, SeasonFern, SeasonEmptyPot, SeasonDaisy, SeasonSunflower, SeasonBouquet, SeasonBranches,
     BoxedCactus, BoxedCactusBloom, BoxedEmpty, SeasonHedge, BoxedFlowers, BoxedMushrooms, BoxedConifer,
     SkeletonReplica, SlothHead, SlothRibs, SlothTail, StandingGeode, RitualMask, TripodCamera,
-    VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny
+    VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
+    MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap
 }
 
 internal static class Designs
@@ -138,6 +139,7 @@ internal static class Designs
         if(storage!=Design.None)return storage;
         if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
         var planter=PlanterArt.Frame(index);
+        var mine=MinePropArt.Frame(index);
         return name switch
         {
             "Heater"=>Design.PanelHeater, "Incubator"=>Design.Incubator,
@@ -162,7 +164,9 @@ internal static class Designs
             "Garden Pot"=>Design.GardenPlanter, "Tub o' Flowers"=>index==109?Design.EmptyFlowerTub:Design.FlowerTub,
             "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
             "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
-            "Barrel"=>Design.StorageBarrel, "Workbench"=>Design.Workbench, "Mini-Jukebox"=>Design.MiniJukebox,
+            "Barrel"=>mine==Design.None?Design.StorageBarrel:mine,
+            "Crate" or "Basic Log" or "Log Section" or "Boulder" when mine!=Design.None=>mine,
+            "Workbench"=>Design.Workbench, "Mini-Jukebox"=>Design.MiniJukebox,
             "Dark Sign"=>Design.DarkSign, "Wood Sign"=>Design.Sign, "Stone Sign"=>Design.StoneSign, "Text Sign"=>Design.TextSign,
             "Strange Capsule"=>index==98?Design.BrokenCapsule:Design.StrangeCapsule,
             "Empty Capsule"=>Design.BrokenCapsule, "Bait Maker"=>Design.BaitMaker,
@@ -191,6 +195,7 @@ internal static class Designs
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
+            _ when mine!=Design.None=>mine,
             _=>index switch
             {
                 >=0 and <=7 or >=184 and <=207=>planter,
@@ -200,7 +205,7 @@ internal static class Designs
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.DecorativeSpears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.HeavyTapper,
                 72=>Design.Post, 10 or 11=>Design.Hive,
-                12=>Design.Keg, 118 or 120 or 122 or 124=>Design.StorageBarrel, 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
+                12=>Design.Keg, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289=>Design.HeavyFurnace, 294=>Design.MiniForge, 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
                 96 or 97=>Design.StrangeCapsule, 98=>Design.BrokenCapsule, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
@@ -209,7 +214,7 @@ internal static class Designs
                 21=>Design.Crystalarium, 246=>Design.CoffeeMaker, 214 or 215=>Design.Telephone,
                 117=>Design.SodaCabinet, 128=>Design.MushroomTray, 209=>Design.MiniJukebox,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
-                29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46=>Design.Log,
+                29=>Design.Obelisk, 238=>Design.MiniObelisk,
                 283=>Design.MushroomLog, 284=>Design.RipeMushroomLog,
                 28=>Design.SkeletonReplica, 31=>Design.ChickenFigure, 32=>Design.StoneCairn,
                 33=>Design.ArmorDisplay, 34=>Design.VesselEmblem, 36=>Design.YardFlamingo,
@@ -240,7 +245,7 @@ internal static class Designs
                 101=>Design.Incubator, 104=>Design.PanelHeater,
                 221=>Design.Pedestal, 231=>Design.SolarCollector, >=248 and <=252=>Design.MiniShippingBin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
-                64 or 79 or 80 or 81 or 119 or 121 or 123 or 125 or 175 or 216 or 263=>Design.Box,
+                64 or 79 or 80 or 81 or 175 or 216=>Design.Box,
                 _=>Design.Figure
             }
         };

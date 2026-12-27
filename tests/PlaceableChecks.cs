@@ -11,7 +11,7 @@ internal static class PlaceableChecks
         ("Auto-Grabber",165,16,31,Design.AutoGrabber),
         ("Auto-Petter",273,15,20,Design.AutoPetter),
         ("Bait Maker",285,16,28,Design.BaitMaker),
-        ("Barrel",118,16,27,Design.StorageBarrel),
+        ("Barrel",118,16,27,Design.MineBarrel),
         ("Bongo",75,11,20,Design.Bongo),
         ("Barrel Brazier",150,16,25,Design.BarrelFireBowl),
         ("Bee House",10,16,31,Design.Hive),
