@@ -96,7 +96,7 @@ internal enum Design
     VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
     MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
     DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
-    EnrichedIridiumSprinkler, NozzleIridiumSprinkler
+    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch
 }
 
 internal static class Designs
@@ -196,7 +196,7 @@ internal static class Designs
             "Statue Of Blessings"=>Design.BlessingFigure, "Statue Of The Dwarf King"=>Design.DwarfFigure,
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
-            "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
+            "Torch"=>Design.Torch, "Tall Torch"=>Design.TallTorch, "Anvil"=>Design.Anvil,
             _ when mine!=Design.None=>mine,
             _=>index switch
             {
@@ -206,7 +206,7 @@ internal static class Designs
                 110 or 113 or 126 or >=136 and <=140=>Rarecrow(index), 167=>Design.DeluxeScarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.DecorativeSpears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.HeavyTapper,
-                72=>Design.Post, 10 or 11=>Design.Hive,
+                72=>Design.TallTorch, 10 or 11=>Design.Hive,
                 12=>Design.Keg, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289=>Design.HeavyFurnace, 294=>Design.MiniForge, 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
@@ -297,7 +297,7 @@ internal static class Designs
         float size=design switch
         {
             Design.Bin=>h*.56f,
-            Design.Post or Design.Lamp or Design.Rod or Design.Cane or Design.Canes=>Math.Min(w*.46f,h*.22f),
+            Design.Post or Design.Lamp or Design.Rod=>Math.Min(w*.46f,h*.22f),
             Design.Figure or Design.Tapper or Design.Plant or Design.Brazier or Design.Sprinkler=>h*.27f,
             Design.Jar or Design.Vase=>h*.32f,
             Design.Sign or Design.Scarecrow or Design.Solar=>h*.22f,
@@ -305,7 +305,6 @@ internal static class Designs
             Design.Fence or Design.DarkSign=>w*.26f,
             Design.Spears or Design.Door=>w*.21f,
             Design.CheesePress or Design.Textile or Design.FancyTable=>h*.32f,
-            Design.HookRight or Design.RedCanes or Design.MixedCanes=>w*.32f,
             Design.Heater=>w*.37f, Design.Incubator=>w*.72f,
             Design.Flat=>h*.65f,
             _=>footprint>0?footprint:Math.Min(w,h*.48f)
@@ -343,34 +342,6 @@ internal sealed partial class Builder
         }
         switch(shape)
         {
-            case Design.Cane:case Design.HookRight:case Design.Canes:case Design.RedCanes:case Design.MixedCanes:
-                void Hook(float x,float w,float z,float d)
-                {
-                    Box(x,x+.36f*w,d,d+44,0,.87f*z);
-                    Box(x+.65f*w,x+w,d,d+44,.56f*z,.85f*z);
-                    Roof(d,d+44,.80f*z,(x,.84f*z),(x+w*.23f,z),(x+w*.78f,z),(x+w,.84f*z));
-                }
-                if(shape==Design.Cane)Hook(0,100,100,4);
-                else if(shape==Design.HookRight)
-                {
-                    Box(61,100,4,48,0,87);Box(0,33,4,48,57,87);
-                    Roof(4,48,80,(0,84),(24,100),(76,100),(100,84));
-                }
-                else
-                {
-                    bool red=shape==Design.RedCanes;
-                    bool mixed=shape==Design.MixedCanes;
-                    float x=red?50:0,y=red?0:50;
-                    Box(x+(red?0:28),x+(red?22:50),44,74,0,90);
-                    Box(x+(red?30:0),x+(red?50:20),44,74,67,90);
-                    Roof(44,74,83,(x,87),(x+14,100),(x+36,100),(x+50,87));
-                    Box(y+(red?26:0),y+(red?50:24),4,31,20,mixed?87:75);
-                    Box(y+(red?0:27),y+(red?21:48),4,31,mixed?50:42,mixed?83:73);
-                    Box(y+10,y+41,4,31,mixed?78:65,mixed?91:78);
-                    Box(x,x+50,2,31,23,40);
-                    Box(x+(red?29:0),x+(red?48:20),2,31,10,29);
-                }
-                break;
             case Design.Fence:
                 Box(39,61,0,100,0,100);
                 Box(0,100,22,78,62,83);Box(0,100,22,78,23,42);break;
