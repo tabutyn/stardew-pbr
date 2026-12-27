@@ -127,9 +127,10 @@ internal sealed class PropShape
         return new(painted,model);
     }
 
-    public Cutout Place(int left,int top,Cutout? previous=null,int rise=0)=>
+    public Cutout Place(int left,int top,Cutout? previous=null,int rise=0,(int X,int Y)? support=null)=>
         previous!=null && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y &&
-            previous.AnchorY==top+art.Y+rise?previous:new(art,left,top,this){AnchorY=top+art.Y+rise};
+            previous.AnchorY==top+art.Y+rise && previous.SupportAnchor==support
+            ?previous:new(art,left,top,this){AnchorY=top+art.Y+rise,SupportAnchor=support};
     public Proxy At(Cutout item)=>model with {
         Art=model.Art with {X=item.Left,Y=item.Y-item.Height,
             BaseY=model.Art.BaseY==0?0:item.Y+(model.Art.BaseY-art.Y)},Front=item.Y

@@ -44,6 +44,7 @@ internal sealed class Cutout
     internal bool OrchardFruit;
     // A fruit sheet sits in front of its crown but uses the root's ground.
     internal int? PanelY;
+    internal (int X,int Y)? SupportAnchor {get;init;}
     internal int PlaneY=>PanelY??AnchorY;
     internal Cutout Snapshot()=>(Cutout)MemberwiseClone();
     public void Paint(int x,int y,uint rgba)
@@ -407,9 +408,11 @@ internal sealed class Scene
     public readonly Vector3[] SurfaceNormal;
     internal readonly bool HasCliffFaces;
     readonly Proxy[] porches;
-    internal float ActorSupport(Cutout actor)=>actor.IsFarmer
-        ?FootSupport(actor.AnchorX,actor.AnchorY)
-        :Terrain?.Support(actor.AnchorX,actor.AnchorY)??0;
+    internal float ActorSupport(Cutout actor)
+    {
+        var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
+        return actor.IsFarmer?FootSupport(x,y):Terrain?.Support(x,y)??0;
+    }
 
     internal float FootSupport(int x,int foot)
     {

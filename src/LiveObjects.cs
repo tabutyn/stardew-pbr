@@ -24,7 +24,7 @@ internal sealed partial class LiveObjects
     readonly Dictionary<Texture2D,Color[]> atlases=new();
     readonly Dictionary<(string Id,Kind Kind,bool Flip),PropShape> models=new();
     public bool Owns(Vector2 tile)=>pickups.ContainsKey(tile) || chests.ContainsKey(tile) || gates.ContainsKey(tile) ||
-        machines.TryGetValue(tile,out var machine) && machine.Body!=null;
+        machines.TryGetValue(tile,out var machine) && machine.Body!=null || OwnsPot(tile);
     readonly ObjectSheets sheets=new();
     Cutout[]? signs;
     Cutout[] scenerySigns=Array.Empty<Cutout>();
@@ -63,6 +63,7 @@ internal sealed partial class LiveObjects
             else Add(tile,obj);
         }
         sheets.Replace(pickups.Values);
+        PublishPots();
     }
 
     public void Bind(Frame frame)
@@ -148,6 +149,7 @@ internal sealed partial class LiveObjects
     bool Add(Vector2 tile,ItemObject obj)
     {
         if(obj is Fence)return false;
+        if(obj is StardewValley.Objects.IndoorPot pot)return AddPot(tile,pot);
         if(obj is StardewValley.Objects.Chest chest && AddChest(tile,chest))return true;
         if(obj.bigCraftable.Value)return AddMachine(tile,obj);
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
@@ -216,6 +218,7 @@ internal sealed partial class LiveObjects
             {
                 bool live=pickups.Remove(tile);
                 live|=chests.Remove(tile);
+                live|=RemovePot(tile);
                 if(machines.Remove(tile,out var machine))
                 {
                     live|=machine.Body!=null;
@@ -265,7 +268,7 @@ internal sealed partial class LiveObjects
     }
 
     // Always refresh every layer, even when one needs a new background.
-    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() | SyncFences(location);
+    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() | SyncFences(location) | SyncPots();
 
     public bool TerrainChanged(GameLocation location,HashSet<Vector2> tiles)
     {
@@ -278,7 +281,7 @@ internal sealed partial class LiveObjects
     {
         indicatorsChanged=signs!=null;
         if(signs!=null){scene.Signs=signs;signs=null;}
-        var props=Furniture.Include(Resources.Include(sheets.Include(actors,view),view),view);
+        var props=Furniture.Include(Resources.Include(potSheets.Include(sheets.Include(actors,view),view),view),view);
         var pose=Saplings.Include(Pasture.Include(Crops.Include(props,view),view),view);
         return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
     }
