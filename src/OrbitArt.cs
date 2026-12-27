@@ -27,6 +27,34 @@ internal readonly record struct OrbitLens(int Width,int Height,Vector3 Pivot,Vec
 
 internal static class OrbitArt
 {
+    internal const uint UnpaintedBuilding=0xff808080u;
+
+    internal static bool Building(Sprite sprite)=>sprite.Kind is Kind.Barn or Kind.Glasshouse or Kind.Silo or
+        Kind.House or Kind.Stable or Kind.Windmill or Kind.Shed ||
+        Builder.MeasuredBuilding(sprite.Design) || sprite.Design==Design.MapIslandTent;
+
+    internal static bool HasBuildingPaint(Scene scene,int owner,Vector3 point,Vector3 normal,float level)
+    {
+        // A ray in stored sprite coordinates runs along (0,1,1).
+        // Side walls parallel to that ray have no painted surface.
+        float facing=normal.Y+normal.Z;
+        if(facing<=.0001f)return false;
+        var projected=ArtCamera.Project(point);
+        int x=(int)MathF.Floor(projected.X),y=(int)MathF.Floor(projected.Y);
+        var frame=scene.Frame;
+        bool captured=(uint)x<scene.W && (uint)y<scene.H && frame.Owner[y*scene.W+x]==owner;
+        if(!captured && (!frame.World.Paint.TryGetValue(owner,out var atlas) || atlas.Pixel(x,y)==0))return false;
+
+        var proxy=scene.Proxies[owner];
+        if(proxy.Mesh is not { } mesh)return true;
+        int row=y-(int)(proxy.Front-mesh.Height);
+        if(!mesh.Comparison.Hit(x-proxy.Art.X,row,out float depth,out _))return false;
+        // Compare both faces on the same source-pixel ray, accounting
+        // for the local slope between this fragment and the pixel center.
+        float correction=(normal.X*(x+.5f-projected.X)+normal.Y*(y+.5f-projected.Y))/facing;
+        return depth<=point.Z-level-correction+.125f;
+    }
+
     public static uint Rgb(Frame f,int i)
     {
         var rgb=f.Rgb;

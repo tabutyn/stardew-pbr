@@ -1035,6 +1035,8 @@ internal sealed partial class Survey
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
+        bool buildingPaint=paint && !artAngle && owner>=0 && sheet==null &&
+            OrbitArt.Building(scene.Proxies[owner].Art);
         bool ranch=paint && owner>=0 && RanchArt.Model(scene.Proxies[owner].Art.Design);
         bool treehouse=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandTreehouse &&
             (Abs(normal.X)>.48f || normal.Y<-.2f);
@@ -1286,7 +1288,9 @@ internal sealed partial class Survey
                             var proxy=scene.Proxies[owner];
                             shelfInk=hearth.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
-                        uint ink=shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
+                        uint ink=buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
+                            ?OrbitArt.UnpaintedBuilding:
+                            shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&
