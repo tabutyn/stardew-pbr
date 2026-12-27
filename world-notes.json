@@ -2644,8 +2644,9 @@
     "ModelY": 201.22913,
     "ModelZ": 12.999998,
     "UpdatedUtc": "2026-12-27T16:18:52.024788Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The left perimeter sprite now caps a full-height wall. At the marked point the Big Barn wall and its shadow reach the same height as the rear wall.",
+    "ResolutionCommit": "90b10d08c2e6d46d494b1522ef6c6094ca238358",
+    "ResolvedUtc": "2026-12-27T16:37:16Z"
   }
 ]
