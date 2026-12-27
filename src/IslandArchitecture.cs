@@ -4,6 +4,10 @@ namespace StardewPBR;
 
 internal static class IslandArt
 {
+    // The trader overlay replaces the foot tiles of an existing rock course.
+    internal static int TraderCliffFoot(int x,int y,int tile)=>
+        y==71 && x is >=33 and <=39 && tile==2040+x?542+(x&1):0;
+
     internal static bool Matches(Design model,int x,int y,int tile) => model switch
     {
         Design.MapWreck=>(uint)x<18 && (uint)y<10 && tile==32*(47+y)+x,

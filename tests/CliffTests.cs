@@ -37,6 +37,12 @@ internal static class CliffTests
               SpriteProfiles.RockTile(1369) && !SpriteProfiles.RockTile(1345),
             "the overlaid cheek joins the flight and leaves the spillway separate");
 
+        check(Enumerable.Range(33,7).All(x=>IslandArt.TraderCliffFoot(x,71,2040+x)==542+(x&1)) &&
+              IslandArt.TraderCliffFoot(33,70,2073)==0 && IslandArt.TraderCliffFoot(33,71,2074)==0 &&
+              ResortArt.CoveredCliffFoot(30,20,1359)==541 && ResortArt.CoveredCliffFoot(33,21,1394)==365 &&
+              ResortArt.CoveredCliffFoot(33,20,1394)==0 && ResortArt.CoveredCliffFoot(33,21,1393)==0,
+            "restored island artwork keeps the exact original cliff feet only at the native overlay positions");
+
         GrassApproach(check);
         JoinedReturns(check);
         WaterfallArch(check);

@@ -21,7 +21,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
-    bool verifySurface,verifyFallback,verifyCamera,restoredTerrain;
+    bool verifySurface,verifyFallback,verifyCamera,restoredTerrain,compareMaps;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -49,6 +49,7 @@ public sealed class Probe : Mod
         verifyFallback=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_FALLBACK")=="1";
         verifyCamera=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_CAMERA")=="1";
         restoredTerrain=Environment.GetEnvironmentVariable("PBR_SURVEY_RESTORED_MAPS")=="1";
+        compareMaps=restoredTerrain && Environment.GetEnvironmentVariable("PBR_SURVEY_COMPARE_MAPS")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
         if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
            Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
@@ -172,8 +173,13 @@ public sealed class Probe : Mod
             try
             {
                 if(loc is not MineShaft)loc.reloadMap();
+                if(compareMaps && season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
+                var before=compareMaps?MapData(loc):null;
                 if(restoredTerrain)RestoreTerrain(loc);
                 if(season.HasValue && loc.IsOutdoors)loc.updateSeasonalTileSheets();
+                if(before!=null)
+                    File.WriteAllText(Path.Combine(output,Uri.EscapeDataString(key)+".tiles.json"),
+                        JsonSerializer.Serialize(new{before,after=MapData(loc)}));
                 if(loc.Map==null || loc.Map.DisplayWidth<=0 || loc.Map.DisplayHeight<=0)continue;
                 int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
                 catalog.Add(new(loc.Name,key,w,h,loc.IsOutdoors));
@@ -207,6 +213,23 @@ public sealed class Probe : Mod
             yield return x;
             if(x+width>=size)yield break;
         }
+    }
+
+    object MapData(GameLocation location)
+    {
+        var map=location.Map;
+        var layers=map.Layers.Where(layer=>layer.Id!="Paths").Select(layer=>new {
+            layer.Id,layer.LayerWidth,layer.LayerHeight,
+            tiles=Enumerable.Range(0,layer.LayerWidth*layer.LayerHeight).Select(i=>
+            {
+                var cell=layer.Tiles[i%layer.LayerWidth,i/layer.LayerWidth];
+                if(cell is xTile.Tiles.AnimatedTile animation && animation.TileFrames.Length>0)
+                    cell=animation.TileFrames[0];
+                return cell==null?null:new{cell.TileIndex,cell.TileSheet.ImageSource};
+            }).ToArray()}).ToArray();
+        var read=HarmonyLib.AccessTools.Method(T("MapTerrain"),"Read");
+        var terrain=read.Invoke(null,new object?[]{location,map.DisplayWidth/4,map.DisplayHeight/4,0,0,null,false});
+        return new{layers,terrain};
     }
 
     // Exercise the native map overlays without advancing the copied save.

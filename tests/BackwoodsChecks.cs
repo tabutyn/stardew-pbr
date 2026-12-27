@@ -33,6 +33,25 @@ internal static class BackwoodsChecks
             Enumerable.Range(505,87).All(y=>BackwoodsTrail.Height(y)>BackwoodsTrail.Height(y+1) &&
                 BackwoodsTrail.Height(y)-BackwoodsTrail.Height(y+1)<1),
             "the wooden flight projects continuously from the upper shore to the lower trail");
+        int ShortcutBack(int x,int y)=>(x,y) switch
+        {
+            (38,18)=>288,(39,18)=>289,(38,22)=>338,(39,22)=>339,
+            (38,>=19 and <=21)=>337,(39,>=19 and <=21)=>339,_=>-1
+        };
+        int ShortcutWall(int x,int y)=>(x,y) switch
+        {
+            (37,18)=>444,(40,18)=>441,(37,22)=>544,(40,22)=>541,_=>-1
+        };
+        check(BackwoodsTrail.NativeShortcut(ShortcutBack,ShortcutWall) &&
+              !BackwoodsTrail.NativeShortcut(ShortcutBack,(x,y)=>x==40?-1:ShortcutWall(x,y)) &&
+              BackwoodsTrail.Band(38,20,upper,shortcut:true)==BackwoodsTrail.Shortcut &&
+              BackwoodsTrail.Band(38,23,upper,shortcut:true)==BackwoodsTrail.Foot,
+            "the restored Backwoods flight needs both rock cheeks and does not continue beyond its landing");
+        check(BackwoodsTrail.ShortcutHeight(296)==60 && BackwoodsTrail.ShortcutHeight(368)==0 &&
+              Enumerable.Range(296,72).All(y=>BackwoodsTrail.ShortcutHeight(y)>BackwoodsTrail.ShortcutHeight(y+1) &&
+                  BackwoodsTrail.ShortcutHeight(y)-BackwoodsTrail.ShortcutHeight(y+1)<1),
+            "the restored short stair keeps the native upper and lower datums and does not fold");
+
         const int ox=192,oy=480,w=80,h=144,cols=w/16,rows=h/16;
         var tiles=new TileInfo[cols*rows];
         for(int y=0;y<rows;y++)
