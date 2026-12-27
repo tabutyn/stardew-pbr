@@ -657,6 +657,16 @@ internal sealed class LiveLighting
                 }
                 if(orbit.Closed || Game1.activeClickableMenu!=null)CloseOrbit();
             }
+            // Keep actor picks and orbit entry live while leaving the native
+            // world buffer untouched. Drain any in-flight work above so a
+            // pending light pass cannot overwrite the comparison.
+            if(v.Mode==DisplayMode.Original)
+            {
+                displayedActors=null;
+                shown=v;
+                Strength=0;
+                return;
+            }
             if(pending==null && !scenes.Ready)
             {
                 float seconds=(float)clock;
@@ -684,7 +694,7 @@ internal sealed class LiveLighting
             }
             var viewport=Game1.viewport;
             var map=Game1.currentLocation.Map;
-            if(ready==null || !SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
+            if(ready==null || ready.View.Mode!=v.Mode || !SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
                 viewport.X,viewport.Y,viewport.Width,viewport.Height))
             {
                 exposure=default;
@@ -707,7 +717,7 @@ internal sealed class LiveLighting
         }
         catch(Exception ex){Fail(ex);}
     }
-    bool CursorReady()=>enabled && Available() && farm==Game1.currentLocation &&
+    bool CursorReady()=>enabled && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
         !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu==null && Context.IsPlayerFree &&
         !Game1.fadeToBlack && shown.HasValue && Renderer!=null && !Orbiting;
 

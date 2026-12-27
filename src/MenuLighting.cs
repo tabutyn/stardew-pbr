@@ -70,13 +70,7 @@ internal sealed class MenuLighting : IDisposable
             if(!world.Enabled || disabled || !Active || e.Button!=SButton.Q ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
             helper.Input.Suppress(e.Button);
-            mode=mode switch
-            {
-                DisplayMode.Lit=>DisplayMode.SurfaceNormals,
-                DisplayMode.SurfaceNormals=>DisplayMode.Metalness,
-                DisplayMode.Metalness=>DisplayMode.Roughness,
-                _=>DisplayMode.Lit
-            };
+            mode=ReviewLayers.Next(mode);
         };
     }
 
@@ -103,7 +97,7 @@ internal sealed class MenuLighting : IDisposable
     {
         recording=null;
         capturedMenu=null;
-        if(disabled || !world.Enabled || !Active)return;
+        if(disabled || !world.Enabled || mode==DisplayMode.Original || !Active)return;
         capturedMenu=Game1.activeClickableMenu;
         current.Clear();
         recording=this;
