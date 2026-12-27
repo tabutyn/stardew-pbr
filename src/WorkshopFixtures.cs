@@ -36,10 +36,13 @@ internal sealed partial class Builder
         CornerBody(3.8f,12.2f,1.12f,1.62f,5.35f,11.45f,1.25f,.2f,3);
         transparentFaces??=new();
         for(int i=pane;i<faces.Count;i++)transparentFaces.Add(i);
-        CornerBody(1.0f,15.0f,1.45f,9.25f,12.5f,15.8f,1.5f,1.1f,3);
-        Box(3f,5.05f,4.1f,8.6f,15.45f,17.25f);
-        Box(10.95f,13f,4.1f,8.6f,15.45f,17.25f);
-        Box(4.4f,11.6f,5.15f,7.25f,15.5f,16.2f);
+        // The dark cap projects beyond both sides of the chamber.
+        // Two bright rails flank a recessed crystal strip on the lid.
+        CornerBody(0,16,0,10,12,14.75f,1.72f,1.8f,4);
+        foreach(int x in new[]{1,11})
+            Across(x,x+4,14.6f,(.7f,15.35f),(2,16.85f),(6.85f,18.95f),(7.65f,18.35f));
+        Box(5,11,2.25f,9.9f,14.65f,15.15f);
+        foreach(int d in new[]{3,6,8})Box(5,11,d,d+1,15,15.85f);
     }
 
     void CoffeeStation()
@@ -57,16 +60,16 @@ internal sealed partial class Builder
 
     void DeskPhone()
     {
-        Stand(1.25f,14.75f,.75f,8.65f,3.3f,2.55f);
-        CornerBody(.25f,15.75f,.4f,8.85f,3.05f,9.5f,.8f,1.05f,3);
-        Box(2.45f,13.55f,.43f,2.1f,4.5f,7.5f);
-        CornerBody(2.4f,13.6f,2.3f,8.0f,9.2f,12.8f,1.05f,1.1f,3);
-        Box(4.25f,11.75f,3.35f,6.6f,12.6f,14.45f);
-        // Two rounded receiver cups are attached to the bridge. Clearance
-        // under its midsection is kept separate from the telephone base.
-        Turn(4.15f,5.85f,2.15f,1.75f,18,(13.9f,.61f),(14.4f,.91f),(15.45f,1),(16.25f,.71f));
-        Turn(11.85f,5.85f,2.15f,1.75f,18,(13.9f,.61f),(14.4f,.91f),(15.45f,1),(16.25f,.71f));
-        CornerBody(4.4f,11.6f,4.45f,7.25f,15.25f,17.15f,.74f,.6f,3);
+        // Flat two-board cabinet, with the red phone seated on it.
+        // The handset spans columns 2..13 above the inset keypad.
+        Stand(1,15,.4f,8.5f,4.5f,2.5f);
+        Box(0,16,.25f,9,4,12);
+        Box(4,12,1.35f,7.9f,12,13);
+        Box(3,13,2.45f,7.45f,12.4f,16.7f);
+        Box(5,11,2.12f,3.1f,13,16.4f);
+        foreach(int x in new[]{4,12})
+            Turn(x,5.6f,2,1.9f,16,(15.4f,.72f),(16.9f,1),(18,.92f),(18.7f,.62f));
+        CornerBody(4,12,4.5f,7.5f,17,18.5f,.8f,.7f,3);
     }
 
     void DrinkCabinet()

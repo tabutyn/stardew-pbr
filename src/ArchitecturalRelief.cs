@@ -63,7 +63,9 @@ internal static class ArchitecturalRelief
         var sprite=frame.Sprites[id];
         // Alternating paint on the mill siding is flat. Keep the
         // physical slope, including the change of face at the eave.
-        if(sprite.Design==Design.Mill && y-sprite.Y is >=32 and <66 && face.Y>.95f)return face;
+        if(sprite.Design==Design.Mill && y-sprite.Y is >=32 and <70 && face.Y>.95f)return face;
+        if(sprite.Design==Design.Hutch && x-sprite.X is >=46 and <66 &&
+            y-sprite.Y is >=54 and <71 && face.Y>.99f)return face;
         if(sprite.Design==Design.GoldClock && face.Y>.99f &&
             x-sprite.X is >=11 and <=35 && y-sprite.Y is >=26 and <=50)
         {

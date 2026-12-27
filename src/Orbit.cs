@@ -145,6 +145,22 @@ internal sealed partial class Survey
         return float.IsFinite(z)?Unproject(x,y,z):null;
     }
 
+    // Project the cursor ray back onto the undisturbed receiver. A crest
+    // must not kick the pointer out of the water or drag its own source.
+    internal Vector3 WaterHit(Vector3 hit)
+    {
+        if(!Rings.Active || up<.05f || scene.Water==null || !Rings.Reaches(hit,hit))return hit;
+        foreach(int level in scene.Water.Levels)
+        {
+            float dz=hit.Z-level;
+            if(Abs(dz)>CursorRipples.Amplitude+.01f)continue;
+            float run=dz*calibration.ZScale*forward/up;
+            Vector3 rest=new(hit.X-sin*run,hit.Y-cos*run,level);
+            if(CursorRipples.Wet(scene,rest) && CursorRipples.Wet(scene,hit with { Z=level }))return rest;
+        }
+        return hit;
+    }
+
     static uint Pack(Vector3 c)=>0xff000000u|(uint)c.X|((uint)c.Y<<8)|((uint)c.Z<<16);
     uint Shade(Vector3 normal,float z)
     {
@@ -237,10 +253,12 @@ internal sealed partial class Survey
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
                 var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
                 var lit=rgb*factor+glint;
-                if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1)
+                if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
-                    float ring=Rings.Wave(scene,point);
-                    lit=lit*(1+.32f*ring)+new Vector3(10,20,30)*Max(0,ring);
+                    // The triangles already supply the lamp normal. Use
+                    // their actual height for a narrow crest highlight.
+                    float rise=point.Z-WaterHit(point).Z;
+                    lit=lit*(1+.14f*rise)+new Vector3(7,13,19)*Max(0,rise);
                 }
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
@@ -268,7 +286,8 @@ internal sealed partial class Survey
                 int i=y*rw+x;
                 if(fragmentOwner![i]!=-1 || !float.IsFinite(depth[i]))continue;
                 var p=Unproject(x,y,depth[i]);
-                if(Abs(p.Z-level)>.001f)continue;
+                if(Abs(p.Z-level)>.001f && (!Rings.Active || Abs(p.Z-level)>CursorRipples.Amplitude+.01f ||
+                    !CursorRipples.Wet(scene,p with { Z=level })))continue;
                 int u=(int)Floor(p.X),v=(int)Floor(p.Y-level);
                 if((uint)u>=w || (uint)v>=h || !water.Receiver(v*w+u))continue;
                 int row=rh-1-y;
@@ -291,7 +310,21 @@ internal sealed partial class Survey
                     int j=y*rw+x;
                     if(float.IsPositiveInfinity(z[j]))continue;
                     int i=(rh-y-1)*rw+x;
-                    var hit=mirror.SurfaceAt(x,y);
+                    var point=Unproject(x,rh-1-y,depth[i]);
+                    int mx=x,my=y;
+                    if(Rings.Active && Abs(point.Z-level)>.001f && Rings.Reaches(point,point))
+                    {
+                        // Bend only the mirrored lookup. Leave both the
+                        // bank mask and the original depth test in place.
+                        var (_,tilt)=Rings.Surface(scene,new(Floor(point.X),Floor(point.Y),level));
+                        int ox=x+(int)Round((tilt.X*cos-tilt.Y*sin)*scale*1.65f);
+                        int oy=y-(int)Round((tilt.X*sin+tilt.Y*cos+point.Z-level)*scale);
+                        if((uint)ox<rw && (uint)oy<rh && !float.IsPositiveInfinity(z[oy*rw+ox]))
+                        {
+                            mx=ox;my=oy;j=my*rw+mx;
+                        }
+                    }
+                    var hit=mirror.SurfaceAt(mx,my);
                     Vector3 color=light.Horizon;
                     float mix=.21f;
                     if(hit is Vector3 p)
@@ -299,7 +332,6 @@ internal sealed partial class Survey
                         color=Rgb(ink[j])*light.Exposure(p,fragmentNormal![j],fragmentOwner![j]);
                         mix=.66f/(1+Abs(p.Z-level)*.018f);
                     }
-                    var point=Unproject(x,rh-1-y,depth[i]);
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
                     var pool=Rgb(pixels[i])*water.Tint(source);
                     pixels[i]=Pack(Vector3.Min(new Vector3(255),
@@ -356,7 +388,7 @@ internal sealed partial class Survey
         {
             foreach(var batch in mesh.Batches)
             {
-                if(!InView(batch.Center,batch.Radius))continue;
+                if(!InView(batch.Center,batch.Radius+(Rings.Active?new Vector3(0,0,2):Vector3.Zero)))continue;
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
@@ -1203,6 +1235,24 @@ internal sealed partial class Survey
         }
         float height=(a.Z+b.Z+c.Z+d.Z)*.25f;
         if(up<0 && height==ReviewRiver.WaterLevel && owner==-1)return;
+        if(Rings.Active && channel is DisplayMode.Lit or DisplayMode.Mesh && !normals && !underDeck &&
+            owner==-1 && a.Z==b.Z && b.Z==c.Z && c.Z==d.Z && normal.Z>.9999f &&
+            scene.Water!=null && scene.Water.Levels.Contains((int)a.Z) && a.Z==(int)a.Z)
+        {
+            var lo=Vector3.Min(Vector3.Min(a,b),Vector3.Min(c,d));
+            var hi=Vector3.Max(Vector3.Max(a,b),Vector3.Max(c,d));
+            if(Rings.Reaches(lo,hi))
+            {
+                if(a.X==d.X && b.X==c.X && a.Y==b.Y && c.Y==d.Y)
+                    WaterPatch(stackalloc Vector3[]{a,b,c,d});
+                else
+                {
+                    WaterPatch(stackalloc Vector3[]{a,b,c});
+                    WaterPatch(stackalloc Vector3[]{a,c,d});
+                }
+                return;
+            }
+        }
         if(!paint && !normals && !elevationMap && owner==-1 && height<0 && normal.Z<.9999f &&
             (scene.Frame.World.ReviewBasin!=null || mesh?.CoastNormals.ContainsKey(a)==true))
         {
@@ -1224,8 +1274,56 @@ internal sealed partial class Survey
         Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
     }
 
+    // Cut flat panels on the same world texel grid, including the
+    // slanted triangles between bank knots. Clipping a triangle or
+    // rectangle to an axis-aligned window gives at most eight corners.
+    void WaterPatch(Span<Vector3> points)
+    {
+        var lo=points[0];var hi=lo;
+        foreach(var p in points){lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);}
+        if(!InView((lo+hi)*.5f,(hi-lo)*.5f+new Vector3(0,0,2)))return;
+        bool across=Ceiling(hi.X)-Floor(lo.X)>=Ceiling(hi.Y)-Floor(lo.Y);
+        float start=across?lo.X:lo.Y,end=across?hi.X:hi.Y;
+        float cut=Floor((Floor(start)+Ceiling(end))*.5f);
+        if(cut>start && cut<end && Rings.Reaches(lo,hi))
+        {
+            Span<Vector3> left=stackalloc Vector3[8],right=stackalloc Vector3[8];
+            int l=0,r=0;
+            var prev=points[^1];
+            foreach(var next in points)
+            {
+                float a=across?prev.X:prev.Y,b=across?next.X:next.Y;
+                if(a<cut && b>cut || b<cut && a>cut)
+                {
+                    // Always intersect from the lower endpoint so the
+                    // panel on the opposite side gets bit-identical XY.
+                    var q=a<b?Vector3.Lerp(prev,next,(cut-a)/(b-a)):Vector3.Lerp(next,prev,(cut-b)/(a-b));
+                    if(across)q.X=cut;else q.Y=cut;
+                    q.Z=lo.Z;
+                    left[l++]=right[r++]=q;
+                }
+                if(b<=cut)left[l++]=next;
+                if(b>=cut)right[r++]=next;
+                prev=next;
+            }
+            WaterPatch(left[..l]);
+            WaterPatch(right[..r]);
+            return;
+        }
+        for(int i=0;i<points.Length;i++)points[i].Z+=Rings.At(scene,points[i]);
+        var origin=points[0];
+        var projected=Project(origin);
+        for(int i=2;i<points.Length;i++)
+        {
+            var b=points[i-1];var c=points[i];
+            var n=Vector3.Cross(b-origin,c-origin);
+            if(n.Z<=0)continue;
+            Triangle(projected,Project(b),Project(c),Vector3.Normalize(n),lo.Z,wave:true);
+        }
+    }
+
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -1257,17 +1355,17 @@ internal sealed partial class Survey
         bool reviewGround=owner<0 && sheet==null && scene.Frame.World.ReviewBasin!=null;
         // The near face projects to a line in the original view. It has
         // no source texels, so never smear the pool across its back.
-        bool unseenBank=reviewGround && height<0 && Abs(normal.Y+normal.Z)<.0001f;
+        bool unseenBank=!wave && reviewGround && height<0 && Abs(normal.Y+normal.Z)<.0001f;
         if(unseenBank && artAngle)return;
         if(unseenBank)spriteInk=OrbitArt.UnpaintedBuilding;
         bool coastGround=owner<0 && height<0 && scene.Frame.World.Coast!=null;
-        bool rockLight=!unseenBank && (paint || normals) && (normal.Y>.15f || reviewGround || coastGround) && sheet==null &&
+        bool rockLight=!wave && !unseenBank && (paint || normals) && (normal.Y>.15f || reviewGround || coastGround) && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
         var stonePaint=scene.Frame.World.RockPaint??rock;
         // Only invent rock paint where the original game camera
         // cannot see the slope. Preserve the visible bank's own texels.
-        bool shoreRock=rock!=null && owner<0 && sheet==null && height<0 &&
+        bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<0 &&
             (normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0 ||
              scene.Frame.FarmCliffs && normal.Y>.99f && Abs(normal.Z)<.01f);
         bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
@@ -1377,7 +1475,7 @@ internal sealed partial class Survey
                 if(paint || detailed || rockLight || normals && (sideRock || mesaBack))
                 {
                     var p=Unproject(x,y,z);
-                    var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
+                    var uv=wave?new Vector2(p.X,p.Y-height):transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     if(roomTrim && !artAngle)uv=ArtCamera.Project(p)+new Vector2(0,trim.PaintShift);
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);

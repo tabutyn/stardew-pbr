@@ -100,8 +100,9 @@ internal sealed partial class Builder
             case Design.RecyclingMachine:
                 CornerBody(0,3.9f,0,6,0,4,1,1,2);
                 CornerBody(10.1f,14,0,6,0,4,1,1,2);
-                // Fourteen across. Round the outer two columns only.
-                CornerBody(0,14,.5f,7.5f,3,16.5f,2.7f,3.15f,6);
+                // Flat panel between the feet and the ochre top. Roll
+                // the upper and lower edges in elevation as well as plan.
+                CornerBody(0,14,.5f,7.5f,3,16.5f,2.7f,3.15f,6,roundOver:1.8f);
                 break;
             case Design.OilMaker:
                 // One matte worktop at the line above the wooden legs.
@@ -132,14 +133,23 @@ internal sealed partial class Builder
             case Design.WoodChipper:
                 Box(.75f,6,0,8,0,10);
                 Box(10,15.25f,0,8,0,10);
-                CornerBody(.45f,15.55f,.25f,7.45f,4.9f,12.5f,1.85f,1.3f,2);
-                Box(3,13,7.3f,9.8f,11.5f,17);
-                // The inlet tilts back from the cutter. Retain the two
-                // cheeks, the thin floor and the open mouth between them.
-                Across(.25f,2.1f,13.4f,(.55f,17.4f),(9.6f,21));
-                Across(13.9f,15.75f,13.4f,(.55f,17.4f),(9.6f,21));
-                Across(2.1f,13.9f,12.9f,(.55f,13.7f),(9.6f,16.6f));
-                Box(2.1f,13.9f,8.4f,9.6f,15,21);
+                // Cylindrical cutter below the trapezoidal chute. Four
+                // sloping walls surround a real open throat, not a cap.
+                Turn(8,5,7,4.55f,24,(4,.78f),(6,1),(11,1),(13,.77f));
+                Box(4.5f,11.5f,2,8,11.5f,15.5f);
+                Vector3 Chute(int i,float halfX,float halfD,float z)=>
+                    P(8+(i is 0 or 3?-halfX:halfX),5.5f+(i<2?-halfD:halfD),z);
+                for(int i=0;i<4;i++)
+                {
+                    int j=(i+1)%4;
+                    var a=Chute(i,4.5f,2.5f,14.5f);var b=Chute(j,4.5f,2.5f,14.5f);
+                    var c=Chute(j,8,5.4f,19);var d=Chute(i,8,5.4f,19);
+                    var e=Chute(i,8,5.4f,19.95f);var f=Chute(j,8,5.4f,19.95f);
+                    var g=Chute(j,6,3.5f,19.95f);var h=Chute(i,6,3.5f,19.95f);
+                    var side=(a+b)*.5f-P(8,5.5f,14.5f);
+                    Quad(a,b,c,d,side);Quad(d,c,f,e,side);Quad(e,f,g,h,Vector3.UnitZ);
+                    Quad(h,g,Chute(j,2,1.5f,15),Chute(i,2,1.5f,15),-side);
+                }
                 break;
             case Design.Deconstructor:
                 Box(1.1f,6.75f,0,7.85f,0,8);
@@ -351,7 +361,7 @@ internal sealed partial class Builder
     // A plumb central panel joins either eased corners or an eight-sided
     // tapered base. Both rings are closed so the wall casts its own shadow.
     void CornerBody(float left,float right,float front,float back,float bottom,float top,
-        float cornerX,float cornerD,int steps,float foot=1)
+        float cornerX,float cornerD,int steps,float foot=1,float roundOver=0)
     {
         int count=4*(steps+1);
         float midX=(left+right)*.5f,midD=(front+back)*.5f;
@@ -369,7 +379,32 @@ internal sealed partial class Builder
             var a=At(i,bottom,foot);var b=At(i+1,bottom,foot);
             var c=At(i+1,top,1);var d=At(i,top,1);
             var outward=(c+d)*.5f-P(midX,midD,top);
-            Quad(a,b,c,d,outward);
+            if(roundOver>0)
+            {
+                // Inset only the rolled courses, preserving the exact
+                // front and top planes between tangent points.
+                Vector3 Ring(Vector3 p,float angle,float sign)
+                {
+                    float inset=roundOver*(1-MathF.Cos(angle));
+                    return P(p.X+(midX-p.X)*inset/(midX-left),
+                        -p.Y+(midD+p.Y)*inset/(midD-front),
+                        p.Z+sign*roundOver*(1-MathF.Sin(angle)));
+                }
+                var l=Ring(a,0,1);var r=Ring(b,0,1);
+                var u=Ring(d,0,-1);var v=Ring(c,0,-1);
+                Quad(l,r,v,u,outward);
+                for(int j=1;j<=4;j++)
+                {
+                    float angle=j*MathF.PI/8;
+                    var ll=Ring(a,angle,1);var rr=Ring(b,angle,1);
+                    var uu=Ring(d,angle,-1);var vv=Ring(c,angle,-1);
+                    Quad(l,r,rr,ll,outward-Vector3.UnitZ);
+                    Quad(u,v,vv,uu,outward+Vector3.UnitZ);
+                    l=ll;r=rr;u=uu;v=vv;
+                }
+                a=l;b=r;c=v;d=u;
+            }
+            else Quad(a,b,c,d,outward);
             Tri(P(midX,midD,bottom),a,b,-Vector3.UnitZ);
             Tri(P(midX,midD,top),c,d,Vector3.UnitZ);
         }

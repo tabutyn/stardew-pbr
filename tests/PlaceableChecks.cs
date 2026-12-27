@@ -184,7 +184,9 @@ internal static class PlaceableChecks
             "an open stone chest raises its lid above a real cavity while the foot stays on the ground");
         var fridge=Builder.Make(Design.MiniFridge,16,32,12,turn:1);
         check(fridge.ForwardDepth>0 && fridge.WorldFaces.Any(f=>f.A.Y>1 && f.A.Z<10) &&
-            fridge.WorldFaces.Where(f=>f.A.Z>12).All(f=>f.A.Y<=0) &&
+            fridge.WorldFaces.Where(f=>f.A.Z>=15).All(f=>f.A.Y<=0) &&
+            fridge.WorldFaces.Any(f=>f.A.Z>=14 && f.A.Y>1) &&
+            fridge.Hit(7,14,out var freezer,out var freezerFace) && freezer>17 && freezerFace.Y>.99f &&
             NativeStorage.Opening(Design.MiniFridge,217,217)==0 &&
             NativeStorage.Opening(Design.MiniFridge,217,218)==1,
             "only the mini fridge's lower door opens forward, with the upper cabinet fixed");

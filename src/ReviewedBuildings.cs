@@ -8,8 +8,8 @@ internal sealed partial class Builder
     // camera (screen Y = world Y - Z).
     void BigShed()
     {
-        var roof=new (float X,float Z)[]{(0,41),(12,53),(18,59),(44,82),(55,87),(57,87),
-            (68,82),(94,59),(100,53),(112,41)};
+        var roof=new (float X,float Z)[]{(0,41),(8,49),(12,53),(18,59),(44,82),(55,87),(57,87),
+            (68,82),(94,59),(100,53),(104,49),(112,41)};
         var front=new (float X,float Z)[]{(3,38),(13,49),(18,55),(44,78),(55,83),
             (57,83),(68,78),(94,55),(99,49),(109,38)};
         // The outer timber stops at rows 118 and 119, while the middle
@@ -22,7 +22,10 @@ internal sealed partial class Builder
         // only the rear corners in, keeping the front of the pitched
         // tiles ahead of the chamfered wall all the way to the eave.
         float RoofBack(float x)=>Back(x)+Math.Max(0,10-Math.Min(x,112-x));
-        Extrude(1,42,0,2,roof,backAt:RoofBack);
+        // The dark drip line levels out over the ochre fascia for
+        // the outer eight columns on either side of the shed.
+        float RoofFront(float x)=>1+Math.Max(0,7.6f-Math.Min(x,112-x));
+        Extrude(1,42,0,2,roof,RoofFront,RoofBack);
         // Rows zero through five contain the recessed mouth. At
         // row six the chimney is already a straight brick face.
         HollowFlue(80,94,32.5f,38,69,57,91,2,5);
@@ -185,7 +188,7 @@ internal sealed partial class Builder
     {
         if(design==Design.DeluxeCoop){DeluxeCoop();return;}
         (float X,float Z)[] roof=design==Design.Coop
-            ?new[]{(0f,37f),(16f,51f),(30f,65f),(34f,65f),(48f,52f),(64f,35f)}
+            ?new[]{(0f,33f),(4f,36f),(16f,49f),(30f,65f),(34f,65f),(48f,52f),(64f,35f)}
             :new[]{(0f,32f),(30f,63f),(50f,63f),(80f,32f)};
         const float lip=3,door=32;
         var wall=roof.Select(p=>(p.X,Z:p.Z-lip)).ToArray();
@@ -208,7 +211,8 @@ internal sealed partial class Builder
                 (6.5f,2.43f),(7.5f,1.65f),(8.5f,1.02f),(9.5f,.48f),(11,.1f),(13,0)};
             float Front(float x)=>toe.FirstOrDefault(p=>p.X==x).D;
             // The gable eaves remain independent of the rounded wall.
-            var left=toe.Select(p=>(p.X,34+14*p.X/16)).Append((16f,48f))
+            var left=toe.Select(p=>(p.X,30+Math.Min(4,p.X)*.75f+
+                Math.Max(0,p.X-4)*13/12)).Append((16f,46f))
                 .Append((30f,62f)).Append((door,62f)).ToArray();
             Extrude(0,0,0,0,left,Front,x=>Front(x)+3);
             width=CoopPostEnd;

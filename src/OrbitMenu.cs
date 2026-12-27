@@ -385,10 +385,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             render=null;
         }
         CursorRipples.Field rings=default;
-        if(target.Channel==DisplayMode.Lit && source.Water is { } water && !returning)
+        if(target.Channel is DisplayMode.Lit or DisplayMode.Mesh && source.Water is { } water && !returning)
         {
             V3? hit=Game1.game1.IsActive && !Editing && drag==null && pan==null && visible!=null
                 ?NoteHit(x,y)-new V3(source.Frame.Area.X,source.Frame.Area.Y,0):null;
+            if(hit.HasValue && visible!=null && visibleArea==source.Frame.Area)hit=visible.WaterHit(hit.Value);
             rings=water.Cursor.Update(source,hit,time.TotalGameTime.TotalSeconds);
         }
         // One last frame clears a fading ring when the camera is idle.

@@ -17,14 +17,22 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.Workbench:
-                Box(.05f,4.9f,0,9.6f,0,8.9f);
-                Box(11.1f,15.95f,0,9.6f,0,8.9f);
-                Box(4.9f,11.1f,.35f,9.1f,2.65f,8.9f);
-                CornerBody(.1f,15.9f,0,9.85f,8.3f,12.1f,1.05f,1.05f,1);
-                CornerBody(.35f,15.65f,7.25f,9.85f,11.7f,17.6f,1.1f,.6f,1);
-                Box(2.4f,5.85f,5.35f,7.55f,12.7f,16.25f);
-                Box(9.55f,12.5f,5.85f,7.55f,13.75f,15.65f);
-                Turn(11.15f,2.5f,2.15f,1.75f,12,(10.5f,.84f),(12.9f,1),(13.32f,.78f));
+                // The bench edge is at row 23. Five visible rows of
+                // worktop lead to the vertical tool board at row 14.
+                Box(0,5,0,9.6f,0,8);
+                Box(11,16,0,9.6f,0,8);
+                Box(5,11,.3f,9,2.65f,8);
+                Box(0,16,0,10,7,10);
+                Box(0,16,7.5f,10,10,17);
+                Box(0,2,5,8,10,17);
+                Box(14,16,5,8,10,17);
+                Box(2,14,5,8,16,17);
+                // Short shelf and the two hanging tools below it.
+                Box(2,14,5.6f,8,10,11.25f);
+                Box(4,6,6.5f,7.6f,11,16);
+                Box(8,13,6.8f,7.6f,11.25f,15.65f);
+                DisplayRod(P(10.9f,3.45f,10.35f),P(14.65f,.45f,10.35f),.49f,.44f);
+                DisplayRod(P(9.35f,1.65f,10.8f),P(12.35f,4.3f,10.8f),1.24f,1.07f);
                 break;
             case Design.HeavyTapper:
                 CornerBody(2.15f,12.85f,0,8.65f,0,2.6f,2.1f,1.3f,3);
@@ -47,13 +55,18 @@ internal sealed partial class Builder
                 CollectorPlate();
                 break;
             case Design.MiniJukebox:
-                CornerBody(.25f,15.75f,0,9.95f,0,6.2f,1.75f,1.15f,3);
-                Box(.85f,3.35f,.5f,9.65f,5.7f,18.3f);
-                Box(12.65f,15.15f,.5f,9.65f,5.7f,18.3f);
-                Box(3.35f,12.65f,2.35f,9.65f,5.7f,18.3f);
-                Box(2.95f,13.05f,.45f,3.15f,10.75f,13.2f);
-                Roof(.55f,9.7f,17.15f,(.6f,19.3f),(2.15f,21.35f),(4.55f,22.65f),
-                    (11.45f,22.65f),(13.85f,21.35f),(15.4f,19.3f));
+                // The bright arch ends at the side pilasters. The
+                // colorful raised selector overhangs the lower grille.
+                Box(0,16,.6f,10,0,3);
+                Box(0,2,.6f,10,3,19);
+                Box(14,16,.6f,10,3,19);
+                Box(2,14,1.7f,10,3,10.5f);
+                Box(3,13,1.25f,2,3,8.8f);
+                Box(2,14,3.6f,10,10,18);
+                Roof(.6f,10,16,(0,17),(1,19),(2,20.5f),(4,22),(12,22),(14,20.5f),(15,19),(16,17));
+                Box(2,14,.2f,4,10.8f,13);
+                Box(5,11,0,2,10,13.2f);
+                foreach(int x in new[]{2,11})Box(x,x+3,0,2,11.8f,13.9f);
                 break;
             case Design.PanelHeater:
                 Box(.15f,3.6f,0,7.75f,0,4.7f);

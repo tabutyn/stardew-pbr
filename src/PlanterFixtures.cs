@@ -64,7 +64,11 @@ internal sealed partial class Builder
             case Design.BoxedCactusBloom or Design.BoxedEmpty:
                 soil=SquarePlanter(depth,8.15f);
                 break;
-            case Design.BoxedFlowers or Design.BoxedMushrooms or Design.BoxedConifer:
+            case Design.BoxedFlowers:
+                // Four plank rows sit below a visible strip of soil.
+                soil=SquarePlanter(10,6.7f,1);
+                break;
+            case Design.BoxedMushrooms or Design.BoxedConifer:
                 soil=SquarePlanter(depth,8.0f);
                 break;
             case Design.PottedFlowerSprigs or Design.PottedRushes:
@@ -200,21 +204,26 @@ internal sealed partial class Builder
                 Flower(P(8.1f,center,soil+17.25f),2.65f,7);
                 break;
             case Design.SeasonHedge:
-                Fan(5.3f,1.46f,7,3.45f);
-                for(int i=0;i<7;i++)
+                // The blue hedge spreads beyond the pot to both tile
+                // edges. Lower branches hide its rim down to row 26.
+                foreach(var (x,d,z,rx,rz) in new[]{
+                    (3.05f,5f,11f,3.05f,5f),(6f,6.4f,13.3f,3.4f,4f),
+                    (10.5f,6f,13.7f,3.4f,4.1f),(13.1f,5f,10.25f,2.9f,5.6f),
+                    (4f,2.9f,8.4f,3.7f,4.5f),(8.2f,3.2f,10.4f,4.1f,5.8f),
+                    (12.1f,3f,8.45f,3.8f,4.1f)})
                 {
-                    float a=i*MathF.Tau/7;
-                    var end=P(8+3.25f*MathF.Cos(a),center+2.68f*MathF.Sin(a),soil+6.75f+i%3);
-                    Stem(root,end,.49f,.32f);
-                    Bulb(end,2.6f,2.15f,2.92f);
+                    var end=P(x,d,z);
+                    Stem(root,end,.57f,.35f);
+                    Bulb(end,rx,2.55f,rz);
                 }
-                Bulb(P(7.55f,center,soil+11.4f),2.75f,2.0f,2.15f);
                 break;
             case Design.BoxedFlowers:
-                Fan(4.02f,1.27f,6,3.3f);
-                Sprig(5.3f,center+.1f,14.85f,1.65f);
-                Sprig(9.05f,center+2.65f,18.65f,1.95f);
-                Sprig(11.5f,center-1.5f,13.35f,1.4f);
+                // Four gold flowers, including the one dipping over
+                // the near board. Depth plus height matches each center.
+                Sprig(8.5f,7,15.3f,2.1f);
+                Sprig(2.5f,5.6f,10.85f,1.45f);
+                Sprig(13.5f,6,11.55f,1.45f);
+                Sprig(7.5f,2.3f,8.05f,1.45f);
                 break;
             case Design.BoxedMushrooms:
                 Cap(4.55f,center,8.95f,2.35f);

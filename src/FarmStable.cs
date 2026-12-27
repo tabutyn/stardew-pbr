@@ -24,7 +24,7 @@ internal sealed partial class Builder
         StablePost(2,8);
         // Binding around the left post projects one column over the
         // slab. The horizontal strap crosses the shaft at rise 19.
-        Box(1,2,0,3,16,20);
+        foreach(int x in new[]{1,8,56,62})Box(x,x+1,0,3,16,20);
         StablePost(57,62);
         Box(1,9,0,5,StableDeck,4);
         Box(56,63,0,5,StableDeck,4.5f);

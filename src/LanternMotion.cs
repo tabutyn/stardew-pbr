@@ -11,6 +11,15 @@ internal sealed class LanternMotion
     internal static int GuideDots(float distance)
         =>float.IsFinite(distance) && distance>=9 ? 1+(int)MathF.Floor(MathF.Min(distance-9,4096)/DotPitch) : 0;
 
+    // On a cutaway the physical wall is drawn down at floor height.
+    // Limit the displayed guide, including its diamond, to the natural
+    // vertical lift of the lamp. Do not move the emitter into the wall.
+    internal static Vector2 DisplayOffset(Vector2 offset,Reconstruction camera,bool cutaway)
+    {
+        float limit=Contact.StandOff/camera.ZScale;
+        return cutaway && offset.LengthSquared()>limit*limit ? Vector2.Normalize(offset)*limit : offset;
+    }
+
     internal const float Radius=2.75f;
     const float Frequency=17,Speed=400;
     Vector3 position,velocity;

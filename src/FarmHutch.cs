@@ -51,7 +51,10 @@ internal sealed partial class Builder
         Extrude(HutchFront,5,0,0,right,foot,Recess);
         Box(36,46,2,5,0,wall);
         Box(66,76,2,5,0,wall);
-        Box(46,66,4.5f,5.5f,2,wall);
+        // The emblem above the door is painted on the same masonry
+        // course as both sides. Recess only the doorway below the hood.
+        Box(46,66,4.5f,5.5f,2,32);
+        Box(46,66,2,5,32,wall);
 
         foreach(int x in new[]{18,76})
         {

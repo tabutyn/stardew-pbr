@@ -45,9 +45,18 @@ internal sealed class MachinePaint
     internal static bool MetalTexel(Design design,int width,int x,int rise)
     {
         if(Gold(design))return (uint)x<width && rise>0;
-        // The soda cabinet has an enamel steel door, chrome grille
-        // and handle. Its side walls and base stay diffuse in orbit.
-        if(design==Design.SodaCabinet)return x is >=1 and <15 && rise is >=2 and <=30;
+        // Rise is measured from the cropped frame, including the
+        // rounded two-pixel ends of the grip and the diagonal hammer.
+        if(design==Design.SodaCabinet)
+            return rise is 8 or 15 ? x is 11 or 12 : rise is >=9 and <=14 && x is >=10 and <=13;
+        if(design==Design.Workbench)return rise switch {
+            16=>x is 11 or 12,15=>x is >=10 and <=13,14=>x is >=9 and <=13,
+            13=>x is >=8 and <=12,12=>x is >=8 and <=11,11=>x is 9 or 10,_=>false
+        };
+        if(design==Design.MiniObelisk)return rise switch {
+            28 or 22=>x is >=6 and <=9,27 or 23=>x is >=5 and <=10,
+            >=24 and <=26=>x is >=4 and <=11,_=>false
+        };
         if(design==Design.DriedSunflowers && width is 15 or 16)
             return rise is >0 and <=14 && x is >=3 and <=12;
         // The trophy includes the blue enamel plinth and its star.
@@ -111,14 +120,18 @@ internal sealed class MachinePaint
     internal uint Sample(Vector3 local,Vector3 normal,out bool shiny)
     {
         var pull=Pull(design);
-        shiny=Gold(design) || design==Design.SodaCabinet && normal.Y>.65f && local.Z>1 ||
+        int x=(int)MathF.Floor(local.X),rise=-(int)MathF.Floor(local.Y-local.Z);
+        shiny=Gold(design) ||
+            design==Design.SodaCabinet && local.Y>-.34f && MetalTexel(design,width,x,rise) ||
+            design==Design.Workbench && local.Z>10.05f && -local.Y<6.2f && MetalTexel(design,width,x,rise) ||
+            design==Design.MiniObelisk && local.Z>20.1f && local.X is >=4 and <=12 ||
             design is Design.StardewTrophy or Design.FortuneCat || design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
             local.X>=pull.Left-.05f && local.X<=pull.Right+.05f &&
             MathF.Abs(-local.Y-pull.Depth)<=(design==Design.Cask?.73f:.54f);
 
         // Only the forward fascia carries the controls and grille.
         // Newly exposed hood surfaces take paint from the near crown.
-        int x=(int)MathF.Floor(local.X),y=(int)MathF.Floor(height+local.Y-local.Z);
+        int y=height-rise;
         if(leaves.Width>0)
         {
             // Use transverse paint around the side. A forward projection
@@ -149,9 +162,11 @@ internal sealed class MachinePaint
             x=0;
         if(design is Design.MiniForge or Design.AutoGrabber && normal.Y<.3f && normal.Z<.65f)
             x=local.X<width*.5f?1:width-2;
-        if(design is Design.Workbench or Design.MiniJukebox or Design.SolarCollector && normal.Y<.23f)
+        if((design is Design.Workbench or Design.MiniJukebox or Design.SolarCollector) &&
+            normal.Y<.23f && normal.Z<.55f && !shiny)
             x=local.X<width*.5f?1:width-2;
-        if((StandingSign.Model(design) || NativeStorage.Model(design) || Builder.WorkshopModel(design)) && normal.Y<.42f)
+        if((StandingSign.Model(design) || NativeStorage.Model(design) ||
+            Builder.WorkshopModel(design)) && normal.Y<.42f && normal.Z<.55f && !shiny)
             x=local.X<width*.5f?1:width-2;
         if(PortableArcades.Model(design) && normal.Y<.16f && MathF.Abs(normal.Z)<.58f)
         {
