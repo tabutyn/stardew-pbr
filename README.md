@@ -131,6 +131,10 @@ Press **0** to inspect world-space normals from either view. Red encodes X, gree
 
 To check the detail in the object reviewer, start in RGB inside the Cabin. Move the light across the back wall and floorboards. Press **Q** once for the unlit artwork, then again for **Normal**. In orbit, **0** jumps to Normal and **9** returns to RGB. Compare the seams in the boards with the stonework outside and the red siding on the Big Barn. The mod derives these grooves from nearby pixels in the same sprite. They change how light falls across the surface. The solid mesh still determines cursor contact and cast shadows. Unpainted sides stay smooth.
 
+Outside, compare grass, dirt and beach sand in **Normal**. The mod takes the pattern from the terrain sprites and adds fine, world-anchored grain to sparse surfaces. Wood and paving follow their painted joints. Move the light across the ground in RGB or rotate the preview to check the texture. **Original** keeps the game art unchanged.
+
+In RGB, sweep the pointer over water to push a continuous wave out to both sides of its path. Holding still produces expanding rings. Dry land breaks the stroke, and the wake fades when you move away.
+
 Trees have a normal map derived from their silhouettes and painted details. The trunk rounds out across its width. The canopy curves around clusters of leaves at several scales. The map changes how the tree catches light, while its shadow and the lantern contact stay on the upright silhouette.
 
 On the Hill-top Farm, look down on the bridge stairs to see the opening widen and narrow with the rock edges. Tilt the camera towards the ground to see where the front of each rock ends and the slope meets it. The incline begins on the first painted tread and ends at the bottom of the last one.

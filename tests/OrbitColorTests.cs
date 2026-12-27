@@ -103,8 +103,9 @@ internal static class OrbitColorTests
         var normals=new Survey(w,h,game,true,pixels,null,lens,mesh);
         normals.Draw(scene,actors);
         check(pixels[At(64,36)]==Pack(Scene.EncodeNormal(Vector3.UnitY)) &&
-              pixels[At(25,26)]==Pack(Scene.EncodeNormal(Vector3.UnitZ)),
-            "normal inspection preserves geometric directions independently of paint");
+              pixels[At(25,26)]==Pack(Scene.EncodeNormal(scene.Normal[26*w+25])) &&
+              scene.SurfaceNormal[26*w+25]==Vector3.UnitZ,
+            "normal inspection retains actor direction and shows turf detail on level ground");
         var channels=new[]{DisplayMode.Lit,DisplayMode.Original,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
         check(channels.Select(mode=>ReviewLayers.Next(mode)).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)) &&
               ReviewLayers.Next(DisplayMode.Geometry)==DisplayMode.SurfaceNormals,

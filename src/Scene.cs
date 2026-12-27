@@ -608,7 +608,9 @@ internal sealed class Scene
             var kind=Frame.Sprites[Frame.Owner[i]].Kind;
             bool rock=Terrain is { } terrain && !Ground[i] && (terrain.IsFace(i) || terrain.NativeRiser(i)) ||
                 Frame.FarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
-            return EncodeNormal(Frame.Reconstruction.Normal(HasRelief(Frame.Owner[i]) || TreeRelief.IsTree(kind) || rock?Normal[i]:n));
+            bool detail=HasRelief(Frame.Owner[i]) || TreeRelief.IsTree(kind) || rock ||
+                groundDetail && GroundRelief.Floor(this,i);
+            return EncodeNormal(Frame.Reconstruction.Normal(detail?Normal[i]:n));
         }
         return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),Frame.Reconstruction.Normal(n));
     }
@@ -623,7 +625,8 @@ internal sealed class Scene
     public readonly Vector3[] Normal;
     readonly ArchitecturalRelief.Finish[] finishes;
 
-    internal bool HasRelief(int owner)=>owner==-1?Frame.Indoors:
+    readonly bool groundDetail;
+    internal bool HasRelief(int owner)=>owner==-1?Frame.Indoors || groundDetail:
         (uint)owner<finishes.Length && finishes[owner]!=ArchitecturalRelief.Finish.None;
 
     // Only reuse the visible sprite's relief on the matching physical
@@ -636,7 +639,12 @@ internal sealed class Scene
         int x=(int)Floor(p.X),y=(int)Floor(p.Y-p.Z);
         if((uint)x>=W || (uint)y>=H)return face;
         int i=y*W+x,visible=Frame.Owner[i];
-        if(owner<0?finishes[visible]!=ArchitecturalRelief.Finish.Floor:visible!=owner)return face;
+        if(owner<0)
+        {
+            bool floor=groundDetail?GroundRelief.Floor(this,i):finishes[visible]==ArchitecturalRelief.Finish.Floor;
+            if(!floor)return face;
+        }
+        else if(visible!=owner)return face;
         if(Vector3.Dot(SurfaceNormal[i],face)<.995f)return face;
         var center=new Vector3(x+.5f,y+.5f+Height[i],Height[i]);
         // A hidden surface can project to exactly the same pixel. Limit
@@ -803,6 +811,8 @@ internal sealed class Scene
         Terrain?.ClearInferredBlockers(this);
         Terrain?.Apply(this);
         Fences.Apply(this);
+        groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Reconstruction.Calibrated && frame.Tiles!=null);
+        if(groundDetail)GroundRelief.Apply(this,luma);
         for(int i=0;i<count;i++)
             if(CliffFace(i)){HasCliffFaces=true;break;}
         if(Terrain?.HasWater==true)Water=new Reflections(this);

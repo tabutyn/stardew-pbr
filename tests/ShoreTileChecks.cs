@@ -250,6 +250,43 @@ static class ShoreTileChecks
             blocked.Wave(scene,right)==0 && blocked.Wave(scene,left+4*Vector3.UnitY)>.7f,
             "a single dry pixel breaks the path between two receivers at the same water level");
 
+        var stroke=new CursorRipples();
+        Vector3 a=scene.Pick(25,37).Point,b=scene.Pick(43,37).Point;
+        stroke.Update(scene,a,5);
+        var fast=stroke.Update(scene,b,5.1);
+        bool continuous=true;
+        var subdivided=new CursorRipples();
+        CursorRipples.Field fine=default;
+        for(int j=0;j<=10;j++)
+            fine=subdivided.Update(scene,Vector3.Lerp(a,b,j/10f),5+j*.01);
+        for(int j=0;j<=72;j++)
+        {
+            float t=j/72f;
+            var q=Vector3.Lerp(a,b,t);
+            var crestPoint=q+Vector3.UnitY*(1+(1-t)*.1f*21/1.15f);
+            continuous&=fast.Wave(scene,crestPoint)>.9f && fast.Wave(scene,q)<=0 &&
+                MathF.Abs(fine.Wave(scene,crestPoint)-fast.Wave(scene,crestPoint))<.001f;
+        }
+        check(continuous,"one fast push has a continuous travelling crest and matches ten smaller cursor steps");
+        var turn=stroke.Update(scene,b+Vector3.UnitY*4,5.16);
+        check(turn.Wave(scene,b+new Vector3(-1,2,0))>.45f &&
+            fast.Wave(scene,Vector3.Lerp(a,b,.5f)+2*Vector3.UnitY)>.8f,
+            "the wake follows a turn without overwriting the previous lighting snapshot");
+        var gap=new CursorRipples();
+        gap.Update(scene,left,6);
+        var skipped=gap.Update(scene,right,6.05);
+        var miss=scene.Pick(32,31).Point+Vector3.UnitY;
+        var isolated=new CursorRipples().Update(scene,right,6.05);
+        check(skipped.Wave(scene,miss)==isolated.Wave(scene,miss) && skipped.Drops![1].Delta==Vector3.Zero,
+            "a jump across a one-pixel sandbar starts a separate pulse");
+        gap.Update(scene,a,7.5);
+        gap.Update(scene,null,7.52);
+        check(gap.Update(scene,b,7.55).Wave(scene,(a+b)*.5f+Vector3.UnitY)==0,
+            "losing the pointer breaks a stroke even between two water picks");
+        for(int j=0;j<200;j++)gap.Update(scene,j%2==0?a:b,8+j*.004);
+        check(gap.Update(scene,b,8.8).Drops!.Length<=48 && !gap.Update(scene,null,10).Active,
+            "high-rate cursor input keeps a bounded history and the last push fades completely");
+
         var lamp=new Lighting(scene);
         var shown=new LightWindow(w,h){View=new(0,0,w,h,3,2),Seconds=1.22f};
         var spare=new LightWindow(w,h);
