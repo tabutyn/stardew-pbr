@@ -55,7 +55,10 @@ internal enum ForageForm
     LeadBobber, TreasureHunter, TrapBobber, CorkBobber, GoldenBobber,
     WarpTotem, RainTotem, TreasureTotem, CherryBomb, Bomb, MegaBomb, TranslationGuide, EnergyTonic, MuscleRemedy,
     FieldSnack, Stardrop, DecorativePot, PumpkinLantern, BugSteak, MonsterMusk, MushroomTreeSeed,
-    Firework, GalaxySoul, HorseFlute, IceCrate, LatchedCrate, BoardedCrate, CookoutKit, TentKit
+    Firework, GalaxySoul, HorseFlute, IceCrate, LatchedCrate, BoardedCrate, CookoutKit, TentKit,
+    TrimmedShorts, PurpleShorts, OrnateNecklace, LostBracelet, LostAxe, BerryBasket, GoldenCoconut,
+    WarMemento, TomatoSalt, ValleyRose, RemoteControl, ArcticShard, WrigglingWorm, PirateLocket,
+    Ectoplasm, PrismaticJelly, MissingStocklist
 }
 
 internal static class ForageArt
@@ -161,7 +164,8 @@ internal static class ForageArt
         _ when BowlMeals.Frame(index) is var bowl && bowl!=ForageForm.None=>bowl,
         _ when CountertopFood.Frame(index) is var food && food!=ForageForm.None=>food,
         _ when FishingTackle.Frame(index) is var tackle && tackle!=ForageForm.None=>tackle,
-        _=>SmallCrafts.Frame(index)
+        _ when SmallCrafts.Frame(index) is var craft && craft!=ForageForm.None=>craft,
+        _=>QuestPickups.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -212,5 +216,6 @@ internal static class ForageArt
         art<=ForageForm.GingerAle?CountertopFood.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.StarShards?MineralPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.GoldenBobber?FishingTackle.Build(art,width,height,left,top,mask,mirror):
-        SmallCrafts.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.TentKit?SmallCrafts.Build(art,width,height,left,top,mask,mirror):
+        QuestPickups.Build(art,width,height,left,top,mask,mirror);
 }
