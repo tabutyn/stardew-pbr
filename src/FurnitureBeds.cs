@@ -3,10 +3,12 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal readonly record struct BedLayout(int HeadRows,int FootRow,int PillowRow,
-    int Slots=0,bool CarvedFoot=false,bool Platform=false,bool DeepHead=false,bool Bolster=false,bool TaperedRails=false)
+    int Slots=0,bool CarvedFoot=false,bool Platform=false,bool DeepHead=false,bool Bolster=false,bool TaperedRails=false,bool FineHead=false)
 {
     internal const int Height=64;
-    internal float Head=>DeepHead?35.5f:33.75f;
+    // The Fisher net is thin. Seat its face within the first shadow
+    // column so the one-pixel strands survive grazing lantern rays.
+    internal float Head=>DeepHead?35.5f:FineHead?33.25f:33.75f;
     internal float HeadThickness=>DeepHead?3.7f:1.65f;
     internal float Mattress=>Slots==41?15:12.6f;
 
@@ -20,7 +22,7 @@ internal readonly record struct BedLayout(int HeadRows,int FootRow,int PillowRow
         "(F)2186"=>new(19,43,18,CarvedFoot:true),
         "(F)2192"=>new(23,50,0,Platform:true,DeepHead:true),
         "(F)2496" or "(F)2514"=>new(18,41,19,Slots:45),
-        "(F)2502"=>new(17,44,19,CarvedFoot:true),
+        "(F)2502"=>new(17,44,19,CarvedFoot:true,FineHead:true),
         "(F)2508"=>new(20,40,20,CarvedFoot:true),
         "(F)BluePinstripeBed" or "(F)BluePinstripeDoubleBed"=>new(19,37,20,Slots:41),
         "(F)JojaBed"=>new(19,44,20),

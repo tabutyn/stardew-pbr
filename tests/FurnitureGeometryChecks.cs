@@ -179,6 +179,14 @@ internal static class FurnitureGeometryChecks
               !mesh.BlocksColumn(6,headColumn,headZ,headZ) && mesh.BlocksColumn(9,headColumn,headZ,headZ),
             "paint behind the two end-board slits stays behind the real slats for light and shadows");
 
+        var netLayout=BedLayout.Stock("(F)2502")!.Value;
+        uint NetInk(int x,int y)=>y<netLayout.HeadRows?x==10 && y==14?wood:0:Paint(x,y);
+        var net=Builder.FitBed(new BedArt(netLayout,width,NetInk),template,mask);
+        int netColumn=(int)(depth-netLayout.Head-.25f);
+        float strand=height-netLayout.Head-14.5f;
+        check(net.BlocksColumn(10,netColumn,strand,strand) && !net.BlocksColumn(11,netColumn,strand,strand),
+            "a one-pixel Fisher bed strand casts from its first shadow column and leaves the neighboring knot open");
+
         var platform=Builder.FitBed(new BedArt(BedLayout.Stock("(F)2192")!.Value,width,Paint),template,mask);
         int middle=depth-16;
         check(!mesh.BlocksColumn(24,middle,2,2) &&
