@@ -567,17 +567,65 @@ internal static class GeometryTests
             !deluxeCoop.Hit(32,105,out _,out _),
             "the two painted deluxe coop panels recede behind the posts and leave the animal opening clear");
 
-        foreach(var design in new[]{Design.EarthObelisk,Design.DesertObelisk})
+        foreach(var design in new[]{Design.EarthObelisk,Design.DesertObelisk,Design.WaterObelisk,Design.IslandObelisk})
         {
             var obelisk=Fit(design,44,128,32);
             check(obelisk.Hit(0,109,out _,out var leftShaft) && leftShaft.X<-.9f &&
-                obelisk.Hit(43,91,out _,out var rightShaft) && rightShaft.X>.65f &&
-                obelisk.Hit(21,127,out _,out _) && !obelisk.Hit(0,126,out _,out _),
-                $"{design} reaches the native shaft sides and rounds inward at the painted toe");
-            check(obelisk.Hit(21,16,out float center,out _) && MathF.Abs(center-94.5f)<.02f &&
-                obelisk.Hit(21,3,out float goldLip,out _) && goldLip>center+1,
-                $"{design} seats the painted center below the measured gold rim");
+                obelisk.Hit(43,91,out _,out var rightShaft) && rightShaft.X>.85f &&
+                obelisk.Hit(21,127,out _,out _) && !obelisk.Hit(0,118,out _,out _) &&
+                !obelisk.Hit(43,118,out _,out _),
+                $"{design} follows the two native shaft sides and excludes the painted ground shadow");
+            check(obelisk.Hit(21,16,out float bowlCenter,out var bowlNormal) && bowlCenter==92.25f &&
+                bowlNormal==Vector3.UnitZ &&
+                obelisk.Hit(21,3,out float lip,out var lipNormal) && lip==96 && lipNormal==Vector3.UnitZ &&
+                obelisk.Hit(21,6,out float insideWall,out var insideNormal) &&
+                insideWall>bowlCenter && insideWall<lip && insideNormal.Y>.8f,
+                $"{design} has a flat recessed spiral, separate inner wall and full-height rim");
+            int coverage=0;
+            for(int y=0;y<128;y++)
+            for(int x=0;x<44;x++)
+                if(obelisk.Hit(x,y,out _,out _))coverage++;
+            check(coverage==5409,$"{design} matches the opaque native silhouette count before skinning");
         }
+        var shaft=Fit(Design.IslandObelisk,44,128,32);
+        var shaftNormals=Enumerable.Range(2,40).Select(x=>{
+            shaft.Hit(x,66,out _,out var n);
+            return n;
+        }).ToArray();
+        check(shaftNormals.Distinct().Count()>32 &&
+              shaftNormals.Zip(shaftNormals.Skip(1)).All(pair=>Vector3.Dot(pair.First,pair.Second)>.945f),
+            "the measured obelisk shaft turns smoothly between neighboring native columns");
+        check(Designs.Building("water obelisk",0)==Design.WaterObelisk &&
+              Designs.Building("island obelisk",0)==Design.IslandObelisk &&
+              Builder.ObeliskFrame("buildings/island obelisk",.001f,.001f,47.998f,127.998f) &&
+              !Builder.ObeliskFrame("buildings/island obelisk",.001f,.001f,48,64),
+            "water and island obelisks keep distinct identities and recognize only the native full frame");
+
+        const int obeliskMapWidth=100,obeliskMapHeight=176,obeliskFront=144,obeliskLeft=20;
+        var obeliskArt=new Sprite(Kind.Prop,obeliskLeft,16,44,128,obeliskFront,32,Design.WaterObelisk);
+        var obeliskOwner=new int[obeliskMapWidth*obeliskMapHeight];
+        var obeliskRgb=new byte[3*obeliskOwner.Length];
+        for(int y=0;y<128;y++)
+        for(int x=0;x<44;x++)
+            if(shaft.Hit(x,y,out _,out _))
+            {
+                int i=(y+obeliskArt.Y)*obeliskMapWidth+x+obeliskLeft;
+                obeliskOwner[i]=1;
+                obeliskRgb[3*i+(x<9?0:x>34?2:1)]=200;
+            }
+        var obeliskScene=new Scene(new Frame(obeliskMapWidth,obeliskMapHeight,obeliskRgb,obeliskOwner,
+            new[]{new Sprite(Kind.Ground,0,0,obeliskMapWidth,obeliskMapHeight),obeliskArt},Array.Empty<Vector2>()));
+        var spiral=new Vector3(obeliskLeft+22,obeliskFront-17.65f,93);
+        var obeliskSky=new Sky(Vector3.Normalize(new Vector3(0,1,1)),Vector3.One,Vector3.One,Vector3.Zero,0);
+        var obeliskLight=new OrbitLight(obeliskScene,obeliskSky,spiral+new Vector3(0,23,12));
+        check(obeliskLight.Blocked(spiral,new Vector3(0,23,1),-1) &&
+              !obeliskLight.Blocked(spiral,new Vector3(0,23,12),-1),
+            "the actual obelisk lip casts over the lowered spiral under low light and clears higher rays");
+        var backPaint=OrbitArt.ObeliskBack(obeliskScene,1,new Vector3(obeliskLeft+22,obeliskFront-30,48),-Vector3.UnitY,0);
+        check(backPaint==0xff640064u &&
+              OrbitArt.ObeliskBack(obeliskScene,1,spiral,Vector3.UnitZ,0)==0,
+            "the rear shaft continues the side colors without repeating the central mural or the crown");
+
         var nativePond=Fit(Design.Pond,80,80,80);
         var crownPond=Builder.Make(Design.Pond,80,80,71);
         check(crownPond.Hit(22,74,out _,out var stoneCrown) && stoneCrown.Z>.15f &&

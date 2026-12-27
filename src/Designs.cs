@@ -82,7 +82,8 @@ internal enum Design
     Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation,
     TopHatScarecrow, WitchScarecrow, AlienScarecrow, SnowScarecrow, HoodedScarecrow,
     CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
-    StoneSign, LightningRod, AutoGrabber, AutoPetter, MushroomLog, RipeMushroomLog
+    StoneSign, LightningRod, AutoGrabber, AutoPetter, MushroomLog, RipeMushroomLog,
+    WaterObelisk, IslandObelisk
 }
 
 internal static class Designs
@@ -105,7 +106,8 @@ internal static class Designs
         "slime hutch"=>Design.Hutch, "mailbox"=>Design.Mailbox,
         "log cabin" or "neighbor cabin"=>Design.Lodge, "trailer cabin"=>Design.Trailer,
         "cabin" or "stone cabin"=>Design.StoneCabin, "desert obelisk"=>Design.DesertObelisk,
-        "earth obelisk" or "island obelisk" or "water obelisk"=>Design.EarthObelisk,
+        "earth obelisk"=>Design.EarthObelisk, "island obelisk"=>Design.IslandObelisk,
+        "water obelisk"=>Design.WaterObelisk,
         _ when asset.EndsWith("pet bowl",StringComparison.Ordinal)=>Design.Bowl,
         _ when asset.EndsWith("obelisk",StringComparison.Ordinal)=>Design.Obelisk,
         _ when asset.EndsWith("cabin",StringComparison.Ordinal)=>Design.Cabin,

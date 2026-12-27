@@ -193,6 +193,63 @@ internal static class OrbitArt
         return At(15+along%17,3+z%13);
     }
 
+    internal static Vector2 ObeliskCrown(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        float z=point.Z-level,d=proxy.Front+level-point.Y;
+        if(normal.Z>.99f && MathF.Abs(z-Builder.ObeliskFloor)<.02f)
+        {
+            // The front lip hides a short strip of the floor at the game
+            // angle. Continue the exposed pattern into that strip.
+            float x=(point.X-proxy.Art.X-Builder.ObeliskWidth*.5f)/Builder.ObeliskInnerWidth;
+            float near=Builder.ObeliskBowlDepth-Builder.ObeliskInnerDepth*MathF.Sqrt(Math.Max(0,1-x*x));
+            float visible=near+Builder.ObeliskLip-Builder.ObeliskFloor+.35f;
+            return d<visible?uv with {Y=uv.Y-(visible-d)}:uv;
+        }
+        // Reuse the exposed inner wall on the back of the front lip.
+        // Keep the spiral on the flat floor in all views.
+        if(d<Builder.ObeliskBowlDepth && normal.Y<-.14f && normal.Z is >.1f and <.98f && z>=Builder.ObeliskFloor-.02f)
+            return uv with {Y=uv.Y-2*(Builder.ObeliskBowlDepth-d)};
+        return uv;
+    }
+
+    internal static uint ObeliskBack(Scene scene,int owner,Vector3 point,Vector3 normal,float level)
+    {
+        var proxy=scene.Proxies[owner];
+        float d=proxy.Front+level-point.Y,x=point.X-proxy.Art.X;
+        if(MathF.Abs(normal.Z)>.01f)return 0;
+        int last=Builder.ObeliskWidth-1;
+        float z=point.Z-level;
+        uint Ink(int column)
+        {
+            int y=(int)Math.Clamp(Builder.ObeliskHeight-z-Builder.ObeliskToe(column),0,Builder.ObeliskHeight-1);
+            return Sample(scene,owner,null,proxy.Art.X+column,proxy.Art.Y+y);
+        }
+        if(d<=Builder.ObeliskMiddle)
+        {
+            // Leave the one-pixel outline in the original projection.
+            // A turned side starts just inside that painted border.
+            return x<2?Ink(2):x>last-1?Ink(last-2):0;
+        }
+        // Continue the side colors at the same world height, using
+        // adjacent texels to keep transitions around the cylinder even.
+        float depth=Math.Clamp((d-Builder.ObeliskMiddle)/(Builder.ObeliskDepth-Builder.ObeliskMiddle),0,1);
+        float left=2+depth*5.75f,right=last-left;
+        static uint Blend(uint a,uint b,float ratio)
+        {
+            int Channel(int shift)=>(int)MathF.Round((a>>shift&255)*(1-ratio)+(b>>shift&255)*ratio);
+            return 0xff000000u | (uint)(Channel(0)|Channel(8)<<8|Channel(16)<<16);
+        }
+        uint Interpolate(float u)
+        {
+            int i=(int)u;
+            return Blend(Ink(i),Ink(i+1),u-i);
+        }
+        float mix=Math.Clamp((x/proxy.Width-.31f)/.38f,0,1);
+        if(mix==0)return Interpolate(left);
+        if(mix==1)return Interpolate(right);
+        return Blend(Interpolate(left),Interpolate(right),mix);
+    }
+
     internal static Vector2 HutPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         float x=point.X-proxy.Art.X,d=proxy.Front+level-point.Y,z=point.Z-level;

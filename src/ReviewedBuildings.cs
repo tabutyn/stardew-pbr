@@ -178,46 +178,6 @@ internal sealed partial class Builder
         else Eaves(0,roofBack,lip,roof);
     }
 
-    void ObeliskShaft()
-    {
-        // Trace the complete 44 × 128 native contour at source-pixel
-        // centers. Both skins have these same upper and lower rows.
-        // The lower boundary gives the near edge of the footprint;
-        // the upper boundary gives the far edge at the measured Z96 lip.
-        ReadOnlySpan<byte> upper=new byte[]{12,9,7,6,5,4,3,3,2,2,1,1,1,0,0,0,0,0,0,0,0,0,
-            0,0,0,0,0,0,0,0,0,1,1,1,2,2,3,3,4,5,6,7,9,12};
-        ReadOnlySpan<byte> lower=new byte[]{118,119,120,121,122,123,124,124,125,125,126,126,126,127,127,127,127,127,127,127,127,127,
-            127,127,127,127,127,127,127,127,127,126,126,126,126,125,125,124,123,122,121,120,119,118};
-        const float lip=96;
-        var outline=new Vector3[90];
-        for(int i=0;i<44;i++)
-        {
-            outline[i+1]=P(i+.5f,127-lower[i],0);
-            outline[89-i]=P(i+.5f,32-upper[i],0);
-        }
-        outline[0]=P(0,16,0);
-        outline[45]=P(44,16,0);
-        var center=P(22,16,0);
-        for(int i=0;i<outline.Length;i++)
-        {
-            int j=(i+1)%outline.Length;
-            var a=outline[i];var b=outline[j];
-            var c=b with {Z=lip};var d=a with {Z=lip};
-            var inward=P(22,16,lip)-(c+d)*.5f;
-            Quad(a,b,c,d,-inward);
-            Tri(center,b,a,-Vector3.UnitZ);
-            // The captured gold band ends at x9 and x35. A short
-            // bevel leads down to the purple spiral inside that rim.
-            Vector3 Inset(Vector3 p,float rx,float ry,float z)=>
-                new(center.X+(p.X-center.X)*rx,center.Y+(p.Y-center.Y)*ry,z);
-            var e=Inset(d,14f/22,9f/16,lip);var f=Inset(c,14f/22,9f/16,lip);
-            var g=Inset(d,13f/22,8f/16,94.5f);var h=Inset(c,13f/22,8f/16,94.5f);
-            Quad(d,c,f,e,Vector3.UnitZ);
-            Quad(e,f,h,g,inward+Vector3.UnitZ);
-            Tri(center with {Z=94.5f},g,h,Vector3.UnitZ);
-        }
-    }
-
     void ShedShell()
     {
         var eaves=new[]{(2f,33f),(10f,41f),(38f,69f),(55f,77f),(57f,77f),(74f,69f),(102f,41f),(110f,33f)};

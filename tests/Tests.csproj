@@ -51,6 +51,7 @@
     <Compile Include="../src/FarmHutch.cs" />
     <Compile Include="../src/FarmGoldClock.cs" />
     <Compile Include="../src/FarmJunimoHut.cs" />
+    <Compile Include="../src/FarmObelisk.cs" />
     <Compile Include="../src/ShippingLid.cs" />
     <Compile Include="../src/MineLobbyArt.cs" />
     <Compile Include="../src/DungeonArt.cs" />

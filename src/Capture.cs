@@ -1829,7 +1829,10 @@ internal sealed partial class Capture
         bool binBody=model==Design.ShippingBin && Math.Abs(r.X-32)<.02f && Math.Abs(s.Y-32)<.02f;
         bool hutBody=model==Design.Hut && Builder.HutFrame(tex.Name,xy.X,xy.Y,q.Span.X,q.Span.Y) &&
             r==new Vector2(Builder.HutWidth,0) && s==new Vector2(0,Builder.HutHeight);
-        if((model==Design.Mill || binBody || hutBody) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
+        bool obeliskBody=Builder.FarmObeliskModel(model) &&
+            Builder.ObeliskFrame(tex.Name,xy.X,xy.Y,q.Span.X,q.Span.Y) &&
+            r==new Vector2(48,0) && s==new Vector2(0,Builder.ObeliskHeight);
+        if((model==Design.Mill || binBody || hutBody || obeliskBody) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
         {
             int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
             int width=(int)MathF.Round(hi.X-lo.X),height=(int)MathF.Round(hi.Y-lo.Y);
@@ -1837,6 +1840,7 @@ internal sealed partial class Capture
             // The lid is measured against the full box canvas, including
             // the one-pixel margin on both sides of the wooden boards.
             if(binBody || hutBody)silhouettes[id]=new Rectangle(l,t,width,height);
+            if(obeliskBody)silhouettes[id]=new Rectangle(l+2,t,Builder.ObeliskWidth,height);
         }
         if(anchor>0)anchors[id]=(anchor,depth);
         if(torchFlame)world.TorchFlames.Add(id);
@@ -1992,6 +1996,7 @@ internal sealed partial class Capture
             if(model==Design.GoldClock && sample is Color clockInk && Builder.ClockToeShadow(py,clockInk.A))continue;
             if(binBody && sample is Color binInk && binInk.A<255)continue;
             if(hutBody && sample is Color hutInk && Builder.HutFloorInk(py,hutInk.A))continue;
+            if(obeliskBody && sample is Color obeliskInk && obeliskInk.A<255)continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {
@@ -2097,7 +2102,7 @@ internal sealed partial class Capture
                 }
             }
         }
-        if(preserve && rx>lx && by>uy)
+        if(preserve && !obeliskBody && rx>lx && by>uy)
         {
             var bounds=new Rectangle(lx,uy,rx-lx,by-uy);
             silhouettes[id]=silhouettes.TryGetValue(id,out var prior)?Rectangle.Union(prior,bounds):bounds;

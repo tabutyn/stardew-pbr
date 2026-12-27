@@ -13,7 +13,7 @@ internal sealed partial class Builder
         Design.House or Design.Cottage=>(144,72),
         Design.Manor=>(145,54),
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
-        Design.DesertObelisk or Design.EarthObelisk=>(44,32), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
+        _ when FarmObeliskModel(shape)=>(ObeliskWidth,ObeliskDepth), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
         Design.Hut=>(HutWidth,HutDepth), Design.ShippingBin=>(32,16),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
@@ -195,9 +195,9 @@ internal sealed partial class Builder
             underside.Select(p=>(p.X,p.Z+Rise(p.X))).ToArray(),x=>Back(x)-3,x=>Back(x)-1);
     }
 
-    internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
+    internal static bool MeasuredBuilding(Design design)=>FarmObeliskModel(design) || design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
-        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
+        Design.StoneCabin or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
@@ -359,7 +359,7 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.StoneCabin: StoneCabin();break;
-            case Design.DesertObelisk: case Design.EarthObelisk: ObeliskShaft();break;
+            case var obelisk when FarmObeliskModel(obelisk): ObeliskShaft();break;
             case Design.GoldClock: GoldClock();break;
             case Design.Hut: JunimoHut(closedDoor);break;
             case Design.ShippingBin: ShippingBin();break;

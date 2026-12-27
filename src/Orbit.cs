@@ -1151,6 +1151,8 @@ internal sealed class Survey
                         uv=OrbitArt.GoldClockPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.Hut)
                         uv=OrbitArt.HutPaint(scene.Proxies[owner],p,normal,foundation,uv);
+                    bool obelisk=paint && !artAngle && owner>=0 && Builder.FarmObeliskModel(scene.Proxies[owner].Art.Design);
+                    if(obelisk)uv=OrbitArt.ObeliskCrown(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && MuseumArt.Model(scene.Proxies[owner].Art.Design))
                         uv=MuseumArt.HiddenPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
@@ -1194,7 +1196,9 @@ internal sealed class Survey
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
                         uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
                         uint shoreInk=terrainSample && paint?OrbitArt.Shore(scene,sample,normal,artAngle):0;
-                        uint ink=shoreInk!=0?shoreInk:cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
+                        uint obeliskInk=obelisk?OrbitArt.ObeliskBack(scene,owner,p,normal,foundation):0;
+                        uint ink=shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:
+                            cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&
                                 scene.Frame.Owner[sy*w+sx]==owner
