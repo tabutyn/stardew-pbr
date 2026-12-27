@@ -25,9 +25,11 @@ internal static class TerrainSurveyAudit
             var layout=CliffLayout.Fit(edits,Reconstruction.Game.ZScale);
             var ink=Ink(layout);
             var visible=ink.Segments.Where(segment=>segment.A!=segment.B).ToArray();
-            var drawn=visible.Where(segment=>segment.Exact).Select(segment=>segment.Part).ToHashSet();
+            var drawn=visible.Where(segment=>segment.Exact)
+                .Select(segment=>(segment.Part,Canonical(segment.A,segment.B,segment.Part.Line))).ToHashSet();
             var expected=edits.Stencils.Select(stroke=>stroke.Part).ToHashSet();
-            var hidden=expected.Except(drawn).ToArray();
+            var hidden=edits.Stencils.Where(stroke=>!drawn.Contains((stroke.Part,Canonical(stroke.A,stroke.B,stroke.Line))))
+                .Select(stroke=>stroke.Part).Distinct().ToArray();
             int repeatedSpans=visible.Select(s=>Canonical(s.A,s.B,s.Part.Line)).GroupBy(s=>s).Count(group=>group.Count()>1);
             int duplicates=Math.Max(repeatedSpans,RepeatedParts(edits.Stencils));
             if(edits.Surfaces!=null || edits.NativeGuides.Length!=edits.Edges.Length || edits.Authored().HasEdits ||

@@ -7124,6 +7124,12 @@
     {"Edge": {"X": 438, "Y": 355, "AlongX": true}, "Line": 0, "AX": 1752, "AY": 1360, "BX": 1756, "BY": 1360},
     {"Edge": {"X": 438, "Y": 355, "AlongX": true}, "Line": 1, "AX": 1752, "AY": 1420, "BX": 1756, "BY": 1420},
     {"Edge": {"X": 439, "Y": 355, "AlongX": true}, "Line": 0, "AX": 1756, "AY": 1360, "BX": 1760, "BY": 1360},
-    {"Edge": {"X": 439, "Y": 355, "AlongX": true}, "Line": 1, "AX": 1756, "AY": 1420, "BX": 1760, "BY": 1420}
+    {"Edge": {"X": 439, "Y": 355, "AlongX": true}, "Line": 1, "AX": 1756, "AY": 1420, "BX": 1760, "BY": 1420},
+    {"Edge": {"X": 215, "Y": 151, "AlongX": true}, "Line": 0, "AX": 864, "AY": 544, "BX": 865, "BY": 544},
+    {"Edge": {"X": 227, "Y": 142, "AlongX": true}, "Line": 0, "AX": 912, "AY": 448, "BX": 913, "BY": 448},
+    {"Edge": {"X": 279, "Y": 83, "AlongX": true}, "Line": 0, "AX": 1120, "AY": 272, "BX": 1121, "BY": 272},
+    {"Edge": {"X": 399, "Y": 150, "AlongX": true}, "Line": 0, "AX": 1600, "AY": 480, "BX": 1601, "BY": 480},
+    {"Edge": {"X": 415, "Y": 295, "AlongX": true}, "Line": 0, "AX": 1664, "AY": 1120, "BX": 1665, "BY": 1120},
+    {"Edge": {"X": 431, "Y": 355, "AlongX": true}, "Line": 0, "AX": 1728, "AY": 1360, "BX": 1729, "BY": 1360}
   ]
 }
