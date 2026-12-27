@@ -240,7 +240,70 @@ internal sealed class TerrainGuideInk
         return new(segment.Part,point,point==ink.A || point==ink.B?null:segment);
     }
 
-    internal TerrainGuideRefit? RefitPoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable)
+    internal IReadOnlyList<Vector2> ExtendBase(IReadOnlyList<Vector2> trace,Func<int,int,bool> stone)
+    {
+        if(trace.Count<2 || trace[0]==trace[^1])return trace;
+        var first=TryBaseBridge(trace[0],Direction(true),stone,Outside);
+        var last=TryBaseBridge(trace[^1],Direction(false),stone,
+            point=>Outside(point) && (first==null || point!=first[^1]));
+        if(first==null && last==null)return trace;
+        var result=new List<Vector2>();
+        if(first!=null)result.AddRange(first.Skip(1).Reverse());
+        result.AddRange(trace);
+        if(last!=null)result.AddRange(last.Skip(1));
+        return result;
+
+        bool Outside(Vector2 point)
+        {
+            for(int i=1;i<trace.Count;i++)
+                if(DistanceSquared(point,trace[i-1],trace[i])<1)return false;
+            return true;
+        }
+
+        Vector2 Direction(bool start)
+        {
+            var tip=start?trace[0]:trace[^1];
+            int i=start?1:trace.Count-2;
+            int step=start?1:-1;
+            while(i>0 && i<trace.Count-1 && Vector2.DistanceSquared(tip,trace[i])<16)i+=step;
+            return tip-trace[i];
+        }
+    }
+
+    Vector2[]? TryBaseBridge(Vector2 from,Vector2 outward,Func<int,int,bool> stone,Func<Vector2,bool> accept)
+    {
+        if(outward==Vector2.Zero)return null;
+        var forward=Vector2.Normalize(outward);
+        var ends=Segments.Where(path=>path.Part.Line==CliffLine.Toe && path.A!=path.B)
+            .SelectMany(path=>new[]{(Point:Snap(path.A),Other:Snap(path.B)),(Point:Snap(path.B),Other:Snap(path.A))})
+            .ToLookup(end=>end.Point);
+        Vector2[]? best=null;
+        float nearest=64.001f;
+        foreach(var group in ends)
+        {
+            if(group.Count()!=1 || !accept(group.Key))continue;
+            var delta=group.Key-from;
+            float distance=delta.LengthSquared();
+            if(distance==0 || distance>=nearest)continue;
+            var step=Vector2.Normalize(delta);
+            if(Vector2.Dot(step,forward)<.42f ||
+                Vector2.Dot(step,Vector2.Normalize(group.First().Other-group.Key))<-.2f)continue;
+
+            int count=Math.Max(2,(int)MathF.Ceiling(MathF.Sqrt(distance)));
+            var trial=Enumerable.Range(0,count+1).Select(i=>Snap(from+delta*(i/(float)count))).Distinct().ToArray();
+            var bridge=CliffContours.FitToe(trial,stone);
+            bool vertical=MathF.Abs(delta.Y)>MathF.Abs(delta.X);
+            int supported=bridge.Skip(1).SkipLast(1).Count(point=>CliffContours.ToeBoundary(stone,point,vertical,-1) ||
+                vertical && CliffContours.ToeBoundary(stone,point,true,1));
+            if(distance>4 && supported<Math.Max(1,(bridge.Length-1)/2))continue;
+            nearest=distance;
+            best=bridge.Distinct().ToArray();
+        }
+        return best;
+    }
+
+    internal TerrainGuideRefit? RefitPoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable,
+        Func<int,int,bool>? baseStone=null)
     {
         var source=Segments.Where(path=>editable.Contains(path.Part.Edge) && SameLine(path.Part.Line,selected.Part.Line) &&
             Snap(path.A)!=Snap(path.B)).ToArray();
@@ -266,25 +329,33 @@ internal sealed class TerrainGuideInk
         // Give larger moves room to redistribute consecutive spans.
         // Start from the original stroke on each drag sample.
         float reach=Math.Clamp(10+Vector2.Distance(selected.Point,destination)*1.25f,12,40);
-        var left=Walk(chosen).Reverse<GuideStencil>()
+        if(selected.Part.Line!=CliffLine.Toe)baseStone=null;
+        var left=Walk(chosen,selected.Point).Reverse<GuideStencil>()
             .Select(path=>GuideStencil.At(path.Part,path.B,path.A)).ToArray();
         var opposite=Continue(selected.Point,left[^1].A,selected.Part,-1.01f);
-        var right=opposite<0?Array.Empty<GuideStencil>():Walk(opposite).ToArray();
+        var right=new List<GuideStencil>();
+        if(opposite>=0)right=Walk(opposite,selected.Point);
+        else if(baseStone!=null && Bridge(selected.Point,selected.Point-left[^1].A,selected.Part) is { } joined)
+        {
+            right.AddRange(joined.Pieces);
+            right.AddRange(Walk(joined.Next,joined.End));
+        }
         var window=left.Concat(right).ToArray();
         var a=window[0].A;
         var b=window[^1].B;
-        if(right.Length==0)b=destination;
+        if(right.Count==0)b=destination;
         if(Vector2.DistanceSquared(a,b)<1)return null;
 
         float length=Vector2.Distance(a,b);
         var axis=(b-a)/length;
         var normal=new Vector2(-axis.Y,axis.X);
         float margin=Math.Min(1.5f,length*.25f);
-        float at=right.Length==0?length:Math.Clamp(Along(destination),margin,length-margin);
-        float rise=right.Length==0?0:Vector2.Dot(destination-a,normal);
+        bool holdEnd=right.Count!=0;
+        float at=holdEnd?Math.Clamp(Along(destination),margin,length-margin):length;
+        float rise=holdEnd?Vector2.Dot(destination-a,normal):0;
         var handle=Snap(a+axis*at+normal*rise);
         var sections=new List<(float End,TerrainGuidePart Part)>();
-        bool followsAxis=right.Length!=0 && window.All(path=>Along(path.B)>=Along(path.A));
+        bool followsAxis=holdEnd && window.All(path=>Along(path.B)>=Along(path.A));
         float total=window.Sum(path=>Vector2.Distance(path.A,path.B));
         float walked=0;
         foreach(var path in window)
@@ -300,16 +371,24 @@ internal sealed class TerrainGuideInk
         var refit=new List<GuideStencil>();
         var samples=new SortedSet<float>{at,length};
         foreach(var section in sections)samples.Add(section.End);
-        int steps=Math.Clamp((int)MathF.Ceiling((length+2*Math.Abs(rise))/2.5f),1,256);
+        int steps=Math.Clamp((int)MathF.Ceiling((length+2*Math.Abs(rise))/(baseStone==null?2.5f:1f)),1,256);
         for(int i=1;i<steps;i++)samples.Add(length*i/steps);
+        var stations=samples.Where(x=>x>0).Prepend(0).ToArray();
+        var sketch=stations.Select(x=>x==0?a:x==at?handle:x==length?b:Snap(a+axis*x+normal*Height(x))).ToArray();
+        if(baseStone!=null)
+        {
+            sketch=CliffContours.FitToe(sketch,baseStone,keepEnd:holdEnd);
+            handle=sketch[Array.IndexOf(stations,at)];
+            b=sketch[^1];
+        }
         float last=0;
         var previous=a;
         int sectionIndex=0;
         TerrainGuidePart? owner=null;
-        foreach(float x in samples)
+        for(int i=1;i<stations.Length;i++)
         {
-            if(x<=last)continue;
-            var point=x==at?handle:x==length?b:Snap(a+axis*x+normal*Height(x));
+            float x=stations[i];
+            var point=sketch[i];
             if(point==previous)continue;
             if(x!=at && x!=length && (Along(point)<=Along(previous) ||
                 x<at && Along(point)>=Along(handle) || x>at && Along(point)>=length))continue;
@@ -349,7 +428,7 @@ internal sealed class TerrainGuideInk
 
         float Height(float x)
         {
-            if(right.Length==0)return 0;
+            if(!holdEnd)return 0;
             if(x<at)return Blend(x/at,0,rise,Slope(window[0],rise,at)*at,0);
             float width=length-at;
             return Blend((x-at)/width,rise,0,0,Slope(window[^1],-rise,width)*width);
@@ -370,10 +449,9 @@ internal sealed class TerrainGuideInk
             return start+(end-start)*smooth+t*back*(back*m0-t*m1);
         }
 
-        List<GuideStencil> Walk(int index)
+        List<GuideStencil> Walk(int index,Vector2 point)
         {
             var leg=new List<GuideStencil>();
-            var point=selected.Point;
             float remaining=reach;
             while(index>=0 && remaining>0 && consumed.Add(index))
             {
@@ -396,9 +474,29 @@ internal sealed class TerrainGuideInk
                 leg.Add(GuideStencil.At(span.Part,point,next));
                 remaining-=distance;
                 index=Continue(next,point,span.Part);
+                var tangentFrom=point;
+                for(int i=leg.Count-1;i>=0 && Vector2.DistanceSquared(next,tangentFrom)<16;i--)
+                    tangentFrom=leg[i].A;
+                if(index<0 && remaining>0 && baseStone!=null && Bridge(next,next-tangentFrom,span.Part) is { } joined)
+                {
+                    leg.AddRange(joined.Pieces);
+                    remaining-=Vector2.Distance(next,joined.End);
+                    index=joined.Next;
+                    next=joined.End;
+                }
                 point=next;
             }
             return leg;
+        }
+
+        (Vector2 End,int Next,GuideStencil[] Pieces)? Bridge(Vector2 point,Vector2 outward,TerrainGuidePart part)
+        {
+            if(baseStone==null || links[point].Count()!=1)return null;
+            var bridge=TryBaseBridge(point,outward,baseStone,
+                candidate=>candidate!=selected.Point && links[candidate].Count()==1 && !consumed.Contains(links[candidate].First()));
+            if(bridge==null)return null;
+            return (bridge[^1],links[bridge[^1]].First(),bridge.Zip(bridge.Skip(1))
+                .Select(pair=>GuideStencil.At(part,pair.First,pair.Second)).ToArray());
         }
 
         int Continue(Vector2 atPoint,Vector2 from,TerrainGuidePart part,float alignment=-.2f)

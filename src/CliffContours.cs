@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json.Serialization;
 
 namespace StardewPBR;
@@ -108,4 +109,73 @@ internal static class CliffContours
             result=(px,py);
         }
     }
+
+    internal static Vector2[] FitToe(IReadOnlyList<Vector2> trace,Func<int,int,bool> stone,bool keepEnd=true)
+    {
+        if(trace.Count<2 || trace[0]==trace[^1])return trace.ToArray();
+        const int radius=4,states=2*radius+1;
+        var axis=Vector2.Normalize(trace[^1]-trace[0]);
+        bool vertical=MathF.Abs(axis.Y)>MathF.Abs(axis.X);
+        var across=vertical?Vector2.UnitX:Vector2.UnitY;
+        var first=Fit(-1);
+        if(!vertical)return first.Points;
+        var other=Fit(1);
+        return other.Cost<first.Cost?other.Points:first.Points;
+
+        (Vector2[] Points,float Cost) Fit(int inward)
+        {
+            var costs=new float[states];
+            var next=new float[states];
+            var back=new byte[trace.Count*states];
+            Array.Fill(costs,float.PositiveInfinity);
+            costs[radius]=0;
+            for(int i=1;i<trace.Count;i++)
+            {
+                var point=trace[i];
+                bool fixedTip=i==trace.Count-1 && keepEnd;
+                for(int j=0;j<states;j++)
+                {
+                    next[j]=float.PositiveInfinity;
+                    if(fixedTip && j!=radius)continue;
+                    int offset=j-radius;
+                    var candidate=point+across*offset;
+                    float pixelCost=offset*offset*.45f;
+                    if(!fixedTip && !ToeBoundary(stone,candidate,vertical,inward))pixelCost+=9;
+                    for(int k=0;k<states;k++)
+                    {
+                        var before=trace[i-1]+across*(k-radius);
+                        if(Vector2.Dot(axis,candidate-before)<-.001f)continue;
+                        float change=Math.Abs(j-k);
+                        float cost=costs[k]+pixelCost+change*.8f;
+                        if(cost>=next[j])continue;
+                        next[j]=cost;
+                        back[i*states+j]=(byte)k;
+                    }
+                }
+                (costs,next)=(next,costs);
+            }
+            int last=radius;
+            for(int j=0;j<states;j++)
+                if(costs[j]<costs[last])last=j;
+            float total=costs[last];
+            var result=trace.ToArray();
+            if(float.IsFinite(total))
+                for(int i=trace.Count-1;i>0;i--)
+                {
+                    result[i]+=across*(last-radius);
+                    last=back[i*states+last];
+                }
+            return (result,total);
+        }
+    }
+
+    internal static bool ToeBoundary(Func<int,int,bool> stone,Vector2 point,bool vertical,int inward)
+    {
+        int x=(int)point.X,y=(int)point.Y;
+        int first=inward>0?0:-1;
+        bool Sample(int offset)=>vertical?stone(x+offset,y):stone(x,y+offset);
+        return Sample(first) && (Sample(first+inward) || Sample(first+2*inward)) &&
+            !Sample(first-inward) && !Sample(first-2*inward);
+    }
+
 }

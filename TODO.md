@@ -18,7 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
-| Refit cliff guides live and rebuild measured north-cliff faces | Ready for review | Windows | this commit | 1,498 Release checks. Exact native draft replay increased north wall spans from 8 to 76 and height-map tones from 23 to 220 in the sampled crop. Live contour refits, return strokes and use of the native toe datum have regression checks. |
+| Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
 
 ## Recently merged
 

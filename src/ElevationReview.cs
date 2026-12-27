@@ -313,7 +313,8 @@ internal sealed partial class OrbitMenu
                 RetargetAt(art);
                 return;
             }
-            if(cliffLine==CliffLine.Toe)cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
+            if(cliffLine is CliffLine.Toe or CliffLine.Single)
+                cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
             ExtendGuide(image,art);
             return;
         }
@@ -355,7 +356,7 @@ internal sealed partial class OrbitMenu
             var point=Vector2.Lerp(from,art,(float)i/count);
             if(strokeSnap)
             {
-                if(cliffLine==CliffLine.Crest)
+                if(cliffLine!=CliffLine.Toe)
                 {
                     var snapped=CliffContours.SnapSingle((x,y)=>Stone(image,x,y),point.X,point.Y);
                     point=new(snapped.X,snapped.Y);
@@ -383,8 +384,9 @@ internal sealed partial class OrbitMenu
                 guideInput=input;
             }
             if(cliffLine==CliffLine.Toe)return DrawBaseLeg(before,points,image,input.Ink);
-            float height=strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
-            return CrestSketch.DrawStencil(before,points,height,input.Ink,input.Edges,CliffLine.Crest);
+            float height=cliffLine==CliffLine.Single?cliffGuideHeight!.Value:
+                strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
+            return CrestSketch.DrawStencil(before,points,height,input.Ink,input.Edges,cliffLine);
         }
     }
 
@@ -428,6 +430,7 @@ internal sealed partial class OrbitMenu
     ElevationEdits DrawBaseLeg(ElevationEdits original,IReadOnlyList<V2> points,ElevationImage image,TerrainGuideInk ink)
     {
         if(points.Count<2)return original;
+        points=ink.ExtendBase(points,(x,y)=>Stone(image,x,y));
         const int cell=ElevationEdits.Cell;
         var rows=new Dictionary<int,float>();
         for(int i=1;i<points.Count;i++)
@@ -563,7 +566,9 @@ internal sealed partial class OrbitMenu
         if(nudgeSelection is not TerrainGuidePoint selected ||
             dx==0 && dy==0 && selected.InsertOn==null)return null;
         var at=selected.Point+new V2(dx,dy);
-        if(ink.RefitPoint(selected,at,NudgeEdges()) is not { } refit)return null;
+        Func<int,int,bool>? baseStone=selected.Part.Line==CliffLine.Toe && elevationImage is ElevationImage image
+            ?(x,y)=>Stone(image,x,y):null;
+        if(ink.RefitPoint(selected,at,NudgeEdges(),baseStone) is not { } refit)return null;
         moved=refit.Point;
         var draft=mapEdits.WithStencil(refit.Pieces);
         if(dx==0 && dy==0)return draft;
@@ -733,11 +738,16 @@ internal sealed partial class OrbitMenu
                 NudgeCliff(key==Keys.Left?-amount:key==Keys.Right?amount:0,
                     key==Keys.Up?-amount:key==Keys.Down?amount:0);
                 return true;
-            case Keys.T or Keys.E when CliffEditing:cliffLine=CliffLine.Crest;break;
+            case Keys.T when CliffEditing:cliffLine=CliffLine.Crest;break;
+            case Keys.E when CliffEditing:
+                cliffLine=CliffLine.Single;
+                editStatus="Trace a side or back edge";
+                break;
             case Keys.B when CliffEditing:cliffLine=CliffLine.Toe;break;
             case Keys.P when CliffEditing:
                 cliffLine=CliffLine.Retarget;
-                editStatus="Drag over a saved crest to set its height";
+                editStatus="Use [ and ] to set the height, then drag over a saved front crest";
+
                 break;
             case Keys.OemOpenBrackets:
             case Keys.OemCloseBrackets:
@@ -810,7 +820,7 @@ internal sealed partial class OrbitMenu
     };
 
     static readonly (Keys Key,string Text)[] CliffButtons={
-        (Keys.T,"T Cliff"),(Keys.B,"B Base"),(Keys.P,"P Set saved crest")
+        (Keys.T,"T Crest"),(Keys.B,"B Base"),(Keys.E,"E Edge"),(Keys.P,"P Crest height")
     };
 
     static string HeightLabel(float height)=>FormattableString.Invariant($"{height:0.#}");
@@ -975,7 +985,8 @@ internal sealed partial class OrbitMenu
             for(int i=0;i<count;i++)
             {
                 int width=ButtonWidth(i,cliff);
-                var activeCliff=cliffLine switch {CliffLine.Toe=>Keys.B,CliffLine.Retarget=>Keys.P,_=>Keys.T};
+                var activeCliff=cliffLine switch {CliffLine.Toe=>Keys.B,CliffLine.Single=>Keys.E,
+                    CliffLine.Retarget=>Keys.P,_=>Keys.T};
                 if(cliff?CliffButtons[i].Key==activeCliff:i==(int)terrainTool)
                     batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),showGrayElevation?new Color(74,74,74):new Color(53,82,88));
                 batch.DrawString(Game1.smallFont,cliff?CliffButtons[i].Text:ButtonLabel(i),

@@ -38,6 +38,7 @@ internal static class ElevationEditorChecks
         PixelStencil(check);
         CliffRetracing(check);
         ReturnStrokes(check);
+        PaintedBaseGuides(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -887,13 +888,14 @@ internal static class ElevationEditorChecks
         var side=Replay(ElevationEdits.Empty,edgeForward.Concat(edgeReverse),Crest);
         var edgeInk=Ink(side).Segments.Where(span=>span.A!=span.B &&
             Math.Min(span.A.Y,span.B.Y)>45 && Math.Max(span.A.Y,span.B.Y)<63).ToArray();
-        check(edgeInk.Length>8 && edgeInk.All(span=>span.A.X==83 && span.B.X==83),
+        check(side.CrestEdges.Length==0 && side.Fronts.Length==0 &&
+            edgeInk.Length>8 && edgeInk.All(span=>span.A.X==83 && span.B.X==83),
             "side edges use the same return-pass cleanup as a ground guide");
 
         ElevationEdits Base(ElevationEdits state,IReadOnlyList<Vector2> points)=>
             CrestSketch.DrawBase(state,points,Ink(state),CliffLayout.Fit(state),guides.ToHashSet());
         static ElevationEdits Crest(ElevationEdits state,IReadOnlyList<Vector2> points)=>
-            CrestSketch.DrawStencil(state,points,16,Ink(state),CliffLayout.Fit(state).Edits.Edges.ToHashSet(),CliffLine.Crest);
+            CrestSketch.DrawStencil(state,points,16,Ink(state),CliffLayout.Fit(state).Edits.Edges.ToHashSet(),CliffLine.Single);
         static ElevationEdits Replay(ElevationEdits state,IEnumerable<Vector2> input,
             Func<ElevationEdits,IReadOnlyList<Vector2>,ElevationEdits> draw)
         {
@@ -903,6 +905,54 @@ internal static class ElevationEditorChecks
         }
         static TerrainGuideInk Ink(ElevationEdits state)=>new(CliffLayout.Fit(state),(edge,z)=>(
             new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+    }
+
+    static void PaintedBaseGuides(Action<bool,string> check)
+    {
+        static int Toe(int x)=>x is >=14 and <=20?36:34;
+        static bool TerracedRock(int x,int y)=>y is >=25 && y<Toe(x);
+        var rough=Enumerable.Range(10,17).Select(x=>new Vector2(x,x is 10 or 26?34:37)).ToArray();
+        var fitted=CliffContours.FitToe(rough,TerracedRock);
+        check(fitted[0]==rough[0] && fitted[^1]==rough[^1] &&
+            fitted.Skip(3).Take(11).All(point=>point.Y==Toe((int)point.X)),
+            "a base nudge follows nearby native pixel steps while the ends remain fixed");
+        var vertical=Enumerable.Range(34,11).Select(y=>new Vector2(y is 34 or 44?22:24,y)).ToArray();
+        var sidePixels=CliffContours.FitToe(vertical,(x,y)=>x is >=15 and <22);
+        check(sidePixels.All(point=>point.X==22),
+            "a base nudge also follows a steep toe with rock on its side");
+
+        var left=new CliffEdge(4,10,true);
+        var right=new CliffEdge(6,10,true);
+        var separate=new CliffEdge(7,12,true);
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),new[]{left,right,separate}){
+            Fronts=new[]{new CliffFront(left,30,40,true,true),new CliffFront(right,30,40,true,true),
+                new CliffFront(separate,37,46,true,true)},
+            Stencils=new[]{new GuideStencil(left,CliffLine.Toe,16,40,20,40),
+                new GuideStencil(right,CliffLine.Toe,26,40,32,40),
+                new GuideStencil(separate,CliffLine.Toe,29,46,35,46)}
+        };
+        var layout=CliffLayout.Fit(draft);
+        var ink=new TerrainGuideInk(layout,(edge,z)=>
+            (new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+        static bool StraightRock(int x,int y)=>y is >=27 and <40;
+        var drawn=new Vector2[]{new(16,40),new(18,40),new(20,40)};
+        var extended=ink.ExtendBase(drawn,StraightRock);
+        check(extended[^1]==new Vector2(26,40) && extended.All(point=>point.Y==40) &&
+            ink.ExtendBase(drawn.Reverse().ToArray(),StraightRock)[0]==new Vector2(26,40) &&
+            ink.ExtendBase(drawn,(_,_)=>false).SequenceEqual(drawn),
+            "a leftward or rightward base stroke extends to the next tip only where the rock boundary continues");
+
+        var editable=draft.Edges.ToHashSet();
+        var selected=ink.PickPoint(new(20,40),.5f,editable)!.Value;
+        var move=ink.RefitPoint(selected,new(23,42),editable,StraightRock)!.Value;
+        var refitted=draft.WithStencil(move.Pieces);
+        var toe=refitted.Stencils.Where(piece=>piece.Line==CliffLine.Toe && piece.Edge!=separate && piece.A!=piece.B).ToArray();
+        var degrees=toe.SelectMany(piece=>new[]{piece.A,piece.B}).ToLookup(point=>point);
+        var tips=degrees.Where(group=>group.Count()==1).Select(group=>group.Key).ToHashSet();
+        check(tips.SetEquals(new[]{new Vector2(16,40),new Vector2(32,40)}) &&
+            degrees.All(group=>group.Count()<=2) && toe.All(piece=>piece.AY==40 && piece.BY==40) &&
+            refitted.Stencils.Where(piece=>piece.Edge==separate).SequenceEqual(draft.Stencils.Where(piece=>piece.Edge==separate)),
+            "moving a base endpoint welds the nearby continuation and keeps a separate toe untouched");
     }
 
     static void CliffRetracing(Action<bool,string> check)
