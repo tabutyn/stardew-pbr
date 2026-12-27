@@ -7,7 +7,8 @@ internal sealed partial class Builder
     static (int Width,int Depth) SculptureShell(Design design)=>design switch {
         Design.StoneFrog or Design.WickedSculpture or Design.MiniObelisk=>(16,12),
         Design.ClawedOwl=>(14,10), Design.PlinthOwl=>(15,11),
-        Design.SingingCrystal=>(16,14), _=>default
+        Design.SingingCrystal=>(16,14), Design.FortuneCat=>(15,11),
+        Design.HeartEffigy or Design.BlessingFigure or Design.DwarfFigure=>(16,12), _=>default
     };
 
     void Sculpture(Design design)
@@ -57,7 +58,65 @@ internal sealed partial class Builder
                 Turn(8,5.6f,1.25f,1.15f,10,(18.6f,1),(22.25f,1));
                 Turn(7.95f,6.05f,6.55f,3.55f,8,(20.15f,.24f),(23.2f,1),(26.65f,.14f));
                 break;
+            case Design.FortuneCat:
+                Turn(7.5f,5.2f,5.6f,4.35f,16,(0,.8f),(3.6f,1),(9.7f,1),(14.4f,.68f));
+                foreach(float x in new[]{2.65f,12.35f})
+                {
+                    CornerBody(x-2.55f,x+2.55f,0,6.75f,0,4.5f,1.15f,1.15f,2);
+                    Turn(x,5.4f,2.5f,2.8f,16,(5.15f,.75f),(8.8f,1),(12.5f,.84f),(14.7f,.64f));
+                }
+                CornerBody(4.55f,10.45f,.25f,3.65f,0,13.4f,2.1f,1.2f,3);
+                Turn(7.5f,5.35f,7.2f,4.55f,20,(13.6f,.66f),(16.75f,1),(20.5f,.94f),(22.2f,.76f));
+                Roof(3.35f,8.15f,19.5f,(.35f,23.85f),(2.65f,24.6f),(4.7f,22.65f));
+                Roof(3.35f,8.15f,19.5f,(10.3f,22.65f),(12.35f,24.6f),(14.65f,23.85f));
+                break;
+            case Design.HeartEffigy:
+                CornerBody(5.5f,10.5f,0,8.05f,0,6.75f,.85f,1.2f,2);
+                Turn(8,6.25f,6.5f,5.75f,20,(2.3f,.72f),(6.25f,1),
+                    (10.6f,.95f),(14.7f,.7f));
+                foreach(float x in new[]{3.2f,12.8f})
+                {
+                    CornerBody(x-2.75f,x+2.75f,0,8.7f,0,4.2f,1.25f,1.5f,2);
+                    Turn(x,5.65f,3.15f,3.0f,16,(7.5f,.75f),(11.15f,1),(14.7f,.58f));
+                }
+                Turn(8.35f,5.9f,7.55f,4.4f,20,(13.25f,.76f),(17.35f,1),(21.4f,.96f),(22.7f,.77f));
+                Roof(3.7f,7.5f,20.7f,(1.1f,23.8f),(3.0f,25.2f),(5.15f,22.6f));
+                Roof(3.7f,7.5f,20.7f,(10.85f,22.6f),(13.5f,25.2f),(15.95f,23.8f));
+                HeartRelief();
+                break;
+            case Design.BlessingFigure:
+                CornerBody(.1f,15.9f,0,11.75f,0,3.4f,1.35f,1.35f,2);
+                Turn(8,6.15f,7.75f,5.8f,16,(1.5f,1),(6.2f,.93f),(11,.79f),
+                    (15.75f,.65f),(18.9f,.68f));
+                Turn(8,6.35f,7.7f,4.9f,16,(13.35f,.7f),(16.9f,.99f),
+                    (20.95f,1),(23.55f,.78f),(24.9f,.59f));
+                Turn(8,3.8f,3.4f,2.05f,16,(16.4f,.77f),(18.35f,1),(21.6f,.89f));
+                foreach(float x in new[]{4.3f,11.7f})
+                    Turn(x,3.2f,2.6f,2.2f,12,(10.3f,.6f),(12.75f,1),(15.1f,.85f));
+                Turn(8,2.25f,2.65f,1.65f,12,(4.3f,.64f),(6.55f,1),(8.8f,.86f));
+                break;
+            case Design.DwarfFigure:
+                CornerBody(.1f,15.9f,0,11.7f,0,5.95f,1.35f,1.25f,2);
+                Box(2.4f,6.35f,.65f,9.2f,5.25f,11.2f);
+                Box(9.65f,13.6f,.65f,9.2f,5.25f,11.2f);
+                CornerBody(2.35f,13.65f,2.45f,10.7f,9.3f,17.5f,1.9f,1.5f,2);
+                Turn(2.55f,4.5f,2.5f,2.9f,16,(9.7f,.58f),(13,1),(16.35f,.83f));
+                Turn(13.45f,4.5f,2.5f,2.9f,16,(9.7f,.58f),(13,1),(16.35f,.83f));
+                CornerBody(2.15f,13.85f,3.7f,10.65f,16.75f,23.15f,1.75f,1.35f,2);
+                Roof(.8f,10.5f,20.4f,(.65f,20.9f),(3.6f,23.5f),(12.4f,23.5f),(15.35f,20.9f));
+                Roof(3.3f,7.95f,22.1f,(.55f,24),(2.45f,26.2f),(4.8f,23.9f));
+                Roof(3.3f,7.95f,22.1f,(11.2f,23.9f),(13.55f,26.2f),(15.45f,24));
+                break;
         }
+    }
+
+    void HeartRelief()
+    {
+        (float X,float Z)[] top={(3.2f,12.2f),(4.7f,14.05f),(6.45f,14.3f),(8,12.65f),
+            (9.55f,14.3f),(11.3f,14.05f),(12.8f,12.2f)};
+        (float X,float Z)[] point={(3.2f,10.4f),(4.7f,9.1f),(6.45f,7.65f),(8,6.3f),
+            (9.55f,7.65f),(11.3f,9.1f),(12.8f,10.4f)};
+        Extrude(.55f,2.85f,0,0,top,underside:point);
     }
 
     void Owl(float x,float d,float bottom,float crown,float ear)

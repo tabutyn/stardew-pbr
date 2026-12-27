@@ -63,8 +63,11 @@ internal static class PlaceableChecks
         ("Solar Panel",231,16,26,Design.Solar),
         ("Sprinkler",-1,14,13,Design.Sprinkler),
         ("Staircase",71,16,16,Design.Flat),
-        ("Statue Of Blessings",290,16,31,Design.Figure),
-        ("Statue Of The Dwarf King",292,16,32,Design.Figure),
+        ("Statue Of Blessings",290,16,31,Design.BlessingFigure),
+        ("Statue Of Endless Fortune",127,15,29,Design.FortuneCat),
+        ("Statue Of Perfection",160,15,29,Design.FortuneCat),
+        ("Statue Of True Perfection",280,16,30,Design.HeartEffigy),
+        ("Statue Of The Dwarf King",292,16,32,Design.DwarfFigure),
         ("Stone Brazier",144,14,24,Design.StoneFireBowl),
         ("Stone Chest",232,16,22,Design.Chest),
         ("Stone Frog",52,16,25,Design.StoneFrog),
@@ -464,6 +467,13 @@ internal static class PlaceableChecks
               crystal.WorldFaces.Any(f=>MathF.Abs(f.Normal.Z)<.25f && f.Normal.X>.3f && f.Normal.Y>.3f) &&
               obelisk.BlocksColumn(7,11,1,1) && !obelisk.BlocksColumn(0,11,1,1),
             "the singing stone is faceted above a plinth and the obelisk has a grounded diamond footprint");
+
+        var dwarf=Builder.Make(Design.DwarfFigure,16,32,12);
+        var heart=Builder.Make(Design.HeartEffigy,16,30,12);
+        check(!dwarf.BlocksColumn(8,10,18,18) && dwarf.BlocksColumn(8,5,18,18) &&
+              dwarf.BlocksColumn(8,10,3,3) && heart.BlocksColumn(8,11,2,2) &&
+              heart.WorldFaces.Any(f=>f.A.Y==-.55f && f.Normal.Y>.99f && f.A.Z>7 && f.A.Z<14),
+            "the dwarf visor is recessed and the heart stands proud of a grounded figure");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)

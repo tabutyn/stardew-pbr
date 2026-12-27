@@ -106,7 +106,9 @@ internal sealed class MachinePaint
                 y=Math.Min(y,height-7);
             }
         }
-        if(design is Design.ClawedOwl or Design.PlinthOwl && normal.Y<.25f && local.Z>8)
+        if(design is Design.ClawedOwl or Design.PlinthOwl or Design.FortuneCat or
+            Design.HeartEffigy or Design.BlessingFigure or Design.DwarfFigure &&
+            normal.Y<.25f && local.Z>8)
             x=local.X<width*.5f?2:width-3;
         if(normal.Z>.57f)
         {
