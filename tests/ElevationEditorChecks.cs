@@ -34,6 +34,7 @@ internal static class ElevationEditorChecks
         JoinedElevations(check);
         DoorAndStrokeContacts(check);
         StandardFarmDrawing(check);
+        BackwoodsDrawing(check);
         BaseJunctions(check);
         ProjectedGuides(check);
         ContourCourses(check);
@@ -1039,6 +1040,61 @@ internal static class ElevationEditorChecks
             sideOnly.SingleEdges.All(e=>!e.AlongX && e.X==10) &&
             CliffLayout.Fit(sideOnly).Edits.SingleEdges.Length==7 && !sideOnly.Authored().HasEdits,
             "a standalone native side course stays editable when its crest and base are outside the capture");
+    }
+
+    static void BackwoodsDrawing(Action<bool,string> check)
+    {
+        var key=TerrainMapKey.From("Maps/Backwoods","Backwoods");
+        foreach(string season in new[]{"spring","summer","fall","winter"})
+        {
+            var survey=ElevationFiles.Seed(key,season);
+            var ink=new TerrainGuideInk(CliffLayout.Fit(survey,Reconstruction.Game.ZScale),
+                (e,z)=>(new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+            var faces=ink.Connections.Faces().ToArray();
+            check(faces.Length==5 && faces.All(face=>CliffBand.Measure(face)!=null) &&
+                !survey.Authored().HasEdits && ink.Connections.Links.Count==0,
+                $"{season} Backwoods has five complete cliff faces with explicit connections and native elevations");
+            check(ink.Segments.All(s=>s.Exact) && ink.Segments.Length==survey.Stencils.Length &&
+                ink.Segments.Select(s=>s.A.X<s.B.X || s.A.X==s.B.X && s.A.Y<s.B.Y?(s.A,s.B):(s.B,s.A))
+                .Distinct().Count()==survey.Stencils.Length &&
+                !ink.Segments.Any(s=>s.A.X>204 && s.A.X<260 && s.A.Y>=505 && s.A.Y<=592) &&
+                !ink.Segments.Any(s=>s.A.X>580 && s.A.Y>600 && s.Part.Line==CliffLine.Toe),
+                $"{season} Backwoods shows every measured stroke once and keeps treads and the hidden foot clear");
+            check(survey.Stairs.Length==2 && survey.Stairs.All(s=>s.AX==BackwoodsTrail.Left &&
+                s.BX==BackwoodsTrail.Right && s.AY==s.BY && s.AY==(s.Top?BackwoodsTrail.Top:BackwoodsTrail.Bottom)),
+                $"{season} Backwoods labels align with the actual top and foot of the timber stairs");
+        }
+
+        var source=ElevationFiles.Seed(key,"fall");
+        var mark=StairGuide.Across(true,new(260,507),new(204,506),true)!.Value;
+        var next=source.MarkStair(mark);
+        check(next.Stairs.Length==2 && next.Stairs.Contains(new(true,204,507,260,507)) &&
+            source.SameGeometry(next) && !source.SameDrawing(next) &&
+            next.MarkStair(mark).SameDrawing(next) && !StairGuide.Across(true,new(99,4),new(99,4),false).HasValue,
+            "redrawing a stair top backwards replaces just that label without altering the cliff or creating a dot");
+        var diagonal=StairGuide.Across(false,new(71,23),new(51,12),false)!.Value;
+        check(diagonal.A==new Vector2(51,12) && diagonal.B==new Vector2(71,23) &&
+            TerrainGuideInk.Touches(new(61,10),new(61,28),1,diagonal.A,diagonal.B),
+            "free diagonal stair labels follow the drag and accept a swept eraser");
+
+        string root=Path.Combine(Path.GetTempPath(),"pbr-steps-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files=new ElevationFiles(root,farmReview:true);
+            var changed=files.Update(key,"1","Backwoods",source,next,"fall");
+            var saved=files.Read(key,"2","Backwoods","winter");
+            check(saved.SameDrawing(changed) && saved.Stairs.Contains(mark),
+                "the same edited stair landing reopens in a different season");
+            var joined=files.Update(key,"2","Backwoods",source,source.MarkStair(diagonal),"fall");
+            var undo=files.Update(key,"1","Backwoods",changed,source,"fall");
+            check(joined.Stairs.Length==3 && joined.Stairs.Contains(mark) && undo.Stairs.Contains(diagonal) &&
+                !undo.Stairs.Contains(mark) && undo.Stairs.Contains(source.Stairs.Single(s=>s.Top)),
+                "undo of a stair redraw preserves another editor's independent landing");
+            files.Update(key,"1","Backwoods",undo,ElevationEdits.Empty,"fall");
+            check(files.Read(key,"2","Backwoods","spring").SameDrawing(ElevationEdits.Empty),
+                "a completely cleared Backwoods drawing stays empty including its stair labels");
+        }
+        finally {if(Directory.Exists(root))Directory.Delete(root,true);}
     }
 
     static void SurveySeeds(Action<bool,string> check)

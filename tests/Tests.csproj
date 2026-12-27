@@ -237,6 +237,8 @@
     <Compile Include="../src/AuthoredTerrain.cs" />
     <Compile Include="../src/ElevationEdits.cs" />
     <Compile Include="../src/StandardFarmLines.cs" />
+    <Compile Include="../src/TerrainLineBuilder.cs" />
+    <Compile Include="../src/BackwoodsLines.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />
     <Compile Include="../src/CliffNetwork.cs" />

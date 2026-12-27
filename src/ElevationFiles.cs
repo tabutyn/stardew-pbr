@@ -24,7 +24,7 @@ internal sealed class ElevationFiles
     const int Version=1;
     sealed record MapFile(int Version,string Map,HeightPin[] Pins,CliffEdge[] Edges,
         float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null,MapSurfaceEdits? Surfaces=null,CliffEdge[]? NativeGuides=null,
-        CliffEdge[]? CrestEdges=null,GuideStencil[]? Stencils=null,CliffEdge[]? ErasedJoins=null);
+        CliffEdge[]? CrestEdges=null,GuideStencil[]? Stencils=null,CliffEdge[]? ErasedJoins=null,StairGuide[]? Stairs=null);
     readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single,bool NativeGuide,bool Crest,GuideStencil[] Ink)
     {
         internal static bool Same(EdgeEdit? a,EdgeEdit? b)
@@ -62,7 +62,8 @@ internal sealed class ElevationFiles
         {
             using var stream=Assembly.GetManifestResourceStream(resource)!;
             using var expanded=fitted?new GZipStream(stream,CompressionMode.Decompress,leaveOpen:true):null;
-            return Decode(JsonSerializer.Deserialize<MapFile>(expanded is { } gzip?gzip:stream),map);
+            var survey=Decode(JsonSerializer.Deserialize<MapFile>(expanded is { } gzip?gzip:stream),map);
+            return map.Value=="maps/backwoods"?Normalize(BackwoodsLines.Connect(survey)):survey;
         });
     }
 
@@ -169,6 +170,7 @@ internal sealed class ElevationFiles
             CliffGuideHeights=data.CliffGuideHeights,Fronts=data.Fronts??Array.Empty<CliffFront>(),
             SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>(),Surfaces=data.Surfaces,
             NativeGuides=data.NativeGuides??Array.Empty<CliffEdge>(),CrestEdges=data.CrestEdges??Array.Empty<CliffEdge>(),
+            Stairs=data.Stairs??Array.Empty<StairGuide>(),
             Stencils=data.Stencils??Array.Empty<GuideStencil>(),ErasedJoins=data.ErasedJoins??Array.Empty<CliffEdge>()});
     }
 
@@ -206,7 +208,8 @@ internal sealed class ElevationFiles
         var data=new MapFile(Version,map.Value,edits.Pins,edits.Edges,
             edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges,edits.Surfaces,
             edits.NativeGuides.Length==0?null:edits.NativeGuides,edits.CrestEdges.Length==0?null:edits.CrestEdges,
-            edits.Stencils.Length==0?null:edits.Stencils,edits.ErasedJoins.Length==0?null:edits.ErasedJoins);
+            edits.Stencils.Length==0?null:edits.Stencils,edits.ErasedJoins.Length==0?null:edits.ErasedJoins,
+            edits.Stairs.Length==0?null:edits.Stairs);
         string temporary=Path.Combine(Path.GetDirectoryName(path)!,".terrain-model-"+Guid.NewGuid().ToString("N")+".tmp");
         try
         {
@@ -224,6 +227,8 @@ internal sealed class ElevationFiles
            edits.Pins.Any(pin=>!Coordinate(pin.X) || !Coordinate(pin.Y) || !float.IsFinite(pin.Height) ||
                pin.Height<ElevationEdits.Lowest || pin.Height>ElevationEdits.Highest) ||
            edits.Edges.Concat(edits.ErasedJoins).Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
+           edits.Stairs.Any(s=>!Coordinate(s.AX) || !Coordinate(s.AY) || !Coordinate(s.BX) ||
+               !Coordinate(s.BY) || s.A==s.B) ||
            edits.Stencils.Any(piece=>!Coordinate(piece.AX) || !Coordinate(piece.AY) ||
                !Coordinate(piece.BX) || !Coordinate(piece.BY) || Math.Abs((long)piece.AX-piece.BX)>256 ||
                Math.Abs((long)piece.AY-piece.BY)>256 || piece.Line is <CliffLine.Crest or >CliffLine.Single) ||
@@ -239,6 +244,7 @@ internal sealed class ElevationFiles
         var pins=edits.Pins.GroupBy(pin=>(pin.X,pin.Y)).Select(group=>group.Last())
             .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
         return WithEdges(pins,ReadEdges(edits)) with {
+            Stairs=edits.Stairs.Distinct().ToArray(),
             Surfaces=edits.Surfaces,ErasedJoins=OrderedJoins(edits.ErasedJoins.Except(edits.Edges))};
     }
 
@@ -321,6 +327,8 @@ internal sealed class ElevationFiles
         erased.UnionWith(after.ErasedJoins.Except(before.ErasedJoins));
         erased.ExceptWith(before.ErasedJoins.Except(after.ErasedJoins));
         erased.ExceptWith(edges.Keys);
-        return WithEdges(pins,edges) with {Surfaces=latest.Surfaces,ErasedJoins=OrderedJoins(erased)};
+        var stairs=latest.Stairs.Except(before.Stairs.Except(after.Stairs)).Union(after.Stairs.Except(before.Stairs));
+        return WithEdges(pins,edges) with {
+            Surfaces=latest.Surfaces,Stairs=stairs.ToArray(),ErasedJoins=OrderedJoins(erased)};
     }
 }
