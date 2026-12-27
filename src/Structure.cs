@@ -24,7 +24,8 @@ internal static class ArtCamera
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var proxy=scene.Proxies[id];
-            if(proxy.Mesh is not Structure m)continue;
+            if(proxy.Mesh is not Structure fitted)continue;
+            var m=fitted.Comparison;
             var s=proxy.Art;
             for(int y=Math.Max(0,-s.Y);y<Math.Min(m.Height,frame.Height-s.Y);y++)
             for(int x=Math.Max(0,-s.X);x<Math.Min(m.Width,frame.Width-s.X);x++)
@@ -72,7 +73,9 @@ internal sealed class Structure
     internal bool SeparateShadowParts=>gaps!=null;
     internal int RearDepth=>rearDepth;
     internal int ForwardDepth=>Depth-rearDepth;
-    internal bool NativeContacts { get; private set; }
+    internal bool NativeContacts=>measuredSolid!=null;
+    internal Structure Comparison=>measuredSolid??this;
+    Structure? measuredSolid;
     readonly int rearDepth;
 
     public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null,
@@ -192,7 +195,7 @@ internal sealed class Structure
     // use the fitted contact surface.
     internal void CopyPaintedContacts(Structure original,byte[] mask)
     {
-        NativeContacts=true;
+        measuredSolid=original;
         for(int i=0;i<mask.Length;i++)
         {
             if(mask[i]==0 || !float.IsFinite(original.visible[i]))continue;

@@ -50,7 +50,7 @@ internal sealed partial class Builder
             case Design.Torch:
                 // Native x1 is the stem and the cup's center. The
                 // painted side tips are the lips of that same cup.
-                Box(1,2,0,2.5f,0,2.5f);
+                Box(1,2,.25f,2.25f,0,2.2f);
                 Box(0,3,.5f,2,1,2.45f);
                 Box(0,1,.5f,2,2.45f,3.5f);
                 Box(2,3,.5f,2,2.45f,3.5f);
