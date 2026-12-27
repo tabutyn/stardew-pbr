@@ -162,6 +162,27 @@ internal static class PropChecks
               summerTea.At(foliage).Mesh!.WorldFaces.Length>winterTea.At(forks).Mesh!.WorldFaces.Length &&
               winterTea.At(forks).Mesh!.WorldFaces.Any(f=>f.A.Z==0 && f.B.Z==0 && f.C.Z==0),
             "seasonal tea preserves the mirrored paint while swapping round leaves for rooted forks");
+        check(ShrubGeometry.Frame(0,128,48,48).Form==ShrubForm.Broad &&
+            ShrubGeometry.Frame(32,0,32,48).Form==ShrubForm.Berry &&
+            ShrubGeometry.Frame(64,0,32,48).Form==ShrubForm.Pointed &&
+            ShrubGeometry.Frame(32,320,32,32).Form==ShrubForm.Walnut &&
+            !ShrubGeometry.Frame(64,320,32,32).Authored,
+            "the bush atlas separates berry shrubs, rounded crowns, and open fans without using its matte cells");
+        var woodlandInk=new byte[32*32];
+        for(int y=2;y<32;y++)
+        for(int x=0;x<32;x++)
+            if(y>25?x is >=13 and <19:(x-16)*(x-16)+(y-14)*(y-14)<13*13)
+                woodlandInk[y*32+x]=1;
+        var berry=ShrubGeometry.Build(new(ShrubForm.Berry),32,32,woodlandInk,false);
+        var fan=ShrubGeometry.Build(new(ShrubForm.Pointed),32,32,woodlandInk,true);
+        check(berry.NativeContacts && fan.NativeContacts &&
+            Enumerable.Range(0,woodlandInk.Length).All(i=>
+                berry.Hit(i%32,i/32,out _,out _)==(woodlandInk[i]!=0) &&
+                fan.Hit(i%32,i/32,out _,out _)==(woodlandInk[i]!=0)) &&
+            berry.WorldFaces.Any(f=>f.A.Z==0 && f.B.Z==0 && f.C.Z==0) &&
+            fan.WorldFaces.Any(f=>f.A.Z==0 && f.B.Z==0 && f.C.Z==0) &&
+            berry.Depth!=fan.Depth,
+            "round bush and pointed leaves preserve native coverage with different rooted physical volumes");
         var vine=PropShape.Make(Kind.Trellis,stalk,true)!;
         var leaf=vine.Place(48,32);
         var tiles=new TileInfo[w*h/256];

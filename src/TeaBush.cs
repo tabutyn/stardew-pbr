@@ -40,7 +40,7 @@ internal static class TeaBush
             art.Paint(x,y,rgba);
         }
         var model=Build(form,w,h,mask,mirror);
-        return new(art,new Proxy(new Sprite(Kind.Plant,left,top,w,h),Form.Shrub,bottom,model.Depth,model));
+        return new(art,new Proxy(new Sprite(Kind.Plant,left,top,w,h),Form.Shrub,bottom,model.Depth,model),foliage:true);
     }
 
     internal static Structure Build(TeaForm form,int width,int height,byte[] mask,bool mirrored)
@@ -97,46 +97,13 @@ internal static class TeaBush
             }
         }
 
-        int back=Math.Max(1,(int)Ceiling(-faces.Min(f=>Min(f.A.Y,Min(f.B.Y,f.C.Y)))));
-        int front=Math.Max(0,(int)Ceiling(faces.Max(f=>Max(f.A.Y,Max(f.B.Y,f.C.Y)))));
-        return SpriteSkin.Shape(new Structure(faces.ToArray(),width,height,back,true,front),mask,false,
-            preserveSolid:true,measuredContacts:true);
+        return PlantGeometry.Stencil(faces,width,height,mask);
 
         Vector3 At(float x,float row,float z)=>
             ArtCamera.Surface((mirrored?1-x:x)*width,(row-1)*height,z*height);
-
-        void Stem(Vector3 start,Vector3 end,float baseRadius,float tipRadius)
-        {
-            const int sides=10;
-            Vector3 Point(Vector3 center,float radius,int i)
-            {
-                float angle=i*Tau/sides;
-                return center+new Vector3(Cos(angle)*radius,Sin(angle)*radius,0);
-            }
-            for(int i=0;i<sides;i++)
-            {
-                var a=Point(start,baseRadius,i);
-                var b=Point(start,baseRadius,i+1);
-                var c=Point(end,tipRadius,i+1);
-                var d=Point(end,tipRadius,i);
-                SpriteProfiles.Quad(faces,a,b,c,d);
-                faces.Add(new(start,b,a,-Vector3.UnitZ));
-                faces.Add(new(end,d,c,Vector3.UnitZ));
-            }
-        }
-
-        void Leaves(Vector3 center,float x,float y,float z)
-        {
-            const int rings=5,sides=10;
-            var radii=new Vector3(x*width,y*width,z*height);
-            Vector3 Point(int ring,int side)
-            {
-                float phi=ring*PI/rings,theta=side*Tau/sides;
-                return center+radii*new Vector3(Sin(phi)*Cos(theta),Sin(phi)*Sin(theta),-Cos(phi));
-            }
-            for(int ring=0;ring<rings;ring++)
-            for(int i=0;i<sides;i++)
-                SpriteProfiles.Quad(faces,Point(ring,i),Point(ring,i+1),Point(ring+1,i+1),Point(ring+1,i));
-        }
+        void Stem(Vector3 start,Vector3 end,float rootRadius,float tipRadius)=>
+            PlantGeometry.Stem(faces,start,end,rootRadius,tipRadius);
+        void Leaves(Vector3 center,float x,float y,float z)=>
+            PlantGeometry.Lobe(faces,center,new(x*width,y*width,z*height));
     }
 }

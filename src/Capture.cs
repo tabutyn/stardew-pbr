@@ -77,6 +77,8 @@ internal sealed partial class Capture
         if(train!=null)harmony.Patch(train,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
         foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
             harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Bush),"draw",new[]{typeof(SpriteBatch)}),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteBushShadows)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTree)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteTreeShadows)));
@@ -93,6 +95,19 @@ internal sealed partial class Capture
     // cursor atlas, which also contains unrelated world art and UI.
     static IEnumerable<CodeInstruction> RouteTreeShadows(IEnumerable<CodeInstruction> instructions)=>
         RouteLayers(instructions,nameof(TreeLayer));
+
+    static IEnumerable<CodeInstruction> RouteBushShadows(IEnumerable<CodeInstruction> instructions)=>
+        RouteLayers(instructions,nameof(BushLayer));
+
+    static void BushLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,
+        Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
+    {
+        // Both stock Bush.draw shadow branches use this depth. The
+        // foliage atlas itself belongs to the raised volume.
+        if(depth==.000001f && (recording!=null || actorPass!=null && !Game1.game1.takingMapScreenshot) &&
+            texture!=StardewValley.TerrainFeatures.Bush.texture.Value)return;
+        batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
+    }
 
     // The weather pass also opens/closes its batch and dispatches mod
     // hooks. Exclude just its rain and snow quads during our private draw.
@@ -1825,6 +1840,12 @@ internal sealed partial class Capture
         var wood=FieldWood.Match(k,tex.Name=="maps/springobjects" && q.Span.X==32 && q.Span.Y==32,32,32);
         bool fittedWood=wood!=FieldWoodForm.None;
         bool groundFruit=k==Kind.Plant && cropForm==SpriteProfiles.CropForm.GroundFruit;
+        var shrub=k==Kind.Bush && tex.Art!=null && tex.Width==128 &&
+            tex.Name is ("tilesheets/bushes" or "terrainfeatures/bushes") && r.Y==0 && s.X==0 &&
+            Math.Abs(r.X-Math.Abs(q.Span.X))<.02f && Math.Abs(s.Y-q.Span.Y)<.02f
+            ?ShrubGeometry.Frame((int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
+                (int)MathF.Round(r.X),(int)MathF.Round(s.Y)):default;
+        bool fittedShrub=shrub.Authored;
         if(boulder==Boulder.None && k==Kind.Rock && tex.Name=="maps/springobjects" &&
             MathF.Abs(q.Span.X)==q.Span.Y && MathF.Abs(xy.X%16)<.01f && MathF.Abs(xy.Y%16)<.01f)
         {
@@ -1835,9 +1856,9 @@ internal sealed partial class Capture
             or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
-                boulder,cropForm,wood,mirrored:q.Span.X<0)
+                boulder,cropForm,wood,mirrored:q.Span.X<0,shrub:shrub)
             :null;
-        if((k==Kind.FruitTree || fittedWood || groundFruit) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
+        if((k==Kind.FruitTree || fittedWood || groundFruit || fittedShrub) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
         {
             shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
             world.Paint.Add(id,shape);
@@ -1851,7 +1872,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -1941,7 +1962,7 @@ internal sealed partial class Capture
             if(model==Design.Mill && sample is Color millInk && Builder.MillFootShadow(py,millInk.A))continue;
             if(model==Design.Hutch && sample is Color hutchInk && Builder.HutchToeShadow(py,hutchInk.A))continue;
             measure?.Observe(x,y);
-            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;
