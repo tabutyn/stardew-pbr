@@ -2579,7 +2579,7 @@
     "X": 118.5,
     "Y": 45.8,
     "Z": 12.3,
-    "Text": "theres a normal map detail and geometry detail for something that\u0027s not here",
+    "Text": "theres a normal map detail and geometry detail for something that's not here",
     "ModelId": "building:Big Barn",
     "ModelName": "Big Barn",
     "ModelRevision": "90b10d08c2e6",
@@ -2587,9 +2587,10 @@
     "ModelY": 45.8,
     "ModelZ": 12.3,
     "UpdatedUtc": "2026-12-27T16:54:33.822394Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The wood above the feed bucket now belongs to the flat rear wall. The empty corner has no protruding geometry or extra normal.",
+    "ResolutionCommit": "24eacc261c8f18b8ea9f6694043bd84b91e71bc3",
+    "ResolvedUtc": "2026-12-27T17:07:32Z"
   },
   {
     "Id": "724e42a337fe40f2bc245cda63592cc3",
@@ -2598,7 +2599,7 @@
     "X": 199.70734,
     "Y": 63,
     "Z": 11.662127,
-    "Text": "there shouldn\u0027t be a front to this",
+    "Text": "there shouldn't be a front to this",
     "ModelId": "building:Big Barn",
     "ModelName": "Big Barn",
     "ModelRevision": "90b10d08c2e6",
@@ -2606,9 +2607,10 @@
     "ModelY": 63,
     "ModelZ": 11.662127,
     "UpdatedUtc": "2026-12-27T16:55:26.722501Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the raised front board. The horizontal feed planks meet the aisle with a low bevel. The back and end boards still rise.",
+    "ResolutionCommit": "24eacc261c8f18b8ea9f6694043bd84b91e71bc3",
+    "ResolvedUtc": "2026-12-27T17:07:32Z"
   },
   {
     "Id": "8c52826b0d424cd9bb8b03e810a41423",
@@ -2625,8 +2627,9 @@
     "ModelY": 60,
     "ModelZ": 3.5,
     "UpdatedUtc": "2026-12-27T16:55:58.628691Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The right-hand tile now has three rounded logs with separate ends, shading and shadow profiles.",
+    "ResolutionCommit": "24eacc261c8f18b8ea9f6694043bd84b91e71bc3",
+    "ResolvedUtc": "2026-12-27T17:07:32Z"
   }
 ]
