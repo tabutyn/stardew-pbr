@@ -914,7 +914,7 @@ internal sealed class Survey
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
             {
                 scene.Frame.World.PlacardInk.TryGetValue(owner,out var glyph);
-                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind is Kind.Bush or Kind.Brush or Kind.Grass?MachinePaint.LeafWrap.From(art,p):default,
+                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind is Kind.Bush or Kind.Brush or Kind.Grass || PlanterArt.Model(p.Art.Design)?MachinePaint.LeafWrap.From(art,p):default,
                     new MachinePaint.FaceDecal(glyph,p.Art.X,(int)p.Front));
             }
             // Compare with normals in stored coordinates, where the

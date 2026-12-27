@@ -88,7 +88,10 @@ internal enum Design
     Crystalarium, CoffeeMaker, Telephone, SodaCabinet, MushroomTray,
     StoneBowl, HayBowl, WetBowl, WetStoneBowl, WetHayBowl,
     MiniShippingBin, StrangeCapsule, BrokenCapsule,
-    ChickenFigure, StoneParrot, StoneJunimo, YardFlamingo, StoneCairn, GraveMarker, StardewTrophy, GoldLewis, ArmorDisplay
+    ChickenFigure, StoneParrot, StoneJunimo, YardFlamingo, StoneCairn, GraveMarker, StardewTrophy, GoldLewis, ArmorDisplay,
+    PottedFlowerSprigs, PottedRosette, PottedVine, PottedSapling, PottedBroadleaf, PottedSucculent, PottedForkCactus, PottedRushes,
+    SeasonBasket, SeasonBlossoms, SeasonFern, SeasonEmptyPot, SeasonDaisy, SeasonSunflower, SeasonBouquet, SeasonBranches,
+    BoxedCactus, BoxedCactusBloom, BoxedEmpty, SeasonHedge, BoxedFlowers, BoxedMushrooms, BoxedConifer
 }
 
 internal static class Designs
@@ -132,9 +135,11 @@ internal static class Designs
         var storage=NativeStorage.DesignFor(itemId,name);
         if(storage!=Design.None)return storage;
         if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
+        var planter=PlanterArt.Frame(index);
         return name switch
         {
             "Heater"=>Design.PanelHeater, "Incubator"=>Design.Incubator,
+            "House Plant" or "Seasonal Plant"=>planter==Design.None?Design.Plant:planter,
             "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Cask,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
             "Stone Brazier"=>Design.StoneFireBowl, "Gold Brazier"=>Design.GoldFireBowl,
@@ -180,7 +185,7 @@ internal static class Designs
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
             _=>index switch
             {
-                >=0 and <=7 or >=184 and <=207=>Design.Plant,
+                >=0 and <=7 or >=184 and <=207=>planter,
                 108=>Design.FlowerTub, 109=>Design.EmptyFlowerTub, 112=>Design.DriedSunflowers,
                 8=>Design.FarmScarecrow,
                 110 or 113 or 126 or >=136 and <=140=>Rarecrow(index), 167=>Design.DeluxeScarecrow,
