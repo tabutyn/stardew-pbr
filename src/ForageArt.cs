@@ -9,7 +9,8 @@ internal enum ForageForm
     SnowYam, Crocus, RedCap, PurpleCap, Truffle, Ginger, MagmaCap,
     Twig, ForkedTwig, Driftwood, Wood, Hardwood, Sap, Clay,
     Emerald, Aquamarine, Ruby, Amethyst, Topaz, Jade, Diamond, PrismaticShard, Quartz, FireQuartz,
-    FrozenTear, EarthCrystal, Geode, FrozenGeode, MagmaGeode, OmniGeode
+    FrozenTear, EarthCrystal, Geode, FrozenGeode, MagmaGeode, OmniGeode,
+    Bar, IridiumBar, RefinedQuartz, RadioactiveBar, CopperOre, IronOre, Coal, GoldOre, IridiumOre, RadioactiveOre, CinderShard
 }
 
 internal static class ForageArt
@@ -35,7 +36,10 @@ internal static class ForageArt
         68=>ForageForm.Topaz,70=>ForageForm.Jade,72=>ForageForm.Diamond,74=>ForageForm.PrismaticShard,
         80=>ForageForm.Quartz,82=>ForageForm.FireQuartz,84=>ForageForm.FrozenTear,86=>ForageForm.EarthCrystal,
         535=>ForageForm.Geode,536=>ForageForm.FrozenGeode,537=>ForageForm.MagmaGeode,749=>ForageForm.OmniGeode,
-        _=>ForageForm.None
+        334 or 335 or 336=>ForageForm.Bar,337=>ForageForm.IridiumBar,338=>ForageForm.RefinedQuartz,
+        910=>ForageForm.RadioactiveBar,378=>ForageForm.CopperOre,380=>ForageForm.IronOre,
+        382=>ForageForm.Coal,384=>ForageForm.GoldOre,386=>ForageForm.IridiumOre,909=>ForageForm.RadioactiveOre,
+        848=>ForageForm.CinderShard,_=>ForageForm.None
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y)
