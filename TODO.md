@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Native interior furniture placement | In progress | Linux | main from 16ccec2 | Audit floor, wall and tabletop anchors from game data through capture, picking, orbit and light. Scope furniture metadata and support, independent of shoreline terrain. |
 | Reusable shoreline meshes and Shoreline review | In progress | macOS | mac/shoreline-tiles from c6a4593 | Tile atlas profiles, shared terrain and orbit joins, sprite inventory and review stations. Preserve Windows terrain guides and coordinate inventory changes with the sprite families. |
 | Native replay for menu lighting and loading transitions | Ready for review | Windows | main | Check title and load menus, a game menu, material views and focus on the menu layers. Verify the first revealed frame after save load and a door warp, plus the Greenhouse threshold and a house wall cap. Windows Release passed 1,965 checks. Native replay is pending while the machine is running another workload. |
 | Install and verify the three Stardew PBR launchers on Debian | Open | Linux | main, tools/launch | Follow [launcher setup](tools/launch/README.md) using the local isolated SMAPI game and a Standard Farm save for Terrain Review. Verify the three application entries open the modded title screen, clean cliff editor, and model review queue. Keep existing profiles, terrain drafts and notes. Record the results here. |
