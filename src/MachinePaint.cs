@@ -85,6 +85,12 @@ internal sealed class MachinePaint
         // Only the forward fascia carries the controls and grille.
         // Newly exposed hood surfaces take paint from the near crown.
         int x=(int)MathF.Floor(local.X),y=(int)MathF.Floor(height+local.Y-local.Z);
+        if(design==Design.HeavyFurnace && normal.Y<.3f)
+            x=local.X<width*.5f?2:width-3;
+        if(design==Design.GeodeCrusher && normal.Y<.3f && (normal.Z<.65f || local.Z>17.65f))
+            x=0;
+        if(design==Design.MiniForge && normal.Y<.3f && normal.Z<.65f)
+            x=local.X<width*.5f?1:width-2;
         if(normal.Z>.57f)
         {
             if(design==Design.Dehydrator && local.Z>16)y=Math.Min(y,6);
