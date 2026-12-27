@@ -1163,25 +1163,6 @@
     "ResolvedUtc": "2026-12-26T18:29:28Z"
   },
   {
-    "Id": "b439acb637ab471380c2ac90c8ade2a9",
-    "Save": "394507221",
-    "Map": "StardewPBR_ReviewYard_1",
-    "X": 326.5,
-    "Y": 208,
-    "Z": 35.5,
-    "Text": "some red on the front of this trim which is wrong",
-    "ModelId": "building:Big Barn",
-    "ModelName": "Big Barn",
-    "ModelX": 6.5,
-    "ModelY": 0,
-    "ModelZ": 35.5,
-    "UpdatedUtc": "2026-12-26T19:15:08.6095232Z",
-    "Resolved": true,
-    "Resolution": "Measured both painted fascia edges. The marked red pixel is below the thin trim on upright siding.",
-    "ResolutionCommit": "db677746a5ae8f4f1f5399e918833f5b2d59879e",
-    "ResolvedUtc": "2026-12-26T19:50:44Z"
-  },
-  {
     "Id": "dd318577479347d68ae3601d1493ceec",
     "Save": "394507221",
     "Map": "StardewPBR_ReviewYard_1",
@@ -2647,5 +2628,24 @@
     "Resolution": "Recognized the native indoor wall-top sprites on the Greenhouse threshold and in other rooms. The trim is horizontal with a physical wall underneath for light blocking. The doorway stays open.",
     "ResolutionCommit": "89d9b90f14d11b08f7d01f8006536c836eaeb3ac",
     "ResolvedUtc": "2026-12-27T14:31:29.8055422Z"
+  },
+  {
+    "Id": "6d217d53f71244aa993065665a30e6c4",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewRoom_Big%20Barn",
+    "X": 10.535465,
+    "Y": 201.22913,
+    "Z": 12.999998,
+    "Text": "this wall is not tall enough. you should be using the perimeter sprite to understand this should be a tall wall",
+    "ModelId": "building:Big Barn",
+    "ModelName": "Big Barn",
+    "ModelRevision": "7b555d2fd68f",
+    "ModelX": 10.535465,
+    "ModelY": 201.22913,
+    "ModelZ": 12.999998,
+    "UpdatedUtc": "2026-12-27T16:18:52.024788Z",
+    "Resolved": false,
+    "Resolution": "",
+    "ResolutionCommit": ""
   }
 ]
