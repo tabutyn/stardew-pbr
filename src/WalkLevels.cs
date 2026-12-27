@@ -24,6 +24,7 @@ internal static class WalkLevels
 
     internal enum GradeShape : byte { FullTile, IslandSouth, FarmPassageCheek, WizardTower }
     internal readonly record struct Grade(short Top,short Bottom,GradeShape Shape=GradeShape.FullTile);
+    internal sealed record Plan(short[] Levels,Dictionary<int,Grade> Grades);
     internal readonly record struct ForwardFlight(int Last,int LeftFoot,int RightFoot,int TopInset);
 
     // Match the treads and both cliff cheeks before tracing the two

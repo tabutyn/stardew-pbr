@@ -82,21 +82,33 @@ internal static class MapTerrain
             (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
         bool busRoad=location.Name=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
         bool tunnel=location.Name=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
-        bool fourCornersPassages=location is Farm &&
-            location.mapPath.Value?.Replace((char)92,'/').Equals("Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase)==true &&
+        string? farmMap=location is Farm?location.mapPath.Value?.Replace((char)92,'/'):null;
+        bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
             FourCornersPassages.Native(BackTile,WallTile);
         bool hilltopShoulder=location is Farm && Game1.whichFarm==3 &&
             WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         bool islandSouth=location is StardewValley.Locations.IslandSouth;
-        var islandTimber=location is StardewValley.Locations.IslandWest && back!=null
-            ?IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,IslandDry,IslandFoot):null;
+        WalkLevels.Plan? walkPlan=null;
+        if(back!=null)
+        {
+            if(location is StardewValley.Locations.IslandWest)
+                walkPlan=IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk,IslandFoot);
+            else if(string.Equals(farmMap,"Maps/Farm_Island",StringComparison.OrdinalIgnoreCase))
+                walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
+        }
+        int BeachBoard(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:16} sheet} cell &&
+            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
+                .EndsWith("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?cell.TileIndex:-1;
+        int BeachSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
+            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
+                .EndsWith("island_tilesheet_1",StringComparison.OrdinalIgnoreCase)?cell.TileIndex:-1;
         int IslandFoot(int x,int y)
         {
             int foot=WallTile(x,y);
             return y>=2 && Terrain.CliffStack(foot,WallTile(x,y-1),WallTile(x,y-2),WallTile(x,y-3))?foot:0;
         }
-        bool IslandDry(int x,int y)
+        bool DryWalk(int x,int y)
         {
             var floor=Cell(back,x,y);
             var upper=Cell(buildings,x,y);
@@ -402,11 +414,11 @@ internal static class MapTerrain
                 if(walkable)nativeWalk=FourCornersPassages.Field(x,y);
                 else if(nativeGrade is {Shape:WalkLevels.GradeShape.FullTile})nativeGrade=null;
             }
-            else if(islandTimber!=null && nativeCliff)
+            else if(walkPlan!=null && nativeCliff)
             {
                 int i=y*back.LayerWidth+x;
-                if(islandTimber.Levels[i]>=0)nativeWalk=islandTimber.Levels[i];
-                if(islandTimber.Grades.TryGetValue(i,out var grade))nativeGrade=grade;
+                if(walkPlan.Levels[i]>=0)nativeWalk=walkPlan.Levels[i];
+                if(walkPlan.Grades.TryGetValue(i,out var grade))nativeGrade=grade;
             }
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,

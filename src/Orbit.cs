@@ -848,7 +848,7 @@ internal sealed partial class Survey
             bool sandTurn=land.Tile(x,y).IslandSandCrossing &&
                 IslandSandCrossing.TurnRow(x+area.X,y+area.Y);
             if(!sandTurn && !shapedStair && (land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
-                land.CutGround(i) || land.CutGround(i-w)))
+                land.CutGround(i) || land.CutGround(i-w)) && !land.CapCoversNativeFloor(x,y,low,high))
             {
                 var a=new Vector3(x,y+low,low);
                 var b=new Vector3(x,y+high,high);

@@ -25,6 +25,7 @@ internal sealed partial class Terrain
     internal const int ShadowOwner=-100000;
     readonly int w,h,columns,terraceRise;
     readonly TileInfo[] tiles;
+    readonly bool nativeLandings;
     internal readonly bool HasOrbitBackdrop;
     readonly bool[]? orbitMatte;
     readonly RimApproaches? rim;
@@ -418,6 +419,7 @@ internal sealed partial class Terrain
         w=f.Width; h=f.Height; columns=(w+15)/16;
         terraceRise=f.TerraceRise is >0 and <=WalkLevels.Rise?f.TerraceRise:WalkLevels.Rise;
         this.tiles=tiles;
+        nativeLandings=tiles.Any(tile=>tile.NativeWalk.HasValue);
         minePaint=f.World.MineWallPaint;
         summitPaint=f.World.SummitPaint;
         orbitMatte=f.World.OrbitMatte;
@@ -839,6 +841,18 @@ internal sealed partial class Terrain
     // This slab already has a solid and painted geometry in MapGeometry.
     // Keep its height for joining the approach and anchoring objects.
     internal bool ExistingShelf(int i)=>!Edited(i) && rim?.Landings.Contains(i)==true;
+    internal bool CapCoversNativeFloor(int x,int y,float previous,float next)
+    {
+        if(!nativeLandings || previous<=next)return false;
+        // The horizontal upper cap projects back by the height drop.
+        // Close the seam on the painted row if that cap would cover a
+        // portion of the measured lower landing.
+        int start=Math.Max(0,(int)MathF.Ceiling(y+next-previous));
+        for(int row=start;row<y;row=(row/16+1)*16)
+            if(Tile(x,row).NativeWalk is short datum && datum<previous &&
+                !IsFace(row*w+x) && Height(row*w+x)<previous)return true;
+        return false;
+    }
     public bool FloorEdge(int i)
     {
         int x=i%w;
