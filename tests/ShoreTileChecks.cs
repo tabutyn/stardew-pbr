@@ -243,11 +243,11 @@ static class ShoreTileChecks
             wake.Wave(scene,crest)>.7f,"moving leaves a wake, hovering repeats and expired drops leave worker snapshots intact");
 
         var left=scene.Pick(30,31).Point;
-        var right=scene.Pick(35,31).Point;
+        var right=scene.Pick(34,31).Point;
         trail.Update(scene,left,4);
-        var blocked=trail.Update(scene,null,4.22);
-        check(water.Receiver(31*w+30) && !water.Receiver(31*w+31) && water.Receiver(31*w+35) &&
-            blocked.Wave(scene,right)==0 && blocked.Wave(scene,left+5*Vector3.UnitY)>.7f,
+        var blocked=trail.Update(scene,null,4.16);
+        check(water.Receiver(31*w+30) && !water.Receiver(31*w+31) && water.Receiver(31*w+34) &&
+            blocked.Wave(scene,right)==0 && blocked.Wave(scene,left+4*Vector3.UnitY)>.7f,
             "a single dry pixel breaks the path between two receivers at the same water level");
 
         var lamp=new Lighting(scene);
