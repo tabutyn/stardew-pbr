@@ -15,6 +15,54 @@ internal sealed partial class ReviewYard
         name.StartsWith("Temp_"+InteriorPrefix,StringComparison.Ordinal);
     internal static bool IsObjectReviewMap(string name)=>IsReviewMap(name) || IsInteriorMap(name);
 
+    // Room coordinates belong to a specific building variant. Jump to the
+    // saved room, even if its exhibit moved to a different queue page.
+    sealed record RoomNotes(string Id,string Name,int Count);
+    readonly List<RoomNotes> roomNotes=new();
+    string? pendingRoom;
+
+    void IndexRooms(List<WorldNote> saved)
+    {
+        foreach(var group in saved.Where(n=>!n.Resolved && IsInteriorMap(n.Map) &&
+            n.ModelId?.StartsWith("building:",StringComparison.Ordinal)==true &&
+            SavedMapName(n.Map)==InteriorPrefix+Uri.EscapeDataString(n.ModelId[9..]))
+            .OrderByDescending(n=>n.UpdatedUtc).GroupBy(n=>n.ModelId!))
+            roomNotes.Add(new(group.Key,group.First().ModelName??group.Key[9..],group.Count()));
+    }
+
+    RoomNotes? NextRoom()
+    {
+        if(roomNotes.Count==0)return null;
+        int index=roomNotes.FindIndex(r=>r.Id==roomVisit?.Station.Exhibit.Id);
+        return index==0 && roomNotes.Count==1?null:roomNotes[(index+1)%roomNotes.Count];
+    }
+
+    void JumpToNotes()
+    {
+        if(crossing || pendingRoom!=null)return;
+        Reload();
+        if(!reviewLoaded){Hint("The review notes could not be read.");return;}
+        if(NextRoom() is not { } target){Hint("No other interiors have open notes.");return;}
+        pendingRoom=target.Id;
+        if(InRoom)LeaveRoom();
+        else ContinueJump();
+    }
+
+    void ContinueJump()
+    {
+        var id=pendingRoom;
+        pendingRoom=null;
+        int page=sections.FindIndex(s=>s.Slots.Any(slot=>slot.Visible && slot.Exhibit.Id==id));
+        if(page>=0 && page!=section)
+        {
+            Open(page);
+            if(crossing)pendingRoom=id;
+            return;
+        }
+        var building=yard?.buildings.OfType<ReviewBuilding>().FirstOrDefault(b=>b.ModelId==id);
+        if(building==null || !EnterRoom(building))Hint("That room is unavailable in this review.");
+    }
+
     RoomVisit? roomVisit;
     bool InRoom=>roomVisit!=null && ReferenceEquals(Game1.currentLocation,roomVisit.Room);
     sealed record RoomVisit(GameLocation Room,Station Station,Point Exit,Point Return);

@@ -73,7 +73,10 @@ internal sealed class SpriteInventory
         return current;
     }
 
-    internal bool Approve(string id,string revision,DateTime now)
+    internal bool Approve(string id,string revision,DateTime now)=>SetApproval(id,revision,now);
+    internal bool Revoke(string id,string revision)=>SetApproval(id,revision,null);
+
+    bool SetApproval(string id,string revision,DateTime? now)
     {
         if(!stock.TryGetValue(id,out var shipped) || shipped.GeometryRevision!=revision)return false;
         using var mutex=new Mutex(false,"StardewPBR.SpriteInventory");
@@ -85,10 +88,13 @@ internal sealed class SpriteInventory
         {
             var saved=ReadSaved();
             var entry=saved.GetValueOrDefault(id,shipped);
-            if(entry.ReviewedRevision==revision)return true;
+            // Check again under the lock. Another running build may already
+            // have reviewed a different revision of the same model.
+            if(now==null && entry.ReviewedRevision!=revision)return false;
+            if(now!=null && entry.ReviewedRevision==revision)return true;
             // Keep metadata on disk so an older running game cannot undo
             // entries or revisions that were pulled after it was built.
-            saved[id]=entry with {ReviewedRevision=revision,ReviewedUtc=now};
+            saved[id]=entry with {ReviewedRevision=now.HasValue?revision:null,ReviewedUtc=now};
             Save(saved);
             return true;
         }

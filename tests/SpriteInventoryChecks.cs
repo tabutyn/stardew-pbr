@@ -49,6 +49,15 @@ internal static class SpriteInventoryChecks
                   saved["fresh"]==entries["fresh"] && saved.Count==entries.Count,
                 "an approval persists its revision and UTC time while preserving the other entries");
 
+            check(store.Revoke("changed","r2") &&
+                  store.Load()["changed"] is {ReviewedRevision:null,ReviewedUtc:null} &&
+                  store.Load()["approved"]==entries["approved"] &&
+                  !store.Revoke("changed","r2") && store.Approve("changed","r2",now),
+                "removing an approval persists, preserves other models and permits a fresh review");
+            check(store.Revoke("commented","r2") &&
+                  SpriteInventory.Status("commented",store.Load(),comments)==SpriteReview.NeedsWork,
+                "an approval can be removed even when a new comment is open");
+
             var upgraded=new Dictionary<string,SpriteEntry>(entries)
             {
                 ["changed"]=entries["changed"] with {GeometryRevision="r3"},
@@ -61,6 +70,8 @@ internal static class SpriteInventoryChecks
                   !installed.Approve("changed","r2",now) && installed.Approve("changed","r3",now),
                 "a new build keeps local approvals and requeues models whose shipped revision changed");
 
+            check(!store.Revoke("changed","r2") && installed.Load()["changed"].ReviewedRevision=="r3",
+                "an older running reviewer cannot remove another revision's approval");
             using(var data=File.OpenRead(path))
             {
                 var tracked=SpriteInventory.Read(data);
