@@ -1,0 +1,3380 @@
+{
+  "scope": "Stock Maps XNBs. Frames are sheet-relative candidates. A placement is a static Buildings column before live map edits or visibility checks.",
+  "layouts": 259,
+  "textures": 116,
+  "localizedSkipped": 188,
+  "layers": 1196,
+  "frameReferences": 919629,
+  "unresolved": [],
+  "reviewIds": 70,
+  "missingReviewPaint": [],
+  "outdoor": {
+    "seasons": [
+      "spring",
+      "summer",
+      "fall",
+      "winter"
+    ],
+    "profileTypes": 46,
+    "typesInReview": 15,
+    "distinctFrames": 83,
+    "framesInReview": 51,
+    "matchedColumns": 3261,
+    "matchedColumnsInReview": 2971,
+    "missingReviewFrames": [
+      296,
+      321,
+      346,
+      371,
+      396,
+      470,
+      495,
+      496,
+      520,
+      521,
+      522,
+      545,
+      546,
+      547,
+      548,
+      1633,
+      1635,
+      1658,
+      1660,
+      1683,
+      1685,
+      1708,
+      1710,
+      1906,
+      1907,
+      1908,
+      1931,
+      1932,
+      1933,
+      1956,
+      1957,
+      1958
+    ],
+    "profiles": [
+      {
+        "stack": [
+          290,
+          315,
+          340,
+          365
+        ],
+        "inAssembly": true,
+        "placements": 44,
+        "first": "Maps/Farm_FourCorners (58,6)",
+        "locations": [
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          295,
+          320,
+          345,
+          370
+        ],
+        "inAssembly": true,
+        "placements": 49,
+        "first": "Maps/Backwoods (29,22)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Mining",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          296,
+          321,
+          346,
+          371
+        ],
+        "inAssembly": false,
+        "placements": 19,
+        "first": "Maps/Farm (46,6)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Mining",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          296,
+          321,
+          346,
+          396
+        ],
+        "inAssembly": false,
+        "placements": 27,
+        "first": "Maps/Farm (47,5)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Mining",
+          "Maps/Island_SE",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          342,
+          367,
+          392,
+          417,
+          442
+        ],
+        "inAssembly": true,
+        "placements": 208,
+        "first": "Maps/Backwoods (21,8)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          368,
+          393,
+          418,
+          443
+        ],
+        "inAssembly": true,
+        "placements": 159,
+        "first": "Maps/Backwoods (22,7)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_N_Trader",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          368,
+          393,
+          448,
+          443
+        ],
+        "inAssembly": false,
+        "placements": 5,
+        "first": "Maps/Forest (9,63)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          464,
+          489,
+          514,
+          539
+        ],
+        "inAssembly": true,
+        "placements": 123,
+        "first": "Maps/Backwoods (27,7)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          464,
+          493,
+          518,
+          539
+        ],
+        "inAssembly": false,
+        "placements": 1,
+        "first": "Maps/Forest (9,33)",
+        "locations": [
+          "Maps/Forest"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          440,
+          465,
+          490,
+          515,
+          540
+        ],
+        "inAssembly": true,
+        "placements": 162,
+        "first": "Maps/Backwoods (28,8)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm_Combat",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          445,
+          491,
+          516,
+          541
+        ],
+        "inAssembly": false,
+        "placements": 1,
+        "first": "Maps/Farm_Mining (58,3)",
+        "locations": [
+          "Maps/Farm_Mining"
+        ],
+        "fittedColumns": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          441,
+          445,
+          491,
+          516,
+          541
+        ],
+        "inAssembly": true,
+        "placements": 97,
+        "first": "Maps/Farm_Island (42,16)",
+        "locations": [
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_Resort",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          466,
+          491,
+          516,
+          541
+        ],
+        "inAssembly": false,
+        "placements": 6,
+        "first": "Maps/Farm_Fishing (31,7)",
+        "locations": [
+          "Maps/Farm_Fishing",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Island_W"
+        ],
+        "fittedColumns": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          441,
+          466,
+          491,
+          516,
+          541
+        ],
+        "inAssembly": true,
+        "placements": 131,
+        "first": "Maps/Backwoods_Staircase (40,22)",
+        "locations": [
+          "Maps/Backwoods_Staircase",
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          290,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 10,
+        "first": "Maps/Farm_FourCorners (35,50)",
+        "locations": [
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          294,
+          319,
+          344,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 1,
+        "first": "Maps/Backwoods (28,22)",
+        "locations": [
+          "Maps/Backwoods"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          295,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 4,
+        "first": "Maps/Backwoods (16,9)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          446,
+          492,
+          448,
+          542
+        ],
+        "inAssembly": true,
+        "placements": 28,
+        "first": "Maps/Backwoods (32,22)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          446,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": true,
+        "placements": 185,
+        "first": "Maps/Backwoods (23,7)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          447,
+          448,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 2,
+        "first": "Maps/Farm_Combat (5,7)",
+        "locations": [
+          "Maps/Farm_Combat",
+          "Maps/Farm_FourCorners"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          447,
+          517,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 54,
+        "first": "Maps/Farm_FourCorners (40,28)",
+        "locations": [
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          492,
+          448,
+          542
+        ],
+        "inAssembly": true,
+        "placements": 123,
+        "first": "Maps/Backwoods (25,7)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": true,
+        "placements": 552,
+        "first": "Maps/Backwoods (31,8)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Backwoods_Staircase",
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_N_Trader",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          492,
+          518,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 1,
+        "first": "Maps/Backwoods (25,26)",
+        "locations": [
+          "Maps/Backwoods"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          468,
+          492,
+          448,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 1,
+        "first": "Maps/Backwoods (18,9)",
+        "locations": [
+          "Maps/Backwoods"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          468,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": false,
+        "placements": 12,
+        "first": "Maps/Farm_Island (38,16)",
+        "locations": [
+          "Maps/Farm_Island",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          290,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": false,
+        "placements": 3,
+        "first": "Maps/Farm (78,62)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          295,
+          447,
+          518,
+          543
+        ],
+        "inAssembly": false,
+        "placements": 9,
+        "first": "Maps/Town (84,18)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          295,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": false,
+        "placements": 14,
+        "first": "Maps/Farm (74,62)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Island_N",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          446,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": false,
+        "placements": 43,
+        "first": "Maps/Farm_FourCorners (38,28)",
+        "locations": [
+          "Maps/Farm_FourCorners",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          447,
+          518,
+          543
+        ],
+        "inAssembly": false,
+        "placements": 1,
+        "first": "Maps/Island_SE (20,11)",
+        "locations": [
+          "Maps/Island_SE"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": false,
+        "placements": 10,
+        "first": "Maps/Backwoods (17,9)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          468,
+          447,
+          518,
+          543
+        ],
+        "inAssembly": true,
+        "placements": 92,
+        "first": "Maps/Backwoods (24,7)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          468,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": true,
+        "placements": 780,
+        "first": "Maps/Backwoods (26,7)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Backwoods_Staircase",
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          446,
+          492,
+          346,
+          544
+        ],
+        "inAssembly": false,
+        "placements": 2,
+        "first": "Maps/Farm (45,7)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          469,
+          494,
+          519,
+          544
+        ],
+        "inAssembly": false,
+        "placements": 9,
+        "first": "Maps/Backwoods (28,26)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Island_N",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          444,
+          469,
+          494,
+          519,
+          544
+        ],
+        "inAssembly": true,
+        "placements": 238,
+        "first": "Maps/Backwoods (15,14)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Backwoods_Staircase",
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          470,
+          495,
+          520,
+          545
+        ],
+        "inAssembly": false,
+        "placements": 4,
+        "first": "Maps/BusStop (9,5)",
+        "locations": [
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          496,
+          521,
+          546
+        ],
+        "inAssembly": false,
+        "placements": 4,
+        "first": "Maps/BusStop (10,5)",
+        "locations": [
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          522,
+          547
+        ],
+        "inAssembly": false,
+        "placements": 4,
+        "first": "Maps/BusStop (11,5)",
+        "locations": [
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          548
+        ],
+        "inAssembly": false,
+        "placements": 4,
+        "first": "Maps/BusStop (12,5)",
+        "locations": [
+          "Maps/BusStop",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          14,
+          14,
+          14,
+          14
+        ]
+      },
+      {
+        "stack": [
+          1633,
+          1658,
+          1683,
+          1708
+        ],
+        "inAssembly": false,
+        "placements": 9,
+        "first": "Maps/Farm (33,7)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Island_House_Cave",
+          "Maps/Island_W"
+        ],
+        "fittedColumns": [
+          13,
+          13,
+          13,
+          13
+        ]
+      },
+      {
+        "stack": [
+          1635,
+          1660,
+          1685,
+          1710
+        ],
+        "inAssembly": false,
+        "placements": 10,
+        "first": "Maps/Farm (35,7)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching",
+          "Maps/Island_House_Cave",
+          "Maps/Island_W"
+        ],
+        "fittedColumns": [
+          13,
+          13,
+          13,
+          13
+        ]
+      },
+      {
+        "stack": [
+          467,
+          1906,
+          1931,
+          1956
+        ],
+        "inAssembly": false,
+        "placements": 7,
+        "first": "Maps/Farm (7,7)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          468,
+          1907,
+          1932,
+          1957
+        ],
+        "inAssembly": false,
+        "placements": 7,
+        "first": "Maps/Farm (8,7)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Farm_Ranching"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          1908,
+          1933,
+          1958
+        ],
+        "inAssembly": false,
+        "placements": 6,
+        "first": "Maps/Farm (9,7)",
+        "locations": [
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      }
+    ],
+    "otherLayersOrPartialTapers": [
+      {
+        "stack": "Buildings 102/102/232/548",
+        "placements": 8,
+        "first": "Maps/Town-Christmas (118,16)",
+        "locations": [
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "Buildings 102/496/521/546",
+        "placements": 8,
+        "first": "Maps/Town-Christmas (116,16)",
+        "locations": [
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "Buildings 175/496/521/546",
+        "placements": 10,
+        "first": "Maps/Town (116,16)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "Buildings 375/175/522/547",
+        "placements": 9,
+        "first": "Maps/Town (129,83)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "Buildings 401/175/232/548",
+        "placements": 1,
+        "first": "Maps/Town (118,16)",
+        "locations": [
+          "Maps/Town"
+        ]
+      },
+      {
+        "stack": "Buildings 470/495/520/545",
+        "placements": 18,
+        "first": "Maps/Town (115,16)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "Front 469/494/519/544",
+        "placements": 1,
+        "first": "Maps/Mountain (21,40)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "Paths 467/492/517/542",
+        "placements": 1,
+        "first": "Maps/Mountain (0,38)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "Paths 468/493/518/543",
+        "placements": 1,
+        "first": "Maps/Mountain (1,38)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "Paths 469/494/519/544",
+        "placements": 1,
+        "first": "Maps/Mountain (2,38)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      }
+    ],
+    "otherStacks": [
+      {
+        "stack": "-1/1658/1683/1708",
+        "placements": 1,
+        "first": "Maps/Mountain (102,17)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "-1/1660/1685/1710",
+        "placements": 1,
+        "first": "Maps/Mountain (104,17)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "-1/315/340/365",
+        "placements": 10,
+        "first": "Maps/Island_W (20,2)",
+        "locations": [
+          "Maps/Island_W",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/316/341/366",
+        "placements": 11,
+        "first": "Maps/Island_W (21,2)",
+        "locations": [
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/319/344/369",
+        "placements": 1,
+        "first": "Maps/Mountain (18,40)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "-1/320/345/370",
+        "placements": 2,
+        "first": "Maps/Mountain (30,2)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "-1/392/417/442",
+        "placements": 10,
+        "first": "Maps/Town (57,2)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/447/517/542",
+        "placements": 20,
+        "first": "Maps/Railroad (48,8)",
+        "locations": [
+          "Maps/Railroad",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/490/515/540",
+        "placements": 2,
+        "first": "Maps/BusStop (30,2)",
+        "locations": [
+          "Maps/BusStop",
+          "Maps/Town-Halloween"
+        ]
+      },
+      {
+        "stack": "-1/491/516/541",
+        "placements": 21,
+        "first": "Maps/Farm_Island (42,2)",
+        "locations": [
+          "Maps/Farm_Island",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/492/448/542",
+        "placements": 23,
+        "first": "Maps/Island_N (25,53)",
+        "locations": [
+          "Maps/Island_N",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/492/517/542",
+        "placements": 56,
+        "first": "Maps/Mountain (21,4)",
+        "locations": [
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/493/518/543",
+        "placements": 74,
+        "first": "Maps/Mountain (28,2)",
+        "locations": [
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "-1/494/519/544",
+        "placements": 2,
+        "first": "Maps/Farm_Fishing (37,7)",
+        "locations": [
+          "Maps/Farm_Fishing",
+          "Maps/Forest-SewerClean"
+        ]
+      },
+      {
+        "stack": "16/491/516/541",
+        "placements": 4,
+        "first": "Maps/Farm_FourCorners (36,28)",
+        "locations": [
+          "Maps/Farm_FourCorners"
+        ]
+      },
+      {
+        "stack": "259/1906/1931/1956",
+        "placements": 1,
+        "first": "Maps/Farm_Fishing (7,7)",
+        "locations": [
+          "Maps/Farm_Fishing"
+        ]
+      },
+      {
+        "stack": "259/1907/1932/1957",
+        "placements": 1,
+        "first": "Maps/Farm_Fishing (8,7)",
+        "locations": [
+          "Maps/Farm_Fishing"
+        ]
+      },
+      {
+        "stack": "259/1908/1933/1958",
+        "placements": 1,
+        "first": "Maps/Farm_Fishing (9,7)",
+        "locations": [
+          "Maps/Farm_Fishing"
+        ]
+      },
+      {
+        "stack": "259/491/516/541",
+        "placements": 1,
+        "first": "Maps/Farm_Fishing (6,7)",
+        "locations": [
+          "Maps/Farm_Fishing"
+        ]
+      },
+      {
+        "stack": "259/494/519/544",
+        "placements": 1,
+        "first": "Maps/Farm_Fishing (10,7)",
+        "locations": [
+          "Maps/Farm_Fishing"
+        ]
+      },
+      {
+        "stack": "290/489/514/539",
+        "placements": 3,
+        "first": "Maps/Forest (116,89)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ]
+      },
+      {
+        "stack": "291/316/341/366",
+        "placements": 94,
+        "first": "Maps/Farm_FourCorners (36,50)",
+        "locations": [
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_Resort",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Railroad",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "294/319/344/369",
+        "placements": 118,
+        "first": "Maps/Backwoods (15,9)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ]
+      },
+      {
+        "stack": "296/321/346/443",
+        "placements": 1,
+        "first": "Maps/Farm_Mining (3,8)",
+        "locations": [
+          "Maps/Farm_Mining"
+        ]
+      },
+      {
+        "stack": "320/493/518/543",
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (49,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
+        ]
+      },
+      {
+        "stack": "341/316/341/366",
+        "placements": 1,
+        "first": "Maps/Railroad (69,46)",
+        "locations": [
+          "Maps/Railroad"
+        ]
+      },
+      {
+        "stack": "344/319/344/369",
+        "placements": 4,
+        "first": "Maps/Mountain (3,4)",
+        "locations": [
+          "Maps/Mountain",
+          "Maps/Railroad"
+        ]
+      },
+      {
+        "stack": "345/1658/1683/1708",
+        "placements": 1,
+        "first": "Maps/Railroad (53,35)",
+        "locations": [
+          "Maps/Railroad"
+        ]
+      },
+      {
+        "stack": "368/392/417/442",
+        "placements": 1,
+        "first": "Maps/Farm_Island (40,69)",
+        "locations": [
+          "Maps/Farm_Island"
+        ]
+      },
+      {
+        "stack": "370/491/516/541",
+        "placements": 1,
+        "first": "Maps/Farm_FourCorners (59,9)",
+        "locations": [
+          "Maps/Farm_FourCorners"
+        ]
+      },
+      {
+        "stack": "370/494/519/544",
+        "placements": 1,
+        "first": "Maps/Island_N (24,76)",
+        "locations": [
+          "Maps/Island_N"
+        ]
+      },
+      {
+        "stack": "373/492/517/542",
+        "placements": 1,
+        "first": "Maps/Railroad (63,10)",
+        "locations": [
+          "Maps/Railroad"
+        ]
+      },
+      {
+        "stack": "413/491/516/541",
+        "placements": 2,
+        "first": "Maps/Island_Secret (39,32)",
+        "locations": [
+          "Maps/Island_Secret"
+        ]
+      },
+      {
+        "stack": "413/494/519/544",
+        "placements": 2,
+        "first": "Maps/Island_Secret (45,32)",
+        "locations": [
+          "Maps/Island_Secret"
+        ]
+      },
+      {
+        "stack": "419/319/344/369",
+        "placements": 1,
+        "first": "Maps/Mountain (89,22)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "446/1658/1683/1708",
+        "placements": 1,
+        "first": "Maps/Farm_Ranching (87,55)",
+        "locations": [
+          "Maps/Farm_Ranching"
+        ]
+      },
+      {
+        "stack": "446/1908/1933/1958",
+        "placements": 1,
+        "first": "Maps/Farm_Ranching (15,9)",
+        "locations": [
+          "Maps/Farm_Ranching"
+        ]
+      },
+      {
+        "stack": "447/492/517/542",
+        "placements": 1,
+        "first": "Maps/Mountain (5,4)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "447/493/518/543",
+        "placements": 1,
+        "first": "Maps/Railroad (14,37)",
+        "locations": [
+          "Maps/Railroad"
+        ]
+      },
+      {
+        "stack": "465/490/515/540",
+        "placements": 1,
+        "first": "Maps/Farm_Island (43,3)",
+        "locations": [
+          "Maps/Farm_Island"
+        ]
+      },
+      {
+        "stack": "465/492/493/523",
+        "placements": 3,
+        "first": "Maps/Forest (96,99)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ]
+      },
+      {
+        "stack": "467/315/340/365",
+        "placements": 2,
+        "first": "Maps/Island_W (14,3)",
+        "locations": [
+          "Maps/Island_W"
+        ]
+      },
+      {
+        "stack": "468/1658/1683/1708",
+        "placements": 1,
+        "first": "Maps/Island_N (11,31)",
+        "locations": [
+          "Maps/Island_N"
+        ]
+      },
+      {
+        "stack": "468/1660/1685/1710",
+        "placements": 1,
+        "first": "Maps/Island_N (13,31)",
+        "locations": [
+          "Maps/Island_N"
+        ]
+      },
+      {
+        "stack": "490/492/517/542",
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (55,29)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
+        ]
+      },
+      {
+        "stack": "492/1341/1366/1391",
+        "placements": 3,
+        "first": "Maps/Forest (93,99)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ]
+      },
+      {
+        "stack": "492/1343/1368/1393",
+        "placements": 3,
+        "first": "Maps/Forest (95,99)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ]
+      },
+      {
+        "stack": "492/493/518/543",
+        "placements": 5,
+        "first": "Maps/Mountain (6,4)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "493/1344/1369/1394",
+        "placements": 3,
+        "first": "Maps/Forest (94,99)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ]
+      },
+      {
+        "stack": "493/447/517/542",
+        "placements": 1,
+        "first": "Maps/Mountain (19,4)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "493/492/517/542",
+        "placements": 2,
+        "first": "Maps/Mountain (15,4)",
+        "locations": [
+          "Maps/Mountain"
+        ]
+      },
+      {
+        "stack": "495/492/517/542",
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (50,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
+        ]
+      },
+      {
+        "stack": "518/1660/1685/1710",
+        "placements": 1,
+        "first": "Maps/Railroad (55,35)",
+        "locations": [
+          "Maps/Railroad"
+        ]
+      },
+      {
+        "stack": "518/493/518/543",
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (56,29)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
+        ]
+      }
+    ]
+  },
+  "groups": [
+    {
+      "family": "DesertTiles",
+      "rule": "desert",
+      "referenced": {
+        "6": "Maps/Desert Buildings (46,4)",
+        "7": "Maps/Desert Buildings (47,4)",
+        "10": "Maps/Desert Back (1,40)",
+        "11": "Maps/Desert Buildings (2,5)",
+        "22": "Maps/Desert Buildings (46,5)",
+        "23": "Maps/Desert Buildings (47,5)",
+        "26": "Maps/Desert Buildings (1,6)",
+        "27": "Maps/Desert Buildings (2,6)",
+        "38": "Maps/Desert Buildings (46,6)",
+        "39": "Maps/Desert Buildings (47,6)",
+        "40": "Maps/Desert Buildings (26,1)",
+        "41": "Maps/Desert Buildings (2,8)",
+        "42": "Maps/Desert Buildings (1,7)",
+        "43": "Maps/Desert Buildings (2,42)",
+        "54": "Maps/Desert Buildings (46,7)",
+        "55": "Maps/Desert Buildings (47,7)",
+        "56": "Maps/Desert Buildings (26,2)",
+        "57": "Maps/Desert Buildings (27,1)",
+        "58": "Maps/Desert Buildings (1,8)",
+        "59": "Maps/Desert Buildings (2,43)",
+        "65": "Maps/Desert Back (3,0)",
+        "67": "Maps/Desert Back (26,0)",
+        "68": "Maps/Desert Back (37,7)",
+        "71": "Maps/Desert Buildings (48,30)",
+        "72": "Maps/Desert Buildings (26,3)",
+        "73": "Maps/Desert Buildings (27,2)",
+        "74": "Maps/Desert Buildings (1,9)",
+        "87": "Maps/Desert Buildings (48,31)",
+        "88": "Maps/Desert Buildings (26,4)",
+        "89": "Maps/Desert Buildings (27,3)",
+        "90": "Maps/Desert Buildings (1,10)",
+        "100": "Maps/Desert Buildings (11,31)",
+        "103": "Maps/Desert Buildings (30,38)",
+        "104": "Maps/Desert Buildings (26,5)",
+        "105": "Maps/Desert Buildings (27,4)",
+        "106": "Maps/Desert Buildings (1,19)",
+        "117": "Maps/Desert Buildings (40,1)",
+        "118": "Maps/Desert Buildings (41,2)",
+        "119": "Maps/Desert Buildings (47,8)",
+        "120": "Maps/Desert Buildings (28,1)",
+        "121": "Maps/Desert Buildings (29,1)",
+        "122": "Maps/Desert Buildings (1,20)",
+        "133": "Maps/Desert Buildings (40,2)",
+        "134": "Maps/Desert Buildings (41,3)",
+        "135": "Maps/Desert Buildings (47,10)",
+        "136": "Maps/Desert Buildings (28,2)",
+        "137": "Maps/Desert Buildings (29,2)",
+        "138": "Maps/Desert Buildings (1,21)",
+        "149": "Maps/Desert Buildings (40,3)",
+        "150": "Maps/Desert Buildings (41,4)",
+        "151": "Maps/Desert Buildings (47,11)",
+        "152": "Maps/Desert Buildings (28,3)",
+        "153": "Maps/Desert Buildings (29,3)",
+        "154": "Maps/Desert Buildings (1,22)",
+        "165": "Maps/Desert Buildings (40,4)",
+        "166": "Maps/Desert Buildings (41,5)",
+        "167": "Maps/Desert Buildings (47,12)",
+        "168": "Maps/Desert Buildings (28,4)",
+        "169": "Maps/Desert Buildings (29,4)",
+        "170": "Maps/Desert Buildings (1,23)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "Mines/volcano_caldera",
+      "rule": "palette only",
+      "referenced": {
+        "13": "Maps/Caldera Buildings (18,13)",
+        "16": "Maps/Caldera Buildings (15,17)",
+        "17": "Maps/Caldera Buildings (28,15)",
+        "21": "Maps/Caldera Buildings (42,24)",
+        "22": "Maps/Caldera Buildings (16,15)",
+        "23": "Maps/Caldera Buildings (22,15)",
+        "24": "Maps/Caldera Front (7,31)",
+        "25": "Maps/Caldera Front (41,32)",
+        "27": "Maps/Caldera Buildings (6,25)",
+        "30": "Maps/Caldera Buildings (42,25)",
+        "33": "Maps/Caldera Buildings (7,32)",
+        "34": "Maps/Caldera Buildings (41,33)",
+        "36": "Maps/Caldera Front (10,36)",
+        "37": "Maps/Caldera Front (13,34)",
+        "38": "Maps/Caldera Front (32,34)",
+        "39": "Maps/Caldera Front (12,36)",
+        "46": "Maps/Caldera Back (7,33)",
+        "47": "Maps/Caldera Buildings (35,35)",
+        "55": "Maps/Caldera Back (7,32)",
+        "56": "Maps/Caldera Buildings (7,33)",
+        "64": "Maps/Caldera Buildings (14,39)",
+        "65": "Maps/Caldera Buildings (40,35)",
+        "111": "Maps/Caldera Buildings (22,11)",
+        "112": "Maps/Caldera Buildings (23,11)",
+        "119": "Maps/Caldera Buildings (21,12)",
+        "120": "Maps/Caldera Buildings (22,12)",
+        "121": "Maps/Caldera Buildings (23,12)",
+        "122": "Maps/Caldera Buildings (24,12)",
+        "127": "Maps/Caldera Buildings (20,13)",
+        "128": "Maps/Caldera Buildings (21,13)",
+        "130": "Maps/Caldera Buildings (23,13)",
+        "132": "Maps/Caldera Buildings (25,13)",
+        "135": "Maps/Caldera Buildings (19,14)",
+        "136": "Maps/Caldera Buildings (20,14)",
+        "137": "Maps/Caldera Buildings (21,14)",
+        "140": "Maps/Caldera Buildings (24,14)",
+        "141": "Maps/Caldera Buildings (25,14)",
+        "142": "Maps/Caldera Buildings (26,14)"
+      },
+      "noPlacement": [
+        40,
+        41,
+        45,
+        48,
+        54,
+        57,
+        63,
+        66
+      ],
+      "variantGaps": {}
+    },
+    {
+      "family": "Mines/volcano_dungeon",
+      "rule": "volcano",
+      "referenced": {
+        "75": "Maps/Mines/VolcanoTemplate Buildings (10,6)",
+        "91": "Maps/Mines/VolcanoTemplate Buildings (10,7)",
+        "92": "Maps/Mines/VolcanoTemplate Back (2,1)",
+        "93": "Maps/Mines/VolcanoTemplate Buildings (5,1)",
+        "107": "Maps/Mines/VolcanoTemplate Buildings (10,8)",
+        "108": "Maps/Mines/VolcanoTemplate Back (2,2)",
+        "109": "Maps/Mines/VolcanoTemplate Buildings (5,2)",
+        "123": "Maps/Mines/VolcanoTemplate Buildings (10,9)"
+      },
+      "noPlacement": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        96,
+        112,
+        128,
+        139,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        208,
+        209,
+        210,
+        211,
+        224,
+        226,
+        227,
+        228,
+        240,
+        241,
+        242,
+        243,
+        244,
+        265,
+        266,
+        267,
+        269,
+        271,
+        281,
+        283,
+        284,
+        287,
+        297,
+        299,
+        300,
+        301,
+        302,
+        303,
+        313,
+        315,
+        316,
+        317,
+        318,
+        319
+      ],
+      "variantGaps": {}
+    },
+    {
+      "family": "bugLandTiles",
+      "rule": "bug lair",
+      "referenced": {
+        "41": "Maps/BugLand Front (41,10)",
+        "42": "Maps/BugLand Front (42,10)",
+        "43": "Maps/BugLand Front (45,10)",
+        "49": "Maps/BugLand Buildings (41,11)",
+        "50": "Maps/BugLand Buildings (42,11)",
+        "51": "Maps/BugLand Buildings (45,11)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "cave",
+      "rule": "island cave",
+      "referenced": {
+        "0": "Maps/IslandNorthCave1 Buildings (0,0)",
+        "1": "Maps/IslandNorthCave1 Buildings (2,1)",
+        "2": "Maps/IslandWestCave1 Buildings (3,1)",
+        "3": "Maps/IslandNorthCave1 Buildings (4,1)",
+        "4": "Maps/IslandNorthCave1 Buildings (5,1)",
+        "6": "Maps/IslandNorthCave1 Buildings (1,2)",
+        "7": "Maps/IslandNorthCave1 Buildings (2,2)",
+        "9": "Maps/IslandNorthCave1 Buildings (4,2)",
+        "10": "Maps/IslandNorthCave1 Buildings (5,2)",
+        "11": "Maps/IslandNorthCave1 Buildings (8,2)",
+        "12": "Maps/IslandNorthCave1 Buildings (1,3)",
+        "17": "Maps/IslandNorthCave1 Buildings (8,3)",
+        "18": "Maps/IslandNorthCave1 Buildings (1,4)",
+        "23": "Maps/IslandNorthCave1 Buildings (11,7)",
+        "24": "Maps/IslandNorthCave1 Buildings (1,7)",
+        "25": "Maps/IslandNorthCave1 Front (2,8)",
+        "26": "Maps/IslandNorthCave1 Front (4,10)",
+        "27": "Maps/IslandNorthCave1 Front (9,10)",
+        "28": "Maps/IslandNorthCave1 Front (10,9)",
+        "29": "Maps/IslandNorthCave1 Buildings (11,8)",
+        "35": "Maps/IslandNorthCave1 Buildings (8,5)",
+        "41": "Maps/IslandNorthCave1 Buildings (8,6)"
+      },
+      "noPlacement": [
+        8
+      ],
+      "variantGaps": {}
+    },
+    {
+      "family": "island_tilesheet_1",
+      "rule": "island cavern",
+      "referenced": {
+        "410": "Maps/Island_N Front (37,0)",
+        "412": "Maps/Island_N Buildings (56,11)",
+        "413": "Maps/Island_N Front (51,2)",
+        "414": "Maps/Island_N Front (47,4)",
+        "415": "Maps/Island_N Front (46,4)",
+        "442": "Maps/Island_N Front (36,0)",
+        "443": "Maps/Island_N Buildings (39,0)",
+        "444": "Maps/Island_N Buildings (38,0)",
+        "445": "Maps/Island_N Front (51,3)",
+        "446": "Maps/Island_N Buildings (44,0)",
+        "447": "Maps/Island_N Front (46,0)",
+        "474": "Maps/Island_N Front (36,1)",
+        "475": "Maps/Island_N Back (49,6)",
+        "476": "Maps/Island_N Buildings (38,2)",
+        "477": "Maps/Island_N Front (51,4)",
+        "478": "Maps/Island_N Back (47,14)",
+        "479": "Maps/Island_N Front (45,0)",
+        "506": "Maps/Island_N Buildings (43,21)",
+        "509": "Maps/Island_N Buildings (38,21)",
+        "510": "Maps/Island_N Back (47,16)",
+        "511": "Maps/Island_N Buildings (47,16)",
+        "538": "Maps/Island_N Buildings (43,23)",
+        "541": "Maps/Island_N Buildings (38,23)",
+        "542": "Maps/Island_N Back (47,17)",
+        "543": "Maps/Island_N Buildings (47,17)",
+        "570": "Maps/Island_N Buildings (34,22)",
+        "572": "Maps/Island_N Buildings (36,23)",
+        "573": "Maps/Island_N Buildings (55,18)",
+        "574": "Maps/Island_N Buildings (46,21)",
+        "575": "Maps/Island_N Buildings (53,20)",
+        "602": "Maps/Island_N Front (27,0)",
+        "603": "Maps/Island_N Front (28,0)",
+        "604": "Maps/Island_N Buildings (51,0)",
+        "605": "Maps/Island_N Buildings (52,0)",
+        "606": "Maps/Island_N Buildings (42,1)",
+        "607": "Maps/Island_N Back (44,12)",
+        "631": "Maps/Island_N Buildings (38,16)",
+        "634": "Maps/Island_N Front (27,1)",
+        "635": "Maps/Island_N Buildings (32,0)",
+        "636": "Maps/Island_N Buildings (32,1)",
+        "637": "Maps/Island_N Buildings (52,1)",
+        "638": "Maps/Island_N Buildings (42,0)",
+        "662": "Maps/Island_N Buildings (37,9)",
+        "663": "Maps/Island_N Buildings (38,9)",
+        "664": "Maps/Island_N Buildings (39,9)",
+        "665": "Maps/Island_N Buildings (33,0)",
+        "666": "Maps/Island_N Front (27,2)",
+        "667": "Maps/Island_N Buildings (29,0)",
+        "668": "Maps/Island_N Buildings (48,0)",
+        "669": "Maps/Island_N Buildings (52,2)",
+        "694": "Maps/Island_N Buildings (37,10)",
+        "695": "Maps/Island_N Buildings (38,10)",
+        "696": "Maps/Island_N Buildings (39,10)",
+        "697": "Maps/Caldera AlwaysFront (9,35)",
+        "698": "Maps/Island_N Buildings (25,14)",
+        "699": "Maps/Island_N Back (25,14)",
+        "700": "Maps/Island_N Front (56,14)",
+        "701": "Maps/Island_N Buildings (52,3)",
+        "726": "Maps/Island_N Buildings (29,12)",
+        "727": "Maps/Island_N Buildings (30,12)",
+        "728": "Maps/Island_N Buildings (31,12)",
+        "729": "Maps/Caldera AlwaysFront (9,36)",
+        "730": "Maps/Island_N Buildings (23,14)",
+        "731": "Maps/Island_N Back (25,13)",
+        "732": "Maps/Island_N Front (56,15)",
+        "733": "Maps/Island_N Buildings (52,4)",
+        "758": "Maps/Island_N Buildings (29,13)",
+        "759": "Maps/Island_N Buildings (30,13)",
+        "760": "Maps/Island_N Buildings (31,13)",
+        "761": "Maps/Island_N Front (38,9)",
+        "762": "Maps/Island_N Buildings (23,15)",
+        "763": "Maps/Island_N Buildings (24,15)",
+        "764": "Maps/Island_N Buildings (55,16)",
+        "765": "Maps/Island_N Buildings (57,16)",
+        "766": "Maps/Island_N Buildings (34,0)",
+        "767": "Maps/Island_N Buildings (35,0)",
+        "1043": "Maps/Island_N AlwaysFront (39,19)",
+        "1044": "Maps/Island_N AlwaysFront (40,19)",
+        "1045": "Maps/Island_N AlwaysFront (41,19)",
+        "1046": "Maps/Island_N AlwaysFront (42,19)",
+        "1050": "Maps/Island_N Buildings (38,19)",
+        "1055": "Maps/Island_N Buildings (43,19)",
+        "1075": "Maps/Island_N AlwaysFront (39,20)",
+        "1076": "Maps/Island_N AlwaysFront (40,20)",
+        "1077": "Maps/Island_N AlwaysFront (41,20)",
+        "1078": "Maps/Island_N AlwaysFront (42,20)",
+        "1082": "Maps/Island_N Buildings (38,20)",
+        "1087": "Maps/Island_N Buildings (43,20)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "island_tilesheet_1",
+      "rule": "palette only",
+      "referenced": {
+        "1048": "Maps/Island_N Buildings (8,43)",
+        "1049": "Maps/Island_N Buildings (4,45)",
+        "1107": "Maps/Island_N Back (39,19)",
+        "1108": "Maps/Island_N Back (40,21)",
+        "1109": "Maps/Island_N Back (41,21)",
+        "1110": "Maps/Island_N Back (42,21)",
+        "1112": "Maps/Island_N Buildings (8,45)",
+        "1113": "Maps/Island_N Buildings (9,45)",
+        "1114": "Maps/Island_N Back (38,21)",
+        "1115": "Maps/Island_N Back (38,19)",
+        "1119": "Maps/Island_N Back (43,21)",
+        "1135": "Maps/Island_N Buildings (44,42)",
+        "1139": "Maps/Island_N Back (39,22)",
+        "1140": "Maps/Island_N Back (40,22)",
+        "1141": "Maps/Island_N Back (41,22)",
+        "1142": "Maps/Island_N Back (42,22)",
+        "1144": "Maps/Island_N Buildings (9,43)",
+        "1145": "Maps/Island_N Buildings (10,43)",
+        "1146": "Maps/Island_N Back (38,22)",
+        "1151": "Maps/Island_N Back (43,22)",
+        "1171": "Maps/Island_N Back (39,23)",
+        "1172": "Maps/Island_N Back (40,23)",
+        "1173": "Maps/Island_N Back (41,23)",
+        "1174": "Maps/Island_N Back (42,23)",
+        "1176": "Maps/Island_N Buildings (4,44)",
+        "1178": "Maps/Island_N Back (38,23)",
+        "1183": "Maps/Island_N Back (43,23)",
+        "1203": "Maps/Island_N Buildings (48,44)",
+        "1235": "Maps/Island_N Buildings (48,45)",
+        "1267": "Maps/Island_N Buildings (48,46)",
+        "1295": "Maps/Island_Resort Buildings (21,3)",
+        "1306": "Maps/Island_N Buildings (20,45)",
+        "1307": "Maps/Island_N AlwaysFront (21,45)",
+        "1308": "Maps/Island_N AlwaysFront (22,45)",
+        "1338": "Maps/Island_N Buildings (20,46)",
+        "1341": "Maps/Island_N Buildings (23,46)",
+        "1362": "Maps/Island_Resort Buildings (24,5)",
+        "1439": "Maps/Island_W Buildings (21,21)",
+        "1469": "Maps/Island_W Buildings (19,22)",
+        "2017": "Maps/Island_N AlwaysFront (21,44)",
+        "2018": "Maps/Island_N AlwaysFront (22,44)",
+        "2019": "Maps/Island_N AlwaysFront (23,44)"
+      },
+      "noPlacement": [
+        411,
+        507,
+        508,
+        539,
+        540,
+        571,
+        1042,
+        1047,
+        1051,
+        1052,
+        1053,
+        1054,
+        1074,
+        1079,
+        1083,
+        1084,
+        1085,
+        1086,
+        1106,
+        1111,
+        1116,
+        1117,
+        1118,
+        1138,
+        1143,
+        1147,
+        1148,
+        1149,
+        1150,
+        1170,
+        1175,
+        1179,
+        1180,
+        1181,
+        1182
+      ],
+      "variantGaps": {
+        "1295": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1306": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1307": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1308": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1338": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1341": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1362": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1439": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "1469": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "2017": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "2018": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ],
+        "2019": [
+          "Maps/fall_island_tilesheet_1",
+          "Maps/spring_island_tilesheet_1",
+          "Maps/summer_island_tilesheet_1",
+          "Maps/winter_island_tilesheet_1"
+        ]
+      }
+    },
+    {
+      "family": "island_tilesheet_2",
+      "rule": "palette only",
+      "referenced": {},
+      "noPlacement": [
+        19,
+        20,
+        21
+      ],
+      "variantGaps": {}
+    },
+    {
+      "family": "mine",
+      "rule": "mine",
+      "referenced": {
+        "7": "Maps/IslandSouthEastCave Buildings (4,1)",
+        "8": "Maps/IslandSouthEastCave Buildings (5,1)",
+        "9": "Maps/Mine Front (71,1)",
+        "10": "Maps/Mine Front (72,1)",
+        "11": "Maps/IslandSouthEastCave AlwaysFront (21,1)",
+        "12": "Maps/Mine Front (63,3)",
+        "13": "Maps/IslandSouthEastCave AlwaysFront (13,11)",
+        "14": "Maps/IslandSouthEastCave AlwaysFront (14,11)",
+        "15": "Maps/Mine Front (74,4)",
+        "23": "Maps/IslandSouthEastCave Buildings (4,2)",
+        "24": "Maps/IslandSouthEastCave Buildings (5,2)",
+        "25": "Maps/IslandSouthEastCave AlwaysFront (10,10)",
+        "26": "Maps/IslandSouthEastCave AlwaysFront (11,10)",
+        "27": "Maps/IslandSouthEastCave AlwaysFront (21,2)",
+        "28": "Maps/IslandSouthEastCave AlwaysFront (22,2)",
+        "29": "Maps/IslandSouthEastCave AlwaysFront (23,2)",
+        "30": "Maps/IslandSouthEastCave AlwaysFront (14,12)",
+        "31": "Maps/Mine Front (69,2)",
+        "39": "Maps/IslandSouthEastCave Buildings (4,3)",
+        "40": "Maps/Mines/11 Buildings (16,4)",
+        "41": "Maps/Mine Front (70,0)",
+        "42": "Maps/Mine Front (71,0)",
+        "43": "Maps/Mine Buildings (72,2)",
+        "44": "Maps/Mine Front (74,8)",
+        "45": "Maps/IslandSouthEastCave AlwaysFront (17,14)",
+        "46": "Maps/IslandSouthEastCave AlwaysFront (18,14)",
+        "47": "Maps/Mine Front (61,6)",
+        "55": "Maps/IslandSouthEastCave Buildings (4,4)",
+        "56": "Maps/Mines/11 Buildings (16,5)",
+        "57": "Maps/IslandSouthEastCave AlwaysFront (26,12)",
+        "58": "Maps/IslandSouthEastCave AlwaysFront (27,12)",
+        "59": "Maps/Mine Buildings (72,3)",
+        "60": "Maps/Mine Buildings (73,3)",
+        "61": "Maps/IslandSouthEastCave AlwaysFront (9,11)",
+        "62": "Maps/IslandSouthEastCave AlwaysFront (18,15)",
+        "63": "Maps/IslandSouthEastCave AlwaysFront (4,12)",
+        "65": "Maps/IslandSouthEastCave Buildings (29,2)",
+        "66": "Maps/IslandSouthEastCave Buildings (30,2)",
+        "67": "Maps/Mines/1 Buildings (10,0)",
+        "68": "Maps/FarmCave Buildings (1,1)",
+        "69": "Maps/FarmCave Buildings (2,0)",
+        "70": "Maps/FarmCave Buildings (3,0)",
+        "71": "Maps/IslandSouthEastCave Buildings (19,16)",
+        "72": "Maps/IslandSouthEastCave Buildings (23,13)",
+        "73": "Maps/FarmCave Buildings (6,0)",
+        "74": "Maps/FarmCave Buildings (7,0)",
+        "75": "Maps/FarmCave Buildings (4,0)",
+        "76": "Maps/FarmCave Buildings (5,0)",
+        "77": "Maps/FarmCave Front (0,0)",
+        "78": "Maps/IslandSouthEastCave Buildings (0,0)",
+        "79": "Maps/Mine Buildings (73,2)",
+        "80": "Maps/Mines/10 Buildings (12,3)",
+        "81": "Maps/IslandSouthEastCave Buildings (29,3)",
+        "82": "Maps/IslandSouthEastCave Buildings (30,3)",
+        "83": "Maps/Mines/1 Buildings (10,1)",
+        "84": "Maps/FarmCave Buildings (1,2)",
+        "85": "Maps/FarmCave Buildings (2,1)",
+        "86": "Maps/FarmCave Buildings (3,1)",
+        "87": "Maps/IslandSouthEastCave Buildings (19,17)",
+        "88": "Maps/IslandSouthEastCave Buildings (23,14)",
+        "89": "Maps/FarmCave Buildings (6,1)",
+        "90": "Maps/FarmCave Buildings (7,1)",
+        "91": "Maps/FarmCave Buildings (4,1)",
+        "92": "Maps/FarmCave Buildings (5,1)",
+        "93": "Maps/FarmCave Buildings (9,0)",
+        "94": "Maps/FarmCave Buildings (10,0)",
+        "95": "Maps/FarmCave Buildings (11,0)",
+        "96": "Maps/Mine Buildings (17,2)",
+        "97": "Maps/IslandSouthEastCave Buildings (18,18)",
+        "98": "Maps/FarmCave Buildings (2,2)",
+        "99": "Maps/Mines/1 Buildings (10,2)",
+        "100": "Maps/FarmCave Buildings (1,3)",
+        "101": "Maps/Mine Buildings (12,2)",
+        "102": "Maps/FarmCave Buildings (3,2)",
+        "103": "Maps/IslandSouthEastCave Buildings (19,18)",
+        "104": "Maps/IslandSouthEastCave Buildings (23,15)",
+        "105": "Maps/FarmCave Buildings (6,2)",
+        "106": "Maps/FarmCave Buildings (7,2)",
+        "107": "Maps/FarmCave Buildings (4,2)",
+        "108": "Maps/FarmCave Buildings (5,2)",
+        "109": "Maps/FarmCave Buildings (9,1)",
+        "110": "Maps/FarmCave Buildings (10,1)",
+        "111": "Maps/FarmCave Buildings (11,1)",
+        "112": "Maps/Mine Buildings (17,3)",
+        "113": "Maps/Mine Buildings (45,4)",
+        "114": "Maps/FarmCave Buildings (2,3)",
+        "115": "Maps/Mines/1 Buildings (10,3)",
+        "116": "Maps/FarmCave Buildings (1,4)",
+        "117": "Maps/Mine Buildings (12,3)",
+        "118": "Maps/FarmCave Buildings (3,3)",
+        "119": "Maps/IslandSouthEastCave Buildings (19,19)",
+        "120": "Maps/IslandSouthEastCave Buildings (23,16)",
+        "121": "Maps/FarmCave Buildings (6,3)",
+        "122": "Maps/FarmCave Buildings (7,3)",
+        "123": "Maps/FarmCave Buildings (4,3)",
+        "124": "Maps/FarmCave Buildings (5,3)",
+        "125": "Maps/FarmCave Buildings (9,2)",
+        "126": "Maps/FarmCave Buildings (10,2)",
+        "127": "Maps/FarmCave Buildings (11,2)",
+        "132": "Maps/FarmCave Buildings (1,5)",
+        "133": "Maps/FarmCave Buildings (2,4)",
+        "134": "Maps/FarmCave Buildings (3,4)",
+        "140": "Maps/FarmCave Back (6,6)",
+        "141": "Maps/FarmCave Buildings (9,3)",
+        "142": "Maps/FarmCave Buildings (10,3)",
+        "143": "Maps/FarmCave Buildings (11,3)",
+        "148": "Maps/FarmCave Buildings (1,6)",
+        "157": "Maps/FarmCave Buildings (9,4)",
+        "158": "Maps/FarmCave Buildings (10,4)",
+        "159": "Maps/FarmCave Buildings (11,4)",
+        "164": "Maps/FarmCave Buildings (1,7)",
+        "175": "Maps/FarmCave Buildings (11,5)",
+        "180": "Maps/FarmCave Buildings (1,8)",
+        "188": "Maps/IslandSouthEastCave Back (35,10)",
+        "191": "Maps/FarmCave Buildings (11,6)",
+        "196": "Maps/FarmCave Buildings (1,9)",
+        "197": "Maps/FarmCave Front (2,9)",
+        "205": "Maps/FarmCave Front (10,9)",
+        "206": "Maps/FarmCave Buildings (11,9)",
+        "207": "Maps/FarmCave Buildings (11,7)",
+        "213": "Maps/FarmCave Buildings (2,10)",
+        "214": "Maps/FarmCave Front (3,10)",
+        "215": "Maps/FarmCave Front (4,10)",
+        "216": "Maps/FarmCave Front (7,10)",
+        "220": "Maps/FarmCave Front (9,10)",
+        "221": "Maps/FarmCave Front (10,10)",
+        "222": "Maps/Mine Front (42,5)",
+        "223": "Maps/FarmCave Buildings (11,8)",
+        "230": "Maps/Mine Front (27,8)",
+        "231": "Maps/Mine Front (28,8)",
+        "232": "Maps/FarmCave Buildings (7,11)",
+        "236": "Maps/FarmCave Buildings (9,11)"
+      },
+      "noPlacement": [
+        174
+      ],
+      "variantGaps": {
+        "174": [
+          "Maps/Mines/mine",
+          "Maps/Mines/mine_dangerous",
+          "Maps/Mines/mine_dark",
+          "Maps/Mines/mine_dark_dangerous",
+          "Maps/Mines/mine_dino",
+          "Maps/Mines/mine_frost",
+          "Maps/Mines/mine_frost_dangerous",
+          "Maps/Mines/mine_frost_dark",
+          "Maps/Mines/mine_frost_dark_dangerous",
+          "Maps/Mines/mine_lava",
+          "Maps/Mines/mine_lava_dangerous",
+          "Maps/Mines/mine_lava_dark",
+          "Maps/Mines/mine_lava_dark_dangerous",
+          "Maps/Mines/mine_quarryshaft",
+          "Maps/Mines/mine_slime",
+          "Maps/Mines/mine_slime_dangerous"
+        ],
+        "222": [
+          "Maps/Mines/mine_dark",
+          "Maps/Mines/mine_dark_dangerous",
+          "Maps/Mines/mine_desert",
+          "Maps/Mines/mine_desert_dangerous",
+          "Maps/Mines/mine_desert_dark",
+          "Maps/Mines/mine_desert_dark_dangerous",
+          "Maps/Mines/mine_dino",
+          "Maps/Mines/mine_frost",
+          "Maps/Mines/mine_frost_dangerous",
+          "Maps/Mines/mine_frost_dark",
+          "Maps/Mines/mine_frost_dark_dangerous",
+          "Maps/Mines/mine_lava",
+          "Maps/Mines/mine_lava_dangerous",
+          "Maps/Mines/mine_lava_dark",
+          "Maps/Mines/mine_lava_dark_dangerous",
+          "Maps/Mines/mine_quarryshaft",
+          "Maps/Mines/mine_slime",
+          "Maps/Mines/mine_slime_dangerous"
+        ]
+      }
+    },
+    {
+      "family": "monsterGraveTiles",
+      "rule": "palette only",
+      "referenced": {
+        "1": "Maps/Backwoods_GraveSite Buildings (34,4)",
+        "3": "Maps/Backwoods_GraveSite Buildings (33,5)",
+        "4": "Maps/Backwoods_GraveSite Buildings (34,5)",
+        "5": "Maps/Backwoods_GraveSite Buildings (35,5)",
+        "6": "Maps/Backwoods_GraveSite Buildings (33,6)",
+        "8": "Maps/Backwoods_GraveSite Buildings (35,6)",
+        "9": "Maps/Backwoods_GraveSite Buildings (33,7)",
+        "11": "Maps/Backwoods_GraveSite Buildings (35,7)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "outdoorsTileSheet",
+      "rule": "palette only",
+      "referenced": {
+        "217": "Maps/Farm Back (33,5)",
+        "324": "Maps/Forest Back (93,103)",
+        "349": "Maps/Forest-FlowerFestival Buildings (27,18)",
+        "372": "Maps/Farm_Island Buildings (38,68)",
+        "373": "Maps/Railroad Buildings (21,4)",
+        "398": "Maps/Railroad Buildings (67,11)",
+        "399": "Maps/Forest Buildings (0,74)",
+        "426": "Maps/Railroad AlwaysFront (3,39)",
+        "429": "Maps/Railroad Buildings (6,39)",
+        "450": "Maps/Forest Buildings (119,93)",
+        "475": "Maps/Forest Buildings (119,94)",
+        "497": "Maps/Farm_Island Buildings (19,96)",
+        "498": "Maps/Forest Front (1,79)",
+        "500": "Maps/Forest Buildings (109,102)",
+        "508": "Maps/Mountain Buildings (53,4)",
+        "509": "Maps/Farm Back (34,6)",
+        "523": "Maps/Farm_Mining Buildings (11,17)",
+        "525": "Maps/Forest-FlowerFestival Buildings (54,24)",
+        "533": "Maps/Mountain Buildings (53,5)",
+        "535": "Maps/Mountain Buildings (55,5)",
+        "550": "Maps/Forest-FlowerFestival Buildings (54,25)",
+        "575": "Maps/Forest Buildings (36,104)",
+        "576": "Maps/Railroad Buildings (3,45)",
+        "600": "Maps/Forest Buildings (118,100)",
+        "602": "Maps/Railroad Buildings (10,7)",
+        "605": "Maps/Mountain Buildings (124,8)",
+        "646": "Maps/Railroad Buildings (63,39)",
+        "649": "Maps/Railroad AlwaysFront (66,39)",
+        "668": "Maps/Railroad Buildings (3,46)",
+        "669": "Maps/Railroad Buildings (4,46)",
+        "693": "Maps/Railroad Buildings (3,47)",
+        "694": "Maps/Railroad Buildings (4,47)",
+        "695": "Maps/Farm_Mining Buildings (13,16)",
+        "772": "Maps/Railroad AlwaysFront (67,40)",
+        "797": "Maps/Railroad Buildings (65,8)",
+        "799": "Maps/Railroad Buildings (66,45)",
+        "822": "Maps/Forest Buildings (17,99)",
+        "823": "Maps/Railroad Buildings (66,9)",
+        "847": "Maps/Forest Buildings (4,80)",
+        "848": "Maps/Forest-FlowerFestival Front (45,28)",
+        "849": "Maps/Forest-FlowerFestival Front (46,28)",
+        "872": "Maps/Railroad Front (67,44)",
+        "873": "Maps/Forest-FlowerFestival Buildings (45,29)",
+        "874": "Maps/Forest-FlowerFestival Buildings (46,29)",
+        "897": "Maps/Forest Buildings (17,102)",
+        "898": "Maps/Forest-FlowerFestival Front (49,17)",
+        "899": "Maps/Forest-FlowerFestival Front (50,17)",
+        "922": "Maps/Forest Buildings (5,84)",
+        "923": "Maps/Forest-FlowerFestival Buildings (49,18)",
+        "924": "Maps/Forest-FlowerFestival Buildings (50,18)",
+        "1243": "Maps/Farm Back (70,28)",
+        "1244": "Maps/Farm Back (71,28)",
+        "1245": "Maps/Farm Back (74,28)",
+        "1268": "Maps/Farm Back (70,29)",
+        "1270": "Maps/Farm Back (74,29)",
+        "1673": "Maps/Island_SE Buildings (36,28)",
+        "1674": "Maps/Island_SE Buildings (9,20)"
+      },
+      "noPlacement": [
+        374,
+        601,
+        1832,
+        1857
+      ],
+      "variantGaps": {
+        "1832": [
+          "Maps/fall_outdoorsTileSheet",
+          "Maps/spring_outdoorsTileSheet",
+          "Maps/summer_outdoorsTileSheet"
+        ],
+        "1857": [
+          "Maps/fall_outdoorsTileSheet",
+          "Maps/spring_outdoorsTileSheet",
+          "Maps/summer_outdoorsTileSheet"
+        ]
+      }
+    },
+    {
+      "family": "outdoorsTileSheet",
+      "rule": "outdoor rock mask",
+      "referenced": {
+        "265": "Maps/Mountain Back (29,7)",
+        "266": "Maps/Mountain Buildings (30,7)",
+        "269": "Maps/Forest Buildings (88,16)",
+        "270": "Maps/Forest Buildings (94,14)",
+        "296": "Maps/Farm Buildings (47,2)",
+        "321": "Maps/Farm Buildings (47,3)",
+        "343": "Maps/Forest Buildings (2,4)",
+        "346": "Maps/Farm Buildings (47,4)",
+        "371": "Maps/Farm Buildings (46,6)",
+        "396": "Maps/Farm Buildings (47,5)",
+        "470": "Maps/BusStop Buildings (9,2)",
+        "495": "Maps/BusStop Buildings (9,3)",
+        "496": "Maps/BusStop Buildings (10,3)",
+        "520": "Maps/BusStop Buildings (9,4)",
+        "521": "Maps/BusStop Buildings (10,4)",
+        "522": "Maps/BusStop Buildings (11,4)",
+        "545": "Maps/BusStop Buildings (9,5)",
+        "546": "Maps/BusStop Buildings (10,5)",
+        "547": "Maps/BusStop Buildings (11,5)",
+        "548": "Maps/BusStop Buildings (12,5)",
+        "1341": "Maps/Forest Buildings (93,97)",
+        "1343": "Maps/Forest Buildings (95,97)",
+        "1344": "Maps/Forest Buildings (94,97)",
+        "1366": "Maps/Forest Buildings (93,98)",
+        "1368": "Maps/Forest Buildings (95,98)",
+        "1369": "Maps/Forest Buildings (94,98)",
+        "1391": "Maps/Forest Buildings (93,99)",
+        "1393": "Maps/Forest Buildings (95,99)",
+        "1394": "Maps/Forest Buildings (94,99)",
+        "1633": "Maps/Farm Buildings (33,4)",
+        "1634": "Maps/Farm Buildings (34,4)",
+        "1635": "Maps/Farm Buildings (35,4)",
+        "1658": "Maps/Farm Buildings (33,5)",
+        "1659": "Maps/Farm AlwaysFront (34,5)",
+        "1660": "Maps/Farm Buildings (35,5)",
+        "1683": "Maps/Farm Buildings (33,6)",
+        "1685": "Maps/Farm Buildings (35,6)",
+        "1708": "Maps/Farm Buildings (33,7)",
+        "1710": "Maps/Farm Buildings (35,7)",
+        "1742": "Maps/Island_N Buildings (31,48)",
+        "1743": "Maps/Island_N Buildings (32,48)",
+        "1744": "Maps/Island_N Buildings (33,48)",
+        "1745": "Maps/Island_N Buildings (34,48)",
+        "1767": "Maps/Island_N Buildings (31,49)",
+        "1768": "Maps/Island_N Buildings (32,49)",
+        "1769": "Maps/Island_N Buildings (33,49)",
+        "1770": "Maps/Island_N Buildings (34,49)",
+        "1792": "Maps/Island_N Buildings (31,50)",
+        "1793": "Maps/Island_N Buildings (32,50)",
+        "1794": "Maps/Island_N Buildings (33,50)",
+        "1795": "Maps/Island_N Buildings (34,50)",
+        "1817": "Maps/Island_N Buildings (31,51)",
+        "1820": "Maps/Island_N Buildings (34,51)",
+        "1906": "Maps/Farm Buildings (7,5)",
+        "1907": "Maps/Farm Buildings (8,5)",
+        "1908": "Maps/Farm Buildings (9,5)",
+        "1931": "Maps/Farm Buildings (7,6)",
+        "1932": "Maps/Farm Buildings (8,6)",
+        "1933": "Maps/Farm Buildings (9,6)",
+        "1956": "Maps/Farm Buildings (7,7)",
+        "1957": "Maps/Farm Buildings (8,7)",
+        "1958": "Maps/Farm Buildings (9,7)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "outdoorsTileSheet",
+      "rule": "assembly",
+      "referenced": {
+        "290": "Maps/BusStop Buildings (32,0)",
+        "291": "Maps/BusStop Buildings (33,0)",
+        "294": "Maps/Backwoods Buildings (15,6)",
+        "295": "Maps/Backwoods Buildings (16,6)",
+        "315": "Maps/BusStop Back (33,1)",
+        "316": "Maps/Farm Buildings (79,60)",
+        "319": "Maps/Backwoods Buildings (15,7)",
+        "320": "Maps/Backwoods Buildings (29,20)",
+        "338": "Maps/Backwoods Back (14,32)",
+        "339": "Maps/Backwoods Back (12,32)",
+        "340": "Maps/BusStop Back (33,2)",
+        "341": "Maps/Farm Buildings (79,62)",
+        "342": "Maps/Backwoods Buildings (21,4)",
+        "344": "Maps/Backwoods Buildings (15,8)",
+        "345": "Maps/Backwoods Buildings (29,21)",
+        "365": "Maps/Farm_FourCorners Buildings (59,5)",
+        "366": "Maps/Farm_FourCorners Buildings (36,50)",
+        "367": "Maps/Backwoods Buildings (21,5)",
+        "368": "Maps/Backwoods Buildings (22,4)",
+        "369": "Maps/Backwoods Buildings (15,9)",
+        "370": "Maps/Backwoods Buildings (29,22)",
+        "391": "Maps/Backwoods Buildings (16,30)",
+        "392": "Maps/Backwoods Buildings (21,6)",
+        "393": "Maps/Backwoods Buildings (22,5)",
+        "394": "Maps/Backwoods Buildings (10,17)",
+        "416": "Maps/Backwoods Buildings (16,31)",
+        "417": "Maps/Backwoods Buildings (21,7)",
+        "418": "Maps/Backwoods Buildings (22,6)",
+        "419": "Maps/Backwoods Buildings (10,18)",
+        "438": "Maps/Backwoods Buildings (12,29)",
+        "439": "Maps/Backwoods Buildings (17,28)",
+        "440": "Maps/Backwoods Buildings (28,4)",
+        "441": "Maps/Backwoods_Staircase Buildings (40,18)",
+        "442": "Maps/Backwoods Buildings (21,8)",
+        "443": "Maps/Backwoods Buildings (22,7)",
+        "444": "Maps/Backwoods Buildings (15,10)",
+        "445": "Maps/BusStop Buildings (52,0)",
+        "446": "Maps/Backwoods Buildings (23,4)",
+        "447": "Maps/Backwoods Buildings (24,5)",
+        "448": "Maps/Backwoods Buildings (25,6)",
+        "464": "Maps/Backwoods Buildings (27,4)",
+        "465": "Maps/Backwoods Buildings (28,5)",
+        "466": "Maps/Backwoods_Staircase Buildings (40,19)",
+        "467": "Maps/Backwoods Buildings (25,4)",
+        "468": "Maps/Backwoods Buildings (24,4)",
+        "469": "Maps/Backwoods Buildings (15,11)",
+        "489": "Maps/Backwoods Buildings (27,5)",
+        "490": "Maps/Backwoods Buildings (28,6)",
+        "491": "Maps/Backwoods_Staircase Buildings (40,20)",
+        "492": "Maps/Backwoods Buildings (23,5)",
+        "493": "Maps/Backwoods Buildings (26,5)",
+        "494": "Maps/Backwoods Buildings (15,12)",
+        "514": "Maps/Backwoods Buildings (27,6)",
+        "515": "Maps/Backwoods Buildings (28,7)",
+        "516": "Maps/Backwoods_Staircase Buildings (40,21)",
+        "517": "Maps/Backwoods Buildings (23,6)",
+        "518": "Maps/Backwoods Buildings (24,6)",
+        "519": "Maps/Backwoods Buildings (15,13)",
+        "539": "Maps/Backwoods Buildings (27,7)",
+        "540": "Maps/Backwoods Buildings (28,8)",
+        "541": "Maps/Backwoods_Staircase Buildings (40,22)",
+        "542": "Maps/Backwoods Buildings (23,7)",
+        "543": "Maps/Backwoods Buildings (24,7)",
+        "544": "Maps/Backwoods Buildings (15,14)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "outdoorsTileSheet2",
+      "rule": "palette only",
+      "referenced": {
+        "0": "Maps/Forest Buildings (89,101)",
+        "1": "Maps/Forest Back (47,107)",
+        "2": "Maps/Forest Buildings (2,82)",
+        "3": "Maps/Backwoods Front (21,6)",
+        "4": "Maps/Backwoods Front (36,5)",
+        "6": "Maps/Forest Back2 (71,104)",
+        "7": "Maps/Forest Buildings (4,77)",
+        "8": "Maps/Railroad Back (27,35)",
+        "16": "Maps/Forest Back (7,83)",
+        "17": "Maps/Forest Buildings (101,104)",
+        "22": "Maps/Forest Buildings (4,81)",
+        "23": "Maps/Forest Buildings (4,78)",
+        "32": "Maps/Forest Buildings (108,103)",
+        "33": "Maps/Forest Buildings (40,102)",
+        "34": "Maps/Forest Buildings (3,74)",
+        "38": "Maps/Forest Buildings (19,104)",
+        "39": "Maps/Forest Buildings (6,83)",
+        "40": "Maps/Railroad Buildings (24,34)",
+        "41": "Maps/Railroad Buildings (25,34)",
+        "48": "Maps/Forest Buildings (40,101)",
+        "49": "Maps/Forest Buildings (90,103)",
+        "50": "Maps/Forest Buildings (102,102)",
+        "51": "Maps/Forest Back (47,103)",
+        "52": "Maps/Forest Buildings (44,103)",
+        "53": "Maps/Forest Buildings (86,104)",
+        "54": "Maps/Forest Buildings (7,93)",
+        "55": "Maps/Forest Buildings (5,83)",
+        "57": "Maps/Railroad Buildings (25,35)",
+        "64": "Maps/Forest Buildings (93,102)",
+        "66": "Maps/Forest Buildings (95,102)",
+        "67": "Maps/Forest Buildings (92,102)",
+        "68": "Maps/Forest Buildings (19,103)",
+        "69": "Maps/Forest Back (107,103)",
+        "70": "Maps/Forest Buildings (4,79)",
+        "71": "Maps/Forest Buildings (3,79)",
+        "80": "Maps/Forest Buildings (0,73)",
+        "82": "Maps/Forest Buildings (95,103)",
+        "96": "Maps/Forest Front (93,104)",
+        "98": "Maps/Forest Front (95,104)",
+        "173": "Maps/Forest Buildings (100,70)",
+        "175": "Maps/Forest Buildings (102,70)",
+        "189": "Maps/Forest Buildings (100,71)",
+        "191": "Maps/Forest Buildings (102,71)",
+        "205": "Maps/Forest Buildings (100,72)",
+        "207": "Maps/Forest Buildings (102,72)",
+        "372": "Maps/BusStop Buildings (56,4)",
+        "375": "Maps/Farm_Ranching Buildings (53,0)",
+        "376": "Maps/BusStop Buildings (57,0)",
+        "381": "Maps/BusStop Buildings (62,0)",
+        "384": "Maps/BusStop Buildings (63,0)",
+        "385": "Maps/BusStop Buildings (55,0)",
+        "386": "Maps/BusStop Buildings (54,0)",
+        "387": "Maps/BusStop Buildings (6,16)",
+        "388": "Maps/BusStop Buildings (56,5)",
+        "391": "Maps/Farm_Ranching Buildings (35,0)",
+        "392": "Maps/BusStop Buildings (57,1)",
+        "393": "Maps/BusStop Buildings (58,1)",
+        "394": "Maps/BusStop Buildings (59,1)",
+        "395": "Maps/BusStop Buildings (60,1)",
+        "396": "Maps/BusStop Buildings (61,1)",
+        "397": "Maps/BusStop Buildings (62,1)",
+        "400": "Maps/BusStop Buildings (49,0)",
+        "401": "Maps/BusStop Buildings (53,1)",
+        "402": "Maps/BusStop Buildings (50,0)",
+        "403": "Maps/BusStop Buildings (51,0)",
+        "409": "Maps/BusStop Buildings (58,2)",
+        "410": "Maps/BusStop Buildings (59,2)",
+        "411": "Maps/BusStop Buildings (60,2)",
+        "412": "Maps/BusStop Buildings (61,2)",
+        "417": "Maps/Farm_Ranching Buildings (45,3)",
+        "418": "Maps/Farm_Ranching Buildings (46,3)",
+        "420": "Maps/BusStop Buildings (50,2)",
+        "433": "Maps/Farm_Ranching Buildings2 (45,4)",
+        "434": "Maps/Farm_Ranching Buildings2 (44,4)",
+        "436": "Maps/BusStop Buildings (50,3)",
+        "437": "Maps/BusStop Buildings (51,3)",
+        "448": "Maps/Farm_Ranching Buildings (8,5)",
+        "449": "Maps/Forest Buildings (54,99)",
+        "450": "Maps/Forest Buildings (55,99)",
+        "451": "Maps/Farm_Ranching Buildings (9,5)",
+        "452": "Maps/BusStop Buildings (50,4)",
+        "453": "Maps/BusStop Buildings (51,4)",
+        "454": "Maps/BusStop Buildings (7,15)",
+        "464": "Maps/Farm_Ranching Buildings (8,6)",
+        "465": "Maps/Forest Buildings (54,100)",
+        "466": "Maps/Forest Buildings (55,100)",
+        "467": "Maps/Farm_Ranching Buildings (9,6)",
+        "480": "Maps/Farm_Ranching Buildings (8,7)",
+        "481": "Maps/Forest Buildings (61,99)",
+        "482": "Maps/Forest Buildings (64,99)",
+        "483": "Maps/Farm_Ranching Buildings (9,7)",
+        "487": "Maps/BusStop Buildings (9,18)",
+        "496": "Maps/Farm_Ranching Buildings2 (8,8)",
+        "497": "Maps/Farm_Island Buildings2 (24,97)",
+        "498": "Maps/Farm_Island Buildings2 (22,97)",
+        "499": "Maps/Forest Back2 (65,100)",
+        "502": "Maps/BusStop Buildings (8,19)",
+        "503": "Maps/BusStop Buildings (9,19)",
+        "517": "Maps/Farm_Ranching Buildings (73,12)",
+        "518": "Maps/BusStop Buildings (8,20)",
+        "519": "Maps/BusStop Buildings (9,20)",
+        "544": "Maps/Farm_Island Buildings (106,35)",
+        "545": "Maps/Farm_Island Buildings (0,8)",
+        "546": "Maps/Farm_Island Buildings (1,8)",
+        "547": "Maps/Farm_Island Buildings (101,28)",
+        "550": "Maps/Farm_Island Buildings (12,5)",
+        "551": "Maps/Farm_Island Buildings (13,5)",
+        "564": "Maps/Farm_Island Buildings (102,29)",
+        "565": "Maps/Farm_Island Buildings (11,6)",
+        "576": "Maps/Farm_Island Buildings (106,35)",
+        "577": "Maps/Farm_Island Buildings (0,8)",
+        "578": "Maps/Farm_Island Buildings (1,8)",
+        "579": "Maps/Farm_Island Buildings (101,28)",
+        "582": "Maps/Farm_Island Buildings (12,5)",
+        "583": "Maps/Farm_Island Buildings (13,5)",
+        "596": "Maps/Farm_Island Buildings (102,29)",
+        "597": "Maps/Farm_Island Buildings (11,6)",
+        "608": "Maps/Farm_Island Buildings (91,28)",
+        "609": "Maps/Farm_Island Buildings (92,28)",
+        "611": "Maps/Farm_Island Back2 (25,96)",
+        "612": "Maps/Farm_Island Back2 (26,96)",
+        "613": "Maps/Farm_Island Back2 (3,6)",
+        "624": "Maps/Farm_Island Buildings2 (91,29)",
+        "626": "Maps/Farm_Island Buildings2 (91,29)",
+        "640": "Maps/Farm_Island Back2 (106,35)",
+        "641": "Maps/Farm_Island Back2 (4,6)",
+        "642": "Maps/Farm_Island Back2 (1,8)",
+        "643": "Maps/Farm_Island Back2 (101,28)",
+        "646": "Maps/Farm_Island Back2 (12,5)",
+        "647": "Maps/Farm_Island Back2 (13,5)",
+        "656": "Maps/Farm_Island Back2 (106,36)",
+        "657": "Maps/Farm_Island Back2 (0,9)",
+        "658": "Maps/Farm_Island Back2 (1,9)",
+        "659": "Maps/Farm_Island Back2 (101,29)",
+        "660": "Maps/Farm_Island Back2 (102,29)",
+        "661": "Maps/Farm_Island Back2 (11,6)",
+        "662": "Maps/Farm_Island Back2 (12,6)",
+        "663": "Maps/Farm_Island Back2 (13,6)",
+        "676": "Maps/Farm_Island Back2 (102,30)",
+        "677": "Maps/Farm_Island Back2 (11,7)",
+        "820": "Maps/Farm Back (34,51)",
+        "821": "Maps/Farm_Fishing Back (50,23)",
+        "832": "Maps/Farm_Combat Back (42,26)",
+        "835": "Maps/Farm Back (43,50)",
+        "836": "Maps/Farm_Ranching Back (29,16)",
+        "848": "Maps/Farm Back (35,51)",
+        "851": "Maps/Farm Back (43,51)",
+        "853": "Maps/Farm_Combat Back (56,30)",
+        "854": "Maps/Farm_Combat Back (57,30)",
+        "866": "Maps/Farm_Combat Back (57,33)",
+        "867": "Maps/Farm Back (70,31)",
+        "870": "Maps/Farm_Combat Back (57,31)"
+      },
+      "noPlacement": [
+        610,
+        614,
+        615,
+        629,
+        631,
+        689,
+        690,
+        691,
+        694
+      ],
+      "variantGaps": {
+        "3": [
+          "Maps/winter_outdoorsTileSheet2"
+        ],
+        "4": [
+          "Maps/winter_outdoorsTileSheet2"
+        ]
+      }
+    },
+    {
+      "family": "outdoorsTileSheet2",
+      "rule": "summit",
+      "referenced": {
+        "44": "Maps/Summit Buildings (10,11)",
+        "45": "Maps/Summit Buildings (11,11)",
+        "46": "Maps/Summit Buildings (15,16)",
+        "47": "Maps/Summit Buildings (7,17)",
+        "59": "Maps/Summit Buildings (9,12)",
+        "60": "Maps/Summit Buildings (3,24)",
+        "61": "Maps/Summit Back (15,21)",
+        "62": "Maps/Summit Back (15,22)",
+        "74": "Maps/Summit Buildings (8,13)",
+        "79": "Maps/Summit Back (16,23)",
+        "90": "Maps/Summit Buildings (8,14)",
+        "95": "Maps/Summit Back (16,24)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "outdoorsTileSheet2",
+      "rule": "assembly",
+      "referenced": {
+        "736": "Maps/Backwoods Back (13,31)",
+        "737": "Maps/Backwoods Back (15,31)",
+        "752": "Maps/Backwoods Back (13,36)",
+        "753": "Maps/Backwoods Back (15,36)",
+        "768": "Maps/Backwoods Back (14,36)",
+        "769": "Maps/Backwoods Back (14,31)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    }
+  ]
+}

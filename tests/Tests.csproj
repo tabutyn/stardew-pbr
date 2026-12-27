@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="CliffAudit" />
     <EmbeddedResource Include="../src/TerrainSeeds/map-*.json" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../src/TerrainSeeds/*-map-*.json.gz" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
     <Compile Include="../src/WorldNotes.cs" />

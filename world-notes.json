@@ -2999,5 +2999,25 @@
     "Resolution": "Fitted a rounded metal orb to the bright crown of the Mini-Obelisk with separate side lugs and a matte base.",
     "ResolutionCommit": "41d2e3b2f6066c9415ce982364407252e0783277",
     "ResolvedUtc": "2026-12-27T22:50:14Z"
+  },
+  {
+    "Id": "9b2dcc22744c424988d56a4723f978d1",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-hillside",
+    "X": 210.5144,
+    "Y": 132.49661,
+    "Z": 54,
+    "Text": "this is where the 2d gaussian reaches 100% up from 80% because that's that these cliff pixels are for",
+    "ModelId": "cliff:outdoorsTileSheet:439",
+    "ModelName": "Stair edge · 439",
+    "ModelRevision": "3d58fe2f07a5",
+    "ModelX": 2.5144043,
+    "ModelY": 68.49661,
+    "ModelZ": 54,
+    "UpdatedUtc": "2026-12-27T23:14:05.649687Z",
+    "Resolved": true,
+    "Resolution": "The first board is the center of one 80% Gaussian dip. Its outer radius reaches full height at the marked yellow stroke on tile 439. The grass stays level beyond the rim.",
+    "ResolutionCommit": "970244ac65b01c3abe081141251bbb8d1097c732",
+    "ResolvedUtc": "2026-12-27T23:26:38Z"
   }
 ]

@@ -10,6 +10,7 @@
     <Error Condition="!Exists('$(GamePath)/StardewValley.GameData.dll')" Text="Set GamePath to the folder containing the game's DLLs." />
   </Target>
   <ItemGroup>
+    <Compile Include="../Sheet.cs" />
     <Reference Include="MonoGame.Framework;StardewValley.GameData">
       <HintPath>$(GamePath)/%(Identity).dll</HintPath>
     </Reference>
