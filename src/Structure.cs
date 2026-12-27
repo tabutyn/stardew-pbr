@@ -255,6 +255,7 @@ internal sealed class Structure
 internal sealed partial class Builder
 {
     readonly List<(Vector3 A,Vector3 B,Vector3 C,Vector3 Out)> faces=new();
+    HashSet<int>? transparentFaces;
     void Tri(Vector3 a,Vector3 b,Vector3 c,Vector3 outside)=>faces.Add((a,b,c,outside));
     void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 outside)
     {
@@ -398,13 +399,14 @@ internal sealed partial class Builder
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
         var triangles=new List<Facet>(b.faces.Count);
-        foreach(var (a,c,d,outside) in b.faces)
+        for(int i=0;i<b.faces.Count;i++)
         {
+            var (a,c,d,outside)=b.faces[i];
             var cross=Vector3.Cross((c-a)*scale,(d-a)*scale);
             if(cross.LengthSquared()<1e-10f)continue;
             var n=Vector3.Normalize(cross);
             if(Vector3.Dot(n,outside)<0)n=-n;
-            triangles.Add(new(a*scale,c*scale,d*scale,n));
+            triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:b.transparentFaces?.Contains(i)!=true));
         }
         if(shape==Design.Pond)PondWater(triangles,scale);
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),

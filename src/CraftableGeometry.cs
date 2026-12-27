@@ -74,6 +74,7 @@ internal sealed partial class Builder
                 break;
             default:
                 if(AuthoredFireFixture(shape))FireFixture(shape);
+                else if(AuthoredSculpture(shape))Sculpture(shape);
                 break;
         }
     }

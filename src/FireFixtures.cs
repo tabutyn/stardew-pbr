@@ -4,8 +4,6 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design);
-
     static bool AuthoredFireFixture(Design design)=>FireFixtureShell(design).Width>0;
 
     static (int Width,int Depth) FireFixtureShell(Design design)=>design switch {
@@ -13,6 +11,7 @@ internal sealed partial class Builder
         Design.StoneFireBowl or Design.GoldFireBowl or Design.CarvedFireBowl or
         Design.SkullFireBowl or Design.MarbleFireBowl=>(14,11),
         Design.StumpFireBowl=>(14,12), Design.BarrelFireBowl or Design.Campfire=>(16,12),
+        Design.TimberLantern or Design.IronLantern=>(10,9),
         _=>default
     };
 
@@ -76,7 +75,39 @@ internal sealed partial class Builder
                 Firewood(8,5.65f,.35f);
                 Firewood(8,5.65f,-.75f);
                 break;
+            case Design.TimberLantern:
+                CornerBody(.1f,9.9f,0,8.45f,0,2.15f,1.85f,1.5f,2);
+                CornerBody(.95f,9.05f,.55f,8,1.85f,4.35f,1.5f,1.25f,2,.94f);
+                Box(3.45f,6.55f,3.25f,5.7f,3.8f,17.95f);
+                Turn(5,4.65f,4.8f,3.15f,12,(16.8f,.65f),(17.35f,.84f),(19.25f,1),(19.85f,.75f));
+                Box(.05f,1.15f,3.2f,6.1f,17.9f,19.5f);
+                Box(8.85f,9.95f,3.2f,6.1f,17.9f,19.5f);
+                LanternHead(4.65f,3.5f,2.8f,19.35f,26.05f);
+                Turn(5,4.65f,4.05f,2.9f,12,(25.8f,.9f),(26.7f,1),(27.55f,.72f),(28.25f,.47f));
+                break;
+            case Design.IronLantern:
+                CornerBody(.05f,9.95f,0,8.7f,0,2.15f,1.85f,1.5f,3);
+                Turn(5,4.45f,5,4.35f,20,(1.65f,.95f),(2.6f,1),(4.25f,.74f));
+                Turn(5,4.45f,2.15f,1.75f,16,(3,1),(6.1f,.83f),(16.8f,.77f),(18.9f,.9f));
+                Turn(5,4.45f,3.95f,2.95f,16,(17.55f,.52f),(18.05f,.76f),(19.45f,1),(20.25f,.86f));
+                LanternHead(4.45f,3.95f,2.6f,19.5f,26.05f);
+                Turn(5,4.45f,3.95f,2.9f,16,(25.55f,.86f),(26.5f,1),(27.65f,.73f),(28.3f,.42f));
+                break;
         }
+    }
+
+    void LanternHead(float depth,float radius,float halfDepth,float bottom,float top)
+    {
+        // The glass owns painted pixels and participates in picking.
+        // Only the cap, base and thin frame contribute shadow columns.
+        int first=faces.Count;
+        Turn(5,depth,radius,halfDepth,16,(bottom,.9f),(bottom+.8f,1),
+            (top-.9f,1),(top,.87f));
+        transparentFaces??=new();
+        for(int i=first;i<faces.Count;i++)transparentFaces.Add(i);
+        foreach(float x in new[]{5-radius*.72f,5+radius*.72f})
+        foreach(float y in new[]{depth-halfDepth*.7f,depth+halfDepth*.7f})
+            Box(x-.34f,x+.34f,y-.34f,y+.34f,bottom-.25f,top+.25f);
     }
 
     void FireBowl(float x,float d,float radius,float depth,float baseZ,float rim)
