@@ -494,6 +494,22 @@ internal static class PropChecks
               elixirGlass.Any(f=>f.CastsShadow && f.A.Z==0) && elixir.Top>9,
             "the elixir bottle's glass transmits light while the liquid and stopper retain a physical shape");
 
+        var slate=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)576"))!;
+        var obsidian=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)575"))!;
+        var starShards=ForageArt.Match("(O)578",24,2*16,24*16);
+        var starCluster=PropShape.Make(Kind.Prop,relicInk,false,forage:starShards)!;
+        check(starShards==ForageForm.StarShards && ForageArt.Item("(O)538")==ForageForm.Alamite &&
+              ForageArt.Match("(O)578",24,1*16,24*16)==ForageForm.None &&
+              slate.NativeContacts && obsidian.Top>slate.Top+2 && starCluster.Top>obsidian.Top,
+            "native specimen slots distinguish flat slate, upright obsidian and a tall cluster of shards");
+
+        var exposed=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)555"))!;
+        var specimen=exposed.At(exposed.Place(0,0)).Mesh!.WorldFaces;
+        check(specimen.Any(f=>f.A.Z==0 && f.Normal.Z<0) &&
+              specimen.Any(f=>Math.Abs(f.A.Z-2.90f)<.001f && f.Normal.Z>.99f) &&
+              specimen.Any(f=>f.A.Z>4.5f),
+            "the cut specimen retains a grounded outer stone and a recess below its exposed rim");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
