@@ -68,7 +68,7 @@ internal enum Design
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
     QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
-    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask
+    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, CrabPot
 }
 
 internal static class Designs
@@ -167,7 +167,7 @@ internal static class Designs
     {
         "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
         "Sprinkler"=>Design.Sprinkler,
-        "Drum Block" or "Flute Block"=>Design.Box, "Crab Pot"=>Design.Trough,
+        "Drum Block" or "Flute Block"=>Design.Box, "Crab Pot"=>Design.CrabPot,
         "Torch"=>Design.Torch, _=>Design.None
     };
 

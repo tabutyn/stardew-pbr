@@ -756,7 +756,7 @@ internal sealed partial class Capture
     readonly record struct Floor(string Sheet,int Columns,int Tile);
     sealed record Item(string Name,string QualifiedItemId,bool Chest,bool Fence,bool Big,Atlas? Loose);
     readonly Dictionary<(int,int),Item> items=new();
-    readonly Dictionary<(int,int),(string? Sheet,bool Raised)> crops=new();
+    readonly Dictionary<(int,int),(string? Sheet,bool Raised,SpriteProfiles.CropForm Profile)> crops=new();
     readonly Floor[] floors;
     readonly Building[] buildings;
     readonly Rectangle[] ponds;
@@ -1232,6 +1232,11 @@ internal sealed partial class Capture
         int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
         if(left>=right||top>=bottom)return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        var orchardPiece=tex.Name=="tilesheets/fruittrees"?TreeRelief.Orchard(
+            (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
+            (int)MathF.Round(Math.Abs(q.Span.X)),(int)MathF.Round(Math.Abs(q.Span.Y))):TreeRelief.OrchardPiece.Other;
+        // The native litter and contact shadow are already in captured RGB.
+        if(orchardPiece==TreeRelief.OrchardPiece.Litter)return;
         if(jungle!=null && PaintJungle(q,left,top,right,bottom))return;
         SuspensionSpan? bridgeSpan=null;
         if(tex.Name=="loosesprites/suspensionbridge" && r.Y==0 && s.X==0)
@@ -1291,9 +1296,13 @@ internal sealed partial class Capture
             DesertPond.Draw(tex.Name,xy.X,xy.Y))kind=Kind.Ground;
         // Match the crop at this tile as well as its art. That keeps custom
         // crop sheets and trellises distinct from decorations on the map.
+        SpriteProfiles.CropForm cropForm=default;
         if(hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             crops.TryGetValue((tx,ty),out var crop) && SameCropTexture(tex.Name,crop.Sheet))
+        {
             kind=crop.Raised?Kind.Trellis:Kind.Plant;
+            cropForm=crop.Profile;
+        }
         if(resourceClumps.TryGetValue((tx,ty),out var clump) &&
             Math.Abs(hi.X-lo.X-clump.Width)<.01f && Math.Abs(hi.Y-lo.Y-clump.Height)<.01f)
         {
@@ -1546,6 +1555,20 @@ internal sealed partial class Capture
             (tx,ty)=Root(q);
             anchor=shape.Y;
         }
+        if(k==Kind.FruitTree && orchardPiece is TreeRelief.OrchardPiece.Crown or TreeRelief.OrchardPiece.Trunk)
+        {
+            var (rootX,rootY)=Root(q);
+            // FruitTree draws the crown one tile above the separately
+            // drawn trunk. The two planes share the planted tile.
+            var root=(rootX,rootY+(orchardPiece==TreeRelief.OrchardPiece.Crown?1:0));
+            if(orchardTrees.TryGetValue(root,out var orchard))
+            {
+                shape=orchard;
+                (tx,ty)=root;
+                anchor=orchard.Y;
+            }
+        }
+
         Design model=transport;
         bool stencil=false,machineStencil=false;
         if(furnishing is { } piece)model=piece.Design;
@@ -1558,7 +1581,12 @@ internal sealed partial class Capture
             stencil=machineStencil || wholeFrame && Designs.StencilCraft(index);
         }
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)
+        {
             model=Designs.Small(item.Name);
+            machineStencil=tex.Art!=null && model==Design.CrabPot &&
+                Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-16)<.02f;
+            stencil=machineStencil;
+        }
         else if(k==Kind.Decor && item?.Big==true && hi.X-lo.X<=17 && hi.Y-lo.Y>=16)
             model=Designs.Craft(-1,item.Name,item?.Chest==true);
         if(k==Kind.Fence && tex.Name.StartsWith("loosesprites/fence"))
@@ -1689,11 +1717,11 @@ internal sealed partial class Capture
             world.StencilOwners.Add(id);
             if(!world.Paint.TryGetValue(id,out shape))
             {
-                var bounds=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,32);
+                var bounds=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,model==Design.CrabPot?16:32);
                 world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
             }
         }
-        if(shape!=null && k is Kind.Tree or Kind.Canopy)shape.ProxyOwner=id;
+        if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree)shape.ProxyOwner=id;
         if(wallSpan.HasValue && !world.Paint.TryGetValue(id,out shape))
         {
             var bounds=silhouettes[id];
@@ -1769,16 +1797,17 @@ internal sealed partial class Capture
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
-        var stamp=tex.Art!=null && k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.FruitTree or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop
+        var stamp=tex.Art!=null && (k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis
+            or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
-                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),boulder)
+                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),boulder,cropForm)
             :null;
         if(k==Kind.FruitTree && stamp!=null && !world.Paint.TryGetValue(id,out shape))
         {
             shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
             world.Paint.Add(id,shape);
         }
-        bool preserve=rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool preserve=rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
             !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
@@ -1787,7 +1816,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=transport!=Design.None || boulder!=Boulder.None || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || boulder!=Boulder.None || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -1872,7 +1901,7 @@ internal sealed partial class Capture
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
-            if((transport!=Design.None || boulder!=Boulder.None || machineStencil) && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || k==Kind.FruitTree && shape!=null) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;
@@ -1940,7 +1969,7 @@ internal sealed partial class Capture
                     var pondColor=pixels[i];
                     shape.Paint(x,y,new Color(pondColor.R,pondColor.G,pondColor.B).PackedValue);
                 }
-                else if(shape!=null && transport==Design.None && boulder==Boulder.None && !machineStencil)
+                else if(shape!=null && transport==Design.None && boulder==Boulder.None && !machineStencil && k!=Kind.FruitTree)
                     shape.Paint(x,y,rgba);
                 else if(shape==null)
                 {
@@ -2207,14 +2236,14 @@ internal sealed partial class Capture
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;
-        foreach(var tree in trees.Values.Concat(forest.Values))
+        foreach(var tree in trees.Values.Concat(forest.Values).Concat(orchardTrees.Values))
         {
             int id=tree.ProxyOwner;
             if((uint)id>=sprites.Length)continue;
             if(profiles.CaptureTree(id,ref sprites[id],tree,owner))
                 world.Paint[id]=tree;
         }
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).ToArray(),
+        return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
             tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

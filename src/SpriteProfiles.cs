@@ -128,14 +128,22 @@ internal sealed class SpriteProfiles
         return true;
     }
 
+    internal enum CropForm { Ordinary, LowHead, Upright, Deep }
+
+    internal static CropForm CropShape(string? seed,bool mature)=>mature?seed switch {
+        "474"=>CropForm.LowHead, "481" or "487"=>CropForm.Upright,
+        "490"=>CropForm.Deep, _=>CropForm.Ordinary
+    }:CropForm.Ordinary;
+
     internal sealed class Stamp
     {
         public readonly int Left,Top,W,H;
         internal readonly Boulder Boulder;
+        internal readonly CropForm CropProfile;
         readonly byte[] pixels;
-        public Stamp(int left,int top,int w,int h,Boulder boulder)
+        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop)
         {
-            Left=left;Top=top;W=w;H=h;Boulder=boulder;pixels=new byte[W*H];
+            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;pixels=new byte[W*H];
         }
         public void Set(int x,int y,byte tone)
         {
@@ -150,10 +158,10 @@ internal sealed class SpriteProfiles
             return result;
         }
     }
-    internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None)
+    internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None,CropForm crop=CropForm.Ordinary)
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
-        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder);
+        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop);
         return stamp;
     }
 
@@ -192,7 +200,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -206,9 +214,9 @@ internal sealed class SpriteProfiles
                 s.X+s.Width>stamp.Left+stamp.W || s.Y+s.Height>stamp.Top+stamp.H)continue;
             var pixels=stamp.Crop(s);
             var offset=stamp.Boulder==Boulder.None?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
-            var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,Convert.ToBase64String(pixels));
+            var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
-                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2);
+                cache[key]=mesh=Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
             var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
@@ -217,7 +225,7 @@ internal sealed class SpriteProfiles
     // Front and back surfaces have identical art-camera coordinates.
     // Projecting a point along (0,1,1) changes thickness without filling
     // transparent forks, leaf gaps, or the space between separate stems.
-    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY)
+    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm)
     {
         bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy or Kind.Seedling;
@@ -237,6 +245,46 @@ internal sealed class SpriteProfiles
             if(At(x,y)!=0 && At(x-1,y)!=0 && At(x,y-1)!=0 && At(x-1,y-1)!=0)
                 distance[i]=1+Math.Min(distance[i-1],distance[i-stride]);
         }
+        bool roots=shape is Kind.Tree or Kind.FruitTree or Kind.Stump;
+        int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(19,h/4);
+        var rootEnd=roots?new int[w+1]:Array.Empty<int>();
+        var trunk=tree?new (float Center,float Radius)[h+1]:Array.Empty<(float,float)>();
+        if(roots)
+        {
+            // Locate the painted root edge per column. Project the tips
+            // down the original view ray so their outline stays exact.
+            int left=tree?Math.Max(0,w/2-14):0,right=tree?Math.Min(w,w/2+14):w;
+            for(int x=left;x<=right;x++)
+            for(int y=h;y>h-rootBand;y--)
+            {
+                if(At(x,y-1)==0 && At(x-1,y-1)==0)continue;
+                rootEnd[x]=y;
+                break;
+            }
+        }
+        if(tree)
+        {
+            for(int y=Math.Max(0,h-35);y<=h;y++)
+            {
+                // A smoothed row width defines a rounded trunk rather
+                // than two flat faces divided at the brightest bark pixel.
+                float left=0,right=0;
+                int rows=0;
+                for(int v=Math.Max(0,y-2);v<Math.Min(h,y+2);v++)
+                {
+                    int l=w,r=-1;
+                    for(int x=Math.Max(0,w/2-12);x<Math.Min(w,w/2+13);x++)
+                    {
+                        if(At(x,v)==0)continue;
+                        l=Math.Min(l,x);r=x;
+                    }
+                    if(r<l)continue;
+                    left+=l;right+=r+1;rows++;
+                }
+                if(rows>0)trunk[y]=((left+right)/(2*rows),(right-left)/(2*rows));
+            }
+        }
+
         const int crownLimit=18;
         for(int y=h;y>=0;y--)
         for(int x=w;x>=0;x--)
@@ -260,6 +308,29 @@ internal sealed class SpriteProfiles
                 trellis?Min(1.6f,.38f+radius*.35f):
                 grass?Min(1.7f,.26f+radius*.56f):
                 crop?Min(h*.25f,.45f+Sqrt(radius)*1.3f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
+            if(twig)
+            {
+                center=Min(2.1f,-row*.19f);
+                thickness=Min(3.2f,.46f+radius*.94f);
+            }
+            if(crop)
+            {
+                if(cropForm==CropForm.LowHead)
+                {
+                    center=-row*.33f;
+                    thickness=Min(w*.33f,.55f+Sqrt(radius)*1.75f);
+                }
+                else if(cropForm==CropForm.Upright)
+                {
+                    center=-row*.93f;
+                    thickness=Min(2.8f,.4f+Sqrt(radius)*1.25f);
+                }
+                else if(cropForm==CropForm.Deep)
+                {
+                    center=-row*.61f;
+                    thickness=Min(w*.41f,.95f+Sqrt(radius)*2.65f);
+                }
+            }
             if(shape is Kind.Stump or Kind.FallenLog)
             {
                 // Seat broken wood along the base before rounding its top.
@@ -294,23 +365,42 @@ internal sealed class SpriteProfiles
                 // Keep the lower trunk near the roots. Crown thickness
                 // follows nearby gaps so branches and small saplings stay lean.
                 float crown=Math.Clamp((-row/h-.19f)*4,0,1);
-                float stem=Min(2.6f,.35f+radius*.5f);
+                var (trunkCenter,trunkRadius)=trunk[y];
+                float u=trunkRadius>.01f?(x-trunkCenter)/trunkRadius:0;
+                float stem=trunkRadius>.01f
+                    ?.14f+Min(3.55f,.46f*trunkRadius)*Sqrt(Max(0,1-u*u))
+                    :Min(2.6f,.35f+radius*.5f);
                 float canopy=Min(w*.30f,.8f+Sqrt(radius)*3.8f);
                 thickness=Min(crownLimit,Min(-row*.55f,stem+(canopy-stem)*crown));
                 center=-row;
+                toneFactor=1+(toneFactor-1)*crown;
             }
             // A canopy spreads forward of the trunk as well as behind it.
             // Shifting Z and Y by the same amount retains the painted view.
             float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
+            float rearZ=Max(0,center-thickness);
+            if(roots && rootEnd[x]>0)
+            {
+                float lift=Math.Clamp((rootEnd[x]-y)/(shape==Kind.Stump?5f:6f),0,1);
+                // The outer toes of a radial root fan can sit well above
+                // the last painted row. Land those exposed edges too,
+                // keeping the thicker trunk and interior wood upright.
+                lift*=lift*(3-2*lift);
+                float outer=Math.Clamp((Abs(x-w*.5f)-(tree?3f:2.5f))/2,0,1);
+                float rootRows=Math.Clamp((y-h+rootBand)/4f,0,1);
+                float edge=Math.Clamp(radius*.65f,0,1);
+                lift*=1-outer*rootRows*(1-edge*edge);
+                z*=lift;rearZ*=lift;
+            }
             front[i]=ArtCamera.Surface(x,row,z);
-            back[i]=ArtCamera.Surface(x,row,Max(0,center-thickness));
+            back[i]=ArtCamera.Surface(x,row,rearZ);
         }
         // Use larger facets through the interior of tall crowns. Leave
         // a pixel around holes and silhouettes at full resolution. Shared
         // edges are straightened on both grids so the lit skin stays closed.
         const int patch=4;
         int columns=w/patch;
-        var coarse=boulder!=Boulder.None || shape is Kind.Tree or Kind.Canopy?new bool[columns*(h/patch)]:null;
+        var coarse=boulder!=Boulder.None || shape is Kind.Tree or Kind.Canopy or Kind.FruitTree?new bool[columns*(h/patch)]:null;
         if(coarse!=null)
         {
             void Edge(Vector3[] surface,int a,int step)
@@ -358,7 +448,7 @@ internal sealed class SpriteProfiles
             if(At(x-1,y)==0)Edge(d,a);
         }
         return tree
-            ? new Structure(faces.ToArray(),w,h,Math.Min(h,crownLimit),true,crownLimit)
+            ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit)
             : new Structure(faces.ToArray(),w,h,h,crop || trellis || grass);
     }
 

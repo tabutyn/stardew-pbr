@@ -33,6 +33,7 @@ internal sealed partial class Builder
         Design.Torch=>(3,3),
         Design.TripodBrazier=>(16,10),
         Design.FarmComputer=>(16,10),
+        Design.CrabPot=>(16,10),
         Design.MapSaloon=>(112,64),
         Design.MapMarket=>(192,79),
         Design.MapFishShop=>(149,62),
@@ -191,7 +192,7 @@ internal sealed partial class Builder
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredMachine(design) || design is
-        Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
+        Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow or Design.CrabPot;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
     {
@@ -765,6 +766,10 @@ internal sealed partial class Builder
                 Across(0,48,43,(center-13,45),(center,58),(center+13,45));
                 Turn(24,center,1,1,8,(20,1),(47,1));
                 Turn(24,center,5.5f,4,20,(15,.82f),(21,1),(21,.73f),(16,.68f));
+                break;
+            case Design.CrabPot:
+                Turn(8,5,8,5,24,(0,.63f),(1.25f,.82f),(4.25f,1),(5.75f,1),
+                    (6.25f,.89f),(6.25f,.64f),(3.5f,.59f));
                 break;
             default:
                 if(AuthoredMachine(shape))ReviewedMachine(shape);

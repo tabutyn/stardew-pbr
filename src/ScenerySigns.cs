@@ -9,6 +9,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     readonly Dictionary<(Atlas Texture,int U,int V,int X,int Y),Point> orchardFruit=new();
+    readonly Dictionary<(int X,int Y),Cutout> orchardTrees=new();
     readonly Dictionary<(int X,int Y,int Layer),int> sceneryPanels=new();
     Point? mailbox;
 
@@ -18,8 +19,10 @@ internal sealed partial class Capture
 
     void ReadOrchard(FruitTree tree,int x,int y,Func<Texture2D,Atlas> pixelsFor)
     {
-        if(tree.fruit.Count==0 || tree.growthStage.Value<4 ||
-            x*16<-48 || x*16>=w+48 || y*16<0 || y*16>=h+96)return;
+        if(x*16<-48 || x*16>=w+48 || y*16<0 || y*16>=h+96)return;
+        if(tree.growthStage.Value<4)return;
+        orchardTrees[(x,y)]=MapGeometry.TreeAt(x,y);
+        if(tree.fruit.Count==0)return;
 
         var root=new Point(x*16+8,(y+1)*16);
         float tile=tree.Tile.X;

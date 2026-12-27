@@ -50,7 +50,8 @@ internal sealed partial class Capture
             int x=(int)tile.X-region.X/16,y=(int)tile.Y-region.Y/16;
             if(feature is StardewValley.TerrainFeatures.HoeDirt {crop:{ } crop} && detached?.Crops.Owns(tile,crop)!=true &&
                 x>=-2 && y>=-1 && x*16<w+16 && y*16<h+48)
-                crops[(x,y)]=(crop.overrideTexturePath.Value,crop.raisedSeeds.Value);
+                crops[(x,y)]=(crop.overrideTexturePath.Value,crop.raisedSeeds.Value,
+                    SpriteProfiles.CropShape(crop.netSeedIndex.Value,!crop.dead.Value && crop.currentPhase.Value==crop.phaseDays.Count-1));
             if(feature is StardewValley.TerrainFeatures.FruitTree orchard)
                 ReadOrchard(orchard,x,y,pixelsFor);
             if(feature is not StardewValley.TerrainFeatures.Tree tree || detached?.Saplings.Owns(tree)==true)continue;

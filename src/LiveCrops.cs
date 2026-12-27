@@ -42,7 +42,7 @@ internal sealed partial class LiveCrops
                 crop.fullyGrown.Value?crop.dayOfCurrentPhase.Value:-1,crop.dead.Value,crop.forageCrop.Value);
     }
     readonly record struct Variant(Texture2D Atlas,Rectangle Frame,Rectangle Overlay,
-        Color Base,Color Tint,bool Flip,bool Raised,bool HalfX,bool HalfY);
+        Color Base,Color Tint,bool Flip,bool Raised,bool HalfX,bool HalfY,SpriteProfiles.CropForm Profile);
 
     internal readonly SceneArt Art=new();
     internal bool SameOwnership(LiveCrops next)
@@ -127,7 +127,8 @@ internal sealed partial class LiveCrops
         var key=new Variant(tex,pose.Frame,tinted?pose.ColorFrame:default,
             pose.Wet && crop.shouldDrawDarkWhenWatered()?new Color(180,100,200):Color.White,
             tinted?pose.Tint:Color.White,pose.Flip,pose.Raised,
-            pose.Position.X%4==2,pose.Position.Y%4==2);
+            pose.Position.X%4==2,pose.Position.Y%4==2,
+            SpriteProfiles.CropShape(crop.netSeedIndex.Value,!pose.Dead && pose.Phase==crop.phaseDays.Count-1));
         if(!variants.TryGetValue(key,out var shape))
         {
             shape=Build(key);
@@ -167,6 +168,6 @@ internal sealed partial class LiveCrops
         }
         Paint(key.Frame,key.Base);
         if(key.Overlay.Width>0)Paint(key.Overlay,key.Tint);
-        return PropShape.Make(key.Raised?Kind.Trellis:Kind.Plant,pixels,key.Flip);
+        return PropShape.Make(key.Raised?Kind.Trellis:Kind.Plant,pixels,key.Flip,key.Profile);
     }
 }

@@ -69,27 +69,26 @@ internal sealed partial class Builder
                 Roof(.25f,9,13.5f,(0,14.5f),(8,22),(16,14.5f));
                 break;
             case Design.FarmTapper:
-                Turn(5.5f,3.5f,5.5f,3.5f,20,(0,.66f),(2,.9f),(10,1),(12,1));
+                Turn(5.5f,3.05f,5.45f,3.05f,24,(0,.60f),(1.1f,.79f),(3,.91f),
+                    (8.75f,.94f),(10.3f,1),(11.4f,1),(11.4f,.77f),(9.1f,.69f));
                 Turn(5.5f,3.5f,.85f,1,10,(11,1),(19,1));
                 Eaves(2.1f,6.25f,1.05f,(2.25f,17.4f),(3.5f,18.65f),(7.5f,18.65f),(8.75f,17.4f));
                 Eaves(2.9f,5.55f,1.05f,(.25f,15.5f),(2.25f,17.4f));
                 Eaves(2.9f,5.55f,1.05f,(8.75f,17.4f),(10.75f,15.5f));
                 break;
             case Design.SeedMaker:
-                CornerBody(.4f,13.6f,.3f,7.3f,0,10.8f,1.15f,1,2);
-                CornerBody(.85f,13.15f,1,6.75f,10.2f,12.75f,1.7f,1.05f,2);
+                SeedMakerBase();
                 Turn(7,4,3.4f,2.75f,20,(12,.86f),(14,1),(17.15f,1),(17.15f,.68f),(14.5f,.68f));
                 break;
             case Design.Textile:
-                CornerBody(2.4f,13.6f,.2f,7.75f,0,5.4f,2.15f,1.6f,1,.49f);
-                Box(5.5f,10.5f,4.5f,7,5.4f,13);
+                CornerBody(1.9f,14.1f,.2f,8,0,6.25f,2.35f,1.55f,1);
+                Box(5.5f,10.5f,4.5f,7,6.15f,13);
                 LoomWheel();
                 break;
             case Design.RecyclingMachine:
                 Box(0,3,0,7.5f,0,4);
                 Box(11,14,0,7.5f,0,4);
-                CornerBody(.15f,13.85f,.5f,7.5f,3,16,2,1.35f,4);
-                CornerBody(.5f,13.5f,.85f,7.2f,15.5f,16.75f,2,1.35f,4);
+                CornerBody(.15f,13.85f,.5f,7.5f,3,16.55f,1.65f,1.15f,3);
                 break;
             case Design.OilMaker:
                 CornerBody(.5f,13.5f,.25f,7.05f,0,10.9f,1.35f,1,2);
@@ -185,6 +184,21 @@ internal sealed partial class Builder
         }
     }
 
+    void SeedMakerBase()
+    {
+        const float top=12.55f;
+        var corners=new[]{(X:.25f,D:.35f),(X:13.75f,D:.35f),(X:8.8f,D:7.75f),(X:5.2f,D:7.75f)};
+        for(int i=0;i<corners.Length;i++)
+        {
+            var (x,d)=corners[i];
+            var (u,v)=corners[(i+1)%corners.Length];
+            var a=P(x,d,0);var b=P(u,v,0);var c=P(u,v,top);var e=P(x,d,top);
+            Quad(a,b,c,e,new Vector3(v-d,u-x,0));
+            Tri(P(7,3.5f,top),e,c,Vector3.UnitZ);
+            Tri(P(7,3.5f,0),a,b,-Vector3.UnitZ);
+        }
+    }
+
     void KegBarrel()
     {
         const int steps=20;
@@ -193,7 +207,11 @@ internal sealed partial class Builder
         {
             var (d,scale)=rings[ring];
             float angle=MathF.Tau*step/steps;
-            return P(8+8*scale*MathF.Cos(angle),d,12.7f+6.9f*scale*MathF.Sin(angle));
+            float z=12.7f+6.9f*scale*MathF.Sin(angle);
+            // Keep the first two painted rows of the upper hoop on the
+            // sloping shoulder instead of extending the flat wood cap.
+            if(ring==0)z=MathF.Min(z,15.7f);
+            return P(8+8*scale*MathF.Cos(angle),d,z);
         }
         for(int step=0;step<steps;step++)
         {
