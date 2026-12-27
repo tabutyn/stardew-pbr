@@ -28,7 +28,8 @@ internal enum ForageForm
     Arrowhead, ChewingStick, AncientSword, RustySpoon, RustySpur, RustyCog, AncientSeed,
     PrehistoricTool, DriedStarfish, Anchor, GlassShards, BoneFlute, PrehistoricHandaxe,
     Scapula, Tibia, PrehistoricSkull, SkeletalHand, PrehistoricRib, PrehistoricVertebra, SkeletalTail,
-    NautilusFossil, AmphibianFossil, PalmFossil, Trilobite
+    NautilusFossil, AmphibianFossil, PalmFossil, Trilobite,
+    NarrowFish, StreamFish, DeepFish, BarbelFish, FlatFish, AnglerFish, SpinedFish, PufferFish, Blobfish
 }
 
 internal static class ForageArt
@@ -47,6 +48,7 @@ internal static class ForageArt
         "(O)BlueGrassStarter"=>(143,ForageForm.GrassStarter),
         "(O)CarrotSeeds"=>(84,ForageForm.BurlapSeedBag), "(O)SummerSquashSeeds"=>(85,ForageForm.BurlapSeedBag),
         "(O)BroccoliSeeds"=>(86,ForageForm.BurlapSeedBag), "(O)PowdermelonSeeds"=>(87,ForageForm.BurlapSeedBag),
+        "(O)Goby"=>(135,ForageForm.NarrowFish),
         _=>(-1,ForageForm.None)
     };
 
@@ -114,7 +116,7 @@ internal static class ForageArt
         579=>ForageForm.Scapula,580=>ForageForm.Tibia,581=>ForageForm.PrehistoricSkull,582=>ForageForm.SkeletalHand,
         583=>ForageForm.PrehistoricRib,584=>ForageForm.PrehistoricVertebra,585=>ForageForm.SkeletalTail,
         586=>ForageForm.NautilusFossil,587=>ForageForm.AmphibianFossil,588=>ForageForm.PalmFossil,589=>ForageForm.Trilobite,
-        _=>ForageForm.None
+        _=>FishPickups.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -155,5 +157,6 @@ internal static class ForageArt
         art<ForageForm.DwarfScroll?SeedPacketArt.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Arrowhead?RelicPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Scapula?ToolRelics.Build(art,width,height,left,top,mask,mirror):
-        FossilPickups.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.Trilobite?FossilPickups.Build(art,width,height,left,top,mask,mirror):
+        FishPickups.Build(art,width,height,mask,mirror);
 }
