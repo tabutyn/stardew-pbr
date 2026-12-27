@@ -26,6 +26,25 @@ internal static class TabletopPlacement
         int rise=Math.Max(1,(int)MathF.Round(surface));
         return new(left,top,top+height+rise);
     }
+    // Query the solid directly under the native center, ignoring taller
+    // ornaments away from the support point and any transparent margins.
+    internal static float Surface(Cutout table,int x,int y)
+    {
+        var shape=table.Prop!;
+        var mesh=shape.At(table).Mesh!;
+        float z=mesh.Column(x-table.Left,y-table.Y+mesh.RearDepth);
+        return z>0?z:shape.Top;
+    }
+
+    internal static Cutout Seat(PropShape display,Cutout table,Placement p,int frameHeight,int dx=0,int dy=0)=>
+        display.Place(p.Left+dx,p.Top+dy,rise:p.AnchorY-p.Top-frameHeight,support:table.SupportAnchor);
+
+    internal static Proxy Frozen(Cutout body)
+    {
+        var proxy=body.Prop!.At(body);
+        return proxy with {Art=proxy.Art with {Level=body.AnchorY-body.Y,FurnitureFoot=body.SupportAnchor}};
+    }
+
     // Vanilla either tints the full frame or draws a separately tinted
     // layer over its untinted base. Reuse the premultiplied icon blend.
     internal static void Tint(Span<uint> pixels,ReadOnlySpan<uint> overlay,uint tint)

@@ -17,6 +17,18 @@ internal static class FurnitureGeometryChecks
               back.Column(20,21)>back.Column(20,3) &&
               side.Column(8,12)>side.Column(38,12),
             "turning a placed chair moves the backrest without sharing the old mesh");
+        foreach(var (model,depth,height) in new[]{
+            (Design.FurnitureStoneSlab,16,8),(Design.FurnitureClothTable,32,12),
+            (Design.FurnitureFeastTable,32,14),(Design.FurnitureSquareTable,32,11),
+            (Design.FurnitureShortTable,16,9),(Design.FurnitureLowEndTable,16,6),
+            (Design.FurnitureJunimoTable,32,12),(Design.FurnitureJunimoEndTable,16,10)})
+        {
+            var facing=Builder.Make(model,64,depth+height-2,depth);
+            var rotated=Builder.Make(model,depth,64+height-3,64,turn:1);
+            check(MathF.Abs(facing.Column(32,depth/2)-height)<.001f &&
+                MathF.Abs(rotated.Column(depth/2,32)-height)<.001f,
+                $"the {model} support stays level through a change in painted and collision depth");
+        }
         var table=Builder.Make(Design.FurnitureTable,64,40,22);
         var heights=new byte[128*96];
         var owner=new int[heights.Length];
@@ -347,7 +359,7 @@ internal static class FurnitureGeometryChecks
               !mesh.BlocksColumn(8,0,throughPane,throughPane) &&
               mesh.BlocksColumn(8,0,throughBar,throughBar) &&
               mesh.BlocksColumn(2,0,throughPane,throughPane) &&
-              32+IndoorWall.MountLift(new(0,0,32,48),32,0)-mesh.Depth==48,
+              32+IndoorWall.MountLift(new(0,0,32,48),32,0,mesh.RearDepth)-mesh.Depth==48,
             "the glass passes light and the real frame and sill seat on the room wall");
     }
 

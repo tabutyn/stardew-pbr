@@ -111,7 +111,9 @@ internal enum Design
     MapWizardRoomLogs, MapWizardRoomPedestal, MapWizardRoomRune, MapWizardRoomLadder,
     MapWizardRoomLamp, MapWizardRoomBarrel, MapWizardRoomPlanks, MapWizardRoomShrine, MapWizardRoomPlanter, MapWizardRoomFern,
     MapWizardRoomLeftTrim, MapWizardRoomRightTrim, MapWizardRoomBasementRightTrim,
-    MapWizardRoomBasementWall, MapWizardRoomBasementFront
+    MapWizardRoomBasementWall, MapWizardRoomBasementFront,
+    FurnitureStoneSlab, FurnitureModernTeaTable, FurnitureClothTable, FurnitureFeastTable,
+    FurnitureSquareTable, FurnitureShortTable, FurnitureLowEndTable, FurnitureJunimoTable, FurnitureJunimoEndTable
 }
 
 internal static class Designs
@@ -301,7 +303,7 @@ internal static class Designs
         if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));
         if(GuildArt.Side(design))return GuildArt.WallDepth(h);
         if((Builder.TableModel(design) || Builder.WoodSeatModel(design) || Builder.StoolModel(design) || Builder.FixedChairModel(design) || Builder.OutdoorSeatModel(design) || Builder.PaddedChairModel(design) || Builder.OrnateChairModel(design) || Builder.GardenChairModel(design)) && footprint>0)return Math.Clamp(footprint,1,h);
-        if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
+        if(design==Design.FurniturePanel)return 1;
         if(Builder.FurnitureModel(design))
         {
             float share=design switch {
