@@ -92,6 +92,7 @@ internal sealed partial class LiveObjects
         }
         if(processors)
         {
+            structural|=pots.Count!=0;
             machineFrames.Clear();
             structural|=SyncChests(ref changed,reload:true);
             foreach(var (tile,machine) in machines)
@@ -118,6 +119,7 @@ internal sealed partial class LiveObjects
         }
         if(Crops.Art.AffectedBy(batch))
         {
+            structural|=pots.Count!=0;
             var crops=new LiveCrops(location,area);
             structural|=!Crops.SameOwnership(crops);
             Crops=crops;

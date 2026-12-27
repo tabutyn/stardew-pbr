@@ -124,6 +124,31 @@ internal static class PropChecks
         }
         check(PropShape.Make(Kind.Plant,ink,false)==null && PropShape.Make(Kind.Brush,stalk,false)==null &&
             PropShape.Make(Kind.Trellis,new uint[512],false)==null,"crop and resource frame sizes are bounded independently");
+        var potInk=new uint[512];
+        for(int i=16*11;i<16*31;i++)potInk[i]=0xff325aa0;
+        var pot=PlacedShape.Machine(Design.GardenPlanter,potInk)!.Place(48,24);
+        var seedInk=new uint[512];
+        for(int y=19;y<27;y++)
+        for(int x=5;x<=8;x++)seedInk[y*16+x]=0xff50991a;
+        var seed=PropShape.Make(Kind.Plant,seedInk,false)!;
+        var lowSeed=seed.Place(48,18);
+        var potSeed=PlacedShape.PottedCrop(seed,pot,48,18);
+        check(lowSeed.Left==potSeed.Left && lowSeed.Y==potSeed.Y && lowSeed.Pixel(54,38)==potSeed.Pixel(54,38) &&
+            potSeed.LocalHeight(54,38)==lowSeed.LocalHeight(54,38)+PlacedShape.PotSoilHeight,
+            "potted crop rises from recessed soil without shifting its native pixels");
+        var terraces=new TileInfo[w*h/256];
+        terraces[3*(w/16)+3]=new(false,SurfaceZ:24,Walkable:true);
+        var ledgeScene=new Scene(scene.Frame with {Tiles=terraces});
+        check(ledgeScene.ActorSupport(potSeed)==ledgeScene.ActorSupport(pot) &&
+            ledgeScene.ActorSupport(potSeed)==24 && ledgeScene.ActorSupport(lowSeed)==0,
+            "potted crop takes the planter footing when its own painted base crosses a terrain edge");
+        var together=new[]{pot,potSeed};
+        var afterHarvest=new[]{pot};
+        var leaves=ledgeScene.Pick(54,38,together);
+        check(leaves.Owner==-2 && leaves.Point.Z>24+PlacedShape.PotSoilHeight &&
+            ledgeScene.Pick(54,38,afterHarvest).Owner!=-2 && Equivalent(together,dawn) &&
+            Equivalent(afterHarvest,dawn),
+            "harvesting removes the raised crop and its shadow while keeping the same clay planter");
         var vine=PropShape.Make(Kind.Trellis,stalk,true)!;
         var leaf=vine.Place(48,32);
         var tiles=new TileInfo[w*h/256];

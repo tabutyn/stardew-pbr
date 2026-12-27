@@ -40,6 +40,9 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.IndoorPot),"draw",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.Furniture),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepFurniture)));

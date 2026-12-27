@@ -17,6 +17,12 @@ internal static class FurnitureShape
 // bodies keep the designed back, feet and overhangs at oblique angles.
 internal static class PlacedShape
 {
+    // The fitted stock pot has a recessed soil plane at 7.12 source pixels.
+    internal const int PotSoilHeight=7;
+
+    internal static Cutout PottedCrop(PropShape shape,Cutout pot,int left,int top)=>
+        shape.Place(left,top,rise:PotSoilHeight,support:(pot.AnchorX,pot.AnchorY));
+
     internal static PropShape? Machine(Design design,ReadOnlySpan<uint> pixels)
     {
         if(pixels.Length!=16*32 || design==Design.None)return null;

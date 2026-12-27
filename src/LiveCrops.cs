@@ -32,7 +32,7 @@ internal sealed partial class LiveCrops
         }
     }
 
-    readonly record struct Pose(Rectangle Frame,Rectangle ColorFrame,Vector2 Position,
+    internal readonly record struct Pose(Rectangle Frame,Rectangle ColorFrame,Vector2 Position,
         Color Tint,bool Flip,bool Raised,bool Wet,string? Asset,int Phase,int Regrowth,bool Dead,bool Forage)
     {
         public static Pose Read(Crop crop,HoeDirt soil)=>
@@ -114,7 +114,12 @@ internal sealed partial class LiveCrops
     }
     void Publish()=>layer.Replace(slots.Values.Select(v=>v.Sheet).OfType<Cutout>());
 
-    Cutout? Place(Crop crop,Pose pose)
+    internal static Pose PotPose(Crop crop,HoeDirt soil,Vector2 tile)=>
+        Pose.Read(crop,soil) with {Position=tile*64+new Vector2(32,8),Wet=soil.isWatered() && crop.currentPhase.Value==0};
+
+    internal Cutout? PlaceInPot(Crop crop,Pose pose,Cutout pot)=>Place(crop,pose,pot);
+
+    Cutout? Place(Crop crop,Pose pose,Cutout? pot=null)
     {
         // Ginger, error items and subclasses can have their own draw
         // paths. Leave them in the recorded world with their native art.
@@ -124,8 +129,9 @@ internal sealed partial class LiveCrops
         if(tex==null || tex.IsDisposed || tex.Format!=SurfaceFormat.Color || !tex.Bounds.Contains(pose.Frame))return null;
         bool tinted=pose.Tint.A>=128 && pose.Tint!=Color.White && pose.Phase==crop.phaseDays.Count-1 && !pose.Dead;
         if(tinted && (pose.ColorFrame is not {Width:16,Height:32} || !tex.Bounds.Contains(pose.ColorFrame)))return null;
+        bool tintWetSeed=pose.Wet && (pot!=null?!pose.Raised:crop.shouldDrawDarkWhenWatered());
         var key=new Variant(tex,pose.Frame,tinted?pose.ColorFrame:default,
-            pose.Wet && crop.shouldDrawDarkWhenWatered()?new Color(180,100,200):Color.White,
+            tintWetSeed?new Color(180,100,200):Color.White,
             tinted?pose.Tint:Color.White,pose.Flip,pose.Raised,
             pose.Position.X%4==2,pose.Position.Y%4==2,
             SpriteProfiles.CropShape(crop.netSeedIndex.Value,!pose.Dead && pose.Phase==crop.phaseDays.Count-1));
@@ -139,7 +145,8 @@ internal sealed partial class LiveCrops
         // Native origin (8,24), including the sub-tile seed offset.
         int x=(int)MathF.Ceiling(pose.Position.X/4-.5f)-8-area.X;
         int y=(int)MathF.Ceiling(pose.Position.Y/4-.5f)-24-area.Y;
-        return shape?.Place(x,y);
+        if(shape==null)return null;
+        return pot==null?shape.Place(x,y):PlacedShape.PottedCrop(shape,pot,x,y);
     }
 
     PropShape? Build(Variant key)
