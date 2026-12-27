@@ -91,6 +91,7 @@ internal static class FurnitureGeometryChecks
         Aquariums(check);
         Fixtures(check);
         Hearths(check);
+        Windows(check);
         SlatSeats(check);
     }
 
@@ -166,6 +167,36 @@ internal static class FurnitureGeometryChecks
               HearthArt.FlameFrame(252,1985) && HearthArt.FlameFrame(276,1985) &&
               !HearthArt.FlameFrame(253,1985) && !HearthArt.FlameFrame(252,1986),
             "the orbit flame stays in the native cavity and follows the fireplace switch");
+    }
+
+    static void Windows(Action<bool,string> check)
+    {
+        const uint rim=0xff816b5a,day=0xffd9f7ff,night=0xff251313;
+        var layout=FixtureLayout.Stock("(F)1749")!.Value;
+        uint Ink(int x,int y,bool bright)=>x is >=1 and <=15 && y is >=4 and <=27
+            ?x is >=3 and <=13 && y is >=8 and <=11 or >=14 and <=18 or >=21 and <=24
+                ?bright?day:night
+                :rim
+            :0;
+        FixtureArt Window(bool sun)=>new(layout,(x,y)=>Ink(x,y,sun),false,
+            (x,y)=>FixtureArt.WindowPane(Ink(x,y,true),Ink(x,y,false)));
+        var opened=Window(true);
+        var closed=Window(false);
+        var mask=Enumerable.Range(0,16*32)
+            .Select(i=>opened.Painted(i%16,i/16)?(byte)1:(byte)0).ToArray();
+        var mesh=Builder.FitFixture(opened,mask);
+        var afterDark=Builder.FitFixture(closed,mask);
+        check(!layout.Paired && opened.Pane(8,9) && opened.Pane(8,16) && opened.Pane(8,23) &&
+              !opened.Pane(8,19) && opened.Ink(8,9)!=closed.Ink(8,9) &&
+              mesh.WorldFaces.SequenceEqual(afterDark.WorldFaces),
+            "the native day and night pairs classify all three metal panes without changing the mesh");
+        const float throughPane=32-1-2-16+.5f,throughBar=32-1-2-20+.5f;
+        check(mesh.Comparison.Hit(8,16,out _,out _) &&
+              !mesh.BlocksColumn(8,0,throughPane,throughPane) &&
+              mesh.BlocksColumn(8,0,throughBar,throughBar) &&
+              mesh.BlocksColumn(2,0,throughPane,throughPane) &&
+              32+IndoorWall.MountLift(new(0,0,32,48),32,0)-mesh.Depth==48,
+            "the glass passes light and the real frame and sill seat on the room wall");
     }
 
     static void SlatSeats(Action<bool,string> check)

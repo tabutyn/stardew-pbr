@@ -1290,9 +1290,10 @@ internal sealed partial class Capture
         if(ClockHand(q,lo,hi))return;
         if(PaintPlacard(q,lo,hi,left,top,right,bottom))return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
-        // Lit furniture draws two cursor-atlas flame quads over the
-        // hearth. Keep the captured color and the existing solid depth.
-        if(tex.Cursors && r==new Vector2(12,0) && s==new Vector2(0,11) && furniture.HearthFlame(lo,xy))return;
+        // The native flame and sunbeam supply captured color over the
+        // furniture. They must not replace the depth of the room or trim.
+        if(tex.Cursors && (r==new Vector2(12,0) && s==new Vector2(0,11) && furniture.HearthFlame(lo,xy) ||
+            r==new Vector2(41,0) && s==new Vector2(0,67) && furniture.WindowRay(lo,xy)))return;
         var orchardPiece=tex.Name=="tilesheets/fruittrees"?TreeRelief.Orchard(
             (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
             (int)MathF.Round(Math.Abs(q.Span.X)),(int)MathF.Round(Math.Abs(q.Span.Y))):TreeRelief.OrchardPiece.Other;
@@ -1872,8 +1873,15 @@ internal sealed partial class Capture
                 if(fixture.Paired && sampleX>=source.Right && sampleX<source.Right+source.Width &&
                     source.Right+source.Width<=tex.Width)
                     source.Offset(source.Width,0);
+                Func<int,int,bool>? pane=null;
+                if(decorated.WindowPair is { } window)
+                    pane=(x,y)=>
+                    {
+                        int i=(window.Y+y)*tex.Width+window.X+x;
+                        return FixtureArt.WindowPane(fixtureInk[i].PackedValue,fixtureInk[i+window.Width].PackedValue);
+                    };
                 world.Fixtures.Add(id,new FixtureArt(fixture,
-                    (x,y)=>fixtureInk[(source.Y+y)*tex.Width+source.X+x].PackedValue,decorated.FixtureLit));
+                    (x,y)=>fixtureInk[(source.Y+y)*tex.Width+source.X+x].PackedValue,decorated.FixtureLit,pane));
                 silhouettes[id]=decorated.Draw;
             }
             if(decorated.Hearth is { } hearth && tex.Art is { } hearthInk && !world.Hearths.ContainsKey(id))

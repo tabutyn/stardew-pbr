@@ -9,9 +9,10 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     readonly HashSet<Point> hearthFlames=new();
+    readonly HashSet<Point> windowRays=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
 
@@ -55,6 +56,18 @@ internal sealed class PlacedFurniture
             var fixture=FixtureLayout.Stock(furniture.QualifiedItemId);
             if(fixture is { } layout && (source.Width!=FixtureArt.Width || source.Height!=layout.Height || furniture.flipped.Value))
                 fixture=null;
+            Rectangle? windowPair=null;
+            if(fixture?.Kind==FixtureKind.Window)
+            {
+                var day=furniture.sourceRect.Value;
+                if((source.X==day.X || source.X==day.Right) &&
+                    texture.Bounds.Contains(new Rectangle(day.X,day.Y,day.Width*2,day.Height)))
+                {
+                    windowPair=day;
+                    if(source.X==day.X)windowRays.Add(new(left-11,top-6));
+                }
+                else fixture=null;
+            }
             var hearth=source.Width==HearthArt.Width && source.Height==HearthArt.Height && !furniture.flipped.Value
                 ?HearthLayout.Stock(furniture.QualifiedItemId):null;
             bool fire=hearth!=null && furniture.IsOn;
@@ -87,16 +100,21 @@ internal sealed class PlacedFurniture
                         source.Right+source.Width<=texture.Width && !furniture.flipped.Value
                         ?tank:null,
                     Fixture:fixture,FixtureLit:fixture is { } emitter &&
-                        (emitter.AlwaysLit || furniture.lightSource!=null),
-                    Hearth:hearth,HearthLit:fire));
+                        (emitter.AlwaysLit || emitter.Kind!=FixtureKind.Window && furniture.lightSource!=null),
+                    Hearth:hearth,HearthLit:fire,WindowPair:windowPair));
         }
     }
 
-    internal bool HearthFlame(Vector2 at,Vector2 uv)
+    internal bool HearthFlame(Vector2 at,Vector2 uv)=>
+        HearthArt.FlameFrame((int)MathF.Round(uv.X),(int)MathF.Round(uv.Y)) && At(hearthFlames,at);
+
+    internal bool WindowRay(Vector2 at,Vector2 uv)=>
+        Vector2.DistanceSquared(uv,new(21,1695))<.0001f && At(windowRays,at);
+
+    static bool At(HashSet<Point> anchors,Vector2 at)
     {
         var point=new Point((int)MathF.Round(at.X),(int)MathF.Round(at.Y));
-        return hearthFlames.Contains(point) && Vector2.DistanceSquared(at,new(point.X,point.Y))<.0001f &&
-            HearthArt.FlameFrame((int)MathF.Round(uv.X),(int)MathF.Round(uv.Y));
+        return anchors.Contains(point) && Vector2.DistanceSquared(at,new(point.X,point.Y))<.0001f;
     }
 
     static Piece Plant(RandomizedPlantFurniture plant,Texture2D texture,Rectangle draw,int depth)
