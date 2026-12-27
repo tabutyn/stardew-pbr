@@ -15,6 +15,19 @@ internal static class PlantGeometry
             stenciledShadowGaps:physicalStencil && separateShadowParts);
     }
 
+    // Seat a shaped pickup without moving its painted projection.
+    internal static void Seat(List<Facet> faces)
+    {
+        float bottom=faces.Min(f=>Min(f.A.Z,Min(f.B.Z,f.C.Z)));
+        if(MathF.Abs(bottom)<.0001f)return;
+        var shift=new Vector3(0,-bottom,-bottom);
+        for(int i=0;i<faces.Count;i++)
+        {
+            var f=faces[i];
+            faces[i]=f with {A=f.A+shift,B=f.B+shift,C=f.C+shift};
+        }
+    }
+
     internal static void Mirror(List<Facet> faces,float edgeSum)
     {
         Vector3 Flip(Vector3 p)=>p with {X=edgeSum-p.X};

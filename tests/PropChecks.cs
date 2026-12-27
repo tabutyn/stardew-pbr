@@ -382,6 +382,17 @@ internal static class PropChecks
               helmet.Blocks(new Vector3(8.5f,1,5.12f),new Vector3(0,-5.10f,0)),
             "the artifact disc lies flat and helmet rays clear the open visor but stop at the dome");
 
+        var cog=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)112"))!;
+        var cogMesh=cog.At(cog.Place(0,0)).Mesh!;
+        int middle=cogMesh.RearDepth-5;
+        var shaft=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)105"))!;
+        var cutWood=shaft.At(shaft.Place(0,0)).Mesh!.WorldFaces;
+        var ancientSeed=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)114"))!;
+        check(cogMesh.Column(8,middle)==0 && cogMesh.Column(11,middle)>1 &&
+              shaft.Form==Form.Branch && cutWood.Min(f=>MathF.Min(f.A.Z,MathF.Min(f.B.Z,f.C.Z)))>=0 &&
+              cutWood.Any(f=>f.A.Z==0 || f.B.Z==0 || f.C.Z==0) && ancientSeed.Top<1.5f,
+            "rusted cog has an open bore, the wooden fork seats on the ground, and the tiny seed stays low");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

@@ -24,7 +24,9 @@ internal enum ForageForm
     SeedEnvelope, SmallSeedEnvelope, TrellisStarter, RiceShoot, TaroTuber, CoffeeBean, SunflowerSeeds,
     AncientSeedPacket, RareSeedBag, FiberSeedBag, BurlapSeedBag, QiBean,
     DwarfScroll, ChippedAmphora, AncientDoll, ElvishJewelry, OrnamentalFan, RareDisc, ChickenRelic,
-    DwarvishHelm, DwarfGadget, AncientDrum, GoldenMask, GoldenRelic, GreenDoll, RedDoll
+    DwarvishHelm, DwarfGadget, AncientDrum, GoldenMask, GoldenRelic, GreenDoll, RedDoll,
+    Arrowhead, ChewingStick, AncientSword, RustySpoon, RustySpur, RustyCog, AncientSeed,
+    PrehistoricTool, DriedStarfish, Anchor, GlassShards, BoneFlute, PrehistoricHandaxe
 }
 
 internal static class ForageArt
@@ -103,6 +105,10 @@ internal static class ForageArt
         104=>ForageForm.ElvishJewelry,106=>ForageForm.OrnamentalFan,108=>ForageForm.RareDisc,113=>ForageForm.ChickenRelic,
         121=>ForageForm.DwarvishHelm,122=>ForageForm.DwarfGadget,123=>ForageForm.AncientDrum,
         124=>ForageForm.GoldenMask,125=>ForageForm.GoldenRelic,126=>ForageForm.GreenDoll,127=>ForageForm.RedDoll,
+        101=>ForageForm.Arrowhead,105=>ForageForm.ChewingStick,109=>ForageForm.AncientSword,110=>ForageForm.RustySpoon,
+        111=>ForageForm.RustySpur,112=>ForageForm.RustyCog,114=>ForageForm.AncientSeed,115=>ForageForm.PrehistoricTool,
+        116=>ForageForm.DriedStarfish,117=>ForageForm.Anchor,118=>ForageForm.GlassShards,119=>ForageForm.BoneFlute,
+        120=>ForageForm.PrehistoricHandaxe,
         _=>ForageForm.None
     };
 
@@ -124,7 +130,7 @@ internal static class ForageArt
     internal static bool Solid(ForageForm art,byte alpha)=>
         art is ForageForm.Twig or ForageForm.ForkedTwig?alpha==255:alpha>=128;
 
-    internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art)?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
+    internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art) || art==ForageForm.ChewingStick?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
         ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather or ForageForm.Kale or ForageForm.Wheat or
         ForageForm.Amaranth or ForageForm.Rhubarb or ForageForm.Fiber or ForageForm.Moss or ForageForm.Hay or
@@ -142,5 +148,6 @@ internal static class ForageArt
         art<ForageForm.Acorn?HarvestFruit.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.SeedEnvelope?FieldSupplies.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.DwarfScroll?SeedPacketArt.Build(art,width,height,left,top,mask,mirror):
-        RelicPickups.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Arrowhead?RelicPickups.Build(art,width,height,left,top,mask,mirror):
+        ToolRelics.Build(art,width,height,left,top,mask,mirror);
 }

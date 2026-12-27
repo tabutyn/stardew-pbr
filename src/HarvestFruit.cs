@@ -206,13 +206,7 @@ internal static class HarvestFruit
                 PickupVessel.Cap(faces,spine[^1],Rim(i,spine.Length-1),Rim(i+1,spine.Length-1));
             }
             // The lowest part of the curve is the contact, not the stem.
-            float bottom=faces.Min(f=>Min(f.A.Z,Min(f.B.Z,f.C.Z)));
-            var settle=new Vector3(0,-bottom,-bottom);
-            for(int i=0;i<faces.Count;i++)
-            {
-                var f=faces[i];
-                faces[i]=f with {A=f.A+settle,B=f.B+settle,C=f.C+settle};
-            }
+            PlantGeometry.Seat(faces);
         }
     }
 }
