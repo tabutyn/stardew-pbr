@@ -96,7 +96,7 @@ internal enum Design
     VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
     MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
     DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
-    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet
+    EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet, FiringKiln
 }
 
 internal static class Designs
@@ -155,7 +155,7 @@ internal static class Designs
             "Barrel Brazier"=>Design.BarrelFireBowl, "Marble Brazier"=>Design.MarbleFireBowl,
             "Wood Lamp-post"=>Design.TimberLantern, "Iron Lamp-post"=>Design.IronLantern,
             "Furnace"=>Design.StandardFurnace, "Heavy Furnace"=>Design.HeavyFurnace, "Mini-Forge"=>Design.MiniForge,
-            "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
+            "Charcoal Kiln"=>index==115?Design.FiringKiln:Design.Kiln, "Fish Smoker"=>Design.Smoker,
             "Preserves Jar"=>Design.PreservesJar, "Mayonnaise Machine"=>Design.MayonnaiseMachine,
             "Oil Maker"=>Design.OilMaker, "Tapper"=>Design.FarmTapper, "Heavy Tapper"=>Design.HeavyTapper,
             "Cheese Press"=>Design.CheesePress, "Slime Egg-Press"=>Design.SlimePress, "Geode Crusher"=>Design.GeodeCrusher,
@@ -240,7 +240,7 @@ internal static class Designs
                 74 or 278=>Design.Brazier, 75=>Design.Bongo, 89=>Design.ObsidianVase, 111=>Design.DecorativePitcher,
                 90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
                 265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
-                154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114 or 115=>Design.Kiln,
+                154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114=>Design.Kiln,115=>Design.FiringKiln,
                 216 or 217 or 218=>Design.MiniFridge,
                 >=232 and <=235=>Design.StoneChest,
                 >=256 and <=259=>Design.JunimoChest,
@@ -248,7 +248,7 @@ internal static class Designs
                 >=328 and <=331=>Design.BigStoneChest,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
                 152=>Design.TimberLantern, 153=>Design.IronLantern,
-                101=>Design.Incubator, 104=>Design.PanelHeater,
+                101 or 102=>Design.Incubator, 104=>Design.PanelHeater,
                 221=>Design.Pedestal, 231=>Design.SolarCollector, >=248 and <=252=>Design.MiniShippingBin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
                 64 or 79 or 80 or 81 or 175 or 216=>Design.Box,
@@ -309,7 +309,7 @@ internal static class Designs
             Design.Fence or Design.DarkSign=>w*.26f,
             Design.Spears or Design.Door=>w*.21f,
             Design.CheesePress or Design.Textile or Design.FancyTable=>h*.32f,
-            Design.Heater=>w*.37f, Design.Incubator=>w*.72f,
+            Design.Heater=>w*.37f,
             Design.Flat=>h*.65f,
             _=>footprint>0?footprint:Math.Min(w,h*.48f)
         };
@@ -363,11 +363,6 @@ internal sealed partial class Builder
                 break;
             case Design.Jar: case Design.Vase:
                 RoundBody((0,.8f),(12,.94f),(31,1),(67,1),(79,.75f),(86,.67f),(87,.85f),(100,.85f));break;
-            case Design.Kiln:
-                Turn(50,47,46,44,24,(0,.9f),(10,1),(55,1),(73,.82f),(79,.51f));
-                Box(21,79,0,25,0,35);
-                Turn(63,66,17,15,20,(64,.89f),(92,.89f),(97,1),(99,1),(99,.74f),(88,.72f));
-                break;
             case Design.Furnace:
                 RoundBody((0,1),(48,1),(74,.81f),(83,.47f),(100,.47f));
                 Box(21,79,0,25,0,35);break;
@@ -375,11 +370,6 @@ internal sealed partial class Builder
                 Box(4,96,2,94,0,10);
                 Box(8,92,0,98,10,86);
                 Box(5,95,0,96,86,95);
-                break;
-            case Design.Incubator:
-                Box(7,93,5,96,0,54);
-                Across(7,93,53,(5,57),(32,74),(76,93),(94,88));
-                Roof(52,94,65,(14,73),(33,95),(73,95),(87,78));
                 break;
             case Design.Pot:case Design.Brazier:
                 RoundBody((0,.74f),(12,.84f),(67,.95f),(68,1),(96,1),(100,.89f));break;
@@ -447,7 +437,7 @@ internal sealed partial class Builder
                 Box(19,67,19,70,91,100);break;
             case Design.Box:case Design.Flat:
                 Box(0,100,0,100,0,100);break;
-            case Design.Pedestal:case Design.Anvil:
+            case Design.Pedestal:
                 Box(4,96,6,94,0,21);Box(26,74,19,81,21,75);Box(0,100,0,100,74,100);break;
             case Design.Log: RoundBody((0,1),(100,.94f));break;
             case Design.Sprinkler:

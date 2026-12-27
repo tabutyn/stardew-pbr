@@ -38,6 +38,7 @@ internal sealed partial class Builder
         Design.StrangeCapsule or Design.BrokenCapsule=>(16,11),
         Design.StoneChest or Design.JunimoChest=>(16,11),
         Design.FarmComputer=>(16,10),
+        Design.Incubator or Design.Kiln or Design.FiringKiln or Design.Anvil=>(16,10),
         Design.CrabPot=>(16,10),
         Design.DrumBlock or Design.FluteBlock=>(16,9),
         Design.MapSaloon=>(112,64),
@@ -213,18 +214,18 @@ internal sealed partial class Builder
         Design.StoneCabin or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
-        AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
+        AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) || NativeUtilityFixtures.Model(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
         MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) ||
         MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || design==Design.CrabPot || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
-        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design);
+        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design) || design==Design.Anvil;
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
         CapsuleArt.Model(design) || MinePropArt.Model(design) || FieldBlockArt.Model(design) ||
-        IrrigationArt.Model(design) || IrrigationArt.BaseModel(design) || design==Design.CrabPot || OpaqueCraftable(design)?.125f:0;
+        IrrigationArt.Model(design) || IrrigationArt.BaseModel(design) || NativeUtilityFixtures.Model(design) || design==Design.CrabPot || OpaqueCraftable(design)?.125f:0;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler;
@@ -770,6 +771,9 @@ internal sealed partial class Builder
                 break;
             case Design.DrumBlock:case Design.FluteBlock:
                 FieldBlock(shape);
+                break;
+            case Design.Incubator or Design.Kiln or Design.FiringKiln or Design.Anvil or Design.FarmComputer:
+                WorkshopFixture(shape);
                 break;
             case Design.CrabPot:
                 CrabPotBasket();

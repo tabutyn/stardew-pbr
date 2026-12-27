@@ -48,7 +48,7 @@ internal static class PlacedShape
         if(pixels.Length!=16*32 || design==Design.None)return null;
         Kind kind=design switch {
             Design.Keg or Design.Drum or Design.Jar or Design.Kiln or Design.Furnace or
-            Design.StandardFurnace or Design.HeavyFurnace or Design.PreservesJar or Design.Cask or
+            Design.StandardFurnace or Design.HeavyFurnace or Design.PreservesJar or Design.Cask or Design.FiringKiln or
             Design.MayonnaiseMachine or Design.OilMaker or Design.SlimeIncubator or Design.OstrichIncubator=>Kind.Drum,
             _=>Kind.Machine
         };
@@ -76,7 +76,7 @@ internal static class PlacedShape
             t=Math.Min(t,y);b=Math.Max(b,y+1);
         }
         if(r-l<2 || b-t<2)return null;
-        if(capsule || planter || DisplayArt.Sloth(design) || design==Design.CrabPot){l=t=0;r=width;b=height;}
+        if(capsule || planter || DisplayArt.Sloth(design) || NativeUtilityFixtures.Model(design) || design==Design.CrabPot){l=t=0;r=width;b=height;}
         int w=r-l,h=b-t;
         if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);
