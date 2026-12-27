@@ -420,6 +420,8 @@ internal sealed partial class Survey
             // depth as live picking. Rotated views use the physical mesh.
             var sprite=scene.Frame.Sprites[id];
             bool metal=MachinePaint.MetalTexel(sprite.Design,sprite.Width,sx-sprite.X,sprite.Y+sprite.Height-sy);
+            if(sprite.Design is Design.GoldClock or Design.Greenhouse)
+                metal=ArchitecturalRelief.Polished(sprite.Design,OrbitArt.Rgb(scene.Frame,i));
             var n=scene.HasRelief(id) && fragmentNormal!=null?scene.SurfaceNormal[i]:scene.Normal[i];
             NativePixel(x,y,scene.Height[i],n,OrbitArt.Rgb(scene.Frame,i),id,true,metal);
         }
@@ -455,7 +457,8 @@ internal sealed partial class Survey
         if(underDeck)kind=Kind.Water;
         else if(sheet?.Gate!=null)kind=Kind.Fence;
         else if(sheet!=null)kind=sheet.Prop?.Kind??(id==-2?Kind.Decor:Kind.Farmer);
-        var value=Scene.ReviewMaterial(kind,ink,metal);
+        var value=metal && id>=0 && scene.Frame.Sprites[id].Design==Design.Greenhouse
+            ?new Material(.46f,.18f):Scene.ReviewMaterial(kind,ink,metal);
         if(!metal && !underDeck && sheet==null && timber.Ink==0 && (uint)x<w && (uint)y<h)
         {
             int i=y*w+x;
@@ -573,7 +576,8 @@ internal sealed partial class Survey
                 uint ink=s.Pixel(sx,sy);
                 if(ink==0)continue;
                 bool metal=s.Prop?.MetalAt(sx-s.Left,s.Y-sy)==true;
-                NativePixel(col,row,s.LocalHeight(sx,sy)+support,s.LocalNormal(sx,sy),ink,owner,false,metal);
+                var face=s.LocalNormal(sx,sy);
+                NativePixel(col,row,s.LocalHeight(sx,sy)+support,normals?s.ShadingNormal(sx,sy,calibration,face):face,ink,owner,false,metal);
             }
         }
     }
@@ -1407,6 +1411,8 @@ internal sealed partial class Survey
                     {
                         if(detailed && (!buildingPaint || OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)))
                             lightNormal=scene.PaintedNormal(p,lightNormal,owner);
+                        if(sheet?.Prop?.Kind==Kind.Furniture)
+                            lightNormal=sheet.ShadingNormal((int)Floor(p.X),(int)Floor(p.Y-p.Z),calibration,lightNormal);
                         color=Pack(Scene.EncodeNormal(calibration.Normal(lightNormal)));
                     }
                     else
@@ -1498,6 +1504,8 @@ internal sealed partial class Survey
                             if(Soil!=null)ink=Soil.Sample(sx,sy,ink);
                             if(channel==DisplayMode.Original && OriginalInk!=null)ink=OriginalInk.Sample(sx,sy,ink);
                         }
+                        if(owner>=0 && scene.Frame.Sprites[owner].Design is Design.GoldClock or Design.Greenhouse)
+                            metal=ArchitecturalRelief.Polished(scene.Frame.Sprites[owner].Design,ink);
                         if(materialChannel)color=MaterialPixel(owner,sx,sy,ink,metal,underDeck);
                         else if(fragmentNormal!=null)
                         {

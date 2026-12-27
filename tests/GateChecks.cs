@@ -36,6 +36,16 @@ internal static class GateChecks
         check(Enumerable.Range(48,17).All(x=>joined.Blocked(new(x+.5f,50,9),new(0,12,0))) &&
             !joined.Blocked(new(55,50,7),new(0,12,0)),
             "two independent post halves meet at the tile boundary with a gap below the upper rail");
+        var logs=new[]{Build(post with {NativeWood=true,Links=Links.East}),
+            Build(post with {X=64,NativeWood=true,Links=Links.West})};
+        var shadows=new float[w*h];
+        foreach(var log in logs)log.Project(shadows,w,h,55.5f,27.5f,20,133,0);
+        check(Enumerable.Range(52,8).All(x=>shadows[74*w+x]>.8f && shadows[63*w+x]>.8f &&
+            shadows[69*w+x]==0),"point light keeps both wooden rail shadows joined across their midpoint");
+        check(Enumerable.Range(46,4).All(x=>logs[0].LocalHeight(x,35)==22 &&
+            logs[0].LocalNormal(x,35)==Vector3.UnitZ) &&
+            logs[0].LocalNormal(45,44).X<-.5f && logs[0].LocalNormal(50,44).X>.5f,
+            "wooden end grain is flat above a continuous round shaft");
         var other=post with {X=80,Y=72};
         var copy=new FenceStamp(crossPost).Place(other,new GateBody(other,false,false));
         bool exact=true;

@@ -103,10 +103,11 @@ internal sealed partial class Builder
 
     void MapAnimalPen()
     {
-        Box(2,6,1,6,0,14);
-        Box(27,31,1,6,0,14);
-        Box(4,29,3,5,7,12);
-        Box(2,31,1,7,12,15);
+        // The repeating vertical boards in the back occupy rows
+        // 0–15. The straw at the front of the stall sits on the floor.
+        Box(0,4,0,16,0,16);
+        Box(28,32,0,16,0,16);
+        Box(4,28,14,16,0,16);
     }
 
     void MapAnimalTools()
@@ -124,7 +125,8 @@ internal sealed partial class Builder
                 // A one-tile crosshead meets the two-tile wall top.
                 Box(3,12,2,14,0,29);Box(0,16,0,16,29,32);break;
             case Design.MapAnimalBarrel:
-                Turn(8,7,7.3f,6,12,(0,.83f),(3,.95f),(12,1),(20,.95f),(23,.80f));break;
+                // The top ellipse spans rows 3–12 in the 16x32 room frame.
+                Turn(8,6.75f,7.9f,6.2f,24,(0,.8f),(4,.96f),(11,1),(17,.92f),(19,.86f));break;
             case Design.MapAnimalBasin: MapAnimalBasin();break;
             case Design.MapAnimalBucket:
                 Turn(8,5,6.3f,4.7f,12,(0,.62f),(8,.98f),(10,1));break;

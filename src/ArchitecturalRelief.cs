@@ -13,6 +13,7 @@ internal static class ArchitecturalRelief
     {
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
+        if(s.Design==Design.GoldClock || s.Kind is Kind.Glasshouse or Kind.Furniture)return Finish.Building;
         if(s.Kind is Kind.House or Kind.Barn or Kind.Shed or Kind.Stable or Kind.Windmill)
             return Finish.Building;
         return Finish.None;
@@ -46,12 +47,28 @@ internal static class ArchitecturalRelief
         float dy=.43f*(t-b)+.16f*(tl-bl+tr-br)+.25f*(
             (y>0 && frame.Owner[i-w]==id?Read(x,y-2):center)-
             (y+1<frame.Height && frame.Owner[i+w]==id?Read(x,y+2):center));
+        return Apply(face,dx,dy,frame.Reconstruction,finish);
+    }
+
+    // The clock's dial is enamel. The greenhouse frame is painted timber.
+    // Only the brass and cool glass texels get a sharp light response.
+    internal static bool Polished(Design design,uint rgba)
+    {
+        int r=(byte)rgba,g=(byte)(rgba>>8),b=(byte)(rgba>>16);
+        return design switch {
+            Design.GoldClock=>r>105 && r>b+38 && g>b && r>=g,
+            Design.Greenhouse=>b>95 && b>r+25 && g>r-10,
+            _=>false
+        };
+    }
+
+    internal static Vector3 Apply(Vector3 face,float dx,float dy,Reconstruction camera,Finish finish=Finish.Building)
+    {
         if(dx==0 && dy==0)return face;
 
         // Pull the sprite gradient onto the physical tangent plane. The
         // vertical sprite axis points toward the viewer on a floor and
         // down on a wall. Convert back to stored normals exactly once.
-        var camera=frame.Reconstruction;
         var n=camera.Normal(face);
         var g=new Vector3(dx,dy,-dy/camera.ZScale);
         g-=n*Vector3.Dot(g,n);

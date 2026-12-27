@@ -34,14 +34,16 @@ internal sealed partial class Builder
     {
         // Tall octagonal cradle. The top is a straw bed below the lip,
         // so a placed egg and the rim do not cast from a solid cap.
-        TurnRings(7.5f,5,7.49f,4.99f,20,true,
-            (0,.88f),(.68f,.96f),(2.3f,1),(17.40f,.96f),(20.49f,.96f),
-            (22.13f,.97f),(22.60f,.89f),(22.60f,.70f),(19.86f,.62f));
+        // Rear edge at row zero and front at row twelve. Widen the
+        // entire shell in depth so the rim retains its circular plan.
+        TurnRings(7.5f,6.5f,7.49f,6.48f,24,true,
+            (0,.88f),(.68f,.96f),(2.3f,1),(16.40f,.96f),(18.49f,.96f),
+            (19.33f,.97f),(19.85f,.90f),(19.85f,.70f),(17.45f,.62f));
         for(int i=0;i<8;i++)
         {
             float angle=Tau*i/8;
-            var start=P(7.33f+5.77f*Cos(angle),5+4.36f*Sin(angle),.55f);
-            var end=P(7.33f+5.95f*Cos(angle),5+4.52f*Sin(angle),19.82f);
+            var start=P(7.33f+5.77f*Cos(angle),6.5f+5.66f*Sin(angle),.55f);
+            var end=P(7.33f+5.95f*Cos(angle),6.5f+5.88f*Sin(angle),17.40f);
             Vector3 wide=new(-.23f*Sin(angle),-.29f*Cos(angle),0);
             var inwards=new Vector3(-.24f*Cos(angle),.24f*Sin(angle),0);
             Quad(start-wide,start+wide,end+wide,end-wide,-inwards);

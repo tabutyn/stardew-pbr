@@ -38,8 +38,13 @@ internal sealed partial class Builder
 
         // The lower flourishes and vertical gold rails are all paint
         // on the same panel. Only the dial projects from the case.
-        Roof(4,26,ClockSeat,(7,19),(40,19));
-        Roof(8,26,19,(7,46),(14,54),(33,54),(40,46));
+        // The dark border bends two rows around both ends. The centre
+        // extends forward to the last orange row above the gold base.
+        float Edge(float x)=>x<11?2+2*Square((11-x)/4):x>36?2+2*Square((x-36)/4):2;
+        static float Square(float t)=>t*t;
+        Extrude(2,26,ClockSeat,0,new[]{(7f,20f),(8f,20f),(9f,20f),(10f,20f),(11f,20f),
+            (36f,20f),(37f,20f),(38f,20f),(39f,20f),(40f,20f)},Edge);
+        Roof(8,26,20,(7,46),(14,54),(33,54),(40,46));
         ClockBezel();
     }
 

@@ -54,9 +54,15 @@ internal static class AnimalRoomChecks
         check(basin.Column(15,1)>basin.Column(15,8) &&
             basin.Column(2,8)>basin.Column(15,8) && basin.SeparateShadowParts,
             "basin surface sits below the rim and both sidewalls");
-        var pen=Builder.Make(Design.MapAnimalPen,32,32,7);
-        check(pen.Underside(16,4)>4 && pen.Underside(4,4)==0 &&
-            pen.Column(15,6)==0 && pen.SeparateShadowParts,
-            "stall rail blocks light only where the boards and supporting posts are modeled");
+        var pen=Builder.Make(Design.MapAnimalPen,32,32,Builder.Shell(Design.MapAnimalPen).Depth);
+        check(pen.Column(16,0)==16 && pen.Column(15,8)==0 && pen.SeparateShadowParts &&
+            Enumerable.Range(0,16).All(d=>pen.Column(1,d)==16 && pen.Column(30,d)==16),
+            "a continuous level U of boards encloses the open stall floor");
+        check(pen.Hit(16,14,out _,out var rear) && rear==System.Numerics.Vector3.UnitY &&
+            pen.Hit(1,18,out _,out var side) && side==rear,
+            "painted back and ends of both sideboards are vertical");
+        var barrel=Builder.Make(Design.MapAnimalBarrel,16,32,13);
+        check(Enumerable.Range(4,8).All(x=>barrel.Hit(x,7,out var lid,out var n) && lid==19 && n==System.Numerics.Vector3.UnitZ),
+            "the livestock barrel lid is one flat disk across the planks");
     }
 }

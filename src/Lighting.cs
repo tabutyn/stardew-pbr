@@ -773,7 +773,8 @@ internal sealed class Lighting
                 float d2=physicalRay.LengthSquared();
                 int id=ActorRays.Owner(-1-owner);
                 var shape=current[-1-owner];
-                var normal=calibration.Normal(shape.LocalNormal(col,row));
+                var face=shape.LocalNormal(col,row);
+                var normal=calibration.Normal(o.Normals?shape.ShadingNormal(col,row,calibration,face):face);
                 bool handle=shape.Prop?.MetalAt(col-shape.Left,shape.Y-row)==true;
                 factor=ambient;
                 // Painted clothing and outlines use multiplication only.
@@ -825,7 +826,9 @@ internal sealed class Lighting
                 float d2=physical.LengthSquared(),fall=1-d2/(reach*reach);
                 if(fall>0)
                 {
-                    var normal=calibration.Normal(owner<0?current[-1-owner].LocalNormal(col,row):map.Normal[i]);
+                    var actor=owner<0?current[-1-owner]:null;
+                    var face=actor?.LocalNormal(col,row)??map.Normal[i];
+                    var normal=calibration.Normal(o.Normals && actor!=null?actor.ShadingNormal(col,row,calibration,face):face);
                     float nl=Max(0,Vector3.Dot(normal,physical)/Sqrt(Max(.01f,d2)));
                     int id=owner<0?ActorRays.Owner(-1-owner):map.Frame.Owner[i];
                     if(casters?.Blocked(point,ray,id)!=true && Visibility(id,col,row+z,z,ray,0)>0)
