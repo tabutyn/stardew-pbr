@@ -94,7 +94,11 @@ internal sealed class TerrainGuideInk
             .ToLookup(piece=>piece.Part);
         foreach(var group in stencils)
             if(!visibleParts.Contains(group.Key))Remember(group.Key,group.Key.Edge);
-        Segments=result.Where(segment=>!stencils.Contains(segment.Part))
+        // With an entirely traced drawing the extra plan-grid returns
+        // have no editable owner and would double the visible Edge.
+        bool tracedOnly=sourceEdges.Count>0 && sourceEdges.SetEquals(raw.Stencils.Select(s=>s.Edge));
+        Segments=result.Where(segment=>!stencils.Contains(segment.Part) &&
+                (!tracedOnly || sourceEdges.Contains(segment.Part.Edge)))
             .Concat(stencils.SelectMany(group=>group.Select(piece=>new TerrainGuideSegment(piece.Part,piece.A,piece.B,true))))
             .Where(Visible).ToArray();
         CrestAnchors=anchors.Select(anchor=>
