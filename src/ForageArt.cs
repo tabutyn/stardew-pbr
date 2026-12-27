@@ -7,7 +7,9 @@ internal enum ForageForm
     Morel, Fiddlehead, Chanterelle, Holly, Salmonberry, SpiceBerry, Grape, Onion,
     SweetPea, Mushroom, Plum, Hazelnut, Blackberry, WinterRoot, CrystalFruit,
     SnowYam, Crocus, RedCap, PurpleCap, Truffle, Ginger, MagmaCap,
-    Twig, ForkedTwig, Driftwood, Wood, Hardwood, Sap, Clay
+    Twig, ForkedTwig, Driftwood, Wood, Hardwood, Sap, Clay,
+    Emerald, Aquamarine, Ruby, Amethyst, Topaz, Jade, Diamond, PrismaticShard, Quartz, FireQuartz,
+    FrozenTear, EarthCrystal, Geode, FrozenGeode, MagmaGeode, OmniGeode
 }
 
 internal static class ForageArt
@@ -28,7 +30,12 @@ internal static class ForageArt
         418=>ForageForm.Crocus,420=>ForageForm.RedCap,422=>ForageForm.PurpleCap,430=>ForageForm.Truffle,
         829=>ForageForm.Ginger,851=>ForageForm.MagmaCap,
         294=>ForageForm.Twig,295=>ForageForm.ForkedTwig,169=>ForageForm.Driftwood,388=>ForageForm.Wood,
-        709=>ForageForm.Hardwood,92=>ForageForm.Sap,330=>ForageForm.Clay,_=>ForageForm.None
+        709=>ForageForm.Hardwood,92=>ForageForm.Sap,330=>ForageForm.Clay,
+        60=>ForageForm.Emerald,62=>ForageForm.Aquamarine,64=>ForageForm.Ruby,66=>ForageForm.Amethyst,
+        68=>ForageForm.Topaz,70=>ForageForm.Jade,72=>ForageForm.Diamond,74=>ForageForm.PrismaticShard,
+        80=>ForageForm.Quartz,82=>ForageForm.FireQuartz,84=>ForageForm.FrozenTear,86=>ForageForm.EarthCrystal,
+        535=>ForageForm.Geode,536=>ForageForm.FrozenGeode,537=>ForageForm.MagmaGeode,749=>ForageForm.OmniGeode,
+        _=>ForageForm.None
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y)
@@ -49,5 +56,6 @@ internal static class ForageArt
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Twig?WildForage.Build(art,width,height,left,top,mask,mirror):
-        GroundMaterials.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Emerald?GroundMaterials.Build(art,width,height,left,top,mask,mirror):
+        MineralPickups.Build(art,width,height,left,top,mask,mirror);
 }

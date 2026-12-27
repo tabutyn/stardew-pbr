@@ -191,6 +191,23 @@ internal static class PropChecks
         check(!solidShadow.SequenceEqual(bareShadow) && clearShadow.SequenceEqual(bareShadow),
             "removing an irrigation attachment restores the original sprinkler shadow");
 
+        var cutGem=ForageArt.Match("(O)60",24,12*16,2*16);
+        var prism=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)74"))!;
+        var greenGem=PropShape.Make(Kind.Prop,ink,false,forage:cutGem)!;
+        var diamond=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)72"))!;
+        check(cutGem==ForageForm.Emerald && greenGem.NativeContacts && prism.NativeContacts &&
+              greenGem.Top<diamond.Top && diamond.Top<prism.Top &&
+              ForageArt.Match("(O)60",24,13*16,2*16)==ForageForm.None,
+            "native gems retain their distinct cut depths and require the matching source frame");
+        var quartzVolume=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)80"))!;
+        var quartzMesh=quartzVolume.At(quartzVolume.Place(0,0)).Mesh!;
+        var frozenGeode=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)536"))!;
+        var caveGeode=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)535"))!;
+        check(quartzMesh.WorldFaces.Any(f=>f.A.Z>6.8f && f.B.Z>6.8f) &&
+              quartzMesh.WorldFaces.Any(f=>f.A.Z==0) &&
+              frozenGeode.Top>caveGeode.Top && frozenGeode.NativeContacts && caveGeode.NativeContacts,
+            "quartz has separate raised tips and the frozen geode tapers above its planted foot");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
