@@ -39,7 +39,7 @@ internal sealed partial class Builder
         // Sit the narrow panel inside the broad base. The projecting
         // lower moulding and the rails have their own flat faces.
         Box(7,40,4,26,ClockSeat,9.75f);
-        Box(8.5f,38.5f,6,26,9.75f,34);
+        Box(8.5f,38.5f,8,26,9.75f,34);
         Box(7.25f,10,4.75f,24,9.75f,30.5f);
         Box(37,39.75f,4.75f,24,9.75f,30.5f);
 

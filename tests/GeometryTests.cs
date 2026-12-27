@@ -679,6 +679,8 @@ internal static class GeometryTests
             "both marked Gold Clock wings sit on a single horizontal plinth");
         check(clock.Hit(24,39,out var faceHeight,out var dialNormal) &&
               faceHeight==34.25f && dialNormal==Vector3.UnitY &&
+              clock.Hit(24,46,out var lowerDial,out var lowerDialNormal) &&
+              lowerDial==27.25f && lowerDialNormal==dialNormal &&
               clock.Hit(21,26,out var trimHeight,out var trimNormal) &&
               80-26.5f-trimHeight<6.25f && trimNormal.Y>.7f && trimNormal.Z<-.2f,
             "the Gold Clock's marked gold trim stands forward of the planar recessed dial");
