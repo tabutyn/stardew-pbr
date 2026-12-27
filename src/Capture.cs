@@ -2214,6 +2214,7 @@ internal sealed partial class Capture
                 {
                     int index=y*w+x;
                     owner[index]=feedWall;
+                    if(world.OrbitMatte!=null)world.OrbitMatte[index]=true;
                     if(actors!=null)actors[index]=false;
                     var tint=q.Tint;
                     world.Paint[feedWall].Paint(x,y,new Color(siteInk.R*tint.R/255,

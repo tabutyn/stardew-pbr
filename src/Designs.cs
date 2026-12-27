@@ -423,9 +423,6 @@ internal sealed partial class Builder
                     Box(42,58,44,56,48,100);
                 }else Box(16,84,33,65,24,76);
                 break;
-            case Design.Mailbox:
-                Box(39,61,40,60,0,69);
-                Roof(0,100,49,(0,87),(14,100),(86,100),(100,87));break;
             case Design.Post:case Design.Lamp:case Design.Rod:
                 RoundBody((0,.68f),(14,.71f),(19,.32f),(80,.28f),(83,1),(96,.86f),(100,.35f));break;
             case Design.Scarecrow:

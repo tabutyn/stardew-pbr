@@ -52,19 +52,32 @@ internal static class CrestSketch
             ((int)MathF.Round(points[i].X/cell),(int)MathF.Round((points[i].Y+levels[i])/cell));
     }
 
-    internal static ElevationEdits AppendPoint(ElevationEdits draft,List<Vector2> points,Vector2 point,
-        Func<ElevationEdits,IReadOnlyList<Vector2>,ElevationEdits> drawLeg)
+    internal static ElevationEdits DrawGesture(ElevationEdits draft,List<Vector2> points,
+        Func<ElevationEdits,IReadOnlyList<Vector2>,ElevationEdits> draw)
     {
-        if(points.Count!=0 && points[^1]==point)return draft;
-        if(DoublesBack(points,point))
+        if(points.Count<2)return draft;
+        // Only split after a sustained, deliberate return along the same
+        // corridor. A one-pixel wobble cannot finalize an earlier preview.
+        var corners=CliffStroke.Corners(points);
+        int start=0;
+        for(int i=1;i+1<corners.Count;i++)
         {
-            draft=drawLeg(draft,points);
-            var turn=points[^1];
-            points.Clear();
-            points.Add(turn);
+            int turn=corners[i],end=corners[i+1];
+            var delta=points[end]-points[turn];
+            if(delta.LengthSquared()<9)continue;
+            var step=Vector2.Normalize(delta);
+            // A short jog at a corner can contain individual opposing
+            // steps. Check the incoming course before examining raw pixels.
+            int prior=i-1;
+            while(prior>0 && Vector2.DistanceSquared(points[turn],points[corners[prior]])<=16)prior--;
+            var incoming=points[turn]-points[corners[prior]];
+            if(Vector2.Dot(step,incoming)>=-.55f*incoming.Length())continue;
+            var leg=points.GetRange(start,turn-start+1);
+            if(!DoublesBack(leg,points[turn]+step*3))continue;
+            draft=draw(draft,leg);
+            start=turn;
         }
-        points.Add(point);
-        return draft;
+        return draw(draft,start==0?points:points.GetRange(start,points.Count-start));
     }
 
     internal static bool DoublesBack(IReadOnlyList<Vector2> stroke,Vector2 point)
@@ -128,6 +141,9 @@ internal static class CrestSketch
         for(int i=0;i<owners.Length;i++)
             if(points[i]!=points[i+1])owners[i]=Nearby(Candidates(i),points[i],points[i+1]);
 
+        // A fitted cut may have moved away from its source cell. Both
+        // coordinates remain occupied, including the saved ink at the source.
+        existing=existing.Union(draft.Edges).ToHashSet();
         var added=new Dictionary<CliffEdge,float>();
         if(role!=CliffLine.Toe)
         {
@@ -192,8 +208,17 @@ internal static class CrestSketch
         {
             var obsolete=role==CliffLine.Crest?guides.Segments.Where(path=>path.A!=path.B &&
                 guides.Line(path.Part)==CliffLine.Single && !replaced.Contains(path.Part)).ToArray():null;
+            // The height fit hides some grid connectors. Capture those
+            // as blank ink where we trace, so refitting the wall cannot
+            // expose the connector as a spur next to the new contour.
+            var visible=guides.Segments.Select(s=>s.Part.Edge).ToHashSet();
+            var hiddenCuts=draft.CrestEdges.Where(edge=>!visible.Contains(edge)).ToHashSet();
+            hiddenCuts.ExceptWith(draft.Stencils.Select(s=>s.Edge));
+            var hiddenPaths=Enumerable.Range(0,draft.Edges.Length)
+                .Where(i=>hiddenCuts.Contains(draft.Edges[i]))
+                .Select(i=>Path(draft.Edges[i],draft.GuideHeight(i)??0));
             var removed=Splice(pieces,guides.Segments.Where(path=>!AtJunction(path) &&
-                (guides.Line(path.Part)==role || replaced.Contains(path.Part))),axis,obsolete,AtJunction);
+                (guides.Line(path.Part)==role || replaced.Contains(path.Part))),axis,obsolete,AtJunction,hiddenPaths);
             if(removed.Count!=0)draft=draft.EraseInk(removed,new HashSet<(int,int)>());
         }
         if(role==CliffLine.Crest)
@@ -444,7 +469,8 @@ internal static class CrestSketch
     }
 
     static HashSet<TerrainGuidePart> Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,
-        Vector2? axis,TerrainGuideSegment[]? obsolete=null,Func<TerrainGuideSegment,bool>? junction=null)
+        Vector2? axis,TerrainGuideSegment[]? obsolete=null,Func<TerrainGuideSegment,bool>? junction=null,
+        IEnumerable<TerrainGuideSegment>? hidden=null)
     {
         const float radius=ElevationEdits.Cell;
         var start=pieces[0];
@@ -460,6 +486,7 @@ internal static class CrestSketch
 
         var touched=new Dictionary<TerrainGuidePart,Vector2>();
         var untouched=new List<TerrainGuideSegment>();
+        var cutPoints=new HashSet<Vector2>();
         var tails=new List<(TerrainGuidePart Part,Vector2 Free,Vector2 Cut,bool AtStart)>();
         foreach(var guide in guides)
         {
@@ -468,7 +495,48 @@ internal static class CrestSketch
                 strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,radius,guide.A,guide.B)));
             if(!covered || !closed && (KeepOutside(guide,start.A,-axis??(start.A-start.B),true) ||
                     KeepOutside(guide,end.B,axis??(end.B-end.A),false)))untouched.Add(guide);
-            else touched.TryAdd(guide.Part,guide.A);
+            else
+            {
+                touched.TryAdd(guide.Part,guide.A);
+                cutPoints.Add(guide.A);
+                cutPoints.Add(guide.B);
+            }
+        }
+
+        if(hidden!=null)
+            foreach(var guide in hidden)
+                if(Near(guide.A) || Near(guide.B))touched.TryAdd(guide.Part,guide.A);
+
+        // Replace the whole old arc between contacts. A jagged old stroke
+        // may briefly leave the brush radius and re-enter on the next tile.
+        // Stop at open ends, distant paths and branches.
+        if(cutPoints.Count!=0 && untouched.Count!=0)
+        {
+            var links=untouched.Where(s=>s.Exact).Distinct().SelectMany(s=>new[]{(s.A,s),(s.B,s)})
+                .ToLookup(pair=>pair.Item1,pair=>pair.s);
+            var discard=new HashSet<TerrainGuideSegment>();
+            foreach(var point in cutPoints)
+            {
+                if(!links.Contains(point))continue;
+                foreach(var startArc in links[point])
+                {
+                    if(discard.Contains(startArc))continue;
+                    var arc=new List<TerrainGuideSegment>();
+                    var node=point;
+                    var current=startArc;
+                    float length=0;
+                    while((length+=Vector2.Distance(current.A,current.B))<=3*radius)
+                    {
+                        arc.Add(current);
+                        node=node==current.A?current.B:current.A;
+                        if(cutPoints.Contains(node)){discard.UnionWith(arc);break;}
+                        if(links[node].Count()!=2)break;
+                        current=links[node].First(s=>s!=current);
+                    }
+                }
+            }
+            foreach(var old in discard)touched.TryAdd(old.Part,old.A);
+            untouched.RemoveAll(discard.Contains);
         }
 
         // Parts may have multiple fragments in an older draft. Replace all

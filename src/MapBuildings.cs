@@ -883,7 +883,7 @@ internal sealed class MapBuildings
         var bay=Wall(trough+1,2)==49?Design.MapAnimalAutoTrough:Design.MapAnimalTrough;
         var feedLayers=floor==null?layers:layers.Append(floor).ToArray();
         RegisterPart(new(bay,trough*16,32,(end+1)*16,64),feedLayers,sheet,
-            (_,row,id)=>row==0?AnimalRoomArt.TroughTile(id):id==33);
+            (col,row,id)=>row==0?AnimalRoomArt.TroughTile(id):col>0 && col<end-trough && id==33);
         for(int y=1;y<height;y++)
         for(int x=1;x<width-1;x++)
         {

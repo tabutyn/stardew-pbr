@@ -20,14 +20,14 @@ internal static class AnimalRoomChecks
         var small=Fixture(Design.MapAnimalTrough,96,32);
         var large=Fixture(Design.MapAnimalTrough,160,32);
         var deluxeBody=Fixture(Design.MapAnimalAutoTrough,224,32);
-        check(small.Column(48,1)==8 && small.Column(48,8)==1 &&
+        check(small.Column(48,1)==7 && small.Column(48,8)==1 &&
             deluxeBody.Column(110,1)>small.Column(48,1) && deluxeBody.SeparateShadowParts &&
             small.Column(12,0)==6 && small.Column(11,0)==0,
             "feed boards have a short rear lip and only automatic feeders have the elevated rail");
         // Big Barn. The three saved locations were measured in world X,Y,Z.
         // The rear wall projects to y=32..39 here. No feeder face may own it.
         check(!AnimalRoomArt.TroughInk(6,7*16+1) && !AnimalRoomArt.TroughInk(16+6,7*16+7) &&
-            AnimalRoomArt.TroughInk(16+6,7*16+8) && AnimalRoomArt.TroughInk(16+6,8*16) &&
+            AnimalRoomArt.TroughInk(16+6,7*16+9) && AnimalRoomArt.TroughInk(16+6,8*16) &&
             !large.Hit(6,1,out _,out _) && large.Column(6,0)==0,
             "Big Barn wall boards above the bucket retain their wall normals and no phantom protrusion");
         check(large.Hit(87,19,out float z,out var n) && z<=1 && n.Z>.99f &&
@@ -41,6 +41,15 @@ internal static class AnimalRoomChecks
             new[]{6,10,14}.All(x=>logs.Column(x,8)>3 && logs.Column(x-2,8)<logs.Column(x,8) &&
                 logs.Column(x+1,8)<logs.Column(x,8)) && logs.Column(10,1)>0 && logs.Column(14,1)==0,
             "the three Big Barn logs have separate rounded crowns, staggered ends and shadow columns");
+        static bool Ink(int tile,int x,int y)=>AnimalRoomArt.TroughInk(tile%4*16+x,tile/4*16+y);
+        check(!Ink(29,5,2) && !Ink(29,5,8) && Ink(29,5,9) && Ink(33,5,0) && Ink(33,5,15),
+            "Big Barn marker (149,34) stays on the wall above the planks and lower feed boards");
+        check(!Ink(28,11,15) && Ink(28,12,13) && Ink(30,3,13) && !Ink(30,4,15) &&
+            !Ink(49,1,4) && Ink(50,1,4) && Ink(51,8,2) && !Ink(51,15,4),
+            "feed endcaps and brackets leave the exposed wall between them");
+        check(deluxeBody.Column(24,1)==14 && deluxeBody.Column(32,1)==13 &&
+            deluxeBody.Column(32,10)==1 && small.Column(24,1)==7,
+            "only the deluxe brackets rise above the rear boards and the open feed bed");
         var basin=Builder.Make(Design.MapAnimalBasin,32,32,15);
         check(basin.Column(15,1)>basin.Column(15,8) &&
             basin.Column(2,8)>basin.Column(15,8) && basin.SeparateShadowParts,

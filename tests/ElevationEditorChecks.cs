@@ -41,6 +41,7 @@ internal static class ElevationEditorChecks
         CliffRetracing(check);
         ReturnStrokes(check);
         StraightStrokes(check);
+        BentStrokes(check);
         PaintedBaseGuides(check);
         CliffToolRole(check);
         SurveySeeds(check);
@@ -1043,6 +1044,76 @@ internal static class ElevationEditorChecks
             (new(edge.X*cell,edge.Y*cell-(hint??0)),new(edge.Next.X*cell,edge.Next.Y*cell-(hint??0)));
     }
 
+    static void BentStrokes(Action<bool,string> check)
+    {
+        var map=new TerrainStrokeBounds(Vector2.Zero,new(160,128));
+        // A wall going down from the top border, across a shelf, up to
+        // a plateau, and down again. The broad tile mask has square steps
+        // where the color transition on the art is diagonal.
+        static int Lip(int x)=>x<52?48:x<76?100-x:x<92?24:Math.Min(60,x-68);
+        static bool Mask(int x,int y)=>x>=16 && y>=Lip(x/16*16)/16*16;
+        static uint Paint(int x,int y)=>x>=18 && y>=Lip(x)?0xff402030:0xffd09050;
+        var input=new List<Vector2>();
+        for(int y=0;y<=47;y++)
+        {
+            input.Add(new(18+(y/8)%2,y));
+            if(y%4==2)input.Add(new(17,y));
+        }
+        input.AddRange(new Vector2[]{new(20,46),new(19,49),new(22,48)});
+        for(int x=23;x<=128;x++)input.Add(new(x,Lip(x)+(x%3-1)));
+        var counts=new List<int>();
+        foreach(var path in new[]{input,input.AsEnumerable().Reverse().ToList()})
+        {
+            int draws=0;
+            IReadOnlyList<Vector2> fitted=Array.Empty<Vector2>();
+            var result=CrestSketch.DrawGesture(ElevationEdits.Empty,path,(draft,raw)=>
+            {
+                draws++;
+                fitted=CliffContours.FitStroke(raw,Mask,CliffLine.Crest,map,Paint);
+                return Draw(draft,fitted);
+            });
+            counts.Add(draws);
+            var chain=path==input?fitted.ToArray():fitted.Reverse().ToArray();
+            check(chain.Length>140 && chain.Distinct().Count()==chain.Length &&
+                chain.Zip(chain.Skip(1)).All(pair=>{
+                    var step=pair.Second-pair.First;
+                    return step.LengthSquared()<=2 && (pair.First.X<22?step.Y>=0:step.X>=0);
+                }),"one connected crest follows the corner and both slopes "+(path==input?"forward":"in reverse"));
+            check(chain.Where(p=>p.X is >56 and <73 or >96 and <124).All(p=>Math.Abs(p.Y-Lip((int)p.X))<=1),
+                "a stepped rock mask cannot pull an entire slope off the painted boundary "+(path==input?"forward":"in reverse"));
+            var again=Draw(result,fitted.Reverse().ToArray());
+            var ink=Ink(again).Segments.Where(s=>s.A!=s.B).ToArray();
+            check(ink.Length==chain.Length-1 && chain.Zip(chain.Skip(1)).All(pair=>ink.Any(s=>
+                s.A==pair.First && s.B==pair.Second || s.B==pair.First && s.A==pair.Second)),
+                "retracing a bent cliff in reverse leaves exactly one copy of each link "+(path==input?"forward":"in reverse"));
+        }
+        check(counts.All(n=>n==1),"a short jog near a turn cannot split the drag into separately saved strokes");
+
+        // Old ink can leave the brush radius and come right back. Discard
+        // the intervening detour, but keep the independent parallel line.
+        var old=new CliffEdge(8,12,true);
+        var other=new CliffEdge(8,16,true);
+        var damaged=ElevationEdits.Empty.JoinCrest(new Dictionary<CliffEdge,float>{{old,0},{other,0}})
+            .WithStencil(new[]{
+                new GuideStencil(old,CliffLine.Single,32,48,34,48),
+                new GuideStencil(old,CliffLine.Single,34,48,34,53),
+                new GuideStencil(old,CliffLine.Single,34,53,36,53),
+                new GuideStencil(old,CliffLine.Single,36,53,36,48),
+                new GuideStencil(old,CliffLine.Single,36,48,40,48),
+                new GuideStencil(other,CliffLine.Single,32,64,40,64)
+            });
+        var healed=Draw(damaged,Enumerable.Range(32,9).Select(x=>new Vector2(x,48)).ToArray());
+        var spans=Ink(healed).Segments.Where(s=>s.A!=s.B).ToArray();
+        check(spans.Length==9 && spans.Count(s=>s.A.Y==48 && s.B.Y==48)==8 &&
+            spans.Count(s=>s.Part.Edge==other)==1,
+            "a retrace removes the arc between contacts even when it briefly leaves the brush radius");
+
+        static TerrainGuideInk Ink(ElevationEdits d)=>new(CliffLayout.Fit(d),(e,z)=>
+            (new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        static ElevationEdits Draw(ElevationEdits d,IReadOnlyList<Vector2> line)=>
+            CrestSketch.DrawStencil(d,line,0,Ink(d),d.Edges.ToHashSet(),CliffLine.Crest);
+    }
+
     static void StraightStrokes(Action<bool,string> check)
     {
         var map=new TerrainStrokeBounds(Vector2.Zero,new(96,96));
@@ -1056,9 +1127,9 @@ internal static class ElevationEditorChecks
             Add(new(x,y));
             if(y%3==0)Add(new(x+1,y));
         }
-        void Add(Vector2 point)=>CrestSketch.AppendPoint(ElevationEdits.Empty,raw,point,
-            (draft,_)=>{breaks++;return draft;});
-        check(breaks==0 && raw[0].Y==56 && raw[^1].Y==0,
+        void Add(Vector2 point)=>raw.Add(point);
+        CrestSketch.DrawGesture(ElevationEdits.Empty,raw,(draft,_)=>{breaks++;return draft;});
+        check(breaks==1 && raw[0].Y==56 && raw[^1].Y==0,
             "one slow upward drag with sideways pointer jitter remains a single edit");
 
         static bool Rock(int x,int y)=>x>=48+(y/5)%2;
@@ -1078,7 +1149,8 @@ internal static class ElevationEditorChecks
         check(right.Count==57 && right.Select((p,i)=>p==new Vector2(i,48+i/5%2)).All(ok=>ok),
             "ground follows the base horizontally without folding back when the cursor pauses");
         var turn=new Vector2[]{new(40,40),new(42,40),new(44,40),new(44,42),new(44,44)};
-        check(CliffContours.FitStroke(turn,(_,_)=>false,CliffLine.Crest,map).SequenceEqual(turn),
+        var angle=CliffContours.FitStroke(turn,(_,_)=>false,CliffLine.Crest,map);
+        check(angle.Count==9 && angle.Where((_,i)=>i%2==0).SequenceEqual(turn),
             "a deliberate right angle stays free to turn when there is no rock to snap to");
 
         var cuts=Enumerable.Range(0,14).Select(row=>new CliffEdge(12,row,false)).ToArray();
@@ -1139,9 +1211,7 @@ internal static class ElevationEditorChecks
         static ElevationEdits Replay(ElevationEdits state,IEnumerable<Vector2> input,
             Func<ElevationEdits,IReadOnlyList<Vector2>,ElevationEdits> draw)
         {
-            var points=new List<Vector2>();
-            foreach(var point in input)state=CrestSketch.AppendPoint(state,points,point,draw);
-            return draw(state,points);
+            return CrestSketch.DrawGesture(state,input.ToList(),draw);
         }
         static TerrainGuideInk Ink(ElevationEdits state)=>new(CliffLayout.Fit(state),(edge,z)=>(
             new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
@@ -1343,8 +1413,8 @@ internal static class ElevationEditorChecks
         var leg=new List<Vector2>();
         var oneDrag=line;
         foreach(var position in pass.Concat(pass.Reverse().Skip(1).Select(p=>p-Vector2.UnitY)))
-            oneDrag=CrestSketch.AppendPoint(oneDrag,leg,position,DrawBaseLeg);
-        var completed=DrawBaseLeg(oneDrag,leg);
+            leg.Add(position);
+        var completed=CrestSketch.DrawGesture(oneDrag,leg,DrawBaseLeg);
         var reversal=Ink(completed).Segments.Where(path=>path.Part.Line==CliffLine.Toe && path.A!=path.B).ToArray();
         var joints=reversal.SelectMany(path=>new[]{path.A,path.B}).GroupBy(point=>point).ToArray();
         check(joints.Count(group=>group.Count()==1)==2 && joints.All(group=>group.Count()<=2),
