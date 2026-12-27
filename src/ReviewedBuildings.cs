@@ -151,7 +151,17 @@ internal sealed partial class Builder
         }
         else
         {
-            Box(1,door,0,3,0,16);
+            if(design==Design.Coop)
+            {
+                // The shaded green siding begins behind the left timber.
+                // The timber toe turns back along native rows 103–108.
+                Extrude(0,6,0,0,new[]{(2f,16f),(5.75f,16f)},
+                    x=>Math.Max(2.5f,8-x));
+                Box(5.75f,14,2.5f,5,0,16);
+                Box(8,14,1,4,0,2);
+                Box(14,door,0,4,0,16);
+            }
+            else Box(1,door,0,3,0,16);
             Box(door+16,width-1,0,3,0,16);
         }
         Box(1,3,3,45,0,29);
@@ -206,9 +216,14 @@ internal sealed partial class Builder
     void ShedShell()
     {
         var eaves=new[]{(2f,33f),(10f,41f),(38f,69f),(55f,77f),(57f,77f),(74f,69f),(102f,41f),(110f,33f)};
-        var walls=eaves.Select(p=>(p.Item1,p.Item2-6)).ToArray();
-        float Front(float x)=>1+Math.Max(0,10-Math.Min(x,112-x));
+        // Front-boot silhouette: x3 starts at row 116, x11 reaches
+        // row 123. The right toe returns from x100 to x108 on the same grade.
+        var walls=new[]{(3f,28f),(11f,36f),(38f,63f),(55f,71f),(57f,71f),
+            (74f,63f),(101f,36f),(109f,28f)};
+        float Front(float x)=>1+Math.Max(0,Math.Max(11-x,x-101));
         Extrude(1,46,0,0,walls,Front);
+        Box(24,32,0,2,0,1);
+        Box(81,89,0,2,0,1);
         Eaves(0,48,6,eaves);
     }
 
@@ -294,27 +309,40 @@ internal sealed partial class Builder
         }
     }
 
-    // Blue coverage in the native pond ends at rows 12 and 67.
-    // Keep the water plane and the stone opening on the same perimeter.
+    // Trace the native water boundary at the prominent changes in the
+    // painted stone course. At Z4, source row v gives setback 76-v.
+    // The ring is shared by the stone walls and the flat basin surface.
     static readonly (float X,float D)[] PondInside={
-        (19,8),(62,8),(66,14),(66.5f,57),(63,64),(19,64),(14.5f,57),(15,14)
+        (19,9),(38,9),(50,8),(63,10),(65,17),
+        (66,28),(65,39),(66,53),(64,60),(60,62),(52,64),
+        (42,64),(31,63),(24,62),(17,60),(16,50),
+        (14.5f,39),(15,25),(15,16)
     };
     void PondRim()
     {
-        // Silhouette at the toe: x4–75 on the last row. The side
-        // courses then turn out to x0 and x79 before the back stones.
-        var outline=new (float X,float D)[]{(4,0),(75,0),(80,7),(80,58),
-            (73,72),(8,72),(0,58),(0,7)};
+        // Rear cap follows the painted stone silhouettes rather than
+        // connecting the two outer corners with a single raised strip.
+        // Each rear crest height is projected against the same row as its
+        // stone in the native 80px composite.
+        (float X,float D,float Z)[] outline={
+            (4,0,7),(36,0,7),(53,0,8),(76,0,7),(80,5,7),
+            (80,20,8),(79,36,8),(80,59,8),(77,66,8),(69,72,8),(52,72,8.75f),
+            (42,72,8),(34,72,9),(23,71.5f,8),(9,70,9),(3,61,8),
+            (1,47,8),(.5f,23,8),(0,5,7)
+        };
         var center=P(40,36,0);
+        const float bevel=.25f;
         for(int i=0;i<outline.Length;i++)
         {
             int j=(i+1)%outline.Length;
-            Vector3 Point((float X,float D) p,float rise)=>P(p.X,p.D,rise);
-            float Height(int k)=>outline[k].D<=7?7:8;
-            var a=Point(outline[i],Height(i));var b=Point(outline[j],Height(j));
-            var c=Point(PondInside[j],Height(j));var d=Point(PondInside[i],Height(i));
+            Vector3 Outer(int k)=>P(outline[k].X,outline[k].D,outline[k].Z);
+            Vector3 Inner(int k)=>P(PondInside[k].X,PondInside[k].D,PondWaterZ);
+            var a=Outer(i);var b=Outer(j);var c=Inner(j);var d=Inner(i);
+            var topI=Vector3.Lerp(d,a,.015f) with {Z=a.Z-bevel};
+            var topJ=Vector3.Lerp(c,b,.015f) with {Z=b.Z-bevel};
             var outwards=(a+b)/2-center;outwards.Z=0;
-            Quad(a,b,c,d,Vector3.UnitZ);
+            Quad(a,b,topJ,topI,Vector3.UnitZ);
+            Quad(topI,topJ,c,d,Vector3.UnitZ);
             Quad(a with {Z=0},b with {Z=0},b,a,outwards);
             Quad(d,c,c with {Z=0},d with {Z=0},-outwards);
             Quad(a with {Z=0},d with {Z=0},c with {Z=0},b with {Z=0},-Vector3.UnitZ);

@@ -507,8 +507,11 @@ internal static class GeometryTests
             return true;
         }
         var shed=Fit(Design.Shed,112,125,48);
-        check(Flat(shed,103,10,102,1) && Flat(shed,111,10,102,1) &&
+        check(Flat(shed,103,11,101,1) && Flat(shed,111,11,101,1) &&
             !shed.Hit(0,90,out _,out _),"shed siding stays flush below the upturned eave corners");
+        check(!shed.BlocksColumn(105,46,1,2) && shed.BlocksColumn(105,46,32,45) &&
+            shed.BlocksColumn(98,46,1,2) && shed.BlocksColumn(105,40,1,2),
+            "shed rays clear the beveled toe beneath the overhanging eave");
         var barn=Fit(Design.Barn,112,112,64);
         var bigBarn=Fit(Design.LargeBarn,112,112,64);
         var deluxeBarn=Fit(Design.DeluxeBarn,112,112,64);

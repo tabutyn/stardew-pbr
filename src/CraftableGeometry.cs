@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal static bool RaisedParts(Design shape) => FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || shape is
-        Design.MapFieldTable or Design.MapFieldDesk or
+        Design.Shed or Design.Coop or Design.MapFieldTable or Design.MapFieldDesk or
         Design.Sign or Design.TextSign or Design.DarkSign or Design.TripodBrazier or
         Design.FarmComputer or Design.Keg or Design.Solar or Design.Well or Design.MapFishShop or
         Design.MapDesertBench or Design.MapDesertSkull or Design.MapDesertStop or
@@ -48,8 +48,12 @@ internal sealed partial class Builder
                 Box(3,9,0,3,0,3);
                 break;
             case Design.Torch:
-                Box(0,3,0,1,1,4);
-                Box(1,2,0,1,0,1);
+                // Native x1 is the stem and the cup's center. The
+                // painted side tips are the lips of that same cup.
+                Box(1,2,0,2.5f,0,2.5f);
+                Box(0,3,.5f,2,1,2.45f);
+                Box(0,1,.5f,2,2.45f,3.5f);
+                Box(2,3,.5f,2,2.45f,3.5f);
                 break;
             case Design.TripodBrazier:
                 Turn(8,5,7,4.5f,16,(9,.55f),(10,.79f),(12,1),(15,1),(15,.78f),(12,.60f));

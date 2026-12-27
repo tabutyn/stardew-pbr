@@ -24,12 +24,13 @@ internal sealed partial class Builder
         Design.Stable or Design.Mill=>(64,32),
         Design.Hutch=>(112,64),
         Design.Silo=>(48,25),
+        Design.Sprinkler=>(14,6),
         Design.QualitySprinkler or Design.IridiumSprinkler=>(16,11),
         Design.FarmScarecrow=>(16,8),
         Design.Well=>(48,34),
         Design.Sign=>(16,4),
         Design.TextSign=>(14,4),
-        Design.Torch=>(3,1),
+        Design.Torch=>(3,3),
         Design.TripodBrazier=>(16,10),
         Design.FarmComputer=>(16,10),
         Design.Keg=>(16,12),
@@ -187,11 +188,11 @@ internal sealed partial class Builder
     }
 
     internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
-        Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.BigShed or
+        Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
 
     internal static bool MeasuredCraftable(Design design)=>design is
-        Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
+        Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
     {
@@ -737,6 +738,18 @@ internal sealed partial class Builder
                 Turn(24,12.5f,24,12.5f,64,(0,1),(89.25f,1),(93,.974f),(95,.95f),
                     (98,.91f),(102,.86f),(105,.79f),(106.5f,.70f),(108,.59f),
                     (109.7f,.47f),(111.5f,.35f),(113,.22f),(115,.10f),(115.5f,.04f));
+                break;
+            case Design.Sprinkler:
+                // Native cropped frame: a two-column stem, transverse
+                // nozzles out to x0 and x13 and a fore-aft head at x5–8.
+                Box(6,8,0,6,0,2);
+                Box(5,9,1,5,.4f,4);
+                Box(4,10,2,4,2.5f,4);
+                Box(6,8,2,4,3,7);
+                Box(0,14,2.5f,3.5f,4.5f,5.5f);
+                Box(1,13,2,4,4,6);
+                Box(5,9,0,6,4.5f,6);
+                Box(6,8,2,4,6,9);
                 break;
             case Design.QualitySprinkler: case Design.IridiumSprinkler:
                 SprinklerHead(frameHeight,shape==Design.IridiumSprinkler);

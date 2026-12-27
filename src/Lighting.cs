@@ -40,8 +40,14 @@ internal sealed class Lighting
     sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
     readonly List<Torch> torches=new();
     // A light's Z lifts both Y and Z by the same amount. Its centre in
-    // artwork stays (X,Y-13), with projected radius sqrt(2)*76 in Y.
+    // artwork stays (X,Y-13), with a wider projected radius in Y.
     const int LightCell=32;
+    internal const int TorchReach=96;
+    internal static float TorchEnergy(float distanceSquared)
+    {
+        float fall=MathF.Max(0,1-distanceSquared/(TorchReach*TorchReach));
+        return 1.45f*fall*fall/(1+distanceSquared/2050);
+    }
     int tileStride;
     Torch[][] nearby=Array.Empty<Torch[]>();
     void IndexTorches()
@@ -52,7 +58,7 @@ internal sealed class Lighting
         var cells=new List<Torch>?[tileStride*rows];
         foreach(var t in torches)
         {
-            int top=Math.Max(0,(t.Y-13-108)/LightCell),bottom=Math.Min(rows-1,(t.Y-13+108)/LightCell);
+            int top=t.Top/LightCell,bottom=Math.Min(rows-1,(t.Bottom-1)/LightCell);
             for(int y=top;y<=bottom;y++)
             for(int x=t.Left/LightCell;x<=(t.Right-1)/LightCell;x++)
                 (cells[y*tileStride+x]??=new()).Add(t);
@@ -158,7 +164,7 @@ internal sealed class Lighting
         }
         float altitude=lightPosition.Z;
         float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
-        int radius=torch?76:133;
+        int radius=torch?TorchReach:133;
         var tint=torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f);
         // Bound the work by the projected light sphere. Even an elevated
         // source can light the ground or a neighbouring roof.
@@ -208,7 +214,7 @@ internal sealed class Lighting
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
-            float energy=(torch?2.5f:2.15f)*visible*fall*fall/(1+d2/(torch?930:2520));
+            float energy=visible*(torch?TorchEnergy(d2):2.15f*fall*fall/(1+d2/2520));
             var half=l+calibration.Eye;
             float nh=Max(0,Vector3.Dot(normal,half)/Sqrt(Max(.001f,half.LengthSquared())));
             float alpha=rough*rough, a2=alpha*alpha+.006f;
@@ -218,7 +224,7 @@ internal sealed class Lighting
             halo*=visible;
             if(!torch)halo*=Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
             float diffuse=((cliff?0:.10f)+nl*(.94f-.45f*metal))*energy;
-            float shine=128*spec*energy+halo*halo*(live&&!torch?35:89);
+            float shine=128*spec*energy+halo*halo*(torch?36:live?35:89);
             if(live)
             {
                 if(patch!=null && y>=patch.Top && map.Ground[i])
@@ -279,13 +285,13 @@ internal sealed class Lighting
             foreach(var actor in actors)
             {
                 float offset=t.BaseZ-map.ActorSupport(actor);
-                if(Abs(actor.X-t.X)>76 || Abs(actor.AnchorY-t.Y-offset)>76)continue;
+                if(Abs(actor.X-t.X)>TorchReach || Abs(actor.AnchorY-t.Y-offset)>TorchReach)continue;
                 if(!active)
                 {
                     for(int y=top;y<bottom;y++)Array.Clear(shade,y*w+left,right-left);
                     active=true;
                 }
-                actor.Project(shade,w,h,t.X,t.Y+offset,13+offset,76,3,torchStamps);
+                actor.Project(shade,w,h,t.X,t.Y+offset,13+offset,TorchReach,3,torchStamps);
             }
             if(!active)continue;
             for(int y=top;y<bottom;y++)
@@ -408,7 +414,7 @@ internal sealed class Lighting
                     factor+=daylight.Beam*(SunIncidence(i,daylight.Direction)*exposure);
                 }
             }
-            if(!window.Fishing && map.Water?.Receiver(i)==true)
+            if(!window.Fishing && map.Water?.ReceivesLight(i)==true)
                 window.Water.Add((j,map.Water.Prepare(i,window.Seconds,window.Sky,ambient,direct,fixedLight,reflected,fixedBounce)));
             else Encode(factor,glow,false,out window.BaseScale[j],out window.BaseEmit[j]);
             window.Exposure[j]=exposure;
@@ -731,10 +737,9 @@ internal sealed class Lighting
                     var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,13+t.BaseZ)-point;
                     var physicalTorch=calibration.Physical(tr);
                     float d=physicalTorch.LengthSquared();
-                    if(d>=76*76)continue;
-                    float f=1-d/(76*76);
+                    if(d>=TorchReach*TorchReach)continue;
                     float facing=Max(0,Vector3.Dot(normal,physicalTorch)/Sqrt(Max(.001f,d)));
-                    float power=(.14f+.92f*facing)*2.5f*f*f/(1+d/930);
+                    float power=(.14f+.92f*facing)*TorchEnergy(d);
                     if(power>0 && casters?.Blocked(point,tr,id)!=true)
                         factor+=torchTint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
                 }
@@ -808,7 +813,7 @@ internal sealed class Lighting
                     if(o.Shadows)exposure=sun.Visibility(i,day)*(map.Ground[i]?1-sheetShade[i]:1);
                     color+=baseColor*day.Beam*(SunIncidence(i,day.Direction)*exposure);
                 }
-                if(map.Water?.Receiver(i)==true)
+                if(map.Water?.ReceivesLight(i)==true)
                 {
                     var added=Vector3.Zero;
                     map.Water.Shade(i,seconds,outdoor,exposure,ambient,direct,fixedLight,reflected,fixedBounce,

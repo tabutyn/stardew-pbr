@@ -14,6 +14,9 @@ internal sealed class Reflections
     readonly int[] planes;
     readonly int columns,lowest;
     readonly bool[] wet;
+    readonly byte[] waterDistance;
+    readonly Dictionary<int,Rim> rim=new();
+    readonly record struct Rim(int Water, byte Distance, float Coverage);
 
     public Reflections(Scene scene)
     {
@@ -23,14 +26,18 @@ internal sealed class Reflections
         var heights=new HashSet<int>();
         columns=(w+15)/16;
         wet=new bool[columns*((h+15)/16)];
+        waterDistance=new byte[w*h];
         foreach(int i in land.WaterPixels)
         {
-            if(!land.Visible(i))continue;
+            if(!Receiver(i))continue;
+            waterDistance[i]=16;
             heights.Add((int)scene.Height[i]);
             wet[i/w/16*columns+i%w/16]=true;
         }
         planes=heights.ToArray();
         lowest=planes.Length>0?planes.Min():0;
+        BuildDistance();
+        BuildRim(scene.ShoreLayers);
         for(int i=0;i<source.Length;i++)
         {
             if(Receiver(i) || scene.Ground[i] && !land.Tile(i%w,i/w).Deck)continue;
@@ -53,6 +60,80 @@ internal sealed class Reflections
     internal bool Receiver(int i)=>map.Frame.Sprites[map.Frame.Owner[i]].Kind==Kind.Water &&
         WaterSurface.Receives(land.Visible(i),false,false);
     internal int Source(int i)=>source[i]-1;
+    internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
+
+    // The shore distance used for ripples starts at the visible water,
+    // including individual painted rock and pier cuts.
+    void BuildDistance()
+    {
+        for(int pass=0;pass<2;pass++)
+        {
+            int step=pass==0?1:-1;
+            for(int k=0;k<waterDistance.Length;k++)
+            {
+                int i=step>0?k:waterDistance.Length-1-k;
+                if(waterDistance[i]==0)continue;
+                int distance=waterDistance[i];
+                if((uint)(i%w-step)<w)
+                    distance=Math.Min(distance,1+Adjacent(i-step));
+                if((uint)(i-step*w)<waterDistance.Length)
+                    distance=Math.Min(distance,1+Adjacent(i-step*w));
+                waterDistance[i]=(byte)distance;
+                int Adjacent(int j)=>map.Height[j]==map.Height[i]?waterDistance[j]:0;
+            }
+        }
+    }
+
+    // Fractional water in the original art can cover the toe of a
+    // physical wall. Link that paint to the adjacent reflective plane,
+    // preserving the exact silhouette and the rock underneath.
+    void BuildRim(ShorePaint? paint)
+    {
+        if(paint==null)return;
+        var pending=new Queue<int>();
+        foreach(var (i,layers) in paint.MixedWater)
+        {
+            if(waterDistance[i]!=0)continue;
+            int water=WaterNeighbor(i);
+            if(water<0)continue;
+            rim.Add(i,new(water,1,Alpha(layers.Water,1)));
+            pending.Enqueue(i);
+        }
+        while(pending.TryDequeue(out int i))
+        {
+            var from=rim[i];
+            if(from.Distance>=4)continue;
+            for(int side=0;side<4;side++)
+            {
+                int j=Neighbor(i,side);
+                if(j<0 || waterDistance[j]!=0 || rim.ContainsKey(j))continue;
+                var layer=paint.At(j);
+                if(layer.Rock==0 || layer.Water==0)continue;
+                byte d=(byte)(from.Distance+1);
+                rim.Add(j,new(from.Water,d,Alpha(layer.Water,d)));
+                pending.Enqueue(j);
+            }
+        }
+
+        static float Alpha(uint premultiplied,int distance)=>(premultiplied>>24)/255f/(1+.25f*distance);
+        int WaterNeighbor(int i)
+        {
+            for(int side=0;side<4;side++)
+            {
+                int j=Neighbor(i,side);
+                if(j>=0 && waterDistance[j]!=0)return j;
+            }
+            return -1;
+        }
+        int Neighbor(int i,int side)=>side switch
+        {
+            0 when i+w<waterDistance.Length=>i+w,
+            1 when i>=w=>i-w,
+            2 when i%w>0=>i-1,
+            3 when i%w+1<w=>i+1,
+            _=>-1
+        };
+    }
 
     // For a visible source, mirrorY = screenY + 2*(Z - waterZ).
     // The lowest plane and model top conservatively bound every reflection
@@ -151,7 +232,7 @@ internal sealed class Reflections
     // in the worker's window. The render thread resolves the mirrored texel
     // against this draw's sprites, even between ripple updates.
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
-        Vector3 Incident,float Mix,float ActorMix,float Crest)
+        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage)
     {
         public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission)
         {
@@ -164,21 +245,36 @@ internal sealed class Reflections
                 mix=ActorMix;
             }
             else color=Still+Sun*exposure;
-            factor*=Tint;
-            factor*=1-mix;
-            emission+=color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Crest;
+            factor*=Vector3.Lerp(Vector3.One,Tint*(1-mix),Coverage);
+            emission+=(color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Crest)*Coverage;
         }
     }
 
     internal Sample Prepare(int i,float seconds,Sky? sky,Vector3 ambient,Vector3[] direct,Vector3[] torches,
         Vector3[] shine,Vector3[] glints,bool snapshot=false)
     {
-        int x=i%w,y=i/w;
-        var (swell,dx,n)=Waves(x+map.Frame.Area.X,y+map.Frame.Area.Y,seconds);
-        float depth=Math.Min(1,land.ShoreDistance(i)/16f);
-        int dy=(int)Round(swell*(.45f+1.25f*depth));
-        int j=Math.Clamp(y+dy,0,h-1)*w+Math.Clamp(x+dx,0,w-1);
-        if(!Receiver(j)||map.Height[i]!=map.Height[j])j=i;
+        Rim edge=default;
+        bool paintedEdge=waterDistance[i]==0 && rim.TryGetValue(i,out edge);
+        int plane=paintedEdge?edge.Water:i;
+        float coverage=paintedEdge?edge.Coverage:1;
+        int x=plane%w,y=plane/w;
+        var (swell,drift,n)=Waves(x+map.Frame.Area.X,y+map.Frame.Area.Y,seconds);
+        float depth=waterDistance[plane]/16f;
+        // Hold the footprint at the painted edge. Swell grows only
+        // after a full texel of water separates it from dry paint.
+        float amplitude=Math.Clamp((waterDistance[plane]-2)/4f,0,1);
+        int dy=(int)Round(swell*(.45f+1.25f*depth)*amplitude);
+        int dx=(int)Round(drift*amplitude);
+        int column=Math.Clamp(x+dx,0,w-1);
+        int j=y*w+column;
+        if(waterDistance[j]==0 || map.Height[j]!=map.Height[plane])j=plane;
+        int step=Math.Sign(dy)*w;
+        for(int k=0;k<Math.Abs(dy);k++)
+        {
+            int next=j+step;
+            if((uint)next>=waterDistance.Length || waterDistance[next]==0 || map.Height[next]!=map.Height[plane])break;
+            j=next;
+        }
         int s=Source(j);
         var waterTint=Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),depth);
         Vector3 color,sun=Vector3.Zero;
@@ -192,7 +288,7 @@ internal sealed class Reflections
             color=albedo*ambient+(snapshot?local:albedo*local)+shine[s]+glints[s];
             if(sky is Sky light)
                 sun=albedo*light.Beam*Max(0,Vector3.Dot(map.Normal[s],light.Direction));
-            mix=.66f/(1+Math.Abs(y-s/w)*.009f);
+            mix=.66f/(1+Math.Abs(i/w-s/w)*.009f);
         }
         else
         {
@@ -206,6 +302,7 @@ internal sealed class Reflections
             mix=Min(.82f,mix+fresnel);
             actorMix=Min(.82f,actorMix+fresnel);
         }
-        return new(j,waterTint,color,sun,ambient+direct[i]+torches[i],mix,actorMix,Max(0,swell));
+        return new(j,waterTint,color,sun,ambient+direct[plane]+torches[plane],
+            mix,actorMix,Max(0,swell)*amplitude,coverage);
     }
 }

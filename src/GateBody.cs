@@ -34,13 +34,14 @@ internal sealed class GateBody
         // six under its four-texel cap. Its boot sits three texels beyond
         // the old generic post. Other fence materials keep their profiles.
         bool wood=cell.NativeWood && !cell.Gate;
-        var parts=new Timber[(wood?3:2)+2*BitOperations.PopCount((uint)cell.Links)];
+        var parts=new Timber[(wood?4:2)+2*BitOperations.PopCount((uint)cell.Links)];
         int i=0;
         if(wood)
         {
             parts[i++]=new(cell.Owner,new(x-3,y-1,0),new(x+3,y+5,2),cell.Ink,Bevel:1);
-            parts[i++]=new(cell.Owner,new(x-4,y-3,2),new(x+4,y+4,20),cell.Ink,Bevel:1.5f);
-            parts[i++]=new(cell.Owner,new(x-3,y-2,20),new(x+3,y+3,22),cell.Ink,Bevel:1);
+            parts[i++]=new(cell.Owner,new(x-4,y-2,2),new(x+4,y+4,19),cell.Ink,Bevel:1);
+            parts[i++]=new(cell.Owner,new(x-3,y-1,19),new(x+3,y+3,21),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x-2,y-1,21),new(x+2,y+3,22),cell.Ink);
         }
         else
         {
@@ -54,8 +55,11 @@ internal sealed class GateBody
             int ax=x+dx*start,ay=y+dy*start,bx=x+dx*8,by=y+dy*8;
             int rx=dx==0?1:0,ry=dy==0?1:0;
             float x0=Min(ax,bx)-rx,y0=Min(ay,by)-ry+along,x1=Max(ax,bx)+rx,y1=Max(ay,by)+ry+along;
-            parts[i++]=new(cell.Owner,new(x0,y0,wood?10:8),new(x1,y1,wood?15:11),cell.Ink);
-            parts[i++]=new(cell.Owner,new(x0,y0,wood?2:3),new(x1,y1,wood?7:5),cell.Ink);
+            // The horizontal timbers occupy native rows 15–20 and 23–28
+            // of the captured 40-row crop, with a two-row open gap.
+            if(wood && dx!=0)y1++;
+            parts[i++]=new(cell.Owner,new(x0,y0,wood?11:8),new(x1,y1,wood?14:11),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x0,y0,3),new(x1,y1,wood?6:5),cell.Ink);
         }
         Rail(Links.West,-1,0);Rail(Links.East,1,0);
         Rail(Links.North,0,-1);Rail(Links.South,0,1);

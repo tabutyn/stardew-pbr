@@ -141,7 +141,7 @@ internal static class NoteGeometryChecks
 
     static void LayeredCoast(Action<bool,string> check,Frame frame)
     {
-        const int crest=35,toe=40,x=52;
+        const int crest=35,toe=40,x=54;
         const uint stone=0xff1a5fc0,sea=0xffad7a30,foam=0xffc0b8a8;
         int w=frame.Width,h=frame.Height;
         var tiles=(TileInfo[])frame.Tiles!.Clone();
@@ -155,7 +155,9 @@ internal static class NoteGeometryChecks
         {
             int i=y*w+u;
             bool wet=owner[i]==1 && y>=toe;
-            uint native=wet?sea:y==toe-1?foam:stone;
+            bool paintedFoam=y==toe-1 && (u&3)!=0 || y==toe-2 && (u&3)==2 ||
+                y==toe-2 && u==x+2;
+            uint native=wet?sea:paintedFoam?foam:stone;
             rgb[i*3]=(byte)native;rgb[i*3+1]=(byte)(native>>8);rgb[i*3+2]=(byte)(native>>16);
             backing[i]=wet?sea:stone;
             reference[i]=WaterSurface.Reference(backing[i]);
@@ -179,6 +181,14 @@ internal static class NoteGeometryChecks
             OrbitArt.Shore(scene,wall,Vector3.UnitY,false)==stone &&
             OrbitArt.Shore(scene,water,Vector3.UnitZ,false)!=sea,
             "a rotated view places the separated foam on the plane while reflections keep the dry rock color");
+        var waterSurface=scene.Water!;
+        var unlit=new Vector3[w*h];
+        var rim=waterSurface.Prepare(wall,0,null,Vector3.One,unlit,unlit,unlit,unlit);
+        int high=(toe-2)*w+x,dry=(toe-1)*w+x+2,isolated=(toe-2)*w+x+2;
+        check(waterSurface.ReceivesLight(wall) && !waterSurface.Receiver(wall) &&
+            waterSurface.ReceivesLight(high) && !waterSurface.ReceivesLight(dry) &&
+            !waterSurface.ReceivesLight(isolated) && rim.Mirror==water && rim.Coverage is >0 and <1,
+            "reflections follow painted foam at multiple heights without spilling over dry notches or lifting the water plane");
         var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0));
         var view=new Survey(w,h,new(0,45),false,new uint[w*h],lens:lens);
         view.Draw(scene);

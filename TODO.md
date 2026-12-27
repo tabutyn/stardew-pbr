@@ -21,6 +21,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Replace overlapping cliff guide ink during retrace | Ready for review | Windows | this commit | 1,464 Release checks. Replaced all 18 sampled overlaps in a copy of the saved farm draft. Vertical return passes, corner splices and nearby terrain joins pass. Point Nudge and draft format retained. |
 | Optional review yard on startup | In progress | macOS | mac/review-start (a8554f6) | Keep ordinary saves on their existing startup flow and let the Mac River Test profile enter section 1 automatically. |
 
+| Paint-shaped reflections and six yard model notes | In progress | Linux | main (c92e3ab) | Resolve the jagged reflection rim and six local yard comments with native SMAPI captures. |
+
 ## Recently merged
 
 | Work | Commit | Verification |

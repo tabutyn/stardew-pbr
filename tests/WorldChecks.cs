@@ -48,6 +48,14 @@ internal static class WorldChecks
             "native fence ink above the capture box retains post depth without covering the adjacent ground");
         check(wood.Fences.Blocks(32*w+24,15,0) && !wood.Fences.Blocks(29*w+20,15,0),
             "wooden fence shadows clear the clipped post corners");
+        var linked=new WorldGeometry();
+        linked.Fence(new(1,24,32,Links.East,false,false,0xff62441a,NativeWood:true));
+        linked.Fence(new(2,40,32,Links.West,false,false,0xff62441a,NativeWood:true));
+        var connected=new FenceGeometry(w,h,linked,null);
+        check(connected.Blocks(33*w+31,12,0) && connected.Blocks(33*w+32,12,0) &&
+            connected.Blocks(33*w+31,4,0) && !connected.Blocks(33*w+31,8,0) &&
+            !connected.Blocks(33*w+31,1,0) && !connected.Blocks(32*w+21,21.5f,0),
+            "the two native rail shadows cross the tile seam with a gap between and a narrower post cap");
         terrain.Register(409,7,6);terrain.Register(384,7,7);
         check(terrain.FenceFoot(409,7,6)==7 && terrain.FenceFoot(384,7,7)==7,
             "broken upper rail retains the lower post alignment");

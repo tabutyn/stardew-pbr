@@ -160,6 +160,18 @@ internal static class PlaceableChecks
                 mesh.Column(1,2)==0 && mesh.Column(14,8)==0,
                 $"{design} has four short nozzles in a cross with open diagonal corners");
         }
+        var sprinkler=Builder.Make(Design.Sprinkler,14,13,6);
+        check(sprinkler.BlocksColumn(7,3,.5f,1) &&
+            sprinkler.BlocksColumn(0,3,5.5f,6) && sprinkler.BlocksColumn(13,3,5.5f,6) &&
+            sprinkler.BlocksColumn(7,0,5.5f,6) && sprinkler.BlocksColumn(7,5,5.5f,6) &&
+            !sprinkler.BlocksColumn(0,3,1,2) && sprinkler.Column(0,0)==0,
+            "the basic sprinkler nozzles form a suspended cross centered on the narrow post");
+        var torch=Builder.Make(Design.Torch,3,5,3);
+        check(torch.Hit(1,4,out _,out _) && torch.Hit(0,1,out _,out _) &&
+            !torch.Hit(0,4,out _,out _) &&
+            Lighting.TorchEnergy(0)<2.5f && Lighting.TorchEnergy(80*80)>0 &&
+            Lighting.TorchEnergy(Lighting.TorchReach*Lighting.TorchReach)==0,
+            "the torch cup sits over its stem and the light peaks lower while reaching farther");
         var scarecrow=With(new Sprite(Kind.Prop,12,front-31,16,31,front,0,Design.FarmScarecrow));
         check(!scarecrow.Blocks((front-2)*width+15,2,-1) &&
             scarecrow.Blocks((front-2)*width+15,11,-1) &&

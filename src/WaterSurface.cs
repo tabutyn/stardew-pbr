@@ -64,6 +64,7 @@ internal sealed class ShorePaint
     readonly Dictionary<int,Layers> samples=new();
     readonly Dictionary<int,uint> foamOnPlane=new();
     internal Layers At(int i)=>samples.GetValueOrDefault(i);
+    internal IEnumerable<KeyValuePair<int,Layers>> MixedWater=>samples.Where(p=>p.Value.Rock!=0 && p.Value.Water!=0);
 
     internal uint RockAtEdge(int i,int width,int height)
     {

@@ -318,8 +318,9 @@ internal sealed class OrbitLight
         {
             float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
             var point=new Vector3(t.X+.5f,t.Y+.5f+z,13+z);
-            for(int y=(int)point.Y/64-1;y<=(int)point.Y/64+1;y++)
-            for(int x=(int)point.X/64-1;x<=(int)point.X/64+1;x++)
+            int reach=Lighting.TorchReach;
+            for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
+            for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
             {
                 if(!near.TryGetValue((x,y),out var list))near[(x,y)]=list=new();
                 list.Add(point);
@@ -347,7 +348,7 @@ internal sealed class OrbitLight
         return false;
     }
 
-    float Point(Vector3 p,Vector3 n,int owner,Vector3 light,float range)
+    float Point(Vector3 p,Vector3 n,int owner,Vector3 light,float range,bool torch=false)
     {
         var ray=light-p;
         var physical=scene.Frame.Reconstruction.Physical(ray);
@@ -355,7 +356,7 @@ internal sealed class OrbitLight
         if(fall<=0 || dd<.01f)return 0;
         float cosine=Vector3.Dot(n,physical)/Sqrt(dd);
         if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner,lantern:light==lamp)))return 0;
-        return cosine*fall*fall/(1+dd/(range*10));
+        return cosine*(torch?Lighting.TorchEnergy(dd):fall*fall/(1+dd/(range*10)));
     }
 
     internal Vector3 Exposure(Vector3 point,Vector3 n,int owner)
@@ -368,8 +369,8 @@ internal sealed class OrbitLight
         float incidence=Vector3.Dot(direction,n);
         if(incidence>0 && sky.Beam!=Vector3.Zero && (!options.Shadows || !Blocked(p,calibration.Stored(direction)*160,owner,sunlight:true)))ambient+=sky.Beam*(1.35f*incidence);
         float direct=Point(p,n,owner,lamp,125)*1.25f;
-        if(near.TryGetValue(((int)p.X/64,(int)p.Y/64),out var lights))
-            foreach(var light in lights)direct+=Point(p,n,owner,light,64);
+        if(near.TryGetValue(((int)Floor(p.X/64),(int)Floor(p.Y/64)),out var lights))
+            foreach(var light in lights)direct+=Point(p,n,owner,light,Lighting.TorchReach,torch:true);
         return ambient+new Vector3(1,.60f,.29f)*direct;
     }
 }
