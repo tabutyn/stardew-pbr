@@ -21,7 +21,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
 | Preserve the selected type when retracing cliff guides | Ready for review | Windows | main | Crest and Edge retraces apply the selected type to the covered sections. Untouched ends and separate Base guides survive save and reload. Release build and 1,530 checks passed. |
 | Sprite geometry by family | In progress | macOS and Linux | main (from fb80d7f) | Mac owns craftables, small outdoor props and field resources. Linux owns furniture and architectural fixtures. Compare native and orbit angles, silhouette, support and shadow openings. |
-| Wizard’s Tower library stairs and side trim | In progress | Linux | main (0ce08c8) | Fit native raised access, treads, and side trim in the two stock Wizard maps. Loose tabletop assets remain on Mac. |
+| Wizard’s basement continuous rear boards and front trim | In progress | Linux | main (74c186c) | Measure the rear plank wall and return caps against the native room, including the clear posts beside the shrine. Mac owns portable plants. |
 | Feeders, processors and collection containers | Ready for review | macOS | 4651b1e | Eight craftables. Recessed outlets, sloped chutes, tilted rims and seated legs share mesh, picking and shadow geometry. 1,542 Release checks. Native atlas replay matched 3,593 contacts through nine frames, with no spill or floor paint leakage in three orbit angles per frame. |
 | Heat, press and incubation machines | Ready for review | macOS | main | Six craftables with recessed chambers, raised supports and rounded incubator glass. 1,548 Release checks. Native atlas replay matched 3,617 contacts across nine frames without spill or floor color on the meshes. |
 | Outdoor braziers and campfire | Ready for review | macOS | main | Nine fixtures with distinct bases, bowl interiors and supports. 1,551 Release checks and 2,384 exact native contacts with no spill or floor paint leakage. |
@@ -107,6 +107,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `74c186c` fits all four painted Wizard Tower stair risers and the raised library floor. In SMAPI, 1,024/1,024 treads and riser pixels match the game-angle F6 view. Seven continuous side runs match all 6,080 painted trim contacts and preserve both rooms’ native RGB exactly. Combined build passed 1,930 checks with zero diagnostics.
 - `2526e3c` fits 24 native Wizard Tower and basement fixtures. Both rooms preserve original colors exactly. All 20,905 visible native contacts match both the physical mesh and F6 depth, with zero floor spill and five inspected views per room. The rebuilt main passed 1,923 Release checks. The hearth and shrine preserve openings, and the cauldron has a recessed horizontal liquid plane.
 | Work | Commit | Verification |
 | --- | --- | --- |
