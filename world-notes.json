@@ -2772,9 +2772,10 @@
     "ModelY": -3.300003,
     "ModelZ": -4.8,
     "UpdatedUtc": "2026-12-27T18:44:26.592653Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Rebuilt the northeast bend around this tile. The wide inside turn now meets its matching shoulder above and its straight continuation on the right. Narrow turns have their own sprites in both views.",
+    "ResolutionCommit": "b02e56da1e558ff48fabee369c778f3ffd2c46bf",
+    "ResolvedUtc": "2026-12-27T19:07:00Z"
   },
   {
     "Id": "70cfeac2afcd4650a1126c3502be468b",
@@ -2791,8 +2792,9 @@
     "ModelY": 8.5,
     "ModelZ": -6,
     "UpdatedUtc": "2026-12-27T18:46:31.035409Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Extended the grassy bank through the matching wide and tapering tiles into the stone foot. The marked grass rose six pixels to ground level.",
+    "ResolutionCommit": "b02e56da1e558ff48fabee369c778f3ffd2c46bf",
+    "ResolvedUtc": "2026-12-27T19:07:00Z"
   }
 ]
