@@ -33,6 +33,7 @@ internal sealed class MapBuildings
     internal bool ScienceRoom {get;private set;}
     internal bool GlassRoom {get;private set;}
     internal bool TradeRoom {get;private set;}
+    internal bool WizardRoom {get;private set;}
     internal bool FishInterior {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
@@ -44,7 +45,7 @@ internal sealed class MapBuildings
         bool dungeon=location is StardewValley.Locations.MineShaft;
         bool animalHouse=location is AnimalHouse;
         bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
-        if(!dungeon && !animalHouse && !festivalMap && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse"))return;
+        if(!dungeon && !animalHouse && !festivalMap && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -55,6 +56,15 @@ internal sealed class MapBuildings
             if(map.GetLayer("Front") is { } animalFront && map.TileSheets.FirstOrDefault(s=>
                 s.SheetWidth==AnimalRoomArt.Columns && AnimalRoomArt.Sheet(s.ImageSource)) is { } room)
                 RegisterAnimalRoom(walls,animalFront,layers,room);
+            return;
+        }
+        if(location.Name is "WizardHouse" or "WizardHouseBasement")
+        {
+            if(map.GetLayer("Front") is { } wizardFront && map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } primary &&
+                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && ShopRoomArt.Secondary(s.ImageSource)) is { } extra)
+                RegisterWizardRoom(location.Name=="WizardHouseBasement",walls,wizardFront,
+                    layers.Concat(new[]{map.GetLayer("Front2"),map.GetLayer("Front3")}.OfType<MapLayer>()).ToArray(),primary,extra);
             return;
         }
         if(location.Name=="ScienceHouse")
@@ -1056,6 +1066,20 @@ internal sealed class MapBuildings
             RegisterPart(new(shape,x*16,start*16,(x+1)*16,y*16),layers,primary,(_,_,id)=>SideTile(id)==side);
         }
         static int SideTile(int id)=>id switch{64 or 2152=>-1,68 or 2153=>1,_=>0};
+    }
+
+    void RegisterWizardRoom(bool basement,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet main,TileSheet extra)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } tile && tile.TileSheet==main?tile.TileIndex:-1;
+        if(!WizardRoomArt.Native(basement,(x,y)=>Tile(walls,x,y),(x,y)=>Tile(front,x,y)))return;
+        WizardRoom=true;
+        foreach(var part in basement?WizardRoomArt.Basement:WizardRoomArt.Tower)
+        {
+            var site=new Site(part.Model,part.X*16,part.Y*16,(part.X+part.Width)*16,(part.Y+part.Height)*16);
+            if(part.Main.Length!=0)RegisterPart(site,layers,main,(_,_,index)=>Array.IndexOf(part.Main,index)>=0);
+            if(part.Extra.Length!=0)RegisterPart(site,layers,extra,(_,_,index)=>Array.IndexOf(part.Extra,index)>=0);
+        }
     }
 
     void RegisterCenterRoom(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)

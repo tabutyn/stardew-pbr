@@ -105,7 +105,11 @@ internal enum Design
     FurnitureCountryChair, FurnitureBreakfastChair, FurnitureDiningChair, FurniturePlushSeat,
     FurnitureWinterChair, FurnitureGroovyChair, FurnitureRetroChair, FurnitureDesertChair, FurnitureJojaChair,
     FurnitureDarkThrone, FurnitureKingChair, FurnitureCrystalChair, FurnitureWizardChair,
-    FurnitureTropicalChair, FurnitureStumpSeat, FurnitureJunimoChair
+    FurnitureTropicalChair, FurnitureStumpSeat, FurnitureJunimoChair,
+    MapWizardRoomShelf, MapWizardRoomBottles, MapWizardRoomRack, MapWizardRoomCauldron,
+    MapWizardRoomHearth, MapWizardRoomTable, MapWizardRoomChair, MapWizardRoomStool,
+    MapWizardRoomLogs, MapWizardRoomPedestal, MapWizardRoomRune, MapWizardRoomLadder,
+    MapWizardRoomLamp, MapWizardRoomBarrel, MapWizardRoomPlanks, MapWizardRoomShrine, MapWizardRoomPlanter, MapWizardRoomFern
 }
 
 internal static class Designs

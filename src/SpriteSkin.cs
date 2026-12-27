@@ -41,6 +41,7 @@ internal static class SpriteSkin
             bool saloon=SaloonArt.Model(sprite.Design);
             bool summit=SummitArt.Model(sprite.Design) || sprite.Design==Design.MapSummitGateRock;
             bool center=CenterRoomArt.Model(sprite.Design);
+            bool wizard=WizardRoomArt.Model(sprite.Design);
             bool tunnel=TunnelArt.Model(sprite.Design);
             bool upgrade=TownUpgradeArt.Model(sprite.Design);
             bool woodland=WoodlandArt.Model(sprite.Design);
@@ -48,8 +49,8 @@ internal static class SpriteSkin
             bool swamp=SwampArt.Model(sprite.Design);
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
-            int limit=measured?160:saloon || stableInterior || maze || trades || greenhouse || workshop?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
-            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !measured && !stencil && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !station && !field && !museum && !saloon && !shop && !center && !stableInterior && !maze && !trades && !greenhouse && !workshop && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
+            int limit=measured?160:saloon || stableInterior || maze || trades || greenhouse || workshop || wizard?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
+            if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !measured && !stencil && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !station && !field && !museum && !saloon && !shop && !center && !wizard && !stableInterior && !maze && !trades && !greenhouse && !workshop && !summit && !fishShop && !upgrade && !woodland && !ranch && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit)continue;
             frame.World.Paint.TryGetValue(id,out var art);
@@ -65,7 +66,9 @@ internal static class SpriteSkin
                 bool captured=measured && (!completePaint || art==null) && (uint)sx<frame.Width && (uint)sy<frame.Height;
                 bool covered=captured?frame.Owner[sy*frame.Width+sx]==id:art?.Covers(sx,sy)==true;
                 if(!covered)continue;
-                if(sprite.Design==Design.MapMuseumBookcase && (uint)sx<frame.Width && (uint)sy<frame.Height)
+                if((sprite.Design==Design.MapMuseumBookcase ||
+                    sprite.Design==Design.MapWizardRoomShelf && y<16) &&
+                    (uint)sx<frame.Width && (uint)sy<frame.Height)
                 {
                     int i=sy*frame.Width+sx,rgb=i*3;
                     if(frame.Owner[i]==0 && (frame.Rgb[rgb] | frame.Rgb[rgb+1] | frame.Rgb[rgb+2])==0)
@@ -207,6 +210,11 @@ internal static class SpriteSkin
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
+            if(wizard && art!=null && Builder.FitWizardFixture(sprite,art,mask) is { } wizardFixture)
+            {
+                proxies[id]=proxy with {Mesh=wizardFixture,Depth=wizardFixture.RearDepth};
+                continue;
+            }
             // These stock chairs distinguish wood and foliage by the
             // captured color, so opacity alone is not a valid cache key.
             if(Builder.GardenChairModel(sprite.Design) && art!=null &&
@@ -219,7 +227,7 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:measured || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
+                    wreck?.9f:cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:measured || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:measured);

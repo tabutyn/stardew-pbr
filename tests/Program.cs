@@ -42,6 +42,7 @@ RailBluffChecks.Run(Check);
 SaloonChecks.Run(Check);
 ShopRoomChecks.Run(Check);
 CenterRoomChecks.Run(Check);
+WizardRoomChecks.Run(Check);
 AnimalRoomChecks.Run(Check);
 ScienceRoomChecks.Run(Check);
 GlassRoomChecks.Run(Check);
