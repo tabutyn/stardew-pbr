@@ -23,13 +23,13 @@ internal sealed class PropShape
     internal int ForwardDepth=>mesh.ForwardDepth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
 
-    internal PropShape(Cutout art,Proxy model,bool foliage=false,ShippingLid.Material? lidPaint=null)
+    internal PropShape(Cutout art,Proxy model,bool foliage=false,ShippingLid.Material? lidPaint=null,bool ownPaint=false)
     {
         LidPaint=lidPaint;
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
+        if(ownPaint || Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
             MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.

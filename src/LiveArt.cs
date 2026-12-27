@@ -94,11 +94,12 @@ internal sealed partial class LiveObjects
         {
             structural|=pots.Count!=0;
             machineFrames.Clear();
+            petterPixels=null;Array.Clear(petterFrames);pettersDirty=true;
             structural|=SyncChests(ref changed,reload:true);
             foreach(var (tile,machine) in machines)
             {
                 if(machine.Body==null)continue;
-                if(!SetBody(tile,machine,MachinePose.Offset(machine.Source)))
+                if(!SetBody(tile,machine,machine.Design==Design.AutoPetter?1:MachinePose.Offset(machine.Source)))
                 {
                     machine.Body=null;
                     pickups.Remove(tile);

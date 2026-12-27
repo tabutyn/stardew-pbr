@@ -153,6 +153,7 @@ internal sealed partial class Builder
         _ when AuthoredContainer(shape)=>ContainerShell(shape),
         _ when ScarecrowShell(shape).Width>0=>ScarecrowShell(shape),
         _ when AuthoredUtility(shape)=>UtilityShell(shape),
+        _ when AuthoredHardware(shape)=>HardwareShell(shape),
         _=>MachineShell(shape)
     };
 
@@ -199,7 +200,7 @@ internal sealed partial class Builder
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
-        IsScarecrow(design) || StandingSign.Model(design);
+        IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;

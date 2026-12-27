@@ -38,8 +38,9 @@ internal sealed partial class LiveObjects
         var machine=new Machine(obj);
         machines[tile]=machine;
         if(obj.GetType()!=typeof(ItemObject) || obj.isLamp.Value || !MachinePose.Supported)return false;
-        var design=Designs.Craft(-1,obj.Name);
-        bool reviewedProcessor=Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
+        var design=Designs.Craft(-1,obj.Name,false,obj.QualifiedItemId);
+        if(design==Design.AutoPetter)return AddPetter(tile,machine);
+        bool reviewedProcessor=design==Design.AutoGrabber || Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
         if(!reviewedProcessor && design is not (Design.Jar or Design.Press or Design.Kiln or Design.Furnace or Design.Machine))
             return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
@@ -57,6 +58,7 @@ internal sealed partial class LiveObjects
     {
         var obj=machine.Source;
         int index=obj.ParentSheetIndex;
+        if(machine.Design==Design.AutoGrabber && (index!=165 || offset is <0 or >1))return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
         var texture=Game1.bigCraftableSpriteSheet;
         if(data==null || texture==null || data.GetTexture()!=texture)return false;
@@ -98,7 +100,7 @@ internal sealed partial class LiveObjects
             var obj=machine.Source;
             if(machine.Body!=null)
             {
-                int offset=MachinePose.Offset(obj);
+                int offset=machine.Design==Design.AutoPetter?1:MachinePose.Offset(obj);
                 if(machine.Offset!=offset || machine.Index!=obj.ParentSheetIndex)
                 {
                     if(!SetBody(tile,machine,offset))
@@ -108,6 +110,7 @@ internal sealed partial class LiveObjects
                         structural=true;
                     }
                     bodies=true;
+                    pettersDirty|=machine.Design==Design.AutoPetter;
                 }
                 else if(machine.Hidden!=obj.isTemporarilyInvisible)
                 {
@@ -115,6 +118,7 @@ internal sealed partial class LiveObjects
                     if(machine.Hidden)pickups.Remove(tile);
                     else pickups[tile]=machine.Body;
                     bodies=true;
+                    pettersDirty|=machine.Design==Design.AutoPetter;
                 }
             }
             var placard=PlacardState.Read(obj);
@@ -132,7 +136,7 @@ internal sealed partial class LiveObjects
             MakeSign(tile,machine);
             products=true;
         }
-        structural|=SyncChests(ref bodies);
+        structural|=SyncChests(ref bodies) | SyncPetters(ref bodies);
         if(bodies)sheets.Replace(pickups.Values);
         if(products || signsDirty)PublishSigns();
         return structural;
