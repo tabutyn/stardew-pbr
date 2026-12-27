@@ -32,6 +32,7 @@ internal static class ElevationEditorChecks
             "diagonal strokes form the same connected edges in either drawing direction");
 
         JoinedElevations(check);
+        DoorAndStrokeContacts(check);
         ProjectedGuides(check);
         ContourCourses(check);
         TerrainCanvas(check);
@@ -286,6 +287,87 @@ internal static class ElevationEditorChecks
         NudgeAndArt(check,frame);
         GuidedTracing(check);
         Storage(check,frame,pinEdges,single);
+    }
+
+    static void DoorAndStrokeContacts(Action<bool,string> check)
+    {
+        static TerrainGuideInk Ink(ElevationEdits d)=>new(CliffLayout.Fit(d,Reconstruction.Game.ZScale),
+            (e,z)=>(new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        static ElevationEdits Draw(ElevationEdits d,CliffLine line,params Vector2[] corners)
+        {
+            var points=CliffStroke.Fit(corners,(_,_)=>false,line,new(Vector2.Zero,new(128,128)));
+            var ink=Ink(d);
+            var next=line==CliffLine.Toe?CrestSketch.TraceBase(d,points,0,Reconstruction.Game.ZScale,ink,(_,_)=>false,false):
+                CrestSketch.DrawStencil(d,points,line==CliffLine.Crest?48:0,ink,d.Edges.ToHashSet(),line);
+            return CliffNetwork.CommitLinks(d,next);
+        }
+        var crest=Draw(ElevationEdits.Empty,CliffLine.Crest,new(12,32),new(112,32));
+        var toe=Draw(crest,CliffLine.Toe,new(12,80),new(52,80));
+        var feet=Draw(toe,CliffLine.Toe,new(72,80),new(112,80));
+        var arch=new Vector2[]{new(52,79),new(52,48),new(72,48),new(72,79)};
+        var wall=Draw(feet,CliffLine.Single,arch);
+        var reverse=Draw(feet,CliffLine.Single,arch.Reverse().ToArray());
+        var continuous=Draw(crest,CliffLine.Toe,new(12,80),new(112,80));
+        var above=Draw(continuous,CliffLine.Single,arch);
+        check(new[]{wall,reverse,above}.All(d=>Ink(d).Connections.Faces().SingleOrDefault()?.Openings.Length==1),
+            "an Edge around a doorway works in either direction with a split or continuous Base");
+
+        const int w=128,h=128;
+        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[w*h/256]){Reconstruction=Reconstruction.Game};
+        var native=new Scene(frame);
+        var aligned=native.Terrain!.WithEdits(frame with {ElevationEdits=continuous});
+        check(Enumerable.Range(0,w*h).All(i=>aligned.Height(i)==
+            (i%w<12 || i%w>=112 || i/w>=80?0:Math.Min(48,79.5f-i/w))),
+            "aligned open Crest and Base end exactly on their drawn columns even before the sides are drawn");
+        var changed=frame with {ElevationEdits=wall};
+        var preview=native.Terrain!.WithEdits(changed);
+        var built=new Scene(changed);
+        var land=built.Terrain!;
+        float Z(int x,int y)=>land.Height(y*w+x);
+        check(Enumerable.Range(48,32).All(y=>Enumerable.Range(52,20).All(x=>
+                Z(x,y)==0 && !land.IsFace(y*w+x) && land.Support(x,y+1)==0)) &&
+            land.AuthoredRise(61,63)==null && land.UnderCliffLip(79*w+61,12) &&
+            !built.Blocks(79*w+61,12,-1) && !land.UnderCliffLip(79*w+61,34),
+            "the whole doorway stays at floor height with a solid lintel and open light path below");
+        check(Enumerable.Range(0,w).All(x=>Enumerable.Range(0,h).All(y=>{
+            float expected=x<12 || x>=112 || y>=80 || x>=52 && x<72 && y>=48?0:Math.Min(48,79.5f-y);
+            return Z(x,y)==expected && preview.Height(y*w+x)==expected && built.Height[y*w+x]==expected;
+        })),"every height stops at the drawn lip, base, doorway and lateral limits in preview and rebuild");
+        check(TerrainOverlay.Build(native,preview).Gray.SequenceEqual(TerrainOverlay.Build(built).Gray) &&
+            TerrainOverlay.Pick(native,60,50,preview)?.Z==0 && TerrainOverlay.Pick(native,60,47,preview)?.Z==32.5f &&
+            Survey.Prepare(built).Ground.Any(p=>p.N.Z<-.9f && p.A.X==60 && p.A.Z==32),
+            "height shading, picking and the underside of the orbit mesh follow the same doorway");
+
+        var side=Draw(crest,CliffLine.Single,new(60,68),new(60,36),new(62,33),new(64,32));
+        var ink=Ink(side);
+        var dot=ink.Connections.Dots.SingleOrDefault(p=>p.Y==32);
+        var detached=ink.Erase(side,dot,dot,2,1,detachEdge:true);
+        bool Whole(ElevationEdits d)
+        {
+            var art=Ink(d);
+            var spans=art.Segments.Where(s=>art.Line(s.Part)==CliffLine.Crest && s.A!=s.B).ToArray();
+            return spans.Length==100 && spans.All(s=>s.A.Y==32 && s.B.Y==32) &&
+                spans.SelectMany(s=>new[]{s.A,s.B}).GroupBy(p=>p).Count(g=>g.Count()==1)==2;
+        }
+        check(dot.Y==32 && Whole(side) && Whole(detached) && !Ink(detached).Connections.Dots.Contains(dot),
+            "a near-parallel last step and detaching the Edge leave both Crest arms unbroken");
+
+        var partial=Draw(ElevationEdits.Empty,CliffLine.Crest,new(12,32),new(46,32));
+        partial=Draw(partial,CliffLine.Crest,new(55,32),new(112,32));
+        var joined=Draw(partial,CliffLine.Crest,new(48,33),new(53,33));
+        var tips=Ink(joined).Segments.Where(s=>s.A!=s.B).SelectMany(s=>new[]{s.A,s.B})
+            .GroupBy(p=>p).Where(g=>g.Count()!=2).Select(g=>g.Key).ToHashSet();
+        check(tips.SetEquals(new Vector2[]{new(12,32),new(112,32)}),
+            "drawing across a small gap connects both ends without leaving a fork");
+
+        var crumb=new CliffEdge(15,18,true);
+        var isolated=ElevationEdits.Empty.WithCliffStroke(new[]{crumb},0,
+            new Dictionary<CliffEdge,CliffFront>{{crumb,CliffFront.Trace(crumb,CliffLine.Toe,74,null)}})
+            .WithStencil(new[]{new GuideStencil(crumb,CliffLine.Toe,60,74,62,74)});
+        var fresh=Draw(isolated,CliffLine.Toe,new(24,80),new(92,80));
+        check(!fresh.Fronts.Any(f=>f.Edge==crumb) && Ink(fresh).Segments.Where(s=>s.A!=s.B)
+            .All(s=>s.A.Y==80 && s.B.Y==80),"a Base redraw clears a stranded two-pixel fragment in its path");
     }
 
     static void JoinedElevations(Action<bool,string> check)

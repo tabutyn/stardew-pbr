@@ -14,13 +14,14 @@ internal sealed partial class Terrain
     int editedLeft,editedRight;
     // One mask for the XY footprint and the projected cells. Neighboring
     // plan edits have their own side quads, a band boundary still needs a join.
-    const byte Plan=1,Projected=2;
+    const byte Plan=1,Projected=2,Passage=4;
     byte[]? bandMask;
     internal bool HasElevationEdits=>editedGround!=null;
     internal bool Edited(int i)=>editedGround?[i]==true;
     bool BandAt(int x,int y)=>bandMask!=null && (uint)x<w && (uint)y<h && (bandMask[y*w+x]&Plan)!=0;
+    internal bool PassageAt(int i)=>bandMask!=null && (bandMask[i]&Passage)!=0;
     internal bool SharedEdit(int a,int b)=>Edited(a) && Edited(b) &&
-        (bandMask==null || ((bandMask[a]^bandMask[b])&Projected)==0);
+        (bandMask==null || ((bandMask[a]^bandMask[b])&(Math.Abs(a-b)==1?Projected|Passage:Projected))==0);
     internal bool EditedWorld(float x,float y)=>BandAt((int)Floor(x),(int)Floor(y)) || editedField?.Changed(
         Grid(x+editedArea.X),Grid(y+editedArea.Y))==true;
     static int Grid(float value)=>(int)Floor(value/ElevationField.Cell);
@@ -111,6 +112,7 @@ internal sealed partial class Terrain
             float top=(band.Top(col)+band.Top(col+1))*.5f;
             float foot=(band.Bottom(col)+band.Bottom(col+1))*.5f;
             bool face=false;
+            int? ceiling=null;
             int start=Math.Max(0,band.North-editedArea.Y);
             // Blend the distant back of an inland shelf into the existing
             // ground. At the map boundary the drawn shelf stays level.
@@ -124,13 +126,37 @@ internal sealed partial class Terrain
                 float rear=dx==0?left:right;
                 return rear+(z-rear)*t*t*(3-2*t);
             }
-            int end=Math.Min(h,(int)Ceiling(foot)+ElevationEdits.Cell-editedArea.Y);
+            // Choose coverage at the source pixel center. A base does not
+            // own the strip of native floor immediately in front of it.
+            int end=Math.Min(h,(int)Ceiling(foot-.5f)-editedArea.Y);
             for(int y=start;y<end;y++)
             {
                 int row=y+editedArea.Y;
                 if(!band.Inside(col,row) || ProtectedSurface(x,y))continue;
-                var cell=new BankCell(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1));
-                bool wall=row+.5f>=top && row+.5f<foot;
+                bool open=band.Open(col,row);
+                var cell=open?new BankCell(band.Floor,band.Floor,band.Floor,band.Floor):
+                    new BankCell(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1));
+                bool wall=!open && row+.5f>=top && row+.5f<foot;
+                if(open)
+                {
+                    bandMask![y*w+x]|=Passage;
+                    if(ceiling==null && y>start && IsFace((y-1)*w+x))
+                    {
+                        // The underside stops at the back of the opening.
+                        // Dropping the face to the sill here would put a
+                        // second wall through the doorway in rotated views.
+                        ceiling=y;
+                        float a=VertexZ(0,row),b=VertexZ(1,row);
+                        float bottom=MathF.Min(a,b);
+                        if(bottom>band.Floor)
+                        {
+                            AuthoredWalls.Add(new(new(x,y+a,a),new(x+1,y+b,b),
+                                new(x+1,y+band.Floor,b),new(x,y+band.Floor,a),-Vector3.UnitZ));
+                            for(int v=Math.Max(0,(int)Floor(y+band.Floor));v<=Math.Min(h-1,(int)Floor(y+MathF.Max(a,b)));v++)
+                                cliffGaps[v*w+x]=new(band.Floor,bottom);
+                        }
+                    }
+                }
                 face|=wall;
                 SetHilltopCell(x,y,cell,wall);
                 editedGround[y*w+x]=true;
@@ -141,6 +167,11 @@ internal sealed partial class Terrain
             if(!face)continue;
             Vector3 Vertex(int dx,bool upper)
             {
+                if(!upper && ceiling is int lintel)
+                {
+                    float edge=VertexZ(dx,lintel+editedArea.Y);
+                    return new(x+dx,lintel+edge,edge);
+                }
                 float z=band.Floor+(upper?band.Rise(col+dx):0);
                 float art=upper?band.Top(col+dx):band.Bottom(col+dx);
                 return new(x+dx,art-editedArea.Y+z,z);
@@ -479,6 +510,7 @@ internal sealed partial class Terrain
 
     internal float? AuthoredRise(float x,float sourceY)
     {
+        if((uint)(int)x<w && (uint)(int)sourceY<h && PassageAt((int)sourceY*w+(int)x))return null;
         foreach(var wall in AuthoredWalls)
         {
             if(wall.Normal.Y<=0 || x<wall.A.X || x>=wall.B.X)continue;

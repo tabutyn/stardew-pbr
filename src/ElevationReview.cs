@@ -63,6 +63,7 @@ internal sealed partial class OrbitMenu
     Scene? inkScene;
     Terrain? inkLand;
     Vector2? previousErase;
+    bool detachEdge;
     bool strokeSnap;
     Texture2D? elevationTexture,elevationGray,farmerTexture;
     bool showTerrainTools=true,showGrayElevation=true,farmerGray;
@@ -400,6 +401,14 @@ internal sealed partial class OrbitMenu
     void ExtendErase(ElevationImage image,Vector2 art)
     {
         var from=previousErase??art;
+        if(previousErase==null)
+        {
+            // Start on a connection dot to peel off the Edge. Keep the
+            // same tool filter while refitting and for the rest of the drag.
+            var graph=GetInk(Layout(DesiredTerrain),image).Connections;
+            detachEdge=graph.Dots.Any(p=>graph.EdgeJoint(p) &&
+                V2.DistanceSquared(p,new V2(art.X,art.Y))*mapZoom*mapZoom<=36);
+        }
         previousErase=art;
         float lineRadius=(EraseRadius+GuideOutlineWidth*.5f)/mapZoom;
         var draft=DesiredTerrain;
@@ -408,7 +417,7 @@ internal sealed partial class OrbitMenu
         while(true)
         {
             var ink=GetInk(Layout(draft),image);
-            var erased=ink.Erase(draft,new(from.X,from.Y),new(art.X,art.Y),lineRadius,EraseRadius/mapZoom);
+            var erased=ink.Erase(draft,new(from.X,from.Y),new(art.X,art.Y),lineRadius,EraseRadius/mapZoom,detachEdge);
             if(erased.SameGeometry(draft))break;
             strokePreview=draft=erased;
         }

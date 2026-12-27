@@ -36,6 +36,8 @@ internal sealed class TerrainGuideInk
         var raw=layout.SourceEdits;
         crests=raw.CrestEdges.ToHashSet();
         Connections=new(raw);
+        var endpointInk=raw.Stencils.Where(s=>s.A!=s.B)
+            .SelectMany(s=>new[]{(s.Part,s.A),(s.Part,s.B)}).ToLookup(v=>v.Part,v=>v.Item2);
         var result=new List<TerrainGuideSegment>();
         var anchors=new List<TerrainCrestAnchor>();
         var frontTips=new Dictionary<(int X,int Y),Vector2>();
@@ -138,8 +140,24 @@ internal sealed class TerrainGuideInk
             if(front.Anchor(line)==null)return;
             int left=front.Edge.X*ElevationEdits.Cell;
             float mid=layout.FrontRow(front,line,.5f)!.Value;
-            float a=layout.FrontRow(front,line,0)!.Value;
-            float b=layout.FrontRow(front,line,1)!.Value;
+            float a=Contact(false,left,layout.FrontRow(front,line,0)!.Value);
+            float b=Contact(true,left+ElevationEdits.Cell,layout.FrontRow(front,line,1)!.Value);
+            // A fitted half-cell must finish at the actual neighboring
+            // stroke, not its interpolated center (often a pixel off).
+            float Contact(bool end,int x,float fallback)
+            {
+                if(layout.NextGuide(front.Edge,end) is not { } adjacent)return fallback;
+                var neighbor=new TerrainGuidePart(layout.Source(adjacent.Edge),line);
+                float distance=ElevationEdits.Cell+.001f,match=fallback;
+                foreach(var tip in endpointInk[neighbor])
+                {
+                    float d=MathF.Abs(tip.Y-fallback);
+                    if(tip.X!=x || d>=distance)continue;
+                    distance=d;
+                    match=tip.Y;
+                }
+                return match;
+            }
             if(line==CliffLine.Crest)
             {
                 var source=layout.Source(front.Edge);
@@ -217,13 +235,16 @@ internal sealed class TerrainGuideInk
         return result;
     }
 
-    internal ElevationEdits Erase(ElevationEdits draft,Vector2 from,Vector2 to,float guideRadius,float pinRadius)
+    internal ElevationEdits Erase(ElevationEdits draft,Vector2 from,Vector2 to,float guideRadius,float pinRadius,
+        bool detachEdge=false)
     {
-        var hit=Segments.Where(path=>path.A!=path.B && Touches(from,to,guideRadius,path.A,path.B)).ToHashSet();
+        bool Editable(TerrainGuideSegment s)=>!detachEdge || Line(s.Part)==CliffLine.Single;
+        var hit=Segments.Where(path=>path.A!=path.B && Editable(path) &&
+            Touches(from,to,guideRadius,path.A,path.B)).ToHashSet();
         foreach(var link in Connections.Links)
-            if(Touches(from,to,guideRadius,link.A,link.B))
+            if(Editable(link) && Touches(from,to,guideRadius,link.A,link.B))
                 foreach(var span in Segments)
-                    if(span.A==link.A || span.B==link.A || span.A==link.B || span.B==link.B)hit.Add(span);
+                    if(Editable(span) && (span.A==link.A || span.B==link.A || span.A==link.B || span.B==link.B))hit.Add(span);
         var marks=new HashSet<TerrainGuidePart>();
         var keep=new List<GuideStencil>();
         if(hit.Count!=0)
@@ -242,7 +263,7 @@ internal sealed class TerrainGuideInk
                 foreach(var alias in layout.Coincident(part.Edge))marks.Add(part with {Edge=alias});
             }
         }
-        var pins=Pins.Where(pin=>Touches(from,to,pinRadius,pin.Point,pin.Point)).Select(pin=>pin.Cell).ToHashSet();
+        var pins=Pins.Where(pin=>!detachEdge && Touches(from,to,pinRadius,pin.Point,pin.Point)).Select(pin=>pin.Cell).ToHashSet();
         return draft.EraseInk(marks,pins).WithStencil(keep.Where(piece=>!marks.Contains(piece.Part)));
     }
 

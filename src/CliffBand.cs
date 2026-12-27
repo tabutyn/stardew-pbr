@@ -10,6 +10,13 @@ internal sealed class CliffBand
     readonly int first;
     readonly float[] crest,ground,rise;
     readonly float[] west,east;
+    readonly Dictionary<int,List<(float Left,float Right)>>? openings;
+    internal bool Open(int x,int y)
+    {
+        if(openings==null || !openings.TryGetValue(y,out var spans))return false;
+        foreach(var span in spans)if(x+.5f>=span.Left && x+.5f<span.Right)return true;
+        return false;
+    }
     internal readonly int Left,Right,North,South;
     internal readonly HashSet<CliffEdge> Owners;
     internal float Floor;
@@ -17,7 +24,13 @@ internal sealed class CliffBand
     internal float Bottom(int x)=>At(ground,x);
     internal float Rise(int x)=>At(rise,x);
     float At(float[] values,int x)=>values[Math.Clamp(x-first,0,values.Length-1)];
-    internal bool Inside(int x,int y)=>y>=North && y<South && x+.5f>=west[y-North] && x+.5f<east[y-North];
+    internal bool Inside(int x,int y)
+    {
+        if(y<North || y>=South)return false;
+        int row=y-North;
+        float center=2*x+1;
+        return center>=west[row]+west[row+1] && center<east[row]+east[row+1];
+    }
 
     internal float Z(int x,int y)
     {
@@ -34,12 +47,15 @@ internal sealed class CliffBand
 
     internal static CliffBand? Measure(CliffNetwork.Face face)
     {
+        if(face.Crest.Min(p=>p.Y)>=face.Ground.Max(p=>p.Y))return null;
         var band=new CliffBand(face);
         // Reject crossed guides and implausible drops. Leave those to
         // the ordinary partial-stroke and pin solver.
         if(band.rise.Max()<2 || band.rise.Max()>192)return null;
         for(int i=0;i<band.crest.Length;i++)
             if(band.crest[i]>band.ground[i]+1)return null;
+        foreach(var arch in face.Openings)
+            if(arch.Any(p=>p.Y<=band.Top((int)p.X)))return null;
         return band;
     }
 
@@ -58,9 +74,34 @@ internal sealed class CliffBand
         // The upper ground continues behind the lip. A drawn return
         // determines its lateral extent all the way to the map boundary.
         North=(int)Min(Min(left[0].Y,right[0].Y),crest.Min()-ElevationField.Reach*ElevationEdits.Cell);
-        South=(int)Ceiling(ground.Max())+ElevationEdits.Cell;
+        South=(int)Ceiling(ground.Max());
         west=Profile(left,North,South,true);
         east=Profile(right,North,South,true);
+        if(face.Openings.Length!=0)
+        {
+            openings=new();
+            foreach(var arch in face.Openings)
+            {
+                // Scan the actual polygon at texel centers. Include the
+                // interval down to the floor even when its feet differ.
+                var contour=arch.Append(new(arch[^1].X,South)).Append(new(arch[0].X,South)).ToArray();
+                for(int row=(int)arch.Min(p=>p.Y);row<South;row++)
+                {
+                    float y=row+.5f;
+                    var cuts=new List<float>();
+                    for(int i=0;i<contour.Length;i++)
+                    {
+                        var a=contour[i];
+                        var b=contour[(i+1)%contour.Length];
+                        if((a.Y>y)==(b.Y>y))continue;
+                        cuts.Add(a.X+(b.X-a.X)*(y-a.Y)/(b.Y-a.Y));
+                    }
+                    cuts.Sort();
+                    if(!openings.TryGetValue(row,out var spans))openings[row]=spans=new();
+                    for(int i=1;i<cuts.Count;i+=2)spans.Add((cuts[i-1],cuts[i]));
+                }
+            }
+        }
     }
 
     static float[] Profile(Vector2[] path,int first,int last,bool side)

@@ -113,10 +113,18 @@ internal static class CrestSketch
     {
         if(points.Count<2)return draft;
         var axis=CliffContours.RunAxis(points);
-        var (firstJoint,lastJoint)=Junctions(points,guides,role,axis);
-        points=SnapEnds(points,axis,firstJoint,lastJoint);
         var nearby=guides.Segments.Where(path=>path.A!=path.B && TerrainGuideInk.SameLine(role,path.Part.Line))
             .ToLookup(path=>Bucket((path.A+path.B)*.5f));
+        // Crest and Edge can share the same kind of plan cut. Only a
+        // deliberate trace directly along the other line can retype it.
+        // A last pixel parallel to a corner is still an attachment.
+        bool retrace=Vector2.DistanceSquared(points[0],points[^1])>=9 &&
+            Enumerable.Range(0,points.Count-1).All(i=>
+                Candidates(i).Any(g=>g.Part.Line==CliffLine.Single && guides.Line(g.Part)!=role &&
+                    TerrainGuideInk.DistanceSquared(points[i],g.A,g.B)<.01f &&
+                    TerrainGuideInk.DistanceSquared(points[i+1],g.A,g.B)<.01f));
+        var (firstJoint,lastJoint)=retrace?default:Junctions(points,guides,role,axis);
+        points=SnapEnds(points,axis,firstJoint,lastJoint);
         var owners=new TerrainGuideSegment?[points.Count-1];
         for(int i=0;i<owners.Length;i++)
             if(points[i]!=points[i+1])owners[i]=Nearby(Candidates(i),points[i],points[i+1]);
@@ -141,8 +149,9 @@ internal static class CrestSketch
                 // Reclaim those cuts if there is no visible ink to trace.
                 if(edges.Count==0 && first==0 && end==owners.Length)
                 {
-                    var hidden=draft.Stencils.Where(p=>p.Line==CliffLine.Single && p.A==p.B)
-                        .Select(p=>p.Edge).ToHashSet();
+                    var hidden=draft.Stencils.Where(p=>p.Line==CliffLine.Single && p.A==p.B &&
+                        guides.Line(p.Part)==role).Select(p=>p.Edge).ToHashSet();
+                    hidden.ExceptWith(draft.Stencils.Where(p=>p.A!=p.B).Select(p=>p.Edge));
                     if(hidden.Count>0)
                         edges=Trace(gap,height,guides,existing.Except(hidden).ToHashSet());
                 }
@@ -154,7 +163,16 @@ internal static class CrestSketch
                         const int cell=ElevationEdits.Cell;
                         var edge=new CliffEdge((int)MathF.Round(gap[0].X/cell),
                             (int)MathF.Round((gap[0].Y+height)/cell),Math.Abs(delta.X)>=Math.Abs(delta.Y));
-                        if(!existing.Contains(edge))edges.Add(edge,height);
+                        // A tip can land on an occupied plan cut at a
+                        // different height. Give this independent segment
+                        // its own handle instead of dropping the gesture.
+                        for(int offset=0;offset<=cell;offset++)
+                        {
+                            var free=edge with {Y=edge.Y+offset};
+                            if(existing.Contains(free))continue;
+                            edges.Add(free,height+offset*cell);
+                            break;
+                        }
                     }
                 }
                 var fresh=edges.Select(pair=>Path(pair.Key,pair.Value)).ToArray();
@@ -195,7 +213,7 @@ internal static class CrestSketch
             var hiddenCuts=draft.CrestEdges.Where(edge=>!visible.Contains(edge)).ToHashSet();
             hiddenCuts.ExceptWith(draft.Stencils.Select(s=>s.Edge));
             var hiddenPaths=Enumerable.Range(0,draft.Edges.Length)
-                .Where(i=>hiddenCuts.Contains(draft.Edges[i]))
+                .Where(i=>role==CliffLine.Crest && hiddenCuts.Contains(draft.Edges[i]))
                 .Select(i=>Path(draft.Edges[i],draft.GuideHeight(i)??0));
             var removed=Splice(pieces,guides.Segments.Where(path=>!AtJunction(path) &&
                 (guides.Line(path.Part)==role || replaced.Contains(path.Part))),axis,obsolete,AtJunction,hiddenPaths);
@@ -297,7 +315,7 @@ internal static class CrestSketch
             {
                 if(AtJunction(candidate))continue;
                 bool same=guides.Line(candidate.Part)==role;
-                if(!same && candidate.Part.Line!=CliffLine.Single)continue;
+                if(!same && (!retrace || candidate.Part.Line!=CliffLine.Single))continue;
                 var segment=candidate.B-candidate.A;
                 if(segment==Vector2.Zero || Math.Abs(Vector2.Dot(direction,Vector2.Normalize(segment)))<(same?.65f:.9f))continue;
                 // Stay on the existing stroke when the new gesture follows
@@ -356,6 +374,14 @@ internal static class CrestSketch
         var edited=new HashSet<CliffEdge>();
         var draft=original.WithCliffStroke(marks.Keys,height,marks,zScale:zScale,editedFronts:edited);
         var drawn=DrawBase(draft,points,ink,CliffLayout.Fit(draft,zScale),edited);
+        // Vertical drags along a column boundary sometimes reserve a
+        // neighboring front without painting any of its pixels. Do not
+        // let that unused cell draw a new default Base on rebuild.
+        var old=original.Fronts.Where(f=>f.ToeDrawn).Select(f=>f.Edge).ToHashSet();
+        var exact=drawn.Stencils.Where(s=>s.Line==CliffLine.Toe && s.A!=s.B).Select(s=>s.Edge).ToHashSet();
+        var unused=edited.Where(e=>!old.Contains(e) && !exact.Contains(e))
+            .Select(e=>new TerrainGuidePart(e,CliffLine.Toe)).ToHashSet();
+        if(unused.Count!=0)drawn=drawn.EraseInk(unused,new HashSet<(int,int)>());
         return AddJunctions(drawn,ink,firstJoint,lastJoint);
     }
 
@@ -384,7 +410,8 @@ internal static class CrestSketch
             if(piece.A!=piece.B)pieces.Add(piece);
         }
         if(pieces.Count==0)return draft;
-        Splice(pieces,guides.Segments.Where(path=>path.Part.Line==CliffLine.Toe),CliffContours.RunAxis(points));
+        Splice(pieces,guides.Segments.Where(path=>path.Part.Line==CliffLine.Toe),CliffContours.RunAxis(points),
+            protectedTips:guides.Connections.Dots);
         return DropReplacedFronts(draft,pieces,CliffLine.Toe).WithStencil(pieces);
     }
 
@@ -410,9 +437,34 @@ internal static class CrestSketch
             if(lastJoint is { } end)
                 while(last-1>first && Passed(end.Point,last,-1))last--;
             var snapped=points.Skip(first).Take(last-first+1).ToArray();
-            if(firstJoint is { } a)snapped[0]=a.Point;
-            if(lastJoint is { } b)snapped[^1]=b.Point;
+            if(firstJoint is { } a)Approach(0,1,a.Point);
+            if(lastJoint is { } b)Approach(snapped.Length-1,-1,b.Point);
             return snapped;
+
+            // Spread a sideways snap over the final few samples. A jump
+            // only at the last vertex can double back or cross the branch
+            // that this arm is supposed to meet at the dot.
+            void Approach(int end,int step,Vector2 target)
+            {
+                var original=snapped[end];
+                snapped[end]=target;
+                if(original==target || snapped.Length<4)return;
+                int count=Math.Min(4,(snapped.Length-1)/2);
+                var anchor=snapped[end+step*count];
+                if(Vector2.DistanceSquared(anchor,target)>36)return;
+                for(int n=1;n<count;n++)
+                {
+                    float t=n/(float)count;
+                    var at=Vector2.Lerp(target,anchor,t);
+                    // Keep the last steps aligned with the approach axis.
+                    // The lateral correction has to finish before reaching
+                    // the other arm at a tight inside corner.
+                    var delta=Vector2.Abs(anchor-target);
+                    if(delta.Y>delta.X)at.X=target.X+(at.X-target.X)*t;
+                    if(delta.X>delta.Y)at.Y=target.Y+(at.Y-target.Y)*t;
+                    snapped[end+step*n]=new(MathF.Round(at.X),MathF.Round(at.Y));
+                }
+            }
 
             bool Passed(Vector2 joint,int i,int step)
             {
@@ -424,12 +476,26 @@ internal static class CrestSketch
         return points;
     }
 
+    static Vector2 EndDirection(IReadOnlyList<Vector2> points,int end,int step)
+    {
+        int i=end+step;
+        while(i>0 && i<points.Count-1 && Vector2.DistanceSquared(points[i],points[end])<16)i+=step;
+        return points[end]-points[i];
+    }
+
     readonly record struct Junction(TerrainGuideSegment Guide,Vector2 Point);
 
     static (Junction? First,Junction? Last) Junctions(IReadOnlyList<Vector2> points,TerrainGuideInk ink,CliffLine line,Vector2? axis)
     {
         if(points[0]==points[^1])return default;
-        return (Find(points[0],-axis??(points[0]-points[1])),Find(points[^1],axis??(points[^1]-points[^2])));
+        var first=Find(points[0],-axis??EndDirection(points,0,1));
+        var last=Find(points[^1],axis??EndDirection(points,points.Count-1,-1));
+        if(first is { } a && last is { } b && a.Point==b.Point)
+        {
+            if(Vector2.DistanceSquared(a.Point,points[0])<=Vector2.DistanceSquared(a.Point,points[^1]))last=null;
+            else first=null;
+        }
+        return (first,last);
 
         Junction? Find(Vector2 tip,Vector2 approach)
         {
@@ -460,15 +526,20 @@ internal static class CrestSketch
                     if(role!=CliffLine.Single && line!=CliffLine.Single &&
                         !ink.Connections.IsTip(other.A) && !ink.Connections.IsTip(other.B))continue;
                 }
+                bool tipContact=ink.Connections.IsTip(other.A) || ink.Connections.IsTip(other.B);
+                bool corner=contacts.Contains(other.A) || contacts.Contains(other.B);
                 if(Math.Abs(Vector2.Dot(Vector2.Normalize(approach),Vector2.Normalize(delta)))>.75f &&
-                    !(baseContact && (ink.Connections.IsTip(other.A) || ink.Connections.IsTip(other.B))))continue;
+                    !(baseContact && tipContact) && !corner &&
+                    !(ink.Connections.IsTip(at) && Vector2.DistanceSquared(at,tip)<=2 && Vector2.Dot(at-tip,approach)>=0 &&
+                        Vector2.Dot((other.A+other.B)*.5f-at,approach)>0))continue;
                 float da=Vector2.DistanceSquared(at,other.A),db=Vector2.DistanceSquared(at,other.B);
                 if(contacts.Contains(other.A) || contacts.Contains(other.B))
                     at=contacts.Contains(other.A) && (!contacts.Contains(other.B) || da<=db)?other.A:other.B;
                 else if(Math.Min(da,db)<=1)at=da<=db?other.A:other.B;
                 float d=Vector2.DistanceSquared(tip,at);
+                if(d>ElevationEdits.Cell*ElevationEdits.Cell)continue;
                 if(contacts.Contains(at))d-=ElevationEdits.Cell*ElevationEdits.Cell;
-                else if(baseContact && ink.Connections.IsTip(at))d-=3;
+                else if(ink.Connections.IsTip(at))d-=3;
                 if(d>=best)continue;
                 best=d;
                 result=new(other,new(MathF.Round(at.X),MathF.Round(at.Y)));
@@ -491,12 +562,15 @@ internal static class CrestSketch
 
     static HashSet<TerrainGuidePart> Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,
         Vector2? axis,TerrainGuideSegment[]? obsolete=null,Func<TerrainGuideSegment,bool>? junction=null,
-        IEnumerable<TerrainGuideSegment>? hidden=null)
+        IEnumerable<TerrainGuideSegment>? hidden=null,IReadOnlyCollection<Vector2>? protectedTips=null)
     {
         const float radius=ElevationEdits.Cell;
         var start=pieces[0];
         var end=pieces[^1];
         bool closed=start.A==end.B;
+        var trace=pieces.Select(s=>s.A).Append(end.B).ToArray();
+        var outwardStart=-axis??EndDirection(trace,0,1);
+        var outwardEnd=axis??EndDirection(trace,trace.Length-1,-1);
         var sweep=new Dictionary<(int X,int Y),List<GuideStencil>>();
         foreach(var piece in pieces)
         foreach(var bin in Bins(piece.A,piece.B,radius))
@@ -514,8 +588,8 @@ internal static class CrestSketch
             if(guide.A==guide.B)continue;
             bool covered=Bins(guide.A,guide.B,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
                 strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,radius,guide.A,guide.B)));
-            if(!covered || !closed && (KeepOutside(guide,start.A,-axis??(start.A-start.B),true) ||
-                    KeepOutside(guide,end.B,axis??(end.B-end.A),false)))untouched.Add(guide);
+            if(!covered || !closed && (KeepOutside(guide,start.A,outwardStart,true) ||
+                    KeepOutside(guide,end.B,outwardEnd,false)))untouched.Add(guide);
             else
             {
                 touched.TryAdd(guide.Part,guide.A);
@@ -560,10 +634,44 @@ internal static class CrestSketch
             untouched.RemoveAll(discard.Contains);
         }
 
+        if(protectedTips!=null)
+        {
+            // Retire only isolated base crumbs inside the redraw. Never
+            // chase an adjoining branch or an independent parallel run.
+            var at=untouched.SelectMany(span=>new[]{(span.A,span),(span.B,span)})
+                .ToLookup(link=>link.Item1,link=>link.span);
+            var crumbs=new HashSet<TerrainGuideSegment>();
+            foreach(var head in untouched)
+            {
+                if(at[head.A].Count()>1 && at[head.B].Count()>1)continue;
+                var group=new HashSet<TerrainGuideSegment>{head};
+                var stack=new Stack<TerrainGuideSegment>();
+                stack.Push(head);
+                float length=0;
+                while(stack.TryPop(out var span))
+                {
+                    length+=Vector2.Distance(span.A,span.B);
+                    if(length>radius)break;
+                    foreach(var next in at[span.A].Concat(at[span.B]))
+                        if(group.Add(next))stack.Push(next);
+                }
+                if(length>radius)continue;
+                var points=group.SelectMany(s=>new[]{s.A,s.B}).Distinct().ToArray();
+                if(points.Any(p=>cutPoints.Contains(p) || protectedTips.Contains(p)))continue;
+                if(points.All(p=>pieces.Any(s=>Vector2.Dot(p-start.A,axis??(start.B-start.A))>=0 &&
+                    Vector2.Dot(p-end.B,axis??(end.B-end.A))<=0 &&
+                    TerrainGuideInk.DistanceSquared(p,s.A,s.B)<=4*radius*radius)))crumbs.UnionWith(group);
+            }
+            foreach(var old in crumbs)touched.TryAdd(old.Part,old.A);
+            untouched.RemoveAll(crumbs.Contains);
+        }
+
         // Parts may have multiple fragments in an older draft. Replace all
         // their covered fragments, even if the new stroke uses another part.
+        var paintedParts=pieces.Select(p=>p.Part).ToHashSet();
         foreach(var guide in untouched)
-            if(touched.ContainsKey(guide.Part))pieces.Add(GuideStencil.At(guide.Part,guide.A,guide.B));
+            if(touched.ContainsKey(guide.Part) || paintedParts.Contains(guide.Part))
+                pieces.Add(GuideStencil.At(guide.Part,guide.A,guide.B));
         JoinEnd(start,true);
         JoinEnd(end,false);
         var retained=pieces.Select(piece=>piece.Part).ToHashSet();
@@ -610,7 +718,7 @@ internal static class CrestSketch
 
         bool KeepOutside(TerrainGuideSegment guide,Vector2 endpoint,Vector2 outward,bool atStart)
         {
-            if(TerrainGuideInk.DistanceSquared(endpoint,guide.A,guide.B)>radius*radius)return false;
+            if(TerrainGuideInk.DistanceSquared(endpoint,guide.A,guide.B)>(radius+1)*(radius+1))return false;
             float a=Vector2.Dot(guide.A-endpoint,outward);
             float b=Vector2.Dot(guide.B-endpoint,outward);
             if(a<=0 && b<=0)return false;
@@ -641,14 +749,15 @@ internal static class CrestSketch
             // Connect to a nearby surviving open tip even when the mouse
             // stopped a source pixel short of the neighboring section.
             var ends=untouched.SelectMany(guide=>new[]{guide.A,guide.B}).ToLookup(point=>point);
-            float bestDistance=radius*radius;
+            if(ends.Contains(tip))return;
+            float bestDistance=radius*radius+.001f;
             Vector2? join=null;
             foreach(var group in ends)
             {
                 if(group.Count()!=1)continue;
                 var point=group.Key;
-                var outward=(axis??(piece.B-piece.A))*(atStart?-1:1);
-                if(Vector2.Dot(point-tip,outward)<0)continue;
+                var outward=atStart?outwardStart:outwardEnd;
+                if(Vector2.Dot(point-tip,outward)<0 && !cutPoints.Contains(point))continue;
                 float distance=Vector2.DistanceSquared(point,tip);
                 if(distance>=bestDistance)continue;
                 bestDistance=distance;
