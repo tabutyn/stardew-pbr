@@ -4,8 +4,6 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design);
-
     static bool AuthoredFireFixture(Design design)=>FireFixtureShell(design).Width>0;
 
     static (int Width,int Depth) FireFixtureShell(Design design)=>design switch {

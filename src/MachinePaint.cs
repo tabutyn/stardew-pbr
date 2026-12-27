@@ -91,6 +91,23 @@ internal sealed class MachinePaint
             x=0;
         if(design==Design.MiniForge && normal.Y<.3f && normal.Z<.65f)
             x=local.X<width*.5f?1:width-2;
+        if(design==Design.SingingCrystal)
+        {
+            // Keep the crystal color off the timber plinth, including
+            // its rear face where the source projection lands higher.
+            if(local.Z<=4.45f)
+            {
+                y=Math.Max(y,height-4);
+                if(normal.Y<.25f)x=local.X<width*.5f?2:width-3;
+            }
+            else
+            {
+                x=Math.Clamp(x,4,Math.Max(4,width-5));
+                y=Math.Min(y,height-7);
+            }
+        }
+        if(design is Design.ClawedOwl or Design.PlinthOwl && normal.Y<.25f && local.Z>8)
+            x=local.X<width*.5f?2:width-3;
         if(normal.Z>.57f)
         {
             if(design==Design.Dehydrator && local.Z>16)y=Math.Min(y,6);

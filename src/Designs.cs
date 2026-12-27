@@ -73,7 +73,8 @@ internal enum Design
     HeavyFurnace, MiniForge, SlimePress, GeodeCrusher, SlimeIncubator, OstrichIncubator,
     StoneFireBowl, GoldFireBowl, Campfire, StumpFireBowl, CarvedFireBowl, SkullFireBowl, BarrelFireBowl, MarbleFireBowl,
     FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable,
-    TimberLantern, IronLantern
+    TimberLantern, IronLantern,
+    StoneFrog, ClawedOwl, PlinthOwl, WickedSculpture, SingingCrystal, MiniObelisk
 }
 
 internal static class Designs
@@ -140,6 +141,9 @@ internal static class Designs
             "Seed Maker"=>Design.SeedMaker, "Crystalarium"=>Design.Machine,
             "Wood Chipper"=>Design.WoodChipper, "Hopper"=>Design.ItemHopper, "Feed Hopper"=>Design.FeedHopper,
             "Bone Mill"=>Design.BoneMill, "Deconstructor"=>Design.Deconstructor,
+            "Stone Frog"=>Design.StoneFrog, "Stone Owl"=>index==54?Design.ClawedOwl:Design.PlinthOwl,
+            "Wicked Statue"=>Design.WickedSculpture, "Singing Stone"=>Design.SingingCrystal,
+            "Mini-Obelisk"=>Design.MiniObelisk,
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
@@ -159,7 +163,9 @@ internal static class Designs
                 20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
                 21 or 165 or 209 or 246=>Design.Machine,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66 or 208=>Design.Bench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
-                29 or 238=>Design.Obelisk, 35 or 46 or 283=>Design.Log,
+                29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46 or 283=>Design.Log,
+                52=>Design.StoneFrog, 54=>Design.ClawedOwl, 83 or 84=>Design.WickedSculpture,
+                94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
                 37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,

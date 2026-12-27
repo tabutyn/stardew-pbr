@@ -48,7 +48,7 @@ internal static class PlaceableChecks
         ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
         ("Mini-Forge",294,16,28,Design.MiniForge),
         ("Mini-Jukebox",209,16,32,Design.Machine),
-        ("Mini-Obelisk",238,16,31,Design.Obelisk),
+        ("Mini-Obelisk",238,16,31,Design.MiniObelisk),
         ("Mushroom Log",283,16,22,Design.Log),
         ("Oil Maker",19,14,23,Design.OilMaker),
         ("Ostrich Incubator",254,16,32,Design.OstrichIncubator),
@@ -67,13 +67,17 @@ internal static class PlaceableChecks
         ("Statue Of The Dwarf King",292,16,32,Design.Figure),
         ("Stone Brazier",144,14,24,Design.StoneFireBowl),
         ("Stone Chest",232,16,22,Design.Chest),
+        ("Stone Frog",52,16,25,Design.StoneFrog),
+        ("Stone Owl",54,14,24,Design.ClawedOwl),
+        ("Stone Owl",95,15,28,Design.PlinthOwl),
+        ("Singing Stone",94,16,32,Design.SingingCrystal),
         ("Stone Sign",38,16,31,Design.Sign),
         ("Stump Brazier",147,14,24,Design.StumpFireBowl),
         ("Tapper",105,11,25,Design.FarmTapper),
         ("Text Sign",281,14,22,Design.TextSign),
         ("Torch",-1,3,5,Design.Torch),
         ("Tub o' Flowers",108,16,30,Design.Plant),
-        ("Wicked Statue",83,16,31,Design.Figure),
+        ("Wicked Statue",83,16,31,Design.WickedSculpture),
         ("Wood Lamp-post",152,10,31,Design.TimberLantern),
         ("Wood Sign",37,16,31,Design.Sign),
         ("Wooden Brazier",143,16,24,Design.TripodBrazier),
@@ -90,6 +94,7 @@ internal static class PlaceableChecks
         HeatAndPressProfiles(check);
         FireFixtureProfiles(check);
         LanternProfiles(check);
+        SculptureProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -442,6 +447,23 @@ internal static class PlaceableChecks
                   lamp.BlocksColumn(5,4,24,24) && !lamp.BlocksColumn(0,4,10,10),
                 $"{design} keeps glass in the model while casting shadows from only the stand, rim and cap");
         }
+    }
+
+    static void SculptureProfiles(Action<bool,string> check)
+    {
+        var clawed=Builder.Make(Design.ClawedOwl,14,24,10);
+        var plinth=Builder.Make(Design.PlinthOwl,15,28,11);
+        check(clawed.BlocksColumn(3,9,1,1) && !clawed.BlocksColumn(7,9,1,1) &&
+              plinth.BlocksColumn(7,10,1,1) &&
+              Designs.Craft(54,"Stone Owl")!=Designs.Craft(95,"Stone Owl"),
+            "the two stone owls retain distinct toe geometry and plinths");
+
+        var crystal=Builder.Make(Design.SingingCrystal,16,32,14);
+        var obelisk=Builder.Make(Design.MiniObelisk,16,31,12);
+        check(crystal.BlocksColumn(8,10,4,4) && crystal.Column(7,7)>crystal.Column(2,7)+2 &&
+              crystal.WorldFaces.Any(f=>MathF.Abs(f.Normal.Z)<.25f && f.Normal.X>.3f && f.Normal.Y>.3f) &&
+              obelisk.BlocksColumn(7,11,1,1) && !obelisk.BlocksColumn(0,11,1,1),
+            "the singing stone is faceted above a plinth and the obelisk has a grounded diamond footprint");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)
