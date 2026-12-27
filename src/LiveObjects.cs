@@ -191,6 +191,7 @@ internal sealed partial class LiveObjects
         if(obj.bigCraftable.Value)return AddMachine(tile,obj);
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
+        if(id is "(O)599" or "(O)621" or "(O)645")return AddIrrigation(tile,obj);
         if(id is "(O)463" or "(O)464" && AddFieldBlock(tile,obj,left,top))return true;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
         ForageForm forage=ForageForm.None;
@@ -281,6 +282,7 @@ internal sealed partial class LiveObjects
             else if(before!=null)
             {
                 bool live=pickups.Remove(tile);
+                if(irrigation.Remove(tile,out var sprinkler))live|=sprinkler.Body!=null;
                 live|=chests.Remove(tile);
                 live|=RemovePot(tile);
                 if(machines.Remove(tile,out var machine))
@@ -333,7 +335,8 @@ internal sealed partial class LiveObjects
     }
 
     // Always refresh every layer, even when one needs a new background.
-    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() | SyncFences(location) | SyncPots();
+    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() |
+        SyncFences(location) | SyncPots() | SyncIrrigation();
 
     public bool TerrainChanged(GameLocation location,HashSet<Vector2> tiles)
     {

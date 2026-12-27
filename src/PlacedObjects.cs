@@ -92,8 +92,9 @@ internal sealed partial class Capture
             Atlas? loose=null;
             if(live && LiveObjects.Loose(obj) && ItemRegistry.GetData(obj.QualifiedItemId)?.GetTexture() is {IsDisposed:false} sheet)
                 loose=pixelsFor(sheet);
+            var style=obj.QualifiedItemId is "(O)599" or "(O)621" or "(O)645"?LiveObjects.ReadSprinkler(obj):default;
             var item=new Item(obj.Name,obj.QualifiedItemId,obj is StardewValley.Objects.Chest,
-                obj is Fence,obj.bigCraftable.Value,loose);
+                obj is Fence,obj.bigCraftable.Value,loose,style);
             items[(x,y)]=item;
             int left=x*16,top=y*16;
             if(left<0 || top<0 || left>=w || top>=h)continue;

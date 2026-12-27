@@ -777,7 +777,7 @@ internal sealed partial class Capture
         Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint);
     readonly record struct Building(int X,int Y,int Width,int Height,string Type);
     readonly record struct Floor(string Sheet,int Columns,int Tile);
-    sealed record Item(string Name,string QualifiedItemId,bool Chest,bool Fence,bool Big,Atlas? Loose);
+    sealed record Item(string Name,string QualifiedItemId,bool Chest,bool Fence,bool Big,Atlas? Loose,SprinklerStyle Sprinkler=default);
     readonly Dictionary<(int,int),Item> items=new();
     readonly Dictionary<(int,int),(string? Sheet,bool Raised,SpriteProfiles.CropForm Profile)> crops=new();
     readonly Floor[] floors;
@@ -1633,6 +1633,7 @@ internal sealed partial class Capture
         }
 
         bool fittedTree=k==Kind.Tree && shape?.WildTree.Authored==true;
+        SprinklerStyle sprinkler=default;
         Design model=transport;
         bool stencil=false,machineStencil=false;
         if(furnishing is { } piece)model=piece.Design;
@@ -1650,7 +1651,17 @@ internal sealed partial class Capture
             bool wholeFrame=Math.Abs(Math.Abs(q.Span.X)-16)<.02f && Math.Abs(q.Span.Y-16)<.02f;
             if(FieldBlockArt.Model(model))
                 model=wholeFrame?FieldBlockArt.Match(item.QualifiedItemId,tex.Width/16,(int)xy.X,(int)xy.Y):Design.None;
-            machineStencil=tex.Art!=null && wholeFrame && (model==Design.CrabPot || FieldBlockArt.Model(model));
+            if(wholeFrame && item.Sprinkler.Native)
+            {
+                int columns=tex.Width/16,x=(int)xy.X,y=(int)xy.Y;
+                if(IrrigationArt.BaseFrame(item.Sprinkler,columns,x,y) || IrrigationArt.MountFrame(item.Sprinkler,columns,x,y))
+                {
+                    sprinkler=item.Sprinkler;
+                    model=sprinkler.Model;
+                }
+            }
+            machineStencil=tex.Art!=null && wholeFrame &&
+                (model==Design.CrabPot || FieldBlockArt.Model(model) || sprinkler.Native);
             stencil=machineStencil;
         }
         else if(k==Kind.Decor && item?.Big==true && hi.X-lo.X<=17 && hi.Y-lo.Y>=16)
@@ -1797,7 +1808,9 @@ internal sealed partial class Capture
             world.StencilOwners.Add(id);
             if(!world.Paint.TryGetValue(id,out shape))
             {
-                var bounds=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,model==Design.CrabPot?16:32);
+                var bounds=sprinkler.Native?new Rectangle(tx*16,ty*16-sprinkler.Lift,16,sprinkler.PaintHeight):
+                    new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,
+                        model==Design.CrabPot || FieldBlockArt.Model(model)?16:32);
                 world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
                 if(PlanterArt.Model(model) || DisplayArt.Sloth(model))silhouettes[id]=bounds;
             }

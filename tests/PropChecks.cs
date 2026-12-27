@@ -159,6 +159,38 @@ internal static class PropChecks
             ForageArt.Surface(ForageArt.Item("(O)709"))==Form.Branch && ForageArt.Item("(O)92")==ForageForm.Sap,
             "removing a native twig clears its shadow while the neighboring raw material retains its volume");
 
+        var bareHead=IrrigationArt.Style("(O)645",null);
+        var tankHead=IrrigationArt.Style("(O)645","(O)913");
+        var nozzleHead=IrrigationArt.Style("(O)621","(O)915");
+        check(bareHead.Base==Design.IridiumSprinkler && tankHead.Model==Design.EnrichedIridiumSprinkler &&
+              nozzleHead.Model==Design.NozzleQualitySprinkler &&
+              IrrigationArt.MountFrame(tankHead,24,914%24*16,914/24*16) &&
+              !IrrigationArt.MountFrame(tankHead,24,913%24*16,913/24*16) &&
+              !IrrigationArt.Style("(O)645","(O)91").Native,
+            "native sprinklers accept only their mounted adapter frames");
+        var baseInk=Enumerable.Repeat(0xff676361u,256).ToArray();
+        var tankInk=new uint[256];
+        for(int row=0;row<9;row++)
+        for(int x=4;x<12;x++)tankInk[row*16+x]=0xffa65d3c;
+        var assembled=IrrigationArt.Paint(tankHead,baseInk,tankInk);
+        var bareFixture=IrrigationArt.Fit(bareHead,false,baseInk,Array.Empty<uint>())!;
+        var tankFixture=IrrigationArt.Fit(tankHead,true,baseInk,tankInk)!;
+        var beforeMount=bareFixture.Place(52,36);
+        var afterMount=tankFixture.Place(52,36-tankHead.Lift);
+        check(assembled.Length==16*21 && assembled[4]==tankInk[4] &&
+            assembled[20*16+8]==baseInk[15*16+8] && beforeMount.Y==afterMount.Y &&
+            afterMount.Pixel(56,31)==tankInk[4] && beforeMount.Covers(59,51) && afterMount.Covers(59,51) &&
+            tankFixture.Top>bareFixture.Top+2,
+            "installing an enricher adds a raised casing while the original tile foot stays planted");
+        var waterFixtures=new ObjectSheets();
+        waterFixtures.Replace(new[]{afterMount});
+        sunlight.Project(beachView,dawn,waterFixtures.Include(emptyActors),solidShadow);
+        waterFixtures.Replace(new[]{beforeMount});
+        sunlight.Project(beachView,dawn,waterFixtures.Include(emptyActors),clearShadow);
+        sunlight.Project(beachView,dawn,new[]{beforeMount},bareShadow);
+        check(!solidShadow.SequenceEqual(bareShadow) && clearShadow.SequenceEqual(bareShadow),
+            "removing an irrigation attachment restores the original sprinkler shadow");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
