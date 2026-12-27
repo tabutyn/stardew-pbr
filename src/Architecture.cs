@@ -649,9 +649,9 @@ internal sealed partial class Builder
                     // Leave the slot between the cabin and the right rail open.
                     int landing=shape==Design.House?14:10;
                     Box(128,134,front,31,0,landing);
-                    // The short dark end grain rises above the landing.
-                    // Behind it the boards continue at deck height.
-                    if(starter)Box(129,133,front,front+2,landing,26);
+                    // The upright and the long top rail share one height.
+                    // They end together at the far edge of the gold strip.
+                    if(starter)Box(129,133,front,21,landing,26);
                     else Box(128,134,17,31,landing,17);
                     Box(130,134,66,71,0,24);
                     Box(134,144,1,71,0,24);

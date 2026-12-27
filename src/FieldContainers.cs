@@ -70,13 +70,21 @@ internal sealed partial class Builder
                     (9.35f,.75f),(11.8f,1),(13.05f,1),(15.35f,.91f),(15.35f,.77f),(14.95f,.76f));
                 break;
             case Design.StorageBarrel:
-                CornerBody(.5f,15.5f,0,11.65f,0,3.1f,2.45f,1.5f,3);
-                Turn(8,6,8,5.85f,24,(2.2f,.91f),(3.4f,.95f),(4.0f,.98f),
-                    (4.65f,1),(5.7f,1),(5.7f,.96f),(8.25f,.98f),(9.6f,.96f),
-                    (9.6f,1),(10.7f,1),(11.25f,.98f),(14.2f,.97f),(15.9f,.91f),
-                    (15.9f,.68f),(14.8f,.65f));
+                // Native 174 is a tank with a two-elbow pipe, despite
+                // its registry name. Rows 1..10 sit above the tank.
+                PipeTank(10.5f);
+                Turn(8,5,2.63f,2.1f,20,(10,1),(18.85f,1),(19.8f,.6f));
+                DisplayRod(P(7,5,19.32f),P(13.3f,5,19.32f),1.49f,1.49f,20);
+                Turn(13.3f,5,2.65f,2,20,(19,1),(23,.94f),(23,.53f),(21.75f,.5f));
                 break;
         }
+    }
+
+    // The two stock pipe tanks share the same fifteen-column
+    // section and nine-row end cap. Only the body height differs.
+    void PipeTank(float height)
+    {
+        CornerBody(0,16,0,9.5f,0,height,6.25f,4.7f,10);
     }
 
     void FloralStem(float x,float depth,float bottom,float bloomX,float bloomD,float top,float petal)

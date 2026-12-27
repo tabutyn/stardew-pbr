@@ -256,10 +256,10 @@ internal sealed class Scene
             overhangs[i]=(StardewPBR.Terrain.ShadowOwner,bottom);
     }
 
-    internal bool Blocks(int i,float z,int except,bool sheets=true)
+    internal bool Blocks(int i,float z,int except,bool sheets=true,int emittingPost=int.MinValue)
     {
         int owner=BlockerOwner[i];
-        if(Blockers[i]>0 && Blockers[i]>z && owner!=except &&
+        if(Blockers[i]>0 && Blockers[i]>z && owner!=except && owner!=emittingPost &&
             (owner!=StardewPBR.Terrain.ShadowOwner || Terrain?.UnderCliffLip(i,z)!=true) &&
             (!overhangs.TryGetValue(i,out var raised) || raised.Owner!=owner || z>=raised.Bottom) &&
             (openings.Count==0 || !openings.TryGetValue(i,out var opening) || opening.Owner!=owner || !opening.Gap.Contains(z)))
@@ -605,8 +605,11 @@ internal sealed class Scene
     {
         uint ink=actor.Pixel(x,y);
         if(ReviewLayers.IsMaterial(mode))
-            return ReviewLayers.MaterialColor(ReviewMaterial(actor.Prop?.Kind??Kind.Farmer,ink,
-                actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true),mode);
+        {
+            var material=MachinePaint.Matte(actor.Prop?.Design??Design.None)?new Material(0,.97f):
+                ReviewMaterial(actor.Prop?.Kind??Kind.Farmer,ink,actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true);
+            return ReviewLayers.MaterialColor(material,mode);
+        }
         var face=actor.LocalNormal(x,y);
         var n=calibration.Normal(mode==DisplayMode.SurfaceNormals?actor.ShadingNormal(x,y,calibration,face):face);
         return mode==DisplayMode.SurfaceNormals?EncodeNormal(n):OrbitArt.Tint(ink,n);
@@ -884,7 +887,7 @@ internal sealed class Scene
             var m=MachinePaint.MetalTexel(s.Design,s.Width,x-s.X,s.Y+s.Height-y)
                 ?new Material(.86f,.24f)
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
-            if(s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
+            if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
             if(ArchitecturalRelief.HasPolish(s.Design) &&
                 ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i)))

@@ -464,6 +464,8 @@ internal sealed partial class Survey
             int i=y*w+x;
             if(id==scene.Frame.Owner[i] || id==-1 && scene.Ground[i])value=scene.Materials[i];
         }
+        if(MachinePaint.Matte(id>=0?scene.Frame.Sprites[id].Design:sheet?.Prop?.Design??Design.None))
+            value=new(0,.97f);
         return Pack(ReviewLayers.MaterialColor(value,channel));
     }
 

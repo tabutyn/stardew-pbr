@@ -292,7 +292,7 @@ internal sealed class OrbitLight
     readonly Sky sky;
     readonly Vector3 lamp;
     readonly Dictionary<(int,int),List<Vector3>> near;
-    readonly Dictionary<(int,int),List<FixtureEmitter>> nearbyFixtures;
+    readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post)>> nearbyFixtures;
     readonly ActorRays? rays;
     readonly Cutout[] moving;
     readonly Options options;
@@ -340,7 +340,7 @@ internal sealed class OrbitLight
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var d=scene.Proxies[id].Art.Design;
-            if(d is Design.Hutch or Design.MapHutchLamp)Index(id,HutchHardware.Lamps(d),true);
+            if(ModelLights.Emits(d))Index(id,ModelLights.Lamps(d),true);
         }
 
         void Index(int id,IEnumerable<FixtureEmitter> sources,bool housing=false)
@@ -358,13 +358,16 @@ internal sealed class OrbitLight
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {
                     if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
-                    cell.Add(light);
+                    cell.Add((light,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue));
                 }
             }
         }
     }
 
-    internal bool Blocked(Vector3 p,Vector3 ray,int id,bool sunlight=false,bool lantern=false)
+    internal bool Blocked(Vector3 p,Vector3 ray,int id,bool sunlight=false,bool lantern=false)=>
+        Obstructed(p,ray,id,sunlight,lantern,int.MinValue);
+
+    bool Obstructed(Vector3 p,Vector3 ray,int id,bool sunlight,bool lantern,int emittingPost)
     {
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
@@ -378,20 +381,20 @@ internal sealed class OrbitLight
             int x=(int)Floor(q.X),y=(int)Floor(q.Y);
             if((uint)x>=scene.W || (uint)y>=scene.H || q.Z>256)break;
             int i=y*scene.W+x;
-            if(scene.Blocks(i,q.Z,id) || (terrain!=null && terrain.BlocksFloor(i,q.Z)))return true;
+            if(scene.Blocks(i,q.Z,id,emittingPost:emittingPost) || (terrain!=null && terrain.BlocksFloor(i,q.Z)))return true;
             t+=q.Z<0?1:Max(1,scene.Clearance[i]-1);
         }
         return false;
     }
 
-    float Point(Vector3 p,Vector3 n,int owner,Vector3 light,float range,bool torch=false)
+    float Point(Vector3 p,Vector3 n,int owner,Vector3 light,float range,bool torch=false,int emittingPost=int.MinValue)
     {
         var ray=light-p;
         var physical=scene.Frame.Reconstruction.Physical(ray);
         float dd=physical.LengthSquared(),fall=1-dd/(range*range);
         if(fall<=0 || dd<.01f)return 0;
         float cosine=Vector3.Dot(n,physical)/Sqrt(dd);
-        if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner,lantern:light==lamp)))return 0;
+        if(cosine<=0 || (options.Shadows && Obstructed(p,ray,owner,false,light==lamp,emittingPost)))return 0;
         // Orbit applies direct exposure to the whole color, while the
         // live pass splits it across diffuse and additive channels.
         return cosine*(torch?.46f*Lighting.TorchEnergy(dd):.85f*fall*Sqrt(fall)/(1+dd/(range*15)));
@@ -446,7 +449,7 @@ internal sealed class OrbitLight
             foreach(var light in lights)direct+=Point(p,n,owner,light,Lighting.TorchReach,torch:true);
         var exposure=ambient+new Vector3(1,.60f,.29f)*direct;
         if(nearbyFixtures.TryGetValue(cell,out var forms))
-            foreach(var light in forms)exposure+=light.Tint*Point(p,n,owner,light.Position,light.Reach,torch:true);
+            foreach(var (light,post) in forms)exposure+=light.Tint*Point(p,n,owner,light.Position,light.Reach,true,post);
         return exposure;
     }
 }

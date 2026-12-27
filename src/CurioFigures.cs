@@ -29,12 +29,10 @@ internal sealed partial class Builder
             case Design.GreenFigure:GreenFigure();break;
             case Design.WinterSnowFigure:WinterSnowFigure();break;
             case Design.LeverCrate:
-                Turn(8,5.34f,7.65f,4.62f,12,(0,.76f),(1.20f,.91f),
-                    (3.8f,.98f),(10.4f,1),(13.1f,.83f),(14.7f,.64f));
-                CornerBody(6.14f,9.68f,3.79f,6.79f,13.25f,15.52f,.45f,.45f,2);
-                Beam(P(7.95f,5.38f,14.82f),P(8.49f,5.07f,21.1f),1.09f,1.14f);
-                CornerBody(6.55f,10.56f,3.55f,6.25f,20.06f,22.05f,.49f,.49f,2);
-                Box(6.15f,10.9f,.54f,1.45f,4.0f,8.8f);
+                // Companion tank 175 has a flat lid with a single
+                // upright cylinder. The small indicator panel is paint.
+                PipeTank(9.5f);
+                Turn(8,5,2.6f,1.95f,20,(9.2f,1),(19,1),(19,.5f),(17.75f,.5f));
                 break;
         }
     }

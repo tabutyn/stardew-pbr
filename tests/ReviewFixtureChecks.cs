@@ -14,12 +14,23 @@ internal static class ReviewFixtureChecks
             (Design.SodaCabinet,16,31,494),(Design.MineCrate,16,19,300),(Design.MineCrate,16,23,346),
             (Design.SandCrate,16,19,300),(Design.MineBarrel,16,27,392),(Design.SandBarrel,16,27,392),
             (Design.PreservesJar,16,26,350),(Design.StumpFireBowl,14,24,308),(Design.BarrelFireBowl,16,25,342),
-            (Design.PrairieCabinet,16,32,496),(Design.AlienScarecrow,14,29,254),(Design.SnowScarecrow,16,31,276)})
+            (Design.GoldFireBowl,14,24,258),(Design.SlimePress,16,31,386),(Design.Cask,16,28,408),
+            (Design.StorageBarrel,15,30,342),(Design.LeverCrate,15,26,294),(Design.BoxedCactus,16,32,288),
+            (Design.JunimoCabinet,16,32,500),(Design.PrairieCabinet,16,32,496),
+            (Design.AlienScarecrow,14,29,254),(Design.SnowScarecrow,16,31,276)})
         {
             var solid=Shape(d,width,height);
             check(Enumerable.Range(0,width*height).Count(i=>solid.Hit(i%width,i/width,out _,out _))==area,
                 $"the {width} by {height} {d} solid projects the measured area before fitting");
         }
+        var shed=Shape(Design.BigShed,112,127);
+        check(shed.Hit(7,76,out _,out var west) && west.Z>.6f && west.X<-.6f &&
+            shed.Hit(103,74,out _,out var east) && east.Z>.6f && east.X>.6f,
+            "both marked Big Shed corners sit on the roof pitch above the wall");
+        var tub=Shape(Design.SandBarrel,16,27);
+        check(tub.Hit(8,11,out float lid,out var flat) && flat==Vector3.UnitZ && lid==15 &&
+            tub.Hit(8,12,out _,out var stave) && stave.Y>.95f,
+            "the sand lid reaches the last painted row and turns down at the front");
         var king=Shape(Design.PrairieCabinet,16,32);
         check(Enumerable.Range(16,5).All(y=>king.Hit(7,y,out float z,out var n) && z==11 && n==Vector3.UnitZ)
             && king.Radius.Y*2<=9 && king.BlocksColumn(7,12,10,10) && !king.BlocksColumn(7,12,14,14),
@@ -69,9 +80,9 @@ internal static class ReviewFixtureChecks
                 bed==Vector3.UnitZ && hayZ==8 && coop.BlocksColumn(x,1,14,14)),
             "the big coop timber stops at the outline and the straw shares a single pen floor");
         var house=Shape(Design.House,144,144);
-        check(house.Hit(131,105,out var deck,out var deckNormal) && deck==14 && deckNormal==Vector3.UnitZ &&
-            !house.BlocksColumn(131,house.RearDepth-25,15,15),
-            "the narrow rear landing continues the starter deck at the same height");
+        check(house.Hit(131,105,out var rail,out var railNormal) && rail==26 && railNormal==Vector3.UnitZ &&
+            house.BlocksColumn(131,house.RearDepth-17,15,25) && !house.BlocksColumn(131,house.RearDepth-25,15,15),
+            "the starter rail continues over the marked landing and stops at the painted rear edge");
         check(Enumerable.Range(1,5).All(i=>
             mill.BlocksColumn(42+i,24+i,23,23) && !mill.BlocksColumn(42+i,24+i,24,25) &&
             !mill.BlocksColumn(42+i,24+i,12,20) && mill.BlocksColumn(40+i,26+i,24,24) &&
@@ -79,11 +90,13 @@ internal static class ReviewFixtureChecks
             !mill.BlocksColumn(49,31,23,24),
             "both rails and open bed leave the bevel along +X,+Y with air underneath and a short outlet");
         check(house.Hit(130,125,out var endZ,out var board) && board==Vector3.UnitY && endZ>14 &&
-            house.Hit(130,111,out var landing,out _) && MathF.Abs(landing-14)<.001f,
-            "the starter porch has a vertical rail end above the continuous rear deck");
+            house.Hit(130,111,out var landing,out _) && MathF.Abs(landing-26)<.001f,
+            "the starter porch has a vertical rail end meeting its level top");
         check(new[]{3,108}.All(x=>hutch.Hit(x,32,out float z,out var n) && z>50 && z<57 && n==Vector3.UnitY) &&
-            hutch.Hit(12,50,out float l,out _) && l==57 && hutch.Hit(99,51,out float r,out _) && r==57,
-            "the side stones show dark fronts and the crown follows both angled returns");
+            new[]{12,99}.All(x=>hutch.Hit(x,50,out float cap,out var low) && cap==50 && low==Vector3.UnitZ &&
+                hutch.Hit(x,47,out float terraceZ,out _) && terraceZ==46) &&
+            hutch.Column(15,60)==50 && hutch.Column(16,60)==57 && hutch.Column(96,60)==50 && hutch.Column(95,60)==57,
+            "the low crown follows both returns, steps up vertically at the merlons and clears the roof");
         check(stable.Hit(31,40,out var wallZ,out var wall) && wallZ<30 && wall==Vector3.UnitY &&
             Shape(Design.BigShed,112,127).Hit(87,6,out float chimney,out var flueFront) &&
             flueFront==Vector3.UnitY && chimney>87,
@@ -130,7 +143,9 @@ internal static class ReviewFixtureChecks
         var tv=Shape(Design.FurnitureTubeTV,30,44);
         check(tv.Hit(15,37,out _,out var baseFace) && baseFace==Vector3.UnitY &&
             tv.Hit(15,18,out _,out var screen) && screen==Vector3.UnitY &&
-            tv.Hit(15,8,out _,out var top) && top==Vector3.UnitZ,
+            tv.Hit(15,6,out float vent,out var top) && top==Vector3.UnitZ && vent==33 &&
+            tv.Hit(15,8,out _,out var grille) && grille==Vector3.UnitY &&
+            tv.Hit(15,10,out float housing,out _) && housing==31,
             "the budget TV has a square drawer cabinet, flat screen and horizontal housing");
         var leaf=new byte[16*32];
         for(int row=8;row<=20;row++)foreach(int x in new[]{4,11})leaf[row*16+x]=1;
@@ -142,6 +157,10 @@ internal static class ReviewFixtureChecks
                 Enumerable.Range(0,plant.Depth).Any(row=>plant.BlocksColumn(4,row,14,14)),
                 $"{shape} preserves gaps between single-pixel leaves in geometry and shadows");
         }
+        leaf[31*16+10]=1;
+        var vine=Builder.FitLeafRuns(new(Kind.Prop,0,0,16,32,Design:Design.PottedVine),leaf)!;
+        check(vine.Hit(10,31,out var tipZ,out _) && tipZ>0 && !vine.Hit(9,31,out _,out _),
+            "the last dangling leaf reaches the floor without filling its neighboring gap");
         check(MachinePaint.MetalTexel(Design.DriedSunflowers,15,6,8) &&
             !MachinePaint.MetalTexel(Design.DriedSunflowers,15,6,22),
             "the blue sunflower vessel alone receives the metallic finish");
@@ -172,7 +191,65 @@ internal static class ReviewFixtureChecks
             new[]{new Sprite(Kind.Ground,0,0,w,h),lamp},Array.Empty<Vector2>()){Indoors=true});
         var light=new OrbitLight(scene,default,new Vector3(-200,-200,52));
         var lit=light.Exposure(new Vector3(48,80,0),Vector3.UnitZ,0);
-        check(lit.Z>lit.Y && lit.Y>lit.X && lit.X>0 && HutchHardware.Lamps(Design.Hutch).Count()==2,
+        check(lit.Z>lit.Y && lit.Y>lit.X && lit.X>0 && ModelLights.Lamps(Design.Hutch).Count()==2,
             "the two tank emitters and the indoor sconces use the blue fixture pass");
+        CheckSources(check);
+        var endBoard=Builder.BedEnd(Enumerable.Repeat((byte)1,256).ToArray());
+        check(endBoard.Hit(8,12,out var bedZ,out var bedTop) && bedZ==3 && bedTop==Vector3.UnitZ &&
+            endBoard.Hit(8,13,out _,out var bedFront) && bedFront==Vector3.UnitY &&
+            endBoard.Column(8,15)==3 && endBoard.ForwardDepth==0,
+            "the exposed bed rail turns down within its own tile and leaves the next soil row open");
+        check(MachinePaint.MetalTexel(Design.GoldLewis,16,7,13) &&
+            MachinePaint.MetalTexel(Design.GoldFireBowl,14,7,10) &&
+            MachinePaint.MetalTexel(Design.SodaCabinet,16,6,11) &&
+            MachinePaint.Matte(Design.Textile) && MachinePaint.Matte(Design.OilMaker),
+            "gold and the soda door are reflective while the two worktables stay diffuse");
+        var kart=Shape(Design.JunimoCabinet,16,32);
+        check(Enumerable.Range(18,5).All(row=>kart.Hit(6,row,out float z,out var n) &&
+            z==9 && n==Vector3.UnitZ) && kart.Hit(6,23,out _,out var door) && door==Vector3.UnitY,
+            "the kart controls sit on a horizontal shelf ending above the coin door");
+        var cactus=Shape(Design.BoxedCactus,16,32);
+        check(Enumerable.Range(6,4).All(x=>cactus.Hit(x,10,out _,out _)) &&
+            Enumerable.Range(12,10).All(row=>cactus.Hit(7,row,out var z,out _) && z>6),
+            "the four-pixel crown and stalk belong to the cactus above its square planter");
+    }
+
+    static void CheckSources(Action<bool,string> check)
+    {
+        const int width=96,height=120;
+        const int target=101*width+48;
+        foreach(var d in new[]{Design.PrairieCabinet,Design.JunimoCabinet,Design.CursedCabinet,
+            Design.TimberLantern,Design.IronLantern})
+        {
+            bool post=d is Design.TimberLantern or Design.IronLantern;
+            var lamp=post?new Sprite(Kind.Post,43,33,10,31,Design:d):new Sprite(Kind.Box,40,32,16,32,Design:d);
+            // Keep the mouse lamp fixed. Probe the same floor texel, then
+            // place a solid cabinet between it and the emitter.
+            bool Matches(bool blocked)
+            {
+                var sprites=new List<Sprite>{new(Kind.Ground,0,0,width,height),lamp};
+                if(blocked)sprites.Add(new(Kind.Box,40,53,16,31,Design:Design.SodaCabinet));
+                var scene=new Scene(new Frame(width,height,Enumerable.Repeat((byte)100,3*width*height).ToArray(),
+                    new int[width*height],sprites.ToArray(),Array.Empty<Vector2>()){Indoors=true});
+                var survey=new OrbitLight(scene,default,new Vector3(-200,-200,52));
+                var exposure=survey.Exposure(new Vector3(48.5f,101.5f,0),Vector3.UnitZ,0);
+                if(post && !blocked)
+                {
+                    // Sweep across a receiving strip in subpixel increments.
+                    // The cap and posts must still stop a different light.
+                    for(int i=-128;i<=128;i++)
+                        if(survey.Exposure(new Vector3(48.5f+i*.125f,76.25f,0),Vector3.UnitZ,0).X<=0)return false;
+                    if(!survey.Blocked(new Vector3(48.5f,80,8),new Vector3(0,-40,0),0))return false;
+                }
+                var lighting=new Lighting(scene);
+                var pixels=new uint[width*height];
+                var options=Options.Default with {Bounce=false};
+                lighting.Render(pixels,1,1,Layer.Lit,options);
+                uint on=pixels[target];
+                lighting.Render(pixels,1,1,Layer.Lit,options with {Torches=false});
+                return (on==pixels[target])==blocked && (exposure==Vector3.Zero)==blocked;
+            }
+            check(Matches(false) && Matches(true),$"{d} illuminates the floor and respects an intervening solid in both views");
+        }
     }
 }

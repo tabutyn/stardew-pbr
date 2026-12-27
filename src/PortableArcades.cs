@@ -25,28 +25,19 @@ internal sealed partial class Builder
             KingCabinet(design==Design.CursedCabinet);
             return;
         }
-        const float rear=13.3f;
-        const float trim=1.87f;
-        const float screenTop=19.5f;
-        const float shelfTop=10.9f;
-
-        CornerBody(.35f,15.65f,.32f,rear,0,8.45f,1.0f,.95f,3,.97f);
-        Box(1.07f,14.93f,7.3f,rear-.1f,7.8f,18.05f);
-        Box(2.4f,13.6f,.08f,.82f,2.2f,7.3f);
-        Box(6.2f,10.1f,.07f,.85f,5.52f,6.82f);
-        foreach(float edge in new[]{.65f,15.35f-trim})
-            Across(edge,edge+trim,7.7f,(.55f,10f),(1.16f,shelfTop),(3.42f,screenTop-1.4f),
-                (5.52f,screenTop),(8.25f,screenTop-.82f),(rear-.4f,18.24f));
-
-        Across(.85f,15.15f,8.15f,(.12f,9.38f),(1.38f,10.25f),(4.4f,shelfTop));
-        Screen(2.7f,13.3f,3.65f,6.17f,11.85f,screenTop);
-        Box(2.05f,13.95f,1.82f,4.23f,shelfTop-.63f,shelfTop+.61f);
-        Box(1.72f,14.28f,4.55f,7.57f,screenTop-.14f,screenTop+1.05f);
-
-        Across(.8f,15.2f,18.3f,(3.9f,24.8f),(6.7f,24.2f),(11.5f,20.1f),(rear,18.6f));
-        Box(1.8f,14.2f,3.15f,4.48f,21.35f,23.8f);
-        Turn(10.75f,1.72f,1.52f,1.05f,12,(10f,.86f),(10.6f,1),(11.32f,.84f));
-        Box(4.6f,8.15f,1.82f,3.3f,10.25f,11.36f);
+        // Kart has a level five-row blue control panel directly below
+        // the monitor. Row 23 starts the vertical coin door.
+        Box(0,16,0,12,0,9);
+        Box(0,16,6,12,9,15);
+        foreach(float edge in new[]{0,14})
+            Box(edge,edge+2,3.5f,12,9,15);
+        Screen(2,14,5,5.75f,9,15);
+        Box(0,16,3,12,14.5f,15);
+        Extrude(3,12,15,0,new[]{(1f,18.9f),(2f,20f),(14f,20f),(15f,18.9f)});
+        Box(1,15,2.75f,4,18,20);
+        Turn(8.5f,3,1.1f,.8f,12,(9,1),(10.5f,.87f));
+        foreach(float x in new[]{3,12})
+            Turn(x,2,.86f,.65f,12,(9,1),(9.65f,.86f));
     }
 
     void KingCabinet(bool cursed)

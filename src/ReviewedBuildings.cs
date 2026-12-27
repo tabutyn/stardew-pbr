@@ -18,10 +18,11 @@ internal sealed partial class Builder
         float Foot(float x)=>Math.Max(1,12-Math.Min(x,112-x));
         float Back(float x)=>42-Math.Max(0,15-Math.Min(x,112-x));
         Extrude(1,42,0,0,front,Foot,Back);
-        // At x0 the roof spans rows 48–69. It sits nine rows
-        // behind the lower timber corner rather than sharing its foot.
-        float RoofTurn(float x)=>Math.Max(0,10-Math.Min(x,112-x));
-        Extrude(0,42,0,4,roof,x=>Foot(x)+RoofTurn(x),x=>Back(x)+RoofTurn(x));
+        // Both shingled ends run continuously to the drip line. Pull
+        // only the rear corners in, keeping the front of the pitched
+        // tiles ahead of the chamfered wall all the way to the eave.
+        float RoofBack(float x)=>Back(x)+Math.Max(0,10-Math.Min(x,112-x));
+        Extrude(1,42,0,2,roof,backAt:RoofBack);
         // Rows zero through five contain the recessed mouth. At
         // row six the chimney is already a straight brick face.
         HollowFlue(80,94,32.5f,38,69,57,91,2,5);

@@ -43,8 +43,8 @@ internal sealed partial class Builder
         float Edge(float x)=>x<11?2+2*Square((11-x)/4):x>36?2+2*Square((x-36)/4):2;
         static float Square(float t)=>t*t;
         // Keep that face continuous from the seat up behind the dial.
-        float Crown(float x)=>54-8*Math.Max(0,Math.Max(14-x,x-33))/7;
-        Extrude(2,26,ClockSeat,0,new[]{7f,8,9,10,11,14,33,36,37,38,39,40}
+        float Crown(float x)=>62-8*Math.Max(0,Math.Max(14-x,x-33))/7;
+        Extrude(2,18,ClockSeat,0,new[]{7f,8,9,10,11,14,33,36,37,38,39,40}
             .Select(x=>(x,Crown(x))).ToArray(),Edge);
         ClockBezel();
     }

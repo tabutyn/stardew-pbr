@@ -78,12 +78,12 @@ internal sealed partial class Builder
     }
 
     // Round ends face the aisle. Turn's axis normally points upward.
-    void FeedLog(float center,float radius,float length)
+    void FeedLog(float center,float radius,float length,float squash=1)
     {
         int start=faces.Count;
         Turn(center,0,radius,radius,12,(0,.9f),(.5f,1),(length-.5f,1),(length,.92f));
         static Vector3 Rotate(Vector3 p)=>new(p.X,-p.Z,p.Y);
-        Vector3 Place(Vector3 p)=>Rotate(p)+P(0,.5f,radius);
+        Vector3 Place(Vector3 p)=>(Rotate(p)+P(0,.5f,radius))*new Vector3(1,1,squash);
         for(int i=start;i<faces.Count;i++)
         {
             var (a,b,c,n)=faces[i];
@@ -145,7 +145,7 @@ internal sealed partial class Builder
             case Design.MapAnimalHopper:
             case Design.MapAnimalRoll:
                 Box(12,16,0,12,0,4);
-                if(shape==Design.MapAnimalRoll)FeedLog(6,5,5.5f);
+                if(shape==Design.MapAnimalRoll)FeedLog(6,5,9.5f,.6f);
                 else Turn(6,4,4.5f,4,12,(0,.73f),(6,1),(7,.93f));
                 break;
             case Design.MapAnimalFeed:

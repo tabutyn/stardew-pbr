@@ -735,14 +735,14 @@ internal static class PlaceableChecks
             "the forge has a recessed pitched tray above a raised heater between its feet");
 
         var geodes=Builder.Make(Design.GeodeCrusher,16,28,10);
-        check(!geodes.BlocksColumn(7,8,9,9) && geodes.BlocksColumn(7,8,12,12) &&
-              !geodes.BlocksColumn(7,8,14,14) && geodes.BlocksColumn(7,2,9,9) &&
-              geodes.BlocksColumn(7,2,14,14) && !geodes.BlocksColumn(7,8,2,2),
-            "the crusher openings and foot gap stop at the physical cabinet rear");
+        check(geodes.BlocksColumn(7,8,9,9) && geodes.BlocksColumn(7,8,12,12) &&
+              geodes.BlocksColumn(7,8,14,14) && geodes.BlocksColumn(7,2,9,9) &&
+              geodes.Column(7,5)<geodes.Column(1,5)-3 && !geodes.BlocksColumn(7,8,2,2),
+            "the crusher has a continuous painted front and a square funnel rising from its throat above the foot gap");
 
-        var press=Builder.Make(Design.SlimePress,16,32,12);
-        check(press.BlocksColumn(8,6,11,11) && !press.BlocksColumn(5,9,11,11) &&
-              press.BlocksColumn(2,6,13,13) && press.WorldFaces.Any(f=>f.A.Z>23 && f.Normal.Z>.4f),
+        var press=Builder.Make(Design.SlimePress,16,31,12);
+        check(press.BlocksColumn(8,7,11,11) && !press.BlocksColumn(5,9,11,11) &&
+              press.BlocksColumn(2,7,13,13) && press.WorldFaces.Any(f=>f.A.Z>=22 && f.Normal.Z>.4f),
             "the slime press has a central stem, side fittings and a raised funnel");
 
         var slime=Builder.Make(Design.SlimeIncubator,16,32,12);
@@ -771,13 +771,13 @@ internal static class PlaceableChecks
         var gold=Builder.Make(Design.GoldFireBowl,14,24,11);
         check(stone.Column(1,5)>stone.Column(7,5)+1 && gold.Column(1,5)>gold.Column(7,5)+1 &&
               stone.WorldFaces.Any(f=>f.A.Z>5 && f.A.Z<9 && f.Normal.X>.3f && f.Normal.Y>.2f) &&
-              gold.WorldFaces.Any(f=>f.A.Z<6 && MathF.Max(f.B.Z,f.C.Z)>6 && f.Normal.X>.99f),
-            "both bowls have hollow rims above rounded stone and square gold stems");
+              gold.WorldFaces.Any(f=>f.A.Z<6 && MathF.Max(f.B.Z,f.C.Z)>6 && f.Normal.X>.68f && f.Normal.Y>.45f),
+            "both bowls have hollow rims above rounded stone and cylindrical gold stems");
 
         var tripod=Builder.Make(Design.TripodBrazier,16,24,10);
         var barrel=Builder.Make(Design.BarrelFireBowl,16,25,12);
         check(!tripod.BlocksColumn(8,7,3,3) && tripod.BlocksColumn(8,5,10.2f,10.2f) &&
-              barrel.BlocksColumn(8,7,3,3) && barrel.Column(1,5)>barrel.Column(8,5)+1,
+              barrel.BlocksColumn(8,7,3,3) && barrel.Column(1,7)>barrel.Column(8,7)+1,
             "light passes under the open wooden tripod but stops at the barrel staves");
 
         var fire=Builder.Make(Design.Campfire,16,17,12);
@@ -836,10 +836,10 @@ internal static class PlaceableChecks
         var vase=Builder.Make(Design.ObsidianVase,15,25,10);
         var barrel=Builder.Make(Design.StorageBarrel,16,27,12);
         check(vase.Column(3,5)>vase.Column(7,5)+1 &&
-              barrel.Column(2,5)>barrel.Column(7,5)+.65f &&
+              barrel.Column(2,5)<barrel.Column(7,5)-6 &&
               barrel.BlocksColumn(7,5,1,1) &&
               vase.WorldFaces.Any(f=>f.A.X<1.4f && f.A.Z>7 && f.Normal.Z<-.3f),
-            "the vase has an inset opening and loop handles while the barrel has a solid recessed head");
+            "the vase keeps its hollow and handles while the pipe tank rises above a flat lid");
     }
 
     static void UtilityProfiles(Action<bool,string> check)

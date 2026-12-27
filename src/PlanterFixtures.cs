@@ -56,7 +56,12 @@ internal sealed partial class Builder
             case Design.FallSunflowerPot:
                 soil=RoundPot(center,6.82f,5.25f,6.32f);
                 break;
-            case Design.BoxedCactus or Design.BoxedCactusBloom or Design.BoxedEmpty:
+            case Design.BoxedCactus:
+                // The blue rim starts at row 15 and ends at 23.
+                // The pot's underside ends one row above the tile.
+                soil=SquarePlanter(9,8.2f,1);
+                break;
+            case Design.BoxedCactusBloom or Design.BoxedEmpty:
                 soil=SquarePlanter(depth,8.15f);
                 break;
             case Design.BoxedFlowers or Design.BoxedMushrooms or Design.BoxedConifer:
@@ -184,7 +189,11 @@ internal sealed partial class Builder
                 BareBranches();
                 break;
             case Design.BoxedCactus:
-                Cactus(10.45f,3.4f,false);
+                // Rows 10..22 sit in front of the blue rim. Place
+                // the full green run on the cylinder, with the rounded
+                // crown ending at the painted four-pixel tip.
+                Turn(8,5.35f,4,1.95f,28,(soil-.2f,.92f),(soil+.8f,1),(12.75f,1),
+                    (14.25f,.89f),(15.5f,.6f),(16.12f,.4f));
                 break;
             case Design.BoxedCactusBloom:
                 Cactus(16.7f,2.9f,true);
@@ -346,22 +355,23 @@ internal sealed partial class Builder
         }
     }
 
-    float RoundPot(float center,float rx,float ry,float rim)
+    float RoundPot(float center,float rx,float ry,float rim,float foot=.68f)
     {
         float soil=rim-1.8f;
-        Turn(8,center,rx,ry,20,(0,.68f),(rim*.21f,.81f),(rim*.8f,.99f),(rim-.5f,1),
+        Turn(8,center,rx,ry,20,(0,foot),(rim*.21f,Math.Max(.81f,foot)),(rim*.8f,.99f),(rim-.5f,1),
             (rim,.95f),(rim,.73f),(soil,.7f));
         return soil;
     }
 
-    float SquarePlanter(int depth,float rim)
+    float SquarePlanter(int depth,float rim,float front=0)
     {
         float soil=rim-2.0f;
-        CornerBody(.42f,15.58f,.38f,depth-.4f,0,soil,1.0f,1.05f,3);
-        Box(.48f,15.52f,.41f,2.12f,soil-.15f,rim);
+        CornerBody(.42f,15.58f,front+.38f,depth-.4f,0,soil,front>0 ? .15f : 1,front>0 ? .15f : 1.05f,3);
+        Box(.48f,15.52f,front+.41f,2.12f,soil-.15f,rim);
         Box(.48f,2.07f,2.12f,depth-1.92f,soil-.15f,rim);
         Box(13.93f,15.52f,2.12f,depth-1.92f,soil-.15f,rim);
-        Box(.48f,15.52f,depth-1.94f,depth-.45f,soil-.15f,rim);
+        if(front>0)CornerBody(.48f,15.52f,depth-1.94f,depth-.45f,soil-.15f,rim,.95f,.73f,4);
+        else Box(.48f,15.52f,depth-1.94f,depth-.45f,soil-.15f,rim);
         return soil;
     }
 }

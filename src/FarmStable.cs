@@ -22,6 +22,9 @@ internal sealed partial class Builder
         // silhouette fixed while clearing the dark wall boards.
         Eaves(0,StableWallFar,2,(0,StableRoofAt(0)),(64,StableRoofAt(64)));
         StablePost(2,8);
+        // Binding around the left post projects one column over the
+        // slab. The horizontal strap crosses the shaft at rise 19.
+        Box(1,2,0,3,16,20);
         StablePost(57,62);
         Box(1,9,0,5,StableDeck,4);
         Box(56,63,0,5,StableDeck,4.5f);

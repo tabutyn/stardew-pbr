@@ -25,10 +25,18 @@ internal sealed partial class Builder
                 FireBowl(7,5.55f,7,5.05f,10.8f,14.6f);
                 break;
             case Design.GoldFireBowl:
-                CornerBody(.05f,13.95f,0,10.85f,0,2.7f,1.1f,1.25f,1);
-                Box(3.3f,10.7f,2.15f,8.4f,2.25f,4.35f);
-                Box(4.4f,9.6f,2.8f,7.75f,4.1f,12);
-                FireBowl(7,5.45f,7,5.2f,10.25f,14.6f);
+                CornerBody(0,14,0,6,0,1.7f,4.6f,3,8);
+                Turn(7,3.35f,3.85f,2.4f,24,(1.7f,1),(3.7f,.78f),(11.5f,.78f));
+                int bowl=faces.Count;
+                Turn(7,5.45f,7,4.85f,32,(9.2f,.45f),(10.6f,.79f),(12.6f,1),
+                    (13.7f,1),(13.7f,.74f),(12,.55f));
+                // Flatten the rear bevel over the eight painted rim pixels.
+                static Vector3 Rim(Vector3 p)=>p with {Y=Math.Max(-10.3f,p.Y-.13f*Math.Max(0,-p.Y-7))};
+                for(int i=bowl;i<faces.Count;i++)
+                {
+                    var (a,b,c,n)=faces[i];
+                    faces[i]=(Rim(a),Rim(b),Rim(c),n);
+                }
                 break;
             case Design.CarvedFireBowl:
                 CornerBody(.05f,13.95f,0,10.7f,0,2.25f,2.4f,1.45f,3);
@@ -60,12 +68,14 @@ internal sealed partial class Builder
                 // side of the raised sixteen-pixel hoop at rows 16..24.
                 Turn(8,4.85f,7,4.85f,32,(0,1),(6,1));
                 Turn(8,5,8,5,32,(3.95f,1),(9.5f,1),(9.7f,.95f));
+                // The mouth ends on source row 14. The pale vertical
+                // staves immediately below it are the front, not the lid.
+                // The rear arc is deeper than the front in the art.
+                // Fit it to the two outside staves and the last row of the lip.
                 int rim=faces.Count;
-                Turn(8,5.85f,7.25f,5.85f,32,(8,1),(13.7f,1),(13.7f,.72f),(11,.64f));
-                // The rear lip ends at the top of the 25-row frame.
-                // Clip its last fraction of a pixel without lowering the
-                // rest of the staves, mouth or hoop.
-                static Vector3 Lip(Vector3 p)=>p with {Y=Math.Max(p.Y,-11.3f)};
+                Turn(8,5.85f,7.25f,5.85f,32,(8,1),(17,1),(17,.72f),(14.5f,.64f));
+                static Vector3 Lip(Vector3 p)=>p with {Y=p.Y < -5.85f ?
+                    Math.Max(-8,p.Y+3.3f) : p.Y*(2.55f/5.85f)};
                 for(int i=rim;i<faces.Count;i++)
                 {
                     var (a,b,c,n)=faces[i];
