@@ -207,6 +207,14 @@ internal static class SpriteSkin
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
+            // These stock chairs distinguish wood and foliage by the
+            // captured color, so opacity alone is not a valid cache key.
+            if(Builder.GardenChairModel(sprite.Design) && art!=null &&
+                Builder.FitMeasuredFurniture(sprite,template,mask,art) is { } gardenSeat)
+            {
+                proxies[id]=proxy with {Mesh=gardenSeat,Depth=gardenSeat.RearDepth};
+                continue;
+            }
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
             {

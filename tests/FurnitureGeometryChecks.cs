@@ -98,6 +98,7 @@ internal static class FurnitureGeometryChecks
         OutdoorSeatSupports(check);
         PaddedChairSupports(check);
         OrnateChairSupports(check);
+        GardenSeatSupports(check);
     }
 
     static void StoolSupports(Action<bool,string> check)
@@ -219,6 +220,31 @@ internal static class FurnitureGeometryChecks
             !fixture.Blocks(new(7.5f,-5.25f,16.25f),ray) && fixture.Blocks(new(5.5f,-5.25f,16.25f),ray) &&
             !carved.BlocksColumn(8,d-3,.25f,1),
             "wizard chair retains its carved opening through the real back and space beneath its deck");
+    }
+
+    static void GardenSeatSupports(Action<bool,string> check)
+    {
+        const int w=16,h=32;
+        const uint bark=0xff283e91,leaf=0xff285e22;
+        var pixels=new uint[w*h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            if(y<16 && x is (0 or 4 or 8 or 12 or 15))pixels[y*w+x]=y<6?leaf:bark;
+            else if(y is >=16 and <=29 && x is >=2 and <=13 || y>=30 && x is (3 or 4 or 11 or 12))
+                pixels[y*w+x]=bark;
+        }
+        var piece=FurnitureShape.Make(Design.FurnitureStumpSeat,16,0,w,h,false,pixels)!;
+        var stump=piece.At(piece.Place(10,10)).Mesh!;
+        int d=stump.RearDepth;
+        check(stump.NativeContacts && stump.WorldFaces.Any(face=>face.Normal.Z>.999f &&
+            face.A.Z==8.5f && face.B.Z==8.5f && face.C.Z==8.5f) &&
+            !stump.Comparison.Hit(6,31,out _,out _) && stump.Comparison.Hit(3,31,out _,out _) &&
+            stump.BlocksColumn(8,d-4,.25f,1),
+            "the stump seat has a level cut and a rooted center without filling the front root gaps");
+        check(stump.Comparison.Hit(4,3,out _,out _) && !stump.Comparison.Hit(6,3,out _,out _) &&
+            !piece.Blocks(new(6.5f,-.1f,24),new(0,-8,0)),
+            "painted shoots make separate shadow volumes with clear air between branches");
     }
 
     static void Fixtures(Action<bool,string> check)
