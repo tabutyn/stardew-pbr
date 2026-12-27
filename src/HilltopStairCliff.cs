@@ -61,6 +61,7 @@ internal sealed partial class Terrain
         bool TryStairColumn(int x,int expectedToe,int blend,bool paintedCrest,out HilltopCourse fit)
         {
             fit=default;
+            if(GradedCourse((expectedToe-18)*w+x))return false;
             if(!StairCliffProfile(art,x,ramp.Top,expectedToe,out int rim,out int toe,paintedCrest))return false;
             int start=rim;
             while(start>Math.Max(1,rim-blend) && HilltopDry(Tile(x,start-1)) &&

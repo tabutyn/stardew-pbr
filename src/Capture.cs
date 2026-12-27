@@ -900,12 +900,12 @@ internal sealed partial class Capture
         region=area;
         w=area.Width;h=area.Height;
         locationName=farm.Name;
-        reviewChannel=ReviewYard.IsReviewMap(locationName);
+        reviewChannel=ReviewYard.IsReviewMap(locationName) && !ReviewYard.IsCliffMap(locationName);
         shoreReview=ReviewYard.IsShoreMap(locationName);
         Standard=farm is Farm && Game1.whichFarm==0;
         // Native Hill-top ledge courses use a 36-texel step. Terrain
         // measures the stair and landing separately from that course.
-        Hilltop=farm is Farm && Game1.whichFarm==3;
+        Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName);
         outdoorsMap=farm.IsOutdoors;
         masteryCave=MasteryCaveArt.Native(farm.mapPath.Value) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==MasteryCaveArt.Width/16 && MasteryCaveArt.Sheet(s.ImageSource));
@@ -1017,6 +1017,7 @@ internal sealed partial class Capture
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
+        ReadCliffs(farm,Pixels);
         if(bed!=null)ReadCoast(farm,Pixels);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
@@ -2559,6 +2560,7 @@ internal sealed partial class Capture
 
     internal Frame Finish(ElevationEdits? edits=null)
     {
+        FitCliffs();
         FitCoast(edits);
         if(reviewBank is { } bank)world.ReviewBasin=FitReviewBank(bank.Width,bank.Source);
         if(tileData.Any(t=>t.IslandShore))

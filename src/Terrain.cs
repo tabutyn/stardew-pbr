@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -258,10 +258,7 @@ internal sealed partial class Terrain
     // second column starts one tile higher or lower. In screen projection
     // the rim shifts eight rows per column. The last four rows of the
     // standard foot are mostly transparent soil beneath the rocks.
-    internal static float FootY(int foot,int bottom,float u)=>bottom-4+(foot switch {
-        442=>-u*.5f,443=>8-u*.5f,539=>u*.5f,540=>u*.5f-8,
-        371=>4-u,396=>4-MathF.Min(u,8),_=>0
-    });
+    internal static float FootY(int foot,int bottom,float u)=>CliffArt.Edge(foot,bottom,u);
 
     public static int? ParseHeight(string? value)
     {
@@ -661,6 +658,7 @@ internal sealed partial class Terrain
         }
         if(!f.FarmCliffs && f.Profiles!=null)
         {
+            if(tiles.Any(t=>t.Cliff!=null))FitCliffLibrary();
             TraceCliffs(f.Profiles);
             TrimOpenEnds(f.Profiles);
             foreach(var ramp in Ramps)
@@ -961,7 +959,8 @@ internal sealed partial class Terrain
             float edge=FootY(foot,y+1,x%16+.5f);
             int end=foot is 371 or 396?(int)MathF.Floor(edge):(int)MathF.Round(edge);
             int start=end-terraceRise;
-            if(start<=0 || end>=h || !art.Trace(x,start,end,out int lip,out int toe))continue;
+            if(start<=0 || end>=h || GradedCourse((end-terraceRise/2)*w+x) ||
+                !art.Trace(x,start,end,out int lip,out int toe))continue;
             float slope=Slope((end-terraceRise/2)*w+x);
             // An opaque strip continuing into unrelated tiles provides no
             // contour evidence. Retain the exact authored diagonal there.
@@ -1145,6 +1144,10 @@ internal sealed partial class Terrain
             // also limits the depth of the plateau seen from overhead.
             // Project that tread back to the high landing before cutting.
             int notch=Array.FindIndex(opening,v=>v>d);
+            // A full column beside an opening is still the same wall.
+            // Only recut stone where a tread interrupts its silhouette.
+            if(Tile(x,bottom-1).Cliff!=null && GradedCourse((foot-18)*w+x) &&
+                (notch<0 || top+notch>=toe))continue;
             if(notch>0 && top+notch<ramp.Bottom)
             {
                 float seat=top+notch+Floor(top+notch);

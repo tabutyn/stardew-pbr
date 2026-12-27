@@ -1404,7 +1404,9 @@ internal sealed partial class Survey
                         Abs(normal.X)>.52f && Abs(normal.Z)<.48f && scene.Terrain!.WestGorgeFace(sample);
                     bool trailSide=rock!=null && !artAngle && Abs(normal.Z)<.8f &&
                         (islandTrail && normal.X>.42f || eastReturn && normal.X<-.42f);
-                    bool exposedStone=sideRock || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool returnSide=rock!=null && !artAngle && terrainSample && Abs(normal.X)>.48f &&
+                        Abs(normal.Z)<.75f && scene.Terrain?.CliffReturn(sx,sy)==true;
+                    bool exposedStone=sideRock || returnSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;
                     if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);

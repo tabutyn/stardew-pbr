@@ -268,6 +268,8 @@
     <Compile Include="../src/HilltopStairCliff.cs" />
     <Compile Include="../src/HilltopRim.cs" />
     <Compile Include="../src/CliffTaper.cs" />
+    <Compile Include="../src/CliffLibrary.cs" />
+    <Compile Include="../src/CliffAssembly.cs" />
     <Compile Include="../src/SideReturns.cs" />
 
     <Compile Include="../src/WaterSurface.cs" />

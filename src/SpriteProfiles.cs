@@ -111,12 +111,32 @@ internal sealed class SpriteProfiles
         return Vector3.Normalize(n+Gradient(1,0)*tangent+Gradient(0,-1)*up);
     }
 
+    // Standard Farm builds solid proxies from longer wall runs. Resolve
+    // their contacts from the same atlas profiles as the height field.
+    readonly Dictionary<(int Column,int Row),CliffProfile> courses=new();
+    internal void RegisterCliff(int column,int row,CliffProfile profile)=>courses[(column,row)]=profile;
+
     // Follow a single contiguous column from inside a known rock stack.
     // Constrain the search to its own rim and toe, even on stacked terraces.
     internal bool Trace(int x,int top,int end,out int rim,out int toe)
     {
         rim=top;toe=end;
-        if(stone==null || end-top<12)return false;
+        if(end-top<12 || (uint)x>=width)return false;
+        if(courses.Count!=0 && end-top>=40)
+        {
+            int row=(end-1)/16;
+            for(int j=row-1;j<=row+1;j++)
+            {
+                if(!courses.TryGetValue((x/16,j),out var course) ||
+                    course.Columns[x%16] is not { } slice)continue;
+                int first=(j-3)*16;
+                int lip=first+slice.Lip,baseRow=first+slice.Toe;
+                if(lip<0 || baseRow>height || Abs(lip-top)>12 || Abs(baseRow-end)>12)continue;
+                rim=lip;toe=baseRow;
+                return true;
+            }
+        }
+        if(stone==null)return false;
         int mid=(top+end)/2;
         if(Sample(x,mid)==0)return false;
         int a=mid,b=mid+1;

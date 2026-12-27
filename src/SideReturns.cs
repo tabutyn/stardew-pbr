@@ -2,6 +2,12 @@ namespace StardewPBR;
 
 internal sealed partial class Terrain
 {
+    // The few texels along a return are the edge of the turf. When
+    // turned, use the map's adjoining rock for the exposed stone wall.
+    readonly HashSet<int> returnTiles=new();
+    internal bool CliffReturn(int x,int y)=>returnTiles.Count!=0 &&
+        GradedCourse(y*w+x) && returnTiles.Contains(y/16*columns+x/16);
+
     // A connected side lip is drawn in full-height tiles, like the
     // front it meets. Its atlas sequence describes the return, so it
     // cannot carry a second rise at the same storey.
@@ -14,13 +20,14 @@ internal sealed partial class Terrain
         int inner=start+(step==1?-1:16);
         int outer=start+(step==1?16:-1);
         if((uint)outer>=w || (uint)inner>=w)return false;
-        // The 365/366 bend turns onto a shelf. Match its straight wall
-        // five rows lower and the existing shelf level on both sides.
+        // The 365/366 bend and its 369/370 mirror turn onto a shelf.
+        // Confirm the lower wall and the existing levels on both sides.
         int next=Tile(outer,y).CliffFoot;
         int lower=y+80;
-        if(foot==366 && next==365 && lower<h && Tile(x,lower).CliffFoot==541 &&
+        if(lower<h && (foot==366 && next==365 && Tile(x,lower).CliffFoot==541 ||
+            foot==369 && next==370 && Tile(x,lower).Cliff?.Art.Foot==544) &&
             Tile(inner,lower).CliffFoot is 542 or 543 &&
-            Level(x,y)==Level(inner,y) && Level(x,y)==Level(outer,y)+WalkLevels.Rise)
+            Level(x,y)==Level(inner,y) && Level(x,y)==Level(outer,y)+terraceRise)
         {
             rows=(y,lower);
             return true;
@@ -56,12 +63,16 @@ internal sealed partial class Terrain
             int foot=Tile(start,bottom).CliffFoot;
             if(!AttachedSide(start,bottom,foot,out var rows))continue;
             int left=start-1,right=start+16;
+            // The lower end tile occupies the same column as the upper
+            // turn. Rebuild the full return from the two shared edges,
+            // including the portion already fitted as a front.
+            bool square=rows.B==bottom+80 && Tile(start,rows.B).Cliff!=null;
             // Put each edge on the neighbouring wall's projected
             // boundary. A trimmed shoulder may move a few rows.
             float Edge(int x,int row)
             {
                 int i=row*w+x;
-                if(HasCorners(i))return Corners(i).Top;
+                if(HasCorners(i))return !square?Corners(i).Top:x==left?Corners(i).B:Corners(i).A;
                 if(Traced(i) || IsRamp(i))return Edges(i).Top;
                 return IsFace(i)?Height(i)+.5f:Level(x,row);
             }
@@ -85,15 +96,9 @@ internal sealed partial class Terrain
             float Fraction(int x)=>Math.Clamp((x-start-(eastShelf?0:crest))/(16f-crest),0,1);
             int top=Math.Max(0,Math.Min(rows.A,rows.B)-75);
             int end=Math.Min(h-1,Math.Max(rows.A,rows.B)+12);
-            bool CanFit(int i)=>!IsRamp(i) && !HasCorners(i) && (eastShelf || !IsFace(i));
-            void ClearFace(int i)
-            {
-                if(!eastShelf)return;
-                // The mirrored return overlaps the lip of the second
-                // wall. Use the joined profile across the overlap.
-                traced.Remove(i);
-                face[i]=0;
-            }
+            bool CanFit(int i)=>!IsRamp(i) && (square && GradedCourse(i) ||
+                !HasCorners(i) && (square || eastShelf || !IsFace(i)));
+            static float Blend(float a,float b,float t)=>t==1?b:a+(b-a)*t;
             bool Ground(int x,int y)=>Tile(x,y) is {Water:false,Deck:false,Walkable:false,Stair:0,
                 SurfaceZ:null,Material:null,TaperFoot:0};
             // Continue the shared cap through any preceding dry edge
@@ -111,7 +116,7 @@ internal sealed partial class Terrain
                     // Y is screen row plus Z. Keep the next world
                     // position at or beyond the current one even when
                     // the two painted stack shoulders differ slightly.
-                    height[y-top]=MathF.Min(Edge(x,y),height[y-top+1]+1);
+                    height[y-top]=square?Edge(x,y):MathF.Min(Edge(x,y),height[y-top+1]+1);
                 return height;
             }
             var west=Boundary(left);
@@ -119,6 +124,7 @@ internal sealed partial class Terrain
             for(int y=top;y<end;y++)
             {
                 if(!Ground(start,y))continue;
+                if(square)returnTiles.Add(y/16*columns+start/16);
                 int row=y-top;
                 float a=west[row],b=east[row],c=east[row+1],d=west[row+1];
                 if(a==b && b==c && c==d)
@@ -127,8 +133,7 @@ internal sealed partial class Terrain
                     {
                         int i=y*w+x;
                         if(!CanFit(i))continue;
-                        ClearFace(i);
-                        elevation[i]=(short)a;
+                        SetRockCourseCell(i,new(a,a,a,a));
                     }
                     continue;
                 }
@@ -137,14 +142,7 @@ internal sealed partial class Terrain
                     int i=y*w+x;
                     if(!CanFit(i))continue;
                     float u=Fraction(x),v=Fraction(x+1);
-                    var cell=new BankCell(a+(b-a)*u,a+(b-a)*v,d+(c-d)*v,d+(c-d)*u);
-                    ClearFace(i);
-                    if(!(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D))
-                    {
-                        gradedCourses.Add(i,cell);
-                        face[i]=16;
-                    }
-                    elevation[i]=(short)MathF.Floor(cell.Center);
+                    SetRockCourseCell(i,new(Blend(a,b,u),Blend(a,b,v),Blend(d,c,v),Blend(d,c,u)));
                 }
             }
         }

@@ -19,12 +19,17 @@ internal sealed partial class ReviewYard
         .Select(coast=>new Section(coast.Key,$"{ShoreCatalog.Category} · {coast.Label}",
             Array.Empty<(Exhibit,bool)>(),coast));
 
-    SpriteReview Priority(Section page)=>page.Coast!.Models.Min(Status);
+    SpriteReview Priority(Section page)=>(page.Cliff?.Models??page.Coast!.Models).Min(Status);
 
-    bool ShoreHit(int x,int y)=>sections[section].Coast?.TileAt(x,y)!=null;
+    bool AssemblyHit(int x,int y)=>sections[section].Coast?.TileAt(x,y)!=null || sections[section].Cliff?.ModelAt(x,y)!=null;
 
     Station? YardStation(float x,float y)
     {
+        if(sections[section].Cliff is { } cliff)
+        {
+            if(cliff.ModelAt(x,y)==null)return null;
+            return stations.FirstOrDefault(s=>s.Left==(int)(x/16) && s.FootY==(int)(y/16)*16);
+        }
         if(sections[section].Coast is not { } layout)
             return y<FrontRow*16?stations.FirstOrDefault(s=>s.Covers(x)):null;
         if(layout.TileAt(x,y) is not { } tile)return null;
