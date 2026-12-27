@@ -19,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Unify cliff strokes and keep joints connected during nudge | Ready for review | Windows | this commit | 1,448 Release checks. Covers one tool for all directions, diagonal and gap continuity, preserving retouched ends and moving a shared front-to-side joint while leaving the base in place. In-game review pending. |
+| Point-based cliff Nudge | In progress | macOS | mac/point-nudge (083017c) | Use a single visible point for click, drag and arrows. Preserve Windows contour joins and the existing terrain files. |
 
 ## Recently merged
 
