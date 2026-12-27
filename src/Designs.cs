@@ -110,7 +110,8 @@ internal enum Design
     MapWizardRoomHearth, MapWizardRoomTable, MapWizardRoomChair, MapWizardRoomStool,
     MapWizardRoomLogs, MapWizardRoomPedestal, MapWizardRoomRune, MapWizardRoomLadder,
     MapWizardRoomLamp, MapWizardRoomBarrel, MapWizardRoomPlanks, MapWizardRoomShrine, MapWizardRoomPlanter, MapWizardRoomFern,
-    MapWizardRoomLeftTrim, MapWizardRoomRightTrim, MapWizardRoomBasementRightTrim
+    MapWizardRoomLeftTrim, MapWizardRoomRightTrim, MapWizardRoomBasementRightTrim,
+    MapWizardRoomBasementWall, MapWizardRoomBasementFront
 }
 
 internal static class Designs

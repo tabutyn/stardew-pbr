@@ -9,6 +9,18 @@ internal sealed partial class Builder
         int w=sprite.Width,h=sprite.Height;
         if(WizardRoomArt.Trim(sprite.Design) && w==16 && h>=32)
             return FitWizardTrim(sprite.Design,h,paint);
+        if(sprite.Design==Design.MapWizardRoomBasementWall)
+            return FitWizardBasementWall(w,h,paint);
+        if(sprite.Design==Design.MapWizardRoomLadder && w==16 && h==48 &&
+            sprite.Level==WizardRoomArt.BasementLadderLift)
+            return FitWizardLadder(w,h,paint);
+        if(sprite.Design==Design.MapWizardRoomBasementFront)
+        {
+            const int frontDepth=4;
+            var front=new Builder();
+            front.Box(0,w,0,frontDepth,0,h-WizardRoomArt.BasementFrontTop-frontDepth);
+            return front.SkinMeasuredFurniture(w,h,frontDepth,paint);
+        }
         int depth=(sprite.Design,w,h) switch
         {
             (Design.MapWizardRoomCauldron,48,48)=>28,
@@ -96,6 +108,70 @@ internal sealed partial class Builder
                 b.Box(x,x+1,d+.125f,d+.625f,z+.025f,z+.4f);
             }
         return b.SkinMeasuredFurniture(w,h,depth,paint);
+    }
+
+    static Structure FitWizardLadder(int width,int height,byte[] paint)
+    {
+        const int back=WizardRoomArt.BasementLadderLift,front=back-1;
+        var builder=new Builder();
+        var columns=new ulong[width];
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+            if(paint[y*width+x]!=0)columns[x]|=1ul<<y;
+        for(int left=0;left<width;)
+        {
+            int right=left+1;
+            while(right<width && columns[right]==columns[left])right++;
+            bool Painted(int row)=>(columns[left] & (1ul<<row))!=0;
+            for(int y=0;y<height;)
+            {
+                if(!Painted(y)){y++;continue;}
+                int first=y++;
+                while(y<height && Painted(y))y++;
+                // The boards sit on the wall at the back edge. The bottom
+                // bevel reaches the floor and preserves the native toe.
+                float top=height-first-back;
+                var a=P(left,front,height-y-front);
+                var b=P(right,front,height-y-front);
+                var c=P(right,back,height-y-back);
+                var d=P(left,back,height-y-back);
+                var e=P(left,front,top);
+                var f=P(right,front,top);
+                var g=P(right,back,top);
+                var h=P(left,back,top);
+                builder.Quad(a,b,f,e,Vector3.UnitY);
+                builder.Quad(d,h,g,c,-Vector3.UnitY);
+                builder.Quad(a,d,c,b,new Vector3(0,1,-1));
+                builder.Quad(e,f,g,h,Vector3.UnitZ);
+                builder.Quad(a,e,h,d,-Vector3.UnitX);
+                builder.Quad(b,c,g,f,Vector3.UnitX);
+            }
+            left=right;
+        }
+        return builder.SkinMeasuredFurniture(width,height,back,paint);
+    }
+
+    static Structure FitWizardBasementWall(int width,int height,byte[] paint)
+    {
+        const int thickness=3;
+        var builder=new Builder();
+        var tops=new int[width];
+        for(int x=0;x<width;x++)
+        {
+            int first=0;
+            while(first<height && paint[first*width+x]==0)first++;
+            tops[x]=height-first-thickness;
+        }
+        // Cap breaks are read from the painted plank wall. Adjacent
+        // columns share a wall plane and a single plumb foundation.
+        for(int left=0;left<width;)
+        {
+            int top=tops[left],right=left+1;
+            while(right<width && tops[right]==top)right++;
+            if(top>0)builder.Box(left,right,0,thickness,0,top);
+            left=right;
+        }
+        return builder.SkinMeasuredFurniture(width,height,thickness,paint);
     }
 
     static Structure FitWizardTrim(Design design,int height,byte[] paint)

@@ -2150,6 +2150,8 @@ internal sealed partial class Capture
                 !OreGeometry.Solid(resourceInk.PackedValue))continue;
             bool greenhouseMatte=GlassRoomArt.Frame(model) && sample is Color dark &&
                 GlassRoomArt.Backdrop(dark.R,dark.G,dark.B);
+            if(model==Design.MapWizardRoomBasementFront && (py&15)<WizardRoomArt.BasementFrontTop)
+                continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 WizardRoomArt.Trim(model) && sample is Color borderInk &&
                 !WizardRoomArt.TrimInk(model,px&15,borderInk.R,borderInk.G,borderInk.B) ||
@@ -2495,7 +2497,9 @@ internal sealed partial class Capture
                 bool voidTile=mapBuildings.Saloon?SaloonArt.MissingFloor(ground.Columns,ground.Tile,ground.Sheet):
                     ground.Columns==0 || ground.Tile==0 && GuildArt.Sheet(ground.Sheet) ||
                     mapBuildings.AnimalRoom && AnimalRoomArt.Sheet(ground.Sheet) && AnimalRoomArt.Cutaway(ground.Tile);
-                if(mapBuildings.ScienceRoom && voidTile || (underlay[i]&0xffffffu)==0 && (black || voidTile))
+                if(mapBuildings.ScienceRoom && voidTile ||
+                    mapBuildings.WizardBasementWall && WizardRoomArt.BehindBasementWall(i%w+region.X,i/w+region.Y) ||
+                    (underlay[i]&0xffffffu)==0 && (black || voidTile))
                     roomBackdrop[i]=true;
                 if(black && roomBackdrop[i] && kinds[owner[i]]==Kind.Decor && !designs.ContainsKey(owner[i]))
                     owner[i]=0;
@@ -2612,7 +2616,9 @@ internal sealed partial class Capture
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
                 model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
                 Level:wallMounts.TryGetValue(id,out var wallMount)
-                    ?IndoorWall.MountLift(wallMount,b.Bottom,region.Y):TransportArt.Lift(model),
+                    ?IndoorWall.MountLift(wallMount,b.Bottom,region.Y):
+                    mapBuildings.WizardBasementWall
+                        ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;

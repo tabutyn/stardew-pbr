@@ -59,6 +59,33 @@ internal static class WizardRoomChecks
                 trim.BlocksColumn((left+right)/2,26,6,6) && !trim.BlocksColumn(left>0?4:12,26,6,6),
                 "the Wizard side trim shares an axial cap and upright shadow face across repeated tiles");
         }
+        var wallPaint=new byte[32*64];
+        for(int y=6;y<64;y++)
+        for(int x=0;x<32;x++)
+            wallPaint[y*32+x]=(byte)(x is >=16 and <20 && y<12?0:1);
+        var rear=Builder.FitWizardFixture(new Sprite(Kind.Prop,0,0,32,64,BaseY:64,
+            Design:Design.MapWizardRoomBasementWall),new Cutout(16,64,32,64),wallPaint)!;
+        check(WizardRoomArt.BasementWallTile(2,1435) && !WizardRoomArt.BasementWallTile(3,1335) &&
+            rear.BlocksColumn(5,1,52,52) && !rear.BlocksColumn(17,1,52,52) && rear.BlocksColumn(17,1,40,40),
+            "native Wizard basement planks share a continuous rear wall with the painted cap break");
+        check(WizardRoomArt.BehindBasementWall(32,63) && !WizardRoomArt.BehindBasementWall(32,64) &&
+            !WizardRoomArt.BehindBasementWall(31,63) &&
+            WizardRoomArt.BasementFixtureLift(Design.MapWizardRoomLamp,32)==36,
+            "the rear boards occupy the cutaway above the floor and carry the wall sconce");
+        int ladderLift=WizardRoomArt.BasementFixtureLift(Design.MapWizardRoomLadder,64);
+        var ladderPaint=new byte[16*48];
+        for(int y=0;y<48;y++)
+        for(int x=2;x<13;x++)
+            ladderPaint[y*16+x]=(byte)(x<5 || x>=10 || y%8<4?1:0);
+        var ladder=Builder.FitWizardFixture(new Sprite(Kind.Prop,0,16,16,48,BaseY:64,
+            Design:Design.MapWizardRoomLadder,Level:ladderLift),new Cutout(8,64,16,48),ladderPaint)!;
+        var ladderPoints=ladder.WorldFaces.SelectMany(face=>new[]{face.A,face.B,face.C}).ToArray();
+        check(ladderPoints.Min(p=>p.Y)==-ladderLift && ladderPoints.Min(p=>p.Z)==-ladderLift &&
+            ladder.Comparison.Hit(3,47,out _,out _) && !ladder.Comparison.Hit(7,47,out _,out _),
+            "the Wizard ladder seats against its wall and floor with clear rung openings");
+        var sill=Fixture(Design.MapWizardRoomBasementFront,32,16);
+        check(sill.BlocksColumn(8,2,3,3) && !sill.BlocksColumn(8,2,6,6),
+            "the Wizard basement foreground board casts as a low sill");
         bool Casts(Structure mesh,int x,int d,float z)=>
             mesh.BlocksColumn(x,mesh.RearDepth-1-d,z,z);
         var pot=Fixture(Design.MapWizardRoomCauldron,48,48);

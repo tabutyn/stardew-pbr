@@ -4,7 +4,34 @@ internal static class WizardRoomArt
 {
     internal readonly record struct Fixture(Design Model,int X,int Y,int Width,int Height,int[] Main,int[] Extra);
 
-    internal static bool Model(Design design)=>design is >=Design.MapWizardRoomShelf and <=Design.MapWizardRoomBasementRightTrim;
+    internal static bool Model(Design design)=>design is >=Design.MapWizardRoomShelf and <=Design.MapWizardRoomBasementFront;
+
+    internal static bool Boundary(Design design)=>Trim(design) ||
+        design is Design.MapWizardRoomBasementWall or Design.MapWizardRoomBasementFront;
+
+    internal static bool BasementWallTile(int row,int index)=>row switch
+    {
+        0=>index is 2 or 1232,
+        1=>index is 1264 or 1403 or 1404,
+        2=>index is 1435 or 1436,
+        3=>index is 1467 or 1468 or 1469,
+        _=>false
+    };
+
+    internal const int BasementFrontTop=8;
+    internal const int BasementWallLeft=32, BasementWallRight=288, BasementWallFoot=64;
+
+    internal static bool BehindBasementWall(int x,int y)=>
+        x>=BasementWallLeft && x<BasementWallRight && y>=0 && y<BasementWallFoot;
+
+    // Moving along the camera axis seats the fixture without shifting the sprite.
+    internal const int BasementLadderLift=4;
+    internal static int BasementFixtureLift(Design model,int artFoot)=>model switch
+    {
+        Design.MapWizardRoomLamp=>BasementWallFoot+4-artFoot,
+        Design.MapWizardRoomLadder=>BasementLadderLift,
+        _=>TransportArt.Lift(model)
+    };
 
     internal static bool Trim(Design design)=>design is >=Design.MapWizardRoomLeftTrim and <=Design.MapWizardRoomBasementRightTrim;
     internal static (int Left,int Right) TrimEdges(Design design)=>design switch

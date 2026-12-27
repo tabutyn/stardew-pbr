@@ -34,6 +34,7 @@ internal sealed class MapBuildings
     internal bool GlassRoom {get;private set;}
     internal bool TradeRoom {get;private set;}
     internal bool WizardRoom {get;private set;}
+    internal bool WizardBasementWall {get;private set;}
     internal bool FishInterior {get;private set;}
     internal bool Summit {get;private set;}
     internal bool Tunnel {get;private set;}
@@ -63,7 +64,7 @@ internal sealed class MapBuildings
             if(map.GetLayer("Front") is { } wizardFront && map.TileSheets.FirstOrDefault(s=>
                 s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } primary &&
                 map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && ShopRoomArt.Secondary(s.ImageSource)) is { } extra)
-                RegisterWizardRoom(location.Name=="WizardHouseBasement",walls,wizardFront,
+                RegisterWizardRoom(location.Name=="WizardHouseBasement",map.GetLayer("Back"),walls,wizardFront,
                     layers.Concat(new[]{map.GetLayer("Front2"),map.GetLayer("Front3")}.OfType<MapLayer>()).ToArray(),primary,extra);
             return;
         }
@@ -1068,7 +1069,8 @@ internal sealed class MapBuildings
         static int SideTile(int id)=>id switch{64 or 2152=>-1,68 or 2153=>1,_=>0};
     }
 
-    void RegisterWizardRoom(bool basement,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet main,TileSheet extra)
+    void RegisterWizardRoom(bool basement,MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,
+        TileSheet main,TileSheet extra)
     {
         int Tile(MapLayer layer,int x,int y,TileSheet sheet)=>(uint)x<layer.LayerWidth &&
             (uint)y<layer.LayerHeight && layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet
@@ -1088,6 +1090,18 @@ internal sealed class MapBuildings
                 basement?Design.MapWizardRoomBasementRightTrim:Design.MapWizardRoomRightTrim;
             RegisterPart(new(trim,x*16,start*16,(x+1)*16,y*16),layers,trimSheet,
                 (_,_,index)=>WizardRoomArt.Side(index,basement)==side);
+        }
+        if(basement && back!=null && Tile(back,3,1,main)==1403 && Tile(back,3,2,main)==1435 &&
+            Tile(walls,2,3,main)==1468 && Tile(front,2,6,main)==165)
+        {
+            // The visible plank wall seats at source row 64. Its left
+            // and right returns are separate from this straight course.
+            WizardBasementWall=true;
+            RegisterPart(new(Design.MapWizardRoomBasementWall,WizardRoomArt.BasementWallLeft,0,
+                WizardRoomArt.BasementWallRight,WizardRoomArt.BasementWallFoot),
+                new[]{back}.Concat(layers).ToArray(),main,(_,row,index)=>WizardRoomArt.BasementWallTile(row,index));
+            RegisterPart(new(Design.MapWizardRoomBasementFront,32,96,288,112),
+                layers,main,(_,_,index)=>index==165);
         }
         foreach(var part in basement?WizardRoomArt.Basement:WizardRoomArt.Tower)
         {
@@ -1416,7 +1430,7 @@ internal sealed class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
-        authored|=WizardRoomArt.Trim(site.Design);
+        authored|=WizardRoomArt.Boundary(site.Design);
         bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
@@ -1473,6 +1487,9 @@ internal sealed class MapBuildings
         _ when RailStationArt.Model(site.Design)=>RailStationArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
         _ when WizardRoomArt.Trim(site.Design)=>WizardRoomArt.TrimInk(site.Design,u&15,ink.R,ink.G,ink.B),
+        Design.MapWizardRoomBasementWall=>!GuildArt.Matte(ink.R,ink.G,ink.B),
+        Design.MapWizardRoomBasementFront=>v%16>=WizardRoomArt.BasementFrontTop &&
+            !GuildArt.Matte(ink.R,ink.G,ink.B),
         _ when FieldOfficeArt.Model(site.Design)=>FieldOfficeArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when SummitArt.Model(site.Design)=>SummitArt.Ink(site.Design,ink.R,ink.G,ink.B),
         _ when TunnelArt.Model(site.Design)=>TunnelArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),
