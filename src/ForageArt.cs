@@ -58,7 +58,11 @@ internal enum ForageForm
     Firework, GalaxySoul, HorseFlute, IceCrate, LatchedCrate, BoardedCrate, CookoutKit, TentKit,
     TrimmedShorts, PurpleShorts, OrnateNecklace, LostBracelet, LostAxe, BerryBasket, GoldenCoconut,
     WarMemento, TomatoSalt, ValleyRose, RemoteControl, ArcticShard, WrigglingWorm, PirateLocket,
-    Ectoplasm, PrismaticJelly, MissingStocklist
+    Ectoplasm, PrismaticJelly, MissingStocklist,
+    TradeChest, SugarBowl, FlourSack, ArtifactTrove, TeaSet, RicePackage, BatteryPack, IridiumMilk, TreeFertilizer,
+    MovieTicket, Enricher, PressureNozzle, QiSeasoning, MysticSyrup, Raisins, DriedFruit, DriedMushrooms,
+    StardropTea, PrizeTicket, GoldCoin, MysteryBox, GoldenMysteryBox, ButterflyPowder, TroutDerbyTag,
+    PetLicense, GoldenAnimalCracker
 }
 
 internal static class ForageArt
@@ -91,6 +95,19 @@ internal static class ForageArt
         "(O)ChallengeBait"=>(72,ForageForm.ChallengeBait),
         "(O)TentKit"=>(59,ForageForm.TentKit),
         "(O)TreasureTotem"=>(71,ForageForm.TreasureTotem),
+        "(O)MysticSyrup"=>(62,ForageForm.MysticSyrup),
+        "(O)Raisins"=>(63,ForageForm.Raisins),
+        "(O)DriedFruit"=>(64,ForageForm.DriedFruit),
+        "(O)DriedMushrooms"=>(66,ForageForm.DriedMushrooms),
+        "(O)StardropTea"=>(68,ForageForm.StardropTea),
+        "(O)PrizeTicket"=>(69,ForageForm.PrizeTicket),
+        "(O)GoldCoin"=>(70,ForageForm.GoldCoin),
+        "(O)MysteryBox"=>(37,ForageForm.MysteryBox),
+        "(O)GoldenMysteryBox"=>(122,ForageForm.GoldenMysteryBox),
+        "(O)ButterflyPowder"=>(142,ForageForm.ButterflyPowder),
+        "(O)TroutDerbyTag"=>(13,ForageForm.TroutDerbyTag),
+        "(O)PetLicense"=>(138,ForageForm.PetLicense),
+        "(O)GoldenAnimalCracker"=>(121,ForageForm.GoldenAnimalCracker),
         _=>(-1,ForageForm.None)
     };
 
@@ -167,7 +184,8 @@ internal static class ForageArt
         _ when CountertopFood.Frame(index) is var food && food!=ForageForm.None=>food,
         _ when FishingTackle.Frame(index) is var tackle && tackle!=ForageForm.None=>tackle,
         _ when SmallCrafts.Frame(index) is var craft && craft!=ForageForm.None=>craft,
-        _=>QuestPickups.Frame(index)
+        _ when QuestPickups.Frame(index) is var quest && quest!=ForageForm.None=>quest,
+        _=>TradeMaterials.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -219,5 +237,6 @@ internal static class ForageArt
         art<=ForageForm.StarShards?MineralPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.GoldenBobber?FishingTackle.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.TentKit?SmallCrafts.Build(art,width,height,left,top,mask,mirror):
-        QuestPickups.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.MissingStocklist?QuestPickups.Build(art,width,height,left,top,mask,mirror):
+        TradeMaterials.Build(art,width,height,left,top,mask,mirror);
 }

@@ -573,6 +573,15 @@ internal static class PropChecks
               jarInk.SequenceEqual(new[]{0xff3060c0u,0xff202020u,0xff804020u}) && tinted[0]==0xff202020u,
             "native colorable preserves use their secondary sprite and compose their dye without losing the base");
 
+        var service=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)341"))!;
+        var token=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)GoldCoin"))!;
+        var serviceFaces=service.At(service.Place(0,0)).Mesh!.WorldFaces;
+        check(service.NativeContacts && service.Top>5.5f && serviceFaces.Any(f=>f.A.Z==0) &&
+              serviceFaces.Any(f=>Math.Abs(f.A.Z-.64f)<.001f) && token.Top<1.25f &&
+              ForageArt.Match("(O)DriedFruit",8,0,8*16,secondary:true)==ForageForm.DriedFruit &&
+              ForageArt.Match("(O)DriedFruit",8,16,8*16,secondary:true)==ForageForm.None,
+            "native trade items distinguish flat tokens, a seated tea tray and its raised vessels");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
