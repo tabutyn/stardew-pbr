@@ -4,8 +4,62 @@ namespace StardewPBR;
 
 internal static class ActorVolumeChecks
 {
+    static void HeldToolChecks(Action<bool,string> check)
+    {
+        const int size=96,feet=60,x=48;
+        var scene=new Scene(new Frame(size,size,new byte[size*size*3],new int[size*size],
+            new[]{new Sprite(Kind.Ground,0,0,size,size)},Array.Empty<Vector2>()));
+        var farmer=new Cutout(x,feet,12,30){IsFarmer=true};
+        for(int row=30;row<feet;row++)
+        for(int u=x-6;u<x+6;u++)farmer.Paint(u,row);
+        farmer.Volume=new(farmer,.18f);
+        var alone=new float[size*size];
+        farmer.Project(alone,size,size,x,feet,40,133,0);
+
+        // A fully hidden impact must still reach the ground one tile
+        // north of the grip. The farmer wins every overlapping camera ray.
+        var tool=new Cutout(x,48,8,8){IsHeldTool=true,SupportAnchor=(x,feet),
+            AnchorY=ActorVolume.ToolPlane(feet,48,0,ActorProfile.Impact)};
+        for(int row=40;row<48;row++)
+        for(int u=x-4;u<x+4;u++)if(row<43 || Math.Abs(u-x)<2)tool.Paint(u,row);
+        tool.Volume=new(tool,.15f,ActorProfile.Impact);
+        var both=new[]{farmer,tool};
+        check(tool.Volume.Corner(x,40,tool.AnchorY,1)==new Vector3(x,40,0) &&
+              tool.Volume.Corner(x,48,tool.AnchorY,-1).Z>6 &&
+              Enumerable.Range(40,8).All(row=>scene.Pick(x,row,both).Owner==-1),
+              "the rear tool reaches its target behind the farmer without stealing the farmer's visible pixels");
+        var shade=alone.ToArray();
+        tool.Project(shade,size,size,x,feet,40,133,0);
+        check(shade[42*size+x]>.5f && alone[42*size+x]==0 &&
+              Enumerable.Range(40,14).All(row=>shade[row*size+x]>.5f),
+              "the rear tool head and inclined shaft add a continuous shadow outside the farmer");
+        var ray=new Vector3(40,0,0);
+        var casters=new ActorRays(scene,both);
+        check(casters.Blocked(new(x-20,44,2),ray) && !casters.Blocked(new(x-20,44,12),ray) &&
+              !new ActorRays(scene,new[]{farmer}).Blocked(new(x-20,44,2),ray),
+              "the rear strike blocks a crosswise ray at the shaft and clears when the tool is put away");
+
+        foreach(int facing in new[]{1,3})
+        {
+            int cx=x+(facing==1?13:-13);
+            var can=new Cutout(cx,feet-4,16,12){IsHeldTool=true,SupportAnchor=(x,feet),
+                AnchorY=ActorVolume.ToolPlane(feet,feet-4,facing,ActorProfile.WateringCan)};
+            for(int row=feet-16;row<feet-4;row++)
+            for(int u=cx-8;u<cx+8;u++)
+                if(Math.Abs(u-cx)<5 || row==feet-11)can.Paint(u,row);
+            can.Volume=new(can,.15f,ActorProfile.WateringCan);
+            var mask=alone.ToArray();
+            can.Project(mask,size,size,cx,can.AnchorY,40,133,0);
+            int span=Enumerable.Range(0,size).Count(row=>mask[row*size+cx]>.5f);
+            check(span>=7 && can.Volume.DepthAt(cx,feet-10)>can.Volume.DepthAt(cx-7,feet-11)+2 &&
+                  new ActorRays(scene,new[]{farmer,can}).Blocked(new(cx,can.AnchorY-3,0),new(0,0,30)),
+                  $"watering can {facing} casts a broad reservoir and narrow spout independently of the farmer");
+        }
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        HeldToolChecks(check);
         var cow=new Cutout(36,48,20,20){AnchorY=53};
         cow.SeatHooves(0);
         for(int y=30;y<48;y++)

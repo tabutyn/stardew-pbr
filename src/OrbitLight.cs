@@ -99,8 +99,9 @@ internal sealed class ActorRays
             if(a.Volume!=null)
             {
                 y+=a.OffsetY*.25f;
-                extraBands=Math.Max(1,extraBands);
-                forwardBands=Math.Max(1,forwardBands);
+                int reach=(int)Ceiling(a.Volume.Reach/16);
+                extraBands=Math.Max(reach,extraBands);
+                forwardBands=Math.Max(reach,forwardBands);
             }
             planes[i]=new(a,y,-1);
             if(hasSun || hasLamp)
@@ -224,7 +225,7 @@ internal sealed class ActorRays
             float inv=1/ray.Y,t=(plane.Y-p.Y)*inv;
             float reach=(volume?.Reach??0)*Abs(inv);
             if(t+reach<=0 || t-reach>=1)return false;
-            if(t>0 && t<1 && volume?.OffsetFeet!=true)
+            if(t>0 && t<1 && volume?.Shifted!=true)
             {
                 float x=p.X+t*ray.X,y=plane.Y-p.Z-t*ray.Z;
                 if(volume!=null)

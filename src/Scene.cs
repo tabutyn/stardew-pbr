@@ -153,6 +153,11 @@ internal sealed class Cutout
                 Prop.Project(buffer,w,h,Left,top,sx,sy,edge,rise);
             return;
         }
+        if(IsHeldTool && Volume!=null)
+        {
+            Volume.ProjectTool(this,buffer,w,h,sx,sy);
+            return;
+        }
         int samples=Math.Max(1,(int)Ceiling(Max(Abs(sx),Abs(sy))));
         int origin=X-Width/2;
         for(int v=0;v<Top;v++)
