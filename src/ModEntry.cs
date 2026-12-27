@@ -56,7 +56,7 @@ public sealed class ModEntry : Mod
         (OrbitDrag Press,Point Hit,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)return;
-            if(e.Button==SButton.MouseLeft && live.CanStartOrbit)
+            if(e.Button==SButton.MouseLeft && live.CanStartOrbit && OrbitToolInput.CanReplay)
             {
                 var (x,y)=LiveLighting.OrbitPointer(e.Cursor);
                 if(Game1.onScreenMenus.OfType<Toolbar>().Any(toolbar=>toolbar.isWithinBounds(x,y)))return;
