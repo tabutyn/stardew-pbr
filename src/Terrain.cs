@@ -713,7 +713,7 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.BackwoodsBand!=0))FitBackwoodsTrail(f.Area);
         if(tiles.Any(t=>t.RailBluffBand!=0))FitRailBluff(f);
         FitNativeWalk(f.Area);
-        if(f.Profiles!=null)BuildBanks(f);
+        if(f.Profiles!=null || f.World.ReviewBasin.HasValue)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
         // A bridge edge and foreground occlusion must not create a new bank.
@@ -807,7 +807,7 @@ internal sealed partial class Terrain
                 int level=data.WaterZ??DefaultWater,row=y+level;
                 if((uint)row<h)floor[row*w+x]=(short)level;
                 // Fill the part of the bed hidden by the near bank.
-                if(f.ReviewChannel && y+1<h && !OpenWater(i+w))
+                if(f.ReviewChannel && f.World.ReviewBasin==null && y+1<h && !OpenWater(i+w))
                     for(int r=Math.Max(0,row+1);r<=y;r++)floor[r*w+x]=(short)level;
             }
             else if(IsRamp(i) || HasCorners(i) && !GradedCourse(i))

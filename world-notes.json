@@ -2633,5 +2633,19 @@
     "Resolution": "Anchored the separate animated flame to the torch cup. The lowest sampled flame sits 3.5 source pixels high, above the cup, and the flame no longer supplies a solid shadow.",
     "ResolutionCommit": "88137994d46198cfb5f6dfd193276a0680c0c399",
     "ResolvedUtc": "2026-12-27T03:25:52Z"
+  },
+  {
+    "Id": "707099712a3e406ab193612782b57923",
+    "Save": "330393898",
+    "Map": "Greenhouse",
+    "X": 151.70476,
+    "Y": 384,
+    "Z": 12.213894,
+    "Text": "this room trim needs to be places flat down. this needs to be understood from the sprite, I am leaving this comment a second time, we already fixed this once in another room",
+    "UpdatedUtc": "2026-12-27T14:08:16.7995995Z",
+    "Resolved": true,
+    "Resolution": "Recognized the native indoor wall-top sprites on the Greenhouse threshold and in other rooms. The trim is horizontal with a physical wall underneath for light blocking. The doorway stays open.",
+    "ResolutionCommit": "89d9b90f14d11b08f7d01f8006536c836eaeb3ac",
+    "ResolvedUtc": "2026-12-27T14:31:29.8055422Z"
   }
 ]

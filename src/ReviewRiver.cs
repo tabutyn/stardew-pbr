@@ -9,6 +9,27 @@ internal static class ReviewRiver
     internal const int AtlasColumns=25;
     internal const int ArtSize=16;
 
+    // The yard owns the channel layout. Sample one cross-section for both
+    // banks, with the side returns rounding into the ends of the channel.
+    // Coordinates are global source pixels, including in cropped captures.
+    internal readonly record struct Basin(int Width,int North,int South)
+    {
+        internal const int LipInset=5;
+        const float NorthRun=9,SouthRun=3,SideRun=6,CornerWidth=14;
+
+        internal float Height(int x,int y)
+        {
+            float side=Math.Min(x,Width-x)-Left*ArtSize-LipInset;
+            if(side<=0 || y<=North || y>=South)return 0;
+            float turn=1-Math.Clamp(side/CornerWidth,0,1);
+            turn*=turn;
+            float north=North+3+13*turn;
+            float south=South-3-10*turn;
+            float depth=Math.Min(side/SideRun,Math.Min((y-north)/NorthRun,(south-y)/SouthRun));
+            return WaterLevel*Math.Clamp(depth,0,1);
+        }
+    }
+
     internal readonly record struct Tile(int Back,int Bank,int Wave=-1);
 
     internal static bool Wet(int x,int y,int width,int top,int bottom)=>

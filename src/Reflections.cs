@@ -306,7 +306,14 @@ internal sealed class Reflections
         {
             // The reflected cliff carries its dry rock material, without
             // the foam or water painted over it in the original camera.
-            uint ink=map.ShoreLayers?.At(s).Rock??0;
+            uint ink=0;
+            if(map.Frame.World.ReviewBasin.HasValue && BankSurface(s))
+            {
+                float z=map.Height[s];
+                var point=new Vector3(s%w+.5f,s/w+.5f+z,z);
+                ink=OrbitArt.ReviewBasin(map,s,point,map.SurfaceNormal[s],false);
+            }
+            if(ink==0)ink=map.ShoreLayers?.At(s).Rock??0;
             if(ink==0)ink=OrbitArt.Rgb(map.Frame,s);
             var albedo=new Vector3((byte)ink,(byte)(ink>>8),(byte)(ink>>16));
             var local=direct[s]+torches[s];

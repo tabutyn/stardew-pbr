@@ -184,10 +184,39 @@ internal sealed partial class Terrain
         }
     }
 
+    void BuildReviewBasin(Frame frame,ReviewRiver.Basin basin)
+    {
+        // The art can cross this edge, but every quad must use the same
+        // four heights as its neighbors. The opacity of individual foam
+        // and sand pixels does not decide where the physical bank turns.
+        var area=frame.Area;
+        int top=Math.Max(0,basin.North-area.Y),bottom=Math.Min(h,basin.South-area.Y);
+        for(int y=top;y<bottom;y++)
+        for(int x=0;x<w;x++)
+        {
+            if(!Tile(x,y).Water)continue;
+            int i=y*w+x;
+            int u=x+area.X,v=y+area.Y;
+            var cell=new BankCell(basin.Height(u,v),basin.Height(u+1,v),
+                basin.Height(u+1,v+1),basin.Height(u,v+1));
+            bool submerged=cell.Center<0;
+            distance[i]=submerged?byte.MaxValue:(byte)0;
+            elevation[i]=(short)MathF.Floor(cell.Center);
+            if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)continue;
+            face[i]=14;
+            banks.Add(i,cell);
+        }
+    }
+
     // Only wet/dry boundaries seed the distance field. Ignore floating
     // decorations and bridge planks when finding the underlying shore.
     void BuildBanks(Frame f)
     {
+        if(f.World.ReviewBasin is { } basin)
+        {
+            BuildReviewBasin(f,basin);
+            return;
+        }
         if(WaterPixels.Count==0)return;
         var authored=f.ElevationEdits?.Surfaces?.PondBanks;
         bool EditedShore(int x,int y)=>authored?.Any(r=>r.Contains(f.Area.X+x,f.Area.Y+y))==true;

@@ -554,6 +554,7 @@ internal sealed partial class Survey
     {
         if(scene.Terrain is Terrain land)
         {
+            bool continuousBasin=scene.Frame.World.ReviewBasin.HasValue;
             // Only the diagonal and its two touching ground strips need
             // fractional edges. Flat runs remain batched across the map.
             bool Diagonal(int i)=>land.Slope(i)!=0 ||
@@ -608,11 +609,13 @@ internal sealed partial class Survey
                             inclinedRuns[key]=mesh!.Ground.Count;
                         }
                     }
-                    else if(!land.Bank(i) && cell.A==cell.B && cell.C==cell.D)
+                    else if(cell.A==cell.B && cell.C==cell.D && (continuousBasin || !land.Bank(i)))
                     {
-                        // A longitudinal slope or a plumb course is
-                        // one strip wherever the two row heights agree.
-                        while(x<w && !BackdropAt(x,y) && (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
+                        // Coalesce the straight courses of the review
+                        // basin. The rounded returns still share vertices.
+                        bool basinBank=continuousBasin && land.Bank(i);
+                        while(x<w && !BackdropAt(x,y) &&
+                            (basinBank?land.Bank(y*w+x):land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
                             land.Corners(y*w+x)==cell)x++;
                     }
                     Quad(new(first,y+cell.A,cell.A),new(x,y+topRight,topRight),
@@ -687,7 +690,8 @@ internal sealed partial class Survey
                     }
                     continue;
                 }
-                bool IsWater(int j)=>land.Visible(j) && scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water;
+                bool IsWater(int j)=>land.Visible(j) &&
+                    (continuousBasin || scene.Frame.Sprites[scene.Frame.Owner[j]].Kind==Kind.Water);
                 bool water=IsWater(i);
                 while(++x<w && !BackdropAt(x,y) && land.Height(y*w+x)==z && land.IsFace(y*w+x)==face && !Diagonal(y*w+x) && !land.Traced(y*w+x)
                     && !land.IsRamp(y*w+x) && !land.HasCorners(y*w+x) && !land.Plank(y*w+x) &&
@@ -721,7 +725,7 @@ internal sealed partial class Survey
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
-            JoinGround(land,scene.Frame.Area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel);
+            JoinGround(land,scene.Frame.Area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,continuousBasin);
         }
         else if(scene.Shore.Spans.Count==0)
             Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
@@ -749,7 +753,7 @@ internal sealed partial class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
-    void JoinGround(Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel)
+    void JoinGround(Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
@@ -790,7 +794,7 @@ internal sealed partial class Survey
             // a few texels into the channel. Close those small steps at
             // their world-space position instead of stretching a join
             // back to the projected water row.
-            if(reviewChannel && x>0 && land.Tile(x,y).Water && land.Tile(x-1,y).Water &&
+            if(reviewChannel && !continuousBasin && x>0 && land.Tile(x,y).Water && land.Tile(x-1,y).Water &&
                 !bank && !land.Bank(i-1) && land.OpenWater(i)!=land.OpenWater(i-1))
             {
                 const int bottom=ReviewRiver.WaterLevel;
@@ -1237,7 +1241,8 @@ internal sealed partial class Survey
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
                         uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
-                        uint shoreInk=terrainSample && paint?OrbitArt.Shore(scene,sample,normal,artAngle):0;
+                        uint shoreInk=terrainSample && paint?OrbitArt.ReviewBasin(scene,sample,p,normal,artAngle):0;
+                        if(shoreInk==0 && terrainSample && paint)shoreInk=OrbitArt.Shore(scene,sample,normal,artAngle);
                         uint obeliskInk=obelisk?OrbitArt.ObeliskBack(scene,owner,p,normal,foundation):0;
                         uint bowlInk=0;
                         if(paint && !artAngle && owner>=0 && scene.Frame.World.PetBowls.TryGetValue(owner,out var bowl))

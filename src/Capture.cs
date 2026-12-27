@@ -1072,6 +1072,7 @@ internal sealed partial class Capture
         if(layer==null || (uint)south>=layer.LayerHeight ||
             layer.Tiles[ReviewRiver.Left,south] is not { } shore)return lip;
 
+        world.ReviewBasin=new ReviewRiver.Basin(layer.LayerWidth*size,ReviewYard.WaterStart*size,ReviewYard.WalkRow*size);
         var sheet=shore.TileSheet;
         var atlas=Game1.content.Load<Texture2D>(sheet.ImageSource);
         Color[] Read(int index)
@@ -1082,6 +1083,8 @@ internal sealed partial class Capture
             return pixels;
         }
 
+        world.ReviewSandPaint=Array.ConvertAll(Read(587),color=>color.PackedValue|0xff000000u);
+        world.ReviewWaterPaint=Array.ConvertAll(Read(1246),color=>color.PackedValue|0xff000000u);
         var face=Read(ReviewRiver.NorthFace);
         var paint=world.ReviewBankPaint=new uint[face.Length];
         // Extend the dirt color behind the transparent splash texels
