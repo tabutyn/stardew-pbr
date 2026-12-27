@@ -244,7 +244,7 @@ internal sealed class ElevationFiles
         var pins=edits.Pins.GroupBy(pin=>(pin.X,pin.Y)).Select(group=>group.Last())
             .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
         return WithEdges(pins,ReadEdges(edits)) with {
-            Stairs=edits.Stairs.Distinct().ToArray(),
+            Stairs=edits.Stairs.Select(s=>s.Latch(edits.Stencils)).Distinct().ToArray(),
             Surfaces=edits.Surfaces,ErasedJoins=OrderedJoins(edits.ErasedJoins.Except(edits.Edges))};
     }
 

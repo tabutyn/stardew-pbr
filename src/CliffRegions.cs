@@ -6,7 +6,7 @@ namespace StardewPBR;
 // The drawing is in source pixels. Compute its connected areas before
 // clipping to a camera window. A shelf can turn behind several faces, or
 // reach an edge of the map hundreds of pixels from the nearest wall.
-internal sealed class CliffRegions
+internal sealed partial class CliffRegions
 {
     sealed class Run
     {

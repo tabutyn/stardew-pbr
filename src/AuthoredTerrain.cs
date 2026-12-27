@@ -39,7 +39,10 @@ internal sealed partial class Terrain
 
     void ApplyElevationEdits(Frame frame)
     {
-        if(frame.ElevationEdits is not {HasEdits:true} raw || !raw.Authored().HasEdits)return;
+        if(frame.ElevationEdits is not {HasEdits:true} raw)return;
+        if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
+            ApplyBackwoodsTerraces(frame,raw))return;
+        if(!raw.Authored().HasEdits)return;
         var area=frame.Area;
         var bands=new List<CliffBand>();
         CliffRegions? regions=null;
@@ -225,7 +228,8 @@ internal sealed partial class Terrain
             IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
     }
 
-    void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests,CliffRegions? regions)
+    void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests,CliffRegions? regions,
+        (int Top,int Foot)[]? coverage=null)
     {
         // The four shared vertices below feed picking, floor support,
         // shadow rays, the orbit mesh and the height editor alike.
@@ -246,7 +250,7 @@ internal sealed partial class Terrain
             if(rearCrests!=null)
                 foreach(int rim in rearCrests[col])
                     if(rim>north && rim<=top-32)north=rim;
-            if(bounded)north=(int)Floor(top);
+            if(bounded)north=coverage?[col-band.Left].Top??(int)Floor(top);
             int start=Math.Max(0,north-editedArea.Y);
             if(start>=h)continue;
             // A painted rear rim is a hard boundary. Only blend the
@@ -264,13 +268,15 @@ internal sealed partial class Terrain
             }
             // Choose coverage at the source pixel center. A base does not
             // own the strip of native floor immediately in front of it.
-            int end=Math.Min(h,band.BaseRow(col)-editedArea.Y);
+            int end=Math.Min(h,(coverage?[col-band.Left].Foot??band.BaseRow(col))-editedArea.Y);
             for(int y=start;y<end;y++)
             {
                 int row=y+editedArea.Y;
                 bool open=band.Open(col,row);
                 if(bounded ? !open && !regions!.FaceAt(band,col,row) : !band.Inside(col,row))continue;
-                if(ProtectedSurface(x,y))continue;
+                // The restored trail also owns the flat tiles immediately
+                // below its treads, even when the drawn Base extends farther.
+                if(ProtectedSurface(x,y) || coverage!=null && Tile(x,y).BackwoodsBand==BackwoodsTrail.Foot)continue;
                 var cell=open?new BankCell(band.Floor,band.Floor,band.Floor,band.Floor):
                     new BankCell(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1));
                 bool wall=!open && row+.5f>=top && row+.5f<foot;

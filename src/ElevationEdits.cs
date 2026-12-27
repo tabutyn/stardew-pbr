@@ -6,6 +6,8 @@ namespace StardewPBR;
 // cliff stencils. They never participate in cliff pairing or wall shading.
 internal readonly record struct StairGuide(bool Top,int AX,int AY,int BX,int BY)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Free {get;init;}=false;
     internal Vector2 A=>new(AX,AY);
     internal Vector2 B=>new(BX,BY);
     internal static StairGuide? Across(bool top,Vector2 a,Vector2 b,bool snap)
@@ -20,7 +22,44 @@ internal readonly record struct StairGuide(bool Top,int AX,int AY,int BX,int BY)
         }
         if(Vector2.DistanceSquared(a,b)<4)return null;
         if(b.X<a.X || b.X==a.X && b.Y<a.Y)(a,b)=(b,a);
-        return new(top,(int)a.X,(int)a.Y,(int)b.X,(int)b.Y);
+        return new StairGuide(top,(int)a.X,(int)a.Y,(int)b.X,(int)b.Y){Free=!snap};
+    }
+
+    // Extend or trim along the landing itself. Snapping to the nearest
+    // junction instead can pull an endpoint onto a different tread.
+    internal StairGuide Latch(GuideStencil[] lines)
+    {
+        if(Free || lines.Length==0 || A==B)return this;
+        var axis=Vector2.Normalize(B-A);
+        var left=Contact(A);
+        var right=Contact(B);
+        if(Vector2.Dot(right-left,axis)<2)return this;
+        return new(Top,(int)left.X,(int)left.Y,(int)right.X,(int)right.Y);
+
+        Vector2 Contact(Vector2 point)
+        {
+            var result=point;
+            float best=10;
+            foreach(var s in lines)
+            {
+                if(point.X<Math.Min(s.AX,s.BX)-best || point.X>Math.Max(s.AX,s.BX)+best ||
+                   point.Y<Math.Min(s.AY,s.BY)-best || point.Y>Math.Max(s.AY,s.BY)+best)continue;
+                var side=s.B-s.A;
+                float cross=Cross(axis,side);
+                if(cross==0 || cross*cross<.20f*side.LengthSquared())continue;
+                var offset=s.A-point;
+                float t=Cross(offset,axis)/cross;
+                if(t<0 || t>1)continue;
+                float distance=Cross(offset,side)/cross;
+                if(Math.Abs(distance)>best)continue;
+                best=Math.Abs(distance);
+                var hit=s.A+t*side;
+                result=new(MathF.Round(hit.X),MathF.Round(hit.Y));
+                if(best==0)break;
+            }
+            return result;
+        }
+        static float Cross(Vector2 a,Vector2 b)=>a.X*b.Y-a.Y*b.X;
     }
 
     // A second pass over the same landing replaces its mark. Parallel
@@ -30,8 +69,9 @@ internal readonly record struct StairGuide(bool Top,int AX,int AY,int BX,int BY)
         if(Top!=old.Top)return false;
         var axis=Vector2.Normalize(B-A);
         if(Math.Abs(Vector2.Dot(axis,Vector2.Normalize(old.B-old.A)))<.9f)return false;
-        return TerrainGuideInk.DistanceSquared((A+B)/2,old.A,old.B)<=9 &&
-            TerrainGuideInk.DistanceSquared((old.A+old.B)/2,A,B)<=9;
+        float radius=Math.Clamp(Math.Min(Vector2.Distance(A,B),Vector2.Distance(old.A,old.B))*.15f,3,8);
+        return TerrainGuideInk.DistanceSquared((A+B)/2,old.A,old.B)<=radius*radius &&
+            TerrainGuideInk.DistanceSquared((old.A+old.B)/2,A,B)<=radius*radius;
     }
 }
 
@@ -96,9 +136,12 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
     public CliffEdge[] CrestEdges {get;init;}=Array.Empty<CliffEdge>();
     public GuideStencil[] Stencils {get;init;}=Array.Empty<GuideStencil>();
     public StairGuide[] Stairs {get;init;}=Array.Empty<StairGuide>();
-    internal ElevationEdits MarkStair(StairGuide mark)=>this with {
-        Stairs=Stairs.Where(s=>!mark.Replaces(s)).Append(mark).ToArray()};
-    internal bool SameDrawing(ElevationEdits other)=>Stairs.AsSpan().SequenceEqual(other.Stairs) && SameGeometry(other);
+    internal ElevationEdits MarkStair(StairGuide mark)
+    {
+        mark=mark.Latch(Stencils);
+        return this with {Stairs=Stairs.Where(s=>!mark.Replaces(s)).Append(mark).ToArray()};
+    }
+    internal bool SameDrawing(ElevationEdits other)=>SameGeometry(other);
     public CliffEdge[] ErasedJoins {get;init;}=Array.Empty<CliffEdge>();
     internal float? GuideHeight(int edge)=>CliffGuideHeights is { } guides &&
         (uint)edge<guides.Length?guides[edge]:null;
@@ -253,6 +296,9 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
     };
 
     internal bool SameGeometry(ElevationEdits other)=>ReferenceEquals(this,other) ||
+        Stairs.AsSpan().SequenceEqual(other.Stairs) && SameCliffs(other);
+
+    internal bool SameCliffs(ElevationEdits other)=>ReferenceEquals(this,other) ||
         Pins.AsSpan().SequenceEqual(other.Pins) && Edges.AsSpan().SequenceEqual(other.Edges) &&
         (CliffGuideHeights??Array.Empty<float?>()).AsSpan()
             .SequenceEqual(other.CliffGuideHeights??Array.Empty<float?>()) &&

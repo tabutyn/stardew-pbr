@@ -6,6 +6,7 @@ internal static class BackwoodsChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        Terraces(check);
         int Back(int x,int y)=>(x,y) switch
         {
             (13,31)=>736,(14,31)=>769,(15,31)=>737,
@@ -74,5 +75,79 @@ internal static class BackwoodsChecks
         check(BackwoodsTrail.TerraceInk(383) && BackwoodsTrail.TerraceInk(125) &&
             !BackwoodsTrail.TerraceInk(543) && !BackwoodsTrail.TerraceInk(419),
             "the terrace continues under fences and grass collision without filling rock courses");
+    }
+
+    static void Terraces(Action<bool,string> check)
+    {
+        var map=TerrainMapKey.From("Maps/Backwoods","Backwoods");
+        var seed=ElevationFiles.Seed(map,"fall");
+        var upper=new StairGuide(true,202,503,267,503);
+        var lower=new StairGuide(false,210,591,255,591);
+        var edited=seed.MarkStair(upper).MarkStair(lower);
+        check(edited.Stairs.Length==2 && edited.Stairs.Contains(new(true,204,503,260,503)) &&
+            edited.Stairs.Contains(new(false,204,591,260,591)) && edited.SameCliffs(seed),
+            "short and overshot Backwoods landings trim to the sides even between junction dots");
+        var free=StairGuide.Across(true,upper.A,upper.B,false)!.Value;
+        check(free.Latch(seed.Stencils)==free && upper.Latch(seed.Stencils).Latch(seed.Stencils)==upper.Latch(seed.Stencils),
+            "free landing marks stay free and automatic contacts are stable on repeated reads");
+
+        Frame Window(int x,int y,int w,int h,ElevationEdits data,bool restored=false)
+        {
+            var tiles=new TileInfo[w*h/256];
+            var landing=new HashSet<(int,int)>();
+            for(int i=0;i<tiles.Length;i++)
+                tiles[i]=new(false,BackwoodsBand:BackwoodsTrail.Band(
+                    x/16+i%(w/16),y/16+i/(w/16),landing,restored));
+            return new Frame(w,h,new byte[3*w*h],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){ElevationEdits=data};
+        }
+
+        var frame=Window(0,0,800,640,edited);
+        var land=new Terrain(frame,frame.Tiles!);
+        float Z(int x,int y)=>land.Height(y*800+x);
+        check(Enumerable.Range(0,800).All(x=>Z(x,40)==120) &&
+            Enumerable.Range(0,400).All(y=>Z(60,y)==120) &&
+            Enumerable.Range(200,600).All(x=>Z(x,280)==60) &&
+            Enumerable.Range(480,320).All(x=>Z(x,490)==0) && Z(775,610)==0,
+            "the Backwoods northwest, central trail and southeast road are continuous 120, 60 and 0 shelves");
+        check(Enumerable.Range(0,640).All(y=>Z(315,y)>=60) &&
+            Z(555,100)>60 && Z(555,100)<120 && Z(555,334)>0 && Z(555,334)<60 &&
+            Z(208,220)>60 && Z(208,220)<120 && Z(111,450)>60 && Z(111,450)<120 &&
+            Z(415,398)>0 && Z(415,398)<60,
+            "all five traced faces descend exactly one course with no false low spots under the upper wall");
+        check(Enumerable.Range(503,137).All(y=>Z(203,y)==60 && Z(260,y)==60) &&
+            Enumerable.Range(204,56).All(x=>Z(x,502)==60 && Z(x,591)==0 && Z(x,639)==0) &&
+            Enumerable.Range(503,88).All(y=>land.IsRamp(y*800+224) &&
+                Math.Abs(Z(224,y)-60*(590.5f-y)/88)<.001f),
+            "only the southern stair opening descends from the actual marks and remains low to the exit");
+        var crop=Window(176,464,112,176,ElevationEdits.Empty);
+        var stock=new Terrain(crop,crop.Tiles!);
+        var preview=stock.WithEdits(crop with {ElevationEdits=edited});
+        var moved=stock.WithEdits(crop with {ElevationEdits=seed});
+        check(Enumerable.Range(0,112*176).All(i=>preview.Height(i)==Z(i%112+176,i/112+464)) &&
+            moved.Height((503-464)*112+48)==60 && preview.Height((503-464)*112+48)<60,
+            "live stair relabeling and a saved full-map rebuild agree across every southern crop pixel");
+        var corner=Window(0,0,96,80,edited);
+        var far=new Terrain(corner,corner.Tiles!);
+        check(Enumerable.Range(0,96*80).All(i=>far.Height(i)==120),
+            "a northwest window without any visible stair tiles still shares the upper level");
+
+        var narrow=edited with {Stencils=edited.Stencils.Select(s=>
+        {
+            int Right(int x,int y)=>x==260 && y is >=500 and <=603?x-(y<540?3:5):x;
+            return s with {AX=Right(s.AX,s.AY),BX=Right(s.BX,s.BY)};
+        }).ToArray()};
+        var fitted=stock.WithEdits(crop with {ElevationEdits=narrow});
+        float Step(int x,int y)=>fitted.Height((y-464)*112+x-176);
+        check(upper.Latch(narrow.Stencils).BX==257 && lower.Latch(narrow.Stencils).BX==255 &&
+            Step(256,530)<60 && Step(257,530)==60 && Step(255,565)==60 && Step(254,565)<60 &&
+            Step(254,600)==0 && Step(255,600)==60 && Step(259,621)==0 && Step(260,621)==60,
+            "landing dots and all three parts of a bending side share the same sharp stair boundary");
+
+        var flight=Window(592,272,64,128,seed,true);
+        var restored=new Terrain(flight,flight.Tiles!);
+        check(Enumerable.Range(296,72).All(y=>restored.IsRamp((y-272)*64+32)) &&
+            restored.Height((290-272)*64+32)==60 && restored.Height((372-272)*64+32)==0,
+            "the unlocked eastern shortcut remains a stepped opening through the fitted lower wall");
     }
 }
