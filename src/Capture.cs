@@ -2410,6 +2410,11 @@ internal sealed partial class Capture
         terrain.TraceCorners();
         foreach(var q in draws)Paint(q);
         draws.Clear();
+        if(mapBuildings.ScienceRoom &&
+            restorations.TryGetValue((Design.MapScienceCounter,96-region.X,288-region.Y),out int counter) &&
+            restorations.TryGetValue((Design.MapScienceSeat,144-region.X,272-region.Y),out int seat) &&
+            world.Paint.TryGetValue(counter,out var counterPaint) && world.Paint.TryGetValue(seat,out var seatPaint))
+            ScienceRoomArt.SeatCounterPaint(owner,w,h,counter,counterPaint,seat,seatPaint);
         world.GreenhouseInterior=mapBuildings.GlassRoom;
         if(mapBuildings.Museum && world.OrbitMatte is { } museumBackdrop)
             MuseumArt.KeepBackdrop(museumBackdrop,w,h,region.X,region.Y);

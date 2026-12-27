@@ -206,7 +206,10 @@ internal sealed partial class Builder
                 model.BedPillow(left+section*(i+.5f),Math.Max(3,section*.37f),
                     back-3.85f,3.85f,top,upper);
         }
-        return model.SkinMeasuredFurniture(template.Width,template.Height,template.RearDepth,paint);
+        // The fitted headboard can reach farther back than the fallback
+        // template. Keep its physical legs in the shadow footprint.
+        int depth=Math.Max(template.RearDepth,(int)MathF.Ceiling(head+l.HeadThickness));
+        return model.SkinMeasuredFurniture(template.Width,template.Height,depth,paint);
     }
 
     void BedPillow(float x,float rx,float d,float rd,float low,float high)

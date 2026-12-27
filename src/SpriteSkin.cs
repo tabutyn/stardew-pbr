@@ -143,6 +143,11 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=guildFitting,Depth=guildFitting.RearDepth};
                 continue;
             }
+            if(workshop && art!=null && Builder.FitScienceFixture(sprite,frame,id,art,template,mask) is { } scienceFitting)
+            {
+                proxies[id]=proxy with {Mesh=scienceFitting,Depth=scienceFitting.RearDepth};
+                continue;
+            }
             if(GlassRoomArt.Frame(sprite.Design) && art!=null &&
                 Builder.FitGlassRoomFrame(sprite,art,mask) is { } glassFrame)
             {

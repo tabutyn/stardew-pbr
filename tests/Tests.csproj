@@ -113,6 +113,7 @@
     <Compile Include="../src/CenterRoomArt.cs" />
     <Compile Include="../src/AnimalRoomArt.cs" />
     <Compile Include="../src/ScienceRoomArt.cs" />
+    <Compile Include="../src/ScienceFittings.cs" />
     <Compile Include="../src/GlassRoomArt.cs" />
     <Compile Include="../src/GreenhouseFittings.cs" />
     <Compile Include="../src/TradesRoomArt.cs" />

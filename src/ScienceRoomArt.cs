@@ -56,6 +56,24 @@ internal static class ScienceRoomArt
         }
     }
 
+    // The shop's compound counter tile includes exactly the exposed
+    // crimson cushion of the stool behind it. Keep the actual draw color
+    // and give its contact back to the same stool used for the shadows.
+    internal static void SeatCounterPaint(int[] owners,int width,int height,
+        int counter,Cutout counterPaint,int seat,Cutout seatPaint)
+    {
+        int left=Math.Max(0,seatPaint.Left),right=Math.Min(width,seatPaint.Left+seatPaint.Width);
+        int top=Math.Max(0,seatPaint.Y-16),bottom=Math.Min(height,seatPaint.Y-10);
+        for(int y=top;y<bottom;y++)
+        for(int x=left;x<right;x++)
+        {
+            int i=y*width+x;
+            uint ink=seatPaint.Pixel(x,y);
+            if(owners[i]==counter && ink>>24==255 && counterPaint.Pixel(x,y)==ink)
+                owners[i]=seat;
+        }
+    }
+
     internal static bool FlatExtra(int index)=>index is 201 or 202 or 233 or 234 or 265 or 266 or
         656 or 657 or 1122 or 1123 or >=1063 and <=1067 or >=1095 and <=1099 or >=1127 and <=1131;
 
