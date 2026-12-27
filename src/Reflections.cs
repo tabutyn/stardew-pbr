@@ -43,22 +43,42 @@ internal sealed class Reflections
             if(Receiver(i) || scene.Ground[i] && !land.Tile(i%w,i/w).Deck)continue;
             int x=i%w,y=i/w;
             float z=scene.Height[i];
+            // A sloped bank pixel can project several rows wide in the
+            // reflection. Mirror both edges so the rows between them
+            // receive the same solid rock and keep their occlusion.
+            bool bank=BankSurface(i);
+            var cell=bank?land.Shore(i):default;
             foreach(int level in planes)
             {
-                if(!WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+z,z),level,out float row))continue;
-                int py=(int)Floor(row);
-                if((uint)py>=h)continue;
-                int j=x+w*py;
-                if(!Receiver(j) || scene.Height[j]!=level)continue;
-                // The reflected camera sees the greater projected source
-                // row first. This loop visits those rows in ascending depth.
-                // Never reflect the receiving surface into itself.
-                if(i!=j)source[j]=i+1;
+                if(bank)
+                {
+                    if(cell.Top<level || cell.Bottom<level)continue;
+                    float a=y+2*(cell.Top-level),b=y+1+2*(cell.Bottom-level);
+                    int first=Math.Max(0,(int)Ceiling(Min(a,b)-.5f));
+                    int end=Math.Min(h,(int)Ceiling(Max(a,b)-.5f));
+                    for(int row=first;row<end;row++)Store(row);
+                }
+                else if(WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+z,z),level,out float row))
+                    Store((int)Floor(row));
+
+                void Store(int row)
+                {
+                    if((uint)row>=h)return;
+                    int j=x+w*row;
+                    // Visit the source rows from back to front, so a
+                    // nearby bank still covers objects farther behind it.
+                    if(j!=i && Receiver(j) && scene.Height[j]==level)source[j]=i+1;
+                }
             }
         }
     }
     internal bool Receiver(int i)=>map.Frame.Sprites[map.Frame.Owner[i]].Kind==Kind.Water &&
         WaterSurface.Receives(land.Visible(i),false,false);
+    bool BankSurface(int i)=>land.Bank(i) && !map.Ground[i] && map.Frame.Sprites[map.Frame.Owner[i]].Kind is
+        Kind.Water or Kind.Ground or Kind.Paving or Kind.Ridge;
+
+    // A bank can win the depth test without contributing its shoreline
+    // artwork. Moving reflections still test against that winning surface.
     internal int Source(int i)=>source[i]-1;
     internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
 
@@ -232,7 +252,7 @@ internal sealed class Reflections
     // in the worker's window. The render thread resolves the mirrored texel
     // against this draw's sprites, even between ripple updates.
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
-        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage)
+        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare)
     {
         public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission)
         {
@@ -245,7 +265,9 @@ internal sealed class Reflections
                 mix=ActorMix;
             }
             else color=Still+Sun*exposure;
-            factor*=Vector3.Lerp(Vector3.One,Tint*(1-mix),Coverage);
+            // Use the premultiplied water's share of each original
+            // channel. The stone beneath the wash keeps its own lighting.
+            factor*=Vector3.One+WaterShare*(Tint*(1-mix)-Vector3.One);
             emission+=(color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Crest)*Coverage;
         }
     }
@@ -275,11 +297,14 @@ internal sealed class Reflections
             if((uint)next>=waterDistance.Length || waterDistance[next]==0 || map.Height[next]!=map.Height[plane])break;
             j=next;
         }
-        int s=Source(j);
+        // The thin wash can cover the cliff, but it has no direct view
+        // into the river. Reusing a neighboring ray here repeats the
+        // bank's edge and can also paint objects up onto the cliff.
+        int s=paintedEdge?-1:Source(j);
         var waterTint=Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),depth);
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
-        if(s>=0)
+        if(s>=0 && !BankSurface(s))
         {
             uint ink=map.ShoreLayers?.At(s).Rock??0;
             if(ink==0)ink=OrbitArt.Rgb(map.Frame,s);
@@ -302,7 +327,15 @@ internal sealed class Reflections
             mix=Min(.82f,mix+fresnel);
             actorMix=Min(.82f,actorMix+fresnel);
         }
-        return new(j,waterTint,color,sun,ambient+direct[plane]+torches[plane],
-            mix,actorMix,Max(0,swell)*amplitude,coverage);
+        Vector3 share=Vector3.One;
+        if(paintedEdge && map.ShoreLayers is { } shore)
+        {
+            var layer=shore.At(i);
+            uint composed=layer.Composed;
+            float Channel(int shift)=>(byte)(layer.Water>>shift)/(float)Math.Max(1,(int)(byte)(composed>>shift));
+            share=new(Channel(0),Channel(8),Channel(16));
+        }
+        return new(paintedEdge?-1:j,waterTint,color,sun,ambient+direct[plane]+torches[plane],
+            mix,actorMix,Max(0,swell)*amplitude,coverage,share);
     }
 }

@@ -562,9 +562,6 @@ internal sealed class Survey
                     }
                     Quad(new(first,y+cell.A,cell.A),new(x,y+topRight,topRight),
                         new(x,y+1+bottomRight,bottomRight),new(first,y+1+cell.D,cell.D),cell.Normal);
-                    if(land.ShoreWallCap(i,out float top))
-                        Quad(new(first,y+cell.A,cell.A),new(x,y+cell.A,cell.A),
-                            new(x,y+cell.A,top),new(first,y+cell.A,top),Vector3.UnitY);
                     continue;
                 }
                 // Batch only identical stair spans. A rock can project
@@ -734,18 +731,6 @@ internal sealed class Survey
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
             bool bank=land.Bank(i);
-            // Neighboring crest columns can meet on opposite sides of
-            // the painted lip. Close the step at its world-space row.
-            if(x>0 && (land.NativeRiser(i) && land.NativeCap(x-1,y) ||
-                       land.NativeRiser(i-1) && land.NativeCap(x,y)))
-            {
-                int riser=land.NativeRiser(i)?i:i-1;
-                int bottom=reviewChannel?ReviewRiver.WaterLevel:Terrain.DefaultWater;
-                float edge=land.ShoreWallCap(riser,out _)?y+land.Shore(riser).Top:y;
-                Quad(new(x,edge,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,edge,0),
-                    riser==i?Vector3.UnitX:-Vector3.UnitX);
-                continue;
-            }
             // The opaque parts of the near-bank tiles move the dry edge
             // a few texels into the channel. Close those small steps at
             // their world-space position instead of stretching a join
@@ -757,7 +742,7 @@ internal sealed class Survey
                 Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
                     land.OpenWater(i)?Vector3.UnitX:-Vector3.UnitX);
             }
-            else if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            else if(x>0 && !(land.Edited(i) && land.Edited(i-1)) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);

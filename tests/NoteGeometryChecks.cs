@@ -134,8 +134,8 @@ internal static class NoteGeometryChecks
         check(yard.Pick(x,crease+15).Point.Y==crease &&
             yard.Pick(x,crease+15).Normal==Vector3.UnitY &&
             yard.Pick(x,crease+16).Point.Z==ReviewRiver.WaterLevel &&
-            survey.Ground.Any(p=>p.A.X==x && p.A.Y==crease && p.B.Y==crease+1 &&
-                p.A.Z==ReviewRiver.WaterLevel && p.C.Z==0 && p.N==Vector3.UnitX),
+            survey.Ground.Any(p=>p.A.X is >32 and <48 && p.A.X==p.B.X &&
+                Math.Abs(p.N.X)>.99f && Math.Min(p.A.Z,p.C.Z)<0 && Math.Max(p.B.Z,p.D.Z)==0),
             "review yard retains its water depth and closes the corner between staggered crest columns");
     }
 
@@ -167,28 +167,49 @@ internal static class NoteGeometryChecks
         int wall=(toe-1)*w+x,water=toe*w+x;
         var bank=scene.Pick(x,toe-1);
         var surface=scene.Pick(x,toe);
-        check(bank.Form==Form.Bank && bank.Normal==Vector3.UnitY &&
+        var land=scene.Terrain!;
+        check(bank.Form==Form.Bank && bank.Normal.Y>.9f && bank.Normal.Z<0 &&
             surface.Form==Form.Water && surface.Normal==Vector3.UnitZ &&
-            bank.Point.Y==toe+Terrain.DefaultWater && bank.Point.Z==Terrain.DefaultWater+.5f &&
-            surface.Point.Z==Terrain.DefaultWater && scene.Terrain!.ShoreWallCap(crest*w+x,out _),
-            "the painted waterline joins a vertical wall to a horizontal plane without extending the wall over the water");
+            land.Shore(crest*w+x).Top==0 && land.Shore(wall).Bottom==Terrain.DefaultWater &&
+            surface.Point.Z==Terrain.DefaultWater && Math.Abs(bank.Point.Y-bank.Point.Z-(toe-.5f))<.001f,
+            "the painted bank changes its inclination while meeting the original crest and flat water");
 
         var layers=scene.ShoreLayers!.At(wall);
         check(layers.Rock==stone && layers.Water!=0 && layers.Composed==foam &&
             scene.ShoreLayers.At(water)==new ShorePaint.Layers(0,sea),
             "premultiplied water and dry underpaint recompose the original foam and the adjacent water exactly");
-        check(scene.Water!.Source(water)==wall && OrbitArt.Shore(scene,wall,Vector3.UnitY,true)==foam &&
+        check(scene.Water!.Source(water)==wall && scene.Water.Source(water+w)==wall &&
+            OrbitArt.Shore(scene,wall,Vector3.UnitY,true)==foam &&
             OrbitArt.Shore(scene,wall,Vector3.UnitY,false)==stone &&
             OrbitArt.Shore(scene,water,Vector3.UnitZ,false)!=sea,
-            "a rotated view places the separated foam on the plane while reflections keep the dry rock color");
+            "rotating separates the shore paint while reflection depth still samples the entire angled face");
         var waterSurface=scene.Water!;
         var unlit=new Vector3[w*h];
         var rim=waterSurface.Prepare(wall,0,null,Vector3.One,unlit,unlit,unlit,unlit);
+        var reflectedBank=waterSurface.Prepare(water,0,null,Vector3.One,unlit,unlit,unlit,unlit);
+        check(waterSurface.Source(water)==wall && reflectedBank.Still==new Vector3(102,169,226) &&
+            reflectedBank.Mix==.21f,
+            "a sloped shoreline blocks farther reflections without painting a second copy of its edge");
         int high=(toe-2)*w+x,dry=(toe-1)*w+x+2,isolated=(toe-2)*w+x+2;
         check(waterSurface.ReceivesLight(wall) && !waterSurface.Receiver(wall) &&
             waterSurface.ReceivesLight(high) && !waterSurface.ReceivesLight(dry) &&
-            !waterSurface.ReceivesLight(isolated) && rim.Mirror==water && rim.Coverage is >0 and <1,
-            "reflections follow painted foam at multiple heights without spilling over dry notches or lifting the water plane");
+            !waterSurface.ReceivesLight(isolated) && rim.Mirror==-1 && rim.Coverage is >0 and <1 &&
+            rim.WaterShare.X!=rim.WaterShare.Z,
+            "painted foam keeps its pose and per-channel coverage without repeating the reflected bank");
+        var profile=new uint[16*16];
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            profile[v*16+u]=v<(u<8?9:14)?stone:v==14?foam:sea;
+        var world=new WorldGeometry();
+        world.ShoreToes[2*(w/16)+3]=WaterSurface.RockToes(profile);
+        var authored=new Scene(scene.Frame with {World=world});
+        var a=authored.Pick(54,41);
+        var b=authored.Pick(57,46);
+        check(a.Form==Form.Water && b.Form==Form.Water && a.Point.Z==b.Point.Z &&
+            authored.Pick(54,39).Normal.Z<0 && authored.Pick(57,39).Normal.Z>0 &&
+            authored.Terrain!.Shore(40*w+54).Bottom==a.Point.Z &&
+            authored.Terrain.Shore(45*w+57).Bottom==b.Point.Z,
+            "native rock pixels fit distinct overhung and receding banks to one water level");
         var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0));
         var view=new Survey(w,h,new(0,45),false,new uint[w*h],lens:lens);
         view.Draw(scene);

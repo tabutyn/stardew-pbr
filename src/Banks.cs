@@ -26,10 +26,6 @@ internal sealed partial class Terrain
 
     readonly HashSet<int> nativeRisers=new();
     internal bool NativeRiser(int i)=>nativeRisers.Contains(i);
-    // A dry lip can hide the upper end of the physical wall at the
-    // original pitch. Keep that extension for the rotated views.
-    readonly Dictionary<int,float> shoreWallCaps=new();
-    internal bool ShoreWallCap(int i,out float top)=>shoreWallCaps.TryGetValue(i,out top);
     internal bool NativeCap(int x,int y)=>ReviewRiver.NorthCap(Tile(x,y).NorthBank,x,y);
     bool NativeCrest(int x,int y)
     {
@@ -52,7 +48,7 @@ internal sealed partial class Terrain
             int j=py*w+px;
             return (uint)px<w && (uint)py<h && Tile(px,py).NorthBank!=0 &&
                 NativeRiser(j) && scene.Frame.Owner[i]==scene.Frame.Owner[j] &&
-                py+Shore(j).Top==y+Shore(i).Top?Luma(j):Luma(i);
+                Math.Abs(py+Shore(j).Center-y-Shore(i).Center)<=1.5f?Luma(j):Luma(i);
         }
         float dx=Paint(x-1,y)-Paint(x+1,y);
         float dz=Paint(x,y+1)-Paint(x,y-1);
@@ -78,11 +74,13 @@ internal sealed partial class Terrain
         return result.ToArray();
     }
 
-    // Each projected row on a vertical bank changes Z by one, keeping
-    // world Y constant. The review channel has a full tile of bank art.
-    void BuildPlumbBanks(Frame frame,MapRegion[]? graded)
+    // Keep the upper landing and the water datum fixed. Each column
+    // joins the crest and the last rock pixel, so the projected height
+    // determines its actual horizontal run. This also fits an undercut
+    // where the rock ends before the toe of a plumb wall.
+    void BuildShoreCourses(Frame frame,MapRegion[]? graded)
     {
-        bool allPlumb=frame.PlumbBanks,reviewChannel=frame.ReviewChannel;
+        bool allBanks=frame.PlumbBanks,reviewChannel=frame.ReviewChannel;
         var window=frame.Area;
         bool Graded(int x,int y)=>graded?.Any(r=>r.Contains(window.X+x,window.Y+y))==true;
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
@@ -95,32 +93,45 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(!Wet(i) || !Default(i) || Plank(i))continue;
-            if(face[i]==14)continue;
+            if(!Wet(i) || !Default(i) || Plank(i) || Bank(i))continue;
             bool native=NativeCrest(x,y);
-            if(!allPlumb && !native)continue;
+            if(!allBanks && !native)continue;
             elevation[i]=(short)level;
             if(y==0 || Wet(i-w) || Graded(x,y))continue;
             int above=i-w;
             if(face[above]!=0 || elevation[above]!=0)continue;
-            int toe=WaterToe(x,y,y-level);
-            int top=toe+level-y;
-            for(int row=y;row<toe && row<h;row++)
+            int toe=WaterToe(x,y,y-level,native);
+            // An authored grade or obstruction can stop the wall. A
+            // cropped capture clips the strip without changing its pitch.
+            int end=y;
+            while(end<Math.Min(toe,h))
+            {
+                int j=end*w+x;
+                if(!Wet(j) || !Default(j) || face[j]!=0 || Graded(x,end))break;
+                end++;
+            }
+            if(end==y)continue;
+            int seam=end==h?toe:end;
+            float rise=level/(float)(seam-y);
+            for(int row=y;row<end;row++)
             {
                 int j=row*w+x;
-                if(!Wet(j) || !Default(j) || face[j]!=0 || Graded(x,row))break;
-                float z=top-(row-y);
-                var cell=new BankCell(z,z,z-1,z-1);
+                float top=(row-y)*rise,bottom=row+1==seam?level:(row+1-y)*rise;
+                var cell=new BankCell(top,top,bottom,bottom);
                 face[j]=14;
                 banks.Add(j,cell);
-                if(native || top!=0)nativeRisers.Add(j);
+                if(native || toe!=y-level)nativeRisers.Add(j);
                 elevation[j]=(short)MathF.Floor(cell.Center);
-                if(row==y && top<0)shoreWallCaps.Add(j,0);
             }
         }
 
-        int WaterToe(int x,int crest,int predicted)
+        int WaterToe(int x,int crest,int predicted,bool native)
         {
+            // Read the authored rock itself when the map identifies a
+            // mixed bank tile. The changing foam does not move the mesh.
+            int tile=(crest-1)/16*columns+x/16;
+            if(native && frame.World.ShoreToes.TryGetValue(tile,out var toe))
+                return Math.Max(crest+1,(crest-1)/16*16+toe[x%16]);
             var ink=frame.ShoreReference;
             if(ink==null)return predicted;
             // Require a run of open water connected to the basin. The
@@ -150,7 +161,7 @@ internal sealed partial class Terrain
         var authored=f.ElevationEdits?.Surfaces?.PondBanks;
         bool EditedShore(int x,int y)=>authored?.Any(r=>r.Contains(f.Area.X+x,f.Area.Y+y))==true;
         if(f.PlumbBanks || tiles.Any(tile=>tile.NorthBank!=0))
-            BuildPlumbBanks(f,authored);
+            BuildShoreCourses(f,authored);
         if(f.PlumbBanks && authored is not {Length:>0})return;
         int stride=w+1;
         var vertices=new Dictionary<int,float>();

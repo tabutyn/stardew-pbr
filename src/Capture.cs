@@ -905,6 +905,7 @@ internal sealed partial class Capture
         if(Standard)terrain.ReadTiles(farm,region);
         tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
+        if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
@@ -965,6 +966,37 @@ internal sealed partial class Capture
                     warn?.Invoke($"Missing seasonal shoreline reference {path}. Using visible map art.");
                 }
             }
+        }
+    }
+
+    void ReadShoreToes(GameLocation location,Func<Texture2D,Atlas> read)
+    {
+        if(location.Map.GetLayer("Buildings") is not { } layer)return;
+        const int size=ReviewRiver.ArtSize;
+        int width=(w+size-1)/size;
+        var profiles=new Dictionary<(xTile.Tiles.TileSheet,int),byte[]>();
+        Span<uint> ink=stackalloc uint[size*size];
+        for(int i=0;i<tileData.Length;i++)
+        {
+            int id=tileData[i].NorthBank;
+            if(id==0)continue;
+            int x=region.X/size+i%width,y=region.Y/size+i/width;
+            if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight || layer.Tiles[x,y] is not { } placed)continue;
+            var tile=placed is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0
+                ?animated.TileFrames[0]:placed;
+            var sheet=tile.TileSheet;
+            if(id!=tile.TileIndex || sheet.SheetWidth<=0)continue;
+            if(!profiles.TryGetValue((sheet,id),out var toes))
+            {
+                var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
+                int left=id%sheet.SheetWidth*size,top=id/sheet.SheetWidth*size;
+                if(atlas.Art is not { } pixels || left+size>atlas.Width || top+size>atlas.Height)continue;
+                for(int row=0;row<size;row++)
+                for(int col=0;col<size;col++)
+                    ink[row*size+col]=pixels[(top+row)*atlas.Width+left+col].PackedValue;
+                profiles[(sheet,id)]=toes=WaterSurface.RockToes(ink);
+            }
+            world.ShoreToes[i]=toes;
         }
     }
 

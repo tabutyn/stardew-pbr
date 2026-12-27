@@ -27,6 +27,18 @@ internal static class WaterSurface
         return b>r+12 && b>g;
     }
 
+    // The native Buildings tile contains both rock and wash. Trace the
+    // last solid rock row per column before animation or lighting is applied.
+    internal static byte[] RockToes(ReadOnlySpan<uint> tile)
+    {
+        const int size=16;
+        var toes=new byte[size];
+        for(int y=0;y<size;y++)
+        for(int x=0;x<size;x++)
+            if(Reference(tile[y*size+x])==Bed.Land)toes[x]=(byte)(y+1);
+        return toes;
+    }
+
     // A translucent layer of foam is painted after the shore. Its frame
     // can change on each visit. Keep the opaque floor or water below it.
     internal static bool Foam(byte alpha,Kind below,TileInfo tile)=>
