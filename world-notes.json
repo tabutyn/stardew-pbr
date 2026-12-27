@@ -420,9 +420,9 @@
     "ModelZ": 18.18,
     "UpdatedUtc": "2026-12-26T16:48:43.248578Z",
     "Resolved": true,
-    "Resolution": "Made the clock footing a shallow plinth with a narrower case behind it.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Fitted the marked left wing to the level 7.5-pixel plinth and kept the vertical case behind it.",
+    "ResolutionCommit": "208218a5ba5ad8c6e2b1a4febd0df6a92276a4a6",
+    "ResolvedUtc": "2026-12-27T05:10:43Z"
   },
   {
     "Id": "4f16088390224147940db1cb24f0a50c",
@@ -1443,9 +1443,9 @@
     "ModelZ": 17.579332,
     "UpdatedUtc": "2026-12-26T19:25:11.5272479Z",
     "Resolved": true,
-    "Resolution": "Narrowed the clock case to expose both gold plinth wings. The marked right wing hits the horizontal base at Z6.",
-    "ResolutionCommit": "db677746a5ae8f4f1f5399e918833f5b2d59879e",
-    "ResolvedUtc": "2026-12-26T19:50:44Z"
+    "Resolution": "Matched the rear corner bevel and both exposed gold wings to the native footprint. The two marked samples are level at Z7.5.",
+    "ResolutionCommit": "208218a5ba5ad8c6e2b1a4febd0df6a92276a4a6",
+    "ResolvedUtc": "2026-12-27T05:10:43Z"
   },
   {
     "Id": "4431045385c54d039c2da0b506a6867d",
@@ -1462,9 +1462,9 @@
     "ModelZ": 44.366146,
     "UpdatedUtc": "2026-12-26T19:25:53.2940181Z",
     "Resolved": true,
-    "Resolution": "Measured the clock face and outer bezel separately from the captured sprite and fitted the rim around its center at (23.5, 38.5).",
-    "ResolutionCommit": "db677746a5ae8f4f1f5399e918833f5b2d59879e",
-    "ResolvedUtc": "2026-12-26T19:50:44Z"
+    "Resolution": "Fitted the raised gold bezel ahead of the flat recessed face. The native hands and pin share the dial plane and its shadow geometry.",
+    "ResolutionCommit": "208218a5ba5ad8c6e2b1a4febd0df6a92276a4a6",
+    "ResolvedUtc": "2026-12-27T05:10:43Z"
   },
   {
     "Id": "6a78dcf08d7649f0a06f26b631153a66",
