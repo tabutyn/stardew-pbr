@@ -1552,7 +1552,7 @@ internal sealed partial class Capture
         else if(tex.Name=="tilesheets/craftables")
         {
             int index=(int)MathF.Round(xy.Y)/32*(tex.Width/16)+(int)MathF.Round(xy.X)/16;
-            model=Designs.Craft(index,item?.Name,item?.Chest==true);
+            model=Designs.Craft(index,item?.Name,item?.Chest==true,item?.QualifiedItemId);
             bool wholeFrame=Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-32)<.02f;
             machineStencil=wholeFrame && tex.Art!=null && Builder.AuthoredMachine(model);
             stencil=machineStencil || wholeFrame && Designs.StencilCraft(index);
@@ -1560,7 +1560,7 @@ internal sealed partial class Capture
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)
             model=Designs.Small(item.Name);
         else if(k==Kind.Decor && item?.Big==true && hi.X-lo.X<=17 && hi.Y-lo.Y>=16)
-            model=Designs.Craft(-1,item.Name,item?.Chest==true);
+            model=Designs.Craft(-1,item.Name,item.Chest,item.QualifiedItemId);
         if(k==Kind.Fence && tex.Name.StartsWith("loosesprites/fence"))
             model=Design.Fence;
         // A painted building may arrive as an unnamed texture. Require
@@ -1601,6 +1601,20 @@ internal sealed partial class Capture
             if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
         }
         else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy or Kind.Railing)){tx=(int)lo.X;ty=(int)lo.Y;}
+        bool torchFlame=false;
+        if(k==Kind.Torch && (tex.Cursors || tex.Name=="maps/springobjects") && hi.X-lo.X<=8)
+            foreach(var light in lights)
+            {
+                if(lo.X<light.X-4 || hi.X>light.X+5 || lo.Y<light.Y-15 || hi.Y>light.Y-3)continue;
+                // The native flame uses a separate animated quad. Its
+                // artwork is already in the right screen row; root its
+                // depth at the cup so it stays above it when rotated.
+                tx=(int)light.X;ty=anchor=(int)light.Y;
+                model=Design.None;
+                placed=-1;
+                torchFlame=true;
+                break;
+            }
         if(furnishing is {Design:not Design.None} fit)
         {
             tx=fit.Draw.X;
@@ -1745,6 +1759,7 @@ internal sealed partial class Capture
         bool rotor=millBody && Builder.MillSail(xy.X,xy.Y,q.Span.X,q.Span.Y);
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         if(anchor>0)anchors[id]=(anchor,depth);
+        if(torchFlame)world.TorchFlames.Add(id);
         if(transient || placed>=0 && k==Kind.Fence)model=Design.None;
         if(model!=Design.None && sign<0)designs.TryAdd(id,model);
         Sections.Measure? measure=null;
@@ -1778,7 +1793,7 @@ internal sealed partial class Capture
             shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
             world.Paint.Add(id,shape);
         }
-        bool preserve=rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
+        bool preserve=torchFlame || rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
             !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&

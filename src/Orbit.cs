@@ -350,6 +350,20 @@ internal sealed class Survey
     void Bar(Timber bar)
     {
         owner=bar.Owner;timber=bar;
+        if(bar.Oval)
+        {
+            var center=(bar.Lo+bar.Hi)*.5f;center.Z=bar.Lo.Z;
+            var dz=Vector3.UnitZ*(bar.Hi.Z-bar.Lo.Z);
+            for(int i=0;i<Timber.OvalSides;i++)
+            {
+                var start=bar.OvalPoint(i);var end=bar.OvalPoint(i+1);
+                var edge=end-start;
+                Quad(start,end,end+dz,start+dz,Vector3.Normalize(new Vector3(edge.Y,-edge.X,0)));
+                Triangle(Project(center),Project(start),Project(end),-Vector3.UnitZ,bar.Lo.Z);
+                Triangle(Project(center+dz),Project(start+dz),Project(end+dz),Vector3.UnitZ,bar.Hi.Z);
+            }
+            return;
+        }
         if(bar.Bevel>0)
         {
             var lo=bar.Lo;var hi=bar.Hi;float cut=bar.Bevel;

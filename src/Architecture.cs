@@ -31,6 +31,7 @@ internal sealed partial class Builder
         Design.Sign=>(16,4),
         Design.TextSign=>(14,4),
         Design.Torch=>(3,3),
+        Design.BigChest=>(16,12),
         Design.TripodBrazier=>(16,10),
         Design.FarmComputer=>(16,10),
         Design.MapSaloon=>(112,64),
@@ -167,14 +168,14 @@ internal sealed partial class Builder
         float Rise(float x)=>Math.Clamp((Math.Min(x,width-x)-23)/8,0,2);
         if(width==96)
         {
-            // The back edge has its own outline. Lifting the whole roof
-            // to meet the painted front fascia would extend past the crown.
+            // The fascia-to-crown distance varies across the painted
+            // rear edge. Fit that in plan so each roof pitch stays level
+            // along the length of the building.
             int[] rearRows={28,26,13,11,6,0,7,11,14,28,29};
-            var rear=trim.Select((p,i)=>(p.X,Z:(float)(height-52-rearRows[i]))).ToArray();
-            var rearHeight=rear.ToDictionary(p=>p.X,p=>p.Z);
-            var frontHeight=roof.ToDictionary(p=>p.X,p=>p.Z);
-            Extrude(0,depth,0,0,roof,underside:underside,rearRise:x=>rearHeight[x]-frontHeight[x]);
-            Roof(depth-3,depth-1,0,rear.Select(p=>(p.X,p.Z-3)).ToArray());
+            var back=trim.Select((p,i)=>(p.X,D:(float)(p.Top-rearRows[i]))).ToDictionary(p=>p.X,p=>p.D);
+            Extrude(0,depth,0,0,roof,backAt:x=>back[x],underside:underside);
+            Extrude(0,depth,0,0,underside.Select(p=>(p.X,p.Z-.25f)).ToArray(),
+                x=>back[x]-2,x=>back[x]-1);
         }
         else Extrude(0,depth,0,0,roof,Tip,Back,underside,Rise);
         Roof(1,3,22,underside);
@@ -191,7 +192,7 @@ internal sealed partial class Builder
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredMachine(design) || design is
-        Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
+        Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
     {
@@ -752,6 +753,9 @@ internal sealed partial class Builder
                 break;
             case Design.QualitySprinkler: case Design.IridiumSprinkler:
                 SprinklerHead(frameHeight,shape==Design.IridiumSprinkler);
+                break;
+            case Design.BigChest:
+                BigChestLid();
                 break;
             case Design.FarmScarecrow:
                 FarmScarecrow(frameHeight);

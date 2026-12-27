@@ -318,7 +318,8 @@ internal sealed partial class Builder
     // painted stone course. At Z4, source row v gives setback 76-v.
     // The ring is shared by the stone walls and the flat basin surface.
     static readonly (float X,float D)[] PondInside={
-        (19,9),(38,9),(50,8),(63,10),(65,17),
+        (19,9),(22.5f,9),(26,9),(31,9),(34,9),(38,9),(41,8.75f),(46,8.33f),
+        (50,8),(55,8.75f),(59,9.38f),(63,10),(65,17),
         (66,28),(65,39),(66,53),(64,60),(60,62),(52,63.5f),
         (51,64.45f),(43,64.45f),(42,63.5f),(31,63),(24,62),(17,60),(16,50),
         (14.5f,39),(15,25),(15,16)
@@ -330,7 +331,9 @@ internal sealed partial class Builder
         // Each rear crest height is projected against the same row as its
         // stone in the native 80px composite.
         (float X,float D,float Z)[] outline={
-            (4,0,7),(36,0,7),(53,0,8),(76,0,7),(80,5,7),
+            (4,0,7),(10,.5f,7.5f),(16,1.2f,7),(20,.45f,8.1f),(24,.45f,8.3f),
+            (29,1.2f,7),(34,.45f,8.6f),(39,1.1f,7.4f),(44,.5f,8.1f),
+            (50,1.1f,7.4f),(56,.4f,8.55f),(76,0,7),(80,5,7),
             (80,20,8),(79,36,8),(80,59,8),(77,66,8),(69,72,8),(53,72,8.75f),
             (51,72,8.65f),(43,72,8.1f),(42,72,8),(34,72,9),(23,71.5f,8),(9,70,9),(3,61,8),
             (1,47,8),(.5f,23,8),(0,5,7)
@@ -348,9 +351,20 @@ internal sealed partial class Builder
             var outwards=(a+b)/2-center;outwards.Z=0;
             Quad(a,b,topJ,topI,Vector3.UnitZ);
             Quad(topI,topJ,c,d,Vector3.UnitZ);
-            Quad(a with {Z=0},b with {Z=0},b,a,outwards);
+            // Follow the leading face and low toe of the individual
+            // painted front stones. The seams sit behind their crowns.
+            var footA=a with {Y=i<=11?0:a.Y,Z=0};
+            var footB=b with {Y=j<=11?0:b.Y,Z=0};
+            if(i<11)
+            {
+                var edgeA=a with {Y=a.Y+(i>0?.68f:0),Z=a.Z*.64f};
+                var edgeB=b with {Y=b.Y+(j<11?.68f:0),Z=b.Z*.64f};
+                Quad(footA,footB,edgeB,edgeA,outwards);
+                Quad(edgeA,edgeB,b,a,outwards);
+            }
+            else Quad(footA,footB,b,a,outwards);
             Quad(d,c,c with {Z=0},d with {Z=0},-outwards);
-            Quad(a with {Z=0},d with {Z=0},c with {Z=0},b with {Z=0},-Vector3.UnitZ);
+            Quad(footA,d with {Z=0},c with {Z=0},footB,-Vector3.UnitZ);
         }
         PondBucket();
     }

@@ -37,6 +37,7 @@ internal sealed class Cutout
     internal FenceStamp? RailArt;
     internal ActorVolume? Volume {get;set;}
     internal bool CliffRoot;
+    internal bool Flame;
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
@@ -647,13 +648,14 @@ internal sealed class Scene
                 // An elevated attachment (e.g. mill blades) has its own
                 // image bounds but shares the picking plane of its proxy.
                 sheets[id]=new Cutout(s.X+s.Width/2,s.Y+s.Height,s.Width,s.Height)
-                    {AnchorY=(int)Proxies[id].Front};
+                    {AnchorY=(int)Proxies[id].Front,Flame=frame.World.TorchFlames.Contains(id)};
         }
         var flatTrees=(frame.Trees??Array.Empty<Cutout>()).Where(tree=>
             (uint)tree.ProxyOwner>=Proxies.Length || Proxies[tree.ProxyOwner].Mesh==null);
         Sheets=flatTrees.Concat(frame.Railings).Concat(sheets.OfType<Cutout>()).ToArray();
         foreach(var panel in Sheets)
         {
+            if(panel.Flame)continue;
             float level=SheetSupport(panel);
             int row=(int)Floor(panel.AnchorY+level);
             if((uint)row>=H)continue;

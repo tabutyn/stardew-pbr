@@ -121,7 +121,7 @@ internal static class ChestArt
                 }
             }
             return template?.Repaint(ink,16,32) ??
-                PlacedShape.Fit(Kind.Chest,Design.Chest,0,0,16,32,false,ink);
+                PlacedShape.Fit(Kind.Chest,Designs.Craft(chest.ParentSheetIndex,chest.Name,true,chest.QualifiedItemId),0,0,16,32,false,ink);
         }
         catch(Exception ex)
         {

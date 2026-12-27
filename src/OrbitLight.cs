@@ -317,7 +317,7 @@ internal sealed class OrbitLight
         foreach(var t in scene.Frame.Torches)
         {
             float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
-            var point=new Vector3(t.X+.5f,t.Y+.5f+z,13+z);
+            var point=new Vector3(t.X+.5f,t.Y+.5f+z,Lighting.TorchAltitude+z);
             int reach=Lighting.TorchReach;
             for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
             for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)

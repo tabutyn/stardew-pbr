@@ -520,6 +520,11 @@ internal static class GeometryTests
             !barn.Hit(60,100,out _,out _),
             "barn front follows the painted fascia and leaves the animal entrance open");
         var nativeBarn=Fit(Design.Barn,112,107,52);
+        check(nativeBarn.Hit(70,23,out float backRoof,out var backPitch) &&
+            nativeBarn.Hit(70,50,out float frontRoof,out var frontPitch) &&
+            Math.Abs(backRoof-frontRoof)<.001f && Math.Abs(backPitch.Y)<.001f &&
+            Vector3.Distance(backPitch,frontPitch)<.001f && frontPitch.X>.25f,
+            "the Barn retains its crosswise roof pitch at a level height from back to front");
         check(Flat(nativeBarn,65,11,12,0) && Flat(nativeBarn,70,11,12,1) &&
             Flat(nativeBarn,59,40,60,0) && Flat(nativeBarn,64,40,60,1),
             "the two measured barn fascia bands separate the roof and red siding");
@@ -575,6 +580,10 @@ internal static class GeometryTests
         }
         var nativePond=Fit(Design.Pond,80,80,80);
         var crownPond=Builder.Make(Design.Pond,80,80,71);
+        check(crownPond.Hit(22,74,out _,out var stoneCrown) && stoneCrown.Z>.15f &&
+            crownPond.Hit(29,74,out _,out var stoneSeam) && stoneSeam.X<-.15f &&
+            crownPond.Hit(22,79,out float stoneFoot,out _) && stoneFoot>0,
+            "the marked pond crown rolls into the adjacent seam and keeps the painted bottom row supported");
         check(crownPond.Hit(48,12,out float wetRear,out var wetTop) &&
             wetRear==Builder.PondWaterZ && wetTop==Vector3.UnitZ &&
             crownPond.Hit(48,11,out float rearStone,out _) && rearStone>wetRear,

@@ -43,6 +43,11 @@ internal static class WorldChecks
             OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0)));
         survey.Draw(wood);
         var crown=wood.Pick(24,16).Point;
+        var oval=wood.Fences.Parts.Single(p=>p.Oval);
+        check(oval.Contains(24,33) && !oval.Contains(26.5f,31.1f) &&
+            wood.Fences.Blocks(33*w+24,21.5f,0) && !wood.Fences.Blocks(31*w+26,21.5f,0) &&
+            oval.Hi.Z-oval.Lo.Z<3,
+            "the wooden fence has a shallow oval crown with clear corners in the shared shadow volume");
         check(crown.Z>15 && survey.SurfaceAt(24,16) is { } cap && Vector3.Distance(cap,crown)<.001f &&
             wood.Pick(23,16).Point.Z==0,
             "native fence ink above the capture box retains post depth without covering the adjacent ground");

@@ -11,7 +11,7 @@ internal static class PlaceableChecks
         ("Bait Maker",285,16,28,Design.Trough),
         ("Barrel Brazier",150,16,25,Design.Brazier),
         ("Bee House",10,16,31,Design.Hive),
-        ("Big Chest",304,16,26,Design.Chest),
+        ("Big Chest",304,16,26,Design.BigChest),
         ("Big Stone Chest",328,16,26,Design.Chest),
         ("Bone Mill",90,16,28,Design.Hopper),
         ("Campfire",146,16,17,Design.Brazier),
@@ -183,6 +183,14 @@ internal static class PlaceableChecks
         check(keg.Faces.Any(face=>face.Normal.Y>.999f && face.A.Z>6 && face.B.Z>6 && face.C.Z>6) &&
             keg.Faces.Any(face=>face.Normal.Z>.4f && Math.Abs(face.Normal.Y)<.001f),
             "a keg has a forward-facing barrel end and a curved horizontal body");
+
+        var bigChest=Builder.Make(Design.BigChest,16,26,12);
+        check(Designs.Craft(-1,chest:true,itemId:"(BC)BigChest")==Design.BigChest &&
+            Designs.Craft(-1,chest:true,itemId:"(BC)BigStoneChest")==Design.Chest &&
+            bigChest.Column(8,5)>bigChest.Column(8,1) &&
+            bigChest.Column(8,5)-bigChest.Column(8,1)<2 &&
+            bigChest.Column(0,1)==0 && bigChest.Column(8,1)>12,
+            "the Big Chest has a shallow lid arch and inset rear corners in the shadow mesh");
         DynamicMachine(check);
         MovingChest(check);
     }

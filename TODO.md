@@ -21,6 +21,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
 | Latest Common machines and Fields review notes | In progress | macOS | mac/yard-grounded-proxies (2f183e3) | Refit the five marked craftables and ground the marked roots and crops in Fields. |
 
+| Apply six latest farm review notes | In progress | Linux | main (7f2fd26) | Sample the Fish Pond front stones, Barn roof, wooden Fence and Gate caps, Big Chest lid and Torch flame against native art. |
+
 ## Recently merged
 
 | Work | Commit | Verification |

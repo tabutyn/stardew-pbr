@@ -75,6 +75,30 @@ internal sealed partial class Builder
         }
     }
 
+    void BigChestLid()
+    {
+        Box(.65f,15.35f,.75f,11.25f,0,13);
+        Box(6,10,0,.8f,6.5f,10.75f);
+        // Native lid pixels reach x4–11 at the rear crown, x2–13
+        // one row lower, and the full width across the forward band.
+        (float D,float Z,float Inset)[] lid={(0,13,0),(1.5f,14.25f,0),(4,14.9f,0),
+            (7,15.05f,0),(9.5f,14.7f,.75f),(11,14.25f,1.75f),(12,13.5f,3.5f)};
+        const float low=12.25f;
+        for(int i=1;i<lid.Length;i++)
+        {
+            var first=lid[i-1];var last=lid[i];
+            var a=P(first.Inset,first.D,first.Z);var b=P(16-first.Inset,first.D,first.Z);
+            var c=P(16-last.Inset,last.D,last.Z);var d=P(last.Inset,last.D,last.Z);
+            var e=a with {Z=low};var f=b with {Z=low};var g=c with {Z=low};var h=d with {Z=low};
+            Quad(a,b,c,d,Vector3.UnitZ);
+            Quad(e,h,g,f,-Vector3.UnitZ);
+            Quad(e,a,d,h,-Vector3.UnitX);
+            Quad(f,g,c,b,Vector3.UnitX);
+            if(i==1)Quad(e,f,b,a,Vector3.UnitY);
+            if(i==lid.Length-1)Quad(h,d,c,g,-Vector3.UnitY);
+        }
+    }
+
     void SignBoard(int width,int lower,int upper,int postLeft,int postRight)
     {
         Box(postLeft,postRight,0,3,0,lower);

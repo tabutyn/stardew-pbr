@@ -62,7 +62,7 @@ internal sealed class Sunlight
             sheet.Project(mask,w,h,sheet.X+10000*d.X,sheet.AnchorY+10000*d.Y,
                 rise*10000,20000,65,stamps);
         }
-        if(includeStatic)foreach(var sheet in map.Sheets)Cast(sheet);
+        if(includeStatic)foreach(var sheet in map.Sheets)if(!sheet.Flame)Cast(sheet);
         foreach(var actor in actors)Cast(actor);
     }
 

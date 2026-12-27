@@ -7,6 +7,7 @@ namespace StardewPBR;
 internal sealed class WorldGeometry
 {
     internal readonly HashSet<int> StencilOwners=new();
+    internal readonly HashSet<int> TorchFlames=new();
     public uint[]? Rock, RockPaint, RailPaint;
     internal uint[]? ReviewBankPaint;
     internal readonly Dictionary<int,byte[]> ShoreToes=new();
@@ -140,14 +141,48 @@ internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool
     // The footprint sits four pixels south of the centre of the rails.
     public int SupportY=>Y+4;
 }
-internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0)
+internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0,bool Oval=false)
 {
-    internal float Inset(float x)=>MathF.Max(0,Bevel-MathF.Min(x-Lo.X,Hi.X-x));
+    internal const int OvalSides=16;
+    static readonly Vector2[] circle=Enumerable.Range(0,OvalSides).Select(i=>
+    {
+        float angle=i*(2*MathF.PI/OvalSides);
+        return new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+    }).ToArray();
+
+    internal Vector3 OvalPoint(int i)
+    {
+        var center=(Lo+Hi)*.5f;
+        var half=(Hi-Lo)*.5f;
+        var v=circle[i%OvalSides];
+        return new(center.X+half.X*v.X,center.Y+half.Y*v.Y,Lo.Z);
+    }
+
+    internal (float Back,float Front) DepthAt(float x)
+    {
+        if(!Oval)
+        {
+            float inset=MathF.Max(0,Bevel-MathF.Min(x-Lo.X,Hi.X-x));
+            return (Lo.Y+inset,Hi.Y-inset);
+        }
+
+        float back=float.PositiveInfinity,front=float.NegativeInfinity;
+        for(int i=0;i<OvalSides;i++)
+        {
+            var a=OvalPoint(i);var b=OvalPoint(i+1);
+            if(x<Math.Min(a.X,b.X) || x>Math.Max(a.X,b.X) || a.X==b.X)continue;
+            float y=a.Y+(b.Y-a.Y)*((x-a.X)/(b.X-a.X));
+            back=Math.Min(back,y);
+            front=Math.Max(front,y);
+        }
+        return (back,front);
+    }
 
     internal bool Contains(float x,float y)
     {
-        float inset=Inset(x);
-        return x>=Lo.X && x<Hi.X && y>=Lo.Y+inset && y<Hi.Y-inset;
+        if(x<Lo.X || x>=Hi.X)return false;
+        var (back,front)=DepthAt(x);
+        return y>=back && y<front;
     }
 
     // Turn the horizontal outdoor sprite through 90 degrees. The first
@@ -183,13 +218,13 @@ internal sealed class FenceGeometry
         {
             int x=cell.X,y=cell.Y;
             float z=land?.Support(x,cell.SupportY)??0;
-            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0)
+            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0,bool oval=false)
             {
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);
                 var b=new Vector3(Math.Max(ax,bx),Math.Max(ay,by)+z,z+high);
                 int id=Parts.Count;
                 int row=cell.ReturnLength==0?-1:low switch { 0=>4, 14=>10, _=>18 };
-                Parts.Add(new(cell.Owner,a,b,ink,row,bevel));
+                Parts.Add(new(cell.Owner,a,b,ink,row,bevel,oval));
                 for(int v=Math.Max(0,(int)a.Y);v<Math.Min(h,b.Y);v++)
                 for(int u=Math.Max(0,(int)a.X);u<Math.Min(w,(int)b.X);u++)
                 {
@@ -207,7 +242,7 @@ internal sealed class FenceGeometry
                 Box(x-3,y,x+3,end,14,20,cell.Ink);
                 continue;
             }
-            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel);
+            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel,part.Oval);
             if(cell.Gate && cell.Links!=Links.None)
             {
                 int dx=(cell.Links&(Links.West|Links.East))!=0?16:0,dy=16-dx;
@@ -239,7 +274,7 @@ internal sealed class FenceGeometry
             {
                 var p=Parts[index];
                 if(p.Owner!=except && z>=p.Lo.Z && z<p.Hi.Z &&
-                   (p.Bevel==0 || p.Contains(i%width+.5f,i/width+.5f)))return true;
+                   (p.Bevel==0 && !p.Oval || p.Contains(i%width+.5f,i/width+.5f)))return true;
             }
         return false;
     }

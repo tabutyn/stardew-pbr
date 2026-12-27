@@ -68,7 +68,7 @@ internal enum Design
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
     QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
-    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask
+    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, BigChest
 }
 
 internal static class Designs
@@ -105,9 +105,9 @@ internal static class Designs
     // (lids, animation frames, or the map renderer drawing tile fragments).
     internal static bool StencilCraft(int index)=>index is 0 or 1 or 106 or 107 or 110 or 111 or 112 or 113;
 
-    internal static Design Craft(int index,string? name=null,bool chest=false)
+    internal static Design Craft(int index,string? name=null,bool chest=false,string? itemId=null)
     {
-        if(chest)return Design.Chest;
+        if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
         return name switch
         {
             "Heater"=>Design.Heater, "Incubator"=>Design.Incubator,
@@ -152,7 +152,8 @@ internal static class Designs
                 143=>Design.TripodBrazier, 74 or >=144 and <=151 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
                 90 or 211 or 212 or 213 or 265 or 275=>Design.Hopper,
                 99 or 154 or 285 or 298=>Design.Trough, 114 or 115=>Design.Kiln,
-                >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=304 and <=351=>Design.Chest,
+                >=304 and <=309=>Design.BigChest,
+                >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
                 141 or 142 or 159 or 219=>Design.Arcade, 152 or 153=>Design.Lamp,
                 101=>Design.Incubator, 104=>Design.Heater,
                 221=>Design.Pedestal, 231=>Design.Solar, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,

@@ -40,9 +40,9 @@ internal sealed class Lighting
     sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse);
     readonly List<Torch> torches=new();
     // A light's Z lifts both Y and Z by the same amount. Its centre in
-    // artwork stays (X,Y-13), with a wider projected radius in Y.
+    // artwork stays (X,Y-TorchAltitude), with a wider projected radius in Y.
     const int LightCell=32;
-    internal const int TorchReach=96;
+    internal const int TorchReach=96,TorchAltitude=8;
     internal static float TorchEnergy(float distanceSquared)
     {
         float fall=MathF.Max(0,1-distanceSquared/(TorchReach*TorchReach));
@@ -157,9 +157,9 @@ internal sealed class Lighting
     }
     void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null)
     {
-        var lightPosition=source??(torch?new Vector3(px+.5f,py+13.5f,13):map.Pick(px,py).Light);
+        var lightPosition=source??(torch?new Vector3(px+.5f,py+TorchAltitude+.5f,TorchAltitude):map.Pick(px,py).Light);
         if(torch && map.Terrain!=null){
-            float baseZ=map.Terrain.Support(px,py+14);
+            float baseZ=map.Terrain.Support(px,py+TorchAltitude+1);
             lightPosition+=new Vector3(0,baseZ,baseZ);
         }
         float altitude=lightPosition.Z;
@@ -176,7 +176,7 @@ internal sealed class Lighting
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
             int t=Math.Clamp(top,0,bottom+1);
-            patch=new Torch(-1-torches.Count,px,py+13,altitude-13,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
+            patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)]);
             torches.Add(patch);
         }
         if(o.Shadows)
@@ -187,7 +187,7 @@ internal sealed class Lighting
                 float support=map.Terrain?.Support(sheet.X,sheet.AnchorY)??0;
                 sheet.Project(sheetShade,w,h,lampX,groundY-support,altitude-support,radius,o.Radius);
             }
-            foreach(var sheet in map.Sheets)Project(sheet);
+            foreach(var sheet in map.Sheets)if(!sheet.Flame)Project(sheet);
         }
         int left=Math.Max(0,midX-radius),right=Math.Min(w-1,midX+radius);
         float softness=torch?o.Radius*.6f:o.Radius;
@@ -287,7 +287,7 @@ internal sealed class Lighting
                     for(int y=top;y<bottom;y++)Array.Clear(shade,y*w+left,right-left);
                     active=true;
                 }
-                actor.Project(shade,w,h,t.X,t.Y+offset,13+offset,TorchReach,3,torchStamps);
+                actor.Project(shade,w,h,t.X,t.Y+offset,TorchAltitude+offset,TorchReach,3,torchStamps);
             }
             if(!active)continue;
             for(int y=top;y<bottom;y++)
@@ -317,7 +317,7 @@ internal sealed class Lighting
             Array.Clear(direct);Array.Clear(reflected);
             Array.Clear(fixedLight);Array.Clear(fixedBounce);
             foreach(var t in map.Frame.Torches)
-                Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade,true);
+                Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade,true);
             IndexTorches();
         }
         int x=region.LampX,y=region.LampY;
@@ -744,7 +744,7 @@ internal sealed class Lighting
                 if(nearby.Length!=0)
                 foreach(var t in nearby[row/LightCell*tileStride+col/LightCell])
                 {
-                    var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,13+t.BaseZ)-point;
+                    var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,TorchAltitude+t.BaseZ)-point;
                     var physicalTorch=calibration.Physical(tr);
                     float d=physicalTorch.LengthSquared();
                     if(d>=TorchReach*TorchReach)continue;
@@ -793,7 +793,7 @@ internal sealed class Lighting
             if(cache!=o){
                 Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
                 if(o.Torches)foreach(var t in map.Frame.Torches)
-                    Illuminate((int)t.X,(int)t.Y-13,true,o,fixedLight,fixedBounce,fixedShade);
+                    Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade);
                 cache=o;
             }
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);

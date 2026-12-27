@@ -40,8 +40,10 @@ internal sealed class GateBody
         {
             parts[i++]=new(cell.Owner,new(x-3,y-1,0),new(x+3,y+5,2),cell.Ink,Bevel:1);
             parts[i++]=new(cell.Owner,new(x-4,y-2,2),new(x+4,y+4,19),cell.Ink,Bevel:1);
-            parts[i++]=new(cell.Owner,new(x-3,y-1,19),new(x+3,y+3,21),cell.Ink);
-            parts[i++]=new(cell.Owner,new(x-2,y-1,21),new(x+2,y+3,22),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x-3,y-1,19),new(x+3,y+3,19.75f),cell.Ink,Bevel:1);
+            // The native end grain covers four pixels at the crown,
+            // then six across the lower round shoulder in the sprite.
+            parts[i++]=new(cell.Owner,new(x-2.6f,y-1,19.75f),new(x+2.6f,y+3,22),cell.Ink,Oval:true);
         }
         else
         {
@@ -103,8 +105,13 @@ internal sealed class GateBody
             {AnchorX=cell.X,AnchorY=cell.SupportY,Gate=this};
         void Fill(in Timber p)
         {
-            for(int y=(int)(p.Lo.Y-p.Hi.Z);y<p.Hi.Y-p.Lo.Z;y++)
-            for(int x=(int)p.Lo.X;x<p.Hi.X;x++)art.Paint(x,y,p.Ink);
+            for(int x=(int)Floor(p.Lo.X);x<p.Hi.X;x++)
+            {
+                var (back,front)=p.DepthAt(x+.5f);
+                if(front<=back)continue;
+                for(int y=(int)Ceiling(back-p.Hi.Z-.5f);y+.5f<front-p.Lo.Z;y++)
+                    art.Paint(x,y,p.Ink);
+            }
         }
         foreach(var part in Parts)Fill(part);
         return art;
@@ -120,10 +127,10 @@ internal sealed class GateBody
         foreach(var part in Parts)
         {
             float dx=Max(0,Max(part.Lo.X-x-.5f,x+.5f-part.Hi.X));
-            float inset=part.Inset(Math.Clamp(x+.5f,part.Lo.X,part.Hi.X));
-            float dy=Max(0,Max(part.Lo.Y+inset-part.Hi.Z-y-.5f,y+.5f-part.Hi.Y+inset+part.Lo.Z));
+            var (back,edge)=part.DepthAt(Math.Clamp(x+.5f,part.Lo.X+.001f,part.Hi.X-.001f));
+            float dy=Max(0,Max(back-part.Hi.Z-y-.5f,y+.5f-edge+part.Lo.Z));
             float distance=dx*dx+dy*dy;
-            float front=part.Hi.Y-inset-y-.5f;
+            float front=edge-y-.5f;
             float z=Math.Clamp(front,part.Lo.Z,part.Hi.Z);
             if(distance>best || distance==best && z<=height)continue;
             best=distance;
@@ -148,6 +155,17 @@ internal sealed class GateBody
             if(!Slab(p.X,ray.X,bar.Lo.X,bar.Hi.X,ref from,ref to) ||
                !Slab(p.Y,ray.Y,bar.Lo.Y,bar.Hi.Y,ref from,ref to) ||
                !Slab(p.Z,ray.Z,bar.Lo.Z,bar.Hi.Z,ref from,ref to))return false;
+            if(bar.Oval)
+            {
+                for(int i=0;i<Timber.OvalSides;i++)
+                {
+                    var a=bar.OvalPoint(i);var edge=bar.OvalPoint(i+1)-a;
+                    float side=edge.X*(p.Y-a.Y)-edge.Y*(p.X-a.X);
+                    float advance=edge.X*ray.Y-edge.Y*ray.X;
+                    if(!Slab(side,advance,0,float.PositiveInfinity,ref from,ref to))return false;
+                }
+                return true;
+            }
             return bar.Bevel==0 ||
                 Slab(p.X+p.Y,ray.X+ray.Y,bar.Lo.X+bar.Lo.Y+bar.Bevel,bar.Hi.X+bar.Hi.Y-bar.Bevel,ref from,ref to) &&
                 Slab(p.X-p.Y,ray.X-ray.Y,bar.Lo.X-bar.Hi.Y+bar.Bevel,bar.Hi.X-bar.Lo.Y-bar.Bevel,ref from,ref to);
@@ -165,13 +183,13 @@ internal sealed class GateBody
             {
                 float z=steps==0?p.Lo.Z:p.Lo.Z+(p.Hi.Z-p.Lo.Z)*j/steps;
                 int dx=(int)Round(z*sx),dy=(int)Round(z*sy);
-                int left=Math.Max(0,(int)p.Lo.X+dx),right=Math.Min(width,(int)p.Hi.X+dx);
-                int top=Math.Max(0,(int)p.Lo.Y+dy),bottom=Math.Min(height,(int)p.Hi.Y+dy);
+                int left=Math.Max(0,(int)Floor(p.Lo.X)+dx),right=Math.Min(width,(int)Ceiling(p.Hi.X)+dx);
+                int top=Math.Max(0,(int)Floor(p.Lo.Y)+dy),bottom=Math.Min(height,(int)Ceiling(p.Hi.Y)+dy);
                 float edge=Min(.52f,softness*z);
                 for(int y=top;y<bottom;y++)
                 for(int x=left;x<right;x++)
                 {
-                    if(p.Bevel!=0 && !p.Contains(x-dx+.5f,y-dy+.5f))continue;
+                    if((p.Bevel!=0 || p.Oval) && !p.Contains(x-dx+.5f,y-dy+.5f))continue;
                     int k=y*width+x;
                     mask[k]=Max(mask[k],.86f);
                     if(x==left && x>0)mask[k-1]=Max(mask[k-1],edge);

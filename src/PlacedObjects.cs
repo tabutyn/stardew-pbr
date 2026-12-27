@@ -146,7 +146,7 @@ internal sealed partial class Capture
                 silhouettes[owner]=new Rectangle(left+l,top+16-rect.Height+u,r-l,b-u);
                 if(!stone)
                 {
-                    var model=Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,obj.Name,obj is StardewValley.Objects.Chest);
+                    var model=Designs.Craft(rect.Y/32*(tex.Width/16)+rect.X/16,obj.Name,obj is StardewValley.Objects.Chest,obj.QualifiedItemId);
                     if(model!=Design.None)designs[owner]=model;
                 }
             }

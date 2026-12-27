@@ -42,6 +42,7 @@ internal static class PlacedShape
         }
         if(r-l<2 || b-t<2)return null;
         int w=r-l,h=b-t;
+        if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);
         var proxy=Proxy.Build(new[]{sprite})[0];
         if(proxy.Mesh is not { } template)return null;
@@ -57,6 +58,6 @@ internal static class PlacedShape
         }
         return new(art,proxy with {Mesh=SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable,
-            measuredContacts:Builder.AuthoredMachine(design))});
+            measuredContacts:Builder.AuthoredMachine(design) || design==Design.BigChest)});
     }
 }
