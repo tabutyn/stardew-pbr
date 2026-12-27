@@ -37,7 +37,7 @@ internal sealed partial class OrbitMenu
     bool autoQueued;
     HashSet<CliffEdge>? autoPreviousEdges;
     readonly List<V2> guidePoints=new();
-    readonly List<(Vector2 A,Vector2 B,Color Color)> visibleInk=new();
+    readonly List<(Vector2 A,Vector2 B,Color Color,bool Highlight)> visibleInk=new();
     ElevationEdits? guideDraft;
     (ElevationEdits Draft,TerrainGuideInk Ink,HashSet<CliffEdge> Edges)? guideInput;
     Vector2? previousGuide;
@@ -937,10 +937,13 @@ internal sealed partial class OrbitMenu
                     CliffLine.Single when !crests.Contains(path.Part.Edge)=>new(132,219,154),
                     _=>new(255,201,94)
                 };
-                color=preview?Color.White:proposed?new Color(132,239,154):color;
-                visibleInk.Add((a,b,color));
+                visibleInk.Add((a,b,color,preview || proposed));
             }
-            foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,GuideOutlineWidth);
+            foreach(var path in visibleInk)
+            {
+                Line(batch,path.A,path.B,Color.Black,GuideOutlineWidth+(path.Highlight?2:0));
+                if(path.Highlight)Line(batch,path.A,path.B,Color.White,GuideOutlineWidth);
+            }
             foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
             if(autoPreview!=null)
             {

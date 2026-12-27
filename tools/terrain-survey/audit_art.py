@@ -1,7 +1,8 @@
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import quote, unquote
-import importlib.util, argparse, json
+import importlib.util, argparse, json, sys
+sys.dont_write_bytecode = True
 import numpy as np
 
 def importer(path):
@@ -57,7 +58,7 @@ for file in sorted(args.seeds.glob("map-*.json")):
                 in_y=y+offset
                 out_y=in_y-sign
                 agree=solid[in_y,x] & ~solid[out_y,x]
-            elif abs(dx)>=abs(dy):
+            elif s["Edge"]["AlongX"]:
                 agree=dry[y,x] & dry[y-1,x] & (
                     (rock[y,x]!=rock[y-1,x]) | (abs(z[y,x]-z[y-1,x])>=8) |
                     side_support[y,x] | side_support[y-1,x])

@@ -58,6 +58,25 @@ def ranges(mask):
     changes=np.flatnonzero(np.diff(np.r_[False,mask,False]))
     return zip(changes[::2],changes[1::2])
 
+def bridge_authored_vines(p):
+    # The map can replace a portion of an outdoor cliff sprite with an
+    # ascendable vine tile. Carry a course through it only when both
+    # visible ends have the same native plan depth.
+    covered=(p["flags"] & (128|4|8|16|64))==128
+    visible=(p["flags"] & (BAD|2))==2
+    visible &= (p["rock"]!=0) & (p["ny"]>=32)
+    height,width=covered.shape
+    for y in range(height):
+        for a,b in ranges(covered[y] & ~visible[y]):
+            if a==0 or b==width or b-a>16 or not (visible[y,a-1] and visible[y,b]):continue
+            left,right=float(p["z"][y,a-1]),float(p["z"][y,b])
+            if abs(left-right)>5:continue
+            t=np.arange(1,b-a+1)/(b-a+1)
+            p["z"][y,a:b]=left+(right-left)*t
+            p["rock"][y,a:b]=min(p["rock"][y,a-1],p["rock"][y,b])
+            p["ny"][y,a:b]=min(p["ny"][y,a-1],p["ny"][y,b])
+            p["flags"][y,a:b]=128|2
+
 def pair_tracks(p):
     dry_face = (p["flags"] & (BAD | 2)) == 2
     rock = p["rock"] != 0
@@ -346,8 +365,67 @@ def side_guides(p,levels,fronts,front_samples):
         points[i]=center;other[j]=center
         pending[e]=(h0,*points)
         pending[f]=(h1,*other)
+    def refine(edge,a,b,high):
+        along=edge[2]
+        d=b[0]-a[0],b[1]-a[1]
+        length=abs(d[0] if along else d[1])
+        if length<=2:return [a,b]
+        normal=(0,1) if along else (1,0)
+
+        def sample(point):
+            x,y=point
+            q,r=x-normal[0],y-normal[1]
+            if not (0<=x<w and 0<=y<h and 0<=q<w and 0<=r<h):return -10
+            if not (dry[y,x] and dry[r,q]):return -10
+            if abs(high-max(float(p["z"][y,x]),float(p["z"][r,q])))>14:return -6
+            if paint[y,x]!=paint[r,q]:return 4
+            if abs(float(p["z"][y,x])-float(p["z"][r,q]))>=8:return 3
+            return 1 if side[y,x] or side[r,q] else -1
+
+        def contacts(path):
+            return sum(sample(point)>=3 for point in path[1:-1])
+
+        points=[(round(a[0]+d[0]*i/length),round(a[1]+d[1]*i/length)) for i in range(length+1)]
+        prior=contacts(points)
+        if prior==length-1:return [a,b]
+        rows=[[(0,points[0],0,None)]]
+        for i in range(1,length+1):
+            anchor=points[i]
+            moves=(0,) if i==length else range(-2,3)
+            row=[]
+            for move in moves:
+                point=(anchor[0]+move*normal[0],anchor[1]+move*normal[1])
+                prev=min(range(len(rows[-1])),key=lambda j:rows[-1][j][2]+1.3*abs(rows[-1][j][0]-move))
+                previous=rows[-1][prev]
+                cost=previous[2]+1.3*abs(previous[0]-move)+abs(move)*.9-sample(point)
+                row.append((move,point,cost,prev))
+            rows.append(row)
+        best=0
+        refined=[]
+        for row in rows[::-1]:
+            _,point,_,best=row[best]
+            refined.append(point)
+        refined.reverse()
+        return refined if contacts(refined)>prior else [a,b]
+
+    def traversed(strokes):
+        spans=collections.Counter()
+        for stroke in strokes:
+            a=(stroke["AX"],stroke["AY"])
+            b=(stroke["BX"],stroke["BY"])
+            dx,dy=b[0]-a[0],b[1]-a[1]
+            count=math.gcd(dx,dy)
+            if not count:continue
+            ux,uy=dx//count,dy//count
+            for i in range(count):
+                left=(a[0]+i*ux,a[1]+i*uy)
+                right=(left[0]+ux,left[1]+uy)
+                spans[tuple(sorted((left,right)))]+=1
+        return spans
+
     seen=set()
     results={}
+    proposals={}
     for edge in pending:
         if edge in seen:continue
         run=[edge]
@@ -359,7 +437,25 @@ def side_guides(p,levels,fronts,front_samples):
         if len(run)<3:continue
         for item in run:
             high,a,b=pending[item]
-            if a!=b:results[item]=(None,round(high,3),[point_piece(item,2,a,b)])
+            if a==b:continue
+            previous=[point_piece(item,2,a,b)]
+            results[item]=(None,round(high,3),previous)
+            candidate=pieces(item,2,refine(item,a,b,high))
+            if candidate!=previous:proposals[item]=candidate
+
+    # Keep adjoining contours from drawing over each other after a
+    # sub-cell adjustment. Shorter pieces also count if they traverse
+    # part of a longer segment at the same position.
+    occupied=collections.Counter()
+    for _,_,strokes in results.values():occupied.update(traversed(strokes))
+    for edge,candidate in sorted(proposals.items()):
+        _,high,previous=results[edge]
+        old=traversed(previous)
+        new=traversed(candidate)
+        if any(count!=1 or occupied[key]>old[key] for key,count in new.items()):continue
+        occupied.subtract(old)
+        occupied.update(new)
+        results[edge]=(None,high,candidate)
     return results
 
 def rim_guides(p):
@@ -502,6 +598,7 @@ def run(data,out,base,csv_out,only):
     summary=[]
     for key,paths in sorted(maps.items()):
         p,levels,scale=mosaic(paths)
+        bridge_authored_vines(p)
         tracks=refit_rock_caps(p,pair_tracks(p))
         fronts,front_samples=front_guides(tracks,scale,p.shape[0])
         sides=side_guides(p,levels,fronts,front_samples)

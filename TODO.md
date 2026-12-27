@@ -36,7 +36,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Rarecrow and deluxe scarecrow silhouettes | Ready for review | macOS | b4fa44b | Ten native frames and 3,069 matching contacts. Stakes seat at ground level, with distinct rounded heads, tapered clothing, hats and flat carved backs wherever the art calls for them. Three lit angles each and 1,626 combined Release checks. |
 | Planted pots and attached low vegetation | In progress | macOS | mac/craftable-families | Check how the game positions pot soil, crops and bushes. Fit independently seated bodies and preserve shadows as plants change. |
 
-| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 100 native layouts in 149 windows, plus Island Secret from the installed map and atlas. Bundled 35 editable draft models. The actual Farm preview adds 188 sampled sections while retaining all 722 visible hand-drawn spans. Continue native verification of the Island Secret levels, cave transitions and side joins. The farm draft stays separate. |
+| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Surveyed 101 native layouts in 153 windows, then repeated Island Secret in summer. Bundled 35 editable models with 37,141 visible guide parts and no hidden or repeated spans. Refined side and rear lines against native pixels. The saved farm draft stays separate. Next verify selected guide changes against rebuilt geometry and review cave transitions. |
 
 ## Recently merged
 
