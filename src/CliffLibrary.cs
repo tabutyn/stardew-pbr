@@ -173,6 +173,16 @@ internal sealed class CliffProfile
         }
     }
 
+    internal float SideRock(float along,float row)
+    {
+        // Wrap the adjacent sheet and interpolate both axes so
+        // fractional samples cannot step across a stone joint.
+        int u=(int)MathF.Floor(along),v=(int)row;
+        float Column(int x)=>Relief(x&15,v)*(1-(row-v))+Relief(x&15,v+1)*(row-v);
+        float a=Column(u),b=Column(u+1),t=along-u;
+        return .15f*((Column(u-1)+2*a+b)*(1-t)+(a+2*b+Column(u+2))*t);
+    }
+
     void Sculpt(SpriteProfiles mask)
     {
         // Subtract broad local tone so the baked fade toward the base
@@ -290,115 +300,237 @@ internal sealed partial class Terrain
         }
     }
 
-    // The paired corner tiles run two tiles out from a long stair.
-    // Lower the entry across the whole approach, returning smoothly
-    // to the undisturbed shelf at both corners behind the cliff.
-    bool FitStairApproach(GroundRamp original,GroundRamp ramp)
+    // The upper board lies in a shallow cut between two grass tongues.
+    // The Hill-top flight starts partway into the cap, while the extended
+    // flight starts on the next row. Both use the same paired 438/439 rim.
+    bool StairCrown(GroundRamp ramp,out int cap)
     {
+        cap=ramp.Top-(ramp.Bottom-ramp.Top==71?GroundRamp.CapInset:16)-16;
+        return ramp.Bottom-ramp.Top is 71 or 80 && cap>=0 && ramp.Left>=32 && ramp.Right+32<=w &&
+            Tile(ramp.Left-1,cap).StairCrown && Tile(ramp.Right,cap).StairCrown &&
+            Tile(ramp.Left-1,ramp.Top).Side==-1 && Tile(ramp.Right,ramp.Top).Side==1;
+    }
+
+    static float Smooth(float t)
+    {
+        t=Math.Clamp(t,0,1);
+        return t*t*(3-2*t);
+    }
+
+    bool FitStairApproach(SpriteProfiles art,GroundRamp original,GroundRamp ramp)
+    {
+        if(!StairCrown(ramp,out int cap))return FitShortLanding(original,ramp);
+        if(original.High-ramp.High is <1 or >10)return false;
         const int shoulder=32;
         int left=ramp.Left-shoulder,right=ramp.Right+shoulder;
-        int top=ramp.Top,landing=top-16+GroundRamp.CapInset;
-        if(ramp.Bottom-top!=80 || original.High-ramp.High is <1 or >4 ||
-            left<0 || right>w || top<16 || Tile(ramp.Left-1,top).Side!=-1 ||
-            Tile(ramp.Right,top).Side!=1)return false;
+        int top=ramp.Top,landing=cap+16+GroundRamp.CapInset;
         bool Shelf(int x,int y)=>HilltopDry(Tile(x,y)) && face[y*w+x]==0 &&
             Level(x,y)==original.High && !Tile(x,y).Molten && Tile(x,y).NativeGrade==null;
         int first=top;
-        while(first>Math.Max(0,top-40))
+        while(first>Math.Max(0,cap-8))
         {
             int x=left;
             while(x<right && Shelf(x,first-1))x++;
             if(x!=right)break;
             first--;
         }
-        if(first>=landing-4)return false;
-        static float Ease(float t)
+        if(first>cap+4)return false;
+
+        // Trace the yellow line from the source sheet. Average adjoining
+        // columns at a vertex, and ignore the occasional isolated blade.
+        int Rim(int x)
         {
-            t=Math.Clamp(t,0,1);
-            return t*t*(3-2*t);
+            if(x<left || x>=right || !Tile(x,cap).StairCrown)return cap+7;
+            for(int y=cap+4;y<cap+11;y++)
+                if(art.Sample(x,y)!=0 && art.Sample(x,y+1)!=0)return y;
+            return cap+7;
         }
-        float Drop(int x)=>(ramp.High-original.High)*Ease(Math.Min(x-left,right-x)/(float)shoulder);
-        float Fade(int y)=>y<=top?Ease((y-first)/(float)(landing-first)):Ease(1-(y-top)/16f);
-        for(int x=left;x<right;x++)
+        float Z(int x,int y)
         {
-            float a=Drop(x),b=Drop(x+1);
-            for(int y=first;y<top+16;y++)
-            {
-                if(y>=top && (x>=ramp.Left && x<ramp.Right || !Shelf(x,y)))break;
-                float p=Fade(y),q=Fade(y+1);
-                SetHilltopCell(x,y,new(original.High+a*p,original.High+b*p,
-                    original.High+b*q,original.High+a*q),false);
-            }
+            int d=Math.Max(ramp.Left-x,x-ramp.Right);
+            float basin=Smooth((shoulder-d)/16f);
+            float cut=original.High-ramp.High;
+            float rim=(Rim(x-1)+Rim(x))*.5f;
+            float lip=Smooth((y-rim)/3)*(1-Smooth((y-cap-16)/9f));
+            float center=Smooth((y-first)/(float)(landing-first));
+            float inside=Smooth((5-d)/4f);
+            float depth=Math.Min(2.2f,cut)*lip;
+            depth+=(cut*center-depth)*inside;
+            return original.High-basin*depth;
+        }
+        for(int x=left;x<right;x++)
+        for(int y=first;y<top;y++)
+        {
+            var cell=new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1));
+            bool rim=y>=cap+4 && y<cap+16 && cell.Normal.Z<.97f;
+            SetHilltopCell(x,y,cell,rim);
         }
         return true;
     }
 
-    // Join a complete pair of painted end caps to the treads. Work from
-    // the final landed incline and the surviving outer stone boundary.
-    // A new vertical plane at every nick in the opening makes fins.
+    // On the short Town and Forest entrances the first rocks can
+    // already be rising beside the landing. End the crossfall on the
+    // actual shared rock vertex instead of grading each column alone.
+    const int StairShoulder=10;
+    bool FitShortLanding(GroundRamp original,GroundRamp ramp)
+    {
+        int top=ramp.Top,first=top-32;
+        int left=ramp.Left-StairShoulder,right=ramp.Right+StairShoulder;
+        if(first<1 || left<1 || right>=w || ramp.Bottom-top is not (64 or 71) ||
+            ramp.LeftFoot<=0 || ramp.RightFoot<=0)return false;
+        // The east Forest foot spans Buildings and Front. MapTerrain
+        // verifies both layers there, so keep its longer wall intact.
+        var east=Tile(right,ramp.RightFoot);
+        bool layered=ramp.RightFoot==ramp.Bottom+28 && east.CliffFoot==541 && Tile(right,top).StairCrown;
+        if(Tile(left,ramp.LeftFoot).Cliff?.Art.Cap!=444 || east.Cliff?.Art.Cap!=441 && !layered)return false;
+        for(int x=left-1;x<=right;x++)
+        for(int y=first-1;y<top;y++)
+        {
+            int i=y*w+x;
+            var tile=Tile(x,y);
+            if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening ||
+                (face[i]==0?Level(x,y)!=original.High:y<first || !CrossGrade(i) && !GradedCourse(i)))return false;
+        }
+        float Z(int x,int y)
+        {
+            float center=original.High+(ramp.High-original.High)*Smooth((y-first)/32f);
+            if(x>=ramp.Left && x<=ramp.Right)return center;
+            bool west=x<ramp.Left;
+            int i=y*w+(west?left-1:right);
+            float outer=HasCorners(i)?(west?Corners(i).B:Corners(i).A):original.High;
+            int d=west?ramp.Left-x:x-ramp.Right;
+            return d==StairShoulder?outer:center+(outer-center)*Smooth(d/(float)StairShoulder);
+        }
+        for(int x=left;x<right;x++)
+        for(int y=first;y<top;y++)
+            SetHilltopCell(x,y,new(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)),false);
+        return true;
+    }
+
+    // Match the painted stair opening before blending the surviving
+    // face into the boards. A single median width leaves a flat strip
+    // through the stone at each turn of the outline.
     void JoinStairCheek(SpriteProfiles art,GroundRamp ramp,int edge,int step,int foot)
     {
-        if(foot!=ramp.Bottom+12 || foot+4>h || (uint)(edge+step*15)>=w ||
-            Tile(edge,foot).Cliff?.Art.Cap is not (441 or 444) ||
-            Tile(edge,ramp.Top).Side!=step)return;
+        // The same end stack may finish flush with the last board,
+        // one tile below it, or two tiles below on a staggered bank.
+        if(foot<=0 || foot+4>h || ramp.Top<1 || (uint)(edge+step*15)>=w ||
+            foot-ramp.Bottom is not (-4 or 12 or 28) ||
+            Tile(edge,foot).Cliff is not { } profile ||
+            profile.Art.Cap!=(step<0?444:441))return;
         int top=ramp.Top,end=foot+4;
-        var gaps=new List<int>();
+        var gaps=new int[end-top];
+        int observed=0;
         for(int y=top;y<end;y++)
         {
             var tile=Tile(edge,y);
             if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening)return;
             int gap=Margin(art,edge,step,y);
-            if(gap<16)gaps.Add(gap);
+            if(gap<16)observed++;
+            gaps[y-top]=Math.Clamp(gap,1,6);
         }
-        if(gaps.Count<(end-top)*.8f)return;
-        gaps.Sort();
-        int tread=Math.Clamp(gaps[gaps.Count/2],1,5);
-        int width=tread+5;
-        // The right stack has a deeper notch across the lower stones.
-        // Start the join on the first intact column beyond that notch.
+        if(observed<gaps.Length*.8f)return;
+        int width=StairShoulder;
         while(width<16 && !GradedCourse((foot-20)*w+edge+step*width))width++;
         if(width==16)return;
         int outer=edge+step*width;
         float Boundary(int y)
         {
+            if(y==h)return ramp.Low;
             int i=y*w+outer;
             if(HasCorners(i))return step<0?Corners(i).B:Corners(i).A;
             if(Traced(i) || IsRamp(i))return Edges(i).Top;
             return IsFace(i)?Height(i)+.5f:Level(outer,y);
         }
-        float ceiling=Math.Max(ramp.High,ramp.Low+terraceRise);
-        float Z(int d,int y)
+
+        // Keep a single connected skin. Resolve the narrow turn more
+        // finely than a source pixel so it can carry the side of a rock
+        // without a wall across the open stair or the path at its foot.
+        const int parts=8;
+        int origin=end-64,high=Math.Max(ramp.High,ramp.Low+terraceRise);
+        var near=new float[parts*width+1];
+        var far=new float[near.Length];
+        void Row(int y,float[] vertices)
         {
             float floor=Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
-            if(d==0 || y==end)return floor;
-            if(d==width)return Boundary(y);
-            float wall=Math.Min(ceiling,Boundary(y));
-            float u=Math.Clamp((d-tread)/5f,0,1);
-            // At the cap follow the refitted landing's own vertices.
-            int above=(top-1)*w+edge+step*d;
-            if(y<top+8 && HasCorners(above))
+            float boundary=Boundary(y);
+            vertices[0]=floor;
+            vertices[^1]=boundary;
+            int Gap(int offset)=>gaps[Math.Clamp(y-top+offset,0,gaps.Length-1)];
+            float gap=(Gap(-3)+2*Gap(-2)+3*Gap(-1)+3*Gap(0)+2*Gap(1)+Gap(2))/12f;
+            int row=y-origin;
+            float Front(int d)
             {
-                float landing=step<0?Corners(above).C:Corners(above).D;
-                if(y==top)return landing;
-                float offset=landing-(ramp.High+(Boundary(top)-ramp.High)*u);
-                return floor+(wall-floor)*u+offset*(1-(y-top)/8f);
+                if(d==width)return boundary;
+                int u=step<0?15-d:d;
+                if(profile.Columns[u] is { } slice)
+                {
+                    var rock=new CliffSection(origin+slice.Lip,origin+slice.Toe,high,ramp.Low,
+                        foot,foot,profile,u,origin);
+                    return Math.Clamp(rock.Z(y),floor,high);
+                }
+                if(row<48)return Math.Clamp(boundary,floor,high);
+                int toe=profile.Contact[u];
+                if(row>=toe)return floor+profile.Chip(u,row);
+                return Math.Min(Math.Max(boundary,floor),floor+(toe-row)*1.1f);
             }
-            return floor+(wall-floor)*u;
+            float Rim(int d)
+            {
+                int i=(top-1)*w+edge+step*d;
+                if(HasCorners(i))return step<0?Corners(i).C:Corners(i).D;
+                return IsRamp(i)?Edges(i).Bottom:Height(i);
+            }
+            float a=Front(0),b=Rim(0);
+            for(int d=0;d<width;d++)
+            {
+                float next=Front(d+1),lip=d+1==width?Boundary(top):Rim(d+1);
+                for(int j=1;j<=parts;j++)
+                {
+                    if(d==width-1 && j==parts)break;
+                    float t=j/(float)parts;
+                    float wall=a+(next-a)*t,cap=b+(lip-b)*t;
+                    float k=Smooth((d+t-gap)/3.4f);
+                    float height=floor+(wall-floor)*k;
+                    // Exposed stone follows world Y and Z around the
+                    // turn. Fade to the actual end rock at the front.
+                    if(k>0 && k<1 && wall>floor)
+                    {
+                        float z=high-height;
+                        float relief=profile.SideRock(y+height,z);
+                        height+=Math.Min(height-floor,wall-height)*Math.Clamp(relief*.18f,-.32f,.32f);
+                    }
+                    if(y<top+6)height=cap+(height-cap)*Smooth((y-top)/6f);
+                    vertices[d*parts+j]=height;
+                }
+                a=next;b=lip;
+            }
         }
+        Row(top,near);
         for(int y=top;y<end;y++)
-        for(int d=0;d<width;d++)
         {
-            int x=edge+step*d,i=y*w+x;
-            float a=Z(d,y),b=Z(d+1,y),c=Z(d+1,y+1),bottom=Z(d,y+1);
-            bool board=d<tread && y<ramp.Bottom;
-            if(board && a==b && c==bottom)SetIncline(i,a,bottom);
-            else
+            Row(y+1,far);
+            for(int d=0;d<width;d++)
             {
-                // The shallow shoulder at the first tread is ground.
-                var cell=step<0?new BankCell(b,a,bottom,c):new BankCell(a,b,c,bottom);
+                int x=edge+step*d,i=y*w+x;
+                int l=d*parts,r=l+parts;
+                BankCell Patch(int a,int b)=>step<0?new(near[b],near[a],far[a],far[b]):
+                    new(near[a],near[b],far[b],far[a]);
+                var cell=Patch(l,r);
+                if(cell.A==cell.B && cell.C==cell.D && cell.A==near[0] && cell.D==far[0] && y<ramp.Bottom)
+                {
+                    ClearHilltopJoin(i);
+                    SetIncline(i,cell.A,cell.D);
+                    continue;
+                }
                 bool approach=y<top+16 && cell.Normal.Z>.9f;
-                SetHilltopCell(x,y,cell,!board && !approach);
+                SetHilltopCell(x,y,cell,!approach);
+                if(!GradedCourse(i) || Math.Abs(cell.Normal.X)<.35f)continue;
+                var detail=new BankCell[parts];
+                for(int k=0;k<parts;k++)
+                    detail[step<0?parts-1-k:k]=Patch(l+k,l+k+1);
+                returnDetail[i]=detail;
             }
+            (near,far)=(far,near);
         }
     }
 

@@ -900,7 +900,8 @@ internal sealed partial class Capture
         region=area;
         w=area.Width;h=area.Height;
         locationName=farm.Name;
-        reviewChannel=ReviewYard.IsReviewMap(locationName) && !ReviewYard.IsCliffMap(locationName);
+        world.CliffYard=ReviewYard.IsCliffMap(locationName);
+        reviewChannel=ReviewYard.IsReviewMap(locationName) && !world.CliffYard;
         shoreReview=ReviewYard.IsShoreMap(locationName);
         Standard=farm is Farm && Game1.whichFarm==0;
         // Preserve native Hill-top joins when fitting calibrated courses.

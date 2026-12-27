@@ -455,7 +455,7 @@ internal static class MapTerrain
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
                 RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
                 NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
-                NativeWalk:nativeWalk,NativeGrade:nativeGrade,
+                NativeWalk:nativeWalk,NativeGrade:nativeGrade,StairCrown:outdoor && top!.TileIndex is 438 or 439,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));
         }

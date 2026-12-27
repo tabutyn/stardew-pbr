@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -369,7 +369,7 @@ internal sealed partial class Terrain
 
     // Leave the native stair paint on the same screen rows. A short
     // shoulder in the upper landing absorbs the difference in rise.
-    void RefitFrontStairs(Reconstruction calibration)
+    void RefitFrontStairs(Reconstruction calibration,SpriteProfiles? art)
     {
         const int approach=48,shoulder=16;
         for(int index=0;index<Ramps.Count;index++)
@@ -386,7 +386,7 @@ internal sealed partial class Terrain
             for(int x=ramp.Left;x<ramp.Right;x++)
                 SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
 
-            if(FitStairApproach(original,ramp))continue;
+            if(art!=null && FitStairApproach(art,original,ramp))continue;
             for(int x=Math.Max(0,ramp.Left-shoulder);x<Math.Min(w,ramp.Right+shoulder);x++)
             {
                 // Stop at the edge of the continuous dirt or grass landing.
@@ -754,7 +754,7 @@ internal sealed partial class Terrain
         FitGorgeFloor(f.Area);
         if(f.Reconstruction.Calibrated)
         {
-            RefitFrontStairs(f.Reconstruction);
+            RefitFrontStairs(f.Reconstruction,f.Profiles);
             if(f.Profiles!=null)
                 foreach(var ramp in Ramps)
                 {
@@ -763,6 +763,7 @@ internal sealed partial class Terrain
                 }
         }
         ApplyElevationEdits(f);
+        MatchReturnEdges();
         RespectCoastEdits();
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
