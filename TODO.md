@@ -29,7 +29,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Statues, carved stones and ritual fixtures | Ready for review | macOS | main | Eleven statue and stone variants. Paired fortune figures share geometry, while the dwarf, blessing, heart effigy and ritual stones have distinct profiles. 1,567 Release checks and 4,635 exact contacts over twelve native frames. |
 | Field debris, branches and low vegetation | In progress | macOS | mac/craftable-families | Audit the native low props for grounded contact, rounded cross-sections, overlays and material gaps. Keep stationary and moving geometry consistent. |
 
-| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | Survey the full map assets for pixel-aligned Crest, Base and Edge contours. Verify against native geometry and keep the hand-edited Standard Farm draft. Scope terrain guide extraction, persistence and review. |
+| Initialize editable terrain guides across native maps | In progress | Windows | windows/world-terrain-guides (aa84d8b) | First pass sampled 100 native layouts in 149 windows. Bundled 33 maps with editable cliff lines and a Shift+I preview for existing drafts. Continue checking gaps, false side edges, map variants and natural cave faces. The saved Standard Farm draft stays separate. |
 
 ## Recently merged
 

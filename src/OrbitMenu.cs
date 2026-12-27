@@ -38,6 +38,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     Pose? submitted, beforeElevation;
     internal bool ElevationReview=>target.Elevation;
     readonly Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation;
+    readonly TerrainMapKey terrainMap;
     Survey? visible;
     MapWindow visibleArea,submittedArea;
     float[]? spare;
@@ -51,7 +52,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
-        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null)
+        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
+        TerrainMapKey terrainMap=default)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
@@ -61,6 +63,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;
+        this.terrainMap=terrainMap;
         this.mapEdits=mapEdits;
         feet=Foot();
         var v=Game1.viewport;

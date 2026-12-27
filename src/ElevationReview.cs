@@ -652,6 +652,23 @@ internal sealed partial class OrbitMenu
         editStatus="Auto-fit scanning the visible terrain…";
     }
 
+    void PreviewMapSurvey()
+    {
+        CancelTerrainStroke();
+        CancelAutomaticGuides();
+        nudgeSelection=null;
+        var draft=mapEdits.AddSurvey(ElevationFiles.Seed(terrainMap));
+        int added=draft.Edges.Length-mapEdits.Edges.Length;
+        if(added==0)
+        {
+            editStatus="No more surveyed lines for this map";
+            return;
+        }
+        autoPreviousEdges=Layout(mapEdits).Edits.Edges.ToHashSet();
+        autoPreview=draft;
+        editStatus=$"{added} surveyed sections across this map · Enter apply";
+    }
+
     void InitializeTerrainView()
     {
         autoQueued=false;
@@ -724,7 +741,11 @@ internal sealed partial class OrbitMenu
             return false;
         switch(key)
         {
-            case Keys.I:QueueAutoFit();break;
+            case Keys.I:
+                var modifiers=Keyboard.GetState();
+                if(modifiers.IsKeyDown(Keys.LeftShift) || modifiers.IsKeyDown(Keys.RightShift))PreviewMapSurvey();
+                else QueueAutoFit();
+                break;
             case Keys.Enter:ApplyAutomaticGuides();break;
             case Keys.D1:terrainTool=TerrainTool.Height;break;
             case Keys.D2:terrainTool=TerrainTool.Cliff;break;
