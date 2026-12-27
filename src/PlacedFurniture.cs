@@ -167,6 +167,10 @@ internal sealed class PlacedFurniture
                 "(F)RetroChair"=>Design.FurnitureRetroChair,
                 "(F)DesertChair"=>Design.FurnitureDesertChair,
                 "(F)JojaChair"=>Design.FurnitureJojaChair,
+                "(F)64"=>Design.FurnitureDarkThrone,
+                "(F)128"=>Design.FurnitureKingChair,
+                "(F)131"=>Design.FurnitureCrystalChair,
+                "(F)WizardChair"=>Design.FurnitureWizardChair,
                 _=>Design.FurnitureSeat
             },
             Furniture.bench=>furniture.QualifiedItemId switch

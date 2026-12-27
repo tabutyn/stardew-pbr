@@ -97,6 +97,7 @@ internal static class FurnitureGeometryChecks
         FixedChairSupports(check);
         OutdoorSeatSupports(check);
         PaddedChairSupports(check);
+        OrnateChairSupports(check);
     }
 
     static void StoolSupports(Action<bool,string> check)
@@ -201,6 +202,23 @@ internal static class FurnitureGeometryChecks
         check(covered.NativeContacts && covered.Comparison.Hit(8,31,out _,out _) &&
             covered.BlocksColumn(8,covered.RearDepth-1,.25f,.75f),
             "the opaque upholstered skirt meets the floor and retains its low shadow");
+    }
+
+    static void OrnateChairSupports(Action<bool,string> check)
+    {
+        var chair=new uint[16*32];
+        for(int y=0;y<31;y++)
+        for(int x=0;x<16;x++)
+            if((y<=26 || x is >=1 and <=4 or >=11 and <=14) && !(y is >=7 and <=10 && x is >=6 and <=9))
+                chair[y*16+x]=0xff573525;
+        var fixture=FurnitureShape.Make(Design.FurnitureWizardChair,16,0,16,32,false,chair)!;
+        var carved=fixture.At(fixture.Place(0,0)).Mesh!;
+        int d=carved.RearDepth;
+        var ray=new Vector3(0,-2.5f,0);
+        check(carved.NativeContacts && !carved.Comparison.Hit(7,8,out _,out _) &&
+            !fixture.Blocks(new(7.5f,-5.25f,16.25f),ray) && fixture.Blocks(new(5.5f,-5.25f,16.25f),ray) &&
+            !carved.BlocksColumn(8,d-3,.25f,1),
+            "wizard chair retains its carved opening through the real back and space beneath its deck");
     }
 
     static void Fixtures(Action<bool,string> check)

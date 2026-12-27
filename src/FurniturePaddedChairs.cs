@@ -152,11 +152,10 @@ internal sealed partial class Builder
         }
     }
 
-    void CutChairBack(int w,int h,byte[] mask,int last,float front)
+    void CutChairBack(int w,int h,byte[] mask,int last,float front,float depth=1.25f)
     {
-        // The two carved openings really are transparent in the native
-        // Desert chair. Taper the rails through the thin painted edge so
-        // the openings remain visible and can pass light from either face.
+        // Taper the small carved openings through the thin painted edge
+        // so they remain visible and can pass light from either face.
         for(int x=0;x<w;x++)
         for(int y=0;y<=last;)
         {
@@ -164,7 +163,7 @@ internal sealed partial class Builder
             int first=y;
             while(y<=last && mask[y*w+x]!=0)y++;
             if(y==first)break;
-            float thickness=Math.Min(1.25f,(y-first)*.625f);
+            float thickness=Math.Min(depth,(y-first)*.625f);
             float high=h-first-front;
             float low=h-y-front;
             Extrude(front,front+thickness,low,0,new[]{((float)x,high),(x+1f,high)},
