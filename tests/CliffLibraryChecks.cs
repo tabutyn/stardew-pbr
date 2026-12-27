@@ -81,7 +81,7 @@ internal static class CliffLibraryChecks
                 cache[key]=profile=new(key,Ink);
             tiles[y*cols+x]=new(false,CliffFoot:foot,Cliff:profile,Walkable:id<0,
                 Stair:back is 736 or 737 or 769 or 752 or 753 or 768 or 338 or 339?back:0,
-                Side:id is 391 or 416?1:id is 394 or 419 or 444?-1:0);
+                StairCrown:id is 438 or 439,Side:id is 391 or 416?1:id is 394 or 419 or 444?-1:0);
             if(id<0 || !SpriteProfiles.RockTile(id))continue;
             for(int v=0;v<16;v++)
             for(int u=0;u<16;u++)
@@ -158,6 +158,9 @@ internal static class CliffLibraryChecks
                     var cell=parts[j];
                     if(j>0 && (parts[j-1].B!=cell.A || parts[j-1].C!=cell.D))split++;
                     if(above!=null && (above[j].D!=cell.A || above[j].C!=cell.B))split++;
+                    float t=j/(float)parts.Length;
+                    if(above==null && Math.Abs(cell.A-(s.A+(s.B-s.A)*t))>.001f)split++;
+                    if(land.ReturnDetail(i+w)==null && Math.Abs(cell.D-(s.D+(s.C-s.D)*t))>.001f)split++;
                 }
                 if(parts.Length>1 && Math.Abs(s.B-s.A)>4)subdivided++;
             }
@@ -192,8 +195,74 @@ internal static class CliffLibraryChecks
             wall.Any(i=>land.CrossGrade(i-30*w) && land.Height(i-30*w)>rise) &&
             scene.Height.Max()>=rise-1,
             label+"stone relief and turf tips change the mesh alongside a level walking surface");
+        if(page.Key==CliffAssembly.Prefix+"wide")
+            check(land.Height(179*w+299)>18 && land.Height(179*w+358)>18 &&
+                land.Height(179*w+304)<10 && land.Height(179*w+351)<10,
+                "both lower entrance stones project into the wide flight and leave its tread clear");
         if(page.Key==CliffAssembly.Hillside)
         {
+            check(land.Height(119*w+235)>48 && land.Height(115*w+276)>48 &&
+                land.ReturnDetail(119*w+237)!=null && land.ReturnDetail(115*w+274)!=null,
+                "both upper rocks wrap around the outline of the stair opening");
+            check(land.Height(76*w+232) is >51 and <53 && land.Height(84*w+246) is >51 and <52 &&
+                land.Height(55*w+246)==rise && Enumerable.Range(119,10).Any(y=>scene.Blockers[y*w+232]>=rise-1),
+                "the yellow lip casts a shadow into the curved landing above the first board");
+
+            // Shorten the fixture to the three-board Hill-top layout. Give
+            // it the native origin to exercise the older eastern shoulder.
+            var native=(TileInfo[])tiles.Clone();
+            Array.Copy(tiles,4*cols,native,5*cols,2*cols);
+            Array.Fill(native,new TileInfo(false,Walkable:true),4*cols,cols);
+            var farm=new Scene(f with {Tiles=native,Area=new(48*16,15*16,w,h)});
+            var t=farm.Terrain!;
+            check(t.Ramps.Single() is {Top:105,Bottom:176,High:45} &&
+                t.Edges(105*w+246).Top==45 && t.Corners(104*w+246).Bottom==45 && t.Height(92*w+232) is >51 and <53 &&
+                t.Height(92*w+279) is >51 and <53 && t.Height(119*w+235)>48,
+                "the in-game Hill-top flight uses both fitted shoulders and its own landing height");
+
+            var shortFlight=(TileInfo[])native.Clone();
+            foreach(int x in new[]{14,17})
+            {
+                shortFlight[5*cols+x]=new(false,Walkable:true);
+                shortFlight[6*cols+x]=new(false,StairCrown:true);
+            }
+            var town=new Terrain(f with {TerraceRise=WalkLevels.Rise,Tiles=shortFlight},shortFlight);
+            check(Enumerable.Range(230,52).All(x=>{
+                int i=105*w+x;
+                var above=town.Corners(i-w);
+                return town.HasCorners(i) ? town.Corners(i).A==above.D && town.Corners(i).B==above.C :
+                    town.IsRamp(i) && above.D==town.Edges(i).Top && above.C==town.Edges(i).Top;
+            }), "the short entrance meets the rock at each end and meets the first board across its width");
+
+            var mesh=Survey.Prepare(scene);
+            check(!mesh.Ground.Any(q=>(q.A.X==0 || q.A.X==w) &&
+                q.A.X==q.B.X && q.A.X==q.C.X && q.A.X==q.D.X),
+                "the two outside cuts never generate vertical end caps");
+            foreach(int side in new[]{-1,1})
+            {
+                var lens=new OrbitLens(192,112,new Vector3(side<0?12:w-12,180,19),new Vector2(96,56),1);
+                Survey View(bool review)
+                {
+                    f.World.CliffYard=review;
+                    var view=new Survey(w,h,new Orbit(side*60,12),false,new uint[192*112],
+                        lens:lens,mesh:mesh,calibration:f.Reconstruction,paint:false);
+                    view.Draw(scene);
+                    return view;
+                }
+                var bare=View(false);
+                var open=View(true);
+                f.World.CliffYard=false;
+                int filled=0,changed=0;
+                for(int i=0;i<open.Depth.Length;i++)
+                {
+                    if(bare.Depth[i]==open.Depth[i])continue;
+                    if(!float.IsFinite(bare.Depth[i]) && open.SurfaceAt(i%192,i/192) is { } p &&
+                        Math.Abs(p.Z)<.001f)filled++;
+                    else changed++;
+                }
+                check(filled>100 && changed==0,(side<0?"west":"east")+
+                    " cliff cut reveals lower ground without an end wall or any change to visible surfaces");
+            }
             var chipped=(TileInfo[])tiles.Clone();
             int foot=footRow*cols;
             var stock=tiles[foot].Cliff!;

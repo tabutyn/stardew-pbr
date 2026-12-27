@@ -11,6 +11,31 @@ internal sealed partial class Terrain
     internal bool CliffReturn(int x,int y)=>returnTiles.Count!=0 &&
         GradedCourse(y*w+x) && returnTiles.Contains(y/16*columns+x/16);
 
+    // Where a detailed strip meets a single ground quad, all its
+    // intermediate vertices must lie on that quad's edge. Otherwise
+    // a shallow orbit can see through the sliver between the two.
+    void MatchReturnEdges()
+    {
+        if(returnDetail.Count==0)return;
+        foreach(var i in returnDetail.Keys)
+            if(!GradedCourse(i) || Edited(i))returnDetail.Remove(i);
+        foreach(var (i,parts) in returnDetail)
+        {
+            int n=parts.Length;
+            bool top=ReturnDetail(i-w)?.Length!=n,bottom=ReturnDetail(i+w)?.Length!=n;
+            if(!top && !bottom)continue;
+            var cell=Corners(i);
+            for(int j=1;j<n;j++)
+            {
+                float t=j/(float)n;
+                float high=top?cell.A+(cell.B-cell.A)*t:parts[j].A;
+                float low=bottom?cell.D+(cell.C-cell.D)*t:parts[j].D;
+                parts[j-1]=parts[j-1] with {B=high,C=low};
+                parts[j]=parts[j] with {A=high,D=low};
+            }
+        }
+    }
+
     // A connected side lip is drawn in full-height tiles, like the
     // front it meets. Its atlas sequence describes the return, so it
     // cannot carry a second rise at the same storey.
@@ -135,15 +160,6 @@ internal sealed partial class Terrain
             // one row per vertex instead of dragging it down that span.
             int steps=side==null?1:Math.Max(1,(int)MathF.Ceiling(terraceRise/(16f-crest)));
             int first=eastShelf?0:crest,last=eastShelf?16-crest:16;
-            float Rock(float along,float row)
-            {
-                // Wrap the adjacent sheet and interpolate both axes so
-                // fractional samples cannot step across a stone joint.
-                int u=(int)MathF.Floor(along),v=(int)row;
-                float Column(int x)=>side!.Relief(x&15,v)*(1-(row-v))+side.Relief(x&15,v+1)*(row-v);
-                float a=Column(u),b=Column(u+1),t=along-u;
-                return .15f*((Column(u-1)+2*a+b)*(1-t)+(a+2*b+Column(u+2))*t);
-            }
             void Row(int y,float[] vertices)
             {
                 float a=west[y-top],b=east[y-top];
@@ -187,7 +203,7 @@ internal sealed partial class Terrain
                         if(d==15 && j==steps)break;
                         float t=(d-crest+j/(float)steps)/(16-crest);
                         float flank=ceiling-terraceRise*t;
-                        if(side!=null)flank+=Rock(y+flank,t*side.Span);
+                        if(side!=null)flank+=side.SideRock(y+flank,t*side.Span);
                         float front=previous+(next-previous)*(j/(float)steps);
                         vertices[u*steps+dir*j]=Math.Max(outside,Math.Min(front,flank));
                     }

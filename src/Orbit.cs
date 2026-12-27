@@ -322,6 +322,34 @@ internal sealed partial class Survey
         return center.X>=-dx && center.X<=rw+dx && center.Y>=firstRow-dy && center.Y<=endRow+dy;
     }
 
+    // The ends of an assembly are cuts through a larger landscape.
+    // Continue the meadow below the exposed shelf, never a side wall.
+    // Only cast onto the lower plane where the real mesh left open sky.
+    void CliffFloor()
+    {
+        if(w<16 || h<16)return;
+        uint flat=Shade(Vector3.UnitZ,0);
+        for(int y=firstRow;y<endRow;y++)
+        {
+            float z=((y+.5f-anchor.Y)/vertical*forward-pivot.Z*calibration.ZScale)/up;
+            for(int x=0;x<rw;x++)
+            {
+                int i=y*rw+x;
+                if(float.IsFinite(depth[i]))continue;
+                var p=Unproject(x,y,z);
+                if(p.X<0 || p.X>=w || p.Y<0 || p.Y>=h)continue;
+                // The southwest tile is grass on all four assemblies.
+                int u=(int)p.X&15,v=h-16+((int)p.Y&15);
+                uint ink=paint?OrbitArt.Sample(scene,-1,null,u,v):flat;
+                pixels[i]=materialChannel?MaterialPixel(-1,u,v,ink,false):ink;
+                depth[i]=z;
+                if(fragmentNormal==null)continue;
+                fragmentNormal[i]=Vector3.UnitZ;
+                fragmentOwner![i]=-1;
+            }
+        }
+    }
+
     void Raster(Cutout[]? actors,Cutout[] signs)
     {
         if(mesh!=null)
@@ -403,6 +431,7 @@ internal sealed partial class Survey
             Panel(sign);
         }
         sheet=null;
+        if(scene.Frame.World.CliffYard && !artAngle && up>.001f)CliffFloor();
     }
 
     void NativeSurfaces()
@@ -1421,7 +1450,8 @@ internal sealed partial class Survey
                     bool trailSide=rock!=null && !artAngle && Abs(normal.Z)<.8f &&
                         (islandTrail && normal.X>.42f || eastReturn && normal.X<-.42f);
                     bool returnSide=rock!=null && !artAngle && terrainSample && Abs(normal.X)>.48f &&
-                        Abs(normal.Z)<.75f && scene.Terrain?.CliffReturn(sx,sy)==true;
+                        Abs(normal.Z)<.75f && scene.Terrain is { } cliff &&
+                        (cliff.CliffReturn(sx,sy) || cliff.ReturnDetail(sample)!=null);
                     bool exposedStone=sideRock || returnSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;

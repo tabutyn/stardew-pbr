@@ -11,6 +11,11 @@ internal sealed partial class Terrain
             ramp.Bottom+area.Y!=26*16 || ramp.LeftFoot!=ramp.RightFoot ||
             ramp.RightFoot!=ramp.Bottom+12)return;
 
+        // The shared stair fit owns both end stacks, including narrow
+        // columns which cannot by themselves span the entire wall.
+        bool shared=StairCrown(ramp,out _) &&
+            Tile(ramp.Left-1,ramp.LeftFoot).Cliff?.Art.Cap==444 &&
+            Tile(ramp.Right,ramp.RightFoot).Cliff?.Art.Cap==441;
         int foot=ramp.RightFoot;
         if(ramp.Left>=32 && Tile(ramp.Left-32,foot).CliffFoot==543 &&
            Tile(ramp.Left-1,foot).CliffFoot==544)
@@ -49,7 +54,9 @@ internal sealed partial class Terrain
         if(joined)
         {
             JoinHilltopCourse(firstJoined,course);
-            FitHilltopShoulder(art,ramp.Right,shoulderRow,ramp.High);
+            // A complete crown is fitted across both sides after the
+            // calibrated treads have established the actual entry height.
+            if(!shared)FitHilltopShoulder(art,ramp.Right,shoulderRow,ramp.High);
         }
 
         void FitStairColumn(int x,int expectedToe,int blend)
@@ -61,7 +68,8 @@ internal sealed partial class Terrain
         bool TryStairColumn(int x,int expectedToe,int blend,bool paintedCrest,out HilltopCourse fit)
         {
             fit=default;
-            if(GradedCourse((expectedToe-18)*w+x))return false;
+            if(shared && x>=ramp.Left-16 && x<ramp.Right+16 ||
+                GradedCourse((expectedToe-18)*w+x))return false;
             if(!StairCliffProfile(art,x,ramp.Top,expectedToe,out int rim,out int toe,paintedCrest))return false;
             int start=rim;
             while(start>Math.Max(1,rim-blend) && HilltopDry(Tile(x,start-1)) &&
