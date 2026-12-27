@@ -103,7 +103,8 @@ internal enum Design
     FurnitureJojaStool, FurnitureJunimoStool, FurnitureRetroStool, FurnitureWizardStool,
     FurnitureDinerChair, FurnitureMetalChair, FurnitureLawnChair, FurnitureModernBench,
     FurnitureCountryChair, FurnitureBreakfastChair, FurnitureDiningChair, FurniturePlushSeat,
-    FurnitureWinterChair, FurnitureGroovyChair, FurnitureRetroChair, FurnitureDesertChair, FurnitureJojaChair
+    FurnitureWinterChair, FurnitureGroovyChair, FurnitureRetroChair, FurnitureDesertChair, FurnitureJojaChair,
+    FurnitureDarkThrone, FurnitureKingChair, FurnitureCrystalChair, FurnitureWizardChair
 }
 
 internal static class Designs
@@ -292,7 +293,7 @@ internal static class Designs
         if(design==Design.MapMuseumDivider)return Math.Max(1,h-24);
         if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));
         if(GuildArt.Side(design))return GuildArt.WallDepth(h);
-        if((Builder.TableModel(design) || Builder.WoodSeatModel(design) || Builder.StoolModel(design) || Builder.FixedChairModel(design) || Builder.OutdoorSeatModel(design) || Builder.PaddedChairModel(design)) && footprint>0)return Math.Clamp(footprint,1,h);
+        if((Builder.TableModel(design) || Builder.WoodSeatModel(design) || Builder.StoolModel(design) || Builder.FixedChairModel(design) || Builder.OutdoorSeatModel(design) || Builder.PaddedChairModel(design) || Builder.OrnateChairModel(design)) && footprint>0)return Math.Clamp(footprint,1,h);
         if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
         if(Builder.FurnitureModel(design))
         {
