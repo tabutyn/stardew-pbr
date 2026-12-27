@@ -233,6 +233,7 @@
     <Compile Include="../src/AuthoredTerrain.cs" />
     <Compile Include="../src/ElevationEdits.cs" />
     <Compile Include="../src/CliffContours.cs" />
+    <Compile Include="../src/CliffStroke.cs" />
     <Compile Include="../src/CliffTracing.cs" />
     <Compile Include="../src/TerrainGuideInk.cs" />
     <Compile Include="../src/CrestSketch.cs" />

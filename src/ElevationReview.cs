@@ -359,18 +359,20 @@ internal sealed partial class OrbitMenu
         if(!previousGuide.HasValue){previousGuide=art;return;}
         if(motion==Vector2.Zero)return;
         int count=Math.Clamp((int)MathF.Ceiling(motion.Length()/2),1,128);
+        int prior=guidePoints.Count;
         for(int i=guidePoints.Count==0?0:1;i<=count;i++)
         {
             var point=Vector2.Lerp(from,art,(float)i/count);
             var pixel=new V2(MathF.Round(point.X),MathF.Round(point.Y));
-            // Detect changes of direction in pointer space. A change of
-            // nearest rock pixel must never commit a partial stroke.
             pixel=V2.Clamp(pixel,map.Min,map.Max);
-            guideDraft=CrestSketch.AppendPoint(guideDraft??mapEdits,guidePoints,pixel,DrawLeg);
+            if(guidePoints.Count==0 || guidePoints[^1]!=pixel)guidePoints.Add(pixel);
         }
         previousGuide=art;
 
-        var draft=DrawLeg(guideDraft??mapEdits,guidePoints);
+        if(prior==guidePoints.Count || guidePoints.Count<2)return;
+        // Refit the complete gesture against the same pre-drag draft.
+        // The previous preview is never input to the next preview.
+        var draft=CrestSketch.DrawGesture(guideDraft??mapEdits,guidePoints,DrawLeg);
         strokePreview=draft.SameGeometry(mapEdits)?null:draft;
 
         ElevationEdits DrawLeg(ElevationEdits before,IReadOnlyList<V2> points)
@@ -381,7 +383,12 @@ internal sealed partial class OrbitMenu
                 input=(before,GetInk(layout,image),layout.Edits.Edges.ToHashSet());
                 guideInput=input;
             }
-            if(strokeSnap)points=CliffContours.FitStroke(points,(x,y)=>Stone(image,x,y),cliffLine,map);
+            if(strokeSnap)
+            {
+                var area=image.Scene.Frame.Area;
+                points=CliffContours.FitStroke(points,(x,y)=>Stone(image,x,y),cliffLine,map,
+                    (x,y)=>image.Art[(y-area.Y)*image.Scene.W+x-area.X]);
+            }
             if(cliffLine==CliffLine.Toe)return CrestSketch.TraceBase(before,points,cliffGuideHeight!.Value,
                 image.Scene.Frame.Reconstruction.ZScale,input.Ink,(x,y)=>Stone(image,x,y),strokeSnap);
             float height=cliffLine==CliffLine.Single?cliffGuideHeight!.Value:

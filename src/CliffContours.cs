@@ -97,64 +97,9 @@ internal static class CliffContours
         return Math.Abs(span)<ElevationEdits.Cell?null:(vertical?Vector2.UnitY:Vector2.UnitX)*Math.Sign(span);
     }
 
-    // The input is a single leg in rounded source pixels, before snapping.
-    // A narrow drag has one sample per row (or column), even when the mouse
-    // pauses, moves sideways a pixel, or skips a row in a fast frame.
     internal static IReadOnlyList<Vector2> FitStroke(IReadOnlyList<Vector2> trace,
-        Func<int,int,bool> stone,CliffLine line,TerrainStrokeBounds map)
-    {
-        if(trace.Count<2)return trace;
-        bool straight=NarrowRun(trace,trace[^1],out bool vertical);
-        int Along(Vector2 p)=>(int)(vertical?p.Y:p.X);
-        int Across(Vector2 p)=>(int)(vertical?p.X:p.Y);
-        Vector2 At(int u,int v)=>vertical?new(v,u):new(u,v);
-        Vector2 Fit(Vector2 p,Vector2 direction)=>
-            Vector2.Clamp(SnapStroke(stone,p,direction,line),map.Min,map.Max);
-
-        int start=Along(trace[0]),end=Along(trace[^1]),sign=Math.Sign(end-start);
-        if(!straight || Math.Abs(end-start)<ElevationEdits.Cell)
-        {
-            // Use the local tangent, not a single mouse event. Keep turns
-            // and diagonals free to change direction.
-            var fitted=new List<Vector2>(trace.Count);
-            for(int i=0;i<trace.Count;i++)
-            {
-                var tangent=trace[Math.Min(i+2,trace.Count-1)]-trace[Math.Max(i-2,0)];
-                var point=Fit(trace[i],tangent);
-                if(fitted.Count==0 || fitted[^1]!=point)fitted.Add(point);
-            }
-            return fitted;
-        }
-
-        // A stable search axis and centre keep the same boundary selected
-        // independent of pointer speed.
-        int count=Math.Abs(end-start)+1;
-        int centre=(int)MathF.Round((trace.Min(Across)+trace.Max(Across))*.5f);
-        var offsets=new int[count];
-        int previous=0;
-        for(int i=0;i<count;i++)
-        {
-            int offset=Across(Fit(At(start+sign*i,centre),At(1,0)))-centre;
-            offsets[i]=offset;
-            if(previous*offset<0)offsets[i-1]=offsets[i]=0;
-            previous=offset;
-        }
-
-        // Fade a snap over gaps in the rock mask. Bound movement away
-        // from the cursor in both directions so reversing the same stroke
-        // gives the same line, with no sideways jumps between rows.
-        for(int i=1;i<count;i++)Limit(i,i-1);
-        for(int i=count-2;i>=0;i--)Limit(i,i+1);
-        var result=new Vector2[count];
-        for(int i=0;i<count;i++)result[i]=At(start+sign*i,centre+offsets[i]);
-        return result;
-
-        void Limit(int i,int neighbor)
-        {
-            int reach=Math.Abs(offsets[neighbor])+1;
-            offsets[i]=Math.Clamp(offsets[i],-reach,reach);
-        }
-    }
+        Func<int,int,bool> stone,CliffLine line,TerrainStrokeBounds map,Func<int,int,uint>? paint=null)
+        =>CliffStroke.Fit(trace,stone,line,map,paint);
 
     internal static Vector2 SnapStroke(Func<int,int,bool> stone,Vector2 point,Vector2 motion,CliffLine line)
     {
