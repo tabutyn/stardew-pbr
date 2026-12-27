@@ -93,6 +93,30 @@ internal static class PropChecks
             .Place(28+i%5*10,28+i%4*10)).ToArray();
         check(Equivalent(variants,dawn) && Equivalent(mixed,dawn),
             "extra art variants beyond the bounded shadow cache retain their full silhouette");
+        var ocean=TidalForage.Match("(O)394",24,10*16,16*16);
+        var conch=PropShape.Make(Kind.Prop,Enumerable.Repeat(0xff6583bdu,256).ToArray(),false,tidal:ocean)!;
+        var lip=new Vector3(10.75f,-1.72f,3.48f);
+        var axis=Vector3.Normalize(new Vector3(3.42f,-5.72f,5.3f)-lip);
+        check(TidalForage.Match("(O)394",8,10*16,16*16)==TidalForm.None &&
+              TidalForage.Match("(O)393",24,10*16,16*16)==TidalForm.None && conch.NativeContacts &&
+              !conch.Blocks(lip-axis*1.1f,axis*4.8f) && conch.Blocks(lip-axis*1.1f,axis*7),
+            "the stock conch keeps an open mouth and a solid enclosure further inside");
+
+        var beach=new ObjectSheets();
+        var emptyActors=Array.Empty<Cutout>();
+        beach.Replace(new[]{conch.Place(48,32)});
+        var onSand=beach.Include(emptyActors);
+        var solidShadow=new float[w*h];
+        var clearShadow=new float[w*h];
+        var bareShadow=new float[w*h];
+        var beachView=new View(0,0,w,h,0,0);
+        sunlight.Project(beachView,dawn,onSand,solidShadow);
+        beach.Replace(Array.Empty<Cutout>());
+        sunlight.Project(beachView,dawn,beach.Include(emptyActors),clearShadow);
+        sunlight.Project(beachView,dawn,emptyActors,bareShadow);
+        check(Equivalent(onSand,dawn) && !solidShadow.SequenceEqual(bareShadow) && clearShadow.SequenceEqual(bareShadow),
+            "collecting a shell removes the cast shadow with its geometry");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

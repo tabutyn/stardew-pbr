@@ -1936,7 +1936,8 @@ internal sealed partial class Capture
             boulder=FieldStone.Match(index,(int)MathF.Round(q.Span.Y));
         }
         var stamp=tex.Art!=null && (k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis
-            or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
+            or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null ||
+            k==Kind.Prop && placed>=0 && resourceTextures.ContainsKey(placed))
             ?profiles.Shape(id,fittedGrass?(int)MathF.Ceiling(lo.X-.5f):(int)MathF.Floor(lo.X),
                 fittedGrass?(int)MathF.Ceiling(lo.Y-.5f):(int)MathF.Floor(lo.Y),
                 fittedGrass?15:(int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),
