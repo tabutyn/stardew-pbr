@@ -11,7 +11,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Fix review effects, comment controls and deletion persistence | In progress | macOS | 7478ed3 | Let the native game expire yard impact sprites, bind Z to comments and include untextured geometry in preview Q. |
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Cursor-positioned point light and sprite-gradient normal detail. Local viewer refreshed from a2c561d; 501 entries and browser checks passed. Game imagery stays local. |
 | Apply proxy review comments to models | Ready for review | Linux | src/Architecture.cs, src/Structure.cs | Applied both exported barn notes. Native 112-pixel frames exclude the door animation strip, and barn meshes follow the fascia and open animal entrances. Release build, 1,281 checks and 501 viewer entries passed. Local viewer refreshed. |
 | Walkable in-game proxy review yard | Ready for review | Linux | main | F10 opens the original review area. Native fixtures face a reflection channel. Right-click world notes retain model identity and local surface coordinates. |
@@ -108,6 +107,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `45d1070` lets Stardew expire review-yard effects, moves feedback to Z and adds the untextured mesh to the preview Q cycle. Preserved the three Barn deletions in `7478ed3` and recorded earlier deleted IDs. Clean Release build, 1,956 checks, and a native impact lifetime check passed.
 - `7b555d2fd68f` keeps building faces outside the original camera's view untextured in orbit and corrects the Barn trim and Big Barn roof against their native sprites. Debian passed 1,952 Release checks. Native SMAPI matched 56,755 game-angle contacts across five buildings. All 27,579 hidden samples across 15 rotated views used neutral gray while exposed faces retained their paint.
 - `4117c97` shortens the review HUD, adds an aisle in front of the exhibits, and separates drag-to-orbit from the Q material cycle. Release build clean, 1,949 checks including live/orbit material parity.
 - `0454217` draws the review pointer above the note panel. Isolated SMAPI verified the ring over Delete, and the merged Release suite passed 1,946 checks. The Linux shortcut uses its existing local note file alongside the shared sprite inventory.
