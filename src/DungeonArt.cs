@@ -16,6 +16,19 @@ internal static class DungeonArt
     internal static bool FixedCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
         "maps/farmcave" or "maps/island_farmcave" or "maps/skullcave" or "maps/witchwarpcave" or "maps/islandsoutheastcave";
 
+    internal const int LairColumns=8;
+
+    internal static bool Lair(string? map)=>map?.Replace('\\','/').Equals(
+        "Maps/BugLand",StringComparison.OrdinalIgnoreCase)==true;
+
+    internal static bool LairSheet(string name)=>
+        name.Replace('\\','/').Equals("Maps/BugLandTiles",StringComparison.OrdinalIgnoreCase);
+
+    // Native short ledges use two rows. The purple tiles underneath are
+    // floor shadows, and the large violet rocks are separate props.
+    internal static Kind LairSurface(int tile)=>tile is >=41 and <=43 or >=49 and <=51?
+        Kind.Ridge:Kind.Ground;
+
     internal const int CompactColumns=6;
     internal static bool CompactCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
         "maps/islandnorthcave1" or "maps/islandwestcave1";
@@ -90,6 +103,88 @@ internal static class DungeonArt
         if(MineLobbyArt.WallTile(tile) || tile is 67 or 80 or 83 or 96 or 99 or 112 or 115)
             return Kind.Ridge;
         return MineLobbyArt.Rail(tile)?Kind.Paving:Kind.Ground;
+    }
+}
+
+internal static class MasteryCaveArt
+{
+    internal const int Width=240,Height=224;
+    static readonly (byte Top,byte Bottom)[] Floor=FloorBands();
+
+    internal static bool Native(string? asset)=>asset?.Replace('\\','/').Equals(
+        "Maps/MasteryCave",StringComparison.OrdinalIgnoreCase)==true;
+
+    internal static bool Sheet(string asset)=>asset.Replace('\\','/').ToLowerInvariant() is
+        "maps/masterycavetilesheet" or "masterycavetilesheet";
+
+    // The native Back layer combines the altar wall, walkable floor,
+    // rim stones and painted foliage in one continuous atlas.
+    internal static byte Surface(int x,int y,int red,int green)
+    {
+        if((uint)x>=Width || (uint)y>=Height)return MineLobbyArt.Void;
+        var band=Floor[x];
+        if(y>=band.Top && y<band.Bottom)return MineLobbyArt.Floor;
+        return x is >=32 and <208 && y is >=30 and <208 && red>=16 && red>=green+4?
+            MineLobbyArt.Rock:MineLobbyArt.Void;
+    }
+
+    // Detached stones and faded leaves stay in the original painted view.
+    // Orbit only gets the rock shell that actually joins the chamber.
+    internal static void CutDetached(byte[] paint,int width,int height)
+    {
+        var attached=new bool[paint.Length];
+        var pending=new Queue<int>();
+        for(int i=0;i<paint.Length;i++)
+        {
+            if(paint[i]!=MineLobbyArt.Floor)continue;
+            attached[i]=true;
+            pending.Enqueue(i);
+        }
+        while(pending.TryDequeue(out int i))
+        {
+            int x=i%width,y=i/width;
+            if(x>0)Join(i-1);
+            if(x+1<width)Join(i+1);
+            if(y>0)Join(i-width);
+            if(y+1<height)Join(i+width);
+        }
+        for(int i=0;i<paint.Length;i++)
+            if(paint[i]==MineLobbyArt.Rock && !attached[i])paint[i]=MineLobbyArt.Void;
+
+        void Join(int i)
+        {
+            if(attached[i] || paint[i]!=MineLobbyArt.Rock)return;
+            attached[i]=true;
+            pending.Enqueue(i);
+        }
+    }
+
+    static (byte Top,byte Bottom)[] FloorBands()
+    {
+        // Join the plinth feet, room rim and entrance lips in source space.
+        (int X,int Top,int Bottom)[] marks=
+        {
+            (44,119,134),(47,112,143),(55,112,149),(64,112,153),
+            (68,108,157),(72,100,161),(80,96,161),(88,96,159),
+            (96,96,162),(103,96,164),(104,96,170),(110,96,186),
+            (114,96,193),(120,96,195),(125,96,193),(130,96,181),
+            (135,96,165),(140,96,161),(149,96,161),(160,96,163),
+            (168,100,161),(176,112,158),(184,112,153),(192,112,144),
+            (196,118,136)
+        };
+        var bands=new (byte Top,byte Bottom)[Width];
+        for(int i=1;i<marks.Length;i++)
+        {
+            var a=marks[i-1];
+            var b=marks[i];
+            for(int x=a.X;x<b.X;x++)
+            {
+                float t=(x-a.X)/(float)(b.X-a.X);
+                bands[x]=((byte)MathF.Round(a.Top+(b.Top-a.Top)*t),
+                    (byte)MathF.Round(a.Bottom+(b.Bottom-a.Bottom)*t));
+            }
+        }
+        return bands;
     }
 }
 

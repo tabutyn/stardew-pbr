@@ -257,7 +257,8 @@ public sealed class Probe : Mod
     void VerifySurface(Job job,object frame,object native)
     {
         var key=Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
-        var seed=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key})!;
+        string? contourSeason=season?.ToString().ToLowerInvariant();
+        var seed=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key,contourSeason})!;
         var sourceHeights=(float[])Value(native,"Height")!;
         float scale=(float)Value(Value(frame,"Reconstruction")!,"ZScale")!;
 
@@ -320,8 +321,8 @@ public sealed class Probe : Mod
 
             var files=Activator.CreateInstance(T("ElevationFiles"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
                 null,new object?[]{Path.Combine(output,"terrain-proof"),null},null)!;
-            var written=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,seed,retargeted})!;
-            var reopened=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name})!;
+            var written=Method(files,"Update").Invoke(files,new[]{key,"probe",job.Location.Name,seed,retargeted,contourSeason})!;
+            var reopened=Method(files,"Read").Invoke(files,new[]{key,"probe",job.Location.Name,contourSeason})!;
             if(!(bool)Method(written,"SameGeometry").Invoke(written,new[]{reopened})!)
                 throw new InvalidDataException("The stored crest changed when it was read back.");
             var a=(float[])Value(preview,"Height")!;

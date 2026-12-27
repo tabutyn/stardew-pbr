@@ -6,7 +6,7 @@ internal static class TerrainSurveyAudit
 {
     internal static void Run()
     {
-        const string prefix="StardewPBR.TerrainSeeds.map-";
+        const string prefix="StardewPBR.TerrainSeeds.";
         var assembly=typeof(ElevationFiles).Assembly;
         var resources=assembly.GetManifestResourceNames().Where(name=>name.StartsWith(prefix,StringComparison.Ordinal))
             .OrderBy(name=>name,StringComparer.Ordinal).ToArray();
@@ -15,38 +15,44 @@ internal static class TerrainSurveyAudit
         Console.WriteLine("Map\tFronts\tSide and back edges\tExpected ink parts\tHidden parts\tRepeated spans");
         foreach(var name in resources)
         {
-            var key=new TerrainMapKey(Uri.UnescapeDataString(name[prefix.Length..^5]));
-            var edits=ElevationFiles.Seed(key);
+            string file=name[prefix.Length..];
+            bool seasonal=file.EndsWith(".json.gz",StringComparison.Ordinal);
+            int start=file.IndexOf("map-",StringComparison.Ordinal);
+            string? season=seasonal?file[..(start-1)]:null;
+            var key=new TerrainMapKey(Uri.UnescapeDataString(file[(start+4)..(seasonal?^8:^5)]));
+            string label=season==null?key.Value:$"{key.Value} ({season})";
+            var edits=ElevationFiles.Seed(key,season);
             var layout=CliffLayout.Fit(edits,Reconstruction.Game.ZScale);
             var ink=Ink(layout);
             var visible=ink.Segments.Where(segment=>segment.A!=segment.B).ToArray();
             var drawn=visible.Where(segment=>segment.Exact).Select(segment=>segment.Part).ToHashSet();
             var expected=edits.Stencils.Select(stroke=>stroke.Part).ToHashSet();
             var hidden=expected.Except(drawn).ToArray();
-            var duplicates=visible.Select(s=>Canonical(s.A,s.B,s.Part.Line)).GroupBy(s=>s).Count(group=>group.Count()>1);
+            int repeatedSpans=visible.Select(s=>Canonical(s.A,s.B,s.Part.Line)).GroupBy(s=>s).Count(group=>group.Count()>1);
+            int duplicates=Math.Max(repeatedSpans,RepeatedParts(edits.Stencils));
             if(edits.Surfaces!=null || edits.NativeGuides.Length!=edits.Edges.Length || edits.Authored().HasEdits ||
                 edits.Fronts.Any(mark=>mark.CrestGuide==null && mark.ToeGuide==null ||
                     mark.CrestGuide.HasValue && mark.ToeGuide.HasValue && mark.Rise==null) ||
                 edits.Stencils.Any(stroke=>stroke.A==stroke.B) ||
                 visible.Length==0)
-                throw new InvalidDataException($"Invalid surveyed contour in {key.Value}.");
-            Console.WriteLine($"{key.Value}\t{edits.Fronts.Length}\t{edits.SingleEdges.Length}\t{expected.Count}\t{hidden.Length}\t{duplicates}");
-            if(hidden.Length!=0 || duplicates!=0)invalid.Add(key.Value);
+                throw new InvalidDataException($"Invalid surveyed contour in {label}.");
+            Console.WriteLine($"{label}\t{edits.Fronts.Length}\t{edits.SingleEdges.Length}\t{expected.Count}\t{hidden.Length}\t{duplicates}");
+            if(hidden.Length!=0 || duplicates!=0)invalid.Add(label);
             foreach(var part in hidden)
-                Console.WriteLine($"hidden\t{key.Value}\t{part.Edge.X}\t{part.Edge.Y}\t{part.Edge.AlongX}\t{part.Line}");
+                Console.WriteLine($"hidden\t{label}\t{part.Edge.X}\t{part.Edge.Y}\t{part.Edge.AlongX}\t{part.Line}");
         }
         if(invalid.Count!=0)
             throw new InvalidDataException($"Surveyed strokes are hidden or repeated on {string.Join(", ",invalid)}.");
     }
 
-    internal static void Draft(string folder,string asset)
+    internal static void Draft(string folder,string asset,string? season=null)
     {
         var key=TerrainMapKey.From(asset,asset);
         string path=Path.Combine(folder,key.FileName);
         if(!File.Exists(path))throw new FileNotFoundException("The map draft does not exist.",path);
         var file=new ElevationFiles(folder);
-        var draft=file.Read(key,"draft",asset);
-        var survey=ElevationFiles.Seed(key);
+        var draft=file.Read(key,"draft",asset,season);
+        var survey=ElevationFiles.Seed(key,season);
         var preview=draft.AddSurvey(survey);
         int added=preview.Edges.Length-draft.Edges.Length;
         var before=Exact(draft);
@@ -66,6 +72,30 @@ internal static class TerrainSurveyAudit
             Ink(CliffLayout.Fit(edits,Reconstruction.Game.ZScale)).Segments
                 .Where(span=>span.Exact && span.A!=span.B)
                 .GroupBy(span=>Canonical(span.A,span.B,span.Part.Line)).ToDictionary(group=>group.Key,group=>group.Count());
+    }
+
+    static int RepeatedParts(IEnumerable<GuideStencil> stencils)
+    {
+        var used=new HashSet<(int X,int Y,int EndX,int EndY,CliffLine Line)>();
+        int repeated=0;
+        foreach(var stroke in stencils)
+        {
+            int x=Math.Min(stroke.AX,stroke.BX);
+            bool forward=stroke.AX==x && (stroke.AX!=stroke.BX || stroke.AY<=stroke.BY);
+            int y=forward?stroke.AY:stroke.BY;
+            int dx=Math.Abs(stroke.BX-stroke.AX),dy=forward?stroke.BY-stroke.AY:stroke.AY-stroke.BY;
+            int a=dx,b=Math.Abs(dy);
+            while(b!=0)(a,b)=(b,a%b);
+            if(a==0)continue;
+            int stepX=dx/a,stepY=dy/a;
+            for(int i=0;i<a;i++)
+            {
+                int nextX=x+stepX,nextY=y+stepY;
+                if(!used.Add((x,y,nextX,nextY,stroke.Line)))repeated++;
+                (x,y)=(nextX,nextY);
+            }
+        }
+        return repeated;
     }
 
     static TerrainGuideInk Ink(CliffLayout layout)=>new(layout,(edge,z)=>(

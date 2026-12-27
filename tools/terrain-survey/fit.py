@@ -306,8 +306,33 @@ def interior_crests(p,track):
             abs(float(heights[8]+heights[0]-2*heights[4]))<=1.2)
     return {j for a,b in ranges(matches) if b-a>=8 for j in range(a,b)}
 
+def unique_front_pieces(strokes,occupied):
+    # Two depth courses can share part of a painted rim. Keep that ink
+    # once while preserving both courses' distinct crests or bases.
+    for stroke in strokes:
+        ax,ay,bx,by=(stroke[k] for k in ("AX","AY","BX","BY"))
+        dx,dy=bx-ax,by-ay
+        steps=math.gcd(dx,dy)
+        edge=edge_key(stroke["Edge"])
+        role=stroke["Line"]
+        run=[]
+        for i in range(steps):
+            a=(ax+i*dx//steps,ay+i*dy//steps)
+            b=(ax+(i+1)*dx//steps,ay+(i+1)*dy//steps)
+            segment=(role,*sorted((a,b)))
+            if segment in occupied:
+                yield from pieces(edge,role,run)
+                run=[]
+                continue
+            occupied.add(segment)
+            if not run:run.append(a)
+            run.append(b)
+        yield from pieces(edge,role,run)
+
 def front_guides(tracks,scale,height,pixels=None):
     guides={}
+    occupied=set()
+    painted_fronts={}
     front_samples=collections.defaultdict(list)
     # Prefer full painted courses if a thin fragment resolves to the same cut.
     for track in sorted(tracks,key=len,reverse=True):
@@ -349,7 +374,20 @@ def front_guides(tracks,scale,height,pixels=None):
                     next_y=track[end][role+1] if end<len(track) and visible(end) else points[-1][1]
                     points.append((points[-1][0]+1,next_y))
                     strokes.extend(pieces(edge,role,points))
-            guides[edge]=(mark,round(high,3),strokes)
+            strokes=list(unique_front_pieces(strokes,occupied))
+            if not strokes:continue
+            roles={piece["Line"] for piece in strokes}
+            if 0 not in roles:
+                mark.update(Crest=None,CrestDrawn=False,CrestSnap=False)
+                mark.pop("TargetHeight",None)
+            if 1 not in roles:mark.update(Toe=None,ToeDrawn=False,ToeSnap=False)
+            front=(col,crest,toe)
+            if roles=={0,1} and front in painted_fronts:
+                owner=painted_fronts[front]
+                guides[owner][2].extend(dict(stroke,Edge=xy_edge(*owner)) for stroke in strokes)
+            else:
+                guides[edge]=(mark,round(high,3),strokes)
+                if roles=={0,1}:painted_fronts[front]=edge
             for j in ids:
                 x,a,b,depth=track[j]
                 front_samples[x].append((a,b))

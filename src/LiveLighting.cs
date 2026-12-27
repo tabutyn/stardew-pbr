@@ -44,10 +44,12 @@ internal sealed class LiveLighting
         return TerrainMapKey.From(location.mapPath.Value,location.Name,instance);
     }
 
-    internal ElevationEdits ElevationFor(GameLocation location)
+    static string TerrainSeason=>Game1.season.ToString().ToLowerInvariant();
+
+    internal ElevationEdits ElevationFor(GameLocation location,string? season=null)
     {
         string save=ElevationSave;
-        try {return elevationFiles.Read(TerrainMap(location,save),save,location.NameOrUniqueName);}
+        try {return elevationFiles.Read(TerrainMap(location,save),save,location.NameOrUniqueName,season??TerrainSeason);}
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             log.LogOnce($"Terrain edits could not be read for {location.NameOrUniqueName}. {error.Message}",LogLevel.Warn);
@@ -138,18 +140,19 @@ internal sealed class LiveLighting
             string save=ElevationSave;
             var map=TerrainMap(location,save);
             string name=location.NameOrUniqueName;
-            var edits=ElevationFor(location);
+            string season=TerrainSeason;
+            var edits=ElevationFor(location,season);
             var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
             if(!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges) ||
                 !edits.Fronts.SequenceEqual(displayed.Fronts) || !edits.SingleEdges.SequenceEqual(displayed.SingleEdges))delay=1;
             orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
                 orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,edits,(before,after)=>
                 {
-                    var saved=elevationFiles.Update(map,save,name,before,after);
+                    var saved=elevationFiles.Update(map,save,name,before,after,season);
                     if(farm==location)delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote,dragging,
-                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map);
+                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map,season);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
