@@ -25,6 +25,14 @@ internal sealed class CliffLayout
     {
         float? Row(CliffFront mark)=>line==CliffLine.Crest?mark.CrestGuide:mark.ToeGuide;
         if(Row(front) is not float row)return null;
+        if(StencilRow(front,line,u) is float traced)return traced;
+        bool end=u>.5f;
+        return NextGuide(front.Edge,end) is CliffFront adjacent && Row(adjacent) is float other
+            ?row+(other-row)*Math.Abs(u-.5f):row;
+    }
+
+    internal float? StencilRow(CliffFront front,CliffLine line,float u)
+    {
         float x=(front.Edge.X+u)*Cell;
         float distance=float.PositiveInfinity;
         float? traced=null;
@@ -38,10 +46,7 @@ internal sealed class CliffLayout
             distance=d;
             traced=piece.AY+(piece.BY-piece.AY)*t;
         }
-        if(traced.HasValue)return traced;
-        bool end=u>.5f;
-        return NextGuide(front.Edge,end) is CliffFront adjacent && Row(adjacent) is float other
-            ?row+(other-row)*Math.Abs(u-.5f):row;
+        return traced;
     }
     internal CliffFront? NextGuide(CliffEdge edge,bool end)=>
         neighbors.TryGetValue((edge,end),out var front)?front:null;

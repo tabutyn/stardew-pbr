@@ -136,6 +136,10 @@ internal sealed partial class Terrain
             if(fronts.TryGetValue(new(x,y,true),out var mark) && mark.TargetHeight is float target &&
                 mark.CrestGuide is float crest)
             {
+                // Follow a moved stencil point even when it lies between
+                // the grid corner and midpoint of the same wall section.
+                if(u is >0 and <1 && layout.StencilRow(mark,CliffLine.Crest,u) is float traced)
+                    return traced+target/zScale-y*cell;
                 float mid=(layout.FrontRow(mark,CliffLine.Crest,.5f)??crest)+target/zScale-y*cell;
                 return u<=.5f?Mix(a,mid,u*2):Mix(mid,b,u*2-1);
             }

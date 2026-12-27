@@ -22,10 +22,12 @@ internal sealed partial class OrbitMenu
     const int FarmerWidth=32,FarmerHeight=40;
     float mapZoom=DefaultMapZoom,brushHeight,strokeHeight;
     Vector2 mapCenter,panCenter;
-    Vector2? panStart,nudgePoint,nudgeDragStart;
-    bool mapCentered,selectingNudge;
-    readonly HashSet<CliffEdge> nudgeSelection=new();
-    CliffLine? nudgeLine;
+    Vector2? panStart,nudgeDragStart;
+    bool mapCentered;
+    TerrainGuidePoint? nudgeSelection,nudgePreview;
+    TerrainGuideInk? nudgeInk;
+    CliffEdge[]? nudgeEdgeSource;
+    HashSet<CliffEdge> editableNudgeEdges=new();
     ElevationEdits mapEdits=ElevationEdits.Empty;
     readonly Stack<(ElevationEdits Before,ElevationEdits After)> undoEdits=new();
     HashSet<CliffEdge>? strokeEdges;
@@ -218,7 +220,7 @@ internal sealed partial class OrbitMenu
 
     void MoveTerrainPointer(int x,int y)
     {
-        if(panStart==null && !selectingNudge && !editingStroke && nudgeDragStart==null)return;
+        if(panStart==null && !editingStroke && nudgeDragStart==null)return;
         if(!Game1.game1.IsActive)
         {
             CancelTerrainStroke();
@@ -237,18 +239,18 @@ internal sealed partial class OrbitMenu
             if(delta!=lastNudge)
             {
                 lastNudge=delta;
-                strokePreview=delta==Point.Zero?null:Nudged(delta.X,delta.Y);
-                editStatus=$"Nudge {delta.X:+#;-#;0}, {delta.Y:+#;-#;0} px";
+                strokePreview=Nudged(nudgeInk!,delta.X,delta.Y,out nudgePreview);
+                editStatus=nudgePreview.HasValue?$"Point {delta.X:+#;-#;0}, {delta.Y:+#;-#;0} px":
+                    delta==Point.Zero?"Drag the selected point":"Keep the point distinct from its neighbors";
             }
         }
-        else if(selectingNudge)ExtendNudge(Canvas().World(x,y));
         else if(editingStroke)ExtendTerrainStroke(x,y);
     }
 
     void ReleaseTerrainPointer(int x,int y)
     {
         MoveTerrainPointer(x,y);
-        panStart=null;selectingNudge=false;
+        panStart=null;
         if(nudgeDragStart!=null || editingStroke)CommitTerrainStroke();
     }
 
@@ -271,9 +273,7 @@ internal sealed partial class OrbitMenu
         if(autoPreview!=null)return;
         if(terrainTool==TerrainTool.Nudge)
         {
-            var at=Canvas().World(x,y);
-            bool select=keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
-            BeginNudge(at,select);
+            BeginNudge(Canvas().World(x,y));
             return;
         }
         editingStroke=true;
@@ -506,16 +506,14 @@ internal sealed partial class OrbitMenu
         });
     }
 
-    TerrainGuidePart? PickGuide(TerrainGuideInk ink,Vector2 point,CliffLine? role,
-        HashSet<CliffEdge>? sides=null)
+    TerrainGuidePart? PickGuide(TerrainGuideInk ink,Vector2 point,CliffLine role)
     {
         TerrainGuidePart? best=null;
         float radius=Math.Clamp(12/mapZoom,1.25f,12);
         float distance=radius*radius;
         foreach(var path in ink.Segments)
         {
-            if(role is CliffLine line && (sides==null?path.Part.Line!=line:!TerrainGuideInk.SameLine(path.Part.Line,line)) ||
-                path.Part.Line==CliffLine.Single && sides?.Contains(path.Part.Edge)==false)continue;
+            if(path.Part.Line!=role)continue;
             float d=TerrainGuideInk.DistanceSquared(new(point.X,point.Y),path.A,path.B);
             if(d>=distance)continue;
             distance=d;
@@ -524,70 +522,79 @@ internal sealed partial class OrbitMenu
         return best;
     }
 
-    void BeginNudge(Vector2 at,bool select)
+    IReadOnlySet<CliffEdge> NudgeEdges()
     {
-        var previous=nudgeSelection.ToArray();
-        var role=nudgeLine;
-        nudgeSelection.Clear();nudgeLine=null;nudgePoint=null;
-        ExtendNudge(at);
-        if(nudgeSelection.Count==0)return;
-        if(!select)
+        if(!ReferenceEquals(nudgeEdgeSource,mapEdits.Edges))
         {
-            if(role==nudgeLine && nudgeSelection.Any(previous.Contains))nudgeSelection.UnionWith(previous);
-            nudgeDragStart=at;lastNudge=default;
-            elevationStroke++;
-            editStatus="Drag to refit the selected line";
+            nudgeEdgeSource=mapEdits.Edges;
+            editableNudgeEdges=mapEdits.Edges.ToHashSet();
         }
-        else selectingNudge=true;
+        return editableNudgeEdges;
     }
 
-    void ExtendNudge(Vector2 to)
+    TerrainGuidePoint? PickNudgePoint(TerrainGuideInk ink,Vector2 point)=>
+        ink.PickPoint(new(point.X,point.Y),Math.Clamp(10/mapZoom,.65f,10),
+            Math.Clamp(5/mapZoom,.35f,2),NudgeEdges());
+
+    void BeginNudge(Vector2 at)
     {
         if(elevationImage is not ElevationImage image)return;
         var ink=GetInk(Layout(mapEdits),image);
-        var sides=mapEdits.Edges.ToHashSet();
-        var from=nudgePoint??to;
-        int steps=Math.Clamp((int)MathF.Ceiling(Vector2.Distance(from,to)/2),1,128);
-        for(int step=1;step<=steps;step++)
+        nudgeSelection=PickNudgePoint(ink,at);
+        if(nudgeSelection==null)
         {
-            var point=Vector2.Lerp(from,to,(float)step/steps);
-            if(PickGuide(ink,point,nudgeLine,sides) is not TerrainGuidePart picked)continue;
-            nudgeSelection.Add(picked.Edge);
-            nudgeLine=picked.Line==CliffLine.Toe?CliffLine.Toe:CliffLine.Crest;
+            editStatus="Click a point on a cliff or base";
+            return;
         }
-        nudgePoint=to;
-        editStatus=nudgeSelection.Count>0?"Drag the selected guide":"Select a cliff guide";
+
+        nudgeInk=ink;
+        nudgeDragStart=at;
+        lastNudge=default;
+        elevationStroke++;
+        editStatus="Drag the point or use the arrow keys";
     }
 
-    ElevationEdits Nudged(int dx,int dy)
+    ElevationEdits? Nudged(TerrainGuideInk ink,int dx,int dy,out TerrainGuidePoint? moved)
     {
-        if(elevationImage is not ElevationImage image || nudgeLine is not CliffLine line ||
-            nudgeSelection.Count==0)return mapEdits;
-        var ink=GetInk(Layout(mapEdits),image);
-        var moved=ink.Nudge(nudgeSelection,line,dx,dy);
-        var draft=mapEdits.WithStencil(moved);
-        if(dy==0 || moved.Length==0)return draft;
-        var fronts=moved.Where(piece=>piece.Line!=CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
+        moved=null;
+        if(dx==0 && dy==0 || nudgeSelection is not TerrainGuidePoint selected)return null;
+        var at=selected.Point+new V2(dx,dy);
+        var pieces=ink.MovePoint(selected,at,NudgeEdges());
+        if(pieces.Length==0)return null;
+        moved=selected.At(at);
+        var draft=mapEdits.WithStencil(pieces);
+        if(dy==0)return draft;
+        var fronts=pieces.Where(piece=>piece.Line!=CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
         return draft with {NativeGuides=draft.NativeGuides.Where(edge=>!fronts.Contains(edge)).ToArray()};
     }
 
     void NudgeCliff(int x,int y)
     {
-        if(nudgeSelection.Count==0)
+        if(nudgeDragStart!=null || elevationImage is not ElevationImage image)return;
+        if(nudgeSelection==null)
         {
-            editStatus="Select a cliff guide";
+            editStatus="Click a point on a cliff or base";
             return;
         }
         var before=mapEdits;
-        var after=Nudged(x,y);
-        if(!before.SameGeometry(after) && SaveTerrain(before,after))undoEdits.Push((before,after));
+        var after=Nudged(GetInk(Layout(before),image),x,y,out var moved);
+        if(after==null)
+        {
+            editStatus="Keep the point distinct from its neighbors";
+            return;
+        }
+        if(!before.SameGeometry(after) && SaveTerrain(before,after))
+        {
+            undoEdits.Push((before,after));
+            nudgeSelection=moved;
+        }
     }
 
     void CancelTerrainStroke()
     {
         editingStroke=false;
         panStart=null;
-        selectingNudge=false;nudgeDragStart=null;
+        nudgeDragStart=null;nudgePreview=null;nudgeInk=null;
         previousRetarget=null;previousFront=null;previousCrest=null;
         previousStroke=null;
         frontGuide=null;
@@ -607,10 +614,15 @@ internal sealed partial class OrbitMenu
     void CommitTerrainStroke()
     {
         var updated=DesiredTerrain;
+        var moved=nudgePreview;
         CancelTerrainStroke();
         if(updated.SameGeometry(mapEdits))return;
         var before=mapEdits;
-        if(SaveTerrain(before,updated))undoEdits.Push((before,updated));
+        if(SaveTerrain(before,updated))
+        {
+            undoEdits.Push((before,updated));
+            nudgeSelection=moved;
+        }
     }
 
     bool SaveTerrain(ElevationEdits before,ElevationEdits after)
@@ -633,6 +645,7 @@ internal sealed partial class OrbitMenu
     internal void QueueAutoFit()
     {
         CancelTerrainStroke();
+        nudgeSelection=null;
         autoQueued=true;
         editStatus="Auto-fit scanning the visible terrain…";
     }
@@ -716,13 +729,13 @@ internal sealed partial class OrbitMenu
             case Keys.D3:terrainTool=TerrainTool.Erase;break;
             case Keys.N:
                 CancelAutomaticGuides();
-                terrainTool=TerrainTool.Nudge;editStatus="Click a cliff or base guide";break;
+                terrainTool=TerrainTool.Nudge;editStatus="Click a point on a cliff or base";break;
             case Keys.Up or Keys.Down or Keys.Left or Keys.Right when terrainTool==TerrainTool.Nudge:
                 var keys=Keyboard.GetState();
                 int amount=keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift)?4:1;
                 NudgeCliff(key==Keys.Left?-amount:key==Keys.Right?amount:0,
                     key==Keys.Up?-amount:key==Keys.Down?amount:0);
-                break;
+                return true;
             case Keys.T or Keys.E when CliffEditing:cliffLine=CliffLine.Crest;break;
             case Keys.B when CliffEditing:cliffLine=CliffLine.Toe;break;
             case Keys.P when CliffEditing:
@@ -735,7 +748,11 @@ internal sealed partial class OrbitMenu
                     ElevationEdits.Lowest,ElevationEdits.Highest);
                 break;
             case Keys.Z:
-                if(undoEdits.TryPeek(out var stroke) && SaveTerrain(stroke.After,stroke.Before))undoEdits.Pop();
+                if(undoEdits.TryPeek(out var stroke) && SaveTerrain(stroke.After,stroke.Before))
+                {
+                    undoEdits.Pop();
+                    nudgeSelection=null;
+                }
                 break;
             case Keys.G:showTerrainTools=!showTerrainTools;break;
             case Keys.V:showGrayElevation=!showGrayElevation;break;
@@ -744,6 +761,7 @@ internal sealed partial class OrbitMenu
             default:return false;
         }
         CancelTerrainStroke();
+        if(terrainTool!=TerrainTool.Nudge)nudgeSelection=null;
         return true;
     }
 
@@ -845,6 +863,7 @@ internal sealed partial class OrbitMenu
     {
         int height=Game1.uiViewport.Height,width=Game1.uiViewport.Width;
         var cam=Canvas();
+        TerrainGuidePoint? hover=null;
         batch.Draw(Game1.staminaRect,new Rectangle(0,0,width,height),new Color(24,24,24));
         if(elevationTexture!=null && elevationImage is ElevationImage image)
         {
@@ -857,6 +876,10 @@ internal sealed partial class OrbitMenu
             var layout=Layout(displayed);
             var ink=GetInk(layout,image);
             var native=displayed.NativeGuides.ToHashSet();
+            var mouse=LiveLighting.TerrainPointer();
+            if(terrainTool==TerrainTool.Nudge && nudgeDragStart==null && autoPreview==null &&
+                panStart==null && InElevationCanvas(mouse.X,mouse.Y))
+                hover=PickNudgePoint(ink,cam.World(mouse.X,mouse.Y));
             visibleInk.Clear();
             foreach(var path in ink.Segments)
             {
@@ -865,15 +888,13 @@ internal sealed partial class OrbitMenu
                 var b=cam.At(path.B.X,path.B.Y);
                 if(Math.Max(a.X,b.X)<-3 || Math.Min(a.X,b.X)>width+3 ||
                     Math.Max(a.Y,b.Y)<-3 || Math.Min(a.Y,b.Y)>height+3)continue;
-                bool selected=terrainTool==TerrainTool.Nudge && nudgeLine is CliffLine line &&
-                    TerrainGuideInk.SameLine(line,path.Part.Line) && nudgeSelection.Contains(path.Part.Edge);
                 bool preview=strokeEdges?.Contains(path.Part.Edge)==true &&
                     TerrainGuideInk.SameLine(cliffLine,path.Part.Line);
                 bool proposed=autoPreviousEdges!=null && !autoPreviousEdges.Contains(path.Part.Edge);
                 Color color=path.Part.Line==CliffLine.Toe
                     ?(showGrayElevation?new(185,185,185):new(113,218,244))
                     :(showGrayElevation?Color.White:new(255,201,94));
-                color=selected?new Color(250,134,231):preview?Color.White:proposed?new Color(132,239,154):color;
+                color=preview?Color.White:proposed?new Color(132,239,154):color;
                 visibleInk.Add((a,b,color));
             }
             foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,3.5f);
@@ -904,6 +925,14 @@ internal sealed partial class OrbitMenu
         }
         var farmer=FarmerArt();
         DrawLiveFarmer(batch,cam.At(farmer.X,farmer.Y));
+        if(terrainTool==TerrainTool.Nudge && autoPreview==null)
+        {
+            var selected=nudgePreview??nudgeSelection;
+            if(hover is TerrainGuidePoint pick && pick.Point!=selected?.Point)
+                DrawHandle(pick,8,Color.White);
+            if(selected is TerrainGuidePoint point)
+                DrawHandle(point,10,new Color(250,134,231));
+        }
         if(TerrainEraseVisible())
         {
             var pointer=LiveLighting.TerrainPointer().ToVector2();
@@ -917,6 +946,14 @@ internal sealed partial class OrbitMenu
             }
         }
         DrawTerrainTools(batch);
+
+        void DrawHandle(TerrainGuidePoint point,int size,Color color)
+        {
+            var at=cam.At(point.Point.X,point.Point.Y);
+            if(!InElevationCanvas((int)at.X,(int)at.Y))return;
+            Square(batch,at,size,Color.Black);
+            Square(batch,at,size-4,color);
+        }
     }
 
     void DrawTerrainTools(SpriteBatch batch)

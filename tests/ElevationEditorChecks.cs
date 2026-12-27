@@ -175,6 +175,14 @@ internal static class ElevationEditorChecks
                 MathF.Abs(wall.A.Y-wall.A.Z-78)<.01f && MathF.Abs(wall.A.Z*z.ZScale-16)<.001f &&
                 wall.C.Z==0 && wall.D.Z==0),
             "nudging a crest updates its projected line and keeps the selected height and lower floor");
+        var smallEdit=closedLine.WithStencil(new[]{
+            new GuideStencil(legacyEdges.Single(e=>e.X==18),CliffLine.Crest,72,80,73,77),
+            new GuideStencil(legacyEdges.Single(e=>e.X==18),CliffLine.Crest,73,77,76,80)});
+        var pointWalls=stock.Terrain.WithEdits(frame with {ElevationEdits=smallEdit}).AuthoredWalls;
+        check(pointWalls.Any(wall=>wall.Normal.Y>.5f && wall.A.X==73 &&
+              MathF.Abs(wall.A.Y-wall.A.Z-77)<.01f && MathF.Abs(wall.A.Z*z.ZScale-16)<.001f),
+            "a crest point between the grid corner and midpoint moves the rebuilt wall at its own source pixel");
+
         var crestHit=TerrainOverlay.Pick(stock,74,81,resolvedTerrain);
         var surfaceHit=preview.Pick(74,81).Point;
         var worldY=(int)MathF.Floor(80+16/z.ZScale)-1;
@@ -774,17 +782,49 @@ internal static class ElevationEditorChecks
         var connected=before.JoinCrest(new Dictionary<CliffEdge,float>{{corner,24}});
         var connectedLayout=CliffLayout.Fit(connected);
         var cornerInk=new TerrainGuideInk(connectedLayout,Project,_=>default);
-        var translated=cornerInk.Nudge(new HashSet<CliffEdge>{left},CliffLine.Crest,1,-2);
-        var nudged=connected.WithStencil(translated);
-        var afterInk=new TerrainGuideInk(CliffLayout.Fit(nudged),Project,_=>default);
+        var editable=connected.Edges.ToHashSet();
+        var selected=cornerInk.PickPoint(new(44,40),2,1,editable);
         var joint=new Vector2(45,38);
-        check(translated.Any(path=>path.Edge==left && path.Line==CliffLine.Crest && path.B==joint) &&
-            afterInk.Segments.Any(path=>path.Part.Edge==corner && path.Part.Line==CliffLine.Single &&
-                path.A==joint && path.B==new Vector2(44,44)) &&
+        var adjusted=cornerInk.MovePoint(selected!.Value,joint,editable);
+        var nudged=connected.WithStencil(adjusted);
+        var afterInk=new TerrainGuideInk(CliffLayout.Fit(nudged),Project,_=>default);
+        check(selected.Value.Point==new Vector2(44,40) && selected.Value.InsertOn==null &&
+            adjusted.Any(path=>path.Edge==left && path.Line==CliffLine.Crest && path.A==new Vector2(42,40) &&
+                path.B==joint) && afterInk.Segments.Any(path=>path.Part.Edge==corner &&
+                path.Part.Line==CliffLine.Single && path.A==joint && path.B==new Vector2(44,44)) &&
+            afterInk.Segments.Any(path=>path.Part.Edge==left && path.Part.Line==CliffLine.Crest &&
+                path.A==new Vector2(40,40) && path.B==new Vector2(42,40)) &&
             afterInk.Segments.Where(path=>path.Part.Line==CliffLine.Toe)
                 .SequenceEqual(cornerInk.Segments.Where(path=>path.Part.Line==CliffLine.Toe)) &&
             nudged.Edges.SequenceEqual(connected.Edges),
-            "nudging a front cliff moves its shared side joint without moving the far end, base, or plan edges");
+            "moving one shared handle stretches its two attached lines and keeps all other points and terrain edges");
+
+        var inserted=cornerInk.PickPoint(new(41,40),2,.4f,editable);
+        var movedPoint=new Vector2(41,38);
+        var split=cornerInk.MovePoint(inserted!.Value,movedPoint,editable);
+        var splitDraft=connected.WithStencil(split);
+        var splitLayout=CliffLayout.Fit(splitDraft);
+        var splitInk=new TerrainGuideInk(splitLayout,Project,_=>default);
+        var splitMark=splitLayout.Edits.Fronts.Single(front=>front.Edge==left);
+        check(inserted.Value.InsertOn.HasValue && split.Length==3 &&
+            split.Any(piece=>piece.A==new Vector2(40,40) && piece.B==movedPoint) &&
+            split.Any(piece=>piece.A==movedPoint && piece.B==new Vector2(42,40)) &&
+            splitLayout.FrontRow(splitMark,CliffLine.Crest,.25f)==38 &&
+            split.Any(piece=>piece.A==new Vector2(42,40) && piece.B==new Vector2(44,40)) &&
+            splitInk.Segments.Where(p=>p.Part.Edge==corner)
+                .SequenceEqual(cornerInk.Segments.Where(p=>p.Part.Edge==corner)),
+            "an interior grab creates a point on the line and fits the new source pixel without translating the section");
+        var shiftedAgain=splitInk.MovePoint(inserted.Value.At(movedPoint),movedPoint+Vector2.UnitY,editable);
+        check(shiftedAgain.Length==3 && shiftedAgain.Count(piece=>piece.A==new Vector2(41,39) ||
+            piece.B==new Vector2(41,39))==2 && !shiftedAgain.Any(piece=>piece.A==movedPoint || piece.B==movedPoint) &&
+            cornerInk.MovePoint(inserted.Value,new(42,40),editable).Length==0,
+            "nudging the same handle again moves just that point and cannot collapse an attached span");
+
+        var overlapping=connected.WithStencil(new[]{GuideStencil.At(new(right,CliffLine.Crest),
+            new Vector2(44,40),new Vector2(58,40))});
+        var overlappingInk=new TerrainGuideInk(CliffLayout.Fit(overlapping),Project,_=>default);
+        check(overlappingInk.MovePoint(selected.Value,joint,editable).All(piece=>piece.Edge!=right),
+            "another cliff at the same screen point stays fixed unless it shares the terrain joint");
 
         var removed=joined.EraseInk(new HashSet<TerrainGuidePart>{new(left,CliffLine.Crest)},new HashSet<(int,int)>());
         check(removed.Fronts.Any(front=>front.Edge==left && !front.CrestDrawn && front.ToeDrawn) &&

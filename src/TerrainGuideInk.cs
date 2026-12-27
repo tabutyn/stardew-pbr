@@ -4,6 +4,10 @@ namespace StardewPBR;
 
 internal readonly record struct TerrainGuidePart(CliffEdge Edge,CliffLine Line);
 internal readonly record struct TerrainGuideSegment(TerrainGuidePart Part,Vector2 A,Vector2 B,bool Exact=false);
+internal readonly record struct TerrainGuidePoint(TerrainGuidePart Part,Vector2 Point,TerrainGuideSegment? InsertOn=null)
+{
+    internal TerrainGuidePoint At(Vector2 point)=>new(Part,point);
+}
 internal readonly record struct TerrainGuidePin((int X,int Y) Cell,Vector2 Point,float Height);
 internal readonly record struct TerrainCrestAnchor(CliffEdge Source,(int X,int Y) Vertex,Vector2 Point)
 {
@@ -16,10 +20,13 @@ internal sealed class TerrainGuideInk
     internal readonly TerrainGuidePin[] Pins;
     internal readonly TerrainCrestAnchor[] CrestAnchors;
     readonly ILookup<int,TerrainCrestAnchor> anchorsByColumn;
+    readonly Dictionary<TerrainGuidePart,List<CliffEdge>> fittedParts=new();
+    readonly CliffLayout layout;
 
     internal TerrainGuideInk(CliffLayout layout,Func<CliffEdge,float?,(Vector2 A,Vector2 B)> edgePoints,
         Func<HeightPin,Vector2> pinPoint)
     {
+        this.layout=layout;
         var result=new List<TerrainGuideSegment>();
         var anchors=new List<TerrainCrestAnchor>();
         var frontTips=new Dictionary<(int X,int Y),Vector2>();
@@ -54,6 +61,7 @@ internal sealed class TerrainGuideInk
         foreach(var (edge,points) in sides)
         {
             var part=new TerrainGuidePart(layout.Source(edge),CliffLine.Single);
+            Remember(part,edge);
             var middle=(points.A+points.B)*.5f;
             var first=Corner(edge,(edge.X,edge.Y),points.A,middle);
             var last=Corner(edge,edge.Next,points.B,middle);
@@ -113,9 +121,16 @@ internal sealed class TerrainGuideInk
                 frontTips.TryAdd(end,last);
             }
             var part=new TerrainGuidePart(layout.Source(front.Edge),line);
+            Remember(part,front.Edge);
             var middle=new Vector2(left+ElevationEdits.Cell*.5f,mid);
             result.Add(new(part,new(left,a),middle));
             result.Add(new(part,middle,new(left+ElevationEdits.Cell,b)));
+        }
+
+        void Remember(TerrainGuidePart part,CliffEdge edge)
+        {
+            if(!fittedParts.TryGetValue(part,out var fitted))fittedParts[part]=fitted=new(1);
+            fitted.Add(edge);
         }
 
         void Link((int X,int Y) key,CliffEdge edge)
@@ -154,27 +169,99 @@ internal sealed class TerrainGuideInk
 
     internal static bool SameLine(CliffLine a,CliffLine b)=>(a==CliffLine.Toe)==(b==CliffLine.Toe);
 
-    internal GuideStencil[] Nudge(IReadOnlySet<CliffEdge> selected,CliffLine line,int dx,int dy)
+    internal TerrainGuidePoint? PickPoint(Vector2 pointer,float radius,float snap,IReadOnlySet<CliffEdge> editable)
     {
-        if(dx==0 && dy==0)return Array.Empty<GuideStencil>();
-        var paths=Segments.Where(path=>SameLine(path.Part.Line,line))
-            .Select(path=>GuideStencil.At(path.Part,path.A,path.B)).ToArray();
-        var joints=new HashSet<Vector2>();
-        foreach(var path in paths)
+        float best=radius*radius;
+        TerrainGuideSegment? nearest=null;
+        Vector2 foot=default;
+        foreach(var path in Segments)
         {
-            if(path.A==path.B || !selected.Contains(path.Edge))continue;
-            joints.Add(path.A);
-            joints.Add(path.B);
+            if(path.A==path.B || pointer.X+radius<Math.Min(path.A.X,path.B.X) ||
+                pointer.X-radius>Math.Max(path.A.X,path.B.X) ||
+                pointer.Y+radius<Math.Min(path.A.Y,path.B.Y) ||
+                pointer.Y-radius>Math.Max(path.A.Y,path.B.Y) || !editable.Contains(path.Part.Edge))continue;
+            var projected=ClosestPoint(pointer,path.A,path.B);
+            float distance=Vector2.DistanceSquared(pointer,projected);
+            if(distance>=best)continue;
+            nearest=path;
+            foot=projected;
+            best=distance;
+        }
+        if(nearest is not TerrainGuideSegment segment)return null;
+        float a=Vector2.DistanceSquared(pointer,segment.A),b=Vector2.DistanceSquared(pointer,segment.B);
+        var ink=GuideStencil.At(segment.Part,segment.A,segment.B);
+        var point=Snap(foot);
+        if(Math.Min(a,b)<=snap*snap)point=a<=b?ink.A:ink.B;
+        return new(segment.Part,point,point==ink.A || point==ink.B?null:segment);
+    }
+
+    internal GuideStencil[] MovePoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable)
+    {
+        if(destination==selected.Point)return Array.Empty<GuideStencil>();
+        var paths=Segments.Where(segment=>editable.Contains(segment.Part.Edge) &&
+            SameLine(segment.Part.Line,selected.Part.Line)).ToArray();
+        if(selected.InsertOn==null && !paths.Any(path=>path.Part==selected.Part &&
+            (Snap(path.A)==selected.Point || Snap(path.B)==selected.Point)))return Array.Empty<GuideStencil>();
+        var changed=new HashSet<TerrainGuidePart>();
+        var replacements=new GuideStencil[]?[paths.Length];
+        for(int i=0;i<paths.Length;i++)
+        {
+            var path=paths[i];
+            var ink=GuideStencil.At(path.Part,path.A,path.B);
+            if(ink.A==ink.B)continue;
+            if(selected.InsertOn is TerrainGuideSegment split)
+            {
+                if(path!=split)continue;
+                if(destination==ink.A || destination==ink.B)return Array.Empty<GuideStencil>();
+                replacements[i]=new[]{GuideStencil.At(ink.Part,ink.A,destination),
+                    GuideStencil.At(ink.Part,destination,ink.B)};
+            }
+            else
+            {
+                if(!Joins(selected.Part,path.Part))continue;
+                bool a=ink.A==selected.Point,b=ink.B==selected.Point;
+                if(!a && !b)continue;
+                Vector2 start=a?destination:ink.A,end=b?destination:ink.B;
+                if(start==end)return Array.Empty<GuideStencil>();
+                replacements[i]=new[]{GuideStencil.At(ink.Part,start,end)};
+            }
+            if(replacements[i]!.Any(piece=>Math.Abs(piece.BX-piece.AX)>256 || Math.Abs(piece.BY-piece.AY)>256))
+                return Array.Empty<GuideStencil>();
+            changed.Add(path.Part);
         }
 
-        // Replace all the ink for a touched part, including any stationary
-        // pieces. Neighboring parts follow only at their shared vertices.
-        var changed=paths.Where(path=>joints.Contains(path.A) || joints.Contains(path.B))
-            .Select(path=>path.Part).ToHashSet();
-        var move=new Vector2(dx,dy);
-        return paths.Where(path=>changed.Contains(path.Part)).Select(path=>GuideStencil.At(path.Part,
-            joints.Contains(path.A)?path.A+move:path.A,joints.Contains(path.B)?path.B+move:path.B)).ToArray();
+        // Only rewrite parts whose selected vertex moved. Keep the rest of
+        // their ink so adjacent points and untouched contours stay fixed.
+        var result=new List<GuideStencil>();
+        for(int i=0;i<paths.Length;i++)
+        {
+            var path=paths[i];
+            if(!changed.Contains(path.Part))continue;
+            if(replacements[i] is { } pieces)result.AddRange(pieces);
+            else result.Add(GuideStencil.At(path.Part,path.A,path.B));
+        }
+        return result.ToArray();
+
+        bool Joins(TerrainGuidePart first,TerrainGuidePart second)
+        {
+            if(first==second)return true;
+            if(TouchesVertex(first.Edge,second.Edge))return true;
+            foreach(var a in fittedParts[first])
+            foreach(var b in fittedParts[second])
+                if(TouchesVertex(a,b) || layout.NextGuide(a,true)?.Edge==b || layout.NextGuide(a,false)?.Edge==b)
+                    return true;
+            return false;
+        }
+
+        static bool TouchesVertex(CliffEdge a,CliffEdge b)
+        {
+            var start=(a.X,a.Y);
+            var other=(b.X,b.Y);
+            return start==other || start==b.Next || a.Next==other || a.Next==b.Next;
+        }
     }
+
+    static Vector2 Snap(Vector2 point)=>new(MathF.Round(point.X),MathF.Round(point.Y));
 
     // The same shape is used for a click and for the swept brush between
     // two input samples. Test the painted segment, not its world-grid cell.
@@ -198,12 +285,15 @@ internal sealed class TerrainGuideInk
         static float Cross(Vector2 x,Vector2 y)=>x.X*y.Y-x.Y*y.X;
     }
 
-    internal static float DistanceSquared(Vector2 point,Vector2 start,Vector2 end)
+    internal static float DistanceSquared(Vector2 point,Vector2 start,Vector2 end)=>
+        Vector2.DistanceSquared(point,ClosestPoint(point,start,end));
+
+    static Vector2 ClosestPoint(Vector2 point,Vector2 start,Vector2 end)
     {
         var delta=end-start;
         float length=delta.LengthSquared();
-        if(length==0)return Vector2.DistanceSquared(point,start);
+        if(length==0)return start;
         float t=Math.Clamp(Vector2.Dot(point-start,delta)/length,0,1);
-        return Vector2.DistanceSquared(point,start+delta*t);
+        return start+delta*t;
     }
 }
