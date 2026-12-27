@@ -50,8 +50,11 @@ internal sealed partial class Terrain
     internal IEnumerable<KeyValuePair<int,int>> Planks=>planks;
     internal bool Plank(int i)=>face[i]==11;
     internal float Bed(int i)=>Plank(i)?Tile(i%w,i/w).WaterZ??DefaultWater:Height(i);
-    internal bool BlocksDeck(float x,float y,float z,Vector3 ray)
+    internal bool BlocksDeck(float x,float y,float z,Vector3 ray)=>BlocksDeck(x,y,z,ray,out _);
+
+    internal bool BlocksDeck(float x,float y,float z,Vector3 ray,out float height)
     {
+        height=0;
         if(deckLevels.Length==0)return false;
         // Clip the segment to the slab before traversing projected texels.
         // A steep ray can cross both faces between two ordinary march steps.
@@ -76,7 +79,11 @@ internal sealed partial class Terrain
             {
                 float next=MathF.Min(tx,ty);
                 if(next>a && (uint)col<w && (uint)row<h &&
-                   Plank(row*w+col) && elevation[row*w+col]==level)return true;
+                   Plank(row*w+col) && elevation[row*w+col]==level)
+                {
+                    height=level;
+                    return true;
+                }
                 if(next>=b)break;
                 if(tx==next){col+=stepX;tx+=MathF.Abs(1/dx);}
                 if(ty==next){row+=stepY;ty+=MathF.Abs(1/dy);}

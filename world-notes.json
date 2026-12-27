@@ -1465,5 +1465,33 @@
     "Resolution": "Measured the clock face and outer bezel separately from the captured sprite and fitted the rim around its center at (23.5, 38.5).",
     "ResolutionCommit": "db677746a5ae8f4f1f5399e918833f5b2d59879e",
     "ResolvedUtc": "2026-12-26T19:50:44Z"
+  },
+  {
+    "Id": "6a78dcf08d7649f0a06f26b631153a66",
+    "Save": "457923996",
+    "Map": "FarmHouse",
+    "X": 55.02011,
+    "Y": 64,
+    "Z": 27.457394,
+    "Text": "window needs to be infront of wall",
+    "UpdatedUtc": "2026-12-26T18:07:26.866204Z",
+    "Resolved": true,
+    "Resolution": "Matched both native Metal Window sprite frames and seated the painted surface in front of the wallpaper with a clear room-side light path.",
+    "ResolutionCommit": "0bb89f731ceec610618aee0f00d7761b30f7b07f",
+    "ResolvedUtc": "2026-12-27T00:34:46Z"
+  },
+  {
+    "Id": "b5ea907fbd414217a4647fdb6ed1b6a9",
+    "Save": "457923996",
+    "Map": "FarmHouse",
+    "X": 53.5,
+    "Y": 44,
+    "Z": 10.5,
+    "Text": "the window is behind the wall in 3d preventing it from being lit",
+    "UpdatedUtc": "2026-12-26T18:29:07.923849Z",
+    "Resolved": true,
+    "Resolution": "Matched both native Metal Window sprite frames and seated the painted surface in front of the wallpaper with a clear room-side light path.",
+    "ResolutionCommit": "0bb89f731ceec610618aee0f00d7761b30f7b07f",
+    "ResolvedUtc": "2026-12-27T00:34:46Z"
   }
 ]

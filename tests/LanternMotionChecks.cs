@@ -19,12 +19,20 @@ internal static class LanternMotionChecks
         check(first.X>start.X && first.X<behind.X-30,
             "the emitter eases toward a new cursor target instead of jumping there");
         Vector3 point=first;
-        for(int i=2;i<=120;i++)point=motion.Advance(scene,behind,i/60d);
-        check(point.X>43 && point.X<48 && scene.LanternFits(point,LanternMotion.Radius) &&
-            !scene.LanternFits(new Vector3(47,55,8),LanternMotion.Radius),
-            "a swept lantern sphere stops before its edge touches a building across the cursor path");
+        bool untouched=true,approached=false;
+        float highest=point.Z;
+        for(int i=2;i<=150;i++)
+        {
+            point=motion.Advance(scene,behind,i/60d);
+            untouched &= scene.LanternFits(point,LanternMotion.Radius);
+            approached |= point.X is >43 and <48 && point.Y is >48 and <61;
+            highest=Math.Max(highest,point.Z);
+        }
+        check(untouched && approached && Vector3.Distance(point,behind)<.06f && highest<12 &&
+            !scene.LanternFits(new Vector3(47,55,8),LanternMotion.Radius,out var wallNormal) && wallNormal.X<-.999f,
+            $"a swept lantern sphere goes around the building at ground level without crossing its walls ({point}; peak {highest})");
         var clear=new Vector3(100,76,8);
-        for(int i=121;i<=300;i++)point=motion.Advance(scene,clear,i/60d);
+        for(int i=151;i<=300;i++)point=motion.Advance(scene,clear,i/60d);
         check(Vector3.Distance(point,clear)<.06f,"the lantern slides along the building and catches up through open air");
         var shifted=new Scene(frame with {Area=new MapWindow(16,0,width,height)});
         point=motion.Advance(shifted,clear-Vector3.UnitX*16,300/60d);
@@ -61,6 +69,37 @@ internal static class LanternMotionChecks
         }
         check(clearRoute && leftShaft && Vector3.Distance(point,above)<.06f,
             $"the indoor lantern takes a clear path around an overhang and reaches its target ({point})");
+        motion.Reset();
+        motion.Advance(room,above,0);
+        bool descendedClear=true;
+        for(int i=1;i<=150;i++)
+        {
+            var moving=under+Vector3.UnitX*MathF.Sin(i*.23f)*Math.Max(0,3-i/15f);
+            point=motion.Advance(room,moving,i/60d);
+            descendedClear &= room.LanternFits(point,LanternMotion.Radius);
+        }
+        check(descendedClear && Vector3.Distance(point,under)<.06f,
+            $"the lantern descends from above an overhang while the cursor keeps moving ({point})");
+
+        var outdoor=new Scene(frame with {Reconstruction=Reconstruction.Game,
+            Tiles=Enumerable.Range(0,width/16*(height/16)).Select(i=>
+                new TileInfo(false,SurfaceZ:i/8<3?36:0)).ToArray()});
+        motion.Reset();
+        var summit=new Vector3(30,36,54);
+        var baseOfShelf=new Vector3(30,90,12);
+        point=motion.Advance(outdoor,summit,0);
+        bool terraceClear=true;
+        float largestStep=0;
+        for(int i=1;i<=120;i++)
+        {
+            var last=point;
+            point=motion.Advance(outdoor,baseOfShelf,i/60d);
+            terraceClear &= outdoor.LanternFits(point,LanternMotion.Radius);
+            largestStep=Math.Max(largestStep,Reconstruction.Game.Physical(point-last).Length());
+        }
+        check(terraceClear && largestStep<6.68f && Vector3.Distance(point,baseOfShelf)<.06f,
+            $"the calibrated lantern slides off the upper shelf and follows lower terrain without a jump ({point})");
+
         var closeToEdge=new Vector3(46.5f,55,8);
         var nearest=LanternMotion.FindSpace(room,closeToEdge);
         check(nearest.Z==closeToEdge.Z && nearest.X<closeToEdge.X &&

@@ -14,6 +14,20 @@ internal sealed class PlacedFurniture
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
 
+    static readonly FieldInfo? SourceIndexOffset=typeof(Furniture).GetField("sourceIndexOffset",
+        BindingFlags.Instance|BindingFlags.NonPublic);
+
+    internal static Rectangle Source(Furniture furniture)
+    {
+        var source=furniture.sourceRect.Value;
+        // Vanilla draws windows from the offset frame in rain and at
+        // night. Match the frame actually submitted to SpriteBatch.
+        if(furniture.furniture_type.Value==Furniture.window &&
+            SourceIndexOffset?.GetValue(furniture) is Netcode.NetInt offset)
+            source.Offset(source.Width*offset.Value,0);
+        return source;
+    }
+
     internal static Vector2 Position(Furniture furniture,Rectangle bounds,Rectangle source)=>
         DrawOrigin?.GetValue(furniture) is Netcode.NetVector2 native
             ?native.Value/4:new Vector2(bounds.X/4f,bounds.Bottom/4f-source.Height);
@@ -26,7 +40,7 @@ internal sealed class PlacedFurniture
             var item=ItemRegistry.GetData(furniture.QualifiedItemId);
             if(item==null)continue;
             var texture=item.GetTexture();
-            var source=furniture.sourceRect.Value;
+            var source=Source(furniture);
             if(texture.IsDisposed || source.IsEmpty || !texture.Bounds.Contains(source))continue;
 
             var bounds=furniture.GetBoundingBox();
