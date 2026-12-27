@@ -123,7 +123,8 @@ internal sealed partial class Builder
         // A shallow projecting stone hood sits above the centered doors.
         // The dark grille and timber door paint stay on the upright wall.
         Roof(.25f,4,32,(39,32),(44,37),(68,37),(73,32));
-        Box(50,62,.75f,2,40,50);
+        Roof(1.25f,14,43,(48,44),(51,50),(61,50),(64,44));
+        Box(50,62,.75f,2,40,49.25f);
         Box(43,47,1,3,0,32);
         Box(65,69,1,3,0,32);
     }

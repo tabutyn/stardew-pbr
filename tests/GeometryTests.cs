@@ -676,8 +676,8 @@ internal static class GeometryTests
         var hutch=Fit(Design.Hutch,112,112,64);
         check(hutch.Hit(49,67,out _,out var lintel) && lintel==Vector3.UnitY &&
               hutch.Hit(10,57,out _,out var hutchCorner) && hutchCorner.X<-.7f && hutchCorner.Y>.7f &&
-              hutchCorner.Z==0,
-            "hutch front trim is upright and the adjacent stone course turns 45 degrees in plan");
+              hutchCorner.Z==0 && hutch.BlocksColumn(55,58,46,46),
+            "the upright hutch trim supports the plaque and joins a 45-degree corner course");
         check(hutch.Hit(56,1,out var crownTop,out var crownNormal) && crownTop==50 && crownNormal==Vector3.UnitZ &&
               hutch.BlocksColumn(19,3,43,43) && !hutch.BlocksColumn(26,3,43,43) &&
               hutch.BlocksColumn(19,47,43,43) && !hutch.BlocksColumn(26,47,43,43),
@@ -692,9 +692,12 @@ internal static class GeometryTests
             "the measured pipe turns connect to two fixed mirrored tank volumes");
         var hutchProxy=Proxy.Build(new[]{new Sprite(Kind.Prop,12,16,112,112,128,64,Design.Hutch)})[0];
         var stoneUv=OrbitArt.HutchPaint(hutchProxy,new Vector3(124,98,14),Vector3.UnitX,0,new(124,84));
+        var nearCrown=OrbitArt.HutchPaint(hutchProxy,new Vector3(68,110,46),-Vector3.UnitY,0,new(68,82));
+        var farCrown=OrbitArt.HutchPaint(hutchProxy,new Vector3(68,66,46),-Vector3.UnitY,0,new(68,82));
         check(stoneUv.X>=28 && stoneUv.X<53 && stoneUv.Y>=110 && stoneUv.Y<126 &&
+              nearCrown==new Vector2(68,66) && farCrown==new Vector2(68,20) &&
               Builder.HutchToeShadow(110,128) && !Builder.HutchToeShadow(110,255),
-            "hutch side material samples bare stone and the translucent toe cannot cast");
+            "hutch side and both crowns sample separate stone courses and the translucent toe cannot cast");
 
         var stable=Fit(Design.Stable,64,96,32);
         check(stable.Hit(30,93,out var stableDeck,out var stableDeckNormal) && stableDeck==2 &&

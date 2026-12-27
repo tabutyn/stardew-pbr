@@ -192,7 +192,18 @@ internal static class OrbitArt
             float u=center+Math.Clamp(x-center,-4.5f,4.5f);
             return At(u,Math.Clamp(110.5f-z,80,109));
         }
-        if(z<43 && d>=9 && (normal.Y<-.25f || (MathF.Abs(normal.X)>.62f && normal.Y<.35f)))
+        bool hidden=normal.Y<-.25f || (MathF.Abs(normal.X)>.62f && normal.Y<.35f);
+        if(hidden && z is >=39 and <=50 && d<=14 && x is >=47 and <=65)
+            return At(18+x%21,54+z%7);
+        if(normal.Y<-.25f && z>=38)
+        {
+            // Both crowns have their own grey stone courses in the atlas.
+            // Sample the appropriate course at the same height.
+            if(d>=55)return At(x,Math.Clamp(50-z,0,17));
+            if(d is >=13 and <=20 && x is >=44 and <=68)
+                return At(x,Math.Clamp(96-z,42,57));
+        }
+        if(z<43 && d>=9 && hidden)
         {
             // Side and rear courses use plain stone. The door, plaque,
             // bars and luminous tanks are all on the original front.
