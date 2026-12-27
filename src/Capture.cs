@@ -1638,6 +1638,10 @@ internal sealed partial class Capture
                 shape=orchard;
                 (tx,ty)=root;
                 anchor=orchard.Y;
+                if(orchardPiece==TreeRelief.OrchardPiece.Crown &&
+                    r==new Vector2(OrchardGeometry.Width,0) && s==new Vector2(0,64) &&
+                    q.Origin==new Vector2(orchard.X-OrchardGeometry.Width/2,orchard.Y-OrchardGeometry.Height))
+                    orchard.Orchard=OrchardGeometry.Match(tex.Width,tex.Height,(int)xy.X,(int)xy.Y,q.Span.X<0);
             }
         }
 

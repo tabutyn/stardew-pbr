@@ -151,6 +151,7 @@ internal static class ProfileChecks
         NativeCaveLintel(check);
         CropShapes(check);
         OrchardShape(check);
+        NativeOrchardVolumes(check);
         GroundedRoots(check);
         ForestCrown(check);
         NativeWildTreeProfiles(check);
@@ -462,6 +463,64 @@ internal static class ProfileChecks
         check(gaps.Keys.Any(i=>i/80>68 && top[i]>28 && gaps[i].Bottom>13) &&
             top[67*80+25]>0,
             "the canopy casts at height without putting an invisible wall around the trunk");
+    }
+
+    static void NativeOrchardVolumes(Action<bool,string> check)
+    {
+        var cherry=OrchardGeometry.Match(432,720,192,0,false);
+        var mango=OrchardGeometry.Match(432,720,336,640,true);
+        var banana=OrchardGeometry.Match(432,720,240,560,false);
+        check(cherry.Species==OrchardSpecies.Cherry && mango is {Species:OrchardSpecies.Mango,Dormant:true,Mirror:true} &&
+              banana.Species==OrchardSpecies.Banana && !OrchardGeometry.Match(432,720,192,480,false).Authored &&
+              !OrchardGeometry.Match(400,720,192,0,false).Authored,
+            "orchards select the known species, season and orientation only on the native sheet");
+        bool Ink(int x,int y)=>y is >=2 and <=44 && Math.Abs(x-24)<20 && (x!=14 || y!=18) ||
+            y>=45 && x is >=19 and <29;
+        var mask=new byte[48*80];
+        for(int y=0;y<80;y++)
+        for(int x=0;x<48;x++)
+            if(Ink(x,y))mask[y*48+x]=158;
+        var crown=OrchardGeometry.Build(cherry,48,80,0,0,mask);
+        var branch=OrchardGeometry.Build(mango,48,80,0,0,mask);
+        var leaves=OrchardGeometry.Build(banana,48,80,0,0,mask);
+        var stalk=OrchardGeometry.Build(banana with {Dormant=true},48,80,0,0,mask);
+        check(crown.NativeContacts && branch.NativeContacts && branch.SeparateShadowParts &&
+              branch.WorldFaces.SequenceEqual(branch.Faces) &&
+              Enumerable.Range(0,mask.Length).All(i=>branch.Hit(i%48,i/48,out _,out _)==Ink(i%48,i/48)),
+            "winter orchard silhouettes keep their open branches in the contact and shadow mesh");
+        check(leaves.WorldFaces.Max(f=>f.A.Z)>stalk.WorldFaces.Max(f=>f.A.Z)+15 &&
+              leaves.WorldFaces.Any(f=>f.A.Z==0) &&
+              Enumerable.Range(0,leaves.Depth).Any(y=>leaves.Underside(10,y)>30),
+            "the banana routes light below its wide leaves and keeps its dormant stalk rooted");
+
+        const int w=96,h=128;
+        var photo=new Cutout(10,100){ProxyOwner=1,Orchard=cherry};
+        var owner=new int[w*h];
+        for(int y=0;y<80;y++)
+        for(int x=0;x<48;x++)
+        {
+            if(!Ink(x,y))continue;
+            int u=x-14,v=y+20;
+            photo.Paint(u,v,0xff1a6935);
+            if(u>=0)owner[v*w+u]=1;
+        }
+        var art=new Sprite(Kind.FruitTree,-14,20,48,80);
+        var profiles=new SpriteProfiles(w,h);
+        var captured=profiles.CaptureTree(1,ref art,photo,owner);
+        var world=new WorldGeometry();
+        world.Paint[1]=photo;
+        var panel=new Cutout(12,65,4,4){OrchardFruit=true};
+        panel.Paint(12,63,0xff5600d9);
+        world.Sign(2,panel,photo.X,photo.Y,false);
+        world.ScenerySigns.Add(2);
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],owner,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),art,new Sprite(Kind.Decor,0,0,0,0)},Array.Empty<Vector2>(),new[]{photo})
+            {Profiles=profiles,World=world});
+        var fruit=scene.Signs.First(s=>s.OrchardFruit);
+        var leaf=scene.Pick(12,63);
+        check(captured && scene.Proxies[1].Mesh?.NativeContacts==true && leaf.Owner==1 &&
+              fruit.AnchorY==photo.Y && fruit.PlaneY>=MathF.Ceiling(leaf.Point.Y),
+            "a clipped orchard crown keeps its planted anchor and supports its own fruit");
     }
 
     static void GroundedRoots(Action<bool,string> check)
