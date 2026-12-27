@@ -6,8 +6,7 @@ internal static class AnimalRoomArt
 {
     internal const int Columns=4;
 
-    internal static bool Sheet(string name)=>name.Replace((char)92,'/')
-        .Equals("Maps/coopTiles",StringComparison.OrdinalIgnoreCase);
+    internal static bool Sheet(string name)=>IndoorWall.AtlasKey(name)=="cooptiles";
 
     internal static bool Native(int width,int height,Func<int,int,int> wall,Func<int,int,int> front)=>
         (width,height) is (18,15) or (22,15) or (25,15) or (12,10) or (16,10) or (23,10) &&
@@ -24,15 +23,11 @@ internal static class AnimalRoomArt
 
     internal static bool TroughTile(int tile)=>tile is 28 or 29 or 30 or 49 or 50 or 51;
 
-    internal static bool Back(Design shape)=>shape is Design.MapAnimalRear or
-        Design.MapAnimalLeft or Design.MapAnimalRight;
-
-    internal static bool Model(Design shape)=>Back(shape) || shape is Design.MapAnimalTrough or
+    internal static bool Model(Design shape)=>shape is Design.MapAnimalTrough or
         Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
         Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
-        Design.MapAnimalPen or Design.MapAnimalThreshold;
+        Design.MapAnimalPen;
 
-    internal static bool RearTile(int tile)=>tile is 0 or 1 or 2 or 11 or 16 or 20 or 24 or 60 or 61;
     internal static bool Cutaway(int tile)=>tile==48;
 }
 
@@ -46,14 +41,6 @@ internal sealed partial class Builder
         Box(1,right,16,19,4,12);
         Box(1,4,2,18,4,15);
         Box(right-3,right,2,18,4,15);
-    }
-
-    void MapAnimalWall(Design shape)
-    {
-        if(shape==Design.MapAnimalRear)Box(0,100,0,5,0,46);
-        if(shape==Design.MapAnimalLeft)Box(8,16,0,100,0,15);
-        if(shape==Design.MapAnimalRight)Box(0,8,0,100,0,15);
-        if(shape==Design.MapAnimalThreshold)Box(0,100,0,7,0,3);
     }
 
     void MapAnimalBasin()
@@ -86,7 +73,8 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.MapAnimalBeam:
-                Box(3,12,2,11,0,44);Box(0,16,0,13,41,46);break;
+                // A one-tile crosshead meets the two-tile wall top.
+                Box(3,12,2,14,0,29);Box(0,16,0,16,29,32);break;
             case Design.MapAnimalBarrel:
                 Turn(8,7,7.3f,6,12,(0,.83f),(3,.95f),(12,1),(20,.95f),(23,.80f));break;
             case Design.MapAnimalBasin: MapAnimalBasin();break;

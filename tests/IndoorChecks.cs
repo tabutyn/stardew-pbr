@@ -187,7 +187,7 @@ internal static class IndoorChecks
             longWall[("back",34,0)].Right==560,"long walls remain bounded in shared spans");
         var wall=IndoorWall.Build(64,48);
         check(wall.Hit(20,10,out float z,out var n) && MathF.Abs(z-37.5f)<.01f &&
-            n==Vector3.UnitY && MathF.Abs(wall.Column(20,0)-47.5f)<.01f,
+            n==Vector3.UnitY && MathF.Abs(wall.Column(20,0)-48)<.01f,
             "the wallpaper is one continuous front plane with a narrow top cap");
         check(!IndoorWall.Unpainted(Vector3.UnitY) && IndoorWall.Unpainted(-Vector3.UnitY) &&
             IndoorWall.Unpainted(Vector3.UnitX) && IndoorWall.Unpainted(Vector3.UnitZ),

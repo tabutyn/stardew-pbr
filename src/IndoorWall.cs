@@ -9,7 +9,8 @@ internal static class IndoorWall
     internal readonly record struct Column(string Room,int X,int Top,int Bottom);
     internal readonly record struct Span(int Left,int Top,int Right,int Bottom);
     internal enum Side { Front, Left, Right }
-    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1)
+    internal readonly record struct Band(int Left,int Top,int Right,bool PaintedFace=false);
+    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null)
     {
         internal int PaintShift=>Rear?0:Height;
     }
@@ -32,8 +33,7 @@ internal static class IndoorWall
     }
 
     internal static bool Model(Design design)=>design is Design.RoomWall or Design.MapShopRear or
-        Design.MapClinicRear or Design.MapCenterRear or Design.MapAnimalRear or Design.MapAnimalLeft or
-        Design.MapAnimalRight or Design.MapTradeWall or Design.MapGlassRear or Design.MapGlassLeft or
+        Design.MapClinicRear or Design.MapCenterRear or Design.MapTradeWall or Design.MapGlassRear or Design.MapGlassLeft or
         Design.MapGlassRight or Design.MapScienceWalls or Design.MapSaloonWall or Design.MapMuseumBackWall or
         Design.MapMuseumDivider or Design.MapGuildLeftWall or Design.MapGuildRightWall;
 
@@ -75,7 +75,16 @@ internal static class IndoorWall
             Quad(faces,a,b,new(right,front,height),new(left,front,height),Vector3.UnitZ);
         }
         Top(visible,0,width,height-depth,height);
-        if(trim.Cutaway)return new(visible.ToArray(),width,depth,depth,physicalFaces:Array.Empty<Facet>());
+        Structure Finish()
+        {
+            var mesh=new Structure(visible.ToArray(),width,depth,depth,forwardDepth:trim.Rear?trim.Height:0,
+                physicalFaces:physical.ToArray());
+            // The native cap can be painted over a log pile or end halfway
+            // through a transparent doorway tile. Only use its own pixels.
+            if(trim.Strip!=null)mesh.UsePaintedContacts();
+            return mesh;
+        }
+        if(trim.Cutaway)return Finish();
         if(trim.GlassTile>=0)
             return GlassRoomArt.Wall(visible.ToArray(),trim.GlassTile);
         const float thickness=4;
@@ -83,6 +92,11 @@ internal static class IndoorWall
         float right=trim.Side==Side.Left?Math.Min(width,thickness):width;
         float end=trim.Rear?height:0;
         float back=end-(trim.Side==Side.Front?Math.Min(thickness,depth):depth);
+        if(trim.Strip is { } strip)
+        {
+            left=strip.Left;right=strip.Right;
+            back=end-depth+strip.Top;
+        }
         Top(physical,left,right,back,end);
         var a=new Vector3(left,back,0);
         var b=new Vector3(right,back,0);
@@ -91,10 +105,11 @@ internal static class IndoorWall
         var up=Vector3.UnitZ*height;
         Quad(physical,a,b,b+up,a+up,-Vector3.UnitY);
         Quad(physical,b,c,c+up,b+up,Vector3.UnitX);
-        Quad(physical,c,d,d+up,c+up,Vector3.UnitY);
+        // The adjacent vertical panel supplies the room-facing material.
+        // A second gray face here would fight it at grazing angles.
+        if(trim.Strip?.PaintedFace!=true)Quad(physical,c,d,d+up,c+up,Vector3.UnitY);
         Quad(physical,d,a,a+up,d+up,-Vector3.UnitX);
-        return new(visible.ToArray(),width,depth,depth,forwardDepth:trim.Rear?trim.Height:0,
-            physicalFaces:physical.ToArray());
+        return Finish();
     }
 
     // Seat the final physical back against the room plane. Moving Y
@@ -111,14 +126,22 @@ internal static class IndoorWall
         var a=new Vector3(0,0,0);var b=new Vector3(width,0,0);
         var c=new Vector3(width,0,height);var d=new Vector3(0,0,height);
         var e=a-Vector3.UnitY;var f=b-Vector3.UnitY;
-        // The cap folds back along the camera ray, keeping the entire
-        // solid within the painted top edge.
-        var g=c-Vector3.UnitY-Vector3.UnitZ;var h=d-Vector3.UnitY-Vector3.UnitZ;
-        Quad(a,b,c,d,Vector3.UnitY);
-        Quad(e,f,g,h,-Vector3.UnitY);
-        Quad(d,c,g,h,Vector3.Normalize(new Vector3(0,-1,1)));
-        Quad(a,d,h,e,-Vector3.UnitX);
-        Quad(b,c,g,f,Vector3.UnitX);
-        return new(faces.ToArray(),width,height,1);
+        Facet[] Panels(float fold)
+        {
+            faces.Clear();
+            var g=c-Vector3.UnitY-fold*Vector3.UnitZ;
+            var h=d-Vector3.UnitY-fold*Vector3.UnitZ;
+            Quad(a,b,c,d,Vector3.UnitY);
+            Quad(e,f,g,h,-Vector3.UnitY);
+            Quad(d,c,g,h,Vector3.Normalize(new Vector3(0,-fold,1)));
+            Quad(a,d,h,e,-Vector3.UnitX);
+            Quad(b,c,g,f,Vector3.UnitX);
+            return faces.ToArray();
+        }
+        // The native cutaway stops at the first wallpaper row. Fold the
+        // comparison edge into that ray and keep the physical top level.
+        var mesh=new Structure(Panels(1),width,height,1,physicalFaces:Panels(0));
+        mesh.UsePaintedContacts();
+        return mesh;
     }
 }

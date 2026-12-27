@@ -55,10 +55,11 @@ internal enum Design
     MapClinicLab, MapClinicSeat,
     MapCenterRear, MapCenterHearth, MapCenterBoiler, MapCenterPipe, MapCenterFloorPipe, MapCenterTank,
     MapCenterVault, MapCenterNotice, MapCenterCrate, MapCenterPallet,
-    MapAnimalRear, MapAnimalLeft, MapAnimalRight, MapAnimalTrough, MapAnimalBeam, MapAnimalBarrel,
+    // Preserve the IDs following the four retired animal wall designs.
+    MapAnimalTrough=MapCenterPallet+4, MapAnimalBeam, MapAnimalBarrel,
     MapAnimalBasin, MapAnimalBucket, MapAnimalWood, MapAnimalTools, MapAnimalHopper, MapAnimalFeed,
-    MapAnimalPen, MapAnimalThreshold,
-    MapScienceWalls, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
+    MapAnimalPen,
+    MapScienceWalls=MapAnimalPen+2, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
     MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
     MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose,
     MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, MapTradeCupboard, MapTradeBed,
@@ -297,7 +298,6 @@ internal static class Designs
         if(Builder.PetBowlModel(design))return Math.Min(footprint>0?footprint:Builder.PetBowlDepth,Builder.PetBowlDepth);
         if(design==Design.Pond)return Math.Clamp(footprint>0?footprint:72,1,Math.Max(1,Math.Min(72,h-9)));
         if(design==Design.MapMazeAlong)return Math.Max(1,h-15);
-        if(design is Design.MapAnimalLeft or Design.MapAnimalRight)return Math.Max(1,h-13);
         if(MuseumArt.Case(design))return Math.Min(Builder.Shell(design).Depth,Math.Max(1,h-MuseumArt.TableTop));
         if(design==Design.MapMuseumDivider)return Math.Max(1,h-24);
         if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));

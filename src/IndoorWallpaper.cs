@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.Locations;
+using MapLayer=xTile.Layers.Layer;
 
 namespace StardewPBR;
 
@@ -13,14 +14,58 @@ internal sealed class IndoorWallpaper
     readonly Dictionary<(int X,int Y),List<Cell>> borderTiles=new();
     readonly Dictionary<(int X,int Y),IndoorWall.Trim> borders=new();
     readonly HashSet<(int X,int Y)> floor=new();
+    internal RoomPerimeter? Perimeter {get;}
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
     readonly Dictionary<(int X,int Y),IndoorWall.Span> mounts=new();
 
     internal IndoorWallpaper(GameLocation location,bool greenhouse=false)
     {
         var groups=(location as DecoratableLocation)?.wallpaperTiles??new();
-        if(groups.Count==0 && !location.Map.TileSheets.Any(sheet=>
-            sheet.SheetWidth==32 && IndoorWall.TrimSheet(sheet.ImageSource)))return;
+        var sheets=location.Map.TileSheets;
+        // A shed has a dummy and a live reference to the same atlas.
+        // Match every reference by its source and cell grid.
+        var animal=sheets.Where(s=>s.SheetWidth==AnimalRoomArt.Columns && AnimalRoomArt.Sheet(s.ImageSource)).ToHashSet();
+        var town=sheets.Where(s=>s.SheetWidth==32 && IndoorWall.TrimSheet(s.ImageSource)).ToHashSet();
+        if(groups.Count==0 && town.Count==0 && animal.Count==0)return;
+        var back=location.Map.GetLayer("Back");
+        var front=location.Map.GetLayer("Front");
+        var buildings=location.Map.GetLayer("Buildings");
+        if(back==null || front==null)return;
+        int width=back.LayerWidth,height=back.LayerHeight;
+        var atlas=animal.Count>0?animal:town;
+        var paperSheets=sheets.Where(s=>IndoorWall.AtlasKey(s.ImageSource)=="walls_and_floors").ToHashSet();
+        var homeSheets=sheets.Where(s=>s.SheetWidth==12 && IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles").ToHashSet();
+        int Index(MapLayer? layer,int x,int y)
+        {
+            if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
+                layer.Tiles[x,y] is not { } t)return -1;
+            if(atlas.Contains(t.TileSheet))return t.TileIndex;
+            // Spouse rooms and the island kitchen replace the connecting
+            // cap with a farmhouse-sheet joint between the timber runs.
+            if(atlas==town && homeSheets.Contains(t.TileSheet))
+                return t.TileIndex switch {87=>2,229=>193,231=>194,_=>-1};
+            return -1;
+        }
+        int Lower(int x,int y)
+        {
+            int id=Index(buildings,x,y);
+            // The island farmhouse includes one header on Back alone.
+            return id<0 && atlas==town && Index(back,x,y)==2?2:id;
+        }
+        var layers=new[]{buildings,back};
+        bool Paper(int x,int y)
+        {
+            foreach(var layer in layers)
+                if(layer!=null && x<layer.LayerWidth && y<layer.LayerHeight && layer.Tiles[x,y] is { } tile &&
+                    tile.TileIndex<336 && paperSheets.Contains(tile.TileSheet))return true;
+            return false;
+        }
+        if(!greenhouse && (animal.Count>0 || paperSheets.Count>0 || Index(front,0,0)==2131))
+        {
+            var family=animal.Count>0?RoomPerimeter.Family.Animal:Index(front,0,0)==2131
+                ?RoomPerimeter.Family.Stone:RoomPerimeter.Family.Timber;
+            Perimeter=RoomPerimeter.Read(family,width,height,(x,y)=>Index(front,x,y),Lower,Paper);
+        }
         var columns=new List<IndoorWall.Column>();
         foreach(var (name,tiles) in groups)
         {
@@ -33,12 +78,23 @@ internal sealed class IndoorWallpaper
         }
         var spans=IndoorWall.Join(columns);
         wallSpans=spans.Values.Distinct().ToArray();
-        var layers=new[]{location.Map.GetLayer("Buildings"),location.Map.GetLayer("Back")};
+        if(Perimeter!=null)
+            foreach(var ((x,y),span) in Perimeter.Faces)
+            {
+                Register(x,y,span);
+                // Moulding directly over wallpaper belongs to its face.
+                if(Index(front,x,y)==1426 && cells.TryGetValue((x,y),out var row))
+                    row.Add(new("towninterior",1426,32,span));
+            }
         foreach(var (name,tiles) in groups)
         foreach(var tile in tiles)
         {
             int x=(int)tile.X,y=(int)tile.Y;
             if(!spans.TryGetValue((name,x,(int)(tile.Y-tile.Z)),out var span) || y*16<span.Top || y*16>=span.Bottom)continue;
+            if(!cells.ContainsKey((x,y)))Register(x,y,span);
+        }
+        void Register(int x,int y,IndoorWall.Span span)
+        {
             // A mounting tile belongs to its native wallpaper group even
             // when the furnishing covers every pixel painted behind it.
             mounts.TryAdd((x,y),span);
@@ -51,10 +107,6 @@ internal sealed class IndoorWallpaper
                 list.Add(new(IndoorWall.AtlasKey(sheet.ImageSource),t.TileIndex,sheet.SheetWidth,span));
             }
         }
-        var back=location.Map.GetLayer("Back");
-        var front=location.Map.GetLayer("Front");
-        var buildings=location.Map.GetLayer("Buildings");
-        if(back==null || front==null)return;
         var rimLayers=new[]{front,buildings};
         for(int y=0;y<back.LayerHeight;y++)
         for(int x=0;x<back.LayerWidth;x++)
@@ -81,6 +133,24 @@ internal sealed class IndoorWallpaper
                 }
                 continue;
             }
+            if(Perimeter!=null && Perimeter.Caps.TryGetValue((x,y),out var band))
+            {
+                borders[(x,y)]=band.Trim;
+                var paints=borderTiles[(x,y)]=new();
+                foreach(var layer in new[]{front,buildings,back})
+                {
+                    if(layer==null || x>=layer.LayerWidth || y>=layer.LayerHeight ||
+                        layer.Tiles[x,y] is not { } tileSource)continue;
+                    // Ignore fixtures layered over a rim. The coincident
+                    // Buildings and Front sprite remains a single owner.
+                    bool capLayer=Index(layer,x,y)==band.Tile &&
+                        (layer!=back || band.Tile==2 && atlas==town);
+                    if(!capLayer && layer==front)continue;
+                    paints.Add(new(IndoorWall.AtlasKey(tileSource.TileSheet.ImageSource),
+                        tileSource.TileIndex,tileSource.TileSheet.SheetWidth,default,capLayer));
+                }
+                continue;
+            }
             if(front.Tiles[x,y] is not { } cap || !IndoorWall.TrimTile(cap.TileIndex))continue;
             bool native=cap.TileSheet.SheetWidth==32 && IndoorWall.TrimSheet(cap.TileSheet.ImageSource);
             if(!native && (wallSpans.Length==0 || cap.TileSheet.Id!="indoor"))continue;
@@ -102,8 +172,8 @@ internal sealed class IndoorWallpaper
         }
     }
 
-    internal bool HasWalls=>wallSpans.Length!=0;
-    internal bool IsVoid(int x,int y)=>HasWalls && (!floor.Contains((x,y)) || cells.ContainsKey((x,y)));
+    internal bool HasWalls=>wallSpans.Length!=0 || Perimeter?.Faces.Count>0;
+    internal bool IsVoid(int x,int y)=>HasWalls && (!floor.Contains((x,y)) || cells.ContainsKey((x,y)) || Perimeter?.Behind.Contains((x,y))==true);
 
     internal IndoorWall.Span? Mount(StardewValley.Objects.Furniture item)
     {

@@ -16,6 +16,7 @@
     <EmbeddedResource Include="../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />
     <Compile Include="../src/NoteText.cs" />
     <Compile Include="../src/IndoorWall.cs" />
+    <Compile Include="../src/RoomPerimeter.cs" />
     <Compile Include="../src/TabletopPlacement.cs" />
     <Compile Include="../src/WorldGeometry.cs" />
     <Compile Include="../src/SceneArt.cs" />

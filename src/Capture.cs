@@ -956,8 +956,11 @@ internal sealed partial class Capture
         world.Maze=mapBuildings.Maze;
         if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom || mapBuildings.TradeRoom || mapBuildings.GlassRoom || mapBuildings.ScienceRoom || mapBuildings.WizardRoom)
         {
-            world.OrbitMatte=new bool[w*h];
-            Array.Fill(world.OrbitMatte,true);
+            if(world.OrbitMatte==null || wallpaper?.HasWalls!=true)
+            {
+                world.OrbitMatte=new bool[w*h];
+                Array.Fill(world.OrbitMatte,true);
+            }
         }
         if(mapBuildings.Summit)world.SummitPaint=new byte[w*h];
         if(mapBuildings.Gorge)
@@ -1854,25 +1857,10 @@ internal sealed partial class Capture
         int id=sign>=0?sign:placed;
         if(border.Trim is { } cap)
         {
-            if(!roomTrimOwners.TryGetValue((tx,ty),out id))
-            {
-                roomTrimOwners.Add((tx,ty),id=kinds.Count);
-                kinds.Add(k);
-                world.RoomTrim[id]=cap;
-                silhouettes[id]=new Rectangle(tx,ty,16,16);
-                world.Paint[id]=new Cutout(tx+8,ty+16,16,16);
-            }
+            id=RoomCap(tx,ty,cap);
             shape=world.Paint[id];
         }
-        else if(wallSpan is { } wallKey)
-        {
-            if(!roomWalls.TryGetValue(wallKey,out id))
-            {
-                roomWalls.Add(wallKey,id=kinds.Count);kinds.Add(k);
-                silhouettes[id]=new Rectangle(wallKey.Left-region.X,wallKey.Top-region.Y,
-                    wallKey.Right-wallKey.Left,wallKey.Bottom-wallKey.Top);
-            }
-        }
+        else if(wallSpan is { } wallKey)id=RoomPanel(wallKey);
         else if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || GlassRoomArt.Model(model) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
@@ -2348,7 +2336,7 @@ internal sealed partial class Capture
             else if(world.OrbitMatte is { } wallMatte &&
                 (wallSpan.HasValue || wallpaper?.IsVoid((x+region.X)/16,(y+region.Y)/16)==true))wallMatte[i]=true;
             else if(locationName!="IslandNorth" && wallpaper?.HasWalls!=true && world.OrbitMatte is { } matte)
-                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || AnimalRoomArt.Back(model) || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
+                matte[i]=mapBuildings.FieldOffice && FieldOfficeArt.BehindCanvas(y+region.Y) || MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) || model==Design.MapCenterRear || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
                 !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
                 tex.Art is { } mat)
@@ -2479,6 +2467,44 @@ internal sealed partial class Capture
         world.Paint[fern]=leaves;
     }
 
+    int RoomCap(int x,int y,IndoorWall.Trim cap)
+    {
+        if(roomTrimOwners.TryGetValue((x,y),out int id))return id;
+        roomTrimOwners.Add((x,y),id=kinds.Count);
+        kinds.Add(Kind.Prop);
+        world.RoomTrim[id]=cap;
+        silhouettes[id]=new Rectangle(x,y,16,16);
+        world.Paint[id]=new Cutout(x+8,y+16,16,16);
+        return id;
+    }
+
+    int RoomPanel(IndoorWall.Span wall)
+    {
+        if(roomWalls.TryGetValue(wall,out int id))return id;
+        roomWalls.Add(wall,id=kinds.Count);
+        kinds.Add(Kind.Prop);
+        designs[id]=Design.RoomWall;
+        silhouettes[id]=new Rectangle(wall.Left-region.X,wall.Top-region.Y,
+            wall.Right-wall.Left,wall.Bottom-wall.Top);
+        return id;
+    }
+
+    // A cap may be cropped off the top of the capture even when its
+    // physical wall is in frame. Give the map geometry owners first.
+    // A later tile draw supplies the material to that same owner.
+    void RegisterPerimeter(RoomPerimeter room)
+    {
+        foreach(var ((x,y),(_,cap)) in room.Caps)
+        {
+            int left=x*16-region.X,top=y*16-region.Y;
+            if(left>=w || left+16<=0 || top>=h || top+16+(cap.Rear?cap.Height:0)<=0)continue;
+            RoomCap(left,top,cap);
+        }
+        foreach(var wall in room.Faces.Values)
+            if(wall.Right>region.X && wall.Left<region.X+w && wall.Bottom>region.Y && wall.Top<region.Y+h)
+                RoomPanel(wall);
+    }
+
     internal Frame Finish(ElevationEdits? edits=null)
     {
         FitCoast(edits);
@@ -2493,6 +2519,7 @@ internal sealed partial class Capture
         }
         foreach(var q in draws){FindFeatures(q);if(!terrainOnly)LocateBubble(q);}
         terrain.TraceCorners();
+        if(wallpaper?.Perimeter is { } room)RegisterPerimeter(room);
         foreach(var q in draws)Paint(q);
         draws.Clear();
         if(mapBuildings.WizardRoom)SplitWizardTableFern();

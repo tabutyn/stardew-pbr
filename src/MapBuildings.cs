@@ -878,28 +878,10 @@ internal sealed class MapBuildings
         AnimalRoom=true;
         void Fit(Design model,int x,int y,int w,int h,Func<int,int,int,bool> ink)=>
             RegisterPart(new(model,x*16,y*16,(x+w)*16,(y+h)*16),layers,sheet,ink);
-        Fit(Design.MapAnimalRear,1,0,width-2,3,(_,_,id)=>AnimalRoomArt.RearTile(id));
+        // RoomPerimeter owns the walls independently of the fixtures.
+        // Do not stencil a second, shorter wall from the trough or sill.
         Fit(Design.MapAnimalTrough,trough,2,end-trough+1,2,
             (_,row,id)=>row==0 && AnimalRoomArt.TroughTile(id));
-        if(height==15 && Front(0,8)==0 && Front(5,8)==11)
-            Fit(Design.MapAnimalRear,1,8,5,3,(_,_,id)=>AnimalRoomArt.RearTile(id));
-        for(int x=0;x<width;x++)
-        for(int y=1;y<height;)
-        {
-            int first=y++,id=Front(x,first);
-            if(id is not (4 or 6))continue;
-            while(y<height && Front(x,y)==id)y++;
-            if(y-first<2)continue;
-            Fit(id==4?Design.MapAnimalLeft:Design.MapAnimalRight,x,first,1,y-first,(_,_,v)=>v==id);
-        }
-        for(int y=1;y<height;y++)
-        for(int x=0;x<width;)
-        {
-            int first=x++;
-            if(!Threshold(Front(first,y)))continue;
-            while(x<width && Threshold(Front(x,y)))x++;
-            Fit(Design.MapAnimalThreshold,first,y,x-first,1,(_,_,v)=>Threshold(v));
-        }
         for(int y=1;y<height;y++)
         for(int x=1;x<width-1;x++)
         {
@@ -922,7 +904,6 @@ internal sealed class MapBuildings
             if(y==3 && x==end && current is 34 or 41)
                 Fit(Design.MapAnimalFeed,x,y,1,1,(_,_,id)=>id is 34 or 41);
         }
-        static bool Threshold(int tile)=>tile is >=7 and <=10;
     }
 
     void RegisterScienceRoom(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet primary,TileSheet secondary)
