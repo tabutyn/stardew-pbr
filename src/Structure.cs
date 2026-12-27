@@ -420,7 +420,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape==Design.FurnitureTubeTV || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        if(shape==Design.FurnitureTubeTV || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The native Stable cuts the upper right roof edge at row zero.
         // Preserve its measured pitch up to the crop and the seated props below.
         if(shape==Design.Stable && width==64 && height==96 && depth==32)zScale=1;
@@ -452,18 +452,18 @@ internal sealed partial class Builder
         if(shape==Design.Well)WellPailWater(triangles,scale);
         if(shape==Design.Stable)StablePailWater(triangles,scale);
         int forwardDepth=shape switch {
-            Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
+            Design.MapGlassEdging=>1, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
             Design.Pond=>1, Design.DeluxeCoop=>3, Design.MiniFridge when turn>0=>5, _=>0
         };
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),
-            forwardDepth:forwardDepth,separateShadowParts:HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+            forwardDepth:forwardDepth,separateShadowParts:HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf
             or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
             or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
             or Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic
-            or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen
+            or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen or Design.MapAnimalWood
             or Design.MapClinicBed or Design.MapShopGondola or Design.MapShopShelf or Design.MapClinicSeat or Design.MapCenterHearth or Design.MapCenterTank
             or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.StoneFireplace);
     }
