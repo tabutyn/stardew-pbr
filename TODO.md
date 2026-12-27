@@ -19,12 +19,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
-| Show the cursor on objects and the ground below | In progress | macOS | mac/cursor-ground-projection (bcb1b4d) | Keep the object hit marker and show its vertical projection on the terrain underneath. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Object and ground cursor projection | [0de3cac](https://github.com/tabutyn/stardew-pbr/commit/0de3cac3a8296cb69ffa273596c4cf26480781ae) | Mac Release 1,517 checks. Projection stays at the same world position under a raised object and follows a moving character. Dry ground, open water and stairs retain one ring. |
 | Shallow review river, Fish Pond and Coop follow-up | [a49ce31](https://github.com/tabutyn/stardew-pbr/commit/a49ce3142f315ace683621e20ffe6622d2f13a91) | Debian 1,509 Release checks and clean build. Native SMAPI verified the three local markers, dry-to-wet joins, and zero overhang samples in the yard, Forest, Mountain and Beach. The yard water is 6 source pixels below ground. |
 | Common machines shape, stencil and handle follow-up | [0b409e1](https://github.com/tabutyn/stardew-pbr/commit/0b409e10ea03ee539033ecaa627b85d749ca73a9) | Mac Release 1506 checks. The 12 marked models and two unchanged controls verified across 18 native frames, with 6,067 exact game-angle samples. Three lit orbit angles and two swapped floor colors per frame produced identical machine pixels. |
 | Sprite-fitted shoreline inclination and reflection coverage | [383c6c2](https://github.com/tabutyn/stardew-pbr/commit/383c6c2c2e13ee8bc07c3f73f475d2d97de5f2ab) | Debian Release 1,491 checks, clean build and isolated native review yard, Forest, Mountain and Beach. All 1,440 review-bank columns meet one water level, with 4,176 exact game-angle picks. The lit render keeps nearby scenery reflections and removes the repeated shore texture. |
