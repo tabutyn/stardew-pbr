@@ -419,7 +419,7 @@ internal sealed class OrbitLight
         if(distance<.01f || distance>=125*125)return Vector3.Zero;
         float power=Point(contact,normal,owner,lamp,125);
         if(power<=0)return Vector3.Zero;
-        bool glazing=(uint)owner<scene.Frame.Sprites.Length && scene.Frame.Sprites[owner].Design==Design.Greenhouse;
+        bool glazing=(uint)owner<scene.Frame.Sprites.Length && ArchitecturalRelief.HasGlazing(scene.Frame.Sprites[owner].Design);
         float shine=Lighting.MetalSpecular(normal,ray/Sqrt(distance),eye,(glazing?.46f:.86f)*options.Metal,
             (glazing?.18f:.24f)+options.Roughness,1)*power*105;
         return new Vector3(1,.77f,.58f)*shine;

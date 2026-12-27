@@ -4,10 +4,10 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    const float StableDeck=2,StableWallNear=28,StableWallFar=30;
+    const float StableDeck=2,StableWallNear=28,StableWallFar=29;
     const float StableWater=10;
     static readonly Vector2 stablePail=new(54,20.5f);
-    static float StableRoofAt(float x)=>48.625f+x*.25f;
+    static float StableRoofAt(float x)=>51.625f+x*.25f;
 
     void FarmStable()
     {
@@ -18,7 +18,9 @@ internal sealed partial class Builder
 
         // Opposite roof edges follow the same 1:4 rise along X. The cover
         // has one pitch and does not lean from front to back.
-        Eaves(0,32,3,(0,StableRoofAt(0)),(64,StableRoofAt(64)));
+        // The red edge ends at rise 58 at x32. Keep the rear
+        // silhouette fixed while clearing the dark wall boards.
+        Eaves(0,StableWallFar,2,(0,StableRoofAt(0)),(64,StableRoofAt(64)));
         StablePost(2,8);
         StablePost(57,62);
         Box(1,9,0,5,StableDeck,4);
@@ -44,10 +46,10 @@ internal sealed partial class Builder
     }
 
     void StablePost(float left,float right)=>
-        Roof(0,4,StableDeck,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
+        Roof(0,4,StableDeck,(left,StableRoofAt(left)-2),(right,StableRoofAt(right)-2));
 
     void StableWall(float left,float right,float bottom)=>
-        Roof(StableWallNear,StableWallFar,bottom,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
+        Roof(StableWallNear,StableWallFar,bottom,(left,StableRoofAt(left)-2),(right,StableRoofAt(right)-2));
 
     void StableFeedTrough()
     {

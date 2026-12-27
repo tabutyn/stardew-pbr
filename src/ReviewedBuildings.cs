@@ -22,7 +22,9 @@ internal sealed partial class Builder
         // behind the lower timber corner rather than sharing its foot.
         float RoofTurn(float x)=>Math.Max(0,10-Math.Min(x,112-x));
         Extrude(0,42,0,4,roof,x=>Foot(x)+RoofTurn(x),x=>Back(x)+RoofTurn(x));
-        HollowFlue(80,94,28,35,69,57,91,2,5);
+        // Rows zero through five contain the recessed mouth. At
+        // row six the chimney is already a straight brick face.
+        HollowFlue(80,94,32.5f,38,69,57,91,2,5);
     }
 
     void StoneCabin()
@@ -176,7 +178,7 @@ internal sealed partial class Builder
         Roof(43,44,59,(4,64),(6,67),(10,61),(15,65));
     }
 
-    const int BigCoopPostEnd=77;
+    const int CoopPostEnd=61,BigCoopPostEnd=77;
 
     void CoopShell(Design design,int width)
     {
@@ -208,7 +210,8 @@ internal sealed partial class Builder
             var left=toe.Select(p=>(p.X,34+14*p.X/16)).Append((16f,48f))
                 .Append((30f,62f)).Append((door,62f)).ToArray();
             Extrude(0,0,0,0,left,Front,x=>Front(x)+3);
-            Roof(0,3,16,(door,62),(34,62),(48,49),(64,32));
+            width=CoopPostEnd;
+            Roof(0,3,16,(door,62),(34,62),(48,49),(width,32+3*17f/16));
             Extrude(0,40,0,0,new[]{(2f,29f),(3.5f,29f)},x=>Front(x)+2);
         }
         else Box(1,door,0,3,0,16);
@@ -221,8 +224,8 @@ internal sealed partial class Builder
         }
         else
         {
-            Box(door+16,width-1,0,3,0,16);
-            Box(width-3,width-1,3,40,0,29);
+            Box(door+16,width,0,3,0,16);
+            Box(width-4,width,3,40,0,29);
         }
         int roofBack=design==Design.Coop?43:48;
         Roof(roofBack-3,roofBack-1,0,wall);

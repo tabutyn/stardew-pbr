@@ -43,6 +43,10 @@ internal sealed class MachinePaint
     {
         if(design==Design.DriedSunflowers && width is 15 or 16)
             return rise is >0 and <=14 && x is >=3 and <=12;
+        // The trophy includes the blue enamel plinth and its star.
+        // The fortune statue loses its first transparent column when cropped.
+        if(design is Design.StardewTrophy or Design.FortuneCat && width is 15 or 16)
+            return (uint)x<width && rise is >=1 and <=32;
         if(width!=16)return false;
         return design switch {
             Design.PreservesJar=>rise==22 && x is 7 or 8 ||
@@ -100,7 +104,7 @@ internal sealed class MachinePaint
     internal uint Sample(Vector3 local,Vector3 normal,out bool shiny)
     {
         var pull=Pull(design);
-        shiny=design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
+        shiny=design is Design.StardewTrophy or Design.FortuneCat || design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
             local.X>=pull.Left-.05f && local.X<=pull.Right+.05f &&
             MathF.Abs(-local.Y-pull.Depth)<=(design==Design.Cask?.73f:.54f);
 

@@ -98,16 +98,28 @@ internal sealed partial class Builder
 
     void MillChute()
     {
-        // Move the trough forward of the beveled tower. Its outside
-        // starts in the wall at x39, its open bed crosses the dark stripe
-        // at x42..49 and the low end tips over the bin's inner edge.
-        (float X,float Z)[] bed={(39,29),(40,28),(42,25.5f),(48,18),(51,14.25f)};
-        float Near(float x)=>Math.Max(0,x-40)*.70f;
-        float Far(float x)=>Near(x)+4.25f;
-        Extrude(0,5,0,1.5f,bed,Near,Far);
-        var lips=bed.Select(p=>(p.X,p.Z+2.25f)).ToArray();
-        Extrude(0,1,0,3.75f,lips,x=>Near(x)-1.5f,Near);
-        Extrude(0,1,0,3.75f,lips,Far,x=>Far(x)+1.25f);
+        // The wall at x39..47 has depth x-35.25. Outward is +X,+Y,
+        // across is +X,-Y. Move the bed and both lips together along
+        // that normal, ending at the pale diagonal over the bin.
+        var outward=new Vector3(1,1,0);
+        var across=new Vector3(1,-1,0);
+        Vector3 At(float run,float u,float z)=>P(42.5f,7.25f,z)+outward*run+across*u;
+        void Plank(float left,float right,float bottom,float top)
+        {
+            const float end=5.5f;
+            var a=At(0,left,bottom);var b=At(0,right,bottom);
+            var c=At(end,right,bottom);var d=At(end,left,bottom);
+            var up=Vector3.UnitZ*(top-bottom);
+            Quad(a,b,c,d,-Vector3.UnitZ);
+            Quad(a+up,b+up,c+up,d+up,Vector3.UnitZ);
+            Quad(a,b,b+up,a+up,-outward);
+            Quad(d,c,c+up,d+up,outward);
+            Quad(a,d,d+up,a+up,-across);
+            Quad(b,c,c+up,b+up,across);
+        }
+        Plank(-2.5f,2.5f,22,23.5f);
+        Plank(-2.5f,-1.45f,23.5f,25.25f);
+        Plank(1.45f,2.5f,23.5f,25.25f);
     }
 
     void MillBin()

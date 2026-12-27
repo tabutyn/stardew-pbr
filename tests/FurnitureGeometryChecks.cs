@@ -324,6 +324,9 @@ internal static class FurnitureGeometryChecks
               !shape.Comparison.Hit(16,79,out _,out _) &&
               !shape.BlocksColumn(16,12,56.5f,56.5f) && shape.BlocksColumn(16,3,56.5f,56.5f),
             "the native masonry flue sits behind the mantel and soft floor paint casts no geometry");
+        check(Enumerable.Range(6,30).All(y=>shape.Hit(16,y,out float z,out var n) &&
+            n==Vector3.UnitY && MathF.Abs(80-y-.5f-z-7)<.001f),
+            "the center chimney face runs straight down past the wider mantel wings");
         var fire=art.Sources().Single().Position;
         check(fire.X==16 && fire.Y==-8 && fire.Z>3 &&
               !new HearthArt(layout,BrickInk,false).Sources().Any() &&

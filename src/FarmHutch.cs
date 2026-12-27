@@ -103,12 +103,14 @@ internal sealed partial class Builder
         }
         foreach(int side in new[]{0,105})
         {
-            // Turn the angled front into each side without a ledge or
-            // an unsupported corner. Keep four distinct tops on each.
+            // The three pale runs are at d=13..18, 27..34 and
+            // 42..47. The dark run before the middle cap is its face.
             (float X,float Z)[] Edge(float z)=>new[]{((float)side,z),(side+7f,z)};
             Extrude(0,HutchRear,HutchTerrace,0,Edge(HutchCourse),x=>foot(x)+4);
             Extrude(0,19,HutchCourse,0,Edge(HutchPeg),foot);
-            Box(side,side+7,21,25,HutchCourse,HutchPeg);
+            float start=side==0?7:97;
+            // Wrap the crown around the 45-degree corner to the front.
+            Extrude(0,0,HutchCourse,0,new[]{(start,HutchPeg),(start+8,HutchPeg)},x=>foot(x)-1.25f,x=>foot(x)+4);
             Box(side,side+7,27,35,HutchCourse,HutchPeg);
             Box(side,side+7,42,48,HutchCourse,HutchPeg);
         }

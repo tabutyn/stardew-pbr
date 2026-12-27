@@ -44,8 +44,10 @@ internal sealed partial class Builder
                 Box(7.2f,8.8f,0,1.4f,2.6f,5.5f);
                 break;
             case Design.PreservesJar:
-                Turn(8,7,7,6.4f,24,(0,.73f),(2,.9f),(7,1),(12,.98f));
-                Turn(8,7,8,6.5f,24,(10.5f,.90f),(11.5f,1),(12.5f,1));
+                // Full 14-pixel stave body with a six-pixel ground
+                // contact. The wider lid extends over it on both sides.
+                Turn(8,5,7,5,32,(0,1),(10.5f,1),(12,.97f));
+                Turn(8,6.75f,7.95f,6.75f,32,(9.6f,1),(12.5f,1));
                 LidPull(design);
                 break;
             case Design.Cask:

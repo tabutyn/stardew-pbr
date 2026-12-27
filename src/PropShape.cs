@@ -61,7 +61,9 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(model.Art.Kind is Kind.Furniture or Kind.Grass)relief=SpriteRelief(art);
+        if(model.Art.Kind is Kind.Furniture or Kind.Grass ||
+            Design is Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat)
+            relief=SpriteRelief(art);
         if(ownPaint || Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
             MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default);
         // Shared resources repeat many times per frame. Store one depth

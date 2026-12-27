@@ -29,16 +29,22 @@ internal static class MinePropArt
 
 internal sealed partial class Builder
 {
-    void MineProp(Design shape)
+    void MineProp(Design shape,int frameHeight)
     {
         switch(shape)
         {
-            case Design.MineCrate:Crate(11.1f,false,false);break;
+            case Design.MineCrate:
+                // The green crate shares the plank layout but its moss
+                // projects two rows above the raised rear board.
+                bool moss=frameHeight==23;
+                Crate(frameHeight==19?9.1f:11.1f,false,false);
+                if(moss)CornerBody(4,12,6,10,10.5f,13,1.9f,2,2);
+                break;
             case Design.IceCrate:Crate(11.65f,true,false);break;
-            case Design.SandCrate:Crate(10.2f,false,true);break;
-            case Design.MineBarrel:Barrel(16.35f,1.8f,1.0f);break;
+            case Design.SandCrate:Crate(9.1f,false,true);break;
+            case Design.MineBarrel:FullBarrel(1.8f);break;
             case Design.IceBarrel:Barrel(16.7f,1.25f,.77f);break;
-            case Design.SandBarrel:Barrel(17.2f,.78f,.45f);break;
+            case Design.SandBarrel:FullBarrel(.78f);break;
             case Design.CavernBarrel:Barrel(15.9f,2.15f,1.18f);break;
             case Design.UprightTimber:
                 Turn(8,4.4f,7.45f,4.3f,18,(0,.93f),(1.1f,1.0f),(3.4f,.94f),
@@ -55,21 +61,21 @@ internal sealed partial class Builder
         // Leave the grooves visible between the side boards and seat
         // the lid inside the edge rails of the crate.
         CornerBody(.52f,15.48f,front,back,.55f,top-1.3f,1.85f,1.2f,3,.9f);
-        Box(1.15f,14.85f,.7f,9.3f,.0f,1.4f);
+        Box(1,15,0,9.3f,0,1.4f);
         Box(1.1f,14.9f,1.15f,8.85f,top-1.65f,top-(sand?.20f:.84f));
 
         float post=ice?2.3f:1.85f;
         foreach(float rail in new[]{.46f,15.54f-post})
         {
-            Box(rail,rail+post,front,back,.2f,top);
-            Box(rail,rail+post,.14f,1.55f,.2f,top);
-            Box(rail,rail+post,8.45f,9.89f,.2f,top);
+            Box(rail,rail+post,front,back,.4f,top-.4f);
+            Box(rail,rail+post,.14f,1.55f,.5f,top);
+            Box(rail,rail+post,8.45f,9.89f,.2f,top-.55f);
         }
         foreach(float edge in new[]{.14f,8.65f})
         {
             float z=ice?1.55f:1.15f;
             float middleInset=ice || sand?.17f:.38f;
-            Box(.65f,15.35f,edge,edge+1.21f,top-z,top);
+            Box(.65f,15.35f,edge,edge+1.25f,top-z,top);
             for(int course=0;course<3;course++)
             {
                 float start=1.28f+(top-1.85f)*course/3;
@@ -84,6 +90,16 @@ internal sealed partial class Builder
             Box(2.3f,13.7f,2.65f,3.28f,top-.4f,top-.03f);
             Box(2.3f,13.7f,6.65f,7.25f,top-.4f,top-.03f);
         }
+    }
+
+    void FullBarrel(float inset)
+    {
+        // Full-width staves between the hoops. Only the center
+        // six pixels touch the floor. The cap closes the rear arc.
+        Turn(8,4.7f,6.9f,4.7f,32,(0,1),(3.5f,1));
+        Turn(8,4.35f,8,4.35f,32,(3.3f,1),(4.4f,1),(4.65f,.97f),
+            (11.8f,.97f),(12.1f,1),(13.1f,1),(13.35f,.97f),
+            (18.35f,1),(18.35f,.80f),(18.35f-inset,.75f));
     }
 
     void Barrel(float top,float inset,float band)
