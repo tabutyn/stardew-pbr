@@ -95,6 +95,11 @@ internal static class RampChecks
             elevation[lower*W+Mid]==ElevationScale.Color(low.Z*calibration.ZScale) &&
             elevation[upper*W+Mid]!=elevation[lower*W+Mid],
             "the top-down review raster reports world XY and physical elevation bands");
+        int floor=land.FloorAt(upper*W+Mid);
+        var raised=new Contact(new Vector3(Mid+.5f,upper+.5f,floor+12),Vector3.UnitZ,Form.Box,1);
+        check(floor>0 && scene.CursorGround(raised)==new Vector2(Mid+.5f,upper+.5f-floor) &&
+              scene.CursorGround(scene.Pick(Mid,ramp.Top+10))==null,
+            "the marker lands on raised terrain under a prop and stays single on a stair");
         var contact=scene.Pick(Mid,ramp.Top+10);
         check(Near(calibration.Physical(contact.Light-contact.Point).Length(),Contact.StandOff) &&
             Near(CameraFocus.Depth(contact.Point,calibration),CameraFocus.SourceDepth(contact.Screen.Y,contact.Point.Z,calibration)),

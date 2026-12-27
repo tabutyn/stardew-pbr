@@ -42,6 +42,22 @@ internal static class SurfaceCursor
             int r=(int)MathF.Round(x+size),b=(int)MathF.Round(y+size);
             batch.Draw(Game1.staminaRect,new Rectangle(l,t,Math.Max(1,r-l),Math.Max(1,b-t)),color);
         }
+        // Show the terrain contact even when the sprite covers the floor.
+        // Draw it first so the brighter picked surface stays legible.
+        if(scene.CursorGround(hit) is System.Numerics.Vector2 foot)
+        {
+            int u=(int)MathF.Floor(foot.X),v=(int)MathF.Floor(foot.Y);
+            var rim=new Color(18,49,53);
+            var ink=new Color(133,232,214);
+            for(int j=-4;j<=4;j++)
+            for(int i=-4;i<=4;i++)
+            {
+                int d=i*i+j*j;
+                if(d is <4 or >17)continue;
+                Pixel(u+i,v+j,d is >=7 and <=11?ink:rim);
+            }
+        }
+
         // Project the same source that illuminates the scene. Give it a
         // dark rim to keep the gold marker legible over the lit hotspot.
         {

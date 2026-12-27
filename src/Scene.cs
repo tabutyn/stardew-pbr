@@ -464,6 +464,24 @@ internal sealed class Scene
         else if(form==Form.Plane && Terrain?.IsFace(i)==true)form=Form.Fence;
         return new(p,SurfaceNormal[i],form,id){Calibration=Frame.Reconstruction};
     }
+    internal Vector2? CursorGround(Contact hit)
+    {
+        var point=hit.Point;
+        int x=(int)Floor(point.X),worldRow=(int)Floor(point.Y),artRow=(int)Floor(hit.Screen.Y);
+        if((uint)x>=W || (uint)worldRow>=H || (uint)artRow>=H)return null;
+        if(hit.Form is Form.Water or Form.Bank ||
+            hit.Form==Form.Plane && Terrain?.Plank(artRow*W+x)!=true)return null;
+
+        // FloorAt uses world XY. The art row includes the object's height
+        // and would give the wrong floor across a bank or a raised shelf.
+        int i=worldRow*W+x;
+        float floor=Terrain?.FloorAt(i)??(Shore.Basin[i]?-Shoreline.Drop:0);
+        if(point.Z-floor<=1)return null;
+        float row=point.Y-floor;
+        if(row<0 || row>=H || Terrain?.OrbitBackdropAt(x,(int)Floor(row))==true)return null;
+        return new Vector2(point.X,row);
+    }
+
     internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode,Reconstruction calibration=default)
     {
         var n=calibration.Normal(actor.LocalNormal(x,y));
