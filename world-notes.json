@@ -2492,9 +2492,10 @@
     "ModelY": 2.2647095,
     "ModelZ": -2.2352943,
     "UpdatedUtc": "2026-12-27T17:45:05.486985Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted the clear wash just below this rock corner to the shared water plane. The painted lip stays dry.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "683bfc8d273a4b1291a96441cd0de656",
@@ -2511,9 +2512,10 @@
     "ModelY": 3.5,
     "ModelZ": 0,
     "UpdatedUtc": "2026-12-27T17:45:40.301702Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Traced the diagonal toe across the join. The marker is on the rock face and the neighboring clear pixels now stay at Z -8.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "1e19e42edb204f238fc09e78c0b93713",
@@ -2530,9 +2532,10 @@
     "ModelY": 5.0444794,
     "ModelZ": -2.455521,
     "UpdatedUtc": "2026-12-27T17:45:54.909872Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The clear pixel here now meets the lake at Z -8 and receives reflections.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "ebc65ba5799b49339c49130f2c79b507",
@@ -2549,9 +2552,10 @@
     "ModelY": -5.5,
     "ModelZ": -8,
     "UpdatedUtc": "2026-12-27T17:46:38.277017Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The grass at this shoulder is now at ground level, Z 0, and receives no water reflection.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "468b1e30dc2248e4b5a2bdfec18f37cd",
@@ -2568,9 +2572,10 @@
     "ModelY": -5.5,
     "ModelZ": -8,
     "UpdatedUtc": "2026-12-27T17:46:47.943612Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Pinned the dark grass fringe to Z 0 and traced the rock below it to the water.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "abb238146d5c426b9743c9db8692bd76",
@@ -2587,9 +2592,10 @@
     "ModelY": 1.5,
     "ModelZ": 0,
     "UpdatedUtc": "2026-12-27T17:47:25.193195Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The marked grass stays at Z 0 and water alongside this turn stays on the Z -8 plane.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "a343ad497c504d82a07924c25333ade1",
@@ -2606,9 +2612,10 @@
     "ModelY": 4.8953476,
     "ModelZ": -4.6046515,
     "UpdatedUtc": "2026-12-27T17:48:22.659986Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The translucent wash here now sits on the same Z -8 plane as the open water.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "88d1ce9a1c9b4690a67c5559d5bf379a",
@@ -2625,9 +2632,10 @@
     "ModelY": -3.257576,
     "ModelZ": -5.757576,
     "UpdatedUtc": "2026-12-27T17:48:27.087064Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted the clear return here to the mountain pool at Z -8.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "7a2791b2cc55432583ff958c55562d17",
@@ -2644,9 +2652,10 @@
     "ModelY": 1.5,
     "ModelZ": -8,
     "UpdatedUtc": "2026-12-27T17:48:45.621399Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The painted soil here now meets the bank at Z 0 without a water reflection.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "257c39fa35814a14b10428d09e217663",
@@ -2663,9 +2672,10 @@
     "ModelY": 3.6554184,
     "ModelZ": -5.844583,
     "UpdatedUtc": "2026-12-27T17:48:57.386685Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The water at this Highland bend now sits on the Z -8 plane.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "e090355362aa4f76b47070f89c21d277",
@@ -2682,9 +2692,10 @@
     "ModelY": 1.0373154,
     "ModelZ": -3.4626865,
     "UpdatedUtc": "2026-12-27T17:49:10.687659Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Matched the translucent ripple to the Highland water plane at Z -8.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   },
   {
     "Id": "e543f8471e2c458e85eb28be17928770",
@@ -2701,8 +2712,9 @@
     "ModelY": 2.5,
     "ModelZ": 0,
     "UpdatedUtc": "2026-12-27T17:49:38.789588Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The water at this sand corner now meets the review cove at Z -1. Seasonal sand surrounds the cove.",
+    "ResolutionCommit": "cf51b8952275e717039207d7b30b576ee21b8f6e",
+    "ResolvedUtc": "2026-12-27T18:12:59Z"
   }
 ]
