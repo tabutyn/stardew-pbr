@@ -527,6 +527,38 @@ internal static class PropChecks
               Enumerable.Range(0,trapBody.Width*trapBody.Depth).Any(i=>ClearTrap(i%trapBody.Width,i/trapBody.Width)),
             "native sonar art requires its own frame and the trap's uprights keep the channel clear");
 
+        var potBody=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)461"))!;
+        var potShell=potBody.At(potBody.Place(0,0)).Mesh!;
+        int potCenter=potShell.RearDepth-3;
+        check(potBody.NativeContacts && potShell.Column(8,potCenter)<3 &&
+              Enumerable.Range(0,potShell.Width).Any(x=>potShell.Column(x,potCenter)>7.5f) &&
+              ForageArt.Match("(O)TentKit",8,3*16,7*16,secondary:true)==ForageForm.TentKit &&
+              ForageArt.Item("(O)925")==ForageForm.None,
+            "the ordinary pot has a recessed center and blank craft art does not produce a volume");
+
+        var jack=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)746"))!;
+        var jackRind=jack.At(jack.Place(0,0)).Mesh!;
+        check(jack.NativeContacts && jackRind.WorldFaces.Length<1200 &&
+              !jack.Blocks(new Vector3(8.5f,4,2.24f),new Vector3(0,-5,0)) &&
+              jack.Blocks(new Vector3(8.5f,4,5.0f),new Vector3(0,-5,0)),
+            "a ray enters the lantern's carved mouth while the solid rind above it blocks light");
+
+        var basket=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)790"))!;
+        var basketMesh=basket.At(basket.Place(0,0)).Mesh!;
+        int opening=basketMesh.RearDepth-3;
+        check(basket.NativeContacts && basketMesh.Column(8,opening)<2 &&
+              Enumerable.Range(0,basketMesh.Width).Any(x=>basketMesh.Column(x,opening)>6) &&
+              ForageArt.Match("(O)788",24,20*16,32*16)==ForageForm.LostAxe,
+            "the native lost tools use their exact frame and the basket retains an open woven rim");
+
+        var stocklist=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)897"))!;
+        var prize=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)876"))!;
+        var ectoplasm=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)875"))!;
+        var vapor=ectoplasm.At(ectoplasm.Place(0,0)).Mesh!.WorldFaces;
+        check(stocklist.Top<2 && prize.Top>8 &&
+              vapor.Any(f=>!f.CastsShadow && f.A.Z>4) && vapor.Any(f=>f.CastsShadow && f.A.Z<.9f),
+            "flat quest papers, a sealed jar and translucent ectoplasm retain different shadow volumes");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
