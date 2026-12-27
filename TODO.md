@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Keep the pointer above the review note editor | In progress | Linux | main (c9b3deb) | Draw the UI pointer after the note panel. Keep the existing Linux notes file when launching from the shared build. |
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Cursor-positioned point light and sprite-gradient normal detail. Local viewer refreshed from a2c561d; 501 entries and browser checks passed. Game imagery stays local. |
 | Apply proxy review comments to models | Ready for review | Linux | src/Architecture.cs, src/Structure.cs | Applied both exported barn notes. Native 112-pixel frames exclude the door animation strip, and barn meshes follow the fascia and open animal entrances. Release build, 1,281 checks and 501 viewer entries passed. Local viewer refreshed. |
 | Walkable in-game proxy review yard | Ready for review | Linux | main | F10 opens the original review area. Native fixtures face a reflection channel. Right-click world notes retain model identity and local surface coordinates. |

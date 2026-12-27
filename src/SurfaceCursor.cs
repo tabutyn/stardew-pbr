@@ -35,13 +35,7 @@ internal static class SurfaceCursor
         Cutout[]? actors=null,System.Numerics.Vector3? lantern=null,Vector2? overlay=null)
     {
         var hit=scene.Pick(x,y,actors);
-        void Pixel(int u,int v,Color color)=>ScreenPixel(origin.X+u*scale,origin.Y+v*scale,scale,color);
-        void ScreenPixel(float x,float y,float size,Color color)
-        {
-            int l=(int)MathF.Round(x),t=(int)MathF.Round(y);
-            int r=(int)MathF.Round(x+size),b=(int)MathF.Round(y+size);
-            batch.Draw(Game1.staminaRect,new Rectangle(l,t,Math.Max(1,r-l),Math.Max(1,b-t)),color);
-        }
+        void Pixel(int u,int v,Color color)=>ScreenPixel(batch,origin.X+u*scale,origin.Y+v*scale,scale,color);
         // Project the same source that illuminates the scene. Give it a
         // dark rim to keep the gold marker legible over the lit hotspot.
         {
@@ -62,15 +56,7 @@ internal static class SurfaceCursor
         {
             // Indoors the actual pointer stays above the cutaway and does
             // not inherit the radius or occlusion of the picked geometry.
-            float size=Math.Clamp(scale*.8f,2,4);
-            for(int j=-4;j<=4;j++)
-            for(int i=-4;i<=4;i++)
-            {
-                int d=i*i+j*j;
-                if(d<4 || d>18)continue;
-                ScreenPixel(pointer.X+(i-.5f)*size,pointer.Y+(j-.5f)*size,size,
-                    d is >=7 and <=12?new Color(255,244,174):new Color(54,31,22));
-            }
+            DrawPointer(batch,pointer,scale);
             return;
         }
         const int stampWidth=Scene.CursorStampSize,half=stampWidth/2;
@@ -78,5 +64,25 @@ internal static class SurfaceCursor
         scene.CursorStamp(hit,actors,stamp);
         for(int i=0;i<stamp.Length;i++)
             if(stamp[i]>0)Pixel(x+i%stampWidth-half,y+i/stampWidth-half,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
+    }
+
+    internal static void DrawPointer(SpriteBatch batch,Vector2 pointer,float scale)
+    {
+        float size=Math.Clamp(scale*.8f,2,4);
+        for(int j=-4;j<=4;j++)
+        for(int i=-4;i<=4;i++)
+        {
+            int d=i*i+j*j;
+            if(d is <4 or >18)continue;
+            ScreenPixel(batch,pointer.X+(i-.5f)*size,pointer.Y+(j-.5f)*size,size,
+                d is >=7 and <=12?new Color(255,244,174):new Color(54,31,22));
+        }
+    }
+
+    static void ScreenPixel(SpriteBatch batch,float x,float y,float size,Color color)
+    {
+        int l=(int)MathF.Round(x),t=(int)MathF.Round(y);
+        int r=(int)MathF.Round(x+size),b=(int)MathF.Round(y+size);
+        batch.Draw(Game1.staminaRect,new Rectangle(l,t,Math.Max(1,r-l),Math.Max(1,b-t)),color);
     }
 }

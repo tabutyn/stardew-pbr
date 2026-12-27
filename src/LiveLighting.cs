@@ -669,14 +669,15 @@ internal sealed class LiveLighting
     [EventPriority(EventPriority.Low)]
     internal void DrawCursor(object? sender,RenderedWorldEventArgs e)
     {
-        if(!CursorReady())return;
+        bool editing=ReviewEditing?.Invoke()==true;
+        if(!editing && !CursorReady())return;
         SurfaceCursor.Active=true;
-        if(!Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,false);
+        if(!editing && !Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,false);
     }
 
     internal void DrawIndoorCursor(object? sender,RenderedEventArgs e)
     {
-        if(CursorReady() && Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,true);
+        if(!EditingNote && CursorReady() && Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,true);
     }
 
     void DrawCursor(SpriteBatch batch,bool overlay)

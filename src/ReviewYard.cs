@@ -580,5 +580,10 @@ internal sealed class ReviewYard
         foreach(var note in markers)
             if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point,note.Resolved);
         editor.Draw(b);
+        if(editor.Editing)
+        {
+            var pointer=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
+            SurfaceCursor.DrawPointer(b,pointer,4f*Game1.uiViewport.Width/Game1.viewport.Width);
+        }
     }
 }
