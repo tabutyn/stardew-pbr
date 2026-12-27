@@ -1116,7 +1116,7 @@ internal sealed partial class Capture
     }
 
     bool DungeonSheet(string name)=>compactCave?DungeonArt.CompactSheet(name):
-        bugLair?DungeonArt.LairSheet(name):DungeonArt.Sheet(name);
+        bugLair?DungeonArt.LairSheet(name):DungeonArt.TerrainSheet(name);
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
@@ -1384,7 +1384,10 @@ internal sealed partial class Capture
         bool transient=live && (sign>=0 && !world.ScenerySigns.Contains(sign) || placed<0 && item?.Loose==tex);
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
-        if((k==Kind.Decor || (fixedCave || mapBuildings.MineLobby) && k==Kind.Ridge) &&
+        bool mineFloor=false;
+        bool proceduralMine=dungeonWalls && !fixedCave;
+        if((k==Kind.Decor || (fixedCave || dungeonWalls || mapBuildings.MineLobby) && k==Kind.Ridge ||
+            proceduralMine && k is Kind.Ground or Kind.Paving) &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
         {
             int width=(w+15)/16;
@@ -1392,7 +1395,10 @@ internal sealed partial class Capture
                 floors[ty*width+tx] is {Columns:>0} floor &&
                 Terrain.MatchesBack(tex.Name,floor.Sheet,floor.Columns,floor.Tile,
                     lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
+            {
                 k=Kind.Ground;
+                mineFloor=proceduralMine;
+            }
         }
         if(k==Kind.Decor && mapBuildings.FestivalGround(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
@@ -1958,6 +1964,7 @@ internal sealed partial class Capture
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
         bool dungeonTile=dungeonWalls && DungeonSheet(tex.Name) && tex.Width==caveColumns*16 &&
             (!fixedCave || k is Kind.Ground or Kind.Paving or Kind.Ridge);
+        var caveBackdrop=dungeonTile?DungeonArt.Backdrop(tex.Name):DungeonBackdrop.Mine;
         bool masteryTile=masteryCave && tex.Width==MasteryCaveArt.Width && MasteryCaveArt.Sheet(tex.Name) &&
             xy.Y<MasteryCaveArt.Height;
         bool mineWall=k==Kind.Ridge && (dungeonTile || mapBuildings.MineLobby && MineLobbyArt.Sheet(tex.Name));
@@ -2116,7 +2123,7 @@ internal sealed partial class Capture
             bool desertStone=desertFace && sample is Color stone && DesertCliff.Stone(stone.R,stone.G,stone.B);
             bool mineVoid=(dungeonTile || mineWall || caveStone) && sample is Color caveInk &&
                 (compactCave?DungeonArt.CompactMatte(caveInk.R,caveInk.G,caveInk.B):
-                    MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B));
+                    DungeonArt.Matte(caveBackdrop,caveInk.R,caveInk.G,caveInk.B));
             byte masterySurface=masteryTile && sample is Color wallInk?
                 MasteryCaveArt.Surface(x+region.X,y+region.Y,wallInk.R,wallInk.G):(byte)0;
             if((rock || desertStone || sewerStone || (mineWall || caveStone) && !mineVoid ||
@@ -2124,7 +2131,9 @@ internal sealed partial class Capture
             {
                 var source=tex.Art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
-                if(rock || desertStone || sewerStone || mineWall || caveStone || masterySurface==MineLobbyArt.Rock)profiles.Stone(x,y,tone,source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
+                if(rock || desertStone || sewerStone || mineWall || caveStone || masterySurface==MineLobbyArt.Rock)
+                    profiles.Stone(x,y,tone,(rock || desertStone) &&
+                        source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(StandingSign.Model(model) && sample is Color signToe && StandingSign.FootPaint(py%32,signToe.PackedValue))continue;
@@ -2161,7 +2170,9 @@ internal sealed partial class Capture
             if(masterySurface!=0)world.MineWallPaint![i]=masterySurface;
             if((dungeonTile || mineWall || caveStone) && world.MineWallPaint is { } mine)
             {
-                mine[i]=mineVoid?MineLobbyArt.Void:mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;
+                byte material=mineVoid?MineLobbyArt.Void:mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;
+                if(!proceduralMine || mineFloor || material!=MineLobbyArt.Floor || mine[i]!=MineLobbyArt.Rock)
+                    mine[i]=material;
                 if(caveStone && sample is Color baseInk)
                 {
                     var light=q.Tint;

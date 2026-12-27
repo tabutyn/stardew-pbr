@@ -10,6 +10,17 @@ internal static class DungeonChecks
                 .All(name=>DungeonArt.Sheet("Maps\\Mines\\"+name)) &&
               !DungeonArt.Sheet("Mods/Custom/mine_frost") && !DungeonArt.Sheet("Maps/Mines/mine_extra"),
             "the native mine palettes include dark Skull Cavern's matching stone tile layout");
+        check(new[]{"mine_slime","mine_slime_dangerous","mine_quarryshaft","mine_frost_dark",
+              "mine_frost_dark_dangerous","mine_dino","mine_desert_dark_dangerous"}
+              .All(name=>DungeonArt.TerrainSheet("Maps\\Mines\\"+name) && !DungeonArt.Sheet("Maps/Mines/"+name)) &&
+              !DungeonArt.TerrainSheet("Mods/Maps/Mines/mine_quarryshaft"),
+            "alternate native mine palettes trace terrain without borrowing the base fixture atlas");
+        check(DungeonArt.Matte(DungeonArt.Backdrop("maps/mines/mine_slime_dangerous"),0,0,0) &&
+              DungeonArt.Matte(DungeonArt.Backdrop("maps/mines/mine_desert_dark_dangerous"),1,0,1) &&
+              DungeonArt.Matte(DungeonArt.Backdrop("maps/mines/mine_quarryshaft"),29,14,29) &&
+              !DungeonArt.Matte(DungeonBackdrop.Quarry,50,42,42) &&
+              !DungeonArt.Matte(DungeonBackdrop.Desert,107,39,45),
+            "the alternate mine backdrops clear depth while retaining the native dark masonry");
         check(new[]{"FarmCave","Island_FarmCave","IslandSouthEastCave","SkullCave","WitchWarpCave"}
                 .All(name=>DungeonArt.FixedCave("Maps\\"+name)) &&
               !DungeonArt.FixedCave("Maps/MasteryCave") && !DungeonArt.FixedCave("Mods/Cave/Maps/FarmCave"),
@@ -70,6 +81,18 @@ internal static class DungeonChecks
         var ladder=Builder.Make(Design.MapDungeonLadder,16,64,6);
         check(ladder.Column(2,2)>42 && ladder.Column(8,0)==0 && ladder.Underside(8,3)>0,
             "the ladder has load-bearing rails and raised rungs with space below");
+
+        var viewArea=new MapRegion(0,0,54,50);
+        bool Wall(int x,int y)=>x is >=20 and <32 && y is >=10 and <38 ||
+            x is >=42 and <44 && y is >=12 and <14;
+        bool Floor(int x,int y)=>!Wall(x,y);
+        var sides=CliffTracing.CaveSides(ElevationEdits.Empty,viewArea,Wall,Floor,(_,_)=>0);
+        check(sides.Stencils.Count(stroke=>stroke.AX==20 && stroke.BX==20)==28 &&
+              sides.Stencils.Count(stroke=>stroke.AX==32 && stroke.BX==32)==28 &&
+              sides.Stencils.Count(stroke=>stroke.AY==10 && stroke.BY==10)==12 &&
+              sides.Stencils.All(stroke=>stroke.Line==CliffLine.Single && stroke.AX<42) &&
+              !sides.Authored().HasEdits && CliffTracing.CaveSides(sides,viewArea,Wall,Floor,(_,_)=>0).SameGeometry(sides),
+            "a level cave plan keeps exact side and rear stone contacts but ignores tiny isolated flecks");
 
         const int width=32,height=32;
         var paint=new byte[width*height];

@@ -242,9 +242,45 @@ internal static class CliffTracing
         if(scene.Frame.Profiles is not { } profiles)return draft;
         var area=scene.Frame.Area;
         var view=new MapRegion(area.X,area.Y,scene.W,scene.H);
-        return Survey(draft,view,Stone,
+        var survey=Survey(draft,view,Stone,
             (x,y)=>TerrainOverlay.Pick(scene,x-area.X,y-area.Y,land)?.Z,
             (x,y)=>NativePlan(scene,land,x,y));
+        return land.DungeonWallField?CaveSides(survey,view,Wall,Floor,Height):survey;
+
+        int Index(int x,int y)=>(y-area.Y)*scene.W+x-area.X;
+        bool Wall(int x,int y)=>land.IsFace(Index(x,y)) && Stone(x,y);
+        bool Floor(int x,int y)
+        {
+            if(!DryFloor(x,y))return false;
+            return Walkable(x,y) || ReachesFloor(x,y,1,0) || ReachesFloor(x,y,-1,0) ||
+                ReachesFloor(x,y,0,1) || ReachesFloor(x,y,0,-1);
+        }
+
+        bool DryFloor(int x,int y)
+        {
+            if(!view.Contains(x,y))return false;
+            int i=Index(x,y);
+            return scene.Ground[i] && !land.IsFace(i) && !land.OrbitBackdropAt(x-area.X,y-area.Y) &&
+                !land.Visible(i) && !land.Plank(i);
+        }
+
+        bool Walkable(int x,int y)=>land.Tile(x-area.X,y-area.Y).Walkable;
+
+        bool ReachesFloor(int x,int y,int dx,int dy)
+        {
+            // A partial tile at the floor lip can be blocked by the map.
+            // Let it join nearby floor, but do not trace a plaque enclosed
+            // by real stone as if it were a second chamber.
+            for(int i=0;i<16;i++)
+            {
+                x+=dx;
+                y+=dy;
+                if(!DryFloor(x,y))return false;
+                if(Walkable(x,y))return true;
+            }
+            return false;
+        }
+        float Height(int x,int y)=>land.Height(Index(x,y));
 
         bool Stone(int x,int y)
         {
@@ -253,6 +289,81 @@ internal static class CliffTracing
                 profiles.Sample(px,py)==0 || profiles.Turf(px,py))return false;
             int i=py*scene.W+px;
             return !land.IsRamp(i) && !land.Bank(i) && !land.Visible(i) && !land.Plank(i);
+        }
+    }
+
+    // Interior walls can be entirely grade surfaces with a level plan
+    // floor. Trace the exposed side and back contacts in the source art.
+    internal static ElevationEdits CaveSides(ElevationEdits draft,MapRegion view,Func<int,int,bool> wall,
+        Func<int,int,bool> floor,Func<int,int,float> height)
+    {
+        var samples=new List<(GuideStencil Ink,float Height)>();
+        var links=new Dictionary<(int X,int Y),List<int>>();
+        int right=view.X+view.Width-1,bottom=view.Y+view.Height-1;
+        for(int y=view.Y+1;y<bottom;y++)
+        for(int x=view.X+1;x<right;x++)
+        {
+            if(!wall(x,y))continue;
+            float z=height(x,y);
+            if(floor(x-1,y))Add(x,y,x,y+1,z);
+            if(floor(x+1,y))Add(x+1,y,x+1,y+1,z);
+            if(floor(x,y-1))Add(x,y,x+1,y,z);
+        }
+
+        var visited=new bool[samples.Count];
+        var strokes=new List<GuideStencil>();
+        var guides=new Dictionary<CliffEdge,float?>();
+        var run=new List<int>();
+        for(int index=0;index<samples.Count;index++)
+        {
+            if(visited[index])continue;
+            run.Clear();
+            Enqueue(index);
+            for(int i=0;i<run.Count;i++)
+            {
+                var ink=samples[run[i]].Ink;
+                foreach(int neighbor in links[(ink.AX,ink.AY)])Enqueue(neighbor);
+                foreach(int neighbor in links[(ink.BX,ink.BY)])Enqueue(neighbor);
+            }
+            if(run.Count<12)continue;
+            foreach(int i in run)
+            {
+                var sample=samples[i];
+                guides.TryAdd(sample.Ink.Edge,sample.Height);
+                strokes.Add(sample.Ink);
+            }
+        }
+        if(guides.Count==0)return draft;
+
+        var edges=guides.Keys.OrderBy(edge=>edge.Y).ThenBy(edge=>edge.X).ThenBy(edge=>edge.AlongX).ToArray();
+        var sides=ElevationEdits.Empty with {Edges=edges,NativeGuides=edges,SingleEdges=edges,
+            CliffGuideHeights=edges.Select(edge=>guides[edge]).ToArray(),Stencils=strokes.ToArray()};
+        return draft.AddSurvey(sides);
+
+        void Add(int ax,int ay,int bx,int by,float z)
+        {
+            if(!float.IsFinite(z))return;
+            bool along=ax!=bx;
+            int x=along?ax/Cell:(int)MathF.Round(ax/(float)Cell);
+            int y=along?(int)MathF.Round((ay+z)/Cell):(int)MathF.Floor((ay+z)/Cell);
+            var edge=new CliffEdge(x,y,along);
+            int index=samples.Count;
+            samples.Add((new(edge,CliffLine.Single,ax,ay,bx,by),z));
+            Link((ax,ay),index);
+            Link((bx,by),index);
+        }
+
+        void Link((int X,int Y) point,int index)
+        {
+            if(!links.TryGetValue(point,out var group))links[point]=group=new();
+            group.Add(index);
+        }
+
+        void Enqueue(int index)
+        {
+            if(visited[index])return;
+            visited[index]=true;
+            run.Add(index);
         }
     }
 
