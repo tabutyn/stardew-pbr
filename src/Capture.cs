@@ -13,7 +13,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
-        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint,NativeProp Prop=NativeProp.None);
+        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint,NativeProp Prop=NativeProp.None,bool HeldTool=false);
     [ThreadStatic] static List<Quad>? recording;
     [ThreadStatic] static bool backgroundOnly;
     [ThreadStatic] static LiveObjects? detached;
@@ -77,8 +77,7 @@ internal sealed partial class Capture
         var train=AccessTools.Method(typeof(StardewValley.BellsAndWhistles.Train),"draw",
             new[]{typeof(SpriteBatch),typeof(GameLocation)});
         if(train!=null)harmony.Patch(train,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
-        foreach(var draw in AccessTools.GetDeclaredMethods(typeof(Game1)).Where(m=>m.Name=="drawTool"))
-            harmony.Patch(draw,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
+        HookHeldTools(harmony);
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Bush),"draw",new[]{typeof(SpriteBatch)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteBushShadows)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
@@ -497,7 +496,7 @@ internal sealed partial class Capture
         }
 
         void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null,
-            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null)
+            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null,bool heldTool=false)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -508,7 +507,10 @@ internal sealed partial class Capture
             }
             if(r-l<128 && b-t<128)
             {
-                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY);
+                var bounds=body==null?(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()):default;
+                var root=(X:bounds.Center.X/4-Area.X,Y:bounds.Bottom/4-Area.Y);
+                var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY)
+                    {SupportAnchor=heldTool?root:null};
                 bool swimming=false;
                 var profile=ActorProfile.Default;
                 // Reuse the standing anchor across the walk cycle, even
@@ -537,12 +539,12 @@ internal sealed partial class Capture
                 }
                 else if(body==null)
                 {
-                    var mount=Game1.player.mount;
-                    var bounds=mount?.GetBoundingBox()??Game1.player.GetBoundingBox();
-                    int foot=bounds.Bottom/4-Area.Y;
-                    sheet.IsFarmer=true;
-                    sheet.AnchorX=bounds.Center.X/4-Area.X;
-                    if(Math.Abs(foot-sheet.Y)<=64)sheet.AnchorY=Math.Max(foot,sheet.Y);
+                    sheet.IsFarmer=!heldTool;
+                    sheet.IsHeldTool=heldTool;
+                    sheet.AnchorX=root.X;
+                    // A tool can swing ahead of the player's feet and
+                    // still take its terrain support from those feet.
+                    if(heldTool || Math.Abs(root.Y-sheet.Y)<=64)sheet.AnchorY=Math.Max(root.Y,sheet.Y);
                 }
                 else
                 {
@@ -561,7 +563,7 @@ internal sealed partial class Capture
                 }
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 string name=body?.Name??"";
-                float thickness=swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
+                float thickness=heldTool?.08f:swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
                 if(!millHub.HasValue)sheet.Volume=new ActorVolume(sheet,thickness,profile);
                 sheets.Add(sheet);
             }
@@ -689,6 +691,7 @@ internal sealed partial class Capture
             for(int i=0;i<Quads.Count;i++)
             {
                 var q=Quads[i];
+                if(q.HeldTool)continue;
                 if(q.Prop!=NativeProp.None){ReadNativeProp(q);continue;}
                 if(ReadShippingLid(q))continue;
                 if(MillAtlas(q.Texture.Name??""))
@@ -714,7 +717,7 @@ internal sealed partial class Capture
             int dx=0,dy=0;
             foreach(var q in Quads)
             {
-                if(!IsFarmer(q.Texture.Name??""))continue;
+                if(q.HeldTool || !IsFarmer(q.Texture.Name??""))continue;
                 if(points.Count==0)
                 {
                     dx=PixelPatch.Offset(q.Origin.X);
@@ -724,6 +727,7 @@ internal sealed partial class Capture
             }
             HasFarmer=points.Count>0;
             FinishSheet(null,dx,dy);
+            CollectHeldTool();
             if(TrackTrain)railway.Collect(Quads,t=>cache.GetValue(t,Alpha),sheets);
             drops.Finish(sheets);
             // The worker may still be sampling the last pose for the cursor.

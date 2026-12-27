@@ -33,6 +33,7 @@ internal sealed class Cutout
     readonly byte[] alpha;
     uint[]? color;
     public bool IsFarmer {get;set;}
+    internal bool IsHeldTool {get;set;}
     internal GateBody? Gate;
     internal FenceStamp? RailArt;
     internal ActorVolume? Volume {get;set;}
@@ -416,7 +417,7 @@ internal sealed class Scene
         var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
         if(actor.Prop?.Design==Design.CrabPot && Terrain?.Tile(x,y-1) is {Water:true} water)
             return water.WaterZ??StardewPBR.Terrain.DefaultWater;
-        return actor.IsFarmer?FootSupport(x,y):Terrain?.Support(x,y)??0;
+        return actor.IsFarmer || actor.IsHeldTool?FootSupport(x,y):Terrain?.Support(x,y)??0;
     }
 
     internal float FootSupport(int x,int foot)
