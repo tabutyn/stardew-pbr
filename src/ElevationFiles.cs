@@ -63,7 +63,12 @@ internal sealed class ElevationFiles
             using var stream=Assembly.GetManifestResourceStream(resource)!;
             using var expanded=fitted?new GZipStream(stream,CompressionMode.Decompress,leaveOpen:true):null;
             var survey=Decode(JsonSerializer.Deserialize<MapFile>(expanded is { } gzip?gzip:stream),map);
-            return map.Value=="maps/backwoods"?Normalize(BackwoodsLines.Connect(survey)):survey;
+            return map.Value switch
+            {
+                "maps/backwoods"=>Normalize(BackwoodsLines.Connect(survey)),
+                "maps/forest"=>Normalize(ForestLines.Connect(survey)),
+                _=>survey
+            };
         });
     }
 

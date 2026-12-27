@@ -2,6 +2,10 @@
 
 The three shortcuts build the current shared `main` and reuse that build until it changes. Each machine uses its own offline SMAPI copy and an existing local save. Terrain Review requires a Standard Farm. Object Review can use any configured single-player save. The shortcuts keep the save folders and terrain drafts in place.
 
+## Terrain Review start view
+
+To pick a starting view for one offline profile, put a file named `start-view.txt` in the folder configured for terrain edits. Put one word on its first line. Use `forest` to open the full Cindersap Forest over the saved season’s art, or `forest-height` to open Height Map. The matching choices for the north trail are `backwoods` and `backwoods-height`. Removing this preference restores the Standard Farm north cliff. A one-run `PBR_TERRAIN_VIEW` setting takes priority. The preference never changes the save, the map drawings, normal play or Object Review.
+
 ## Windows
 
 Create `%LOCALAPPDATA%\StardewPBRLauncher\settings.json` with your local paths. The `Game` folder contains `StardewModdingAPI.exe`. The `Profile` folder contains `StardewValley\Saves`. Set `Save` to the name of a folder in `Saves`. If you have a separate terrain review profile, use the optional `TerrainRuntime` and point `TerrainEdits` at its existing draft directory. `GitHubAccount` is optional when the default account has access to the repo.
