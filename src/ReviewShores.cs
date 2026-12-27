@@ -62,12 +62,24 @@ internal sealed partial class ReviewYard
         }
         var (waterAsset,waterFrame)=layout.WaterBase;
         var waterSheet=Sheet(waterAsset);
+        if(layout.Sandy)
+        {
+            for(int y=0;y<back.LayerHeight;y++)
+            for(int x=0;x<back.LayerWidth;x++)
+            {
+                if(layout.Board(x,y) || layout.Water.ContainsKey((x,y)))continue;
+                var sand=new StaticTile(back,waterSheet,BlendMode.Alpha,layout.Ground(x,y));
+                sand.Properties["StardewPBR.Material"]="ground";
+                back.Tiles[x,y]=sand;
+            }
+        }
         foreach(var ((x,y),id) in layout.Water)
         {
             wet[x,y]=true;
             var tile=new StaticTile(back,waterSheet,BlendMode.Alpha,waterFrame);
             tile.Properties["StardewPBR.Material"]="water";
             tile.Properties["Water"]="T";
+            tile.Properties["StardewPBR.WaterZ"]=layout.WaterLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
             back.Tiles[x,y]=tile;
             if(id.Length==0)continue;
             var entry=entries[id];

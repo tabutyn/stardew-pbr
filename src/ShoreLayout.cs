@@ -144,6 +144,11 @@ internal sealed class ShoreLayout
         _=>("Maps/spring_outdoorsTileSheet",1246)
     };
 
+    internal bool Sandy=>Label is "Beach" or "Island";
+    // Sand and the marsh mats meet the surface almost flush. Keep the
+    // entire connected body, including its unpainted center, at one level.
+    internal int WaterLevel=>Sandy || Label is "Swamp" or "Marsh"?-1:Terrain.DefaultWater;
+
     internal IEnumerable<(int X,int Y)> Boards=>boards;
     internal bool Board(int x,int y)=>boards.Contains((x,y));
     internal int SandReturn(int x,int y)=>Board(x,y+1) && Water.ContainsKey((x,y))
@@ -276,6 +281,7 @@ internal sealed class ShoreLayout
     // every Back cell is seasonal grass, including the paths and islands.
     internal int Ground(int x,int y)
     {
+        if(Sandy)return Label=="Beach"?24:39; // seasonal sand that continues the painted lip
         bool Soil(int u,int v)=>sand.Contains((u,v)) || sand.Contains((u-1,v)) ||
             sand.Contains((u,v-1)) || sand.Contains((u-1,v-1));
         int mask=(Soil(x,y)?1:0)|(Soil(x+1,y)?2:0)|(Soil(x+1,y+1)?4:0)|(Soil(x,y+1)?8:0);

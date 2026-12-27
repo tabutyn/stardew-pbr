@@ -1,0 +1,64 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace StardewPBR;
+
+// The normal map is indexed by the same (x, y-z) coordinates as the sprite.
+// It never moves the wall, a light's shadow origin, or a cursor contact.
+internal static class ArchitecturalRelief
+{
+    internal enum Finish : byte { None, Floor, Wall, Building }
+
+    internal static Finish Classify(Sprite s,bool indoors)
+    {
+        if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
+        if(IndoorWall.Model(s.Design))return Finish.Wall;
+        if(s.Kind is Kind.House or Kind.Barn or Kind.Shed or Kind.Stable or Kind.Windmill)
+            return Finish.Building;
+        return Finish.None;
+    }
+
+    // Include the strongest colour channel. Red siding loses most of its
+    // contrast when treated as luminance alone.
+    static float Tone(byte[] rgb,int i,float luma)
+    {
+        int k=3*i;
+        return .45f*luma+(.55f/255)*Math.Max(rgb[k],Math.Max(rgb[k+1],rgb[k+2]));
+    }
+
+    internal static Vector3 Normal(Frame frame,float[] luma,int x,int y,Vector3 face,Finish finish)
+    {
+        int w=frame.Width,i=y*w+x,id=frame.Owner[i];
+        float center=Tone(frame.Rgb,i,luma[i]);
+        float Read(int u,int v)
+        {
+            if((uint)u>=w || (uint)v>=frame.Height || frame.Owner[v*w+u]!=id)return center;
+            return Tone(frame.Rgb,v*w+u,luma[v*w+u]);
+        }
+        // A narrow painted joint has two opposite shoulders. Sample both
+        // scales, averaging along the grain so a stray bright pixel doesn't
+        // become a sharp spike. Stop at other objects, even one-pixel posts.
+        float l=Read(x-1,y),r=Read(x+1,y),t=Read(x,y-1),b=Read(x,y+1);
+        float tl=Read(x-1,y-1),tr=Read(x+1,y-1),bl=Read(x-1,y+1),br=Read(x+1,y+1);
+        float dx=.43f*(l-r)+.16f*(tl-tr+bl-br)+.25f*(
+            (x>0 && frame.Owner[i-1]==id?Read(x-2,y):center)-
+            (x+1<w && frame.Owner[i+1]==id?Read(x+2,y):center));
+        float dy=.43f*(t-b)+.16f*(tl-bl+tr-br)+.25f*(
+            (y>0 && frame.Owner[i-w]==id?Read(x,y-2):center)-
+            (y+1<frame.Height && frame.Owner[i+w]==id?Read(x,y+2):center));
+        if(dx==0 && dy==0)return face;
+
+        // Pull the sprite gradient onto the physical tangent plane. The
+        // vertical sprite axis points toward the viewer on a floor and
+        // down on a wall. Convert back to stored normals exactly once.
+        var camera=frame.Reconstruction;
+        var n=camera.Normal(face);
+        var g=new Vector3(dx,dy,-dy/camera.ZScale);
+        g-=n*Vector3.Dot(g,n);
+        float gain=finish==Finish.Floor?2.1f:finish==Finish.Wall?2.35f:1.95f;
+        g*=gain;
+        // Limit large paint transitions to a shallow bevel (at most 30°).
+        g/=Sqrt(1+3*g.LengthSquared());
+        return Vector3.Normalize(camera.Physical(n+g));
+    }
+}

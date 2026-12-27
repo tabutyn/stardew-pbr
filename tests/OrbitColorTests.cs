@@ -83,6 +83,8 @@ internal static class OrbitColorTests
         var raw=new uint[rw*rh];
         var original=new Survey(w,h,new Orbit(16,47),false,raw,null,lens,mesh,channel:DisplayMode.Original);
         original.Draw(scene,actors,lamp);
+        var unlit=new Survey(w,h,new Orbit(16,47),false,pixels,null,lens,mesh,channel:DisplayMode.Original);
+        unlit.Draw(scene,actors);
         check(pixels.SequenceEqual(raw) && cliff.Depth.SequenceEqual(original.Depth),
             "Original excludes the lamp and shadows while keeping the same rotated texture samples and depth");
         var contacts=new SoilPaint(w,h);

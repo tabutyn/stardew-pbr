@@ -608,7 +608,7 @@ internal sealed class Scene
             var kind=Frame.Sprites[Frame.Owner[i]].Kind;
             bool rock=Terrain is { } terrain && !Ground[i] && (terrain.IsFace(i) || terrain.NativeRiser(i)) ||
                 Frame.FarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
-            return EncodeNormal(Frame.Reconstruction.Normal(TreeRelief.IsTree(kind) || rock?Normal[i]:n));
+            return EncodeNormal(Frame.Reconstruction.Normal(HasRelief(Frame.Owner[i]) || TreeRelief.IsTree(kind) || rock?Normal[i]:n));
         }
         return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),Frame.Reconstruction.Normal(n));
     }
@@ -621,6 +621,29 @@ internal sealed class Scene
     public readonly bool[] Ground;
     public readonly float[] Height;
     public readonly Vector3[] Normal;
+    readonly ArchitecturalRelief.Finish[] finishes;
+
+    internal bool HasRelief(int owner)=>owner==-1?Frame.Indoors:
+        (uint)owner<finishes.Length && finishes[owner]!=ArchitecturalRelief.Finish.None;
+
+    // Only reuse the visible sprite's relief on the matching physical
+    // surface. Never copy a window onto an occluded wall or chair legs
+    // onto the floor revealed by rotating the camera.
+    internal Vector3 PaintedNormal(Vector3 p,Vector3 face,int owner)
+    {
+        if(!HasRelief(owner))return face;
+        if(face.Y+face.Z<=.001f)return face;
+        int x=(int)Floor(p.X),y=(int)Floor(p.Y-p.Z);
+        if((uint)x>=W || (uint)y>=H)return face;
+        int i=y*W+x,visible=Frame.Owner[i];
+        if(owner<0?finishes[visible]!=ArchitecturalRelief.Finish.Floor:visible!=owner)return face;
+        if(Vector3.Dot(SurfaceNormal[i],face)<.995f)return face;
+        var center=new Vector3(x+.5f,y+.5f+Height[i],Height[i]);
+        // A hidden surface can project to exactly the same pixel. Limit
+        // depth along the art camera ray, allowing for a sloped face.
+        if(Abs(Vector3.Dot(p-center,face))>Math.Min(1,face.Y+face.Z))return face;
+        return Normal[i];
+    }
     public readonly Material[] Materials;
     public readonly byte[] Blockers;
     public readonly byte[] Clearance;
@@ -639,6 +662,7 @@ internal sealed class Scene
         int count = checked(W * H);
         Height = new float[count];
         Normal = new Vector3[count];
+        finishes=Array.ConvertAll(frame.Sprites,s=>ArchitecturalRelief.Classify(s,frame.Indoors));
         Materials = new Material[count];
         Blockers = new byte[count];
         Clearance = new byte[count];
@@ -836,6 +860,12 @@ internal sealed class Scene
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;
             Height[i]=z+proxy.Art.Level;SurfaceNormal[i]=normal;
+            if(HasRelief(id) && !pondWater && normal.Y+normal.Z>.001f &&
+                !(s.Design is Design.Coop or Design.BigCoop && normal.Y>.98f))
+            {
+                Normal[i]=ArchitecturalRelief.Normal(frame,luma,x,y,normal,finishes[id]);
+                continue;
+            }
             float relief=material switch {
                 Kind.Paving=>2.6f,Kind.Water=>.75f,Kind.Tree=>.92f,
                 _ when normal.Y>.98f && s.Design is Design.Coop or Design.BigCoop=>.22f,

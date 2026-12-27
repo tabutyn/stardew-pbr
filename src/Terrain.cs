@@ -796,16 +796,24 @@ internal sealed partial class Terrain
         {
             int i=y*w+x;
             var data=Tile(x,y);
-            if(data.Water && CoastAt(x,y) is { } mesh)
+            if(CoastAt(x,y) is { } mesh)
             {
                 // A projected tile can begin up to one water depth north
                 // of its map row. Write only its covered world texels.
                 if(y%16==0)
                 {
-                    for(int v=Math.Max(data.WaterZ??DefaultWater,-y);v<16;v++)
+                    for(int v=Math.Max(mesh.Level,-y);v<16;v++)
                     {
                         short bed=mesh.Floor(x%16,v);
-                        if(bed!=sbyte.MaxValue && !Edited((y+v)*w+x))floor[(y+v)*w+x]=bed;
+                        if(bed==sbyte.MaxValue || Edited((y+v)*w+x))continue;
+                        // Where a vertical join spans two tile rows the
+                        // higher lip also owns the shared shadow column.
+                        if(v<0 && CoastAt(x,y-1) is { } north)
+                        {
+                            short top=north.Floor(x%16,v+16);
+                            if(top!=sbyte.MaxValue)bed=Math.Max(top,bed);
+                        }
+                        floor[(y+v)*w+x]=bed;
                     }
                 }
                 continue;
@@ -826,7 +834,16 @@ internal sealed partial class Terrain
                     continue;
                 }
                 int level=data.WaterZ??DefaultWater,row=y+level;
-                if((uint)row<h)floor[row*w+x]=(short)level;
+                if((uint)row<h)
+                {
+                    short bed=(short)level;
+                    if(y%16==0 && y>0 && level is >= -16 and <0 && CoastAt(x,y-1) is { } north)
+                    {
+                        short top=north.Floor(x%16,level+16);
+                        if(top!=sbyte.MaxValue)bed=Math.Max(top,bed);
+                    }
+                    floor[row*w+x]=bed;
+                }
                 // Fill the part of the bed hidden by the near bank.
                 if(f.ReviewChannel && f.World.ReviewBasin==null && y+1<h && !OpenWater(i+w))
                     for(int r=Math.Max(0,row+1);r<=y;r++)floor[r*w+x]=(short)level;

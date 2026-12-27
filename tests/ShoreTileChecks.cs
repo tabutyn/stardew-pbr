@@ -24,6 +24,7 @@ static class ShoreTileChecks
               "shoreline frames are scoped by atlas, shared across seasons and independent of map name");
 
         Assemblies(entries,check);
+        Contacts(check);
 
         var ink=new uint[256];
         for(int v=0;v<16;v++)
@@ -128,6 +129,96 @@ static class ShoreTileChecks
             scene.Height[i]==-8 && !scene.Terrain.Bank(i)),"only the shared flat water plane receives shoreline reflections");
     }
 
+    static void Contacts(Action<bool,string> check)
+    {
+        const string extra="outdoorstilesheet2";
+        var palette=ShoreFit.GroundPalette((x,y)=>y<160?0xff25c770u:0xff22abebu);
+        check(ShoreFit.Classify(extra,0xa393856e)==ShoreFit.Contact.Water &&
+            ShoreFit.Classify(extra,0xff25c770,palette)==ShoreFit.Contact.Land &&
+            ShoreFit.Classify("outdoorstilesheet",0xff22abeb,palette)==ShoreFit.Contact.Land &&
+            ShoreFit.Classify(extra,0xff496735)==ShoreFit.Contact.Land &&
+            ShoreFit.Classify(extra,0xff301685)==ShoreFit.Contact.Bank,
+            "translucent outdoor wash, sunlit grass, dark grass and stone have separate shoreline roles");
+        check(ShoreFit.Classify("buglandtiles",0xff77aa00)==ShoreFit.Contact.Water &&
+            ShoreFit.Classify("buglandtiles",0xff83404f)!=ShoreFit.Contact.Water &&
+            ShoreFit.Classify("witchswamptiles",0xff8e5a31)==ShoreFit.Contact.Water &&
+            ShoreFit.Classify("beach",0xfff2ea80)==ShoreFit.Contact.Water &&
+            ShoreFit.Classify("beach",0xff7bcbe5)==ShoreFit.Contact.Land &&
+            ShoreFit.Classify("deserttiles",0xffd48332)==ShoreFit.Contact.Water,
+            "opaque pools, purple marsh rock, sand and breaking surf are scoped by their source sheet");
+
+        // Make a diagonal grass shoulder, a one-pixel notch, a vertical
+        // join over a tile boundary and a dry return behind the water.
+        const int n=4,w=16*n;
+        foreach(int level in new[]{-1,-8})
+        {
+            var fit=new ShoreFit();
+            var tiles=new TileInfo[n*n];
+            var meshes=new ShoreTile?[n*n];
+            var contacts=new ShoreFit.Contact[w*w];
+            Array.Fill(contacts,ShoreFit.Contact.Land);
+            for(int y=1;y<=2;y++)
+            for(int x=1;x<=2;x++)
+            {
+                var stamp=new ShoreFit.Contact[256];
+                tiles[n*y+x]=new(true,WaterZ:level,Material:Kind.Water);
+                for(int j=0;j<256;j++)
+                {
+                    int u=x*16+j%16,v=y*16+j/16;
+                    int toe=u==31?32:u==32?24:30+(u%3);
+                    int side=18+(v%5);
+                    var role=v<toe+level || v>=44 || u<side || u>=46 ?ShoreFit.Contact.Land:
+                        v<toe || u<side+2 && level<-1?ShoreFit.Contact.Bank:ShoreFit.Contact.Water;
+                    stamp[j]=contacts[v*w+u]=role;
+                }
+                var mask=ShoreTile.Neighbours(x,y,(a,b)=>a is <1 or >2 || b is <1 or >2);
+                fit.Add(x,y,new(mask,level,stamp));
+            }
+            fit.Solve(true);
+            foreach(var (x,y) in fit.Cells)meshes[y*n+x]=fit.Mesh(x,y);
+            var owner=new int[w*w];
+            for(int i=0;i<owner.Length;i++)
+            {
+                int x=i%w,y=i/w;
+                if(meshes[y/16*n+x/16] is { } m && m.Height(x%16,y%16)!=0)owner[i]=1;
+            }
+            var scene=new Scene(new Frame(w,w,new byte[w*w*3],owner,
+                new[]{new Sprite(Kind.Ground,0,0,w,w),new Sprite(Kind.Water,0,0,w,w)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,w)){
+                    Reconstruction=Reconstruction.Game,ReviewChannel=true,World=new(){Coast=meshes}});
+            var shape=Survey.Prepare(scene);
+            var front=new Survey(w,w,new Orbit(0,30),false,new uint[w*w],mesh:shape,
+                lens:new(w,w,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game);
+            var top=new Survey(w,w,new Orbit(0,90),false,new uint[w*w],mesh:shape,
+                lens:new(w,w,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game,elevationMap:true);
+            front.Draw(scene);
+            top.Draw(scene);
+            bool water=true,land=true,casting=true,projection=true;
+            for(int i=0;i<owner.Length;i++)
+            {
+                int x=i%w,y=i/w;
+                float z=scene.Pick(x,y).Point.Z;
+                bool wet=contacts[i]==ShoreFit.Contact.Water;
+                water&=scene.Water!.Receiver(i)==wet && (!wet || z==level);
+                if(contacts[i]==ShoreFit.Contact.Land)
+                {
+                    // The only exception to a flat lip is a forward
+                    // drop with less artwork than its physical height.
+                    int distance=1;
+                    while(distance< -level && (y+distance>=w || contacts[i+distance*w]!=ShoreFit.Contact.Water))distance++;
+                    land&=z==Math.Min(0,level+distance);
+                }
+                projection&=front.SurfaceAt(x,y) is { } p && Math.Abs(p.Z-z)<.001f;
+                casting&=top.SurfaceAt(x,y) is { } q && q.Z-scene.Terrain!.FloorAt(i) is >=-.001f and <=1.001f;
+            }
+            check(water && land,$"all dry contacts and only painted water match the fitted planes at {level}");
+            check(projection && casting,$"picking, the orbit mesh and the highest shadow lip agree across shoreline joins at {level}");
+            check(meshes.OfType<ShoreTile>().All(m=>m.Panels.All(p=>
+                Vector3.Cross(p.B-p.A,p.C-p.A).Z>=0 && Vector3.Cross(p.C-p.A,p.D-p.A).Z>=0)),
+                $"narrow bends at {level} stay connected without backward triangles");
+        }
+    }
+
     static void Assemblies(Dictionary<string,SpriteEntry> entries,Action<bool,string> check)
     {
         const int aisle=12;
@@ -212,13 +303,17 @@ static class ShoreTileChecks
         for(int y=0;y<20;y++)
         for(int x=0;x<page.End;x++)
         {
-            if(page.Water.ContainsKey((x,y)) || page.Board(x,y))continue;
+            if(page.Sandy || page.Water.ContainsKey((x,y)) || page.Board(x,y))continue;
             if(page==forest || ShoreTile.Neighbours(x,y,(u,v)=>page.Water.ContainsKey((u,v)))==0)
                 grass&=page.Ground(x,y)==175;
         }
         check(grass && farm.Ground(10,1)==201 && mountain.Ground(10,1)==655,
             "seasonal grass covers dry ground right to the forest bank and meets each soil with its own one-tile border");
         var beach=pages.Single(p=>p.Label=="Beach");
+        check(beach.Sandy && beach.Ground(0,0)==24 && beach.Ground(25,16)==24 &&
+            beach.WaterBase.Sheet=="Maps/spring_beach" && beach.WaterLevel==-1 &&
+            pages.Single(p=>p.Label=="Island").Ground(0,0)==39 && forest.WaterLevel==Terrain.DefaultWater,
+            "the review beach continues seasonal sand to its border with a single shallow water level");
         check(beach.Water.Where(c=>c.Value!="").All(c=>
             (entries[c.Value].Frame>=370)==(ShoreTile.Neighbours(c.Key.X,c.Key.Y,beach.Board)!=0)),
             "only timber receives the pier trim while the beach uses sand");

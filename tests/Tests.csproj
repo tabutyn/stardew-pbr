@@ -93,6 +93,7 @@
     <Compile Include="../src/NativeStorage.cs" />
     <Compile Include="../src/BoulderRelief.cs" />
     <Compile Include="../src/MinePortal.cs" />
+    <Compile Include="../src/ArchitecturalRelief.cs" />
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
     <Compile Include="../src/ActorCoverage.cs" />
@@ -254,6 +255,7 @@
     <Compile Include="../src/Banks.cs" />
     <Compile Include="../src/ReviewRiver.cs" />
     <Compile Include="../src/ShoreMesh.cs" />
+    <Compile Include="../src/ShoreFit.cs" />
     <Compile Include="../src/ShoreLayout.cs" />
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/BackwoodsTrail.cs" />

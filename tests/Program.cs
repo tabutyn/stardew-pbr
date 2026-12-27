@@ -92,6 +92,7 @@ ContinuityTests.Run(Check);
 MenuReliefChecks.Run(Check);
 TreeChecks.Run(Check);
 OrbitColorTests.Run(Check);
+ArchitecturalReliefChecks.Run(Check);
 OrbitWalkTests.Run(Check);
 
 static void Check(bool ok, string label)

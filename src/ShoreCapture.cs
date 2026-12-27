@@ -6,9 +6,10 @@ namespace StardewPBR;
 
 internal sealed partial class Capture
 {
-    readonly record struct ShoreArt(Atlas Source,int Columns,int Id,int Outdoor);
-    readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art);
+    readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
+    readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap);
     readonly Dictionary<int,Coast> coast=new();
+    Atlas? shoreGround;
 
     // Take neighbours from the location, including outside the capture.
     // Never infer a new shore at the camera boundary or from moving foam.
@@ -16,6 +17,7 @@ internal sealed partial class Capture
     {
         if(location.Map.GetLayer("Back") is not { } floor)return;
         var upper=location.Map.GetLayer("Buildings");
+        var front=location.Map.GetLayer("Front");
         var art=new Dictionary<(TileSheet,int),ShoreArt?>();
         int columns=(w+15)/16,ox=region.X/16,oy=region.Y/16;
         Tile? Upper(int x,int y)=>upper!=null && (uint)x<upper.LayerWidth && (uint)y<upper.LayerHeight
@@ -40,8 +42,7 @@ internal sealed partial class Capture
             string family=ShoreCatalog.Family(sheet.ImageSource);
             if(sheet.SheetWidth<=0 || id<0 || !ShoreCatalog.Known(family,id))return art[(sheet,id)]=null;
             var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
-            return art[(sheet,id)]=new ShoreArt(atlas,sheet.SheetWidth,id,
-                family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)?id:-1);
+            return art[(sheet,id)]=new ShoreArt(atlas,sheet.SheetWidth,id,family.ToLowerInvariant());
         }
 
         for(int i=0;i<tileData.Length;i++)
@@ -59,7 +60,15 @@ internal sealed partial class Capture
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=Sprite(Upper(x,y))??Sprite(floor.Tiles[x,y]);
-            coast[i]=new(edges,level,sprite);
+            var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
+                ?Sprite(front.Tiles[x,y]):null;
+            coast[i]=new(edges,level,sprite,cap);
+        }
+        if(coast.Values.Any(t=>t.Art?.Family is "outdoorstilesheet" or "outdoorstilesheet2"))
+        {
+            var ground=location.Map.TileSheets.FirstOrDefault(t=>t.SheetWidth==25 &&
+                ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase));
+            if(ground!=null)shoreGround=read(Game1.content.Load<Texture2D>(ground.ImageSource));
         }
     }
 
@@ -69,30 +78,59 @@ internal sealed partial class Capture
     {
         if(coast.Count==0)return;
         var fitted=world.Coast=new ShoreTile?[tileData.Length];
-        var meshes=new Dictionary<Coast,ShoreTile>();
-        var textures=new Dictionary<ShoreArt,uint[]>();
+        var fit=new ShoreFit();
+        // Keep the inexpensive neighbour-only path on unknown sheets.
+        bool native=shoreReview || coast.Values.Any(cell=>cell.Art.HasValue);
+        var fallback=new Dictionary<(Dry,int),ShoreTile>();
+        HashSet<uint>? ground=null;
+        if(shoreGround is { Width:400,Height:>=448 } atlas && (atlas.Shore??atlas.Art) is { } soil)
+            ground=ShoreFit.GroundPalette((x,y)=>soil[y*400+x].PackedValue);
+        var stamps=new Dictionary<ShoreArt,ShoreFit.Contact[]>();
+        ShoreFit.Contact[]? Read(ShoreArt? source)
+        {
+            if(source is not { } art || art.Source.Art is not { } pixels)return null;
+            if(stamps.TryGetValue(art,out var found))return found;
+            int left=art.Id%art.Columns*16,top=art.Id/art.Columns*16;
+            if(left+16>art.Source.Width || top+16>art.Source.Height)return null;
+            var ink=new ShoreFit.Contact[256];
+            for(int v=0;v<16;v++)
+            for(int u=0;u<16;u++)
+            {
+                int p=(top+v)*art.Source.Width+left+u;
+                var c=pixels[p];
+                if(c.A==255 && art.Source.Shore?[p] is {A:255} spring)c=spring;
+                ink[v*16+u]=ShoreFit.Classify(art.Family,c.PackedValue,ground);
+            }
+            return stamps[art]=ink;
+        }
         int columns=(w+15)/16;
+        var lake=new ShoreFit.Contact[256];
         foreach(var (i,cell) in coast)
         {
             int x=i%columns*16,y=i/columns*16;
             if(x+16>w || y+16>h || edits?.Surfaces?.PondBanks.Any(
                 r=>r.Intersects(x+region.X,y+region.Y,16,16))==true)continue;
-            if(!meshes.TryGetValue(cell,out var mesh))
+            if(!native)
             {
-                uint[]? ink=null;
-                if(cell.Art is { } art && !textures.TryGetValue(art,out ink) && art.Source.Art is { } pixels)
-                {
-                    int left=art.Id%art.Columns*16,top=art.Id/art.Columns*16;
-                    if(left+16<=art.Source.Width && top+16<=art.Source.Height)
-                    {
-                        textures[art]=ink=new uint[256];
-                        for(int v=0;v<16;v++)
-                        for(int u=0;u<16;u++)ink[v*16+u]=pixels[(top+v)*art.Source.Width+left+u].PackedValue;
-                    }
-                }
-                meshes[cell]=mesh=new(cell.Edges,cell.Level,ink,cell.Art?.Outdoor??-1);
+                var key=(cell.Edges,cell.Level);
+                if(!fallback.TryGetValue(key,out var mesh))
+                    fallback[key]=mesh=new(cell.Edges,cell.Level,null);
+                fitted[i]=mesh;
+                continue;
             }
-            fitted[i]=mesh;
+            var ink=Read(cell.Art);
+            if(ink!=null && Read(cell.Cap) is { } cap)
+            {
+                ink=(ShoreFit.Contact[])ink.Clone();
+                for(int j=0;j<256;j++)
+                    if(cap[j]!=ShoreFit.Contact.Water)ink[j]=cap[j];
+            }
+            // A missing diagonal in a review assembly is explicitly
+            // open water. Unknown game tiles retain a geometric fallback.
+            if(shoreReview && cell.Art==null)ink=lake;
+            fit.Add(x/16,y/16,new(cell.Edges,cell.Level,ink));
         }
+        fit.Solve(shoreReview);
+        foreach(var (x,y) in fit.Cells)fitted[y*columns+x]=fit.Mesh(x,y);
     }
 }

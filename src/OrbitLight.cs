@@ -417,8 +417,12 @@ internal sealed class OrbitLight
     internal Vector3 Exposure(Vector3 point,Vector3 n,int owner)
     {
         var calibration=scene.Frame.Reconstruction;
-        n=calibration.Normal(n);
-        var p=point+calibration.Stored(n*.7f);
+        // Offset visibility rays along the actual mesh, then use the same
+        // painted normal as gameplay for the light's angle of incidence.
+        var geometric=calibration.Normal(n);
+        var p=point+calibration.Stored(geometric*.7f);
+        var detail=options.Normals?scene.PaintedNormal(point,n,owner):n;
+        n=detail==n?geometric:calibration.Normal(detail);
         var ambient=sky.Ambient*(.70f+.10f*Max(0,n.Z));
         var direction=sky.Direction;
         float incidence=Vector3.Dot(direction,n);
