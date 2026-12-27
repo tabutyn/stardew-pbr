@@ -19,12 +19,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Replace overlapping cliff guide ink during retrace | Ready for review | Windows | this commit | 1,464 Release checks. Replaced all 18 sampled overlaps in a copy of the saved farm draft. Vertical return passes, corner splices and nearby terrain joins pass. Point Nudge and draft format retained. |
-| Optional review yard on startup | In progress | macOS | mac/review-start (a8554f6) | Keep ordinary saves on their existing startup flow and let the Mac River Test profile enter section 1 automatically. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Optional review yard on startup | [3045768](https://github.com/tabutyn/stardew-pbr/commit/3045768ae88695bcccfaccb1ae45b23b2d5849a1) | Mac Release passed 1,468 checks with a clean build. The River Test Dock app loaded the disposable save and opened section 1, Everyday farm, with 14 exhibits and live lighting. One game session, and both terrain files and the four save files matched their original hashes. |
 | Layered shoreline rock, water and foam | [8090ef5](https://github.com/tabutyn/stardew-pbr/commit/8090ef55bb607b20e0807599d89f585d8a3a3a37) | Debian Release 1,468 checks. Native SMAPI review yard, Forest, Mountain and Beach verified 401,160 recomposed texels, including 31,928 blended samples. The yard recovered 4,650 water receivers, matched 4,176 original-angle depth samples and removed the blue strip from 5,360 reflected bank samples. |
 | Mesh shadow audit and native river reflection depth | [a078d5a](https://github.com/tabutyn/stardew-pbr/commit/a078d5ad6f0d712305da06a3929326cfdc5fbb03) | Debian Release passed 1,458 checks. Native SMAPI matched 16,296 caster columns to the Coop, Barn, Silo and Shed orbit meshes. Suppressed their extra native contact shadows during capture and play, and verified F8 restored vanilla shadows. The bank or foreground geometry covered all 854 farther reflected samples, up from zero in the baseline. |
 | Point handles for cliff Nudge | [e4f2a59](https://github.com/tabutyn/stardew-pbr/commit/e4f2a59c443566dbc4376bbc83580ea043374578) | Clean Mac Release and 1,452 checks. Replayed 55 single-point moves against a copy of the saved Hill-top map, including save, reopen and undo. All 240 plan edges preserved. Added checks for individual shared and interior points, unrelated overlapping guides and an exact rebuilt crest sample. |
