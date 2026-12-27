@@ -393,9 +393,10 @@ internal sealed class Scene
         if(p.Art.Design==Design.IslandSuspension && Terrain.SuspensionAt(p.Art.X,(int)p.Front) is { } grade)
             return grade.Foundation;
         int x=p.Art.X+p.Art.Width/2,y=(int)p.Front;
-        if(BeachPierArt.MarineSupport(p.Art.Design))
+        if(BeachPierArt.MarineSupport(p.Art.Design) || p.Art.Design==Design.CrabPot)
         {
-            var water=Terrain.Tile(Math.Clamp(x,0,W-1),Math.Clamp(y-1,0,H-1));
+            int row=p.Art.Design==Design.CrabPot?p.Art.Y+7:y-1;
+            var water=Terrain.Tile(Math.Clamp(x,0,W-1),Math.Clamp(row,0,H-1));
             if(water.Water)return water.WaterZ??StardewPBR.Terrain.DefaultWater;
         }
         // MapGeometry supplies the foundation for each shelf and rock

@@ -590,6 +590,29 @@ internal static class PlaceableChecks
         check(crabPot.Column(7,5)<crabPot.Column(2,5) && crabPot.Column(0,0)==0 &&
               crabPot.WorldFaces.Any(f=>f.Normal.X>.4f && f.Normal.Y>.2f),
             "the crab pot has an inset opening and a rounded barrel instead of square corners");
+        check(Enumerable.Range(710,5).All(i=>CrabBasket.Frame(24,new(i%24*16,i/24*16),new(16,16))) &&
+              !CrabBasket.Frame(24,new(715%24*16,715/24*16),new(16,16)) &&
+              !CrabBasket.Frame(8,new(710%24*16,710/24*16),new(16,16)) &&
+              CrabBasket.Position(new(16,16),new(16.75f,20.5f)) && !CrabBasket.Position(new(16,16),new(16,22)),
+            "only native basket frames near a placed crab pot match its bob and shoreline pose");
+        var betweenStaves=Enumerable.Range(0,crabPot.Width)
+            .Count(x=>Enumerable.Range(0,crabPot.Depth).All(y=>!crabPot.BlocksColumn(x,y,2.5f,2.5f)) &&
+                Enumerable.Range(0,crabPot.Depth).Any(y=>crabPot.BlocksColumn(x,y,4.5f,4.5f)));
+        check(betweenStaves>=2 && crabPot.SeparateShadowParts &&
+              crabPot.Column(8,5)<2f && crabPot.Column(13,5)>5,
+            "the crab-pot throat reaches the basket floor and shadows pass between staves");
+        const int marshWidth=32;
+        var bedTiles=Enumerable.Repeat(new TileInfo(true,WaterZ:-11),4).ToArray();
+        var marshOwners=new int[marshWidth*marshWidth];
+        const int slat=12*marshWidth+16;
+        marshOwners[slat]=1;
+        var marsh=new Scene(new Frame(marshWidth,marshWidth,new byte[3*marshOwners.Length],marshOwners,
+            new[]{new Sprite(Kind.Water,0,0,marshWidth,marshWidth),new Sprite(Kind.Prop,8,5,16,16,Design:Design.CrabPot)},
+            Array.Empty<Vector2>(),Tiles:bedTiles));
+        check(marsh.Support(marsh.Proxies[1])==-11 && marsh.Terrain!.Height(slat)==-11 &&
+              !marsh.Terrain.WaterPixels.Contains(slat) && marsh.Terrain.WaterPixels.Contains(slat+1),
+            "a basket occludes just its water samples while the underlying water remains at its native level");
+
     }
 
     static void FeedAndCollectionProfiles(Action<bool,string> check)

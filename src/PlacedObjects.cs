@@ -10,6 +10,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int,int),int> objects=new();
     readonly Dictionary<(int,int),int> outputs=new();
     readonly Dictionary<(int,int),int> icons=new();
+    readonly List<Vector2> crabPots=new();
     readonly record struct PlacardDraw(int Owner,Atlas Atlas,Rectangle Source,bool Large);
     readonly Dictionary<(int,int),PlacardDraw> placards=new();
     readonly Dictionary<int,Atlas> resourceTextures=new();
@@ -97,6 +98,8 @@ internal sealed partial class Capture
                 obj is Fence,obj.bigCraftable.Value,loose,style);
             items[(x,y)]=item;
             int left=x*16,top=y*16;
+            if(obj is StardewValley.Objects.CrabPot pot && obj.GetType()==typeof(StardewValley.Objects.CrabPot))
+                crabPots.Add(new Vector2(left,top)+pot.directionOffset.Value/4);
             if(left<0 || top<0 || left>=w || top>=h)continue;
             int Add(Kind k)
             {

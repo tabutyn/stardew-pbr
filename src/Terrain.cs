@@ -464,7 +464,10 @@ internal sealed partial class Terrain
                 face[i]=11;
             }
             int datum=Datum(i%w,i/w);
-            elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
+            // The basket occludes the receiver but still floats over
+            // the same water plane when seen from the side.
+            bool basket=tile.Water && !cap && f.Sprites[f.Owner[i]].Design==Design.CrabPot;
+            elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
         }
         deckLevels=planks.Values.Distinct().ToArray();
         if(!f.FarmCliffs && tiles.Any(tile=>tile.EastApron))FitIslandApron(f.Area);

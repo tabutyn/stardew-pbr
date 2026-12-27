@@ -1667,7 +1667,16 @@ internal sealed partial class Capture
         SprinklerStyle sprinkler=default;
         Design model=transport;
         bool stencil=false,machineStencil=false;
-        if(furnishing is { } piece)model=piece.Design;
+        bool basket=tex.Name=="maps/springobjects" && tex.Art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            CrabBasket.Frame(tex.Width/16,new(xy.X,xy.Y),new(q.Span.X,q.Span.Y)) &&
+            crabPots.Any(p=>CrabBasket.Position(new(p.X,p.Y),new(lo.X,lo.Y)));
+        if(basket)
+        {
+            model=Design.CrabPot;
+            k=Kind.Prop;
+            stencil=machineStencil=true;
+        }
+        else if(furnishing is { } piece)model=piece.Design;
         else if(tex.Name=="tilesheets/craftables")
         {
             int index=(int)MathF.Round(xy.Y)/32*(tex.Width/16)+(int)MathF.Round(xy.X)/16;
@@ -1679,6 +1688,7 @@ internal sealed partial class Capture
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)
         {
             model=Designs.Small(item.Name);
+            if(model==Design.CrabPot)model=Design.None; // Only the native placed basket can use this fit.
             bool wholeFrame=Math.Abs(Math.Abs(q.Span.X)-16)<.02f && Math.Abs(q.Span.Y-16)<.02f;
             if(FieldBlockArt.Model(model))
                 model=wholeFrame?FieldBlockArt.Match(item.QualifiedItemId,tex.Width/16,(int)xy.X,(int)xy.Y):Design.None;
@@ -1691,8 +1701,7 @@ internal sealed partial class Capture
                     model=sprinkler.Model;
                 }
             }
-            machineStencil=tex.Art!=null && wholeFrame &&
-                (model==Design.CrabPot || FieldBlockArt.Model(model) || sprinkler.Native);
+            machineStencil=tex.Art!=null && wholeFrame && (FieldBlockArt.Model(model) || sprinkler.Native);
             stencil=machineStencil;
         }
         else if(k==Kind.Decor && item?.Big==true && hi.X-lo.X<=17 && hi.Y-lo.Y>=16)
