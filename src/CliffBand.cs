@@ -47,6 +47,87 @@ internal sealed class CliffBand
     internal bool Inside(int x,int y)=>y>=(Back(x)??North) && y<South && x>=Start(y) && x<End(y);
     internal int BaseRow(int x)=>(int)Ceiling((Bottom(x)+Bottom(x+1)-1)*.5f);
 
+    // Subdivide both rims together at sustained changes of direction.
+    // A one-pixel step in the paint belongs at the lip, not in a vertical
+    // rib running the full height of the cliff. Keep the knots in map
+    // coordinates so rebuilding a smaller capture gives the same planes.
+    readonly Vector2[]? panels;
+    static Vector2[]? Panels(float[] top,float[] bottom)
+    {
+        int n=top.Length;
+        var knots=new Vector2[n];
+        for(int i=0;i<n;i++)knots[i]=new(top[i],bottom[i]);
+        const int shoulder=5;
+        if(n<=2*shoulder)return null;
+        // Preserve an already planar run or a clean, isolated corner
+        // exactly. Subdivide when the measured direction keeps changing.
+        int last=-shoulder;
+        bool noisy=false;
+        for(int i=1;i<n-1;i++)
+        {
+            if(bottom[i]-top[i]<12 || (knots[i-1]+knots[i+1]-2*knots[i]).LengthSquared()<.01f)continue;
+            if(i-last<shoulder){noisy=true;break;}
+            last=i;
+        }
+        if(!noisy)return null;
+        var trend=new Vector2[n];
+        for(int i=0;i<n;i++)
+        {
+            int r=Math.Min(5,Math.Min(i,n-1-i));
+            for(int j=i-r;j<=i+r;j++)trend[i]+=knots[j];
+            trend[i]/=2*r+1;
+        }
+        // Estimate the endpoint from its neighbourhood without dragging
+        // a diagonal toward the middle or anchoring a whole face to a chip.
+        trend[0]=2*trend[3]-trend[6];
+        trend[^1]=2*trend[^4]-trend[^7];
+        var work=new Stack<(int Left,int Right)>();
+        work.Push((0,n-1));
+        while(work.TryPop(out var span))
+        {
+            var (a,b)=span;
+            int split=-1;
+            float error=2.6f;
+            for(int i=a+shoulder;i<=b-shoulder;i++)
+            {
+                var d=Vector2.Abs(trend[i]-Vector2.Lerp(trend[a],trend[b],(i-a)/(float)(b-a)));
+                if(Max(d.X,d.Y)<=error)continue;
+                error=Max(d.X,d.Y);
+                split=i;
+            }
+            if(split>=0)
+            {
+                work.Push((a,split));
+                work.Push((split,b));
+                continue;
+            }
+            for(int i=a;i<=b;i++)
+                knots[i]=trend[a]+(trend[b]-trend[a])*((i-a)/(float)(b-a));
+        }
+        return knots;
+    }
+
+    float FaceHeight(int x,int y,float top,float bottom,float level)
+    {
+        if(y>=bottom)return Floor;
+        if(y<=top)return Floor+level;
+        float span=bottom-top;
+        if(panels==null || span<12)return Floor+level*Math.Clamp((bottom-y)/Max(1,span),0,1);
+        var panel=panels[Math.Clamp(x-first,0,panels.Length-1)];
+        float depth=panel.Y-panel.X;
+        if(depth<12)return Floor+level*(bottom-y)/span;
+        // Short bevels meet the exact drawn lines. Their other endpoints
+        // lie on the broad face, shared by all cells in the subdivision.
+        float rim=Min(7,span*.25f);
+        float v=Math.Clamp(y,top+rim,bottom-rim);
+        // Keep any overhang confined to the bevel. A short painted
+        // course would otherwise tip the whole central plane backwards.
+        float t=Math.Clamp(.5f+((panel.X+panel.Y)*.5f-v)/Max(level,depth),0,1);
+        if(y<v)t=1-(1-t)*(y-top)/rim;
+        if(y>v)t*=(bottom-y)/rim;
+        return Floor+level*t;
+    }
+
     internal float Z(int x,int y)
     {
         float top=Top(x),bottom=Bottom(x);
@@ -57,13 +138,13 @@ internal sealed class CliffBand
         if(y<=top)return Floor+level;
         // A measured flat top uses one fixed pair per column. Switching
         // endpoint heights on a wavy side would reverse the slope.
-        if(shelfRise.HasValue)return Floor+level*Math.Clamp((bottom-y)/Max(1,bottom-top),0,1);
+        if(shelfRise.HasValue)return FaceHeight(x,y,top,bottom,level);
         // An Edge is the end of the wall. Even if the rock outline
         // wiggles left and right, its descent must remain monotonic.
         int row=Math.Clamp(y-North,0,west.Length-1);
-        if(rise[0]>0 && x<=west[row]+1){top=crest[0];bottom=ground[0];}
-        if(rise[^1]>0 && x>=east[row]-1){top=crest[^1];bottom=ground[^1];}
-        return Floor+level*Math.Clamp((bottom-y)/Max(1,bottom-top),0,1);
+        if(rise[0]>0 && x<=west[row]+1)return FaceHeight(first,y,crest[0],ground[0],level);
+        if(rise[^1]>0 && x>=east[row]-1)return FaceHeight(first+crest.Length-1,y,crest[^1],ground[^1],level);
+        return FaceHeight(x,y,top,bottom,level);
     }
 
     internal static CliffBand? Measure(CliffNetwork.Face face)
@@ -87,6 +168,7 @@ internal sealed class CliffBand
         int last=(int)Max(face.Crest[^1].X,face.Ground[^1].X);
         crest=Profile(face.Crest,first,last,false);
         ground=Profile(face.Ground,first,last,false);
+        panels=Panels(crest,ground);
         rise=Heights(crest,ground,face.Left.Length==1,face.Right.Length==1);
         var left=face.LeftRim.Reverse().Concat(face.Left.Reverse().Skip(1)).ToArray();
         var right=face.RightRim.Reverse().Concat(face.Right.Reverse().Skip(1)).ToArray();

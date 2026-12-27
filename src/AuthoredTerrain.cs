@@ -14,7 +14,7 @@ internal sealed partial class Terrain
     int editedLeft,editedRight;
     // One mask for the XY footprint and the projected cells. Neighboring
     // plan edits have their own side quads, a band boundary still needs a join.
-    const byte Plan=1,Projected=2,Passage=4,Shelf=8;
+    const byte Plan=1,Projected=2,Passage=4,Shelf=8,Walkway=16;
     const int BaseStrip=16,PassWidth=64;
     byte[]? bandMask;
     internal bool HasElevationEdits=>editedGround!=null;
@@ -177,7 +177,12 @@ internal sealed partial class Terrain
             {
                 int left=a.End(y),right=b.Start(y);
                 if(right-left is <=0 or >PassWidth)continue;
-                for(int x=Math.Max(area.X,left);x<Math.Min(area.X+w,right);x++)Ground(x,y,0);
+                for(int x=Math.Max(area.X,left);x<Math.Min(area.X+w,right);x++)
+                {
+                    Ground(x,y,0);
+                    int i=(y-area.Y)*w+x-area.X;
+                    if(Edited(i) && !IsFace(i) && Height(i)==0)bandMask![i]|=Walkway;
+                }
             }
         }
 
@@ -654,6 +659,15 @@ internal sealed partial class Terrain
             if(sourceY>=plane-top-1 && sourceY<=toe-low)return top-low;
         }
         return null;
+    }
+
+    // A point at height z projects z pixels farther north than its
+    // footprint. A wavy lip can therefore share a shadow column with
+    // open trail. Keep the lip overhead without extruding it to the dirt.
+    void TrailClearance(int i,float height)
+    {
+        if(height<=1 || bandMask==null || (bandMask[i]&Walkway)==0)return;
+        cliffGaps[i]=new(0,height-1);
     }
 
     internal void ClearInferredBlockers(Scene scene)

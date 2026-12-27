@@ -854,7 +854,11 @@ internal sealed partial class Terrain
             else if(!IsFace(i) && elevation[i]!=0)
             {
                 int row=(int)MathF.Floor(y+.5f+Height(i));
-                if((uint)row<h)floor[row*w+x]=elevation[i];
+                if((uint)row<h)
+                {
+                    floor[row*w+x]=elevation[i];
+                    TrailClearance(row*w+x,elevation[i]);
+                }
             }
         }
         void WriteGrade(int x,int y,float a,float b)
@@ -1411,5 +1415,6 @@ internal sealed partial class Terrain
         if(height<=scene.Blockers[index])return;
         scene.Blockers[index]=(byte)Math.Clamp((int)MathF.Ceiling(height),0,255);
         scene.BlockerOwner[index]=ShadowOwner;
+        TrailClearance(index,Math.Max(height,floor[index]));
     }
 }

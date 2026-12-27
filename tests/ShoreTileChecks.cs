@@ -26,6 +26,7 @@ static class ShoreTileChecks
 
         Assemblies(entries,check);
         Contacts(check);
+        TwoRowPond(check);
         SweptWater(check);
 
         var ink=new uint[256];
@@ -220,6 +221,40 @@ static class ShoreTileChecks
                 Vector3.Cross(p.B-p.A,p.C-p.A).Z>=0 && Vector3.Cross(p.C-p.A,p.D-p.A).Z>=0)),
                 $"narrow bends at {level} stay connected without backward triangles");
         }
+    }
+
+    static void TwoRowPond(Action<bool,string> check)
+    {
+        check(ShoreFit.PondRock("outdoorstilesheet",1269) && ShoreFit.PondRock("outdoorstilesheet2",852) &&
+            !ShoreFit.PondRock("outdoorstilesheet",852) && !ShoreFit.PondRock("outdoorstilesheet",1246),
+            "the lower pond rock comes from its own outdoor atlas and ignores the blue pool floor");
+        var lip=Enumerable.Range(0,256).Select(i=>i<8*16?ShoreFit.Contact.Land:
+            i<14*16?ShoreFit.Contact.Bank:ShoreFit.Contact.Water).ToArray();
+        const uint rock=0xff443388,water=0xffcc8855;
+        var upper=ShoreFit.Pond(lip,i=>i>=14*16?rock:water);
+        var lower=ShoreFit.Pond(null,i=>i<8*16?rock:water);
+        check(lip[^1]==ShoreFit.Contact.Water && upper[^1]==ShoreFit.Contact.Bank &&
+            lower[0]==ShoreFit.Contact.Bank && lower[^1]==ShoreFit.Contact.Water,
+            "the opaque lower course continues behind transparent foam without altering the shared tile mask");
+        var fit=new ShoreFit();
+        for(int x=0;x<3;x++)
+        {
+            fit.Add(x,1,new(Dry.N,-8,upper));
+            fit.Add(x,2,new(0,-8,lower));
+        }
+        fit.Solve(pond:true);
+        const int w=48,h=64;
+        var coast=new ShoreTile?[12];
+        foreach(var (x,y) in fit.Cells)coast[y*3+x]=fit.Mesh(x,y);
+        var edits=ElevationEdits.Empty with {Surfaces=new(Array.Empty<CliffCourse>(),Array.Empty<RaisedShelf>(),
+            Array.Empty<MapRegion>(),new[]{new MapRegion(0,0,w,h)},Array.Empty<RecessedBackdrop>())};
+        var frame=new Frame(w,h,new byte[3*w*h],Enumerable.Range(0,w*h).Select(i=>i/w>=24?1:0).ToArray(),
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),
+            Tiles:Enumerable.Range(0,12).Select(i=>new TileInfo(i>=3)).ToArray(),FarmCliffs:true)
+            {World=new(){Coast=coast},ElevationEdits=edits};
+        var scene=new Scene(frame);
+        check(Enumerable.Range(0,h).All(y=>Math.Abs(scene.Height[y*w+23]-Math.Clamp((23f-y)*8/17,-8,0))<.15f),
+            "the pond drops once across a tile seam then stays level even with a legacy pond grade");
     }
 
     static void SweptWater(Action<bool,string> check)

@@ -42,6 +42,7 @@ internal static class ElevationEditorChecks
         ContinuousBase(check);
         UnifiedCrests(check);
         PixelStencil(check);
+        FacetedWalls(check);
         CliffRetracing(check);
         ReturnStrokes(check);
         StraightStrokes(check);
@@ -433,6 +434,21 @@ internal static class ElevationEditorChecks
                 Enumerable.Range(left.End(y),right.Start(y)-left.End(y)).All(x=>Flat(x,y))) &&
             terrain.Height(620-origin)>40 && terrain.Height(696-origin)>40,
             "the north path stays at Base from the map boundary through both bends without lowering either shelf");
+        var lamp=new Lighting(built,false);
+        bool clear=true,lip=false;
+        for(int y=0;y<95;y++)
+        for(int x=left.End(y);x<right.Start(y);x++)
+        {
+            int i=y*w+x-origin;
+            if(terrain.FloorAt(i)>8)
+            {
+                lip=true;
+                clear&=!terrain.BlocksFloor(i,2) && terrain.BlocksFloor(i,terrain.FloorAt(i)-.5f);
+            }
+            clear&=lamp.Visibility(0,x-origin,y,0,new Vector3(656-x,0,24),0)==1;
+        }
+        check(lip && clear && terrain.BlocksFloor(85*w+620-origin,2),
+            "both jagged rims leave the trail clear for the light but keep the ledge overhead and the solid shelf behind it");
         check(Enumerable.Range(530,310).All(x=>{
                 var band=x<left.Right?left:right;
                 return x>=left.Right && x<right.Left ||
@@ -688,6 +704,37 @@ internal static class ElevationEditorChecks
         var pond=new Scene(changed with {Tiles=protectedTiles});
         check(!pond.Terrain!.Edited(40*w+50) && wet.Edited(40*w+50),
             "a measured wall cannot take ownership of water");
+    }
+
+    static void FacetedWalls(Action<bool,string> check)
+    {
+        const int span=128;
+        // A broad plane, sustained diagonal bend and second flat. Each
+        // boundary has independent, one-source-pixel chips.
+        int Top(int x)=>24+Math.Clamp(x-48,0,32);
+        Vector2[] Rim(int offset,int wave)=>Enumerable.Range(0,span+1)
+            .Select(x=>new Vector2(x,Top(x)+offset+(x%wave==2?1:0))).ToArray();
+        var a=Rim(0,5);
+        var b=Rim(48,7);
+        var band=CliffBand.Measure(new(a,b,new[]{a[0],b[0]},new[]{a[^1],b[^1]},
+            new[]{a[0]},new[]{a[^1]},new(),Array.Empty<Vector2[]>()))!;
+        band.SetRise(48);
+        bool exact=true,flat=true,diagonal=true;
+        for(int x=0;x<=span;x++)
+        {
+            int top=(int)a[x].Y,toe=(int)b[x].Y;
+            exact&=band.Z(x,top)==48 && band.Z(x,toe)==0 &&
+                Enumerable.Range(top,toe-top).All(y=>band.Z(x,y)>band.Z(x,y+1));
+            if(x==span)continue;
+            for(int y=top+10;y<toe-10;y++)
+            {
+                float delta=band.Z(x+1,y)-band.Z(x,y);
+                if(x is >=7 and <38 or >=90 and <121)flat&=Math.Abs(delta)<.06f;
+                if(x is >=56 and <72)diagonal&=delta is >.8f and <1.2f;
+            }
+        }
+        check(exact,"subdivided faces meet both hand-drawn rims without changing the height or reversing a column");
+        check(flat && diagonal,"single-pixel steps stop at the bevel and broad panels retain the deliberate diagonal bend");
     }
 
     static void ContourCourses(Action<bool,string> check)

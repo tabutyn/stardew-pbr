@@ -44,16 +44,20 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
         var deadline=DateTime.UtcNow.AddSeconds(90);
         var (cliff,place)=view switch
         {
+            "walkway"=>(new Vector2(41,5),"north walkway"),
             "west"=>(new Vector2(9,34),"west cliffs"),
             "northwest"=>(new Vector2(7,10),"northwest corner"),
             _=>(new Vector2(39,10),"north cliff")
         };
+        bool lit=view=="walkway";
+        live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
         helper.Events.GameLoop.UpdateTicked+=Update;
 
         void Finish()
         {
+            live.LaunchBareMap=false;
             if(previousPause.HasValue)Game1.options.pauseWhenOutOfFocus=previousPause.Value;
             helper.Events.GameLoop.UpdateTicked-=Update;
         }
@@ -98,6 +102,13 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                 {
                     if(!Context.IsPlayerFree || Game1.currentLocation is not Farm || Game1.player.Tile!=cliff)
                         return;
+                    if(lit)
+                    {
+                        if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;
+                        log.Log($"Terrain Review ready at the {place} in lit view.",LogLevel.Info);
+                        Finish();
+                        return;
+                    }
                     opening=live.OpenLaunchTerrain(view);
                 }
                 if(!opening || !live.LaunchTerrainReady)return;

@@ -651,7 +651,10 @@ internal sealed class Scene
         if(owner<0)
         {
             bool floor=groundDetail?GroundRelief.Floor(this,i):finishes[visible]==ArchitecturalRelief.Finish.Floor;
-            if(!floor)return face;
+            bool rock=Terrain is { } land && land.Edited(i) && land.IsFace(i) &&
+                (Ground[i] || Proxies[visible].Form is Form.Cliff or Form.Plateau ||
+                    Frame.Sprites[visible].Kind is Kind.Ground or Kind.Wood or Kind.Paving);
+            if(!floor && !rock)return face;
         }
         else if(visible!=owner)return face;
         if(Vector3.Dot(SurfaceNormal[i],face)<.995f)return face;

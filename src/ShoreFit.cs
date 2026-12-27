@@ -5,6 +5,29 @@ namespace StardewPBR;
 internal sealed class ShoreFit
 {
     internal enum Contact : byte { Water, Bank, Land }
+
+    // On the standard outdoor sheets the exposed bank is painted twice.
+    // Buildings supplies the lip, Back continues the submerged rock, even
+    // on cells surrounded by water. Other blue bed frames contain plants,
+    // gravel or a pool shadow, not relief.
+    internal static bool PondRock(string family,int id)=>family switch
+    {
+        "outdoorstilesheet"=>id is >=1243 and <=1245 or >=1266 and <=1270,
+        "outdoorstilesheet2"=>id is 820 or 835 or 896 or 961 or >=848 and <=852,
+        _=>false
+    };
+
+    internal static Contact[] Pond(Contact[]? lip,Func<int,uint> bed)
+    {
+        var ink=lip==null?new Contact[256]:(Contact[])lip.Clone();
+        for(int i=0;i<256;i++)
+        {
+            uint c=bed(i);
+            if(ink[i]==Contact.Water && c>>24==255 && !WaterSurface.PaintedWater(c))
+                ink[i]=Contact.Bank;
+        }
+        return ink;
+    }
     internal static Contact Classify(string family,uint ink,HashSet<uint>? ground=null)
     {
         // The outdoor overlays leave the lake clear, including the
@@ -56,7 +79,7 @@ internal sealed class ShoreFit
     // Fit both sides of each join before creating triangles. Heights live
     // at texel centers, so no footprint average can move the last grass
     // pixel into the lake or lift a ripple onto an adjoining rock.
-    internal void Solve(bool review=false)
+    internal void Solve(bool review=false,bool pond=false)
     {
         // A face can start at the last dry texel center. Include the
         // half-pixel between that center and the tile seam when needed.
@@ -107,6 +130,7 @@ internal sealed class ShoreFit
                     :(tile.Edges&(dy>0?Dry.S:dx<0?Dry.W:Dry.E))==0;
             }
         }
+        if(pond)FitPondFaces();
         // Y = projected row + Z. Fit the rock between the last land
         // and the first water, even when they lie on different tiles.
         // First push the dry constraint down through the bevel, then
@@ -142,6 +166,55 @@ internal sealed class ShoreFit
                 }
             }
         }
+    }
+
+    // Relax the bank as one surface across tile seams. Only the rock
+    // samples move. The last turf pixel and the first wet one fix the
+    // two boundary heights, including at diagonal and concave corners.
+    // Prelink the four neighbours once, outside the relaxation loop.
+    void FitPondFaces()
+    {
+        var index=tiles.Keys.Select((key,i)=>(key,i)).ToDictionary(p=>p.key,p=>p.i*256);
+        int land=tiles.Count*256;
+        var z=new float[land+1];
+        var rock=new List<(int I,int W,int E,int N,int S,int Level)>();
+        foreach(var ((x,y),tile) in tiles)
+        {
+            int start=index[(x,y)];
+            heights[(x,y)].CopyTo(z,start);
+            if(tile.Ink==null)continue;
+            int Neighbour(int u,int v,Dry edge)
+            {
+                if(index.TryGetValue((x+(u>>4),y+(v>>4)),out int offset))
+                    return offset+(v&15)*16+(u&15);
+                return (tile.Edges&edge)!=0?land:-1;
+            }
+            for(int i=0;i<256;i++)
+            {
+                if(tile.Ink[i]!=Contact.Bank)continue;
+                int u=i%16,v=i/16;
+                rock.Add((start+i,Neighbour(u-1,v,Dry.W),Neighbour(u+1,v,Dry.E),
+                    Neighbour(u,v-1,Dry.N),Neighbour(u,v+1,Dry.S),tile.Level));
+            }
+        }
+        // Red-black SOR is independent of capture order. The final
+        // projection constraints in Solve still prevent folded triangles.
+        for(int pass=0;pass<80;pass++)
+        {
+            float change=0;
+            for(int parity=0;parity<=1;parity++)
+            foreach(var p in rock)
+            {
+                if(((p.I^(p.I>>4))&1)!=parity)continue;
+                float At(int i)=>i<0?p.Level:z[i];
+                float mean=(At(p.W)+At(p.E)+At(p.N)+At(p.S))*.25f;
+                float old=z[p.I];
+                z[p.I]=Math.Clamp(old+1.72f*(mean-old),p.Level,0);
+                change=Math.Max(change,Math.Abs(z[p.I]-old));
+            }
+            if(change<.0002f)break;
+        }
+        foreach(var (key,start) in index)Array.Copy(z,start,heights[key],0,256);
     }
 
     internal ShoreTile Mesh(int x,int y)

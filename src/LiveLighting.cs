@@ -37,6 +37,12 @@ internal sealed class LiveLighting
     static bool saveRestored;
     readonly bool standardFarmTerrainReview;
     bool TerrainReview(GameLocation location)=>standardFarmTerrainReview && location is Farm && Game1.whichFarm==0;
+    // The editor needs a bare map. In play the game draws every tree
+    // and building again, so the lens and the lights need their owners too.
+    internal bool LaunchBareMap { get; set; }
+    (OrbitDrag Press,Point Hit,int X,int Y,bool Editor,bool Fit)? awaitingMap;
+    bool BareMap(GameLocation location)=>TerrainReview(location) &&
+        (LaunchBareMap || awaitingMap.HasValue || orbit!=null);
     internal bool TerrainEditorOpen=>orbit?.ElevationReview==true;
     internal bool TerrainClockPaused=>Context.IsWorldReady && standardFarmTerrainReview;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -126,6 +132,7 @@ internal sealed class LiveLighting
 
     internal bool OpenLaunchTerrain(string? location)
     {
+        if(standardFarmTerrainReview && Renderer?.Scene.Frame.TerrainReview!=true)return false;
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
         if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),
@@ -146,13 +153,19 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false)
+    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false,bool fit=false)
     {
         if(!CanStartOrbit || shown is not View view || Renderer is not { } renderer)return false;
         try
         {
             var scene=renderer.Scene;
-            var shapes=TerrainReview(Game1.currentLocation)?Array.Empty<Cutout>():cursorActors;
+            if(TerrainReview(Game1.currentLocation) && !scene.Frame.TerrainReview)
+            {
+                awaitingMap=(drag,hit,x,y,elevation,fit);
+                delay=1;
+                return true;
+            }
+            var shapes=scene.Frame.TerrainReview?Array.Empty<Cutout>():cursorActors;
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             var location=Game1.currentLocation;
             string save=ElevationSave;
@@ -172,6 +185,7 @@ internal sealed class LiveLighting
                 },lanternPosition,elevation,ReviewNote,dragging,
                 ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,map,season,
                 ReviewYard.IsObjectReviewMap(name)?ReviewApprove:null);
+            if(fit)orbit.QueueAutoFit();
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
@@ -334,8 +348,7 @@ internal sealed class LiveLighting
                 helper.Input.Suppress(e.Button);
                 var (x,y)=OrbitPointer(e.Cursor);
                 var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
-                if(BeginOrbit(new(default,x,y),hit,x,y,elevation:true) && e.Button==SButton.I)
-                    orbit?.QueueAutoFit();
+                BeginOrbit(new(default,x,y),hit,x,y,elevation:true,fit:e.Button==SButton.I);
                 return;
             }
             if(e.Button==SButton.Q && enabled && Context.IsPlayerFree && Available())
@@ -413,7 +426,7 @@ internal sealed class LiveLighting
         var building=scenes.Clear();
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
-        failed=null;orbitMesh=null;
+        failed=null;orbitMesh=null;awaitingMap=null;
         pointer=default;Aim=default;
         lantern.Reset();lanternPosition=null;
         exposure=default;
@@ -535,7 +548,7 @@ internal sealed class LiveLighting
         checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
         changes??=new ObjectChanges(location);
         var layer=new LiveObjects(location,Capture.Window(location));
-        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),TerrainReview(location));
+        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),BareMap(location));
         stagedObjects=layer;
         var initial=Current(capture.Area);
         var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();
@@ -568,6 +581,16 @@ internal sealed class LiveLighting
                 return;
             }
             if(scenes.Building || !Retired() || !Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool)return;
+            if(standardFarmTerrainReview)
+            {
+                bool bare=Renderer.Scene.Frame.TerrainReview;
+                if(bare && awaitingMap is { } request && CanStartOrbit)
+                {
+                    awaitingMap=null;
+                    BeginOrbit(request.Press,request.Hit,request.X,request.Y,request.Editor,fit:request.Fit);
+                }
+                if(bare!=BareMap(location) && delay<=0)delay=1;
+            }
             if(delay<=0 && e.IsMultipleOf(12) &&
                 (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay ||
                  PetBowlState(location)!=petBowlState))delay=1;
@@ -652,7 +675,7 @@ internal sealed class LiveLighting
                     bool fallback=false;
                     var soil=objects?.Crops.Snapshot(out fallback);
                     if(fallback)Invalidate(Game1.currentLocation);
-                    bool terrainOnly=TerrainReview(Game1.currentLocation);
+                    bool terrainOnly=renderer.Scene.Frame.TerrainReview;
                     orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil,
                         terrainOnly?null:actors.Contacts?.Snapshot(area));
                     orbit.update(Game1.currentGameTime);

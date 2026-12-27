@@ -259,6 +259,20 @@ internal sealed partial class Terrain
         }
         if(WaterPixels.Count==0)return;
         var authored=f.ElevationEdits?.Surfaces?.PondBanks;
+        if(coast!=null && authored is {Length:>0})
+        {
+            // Legacy broad pond grades are a fallback for the whole
+            // basin. Seeding them again in the inner deep-water tiles
+            // pushes a second slope through an already fitted shoreline.
+            bool Fitted(MapRegion area)
+            {
+                for(int i=0;i<coast.Length;i++)
+                    if(coast[i]!=null && area.Intersects(f.Area.X+i%columns*16,f.Area.Y+i/columns*16,16,16))
+                        return true;
+                return false;
+            }
+            authored=authored.Where(r=>!Fitted(r)).ToArray();
+        }
         bool EditedShore(int x,int y)=>authored?.Any(r=>r.Contains(f.Area.X+x,f.Area.Y+y))==true;
         if(f.PlumbBanks || tiles.Any(tile=>tile.NorthBank!=0))
             BuildShoreCourses(f,authored);
