@@ -115,6 +115,12 @@ internal static class PropChecks
               Math.Abs(scene.Pick(52,28,new[]{onStand}).Point.Z-scene.Pick(52,28,new[]{upright}).Point.Z-12)<.012f,
             "native potted cacti keep a vertical stem, seated pot and the same painted contacts on a table");
 
+        var foliageMask=new byte[16*32];
+        for(int y=1;y<32;y++)Array.Fill(foliageMask,(byte)1,16*y+(y<22?1:3),y<22?14:10);
+        var leafy=IndoorPlantGeometry.Fit(IndoorPlantLayout.Stock("(F)1376")!.Value,foliageMask);
+        check(leafy.ForwardDepth==0 && leafy.RearDepth<=16 &&
+            leafy.WorldFaces.Any(f=>f.A.Z==0) && leafy.WorldFaces.All(f=>f.A.Y<=0 && f.B.Y<=0 && f.C.Y<=0),
+            "the pot and broad leaves fit the last native floor tile without entering the south wall");
         var cactusFrames=new IndoorCactusFrames(17,9,14);
         var cactusAtlas=new uint[IndoorCactusFrames.Atlas*IndoorCactusFrames.Atlas];
         for(int row=6;row<16;row++)

@@ -459,6 +459,51 @@ internal static class ElevationEditorChecks
         check(Enumerable.Range(0,(887-864)*32).All(i=>back.Height(i)==7) && back.Height(60*32)>40,
             "the southeast face rises behind its lip without crossing the separate rear Crest");
 
+        // Reuse the farm's drawing but close a short upper return at
+        // the map border, just as a hand-drawn rear Crest would.
+        var rear=d.Stencils.First(s=>s.A==new Vector2(29,535));
+        var closed=d with {Stencils=d.Stencils.Append(GuideStencil.At(rear.Part,new(0,535),rear.A)).ToArray()};
+        Frame Window(int x,int y,int width,int height,ElevationEdits drawing)=>new(width,height,
+            new byte[3*width*height],new int[width*height],new[]{new Sprite(Kind.Ground,0,0,width,height)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[width*height/256],Area:new(x,y,width,height),FarmCliffs:true)
+            {Reconstruction=Reconstruction.Game,TerrainReview=true,ElevationEdits=drawing};
+        var west=Window(0,320,144,352,closed);
+        var scene=new Scene(west with {ElevationEdits=null});
+        var live=scene.Terrain!.WithEdits(west);
+        var rebuilt=new Scene(west);
+        float Z(int x,int y)=>live.Height((y-320)*144+x);
+        float shelf=terrain.Height(620-origin);
+        check(shelf>40 && Enumerable.Range(320,352).All(y=>Z(35,y)==shelf) &&
+            Enumerable.Range(358,106).All(y=>Enumerable.Range(32,73).All(x=>Z(x,y)==shelf)) &&
+            Z(105,358)==0 && Z(105,359)==shelf &&
+            Z(80,357)==0 && Z(80,358)==shelf && Z(110,512)==0 &&
+            Enumerable.Range(0,144*352).All(i=>live.Height(i)==rebuilt.Height[i]),
+            "the west shelf follows the turned Crest across the whole interior and matches the distant cave in live and rebuilt views");
+        check(Z(8,534)==shelf && Z(8,535)>shelf+40 && Z(8,535)==Z(8,559) && Z(8,620)==shelf &&
+            !live.SharedEdit((534-320)*144+8,(535-320)*144+8) &&
+            TerrainOverlay.Pick(scene,8,535-320,live)?.Z==Z(8,535),
+            "a closed upper shelf measures from its surrounding plateau and retains the sharp rear step in the mesh and picks");
+        check(Z(107,481)==0 && Z(107,482)>0 &&
+            Enumerable.Range(50,57).All(x=>Enumerable.Range(466,110).All(y=>Z(x,y)>=Z(x,y+1))),
+            "the west diagonal descends continuously from the common level to the foot");
+        var sw=new Scene(Window(0,960,640,80,closed)).Terrain!;
+        check(Enumerable.Range(0,80).All(y=>Enumerable.Range(0,44).All(x=>sw.Height(y*640+x)==shelf)) &&
+            Enumerable.Range(50,578).All(x=>Enumerable.Range(0,80).All(y=>sw.Height(y*640+x)==(y<23?0:shelf))),
+            "the southwest bend fills to both map borders even when the measuring face is outside the crop");
+        var south=Window(672,864,608,176,closed);
+        var se=new Scene(south).Terrain!;
+        float East(int x,int y)=>se.Height((y-864)*608+x-672);
+        float high=East(1232,916);
+        check(high>40 && Enumerable.Range(690,407).All(x=>East(x,982)==0 && East(x,983)==high && East(x,1039)==high) &&
+            Enumerable.Range(1112,50).All(x=>East(x,934)==0 && East(x,935)==high && East(x,1039)==high) &&
+            Enumerable.Range(1175,105).All(x=>East(x,886)==0 && East(x,887)==high && East(x,940)==high) &&
+            East(1279,1039)==high && East(1220,1039)==0 && East(676,1039)==high,
+            "every southeast step starts at its traced row and the recess stays low to the south border");
+        var broken=closed with {Stencils=closed.Stencils.Where(s=>s.AY!=983 || s.AX is <800 or >820).ToArray()};
+        var cut=new Scene(Window(752,960,112,80,broken)).Terrain!;
+        check(cut.Height(48*112+56)==0 && se.Height((1008-864)*608+808-672)==high,
+            "opening the outer Crest releases the distant shelf without treating the camera window as a boundary");
+
         try
         {
             check(!Directory.Exists(root) && new ElevationFiles(root).Read(farm,"test","Farm","fall")

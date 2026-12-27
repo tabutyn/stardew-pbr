@@ -241,6 +241,7 @@
     <Compile Include="../src/CliffStroke.cs" />
     <Compile Include="../src/CliffNetwork.cs" />
     <Compile Include="../src/BaseContacts.cs" />
+    <Compile Include="../src/CliffRegions.cs" />
     <Compile Include="../src/CliffBand.cs" />
     <Compile Include="../src/CliffTracing.cs" />
     <Compile Include="../src/TerrainGuideInk.cs" />

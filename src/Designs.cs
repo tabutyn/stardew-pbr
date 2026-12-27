@@ -298,6 +298,7 @@ internal static class Designs
     internal static int Depth(Design design,int w,int h,int footprint)
     {
         if(design==Design.RoomWall)return 1;
+        if(design==Design.MapGlassEdging)return 16;
         if(Builder.PetBowlModel(design))return Math.Min(footprint>0?footprint:Builder.PetBowlDepth,Builder.PetBowlDepth);
         if(design==Design.Pond)return Math.Clamp(footprint>0?footprint:72,1,Math.Max(1,Math.Min(72,h-9)));
         if(design==Design.MapMazeAlong)return Math.Max(1,h-15);

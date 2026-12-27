@@ -17,7 +17,7 @@ internal static class ReviewFixtureChecks
         check(hutch.Hit(9,56,out _,out var bevel) && bevel.X<-.7f && bevel.Y>.7f &&
             hutch.Hit(56,50,out _,out var face) && face==Vector3.UnitY,
             "the Hutch turns on a diagonal course below the clean upright center plaque");
-        check(hutch.Hit(56,40,out var terrace,out var roof) && terrace==36 && roof==Vector3.UnitZ &&
+        check(hutch.Hit(56,40,out var terrace,out var roof) && terrace==46 && roof==Vector3.UnitZ &&
             hutch.Hit(36,53,out _,out var brick) && brick==Vector3.UnitY &&
             hutch.Hit(3,42,out var ornament,out _) && ornament>50,
             "Hutch roof, stone face and tall side finial follow their painted row breaks");
@@ -26,13 +26,34 @@ internal static class ReviewFixtureChecks
             "mill chute narrows into the bin and its front band stays clear of the floor");
         var cabin=Shape(Design.StoneCabin,80,111);
         check(cabin.Hit(64,14,out _,out var flue) && flue==Vector3.UnitY &&
-            cabin.Hit(64,13,out _,out var cap) && cap==Vector3.UnitZ,
-            "the stone cabin chimney changes from cap to front at row fourteen");
+            cabin.Hit(65,13,out var lipZ,out var cap) && cap.Z>.89f && cap.Y>.44f &&
+            lipZ<77 && cabin.Hit(65,12,out var topZ,out _) && topZ==77,
+            "the stone cabin bevel keeps the cap edge on row thirteen and the wall on fourteen");
         var stable=Shape(Design.Stable,64,96);
         check(stable.Hit(15,62,out _,out var back) && back==Vector3.UnitY &&
-            stable.Hit(15,69,out var hay,out var end) && hay<10 && end==Vector3.UnitY &&
-            stable.Hit(58,55,out var beam,out _) && beam==36,
+            stable.Hit(15,72,out var hay,out var end) && hay<10 && end==Vector3.UnitY &&
+            stable.Hit(58,55,out var beam,out _) && beam==40.5f,
             "the stable keeps the wall off the hay roll and brings the front posts to the eave");
+        check(stable.Hit(54,88,out var braceZ,out var brace) && brace==Vector3.UnitY &&
+            braceZ==7.5f && stable.Hit(54,85,out _,out var diagonal) && diagonal.X<-.7f && diagonal.Z>.7f &&
+            new[]{4,60}.All(x=>stable.BlocksColumn(x,31,5,5)),
+            "the diagonal brace meets the front corner and both posts cast on the first row");
+        check(stable.Hit(15,72,out var rollZ,out _) && rollZ>8 &&
+            stable.Hit(11,86,out var straw,out _) && straw==5,
+            "hay reaches the marked end and loose straw rises over the painted deck strip");
+        var coop=Shape(Design.BigCoop,96,112);
+        check(coop.Hit(76,85,out _,out var post) && post==Vector3.UnitY &&
+            Enumerable.Range(77,11).All(x=>coop.Hit(x,85,out var hayZ,out var bed) &&
+                bed==Vector3.UnitZ && hayZ==8 && coop.BlocksColumn(x,1,14,14)),
+            "the big coop timber stops at the outline and the straw shares a single pen floor");
+        var house=Shape(Design.House,144,144);
+        check(house.Hit(131,105,out var deck,out var deckNormal) && deck==14 && deckNormal==Vector3.UnitZ &&
+            !house.BlocksColumn(131,house.RearDepth-25,15,15),
+            "the narrow rear landing continues the starter deck at the same height");
+        check(mill.BlocksColumn(42,31,26,26) && mill.BlocksColumn(42,25,26,26) &&
+            mill.BlocksColumn(42,28,24,24) &&
+            !mill.BlocksColumn(42,28,26,27) && !mill.BlocksColumn(42,28,11,17),
+            "the mill has two raised rails with a sloping open channel and empty air beneath it");
         check(ArchitecturalRelief.Polished(Design.Greenhouse,0xffdb947a) &&
             !ArchitecturalRelief.Polished(Design.Greenhouse,0xff4a155b) &&
             ArchitecturalRelief.Polished(Design.GoldClock,0xff45abd8) &&

@@ -10,9 +10,9 @@ namespace StardewPBR;
 // The normal mod runs without a startup action.
 internal sealed record ReviewStartup(bool Terrain,string Slot)
 {
-    // Optional one-run view for inspecting the western end of the north wall.
+    // Optional one-run view for inspecting the perimeter.
     // Do not persist the view in the farm or the shared launcher settings.
-    readonly bool northwest=Environment.GetEnvironmentVariable("PBR_TERRAIN_VIEW")=="northwest";
+    readonly string? view=Environment.GetEnvironmentVariable("PBR_TERRAIN_VIEW");
 
     internal static ReviewStartup? Read(IMonitor log)
     {
@@ -42,7 +42,12 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
     internal void Open(IModHelper helper,IMonitor log,LiveLighting live,ReviewYard review)
     {
         var deadline=DateTime.UtcNow.AddSeconds(90);
-        var cliff=northwest?new Vector2(7,10):new Vector2(39,10);
+        var (cliff,place)=view switch
+        {
+            "west"=>(new Vector2(9,34),"west cliffs"),
+            "northwest"=>(new Vector2(7,10),"northwest corner"),
+            _=>(new Vector2(39,10),"north cliff")
+        };
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
         helper.Events.GameLoop.UpdateTicked+=Update;
@@ -93,11 +98,10 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                 {
                     if(!Context.IsPlayerFree || Game1.currentLocation is not Farm || Game1.player.Tile!=cliff)
                         return;
-                    opening=live.OpenLaunchTerrain(northwest);
+                    opening=live.OpenLaunchTerrain(view);
                 }
                 if(!opening || !live.LaunchTerrainReady)return;
-                log.Log(northwest?"Terrain Review ready at the northwest corner in Height Map view.":
-                    "Terrain Review ready at the north cliff in Height Map view.",LogLevel.Info);
+                log.Log($"Terrain Review ready at the {place} in Height Map view.",LogLevel.Info);
                 Finish();
             }
             catch(Exception error)

@@ -332,7 +332,7 @@ internal static class OrbitArt
         // The painted columns end on the sill at row 77. Continue
         // their own stock down to the deck beneath the forward eave.
         float postX=point.X-proxy.Art.X;
-        if(d is >=4 and <=9 && z>2 && (postX is >=1 and <=9 or >=55 and <=63))
+        if(d is >=0 and <=5 && z>2 && (postX is >=1 and <=9 or >=57 and <=63))
             return new(proxy.Art.X+Math.Clamp(postX,postX<32?2:57,postX<32?7:61),
                 proxy.Art.Y+Math.Clamp(79.5f-z,postX<32?46:34,76));
         if(normal.Y<-.5f && d is >=28 and <=30 && z>2 && z<61)

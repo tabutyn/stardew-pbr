@@ -42,9 +42,10 @@ internal sealed partial class Builder
         // extends forward to the last orange row above the gold base.
         float Edge(float x)=>x<11?2+2*Square((11-x)/4):x>36?2+2*Square((x-36)/4):2;
         static float Square(float t)=>t*t;
-        Extrude(2,26,ClockSeat,0,new[]{(7f,20f),(8f,20f),(9f,20f),(10f,20f),(11f,20f),
-            (36f,20f),(37f,20f),(38f,20f),(39f,20f),(40f,20f)},Edge);
-        Roof(8,26,20,(7,46),(14,54),(33,54),(40,46));
+        // Keep that face continuous from the seat up behind the dial.
+        float Crown(float x)=>54-8*Math.Max(0,Math.Max(14-x,x-33))/7;
+        Extrude(2,26,ClockSeat,0,new[]{7f,8,9,10,11,14,33,36,37,38,39,40}
+            .Select(x=>(x,Crown(x))).ToArray(),Edge);
         ClockBezel();
     }
 
@@ -74,8 +75,8 @@ internal sealed partial class Builder
     {
         // Retain a flat white dial behind the raised gold lip. Its dark
         // markings are paint on that plane. Close the ring's back so the
-        // air above the plinth stays clear to the shadow rays.
-        const float backing=10,rim=4.75f,dial=6.25f;
+        // rounded outer lip joins the case on either side of the dial.
+        const float backing=5,rim=.25f,dial=1.5f,shoulder=1.85f;
         Vector3 At(Vector2 p,float d)=>P(p.X,d,ClockHeight-p.Y-d);
         Vector2 Radial(Vector2 outer,float x,float y)
         {
@@ -89,8 +90,8 @@ internal sealed partial class Builder
             var c=Radial(a,15.4f,14.6f);var d=Radial(b,15.4f,14.6f);
             var e=Radial(a,11.85f,12.15f);var f=Radial(b,11.85f,12.15f);
             var side=(At(a,backing)+At(b,backing))*.5f-At(clockFace,backing);
-            Quad(At(a,backing),At(b,backing),At(b,7),At(a,7),side);
-            Quad(At(a,7),At(b,7),At(d,rim),At(c,rim),side+Vector3.UnitY*2);
+            Quad(At(a,backing),At(b,backing),At(b,shoulder),At(a,shoulder),side);
+            Quad(At(a,shoulder),At(b,shoulder),At(d,rim),At(c,rim),side+Vector3.UnitY*2);
             Quad(At(c,rim),At(d,rim),At(f,dial),At(e,dial),Vector3.UnitY-side*.15f);
             Tri(At(clockFace,dial),At(e,dial),At(f,dial),Vector3.UnitY);
             Tri(At(clockFace,backing),At(b,backing),At(a,backing),-Vector3.UnitY);

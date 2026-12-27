@@ -30,7 +30,9 @@ internal sealed class CliffBand
     internal float Floor;
     internal float Top(int x)=>At(crest,x);
     internal float Bottom(int x)=>At(ground,x);
-    internal float Rise(int x)=>At(rise,x);
+    internal float Rise(int x)=>shelfRise??At(rise,x);
+    float? shelfRise;
+    internal void SetRise(float value)=>shelfRise=value;
     float At(float[] values,int x)=>values[Math.Clamp(x-first,0,values.Length-1)];
     internal int Start(int y)=>Boundary(west,y);
     internal int End(int y)=>Boundary(east,y);
@@ -53,6 +55,9 @@ internal sealed class CliffBand
         // Do not pull a shelf vertex down to the neighboring Edge
         // while it is still on the high side of its own drawn Crest.
         if(y<=top)return Floor+level;
+        // A measured flat top uses one fixed pair per column. Switching
+        // endpoint heights on a wavy side would reverse the slope.
+        if(shelfRise.HasValue)return Floor+level*Math.Clamp((bottom-y)/Max(1,bottom-top),0,1);
         // An Edge is the end of the wall. Even if the rock outline
         // wiggles left and right, its descent must remain monotonic.
         int row=Math.Clamp(y-North,0,west.Length-1);
@@ -129,7 +134,7 @@ internal sealed class CliffBand
                 {
                     if((uint)(x-Left)>=rear.Length)continue;
                     float t=(x+.5f-a.X)/(b.X-a.X);
-                    rear[x-Left]=(int)Ceiling(a.Y+t*(b.Y-a.Y)-.5f);
+                    rear[x-Left]=CliffRegions.FirstRow(a.Y+t*(b.Y-a.Y),b.Y>a.Y);
                 }
             }
             return path[k..];

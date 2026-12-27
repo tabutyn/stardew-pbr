@@ -37,8 +37,9 @@ internal sealed partial class Builder
         Box(71,75,3,8,4,17);
         Box(67,79,3,10,16,22);
         Box(77,79,4,6,20,30);
-        // The front course starts at row 14 in the 111-row frame.
-        HollowFlue(55,68,20,28,57,46,77,1.5f,5);
+        // Row 13 is the weathered lip. Row 14 is already vertical.
+        // Chamfer their common edge without moving either masonry course.
+        HollowFlue(55,68,20,28,57,46,77,1.5f,5,bevel:.75f);
     }
 
     void HousePorch()
@@ -64,7 +65,7 @@ internal sealed partial class Builder
     }
 
     void HollowFlue(float left,float right,float front,float rear,float leftSeat,float rightSeat,
-        float top,float rim,float recess)
+        float top,float rim,float recess,float bevel=0)
     {
         // The footing follows the roof pitch across the masonry. The
         // projected edge is the diagonal from the painted chimney base.
@@ -79,7 +80,25 @@ internal sealed partial class Builder
             int j=(i+1)%4;
             var a=seat[i] with {Z=top};
             var b=seat[j] with {Z=top};
-            Quad(seat[i],seat[j],b,a,walls[i]);
+            if(bevel>0 && i==0)
+            {
+                var lo=a-Vector3.UnitZ*(bevel*.5f);
+                var hi=b-Vector3.UnitZ*(bevel*.5f);
+                Quad(seat[i],seat[j],hi,lo,walls[i]);
+                a-=Vector3.UnitY*bevel;b-=Vector3.UnitY*bevel;
+                Quad(lo,hi,b,a,Vector3.UnitY+Vector3.UnitZ);
+            }
+            else if(bevel>0 && i is 1 or 3)
+            {
+                // Both ends share the beveled front corner.
+                var corner=i==1?a:b;
+                var outer=corner-Vector3.UnitZ*(bevel*.5f);
+                if(i==1)a-=Vector3.UnitY*bevel;
+                else b-=Vector3.UnitY*bevel;
+                Quad(seat[i],seat[j],b,a,walls[i]);
+                Tri(i==1?seat[i]:seat[j],outer,i==1?a:b,walls[i]);
+            }
+            else Quad(seat[i],seat[j],b,a,walls[i]);
             Quad(a,b,mouth[j],mouth[i],Vector3.UnitZ);
             Quad(mouth[i] with {Z=bottom},mouth[j] with {Z=bottom},mouth[j],mouth[i],-walls[i]);
         }
@@ -157,6 +176,8 @@ internal sealed partial class Builder
         Roof(43,44,59,(4,64),(6,67),(10,61),(15,65));
     }
 
+    const int BigCoopPostEnd=77;
+
     void CoopShell(Design design,int width)
     {
         if(design==Design.DeluxeCoop){DeluxeCoop();return;}
@@ -165,7 +186,16 @@ internal sealed partial class Builder
             :new[]{(0f,32f),(30f,63f),(50f,63f),(80f,32f)};
         const float lip=3,door=32;
         var wall=roof.Select(p=>(p.X,Z:p.Z-lip)).ToArray();
-        if(design!=Design.Coop)Roof(0,3,16,wall);
+        if(design==Design.BigCoop)
+        {
+            // End the timber post at the dark line x76. Keep the full
+            // roof width, including the unsupported lip above the straw.
+            float height=wall[^1].Z+(width-BigCoopPostEnd)*
+                (wall[^2].Z-wall[^1].Z)/(width-wall[^2].X);
+            width=BigCoopPostEnd;
+            wall[^1]=(width,height);
+            Roof(0,3,16,wall);
+        }
         if(design==Design.Coop)
         {
             // The native left toe ends on rows 101, 103, 104,
@@ -182,9 +212,18 @@ internal sealed partial class Builder
             Extrude(0,40,0,0,new[]{(2f,29f),(3.5f,29f)},x=>Front(x)+2);
         }
         else Box(1,door,0,3,0,16);
-        Box(door+16,width-1,0,3,0,16);
-        if(design!=Design.Coop)Box(1,3,3,45,0,29);
-        Box(width-3,width-1,3,design==Design.Coop?40:45,0,29);
+        if(design==Design.BigCoop)
+        {
+            Box(door+16,width,0,3,0,16);
+            Box(1,3,3,45,0,29);
+            float slope=(wall[^2].Z-wall[^1].Z)/(width-wall[^2].X);
+            Roof(3,45,0,(width-3,wall[^1].Z+3*slope),wall[^1]);
+        }
+        else
+        {
+            Box(door+16,width-1,0,3,0,16);
+            Box(width-3,width-1,3,40,0,29);
+        }
         int roofBack=design==Design.Coop?43:48;
         Roof(roofBack-3,roofBack-1,0,wall);
         Eaves(0,roofBack,lip,roof);
