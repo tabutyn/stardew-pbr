@@ -590,7 +590,8 @@ internal static class GeometryTests
             Math.Abs(backRoof-frontRoof)<.001f && Math.Abs(backPitch.Y)<.001f &&
             Vector3.Distance(backPitch,frontPitch)<.001f && frontPitch.X>.25f,
             "the Barn retains its crosswise roof pitch at a level height from back to front");
-        check(Flat(nativeBarn,65,11,12,0) && Flat(nativeBarn,70,11,12,1) &&
+        check(Flat(nativeBarn,69,5,6,0) && Flat(nativeBarn,71,5,6,1) &&
+            Flat(nativeBarn,63,11,12,0) && Flat(nativeBarn,65,11,12,1) &&
             Flat(nativeBarn,59,40,60,0) && Flat(nativeBarn,64,40,60,1),
             "the two measured barn fascia bands separate the roof and red siding");
         check(Flat(bigBarn,100,20,62,1) && !bigBarn.Hit(80,100,out _,out _) &&
@@ -600,6 +601,9 @@ internal static class GeometryTests
         check(Flat(nativeBigBarn,53,40,72,0) && Flat(nativeBigBarn,68,6,7,1) &&
             Flat(deluxeBarn,53,40,72,0) && deluxeBarn.Hit(56,42,out _,out var deluxeRoof) && deluxeRoof.Z>.5f,
             "upgraded barn fascia meets the painted center stripe and leaves the red siding below the sloping trim");
+        check(nativeBigBarn.Hit(5,61,out _,out var leftShingles) && leftShingles.Z>.5f &&
+            Flat(nativeBigBarn,66,5,6,0),
+            "the Big Barn left shingles meet the straight front fascia at their native art rows");
         check(nativeBigBarn.Faces.Any(f=>f.Normal.Y<-.9f &&
             new[]{f.A,f.B,f.C}.Any(p=>p.X==38 && MathF.Abs(p.Z-48.875f)<.001f)),
             "the measured rear barn wall reaches the underside of the raised shingle course");

@@ -179,14 +179,13 @@ internal sealed partial class Builder
         // fascia. Upgraded barns share the roof frame; their visible
         // foundation rows differ by eight pixels below the animal door.
         (float X,int Top,int Bottom)[] trim=width==96
-            ?new[]{(0f,73,77),(2f,71,75),(15f,58,63),(20f,56,62),(34f,51,62),
+            ?new[]{(0f,73,77),(2f,71,74),(6f,67,70),(12f,61,64),(15f,58,62),(20f,56,62),(34f,51,62),
                 (48f,51,62),(62f,51,62),(76f,56,62),(81f,59,63),(95f,73,76),(96f,74,77)}
             :new[]{(0f,71,73),(15f,56,58),(38f,50,57),(76f,50,57),(96f,56,58),(112f,71,73)};
         var roof=trim.Select(p=>(p.X,Z:height-(float)p.Top)).ToArray();
         var underside=trim.Select(p=>(p.X,Z:height-(float)p.Bottom)).ToArray();
-        // The native fascia tips finish sooner than the siding. The
-        // arch at the back reaches the first painted shingle pixels.
-        float Tip(float x)=>Math.Max(0,9-2*Math.Min(x,width-x));
+        // The front fascia runs straight across the building in plan.
+        // The arch at the back reaches the first painted shingle pixels.
         float Back(float x)=>depth-Math.Max(0,3-.25f*Math.Min(x,width-x));
         float Rise(float x)=>Math.Clamp((Math.Min(x,width-x)-23)/8,0,2);
         if(width==96)
@@ -194,13 +193,13 @@ internal sealed partial class Builder
             // The fascia-to-crown distance varies across the painted
             // rear edge. Fit that in plan so each roof pitch stays level
             // along the length of the building.
-            int[] rearRows={28,26,13,11,6,0,7,11,14,28,29};
+            int[] rearRows={28,26,22,16,13,11,6,0,7,11,14,28,29};
             var back=trim.Select((p,i)=>(p.X,D:(float)(p.Top-rearRows[i]))).ToDictionary(p=>p.X,p=>p.D);
             Extrude(0,depth,0,0,roof,backAt:x=>back[x],underside:underside);
             Extrude(0,depth,0,0,underside.Select(p=>(p.X,p.Z-.25f)).ToArray(),
                 x=>back[x]-2,x=>back[x]-1);
         }
-        else Extrude(0,depth,0,0,roof,Tip,Back,underside,Rise);
+        else Extrude(0,depth,0,0,roof,backAt:Back,underside:underside,rearRise:Rise);
         Roof(1,3,22,underside);
         Box(1,doorLeft,1,3,0,22);
         Box(doorLeft+32,width-1,1,3,0,22);

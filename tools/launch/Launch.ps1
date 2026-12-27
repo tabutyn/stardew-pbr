@@ -34,8 +34,8 @@ try {
     if ($Mode -eq 'terrain' -and $settings.TerrainRuntime) { $runtime = $settings.TerrainRuntime }
     $game = (Resolve-Path -LiteralPath $runtime.Game).Path
     $exe = Join-Path $game 'StardewModdingAPI.exe'
-    $profile = (Resolve-Path -LiteralPath $runtime.Profile).Path
-    $saves = Join-Path $profile 'StardewValley\Saves'
+    $profileDirectory = (Resolve-Path -LiteralPath $runtime.Profile).Path
+    $saves = Join-Path $profileDirectory 'StardewValley\Saves'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'The offline SMAPI game is missing.' }
     if ($Mode -ne 'game') {
         $slot = [string]$runtime.Save
@@ -99,7 +99,7 @@ try {
     if (!$PrepareOnly) {
         $edits = if ($Mode -eq 'terrain' -and $settings.TerrainEdits) { $settings.TerrainEdits } else { Join-Path $repo 'terrain-edits' }
         $variables = @{
-            APPDATA = $profile
+            APPDATA = $profileDirectory
             SMAPI_MODS_PATH = $mods
             PBR_LAUNCH_MODE = $Mode
             PBR_LAUNCH_SAVE = $runtime.Save
