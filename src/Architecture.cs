@@ -40,6 +40,7 @@ internal sealed partial class Builder
         Design.FarmComputer=>(16,10),
         Design.Incubator or Design.Kiln or Design.FiringKiln or Design.Anvil=>(16,10),
         Design.CrabPot=>(16,10),
+        _ when CurioFigures.Model(shape)=>(16,10),
         Design.DrumBlock or Design.FluteBlock=>(16,9),
         Design.MapSaloon=>(112,64),
         Design.MapMarket=>(192,79),
@@ -220,7 +221,7 @@ internal sealed partial class Builder
         MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || design==Design.CrabPot || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
-        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design) || design==Design.Anvil;
+        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design) || CurioFigures.Model(design) || design==Design.Anvil;
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
@@ -774,6 +775,9 @@ internal sealed partial class Builder
                 break;
             case Design.Incubator or Design.Kiln or Design.FiringKiln or Design.Anvil or Design.FarmComputer:
                 WorkshopFixture(shape);
+                break;
+            case var curio when CurioFigures.Model(curio):
+                CurioFigure(curio);
                 break;
             case Design.CrabPot:
                 CrabPotBasket();

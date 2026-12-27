@@ -1858,7 +1858,7 @@ internal sealed partial class Capture
                     new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),16,
                         model==Design.CrabPot || FieldBlockArt.Model(model)?16:32);
                 world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
-                if(PlanterArt.Model(model) || DisplayArt.Sloth(model) || NativeUtilityFixtures.Model(model) || basket)silhouettes[id]=bounds;
+                if(PlanterArt.Model(model) || DisplayArt.Sloth(model) || NativeUtilityFixtures.Model(model) || CurioFigures.Model(model) || basket)silhouettes[id]=bounds;
             }
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree)shape.ProxyOwner=id;

@@ -128,6 +128,7 @@ internal static class PlaceableChecks
         StorageProfiles(check);
         WorkshopProfiles(check);
         NativeUtilityProfiles(check);
+        CurioProfiles(check);
         CapsuleAndShippingProfiles(check);
         YardSculptureProfiles(check);
         SeasonalPlanters(check);
@@ -237,6 +238,26 @@ internal static class PlaceableChecks
         check(!anvil.BlocksColumn(3,5,6,8) && anvil.BlocksColumn(3,5,11.1f,12.3f) &&
               anvil.BlocksColumn(8,5,6,8),
             "the anvil horn overhangs a solid narrow pedestal");
+    }
+
+    static void CurioProfiles(Action<bool,string> check)
+    {
+        var slime=Builder.Make(Design.SlimeBall,16,32,10);
+        check(slime.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>17) &&
+              slime.WorldFaces.Where(f=>f.CastsShadow).Max(f=>Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z)))<11 &&
+              slime.BlocksColumn(8,5,4,6),
+            "the slime ball's detached drops keep their silhouette without extending the dome shadow");
+
+        var portal=Builder.Make(Design.PortalFigure,16,32,10);
+        check(portal.WorldFaces.Any(f=>!f.CastsShadow && Math.Abs(f.A.Z-16)<.001f) &&
+              !portal.BlocksColumn(8,5,14,17) && portal.BlocksColumn(8,5,2,3),
+            "light passes through the center of the portal and stops at the solid stand");
+
+        var green=Builder.Make(Design.GreenFigure,16,32,10);
+        check(!green.BlocksColumn(10,4,4,7) && green.BlocksColumn(7,4,4,7) &&
+              green.BlocksColumn(12,4,4,7) &&
+              new[]{29,56,155,161,162,175}.All(slot=>Builder.MeasuredCraftable(Designs.Craft(slot))),
+            "the rare figures keep separate supports and all six native curio frames use authored profiles");
     }
 
     static void CapsuleAndShippingProfiles(Action<bool,string> check)
