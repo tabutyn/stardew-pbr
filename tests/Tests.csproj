@@ -58,6 +58,7 @@
     <Compile Include="../src/FishingBycatch.cs" />
     <Compile Include="../src/PlatedMeals.cs" />
     <Compile Include="../src/BowlMeals.cs" />
+    <Compile Include="../src/CountertopFood.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />
@@ -194,6 +195,7 @@
     <Compile Include="../src/GrassTurn.cs" />
     <Compile Include="../src/IslandApron.cs" />
     <Compile Include="../src/IslandWestLanding.cs" />
+    <Compile Include="../src/IslandTimber.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/TreeState.cs" />

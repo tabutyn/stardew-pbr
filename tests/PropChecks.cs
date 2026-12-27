@@ -479,6 +479,37 @@ internal static class PropChecks
                 ClearsStem(i%cocktailMesh.Width,i/cocktailMesh.Width)),
             "the stemmed serving bowl casts above an open space beside its raised pedestal");
 
+        var tortilla=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)229"))!;
+        var burger=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)241"))!;
+        var iceCream=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)233"))!;
+        var burgerFaces=burger.At(burger.Place(0,0)).Mesh!.WorldFaces;
+        check(tortilla.NativeContacts && tortilla.Top<1.1f && burger.Top>8 &&
+              burgerFaces.Any(f=>Math.Abs(f.A.Z-1.94f)<.001f) &&
+              burgerFaces.Any(f=>Math.Abs(f.A.Z-4.45f)<.001f) && iceCream.Top>burger.Top,
+            "paper-thin tortilla, burger fillings and stacked ice cream keep distinct physical heights");
+        var elixir=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)773"))!;
+        var elixirGlass=elixir.At(elixir.Place(0,0)).Mesh!.WorldFaces;
+        check(ForageArt.Item("(O)253")==ForageForm.Espresso &&
+              elixirGlass.Any(f=>!f.CastsShadow && f.A.Z>8) &&
+              elixirGlass.Any(f=>f.CastsShadow && f.A.Z==0) && elixir.Top>9,
+            "the elixir bottle's glass transmits light while the liquid and stopper retain a physical shape");
+
+        var slate=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)576"))!;
+        var obsidian=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)575"))!;
+        var starShards=ForageArt.Match("(O)578",24,2*16,24*16);
+        var starCluster=PropShape.Make(Kind.Prop,relicInk,false,forage:starShards)!;
+        check(starShards==ForageForm.StarShards && ForageArt.Item("(O)538")==ForageForm.Alamite &&
+              ForageArt.Match("(O)578",24,1*16,24*16)==ForageForm.None &&
+              slate.NativeContacts && obsidian.Top>slate.Top+2 && starCluster.Top>obsidian.Top,
+            "native specimen slots distinguish flat slate, upright obsidian and a tall cluster of shards");
+
+        var exposed=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)555"))!;
+        var specimen=exposed.At(exposed.Place(0,0)).Mesh!.WorldFaces;
+        check(specimen.Any(f=>f.A.Z==0 && f.Normal.Z<0) &&
+              specimen.Any(f=>Math.Abs(f.A.Z-2.90f)<.001f && f.Normal.Z>.99f) &&
+              specimen.Any(f=>f.A.Z>4.5f),
+            "the cut specimen retains a grounded outer stone and a recess below its exposed rim");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

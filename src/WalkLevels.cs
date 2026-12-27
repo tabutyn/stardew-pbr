@@ -97,7 +97,12 @@ internal static class WalkLevels
             links.Add((i+length*width,i-width));
         }
         if(links.Count==0)return null;
+        return Resolve(regions,width,links,rise);
+    }
 
+    internal static short[] Resolve(int[] regions,int width,IReadOnlyList<(int Upper,int Lower)> links,int rise)
+    {
+        int n=regions.Length;
         int count=0;
         var queue=new Queue<int>();
         for(int i=0;i<n;i++)
