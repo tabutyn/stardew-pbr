@@ -844,16 +844,9 @@ internal sealed class Survey
                 (high==0 && low==waterLevel || low==0 && high==waterLevel))
             {
                 float top=Math.Max(low,high),bottom=Math.Min(low,high);
-                if(reviewChannel && upperWater)
-                {
-                    // The lower plane continues beneath the part of the
-                    // near lip that occludes it from the art camera.
-                    float edge=y+bottom;
-                    Quad(new(x,edge,bottom),new(x+1,edge,bottom),new(x+1,y,bottom),new(x,y,bottom),
-                        Vector3.UnitZ,true);
-                }
-                Quad(new(x,y,top),new(x+1,y,top),new(x+1,y,bottom),new(x,y,bottom),
-                    lowerWater?Vector3.UnitY:-Vector3.UnitY);
+                float toe=reviewChannel && upperWater?y+bottom:y;
+                var n=lowerWater?Vector3.UnitY:Vector3.Normalize(new Vector3(0,-(top-bottom),y-toe));
+                Quad(new(x,y,top),new(x+1,y,top),new(x+1,toe,bottom),new(x,toe,bottom),n);
             }
             else Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
                 new(0,-.7071068f,.7071068f));

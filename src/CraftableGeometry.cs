@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal static bool RaisedParts(Design shape) => FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || shape is
-        Design.Shed or Design.Coop or Design.MapFieldTable or Design.MapFieldDesk or
+        Design.Shed or Design.Coop or Design.Pond or Design.MapFieldTable or Design.MapFieldDesk or
         Design.Sign or Design.TextSign or Design.DarkSign or Design.TripodBrazier or
         Design.FarmComputer or Design.Solar or Design.Well or Design.MapFishShop or
         Design.MapDesertBench or Design.MapDesertSkull or Design.MapDesertStop or

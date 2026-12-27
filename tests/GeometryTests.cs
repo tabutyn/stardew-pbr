@@ -372,8 +372,8 @@ internal static class GeometryTests
             (int w,int h)=TransportArt.IsModel(design)?TransportArt.Size(design):
                 design<Design.Chest?(96,112):(16,30);
             var model=Builder.Make(design,w,h,Designs.Depth(design,w,h,0));
-            bool Inside(Vector3 p)=>p.X>=-.001f && p.X<=w+.001f && p.Y<=.001f &&
-                p.Y>=-model.Depth-.001f && p.Z>=-.001f && p.Z-p.Y<=h+.001f;
+            bool Inside(Vector3 p)=>p.X>=-.001f && p.X<=w+.001f && p.Y<=model.ForwardDepth+.001f &&
+                p.Y>=-model.RearDepth-.001f && p.Z>=-.001f && p.Z-p.Y<=h+.001f;
             foreach(var f in model.Faces)
             {
                 valid&=MathF.Abs(f.Normal.Length()-1)<.0001f &&
@@ -574,6 +574,14 @@ internal static class GeometryTests
                 $"{design} seats the painted center below the measured gold rim");
         }
         var nativePond=Fit(Design.Pond,80,80,80);
+        var crownPond=Builder.Make(Design.Pond,80,80,71);
+        check(crownPond.Hit(48,12,out float wetRear,out var wetTop) &&
+            wetRear==Builder.PondWaterZ && wetTop==Vector3.UnitZ &&
+            crownPond.Hit(48,11,out float rearStone,out _) && rearStone>wetRear,
+            "the marked rear Fish Pond sprite texels land on the level water beneath the stone rim");
+        check(crownPond.Hit(68,73,out float lowStave,out var staveNormal) &&
+            lowStave>6.5f && staveNormal.X<-.1f && crownPond.ForwardDepth==1,
+            "the native low bucket staves stay on the rounded bucket ahead of the stone");
         check(nativePond.Hit(71,59,out float bucketRim,out var bucketTop) && bucketRim>13 && bucketTop.Z>.9f &&
             nativePond.Hit(14,41,out float nearStone,out _) && nearStone>7 &&
             nativePond.Hit(42,50,out float water,out var waterTop) && water==Builder.PondWaterZ && waterTop==Vector3.UnitZ,
@@ -605,6 +613,12 @@ internal static class GeometryTests
             "the ruined greenhouse casts low shadows between tall posts");
 
         var coop=Fit(Design.Coop,96,109,48);
+        check(coop.Hit(5,98,out var turnZ,out var turnNormal) &&
+            coop.Hit(8,98,out var roundedZ,out var roundedNormal) &&
+            coop.Hit(13,98,out var facingZ,out var facingNormal) &&
+            turnZ<roundedZ && roundedZ<facingZ && turnNormal.X<-.3f &&
+            roundedNormal.Y>.6f && facingNormal==Vector3.UnitY,
+            "the standard coop's left timber turns smoothly into a continuous flat front");
         check(coop.Hit(78,71,out float pen,out var n) && n.Z>.99f && MathF.Abs(pen-5)<.001f &&
             !coop.Hit(78,28,out _,out _),"the open chicken pen exposes straw instead of a second roof");
         var big=Fit(Design.BigCoop,96,111,48);

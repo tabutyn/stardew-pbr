@@ -51,14 +51,16 @@ internal static class NoteGeometryChecks
         yardOwners[63*w+40]=0; // Captured opaque sand on the native south lip.
         var yard=new Scene(frame with {Owner=yardOwners,Tiles=yardTiles,FarmCliffs=false,ReviewChannel=true});
         var yardMesh=Survey.Prepare(yard);
-        check(Enumerable.Range(32,16).All(y=>yard.Pick(40,y).Point.Y==32 && yard.Pick(40,y).Normal==Vector3.UnitY) &&
-            yard.Pick(40,48).Point.Z==ReviewRiver.WaterLevel && yard.Water.Receiver(48*w+40) &&
-            !yard.Water.Receiver(47*w+40) && !yard.Water.Receiver(63*w+40) && yard.Pick(40,63).Point.Z==0,
-            "the review channel drops a full tile to reflective water while the banks and painted lip stay dry");
-        check(yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==63 && p.B.Y==63 && p.N==-Vector3.UnitY) &&
-            yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==47 && p.C.Y==63 &&
-                p.A.Z==ReviewRiver.WaterLevel && p.C.Z==ReviewRiver.WaterLevel && p.UnderDeck),
-            "the hidden water reaches the foot of the vertical near bank in orbit");
+        int drop=-ReviewRiver.WaterLevel,toe=32+drop;
+        check(drop<8 && Enumerable.Range(32,drop).All(y=>yard.Pick(40,y).Point.Y==32 &&
+            yard.Pick(40,y).Normal==Vector3.UnitY) &&
+            yard.Pick(40,toe).Point.Z==ReviewRiver.WaterLevel && yard.Water.Receiver(toe*w+40) &&
+            !yard.Water.Receiver((toe-1)*w+40) && !yard.Water.Receiver(63*w+40) && yard.Pick(40,63).Point.Z==0,
+            "the review channel is shallower than the ordinary river and keeps the painted lip dry");
+        check(yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==63 && p.A.Z==0 &&
+            p.C.Y==63+ReviewRiver.WaterLevel && p.C.Z==ReviewRiver.WaterLevel &&
+            p.N.Y<0 && p.N.Z>0),
+            "the near bank slopes from its painted lip to the water beneath it");
         check(yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==63 && p.B.Y==64 &&
             p.A.Z==ReviewRiver.WaterLevel && p.C.Z==0 && p.N==-Vector3.UnitX),
             "the painted lip's side closes vertically at the actual edge instead of stretching toward a water texel");
@@ -131,9 +133,10 @@ internal static class NoteGeometryChecks
         });
         var yard=new Scene(nativeFrame with {Tiles=yardTiles,ReviewChannel=true});
         var survey=Survey.Prepare(yard);
-        check(yard.Pick(x,crease+15).Point.Y==crease &&
-            yard.Pick(x,crease+15).Normal==Vector3.UnitY &&
-            yard.Pick(x,crease+16).Point.Z==ReviewRiver.WaterLevel &&
+        int toe=crease-ReviewRiver.WaterLevel;
+        check(yard.Pick(x,toe-1).Point.Y==crease &&
+            yard.Pick(x,toe-1).Normal==Vector3.UnitY &&
+            yard.Pick(x,toe).Point.Z==ReviewRiver.WaterLevel &&
             survey.Ground.Any(p=>p.A.X is >32 and <48 && p.A.X==p.B.X &&
                 Math.Abs(p.N.X)>.99f && Math.Min(p.A.Z,p.C.Z)<0 && Math.Max(p.B.Z,p.D.Z)==0),
             "review yard retains its water depth and closes the corner between staggered crest columns");
@@ -168,9 +171,10 @@ internal static class NoteGeometryChecks
         var bank=scene.Pick(x,toe-1);
         var surface=scene.Pick(x,toe);
         var land=scene.Terrain!;
-        check(bank.Form==Form.Bank && bank.Normal.Y>.9f && bank.Normal.Z<0 &&
+        check(bank.Form==Form.Bank && bank.Normal.Y>.4f && bank.Normal.Z>0 &&
             surface.Form==Form.Water && surface.Normal==Vector3.UnitZ &&
-            land.Shore(crest*w+x).Top==0 && land.Shore(wall).Bottom==Terrain.DefaultWater &&
+            land.Corners((crest-1)*w+x).Bottom==land.Shore(crest*w+x).Top &&
+            land.Shore(crest*w+x).Top<0 && land.Shore(wall).Bottom==Terrain.DefaultWater &&
             surface.Point.Z==Terrain.DefaultWater && Math.Abs(bank.Point.Y-bank.Point.Z-(toe-.5f))<.001f,
             "the painted bank changes its inclination while meeting the original crest and flat water");
 
@@ -178,7 +182,7 @@ internal static class NoteGeometryChecks
         check(layers.Rock==stone && layers.Water!=0 && layers.Composed==foam &&
             scene.ShoreLayers.At(water)==new ShorePaint.Layers(0,sea),
             "premultiplied water and dry underpaint recompose the original foam and the adjacent water exactly");
-        check(scene.Water!.Source(water)==wall && scene.Water.Source(water+w)==wall &&
+        check(scene.Water!.Source(water)==wall &&
             OrbitArt.Shore(scene,wall,Vector3.UnitY,true)==foam &&
             OrbitArt.Shore(scene,wall,Vector3.UnitY,false)==stone &&
             OrbitArt.Shore(scene,water,Vector3.UnitZ,false)!=sea,
@@ -206,10 +210,11 @@ internal static class NoteGeometryChecks
         var a=authored.Pick(54,41);
         var b=authored.Pick(57,46);
         check(a.Form==Form.Water && b.Form==Form.Water && a.Point.Z==b.Point.Z &&
-            authored.Pick(54,39).Normal.Z<0 && authored.Pick(57,39).Normal.Z>0 &&
+            authored.Pick(54,39).Normal.Z>0 && authored.Pick(57,39).Normal.Z>0 &&
+            authored.Terrain!.Shore(crest*w+54).Top<authored.Terrain.Shore(crest*w+57).Top &&
             authored.Terrain!.Shore(40*w+54).Bottom==a.Point.Z &&
             authored.Terrain.Shore(45*w+57).Bottom==b.Point.Z,
-            "native rock pixels fit distinct overhung and receding banks to one water level");
+            "short and long native rock columns fit receding slopes to one water level");
         var lens=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(w/2,h/2,0));
         var view=new Survey(w,h,new(0,45),false,new uint[w*h],lens:lens);
         view.Draw(scene);

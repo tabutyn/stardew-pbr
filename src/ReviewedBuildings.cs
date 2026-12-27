@@ -133,7 +133,7 @@ internal sealed partial class Builder
             Box(3,door,0,6,0,2);
             Box(door+16,93,0,6,0,2);
         }
-        else Roof(0,3,16,wall);
+        else if(design!=Design.Coop) Roof(0,3,16,wall);
         if(design==Design.DeluxeCoop)
         {
             // At the marked left shoe the wood and straw are behind
@@ -153,19 +153,24 @@ internal sealed partial class Builder
         {
             if(design==Design.Coop)
             {
-                // The shaded green siding begins behind the left timber.
-                // The timber toe turns back along native rows 103–108.
-                Extrude(0,6,0,0,new[]{(2f,16f),(5.75f,16f)},
-                    x=>Math.Max(2.5f,8-x));
-                Box(5.75f,14,2.5f,5,0,16);
-                Box(8,14,1,4,0,2);
-                Box(14,door,0,4,0,16);
+                // The native left toe ends on rows 101, 103, 104,
+                // 105, 106, 107, and 108 as it turns into the front.
+                // Fit one rounding on the wall, from the shoe to the gable.
+                (float X,float D)[] toe={(2,7.75f),(3.5f,5.55f),(4.5f,4.35f),(5.5f,3.38f),
+                    (6.5f,2.43f),(7.5f,1.65f),(8.5f,1.02f),(9.5f,.48f),(11,.1f),(13,0)};
+                float Front(float x)=>toe.FirstOrDefault(p=>p.X==x).D;
+                // The gable eaves remain independent of the rounded wall.
+                var left=toe.Select(p=>(p.X,34+14*p.X/16)).Append((16f,48f))
+                    .Append((30f,62f)).Append((door,62f)).ToArray();
+                Extrude(0,0,0,0,left,Front,x=>Front(x)+3);
+                Roof(0,3,16,(door,62),(34,62),(48,49),(64,32));
+                Extrude(0,40,0,0,new[]{(2f,29f),(3.5f,29f)},x=>Front(x)+2);
             }
             else Box(1,door,0,3,0,16);
             Box(door+16,width-1,0,3,0,16);
         }
-        Box(1,3,3,45,0,29);
-        Box(width-3,width-1,3,45,0,29);
+        if(design!=Design.Coop)Box(1,3,3,45,0,29);
+        Box(width-3,width-1,3,design==Design.Coop?40:45,0,29);
         int roofBack=design==Design.Coop?43:48;
         Roof(roofBack-3,roofBack-1,0,wall);
         if(design==Design.DeluxeCoop)
@@ -314,8 +319,8 @@ internal sealed partial class Builder
     // The ring is shared by the stone walls and the flat basin surface.
     static readonly (float X,float D)[] PondInside={
         (19,9),(38,9),(50,8),(63,10),(65,17),
-        (66,28),(65,39),(66,53),(64,60),(60,62),(52,64),
-        (42,64),(31,63),(24,62),(17,60),(16,50),
+        (66,28),(65,39),(66,53),(64,60),(60,62),(52,63.5f),
+        (51,64.45f),(43,64.45f),(42,63.5f),(31,63),(24,62),(17,60),(16,50),
         (14.5f,39),(15,25),(15,16)
     };
     void PondRim()
@@ -326,8 +331,8 @@ internal sealed partial class Builder
         // stone in the native 80px composite.
         (float X,float D,float Z)[] outline={
             (4,0,7),(36,0,7),(53,0,8),(76,0,7),(80,5,7),
-            (80,20,8),(79,36,8),(80,59,8),(77,66,8),(69,72,8),(52,72,8.75f),
-            (42,72,8),(34,72,9),(23,71.5f,8),(9,70,9),(3,61,8),
+            (80,20,8),(79,36,8),(80,59,8),(77,66,8),(69,72,8),(53,72,8.75f),
+            (51,72,8.65f),(43,72,8.1f),(42,72,8),(34,72,9),(23,71.5f,8),(9,70,9),(3,61,8),
             (1,47,8),(.5f,23,8),(0,5,7)
         };
         var center=P(40,36,0);
@@ -347,10 +352,38 @@ internal sealed partial class Builder
             Quad(d,c,c with {Z=0},d with {Z=0},-outwards);
             Quad(a with {Z=0},d with {Z=0},c with {Z=0},b with {Z=0},-Vector3.UnitZ);
         }
-        // The wooden bucket's mouth is centered at (72.5, 63) in
-        // the captured sprite. The rim spans x66–78 and rows 59–67.
-        Turn(72.5f,3.75f,6.5f,3.75f,32,(7,.82f),(12.5f,.92f),
-            (13.25f,1),(13.25f,.72f),(9.5f,.66f));
+        PondBucket();
+    }
+
+    void PondBucket()
+    {
+        // The rim appears at rows 59–66. The wider staves below it
+        // reach x65–79, and the low shoe reaches x68–76 at row 73.
+        const float x=72.5f,d=3.75f;
+        const int sides=32;
+        (float Z,float X,float D)[] rings={
+            (6.75f,5.65f,6.25f),(7.6f,6.4f,5.25f),(10.2f,7.25f,4.1f),
+            (12.2f,7.05f,3.8f),(13.25f,6.5f,3.75f),(13.25f,4.65f,2.65f),
+            (9.5f,4.3f,2.45f)
+        };
+        Vector3 Point(int i,int ring)
+        {
+            float a=i*(2*MathF.PI/sides);
+            var r=rings[ring];
+            return P(x+r.X*MathF.Cos(a),Math.Max(-.95f,d+r.D*MathF.Sin(a)),r.Z);
+        }
+        for(int i=0;i<sides;i++)
+        {
+            for(int k=1;k<rings.Length;k++)
+            {
+                var a=Point(i,k-1);var b=Point(i+1,k-1);
+                var c=Point(i+1,k);var e=Point(i,k);
+                var outward=(a+b+c+e)*.25f-P(x,d,(a.Z+c.Z)*.5f);
+                Quad(a,b,c,e,k==5?Vector3.UnitZ:k==6?-outward:outward);
+            }
+            Tri(P(x,d,rings[0].Z),Point(i,0),Point(i+1,0),-Vector3.UnitZ);
+            Tri(P(x,d,rings[^1].Z),Point(i,rings.Length-1),Point(i+1,rings.Length-1),Vector3.UnitZ);
+        }
     }
 
     internal const float PondWaterZ=4;

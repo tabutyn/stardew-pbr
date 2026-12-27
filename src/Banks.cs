@@ -76,8 +76,8 @@ internal sealed partial class Terrain
 
     // Keep the upper landing and the water datum fixed. Each column
     // joins the crest and the last rock pixel, so the projected height
-    // determines its actual horizontal run. This also fits an undercut
-    // where the rock ends before the toe of a plumb wall.
+    // determines its actual horizontal run. Short courses can ease
+    // down from the landing so the rock never leans out over the water.
     void BuildShoreCourses(Frame frame,MapRegion[]? graded)
     {
         bool allBanks=frame.PlumbBanks,reviewChannel=frame.ReviewChannel;
@@ -111,16 +111,47 @@ internal sealed partial class Terrain
                 end++;
             }
             if(end==y)continue;
-            int seam=end==h?toe:end;
-            float rise=level/(float)(seam-y);
+            int seam=end==h?toe:end,len=seam-y;
+            bool fitted=frame.ShoreReference!=null || native && frame.World.ShoreToes.Count!=0;
+            float crest=fitted?Math.Min(0,level+.78f*len):0;
+            if(crest<0)
+            {
+                // The short, painted corner cannot take the whole
+                // rise. Ease its lip into the walkable ground above.
+                int first=y;
+                while(first>Math.Max(0,y-8))
+                {
+                    int j=(first-1)*w+x;
+                    var tile=Tile(x,first-1);
+                    if(face[j]!=0 || elevation[j]!=0 || Wet(j) || tile.Deck ||
+                        tile.SurfaceZ.HasValue || Graded(x,first-1))break;
+                    first--;
+                }
+                float Approach(int edge)
+                {
+                    float u=(edge-first)/(float)(y-first);
+                    return crest*u*u*(3-2*u);
+                }
+                for(int row=first;row<y;row++)
+                {
+                    float a=Approach(row),b=Approach(row+1);
+                    SetHilltopCell(x,row,new(a,a,b,b),false);
+                }
+            }
+            float Height(int edge)
+            {
+                if(edge==seam)return level;
+                float t=(edge-y)/(float)len;
+                return crest+(level-crest)*(fitted?t*(.84f+.16f*t):t);
+            }
             for(int row=y;row<end;row++)
             {
                 int j=row*w+x;
-                float top=(row-y)*rise,bottom=row+1==seam?level:(row+1-y)*rise;
+                float top=Height(row),bottom=Height(row+1);
                 var cell=new BankCell(top,top,bottom,bottom);
                 face[j]=14;
                 banks.Add(j,cell);
-                if(native || toe!=y-level)nativeRisers.Add(j);
+                if(native || fitted)nativeRisers.Add(j);
                 elevation[j]=(short)MathF.Floor(cell.Center);
             }
         }
