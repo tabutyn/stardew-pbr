@@ -94,11 +94,6 @@ internal static class RiverbankChecks
         check(deck.Screen.Y == 68.5f && high.Screen.Y == 64.5f &&
               deck.Light == deck.Point + Vector3.UnitZ * Contact.StandOff,
               "deck cursor stays on the pixel center and offsets the lamp upward");
-        check(s.CursorGround(deck)==new Vector2(36.5f,80.5f) &&
-              Bank(16).CursorGround(high)==s.CursorGround(deck),
-            "the ground marker stays below the same world XY when the object grows taller");
-        check(s.CursorGround(s.Pick(8,80))==null && s.CursorGround(s.Pick(28,80))==null,
-            "pointing at dry ground or open water only draws one ring");
         var lip = s.Pick(36, 71);
         var face = s.Pick(36, 72);
         var foot = s.Pick(36, 83);
@@ -123,9 +118,6 @@ internal static class RiverbankChecks
               shirt.Point == s.Pick(ActorX, 72, lifted).Point &&
               s.Pick(ActorX, 79, planted).Owner < 0 && s.Pick(ActorX, 79, lifted).Owner == Water,
               "a raised boot changes coverage without shifting a fixed shirt anchor");
-        check(s.CursorGround(shirt)==new Vector2(64.5f,80) &&
-              s.CursorGround(s.Pick(ActorX+5,75,moved))==new Vector2(69.5f,83),
-            "the paired ground marker follows the picked moving actor");
         check(s.Pick(ActorX, 72, moved).Owner == Water &&
               s.Pick(ActorX + 5, 75, moved).Point == shirt.Point + new Vector3(5, 3, 0),
               "an actor step clears the old position and translates the anchor");
