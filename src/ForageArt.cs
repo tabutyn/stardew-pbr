@@ -42,7 +42,10 @@ internal enum ForageForm
     ParsnipSoup, BeanHotpot, TomKhaSoup, TroutSoup, RicePudding, PumpkinSoup, CranberrySauce,
     Stuffing, SeafoamPudding, AlgaeSoup, PaleBroth, ArtichokeDip, StirFry, RoastedHazelnuts,
     FruitSalad, Coleslaw, Chowder, FishStew, Escargot, LobsterBisque, ShrimpCocktail,
-    BananaPudding, MangoStickyRice, Poi, TropicalCurry, SquidInkRavioli, MossSoup
+    BananaPudding, MangoStickyRice, Poi, TropicalCurry, SquidInkRavioli, MossSoup,
+    StrangeBun, Pizza, FishTaco, BreadLoaf, ChocolateCake, PinkCake, RhubarbPie, Cookies,
+    Tortilla, IceCream, BlueberryTart, SurvivalBurger, MinersTreat, RockCandy, PlumPudding, PumpkinPie,
+    BlackberryCobbler, CranberryCandy, PoppyseedMuffin, MapleBar, OilOfGarlic, LifeElixir, PinaColada, GingerAle
 }
 
 internal static class ForageArt
@@ -137,7 +140,8 @@ internal static class ForageArt
         _ when AquaticPickups.Frame(index) is var catchForm && catchForm!=ForageForm.None=>catchForm,
         _ when FishingBycatch.Frame(index) is var bycatch && bycatch!=ForageForm.None=>bycatch,
         _ when PlatedMeals.Frame(index) is var plate && plate!=ForageForm.None=>plate,
-        _=>BowlMeals.Frame(index)
+        _ when BowlMeals.Frame(index) is var bowl && bowl!=ForageForm.None=>bowl,
+        _=>CountertopFood.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -184,5 +188,6 @@ internal static class ForageArt
         art<=ForageForm.Stingray?AquaticPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.SeaJelly?FishingBycatch.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.CrabCakes?PlatedMeals.Build(art,width,height,left,top,mask,mirror):
-        BowlMeals.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.MossSoup?BowlMeals.Build(art,width,height,left,top,mask,mirror):
+        CountertopFood.Build(art,width,height,left,top,mask,mirror);
 }

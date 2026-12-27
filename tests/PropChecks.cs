@@ -479,6 +479,21 @@ internal static class PropChecks
                 ClearsStem(i%cocktailMesh.Width,i/cocktailMesh.Width)),
             "the stemmed serving bowl casts above an open space beside its raised pedestal");
 
+        var tortilla=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)229"))!;
+        var burger=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)241"))!;
+        var iceCream=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)233"))!;
+        var burgerFaces=burger.At(burger.Place(0,0)).Mesh!.WorldFaces;
+        check(tortilla.NativeContacts && tortilla.Top<1.1f && burger.Top>8 &&
+              burgerFaces.Any(f=>Math.Abs(f.A.Z-1.94f)<.001f) &&
+              burgerFaces.Any(f=>Math.Abs(f.A.Z-4.45f)<.001f) && iceCream.Top>burger.Top,
+            "paper-thin tortilla, burger fillings and stacked ice cream keep distinct physical heights");
+        var elixir=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)773"))!;
+        var elixirGlass=elixir.At(elixir.Place(0,0)).Mesh!.WorldFaces;
+        check(ForageArt.Item("(O)253")==ForageForm.Espresso &&
+              elixirGlass.Any(f=>!f.CastsShadow && f.A.Z>8) &&
+              elixirGlass.Any(f=>f.CastsShadow && f.A.Z==0) && elixir.Top>9,
+            "the elixir bottle's glass transmits light while the liquid and stopper retain a physical shape");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
