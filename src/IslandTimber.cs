@@ -129,10 +129,16 @@ internal sealed partial class Terrain
                          !FourCornersPassages.Cheek(area.X+x)))continue;
                     float step=(grade.Bottom-grade.Top)/16f;
                     float z=grade.Top+(y-top)*step;
+                    float next=z+step;
+                    if(grade.Shape==WalkLevels.GradeShape.WizardTower)
+                    {
+                        z=WizardRoomArt.StairHeight(area.Y+y);
+                        next=WizardRoomArt.StairHeight(area.Y+y+1);
+                    }
                     crossGrades.Remove(index);
                     gradedCourses.Remove(index);
                     crossSlope.Remove(index);
-                    SetIncline(index,z,z+step);
+                    SetIncline(index,z,next);
                 }
                 else if(face[index]==0 && tile.NativeWalk is short level)
                     elevation[index]=level;

@@ -75,6 +75,11 @@ internal static class MapTerrain
         int BackTile(int x,int y)=>Stone(Cell(back,x,y));
         int WallTile(int x,int y)=>Stone(Cell(buildings,x,y));
         int FrontTile(int x,int y)=>Stone(Cell(front,x,y));
+        int WizardTile(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is
+            {TileSheet:{SheetWidth:GuildArt.Columns} sheet} cell && GuildArt.Sheet(sheet.ImageSource)
+            ?cell.TileIndex:-1;
+        bool wizardLoft=location.Name=="WizardHouse" && WizardRoomArt.NativeStair(
+            (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
         bool busRoad=location.Name=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
         bool tunnel=location.Name=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
         bool fourCornersPassages=location is Farm &&
@@ -386,7 +391,12 @@ internal static class MapTerrain
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
             short? nativeWalk=null;
             WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
-            if(fourCornersPassages && nativeCliff)
+            if(wizardLoft && dry)
+            {
+                nativeGrade=WizardRoomArt.StairTile(x,y);
+                if(WizardRoomArt.LoftTile(x,y))nativeWalk=WizardRoomArt.LoftHeight;
+            }
+            else if(fourCornersPassages && nativeCliff)
             {
                 nativeGrade=FourCornersPassages.Grade(x,y);
                 if(walkable)nativeWalk=FourCornersPassages.Field(x,y);

@@ -7,6 +7,8 @@ internal sealed partial class Builder
     internal static Structure? FitWizardFixture(Sprite sprite,Cutout art,byte[] paint)
     {
         int w=sprite.Width,h=sprite.Height;
+        if(WizardRoomArt.Trim(sprite.Design) && w==16 && h>=32)
+            return FitWizardTrim(sprite.Design,h,paint);
         int depth=(sprite.Design,w,h) switch
         {
             (Design.MapWizardRoomCauldron,48,48)=>28,
@@ -94,6 +96,18 @@ internal sealed partial class Builder
                 b.Box(x,x+1,d+.125f,d+.625f,z+.025f,z+.4f);
             }
         return b.SkinMeasuredFurniture(w,h,depth,paint);
+    }
+
+    static Structure FitWizardTrim(Design design,int height,byte[] paint)
+    {
+        const int wallHeight=12;
+        int depth=height-wallHeight;
+        var builder=new Builder();
+        var (start,end)=WizardRoomArt.TrimEdges(design);
+        // The repeated along-wall tiles paint a horizontal cap above a
+        // plumb room-facing side, including the basement's wider edge.
+        builder.Box(start,end,0,depth,0,wallHeight);
+        return builder.SkinMeasuredFurniture(16,height,depth,paint);
     }
 
     static bool WizardShelf(int w,int h,int depth,float shelfTop,int x,int d,int z,int row,bool display)

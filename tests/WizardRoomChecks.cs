@@ -14,6 +14,24 @@ internal static class WizardRoomChecks
             !WizardRoomArt.Native(true,TowerWall,BasementFront),
             "only the compatible native Wizard room tiles activate fixture geometry");
 
+        int StairBack(int x,int y)=>(x,y) switch
+        {
+            (7,8)=>1375,(8,8)=>1374,(7,11)=>574,(8,11)=>575,
+            (7 or 8,9 or 10)=>1043,_=>-1
+        };
+        check(WizardRoomArt.NativeStair(StairBack,TowerWall,TowerFront) &&
+            !WizardRoomArt.NativeStair((x,y)=>x==7 && y==10?-1:StairBack(x,y),TowerWall,TowerFront),
+            "only the complete native stair and both landings establish the Wizard loft");
+        var edges=Enumerable.Range(144,33).Select(WizardRoomArt.StairHeight).ToArray();
+        check(edges[0]==17 && edges[^1]==0 && edges.Zip(edges.Skip(1),(a,b)=>a-b).All(v=>v is 0 or 1) &&
+            edges[5]==17 && edges[9]==13 && edges[12]==13 && edges[17]==8 &&
+            edges[21]==8 && edges[25]==4 && edges[28]==4,
+            "the four native stair risers are vertical and separated by flat treads");
+        check(WizardRoomArt.LoftTile(1,7) && WizardRoomArt.LoftTile(8,8) &&
+            !WizardRoomArt.LoftTile(6,8) && WizardRoomArt.StairTile(7,9)!.Value.Bottom==
+            WizardRoomArt.StairTile(8,10)!.Value.Top && WizardRoomArt.StairTile(7,11)==null,
+            "the Wizard stair joins both upper floor and lower floor and excludes the side cutouts");
+
         Structure Fixture(Design design,int w,int h)
         {
             var sprite=new Sprite(Kind.Prop,0,0,w,h,BaseY:h,Depth:16,Design:design);
@@ -21,6 +39,25 @@ internal static class WizardRoomChecks
             for(int y=0;y<h;y++)
             for(int x=0;x<w;x++)ink.Paint(x,y,0xff806348);
             return Builder.FitWizardFixture(sprite,ink,Enumerable.Repeat((byte)1,w*h).ToArray())!;
+        }
+        foreach(var model in new[]{Design.MapWizardRoomLeftTrim,Design.MapWizardRoomRightTrim,
+            Design.MapWizardRoomBasementRightTrim})
+        {
+            var (left,right)=WizardRoomArt.TrimEdges(model);
+            var edgeArt=new Cutout(8,64,16,64);
+            byte[] paint=new byte[16*64];
+            for(int y=0;y<64;y++)
+            for(int x=left;x<right;x++)
+            {
+                paint[y*16+x]=1;
+                edgeArt.Paint(x,y,0xff806348);
+            }
+            var trim=Builder.FitWizardFixture(new Sprite(Kind.Prop,0,0,16,64,BaseY:64,Design:model),
+                edgeArt,paint)!;
+            check(trim.RearDepth==52 && trim.WorldFaces.All(face=>
+                Math.Abs(face.Normal.X)>.999f || Math.Abs(face.Normal.Y)>.999f || Math.Abs(face.Normal.Z)>.999f) &&
+                trim.BlocksColumn((left+right)/2,26,6,6) && !trim.BlocksColumn(left>0?4:12,26,6,6),
+                "the Wizard side trim shares an axial cap and upright shadow face across repeated tiles");
         }
         bool Casts(Structure mesh,int x,int d,float z)=>
             mesh.BlocksColumn(x,mesh.RearDepth-1-d,z,z);

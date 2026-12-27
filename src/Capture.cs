@@ -2151,6 +2151,8 @@ internal sealed partial class Capture
             bool greenhouseMatte=GlassRoomArt.Frame(model) && sample is Color dark &&
                 GlassRoomArt.Backdrop(dark.R,dark.G,dark.B);
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
+                WizardRoomArt.Trim(model) && sample is Color borderInk &&
+                !WizardRoomArt.TrimInk(model,px&15,borderInk.R,borderInk.G,borderInk.B) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||
                 museumMatteTile && sample is Color empty && MuseumArt.Matte(empty.R,empty.G,empty.B) ||

@@ -1070,10 +1070,25 @@ internal sealed class MapBuildings
 
     void RegisterWizardRoom(bool basement,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet main,TileSheet extra)
     {
-        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
-            layer.Tiles[x,y] is { } tile && tile.TileSheet==main?tile.TileIndex:-1;
-        if(!WizardRoomArt.Native(basement,(x,y)=>Tile(walls,x,y),(x,y)=>Tile(front,x,y)))return;
+        int Tile(MapLayer layer,int x,int y,TileSheet sheet)=>(uint)x<layer.LayerWidth &&
+            (uint)y<layer.LayerHeight && layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet
+            ?tile.TileIndex:-1;
+        if(!WizardRoomArt.Native(basement,(x,y)=>Tile(walls,x,y,main),(x,y)=>Tile(front,x,y,main)))return;
         WizardRoom=true;
+        var trimLayer=basement?walls:front;
+        var trimSheet=basement?main:extra;
+        for(int x=0;x<trimLayer.LayerWidth;x++)
+        for(int y=0;y<trimLayer.LayerHeight;)
+        {
+            int start=y++,side=WizardRoomArt.Side(Tile(trimLayer,x,start,trimSheet),basement);
+            if(side==0)continue;
+            while(y<trimLayer.LayerHeight && WizardRoomArt.Side(Tile(trimLayer,x,y,trimSheet),basement)==side)y++;
+            if(y-start<2)continue;
+            var trim=side<0?Design.MapWizardRoomLeftTrim:
+                basement?Design.MapWizardRoomBasementRightTrim:Design.MapWizardRoomRightTrim;
+            RegisterPart(new(trim,x*16,start*16,(x+1)*16,y*16),layers,trimSheet,
+                (_,_,index)=>WizardRoomArt.Side(index,basement)==side);
+        }
         foreach(var part in basement?WizardRoomArt.Basement:WizardRoomArt.Tower)
         {
             var site=new Site(part.Model,part.X*16,part.Y*16,(part.X+part.Width)*16,(part.Y+part.Height)*16);
@@ -1401,6 +1416,7 @@ internal sealed class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || GlassRoomArt.Model(site.Design) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        authored|=WizardRoomArt.Trim(site.Design);
         bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
@@ -1456,6 +1472,7 @@ internal sealed class MapBuildings
             =>!GuildArt.Matte(ink.R,ink.G,ink.B),
         _ when RailStationArt.Model(site.Design)=>RailStationArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when GuildArt.Side(site.Design)=>!GuildArt.SideMatte(site.Design,u&15),
+        _ when WizardRoomArt.Trim(site.Design)=>WizardRoomArt.TrimInk(site.Design,u&15,ink.R,ink.G,ink.B),
         _ when FieldOfficeArt.Model(site.Design)=>FieldOfficeArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),
         _ when SummitArt.Model(site.Design)=>SummitArt.Ink(site.Design,ink.R,ink.G,ink.B),
         _ when TunnelArt.Model(site.Design)=>TunnelArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B,ink.A),

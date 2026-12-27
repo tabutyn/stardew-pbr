@@ -4,7 +4,23 @@ internal static class WizardRoomArt
 {
     internal readonly record struct Fixture(Design Model,int X,int Y,int Width,int Height,int[] Main,int[] Extra);
 
-    internal static bool Model(Design design)=>design is >=Design.MapWizardRoomShelf and <=Design.MapWizardRoomFern;
+    internal static bool Model(Design design)=>design is >=Design.MapWizardRoomShelf and <=Design.MapWizardRoomBasementRightTrim;
+
+    internal static bool Trim(Design design)=>design is >=Design.MapWizardRoomLeftTrim and <=Design.MapWizardRoomBasementRightTrim;
+    internal static (int Left,int Right) TrimEdges(Design design)=>design switch
+    {
+        Design.MapWizardRoomLeftTrim=>(8,16),
+        Design.MapWizardRoomBasementRightTrim=>(0,9),
+        _=>(0,8)
+    };
+    internal static int Side(int index,bool basement)=>basement
+        ?index switch{64=>-1,68=>1,_=>0}
+        :index switch{151=>-1,153=>1,_=>0};
+    internal static bool TrimInk(Design design,int column,int r,int g,int b)
+    {
+        var (left,right)=TrimEdges(design);
+        return column>=left && column<right && (r|g|b)!=0;
+    }
 
     internal static bool Fern(uint ink)
     {
@@ -16,6 +32,30 @@ internal static class WizardRoomArt
         basement
             ?wall(4,1)==1289 && wall(6,4)==1367 && wall(12,4)==1266 && front(12,2)==1202
             :wall(7,1)==579 && wall(2,20)==1242 && front(2,19)==1210 && front(11,9)==701;
+
+    internal const short LoftHeight=17;
+
+    internal static bool NativeStair(Func<int,int,int> back,Func<int,int,int> wall,
+        Func<int,int,int> front)=>Native(false,wall,front) &&
+        back(7,8)==1375 && back(8,8)==1374 &&
+        back(7,9)==1043 && back(8,9)==1043 &&
+        back(7,10)==1043 && back(8,10)==1043 &&
+        back(7,11)==574 && back(8,11)==575;
+
+    internal static bool LoftTile(int x,int y)=>y is >=1 and <=7 && x is >=0 and <=13 ||
+        x is 7 or 8 && y==8;
+
+    internal static WalkLevels.Grade? StairTile(int x,int y)=>x is 7 or 8 && y is 9 or 10
+        ?new((short)StairHeight(y*16),(short)StairHeight((y+1)*16),WalkLevels.GradeShape.WizardTower)
+        :null;
+
+    internal static int StairHeight(int row)
+    {
+        // The dark rows directly under each painted nosing are the
+        // front faces. Each loses one z per screen row at constant world y.
+        return LoftHeight-Math.Clamp(row-149,0,4)-Math.Clamp(row-156,0,5)-
+            Math.Clamp(row-165,0,4)-Math.Clamp(row-172,0,4);
+    }
 
     internal static readonly Fixture[] Tower=
     {
