@@ -1815,6 +1815,7 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
         var wood=FieldWood.Match(k,tex.Name=="maps/springobjects" && q.Span.X==32 && q.Span.Y==32,32,32);
         bool fittedWood=wood!=FieldWoodForm.None;
+        bool groundFruit=k==Kind.Plant && cropForm==SpriteProfiles.CropForm.GroundFruit;
         if(boulder==Boulder.None && k==Kind.Rock && tex.Name=="maps/springobjects" &&
             MathF.Abs(q.Span.X)==q.Span.Y && MathF.Abs(xy.X%16)<.01f && MathF.Abs(xy.Y%16)<.01f)
         {
@@ -1827,7 +1828,7 @@ internal sealed partial class Capture
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
                 boulder,cropForm,wood,mirrored:q.Span.X<0)
             :null;
-        if((k==Kind.FruitTree || fittedWood) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
+        if((k==Kind.FruitTree || fittedWood || groundFruit) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
         {
             shape=new Cutout(stamp.Left+stamp.W/2,stamp.Top+stamp.H,stamp.W,stamp.H);
             world.Paint.Add(id,shape);
@@ -1841,7 +1842,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -1929,7 +1930,7 @@ internal sealed partial class Capture
             // full placement box so the opaque stones keep their anchor.
             if(model==Design.Well && sample is Color wellInk && Builder.WellFootShadow(wellInk.PackedValue))continue;
             measure?.Observe(x,y);
-            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;

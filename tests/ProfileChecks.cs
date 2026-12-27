@@ -346,9 +346,12 @@ internal static class ProfileChecks
         check(SpriteProfiles.CropShape("474",true)==SpriteProfiles.CropForm.LowHead &&
               SpriteProfiles.CropShape("481",true)==SpriteProfiles.CropForm.Upright &&
               SpriteProfiles.CropShape("487",true)==SpriteProfiles.CropForm.Upright &&
-              SpriteProfiles.CropShape("490",true)==SpriteProfiles.CropForm.Deep &&
+              SpriteProfiles.CropShape("490",true)==SpriteProfiles.CropForm.GroundFruit &&
+              SpriteProfiles.CropShape("PowdermelonSeeds",true)==SpriteProfiles.CropForm.GroundFruit &&
+              SpriteProfiles.CropShape("302",true)==SpriteProfiles.CropForm.HopFrame &&
+              SpriteProfiles.CropShape("SummerSquashSeeds",true)==SpriteProfiles.CropForm.Rosette &&
               SpriteProfiles.CropShape("490",false)==SpriteProfiles.CropForm.Ordinary,
-            "the marked crop profiles start at maturity and do not change seedlings or custom crops");
+            "crop profiles distinguish grounded fruit, low leaves, stems and climbing frames at maturity");
         var plants=Proxy.Build(new[]{
             new Sprite(Kind.Plant,12,16,14,22),
             new Sprite(Kind.Trellis,32,16,14,22),
@@ -392,7 +395,19 @@ internal static class ProfileChecks
         check(low.Hit(7,5,out var head,out _) && upright.Hit(7,5,out var stalk,out _) &&
               head+5<stalk && deep.Faces.Min(f=>f.A.Y)<crop.Faces.Min(f=>f.A.Y)-2 &&
               formsMeshes.All(p=>Enumerable.Range(0,14*22).All(i=>p.Mesh!.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14))),
-            "low heads, vertical stems and deeper pumpkin volume keep the same painted stencil");
+            "low heads, vertical stems and deeper foliage volume keep the same painted stencil");
+
+        var fruitArt=new uint[16*32];
+        for(int y=4;y<31;y++)
+        for(int x=1;x<15;x++)
+            if(y<20 && x is >=7 and <=9 || (x-8)*(x-8)+(y-25)*(y-25)<=36)
+                fruitArt[y*16+x]=0xff3967a5;
+        var fruit=PropShape.Make(Kind.Plant,fruitArt,false,SpriteProfiles.CropForm.GroundFruit)!;
+        var solid=fruit.At(fruit.Place(0,0)).Mesh!;
+        check(solid.NativeContacts && solid.ForwardDepth>0 &&
+              solid.WorldFaces.Any(f=>f.A.Z==0 && f.Normal.Z<-.8f) &&
+              solid.WorldFaces.Any(f=>f.A.Y>.5f && f.Normal.Y>.5f),
+            "a ground fruit has a seated round body with depth in front of its separate leaves");
         var grass=plants[3].Mesh!;
         check(Enumerable.Range(0,14*14).All(i=>grass.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14)) &&
             grass.Faces.Any(f=>f.Normal.Y>.2f) && grass.Faces.Any(f=>f.Normal.Y<-.2f),

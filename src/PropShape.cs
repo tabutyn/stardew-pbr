@@ -27,7 +27,7 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock) && mesh.NativeContacts)
+        if(Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
             MachineTexture=MachinePaint.From(art,model.Art.Design);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
