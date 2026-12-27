@@ -159,6 +159,7 @@ internal static class ProfileChecks
         NativeFieldStone(check);
         NativeOreProfiles(check);
         NativeGroundTufts(check);
+        NativeGrassProfiles(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -650,6 +651,26 @@ internal static class ProfileChecks
         check(!leaf.Covers(1,14) && leaf.Covers(12,14) && mesh.NativeContacts &&
               mesh.WorldFaces.Any(f=>f.A.Z==0) && mesh.WorldFaces.Any(f=>f.Normal.Z<-.4f && f.A.Z>1),
             "native weed paint retains solid green, a grounded root and a curved leaf underside");
+    }
+
+    static void NativeGrassProfiles(Action<bool,string> check)
+    {
+        var dense=GrassArt.Frame(66,240,0,0);
+        var fork=GrassArt.Frame(66,240,30,180);
+        var web=GrassArt.Frame(66,240,15,140);
+        check(dense==GrassForm.Dense && fork==GrassForm.Fork && web==GrassForm.Web && GrassArt.Frame(64,240,15,140)==GrassForm.None,
+            "grass blades and cave silk require the stock atlas and their native source bands");
+
+        var ink=Enumerable.Repeat(0xff469733u,15*20).ToArray();
+        ink[9*15+3]=0x330b0b0b;
+        var meadow=PropShape.Make(Kind.Grass,ink,false,shrub:new(ShrubForm.Pasture,Grass:dense))!;
+        var pasture=meadow.Place(0,0);
+        var silk=PropShape.Make(Kind.Grass,ink,false,shrub:new(ShrubForm.Pasture,Grass:web))!;
+        var cobweb=silk.Place(0,0);
+        check(!pasture.Covers(3,9) && cobweb.Covers(3,9) && meadow.Top>10 && silk.Top<.85f,
+            "grass discards light ground paint while translucent silk stays close to the cave floor");
+        check(meadow.At(pasture).Mesh!.WorldFaces.Any(f=>f.A.Z==0) && meadow.NativeContacts && silk.NativeContacts,
+            "pasture blades have grounded sections and both native forms retain their game-angle stencil");
     }
 
     private static void ResourceShapes(Action<bool,string> check)

@@ -228,7 +228,7 @@ internal sealed class SpriteProfiles
             if(!shapes.TryGetValue(id,out var stamp) || s.X<stamp.Left || s.Y<stamp.Top ||
                 s.X+s.Width>stamp.Left+stamp.W || s.Y+s.Height>stamp.Top+stamp.H)continue;
             var pixels=stamp.Crop(s);
-            var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None && stamp.Shrub.Tuft==TuftForm.None
+            var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None && !stamp.Shrub.NativeGround
                 ?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
                 stamp.Wood,stamp.Shrub,stamp.Mirrored,Convert.ToBase64String(pixels));
@@ -237,6 +237,8 @@ internal sealed class SpriteProfiles
                     ?FieldWood.Build(stamp.Wood,s.Width,s.Height,offset.Item1,offset.Item2,pixels)
                     :FieldStone.Authored(stamp.Boulder)
                         ?FieldStone.Build(stamp.Boulder,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
+                    :stamp.Shrub.Grass!=GrassForm.None
+                        ?GrassArt.Build(stamp.Shrub.Grass,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
                     :stamp.Shrub.Tuft!=TuftForm.None
                         ?GroundTuft.Build(stamp.Shrub.Tuft,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
                     :stamp.Shrub.Authored

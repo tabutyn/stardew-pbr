@@ -1890,6 +1890,12 @@ internal sealed partial class Capture
             Math.Abs(r.X-Math.Abs(q.Span.X))<.02f && Math.Abs(s.Y-q.Span.Y)<.02f
             ?ShrubGeometry.Frame((int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(r.X),(int)MathF.Round(s.Y)):default;
+        var grass=k==Kind.Grass && tex.Name=="terrainfeatures/grass" && r.Y==0 && s.X==0 &&
+            MathF.Abs(r.X-15)<.02f && MathF.Abs(s.Y-20)<.02f &&
+            MathF.Abs(MathF.Abs(q.Span.X)-15)<.02f && MathF.Abs(s.Y-q.Span.Y)<.02f
+            ?GrassArt.Frame(tex.Width,tex.Height,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y)):GrassForm.None;
+        bool fittedGrass=grass!=GrassForm.None;
+        if(fittedGrass)shrub=new(ShrubForm.Pasture,Grass:grass);
         bool fittedShrub=shrub.Authored;
         if(boulder==Boulder.None && k==Kind.Rock && tex.Name=="maps/springobjects" &&
             MathF.Abs(q.Span.X)==q.Span.Y && MathF.Abs(xy.X%16)<.01f && MathF.Abs(xy.Y%16)<.01f)
@@ -1899,8 +1905,10 @@ internal sealed partial class Capture
         }
         var stamp=tex.Art!=null && (k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis
             or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
-            ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
-                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
+            ?profiles.Shape(id,fittedGrass?(int)MathF.Ceiling(lo.X-.5f):(int)MathF.Floor(lo.X),
+                fittedGrass?(int)MathF.Ceiling(lo.Y-.5f):(int)MathF.Floor(lo.Y),
+                fittedGrass?15:(int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),
+                fittedGrass?20:(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
                 boulder,cropForm,wood,mirrored:q.Span.X<0,shrub:shrub)
             :null;
         if((k==Kind.FruitTree || fittedWood || groundFruit || fittedShrub) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
@@ -1931,7 +1939,8 @@ internal sealed partial class Capture
             if((uint)px>=tex.Width || (uint)py>=tex.Height)continue;
             var sample=tex.Art?[px+py*tex.Width];
             bool transparent=sample is Color rawInk && (landmark is { } built?
-                !MapBuildings.SolidInk(built,y+region.Y,rawInk):rawInk.A<128);
+                !MapBuildings.SolidInk(built,y+region.Y,rawInk):
+                stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
@@ -1946,9 +1955,8 @@ internal sealed partial class Capture
             }
             if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
                 profiles.SewerWet(x,y);
-            if(transparent || stamp!=null && sample is Color resourceInk &&
-                (OreGeometry.Model(stamp.Boulder) && !OreGeometry.Solid(resourceInk.PackedValue) ||
-                 stamp.Shrub.Tuft!=TuftForm.None && !GroundTuft.Solid(resourceInk.PackedValue)))continue;
+            if(transparent || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
+                !OreGeometry.Solid(resourceInk.PackedValue))continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||

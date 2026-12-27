@@ -225,6 +225,9 @@ internal sealed class LiveGrass
             int sy=PropShape.CropTexel(y,10,key.HalfY);
             pixels[y*15+x]=atlas[(key.Frame.Top+sy)*tex.Width+key.Frame.Left+sx].PackedValue;
         }
-        return PropShape.Make(Kind.Grass,pixels,key.Flip);
+        var form=String.Equals(tex.Name?.Replace((char)92,'/'),"terrainfeatures/grass",StringComparison.OrdinalIgnoreCase)
+            ?GrassArt.Frame(tex.Width,tex.Height,key.Frame.X,key.Frame.Y):GrassForm.None;
+        var shrub=form==GrassForm.None?default:new ShrubProfile(ShrubForm.Pasture,Grass:form);
+        return PropShape.Make(Kind.Grass,pixels,key.Flip,shrub:shrub);
     }
 }

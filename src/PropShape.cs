@@ -89,7 +89,7 @@ internal sealed class PropShape
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         bool ore=OreGeometry.Model(boulder);
-        bool Solid(uint c)=>ore?OreGeometry.Solid(c):shrub.Tuft!=TuftForm.None?GroundTuft.Solid(c):c>>24>=128;
+        bool Solid(uint c)=>ore?OreGeometry.Solid(c):shrub.NativeGround?shrub.Solid(c):c>>24>=128;
         for(int y=0;y<rows;y++)
         for(int x=0;x<width;x++)
         {
@@ -107,7 +107,7 @@ internal sealed class PropShape
         for(int y=t;y<b;y++)
         for(int x=l;x<r;x++)
             if(Solid(At(x,y)))art.Paint(x,y,At(x,y));
-        return new(art,proxies[0],foliage:shrub.Tuft!=TuftForm.None,ownPaint:shrub.Tuft!=TuftForm.None);
+        return new(art,proxies[0],foliage:shrub.NativeGround,ownPaint:shrub.NativeGround);
     }
 
     internal static PropShape FromArt(Cutout art,Design design,Structure geometry,ShippingLid.Material? lidPaint=null) =>

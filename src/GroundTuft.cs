@@ -85,15 +85,7 @@ internal static class GroundTuft
                 Fan(crown,false,false);
                 break;
         }
-        if(mirrored)
-        {
-            Vector3 Mirror(Vector3 p)=>p with {X=16-2*left-p.X};
-            for(int i=0;i<faces.Count;i++)
-            {
-                var f=faces[i];
-                faces[i]=new(Mirror(f.A),Mirror(f.C),Mirror(f.B),f.Normal with {X=-f.Normal.X},f.CastsShadow);
-            }
-        }
+        if(mirrored)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f);
 
         void Fan(Vector3 hub,bool split,bool wide)
@@ -149,28 +141,7 @@ internal static class GroundTuft
             Leaf(spore,At(7.75f,2.8f,5.0f),1.0f,.8f);
         }
 
-        void Leaf(Vector3 start,Vector3 end,float breadth,float arch)
-        {
-            // A curved blade has a thin underside and a raised midrib. Its
-            // width is perpendicular to growth in the ground plane.
-            var across=Vector3.Normalize(Vector3.Cross(end-start,Vector3.UnitZ));
-            var middle=Vector3.Lerp(start,end,.52f)+Vector3.UnitZ*arch;
-            var shoulder=Vector3.Lerp(start,end,.79f)+Vector3.UnitZ*(arch*.74f);
-            var raised=Vector3.UnitZ*.3f;
-            var thin=Vector3.UnitZ*.23f;
-            Band(start,0,middle,breadth);
-            Band(middle,breadth,shoulder,breadth*.58f);
-            Band(shoulder,breadth*.58f,end,0);
-
-            void Band(Vector3 a,float wa,Vector3 b,float wb)
-            {
-                var l=a+across*wa;var r=a-across*wa;
-                var nextL=b+across*wb;var nextR=b-across*wb;
-                SpriteProfiles.Quad(faces,l,nextL,b+raised,a+raised);
-                SpriteProfiles.Quad(faces,a+raised,b+raised,nextR,r);
-                SpriteProfiles.Quad(faces,a-thin,b-thin,nextL,l);
-                SpriteProfiles.Quad(faces,r,nextR,b-thin,a-thin);
-            }
-        }
+        void Leaf(Vector3 start,Vector3 end,float breadth,float arch)=>
+            PlantGeometry.Blade(faces,start,end,breadth,arch);
     }
 }
