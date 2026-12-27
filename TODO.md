@@ -13,7 +13,6 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | --- | --- | --- | --- | --- |
 | Local proxy review viewer | Ready for review | Linux | tools/proxy-review | Cursor-positioned point light and sprite-gradient normal detail. Local viewer refreshed from a2c561d; 501 entries and browser checks passed. Game imagery stays local. |
 | Apply proxy review comments to models | Ready for review | Linux | src/Architecture.cs, src/Structure.cs | Applied both exported barn notes. Native 112-pixel frames exclude the door animation strip, and barn meshes follow the fascia and open animal entrances. Release build, 1,281 checks and 501 viewer entries passed. Local viewer refreshed. |
-| Sprite inventory and revision review queue | In progress | macOS | main (c805c73) | Add the tracked sprite inventory, revision-aware approvals, and a dynamic review yard while retaining the existing fixed sections. |
 | Walkable in-game proxy review yard | Ready for review | Linux | main | F10 opens the original review area. Native fixtures face a reflection channel. Right-click world notes retain model identity and local surface coordinates. |
 | Apply the 13 review yard building notes | Ready for review | Linux | src/ReviewedBuildings.cs | Correct the Big Shed, Stone Cabin, Coop, Big Coop, Deluxe Barn vent, Desert Obelisk and farmhouse. The native Fish Pond now keeps its blue water and stone rim together. Fix section bounds and note markers during warps. |
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
@@ -108,6 +107,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `b7cc8a3` adds the 1,751-entry sprite inventory and the revision-aware in-game review queue. Approvals persist for the exact geometry revision and existing model notes retain their IDs and coordinates. Combined macOS Release build passed 1,942 checks.
 - The review cursor draws one contact ring. The Linux before-and-after SMAPI replay covered eight spots on the native Fish Pond. Each retained all four marker quadrants. Only the teal ground ring pixels disappeared. The Release build passed 1,934 checks.
 - `bd98f58` fits the Wizard basement’s straight rear wall, front sill, wall sconce and ladder. The merged build passed 1,938 Release checks. Isolated SMAPI matched all 21,263 native fixture and wall contacts, preserved the original RGB exactly and found zero floor spill.
 - `74c186c` fits all four painted Wizard Tower stair risers and the raised library floor. In SMAPI, 1,024/1,024 treads and riser pixels match the game-angle F6 view. Seven continuous side runs match all 6,080 painted trim contacts and preserve both rooms’ native RGB exactly. Combined build passed 1,930 checks with zero diagnostics.
