@@ -15,6 +15,7 @@ public sealed class WorldNote
     // Review stations can move when more objects are added to the yard.
     public string? ModelId { get; set; }
     public string? ModelName { get; set; }
+    public string? ModelRevision { get; set; }
     public float? ModelX { get; set; }
     public float? ModelY { get; set; }
     public float? ModelZ { get; set; }
@@ -35,12 +36,16 @@ public sealed class WorldNotesConfig
     public string? TerrainEditsDirectory { get; set; }
     public bool StandardFarmTerrainReview { get; set; }
     public int? ReviewYardStartSection { get; set; }
+    public bool ReviewYardStartQueue { get; set; }
+    public string? SpriteInventoryFile { get; set; }
 }
 
 internal sealed class WorldNotes
 {
     readonly string path;
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+
+    internal event Action? Changed;
 
     internal WorldNotes(string path) => this.path = Path.GetFullPath(path);
 
@@ -68,5 +73,6 @@ internal sealed class WorldNotes
         {
             if (File.Exists(temporary)) File.Delete(temporary);
         }
+        Changed?.Invoke();
     }
 }

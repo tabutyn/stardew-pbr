@@ -1,0 +1,151 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace StardewPBR;
+
+internal enum SpriteReview { NewRevision, ReadyToReview, NeedsWork, Approved }
+
+internal sealed record SpriteEntry(string Name,string Category,string? Asset=null,int? Frame=null,
+    string? GeometryRevision=null,string? ReviewedRevision=null,DateTime? ReviewedUtc=null)
+{
+    internal SpriteReview Status(bool openComment,bool resolvedComment)
+    {
+        if(openComment || string.IsNullOrWhiteSpace(GeometryRevision))return SpriteReview.NeedsWork;
+        if(GeometryRevision==ReviewedRevision)return SpriteReview.Approved;
+        return ReviewedRevision!=null || resolvedComment?SpriteReview.NewRevision:SpriteReview.ReadyToReview;
+    }
+}
+
+internal sealed class SpriteInventory
+{
+    internal const string FileName="sprite-inventory.json";
+    internal const string ResourceName="StardewPBR.SpriteInventory";
+    readonly string path;
+    readonly Dictionary<string,SpriteEntry> stock;
+    static readonly JsonSerializerOptions Json=new()
+    {
+        PropertyNamingPolicy=JsonNamingPolicy.CamelCase,
+        Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull
+    };
+
+    sealed record Document(int SchemaVersion,Dictionary<string,SpriteEntry> Sprites);
+
+    internal SpriteInventory(string path,Dictionary<string,SpriteEntry> stock)
+    {
+        this.path=Path.GetFullPath(path);
+        this.stock=stock;
+    }
+
+    internal static SpriteInventory Open(string directory,string notesFile,string? inventoryFile)
+    {
+        bool shared=!string.IsNullOrWhiteSpace(inventoryFile) || Path.IsPathFullyQualified(notesFile);
+        string path=!string.IsNullOrWhiteSpace(inventoryFile)?Path.Combine(directory,inventoryFile):
+            Path.Combine(shared?Path.GetDirectoryName(notesFile)!:directory,FileName);
+        using var data=typeof(SpriteInventory).Assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidDataException("The packaged sprite inventory is missing.");
+        return new(path,Read(data));
+    }
+
+    internal static Dictionary<string,SpriteEntry> Read(Stream data)
+    {
+        var document=JsonSerializer.Deserialize<Document>(data,Json);
+        if(document is not {SchemaVersion:1,Sprites:not null})
+            throw new InvalidDataException("Unsupported sprite inventory format.");
+        return document.Sprites;
+    }
+
+    Dictionary<string,SpriteEntry> ReadSaved()
+    {
+        if(!File.Exists(path))return new(StringComparer.Ordinal);
+        using var data=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        return Read(data);
+    }
+
+    internal Dictionary<string,SpriteEntry> Load()
+    {
+        var current=new Dictionary<string,SpriteEntry>(stock,StringComparer.Ordinal);
+        // Label the geometry in the loaded build, even when the checkout used
+        // to store decisions is at a different revision from the game.
+        foreach(var (id,entry) in ReadSaved())
+            if(current.TryGetValue(id,out var shipped))
+                current[id]=shipped with {ReviewedRevision=entry.ReviewedRevision,ReviewedUtc=entry.ReviewedUtc};
+        return current;
+    }
+
+    internal bool Approve(string id,string revision,DateTime now)
+    {
+        if(!stock.TryGetValue(id,out var shipped) || shipped.GeometryRevision!=revision)return false;
+        using var mutex=new Mutex(false,"StardewPBR.SpriteInventory");
+        bool locked;
+        try {locked=mutex.WaitOne(TimeSpan.FromSeconds(2));}
+        catch(AbandonedMutexException){locked=true;}
+        if(!locked)throw new IOException("The sprite inventory is busy.");
+        try
+        {
+            var saved=ReadSaved();
+            var entry=saved.GetValueOrDefault(id,shipped);
+            if(entry.ReviewedRevision==revision)return true;
+            // Keep metadata on disk so an older running game cannot undo
+            // entries or revisions that were pulled after it was built.
+            saved[id]=entry with {ReviewedRevision=revision,ReviewedUtc=now};
+            Save(saved);
+            return true;
+        }
+        finally {mutex.ReleaseMutex();}
+    }
+
+    void Save(Dictionary<string,SpriteEntry> sprites)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            using(var writer=new StreamWriter(temporary))
+            {
+                writer.NewLine="\n";
+                writer.WriteLine("{\n  \"schemaVersion\": 1,\n  \"sprites\": {");
+                bool first=true;
+                foreach(var (id,sprite) in sprites.OrderBy(pair=>pair.Key,StringComparer.Ordinal))
+                {
+                    if(!first)writer.WriteLine(",");
+                    writer.Write($"    {JsonSerializer.Serialize(id,Json)}: {JsonSerializer.Serialize(sprite,Json)}");
+                    first=false;
+                }
+                writer.WriteLine("\n  }\n}");
+            }
+            File.Move(temporary,path,true);
+        }
+        finally {if(File.Exists(temporary))File.Delete(temporary);}
+    }
+
+    internal static Dictionary<string,bool> Comments(IEnumerable<WorldNote> notes)
+    {
+        var byId=new Dictionary<string,bool>(StringComparer.Ordinal);
+        foreach(var note in notes)
+            if(note.ModelId is {Length:>0} id)
+                byId[id]=!note.Resolved || byId.GetValueOrDefault(id);
+        return byId;
+    }
+
+    internal static SpriteReview Status(string id,IReadOnlyDictionary<string,SpriteEntry> entries,
+        IReadOnlyDictionary<string,bool> comments)
+    {
+        if(!entries.TryGetValue(id,out var entry))return SpriteReview.NeedsWork;
+        bool hasComment=comments.TryGetValue(id,out bool open);
+        return entry.Status(open,hasComment && !open);
+    }
+
+    internal static IEnumerable<T> Queue<T>(IEnumerable<T> items,Func<T,string> id,
+        IReadOnlyDictionary<string,SpriteEntry> entries,IReadOnlyDictionary<string,bool> comments)=>
+        items.OrderBy(item=>Status(id(item),entries,comments))
+            .ThenByDescending(item=>entries.TryGetValue(id(item),out var entry)?entry.ReviewedUtc:null);
+
+    internal static string Label(SpriteReview status)=>status switch
+    {
+        SpriteReview.NewRevision=>"Revisions to review",
+        SpriteReview.ReadyToReview=>"New models",
+        SpriteReview.NeedsWork=>"Needs work",
+        _=>"Approved"
+    };
+}

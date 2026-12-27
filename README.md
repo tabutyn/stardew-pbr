@@ -54,13 +54,17 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 ### Walkable proxy review yard
 
-Press **F10** from a loaded single-player save. Walk right along the near bank to review native models and their reflections. The channel uses Riverland’s bank tiles and drops one source tile from the dry path to the water. Continue past the end of a section, or press **[** and **]** to move between sections. The SMAPI command `pbr_review 3` jumps to section 3. **F10** returns to the spot where you entered. To open a section automatically after loading a single-player save, set `"ReviewYardStartSection": 1` in the mod’s `config.json`. Toggle aperture with **F7** if you want the whole view sharp.
+Press **F10** from a loaded single-player save to open the sprite review queue. It shows revised geometry first, followed by models ready for their first review, models that need work, and approved models. The order refreshes when the queue opens so stations stay in place during a review. Walk along the bank or use **[** and **]** to move between pages. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Set `"ReviewYardStartQueue": true` in the mod’s `config.json` to open the queue after loading. River Test also opens it with the existing `"ReviewYardStartSection": 1` setting. **F7** toggles aperture.
 
-Right-click the specific part of a model you want to comment on. Right-click a gold marker to reopen an existing note. The yard uses the same editor and JSON file as the F6 outdoor inspector. Its notes also include the native building or item ID and the exact model-relative X, Y and Z in source pixels. Notes stay attached to the exhibit when its position changes.
+Point at a model and press **P** to approve the displayed geometry revision. Right-click a model to leave feedback, or right-click a marker to reopen its note. Both controls work in the yard and in orbit. Open feedback moves the model to Needs work. Resolution brings it back for review. Notes keep the model ID, revision, and model-relative X, Y, and Z so they follow the model when its station moves.
 
-Each yard section has a stable map asset and its own terrain-model JSON. Open the elevation editor with **F6**, then **H**, to author its ground. The same section reloads those corrections when it is rebuilt or opened from a different save.
+[`sprite-inventory.json`](sprite-inventory.json) starts with the installed game's object, craftable, and furniture registries plus the yard's buildings, crops, vegetation, and fences. A record with a `geometryRevision` is ready to review unless it has open feedback. `reviewedRevision` and `reviewedUtc` record an explicit approval. The inventory includes registered items whose stock type cannot be placed in the yard.
 
-The first four sections bring common farm fixtures, machines, crops, trees and furniture to the entrance. The rest of the catalog follows by category. The Fish Pond is the first exhibit, and every model has one station. Map-specific scenery and live characters can still be reviewed in their original locations with F6.
+With an absolute `NotesFile`, the mod saves approvals to `sprite-inventory.json` beside the shared notes. Set `SpriteInventoryFile` to override that path. The queue uses the geometry revisions packaged with the running build. Standalone installations keep approval decisions in their installed mod folder. Commit the inventory and notes from the shared checkout to carry reviews across machines.
+
+Each fixed yard section has a stable map asset and its own terrain-model JSON. Open the elevation editor with **F6**, then **H**, to author its ground. The same section reloads those corrections when it is rebuilt or opened from a different save.
+
+The first four fixed sections bring common farm fixtures, machines, crops, trees and furniture to the entrance. The rest of the catalog follows by category. The Fish Pond is the first exhibit, and every model has one station. Map-specific scenery and live characters can still be reviewed in their original locations with F6.
 
 ### Outdoor inspector controls
 

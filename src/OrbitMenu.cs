@@ -28,6 +28,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly WorldNoteEditor noteEditor;
     readonly Func<V3,WorldNote?>? reviewNote;
     readonly Func<WorldNote,V3?>? reviewNotePosition;
+    readonly Action<V3>? reviewApprove;
+    internal bool CanApproveSprite=>reviewApprove!=null && !ElevationReview && !returning;
     Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
@@ -54,13 +56,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
         Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
-        TerrainMapKey terrainMap=default,string? terrainSeason=null)
+        TerrainMapKey terrainMap=default,string? terrainSeason=null,Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
+        this.reviewApprove=reviewApprove;
         noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;
@@ -286,6 +289,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             return;
         }
         if(target.Elevation){ElevationKey(key);return;}
+        if(key==Keys.P && reviewApprove!=null)
+        {
+            if(NoteHit(Game1.getMouseX(true),Game1.getMouseY(true)) is V3 hit)reviewApprove(hit);
+            return;
+        }
         if(key==Keys.C)target=target with {Normals=false,Paint=target.Normals || !target.Paint};
         if(key==Keys.D9)target=target with {Normals=false,Paint=true};
         if(key==Keys.D0)target=target with {Normals=true};
@@ -400,7 +408,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         if(!returning && drag==null && pan==null)
         {
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    Click Use    Drag Orbit    RMB Note    H Elevation    Shift+Drag Pan    Esc Back";
+            string action=CanApproveSprite?"P Approve":"H Elevation";
+            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    Click Use    Drag Orbit    RMB Note    {action}    Shift+Drag Pan    Esc Back";
             var pos=new Vector2(16,Game1.uiViewport.Height-42);
             b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
             b.DrawString(Game1.smallFont,info,pos,Color.White);
