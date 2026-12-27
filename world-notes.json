@@ -705,9 +705,9 @@
     "ModelZ": 11.000004,
     "UpdatedUtc": "2026-12-26T16:56:28.0329857Z",
     "Resolved": true,
-    "Resolution": "Lowered the stable platform and rebuilt the feed trough over it.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Lowered the marked deck to two source pixels and seated the recessed feed trough separately behind the open front.",
+    "ResolutionCommit": "8595f88e07592c8c3ff7ce241f7ae9ccab54a900",
+    "ResolvedUtc": "2026-12-27T04:31:06Z"
   },
   {
     "Id": "7ceb549f0db64b98af6ca115425a1a4f",
@@ -724,9 +724,9 @@
     "ModelZ": 23,
     "UpdatedUtc": "2026-12-26T16:56:37.8661402Z",
     "Resolved": true,
-    "Resolution": "Replaced the thick backdrop with a flat rear wall.",
-    "ResolutionCommit": "6005d66d206aa8e383bb50cf658697e33efd09c6",
-    "ResolvedUtc": "2026-12-26T17:15:03Z"
+    "Resolution": "Moved the backdrop to its own planar rear wall and kept all four painted window openings clear for light.",
+    "ResolutionCommit": "8595f88e07592c8c3ff7ce241f7ae9ccab54a900",
+    "ResolvedUtc": "2026-12-27T04:31:06Z"
   },
   {
     "Id": "1a7abf3494a04e5e8c7c44d22c618f52",
