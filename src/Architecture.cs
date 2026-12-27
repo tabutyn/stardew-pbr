@@ -29,6 +29,7 @@ internal sealed partial class Builder
         Design.FarmScarecrow=>(16,8),
         Design.Well=>(48,34),
         Design.Sign=>(16,4),
+        Design.StoneSign or Design.DarkSign=>(16,5),
         Design.TextSign=>(14,4),
         Design.Torch=>(3,3),
         Design.BigChest=>(16,12),
@@ -198,7 +199,7 @@ internal sealed partial class Builder
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
-        IsScarecrow(design);
+        IsScarecrow(design) || StandingSign.Model(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;

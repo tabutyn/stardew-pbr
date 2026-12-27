@@ -24,7 +24,7 @@ internal static class PlaceableChecks
         ("Chest",130,16,22,Design.Chest),
         ("Crab Pot",-1,16,15,Design.CrabPot),
         ("Crystalarium",21,16,26,Design.Machine),
-        ("Dark Sign",39,16,31,Design.DarkSign),
+        ("Dark Sign",39,16,30,Design.DarkSign),
         ("Deconstructor",265,16,31,Design.Deconstructor),
         ("Dehydrator",286,16,29,Design.Dehydrator),
         ("Deluxe Scarecrow",167,16,31,Design.DeluxeScarecrow),
@@ -91,15 +91,15 @@ internal static class PlaceableChecks
         ("Stone Owl",54,14,24,Design.ClawedOwl),
         ("Stone Owl",95,15,28,Design.PlinthOwl),
         ("Singing Stone",94,16,32,Design.SingingCrystal),
-        ("Stone Sign",38,16,31,Design.Sign),
+        ("Stone Sign",38,16,30,Design.StoneSign),
         ("Stump Brazier",147,14,24,Design.StumpFireBowl),
         ("Tapper",105,11,25,Design.FarmTapper),
-        ("Text Sign",281,14,22,Design.TextSign),
+        ("Text Sign",281,14,21,Design.TextSign),
         ("Torch",-1,3,5,Design.Torch),
         ("Tub o' Flowers",108,16,30,Design.FlowerTub),
         ("Wicked Statue",83,16,31,Design.WickedSculpture),
         ("Wood Lamp-post",152,10,31,Design.TimberLantern),
-        ("Wood Sign",37,16,31,Design.Sign),
+        ("Wood Sign",37,16,30,Design.Sign),
         ("Wooden Brazier",143,16,24,Design.TripodBrazier),
         ("Wood Chipper",211,16,30,Design.WoodChipper),
         ("Worm Bin",154,16,25,Design.WormBin),
@@ -117,6 +117,7 @@ internal static class PlaceableChecks
         ContainerProfiles(check);
         UtilityProfiles(check);
         SculptureProfiles(check);
+        PlacardProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -154,6 +155,33 @@ internal static class PlaceableChecks
             check(covered>0 && aligned==covered && shadow>0,
                 $"{name} selects {design}, aligns with 45-degree picking and casts a bounded shadow");
         }
+    }
+
+    static void PlacardProfiles(Action<bool,string> check)
+    {
+        check(StandingSign.DisplayPlacement(2.25f,-8,12,12,false) &&
+            StandingSign.DisplayPlacement(2.25f,-7.25f,12,12,false) &&
+            StandingSign.DisplayPlacement(5,-8,6,12,true) &&
+            !StandingSign.DisplayPlacement(3.25f,-8,12,12,false) &&
+            !StandingSign.DisplayPlacement(5,-8,12,12,true),
+            "a sign accepts only its native item and offset paint rectangles");
+        var plate=new Cutout(16,42,16,30);
+        var paint=new Cutout(16,42,16,30);
+        const uint wood=0xff4979a1,emboss=0xff143fef;
+        for(int y=12;y<42;y++)
+        for(int x=8;x<24;x++)
+        {
+            plate.Paint(x,y,wood);
+            paint.Paint(x,y,emboss);
+        }
+        var uv=new MachinePaint.FaceDecal(paint,8,42);
+        var surface=MachinePaint.From(plate,Design.Sign,decal:uv);
+        var point=new Vector3(6.5f,-1.2f,19);
+        check(surface.Sample(point,Vector3.UnitY,out _)==emboss &&
+            surface.Sample(point,-Vector3.UnitY,out _)==wood &&
+            surface.Sample(point,Vector3.UnitX,out _)==wood &&
+            StandingSign.FootPaint(30,0x8f11001e) && !StandingSign.FootPaint(29,wood),
+            "the painted item belongs to the sign front while the post shadow stays flat");
     }
 
     static void CheckOverhangs(Action<bool,string> check)

@@ -1270,6 +1270,7 @@ internal sealed partial class Capture
         // The original captured colors already include the hands.
         // Keep the case's ownership so they share its vertical dial.
         if(ClockHand(q,lo,hi))return;
+        if(PaintPlacard(q,lo,hi,left,top,right,bottom))return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
         var orchardPiece=tex.Name=="tilesheets/fruittrees"?TreeRelief.Orchard(
             (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
@@ -1979,6 +1980,7 @@ internal sealed partial class Capture
                 if(rock || desertStone || mineWall || caveStone)profiles.Stone(x,y,tone,source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
+            if(StandingSign.Model(model) && sample is Color signToe && StandingSign.FootPaint(py%32,signToe.PackedValue))continue;
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             // The translucent toe belongs to the ground. Retain the
             // full placement box so the opaque stones keep their anchor.

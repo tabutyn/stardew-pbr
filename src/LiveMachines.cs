@@ -117,6 +117,12 @@ internal sealed partial class LiveObjects
                     bodies=true;
                 }
             }
+            var placard=PlacardState.Read(obj);
+            if(placard!=machine.Placard)
+            {
+                machine.Placard=placard;
+                structural=true;
+            }
             var product=Ready(obj);
             bool narrow=product!=null && Narrow(tile);
             if(product==machine.Product && (product==null || machine.Narrow==narrow && machine.Initialized))continue;

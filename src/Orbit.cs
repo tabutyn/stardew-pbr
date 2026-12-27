@@ -912,7 +912,11 @@ internal sealed class Survey
             if(paint && owner>=0 && (Builder.AuthoredCraftablePaint(p.Art.Design) ||
                 (p.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant or Kind.Bush) && p.Mesh.NativeContacts) &&
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
-                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind==Kind.Bush?MachinePaint.LeafWrap.From(art,p):default);
+            {
+                scene.Frame.World.PlacardInk.TryGetValue(owner,out var glyph);
+                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind==Kind.Bush?MachinePaint.LeafWrap.From(art,p):default,
+                    new MachinePaint.FaceDecal(glyph,p.Art.X,(int)p.Front));
+            }
             // Compare with normals in stored coordinates, where the
             // native 30 degree camera views (0,1,1) scaled uniformly.
             var eye=calibration.Stored(new Vector3(sin*forward,cos*forward,up));

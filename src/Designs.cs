@@ -81,7 +81,8 @@ internal enum Design
     GardenPlanter, FlowerTub, EmptyFlowerTub, DriedSunflowers, ObsidianVase, DecorativePitcher, Bongo, StorageBarrel,
     Workbench, HeavyTapper, SolarCollector, MiniJukebox, PanelHeater, SewingStation,
     TopHatScarecrow, WitchScarecrow, AlienScarecrow, SnowScarecrow, HoodedScarecrow,
-    CritterScarecrow, MaskScarecrow, DeluxeScarecrow
+    CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
+    StoneSign
 }
 
 internal static class Designs
@@ -144,7 +145,7 @@ internal static class Designs
             "Dried Sunflowers"=>Design.DriedSunflowers, "Obsidian Vase"=>Design.ObsidianVase,
             "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
             "Barrel"=>Design.StorageBarrel, "Workbench"=>Design.Workbench, "Mini-Jukebox"=>Design.MiniJukebox,
-            "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
+            "Dark Sign"=>Design.DarkSign, "Wood Sign"=>Design.Sign, "Stone Sign"=>Design.StoneSign, "Text Sign"=>Design.TextSign,
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker"=>Design.BaitMaker,
             "Worm Bin" or "Deluxe Worm Bin"=>Design.WormBin,
             "Dehydrator"=>Design.Dehydrator, "Recycling Machine"=>Design.RecyclingMachine,
@@ -182,7 +183,7 @@ internal static class Designs
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
                 127 or 160=>Design.FortuneCat, 280=>Design.HeartEffigy,
                 290=>Design.BlessingFigure, 292=>Design.DwarfFigure,
-                37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.GardenPlanter,
+                37=>Design.Sign, 38=>Design.StoneSign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.GardenPlanter,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
                 147=>Design.StumpFireBowl, 148=>Design.CarvedFireBowl, 149=>Design.SkullFireBowl,
@@ -366,8 +367,6 @@ internal sealed partial class Builder
                 RoundBody((0,.74f),(12,.84f),(67,.95f),(68,1),(96,1),(100,.89f));break;
             case Design.Stool:
                 Legs(58);RoundBody((6,.81f),(61,1),(94,1),(100,.83f));break;
-            case Design.DarkSign:
-                Box(0,100,0,100,24,100);Box(1,25,3,64,0,25);Box(75,99,3,64,0,25);break;
             case Design.Spout:
                 RoundBody((0,.9f),(48,1),(56,.91f));Box(26,55,28,65,53,85);
                 Box(45,94,37,63,75,87);Box(73,96,34,64,82,100);break;

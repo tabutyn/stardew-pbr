@@ -29,6 +29,17 @@ internal sealed partial class LiveObjects
     Cutout[]? signs;
     Cutout[] scenerySigns=Array.Empty<Cutout>();
     bool signsDirty;
+    readonly record struct PlacardState(Item? Item,int Type,uint Color)
+    {
+        public static PlacardState Read(ItemObject source)
+        {
+            if(source is not StardewValley.Objects.Sign sign)return default;
+            var item=sign.displayItem.Value;
+            return new(item,sign.displayType.Value,item is StardewValley.Objects.ColoredObject colored
+                ?colored.color.Value.PackedValue:0);
+        }
+    }
+
     sealed class Machine
     {
         public readonly ItemObject Source;
@@ -38,7 +49,12 @@ internal sealed partial class LiveObjects
         public bool Hidden,Narrow,Initialized;
         public ProductArt? Product;
         public ProductArt? AtCapture;
-        public Machine(ItemObject source){Source=source;Product=AtCapture=Ready(source);}
+        public PlacardState Placard;
+        public Machine(ItemObject source)
+        {
+            Source=source;Product=AtCapture=Ready(source);
+            Placard=PlacardState.Read(source);
+        }
         public Cutout[] Layers=Array.Empty<Cutout>();
     }
 
