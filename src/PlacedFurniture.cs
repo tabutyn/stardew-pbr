@@ -89,7 +89,18 @@ internal sealed class PlacedFurniture
         return furniture.furniture_type.Value switch
         {
             Furniture.rug=>Design.None,
-            Furniture.chair or Furniture.bench=>Design.FurnitureSeat,
+            Furniture.chair=>furniture.QualifiedItemId switch
+            {
+                "(F)0" or "(F)3" or "(F)6"=>Design.FurnitureSlatChair,
+                "(F)9"=>Design.FurnitureMahoganyChair,
+                _=>Design.FurnitureSeat
+            },
+            Furniture.bench=>furniture.QualifiedItemId switch
+            {
+                "(F)192" or "(F)197" or "(F)202"=>Design.FurnitureSlatBench,
+                "(F)207"=>Design.FurnitureMahoganyBench,
+                _=>Design.FurnitureSeat
+            },
             Furniture.couch or Furniture.armchair=>Design.FurnitureSofa,
             Furniture.table or Furniture.longTable=>furniture.QualifiedItemId switch
             {

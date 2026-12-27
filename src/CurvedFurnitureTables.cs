@@ -74,7 +74,7 @@ internal sealed partial class Builder
             b.Box(foot.Left,foot.Right,rearDepth,back,0,1);
             b.Box(shaft.Left,shaft.Right,rearDepth,back,1,z);
         }
-        return b.SkinMeasuredTable(w,h,d,mask);
+        return b.SkinMeasuredFurniture(w,h,d,mask);
     }
 
     void CurvedTablePlate((float Front,float Rear,float Skirt)[] runs,float top,float underside)

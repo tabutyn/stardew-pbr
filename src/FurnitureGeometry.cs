@@ -5,13 +5,17 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal static bool FurnitureModel(Design shape)=>
-        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace || TableModel(shape);
+        shape is (>=Design.FurnitureSeat and <=Design.FurniturePanel) or Design.StoneFireplace || TableModel(shape) || WoodSeatModel(shape);
+
+    internal static Structure? FitMeasuredFurniture(Sprite sprite,Structure template,byte[] mask)=>
+        WoodSeatModel(sprite.Design)?FitWoodSeat(sprite.Design,sprite.Turn,template,mask):FitTable(sprite.Design,template,mask);
 
     void FurnitureGeometry(Design shape,int turn)
     {
         switch(shape)
         {
-            case Design.FurnitureSeat:
+            case Design.FurnitureSeat: case Design.FurnitureSlatChair: case Design.FurnitureSlatBench:
+            case Design.FurnitureMahoganyChair: case Design.FurnitureMahoganyBench:
                 FurnitureLegs(8,10,7,6,28);
                 Box(2,98,4,90,28,35);
                 Box(9,16,82,93,30,75);

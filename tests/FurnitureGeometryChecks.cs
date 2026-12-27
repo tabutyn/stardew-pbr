@@ -82,6 +82,62 @@ internal static class FurnitureGeometryChecks
             "empty or incomplete furniture frames stay on the fallback path");
         NativeTables(check);
         CurvedTables(check);
+        SlatSeats(check);
+    }
+
+    static void SlatSeats(Action<bool,string> check)
+    {
+        const int w=16,h=32;
+        var paint=new uint[w*h];
+        bool Front(int x,int y)=>y switch
+        {
+            0=>x is >=3 and <=12,
+            1=>x is >=1 and <=14,
+            <5=>true,
+            <13=>x is <=2 or >=4 and <=6 or >=9 and <=11 or >=13,
+            <25=>true,
+            25=>x is >=1 and <=14,
+            <31=>x is >=1 and <=4 or >=11 and <=14,
+            _=>x is 2 or 3 or 12 or 13
+        };
+        bool Side(int x,int y)=>y switch
+        {
+            0=>x is 1 or 2,
+            <14=>x<4,
+            14=>x<15,
+            _=>Front(x,y)
+        };
+        Structure Fit(int turn,bool flip,Func<int,int,bool> colored,Design design=Design.FurnitureSlatChair)
+        {
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+                paint[y*w+x]=colored(x,y)?0xff916236:0x69000000;
+            var article=FurnitureShape.Make(design,16,turn,w,h,flip,paint)!;
+            return article.At(article.Place(0,0)).Mesh!;
+        }
+        var chair=Fit(0,false,Front);
+        var turned=Fit(1,false,Side);
+        var flipped=Fit(3,true,Side);
+        check(chair.NativeContacts && turned.NativeContacts && flipped.NativeContacts &&
+            chair.Hit(8,23,out float frontSeat,out var top) && frontSeat==8 && top==System.Numerics.Vector3.UnitZ &&
+            turned.Hit(8,23,out float sideSeat,out _) && flipped.Hit(7,23,out float flippedSeat,out _) &&
+            sideSeat==frontSeat && flippedSeat==frontSeat,
+            "turning or flipping the wooden chair leaves the seat at its measured height");
+        check(chair.Comparison.Hit(4,8,out _,out _) && !chair.Comparison.Hit(3,8,out _,out _) &&
+              chair.BlocksColumn(4,5,13,13) && !chair.BlocksColumn(3,5,13,13) &&
+              !chair.BlocksColumn(8,12,2,2) && chair.BlocksColumn(2,15,.5f,.5f),
+            "the slatted back casts individual shadows and the front feet reach through the open bay");
+        check(turned.BlocksColumn(1,12,13,13) && !turned.BlocksColumn(14,12,13,13) &&
+              flipped.BlocksColumn(14,12,13,13) && !flipped.BlocksColumn(1,12,13,13),
+            "the mirrored side moves the actual slat cast and keeps the same seat placement");
+        bool ArmSide(int x,int y)=>Side(x,y) || y is >=9 and <=11 && x is >=4 and <=13 ||
+            y==12 && x is >=4 and <=12 || y==13 && x is >=10 and <=12;
+        var arms=Fit(1,false,ArmSide,Design.FurnitureMahoganyChair);
+        check(arms.NativeContacts && arms.Comparison.Hit(8,10,out _,out _) &&
+            arms.BlocksColumn(8,6,11.5f,11.5f) && !arms.BlocksColumn(8,6,9,9) &&
+            !turned.BlocksColumn(8,6,11.5f,11.5f),
+            "the raised mahogany arm casts its own shadow and leaves space beneath it");
+
     }
 
     static void CurvedTables(Action<bool,string> check)

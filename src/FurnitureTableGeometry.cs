@@ -65,7 +65,7 @@ internal sealed partial class Builder
         b.TableLeg(legs.Select(p=>p.Left).ToArray(),rear);
         b.TableLeg(legs.Select(p=>p.Right).ToArray(),rear);
 
-        return b.SkinMeasuredTable(w,h,d,mask);
+        return b.SkinMeasuredFurniture(w,h,d,mask);
     }
 
     static (int Left,int Right) TableRun(byte[] mask,int width,int row,int left,int right)
@@ -77,7 +77,7 @@ internal sealed partial class Builder
         return (left,right);
     }
 
-    Structure SkinMeasuredTable(int w,int h,int d,byte[] mask)
+    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask)
     {
         var facets=new Facet[faces.Count];
         for(int i=0;i<facets.Length;i++)

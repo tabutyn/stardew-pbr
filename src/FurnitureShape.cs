@@ -57,7 +57,7 @@ internal static class PlacedShape
             mask[(y-t)*w+x-l]=1;
             art.Paint(x,y,pixel|0xff000000u);
         }
-        var mesh=Builder.FitTable(design,template,mask) ?? SpriteSkin.Shape(template,mask,false,
+        var mesh=Builder.FitMeasuredFurniture(sprite,template,mask) ?? SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable || Builder.TableModel(design),
             measuredContacts:Builder.AuthoredCraftablePaint(design) || design==Design.BigChest);
         return new(art,proxy with {Mesh=mesh});
