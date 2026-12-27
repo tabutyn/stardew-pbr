@@ -85,6 +85,19 @@ internal static class OrbitColorTests
         check(pixels[At(64,36)]==Pack(Scene.EncodeNormal(Vector3.UnitY)) &&
               pixels[At(25,26)]==Pack(Scene.EncodeNormal(Vector3.UnitZ)),
             "normal inspection preserves geometric directions independently of paint");
+        var channels=new[]{DisplayMode.Lit,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
+        check(channels.Select(ReviewLayers.Next).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)) &&
+              ReviewLayers.Next(DisplayMode.Geometry)==DisplayMode.SurfaceNormals,
+            "Q cycles RGB, normal, metal and roughness without an extra geometry mode");
+        foreach(var channel in channels.Where(ReviewLayers.IsMaterial))
+        {
+            var sample=new Survey(w,h,game,false,pixels,null,lens,mesh,channel:channel);
+            sample.Draw(scene,actors);
+            check(new[]{(25,26),(64,36),(65,36)}.All(p=>
+                pixels[At(p.Item1,p.Item2)]==Pack(scene.Review(p.Item2*w+p.Item1,channel,actors))) &&
+                sample.Depth.SequenceEqual(cam.Depth),
+                $"{channel} matches live terrain and actor materials without changing orbit contacts");
+        }
         cam.Draw(scene);
         check((pixels[At(64,36)]>>16&255)==32,"rotating without the actor cannot leave paint behind");
         var proxy=scene.Proxies[1];

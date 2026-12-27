@@ -81,7 +81,7 @@ internal sealed class LiveLighting
     internal float Strength {get;private set;}
     GameLocation? failed;
     internal bool Enabled=>enabled;
-    public bool Inspecting=>enabled && mode!=DisplayMode.Lit;
+    public bool Inspecting=>enabled && (mode!=DisplayMode.Lit || Orbiting);
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
@@ -115,8 +115,8 @@ internal sealed class LiveLighting
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
-    internal DisplayMode InspectionMode=>enabled && Available() && farm==Game1.currentLocation?mode:DisplayMode.Lit;
-    DisplayMode VisibleMode=>shown is {Mode:var presented} && presented==InspectionMode?presented:DisplayMode.Lit;
+    internal bool CanStartOrbit=>enabled && Available() && farm==Game1.currentLocation &&
+        shown.HasValue && Renderer!=null && !Game1.fadeToBlack && !Game1.player.UsingTool;
 
     // Called after the world pass. Geometry is immutable after the build,
     // and cursorActors belongs to this draw, not the previous light upload.
@@ -130,15 +130,13 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal bool BeginOrbit(OrbitDrag drag,Point hit,DisplayMode from,int x,int y,bool elevation=false,
-        bool annotate=false,bool dragging=false)
+    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false)
     {
-        if(from!=VisibleMode || from==DisplayMode.Lit || shown is not View view ||
-            Renderer==null || emit is not {IsDisposed:false})return false;
+        if(!CanStartOrbit || shown is not View view || Renderer is not { } renderer)return false;
         try
         {
-            var scene=Renderer.Scene;
-            var shapes=TerrainReview(Game1.currentLocation)?Array.Empty<Cutout>():displayedActors??Array.Empty<Cutout>();
+            var scene=renderer.Scene;
+            var shapes=TerrainReview(Game1.currentLocation)?Array.Empty<Cutout>():cursorActors;
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             var location=Game1.currentLocation;
             string save=ElevationSave;
@@ -149,7 +147,7 @@ internal sealed class LiveLighting
             var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
             if(!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges) ||
                 !edits.Fronts.SequenceEqual(displayed.Fronts) || !edits.SingleEdges.SequenceEqual(displayed.SingleEdges))delay=1;
-            orbit=new OrbitMenu(scene,shapes,emit,view,picked.Point,drag,x,y,
+            orbit=new OrbitMenu(scene,shapes,view with {Mode=mode},picked.Point,drag,x,y,
                 orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,edits,(before,after)=>
                 {
                     var saved=elevationFiles.Update(map,save,name,before,after,season);
@@ -158,7 +156,6 @@ internal sealed class LiveLighting
                 },lanternPosition,elevation,ReviewNote,dragging,
                 ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map,season,
                 ReviewYard.IsReviewMap(name)?ReviewApprove:null);
-            if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
@@ -284,7 +281,7 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F6 or SButton.F9 or SButton.C or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.I or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.Enter ||
@@ -294,38 +291,26 @@ internal sealed class LiveLighting
                     {
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(orbitKey);
+                        if(orbit.ReturningToPbr)mode=DisplayMode.Lit;
                     }
                     return;
                 }
             }
-            if(e.Button is SButton.H or SButton.I && Context.IsPlayerFree && InspectionMode!=DisplayMode.Lit)
+            if(e.Button is SButton.H or SButton.I && Context.IsPlayerFree && CanStartOrbit)
             {
                 helper.Input.Suppress(e.Button);
-                if(VisibleMode==DisplayMode.Lit)
-                {
-                    if(e.Button==SButton.I)Game1.addHUDMessage(new HUDMessage("Wait for the F6 geometry to appear, then press I",2));
-                    return;
-                }
-                int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
-                var hit=new Point((Game1.viewport.X+Game1.getMouseX(false))/4,
-                    (Game1.viewport.Y+Game1.getMouseY(false))/4);
-                if(BeginOrbit(new(default,x,y),hit,VisibleMode,x,y,elevation:true) && e.Button==SButton.I)
+                var (x,y)=OrbitPointer(e.Cursor);
+                var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
+                if(BeginOrbit(new(default,x,y),hit,x,y,elevation:true) && e.Button==SButton.I)
                     orbit?.QueueAutoFit();
                 return;
             }
-            if(e.Button==SButton.F6 && Context.IsPlayerFree && Available())
+            if(e.Button==SButton.Q && enabled && Context.IsPlayerFree && Available())
             {
                 helper.Input.Suppress(e.Button);
-                if(!enabled)
-                {
-                    enabled=true;
-                    Reset();
-                }
-                mode=(DisplayMode)(((int)mode+1)%3);
-                Game1.addHUDMessage(new HUDMessage(mode switch {
-                    DisplayMode.Geometry=>"Color geometry · O or left drag to orbit · right click to note · H elevation · I auto-fit",DisplayMode.SurfaceNormals=>"Surface normals · O or left drag to orbit · right click to note · H elevation · I auto-fit",_=>"Live lighting"
-                },2));
-                log.Log($"F6 view: {mode}.",LogLevel.Trace);
+                mode=ReviewLayers.Next(mode);
+                Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(mode),2));
+                log.Log($"PBR view: {mode}.",LogLevel.Trace);
                 return;
             }
             if(e.Button!=SButton.F8 || !Context.IsPlayerFree || !Available())return;
@@ -608,9 +593,9 @@ internal sealed class LiveLighting
                     bool terrainOnly=TerrainReview(Game1.currentLocation);
                     orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil);
                     orbit.update(Game1.currentGameTime);
-                    if(!orbit.Closed)return;
+                    if(!orbit.Closed && orbit.ShowingPreview)return;
                 }
-                CloseOrbit();
+                if(orbit.Closed || Game1.activeClickableMenu!=null)CloseOrbit();
             }
             if(pending==null && !scenes.Ready)
             {

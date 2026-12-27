@@ -78,6 +78,8 @@ internal sealed partial class Survey
     readonly float sin,cos,up,forward,scale,vertical;
     readonly bool normals,paint,artAngle,elevationMap;
     readonly Reconstruction calibration;
+    readonly DisplayMode channel;
+    readonly bool materialChannel;
     internal SoilPaint? Soil {get;init;}
     readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
@@ -97,11 +99,13 @@ internal sealed partial class Survey
 
     public Survey(int w,int h,Orbit view,bool normals,uint[] pixels,float[]? reuse=null,
         OrbitLens? lens=null,OrbitMesh? mesh=null,bool paint=true,
-        Reconstruction calibration=default,bool elevationMap=false)
+        Reconstruction calibration=default,bool elevationMap=false,DisplayMode channel=DisplayMode.Lit)
     {
         this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;this.mesh=mesh;
         this.calibration=calibration;
         this.elevationMap=elevationMap;
+        this.channel=channel;
+        materialChannel=ReviewLayers.IsMaterial(channel);
         this.paint=paint && !normals && !elevationMap;
         artAngle=!elevationMap && view.Yaw==0 && view.Elevation==calibration.Pitch;
         rw=lens?.Width??w;rh=lens?.Height??h;
@@ -147,8 +151,7 @@ internal sealed partial class Survey
         return Pack(new(v*.91f,v*.98f,v*1.06f));
     }
 
-    // Start this on entering F6 inspection, before the first drag. Only
-    // the stationary terrain is cached. No graphics resources are touched.
+    // Only the stationary terrain is cached. No graphics resources are touched.
     public static OrbitMesh Prepare(Scene scene)
     {
         var mesh=new OrbitMesh();
@@ -179,7 +182,7 @@ internal sealed partial class Survey
     internal void DrawBands(Scene scene,Cutout[]? actors,OrbitLight? light,int bands)
     {
         this.scene=scene;owner=-1;sheet=null;firstRow=0;endRow=rh;
-        if(paint && light!=null)
+        if(paint && light!=null && !materialChannel)
         {
             fragmentNormal??=new Vector3[rw*rh];
             fragmentOwner??=new int[rw*rh];
@@ -296,7 +299,7 @@ internal sealed partial class Survey
         sheet=null;
         var land=scene.Terrain;
         var jungle=scene.Frame.World.Jungle;
-        if(artAngle && paint && (land?.HasOrbitBackdrop==true || jungle!=null))
+        if(artAngle && paint && !materialChannel && (land?.HasOrbitBackdrop==true || jungle!=null))
             for(int y=firstRow;y<endRow;y++)
             for(int x=0;x<rw;x++)
             {
@@ -347,9 +350,31 @@ internal sealed partial class Survey
         int i=y*rw+x;
         if(!authoredOrder && d<=depth[i])return;
         depth[i]=d;
+        if(materialChannel)
+        {
+            int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
+            int sy=(int)Floor(worldY-z);
+            pixels[i]=MaterialPixel(id,sx,sy,ink,metal);
+            return;
+        }
         pixels[i]=fragmentNormal==null?Pack(OrbitArt.Tint(ink,normal)):ink;
         if(fragmentNormal==null)return;
         fragmentNormal[i]=normal;fragmentOwner![i]=id;fragmentMetal![i]=metal;
+    }
+
+    uint MaterialPixel(int id,int x,int y,uint ink,bool metal,bool underDeck=false)
+    {
+        Kind kind=id>=0?scene.Frame.Sprites[id].Kind:Kind.Ground;
+        if(underDeck)kind=Kind.Water;
+        else if(sheet?.Gate!=null)kind=Kind.Fence;
+        else if(sheet!=null)kind=sheet.Prop?.Kind??(id==-2?Kind.Decor:Kind.Farmer);
+        var value=Scene.ReviewMaterial(kind,ink,metal);
+        if(!metal && !underDeck && sheet==null && timber.Ink==0 && (uint)x<w && (uint)y<h)
+        {
+            int i=y*w+x;
+            if(id==scene.Frame.Owner[i] || id==-1 && scene.Ground[i])value=scene.Materials[i];
+        }
+        return Pack(ReviewLayers.MaterialColor(value,channel));
     }
 
     void Bar(Timber bar)
@@ -1276,7 +1301,8 @@ internal sealed partial class Survey
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(Soil!=null && owner<0 && sheet==null && normal.Z>.7f && !underDeck)
                             ink=Soil.Sample(sx,sy,ink);
-                        if(fragmentNormal!=null)
+                        if(materialChannel)color=MaterialPixel(owner,sx,sy,ink,metal,underDeck);
+                        else if(fragmentNormal!=null)
                         {
                             fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;fragmentMetal![i]=metal;
                             color=ink;

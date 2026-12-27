@@ -41,22 +41,15 @@ public sealed class ModEntry : Mod
         aperture = new Aperture(helper,Monitor,live);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         helper.Events.Display.Rendered += live.DrawIndoorCursor;
-        (OrbitDrag Press,Point Hit,DisplayMode Mode,GameLocation Location,bool Dragged,Point? Release)? grab=null;
-        (Point Hit,DisplayMode Mode,GameLocation Location)? note=null;
+        (OrbitDrag Press,Point Hit,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)return;
-            var mode=live.InspectionMode;
-            if(mode!=DisplayMode.Lit && (e.Button is SButton.MouseLeft or SButton.O ||
-                e.Button==SButton.MouseRight && !review.Active))
+            if(e.Button==SButton.MouseLeft && live.CanStartOrbit)
             {
-                helper.Input.Suppress(e.Button);
                 var (x,y)=LiveLighting.OrbitPointer(e.Cursor);
-                var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
-                if(e.Button==SButton.MouseLeft)
-                    grab=(new(default,x,y),hit,mode,Game1.currentLocation,false,null);
-                else if(e.Button==SButton.MouseRight)
-                    note=(hit,mode,Game1.currentLocation);
-                else live.BeginOrbit(new(default,x,y),hit,mode,x,y);
+                if(Game1.onScreenMenus.OfType<Toolbar>().Any(toolbar=>toolbar.isWithinBounds(x,y)))return;
+                helper.Input.Suppress(e.Button);
+                grab=(new(default,x,y),(e.Cursor.AbsolutePixels/4f).ToPoint(),Game1.currentLocation,false,null);
                 return;
             }
             if(e.Button!=SButton.F9 || !Context.IsPlayerFree || !LiveLighting.WorldCamera())return;
@@ -71,18 +64,13 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if(live.Orbiting || review.Editing || !Context.IsPlayerFree)
             {
-                grab=null;note=null;
+                grab=null;
                 return;
             }
             var cursor=helper.Input.GetCursorPosition();
             var (x,y)=LiveLighting.OrbitPointer(cursor);
-            if(note is { } n)
-            {
-                if(n.Location!=Game1.currentLocation || n.Mode!=live.InspectionMode ||
-                    live.BeginOrbit(new(default,x,y),n.Hit,n.Mode,x,y,annotate:true))note=null;
-            }
             if(grab is not { } g)return;
-            if(g.Location!=Game1.currentLocation || g.Mode!=live.InspectionMode || !Game1.game1.IsActive)
+            if(g.Location!=Game1.currentLocation || !Game1.game1.IsActive)
             {
                 grab=null;
                 return;
@@ -108,7 +96,7 @@ public sealed class ModEntry : Mod
             else if(g.Release.HasValue && moved)g.Release=new Point(x,y);
             g.Dragged|=g.Press.Moved(x,y);
             if(g.Dragged)
-                grab=live.BeginOrbit(g.Press,g.Hit,g.Mode,x,y,dragging:!g.Release.HasValue)?null:g;
+                grab=live.BeginOrbit(g.Press,g.Hit,x,y,dragging:!g.Release.HasValue)?null:g;
             else if(g.Release.HasValue)
             {
                 grab=null;

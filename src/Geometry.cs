@@ -4,7 +4,30 @@ using static System.MathF;
 namespace StardewPBR;
 
 internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence, Cliff, Plateau, Water, Bank, Branch, Shrub }
-internal enum DisplayMode { Lit, Geometry, SurfaceNormals }
+internal enum DisplayMode { Lit, Geometry, SurfaceNormals, Metalness, Roughness }
+
+internal static class ReviewLayers
+{
+    internal static DisplayMode Next(DisplayMode mode)=>mode switch
+    {
+        DisplayMode.SurfaceNormals=>DisplayMode.Metalness,
+        DisplayMode.Metalness=>DisplayMode.Roughness,
+        DisplayMode.Roughness=>DisplayMode.Lit,
+        _=>DisplayMode.SurfaceNormals
+    };
+
+    internal static string Label(DisplayMode mode)=>mode switch
+    {
+        DisplayMode.SurfaceNormals=>"Normal",
+        DisplayMode.Metalness=>"Metal",
+        DisplayMode.Roughness=>"Roughness",
+        _=>"RGB"
+    };
+
+    internal static bool IsMaterial(DisplayMode mode)=>mode is DisplayMode.Metalness or DisplayMode.Roughness;
+    internal static Vector3 MaterialColor(Material value,DisplayMode mode)=>
+        new(255*Surface.Sat(mode==DisplayMode.Metalness?value.Metal:value.Rough));
+}
 
 // World units are source pixels. Orthographic projection is (X, Y-Z).
 // The geometric normal drives picking. Texture detail only affects shading.

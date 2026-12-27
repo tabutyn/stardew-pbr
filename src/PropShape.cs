@@ -15,6 +15,7 @@ internal sealed class PropShape
     internal readonly float[]? DepthStamp;
     public Form Form=>model.Form;
     internal Design Design=>model.Art.Design;
+    internal Kind Kind=>model.Art.Kind;
     internal bool NativeContacts=>mesh.NativeContacts;
     internal MachinePaint? MachineTexture { get; }
     internal ShippingLid.Material? LidPaint { get; }

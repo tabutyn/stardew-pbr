@@ -492,8 +492,13 @@ internal sealed class Lighting
                 if((uint)(y-region.Y)>=region.Height)continue;
                 for(int x=Math.Max(l,region.X);x<Math.Min(r,region.X+region.Width);x++)
                 {
-                    var color=region.Mode==DisplayMode.SurfaceNormals?Scene.EncodeNormal(Vector3.UnitY):
-                        OrbitArt.Tint(panel.Pixel(x,y),Vector3.UnitY);
+                    var ink=panel.Pixel(x,y);
+                    var color=region.Mode switch {
+                        DisplayMode.SurfaceNormals=>Scene.EncodeNormal(Vector3.UnitY),
+                        DisplayMode.Metalness or DisplayMode.Roughness=>
+                            ReviewLayers.MaterialColor(Scene.ReviewMaterial(Kind.Decor,ink),region.Mode),
+                        _=>OrbitArt.Tint(ink,Vector3.UnitY)
+                    };
                     window.Emit[(y-region.Y)*region.Width+x-region.X]=Pack(color,255);
                 }
             }

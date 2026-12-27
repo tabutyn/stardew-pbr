@@ -69,14 +69,6 @@ internal sealed partial class OrbitMenu
         if(existing!=null || hit is V3)OpenNote(hit.GetValueOrDefault(),existing);
     }
 
-    internal void NoteAtGamePixel(Point hit)
-    {
-        var area=scene.Frame.Area;
-        int x=hit.X-area.X,y=hit.Y-area.Y;
-        if((uint)x>=scene.W || (uint)y>=scene.H)return;
-        OpenNote(scene.Pick(x,y,actors).Point+new V3(area.X,area.Y,0));
-    }
-
     void OpenNote(V3 point,WorldNote? existing=null)
     {
         if(noteError.Length!=0)return;

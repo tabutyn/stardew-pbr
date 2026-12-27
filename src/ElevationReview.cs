@@ -160,8 +160,8 @@ internal sealed partial class OrbitMenu
                 {
                     elevationTexture?.Dispose();
                     elevationGray?.Dispose();
-                    elevationTexture=new Texture2D(first.GraphicsDevice,w,h);
-                    elevationGray=new Texture2D(first.GraphicsDevice,w,h);
+                    elevationTexture=new Texture2D(screen.GraphicsDevice,w,h);
+                    elevationGray=new Texture2D(screen.GraphicsDevice,w,h);
                     uploadArt=true;
                 }
                 if(uploadArt)elevationTexture!.SetData(ready.Art);
@@ -844,7 +844,7 @@ internal sealed partial class OrbitMenu
         if(farmer==null)return;
         if(farmerDrawn!=farmer || farmerGray!=showGrayElevation)
         {
-            farmerTexture??=new Texture2D(first.GraphicsDevice,FarmerWidth,FarmerHeight);
+            farmerTexture??=new Texture2D(screen.GraphicsDevice,FarmerWidth,FarmerHeight);
             for(int y=0;y<FarmerHeight;y++)
             for(int x=0;x<FarmerWidth;x++)
             {

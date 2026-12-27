@@ -9,11 +9,11 @@ using V3=System.Numerics.Vector3;
 
 namespace StardewPBR;
 
-// The F6 drag starts in the current viewport. F9 remains the full map
+// Orbit starts in the current viewport. F9 remains the full map
 // inspector. No second capture or change of scale on the first mouse move.
 internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
-    readonly record struct Pose(Orbit View,OrbitLens Lens,bool Normals,bool Paint,bool Elevation=false);
+    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Paint,bool Elevation=false);
     Scene scene;
     OrbitLight lighting;
     Scene lightScene;
@@ -22,7 +22,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     V3 feet;
     bool dirty;
     internal bool Closed {get;private set;}
-    readonly Texture2D first,screen;
+    readonly Texture2D screen;
     readonly IMonitor log;
     readonly WorldNotes notes;
     readonly WorldNoteEditor noteEditor;
@@ -33,7 +33,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     Task<OrbitMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
-    readonly V2 inset,firstAt;
+    readonly V2 inset;
     readonly int worldWidth,worldHeight;
     readonly Pose home;
     Pose target,current;
@@ -51,8 +51,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     V2? pan;
     bool disposed,discard,returning;
     float returnTime;
+    internal bool ReturningToPbr=>returning || Closed;
+    internal bool ShowingPreview=>ElevationReview || visible!=null;
 
-    public OrbitMenu(Scene scene,Cutout[] actors,Texture2D first,View view,V3 focus,
+    public OrbitMenu(Scene scene,Cutout[] actors,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
         Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
@@ -60,7 +62,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
-        lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.first=first;this.log=log;this.notes=notes;
+        lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
         this.reviewApprove=reviewApprove;
@@ -76,15 +78,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var corner=new V2(v.X/4f-scene.Frame.Area.X,v.Y/4f-scene.Frame.Area.Y);
         origin=new(MathF.Floor(corner.X),MathF.Floor(corner.Y));
         inset=origin-corner;
-        firstAt=new V2(view.X,view.Y)-corner;
         var lens=OrbitLens.FromGame((worldWidth+3)/4+1,(worldHeight+3)/4+1,origin,focus);
-        home=current=new(new Orbit(0,scene.Frame.Reconstruction.Pitch),lens,view.Mode==DisplayMode.SurfaceNormals,true);
+        home=current=new(new Orbit(0,scene.Frame.Reconstruction.Pitch),lens,view.Mode,true);
         var from=start with {Start=home.View};
         drag=dragging?from:null;
         target=current with {View=from.At(x,y)};
         buffer=new uint[lens.Width*lens.Height];
         scratch=new OrbitBuffers(buffer.Length);
-        screen=new Texture2D(first.GraphicsDevice,lens.Width,lens.Height);
+        screen=new Texture2D(Game1.graphics.GraphicsDevice,lens.Width,lens.Height);
         if(elevation)ToggleElevation();
     }
 
@@ -275,11 +276,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             QueueAutoFit();
             return;
         }
-        if(key is Keys.Escape or Keys.F6 or Keys.F9)
+        if(key is Keys.Escape or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}
             returning=true;
-            target=home;
+            target=home with {Channel=DisplayMode.Lit};
             key=Keys.R;
         }
         else if(returning)return;
@@ -294,9 +295,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             if(NoteHit(Game1.getMouseX(true),Game1.getMouseY(true)) is V3 hit)reviewApprove(hit);
             return;
         }
-        if(key==Keys.C)target=target with {Normals=false,Paint=target.Normals || !target.Paint};
-        if(key==Keys.D9)target=target with {Normals=false,Paint=true};
-        if(key==Keys.D0)target=target with {Normals=true};
+        if(key==Keys.Q)
+        {
+            target=target with {Channel=ReviewLayers.Next(target.Channel),Paint=true};
+            Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(target.Channel),2));
+        }
+        if(key==Keys.C)target=target with {Channel=DisplayMode.Lit,Paint=target.Channel!=DisplayMode.Lit || !target.Paint};
+        if(key==Keys.D9)target=target with {Channel=DisplayMode.Lit,Paint=true};
+        if(key==Keys.D0)target=target with {Channel=DisplayMode.SurfaceNormals,Paint=true};
         if(key is Keys.R or Keys.Home)
         {
             drag=null;pan=null;shiftPan=false;
@@ -377,8 +383,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             Lens=current.Lens.Approach(target.Lens,.56f)};
         submitted=next;
         submittedArea=source.Frame.Area;
-        var camera=new Survey(source.W,source.H,next.View,next.Normals,buffer,spare,next.Lens,prepared?.Result??orbitTerrainGeometry,next.Paint,
-            source.Frame.Reconstruction){Soil=soil};
+        var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,prepared?.Result??orbitTerrainGeometry,next.Paint,
+            source.Frame.Reconstruction,channel:next.Channel){Soil=soil};
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;
@@ -410,20 +416,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             }
             return;
         }
-        var at=visible==null?firstAt:inset;
-        var texture=visible==null?first:screen;
-        if(visible==null)
-            b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),new Color(23,28,34));
-        if(!texture.IsDisposed)
-            b.Draw(texture,new Vector2(at.X,at.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
-        if(!returning && drag==null && pan==null)
-        {
-            string action=CanApproveSprite?"P Approve":"H Elevation";
-            string info=$"{current.View.Yaw:0}° / {current.View.Elevation:0}°    Click Use    Drag Orbit    RMB Note    {action}    Shift+Drag Pan    Esc Back";
-            var pos=new Vector2(16,Game1.uiViewport.Height-42);
-            b.DrawString(Game1.smallFont,info,pos+new Vector2(2,2),Color.Black*.85f);
-            b.DrawString(Game1.smallFont,info,pos,Color.White);
-        }
+        if(visible==null || screen.IsDisposed)return;
+        b.Draw(screen,new Vector2(inset.X,inset.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
         DrawNotes(b);
         drawMouse(b);
     }

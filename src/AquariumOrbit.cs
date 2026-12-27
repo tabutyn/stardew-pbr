@@ -80,7 +80,9 @@ internal sealed partial class Survey
                 Vector3 local=Unproject(hit.X,y,hit.Depth)-panel.Origin;
                 uint film=panel.Glaze(local,panel.Normal);
                 if(film==0)continue;
-                pixels[i]=WorldGeometry.IconInk(pixels[i],film,uint.MaxValue);
+                pixels[i]=materialChannel
+                    ?Pack(ReviewLayers.MaterialColor(new Material(0,.17f),channel))
+                    :WorldGeometry.IconInk(pixels[i],film,uint.MaxValue);
                 depth[i]=hit.Depth;
                 if(fragmentNormal==null)continue;
                 fragmentNormal[i]=panel.Normal;fragmentOwner![i]=panel.Owner;fragmentMetal![i]=false;

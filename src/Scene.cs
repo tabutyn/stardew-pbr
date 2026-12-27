@@ -523,8 +523,12 @@ internal sealed class Scene
 
     internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode,Reconstruction calibration=default)
     {
+        uint ink=actor.Pixel(x,y);
+        if(ReviewLayers.IsMaterial(mode))
+            return ReviewLayers.MaterialColor(ReviewMaterial(actor.Prop?.Kind??Kind.Farmer,ink,
+                actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true),mode);
         var n=calibration.Normal(actor.LocalNormal(x,y));
-        return mode==DisplayMode.SurfaceNormals?EncodeNormal(n):OrbitArt.Tint(actor.Pixel(x,y),n);
+        return mode==DisplayMode.SurfaceNormals?EncodeNormal(n):OrbitArt.Tint(ink,n);
     }
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
     {
@@ -533,6 +537,7 @@ internal sealed class Scene
             var actor=Pick(i%W,i/W,actors);
             if(actor.Owner<0)return ReviewActor(actors[-1-actor.Owner],i%W,i/W,mode,Frame.Reconstruction);
         }
+        if(ReviewLayers.IsMaterial(mode))return ReviewLayers.MaterialColor(Materials[i],mode);
         var n=SurfaceNormal[i];
         if(mode==DisplayMode.SurfaceNormals)
         {
@@ -543,6 +548,10 @@ internal sealed class Scene
         }
         return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),Frame.Reconstruction.Normal(n));
     }
+    internal static Material ReviewMaterial(Kind kind,uint ink,bool metal=false)=>metal
+        ?new Material(.86f,.24f)
+        :Estimate(kind,(byte)ink,(byte)(ink>>8),(byte)(ink>>16),0);
+
     public static Vector3 EncodeNormal(Vector3 n)=>new Vector3(127.5f)+n*new Vector3(127,-127,127);
     public readonly Cutout[] Sheets;
     public readonly bool[] Ground;

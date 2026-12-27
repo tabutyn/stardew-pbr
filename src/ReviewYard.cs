@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -24,6 +25,7 @@ internal sealed class ReviewYard
     internal static bool IsQueueMap(string name)=>name.StartsWith(MapPrefix+QueueKey,StringComparison.Ordinal);
     const int WaterStart=13, MapRows=20, LeftStart=4, RightMargin=7;
     internal const int WalkRow=17;
+    const int FrontRow=WaterStart-1;
     const int ExhibitsPerSection=14;
     readonly IModHelper helper;
     readonly IMonitor log;
@@ -137,6 +139,8 @@ internal sealed class ReviewYard
         }
         else if(e.Button==SButton.MouseRight)
         {
+            var keys=Keyboard.GetState();
+            if(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift))return;
             helper.Input.Suppress(e.Button);
             Reload();
             var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
@@ -150,10 +154,6 @@ internal sealed class ReviewYard
             }
             if(CreateNote(contact) is { } draft)editor.Open(draft,false);
         }
-        // Keep the display in its original state. F6's left drag still
-        // enters the normal orbit inspector with the native input path.
-        else if(!(e.Button==SButton.MouseLeft && live.InspectionMode!=DisplayMode.Lit) &&
-            (e.Button.IsUseToolButton() || e.Button.IsActionButton()))helper.Input.Suppress(e.Button);
     }
 
     void Switch()
@@ -227,8 +227,7 @@ internal sealed class ReviewYard
             crossing=true;
             int count=sections.Sum(s=>s.Slots.Count(slot=>slot.Visible));
             log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({page.Label}), {count} catalog entries.",LogLevel.Trace);
-            Warp(location,new Point(fromRight?width-RightMargin:LeftStart,WalkRow),fromRight?3:1);
-            Hint($"Review yard  {index+1}/{sections.Count}  ·  {page.Label}  ·  P Approve  ·  Right-click to note  ·  F10 Exit");
+            Warp(location,new Point(fromRight?width-RightMargin:LeftStart,FrontRow),fromRight?3:1);
         }
         catch(Exception error)
         {
@@ -252,7 +251,7 @@ internal sealed class ReviewYard
         Game1.gameTimeInterval=0;
         if(crossing || editor.Editing || !Context.IsPlayerFree || live.Orbiting)return;
         var position=Game1.player.TilePoint;
-        if(position.Y<WalkRow)return;
+        if(position.Y<FrontRow)return;
         int tile=position.X;
         if(tile>=width-2 && section+1<sections.Count)Open(section+1);
         else if(tile<=1 && section>0)Open(section-1,true);
@@ -397,7 +396,7 @@ internal sealed class ReviewYard
         {
             if(string.IsNullOrEmpty(data.Texture) || data.Size.X<=0 || data.Size.Y is <1 or >8)continue;
             yield return new($"building:{id}",id,"Buildings",x=>{
-                var tile=new Vector2(x,WaterStart-data.Size.Y);
+                var tile=new Vector2(x,FrontRow-data.Size.Y);
                 Building model=id switch
                 {
                     "Fish Pond"=>new FishPond(tile){nettingStyle={Value=3}},
@@ -409,7 +408,7 @@ internal sealed class ReviewYard
                 model.indoors.Value=null;
                 model.daysOfConstructionLeft.Value=0;
                 model.daysUntilUpgrade.Value=0;
-                return new(data.Size.X,WaterStart*16,location=>location.buildings.Add(model));
+                return new(data.Size.X,FrontRow*16,location=>location.buildings.Add(model));
             });
         }
         foreach(var (id,data) in DataLoader.BigCraftables(Game1.content).OrderBy(p=>p.Key,StringComparer.Ordinal))
@@ -422,10 +421,10 @@ internal sealed class ReviewYard
                 var furniture=(Furniture)ItemRegistry.Create(item);
                 var size=furniture.GetBoundingBox().Size;
                 int height=Math.Max(1,(size.Y+63)/64);
-                int row=WaterStart-height;
+                int row=FrontRow-height;
                 furniture.TileLocation=new Vector2(x,row);
                 furniture.updateDrawPosition();
-                return new(Math.Max(1,(size.X+63)/64),WaterStart*16,location=>location.furniture.Add(furniture));
+                return new(Math.Max(1,(size.X+63)/64),FrontRow*16,location=>location.furniture.Add(furniture));
             });
         }
         var smallObjects=new[]{("(O)599","Sprinkler"),("(O)621","Quality Sprinkler"),
@@ -435,8 +434,8 @@ internal sealed class ReviewYard
         foreach(string id in new[]{"322","323","324","298"})
         foreach(bool gate in new[]{false,true})
             yield return new($"fence:{id}:{gate}",gate?"Gate":"Fence","Fences and gates",x=>{
-                int row=WaterStart-1;
-                return new(3,WaterStart*16,location=>{
+                int row=FrontRow-1;
+                return new(3,FrontRow*16,location=>{
                     for(int dx=0;dx<3;dx++)
                     {
                         var tile=new Vector2(x+dx,row);
@@ -448,30 +447,30 @@ internal sealed class ReviewYard
         {
             foreach(int stage in new[]{Tree.bushStage,Tree.treeStage})
                 yield return new($"tree:{type}:{stage}",$"Tree {type} · stage {stage}","Vegetation and resources",x=>{
-                    var tile=new Vector2(x+2,WaterStart-1);
-                    return new(5,WaterStart*16,location=>location.terrainFeatures[tile]=new Tree(type,stage));
+                    var tile=new Vector2(x+2,FrontRow-1);
+                    return new(5,FrontRow*16,location=>location.terrainFeatures[tile]=new Tree(type,stage));
                 });
         }
         foreach(string id in DataLoader.FruitTrees(Game1.content).Keys.OrderBy(id=>id,StringComparer.Ordinal))
             yield return new($"fruit-tree:{id}",$"{ItemRegistry.GetData(id)?.InternalName??id} · mature tree","Fruit trees",x=>
-                new(5,WaterStart*16,location=>{
-                    var tile=new Vector2(x+2,WaterStart-1);
+                new(5,FrontRow*16,location=>{
+                    var tile=new Vector2(x+2,FrontRow-1);
                     location.terrainFeatures[tile]=new FruitTree(id,FruitTree.treeStage);
                 }));
         foreach(string id in DataLoader.Crops(Game1.content).Keys.OrderBy(id=>id,StringComparer.Ordinal))
             yield return new($"crop:{id}",ItemRegistry.GetData(id)?.InternalName??id,"Crops",x=>
-                new(1,WaterStart*16,location=>{
-                    int row=WaterStart-1;
+                new(1,FrontRow*16,location=>{
+                    int row=FrontRow-1;
                     var crop=new Crop(id,x,row,location);
                     crop.growCompletely();
                     location.terrainFeatures[new Vector2(x,row)]=new HoeDirt(HoeDirt.dry,crop);
                 }));
         yield return new("grass:1","Grass","Vegetation and resources",x=>
-            new(1,WaterStart*16,location=>location.terrainFeatures[new Vector2(x,WaterStart-1)]=new Grass(1,4)));
+            new(1,FrontRow*16,location=>location.terrainFeatures[new Vector2(x,FrontRow-1)]=new Grass(1,4)));
         foreach(var (index,label) in new[]{(600,"Stump"),(602,"Fallen log"),(622,"Boulder")})
             yield return new($"clump:{index}",label,"Vegetation and resources",x=>
-                new(2,WaterStart*16,location=>location.resourceClumps.Add(
-                    new ResourceClump(index,2,2,new Vector2(x,WaterStart-2)))));
+                new(2,FrontRow*16,location=>location.resourceClumps.Add(
+                    new ResourceClump(index,2,2,new Vector2(x,FrontRow-2)))));
         if(!expanded)yield break;
         var displayed=smallObjects.Select(item=>item.Item1).ToHashSet(StringComparer.Ordinal);
         foreach(var (key,data) in DataLoader.Objects(Game1.content).OrderBy(pair=>pair.Key,StringComparer.Ordinal))
@@ -483,11 +482,11 @@ internal sealed class ReviewYard
     }
 
     static Exhibit ObjectExhibit(string id,string name,string category,bool spawned=false)=>new(id,name,category,x=>{
-        var tile=new Vector2(x,WaterStart-1);
+        var tile=new Vector2(x,FrontRow-1);
         var item=(StardewValley.Object)ItemRegistry.Create(id);
         item.TileLocation=tile;
         item.IsSpawnedObject=spawned;
-        return new(1,WaterStart*16,location=>location.objects[tile]=item);
+        return new(1,FrontRow*16,location=>location.objects[tile]=item);
     });
 
     internal WorldNote? CreateNote(V3 hit)
@@ -515,7 +514,7 @@ internal sealed class ReviewYard
         return station.Anchor+new V3(x,y,z);
     }
 
-    Station? StationAt(V3 hit)=>Active && hit.Y-hit.Z<WaterStart*16
+    Station? StationAt(V3 hit)=>Active && hit.Y-hit.Z<FrontRow*16
         ?stations.FirstOrDefault(station=>station.Covers(hit.X)):null;
 
     SpriteReview Status(string id)=>SpriteInventory.Status(id,entries,comments);
@@ -569,14 +568,36 @@ internal sealed class ReviewYard
         return true;
     }
 
+    static void DrawLabel(SpriteBatch batch,string text,int y)
+    {
+        const int margin=18;
+        float width=Game1.uiViewport.Width-2*margin;
+        var font=Game1.smallFont;
+        if(width<font.MeasureString("…").X)return;
+        if(font.MeasureString(text).X>width)
+        {
+            var elements=System.Globalization.StringInfo.ParseCombiningCharacters(text);
+            int end=elements.Length-1;
+            do {text=text[..elements[end--]]+"…";}
+            while(end>=0 && font.MeasureString(text).X>width);
+        }
+        Utility.drawTextWithShadow(batch,text,font,new Vector2(margin,y),Color.White);
+    }
+
     void Draw(SpriteBatch b)
     {
         if(!Active || live.Orbiting || Game1.game1.takingMapScreenshot)return;
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
-        var station=cursor.Y<WaterStart*16?stations.FirstOrDefault(s=>s.Covers(cursor.X)):null;
-        string label=$"Review yard {section+1}/{sections.Count}  ·  {sections[section].Label}   [ ] Sections   P Approve   F10 Exit";
-        if(station!=null)label+=$"   ·   {station.Exhibit.Name} ({SpriteInventory.Label(Status(station.Exhibit.Id))})";
-        Utility.drawTextWithShadow(b,label,Game1.smallFont,new Vector2(18,22),Color.White);
+        var station=cursor.Y<FrontRow*16?stations.FirstOrDefault(s=>s.Covers(cursor.X)):null;
+        string page=$"{section+1}/{sections.Count}  ·  {sections[section].Label}";
+        DrawLabel(b,page,20);
+        if(station!=null)
+        {
+            string name=station.Exhibit.Name;
+            var status=SpriteInventory.Label(Status(station.Exhibit.Id));
+            if(status!=sections[section].Label)name+=$"  ·  {status}";
+            DrawLabel(b,name,44);
+        }
         foreach(var note in markers)
             if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point,note.Resolved);
         editor.Draw(b);
