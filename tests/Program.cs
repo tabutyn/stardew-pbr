@@ -7,6 +7,12 @@ if(args.Contains("--render-bench"))
     return;
 }
 
+if(args.Contains("--survey-audit"))
+{
+    TerrainSurveyAudit.Run();
+    return;
+}
+
 WorldNotesChecks.Run(Check);
 NoteGeometryChecks.Run(Check);
 ActorCoverageChecks.Run(Check);
