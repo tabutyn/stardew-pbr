@@ -42,12 +42,20 @@ internal static class IndoorWall
     internal static bool Unpainted(Vector3 normal)=>normal.Y<-.5f || MathF.Abs(normal.X)>.5f || normal.Z>.5f;
 
     internal static bool TrimTile(int id)=>id is 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167;
-
-    internal static Trim ForTile(int id,int top,Span wall)
+    internal static string AtlasKey(string name)
     {
-        bool rear=top+16==wall.Top && id is 9 or 10 or 11;
+        string key=name.Replace('\\','/').ToLowerInvariant();
+        if(key.StartsWith("maps/",StringComparison.Ordinal))key=key[5..];
+        return key.EndsWith(".xnb") || key.EndsWith(".png")?key[..^4]:key;
+    }
+
+    internal static bool TrimSheet(string sheet)=>AtlasKey(sheet)=="towninterior";
+
+    internal static Trim ForTile(int id,int top,Span? wall)
+    {
+        bool rear=wall is { } span && top+16==span.Top && id is 9 or 10 or 11;
         var side=id==64?Side.Left:id==68?Side.Right:Side.Front;
-        return new(wall.Bottom-wall.Top,rear,Side:side);
+        return new(wall is { } body?body.Bottom-body.Top:48,rear,Side:side);
     }
 
     internal static Structure Cap(int width,int depth,Trim trim)

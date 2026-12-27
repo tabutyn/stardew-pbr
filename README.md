@@ -6,6 +6,8 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
 
+The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. **Q** cycles the menu material views, and **F7** toggles the aperture. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
+
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools.

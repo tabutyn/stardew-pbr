@@ -113,6 +113,9 @@ internal sealed class ApertureMap
     Run[] previous, current;
     Scene? lastScene;
     Cutout[]? lastActors;
+    MenuRelief? lastMenu;
+    int menuVersion;
+    float menuFocus;
     // A four-pixel sprite texel can split a terrain texel as the farmer
     // walks. Rasterize just the active row in game pixels. Preserve draw
     // order on ties, then compare to terrain as in FocusView.Sample.
@@ -217,10 +220,8 @@ internal sealed class ApertureMap
         if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView.X==view.X && lastView.Y==view.Y &&
             CameraFocus.Depth(lastView.Subject,calibration)==CameraFocus.Depth(view.Subject,calibration))
             return false;
-        Count = 0;
-        Range = 1;
+        BeginMesh();
         float focus = CameraFocus.Depth(view.Subject,calibration);
-        previous[0] = new Run(width,0);
         for (int top = 0; top < height;)
         {
             int screenY = top + view.Y;
@@ -261,28 +262,71 @@ internal sealed class ApertureMap
                 current[n-1] = new Run(right,d);
                 left = right;
             }
-            Join(previous,current,top);
-            float prev = 0;
-            for (int i = 0, left = 0; i < n; i++)
-            {
-                var (right,d) = current[i];
-                Range = MathF.Max(Range,MathF.Abs(d));
-                Side(left,top,bottom,prev,d);
-                Quad(new(left,top,d), new(right,top,d), new(left,bottom,d), new(right,bottom,d),
-                    new(left*u,top*v),new(right*u,bottom*v));
-                prev = d;
-                left = right;
-            }
-            Side(width,top,bottom,prev,0);
-            (previous,current) = (current,previous);
+            MeshRow(top,bottom,n);
             top = bottom;
         }
-        current[0] = new Run(width,0);
-        Join(previous,current,height);
+        EndMesh();
         lastScene = scene;
         lastActors = actors;
         lastView = view;
+        lastMenu=null;
         return true;
+    }
+
+    internal bool UpdateMenu(MenuRelief menu,float x,float y)
+    {
+        float focus=menu.Focus(x,y);
+        if(lastMenu==menu && menuVersion==menu.Version && menuFocus==focus)return false;
+        lastMenu=menu;
+        menuVersion=menu.Version;
+        menuFocus=focus;
+        lastScene=null;
+        BeginMesh();
+        for(int row=0;row<menu.Height;row++)
+        {
+            int n=0;
+            for(int col=0;col<menu.Width;col++)
+            {
+                float depth=menu.DepthAt(col,row,focus);
+                if(n!=0 && CameraFocus.SameRun(depth,current[n-1].Depth))depth=current[n-1].Depth;
+                if(n==0 || depth!=current[n-1].Depth)n++;
+                current[n-1]=new(Math.Min(width,(col+1)*menu.Step),depth);
+            }
+            MeshRow(row*menu.Step,Math.Min(height,(row+1)*menu.Step),n);
+        }
+        EndMesh();
+        return true;
+    }
+
+    void BeginMesh()
+    {
+        Count=0;
+        Range=1;
+        previous[0]=new(width,0);
+    }
+
+    void EndMesh()
+    {
+        current[0]=new(width,0);
+        Join(previous,current,height);
+    }
+
+    void MeshRow(int top,int bottom,int count)
+    {
+        Join(previous,current,top);
+        float prior=0;
+        for(int i=0,left=0;i<count;i++)
+        {
+            var (right,depth)=current[i];
+            Range=MathF.Max(Range,MathF.Abs(depth));
+            Side(left,top,bottom,prior,depth);
+            Quad(new(left,top,depth),new(right,top,depth),new(left,bottom,depth),new(right,bottom,depth),
+                new(left*u,top*v),new(right*u,bottom*v));
+            prior=depth;
+            left=right;
+        }
+        Side(width,top,bottom,prior,0);
+        (previous,current)=(current,previous);
     }
 
     // Connect depth discontinuities with edge-on faces. They have zero

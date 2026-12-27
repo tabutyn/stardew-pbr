@@ -10,6 +10,13 @@ internal static class GlassRoomChecks
             GlassRoomArt.Native(20,24,(x,y)=>(x,y) switch{(9,7)=>2046,(10,7)=>2047,_=>Wall(x,y)},Front) &&
             !GlassRoomArt.Native(20,24,Wall,(_,_)=>-1) && !GlassRoomArt.Pane(2014) && GlassRoomArt.Basin(2014),
             "greenhouse framing requires both painted panes and the native water basin");
+        var rim=IndoorWall.Cap(16,16,IndoorWall.ForTile(96,368,null));
+        check(IndoorWall.TrimSheet("maps/towninterior") &&
+            IndoorWall.AtlasKey("townInterior")==IndoorWall.AtlasKey("Maps\\townInterior.xnb") &&
+            new[]{96,130,161,162,163,165,166}.All(IndoorWall.TrimTile) &&
+            !IndoorWall.TrimTile(1982) && rim.Hit(7,3,out float top,out var normal) &&
+            top==48 && normal.Z==1 && rim.BlocksColumn(8,rim.Depth-1,16,16),
+            "native greenhouse and house trim share a horizontal wall top with a light blocker beneath it");
         var frame=Builder.Make(Design.MapGlassRear,256,128,5);
         var heights=new byte[256*5];
         var openings=new Dictionary<int,(int Owner,ShadowGap Gap)>();

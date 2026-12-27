@@ -85,6 +85,7 @@ ContourChecks.Run(Check);
 WorldChecks.Run(Check);
 GateChecks.Run(Check);
 ContinuityTests.Run(Check);
+MenuReliefChecks.Run(Check);
 TreeChecks.Run(Check);
 OrbitColorTests.Run(Check);
 OrbitWalkTests.Run(Check);
