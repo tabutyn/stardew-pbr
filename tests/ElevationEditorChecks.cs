@@ -33,6 +33,7 @@ internal static class ElevationEditorChecks
 
         JoinedElevations(check);
         DoorAndStrokeContacts(check);
+        StandardFarmDrawing(check);
         ProjectedGuides(check);
         ContourCourses(check);
         TerrainCanvas(check);
@@ -287,6 +288,87 @@ internal static class ElevationEditorChecks
         NudgeAndArt(check,frame);
         GuidedTracing(check);
         Storage(check,frame,pinEdges,single);
+    }
+
+    static void StandardFarmDrawing(Action<bool,string> check)
+    {
+        string root=Path.Combine(Path.GetTempPath(),"pbr-farm-"+Guid.NewGuid().ToString("N"));
+        var farm=new TerrainMapKey("maps/farm");
+        var files=new ElevationFiles(root,farmReview:true);
+        var d=files.Read(farm,"test","Farm","fall");
+        var ink=new TerrainGuideInk(CliffLayout.Fit(d,Reconstruction.Game.ZScale),
+            (e,z)=>(new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        var faces=ink.Connections.Faces().ToArray();
+        check(faces.Length==6 && faces.All(f=>CliffBand.Measure(f)!=null) &&
+            faces.Sum(f=>f.Openings.Length)==1 && ink.Connections.Dots.Count==26,
+            "the Standard Farm drawing has six closed faces, a doorway and connected lower returns");
+        check(ink.Segments.All(s=>s.Exact) && ink.Segments.Length==d.Stencils.Length &&
+            ink.Segments.Select(s=>GuideStencil.At(s.Part,s.A,s.B)).ToHashSet().SetEquals(d.Stencils) &&
+            ink.Segments.Select(s=>s.A.X<s.B.X || s.A.X==s.B.X && s.A.Y<s.B.Y?(s.A,s.B):(s.B,s.A))
+                .Distinct().Count()==d.Stencils.Length,
+            "each initial farm stroke displays once without extra grid edges");
+
+        const int w=384,h=160,origin=480;
+        var tiles=Enumerable.Repeat(new TileInfo(false,NativeWalk:7),w*h/256).ToArray();
+        tiles[8*w/16+1]=new(false,SurfaceZ:13);
+        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles,Area:new(origin,0,w,h),FarmCliffs:true)
+            {Reconstruction=Reconstruction.Game,TerrainReview=true};
+        var original=new Scene(frame);
+        var changed=frame with {ElevationEdits=d};
+        var preview=original.Terrain!.WithEdits(changed);
+        var built=new Scene(changed);
+        var terrain=built.Terrain!;
+        var bands=faces.Select(f=>CliffBand.Measure(f)!).ToArray();
+        var left=bands.Single(b=>b.Right is >620 and <660);
+        var right=bands.Single(b=>b.Left is >660 and <710);
+        bool Flat(int x,int y)
+        {
+            int u=x-origin,i=y*w+u;
+            return preview.Height(i)==0 && terrain.Height(i)==0 && !terrain.IsFace(i) &&
+                terrain.Support(u,y+1)==0 && built.Height[i]==0 && TerrainOverlay.Pick(original,u,y,preview)?.Z==0;
+        }
+        check(original.Terrain.Height(656-origin)==7 &&
+            Enumerable.Range(0,Math.Min(left.South,right.South)).All(y=>
+                Enumerable.Range(left.End(y),right.Start(y)-left.End(y)).All(x=>Flat(x,y))) &&
+            terrain.Height(620-origin)>40 && terrain.Height(696-origin)>40,
+            "the north path stays at Base from the map boundary through both bends without lowering either shelf");
+        check(Enumerable.Range(530,310).All(x=>{
+                var band=x<left.Right?left:right;
+                return x>=left.Right && x<right.Left ||
+                    Enumerable.Range(band.BaseRow(x),16).All(y=>Flat(x,y));
+            }) && Flat(552,103) && terrain.Height(103*w+533-origin)>0 && terrain.Height(103*w+580-origin)>0,
+            "the entire dry strip below the irregular Bases and the doorway agree in preview, picks, supports and rebuild");
+        check(terrain.Height(132*w+500-origin)==13 && terrain.Height(156*w+590-origin)==7,
+            "farm leveling preserves explicit surfaces and stops outside the foot of the rock");
+        Terrain Crop(int x,int y)
+        {
+            const int width=32,height=64;
+            var crop=new Frame(width,height,new byte[3*width*height],new int[width*height],
+                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
+                Tiles:Enumerable.Repeat(new TileInfo(false,NativeWalk:7),width*height/256).ToArray(),
+                Area:new(x,y,width,height),FarmCliffs:true)
+                {TerrainReview=true,Reconstruction=Reconstruction.Game,ElevationEdits=d};
+            return new Scene(crop).Terrain!;
+        }
+        var pass=Crop(640,0);
+        var apron=Crop(720,128);
+        check(Enumerable.Range(0,32*64).All(i=>pass.Height(i)==0) && apron.Height(0)==0 && apron.Height(32*24)==7,
+            "the path and dry foot stay flat in windows that exclude the actual rock faces");
+        var back=Crop(1200,864);
+        check(Enumerable.Range(0,(887-864)*32).All(i=>back.Height(i)==7) && back.Height(60*32)>40,
+            "the southeast face rises behind its lip without crossing the separate rear Crest");
+
+        try
+        {
+            check(!Directory.Exists(root) && new ElevationFiles(root).Read(farm,"test","Farm","fall")
+                    .Stencils.Length!=d.Stencils.Length,
+                "the new drawing is a Terrain Review starting point and reading it writes no save");
+            files.Update(farm,"test","Farm",d,ElevationEdits.Empty);
+            check(!new ElevationFiles(root,farmReview:true).Read(farm,"test","Farm","winter").HasEdits,
+                "a deliberately erased farm does not regain the starting drawing on reload");
+        }
+        finally {if(Directory.Exists(root))Directory.Delete(root,true);}
     }
 
     static void DoorAndStrokeContacts(Action<bool,string> check)

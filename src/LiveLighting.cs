@@ -189,7 +189,7 @@ internal sealed class LiveLighting
         notes.Changed+=()=>orbit?.ReloadNotes();
         elevationFiles=new ElevationFiles(
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
-            ElevationFiles.LegacyInstallations(helper.DirectoryPath));
+            ElevationFiles.LegacyInstallations(helper.DirectoryPath),farmReview:standardFarmTerrainReview);
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};

@@ -24,13 +24,15 @@ internal sealed class CliffBand
     internal float Bottom(int x)=>At(ground,x);
     internal float Rise(int x)=>At(rise,x);
     float At(float[] values,int x)=>values[Math.Clamp(x-first,0,values.Length-1)];
-    internal bool Inside(int x,int y)
+    internal int Start(int y)=>Boundary(west,y);
+    internal int End(int y)=>Boundary(east,y);
+    int Boundary(float[] rim,int y)
     {
-        if(y<North || y>=South)return false;
         int row=y-North;
-        float center=2*x+1;
-        return center>=west[row]+west[row+1] && center<east[row]+east[row+1];
+        return (int)Ceiling((rim[row]+rim[row+1]-1)*.5f);
     }
+    internal bool Inside(int x,int y)=>y>=North && y<South && x>=Start(y) && x<End(y);
+    internal int BaseRow(int x)=>(int)Ceiling((Bottom(x)+Bottom(x+1)-1)*.5f);
 
     internal float Z(int x,int y)
     {
@@ -146,7 +148,9 @@ internal sealed class CliffBand
         if(leftTip && rightTip)level=sorted[^1];
         else if(leftTip)level=gap[^1];
         else if(rightTip)level=gap[0];
-        else if(sorted[^1]-sorted[0]<=Max(2,sorted[n/2]*.2f))level=sorted[n/2];
+        // A few pixels of rubble at either end should not turn the entire
+        // shelf into a copy of every bump along the foot of the wall.
+        else if(sorted[n-1-n/10]-sorted[n/10]<=Max(2,sorted[n/2]*.2f))level=sorted[n/2];
         else
         {
             // Two separate side edges can have different measured heights.

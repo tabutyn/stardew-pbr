@@ -277,8 +277,14 @@ internal sealed class CliffNetwork
 
     bool Has(Vector2 p,CliffLine role)=>nodes.TryGetValue(p,out var arms) && arms.Any(arm=>arm.Role==role);
 
-    Vector2[] Side(Vector2 foot,HashSet<CliffEdge> owners)=>Has(foot,CliffLine.Crest)?
-        new[]{foot}:Walk(foot,CliffLine.Single,owners);
+    Vector2[] Side(Vector2 foot,HashSet<CliffEdge> owners)
+    {
+        // A second, lower crest can start at the foot of this wall.
+        // Follow the drawn side up to its lip before treating the toe
+        // as a tapered tip. A doorway has no crest at its other foot.
+        var side=Walk(foot,CliffLine.Single,owners);
+        return Has(foot,CliffLine.Crest) && !Has(side[^1],CliffLine.Crest)?new[]{foot}:side;
+    }
 
     // Follow connectivity rather than guessing which arm of a T is
     // the front from the direction of its first (often noisy) pixel.
