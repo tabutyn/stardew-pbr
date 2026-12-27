@@ -14,6 +14,7 @@ internal sealed partial class Builder
         Design.Manor=>(145,54),
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
         _ when FarmObeliskModel(shape)=>(ObeliskWidth,ObeliskDepth), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
+        _ when PetBowlModel(shape)=>(PetBowlSize,PetBowlDepth),
         Design.Hut=>(HutWidth,HutDepth), Design.ShippingBin=>(32,16),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
@@ -196,7 +197,7 @@ internal sealed partial class Builder
             underside.Select(p=>(p.X,p.Z+Rise(p.X))).ToArray(),x=>Back(x)-3,x=>Back(x)-1);
     }
 
-    internal static bool MeasuredBuilding(Design design)=>FarmObeliskModel(design) || design is Design.House or Design.Barn or
+    internal static bool MeasuredBuilding(Design design)=>FarmObeliskModel(design) || PetBowlModel(design) || design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
         Design.StoneCabin or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
 
@@ -363,6 +364,7 @@ internal sealed partial class Builder
             case var obelisk when FarmObeliskModel(obelisk): ObeliskShaft();break;
             case Design.GoldClock: GoldClock();break;
             case Design.Hut: JunimoHut(closedDoor);break;
+            case var bowl when PetBowlModel(bowl): FarmPetBowl(bowl);break;
             case Design.ShippingBin: ShippingBin();break;
             case Design.Pond: PondRim();break;
             case Design.MarketFloatLantern: MarketFloatLantern();break;

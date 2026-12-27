@@ -1197,7 +1197,13 @@ internal sealed class Survey
                         uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
                         uint shoreInk=terrainSample && paint?OrbitArt.Shore(scene,sample,normal,artAngle):0;
                         uint obeliskInk=obelisk?OrbitArt.ObeliskBack(scene,owner,p,normal,foundation):0;
-                        uint ink=shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:
+                        uint bowlInk=0;
+                        if(paint && !artAngle && owner>=0 && scene.Frame.World.PetBowls.TryGetValue(owner,out var bowl))
+                        {
+                            var proxy=scene.Proxies[owner];
+                            bowlInk=bowl.Sample(proxy.Art.Design,p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
+                        }
+                        uint ink=shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&

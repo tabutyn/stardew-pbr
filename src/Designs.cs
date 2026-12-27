@@ -84,7 +84,7 @@ internal enum Design
     CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
     StoneSign, LightningRod, AutoGrabber, AutoPetter, MushroomLog, RipeMushroomLog,
     StoneChest, BigStoneChest, JunimoChest, MiniFridge,
-    WaterObelisk, IslandObelisk
+    WaterObelisk, IslandObelisk, StoneBowl, HayBowl, WetBowl, WetStoneBowl, WetHayBowl
 }
 
 internal static class Designs
@@ -109,6 +109,7 @@ internal static class Designs
         "cabin" or "stone cabin"=>Design.StoneCabin, "desert obelisk"=>Design.DesertObelisk,
         "earth obelisk"=>Design.EarthObelisk, "island obelisk"=>Design.IslandObelisk,
         "water obelisk"=>Design.WaterObelisk,
+        "stone pet bowl"=>Design.StoneBowl, "hay pet bowl"=>Design.HayBowl,
         _ when asset.EndsWith("pet bowl",StringComparison.Ordinal)=>Design.Bowl,
         _ when asset.EndsWith("obelisk",StringComparison.Ordinal)=>Design.Obelisk,
         _ when asset.EndsWith("cabin",StringComparison.Ordinal)=>Design.Cabin,
@@ -233,6 +234,7 @@ internal static class Designs
     internal static int Depth(Design design,int w,int h,int footprint)
     {
         if(design==Design.RoomWall)return 1;
+        if(Builder.PetBowlModel(design))return Math.Min(footprint>0?footprint:Builder.PetBowlDepth,Builder.PetBowlDepth);
         if(design==Design.Pond)return Math.Clamp(footprint>0?footprint:72,1,Math.Max(1,Math.Min(72,h-9)));
         if(design==Design.MapMazeAlong)return Math.Max(1,h-15);
         if(design is Design.MapAnimalLeft or Design.MapAnimalRight)return Math.Max(1,h-13);
@@ -258,7 +260,7 @@ internal static class Designs
         }
         float size=design switch
         {
-            Design.Bowl=>h*.83f, Design.Bin=>h*.56f,
+            Design.Bin=>h*.56f,
             Design.Post or Design.Lamp or Design.Rod or Design.Cane or Design.Canes=>Math.Min(w*.46f,h*.22f),
             Design.Figure or Design.Tapper or Design.Plant or Design.Brazier or Design.Sprinkler=>h*.27f,
             Design.Jar or Design.Vase=>h*.32f,
@@ -367,13 +369,6 @@ internal sealed partial class Builder
                 Box(7,93,5,96,0,54);
                 Across(7,93,53,(5,57),(32,74),(76,93),(94,88));
                 Roof(52,94,65,(14,73),(33,95),(73,95),(87,78));
-                break;
-            case Design.Bowl:
-                // The pet bowl building is a low timber platform with
-                // a small inset dish on its back-right corner.
-                Box(1,99,0,79,0,15);
-                Box(2,98,0,80,15,21);
-                Turn(75,60,19,20,16,(21,.68f),(25,.78f),(43,1),(47,1),(47,.76f),(35,.56f));
                 break;
             case Design.Pot:case Design.Brazier:
                 RoundBody((0,.74f),(12,.84f),(67,.95f),(68,1),(96,1),(100,.89f));break;

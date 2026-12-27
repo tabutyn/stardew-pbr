@@ -367,6 +367,7 @@ internal sealed class ReviewYard
                 Building model=id switch
                 {
                     "Fish Pond"=>new FishPond(tile){nettingStyle={Value=3}},
+                    "Pet Bowl"=>new PetBowl(tile){watered={Value=true}},
                     "Shipping Bin"=>new ReviewShippingBin(tile),
                     _=>new Building(id,tile)
                 };

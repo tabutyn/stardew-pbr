@@ -1834,23 +1834,32 @@ internal sealed partial class Capture
         bool binBody=model==Design.ShippingBin && Math.Abs(r.X-32)<.02f && Math.Abs(s.Y-32)<.02f;
         bool hutBody=model==Design.Hut && Builder.HutFrame(tex.Name,xy.X,xy.Y,q.Span.X,q.Span.Y) &&
             r==new Vector2(Builder.HutWidth,0) && s==new Vector2(0,Builder.HutHeight);
+        int petBowl=Builder.PetBowlModel(model) && tex.Width==96 && tex.Height==128 &&
+            r==new Vector2(32,0) && s==new Vector2(0,32)?
+            Builder.PetBowlLayer(tex.Name,xy.X,xy.Y,q.Span.X,q.Span.Y):-1;
         bool obeliskBody=Builder.FarmObeliskModel(model) &&
             Builder.ObeliskFrame(tex.Name,xy.X,xy.Y,q.Span.X,q.Span.Y) &&
             r==new Vector2(48,0) && s==new Vector2(0,Builder.ObeliskHeight);
-        if((model==Design.Mill || binBody || hutBody || obeliskBody) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
+        if((model==Design.Mill || binBody || hutBody || obeliskBody || petBowl>=0) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
         {
             int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
             int width=(int)MathF.Round(hi.X-lo.X),height=(int)MathF.Round(hi.Y-lo.Y);
             world.Paint[id]=shape=new Cutout(l+width/2,t+height,width,height);
             // The lid is measured against the full box canvas, including
             // the one-pixel margin on both sides of the wooden boards.
-            if(binBody || hutBody)silhouettes[id]=new Rectangle(l,t,width,height);
+            if(binBody || hutBody || petBowl>=0)silhouettes[id]=new Rectangle(l,t,width,height);
             if(obeliskBody)silhouettes[id]=new Rectangle(l+2,t,Builder.ObeliskWidth,height);
+        }
+        if(petBowl==0 && tex.Art is { } bowlSource && !world.PetBowls.ContainsKey(id))
+        {
+            int row=(int)MathF.Round(xy.Y);
+            world.PetBowls.Add(id,new PetBowlPaint((x,y)=>bowlSource[(row+y)*tex.Width+x].PackedValue));
         }
         if(anchor>0)anchors[id]=(anchor,depth);
         if(torchFlame)world.TorchFlames.Add(id);
         if(transient || placed>=0 && k==Kind.Fence)model=Design.None;
-        if(model!=Design.None && sign<0)designs.TryAdd(id,model);
+        if(petBowl==2)designs[id]=Builder.FilledBowl(model);
+        else if(model!=Design.None && sign<0)designs.TryAdd(id,model);
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
@@ -2005,6 +2014,7 @@ internal sealed partial class Capture
             if(binBody && sample is Color binInk && binInk.A<255)continue;
             if(hutBody && sample is Color hutInk && Builder.HutFloorInk(py,hutInk.A))continue;
             if(obeliskBody && sample is Color obeliskInk && obeliskInk.A<255)continue;
+            if(petBowl>=0 && sample is Color bowlInk && bowlInk.A<255)continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {

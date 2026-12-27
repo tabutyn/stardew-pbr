@@ -80,6 +80,7 @@ internal sealed class LiveLighting
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
+    int petBowlState;
     bool pendingRipples;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
@@ -434,6 +435,18 @@ internal sealed class LiveLighting
                 shrubs^=HashCode.Combine(bush.Tile,bush.sourceRect.Value,bush.flipped.Value);
         return (trees,orchard,shrubs);
     }
+    static int PetBowlState(GameLocation location)
+    {
+        var state=new HashCode();
+        foreach(var building in location.buildings)
+            if(building is StardewValley.Buildings.PetBowl bowl)
+            {
+                state.Add(bowl.tileX.Value);state.Add(bowl.tileY.Value);
+                state.Add(bowl.skinId.Value);state.Add(bowl.watered.Value);
+            }
+        return state.ToHashCode();
+    }
+
     static (int Count,int Signature) MuseumState(GameLocation location)
     {
         if(location is not StardewValley.Locations.LibraryMuseum museum)return default;
@@ -477,7 +490,8 @@ internal sealed class LiveLighting
             // loading fade. Never recapture during a pickup pose or menu.
             if(!entering && (!Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool))return;
             if(!entering && delay<=0 && e.IsMultipleOf(12) &&
-                (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay))delay=1;
+                (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay ||
+                 PetBowlState(location)!=petBowlState))delay=1;
             if(!entering && delay<=0)
             {
                 var v=Game1.viewport;
@@ -496,6 +510,7 @@ internal sealed class LiveLighting
             fieldOfficeRestoration=FieldOfficeRestoration(location);
             mailIndicator=location is Farm && Game1.mailbox.Count>0;
             museumDisplay=MuseumState(location);
+            petBowlState=PetBowlState(location);
             changes??=new ObjectChanges(location);
             var layer=new LiveObjects(location,Capture.Window(location));
             var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),TerrainReview(location));

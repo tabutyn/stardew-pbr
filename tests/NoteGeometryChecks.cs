@@ -82,15 +82,72 @@ internal static class NoteGeometryChecks
         NorthCrest(check);
         OrchardFruit(check);
 
-        var bowl=Builder.Make(Design.Bowl,32,32,Designs.Depth(Design.Bowl,32,32,32));
-        var rim=bowl.Faces.Where(f=>f.Normal.Z>.9f).ToArray();
-        check(Designs.Building("pet bowl",0)==Design.Bowl && rim.Length>0 &&
-            bowl.Hit(5,25,out float platform,out _) &&
-            bowl.Hit(24,6,out float dish,out _) && dish>platform,
-            "the pet bowl sits on the back-right of its timber platform");
-        check(bowl.Faces.Any(f=>Math.Abs(f.Normal.Z)<.99f &&
-            Vector3.Dot(f.Normal,new Vector3(24,-12,0)-((f.A+f.B+f.C)/3))>0),
-            "the inset dish has inward-facing walls");
+        PetBowlChecks(check);
+    }
+
+    static void PetBowlChecks(Action<bool,string> check)
+    {
+        static Structure Pose(Design design)=>Builder.Make(design,32,32,Designs.Depth(design,32,32,32));
+        var wood=Pose(Design.Bowl);
+        var stone=Pose(Design.StoneBowl);
+        var hay=Pose(Design.HayBowl);
+        check(wood.Hit(14,18,out float marked,out var top) && marked==1.45f && top==Vector3.UnitZ &&
+              hay.Hit(14,18,out float straw,out var mat) && straw==1.1f && mat==Vector3.UnitZ &&
+              wood.Hit(24,2,out float rearRim,out _) && rearRim>marked+4,
+            "the marked planks and hay stay low and level under the separate raised dish");
+        check(stone.Hit(6,9,out _,out _) && stone.Hit(20,23,out _,out _) &&
+              !stone.Hit(7,14,out _,out _) && !stone.Hit(15,23,out _,out _),
+            "stone bowl support keeps separate cobbles with open native gaps");
+        check(Designs.Building("pet bowl",0)==Design.Bowl &&
+              Designs.Building("stone pet bowl",0)==Design.StoneBowl &&
+              Designs.Building("hay pet bowl",0)==Design.HayBowl &&
+              Enumerable.Range(0,4).All(season=>Enumerable.Range(0,3).All(layer=>
+                  Builder.PetBowlLayer("buildings/pet bowl",layer*32+.001f,season*32+.001f,31.998f,31.998f)==layer)) &&
+              Builder.PetBowlLayer("buildings/fish pond",64,0,32,32)<0 &&
+              Builder.PetBowlLayer("buildings/pet bowl",64,0,16,16)<0,
+            "native bowl identities recognize all three independent draw layers in every season");
+
+        foreach(var design in new[]{Design.Bowl,Design.StoneBowl,Design.HayBowl})
+        {
+            var dry=Pose(design);
+            var full=Pose(Builder.FilledBowl(design));
+            bool paving=design==Design.StoneBowl;
+            float wetZ=paving?6.35f:6;
+            bool waterIsFlat=true;
+            int samples=0;
+            for(int x=20;x<=27;x++)
+            {
+                bool edge=x is 20 or 27;
+                int first=(paving?2:3)+(edge?1:0),last=edge?5:6;
+                for(int y=first;y<=last;y++)
+                {
+                    samples++;
+                    waterIsFlat &= full.Hit(x,y,out float z,out var n) && z==wetZ && n==Vector3.UnitZ;
+                }
+            }
+            check(waterIsFlat && samples==(paving?36:28) &&
+                  dry.Hit(24,5,out float empty,out _) && empty<wetZ &&
+                  full.WorldFaces.Count(f=>!f.CastsShadow)==10,
+                $"{design} places every native blue texel on level non-casting water above the dry bowl");
+            var dryCasters=dry.WorldFaces.Where(f=>f.CastsShadow);
+            var fullCasters=full.WorldFaces.Where(f=>f.CastsShadow);
+            check(dryCasters.SequenceEqual(fullCasters) && !full.BlocksColumn(24,8,wetZ,wetZ) &&
+                  full.BlocksColumn(24,11,4,4),
+                $"{design} uses the same solid walls and keeps the center open for light when full");
+        }
+
+        const uint board=0xff0b5fbe,clay=0xff30204c,blueWater=0xffe66039;
+        var paint=new PetBowlPaint((x,y)=>x switch {
+            <32=>board,
+            <64 when x>=50 && x<=61 && y>=1 && y<=12=>clay,
+            >=84 and <=91 when y>=3 && y<=6=>blueWater,
+            _=>0
+        });
+        check(paint.Sample(Design.WetBowl,new(24,-21,6),Vector3.UnitZ)==blueWater &&
+              paint.Sample(Design.WetBowl,new(24,-21,1.45f),Vector3.UnitZ)==board &&
+              paint.Sample(Design.WetBowl,new(23,-23,5),-Vector3.UnitY)==clay &&
+              paint.Sample(Design.Bowl,new(24,-21,6),Vector3.UnitZ)==clay,
+            "orbit samples blue ink on the full bowl surface while the platform and clay remain separate");
     }
 
     static void PaintedCoast(Action<bool,string> check,Frame frame)
