@@ -89,7 +89,47 @@ internal static class FurnitureGeometryChecks
         Dressers(check);
         Upholstery(check);
         Aquariums(check);
+        Fixtures(check);
         SlatSeats(check);
+    }
+
+    static void Fixtures(Action<bool,string> check)
+    {
+        const uint frame=0xff796249, floorTint=0x78000000;
+        var box=FixtureLayout.Stock("(F)1445")!.Value;
+        uint PaperLamp(int x,int y)=>y>=42?floorTint:
+            y>=9 && x is >=2 and <14?frame:0;
+        var shade=new FixtureArt(box,PaperLamp,true);
+        var mask=Enumerable.Range(0,FixtureArt.Width*shade.Height)
+            .Select(i=>shade.Painted(i%FixtureArt.Width,i/FixtureArt.Width)?(byte)1:(byte)0).ToArray();
+        var mesh=Builder.FitFixture(shade,mask);
+        int middle=box.Depth/2;
+        check(mesh.WorldFaces.Any(f=>!f.CastsShadow) && mesh.WorldFaces.Any(f=>f.CastsShadow) &&
+              !mesh.BlocksColumn(8,middle,21.5f,21.5f) &&
+              mesh.BlocksColumn(8,middle,23.5f,23.5f) && mesh.BlocksColumn(2,middle,21.5f,21.5f),
+            "paper panels pass light while their edge uprights and crossbars cast from the same mesh");
+        check(mesh.Comparison.Hit(8,21,out _,out _) && !mesh.Comparison.Hit(8,46,out _,out _) &&
+              shade.Sources() is [{Position:{X:8,Y:-6,Z:20.5f}}],
+            "the box lamp emitter sits behind its native painted shade and floor tint is excluded");
+
+        var branches=FixtureLayout.Stock("(F)2750")!.Value;
+        var candles=new FixtureArt(branches,(x,y)=>frame,true);
+        check(branches.Wall && candles.Sources().Select(p=>p.Position.X).SequenceEqual(new[]{2.5f,8.5f,13.5f}) &&
+              new FixtureArt(branches,(x,y)=>frame,false).Sources().Length==0,
+            "a lit three-arm wall fixture lights from each candle and the inactive fixture emits nothing");
+
+        var tripod=FixtureLayout.Stock("(F)2331")!.Value;
+        uint Feet(int x,int y)=>y switch
+        {
+            <23 when x is >=5 and <=10=>frame,
+            >=23 and <=27 when x is >=1 and <=4 or >=7 and <=8 or >=12 and <=15=>frame,
+            >27 when x is >=7 and <=8=>frame,
+            _=>0
+        };
+        var torch=new FixtureArt(tripod,Feet,true);
+        check(tripod.AlwaysLit && torch.Body(2,4,0)==1 && torch.Body(13,4,0)==1 &&
+              torch.Body(5,4,0)==0 && torch.Sources().Single().Position.Z>22,
+            "the torch has spread supports, open spaces between them and a light above the bowl");
     }
 
     static void SlatSeats(Action<bool,string> check)

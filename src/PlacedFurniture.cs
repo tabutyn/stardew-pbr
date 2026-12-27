@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
@@ -51,6 +51,9 @@ internal sealed class PlacedFurniture
             var atlas=pixelsFor(texture);
             int turn=Turn(furniture);
             var group=new Rectangle(source.X-DresserLayout.Offset(turn),source.Y,DresserLayout.AtlasWidth,48);
+            var fixture=FixtureLayout.Stock(furniture.QualifiedItemId);
+            if(fixture is { } layout && (source.Width!=FixtureArt.Width || source.Height!=layout.Height || furniture.flipped.Value))
+                fixture=null;
             if(!textures.TryGetValue(atlas,out var pieces))textures[atlas]=pieces=new();
             pieces.Add(furniture is RandomizedPlantFurniture plant
                 ?Plant(plant,texture,draw,depth)
@@ -73,7 +76,9 @@ internal sealed class PlacedFurniture
                     Aquarium:furniture is FishTankFurniture && AquariumLayout.Stock(furniture.QualifiedItemId) is { } tank &&
                         source.Width==tank.Width && source.Height==AquariumArt.Height &&
                         source.Right+source.Width<=texture.Width && !furniture.flipped.Value
-                        ?tank:null));
+                        ?tank:null,
+                    Fixture:fixture,FixtureLit:fixture is { } emitter &&
+                        (emitter.AlwaysLit || furniture.lightSource!=null)));
         }
     }
 
@@ -169,9 +174,9 @@ internal sealed class PlacedFurniture
             var source=piece.Source;
             if(!source.Contains(rect))
             {
-                // Beds and tanks draw their front layer in the next frame
-                // of the same sheet, over the same world rectangle.
-                if(piece.Design is not (Design.FurnitureBed or Design.FurnitureTank))continue;
+                // Paired furnishings draw their front or lit layer over
+                // the same world rectangle.
+                if(piece.Design is not (Design.FurnitureBed or Design.FurnitureTank) && piece.Fixture?.Paired!=true)continue;
                 source.Offset(source.Width,0);
             }
             float distance=Distance(source,piece.Draw.Location);

@@ -291,6 +291,7 @@ internal sealed class OrbitLight
     readonly Sky sky;
     readonly Vector3 lamp;
     readonly Dictionary<(int,int),List<Vector3>> near;
+    readonly Dictionary<(int,int),List<FixtureEmitter>> nearbyFixtures;
     readonly ActorRays? rays;
     readonly Cutout[] moving;
     readonly Options options;
@@ -298,7 +299,7 @@ internal sealed class OrbitLight
     OrbitLight(OrbitLight source,Cutout[] actors)
     {
         scene=source.scene;sky=source.sky;lamp=source.lamp;
-        near=source.near;options=source.options;moving=actors;
+        near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
         if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
@@ -313,6 +314,7 @@ internal sealed class OrbitLight
         this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
         if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
         near=new();
+        nearbyFixtures=new();
         if(!options.Torches)return;
         foreach(var t in scene.Frame.Torches)
         {
@@ -324,6 +326,30 @@ internal sealed class OrbitLight
             {
                 if(!near.TryGetValue((x,y),out var list))near[(x,y)]=list=new();
                 list.Add(point);
+            }
+        }
+        IndexFixtures();
+    }
+
+    void IndexFixtures()
+    {
+        foreach(var (id,fixture) in scene.Frame.World.Fixtures)
+        {
+            var proxy=scene.Proxies[id];
+            if(proxy.Mesh?.NativeContacts!=true)continue;
+            float support=scene.Support(proxy)+proxy.Lift;
+            Vector3 origin=new(proxy.Art.X,proxy.Front+support,support);
+            foreach(var source in fixture.Sources())
+            {
+                var light=source with {Position=source.Position+origin};
+                var point=light.Position;
+                float reach=light.Reach;
+                for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
+                for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
+                {
+                    if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
+                    cell.Add(light);
+                }
             }
         }
     }
@@ -386,8 +412,12 @@ internal sealed class OrbitLight
         float incidence=Vector3.Dot(direction,n);
         if(incidence>0 && sky.Beam!=Vector3.Zero && (!options.Shadows || !Blocked(p,calibration.Stored(direction)*160,owner,sunlight:true)))ambient+=sky.Beam*(1.35f*incidence);
         float direct=Point(p,n,owner,lamp,125)*1.25f;
-        if(near.TryGetValue(((int)Floor(p.X/64),(int)Floor(p.Y/64)),out var lights))
+        var cell=((int)Floor(p.X/64),(int)Floor(p.Y/64));
+        if(near.TryGetValue(cell,out var lights))
             foreach(var light in lights)direct+=Point(p,n,owner,light,Lighting.TorchReach,torch:true);
-        return ambient+new Vector3(1,.60f,.29f)*direct;
+        var exposure=ambient+new Vector3(1,.60f,.29f)*direct;
+        if(nearbyFixtures.TryGetValue(cell,out var forms))
+            foreach(var light in forms)exposure+=light.Tint*Point(p,n,owner,light.Position,light.Reach,torch:true);
+        return exposure;
     }
 }

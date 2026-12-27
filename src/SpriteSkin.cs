@@ -107,6 +107,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=mesh,Depth=mesh.RearDepth};
                 continue;
             }
+            if(frame.World.Fixtures.TryGetValue(id,out var fixture) && sprite.Width==FixtureArt.Width && sprite.Height==fixture.Height)
+            {
+                var mesh=Builder.FitFixture(fixture,mask);
+                proxies[id]=proxy with {Mesh=mesh,Depth=mesh.RearDepth};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
