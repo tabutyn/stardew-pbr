@@ -19,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Restore Edge and fit base edits to painted rock | Ready for review | Windows | this commit | 1,513 Release checks. The read-only north-farm replay improved 173 of 181 local base fits against native rock pixels and found 10 supported endpoint connections. The saved draft is intact. |
+| Latest Common machines and Fields review notes | In progress | macOS | mac/yard-grounded-proxies (2f183e3) | Refit the five marked craftables and ground the marked roots and crops in Fields. |
 
 ## Recently merged
 
