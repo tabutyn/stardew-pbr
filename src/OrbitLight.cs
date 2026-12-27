@@ -361,6 +361,21 @@ internal sealed class OrbitLight
         return cosine*(torch?.46f*Lighting.TorchEnergy(dd):fall*fall/(1+dd/(range*10)));
     }
 
+    internal Vector3 HandleGlint(Vector3 point,Vector3 normal,Vector3 eye,int owner)
+    {
+        var calibration=scene.Frame.Reconstruction;
+        normal=calibration.Normal(normal);
+        var contact=point+calibration.Stored(normal*.7f);
+        var ray=calibration.Physical(lamp-contact);
+        float distance=ray.LengthSquared();
+        if(distance<.01f || distance>=125*125)return Vector3.Zero;
+        float power=Point(contact,normal,owner,lamp,125);
+        if(power<=0)return Vector3.Zero;
+        float shine=Lighting.MetalSpecular(normal,ray/Sqrt(distance),eye,.86f*options.Metal,
+            .24f+options.Roughness,1)*power*105;
+        return new Vector3(1,.77f,.58f)*shine;
+    }
+
     internal Vector3 Exposure(Vector3 point,Vector3 n,int owner)
     {
         var calibration=scene.Frame.Reconstruction;

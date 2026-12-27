@@ -215,11 +215,7 @@ internal sealed class Lighting
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
             float energy=visible*(torch?TorchEnergy(d2):2.15f*fall*fall/(1+d2/2520));
-            var half=l+calibration.Eye;
-            float nh=Max(0,Vector3.Dot(normal,half)/Sqrt(Max(.001f,half.LengthSquared())));
-            float alpha=rough*rough, a2=alpha*alpha+.006f;
-            float den=1+(a2-1)*nh*nh;
-            float spec=Min(5,a2/(den*den)*(.017f+.69f*metal)*nl);
+            float spec=MetalSpecular(normal,l,calibration.Eye,metal,rough,nl);
             float halo=cliff?0:Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
             halo*=visible;
             if(!torch)halo*=Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
@@ -715,15 +711,29 @@ internal sealed class Lighting
                 var physicalRay=calibration.Physical(ray);
                 float d2=physicalRay.LengthSquared();
                 int id=ActorRays.Owner(-1-owner);
-                var normal=calibration.Normal(current[-1-owner].LocalNormal(col,row));
+                var shape=current[-1-owner];
+                var normal=calibration.Normal(shape.LocalNormal(col,row));
+                bool handle=shape.Prop?.MetalAt(col-shape.Left,shape.Y-row)==true;
                 factor=ambient;
+                // Painted clothing and outlines use multiplication only.
+                // A fitted metal handle also responds to the lantern.
+                glow=Vector3.Zero;
                 if(d2<133*133)
                 {
                     float fall=1-d2/(133*133);
                     float nl=Max(0,Vector3.Dot(normal,physicalRay)/Sqrt(Max(.001f,d2)));
                     float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
                     if(light>0 && casters?.Blocked(point,ray,id,lantern:true)!=true)
-                        factor+=tint*(light*ActorVisibility(i,col,row,z,lampId,ray,o.Radius));
+                    {
+                        float visibility=ActorVisibility(i,col,row,z,lampId,ray,o.Radius);
+                        factor+=tint*(light*visibility);
+                        if(handle && nl>0)
+                        {
+                            float spec=MetalSpecular(normal,physicalRay/Sqrt(Max(.001f,d2)),calibration.Eye,
+                                .86f*o.Metal,.24f+o.Roughness,nl);
+                            glow=tint*(128*spec*visibility*2.15f*fall*fall/(1+d2/2520));
+                        }
+                    }
                 }
                 if(casts)
                 {
@@ -743,13 +753,20 @@ internal sealed class Lighting
                     if(power>0 && casters?.Blocked(point,tr,id)!=true)
                         factor+=torchTint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
                 }
-                // The dark sprite outline is ink. Light it only by
-                // multiplication, with no additive rim or sky glow.
-                glow=Vector3.Zero;
             }
             Encode(factor,glow,owner<0,out window.Scale[j],out window.Emit[j]);
         }
     }
+    internal static float MetalSpecular(Vector3 normal,Vector3 light,Vector3 eye,float metal,float rough,float incidence)
+    {
+        var half=light+eye;
+        float nh=Max(0,Vector3.Dot(normal,half)/Sqrt(Max(.001f,half.LengthSquared())));
+        rough=Math.Clamp(rough,.06f,1);
+        float alpha=rough*rough, a2=alpha*alpha+.006f;
+        float den=1+(a2-1)*nh*nh;
+        return Min(5,a2/(den*den)*(.017f+.69f*metal)*incidence);
+    }
+
     internal static void Encode(Vector3 factor,Vector3 glow,bool actorPixel,out uint scale,out uint emit)
     {
         // Store the complement of the common gain. With inverse source

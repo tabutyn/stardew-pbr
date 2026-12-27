@@ -8,7 +8,7 @@ internal sealed partial class Builder
 
     static (int Width,int Depth) MachineShell(Design design)=>design switch {
         Design.StandardFurnace=>(14,12), Design.Keg=>(16,12),
-        Design.PreservesJar=>(16,15), Design.MayonnaiseMachine=>(14,11),
+        Design.PreservesJar=>(16,15), Design.Cask=>(16,13), Design.MayonnaiseMachine=>(14,11),
         Design.CheesePress=>(14,10), Design.Hive=>(16,10),
         Design.FarmTapper=>(11,7), Design.SeedMaker=>(14,8),
         Design.Textile=>(16,8), Design.RecyclingMachine=>(14,8),
@@ -23,30 +23,39 @@ internal sealed partial class Builder
         switch(design)
         {
             case Design.StandardFurnace:
-                Turn(7,6,7,6,16,(0,.77f),(2,.96f),(14,1),(16,.93f));
-                Box(1.5f,12.5f,.1f,3,3,15);
+                CornerBody(.25f,13.75f,.4f,11.5f,0,12.5f,2,1.65f,3);
+                Roof(.65f,11.4f,10.75f,(.5f,12.5f),(1.8f,14.6f),(3.9f,16),
+                    (6.5f,16.7f),(7.5f,16.7f),(10.1f,16),(12.2f,14.6f),(13.5f,12.5f));
+                Box(1.55f,12.45f,.15f,2.7f,2.5f,12.5f);
                 break;
             case Design.Keg:
                 KegBarrel();
                 foreach(int x in new[]{.75f,12})
                 {
-                    Box(x,x+3.25f,0,3,0,9);
+                    Box(x,x+3.25f,.6f,3,0,9);
                     Box(x,x+3.25f,8,11,0,9);
                 }
-                Box(6,10,0,2,3,6);
+                Box(5.75f,10.25f,.6f,2.3f,3.4f,7.2f);
+                Box(7.2f,8.8f,0,1.4f,2.6f,5.5f);
                 break;
             case Design.PreservesJar:
                 Turn(8,7,7,6.4f,24,(0,.73f),(2,.9f),(7,1),(12,.98f));
                 Turn(8,7,8,6.5f,24,(10.5f,.90f),(11.5f,1),(12.5f,1));
+                LidPull(design);
+                break;
+            case Design.Cask:
+                Turn(8,6.5f,8,6.5f,24,(0,.76f),(1.6f,.93f),(5,.93f),(6,.98f),(10,1),
+                    (10.6f,.96f),(12.35f,.93f),(13.25f,1),(14.5f,1),(15.25f,.88f));
+                LidPull(design);
                 break;
             case Design.MayonnaiseMachine:
                 Turn(7,5.5f,7,5.5f,20,(0,.86f),(2,1),(12.5f,1),(14,.92f));
                 Turn(7,5,3.6f,3.2f,16,(13,.98f),(17.8f,1),(17.8f,.62f),(15.7f,.62f));
                 break;
             case Design.CheesePress:
-                Turn(7,5,7,5,20,(0,.86f),(1.5f,1),(12,1),(13,.89f));
-                Turn(7,4.8f,4.9f,4.1f,20,(12,1),(18.5f,1),(19.5f,.88f));
-                Turn(7,4.5f,1.5f,1.35f,12,(18.5f,1),(23.2f,1));
+                Turn(7,4.75f,6.5f,4.55f,20,(0,.86f),(1.5f,1),(11.7f,1),(12.55f,.89f));
+                Turn(7,4.75f,4.3f,3.35f,20,(11.8f,.98f),(17.8f,1),(19,.88f));
+                Turn(7,4.7f,1.15f,1.15f,12,(18.3f,1),(23.1f,1));
                 break;
             case Design.Hive:
                 foreach(int x in new[]{1,12})
@@ -62,27 +71,30 @@ internal sealed partial class Builder
             case Design.FarmTapper:
                 Turn(5.5f,3.5f,5.5f,3.5f,20,(0,.66f),(2,.9f),(10,1),(12,1));
                 Turn(5.5f,3.5f,.85f,1,10,(11,1),(19,1));
-                Eaves(1.25f,6.75f,2,(0,16.15f),(2.25f,18.25f),(8.75f,18.25f),(11,16.15f));
+                Eaves(2.1f,6.25f,1.05f,(2.25f,17.4f),(3.5f,18.65f),(7.5f,18.65f),(8.75f,17.4f));
+                Eaves(2.9f,5.55f,1.05f,(.25f,15.5f),(2.25f,17.4f));
+                Eaves(2.9f,5.55f,1.05f,(8.75f,17.4f),(10.75f,15.5f));
                 break;
             case Design.SeedMaker:
-                Box(.5f,13.5f,0,7.75f,0,11);
-                Across(0,14,8,(0,11),(3,13),(7.75f,13));
-                Turn(7,4,3.55f,2.9f,20,(12.5f,.86f),(14,1),(17.1f,1),(17.1f,.68f),(14.5f,.68f));
+                CornerBody(.4f,13.6f,.3f,7.3f,0,10.8f,1.15f,1,2);
+                CornerBody(.85f,13.15f,1,6.75f,10.2f,12.75f,1.7f,1.05f,2);
+                Turn(7,4,3.4f,2.75f,20,(12,.86f),(14,1),(17.15f,1),(17.15f,.68f),(14.5f,.68f));
                 break;
             case Design.Textile:
-                Box(3,13,.25f,7.75f,0,5);
-                Box(5.5f,10.5f,4.5f,7,5,13);
+                CornerBody(2.4f,13.6f,.2f,7.75f,0,5.4f,2.15f,1.6f,1,.49f);
+                Box(5.5f,10.5f,4.5f,7,5.4f,13);
                 LoomWheel();
                 break;
             case Design.RecyclingMachine:
                 Box(0,3,0,7.5f,0,4);
                 Box(11,14,0,7.5f,0,4);
-                Box(.75f,13.25f,.5f,7.5f,3,16);
-                Across(0,14,14,(.5f,16),(2.75f,16.75f),(7,16.75f),(7.5f,16));
+                CornerBody(.15f,13.85f,.5f,7.5f,3,16,2,1.35f,4);
+                CornerBody(.5f,13.5f,.85f,7.2f,15.5f,16.75f,2,1.35f,4);
                 break;
             case Design.OilMaker:
-                Box(.5f,13.5f,0,7.75f,0,12);
-                Turn(3.7f,2.4f,3.4f,2.4f,16,(8,1),(13,1),(15.25f,.58f));
+                CornerBody(.5f,13.5f,.25f,7.05f,0,10.9f,1.35f,1,2);
+                CornerBody(1.35f,12.65f,1.15f,6.15f,10.2f,12,1.8f,1.05f,2);
+                Turn(3.7f,2.85f,3.1f,2.45f,16,(8,1),(12.8f,1),(15.25f,.58f));
                 Turn(4.4f,3.5f,1.15f,1.1f,12,(13.5f,1),(18.35f,1));
                 Turn(9.5f,3.5f,1.1f,1.05f,12,(9,1),(18.35f,1));
                 Box(4,10,2.5f,4.5f,17.25f,18.35f);
@@ -90,21 +102,93 @@ internal sealed partial class Builder
             case Design.Dehydrator:
                 Box(.5f,3.5f,0,9.5f,0,4);
                 Box(12.5f,15.5f,0,9.5f,0,4);
-                Box(.5f,15.5f,.5f,9.5f,2,18);
-                Across(0,16,16,(.5f,18),(2.5f,21),(7.75f,21),(9.5f,18));
+                Box(.5f,15.5f,.55f,9.5f,2,18);
+                Roof(.6f,7.45f,16,(.25f,19),(1.8f,21.5f),(4.7f,21.5f),(5.5f,19.8f),
+                    (10.5f,19.8f),(11.3f,21.5f),(14.2f,21.5f),(15.75f,19));
                 break;
             case Design.Smoker:
-                Box(.75f,14.25f,0,11.5f,0,19);
-                Across(1,14,18,(0,19),(5,22),(10.5f,22),(11.5f,19));
-                Box(4.5f,10.5f,5,9,21,23);
+                Box(.75f,14.25f,0,11.5f,0,17.8f);
+                Roof(.23f,7.45f,16.6f,(.75f,17.8f),(1.5f,22.1f),(4.6f,24.5f),
+                    (10.1f,24.5f),(13.5f,22.1f),(14.25f,17.8f));
+                Across(2,13,17.1f,(6.9f,20.8f),(10.5f,20.8f),(11.5f,17.8f));
                 break;
+        }
+    }
+
+    void LidPull(Design design)
+    {
+        var pull=MachinePaint.Pull(design);
+        if(design==Design.Cask)
+        {
+            RoundPull(pull);
+            return;
+        }
+        float d0=pull.Depth-.48f,d1=pull.Depth+.48f,z=pull.Lid;
+        Box(pull.Left,pull.Left+.72f,d0,d1,z,z+.65f);
+        Box(pull.Right-.72f,pull.Right,d0,d1,z,z+.65f);
+        Eaves(d0,d1,.48f,(pull.Left,z+.55f),(pull.Left+.75f,z+pull.Rise),
+            (pull.Right-.75f,z+pull.Rise),(pull.Right,z+.55f));
+    }
+
+    void RoundPull(MachinePaint.Handle pull)
+    {
+        const int steps=12;
+        (float X,float Z)[] path={
+            (pull.Left,pull.Lid+.24f),(pull.Left+.65f,pull.Lid+.57f),
+            (pull.Left+1.35f,pull.Lid+.95f),(pull.Right-1.35f,pull.Lid+.95f),
+            (pull.Right-.65f,pull.Lid+.57f),(pull.Right,pull.Lid+.24f)
+        };
+        Vector3 Ring(int i,int step)
+        {
+            float angle=MathF.Tau*step/steps;
+            return P(path[i].X,pull.Depth+.68f*MathF.Cos(angle),path[i].Z+.48f*MathF.Sin(angle));
+        }
+        for(int k=0;k<steps;k++)
+        {
+            for(int i=1;i<path.Length;i++)
+            {
+                var a=Ring(i-1,k);var b=Ring(i-1,k+1);
+                var c=Ring(i,k+1);var d=Ring(i,k);
+                var radial=(a+b+c+d)*.25f-P((path[i].X+path[i-1].X)*.5f,pull.Depth,(path[i].Z+path[i-1].Z)*.5f);
+                Quad(a,b,c,d,radial);
+            }
+            int last=path.Length-1;
+            Tri(P(path[0].X,pull.Depth,path[0].Z),Ring(0,k),Ring(0,k+1),-Vector3.UnitX);
+            Tri(P(path[last].X,pull.Depth,path[last].Z),Ring(last,k),Ring(last,k+1),Vector3.UnitX);
+        }
+    }
+
+    // A plumb central panel joins either eased corners or an eight-sided
+    // tapered base. Both rings are closed so the wall casts its own shadow.
+    void CornerBody(float left,float right,float front,float back,float bottom,float top,
+        float cornerX,float cornerD,int steps,float foot=1)
+    {
+        int count=4*(steps+1);
+        float midX=(left+right)*.5f,midD=(front+back)*.5f;
+        Vector3 At(int index,float z,float scale)
+        {
+            index%=count;
+            int corner=index/(steps+1);
+            float angle=(corner+(float)(index%(steps+1))/steps)*MathF.PI*.5f;
+            float x=(corner is 0 or 3?right-cornerX:left+cornerX)+cornerX*MathF.Cos(angle);
+            float d=(corner<2?back-cornerD:front+cornerD)+cornerD*MathF.Sin(angle);
+            return P(midX+(x-midX)*scale,midD+(d-midD)*scale,z);
+        }
+        for(int i=0;i<count;i++)
+        {
+            var a=At(i,bottom,foot);var b=At(i+1,bottom,foot);
+            var c=At(i+1,top,1);var d=At(i,top,1);
+            var outward=(c+d)*.5f-P(midX,midD,top);
+            Quad(a,b,c,d,outward);
+            Tri(P(midX,midD,bottom),a,b,-Vector3.UnitZ);
+            Tri(P(midX,midD,top),c,d,Vector3.UnitZ);
         }
     }
 
     void KegBarrel()
     {
         const int steps=20;
-        (float Depth,float Scale)[] rings={(.8f,.86f),(2,.95f),(5,1),(8,1),(10,.95f),(11.25f,.86f)};
+        (float Depth,float Scale)[] rings={(.6f,.92f),(1.7f,.96f),(5,1),(8,1),(10,.95f),(11.25f,.86f)};
         Vector3 Rim(int ring,int step)
         {
             var (d,scale)=rings[ring];

@@ -61,10 +61,12 @@ internal sealed class OrbitBuffers
 {
     internal readonly Vector3[] Normals;
     internal readonly int[] Owners;
+    internal readonly bool[] Metal;
     internal OrbitBuffers(int length)
     {
         Normals=new Vector3[length];
         Owners=new int[length];
+        Metal=new bool[length];
     }
 }
 
@@ -88,6 +90,7 @@ internal sealed class Survey
     Timber timber;
     Vector3[]? fragmentNormal;
     int[]? fragmentOwner;
+    bool[]? fragmentMetal;
 
     public float Scale=>scale;
     public float[] Depth=>depth;
@@ -162,6 +165,7 @@ internal sealed class Survey
         if(scratch.Normals.Length!=rw*rh)throw new ArgumentException("Mismatched survey buffers");
         fragmentNormal=scratch.Normals;
         fragmentOwner=scratch.Owners;
+        fragmentMetal=scratch.Metal;
     }
 
     int firstRow,endRow;
@@ -179,6 +183,8 @@ internal sealed class Survey
         {
             fragmentNormal??=new Vector3[rw*rh];
             fragmentOwner??=new int[rw*rh];
+            fragmentMetal??=new bool[rw*rh];
+            Array.Clear(fragmentMetal);
         }
         else fragmentNormal=null;
         Array.Fill(depth,float.NegativeInfinity);
@@ -205,6 +211,7 @@ internal sealed class Survey
         if(fragmentNormal==null || light==null)return;
         // Lighting runs only once per pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
+        var eye=new Vector3(sin*forward,cos*forward,up);
         Parallel.For(0,rh,lightWorkers,y=>
         {
             for(int x=0;x<rw;x++)
@@ -215,7 +222,8 @@ internal sealed class Survey
                 uint color=pixels[i];
                 var rgb=new Vector3(color&255,color>>8&255,color>>16&255);
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
-                pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor));
+                var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
+                pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor+glint));
             }
         });
     }
@@ -321,11 +329,13 @@ internal sealed class Survey
             if(!scene.Fences.UsesNativeWood(id) && scene.Proxies[id].Mesh?.NativeContacts!=true)continue;
             // Preserve the capture's paint order with the same fitted
             // depth as live picking. Rotated views use the physical mesh.
-            NativePixel(x,y,scene.Height[i],scene.Normal[i],OrbitArt.Rgb(scene.Frame,i),id,true);
+            var sprite=scene.Frame.Sprites[id];
+            bool metal=MachinePaint.MetalTexel(sprite.Design,sprite.Width,sx-sprite.X,sprite.Y+sprite.Height-sy);
+            NativePixel(x,y,scene.Height[i],scene.Normal[i],OrbitArt.Rgb(scene.Frame,i),id,true,metal);
         }
     }
 
-    void NativePixel(int x,int y,float z,Vector3 normal,uint ink,int id,bool authoredOrder)
+    void NativePixel(int x,int y,float z,Vector3 normal,uint ink,int id,bool authoredOrder,bool metal=false)
     {
         float worldY=pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale+z;
         float d=Project(new(pivot.X,worldY,z)).Z;
@@ -334,7 +344,7 @@ internal sealed class Survey
         depth[i]=d;
         pixels[i]=fragmentNormal==null?Pack(OrbitArt.Tint(ink,normal)):ink;
         if(fragmentNormal==null)return;
-        fragmentNormal[i]=normal;fragmentOwner![i]=id;
+        fragmentNormal[i]=normal;fragmentOwner![i]=id;fragmentMetal![i]=metal;
     }
 
     void Bar(Timber bar)
@@ -431,7 +441,8 @@ internal sealed class Survey
                 int sx=(int)Floor(pivot.X+(col+.5f-anchor.X)/scale);
                 uint ink=s.Pixel(sx,sy);
                 if(ink==0)continue;
-                NativePixel(col,row,s.LocalHeight(sx,sy)+support,s.LocalNormal(sx,sy),ink,owner,false);
+                bool metal=s.Prop?.MetalAt(sx-s.Left,s.Y-sy)==true;
+                NativePixel(col,row,s.LocalHeight(sx,sy)+support,s.LocalNormal(sx,sy),ink,owner,false,metal);
             }
         }
     }
@@ -890,6 +901,10 @@ internal sealed class Survey
             var offset=new Vector3(p.Art.X,p.Front+level,level);
             bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
+            MachinePaint? machine=paint?sheet?.Prop?.MachineTexture:null;
+            if(paint && owner>=0 && Builder.AuthoredMachine(p.Art.Design) &&
+                scene.Frame.World.Paint.TryGetValue(owner,out var art))
+                machine=MachinePaint.From(art,p.Art.Design);
             var eye=new Vector3(sin*forward,cos*forward,up);
             // The native color view can match authored sprite edges.
             // Geometry and normal inspection always show the caster.
@@ -900,7 +915,7 @@ internal sealed class Survey
                 float corner=building && Abs(f.Normal.X)>.99f
                     ?-Max(f.A.Y,Max(f.B.Y,f.C.Y)):-1;
                 Triangle(Project(f.A+offset),Project(f.B+offset),Project(f.C+offset),
-                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner);
+                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner,machine:machine,machineOrigin:offset);
             }
             return;
         }
@@ -950,7 +965,8 @@ internal sealed class Survey
         Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
     }
 
-    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,uint spriteInk=0)
+    void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -1114,6 +1130,7 @@ internal sealed class Survey
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
                     var lightNormal=normal;
+                    bool metal=false;
                     if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
                         int j=sy*w+sx;
@@ -1160,12 +1177,13 @@ internal sealed class Survey
                             reviewBank?OrbitArt.ReviewBank(scene.Frame.World.ReviewBankPaint!,p,normal):
                             exposedStone?rockInk:
                             shoreRock && (!terrainSample || scene.Terrain?.NativeRiser(sample)!=true)?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
+                            machine!=null?machine.Sample(p-machineOrigin,normal,out metal):
                             OrbitArt.Sample(scene,owner,sheet,sx,sy);
                         if(Soil!=null && owner<0 && sheet==null && normal.Z>.7f && !underDeck)
                             ink=Soil.Sample(sx,sy,ink);
                         if(fragmentNormal!=null)
                         {
-                            fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;
+                            fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;fragmentMetal![i]=metal;
                             color=ink;
                         }
                         else color=cliffArt?ink:Pack(OrbitArt.Tint(ink,lightNormal));

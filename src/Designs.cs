@@ -68,7 +68,7 @@ internal enum Design
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
     QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
-    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator
+    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask
 }
 
 internal static class Designs
@@ -111,7 +111,7 @@ internal static class Designs
         return name switch
         {
             "Heater"=>Design.Heater, "Incubator"=>Design.Incubator,
-            "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Drum,
+            "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Cask,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
             "Furnace"=>Design.StandardFurnace, "Heavy Furnace" or "Mini-Forge"=>Design.Furnace,
             "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
@@ -138,7 +138,7 @@ internal static class Designs
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
                 43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.Tapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
-                12=>Design.Keg, 118 or 120 or 122 or 124 or 163 or 262=>Design.Drum, 174=>Design.Spout,
+                12=>Design.Keg, 118 or 120 or 122 or 124 or 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289 or 294 or 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
                 96 or 97 or 98 or 156 or 254=>Design.Jar,

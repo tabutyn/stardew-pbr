@@ -16,7 +16,7 @@ internal static class PlaceableChecks
         ("Bone Mill",90,16,28,Design.Hopper),
         ("Campfire",146,16,17,Design.Brazier),
         ("Carved Brazier",148,14,24,Design.Brazier),
-        ("Cask",163,16,28,Design.Drum),
+        ("Cask",163,16,28,Design.Cask),
         ("Charcoal Kiln",114,16,29,Design.Kiln),
         ("Cheese Press",16,14,29,Design.CheesePress),
         ("Chest",130,16,22,Design.Chest),
@@ -82,6 +82,7 @@ internal static class PlaceableChecks
     {
         CheckOverhangs(check);
         ReviewedMachineSurfaces(check);
+        MachinePaintOwnership(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -246,10 +247,22 @@ internal static class PlaceableChecks
             Math.Abs(mesh.Height-y-.5f-z-depth)<.01f;
 
         var furnace=Model(Design.StandardFurnace,14,28,12);
+        check(furnace.Column(7,5)>furnace.Column(2,5)+1.5f &&
+              Math.Abs(furnace.Column(7,4)-furnace.Column(7,8))<.01f &&
+              furnace.WorldFaces.Any(f=>f.Normal.X>.25f && f.Normal.Z>.25f),
+            "the furnace has a transverse arch with an even ridge along its depth");
+
         var jar=Model(Design.PreservesJar,16,26,15);
-        check(Enumerable.Range(3,8).All(x=>Math.Abs(furnace.Column(x,6)-16)<.01f) &&
-              Enumerable.Range(3,10).All(x=>Math.Abs(jar.Column(x,7)-12.5f)<.01f),
-            "the furnace plate and preserves jar lid keep their full flat tops in the shadow mesh");
+        var cask=Model(Design.Cask,16,28,13);
+        check(Math.Abs(jar.Column(4,7)-12.5f)<.01f && jar.Column(7,6)>13 &&
+              cask.Column(7,5)>cask.Column(3,5)+.65f &&
+              jar.WorldFaces.Any(f=>f.A.Z>13 && f.Normal.X>.25f) &&
+              cask.Hit(7,4,out _,out var pullNormal) && pullNormal.Y>.1f && Math.Abs(pullNormal.Z)>.1f,
+            "the jar and cask keep flat lids with raised handles that cast their own shadows");
+
+        var keg=Model(Design.Keg,16,29,12);
+        check(Front(keg,5,12,.6f) && Front(keg,10,13,.6f) && Front(keg,8,16,.6f),
+            "the keg's wooden end cap samples one flat plane across its width");
 
         var mayo=Model(Design.MayonnaiseMachine,14,26,11);
         var cheese=Model(Design.CheesePress,14,29,10);
@@ -260,7 +273,8 @@ internal static class PlaceableChecks
         var hive=Model(Design.Hive,16,31,10);
         var tapper=Model(Design.FarmTapper,11,25,7);
         check(Front(hive,7,12,.25f) && hive.Hit(6,5,out _,out var roof) && roof.Z>.5f &&
-              tapper.Column(5,3)>17 && tapper.Underside(1,3)>0.5f,
+              tapper.Column(5,3)>17 && tapper.Underside(1,3)>0.5f &&
+              tapper.Column(1,0)==0 && tapper.Column(1,6)==0,
             "the hive's gable stays on the front and the tapper's mounted hood has clearance");
 
         var seed=Model(Design.SeedMaker,14,24,8);
@@ -270,16 +284,70 @@ internal static class PlaceableChecks
               !oil.BlocksColumn(7,4,16,16) && oil.BlocksColumn(7,4,18,18),
             "the seed cylinder has a recessed opening and the oil pipes have a real gap below the crosspiece");
 
-        check(Front(Model(Design.RecyclingMachine,14,24,8),6,14,.5f) &&
-              Front(Model(Design.Dehydrator,16,29,10),7,17,.5f) &&
-              Front(Model(Design.Smoker,15,32,12),7,19,0),
-            "recycling machine, dehydrator and fish smoker cabinet fronts are plumb");
+        var recycling=Model(Design.RecyclingMachine,14,24,8);
+        var dehydrator=Model(Design.Dehydrator,16,29,10);
+        var smoker=Model(Design.Smoker,15,32,12);
+        check(Front(recycling,6,14,.5f) && recycling.WorldFaces.Any(f=>f.Normal.X>.2f && f.Normal.Y>.2f),
+            "the recycling machine has rounded corners around its flat front");
+        check(Front(dehydrator,7,17,.55f) && Front(dehydrator,7,9,.6f) &&
+              dehydrator.Column(3,5)>dehydrator.Column(7,5)+1 &&
+              Front(smoker,7,19,0) && Front(smoker,7,10,.23f),
+            "the cabinet fascia stays vertical above the door and the dehydrator retains its uneven crown");
 
         var loom=Model(Design.Textile,16,24,8);
         check(loom.BlocksColumn(8,4,12.75f,12.75f) &&
               !loom.BlocksColumn(11,4,9.5f,9.5f) &&
-              loom.BlocksColumn(14,4,12.75f,12.75f),
-            "the loom has a hub, a solid wheel rim and space between its spokes");
+              loom.BlocksColumn(14,4,12.75f,12.75f) &&
+              loom.WorldFaces.Any(f=>f.A.Z<5.4f && f.Normal.X>.2f && f.Normal.Y>.2f),
+            "the loom has an eight-sided foot, a solid wheel and space between spokes");
+    }
+
+    static void MachinePaintOwnership(Action<bool,string> check)
+    {
+        const uint wood=0xff0000b0,iron=0xffb0b0b0,grass=0xff00c000;
+        const int w=64,h=64;
+        var terrain=new byte[3*w*h];
+        for(int i=0;i<w*h;i++)terrain[i*3+1]=192;
+        var ground=new Sprite(Kind.Ground,0,0,w,h);
+        var area=new Frame(w,h,terrain,new int[w*h],new[]{ground},Array.Empty<Vector2>());
+        var scene=new Scene(area);
+        var atlas=new uint[16*32];
+        for(int row=5;row<31;row++)
+        for(int col=0;col<16;col++)
+            if((col+row)%5!=0)
+                atlas[row*16+col]=MachinePaint.MetalTexel(Design.PreservesJar,16,col,31-row)?iron:wood;
+        var prop=PlacedShape.Machine(Design.PreservesJar,atlas)!;
+        var jar=prop.Place(22,12);
+        var paint=prop.MachineTexture!;
+        check(paint.Sample(new(8,-8.2f,13.3f),Vector3.UnitZ,out bool metal)==iron && metal &&
+              paint.Sample(new(8,-8.2f,12.5f),Vector3.UnitZ,out metal)==wood && !metal &&
+              paint.Sample(new(-2,-21,4),Vector3.UnitY,out _)==wood,
+            "the raised iron handle owns its paint and wood fills only the machine's transparent source gaps");
+
+        var pixels=new uint[w*h];
+        foreach(int yaw in new[]{38,88,145})
+        {
+            var buffers=new OrbitBuffers(pixels.Length);
+            var camera=new Survey(w,h,new Orbit(yaw,40),false,pixels,lens:
+                OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(30,37,7)));
+            camera.Reuse(buffers);
+            var sky=new Sky(Vector3.UnitZ,Vector3.One,Vector3.Zero,Vector3.Zero,0);
+            var light=new OrbitLight(scene,sky,new(30,46,26),new[]{jar},Options.Default with {Shadows=false});
+            camera.Draw(scene,new[]{jar},light);
+            int[] visible=Enumerable.Range(0,pixels.Length).Where(i=>buffers.Owners[i]==ActorRays.Owner(0) &&
+                float.IsFinite(camera.Depth[i])).ToArray();
+            check(visible.Length>25 && visible.All(i=>pixels[i]!=grass && (pixels[i]&255)>0),
+                $"at yaw {yaw} the live machine never samples the bright green ground through a transparent texel");
+        }
+
+        int sampleX=jar.Left+7,sampleY=jar.Y-22,i0=sampleY*w+sampleX;
+        var props=new[]{ground,prop.At(jar).Art};
+        var ownership=new int[w*h];ownership[i0]=1;
+        var captured=new WorldGeometry();captured.Paint[1]=jar;captured.StencilOwners.Add(1);
+        var still=new Scene(new Frame(w,h,terrain,ownership,props,Array.Empty<Vector2>()){World=captured});
+        check(still.Materials[i0].Metal>.8f && still.Materials[i0].Rough<.3f &&
+              still.Materials[i0+1].Metal==0,
+            "the stationary handle gets metal reflectance without marking neighboring ground");
     }
 
     static void DynamicMachine(Action<bool,string> check)

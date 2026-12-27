@@ -1,0 +1,101 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace StardewPBR;
+
+// The scene RGB buffer includes whatever was behind a transparent texel.
+// Extend only the object's own opaque paint onto unseen faces.
+internal sealed class MachinePaint
+{
+    readonly int width,height;
+    readonly uint[] body;
+    readonly uint[] metal;
+    readonly Design design;
+    static readonly ConditionalWeakTable<Cutout,MachinePaint> stencils=new();
+
+    internal static MachinePaint From(Cutout art,Design design)=>
+        stencils.GetValue(art,texture=>new(texture,design));
+
+    internal readonly record struct Handle(float Left,float Right,float Depth,float Lid,float Rise);
+    internal static Handle Pull(Design design)=>design switch {
+        Design.PreservesJar=>new(6.2f,9.8f,8.2f,12.5f,1.25f),
+        Design.Cask=>new(5.35f,10.65f,7.55f,15.25f,1.35f),
+        _=>default
+    };
+
+    internal static bool MetalTexel(Design design,int width,int x,int rise)
+    {
+        if(width!=16)return false;
+        return design switch {
+            Design.PreservesJar=>rise==22 && x is 7 or 8 ||
+                rise==21 && x is >=6 and <=9 || rise==20 && x is 6 or 9,
+            Design.Cask=>rise==24 && x is >=6 and <=9 || rise==23 && x is 5 or 10,
+            _=>false
+        };
+    }
+
+    MachinePaint(Cutout art,Design design)
+    {
+        this.design=design;
+        width=art.Width;height=art.Height;
+        body=new uint[width*height];
+        metal=Pull(design).Rise>0?new uint[body.Length]:Array.Empty<uint>();
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            uint ink=art.Pixel(art.Left+x,art.Y-height+y);
+            int i=y*width+x;
+            if(metal.Length>0 && MetalTexel(design,width,x,height-y))metal[i]=ink;
+            else body[i]=ink;
+        }
+        Extend(body);
+        if(metal.Length>0)Extend(metal);
+    }
+
+    void Extend(uint[] paint)
+    {
+        var queue=new int[paint.Length];
+        int length=0;
+        for(int i=0;i<paint.Length;i++)
+            if(paint[i]!=0)queue[length++]=i;
+        for(int i=0;i<length;i++)
+        {
+            int p=queue[i];
+            if(p%width>0)Offer(p-1);
+            if(p%width<width-1)Offer(p+1);
+            if(p>=width)Offer(p-width);
+            if(p<paint.Length-width)Offer(p+width);
+
+            void Offer(int next)
+            {
+                if(paint[next]!=0)return;
+                paint[next]=paint[p];
+                queue[length++]=next;
+            }
+        }
+    }
+
+    internal uint Sample(Vector3 local,Vector3 normal,out bool shiny)
+    {
+        var pull=Pull(design);
+        shiny=metal.Length>0 && local.Z>pull.Lid+.09f &&
+            local.X>=pull.Left-.05f && local.X<=pull.Right+.05f &&
+            MathF.Abs(-local.Y-pull.Depth)<=(design==Design.Cask?.73f:.54f);
+
+        // Only the forward fascia carries the controls and grille.
+        // Newly exposed hood surfaces take paint from the near crown.
+        int x=(int)MathF.Floor(local.X),y=(int)MathF.Floor(height+local.Y-local.Z);
+        if(normal.Z>.57f)
+        {
+            if(design==Design.Dehydrator && local.Z>16)y=Math.Min(y,6);
+            if(design==Design.Smoker && local.Z>17)y=Math.Min(y,4);
+        }
+        int i=Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1);
+        if(shiny)
+        {
+            if(metal[i]!=0)return metal[i];
+            return design==Design.Cask?0xff596e7fu:0xff778272u;
+        }
+        return body[i]!=0?body[i]:0xff808080u;
+    }
+}

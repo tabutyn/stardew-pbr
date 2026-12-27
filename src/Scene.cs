@@ -674,7 +674,9 @@ internal sealed class Scene
             var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
             bool pondWater=s.Design==Design.Pond && normal.Z>.999f && Abs(z-Builder.PondWaterZ)<.35f;
             Kind material=pondWater?Kind.Water:GorgeBridge.Model(s.Design)?Kind.Wood:s.Kind;
-            var m=Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
+            var m=MachinePaint.MetalTexel(s.Design,s.Width,x-s.X,s.Y+s.Height-y)
+                ?new Material(.86f,.24f)
+                :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;

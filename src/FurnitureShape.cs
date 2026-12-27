@@ -22,7 +22,7 @@ internal static class PlacedShape
         if(pixels.Length!=16*32 || design==Design.None)return null;
         Kind kind=design switch {
             Design.Keg or Design.Drum or Design.Jar or Design.Kiln or Design.Furnace or
-            Design.StandardFurnace or Design.PreservesJar or Design.MayonnaiseMachine or Design.OilMaker=>Kind.Drum,
+            Design.StandardFurnace or Design.PreservesJar or Design.Cask or Design.MayonnaiseMachine or Design.OilMaker=>Kind.Drum,
             _=>Kind.Machine
         };
         return Fit(kind,design,0,0,16,32,false,pixels);
