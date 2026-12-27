@@ -86,7 +86,7 @@ internal static class CliffTests
                 int y=(int)MathF.Floor(Edge(x))-k;
                 var hit=map.Pick(x,y);
                 return Math.Abs(hit.Point.Y-Edge(x))<.001f && Vector3.Distance(hit.Normal,n)<.001f &&
-                    Vector3.Distance(hit.Light,hit.Point+12*n)<.001f &&
+                    Vector3.Distance(hit.Light,hit.Point+Contact.StandOff*n)<.001f &&
                     original.SurfaceAt(x,y) is Vector3 q && Vector3.Distance(q,hit.Point)<.002f;
             })),$"profiled diagonal {slope} keeps a continuous plane and lantern across tile seams");
             // The last world cell whose center lies on or behind the toe.

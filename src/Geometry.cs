@@ -35,7 +35,7 @@ internal static class ReviewLayers
 // The geometric normal drives picking. Texture detail only affects shading.
 internal readonly record struct Contact(Vector3 Point,Vector3 Normal,Form Form,int Owner)
 {
-    public const float StandOff=12;
+    public const float StandOff=18;
     internal Reconstruction Calibration { get; init; }=default;
     public Vector3 Light=>Point+Calibration.Stored(Calibration.Normal(Normal)*StandOff);
     public Vector2 Screen=>new(Point.X,Point.Y-Point.Z);

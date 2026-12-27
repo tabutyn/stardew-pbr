@@ -190,10 +190,10 @@ internal sealed class MenuLighting : IDisposable
                 {
                     var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
                     var layer=Kind(sprite,title,width,height);
-                    var coin=sprite.Texture==title?.titleButtonsTexture?MenuCoin.TitleIcon:
-                        GoldCoin(sprite,goldAtlas,goldFrame)?MenuCoin.Gold:MenuCoin.None;
+                    var art=sprite.Texture==title?.titleButtonsTexture?MenuArt.TitleButtons:
+                        GoldCoin(sprite,goldAtlas,goldFrame)?MenuArt.Gold:MenuArt.None;
                     relief.Stamp(new(pixels,sprite.Texture.Width,sprite.Texture.Height,sprite.At,sprite.Right,
-                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip,coin));
+                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip,art));
                 }
             }
             (previous,current)=(current,previous);
@@ -289,11 +289,16 @@ internal sealed class MenuLighting : IDisposable
 
     static bool Cursor(Layer sprite,V2 pointer)=>sprite.Texture==Game1.mouseCursors &&
         sprite.Right.LengthSquared()<=8100 && sprite.Down.LengthSquared()<=8100 &&
-        V2.DistanceSquared(pointer,sprite.At)<144;
+        V2.DistanceSquared(pointer,sprite.At)<144 && !CurrencySprite(sprite);
+
+    static bool CurrencySprite(Layer sprite)=>
+        sprite.Texture==Game1.mouseCursors && MenuRelief.CurrencyFrame(
+            (int)MathF.Round(Math.Min(sprite.Uv.X,sprite.Uv.X+sprite.Span.X)),
+            (int)MathF.Round(Math.Min(sprite.Uv.Y,sprite.Uv.Y+sprite.Span.Y)),
+            (int)MathF.Round(Math.Abs(sprite.Span.X)),(int)MathF.Round(Math.Abs(sprite.Span.Y)));
 
     static bool GoldCoin(Layer sprite,Texture2D? itemAtlas,Rectangle? itemFrame)=>
-        sprite.Texture==Game1.mouseCursors && SourceFrame(sprite,new(193,373,9,10)) ||
-        sprite.Texture==itemAtlas && itemFrame is Rectangle frame && SourceFrame(sprite,frame);
+        CurrencySprite(sprite) || sprite.Texture==itemAtlas && itemFrame is Rectangle frame && SourceFrame(sprite,frame);
 
     static bool SourceFrame(Layer sprite,Rectangle frame)
     {
@@ -321,7 +326,7 @@ internal sealed class MenuLighting : IDisposable
 
     void Shade(MenuRelief relief,V2 pointer)
     {
-        float radius=Math.Clamp(lastSize.X*.40f,240,800);
+        float radius=Math.Clamp(lastSize.X*.44f,264,880);
         for(int y=0,i=0;y<relief.Height;y++)
         for(int x=0;x<relief.Width;x++,i++)
         {

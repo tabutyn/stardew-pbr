@@ -30,7 +30,7 @@ internal static class TerrainTests
             check(hits.Select((hit,u)=>hit.Point.Y==baseY+(u+.5f)*sign*.5f &&
                  hit.Screen.Y==78.5f && hit.Normal==normal && hit.Form==Form.Fence).All(v=>v),
                  $"continuous diagonal {sign} across tile seam with geometric normals");
-            check(hits.All(p=>Vector3.Distance(p.Light,p.Point+normal*12)<.0001f &&
+            check(hits.All(p=>Vector3.Distance(p.Light,p.Point+normal*Contact.StandOff)<.0001f &&
                  scene.Blockers[((int)MathF.Round(p.Point.Y)-1)*w+(int)p.Point.X]==60),
                  $"lantern and shadow wall follow the same diagonal {sign}");
             check(Enumerable.Range(start,32).All(x=>scene.Pick(x,42).Point.Z==60 &&
@@ -219,7 +219,7 @@ internal static class TerrainTests
         check(s.Pick(40,39).Point.Z==0 && edge.Point.Y==foot.Point.Y && foot.Point.Z==-7.5f &&
               water.Point.Z==-8 && edge.Normal==Vector3.UnitY && water.Normal==Vector3.UnitZ,
               "continuous eight-pixel face above the river");
-        check(s.Pick(40,39).Light.Z==12 && edge.Light.Y==edge.Point.Y+12 && water.Light.Z==4,
+        check(s.Pick(40,39).Light.Z==Contact.StandOff && edge.Light.Y==edge.Point.Y+Contact.StandOff && water.Light.Z==Contact.StandOff-8,
               "lantern follows ground, face and water normals");
         var r=s.Water!;
         check(r.Source(48*w+40)==47*w+40 && r.Source(55*w+40)==40*w+40,"reflected face joins the waterline");

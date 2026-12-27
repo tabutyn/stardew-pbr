@@ -692,11 +692,12 @@ internal sealed class LiveLighting
                 shown=null;
                 return;
             }
-            if(fresh || !ReferenceEquals(displayedActors,shapes))
+            var fruit=ready.View.Mode==DisplayMode.Lit?actors.Pickup(renderer.Scene):null;
+            if(fresh || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
-                renderer.ComposeLive(ready,shapes,lens);
+                renderer.ComposeLive(ready,shapes,lens,fruit);
                 Upload(ready);
             }
             if(shown is View last)

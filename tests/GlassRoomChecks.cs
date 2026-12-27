@@ -10,6 +10,36 @@ internal static class GlassRoomChecks
             GlassRoomArt.Native(20,24,(x,y)=>(x,y) switch{(9,7)=>2046,(10,7)=>2047,_=>Wall(x,y)},Front) &&
             !GlassRoomArt.Native(20,24,Wall,(_,_)=>-1) && !GlassRoomArt.Pane(2014) && GlassRoomArt.Basin(2014),
             "greenhouse framing requires both painted panes and the native water basin");
+        int[] bays={1,3,10,11,1978,1979,1980,1981,2010,2011,2012,2013,2042,2043,2044,2045,2074,2077};
+        check(bays.All(id=>(GlassRoomArt.Rear(id)?1:0)+(GlassRoomArt.LeftBay(id)?1:0)+
+            (GlassRoomArt.RightBay(id)?1:0)==1) && !GlassRoomArt.Rear(2014) && !GlassRoomArt.LeftBay(1982),
+            "all native greenhouse pane and cap IDs belong to one bay without adopting the basin or planters");
+        const int w=320,h=384;
+        var map=new byte[w*h];
+        var owners=new int[w*h];
+        int pieces=0;
+        void Border(int x,int y,int id)
+        {
+            var trim=GlassRoomArt.Border(x,y,id)!.Value;
+            var part=IndoorWall.Cap(16,16,trim);
+            if(!float.IsFinite(part.Center.Y) || !part.Hit(8,8,out float z,out _) || z!=GlassRoomArt.RailHeight)
+                throw new Exception($"Missing greenhouse rim {id} at ({x},{y})");
+            part.Stamp(++pieces,x*16,(y+1)*16,0,w,h,map,owners);
+        }
+        Border(0,1,32);Border(19,1,36);
+        for(int y=2;y<=21;y++){Border(0,y,64);Border(19,y,68);}
+        int[] south={160,161,165,165,165,165,165,165,165,162,-1,163,165,165,165,165,165,165,166,167};
+        for(int x=0;x<south.Length;x++)if(south[x]>=0)Border(x,22,south[x]);
+        Border(9,23,96);Border(10,23,165);Border(11,23,130);
+        bool Full(int x,int y)=>map[y*w+x]==GlassRoomArt.RailHeight;
+        check(pieces==64 && GlassRoomArt.Border(19,1,11) is {Cutaway:true} && GlassRoomArt.Border(10,22,165)==null && GlassRoomArt.Border(4,8,64)==null &&
+            Enumerable.Range(128,224).All(y=>Full(15,y) && Full(304,y) && !Full(16,y) && !Full(303,y)) &&
+            !Full(15,127) && !Full(304,127),
+            "greenhouse returns meet the sill at both ends without extending a second wall behind the windows");
+        check(Enumerable.Range(16,288).All(x=>Full(x,363)==(x<160 || x>=176)) &&
+            Enumerable.Range(360,24).All(y=>Full(159,y) && Full(176,y) && Enumerable.Range(160,16).All(x=>!Full(x,y))) &&
+            Full(12,355) && Full(307,355) && !Full(8,367) && !Full(311,367),
+            "the continuous greenhouse perimeter turns at both corners and admits light through the entire door");
         var rim=IndoorWall.Cap(16,16,IndoorWall.ForTile(96,368,null));
         check(IndoorWall.TrimSheet("maps/towninterior") &&
             IndoorWall.AtlasKey("townInterior")==IndoorWall.AtlasKey("Maps\\townInterior.xnb") &&

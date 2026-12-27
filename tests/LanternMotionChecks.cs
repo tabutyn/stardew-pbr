@@ -34,6 +34,18 @@ internal static class LanternMotionChecks
         var clear=new Vector3(100,76,8);
         for(int i=151;i<=300;i++)point=motion.Advance(scene,clear,i/60d);
         check(Vector3.Distance(point,clear)<.06f,"the lantern slides along the building and catches up through open air");
+        check(Contact.StandOff==18 && Lighting.LanternEnergy(18*18,1-18*18/17689f)<1.7f &&
+            Lighting.LanternEnergy(80*80,1-80*80/17689f)>.30f,
+            "the lantern stands 50 percent farther away with a softer center and more reach");
+        var skinny=new Cutout(24,52,9,19);
+        for(int y=34;y<52;y++)
+        for(int x=23;x<=25;x++)skinny.Paint(x,y);
+        var marks=new byte[Scene.CursorStampSize*Scene.CursorStampSize];
+        var pose=new[]{skinny};
+        scene.CursorStamp(scene.Pick(24,40,pose),pose,marks);
+        check(marks.Count(v=>v==2)>=10 && Enumerable.Range(0,marks.Length).All(k=>marks[k]!=2 ||
+            Math.Abs(k%Scene.CursorStampSize-Scene.CursorStampSize/2)<=1),
+            "the moving sprite's bright ring hugs a narrow silhouette instead of crossing the floor");
         var shifted=new Scene(frame with {Area=new MapWindow(16,0,width,height)});
         point=motion.Advance(shifted,clear-Vector3.UnitX*16,300/60d);
         check(Vector3.Distance(point,clear-Vector3.UnitX*16)<.06f,
@@ -44,6 +56,23 @@ internal static class LanternMotionChecks
         lighting.PrepareLive(window);
         check(window.Source==point && window.Next(shifted,window.View,0,false,Array.Empty<Cutout>(),point)==LightUpdate.None,
             "the worker lights from the solved emitter and keeps a stationary field cached");
+        var yellow=FruitLight.Tint(FruitLight.Chroma(0xff18dafe)+FruitLight.Chroma(0xffffffff));
+        var blueberry=FruitLight.Tint(FruitLight.Chroma(0xffcf501e)+FruitLight.Chroma(0x004433ff));
+        check(yellow.X==1 && yellow.Y>.55f && yellow.Z<.05f && blueberry.Z==1 && blueberry.X<.1f &&
+            FruitLight.Tint(FruitLight.Chroma(0xff777777))==Vector3.Zero,
+            "ripe fruit supplies its own hue without transparent texels or white shine");
+        var idle=Array.Empty<Cutout>();
+        lighting.ComposeLive(window,idle);
+        var stock=window.Emit.ToArray();
+        int center=42*width+23;
+        lighting.ComposeLive(window,idle,fruit:new(new(23.5f,42.5f,12),blueberry));
+        check((window.Emit[center]>>16&255)>(stock[center]>>16&255)+6 && window.Emit[center+80]==stock[center+80],
+            "a visible blueberry casts blue light nearby and leaves distant ground unchanged");
+        lighting.ComposeLive(window,idle,fruit:new(new(23.5f,42.5f,12),yellow));
+        check((window.Emit[center]&255)>(stock[center]&255)+6 && (window.Emit[center]>>8&255)>(stock[center]>>8&255)+4,
+            "a starfruit lights the same ground yellow while the rest of the scene is stationary");
+        lighting.ComposeLive(window,idle);
+        check(window.Emit.SequenceEqual(stock),"the last fruit highlight clears as soon as the item sprite leaves");
         var canopy=new Cutout(88,35,16,24);
         for(int y=13;y<=20;y++)
         for(int x=81;x<95;x++)
@@ -115,12 +144,21 @@ internal static class LanternMotionChecks
         var edge=pool.Pick(left+48,top+12);
         pool.CursorStamp(edge,null,stamp);
         bool At(int x,int y,byte ink)=>stamp[(y+half)*size+x+half]==ink;
-        check(edge.Normal==Vector3.UnitZ && At(-3,-1,2) && At(3,-1,2) &&
-            At(-3,1,2) && At(3,1,2) && At(3,-3,1) && At(4,-2,0) && At(0,0,0),
-            "the rear pond water keeps a complete outlined cursor where the rim clips the projected ring");
+        int marked=0;
+        bool hugs=true;
+        for(int y=-half;y<=half;y++)
+        for(int x=-half;x<=half;x++)
+            if(At(x,y,2))
+            {
+                var p=pool.Pick(left+48+x,top+12+y);
+                hugs &= p.Owner==edge.Owner && Vector3.DistanceSquared(p.Point,edge.Point)<=12.25f;
+                marked++;
+            }
+        check(hugs && marked>=6 && !At(0,0,2),
+            "the selector bends along the visible basin instead of painting through the pond rim");
         var clearWater=pool.Pick(left+40,top+44);
         pool.CursorStamp(clearWater,null,stamp);
-        check(At(-3,-1,2) && At(4,-2,1) && pool.LanternFits(
+        check(At(-3,-1,2) && At(4,-1,1) && pool.LanternFits(
             LanternMotion.FindSpace(pool,pool.LanternTarget(edge)),LanternMotion.Radius),
             "the open surface keeps its projected ring and the rim lantern still finds clear space");
 

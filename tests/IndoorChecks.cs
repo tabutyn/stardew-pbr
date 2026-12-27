@@ -92,7 +92,7 @@ internal static class IndoorChecks
             "the side cap has a continuous thin wall on the outside edge");
         var floor=new Vector3(70,153,0);
         var lighting=new Lighting(scene);
-        check(target.Y==148 && scene.LanternFits(target,LanternMotion.Radius) &&
+        check(target.Y==160-Contact.StandOff && scene.LanternFits(target,LanternMotion.Radius) &&
             lighting.Visibility(0,floor.X,floor.Y,floor.Z,target-floor,0)==1 &&
             !scene.Blocks(153*w+70,0,-1) && scene.FootSupport(70,153)==0,
             "the lantern stays in free air at the front cap and reaches the low floor under the cutaway");

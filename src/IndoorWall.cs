@@ -9,7 +9,7 @@ internal static class IndoorWall
     internal readonly record struct Column(string Room,int X,int Top,int Bottom);
     internal readonly record struct Span(int Left,int Top,int Right,int Bottom);
     internal enum Side { Front, Left, Right }
-    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front)
+    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1)
     {
         internal int PaintShift=>Rear?0:Height;
     }
@@ -76,6 +76,8 @@ internal static class IndoorWall
         }
         Top(visible,0,width,height-depth,height);
         if(trim.Cutaway)return new(visible.ToArray(),width,depth,depth,physicalFaces:Array.Empty<Facet>());
+        if(trim.GlassTile>=0)
+            return GlassRoomArt.Wall(visible.ToArray(),trim.GlassTile);
         const float thickness=4;
         float left=trim.Side==Side.Right?Math.Max(0,width-thickness):0;
         float right=trim.Side==Side.Left?Math.Min(width,thickness):width;

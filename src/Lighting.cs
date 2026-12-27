@@ -4,6 +4,25 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
+// Current presentation only. The native fruit sprite supplies the position
+// and its saturated midtones supply the hue, without white shine or outlines.
+internal readonly record struct FruitLight(Vector3 Position,Vector3 Color)
+{
+    internal const float Radius=48;
+    internal static Vector3 Chroma(uint ink)
+    {
+        if((ink>>24)<160)return Vector3.Zero;
+        var c=new Vector3(ink&255,ink>>8&255,ink>>16&255)/255;
+        float chroma=Max(c.X,Max(c.Y,c.Z))-Min(c.X,Min(c.Y,c.Z));
+        return c*c*(chroma*chroma);
+    }
+    internal static Vector3 Tint(Vector3 sum)
+    {
+        float peak=Max(sum.X,Max(sum.Y,sum.Z));
+        return peak>.001f?sum/peak:Vector3.Zero;
+    }
+}
+
 internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals, Compare }
 internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
     float Daylight, float Radius, float Metal, float Roughness)
@@ -214,13 +233,13 @@ internal sealed class Lighting
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
-            float energy=visible*(torch?TorchEnergy(d2):2.15f*fall*fall/(1+d2/2520));
+            float energy=visible*(torch?TorchEnergy(d2):LanternEnergy(d2,fall));
             float spec=MetalSpecular(normal,l,calibration.Eye,metal,rough,nl);
             float halo=cliff?0:Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
             halo*=visible;
             if(!torch)halo*=Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
             float diffuse=((cliff?0:.10f)+nl*(.94f-.45f*metal))*energy;
-            float shine=128*spec*energy+halo*halo*(torch?36:live?35:89);
+            float shine=128*spec*energy+halo*halo*(torch?36:live?18:44);
             if(live)
             {
                 if(patch!=null && y>=patch.Top && map.Ground[i])
@@ -467,10 +486,11 @@ internal sealed class Lighting
 
     // Only the render thread owns coverage, fixedShade and shade in
     // live mode. The worker writes into a separate window and sheetShade.
-    public void ComposeLive(LightWindow window,Cutout[] current,Action? lens=null)
+    public void ComposeLive(LightWindow window,Cutout[] current,Action? lens=null,FruitLight? fruit=null)
     {
         var region=window.View;
         window.Actors=current;
+        window.Fruit=fruit;
         if(region.Mode!=DisplayMode.Lit)
         {
             coverage.Build(region,current);
@@ -633,6 +653,10 @@ internal sealed class Lighting
             if(water[mid].Index<j)sample=mid+1;
             else hi=mid;
         }
+        var pickup=window.Fruit.GetValueOrDefault();
+        float reach=FruitLight.Radius;
+        var center=ArtCamera.Project(pickup.Position);
+        float vertical=reach*calibration.ProjectedRadius;
         int nextWater=sample<water.Length?water[sample].Index:int.MaxValue;
         for(int row=top;row<end;row++)
         for(int col=region.X;col<region.X+region.Width;col++,j++)
@@ -642,7 +666,8 @@ internal sealed class Lighting
             bool receiver=j==nextWater;
             bool cliffShadow=casters!=null && (window.Lamp[j]>0 || casts && window.Exposure[j]>0) &&
                 map.HasCliffFaces && map.CliffFace(i);
-            if(owner==0 && !receiver && !cliffShadow && fixedShade[i]==0 && shade[i]==0 && (!casts || actorSun[i]==0))
+            bool nearFruit=window.Fruit.HasValue && Abs(col+.5f-center.X)<reach && Abs(row+.5f-center.Y)<vertical;
+            if(!nearFruit && owner==0 && !receiver && !cliffShadow && fixedShade[i]==0 && shade[i]==0 && (!casts || actorSun[i]==0))
             {
                 // Restore the exact stationary texel, even if a silhouette
                 // or moving shadow occupied it on the previous draw.
@@ -727,7 +752,8 @@ internal sealed class Lighting
                 {
                     float fall=1-d2/(133*133);
                     float nl=Max(0,Vector3.Dot(normal,physicalRay)/Sqrt(Max(.001f,d2)));
-                    float light=(.14f+.92f*nl)*2.15f*fall*fall/(1+d2/2520);
+                    float energy=LanternEnergy(d2,fall);
+                    float light=(.14f+.92f*nl)*energy;
                     if(light>0 && casters?.Blocked(point,ray,id,lantern:true)!=true)
                     {
                         float visibility=ActorVisibility(i,col,row,z,lampId,ray,o.Radius);
@@ -736,7 +762,7 @@ internal sealed class Lighting
                         {
                             float spec=MetalSpecular(normal,physicalRay/Sqrt(Max(.001f,d2)),calibration.Eye,
                                 .86f*o.Metal,.24f+o.Roughness,nl);
-                            glow=tint*(128*spec*visibility*2.15f*fall*fall/(1+d2/2520));
+                            glow=tint*(128*spec*visibility*energy);
                         }
                     }
                 }
@@ -759,9 +785,33 @@ internal sealed class Lighting
                         factor+=torchTint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3));
                 }
             }
+            if(nearFruit)
+            {
+                float z=owner<0?coverage.Heights[j]:map.Height[i];
+                var point=new Vector3(col+.5f,row+.5f+z,z);
+                var ray=pickup.Position-point;
+                var physical=calibration.Physical(ray);
+                float d2=physical.LengthSquared(),fall=1-d2/(reach*reach);
+                if(fall>0)
+                {
+                    var normal=calibration.Normal(owner<0?current[-1-owner].LocalNormal(col,row):map.Normal[i]);
+                    float nl=Max(0,Vector3.Dot(normal,physical)/Sqrt(Max(.01f,d2)));
+                    int id=owner<0?ActorRays.Owner(-1-owner):map.Frame.Owner[i];
+                    if(casters?.Blocked(point,ray,id)!=true && Visibility(id,col,row+z,z,ray,0)>0)
+                    {
+                        var pulse=pickup.Color*(fall*fall*(.28f+nl)/(1+d2/520));
+                        factor+=pulse;
+                        glow+=pulse*44;
+                    }
+                }
+            }
             Encode(factor,glow,owner<0,out window.Scale[j],out window.Emit[j]);
         }
     }
+    // Lower the hot spot and flatten the shoulder within the same bounded
+    // shadow footprint. Static receivers and moving bodies use one curve.
+    internal static float LanternEnergy(float d2,float fall)=>1.82f*fall*Sqrt(Max(0,fall))/(1+d2/3800);
+
     internal static float MetalSpecular(Vector3 normal,Vector3 light,Vector3 eye,float metal,float rough,float incidence)
     {
         var half=light+eye;
@@ -855,6 +905,7 @@ internal enum LightUpdate { None, Ripples, Full }
 internal sealed class LightWindow
 {
     public View View;
+    internal FruitLight? Fruit;
     internal Vector3? RequestedLantern;
     public float Seconds,WaveSeconds;
     public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)

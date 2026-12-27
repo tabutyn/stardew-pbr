@@ -64,21 +64,26 @@ internal static class MenuReliefChecks
         var exit=new MenuRelief(592,232);
         for(int frame=0;frame<2;frame++)
             exit.Stamp(new(buttons,buttonsWide,buttonsHigh,new(frame*296,0),new(296,0),new(0,232),
-                new(222,187+58*frame),new(74,58),1,MenuLayer.Panel,Coin:MenuCoin.TitleIcon));
+                new(222,187+58*frame),new(74,58),1,MenuLayer.Panel,Art:MenuArt.TitleButtons));
         int iconRow=232-187;
-        var metal=exit.Cells[iconRow*exit.Width+258-222];
+        var chicken=exit.Cells[iconRow*exit.Width+258-222];
         var hover=exit.Cells[iconRow*exit.Width+74+258-222];
-        var board=exit.Cells[iconRow*exit.Width+246-222];
-        var ribbon=exit.Cells[(223-187)*exit.Width+257-222];
-        var highlight=MenuRelief.Light(metal,Vector2.Zero,140);
-        var offAxis=MenuRelief.Light(metal,new Vector2(90,0),140);
-        check(metal.Coin && hover==metal && metal.Material.Metal==1 && metal.Material.Rough<.2f &&
-            !board.Coin && !ribbon.Coin && board.Depth==metal.Depth &&
-            highlight.Shine>.6f && highlight.Shine>MenuRelief.Light(board,Vector2.Zero,140).Shine &&
-            offAxis.Shine<highlight.Shine,
-            "the title gold icon reflects the cursor more strongly than its board and ribbon in both button states");
-        title.Stamp(Layer(MenuLayer.Icon,new(40,0),new(8,8)) with {Coin=MenuCoin.Gold});
-        check(title.Cells[10].Coin && title.Cells[10].Material==metal.Material && !title.Cells[9].Coin,
-            "standalone currency uses the same polished gold without affecting neighboring sprites");
+        check(!chicken.Coin && hover==chicken && chicken.Material==new Material(0,1) &&
+            MenuRelief.Light(chicken,Vector2.Zero,140).Shine==0,
+            "Exit chicken stays matte in both title button states");
+        buttons[32*buttonsWide+96]=0xffb8c6e0;
+        title.Stamp(new(buttons,buttonsWide,buttonsHigh,Vector2.Zero,new(12,0),new(0,12),
+            new(95,31),new(3,3),1,MenuLayer.Panel,Art:MenuArt.TitleButtons));
+        var nail=title.Cells[title.Width+1];
+        check(nail.Material.Metal>.9f && title.Cells[0].Material.Metal<.2f &&
+            MenuRelief.Light(nail,Vector2.Zero,140).Shine>.3f,
+            "title nails reflect the pointer without turning the lettering metallic");
+        title.Stamp(Layer(MenuLayer.Icon,new(40,0),new(8,8)) with {Art=MenuArt.Gold});
+        var gold=title.Cells[title.Width+11];
+        check(MenuRelief.CurrencyFrame(193,373,9,9) && MenuRelief.CurrencyFrame(193,373,9,10) &&
+            !MenuRelief.CurrencyFrame(193,374,9,9) && gold.Coin && gold.Material==new Material(1,.13f) &&
+            !title.Cells[9].Coin && MenuRelief.Light(gold,Vector2.Zero,140).Shine>
+            MenuRelief.Light(nail,Vector2.Zero,140).Shine,
+            "save-slot and shop coins use polished gold with stronger reflection than the nails");
     }
 }

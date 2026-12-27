@@ -4,7 +4,7 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern sits 12 source pixels above the ground, out in front of an upright sprite, or along the slope of a roof.
+This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern targets a point 18 units along the surface normal. Its light spreads gently across the surrounding area. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. **Q** cycles the menu material views, and **F7** toggles the aperture. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
@@ -130,7 +130,7 @@ The mod asks the game to render a map at one pixel per source texel. It routes i
 
 The orthographic art camera looks down at 45°. Its vertical scale matches the game projection (X, Y − Z). Press **F9**, then **P**. Cyan marks edges and changes of slope. Gold shows visible art missed by the model. Pink shows geometry spilling onto exposed ground. Foreground objects hide occluded areas. Press **P** again for the unchanged art. Use **9** and drag to inspect the volume from another direction.
 
-Building shapes follow roof ridges, porches and wall corners measured in the game’s 45° view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair.
+Building shapes follow roof ridges, porches and wall corners measured in the game’s 45° view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair. Inside the greenhouse, the native window bays, timber rim and angled front corners define the walls. The entry stays open between the jambs.
 
 Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Completed buildings with a recognized PBR model use the generated caster during live lighting. Turning off live lighting restores the game’s contact shadows.
 
@@ -138,7 +138,7 @@ Placeables include arched chests, tapered drums, inclined solar panels and irreg
 
 The Release tests cover 69 craftable objects at their measured sprite sizes. Each case checks the selected model, compares its 45° projection with picking, and checks the shadow footprint. These checks run without the game. Use **F9** then **P** in a save with placed items to check the fit against their actual textures.
 
-The CPU renderer caches stationary torch lighting. The cursor sets a hidden lantern target. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. A single cursor ring shows the picked surface. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
+The CPU renderer caches stationary torch lighting. The cursor sets a hidden lantern target. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. A moving point light uses a roughness-dependent specular highlight and samples elevation along several paths for soft shadow edges. Shiny pixels can redirect light onto nearby ground in one bounce.
 
 Chop a tree and wait for the crown to fall. The lighting refreshes for the stump even when the tree stays in the same map tile. Flying leaves, item drops and temporary animations remain visible in play and stay out of the static shadow and reflection maps.
 

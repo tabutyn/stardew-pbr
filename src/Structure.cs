@@ -97,7 +97,15 @@ internal sealed class Structure
         var min=new Vector3(float.PositiveInfinity);
         var max=new Vector3(float.NegativeInfinity);
         var parts=separateShadowParts?new ShadowGaps(above.Length):null;
-        foreach(var face in faces)Raster(face,false);
+        foreach(var face in faces)
+        {
+            Raster(face,false);
+            // The game angle can show a painted cap beyond its physical
+            // wall, including a threshold with no solid faces at all.
+            if(physicalFaces is not {Length:0})continue;
+            min=Vector3.Min(min,Vector3.Min(face.A,Vector3.Min(face.B,face.C)));
+            max=Vector3.Max(max,Vector3.Max(face.A,Vector3.Max(face.B,face.C)));
+        }
         foreach(var face in WorldFaces)
         {
             min=Vector3.Min(min,Vector3.Min(face.A,Vector3.Min(face.B,face.C)));
