@@ -117,7 +117,7 @@ internal sealed partial class Survey
         sin=Sin(view.Yaw*PI/180);cos=Cos(view.Yaw*PI/180);
         up=elevationMap?1:Sin(view.Elevation*PI/180);forward=elevationMap?0:Cos(view.Elevation*PI/180);
         scale=lens?.Zoom??Min(w,h)/(Sqrt((float)w*w+(float)h*h)+32);
-        vertical=elevationMap?scale:scale*calibration.ScreenStretch;
+        vertical=elevationMap?scale:scale*calibration.PreviewStretch(cos,forward);
         horizontal=Vector3.Abs(new Vector3(cos,-sin,0))*scale;
         down=Vector3.Abs(new Vector3(sin*up,cos*up,-forward*calibration.ZScale))*vertical;
         pivot=lens?.Pivot??new(w*.5f,h*.5f,0);

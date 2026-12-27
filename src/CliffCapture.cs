@@ -35,11 +35,15 @@ internal sealed partial class Capture
         if(cliffArt.Count==0)return;
         int cols=(w+15)/16;
         var cache=new Dictionary<(Atlas,CliffArt),CliffProfile>();
+        var palettes=new Dictionary<Atlas,HashSet<uint>>();
         foreach(var (cell,sheet,art) in cliffArt)
         {
             if(!cache.TryGetValue((sheet,art),out var profile))
-                cache[(sheet,art)]=profile=new(art,(tile,u,v)=>
-                    sheet.Art![(tile/25*16+v)*sheet.Width+tile%25*16+u].PackedValue);
+            {
+                uint Ink(int tile,int u,int v)=>sheet.Art![(tile/25*16+v)*sheet.Width+tile%25*16+u].PackedValue;
+                if(!palettes.TryGetValue(sheet,out var palette))palettes[sheet]=palette=CliffProfile.TurfPalette(Ink);
+                cache[(sheet,art)]=profile=new(art,Ink,palette);
+            }
             if(Standard)profiles.RegisterCliff(cell%cols,cell/cols,profile);
             else tileData[cell]=tileData[cell] with {Cliff=profile};
         }

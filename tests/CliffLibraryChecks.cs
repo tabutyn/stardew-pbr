@@ -10,7 +10,7 @@ internal static class CliffLibraryChecks
         var entries=SpriteInventory.Read(stream);
         var pages=CliffAssembly.Build().ToArray();
         var idSet=pages.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Select(p=>p.Key).Distinct().Count()==4 && idSet.Count>=68 &&
+        check(pages.Select(p=>p.Key).Distinct().Count()==4 && idSet.Count>=70 &&
             idSet.SetEquals(entries.Where(kv=>kv.Value.Category==CliffAssembly.Category).Select(kv=>kv.Key)) &&
             idSet.All(id=>entries[id] is {GeometryRevision:not null,Frame:int frame,Asset:string path} &&
                 id==CliffAssembly.Id(frame) && id=="cliff:"+ShoreCatalog.Family(path)+":"+frame),
@@ -24,6 +24,14 @@ internal static class CliffLibraryChecks
         var profile=new CliffProfile(art,Ink);
         check(profile.Columns.Select((s,x)=>s is { } c && c.Lip==1+x%3 && c.Toe==59+x%3).All(b=>b),
             "cliff contours keep attached grass and ignore wall weeds and isolated chips under the base");
+        check(profile.Relief(7,28)>.5f && profile.Relief(2,28)<-.2f &&
+            profile.Relief(7,1)>0 && profile.Relief(7,2)==0 && profile.Relief(7,60)==0,
+            "painted boulders project beyond dark joints and raised blades stop at the lip");
+        uint Autumn(int id,int u,int v)=>id==175?0xff205eb9:Ink(id,u,v);
+        var harvest=new CliffProfile(art,(id,u,v)=>id==467 && v<4?Autumn(175,u,v):Ink(id,u,v),
+            CliffProfile.TurfPalette(Autumn));
+        check(harvest.Columns.All(s=>s?.Lip==4) && harvest.Relief(7,3)>0 && harvest.Relief(7,4)==0,
+            "autumn turf uses the local sheet palette and ends at the painted rock");
         var stock=new SpriteProfiles(48,128);
         stock.RegisterCliff(1,5,profile);
         check(stock.Trace(17,32,96,out int lip,out int toe) && lip==34 && toe==92 &&
@@ -37,13 +45,15 @@ internal static class CliffLibraryChecks
     {
         if(id is 542 or 543 && v>=11+u%3 && v!=15)return 0;
         if(id is 467 or 468 && v<1+u%3 || id==492 && v==5)return 0xff008800;
+        if(id is 492 or 493 && v is >=9 and <=13 && u is >=5 and <=9)return 0xffbcd2f0;
         return 0xff406080;
     }
 
     static void Assembly(CliffAssembly page,Action<bool,string> check)
     {
         const int cols=CliffAssembly.Width,w=cols*16,h=20*16;
-        int rise=page.Key==CliffAssembly.Hillside?WalkLevels.HilltopRise:WalkLevels.Rise;
+        int rise=Reconstruction.Game.CliffRise;
+        int datum=page.Key==CliffAssembly.Hillside?WalkLevels.HilltopRise:WalkLevels.Rise;
         var tiles=new TileInfo[cols*20];
         var profiles=new SpriteProfiles(w,h);
         var cache=new Dictionary<CliffArt,CliffProfile>();
@@ -67,7 +77,7 @@ internal static class CliffLibraryChecks
         }
         var f=new Frame(w,h,new byte[3*w*h],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
             Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h)){
-            Reconstruction=Reconstruction.Game,Profiles=profiles,TerraceRise=rise};
+            Reconstruction=Reconstruction.Game,Profiles=profiles,TerraceRise=datum};
         var scene=new Scene(f);
         var land=scene.Terrain!;
         string label=page.Label+" · ";
@@ -81,15 +91,24 @@ internal static class CliffLibraryChecks
         check(land.Ramps.Count==flights && Enumerable.Range(0,w).All(x=>
                 Math.Abs(land.Height(x)-rise*flights)<.1f && land.Height((h-1)*w+x)==0),
             label+"the connected landings rise once per flight across the whole formation");
-        check(land.Ramps.Sum(r=>r.Right-r.Left)==page.Steps.Count/5*16 && land.Ramps.All(ramp=>{
+        check(land.Ramps.Sum(r=>r.Right-r.Left)==page.Steps.Count/6*16 && land.Ramps.All(ramp=>{
             int walk=ramp.Left+8;
-            return ramp.High-ramp.Low==MathF.Round(f.Reconstruction.StairRise(ramp.Bottom-ramp.Top)) &&
+            float lifted=ramp.High-ramp.Low;
+            float angle=MathF.Atan2(lifted*f.Reconstruction.ZScale,ramp.Bottom-ramp.Top-lifted)*180/MathF.PI;
+            return Math.Abs(angle-45)<2 && lifted==rise && land.Height((ramp.Top-1)*w+walk)==ramp.High &&
                 land.Edges(ramp.Top*w+walk).Top==ramp.High &&
                 land.Edges((ramp.Bottom-1)*w+walk).Bottom==ramp.Low &&
                 !land.IsRamp(ramp.Bottom*w+walk) && land.Height(ramp.Bottom*w+walk)==ramp.Low;
         }) && land.Ramps.Any(r=>r.Low==0 && r.Left==page.Entrance.X*16) &&
             land.Height(page.Entrance.Y*16*w+page.Entrance.X*16)==0,
-            label+"walkable 60 degree treads meet the upper and lower landings on the painted rows");
+            label+"near-45 degree treads meet the upper and lower landings on the painted rows");
+        check(land.Ramps.All(ramp=>new[]{-1,1}.All(step=>{
+            int edge=step<0?ramp.Left-1:ramp.Right;
+            int y=ramp.Bottom-8;
+            int first=y*w+edge;
+            return land.IsRamp(first) && land.Edges(first).Top==ramp.Z(y) &&
+                Enumerable.Range(1,12).All(d=>land.IsRamp(first+step*d) || land.GradedCourse(first+step*d));
+        })),label+"both retaining walls meet the treads without separate vertical strips");
         if(page.Tiered)
         {
             var upper=land.Ramps.Single(r=>r.Low==rise);
@@ -104,16 +123,16 @@ internal static class CliffLibraryChecks
         int matches=0,returns=0,split=0;
         for(int i=0;i<w*h;i++)
         {
-            if(!land.GradedCourse(i))continue;
+            if(!land.HasCorners(i))continue;
             if(land.CliffReturn(i%w,i/w) && MathF.Abs(land.FaceNormal(i).X)>.75f)returns++;
             var s=land.Corners(i);
-            if(i%w!=0 && land.GradedCourse(i-1))
+            if(i%w!=0 && land.HasCorners(i-1))
             {
                 var west=land.Corners(i-1);
                 if(west.B!=s.A || west.C!=s.D)split++;
                 matches++;
             }
-            if(i>=w && land.GradedCourse(i-w))
+            if(i>=w && land.HasCorners(i-w))
             {
                 var north=land.Corners(i-w);
                 if(north.D!=s.A || north.C!=s.B)split++;
@@ -124,9 +143,24 @@ internal static class CliffLibraryChecks
         int footRow=page.Rock.Where(pair=>pair.Key.X==0 && pair.Value==542).Max(pair=>pair.Key.Y);
         int middle=(footRow+1)*16-34;
         var wall=Enumerable.Range(2,44).Select(x=>middle*w+x).ToArray();
-        check(wall.All(i=>land.GradedCourse(i) && land.FaceNormal(i)==Vector3.UnitY &&
-            land.Height(i)==land.Height(wall[0])) && scene.Height.Max()>=rise-1,
-            label+"varying pixel edges blend into a plumb center with a raised shadow caster");
+        float Grade(int row)
+        {
+            float drop=wall.Average(i=>land.Height(i+row*w)-land.Height(i+(row+19)*w));
+            return MathF.Atan2(drop*f.Reconstruction.ZScale,19-drop)*180/MathF.PI;
+        }
+        check(new[]{-28,-9,10}.All(offset=>MathF.Abs(Grade(offset)-80)<5),
+            label+"the upper, middle and lower thirds follow one near-80 degree grade");
+        check(wall.All(i=>land.GradedCourse(i) && land.Height(i-36*w)==rise) &&
+            wall.Any(i=>Math.Abs(land.FaceNormal(i).X)>.2f) &&
+            wall.Any(i=>land.CrossGrade(i-30*w) && land.Height(i-30*w)>rise) &&
+            scene.Height.Max()>=rise-1,
+            label+"stone relief and turf tips change the mesh alongside a level walking surface");
+        if(page.Key==CliffAssembly.Hillside)
+        {
+            var measured=new Terrain(f with {FixedTerraces=true},tiles);
+            check(measured.Height(8)==datum && measured.Ramps.Count==1,
+                "fixed map landings keep their datum when a regular course enters the capture");
+        }
         var noSteps=tiles.Select(t=>t with {Stair=0}).ToArray();
         var other=new Terrain(f with {Tiles=noSteps},noSteps);
         check(other.Ramps.Count==0 && Enumerable.Range(1,h-2).All(y=>

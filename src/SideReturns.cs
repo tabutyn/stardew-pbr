@@ -41,7 +41,7 @@ internal sealed partial class Terrain
             // the two elevations before the adjacent wall is written.
             int local=Level(x,y),adjacent=Level(outer,y);
             return local==adjacent ||
-                (local==adjacent+WalkLevels.Rise && Level(inner,y)==local && Tile(outer,y+16).Walkable);
+                (local==adjacent+terraceRise && Level(inner,y)==local && Tile(outer,y+16).Walkable);
         }
         // The diagonal is one tile higher and the wider course turns
         // the other way. Confirm that end against the same side strip.
@@ -96,9 +96,8 @@ internal sealed partial class Terrain
             float Fraction(int x)=>Math.Clamp((x-start-(eastShelf?0:crest))/(16f-crest),0,1);
             int top=Math.Max(0,Math.Min(rows.A,rows.B)-75);
             int end=Math.Min(h-1,Math.Max(rows.A,rows.B)+12);
-            bool CanFit(int i)=>!IsRamp(i) && (square && GradedCourse(i) ||
+            bool CanFit(int i)=>!IsRamp(i) && (square && (GradedCourse(i) || CrossGrade(i)) ||
                 !HasCorners(i) && (square || eastShelf || !IsFace(i)));
-            static float Blend(float a,float b,float t)=>t==1?b:a+(b-a)*t;
             bool Ground(int x,int y)=>Tile(x,y) is {Water:false,Deck:false,Walkable:false,Stair:0,
                 SurfaceZ:null,Material:null,TaperFoot:0};
             // Continue the shared cap through any preceding dry edge
@@ -121,6 +120,16 @@ internal sealed partial class Terrain
             }
             var west=Boundary(left);
             var east=Boundary(right);
+            // Keep the raised blades on the rim. Only the shelf height
+            // continues across the exposed face of the return.
+            float ceiling=square?Math.Max(west[0],east[0]):float.MaxValue;
+            float Blend(float a,float b,float t)
+            {
+                if(t==0)return a;
+                if(t==1)return b;
+                a=Math.Min(a,ceiling);b=Math.Min(b,ceiling);
+                return a+(b-a)*t;
+            }
             for(int y=top;y<end;y++)
             {
                 if(!Ground(start,y))continue;

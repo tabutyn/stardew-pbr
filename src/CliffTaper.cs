@@ -22,7 +22,7 @@ internal static class CliffTaper
 
     internal static bool IsRock(int tile)=>tile is 470 or 495 or 496 or >=520 and <=522 or >=545 and <=548;
 
-    internal static float Rise(int across)=>WalkLevels.Rise*(Span-across)/(float)Span;
+    internal static float Rise(int across,int height=WalkLevels.Rise)=>height*(Span-across)/(float)Span;
 }
 
 internal sealed partial class Terrain

@@ -857,7 +857,7 @@ internal sealed partial class Capture
     readonly string locationName;
     readonly bool reviewChannel,shoreReview;
     readonly (int Width,Atlas Source)? reviewBank;
-    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop;
+    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop,fixedTerraces;
     readonly int caveColumns;
     readonly MapWindow region;
     readonly List<Draw> draws;
@@ -903,8 +903,7 @@ internal sealed partial class Capture
         reviewChannel=ReviewYard.IsReviewMap(locationName) && !ReviewYard.IsCliffMap(locationName);
         shoreReview=ReviewYard.IsShoreMap(locationName);
         Standard=farm is Farm && Game1.whichFarm==0;
-        // Native Hill-top ledge courses use a 36-texel step. Terrain
-        // measures the stair and landing separately from that course.
+        // Preserve native Hill-top joins when fitting calibrated courses.
         Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName);
         outdoorsMap=farm.IsOutdoors;
         masteryCave=MasteryCaveArt.Native(farm.mapPath.Value) && farm.Map.TileSheets.Any(
@@ -1013,7 +1012,7 @@ internal sealed partial class Capture
         if(live)actors=new bool[w*h];
         if(!terrainOnly)ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
-        tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,mapBuildings.Gorge);
+        tileData=MapTerrain.Read(farm,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
@@ -2737,6 +2736,7 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,
+            TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

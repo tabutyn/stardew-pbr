@@ -25,7 +25,7 @@ internal static class WalkLevels
     internal enum GradeShape : byte { FullTile, IslandSouth, FarmPassageCheek, WizardTower }
     internal readonly record struct Grade(short Top,short Bottom,GradeShape Shape=GradeShape.FullTile);
     internal sealed record Plan(short[] Levels,Dictionary<int,Grade> Grades);
-    internal readonly record struct ForwardFlight(int Last,int LeftFoot,int RightFoot,int TopInset);
+    internal readonly record struct ForwardFlight(int Last,int LeftFoot,int RightFoot,int CapRow,int TopInset);
 
     // Match the treads and both cliff cheeks before tracing the two
     // landings. A flush flight starts at the first painted tread.
@@ -38,8 +38,11 @@ internal static class WalkLevels
         int last=first+1;
         while(last/width==first/width && tiles[last].Stair==768)last++;
         if(last/width!=first/width || last%width==width-1 || tiles[last].Stair!=753)return false;
+        // Repeated boards can extend the landing by a full tile.
+        // All columns must reach the same cap and have solid treads.
         int cap=first-4*width;
-        bool flush=last==first+1 && tiles[cap].Stair==0 && tiles[cap+1].Stair==0 &&
+        if(cap>=width && tiles[cap].Stair is 338 or 339)cap-=width;
+        bool flush=cap==first-4*width && last==first+1 && tiles[cap].Stair==0 && tiles[cap+1].Stair==0 &&
             tiles[first-1].CliffFoot==544 && tiles[last+1].CliffFoot==541;
         int Foot(int side,int id)
         {
@@ -55,14 +58,14 @@ internal static class WalkLevels
             var upper=tiles[cap+i-first];
             if(flush ? !Dry(upper) || upper.Stair!=0 :
                 upper.Stair!=(i==first?736:i==last?737:769))return false;
-            for(int row=1;row<=3;row++)
+            for(int row=1;row<(first-cap)/width;row++)
             {
                 var tread=tiles[i-row*width];
                 if(tread.Stair is not (338 or 339) || flush && !Dry(tread))return false;
             }
             if(flush && (!Dry(tiles[i]) || !Dry(tiles[i+width])))return false;
         }
-        flight=new(last,left,right,flush?16:GroundRamp.CapInset);
+        flight=new(last,left,right,cap/width,flush?16:GroundRamp.CapInset);
         return true;
     }
 
@@ -76,7 +79,7 @@ internal static class WalkLevels
         for(int i=5*width;i+width<n;i++)
         {
             if(!TryForward(tiles,width,i,out var flight))continue;
-            int firstTread=i-(4-flight.TopInset/16)*width;
+            int firstTread=(flight.CapRow+flight.TopInset/16)*width+i%width;
             bool valid=true;
             for(int x=i;x<=flight.Last && valid;x++)
                 for(int j=firstTread+x-i;j<=x;j+=width)
