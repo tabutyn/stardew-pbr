@@ -3,12 +3,11 @@ namespace StardewPBR;
 internal static class IslandTimber
 {
     readonly record struct Flight(int Left,int Right,int Top,int Bottom);
-    internal sealed record Plan(short[] Levels,Dictionary<int,WalkLevels.Grade> Grades);
 
     const int Length=4;
     static bool Tread(int tile)=>tile is 312 or 338 or 339;
 
-    internal static Plan? Measure(int width,int height,Func<int,int,int> back,Func<int,int,int> rock,
+    internal static WalkLevels.Plan? Measure(int width,int height,Func<int,int,int> back,Func<int,int,int> rock,
         Func<int,int,bool> dry,Func<int,int,int>? cliffFoot=null)
     {
         var flights=new List<Flight>();

@@ -227,6 +227,7 @@ internal static class RampChecks
     {
         IslandRuns(check);
         FarmPassages(check);
+        BeachFarmLandings(check);
         RearStair(check);
         RearApproach(check);
         FlushStair(check);
@@ -603,5 +604,23 @@ internal static class RampChecks
             !FourCornersPassages.Cheek(168) && !FourCornersPassages.Cheek(180) &&
             FourCornersPassages.Grade(11,43)==null,
             "both native dirt passages grade onto the lower field without lifting the side walls");
+    }
+
+    static void BeachFarmLandings(Action<bool,string> check)
+    {
+        const int width=47,height=24;
+        int Board(int x,int y)=>y==11?736+x-40:y==14?768:-1;
+        int Dirt(int x,int y)=>(y,x) switch {(12,40) or (13,41)=>338,(12,41) or (13,40)=>339,_=>-1};
+        int Sand(int x,int y)=>y==15?76:y==16?39:-1;
+        int Rock(int x,int y)=>y==16?x==39?544:x==42?541:-1:-1;
+        bool Dry(int x,int y)=>y<=10 || y>=16 || x is 40 or 41;
+        var plan=BeachFarmWalk.Measure(width,height,Board,Dirt,Sand,Rock,Dry);
+        check(plan is not null && plan.Levels[1]==60 && plan.Levels[22*width+18]==0 &&
+            plan.Grades.Count==10 && plan.Grades[11*width+40]==new WalkLevels.Grade(60,48) &&
+            plan.Grades[15*width+41]==new WalkLevels.Grade(12,0),
+            "the mixed Beach Farm staircase separates two connected floor levels across the full map");
+        check(BeachFarmWalk.Measure(width,height,Board,Dirt,Sand,(x,y)=>-1,Dry)==null &&
+            BeachFarmWalk.Measure(width,height,Board,Dirt,Sand,Rock,(x,y)=>Dry(x,y) || x==0)==null,
+            "missing rock cheeks or a walkable flat bypass reject an artificial Beach Farm terrace");
     }
 }
