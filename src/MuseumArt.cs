@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal static class MuseumArt
 {
     internal const int Columns=32;
-    internal const int TableTop=10;
+    internal const int TableTop=14;
     internal readonly record struct Site(Design Shape,int X,int Y,int Width,int Height);
     internal static readonly Site[] Displays=
     {
@@ -197,21 +197,22 @@ internal sealed partial class Builder
 
     void MapMuseumExhibit(Design shape)
     {
+        const int top=MuseumArt.TableTop;
         if(shape is Design.MapMuseumRelicFlat or Design.MapMuseumBone)
         {
-            Eaves(1,11,2,(1,13),(7,14),(15,13));
+            Eaves(1,11,top,(1,top+3),(7,top+4),(15,top+3));
             return;
         }
         if(shape==Design.MapMuseumGem)
         {
-            Turn(8,5,6.5f,5,5,(10,.72f),(13,1),(17,.80f),(20,.38f));
+            Turn(8,5,6.5f,5,5,(top,.72f),(top+3,1),(top+7,.80f),(top+10,.38f));
             return;
         }
         if(shape==Design.MapMuseumEgg)
         {
-            Turn(8,6,6.5f,5,12,(10,.56f),(12,.85f),(15,1),(19,.85f),(22,.35f));
+            Turn(8,6,6.5f,5,12,(top,.56f),(top+2,.85f),(top+5,1),(top+9,.85f),(top+12,.35f));
             return;
         }
-        Turn(8,5,7,5,8,(10,.62f),(12,.86f),(15,1),(18,.71f),(19,.52f));
+        Turn(8,5,7,5,8,(top,.62f),(top+2,.86f),(top+5,1),(top+8,.71f),(top+9,.52f));
     }
 }

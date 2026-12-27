@@ -32,22 +32,44 @@ internal static class MuseumChecks
         check(wall.Column(32,1)>40 && wall.Column(128,1)==wall.Column(32,1) &&
             wall.Column(128,12)==0,
             "the rear museum wall is one continuous narrow face behind the room");
-        var caseMesh=Builder.Make(Design.MapMuseumCase,160,64,53);
-        var corner=Builder.Make(Design.MapMuseumCornerCase,160,96,83);
+        var caseMesh=Builder.Make(Design.MapMuseumCase,160,64,50);
+        var corner=Builder.Make(Design.MapMuseumCornerCase,160,96,82);
         check(caseMesh.Column(67,23)==MuseumArt.TableTop &&
             corner.Column(68,3)==MuseumArt.TableTop && corner.Column(17,3)==0 &&
             corner.Column(17,43)==MuseumArt.TableTop,
             "the central display island has a raised slab and open rear corners around its narrower stem");
+        var nativeCase=new byte[144*96];
+        for(int y=12;y<96;y++)
+        for(int x=0;x<144;x++)
+            if(y>=44 || x is >=32 and <112)nativeCase[y*144+x]=1;
+        var display=Builder.FitMuseumCase(new(Kind.Prop,0,0,144,96,Design:Design.MapMuseumCornerCase),nativeCase)!;
+        check(display.Column(68,5)==14 && display.Column(17,5)==0 && display.Column(17,41)==14,
+            "the native display keeps its measured fourteen-pixel height and reaches back only through the central stem");
+        var flatPaint=new byte[16*(16+MuseumArt.TableTop)];
+        for(int y=8;y<16;y++)
+            Array.Fill(flatPaint,(byte)1,y*16+3,9);
+        var scroll=Builder.FitMuseumExhibit(new(Kind.Prop,0,0,16,16+MuseumArt.TableTop,
+            Design:Design.MapMuseumRelicFlat),flatPaint)!;
+        check(scroll.WorldFaces.All(f=>f.A.Z>=14 && f.B.Z>=14 && f.C.Z>=14 &&
+            f.A.Z<=14.45f && f.B.Z<=14.45f && f.C.Z<=14.45f),
+            "a native flat exhibit follows the tabletop plane without inserting a pedestal underneath it");
         check(MuseumArt.Family("Minerals","Emerald")==Design.MapMuseumGem &&
             MuseumArt.Family("Arch","Prehistoric Tibia")==Design.MapMuseumBone &&
             MuseumArt.Family("Arch","Dwarf Scroll I")==Design.MapMuseumRelicFlat &&
             MuseumArt.Family("Arch","Dinosaur Egg")==Design.MapMuseumEgg &&
             MuseumArt.Family("Arch","Ancient Doll")==Design.MapMuseumRelic,
             "native minerals, fossils and artifacts resolve to separate display volumes");
-        var mineral=Builder.Make(Design.MapMuseumGem,16,26,11);
-        var flat=Builder.Make(Design.MapMuseumRelicFlat,16,26,11);
-        check(mineral.Column(8,6)>flat.Column(8,6)+3 && mineral.Column(8,6)>=MuseumArt.TableTop &&
-            flat.Column(8,6)>=MuseumArt.TableTop,
-            "gems rise above their cabinet and scrolls remain shallow");
+        var gem=Builder.FitMuseumExhibit(new(Kind.Prop,0,0,16,16+MuseumArt.TableTop,
+            Design:Design.MapMuseumGem),flatPaint)!;
+        check(gem.WorldFaces.Min(f=>Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z)))==MuseumArt.TableTop &&
+            gem.WorldFaces.Max(f=>Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z)))>MuseumArt.TableTop+3,
+            "gems rise above the same measured surface beneath the shallow scroll");
+        var fireplacePaint=new byte[32*80];
+        Array.Fill(fireplacePaint,(byte)1);
+        var hearth=Builder.FitLibraryFixture(new(Kind.Prop,0,0,32,80,Design:Design.MapMuseumFireplace),
+            new Cutout(16,80,32,80),fireplacePaint)!;
+        bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
+        check(!At(hearth,16,6,15) && At(hearth,2,6,15) && At(hearth,16,19,15),
+            "the Museum firebox remains open ahead of its masonry back and opaque jambs");
     }
 }
