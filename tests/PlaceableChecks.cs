@@ -40,7 +40,7 @@ internal static class PlaceableChecks
         ("Heavy Tapper",264,15,26,Design.Tapper),
         ("Hopper",275,16,27,Design.ItemHopper),
         ("Iridium Sprinkler",-1,16,15,Design.IridiumSprinkler),
-        ("Iron Lamp-post",153,10,31,Design.Lamp),
+        ("Iron Lamp-post",153,10,31,Design.IronLantern),
         ("Keg",12,16,29,Design.Keg),
         ("Lightning Rod",9,7,27,Design.Post),
         ("Loom",17,16,24,Design.Textile),
@@ -74,7 +74,7 @@ internal static class PlaceableChecks
         ("Torch",-1,3,5,Design.Torch),
         ("Tub o' Flowers",108,16,30,Design.Plant),
         ("Wicked Statue",83,16,31,Design.Figure),
-        ("Wood Lamp-post",152,10,31,Design.Lamp),
+        ("Wood Lamp-post",152,10,31,Design.TimberLantern),
         ("Wood Sign",37,16,31,Design.Sign),
         ("Wooden Brazier",143,16,24,Design.TripodBrazier),
         ("Wood Chipper",211,16,30,Design.WoodChipper),
@@ -89,6 +89,7 @@ internal static class PlaceableChecks
         FeedAndCollectionProfiles(check);
         HeatAndPressProfiles(check);
         FireFixtureProfiles(check);
+        LanternProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -429,6 +430,18 @@ internal static class PlaceableChecks
               fire.Column(0,0)==0 && fire.Column(15,11)==0 &&
               fire.WorldFaces.Any(f=>f.Normal.X>.3f && f.Normal.Y>.3f && f.Normal.Z>0),
             "the campfire stays low and keeps individual rounded stones around the fuel");
+    }
+
+    static void LanternProfiles(Action<bool,string> check)
+    {
+        foreach(var design in new[]{Design.TimberLantern,Design.IronLantern})
+        {
+            var lamp=Builder.Make(design,10,31,9);
+            check(lamp.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>16 && MathF.Abs(f.Normal.Y)>.7f) &&
+                  !lamp.BlocksColumn(5,4,21,21) && lamp.BlocksColumn(5,4,15,15) &&
+                  lamp.BlocksColumn(5,4,24,24) && !lamp.BlocksColumn(0,4,10,10),
+                $"{design} keeps glass in the model while casting shadows from only the stand, rim and cap");
+        }
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)

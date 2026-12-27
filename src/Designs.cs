@@ -72,7 +72,8 @@ internal enum Design
     BoneMill, WoodChipper, Deconstructor, FeedHopper, ItemHopper, BaitMaker, WormBin,
     HeavyFurnace, MiniForge, SlimePress, GeodeCrusher, SlimeIncubator, OstrichIncubator,
     StoneFireBowl, GoldFireBowl, Campfire, StumpFireBowl, CarvedFireBowl, SkullFireBowl, BarrelFireBowl, MarbleFireBowl,
-    FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable
+    FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable,
+    TimberLantern, IronLantern
 }
 
 internal static class Designs
@@ -121,6 +122,7 @@ internal static class Designs
             "Campfire"=>Design.Campfire, "Stump Brazier"=>Design.StumpFireBowl,
             "Carved Brazier"=>Design.CarvedFireBowl, "Skull Brazier"=>Design.SkullFireBowl,
             "Barrel Brazier"=>Design.BarrelFireBowl, "Marble Brazier"=>Design.MarbleFireBowl,
+            "Wood Lamp-post"=>Design.TimberLantern, "Iron Lamp-post"=>Design.IronLantern,
             "Furnace"=>Design.StandardFurnace, "Heavy Furnace"=>Design.HeavyFurnace, "Mini-Forge"=>Design.MiniForge,
             "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
             "Preserves Jar"=>Design.PreservesJar, "Mayonnaise Machine"=>Design.MayonnaiseMachine,
@@ -169,7 +171,7 @@ internal static class Designs
                 154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114 or 115=>Design.Kiln,
                 >=304 and <=309=>Design.BigChest,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
-                141 or 142 or 159 or 219=>Design.Arcade, 152 or 153=>Design.Lamp,
+                141 or 142 or 159 or 219=>Design.Arcade, 152=>Design.TimberLantern, 153=>Design.IronLantern,
                 101=>Design.Incubator, 104=>Design.Heater,
                 221=>Design.Pedestal, 231=>Design.Solar, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
