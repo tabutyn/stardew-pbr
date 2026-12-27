@@ -135,7 +135,7 @@ internal sealed class Cutout
         if(Prop!=null)
         {
             float edge=softness*scale*.16f;
-            int rise=AnchorY-Y,top=AnchorY-Prop.Depth;
+            int rise=AnchorY-Y,top=AnchorY-Prop.RearDepth;
             if(rise!=0 || stamps==null || !stamps.TryCast(Prop,buffer,h,Left,top,sx,sy,edge))
                 Prop.Project(buffer,w,h,Left,top,sx,sy,edge,rise);
             return;

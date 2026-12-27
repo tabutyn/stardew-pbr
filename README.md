@@ -115,9 +115,9 @@ The orthographic art camera looks down at 45°. Its vertical scale matches the g
 
 Building shapes follow roof ridges, porches and wall corners measured in the game’s 45° view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair.
 
-Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Turning off live lighting restores the game’s rectangular mill shadow.
+Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Completed buildings with a recognized PBR model use the generated caster during live lighting. Turning off live lighting restores the game’s contact shadows.
 
-Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. Picking, the orbit view and shadow heights sample the same solids. The original analytic shapes still estimate lighting for any visible pixels the fit misses. Hidden walls, painted variants, animated parts and unusual custom art remain approximate.
+Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The physical orbit mesh supplies the occupied columns used by lantern, torch and sun shadows. Static blockers and moving prop shadows use the mesh height, underside and open space between parts. The game-angle color view retains the painted sprite edges. Press **C** in orbit to inspect the physical caster at that angle. Dynamic ground shadows use a sampled projection with soft edges, while the rotated view traces light from each surface. Hidden walls, painted variants, animated parts and unusual custom art remain approximate.
 
 The Release tests cover 69 craftable objects at their measured sprite sizes. Each case checks the selected model, compares its 45° projection with picking, and checks the shadow footprint. These checks run without the game. Use **F9** then **P** in a save with placed items to check the fit against their actual textures.
 
@@ -147,7 +147,7 @@ Wild tree seeds, sprouts and saplings follow the growth stage, orientation and f
 
 Trees use their terrain feature tile for depth, so a mushroom cap shares its stem’s root. On the standard farm the mod matches upper and lower fence tiles into upright panels and builds the receding rails between rows. The shrinking courses of rock at the end of a ridge form a slope back to ground level.
 
-The lighting worker reuses the lantern field while both the cursor and its 3D hit stay still. It caches sun visibility in map coordinates, rounding the ray slope to keep the largest shift under a sixth of a source pixel per axis. The current draw supplies moving shadows and reflected sprites, so picking up an item can clear both before the next wave update.
+The lighting worker reuses the lantern field while both the cursor and its 3D hit stay still. It caches sun visibility in map coordinates, rounding the ray slope to keep the largest shift under a sixth of a source pixel per axis. The current draw supplies moving shadows and reflected sprites, so picking up an item can clear both before the next wave update. Bank faces, scenery and moving sprites compete by reflected depth, and dry foreground paint clips the water surface.
 
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 

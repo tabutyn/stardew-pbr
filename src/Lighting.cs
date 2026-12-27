@@ -24,7 +24,7 @@ internal sealed class Lighting
     readonly float[] fixedShade, shade, sheetShade;
     readonly ActorCoverage coverage;
     internal ActorCoverage Coverage=>coverage;
-    readonly Dictionary<int,uint> mirrors=new();
+    readonly Dictionary<int,Reflections.ActorSample> mirrors=new();
     Cutout[]? mirroredPose;
     // Crowds project the cursor and fixed lamps at the same time.
     // Small scenes use shade for both passes in sequence instead.

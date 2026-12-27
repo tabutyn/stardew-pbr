@@ -27,7 +27,7 @@ internal static class RailChecks
             ColumnProjection(engine,columns,w,h,left,top,sx,sy,edge);
             identical&=spans.SequenceEqual(columns);
         }
-        check(identical,"grouped train shadow runs match the existing geometry projection, including clipped edges");
+        check(identical,"grouped train shadow runs match the occupied mesh intervals, including clipped edges");
     }
 
     static void ColumnProjection(Structure mesh,float[] mask,int w,int h,int left,int top,float sx,float sy,float softness)
@@ -37,21 +37,29 @@ internal static class RailChecks
         {
             float z=mesh.Column(x,y);
             if(z<=0)continue;
-            int steps=(int)MathF.Ceiling(z*Math.Max(Math.Abs(sx),Math.Abs(sy)));
-            for(int j=0;j<=steps;j++)
+            var gap=mesh.ColumnGap(x,y);
+            float low=mesh.Underside(x,y);
+            if(gap.Exists)
+                Interval(low,gap.Bottom);
+            Interval(gap.Exists?gap.Top:low,z);
+            void Interval(float bottom,float topZ)
             {
-                float height=j==0?0:z*j/steps;
-                int u=left+x+(int)MathF.Round(height*sx);
-                int v=top+y+(int)MathF.Round(height*sy);
-                if((uint)u>=w || (uint)v>=h)continue;
-                int i=v*w+u;
-                mask[i]=Math.Max(mask[i],.96f-.16f*height/z);
-                float edge=Math.Min(.38f,softness*height);
-                if(edge<=.01f)continue;
-                if(u>0)mask[i-1]=Math.Max(mask[i-1],edge);
-                if(u+1<w)mask[i+1]=Math.Max(mask[i+1],edge);
-                if(v>0)mask[i-w]=Math.Max(mask[i-w],edge);
-                if(v+1<h)mask[i+w]=Math.Max(mask[i+w],edge);
+                int steps=(int)MathF.Ceiling((topZ-bottom)*Math.Max(Math.Abs(sx),Math.Abs(sy)));
+                for(int j=0;j<=steps;j++)
+                {
+                    float height=j==0?bottom:bottom+(topZ-bottom)*j/steps;
+                    int u=left+x+(int)MathF.Round(height*sx);
+                    int v=top+y+(int)MathF.Round(height*sy);
+                    if((uint)u>=w || (uint)v>=h)continue;
+                    int i=v*w+u;
+                    mask[i]=Math.Max(mask[i],.96f-.16f*height/z);
+                    float edge=Math.Min(.38f,softness*height);
+                    if(edge<=.01f)continue;
+                    if(u>0)mask[i-1]=Math.Max(mask[i-1],edge);
+                    if(u+1<w)mask[i+1]=Math.Max(mask[i+1],edge);
+                    if(v>0)mask[i-w]=Math.Max(mask[i-w],edge);
+                    if(v+1<h)mask[i+w]=Math.Max(mask[i+w],edge);
+                }
             }
         }
     }

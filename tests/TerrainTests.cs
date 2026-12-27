@@ -248,6 +248,25 @@ internal static class TerrainTests
             "removing a prop clears its reflection without waiting for new water lighting");
         l.ComposeLive(d,new[]{pose});
         check(d.Emit[62*w+48]!=bare.Emit[62*w+48],"restoring a prop reflects it on the same frame");
+        Cutout Mark(int anchor,int y,uint ink)
+        {
+            var art=new Cutout(40,anchor,4,24);
+            art.Paint(40,y,ink);
+            return art;
+        }
+        var hidden=Mark(34,32,0xffdd00ff);
+        var mirrors=new Dictionary<int,Reflections.ActorSample>();
+        r.UpdateActors(new[]{hidden},mirrors);
+        check(!mirrors.ContainsKey(51*w+40) && r.Source(51*w+40)==44*w+40,
+            "the bank reflection occludes the farther object along the same mirrored ray");
+        var near=Mark(39,31,0xff66cc88);
+        var far=Mark(32,17,0xff1166cc);
+        int target=62*w+40;
+        r.UpdateActors(new[]{near,far},mirrors);
+        var winner=mirrors[target];
+        r.UpdateActors(new[]{far,near},mirrors);
+        check(winner==new Reflections.ActorSample(31,0xff66cc88) && mirrors[target]==winner,
+            "both moving orderings pick the nearer reflected surface");
         var wave=Reflections.Waves(83,97,1.112f);
         check(Math.Abs(wave.Normal.Length()-1)<.001f && wave!=Reflections.Waves(83,97,2),
             "directional waves keep moving with unit normals");

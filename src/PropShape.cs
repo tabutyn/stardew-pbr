@@ -11,11 +11,12 @@ internal sealed class PropShape
     readonly Proxy model;
     readonly Structure mesh;
     readonly ShadowSpans? spans;
-    readonly bool raised;
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Structure,ShadowSpans> sharedSpans=new();
     internal readonly float[]? DepthStamp;
     public Form Form=>model.Form;
     public int Depth=>mesh.Depth;
+    internal int RearDepth=>mesh.RearDepth;
+    internal int ForwardDepth=>mesh.ForwardDepth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
 
     internal PropShape(Cutout art,Proxy model)
@@ -23,8 +24,6 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        raised=model.Art.Kind==Kind.Furniture ||
-            model.Art.Kind is Kind.Drum or Kind.Machine && Builder.RaisedParts(model.Art.Design);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
         if(model.Art.Kind is Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
@@ -141,7 +140,7 @@ internal sealed class PropShape
     public bool Blocks(Vector3 p,Vector3 d)
     {
         float lo=0,hi=1;
-        static bool Slab(float a,float b,int size,ref float lo,ref float hi)
+        static bool Slab(float a,float b,float size,ref float lo,ref float hi)
         {
             if(Abs(b)<1e-6f)return a>=0 && a<size;
             float enter=-a/b,exit=(size-a)/b;
@@ -149,10 +148,10 @@ internal sealed class PropShape
             hi=Min(hi,Max(enter,exit));
             return lo<hi;
         }
-        p.Y+=mesh.Depth;
+        p.Y+=mesh.RearDepth;
         if(!Slab(p.X,d.X,mesh.Width,ref lo,ref hi) ||
            !Slab(p.Y,d.Y,mesh.Depth,ref lo,ref hi) ||
-           !Slab(p.Z,d.Z,mesh.Height,ref lo,ref hi))return false;
+           !Slab(p.Z,d.Z,Top,ref lo,ref hi))return false;
         int count=Math.Max(1,(int)Ceiling((hi-lo)*Max(Abs(d.X),Abs(d.Y))*2));
         float step=(hi-lo)/count;
         for(int k=0;k<count;k++)
@@ -161,8 +160,7 @@ internal sealed class PropShape
             var q=p+d*(a+.5f*step);
             float low=p.Z+d.Z*(d.Z<0?a+step:a);
             int x=(int)Floor(q.X),y=(int)Floor(q.Y);
-            if(mesh.Column(x,y)<=Max(0,low))continue;
-            if(!raised || low+Abs(d.Z)*step>=mesh.Underside(x,y))return true;
+            if(mesh.BlocksColumn(x,y,Max(0,low),low+Abs(d.Z)*step))return true;
         }
         return false;
     }
@@ -244,12 +242,17 @@ internal sealed class PropShape
         }
     }
 
-    // The wide carriage roofs consist of runs of equal-height columns.
-    // Move a run at once for each projected step. This gives the same
-    // max-coverage samples and soft perimeter as individual columns.
+    readonly record struct Column(float Bottom,float Roof,ShadowGap Gap)
+    {
+        internal static Column Read(Structure mesh,int x,int y)=>
+            new(mesh.Underside(x,y),mesh.Column(x,y),mesh.ColumnGap(x,y));
+    }
+
+    // Train bodies repeat entire runs of equal mesh columns. Compress the
+    // same occupied intervals used by the ordinary projector.
     sealed class ShadowSpans
     {
-        readonly record struct Run(int Left,int Right,int Row,float Roof);
+        readonly record struct Run(int Left,int Right,int Row,Column Solid);
         readonly Run[] rows;
         internal ShadowSpans(Structure mesh)
         {
@@ -258,38 +261,17 @@ internal sealed class PropShape
             for(int x=0;x<mesh.Width;)
             {
                 int left=x;
-                float top=mesh.Column(x++,y);
-                while(x<mesh.Width && mesh.Column(x,y)==top)x++;
-                if(top>0)list.Add(new(left,x,y,top));
+                var column=Column.Read(mesh,x++,y);
+                while(x<mesh.Width && Column.Read(mesh,x,y)==column)x++;
+                if(column.Roof>0)list.Add(new(left,x,y,column));
             }
             rows=list.ToArray();
         }
 
-        internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra)
+        internal void Project(float[] mask,int w,int h,int left,int top,float sx,float sy,float penumbra,int rise)
         {
-            float stretch=Max(Abs(sx),Abs(sy));
             foreach(var row in rows)
-            {
-                int steps=(int)Ceiling(row.Roof*stretch);
-                for(int j=0;j<=steps;j++)
-                {
-                    float z=j==0?0:row.Roof*j/steps;
-                    int x=left+(int)Round(z*sx),y=top+row.Row+(int)Round(z*sy);
-                    int l=Math.Max(0,x+row.Left),r=Math.Min(w,x+row.Right);
-                    if((uint)y>=h || l>=r)continue;
-                    int start=y*w+l,end=y*w+r;
-                    float value=.96f-.16f*z/row.Roof;
-                    for(int i=start;i<end;i++)mask[i]=Max(mask[i],value);
-                    float edge=Min(.38f,penumbra*z);
-                    if(edge<=.01f)continue;
-                    if(l>0)mask[start-1]=Max(mask[start-1],edge);
-                    if(r<w)mask[end]=Max(mask[end],edge);
-                    if(y>0)
-                        for(int i=start-w;i<end-w;i++)mask[i]=Max(mask[i],edge);
-                    if(y+1<h)
-                        for(int i=start+w;i<end+w;i++)mask[i]=Max(mask[i],edge);
-                }
-            }
+                ProjectColumn(mask,w,h,left+row.Left,left+row.Right,top+row.Row,sx,sy,penumbra,rise,row.Solid);
         }
     }
 
@@ -297,30 +279,46 @@ internal sealed class PropShape
     {
         if(spans!=null)
         {
-            spans.Project(mask,w,h,left,top,sx,sy,penumbra);
+            spans.Project(mask,w,h,left,top,sx,sy,penumbra,rise);
             return;
         }
         for(int y=0;y<mesh.Depth;y++)
         for(int x=0;x<mesh.Width;x++)
         {
-            float roof=mesh.Column(x,y);
-            if(roof<=0)continue;
-            // A raised seat or tabletop cannot cast from the floor.
-            float bottom=raised?mesh.Underside(x,y):0;
-            int steps=(int)Ceiling((roof-bottom)*Max(Abs(sx),Abs(sy)));
+            var column=Column.Read(mesh,x,y);
+            if(column.Roof>0)
+                ProjectColumn(mask,w,h,left+x,left+x+1,top+y,sx,sy,penumbra,rise,column);
+        }
+    }
+
+    static void ProjectColumn(float[] mask,int w,int h,int left,int right,int row,float sx,float sy,
+        float penumbra,int rise,Column column)
+    {
+        if(column.Gap.Exists)
+            Interval(column.Bottom,column.Gap.Bottom);
+        Interval(column.Gap.Exists?column.Gap.Top:column.Bottom,column.Roof);
+
+        void Interval(float bottom,float top)
+        {
+            int steps=(int)Ceiling((top-bottom)*Max(Abs(sx),Abs(sy)));
             for(int j=0;j<=steps;j++)
             {
-                float z=j==0?bottom:bottom+(roof-bottom)*j/steps;
-                int u=left+x+(int)Round((z+rise)*sx),v=top+y+(int)Round((z+rise)*sy);
-                if((uint)u>=w || (uint)v>=h)continue;
-                int i=v*w+u;
-                mask[i]=Max(mask[i],.96f-.16f*z/roof);
-                float edge=Min(.38f,penumbra*(z+rise));
+                float z=j==0?bottom:bottom+(top-bottom)*j/steps;
+                float shadowHeight=z+rise;
+                int dx=(int)Round(shadowHeight*sx),y=row+(int)Round(shadowHeight*sy);
+                int l=Math.Max(0,left+dx),r=Math.Min(w,right+dx);
+                if((uint)y>=h || l>=r)continue;
+                int start=y*w+l,end=y*w+r;
+                float value=.96f-.16f*z/column.Roof;
+                for(int i=start;i<end;i++)mask[i]=Max(mask[i],value);
+                float edge=Min(.38f,penumbra*shadowHeight);
                 if(edge<=.01f)continue;
-                if(u>0)mask[i-1]=Max(mask[i-1],edge);
-                if(u+1<w)mask[i+1]=Max(mask[i+1],edge);
-                if(v>0)mask[i-w]=Max(mask[i-w],edge);
-                if(v+1<h)mask[i+w]=Max(mask[i+w],edge);
+                if(l>0)mask[start-1]=Max(mask[start-1],edge);
+                if(r<w)mask[end]=Max(mask[end],edge);
+                if(y>0)
+                    for(int i=start-w;i<end-w;i++)mask[i]=Max(mask[i],edge);
+                if(y+1<h)
+                    for(int i=start+w;i<end+w;i++)mask[i]=Max(mask[i],edge);
             }
         }
     }

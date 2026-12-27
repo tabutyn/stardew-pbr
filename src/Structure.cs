@@ -70,6 +70,8 @@ internal sealed class Structure
     readonly float[]? underside;
     readonly ShadowGap[]? gaps;
     internal bool SeparateShadowParts=>gaps!=null;
+    internal int RearDepth=>rearDepth;
+    internal int ForwardDepth=>Depth-rearDepth;
     internal bool NativeContacts { get; private set; }
     readonly int rearDepth;
 
@@ -162,6 +164,19 @@ internal sealed class Structure
         int i=y*Width+x;
         float bottom=underside[i];
         return bottom<above[i]?bottom:0;
+    }
+
+    internal ShadowGap ColumnGap(int x,int y)=>
+        gaps==null || (uint)x>=Width || (uint)y>=Depth?default:gaps[y*Width+x];
+
+    // The thresholds are rasterized from WorldFaces. Moving models use the
+    // same occupied intervals as Scene.Blocks uses for stationary models.
+    internal bool BlocksColumn(int x,int y,float low,float high)
+    {
+        float top=Column(x,y);
+        if(top<=0 || low>=top || high<Underside(x,y))return false;
+        var gap=ColumnGap(x,y);
+        return !(gap.Contains(low) && gap.Contains(high));
     }
 
     internal float[] BackSamples()

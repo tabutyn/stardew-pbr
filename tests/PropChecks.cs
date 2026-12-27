@@ -137,8 +137,8 @@ internal static class PropChecks
         var bank=new Scene(new Frame(w,h,new byte[3*w*h],owner,
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,48,64,32,h-64)},
             Array.Empty<Vector2>(),Tiles:tiles));
-        var mirrors=new Dictionary<int,uint>();
-        var expected=new Dictionary<int,uint>();
+        var mirrors=new Dictionary<int,Reflections.ActorSample>();
+        var expected=new Dictionary<int,Reflections.ActorSample>();
         var field=Enumerable.Range(-1,17).SelectMany(k=>Enumerable.Range(0,10)
             .Select(n=>vine.Place(k*8,n*10-18))).ToArray();
         foreach(var a in field)
@@ -153,7 +153,10 @@ internal static class PropChecks
                 {
                     if(!WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+z,z),plane,out float mirror))continue;
                     int i=(int)MathF.Floor(mirror)*w+x;
-                    if((uint)i<w*h && bank.Water!.Receiver(i) && bank.Height[i]==plane)expected[i]=a.Pixel(x,y);
+                    if((uint)i>=w*h || !bank.Water!.Receiver(i) || bank.Height[i]!=plane)continue;
+                    int scenery=bank.Water.Source(i);
+                    if((scenery<0 || scenery/w<=y) && (!expected.TryGetValue(i,out var near) || near.SourceRow<=y))
+                        expected[i]=new(y,a.Pixel(x,y));
                 }
             }
         }

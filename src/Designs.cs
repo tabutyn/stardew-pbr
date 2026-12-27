@@ -78,7 +78,7 @@ internal static class Designs
         Math.Abs(center-tileX-tilesWide*.5f)<=.51f &&
         Math.Abs(width-tilesWide*16)<=16 && height>=tilesHigh*16;
 
-    internal static Design Building(string asset,int frame=0) => asset switch
+    internal static Design Building(string asset,int frame=0,Design fallback=Design.Shed) => asset switch
     {
         "houses" or "farmhouse" => frame>=288?Design.Manor:frame>=144?Design.Cottage:Design.House,
         "big barn"=>Design.LargeBarn, "deluxe barn"=>Design.DeluxeBarn, "barn"=>Design.Barn,
@@ -94,8 +94,11 @@ internal static class Designs
         _ when asset.EndsWith("pet bowl",StringComparison.Ordinal)=>Design.Bowl,
         _ when asset.EndsWith("obelisk",StringComparison.Ordinal)=>Design.Obelisk,
         _ when asset.EndsWith("cabin",StringComparison.Ordinal)=>Design.Cabin,
-        _=>Design.Shed
+        _=>fallback
     };
+
+    internal static bool HasBuildingProxy(string building)=>
+        Builder.Shell(Building(building.ToLowerInvariant(),fallback:Design.None)).Width>0;
 
     // Sprite indices are also available during a draw with no object lookup
     // (lids, animation frames, or the map renderer drawing tile fragments).

@@ -247,7 +247,7 @@ internal sealed class Survey
             if(elevationMap && p.Art.Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge or Kind.DescendingRidge) &&
                p.Art.Design!=Design.IslandSuspension && !GorgeBridge.Model(p.Art.Design))continue;
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
-            if(artAngle && p.Mesh?.NativeContacts==true)continue;
+            if(artAngle && paint && p.Mesh?.NativeContacts==true)continue;
             if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
             float support=scene.Support(p);
             float level=support+p.Lift;
@@ -269,8 +269,8 @@ internal sealed class Survey
         }
         if(elevationMap)return;
         foreach(var part in scene.Fences.Parts)
-            if(!artAngle || !scene.Fences.UsesNativeWood(part.Owner))Bar(part);
-        if(artAngle && (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
+            if(!artAngle || !paint || !scene.Fences.UsesNativeWood(part.Owner))Bar(part);
+        if(artAngle && paint && (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
             NativeSurfaces();
         timber=default;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
@@ -332,8 +332,7 @@ internal sealed class Survey
         int i=y*rw+x;
         if(!authoredOrder && d<=depth[i])return;
         depth[i]=d;
-        pixels[i]=paint?(fragmentNormal==null?Pack(OrbitArt.Tint(ink,normal)):ink):
-            Shade(normal,z);
+        pixels[i]=fragmentNormal==null?Pack(OrbitArt.Tint(ink,normal)):ink;
         if(fragmentNormal==null)return;
         fragmentNormal[i]=normal;fragmentOwner![i]=id;
     }
@@ -428,7 +427,7 @@ internal sealed class Survey
         if(s.Gate is { } gate)
         {
             int id=owner;
-            if(artAngle && gate.NativeWood)
+            if(artAngle && paint && gate.NativeWood)
             {
                 int left=Math.Max(0,(int)Floor(Project(new(s.Left,pivot.Y,pivot.Z)).X));
                 int right=Math.Min(rw,(int)Ceiling(Project(new(s.Left+s.Width,pivot.Y,pivot.Z)).X));
@@ -899,7 +898,9 @@ internal sealed class Survey
             bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             var eye=new Vector3(sin*forward,cos*forward,up);
-            foreach(var f in artAngle?p.Mesh.Faces:p.Mesh.WorldFaces)
+            // The native color view can match authored sprite edges.
+            // Geometry and normal inspection always show the caster.
+            foreach(var f in artAngle && paint?p.Mesh.Faces:p.Mesh.WorldFaces)
             {
                 if((closed || p.Art.Kind==Kind.Transport) && Vector3.Dot(f.Normal,eye)<=0)continue;
                 // A chimney or inset gable starts at its own front edge.

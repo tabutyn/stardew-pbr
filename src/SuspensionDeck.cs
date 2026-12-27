@@ -45,10 +45,10 @@ internal readonly record struct SuspensionGrade(SuspensionSpan Span,float West,f
         }
         var triangles=Array.ConvertAll(geometry.Faces,f=>{
             var n=Vector3.Normalize(new Vector3(f.Normal.X-slope*(f.Normal.Y+f.Normal.Z),f.Normal.Y,f.Normal.Z));
-            return new Facet(Lift(f.A),Lift(f.B),Lift(f.C),n);
+            return new Facet(Lift(f.A),Lift(f.B),Lift(f.C),n,f.CastsShadow);
         });
-        return new Structure(triangles,geometry.Width,geometry.Height,geometry.Depth,true,
-            (int)MathF.Ceiling(Math.Abs(East-West)));
+        return new Structure(triangles,geometry.Width,geometry.Height,geometry.RearDepth,true,
+            geometry.ForwardDepth+(int)MathF.Ceiling(Math.Abs(East-West)));
     }
 }
 

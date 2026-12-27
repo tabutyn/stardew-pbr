@@ -43,8 +43,9 @@ internal sealed class Reflections
                 if((uint)py>=h)continue;
                 int j=x+w*py;
                 if(!Receiver(j) || scene.Height[j]!=level)continue;
-                // At a given mirror pixel the lowest visible source is
-                // nearest the bank. Never reflect a surface into itself.
+                // The reflected camera sees the greater projected source
+                // row first. This loop visits those rows in ascending depth.
+                // Never reflect the receiving surface into itself.
                 if(i!=j)source[j]=i+1;
             }
         }
@@ -71,7 +72,21 @@ internal sealed class Reflections
         return false;
     }
 
-    public void UpdateActors(Cutout[] actors,Dictionary<int,uint> moving)
+    internal readonly record struct ActorSample(int SourceRow,uint Color);
+
+    // Mirrored depth along (0,1,1) is Y + (2*waterZ - Z), or the
+    // original projected row plus a constant for this water plane.
+    // Use that same depth for bank faces, other scenery and live sprites.
+    void StoreActor(Dictionary<int,ActorSample> moving,int target,int row,uint color)
+    {
+        if(color==0)return;
+        int background=Source(target);
+        if(background>=0 && background/w>row)return;
+        if(moving.TryGetValue(target,out var old) && old.SourceRow>row)return;
+        moving[target]=new(row,color);
+    }
+
+    public void UpdateActors(Cutout[] actors,Dictionary<int,ActorSample> moving)
     {
         moving.Clear();
         foreach(var actor in actors)
@@ -93,7 +108,7 @@ internal sealed class Reflections
                             int sample=(int)Floor(mirror);
                             if((uint)sample>=h)continue;
                             int i=x+w*sample;
-                            if(Receiver(i) && map.Height[i]==level)moving[i]=actor.Pixel(x,y);
+                            if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,actor.Pixel(x,y));
                         }
                     }
                     continue;
@@ -108,8 +123,7 @@ internal sealed class Reflections
                     {
                         int j=x+w*py;
                         if(!Receiver(j)||map.Height[j]!=level)continue;
-                        uint color=actor.Pixel(x,y);
-                        if(color!=0)moving[j]=color;
+                        StoreActor(moving,j,y,actor.Pixel(x,y));
                     }
                 }
             }
@@ -139,12 +153,13 @@ internal sealed class Reflections
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
         Vector3 Incident,float Mix,float ActorMix,float Crest)
     {
-        public void Apply(Dictionary<int,uint>? moving,float exposure,ref Vector3 factor,ref Vector3 emission)
+        public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission)
         {
             float mix=Mix;
             Vector3 color;
-            if(moving!=null && moving.TryGetValue(Mirror,out uint a))
+            if(moving!=null && moving.TryGetValue(Mirror,out var actor))
             {
+                uint a=actor.Color;
                 color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*Incident;
                 mix=ActorMix;
             }

@@ -207,11 +207,12 @@ internal sealed partial class Capture
     // Only suppress the vanilla farmer oval during our own capture and
     // world pass. F8 off, other locations, and normal screenshots keep it.
     static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
-    // For these fitted foundations, use their actual caster instead of
-    // leaving a second rectangular shadow in either capture or gameplay.
+    // The native contact shadow is baked into the sprites drawn before
+    // lighting. Suppress it where a completed building has a PBR caster.
     static bool KeepBuildingShadow(StardewValley.Buildings.Building __instance) =>
         (recording==null && (actorPass==null || Game1.game1.takingMapScreenshot)) ||
-        __instance.buildingType.Value is not ("Mill" or "Big Shed");
+        __instance.daysOfConstructionLeft.Value>0 ||
+        !Designs.HasBuildingProxy(__instance.buildingType.Value);
 
     // The normal game still draws every object. Only our background
     // capture omits the entries already represented in the live layer.

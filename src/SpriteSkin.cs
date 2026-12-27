@@ -236,8 +236,8 @@ internal static class SpriteSkin
             if(!Painted(x,y+1))Rim(c,d);
             if(!Painted(x-1,y))Rim(d,a);
         }
-        var fitted=new Structure(faces.ToArray(),w,h,template.Depth,true,
-            physicalFaces:preserveSolid?template.WorldFaces:null,
+        var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
+            forwardDepth:template.ForwardDepth,physicalFaces:preserveSolid?template.WorldFaces:null,
             separateShadowParts:preserveSolid && template.SeparateShadowParts);
         if(measuredContacts)fitted.CopyPaintedContacts(template,mask);
         return fitted;

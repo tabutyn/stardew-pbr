@@ -114,7 +114,11 @@ internal sealed class ActorRays
                 extraBands=Math.Max(extraBands,(int)Ceiling((a.AnchorY-gate.MinPoint.Y)/16));
                 forwardBands=Math.Max(forwardBands,(int)Ceiling((gate.MaxPoint.Y-a.AnchorY)/16));
             }
-            if(a.Prop!=null)extraBands=Math.Max(extraBands,(a.Prop.Depth+15)/16);
+            if(a.Prop is { } prop)
+            {
+                extraBands=Math.Max(extraBands,(prop.RearDepth+15)/16);
+                forwardBands=Math.Max(forwardBands,(prop.ForwardDepth+15)/16);
+            }
             int band=Band(y);
             first=Math.Min(first,band);
             last=Math.Max(last,band);
@@ -147,10 +151,11 @@ internal sealed class ActorRays
         float phaseX=a.Volume!=null?a.OffsetX*.25f:0;
         float phaseY=a.Volume!=null?a.OffsetY*.25f:0;
         float depth=a.Volume?.Reach??0;
-        float y0=plane.Y-depth-(a.Prop?.Depth??0),y1=plane.Y+depth;
+        float y0=plane.Y-depth-(a.Prop?.RearDepth??0);
+        float y1=plane.Y+depth+(a.Prop?.ForwardDepth??0);
         float low=plane.Y-phaseY-a.Y;
         var min=new Vector3(a.Left+phaseX,y0,low-depth);
-        var max=new Vector3(a.Left+phaseX+a.Width,y1,low+a.Top+depth);
+        var max=new Vector3(a.Left+phaseX+a.Width,y1,low+Max(a.Top,a.Prop?.Top??0)+depth);
         return (min,max);
     }
 
@@ -208,7 +213,8 @@ internal sealed class ActorRays
         if(a.Prop is { } resource)
         {
             if(Max(p.X,p.X+ray.X)<a.Left || Min(p.X,p.X+ray.X)>=a.Left+a.Width ||
-               Max(p.Y,p.Y+ray.Y)<plane.Y-resource.Depth || Min(p.Y,p.Y+ray.Y)>plane.Y)return false;
+               Max(p.Y,p.Y+ray.Y)<plane.Y-resource.RearDepth ||
+               Min(p.Y,p.Y+ray.Y)>plane.Y+resource.ForwardDepth)return false;
             return resource.Blocks(p-new Vector3(a.Left,plane.Y,plane.Y-a.Y),ray);
         }
         var volume=a.Volume;
