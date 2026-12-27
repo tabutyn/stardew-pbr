@@ -33,7 +33,6 @@ internal sealed partial class Builder
         Design.Torch=>(3,3),
         Design.TripodBrazier=>(16,10),
         Design.FarmComputer=>(16,10),
-        Design.Keg=>(16,12),
         Design.MapSaloon=>(112,64),
         Design.MapMarket=>(192,79),
         Design.MapFishShop=>(149,62),
@@ -147,7 +146,7 @@ internal sealed partial class Builder
         Design.MapStationBench=>(48,8), Design.MapStationChair=>(16,12),
         Design.MapStationSignal=>(16,7), Design.MapStationDropBox=>(32,13),
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
-        _=>default
+        _=>MachineShell(shape)
     };
 
     void BarnShell(int width,int depth,int height,int doorLeft)
@@ -191,7 +190,7 @@ internal sealed partial class Builder
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
 
-    internal static bool MeasuredCraftable(Design design)=>design is
+    internal static bool MeasuredCraftable(Design design)=>AuthoredMachine(design) || design is
         Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch
@@ -768,7 +767,8 @@ internal sealed partial class Builder
                 Turn(24,center,5.5f,4,20,(15,.82f),(21,1),(21,.73f),(16,.68f));
                 break;
             default:
-                CraftableGeometry(shape);
+                if(AuthoredMachine(shape))ReviewedMachine(shape);
+                else CraftableGeometry(shape);
                 break;
         }
     }

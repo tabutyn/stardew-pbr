@@ -67,7 +67,8 @@ internal enum Design
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
     MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
-    QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace
+    QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
+    StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator
 }
 
 internal static class Designs
@@ -112,9 +113,10 @@ internal static class Designs
             "Heater"=>Design.Heater, "Incubator"=>Design.Incubator,
             "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Drum,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
-            "Furnace" or "Heavy Furnace" or "Mini-Forge"=>Design.Furnace,
+            "Furnace"=>Design.StandardFurnace, "Heavy Furnace" or "Mini-Forge"=>Design.Furnace,
             "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
-            "Preserves Jar" or "Mayonnaise Machine" or "Oil Maker"=>Design.Jar,
+            "Preserves Jar"=>Design.PreservesJar, "Mayonnaise Machine"=>Design.MayonnaiseMachine,
+            "Oil Maker"=>Design.OilMaker, "Tapper"=>Design.FarmTapper,
             "Cheese Press"=>Design.CheesePress, "Slime Egg-Press" or "Geode Crusher"=>Design.Press,
             "Loom"=>Design.Textile, "Sewing Machine"=>Design.Loom, "Auto-Petter"=>Design.Rod,
             "Lightning Rod"=>Design.Post, "Solar Panel"=>Design.Solar,
@@ -122,7 +124,8 @@ internal static class Designs
             "Garden Pot"=>Design.Pot, "Workbench"=>Design.Bench,
             "Dark Sign"=>Design.DarkSign, "Wood Sign" or "Stone Sign"=>Design.Sign, "Text Sign"=>Design.TextSign,
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker" or "Worm Bin" or "Deluxe Worm Bin"=>Design.Trough,
-            "Dehydrator" or "Recycling Machine" or "Seed Maker" or "Crystalarium"=>Design.Machine,
+            "Dehydrator"=>Design.Dehydrator, "Recycling Machine"=>Design.RecyclingMachine,
+            "Seed Maker"=>Design.SeedMaker, "Crystalarium"=>Design.Machine,
             "Wood Chipper" or "Hopper" or "Bone Mill" or "Deconstructor"=>Design.Hopper,
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
@@ -133,13 +136,15 @@ internal static class Designs
                 8=>Design.FarmScarecrow,
                 110 or 113 or 126 or >=136 and <=140 or 167=>Design.Scarecrow,
                 40=>Design.Cane, 44=>Design.HookRight, 41=>Design.Canes, 42=>Design.MixedCanes,
-                43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105 or 264=>Design.Tapper,
+                43=>Design.RedCanes, 76=>Design.Spears, 82=>Design.Door, 105=>Design.FarmTapper, 264=>Design.Tapper,
                 9 or 72=>Design.Post, 10 or 11=>Design.Hive,
                 12=>Design.Keg, 118 or 120 or 122 or 124 or 163 or 262=>Design.Drum, 174=>Design.Spout,
-                13 or 14 or 288 or 289 or 294 or 295=>Design.Furnace,
-                15 or 19 or 24 or 96 or 97 or 98 or 156 or 254=>Design.Jar,
+                13 or 14=>Design.StandardFurnace, 288 or 289 or 294 or 295=>Design.Furnace,
+                15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
+                96 or 97 or 98 or 156 or 254=>Design.Jar,
                 16=>Design.CheesePress, 158 or 182=>Design.Press, 17 or 18=>Design.Textile, 247=>Design.Loom,
-                20 or 21 or 25 or 165 or 209 or 246 or 286=>Design.Machine,
+                20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
+                21 or 165 or 209 or 246=>Design.Machine,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66 or 208=>Design.Bench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29 or 238=>Design.Obelisk, 35 or 46 or 283=>Design.Log,
                 37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
@@ -319,23 +324,6 @@ internal sealed partial class Builder
             case Design.Spout:
                 RoundBody((0,.9f),(48,1),(56,.91f));Box(26,55,28,65,53,85);
                 Box(45,94,37,63,75,87);Box(73,96,34,64,82,100);break;
-            case Design.Hive:
-                Legs(25);
-                Box(9,91,3,94,22,67);
-                Roof(3,94,67,(9,77),(33,98),(67,98),(91,77));
-                Box(5,95,0,8,64,73);
-                Box(25,75,0,6,31,38);break;
-            case Design.Textile:
-                // The loom's inclined warp sits between two narrow uprights.
-                Box(14,84,7,93,0,16);
-                Box(14,28,8,91,12,72);Box(76,90,8,91,12,72);
-                Across(22,77,13,(12,35),(82,100));
-                Box(0,100,34,86,47,73);Box(18,89,70,94,78,89);
-                break;
-            case Design.CheesePress:
-                Turn(50,50,50,50,12,(0,.86f),(12,1),(48,1),(58,.75f));
-                Box(19,81,25,78,44,71);Box(43,57,31,68,63,100);
-                Box(37,63,29,72,91,100);break;
             case Design.FancyTable:
                 Turn(50,50,50,50,12,(0,.77f),(10,.93f),(17,.55f),(25,.23f),
                     (58,.23f),(63,.84f),(72,1),(93,1),(100,.87f));break;
@@ -374,9 +362,6 @@ internal sealed partial class Builder
             case Design.Arcade:
                 Box(4,96,0,90,0,45);Box(9,91,23,100,45,86);
                 Box(0,100,0,100,40,48);Box(0,100,0,100,83,100);break;
-            case Design.Smoker:
-                Box(1,99,1,99,0,61);Roof(0,100,58,(0,60),(48,80),(100,60));
-                Box(57,83,59,84,65,100);break;
             case Design.Solar:
                 Box(6,94,4,96,0,7);Box(37,63,35,65,0,57);
                 // Two sloped planes enclose a thin photovoltaic panel.

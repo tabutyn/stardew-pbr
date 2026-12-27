@@ -23,14 +23,14 @@ internal static class PlaceableChecks
         ("Crab Pot",-1,16,15,Design.Trough),
         ("Crystalarium",21,16,26,Design.Machine),
         ("Dark Sign",39,16,31,Design.DarkSign),
-        ("Dehydrator",286,16,29,Design.Machine),
+        ("Dehydrator",286,16,29,Design.Dehydrator),
         ("Deluxe Scarecrow",167,16,31,Design.Scarecrow),
         ("Deluxe Worm Bin",298,16,27,Design.Trough),
         ("Drum Block",-1,14,15,Design.Box),
         ("Farm Computer",239,16,30,Design.FarmComputer),
         ("Fish Smoker",296,15,32,Design.Smoker),
         ("Flute Block",-1,14,15,Design.Box),
-        ("Furnace",13,14,28,Design.Furnace),
+        ("Furnace",13,14,28,Design.StandardFurnace),
         ("Garden Pot",62,16,20,Design.Pot),
         ("Geode Crusher",182,16,28,Design.Press),
         ("Gold Brazier",145,14,24,Design.Brazier),
@@ -43,18 +43,18 @@ internal static class PlaceableChecks
         ("Lightning Rod",9,7,27,Design.Post),
         ("Loom",17,16,24,Design.Textile),
         ("Marble Brazier",151,14,25,Design.Brazier),
-        ("Mayonnaise Machine",24,14,26,Design.Jar),
+        ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
         ("Mini-Forge",294,16,28,Design.Furnace),
         ("Mini-Jukebox",209,16,32,Design.Machine),
         ("Mini-Obelisk",238,16,31,Design.Obelisk),
         ("Mushroom Log",283,16,22,Design.Log),
-        ("Oil Maker",19,14,23,Design.Jar),
+        ("Oil Maker",19,14,23,Design.OilMaker),
         ("Ostrich Incubator",254,16,32,Design.Jar),
-        ("Preserves Jar",15,16,26,Design.Jar),
+        ("Preserves Jar",15,16,26,Design.PreservesJar),
         ("Quality Sprinkler",-1,16,14,Design.QualitySprinkler),
-        ("Recycling Machine",20,14,24,Design.Machine),
+        ("Recycling Machine",20,14,24,Design.RecyclingMachine),
         ("Scarecrow",8,16,31,Design.FarmScarecrow),
-        ("Seed Maker",25,14,24,Design.Machine),
+        ("Seed Maker",25,14,24,Design.SeedMaker),
         ("Skull Brazier",149,14,23,Design.Brazier),
         ("Slime Egg-Press",158,16,32,Design.Press),
         ("Slime Incubator",156,16,32,Design.Jar),
@@ -67,7 +67,7 @@ internal static class PlaceableChecks
         ("Stone Chest",232,16,22,Design.Chest),
         ("Stone Sign",38,16,31,Design.Sign),
         ("Stump Brazier",147,14,24,Design.Brazier),
-        ("Tapper",105,11,25,Design.Tapper),
+        ("Tapper",105,11,25,Design.FarmTapper),
         ("Text Sign",281,14,22,Design.TextSign),
         ("Torch",-1,3,5,Design.Torch),
         ("Tub o' Flowers",108,16,30,Design.Plant),
@@ -81,6 +81,7 @@ internal static class PlaceableChecks
     public static void Run(Action<bool,string> check)
     {
         CheckOverhangs(check);
+        ReviewedMachineSurfaces(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -235,6 +236,50 @@ internal static class PlaceableChecks
         lifted.Project(mask,w,h,-10000,lifted.AnchorY,10000,20000,0);
         check(start>0 && Array.FindIndex(mask,v=>v>0)==start+rise,
             "directional shadows start at the projected height of the airborne chest");
+    }
+
+    static void ReviewedMachineSurfaces(Action<bool,string> check)
+    {
+        static Structure Model(Design design,int width,int height,int depth)=>Builder.Make(design,width,height,depth);
+        static bool Front(Structure mesh,int x,int y,float depth)=>
+            mesh.Hit(x,y,out var z,out var normal) && normal.Y>.999f &&
+            Math.Abs(mesh.Height-y-.5f-z-depth)<.01f;
+
+        var furnace=Model(Design.StandardFurnace,14,28,12);
+        var jar=Model(Design.PreservesJar,16,26,15);
+        check(Enumerable.Range(3,8).All(x=>Math.Abs(furnace.Column(x,6)-16)<.01f) &&
+              Enumerable.Range(3,10).All(x=>Math.Abs(jar.Column(x,7)-12.5f)<.01f),
+            "the furnace plate and preserves jar lid keep their full flat tops in the shadow mesh");
+
+        var mayo=Model(Design.MayonnaiseMachine,14,26,11);
+        var cheese=Model(Design.CheesePress,14,29,10);
+        check(mayo.Column(6,6)>15 && mayo.Column(1,6)<14.1f &&
+              cheese.Column(7,5)>22 && cheese.Column(4,5)>17 && cheese.Column(1,5)<14,
+            "the mayo machine has two cylinders and the cheese press has a base, drum and thin spindle");
+
+        var hive=Model(Design.Hive,16,31,10);
+        var tapper=Model(Design.FarmTapper,11,25,7);
+        check(Front(hive,7,12,.25f) && hive.Hit(6,5,out _,out var roof) && roof.Z>.5f &&
+              tapper.Column(5,3)>17 && tapper.Underside(1,3)>0.5f,
+            "the hive's gable stays on the front and the tapper's mounted hood has clearance");
+
+        var seed=Model(Design.SeedMaker,14,24,8);
+        var oil=Model(Design.OilMaker,14,23,8);
+        check(seed.Column(7,4)<15 && seed.Column(4,4)>16 &&
+              oil.BlocksColumn(4,4,16,16) && oil.BlocksColumn(9,4,16,16) &&
+              !oil.BlocksColumn(7,4,16,16) && oil.BlocksColumn(7,4,18,18),
+            "the seed cylinder has a recessed opening and the oil pipes have a real gap below the crosspiece");
+
+        check(Front(Model(Design.RecyclingMachine,14,24,8),6,14,.5f) &&
+              Front(Model(Design.Dehydrator,16,29,10),7,17,.5f) &&
+              Front(Model(Design.Smoker,15,32,12),7,19,0),
+            "recycling machine, dehydrator and fish smoker cabinet fronts are plumb");
+
+        var loom=Model(Design.Textile,16,24,8);
+        check(loom.BlocksColumn(8,4,12.75f,12.75f) &&
+              !loom.BlocksColumn(11,4,9.5f,9.5f) &&
+              loom.BlocksColumn(14,4,12.75f,12.75f),
+            "the loom has a hub, a solid wheel rim and space between its spokes");
     }
 
     static void DynamicMachine(Action<bool,string> check)

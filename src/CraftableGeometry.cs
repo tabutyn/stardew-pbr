@@ -7,7 +7,7 @@ internal sealed partial class Builder
     internal static bool RaisedParts(Design shape) => FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || shape is
         Design.Shed or Design.Coop or Design.MapFieldTable or Design.MapFieldDesk or
         Design.Sign or Design.TextSign or Design.DarkSign or Design.TripodBrazier or
-        Design.FarmComputer or Design.Keg or Design.Solar or Design.Well or Design.MapFishShop or
+        Design.FarmComputer or Design.Solar or Design.Well or Design.MapFishShop or
         Design.MapDesertBench or Design.MapDesertSkull or Design.MapDesertStop or
         Design.MapMayorHouse or Design.MapMuseum or Design.MapTrailer or Design.MapRanchStable or Design.MapMinePortal or Design.MapIslandCabin or
         Design.MapCalderaForge or Design.MapIslandTreehouse or Design.MapDesertCavern or
@@ -72,15 +72,6 @@ internal sealed partial class Builder
                 Box(9,11,5,7,20,28);
                 Box(8,12,5,7,27,29);
                 break;
-            case Design.Keg:
-                KegBarrel();
-                foreach(int x in new[]{1,12})
-                {
-                    Box(x,x+3,0,3,0,9);
-                    Box(x,x+3,8,11,0,9);
-                }
-                Box(6,10,0,2,3,6);
-                break;
         }
     }
 
@@ -102,31 +93,6 @@ internal sealed partial class Builder
         {
             var (a,b,c,n)=faces[i];
             faces[i]=(Move(a),Move(b),Move(c),n);
-        }
-    }
-
-    void KegBarrel()
-    {
-        const int steps=16;
-        (float Depth,float Scale)[] rings={(2,.85f),(3,.95f),(6,1),(9,1),(11,.93f),(12,.84f)};
-        Vector3 Rim(int ring,int step)
-        {
-            var (d,scale)=rings[ring];
-            float angle=MathF.Tau*step/steps;
-            return P(8+8*scale*MathF.Cos(angle),d,13+8*scale*MathF.Sin(angle));
-        }
-        for(int step=0;step<steps;step++)
-        {
-            for(int ring=1;ring<rings.Length;ring++)
-            {
-                var a=Rim(ring-1,step);var b=Rim(ring-1,step+1);
-                var c=Rim(ring,step+1);var d=Rim(ring,step);
-                var radial=(a+b+c+d)*.25f;
-                Quad(a,b,c,d,new Vector3(radial.X-8,0,radial.Z-13));
-            }
-            int last=rings.Length-1;
-            Tri(P(8,rings[0].Depth,13),Rim(0,step),Rim(0,step+1),Vector3.UnitY);
-            Tri(P(8,rings[last].Depth,13),Rim(last,step),Rim(last,step+1),-Vector3.UnitY);
         }
     }
 }

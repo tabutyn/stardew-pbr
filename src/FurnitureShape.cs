@@ -21,7 +21,8 @@ internal static class PlacedShape
     {
         if(pixels.Length!=16*32 || design==Design.None)return null;
         Kind kind=design switch {
-            Design.Keg or Design.Drum or Design.Jar or Design.Kiln or Design.Furnace=>Kind.Drum,
+            Design.Keg or Design.Drum or Design.Jar or Design.Kiln or Design.Furnace or
+            Design.StandardFurnace or Design.PreservesJar or Design.MayonnaiseMachine or Design.OilMaker=>Kind.Drum,
             _=>Kind.Machine
         };
         return Fit(kind,design,0,0,16,32,false,pixels);
@@ -55,6 +56,7 @@ internal static class PlacedShape
             art.Paint(x,y,pixel|0xff000000u);
         }
         return new(art,proxy with {Mesh=SpriteSkin.Shape(template,mask,false,
-            preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable)});
+            preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable,
+            measuredContacts:Builder.AuthoredMachine(design))});
     }
 }

@@ -1515,13 +1515,15 @@ internal sealed partial class Capture
             anchor=shape.Y;
         }
         Design model=transport;
-        bool stencil=false;
+        bool stencil=false,machineStencil=false;
         if(furnishing is { } piece)model=piece.Design;
         else if(tex.Name=="tilesheets/craftables")
         {
             int index=(int)MathF.Round(xy.Y)/32*(tex.Width/16)+(int)MathF.Round(xy.X)/16;
             model=Designs.Craft(index,item?.Name,item?.Chest==true);
-            stencil=Designs.StencilCraft(index) && Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-32)<.02f;
+            bool wholeFrame=Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-32)<.02f;
+            machineStencil=wholeFrame && tex.Art!=null && Builder.AuthoredMachine(model);
+            stencil=machineStencil || wholeFrame && Designs.StencilCraft(index);
         }
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)
             model=Designs.Small(item.Name);
@@ -1838,7 +1840,7 @@ internal sealed partial class Capture
             }
             if(preserve){lx=Math.Min(lx,x);rx=Math.Max(rx,x+1);uy=Math.Min(uy,y);by=Math.Max(by,y+1);}
             measure?.Observe(x,y);
-            if((transport!=Design.None || boulder!=Boulder.None) && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None || machineStencil) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;
@@ -1906,7 +1908,8 @@ internal sealed partial class Capture
                     var pondColor=pixels[i];
                     shape.Paint(x,y,new Color(pondColor.R,pondColor.G,pondColor.B).PackedValue);
                 }
-                else if(shape!=null && transport==Design.None && boulder==Boulder.None)shape.Paint(x,y,rgba);
+                else if(shape!=null && transport==Design.None && boulder==Boulder.None && !machineStencil)
+                    shape.Paint(x,y,rgba);
                 else if(shape==null)
                 {
                     underlay[i]=rgba;

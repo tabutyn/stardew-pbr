@@ -39,8 +39,9 @@ internal sealed partial class LiveObjects
         machines[tile]=machine;
         if(obj.GetType()!=typeof(ItemObject) || obj.isLamp.Value || !MachinePose.Supported)return false;
         var design=Designs.Craft(-1,obj.Name);
-        if(design is not (Design.Keg or Design.Jar or Design.Hive or Design.CheesePress or
-            Design.Press or Design.Kiln or Design.Furnace or Design.Machine or Design.Smoker))return false;
+        bool reviewedProcessor=Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile);
+        if(!reviewedProcessor && design is not (Design.Jar or Design.Press or Design.Kiln or Design.Furnace or Design.Machine))
+            return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
         if(data==null || data.GetTexture()!=Game1.bigCraftableSpriteSheet)return false;
         machine.Design=design;

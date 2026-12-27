@@ -418,34 +418,38 @@ internal sealed class Survey
         }
     }
 
+    void NativeCutout(Cutout s,float support)
+    {
+        int left=Math.Max(0,(int)Floor(Project(new(s.Left,pivot.Y,pivot.Z)).X));
+        int right=Math.Min(rw,(int)Ceiling(Project(new(s.Left+s.Width,pivot.Y,pivot.Z)).X));
+        for(int row=firstRow;row<endRow;row++)
+        {
+            int sy=(int)Floor(pivot.Y-pivot.Z+(row+.5f-anchor.Y)/scale);
+            if(sy<s.Y-s.Height || sy>=s.Y)continue;
+            for(int col=left;col<right;col++)
+            {
+                int sx=(int)Floor(pivot.X+(col+.5f-anchor.X)/scale);
+                uint ink=s.Pixel(sx,sy);
+                if(ink==0)continue;
+                NativePixel(col,row,s.LocalHeight(sx,sy)+support,s.LocalNormal(sx,sy),ink,owner,false);
+            }
+        }
+    }
+
     void Panel(Cutout s)
     {
         if(s.Volume is { } body){Body(s,body);return;}
         sheet=s;
         float support=scene.SheetSupport(s);
         float y=s.PlaneY+support,offset=y-s.Y;
+        if(artAngle && paint && (s.Gate?.NativeWood==true || s.Prop?.NativeContacts==true))
+        {
+            NativeCutout(s,support);
+            return;
+        }
         if(s.Gate is { } gate)
         {
             int id=owner;
-            if(artAngle && paint && gate.NativeWood)
-            {
-                int left=Math.Max(0,(int)Floor(Project(new(s.Left,pivot.Y,pivot.Z)).X));
-                int right=Math.Min(rw,(int)Ceiling(Project(new(s.Left+s.Width,pivot.Y,pivot.Z)).X));
-                for(int row=firstRow;row<endRow;row++)
-                {
-                    int sy=(int)Floor(pivot.Y-pivot.Z+(row+.5f-anchor.Y)/scale);
-                    if(sy<s.Y-s.Height || sy>=s.Y)continue;
-                    for(int col=left;col<right;col++)
-                    {
-                        int sx=(int)Floor(pivot.X+(col+.5f-anchor.X)/scale);
-                        uint ink=s.Pixel(sx,sy);
-                        if(ink==0)continue;
-                        float z=gate.Height(sx,sy,out var fenceNormal)+support;
-                        NativePixel(col,row,z,fenceNormal,ink,id,false);
-                    }
-                }
-                return;
-            }
             var offset3=new Vector3(0,support,support);
             void Rail(in Timber b)=>Bar(b with {Owner=id,Lo=b.Lo+offset3,Hi=b.Hi+offset3});
             foreach(var part in gate.Parts)Rail(part);
