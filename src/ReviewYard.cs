@@ -342,8 +342,8 @@ internal sealed partial class ReviewYard
         {
             if(layout!=null)
             {
-                // One walkable sand bed around the connected water shapes.
-                var ground=new StaticTile(back,sheet,BlendMode.Alpha,587);
+                if(layout.Water.ContainsKey((x,y)))continue;
+                var ground=new StaticTile(back,sheet,BlendMode.Alpha,layout.Ground(x,y));
                 ground.Properties["StardewPBR.Material"]="ground";
                 back.Tiles[x,y]=ground;
                 continue;

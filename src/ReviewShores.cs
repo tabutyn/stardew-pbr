@@ -25,8 +25,8 @@ internal sealed partial class ReviewYard
 
     Station? YardStation(float x,float y)
     {
-        if(y>=FrontRow*16)return null;
-        if(sections[section].Coast is not { } layout)return stations.FirstOrDefault(s=>s.Covers(x));
+        if(sections[section].Coast is not { } layout)
+            return y<FrontRow*16?stations.FirstOrDefault(s=>s.Covers(x)):null;
         if(layout.TileAt(x,y) is not { } tile)return null;
         return stations.FirstOrDefault(s=>s.Left==tile.X && s.FootY==tile.Y*16);
     }
@@ -53,16 +53,34 @@ internal sealed partial class ReviewYard
             return sheets[asset]=sheet;
         }
 
+        foreach(var (x,y) in layout.Boards)
+        {
+            int plank=!layout.Board(x-1,y)?487:!layout.Board(x+1,y)?489:488;
+            var wood=new StaticTile(back,Sheet("Maps/spring_beach"),BlendMode.Alpha,plank);
+            wood.Properties["StardewPBR.Material"]="wood";
+            back.Tiles[x,y]=wood;
+        }
+        var (waterAsset,waterFrame)=layout.WaterBase;
+        var waterSheet=Sheet(waterAsset);
         foreach(var ((x,y),id) in layout.Water)
         {
             wet[x,y]=true;
-            var tile=new StaticTile(back,outdoor,BlendMode.Alpha,1246);
+            var tile=new StaticTile(back,waterSheet,BlendMode.Alpha,waterFrame);
             tile.Properties["StardewPBR.Material"]="water";
             tile.Properties["Water"]="T";
             back.Tiles[x,y]=tile;
             if(id.Length==0)continue;
             var entry=entries[id];
-            banks.Tiles[x,y]=new StaticTile(banks,Sheet(entry.Asset!),BlendMode.Alpha,entry.Frame!.Value);
+            var source=Sheet(entry.Asset!);
+            int side=layout.SandReturn(x,y);
+            var layer=banks;
+            if(side>=0)
+            {
+                // Retain the sandy side behind the transparent quay cap.
+                banks.Tiles[x,y]=new StaticTile(banks,source,BlendMode.Alpha,side);
+                layer=map.GetLayer("Front");
+            }
+            layer.Tiles[x,y]=new StaticTile(layer,source,BlendMode.Alpha,entry.Frame!.Value);
         }
     }
 }

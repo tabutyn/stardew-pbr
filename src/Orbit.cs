@@ -186,7 +186,7 @@ internal sealed partial class Survey
     internal void DrawBands(Scene scene,Cutout[]? actors,OrbitLight? light,int bands)
     {
         this.scene=scene;owner=-1;sheet=null;firstRow=0;endRow=rh;
-        if(paint && light!=null && !materialChannel)
+        if(paint && light!=null && !materialChannel && channel!=DisplayMode.Original)
         {
             fragmentNormal??=new Vector3[rw*rh];
             fragmentOwner??=new int[rw*rh];

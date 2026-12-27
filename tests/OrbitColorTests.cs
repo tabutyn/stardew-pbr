@@ -78,6 +78,13 @@ internal static class OrbitColorTests
         var c=cliff.SurfaceAt(15,59);
         check(c!=null && Vector3.Distance(c.Value,focus)<.02f && Same(32,78),
             "tilted camera still samples the original cliff at its contact point");
+        var lamp=new OrbitLight(scene,new Sky(Vector3.UnitZ,Vector3.Zero,Vector3.Zero,Vector3.Zero,0),
+            new Vector3(32,70,14),actors);
+        var raw=new uint[rw*rh];
+        var original=new Survey(w,h,new Orbit(16,47),false,raw,null,lens,mesh,channel:DisplayMode.Original);
+        original.Draw(scene,actors,lamp);
+        check(pixels.SequenceEqual(raw) && cliff.Depth.SequenceEqual(original.Depth),
+            "Original excludes the lamp and shadows while keeping the same rotated texture samples and depth");
         var flat=new Survey(w,h,game,false,pixels,null,lens,mesh,false);
         flat.Draw(scene,actors);
         check(!Same(25,26) && !Same(64,36),"clay inspection omits paint without removing the actor");
@@ -86,10 +93,10 @@ internal static class OrbitColorTests
         check(pixels[At(64,36)]==Pack(Scene.EncodeNormal(Vector3.UnitY)) &&
               pixels[At(25,26)]==Pack(Scene.EncodeNormal(Vector3.UnitZ)),
             "normal inspection preserves geometric directions independently of paint");
-        var channels=new[]{DisplayMode.Lit,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
+        var channels=new[]{DisplayMode.Lit,DisplayMode.Original,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
         check(channels.Select(mode=>ReviewLayers.Next(mode)).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)) &&
               ReviewLayers.Next(DisplayMode.Geometry)==DisplayMode.SurfaceNormals,
-            "Q cycles RGB, normal, metal and roughness in the game view");
+            "Q cycles RGB, Original, normal, metal and roughness in the game view");
         var previewChannels=channels.Append(DisplayMode.Mesh).ToArray();
         check(previewChannels.Select(mode=>ReviewLayers.Next(mode,preview:true))
                 .SequenceEqual(previewChannels.Skip(1).Append(DisplayMode.Lit)),
