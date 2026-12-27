@@ -25,6 +25,7 @@ if args.layout_audit:
 for file in sorted(args.source.glob("map-*.json")):
     model=json.loads(file.read_text(encoding="utf-8"))
     if not model.get("Edges"):continue
+    model.pop("Surfaces",None)
     remove=hidden.get(model["Map"],set())
     if remove:
         keep=[i for i,edge in enumerate(model["Edges"]) if edge_key(edge) not in remove]

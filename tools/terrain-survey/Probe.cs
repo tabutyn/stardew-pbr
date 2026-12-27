@@ -19,6 +19,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
+    bool verifySurface;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -42,6 +43,7 @@ public sealed class Probe : Mod
            !File.Exists(Path.Combine(saves,slot,slot)))return;
         output=Path.GetFullPath(folder);
         saveSlot=slot;
+        verifySurface=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_SURFACE")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
         if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
            Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
@@ -162,8 +164,10 @@ public sealed class Probe : Mod
                 if(!targets.Add(key))continue;
                 var width=Math.Min(w,1536);
                 var height=Math.Min(h,1280);
-                foreach(int y in Windows(h,height))
-                foreach(int x in Windows(w,width))
+                var rowStarts=Windows(h,height);
+                var colStarts=Windows(w,width);
+                foreach(int y in verifySurface?rowStarts.Take(1):rowStarts)
+                foreach(int x in verifySurface?colStarts.Take(1):colStarts)
                     {
                     var job=new Job(loc,key,x,y,width,height,w,h,layout);
                     if(!File.Exists(WindowPath(job)))jobs.Enqueue(job);
@@ -189,6 +193,84 @@ public sealed class Probe : Mod
     }
 
     string WindowPath(Job job)=>Path.Combine(output,$"{Uri.EscapeDataString(job.Key)}.{job.X}.{job.Y}.bin");
+
+    void VerifySurface(Job job,object frame,object native)
+    {
+        var key=Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
+        var seed=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key})!;
+        var sourceHeights=(float[])Value(native,"Height")!;
+        float scale=(float)Value(Value(frame,"Reconstruction")!,"ZScale")!;
+
+        object Build(object edits)
+        {
+            var copy=frame.GetType().GetMethod("<Clone>$")!.Invoke(frame,null)!;
+            HarmonyLib.AccessTools.Property(copy.GetType(),"ElevationEdits").SetValue(copy,edits);
+            return Activator.CreateInstance(T("Scene"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
+                null,new[]{copy},null)!;
+        }
+
+        bool initial=sourceHeights.SequenceEqual((float[])Value(Build(seed),"Height")!);
+        if(!initial)throw new InvalidDataException("An untouched survey changed native elevations.");
+
+        var fronts=((Array)Value(seed,"Fronts")!).Cast<object>()
+            .Where(mark=>Value(mark,"CrestGuide") is float top && Value(mark,"ToeGuide") is float bottom &&
+                Value(mark,"TargetHeight") is float datum && bottom-top>=12 && datum is >=6 and <=128 &&
+                top>=job.Y+32 && bottom<=job.Y+job.H-32 &&
+                I(Value(mark,"Edge")!,"X")*4>=job.X+16 && I(Value(mark,"Edge")!,"X")*4<=job.X+job.W-36)
+            .ToArray();
+
+        int count=0,changed=0,wallCount=0,pinned=0;
+        float target=0;
+        var setType=typeof(HashSet<>).MakeGenericType(T("CliffEdge"));
+        foreach(var start in fronts.OrderBy(mark=>Math.Abs(I(Value(mark,"Edge")!,"X")*4
+            -(job.X+job.W/2))).Take(12))
+        {
+            int first=I(Value(start,"Edge")!,"X");
+            float crest=(float)Value(start,"CrestGuide")!,toe=(float)Value(start,"ToeGuide")!;
+            var course=fronts.Where(mark=>I(Value(mark,"Edge")!,"X")>=first && I(Value(mark,"Edge")!,"X")<first+5 &&
+                Math.Abs((float)Value(mark,"CrestGuide")!-crest)<=8 &&
+                Math.Abs((float)Value(mark,"ToeGuide")!-toe)<=8).ToArray();
+            if(course.Length<3)continue;
+            var selected=Activator.CreateInstance(setType)!;
+            var add=setType.GetMethod("Add")!;
+            foreach(var mark in course)add.Invoke(selected,new[]{Value(mark,"Edge")});
+            var edges=course.Select(mark=>Value(mark,"Edge")!).ToHashSet();
+            target=(float)Value(start,"TargetHeight")!+8;
+            var retargeted=Method(seed,"RetargetCrests").Invoke(seed,new[]{selected,target})!;
+            var preview=Build(retargeted);
+            var land=Value(preview,"Terrain")!;
+            var walls=((System.Collections.IEnumerable)Value(land,"AuthoredWalls")!).Cast<object>().ToArray();
+            var art=((Array)Value(seed,"Stencils")!).Cast<object>()
+                .Where(piece=>edges.Contains(Value(piece,"Edge")!) && Convert.ToInt32(Value(piece,"Line"))==0)
+                .Select(piece=>(AX:I(piece,"AX"),AY:I(piece,"AY"),BX:I(piece,"BX"),BY:I(piece,"BY"))).ToArray();
+            bool Anchor(V3 point)
+            {
+                if(MathF.Abs(point.Z*scale-target)>.02f)return false;
+                float x=point.X+job.X,y=point.Y-point.Z+job.Y;
+                foreach(var (ax,ay,bx,by) in art)
+                {
+                    if(ax==bx || x<Math.Min(ax,bx) || x>Math.Max(ax,bx))continue;
+                    float row=ay+(by-ay)*(x-ax)/(bx-ax);
+                    if(MathF.Abs(row-y)<.025f)return true;
+                }
+                return false;
+            }
+            pinned=walls.Count(wall=>Anchor((V3)Value(wall,"A")!) || Anchor((V3)Value(wall,"B")!));
+            if(pinned==0)continue;
+
+            var a=(float[])Value(preview,"Height")!;
+            var b=(float[])Value(Build(retargeted),"Height")!;
+            if(!a.SequenceEqual(b))throw new InvalidDataException("The same saved contour rebuilt a different height field.");
+            changed=a.Zip(sourceHeights).Count(pair=>MathF.Abs(pair.First-pair.Second)>.01f);
+            if(changed==0)throw new InvalidDataException("A retargeted crest produced no elevation change.");
+            count=course.Length;
+            wallCount=walls.Length;
+            break;
+        }
+        if(pinned==0)throw new InvalidDataException("No painted crest held its source row at the selected height.");
+        var result=new {Map=job.Key,job.X,job.Y,initial,selected=count,target,wallCount,pinned,changed,rebuildMatches=true};
+        File.WriteAllText(WindowPath(job)+".surface.json",JsonSerializer.Serialize(result));
+    }
 
     void Capture(Job job)
     {
@@ -217,6 +299,7 @@ public sealed class Probe : Mod
         }
         var scene=Activator.CreateInstance(T("Scene"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
             null,new[]{frame},null)!;
+        if(verifySurface)VerifySurface(job,frame!,scene);
         var land=Value(scene,"Terrain")!;
         var area=Value(frame!,"Area")!;
         int w=I(scene,"W"),h=I(scene,"H"),ox=I(area,"X"),oy=I(area,"Y");
