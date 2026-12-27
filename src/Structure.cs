@@ -452,7 +452,7 @@ internal sealed partial class Builder
         if(shape==Design.Well)WellPailWater(triangles,scale);
         if(shape==Design.Stable)StablePailWater(triangles,scale);
         int forwardDepth=shape switch {
-            Design.MapGlassEdging=>1, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
+            Design.MapGlassEdging=>BorderRise, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
             Design.Pond=>1, Design.DeluxeCoop=>3, Design.MiniFridge when turn>0=>5, _=>0
         };
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),

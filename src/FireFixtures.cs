@@ -51,17 +51,26 @@ internal sealed partial class Builder
                 FireBowl(7,5.6f,6.85f,5.05f,8.9f,13.75f);
                 break;
             case Design.StumpFireBowl:
-                // The top follows the end grain; the furrow inside
-                // the rim remains below the lip on all four sides.
-                CornerBody(.05f,13.95f,0,11.6f,0,4.85f,2.65f,1.5f,3);
-                Turn(7,6,7,5.85f,20,(3.8f,.97f),(5.8f,1),(11.9f,1),
-                    (13.6f,.96f),(14,.66f),(11.9f,.56f));
+                // A single cylindrical stump. Keep the hollow mouth
+                // and no square plinth under the end grain.
+                Turn(7,5,7,5,32,(0,1),(14,1),(14,.68f),(11.5f,.61f));
                 break;
             case Design.BarrelFireBowl:
-                CornerBody(.5f,15.5f,0,11.55f,0,3.5f,2.7f,1.75f,3);
-                Turn(8,6,8,5.95f,24,(2.85f,.94f),(4.2f,.99f),
-                    (6.35f,.99f),(6.35f,1),(7.65f,1),(7.65f,.95f),
-                    (10.5f,1),(13.3f,.93f),(13.85f,.93f),(13.85f,.70f),(10.95f,.61f));
+                // The native barrel is fourteen pixels wide on either
+                // side of the raised sixteen-pixel hoop at rows 16..24.
+                Turn(8,4.85f,7,4.85f,32,(0,1),(6,1));
+                Turn(8,5,8,5,32,(3.95f,1),(9.5f,1),(9.7f,.95f));
+                int rim=faces.Count;
+                Turn(8,5.85f,7.25f,5.85f,32,(8,1),(13.7f,1),(13.7f,.72f),(11,.64f));
+                // The rear lip ends at the top of the 25-row frame.
+                // Clip its last fraction of a pixel without lowering the
+                // rest of the staves, mouth or hoop.
+                static Vector3 Lip(Vector3 p)=>p with {Y=Math.Max(p.Y,-11.3f)};
+                for(int i=rim;i<faces.Count;i++)
+                {
+                    var (a,b,c,n)=faces[i];
+                    faces[i]=(Lip(a),Lip(b),Lip(c),n);
+                }
                 break;
             case Design.Campfire:
                 CornerBody(.5f,15.5f,0,11.65f,0,2.1f,3.55f,2.15f,3);

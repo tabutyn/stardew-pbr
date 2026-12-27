@@ -14,7 +14,8 @@ internal static class ArchitecturalRelief
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
         if(s.Kind==Kind.Grass)return Finish.Blades;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
-        if(s.Design==Design.GoldClock || s.Kind is Kind.Glasshouse or Kind.Furniture)return Finish.Building;
+        if(s.Design is Design.GoldClock or Design.Silo or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat ||
+            GlassRoomArt.Frame(s.Design) || s.Kind is Kind.Glasshouse or Kind.Furniture)return Finish.Building;
         if(s.Kind is Kind.House or Kind.Barn or Kind.Shed or Kind.Stable or Kind.Windmill)
             return Finish.Building;
         return Finish.None;
@@ -56,17 +57,30 @@ internal static class ArchitecturalRelief
         float dy=.43f*(t-b)+.16f*(tl-bl+tr-br)+.25f*(
             (y>0 && frame.Owner[i-w]==id?Read(x,y-2):center)-
             (y+1<frame.Height && frame.Owner[i+w]==id?Read(x,y+2):center));
+        // A centered derivative cancels on single-pixel dial strokes.
+        // Take the leading edge on the ink and the opposite edge on the
+        // enamel. Keep the actual dial planar for picking and shadows.
+        var sprite=frame.Sprites[id];
+        if(sprite.Design==Design.GoldClock && face.Y>.99f &&
+            x-sprite.X is >=11 and <=35 && y-sprite.Y is >=26 and <=50)
+        {
+            dx=1.6f*(l-center);
+            dy=1.6f*(t-center);
+        }
         return Apply(face,dx,dy,frame.Reconstruction,finish);
     }
 
-    // The clock's dial is enamel. The greenhouse frame is painted timber.
-    // Only the brass and cool glass texels get a sharp light response.
+    internal static bool HasGlazing(Design design)=>design==Design.Greenhouse || GlassRoomArt.Frame(design);
+    internal static bool HasPolish(Design design)=>design==Design.GoldClock || HasGlazing(design);
+
+    // Keep the clock enamel and painted greenhouse timber diffuse.
+    // The cool pane tint is shared by the interior and exterior views.
     internal static bool Polished(Design design,uint rgba)
     {
         int r=(byte)rgba,g=(byte)(rgba>>8),b=(byte)(rgba>>16);
         return design switch {
             Design.GoldClock=>r>105 && r>b+38 && g>b && r>=g,
-            Design.Greenhouse=>b>95 && b>r+25 && g>r-10,
+            _ when HasGlazing(design)=>b>95 && b>r+25 && g>r-10,
             _=>false
         };
     }

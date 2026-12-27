@@ -6,7 +6,7 @@ internal sealed partial class Builder
 
     static (int Width,int Depth) WorkshopShell(Design design)=>design switch {
         Design.Crystalarium=>(16,10),Design.CoffeeMaker=>(16,10),Design.Telephone=>(16,9),
-        Design.SodaCabinet=>(16,11),Design.MushroomTray=>(16,13),_=>default
+        Design.SodaCabinet=>(16,8),Design.MushroomTray=>(16,13),_=>default
     };
 
     void Workshop(Design design)
@@ -71,19 +71,10 @@ internal sealed partial class Builder
 
     void DrinkCabinet()
     {
-        CornerBody(.05f,15.95f,.22f,10.75f,1.0f,4.45f,.95f,.92f,3);
-        Stand(1.15f,14.85f,.95f,9.65f,1.3f,2.0f);
-        Box(.32f,4.15f,.35f,10.4f,4.1f,20.7f);
-        Box(11.95f,15.68f,.35f,10.4f,4.1f,20.7f);
-        Box(4.05f,12.05f,3.7f,10.6f,4.1f,20.7f);
-        Box(4.05f,12.05f,.45f,4.0f,11.75f,20.7f);
-        CornerBody(.3f,15.7f,.27f,10.5f,20.25f,22.25f,.96f,1.05f,3);
-        Box(1.4f,4.05f,.02f,1.0f,2.45f,16.8f);
-        Box(12.1f,14.5f,.04f,1.1f,2.45f,17.0f);
-        Box(4.05f,12.1f,.04f,1.15f,2.45f,4.8f);
-        Box(4.05f,12.1f,.04f,1.15f,10.1f,12.05f);
-        Box(3.85f,12.75f,.12f,1.25f,16.15f,20.7f);
-        Box(11.3f,13.75f,.04f,.65f,7.6f,13.25f);
+        // One flat door below the eight-row vent. Only the silver
+        // grip stands clear of the painted lettering.
+        Extrude(.35f,8,0,0,new[]{(0f,21.8f),(1f,23f),(15f,23f),(16f,21.8f)});
+        Box(10,14,0,.75f,7,15);
     }
 
     void GrowTray()

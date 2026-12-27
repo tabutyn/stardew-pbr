@@ -66,12 +66,12 @@ internal static class RampChecks
         float rise=calibration.Physical(new(0,0,ramp.High-ramp.Low)).Z;
         float run=ramp.Bottom+ramp.Low-ramp.Top-ramp.High;
         float angle=MathF.Atan2(rise,run)*180/MathF.PI;
-        check(calibration.Pitch==30 && Near(64*calibration.ZScale,36.9504f) && Math.Abs(angle-60)<.5f,
-            "the 30 degree art calibration gives shorter walls and the front stair follows a 60 degree grade");
+        check(calibration.Pitch==30 && Near(64*calibration.ZScale,36.9504f) && Math.Abs(angle-45)<.5f,
+            "the 30 degree art calibration gives shorter walls and the front stair follows a 45 degree grade");
         check(land.Support(Mid,ramp.Top)==ramp.High && land.Support(Mid,ramp.Bottom)==ramp.Low &&
             land.Support(Mid,ramp.Top-1)<ramp.High && land.Support(Mid,ramp.Top-49)==36 &&
             land.Support(Mid,ramp.Bottom+1)==ramp.Low,
-            "the 60 degree grade stops at each painted end and joins a short upper approach and flat toe");
+            "the 45 degree grade stops at each painted end and joins a short upper approach and flat toe");
 
         var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,128,36));
         var photo=new Survey(W,H,new(0,30),false,new uint[W*H],null,lens,Survey.Prepare(scene),
@@ -85,6 +85,11 @@ internal static class RampChecks
 
         var elevation=new uint[W*H];
         var topLens=new OrbitLens(W,H,Vector3.Zero,Vector2.Zero,1);
+        var side=new Survey(W,H,new(90,0),false,new uint[W*H],lens:topLens,calibration:calibration);
+        var runOnScreen=side.Project(new(Mid,ramp.Bottom+ramp.Low,ramp.Low))-
+                        side.Project(new(Mid,ramp.Top+ramp.High,ramp.High));
+        check(MathF.Abs(MathF.Abs(runOnScreen.X)-MathF.Abs(runOnScreen.Y))<.2f,
+            "turning the model sideways shows equal rise and run without sprite-camera stretch");
         var top=new Survey(W,H,new(0,90),false,elevation,null,topLens,Survey.Prepare(scene),
             calibration:calibration,elevationMap:true);
         top.Draw(scene);

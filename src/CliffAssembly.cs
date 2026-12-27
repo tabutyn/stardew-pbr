@@ -71,6 +71,8 @@ internal sealed class CliffAssembly
             Place(x,y,left?new(Tiered?445:466,491,516,541,441):new(469,494,519,544,444));
         }
 
+        // Four board rows give the flight enough room for a near-45°
+        // ascent without raising a hump in the grass at the top.
         void Flight(int first,int count,int foot)
         {
             int last=first+count-1;
@@ -80,20 +82,21 @@ internal sealed class CliffAssembly
             {
                 toe[x]=foot;
                 bool left=x<first;
-                stairBed[(x,foot-6)]=left?200:x>last?203:201;
+                stairBed[(x,foot-7)]=left?200:x>last?203:201;
                 stairBed[(x,foot)]=562;
                 if(left || x>last)
                 {
-                    Rock.Add((x,foot-5),left?394:391);
-                    Rock.Add((x,foot-6),left?438:439);
-                    Rock.Add((x+(left?-1:1),foot-6),left?439:438);
-                    stairBed[(x,foot-5)]=587;
-                    for(int k=2;k<=4;k++)stairBed[(x,foot-k)]=338;
+                    Rock.Add((x,foot-6),left?394:391);
+                    Rock.Add((x,foot-5),left?419:416);
+                    Rock.Add((x,foot-7),left?438:439);
+                    Rock.Add((x+(left?-1:1),foot-7),left?439:438);
+                    stairBed[(x,foot-6)]=587;
+                    for(int k=2;k<=5;k++)stairBed[(x,foot-k)]=338;
                     stairBed[(x,foot-1)]=left?754:755;
                     continue;
                 }
-                Steps.Add((x,foot-5),x==first?736:x==last?737:769);
-                for(int k=2;k<=4;k++)Steps.Add((x,foot-k),(x+k)%2==0?338:339);
+                Steps.Add((x,foot-6),x==first?736:x==last?737:769);
+                for(int k=2;k<=5;k++)Steps.Add((x,foot-k),(x+k)%2==0?338:339);
                 Steps.Add((x,foot-1),x==first?752:x==last?753:768);
             }
         }

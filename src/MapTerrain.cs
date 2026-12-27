@@ -63,7 +63,7 @@ internal static class MapTerrain
     }
 
     // Read map metadata once on the game thread. Hints only affect drawing.
-    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn,bool gorge=false)
+    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn,out bool fixedTerraces,bool gorge=false)
     {
         int columns=(width+15)/16,rows=(height+15)/16;
         var tiles=new TileInfo[columns*rows];
@@ -212,6 +212,11 @@ internal static class MapTerrain
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=mine && QuarryLanding.NativeWest(IslandStone)
             ?QuarryLanding.MeasureWest(GorgeWalkable):null;
+        // Decide for the whole location, even when a small capture
+        // contains only a regular cliff beside a measured landing.
+        fixedTerraces=walkPlan!=null || wizardLoft || fourCornersPassages || islandNorth ||
+            islandSouth || islandEast || railBluff || backwoods!=null || forestRim ||
+            quarryShoulder || quarryRim || westGorge!=null;
         bool QuarrySand(int x,int y)=>
             QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.isWaterTile(x,y);
         bool GorgeWalkable(int x,int y)

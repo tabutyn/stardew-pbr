@@ -18,8 +18,21 @@ internal readonly record struct Reconstruction(bool Calibrated)
     internal float ProjectedRadius=>Calibrated?2:1.415f;
     internal Vector3 Eye=>Calibrated?new(0,.86602540378f,.5f):new(0,.70710678118f,.70710678118f);
 
-    // Screen span is horizontal run plus the stored rise for a south-
-    // facing flight. For 60 degrees at the 30 degree art pitch, the
-    // stored rise is three quarters of that span.
-    internal float StairRise(float span)=>span*.75f;
+    // A south-facing flight projects to run + stored rise. At 45°
+    // the horizontal run equals the physical (scaled) rise.
+    internal float StairRise(float span)=>span/(1+ZScale);
+
+    // The native rock course spans about 60 rows from turf to soil.
+    // Use one datum for a whole storey, not one per painted boulder.
+    internal int CliffRise=>(int)MathF.Round(WalkLevels.Rise/
+        (1+ZScale/MathF.Tan(80*MathF.PI/180)));
+
+    // The sprite camera doubles screen Y to preserve the native artwork.
+    // Ease that correction away when inspecting physical side profiles.
+    internal float PreviewStretch(float yawCos,float pitchCos)
+    {
+        if(!Calibrated)return ScreenStretch;
+        float align=MathF.Max(0,yawCos)*MathF.Min(1,pitchCos/Eye.Y);
+        return 1+(ScreenStretch-1)*align*align;
+    }
 }

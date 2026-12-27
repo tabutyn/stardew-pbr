@@ -86,9 +86,15 @@ internal sealed class HearthArt
         var (left,right)=outline[row];
         float side=(x+.5f-(left+right)*.5f)/Math.Max(1,(right-left)*.5f);
         float depth=d+.5f;
+        // On the stock brick mantel the wings begin at row 28, but
+        // the center flue continues to row 35. Cut the shelf in world
+        // height so the front cannot step out a course at every depth.
+        const int flueDepth=7;
+        if(Layout.Shell==HearthShell.Masonry && Layout.FlueEnd==28 && z>=Height-flueDepth-Layout.MantelEnd-1)
+            return d>=flueDepth && x>=Layout.Left && x<Layout.Right;
         if(row<Layout.FlueEnd)
         {
-            if(Layout.Shell==HearthShell.Masonry)return depth>=7;
+            if(Layout.Shell==HearthShell.Masonry)return depth>=flueDepth;
             // Each pipe cross-section follows the painted lateral run.
             // The stove and Wizard bends move across X along that run.
             float radius=Math.Clamp((right-left)*.42f,1,5.75f);

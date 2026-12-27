@@ -879,6 +879,12 @@ internal static class PlaceableChecks
                 atlas[row*16+col]=MachinePaint.MetalTexel(Design.PreservesJar,16,col,31-row)?iron:wood;
         var prop=PlacedShape.Machine(Design.PreservesJar,atlas)!;
         var jar=prop.Place(22,12);
+        check(prop.HasRelief && Enumerable.Range(0,atlas.Length).Any(i=>{
+            int x=jar.Left+i%16,y=jar.Y-31+i/16;
+            if(!jar.Covers(x,y))return false;
+            var face=jar.LocalNormal(x,y);
+            return Vector3.Distance(face,jar.ShadingNormal(x,y,Reconstruction.Game,face))>.01f;
+        }),"the placed jar takes relief from its actual moving frame");
         var paint=prop.MachineTexture!;
         check(paint.Sample(new(8,-8.2f,13.3f),Vector3.UnitZ,out bool metal)==iron && metal &&
               paint.Sample(new(8,-8.2f,12.5f),Vector3.UnitZ,out metal)==wood && !metal &&

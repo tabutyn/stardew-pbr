@@ -33,7 +33,7 @@ internal sealed partial class Terrain
                 At(corner+2,cap).GrassRim!=GrassTurn.Lip))continue;
             int top=row*16;
             int low=Level(col*16+8,top-1),high=Level(col*16+8,top+24),rise=high-low;
-            if(rise is not (MapGeometry.Lift or WalkLevels.Rise))continue;
+            if(rise is not (MapGeometry.Lift or WalkLevels.Rise) && rise!=terraceRise)continue;
             bool Connects(int x,int y)
             {
                 int u=x*16+8,v=y*16;

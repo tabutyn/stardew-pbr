@@ -301,7 +301,7 @@ internal sealed partial class Terrain
             int low=Level(left-1,lf),high=Level(left-1,lt-1);
             if(high<=low || high-low!=lf-lt || low!=Level(right,rf) ||
                 high!=Level(right,rt-1) || high-low!=rf-rt)continue;
-            int top=(row-4)*16+flight.TopInset,bottom=(row+1)*16;
+            int top=flight.CapRow*16+flight.TopInset,bottom=(row+1)*16;
             if(bottom-top<=high-low)continue;
             for(int x=left;x<right && valid;x++)
             {
@@ -376,9 +376,11 @@ internal sealed partial class Terrain
         {
             var original=Ramps[index];
             int rise=(int)MathF.Round(calibration.StairRise(original.Bottom-original.Top));
+            // A one-pixel rounding difference is preferable to introducing
+            // a slope across an otherwise level grass landing.
+            if(Math.Abs(rise-(original.High-original.Low))<=1)continue;
             var ramp=original with {High=original.Low+rise};
             int shift=ramp.High-original.High;
-            if(shift==0)continue;
             Ramps[index]=ramp;
             for(int y=ramp.Top;y<ramp.Bottom;y++)
             for(int x=ramp.Left;x<ramp.Right;x++)
@@ -415,6 +417,12 @@ internal sealed partial class Terrain
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         terraceRise=f.TerraceRise is >0 and <=WalkLevels.Rise?f.TerraceRise:WalkLevels.Rise;
+        bool hilltop=terraceRise==WalkLevels.HilltopRise;
+        // Keep map-specific measured grades and explicit landing systems.
+        // Regular outdoor courses share the same physical calibration.
+        if(f.Reconstruction.Calibrated && !f.FarmCliffs && !f.FixedTerraces &&
+            (hilltop || terraceRise==WalkLevels.Rise) && tiles.Any(t=>t.Cliff!=null))
+            terraceRise=f.Reconstruction.CliffRise;
         this.tiles=tiles;
         nativeLandings=tiles.Any(tile=>tile.NativeWalk.HasValue);
         minePaint=f.World.MineWallPaint;
@@ -483,7 +491,7 @@ internal sealed partial class Terrain
             // available use the connected landing immediately below it.
             int landing=(bottom+15)/16*16;
             int baseLevel=Datum(x,landing);
-            if(baseLevel>=0 && rise==WalkLevels.Rise)
+            if(baseLevel>=0 && rise==terraceRise)
             {
                 low=baseLevel;
                 // The exposed strip at the bottom of a rock tile belongs
@@ -537,11 +545,11 @@ internal sealed partial class Terrain
         {
             int start=x-x%16-16*(column-1),right=start+80;
             int toe=column==1?(int)MathF.Round(FootY(443,row+1,x%16+.5f)):row-3;
-            if(start<1 || right>=w || toe<WalkLevels.Rise || row+16>=h ||
+            if(start<1 || right>=w || toe<terraceRise || row+16>=h ||
                 Tile(start-1,row+16).CliffFoot!=442 || Tile(right,row).CliffFoot!=542)return;
             int low=Level(start-1,row+16);
             if(low!=Level(right,row) || low>=240)return;
-            int high=Math.Min(240,low+WalkLevels.Rise),lip=toe-(high-low);
+            int high=Math.Min(240,low+terraceRise),lip=toe-(high-low);
             bool Dry(int i)
             {
                 var tile=Tile(i%w,i/w);
@@ -576,8 +584,8 @@ internal sealed partial class Terrain
                     int across=(cell.TaperFoot-1)*16+x%16;
                     int bottom=y-3;
                     int low=elevation[bottom*w+x];
-                    var left=CourseFromArt(f.Profiles,x,bottom,low,CliffTaper.Rise(across),x-across);
-                    var right=CourseFromArt(f.Profiles,x+1,bottom,low,CliffTaper.Rise(across+1),x-across);
+                    var left=CourseFromArt(f.Profiles,x,bottom,low,CliffTaper.Rise(across,terraceRise),x-across);
+                    var right=CourseFromArt(f.Profiles,x+1,bottom,low,CliffTaper.Rise(across+1,terraceRise),x-across);
                     PutCourse(x,left,right,Datum);
                     continue;
                 }
@@ -590,7 +598,7 @@ internal sealed partial class Terrain
                 if(!f.FarmCliffs && foot!=0 && y%16==15)
                 {
                     if(AttachedSide(x,y,foot,out _) ||
-                       terraceRise==WalkLevels.HilltopRise && HilltopShelfReturn(f.Area,x,y,foot))continue;
+                       hilltop && HilltopShelfReturn(f.Area,x,y,foot))continue;
                     // At the west end of a diagonal the 369 tile can be
                     // the side of a shelf already raised by a lower wall.
                     // Only skip the rise if the two bases prove it exists.
@@ -666,7 +674,7 @@ internal sealed partial class Terrain
                 CutStair(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
                 if(ramp.RightFoot>0)
                     CutStair(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
-                if(terraceRise==WalkLevels.HilltopRise)
+                if(hilltop)
                     FitHilltopStairCliff(f.Profiles,f.Area,ramp);
             }
         }
@@ -686,7 +694,7 @@ internal sealed partial class Terrain
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
-        if(terraceRise==WalkLevels.HilltopRise && f.Profiles!=null)
+        if(hilltop && f.Profiles!=null)
         {
             FitHilltopNorthShelf(f.Profiles,f.Area);
             FitHilltopEastShelf(f.Profiles,f.Area);
@@ -743,7 +751,16 @@ internal sealed partial class Terrain
             (uint)span.Bank<w && span.LaneCenter>0 && span.LaneCenter<=h
                 ?BareSupport(span.Bank,span.LaneCenter):span.NativeLanding));
         FitGorgeFloor(f.Area);
-        if(f.Reconstruction.Calibrated)RefitFrontStairs(f.Reconstruction);
+        if(f.Reconstruction.Calibrated)
+        {
+            RefitFrontStairs(f.Reconstruction);
+            if(f.Profiles!=null)
+                foreach(var ramp in Ramps)
+                {
+                    JoinStairCheek(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
+                    JoinStairCheek(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
+                }
+        }
         ApplyElevationEdits(f);
         RespectCoastEdits();
         BuildFloor(f,0,w);

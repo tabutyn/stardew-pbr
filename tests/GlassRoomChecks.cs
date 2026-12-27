@@ -41,10 +41,31 @@ internal static class GlassRoomChecks
             Full(12,355) && Full(307,355) && !Full(8,367) && !Full(311,367),
             "the continuous greenhouse perimeter turns at both corners and admits light through the entire door");
         var edging=Builder.Make(Design.MapGlassEdging,16,16,Designs.Depth(Design.MapGlassEdging,16,16,0));
-        check(Enumerable.Range(0,256).All(i=>edging.Hit(i%16,i/16,out float z,out var n) && z==1 &&
-              n==System.Numerics.Vector3.UnitZ && edging.Column(i%16,i/16+1)==1) &&
-              edging.ForwardDepth==1 && edging.Column(7,0)==0,
+        check(Enumerable.Range(0,256).All(i=>edging.Hit(i%16,i/16,out float z,out var n) && z==3 &&
+              n==System.Numerics.Vector3.UnitZ && edging.Column(i%16,i/16+3)==3) &&
+              edging.ForwardDepth==3 && edging.Column(7,0)==0,
             "the glasshouse timber frame has a full tile of level contacts and no overlap at the joints");
+        const int span=64;
+        var border=new int[span*span];
+        for(int y=16;y<48;y++)Array.Fill(border,y<32?1:2,y*span+16,16);
+        var plot=new Scene(new Frame(span,span,new byte[3*span*span],border,new Sprite[]{
+            new(Kind.Ground,0,0,span,span),
+            new(Kind.Prop,16,16,16,16,32,16,Design.MapGlassEdging),
+            new(Kind.Prop,16,32,16,16,48,16,Design.MapGlassEdging)},Array.Empty<System.Numerics.Vector2>())
+            {Indoors=true,Reconstruction=Reconstruction.Game});
+        byte[] Stamp(int y)
+        {
+            var pixels=new byte[Scene.CursorStampSize*Scene.CursorStampSize];
+            plot.CursorStamp(plot.Pick(22,y),null,pixels);
+            return pixels;
+        }
+        var stamp=Stamp(24);
+        check(stamp.Contains((byte)2) && Enumerable.Range(27,11).All(y=>
+            Stamp(y).SequenceEqual(stamp) && plot.LanternTarget(plot.Pick(22,y)).Y==y+3.5f),
+            "the greenhouse cursor ring and suspended lamp cross the bed joint without turning back");
+        check(Enumerable.Range(19,32).All(y=>plot.Blocks(y*span+22,2.9f,-1) &&
+            !plot.Blocks(y*span+22,3.1f,-1)) && !plot.Blocks(51*span+22,1,-1),
+            "the timber border blocks low rays continuously down to the soil");
         var rim=IndoorWall.Cap(16,16,IndoorWall.ForTile(96,368,null));
         check(IndoorWall.TrimSheet("maps/towninterior") &&
             IndoorWall.AtlasKey("townInterior")==IndoorWall.AtlasKey("Maps\\townInterior.xnb") &&
