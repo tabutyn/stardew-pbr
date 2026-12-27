@@ -346,13 +346,20 @@ internal static class NoteGeometryChecks
         var unlit=new Vector3[w*h];
         var rim=waterSurface.Prepare(wall,0,null,Vector3.One,unlit,unlit,unlit,unlit);
         var reflectedBank=waterSurface.Prepare(water,0,null,Vector3.One,unlit,unlit,unlit,unlit);
-        check(waterSurface.Source(water)==wall && reflectedBank.Still==new Vector3(102,169,226) &&
-            reflectedBank.Mix==.21f,
-            "a sloped shoreline blocks farther reflections without painting a second copy of its edge");
+        var dryRock=new Vector3(stone&255,(stone>>8)&255,(stone>>16)&255);
+        check(waterSurface.Source(water)==wall && reflectedBank.Mirror==water &&
+            reflectedBank.Still==dryRock && reflectedBank.Mix>.6f,
+            "the flat water reflects the depth-winning cliff's dry rock rather than its painted foam");
+        var direct=new Vector3[w*h];
+        direct[wall]=new(.25f,.5f,.125f);
+        var litBank=waterSurface.Prepare(water,0,null,Vector3.One,direct,unlit,unlit,unlit);
+        check(litBank.Still==dryRock*(Vector3.One+direct[wall]) && litBank.Mix==reflectedBank.Mix,
+            "the reflected cliff carries the light on the source rock");
         int high=(toe-2)*w+x,dry=(toe-1)*w+x+2,isolated=(toe-2)*w+x+2;
         check(waterSurface.ReceivesLight(wall) && !waterSurface.Receiver(wall) &&
             waterSurface.ReceivesLight(high) && !waterSurface.ReceivesLight(dry) &&
-            !waterSurface.ReceivesLight(isolated) && rim.Mirror==-1 && rim.Coverage is >0 and <1 &&
+            !waterSurface.ReceivesLight(isolated) && rim.Mirror==-1 && rim.Still==new Vector3(102,169,226) &&
+            rim.Coverage is >0 and <1 &&
             rim.WaterShare.X!=rim.WaterShare.Z,
             "painted foam keeps its pose and per-channel coverage without repeating the reflected bank");
         var profile=new uint[16*16];
