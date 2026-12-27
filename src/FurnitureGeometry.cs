@@ -29,6 +29,8 @@ internal sealed partial class Builder
             case Design.FurnitureTable:
             case Design.FurniturePlankTable: case Design.FurnitureEndTable:
             case Design.FurnitureCoffeeTable: case Design.FurnitureDiningTable: case Design.FurnitureSteelDiningTable:
+            case Design.FurniturePubTable: case Design.FurnitureLuxuryTable:
+            case Design.FurnitureTeaTable: case Design.FurnitureMahoganyTeaTable:
                 FurnitureLegs(7,9,8,7,49);
                 Box(7,93,9,91,41,50);
                 Box(0,100,0,100,50,57);

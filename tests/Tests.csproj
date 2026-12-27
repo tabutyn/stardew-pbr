@@ -80,6 +80,7 @@
     <Compile Include="../src/MachinePaint.cs" />
     <Compile Include="../src/FurnitureGeometry.cs" />
     <Compile Include="../src/FurnitureTableGeometry.cs" />
+    <Compile Include="../src/CurvedFurnitureTables.cs" />
     <Compile Include="../src/FurnitureShape.cs" />
     <Compile Include="../src/SpriteSkin.cs" />
     <Compile Include="../src/TransportGeometry.cs" />

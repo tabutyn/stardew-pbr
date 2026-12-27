@@ -5,7 +5,8 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal static bool TableModel(Design design)=>design is Design.FurniturePlankTable or Design.FurnitureEndTable or
-        Design.FurnitureCoffeeTable or Design.FurnitureDiningTable or Design.FurnitureSteelDiningTable;
+        Design.FurnitureCoffeeTable or Design.FurnitureDiningTable or Design.FurnitureSteelDiningTable or
+        Design.FurniturePubTable or Design.FurnitureLuxuryTable or Design.FurnitureTeaTable or Design.FurnitureMahoganyTeaTable;
 
     // Top and apron come from the horizontal seams in the native frames.
     // A quarter turn changes the exposed depth, not either height.
@@ -21,23 +22,14 @@ internal sealed partial class Builder
                 (Design.FurnitureDiningTable or Design.FurnitureSteelDiningTable,31,76,64)=>(14,10),
             _=>(0,0)
         };
-        if(top==0)return null;
+        if(top==0)return FitCurvedTable(design,template,mask);
 
         // The feet touch the floor at the bottom of the crop. Recover
         // each visible leg's X profile independently at each height.
         // Alpha-tested paint excludes the original translucent drop shadow.
-        (int Left,int Right) Run(int y,int left,int right)
-        {
-            while(left<right && mask[y*w+left]==0)left++;
-            if(left==right)return default;
-            while(right>left && mask[y*w+right-1]==0)right--;
-            for(int x=left;x<right;x++)if(mask[y*w+x]==0)return default;
-            return (left,right);
-        }
-
-        var backEdge=Run(0,0,w);
-        var frontEdge=Run(h-top-1,0,w);
-        var skirtEdge=Run(h-apron-1,0,w);
+        var backEdge=TableRun(mask,w,0,0,w);
+        var frontEdge=TableRun(mask,w,h-top-1,0,w);
+        var skirtEdge=TableRun(mask,w,h-apron-1,0,w);
         if(backEdge.Right-backEdge.Left<w-6 || frontEdge!=(0,w) || skirtEdge.Right-skirtEdge.Left<w-4)return null;
         int rear=h-top;
         if(rear>d)return null;
@@ -46,8 +38,8 @@ internal sealed partial class Builder
         for(int z=0;z<apron;z++)
         {
             int y=h-1-z;
-            var left=Run(y,0,w/2);
-            var right=Run(y,w/2,w);
+            var left=TableRun(mask,w,y,0,w/2);
+            var right=TableRun(mask,w,y,w/2,w);
             if(left.Right-left.Left is <2 or >7 || right.Right-right.Left is <2 or >7)return null;
             legs[z]=(left,right);
         }
@@ -73,14 +65,28 @@ internal sealed partial class Builder
         b.TableLeg(legs.Select(p=>p.Left).ToArray(),rear);
         b.TableLeg(legs.Select(p=>p.Right).ToArray(),rear);
 
-        var faces=new Facet[b.faces.Count];
-        for(int i=0;i<faces.Length;i++)
+        return b.SkinMeasuredTable(w,h,d,mask);
+    }
+
+    static (int Left,int Right) TableRun(byte[] mask,int width,int row,int left,int right)
+    {
+        while(left<right && mask[row*width+left]==0)left++;
+        if(left==right)return default;
+        while(right>left && mask[row*width+right-1]==0)right--;
+        for(int x=left;x<right;x++)if(mask[row*width+x]==0)return default;
+        return (left,right);
+    }
+
+    Structure SkinMeasuredTable(int w,int h,int d,byte[] mask)
+    {
+        var facets=new Facet[faces.Count];
+        for(int i=0;i<facets.Length;i++)
         {
-            var (a,c,e,outside)=b.faces[i];
+            var (a,c,e,outside)=faces[i];
             var normal=Vector3.Normalize(Vector3.Cross(c-a,e-a));
-            faces[i]=new(a,c,e,Vector3.Dot(normal,outside)<0?-normal:normal);
+            facets[i]=new(a,c,e,Vector3.Dot(normal,outside)<0?-normal:normal);
         }
-        var solid=new Structure(faces,w,h,d,raisedParts:true,separateShadowParts:true);
+        var solid=new Structure(facets,w,h,d,raisedParts:true,separateShadowParts:true);
         return SpriteSkin.Shape(solid,mask,false,preserveSolid:true,measuredContacts:true);
     }
 

@@ -99,6 +99,10 @@ internal sealed class PlacedFurniture
                 "(F)724" or "(F)JojaCoffeeTable" or "(F)GrayJojaCoffeeTable"=>Design.FurnitureCoffeeTable,
                 "(F)814"=>Design.FurnitureDiningTable,
                 "(F)821"=>Design.FurnitureSteelDiningTable,
+                "(F)1134"=>Design.FurniturePubTable,
+                "(F)1136"=>Design.FurnitureLuxuryTable,
+                "(F)1216" or "(F)1218" or "(F)1220"=>Design.FurnitureTeaTable,
+                "(F)1222"=>Design.FurnitureMahoganyTeaTable,
                 _=>Design.FurnitureTable
             },
             Furniture.dresser or Furniture.bookcase or Furniture.other=>Design.FurnitureCabinet,

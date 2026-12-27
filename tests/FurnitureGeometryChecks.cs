@@ -81,6 +81,34 @@ internal static class FurnitureGeometryChecks
             FurnitureShape.Make(Design.FurnitureSeat,16,0,18,32,false,pixels)==null,
             "empty or incomplete furniture frames stay on the fallback path");
         NativeTables(check);
+        CurvedTables(check);
+    }
+
+    static void CurvedTables(Action<bool,string> check)
+    {
+        const int w=32,h=32;
+        int[] far={2,1,0,0,0,0};
+        int[] trim={26,27,28,28,28,28};
+        var pixels=new uint[w*h];
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int side=Math.Min(5,Math.Min(x,w-1-x));
+            bool top=y>=far[side] && y<=trim[side];
+            bool leg=y>=29 && x is >=3 and <=5 or >=26 and <=28;
+            pixels[y*w+x]=top || leg?0xff87614b:0x69000000;
+        }
+        var prop=FurnitureShape.Make(Design.FurnitureMahoganyTeaTable,32,0,w,h,false,pixels)!;
+        var table=prop.At(prop.Place(0,0)).Mesh!;
+        check(table.NativeContacts && table.Comparison.Hit(0,19,out float edge,out var edgeNormal) &&
+            table.Comparison.Hit(16,25,out float middle,out var topNormal) &&
+            edge==6 && middle==edge && edgeNormal==System.Numerics.Vector3.UnitZ && topNormal==edgeNormal &&
+            table.Comparison.Hit(16,27,out _,out var frontNormal) && frontNormal==System.Numerics.Vector3.UnitY,
+            "a rounded tea table retains one level top and a vertical center apron");
+        check(table.Comparison.Hit(0,26,out float skirt,out _) && skirt>=3 &&
+            table.Underside(0,24)==3 && !table.BlocksColumn(0,24,1,1) &&
+            table.BlocksColumn(4,31,.5f,.5f) && !table.BlocksColumn(16,24,1,1),
+            "the curved skirt edge stays clear of the floor while the true foot casts a ground shadow");
     }
 
     static void NativeTables(Action<bool,string> check)

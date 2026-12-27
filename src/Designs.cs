@@ -72,7 +72,8 @@ internal enum Design
     BoneMill, WoodChipper, Deconstructor, FeedHopper, ItemHopper, BaitMaker, WormBin,
     HeavyFurnace, MiniForge, SlimePress, GeodeCrusher, SlimeIncubator, OstrichIncubator,
     StoneFireBowl, GoldFireBowl, Campfire, StumpFireBowl, CarvedFireBowl, SkullFireBowl, BarrelFireBowl, MarbleFireBowl,
-    FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable
+    FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable,
+    FurniturePubTable, FurnitureLuxuryTable, FurnitureTeaTable, FurnitureMahoganyTeaTable
 }
 
 internal static class Designs
