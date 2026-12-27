@@ -6,6 +6,15 @@ namespace StardewPBR;
 
 internal static class FossilPickups
 {
+    internal static ForageForm IslandFrame(int slot)=>slot switch
+    {
+        820=>ForageForm.IslandSkull,821=>ForageForm.IslandSpine,822=>ForageForm.IslandTail,
+        823=>ForageForm.IslandLeg,824=>ForageForm.IslandRibs,825=>ForageForm.SnakeSkull,
+        826=>ForageForm.SnakeVertebrae,827=>ForageForm.MummifiedBat,828=>ForageForm.MummifiedFrog,
+        852=>ForageForm.DragonTooth,881=>ForageForm.BoneFragment,
+        _=>ForageForm.None
+    };
+
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)
     {
         var faces=new List<Facet>();
@@ -23,6 +32,17 @@ internal static class FossilPickups
             case ForageForm.AmphibianFossil:Matrix(false);break;
             case ForageForm.PalmFossil:Matrix(true);break;
             case ForageForm.Trilobite:Trilobite();break;
+            case ForageForm.IslandSkull:FracturedSkull(false);break;
+            case ForageForm.SnakeSkull:FracturedSkull(true);break;
+            case ForageForm.IslandSpine:Spine();break;
+            case ForageForm.IslandTail:CurvedTail(false);break;
+            case ForageForm.SnakeVertebrae:CurvedTail(true);break;
+            case ForageForm.IslandLeg:KneelingLeg();break;
+            case ForageForm.IslandRibs:RibCage();break;
+            case ForageForm.MummifiedBat:Bat();break;
+            case ForageForm.MummifiedFrog:Frog();break;
+            case ForageForm.DragonTooth:Tooth();break;
+            case ForageForm.BoneFragment:Chip();break;
         }
         PlantGeometry.Seat(faces);
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
@@ -194,6 +214,163 @@ internal static class FossilPickups
                 float w=2.70f-i*.32f;
                 Knot(foot+new Vector3(.10f,i*.79f-1.52f,3.03f-i*.18f),new(w,.69f,.58f));
             }
+        }
+
+        void FracturedSkull(bool snake)
+        {
+            var foot=At(snake?6.80f:7.42f,12.61f,0);
+            var crown=foot+new Vector3(.03f,-1.51f,snake?3.56f:4.89f);
+            Knot(crown,snake?new(3.27f,2.37f,2.11f):new(4.16f,2.99f,2.25f));
+            var muzzle=foot+new Vector3(snake?.24f:-.53f,2.35f,1.58f);
+            Knot(muzzle,snake?new(2.21f,1.47f,1.58f):new(2.94f,2.26f,1.58f));
+            for(int side=-1;side<=1;side+=2)
+            {
+                var cheek=crown+new Vector3(side*(snake?2.32f:3.36f),1.48f,-1.02f);
+                var temple=crown+new Vector3(side*(snake?2.00f:2.92f),.47f,.47f);
+                var jaw=muzzle+new Vector3(side*(snake?1.53f:2.47f),.41f,-.39f);
+                Tube(temple,cheek,snake?.69f:.93f,snake?.60f:.76f);
+                Tube(cheek,jaw,snake?.60f:.83f,snake?.47f:.56f);
+                if(!snake)
+                {
+                    var bend=temple+new Vector3(side*1.48f,-.62f,1.33f);
+                    var tip=bend+new Vector3(side*.68f,-.74f,1.50f);
+                    Tube(temple,bend,1.03f,.74f);
+                    Tube(bend,tip,.73f,.26f);
+                }
+            }
+            if(snake)
+                Tube(crown+new Vector3(2.17f,-1f,-.66f),At(12.38f,8.29f,1.16f),.7f,.32f);
+        }
+
+        void Spine()
+        {
+            for(int i=0;i<4;i++)
+            {
+                float z=1.07f+i*.12f;
+                var joint=At(3.09f+i*3.04f,11.36f-i*1.89f,z);
+                Knot(joint,new(1.29f,1.43f,z));
+                var fin=joint+new Vector3(.15f,-.64f,1.25f+i*.19f);
+                Tube(joint,fin,1.05f,.27f);
+                Tube(joint,joint+new Vector3(-.43f,1.59f,-.38f),.62f,.28f);
+                if(i<3)
+                    Tube(joint,At(4.94f+i*3.04f,10.42f-i*1.89f,z+.06f),.70f,.59f);
+            }
+        }
+
+        void CurvedTail(bool snake)
+        {
+            Vector2[] path=snake
+                ?new[]{new Vector2(2.21f,3.5f),new(6f,3.59f),new(9.25f,4.43f),new(11.74f,6.54f),
+                    new(12.74f,8.13f),new(11.51f,10.20f),new(9.01f,11.39f),new(5.97f,11.86f),new(4.48f,10.52f)}
+                :new[]{new Vector2(6.53f,3.32f),new(4.59f,4.29f),new(3.61f,6.24f),new(3.17f,8.68f),
+                    new(4.23f,10.85f),new(6.26f,12.22f),new(8.60f,12.69f),new(11.12f,13.07f),new(12.67f,13.09f)};
+            for(int i=0;i<path.Length-1;i++)
+            {
+                float radius=(snake?1.08f:1.24f)-i*.092f;
+                var a=At(path[i].X,path[i].Y,radius);
+                var b=At(path[i+1].X,path[i+1].Y,radius*.89f);
+                Tube(a,b,radius*.78f,radius*.69f);
+                Knot(a,new(radius,radius*1.10f,radius));
+            }
+        }
+
+        void KneelingLeg()
+        {
+            var heel=At(8.88f,10.06f,1.19f);
+            var shin=At(8.45f,7.14f,1.69f);
+            var joint=At(9.37f,4.26f,2.19f);
+            var hip=At(11.26f,2.74f,2.64f);
+            Tube(heel,shin,1.21f,.89f);
+            Tube(shin,joint,.91f,.82f);
+            Tube(joint,hip,.91f,1.25f);
+            Knot(hip,new(1.34f,1.24f,1.36f));
+            for(int i=0;i<3;i++)
+            {
+                var toe=At(4.06f+i*.54f,9.71f+i*1.46f,.61f);
+                Tube(heel,toe,.86f,.43f);
+                Knot(toe,new(.68f,.62f,.61f));
+            }
+        }
+
+        void RibCage()
+        {
+            for(int i=0;i<4;i++)
+            {
+                float x=3.23f+i*2.55f;
+                var crest=At(x,3.01f+i*.45f,3.28f-i*.25f);
+                var shoulder=At(x-.57f,6.30f,3.64f-i*.30f);
+                var cheek=At(x-.42f,8.90f,2.19f-i*.17f);
+                var toe=At(x+1.12f,12.23f-i*.19f,.63f);
+                Tube(crest,shoulder,.71f,.84f);
+                Tube(shoulder,cheek,.84f,.68f);
+                Tube(cheek,toe,.68f,.40f);
+                if(i<3)
+                    Tube(toe,toe+new Vector3(1.35f,.11f,0),.42f,.37f);
+            }
+        }
+
+        void Bat()
+        {
+            var torso=At(8.13f,9.55f,1.48f);
+            Knot(torso,new(2.25f,2.06f,1.48f));
+            Knot(At(8.06f,6.61f,2.34f),new(1.56f,1.41f,1.40f));
+            for(int side=-1;side<=1;side+=2)
+            {
+                var shoulder=torso+new Vector3(side*1.06f,-.61f,.60f);
+                var wing=At(8f+side*4.67f,6.41f,2.04f);
+                var tip=At(8f+side*6.70f,6.86f,1.15f);
+                var edge=At(8f+side*4.06f,11.29f,.69f);
+                var bottom=At(8f+side*2.36f,11.61f,.39f);
+                PickupVessel.ThinTriangle(faces,shoulder,wing,edge,.23f);
+                PickupVessel.ThinTriangle(faces,wing,tip,edge,.22f);
+                PickupVessel.ThinTriangle(faces,shoulder,edge,bottom,.22f);
+                Tube(shoulder,wing,.61f,.42f);
+                Tube(wing,tip,.42f,.25f);
+                Tube(wing,edge,.37f,.14f);
+                Tube(At(8f+side*.94f,6f,2.71f),At(8f+side*1.61f,4.01f,3.65f),.59f,.24f);
+            }
+        }
+
+        void Frog()
+        {
+            var body=At(8.08f,8.62f,1.81f);
+            Knot(body,new(2.52f,2.62f,1.72f));
+            Knot(At(8.11f,5.24f,2.06f),new(2.02f,1.95f,1.63f));
+            for(int side=-1;side<=1;side+=2)
+            {
+                var shoulder=body+new Vector3(side*1.20f,-1.31f,.18f);
+                var knuckle=At(8f+side*3.78f,7.69f,.71f);
+                Tube(shoulder,knuckle,.66f,.44f);
+                var hip=body+new Vector3(side*1.32f,1.11f,-.61f);
+                var knee=At(8f+side*3.57f,10.96f,1.05f);
+                var ankle=At(8f+side*3.24f,13.61f,.46f);
+                Tube(hip,knee,1.18f,.91f);
+                Tube(knee,ankle,.85f,.46f);
+                Tube(ankle,At(8f+side*4.67f,14.39f,.29f),.42f,.25f);
+            }
+        }
+
+        void Tooth()
+        {
+            var basePoint=At(7.04f,12.99f,0);
+            Turn(basePoint,3.43f,2.70f,new(0,.76f),new(.78f,1),new(2.32f,.72f));
+            var root=At(6.66f,10.48f,1.93f);
+            var bow=At(6.53f,6.78f,3.58f);
+            var bend=At(8.51f,4.63f,4.79f);
+            var point=At(11.64f,3.64f,5.21f);
+            Tube(root,bow,2.13f,1.71f);
+            Tube(bow,bend,1.71f,1.14f);
+            Tube(bend,point,1.14f,.21f);
+            Knot(bow,new(1.67f,1.44f,1.53f));
+        }
+
+        void Chip()
+        {
+            var a=At(6.30f,10.55f,.65f);
+            var b=At(8.93f,8.95f,1.0f);
+            Tube(a,b,.77f,.68f);
+            Tube(b,At(10.71f,6.46f,1.45f),.68f,.32f);
+            Tube(b,At(8.47f,12.01f,.46f),.55f,.30f);
         }
     }
 }

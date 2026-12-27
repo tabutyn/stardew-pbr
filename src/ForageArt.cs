@@ -64,7 +64,13 @@ internal enum ForageForm
     StardropTea, PrizeTicket, GoldCoin, MysteryBox, GoldenMysteryBox, ButterflyPowder, TroutDerbyTag,
     PetLicense, GoldenAnimalCracker,
     FruitSaplingBag, GreenBean, WiltedBouquet, BokChoy, Poppy, Sunflower, Bouquet, Tulip, SummerSpangle,
-    FairyRose, BlueJazz, RottenPlant, RottenLeaves, PickedTeaLeaves
+    FairyRose, BlueJazz, RottenPlant, RottenLeaves, PickedTeaLeaves,
+    SecretNote, LostBook, JournalScrap, OrnateBook, FieldJournal, Guidebook, ReferenceBook,
+    IslandSkull, IslandSpine, IslandTail, IslandLeg, IslandRibs, SnakeSkull, SnakeVertebrae,
+    MummifiedBat, MummifiedFrog, DragonTooth, BoneFragment,
+    GoldenWalnut, GoldenPumpkin, LooseStone, SlimeEgg, MermaidPendant, BugMeat, SlimeDrop, BatWing,
+    SolarEssence, VoidEssence, Pearl, VoidPendant, SquidInk, TigerSlimeEgg, QiGem, FairyDust, QiFruit,
+    FarAwayStone, CalicoEgg
 }
 
 internal static class ForageArt
@@ -110,7 +116,8 @@ internal static class ForageArt
         "(O)TroutDerbyTag"=>(13,ForageForm.TroutDerbyTag),
         "(O)PetLicense"=>(138,ForageForm.PetLicense),
         "(O)GoldenAnimalCracker"=>(121,ForageForm.GoldenAnimalCracker),
-        _=>(-1,ForageForm.None)
+        _ when BookPickups.Modern(id) is var book && book.Form!=ForageForm.None=>book,
+        _=>RarePickups.Modern(id)
     };
 
     static ForageForm Frame(int index)=>index switch {
@@ -188,7 +195,10 @@ internal static class ForageArt
         _ when SmallCrafts.Frame(index) is var craft && craft!=ForageForm.None=>craft,
         _ when QuestPickups.Frame(index) is var quest && quest!=ForageForm.None=>quest,
         _ when TradeMaterials.Frame(index) is var goods && goods!=ForageForm.None=>goods,
-        _=>GatheredPlants.Frame(index)
+        _ when GatheredPlants.Frame(index) is var plant && plant!=ForageForm.None=>plant,
+        _ when BookPickups.Frame(index) is var book && book!=ForageForm.None=>book,
+        _ when FossilPickups.IslandFrame(index) is var fossil && fossil!=ForageForm.None=>fossil,
+        _=>RarePickups.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -242,5 +252,8 @@ internal static class ForageArt
         art<=ForageForm.TentKit?SmallCrafts.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.MissingStocklist?QuestPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.GoldenAnimalCracker?TradeMaterials.Build(art,width,height,left,top,mask,mirror):
-        GatheredPlants.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.PickedTeaLeaves?GatheredPlants.Build(art,width,height,left,top,mask,mirror):
+        art<=ForageForm.ReferenceBook?BookPickups.Build(art,width,height,left,top,mask,mirror):
+        art<=ForageForm.BoneFragment?FossilPickups.Build(art,width,height,left,top,mask,mirror):
+        RarePickups.Build(art,width,height,left,top,mask,mirror);
 }

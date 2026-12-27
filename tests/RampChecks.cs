@@ -226,6 +226,7 @@ internal static class RampChecks
     internal static void Run(Action<bool,string> check)
     {
         IslandRuns(check);
+        FarmPassages(check);
         RearStair(check);
         RearApproach(check);
         FlushStair(check);
@@ -556,8 +557,8 @@ internal static class RampChecks
         bool Ground(int x,int y)=>y<3 || y>6 || x is >=4 and <=6;
         var plan=IslandTimber.Measure(12,11,Back,Rock,Ground);
         check(plan is not null && plan.Levels[0]==60 && plan.Levels[8*12+10]==0 && plan.Grades.Count==12 &&
-            plan.Grades[3*12+4]==new IslandTimber.Grade(60,45) &&
-            plan.Grades[6*12+6]==new IslandTimber.Grade(15,0),
+            plan.Grades[3*12+4]==new WalkLevels.Grade(60,45) &&
+            plan.Grades[6*12+6]==new WalkLevels.Grade(15,0),
             "native timber treads give both connected Island shelves a stable floor and continuous flight");
         check(IslandTimber.Measure(12,11,(x,y)=>x==5 && y==6?102:Back(x,y),Rock,Ground)==null &&
             IslandTimber.Measure(12,11,Back,Rock,(x,y)=>Ground(x,y) || x==0)==null,
@@ -571,6 +572,36 @@ internal static class RampChecks
         check(shelves!=null && shelves.Levels[2*12+5]==120 && shelves.Levels[9*12+5]==60 &&
             shelves.Levels[16*12+5]==0,
             "successive genuine cliff feet carry the staircase datum onto an isolated upper Island terrace");
+
+        int Sand(int x,int y)=>y==4?(x==17?72:x==18?99:39):(x==19?75:74);
+        int Stone(int x,int y)=>(x,y) switch {(16,0)=>394,(20,0)=>391,(20,6)=>541,_=>-1};
+        check(IslandSouthSteps.Native(Sand,Stone) &&
+            !IslandSouthSteps.Native(Sand,(x,y)=>(x,y)==(20,6)?542:Stone(x,y)) &&
+            IslandSouthSteps.At(18,0)==new WalkLevels.Grade(60,45,WalkLevels.GradeShape.IslandSouth) &&
+            IslandSouthSteps.At(19,3)==new WalkLevels.Grade(15,0,WalkLevels.GradeShape.IslandSouth) &&
+            IslandSouthSteps.At(21,2)==null && IslandSouthSteps.At(18,4)==null &&
+            IslandSouthSteps.Covers(270,0) && !IslandSouthSteps.Covers(269,0) &&
+            IslandSouthSteps.Covers(324,56) && !IslandSouthSteps.Covers(325,56),
+            "the native south entry stair joins the plateau and sand without changing the side walls or landing");
     }
 
+    static void FarmPassages(Action<bool,string> check)
+    {
+        int Back(int x,int y)=>y==43?562:y==38?745:537;
+        int Wall(int x,int y)=>(x,y) switch {
+            (10,42) or (69,42) or (68,9)=>544,(13,42) or (72,42)=>541,_=>-1
+        };
+        check(FourCornersPassages.Native(Back,Wall) &&
+            !FourCornersPassages.Native((x,y)=>x==11 && y==41?226:Back(x,y),Wall) &&
+            FourCornersPassages.Field(11,20)==60 && FourCornersPassages.Field(74,20)==60 &&
+            FourCornersPassages.Field(74,38)==null,
+            "the Four Corners connected planting fields use the adjoining shelf datum only at the native passages");
+        check(FourCornersPassages.Grade(11,38)==new WalkLevels.Grade(60,48) &&
+            FourCornersPassages.Grade(71,42)==new WalkLevels.Grade(12,0) &&
+            FourCornersPassages.Grade(13,40)==new WalkLevels.Grade(36,24,WalkLevels.GradeShape.FarmPassageCheek) &&
+            FourCornersPassages.Cheek(174) && FourCornersPassages.Cheek(210) &&
+            !FourCornersPassages.Cheek(168) && !FourCornersPassages.Cheek(180) &&
+            FourCornersPassages.Grade(11,43)==null,
+            "both native dirt passages grade onto the lower field without lifting the side walls");
+    }
 }

@@ -77,6 +77,9 @@ internal static class MapTerrain
         int FrontTile(int x,int y)=>Stone(Cell(front,x,y));
         bool busRoad=location.Name=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
         bool tunnel=location.Name=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
+        bool fourCornersPassages=location is Farm &&
+            location.mapPath.Value?.Replace((char)92,'/').Equals("Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase)==true &&
+            FourCornersPassages.Native(BackTile,WallTile);
         bool hilltopShoulder=location is Farm && Game1.whichFarm==3 &&
             WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
@@ -127,6 +130,7 @@ internal static class MapTerrain
         int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
+        bool islandSouthSteps=islandSouth && IslandSouthSteps.Native(IslandSand,IslandStone);
         // The stream sides cycle through the outdoor atlas. Their first
         // authored frame identifies the course across every recapture.
         int FirstStone(int x,int y)
@@ -381,8 +385,14 @@ internal static class MapTerrain
                     ReviewYard.IsReviewMap(location.Name) &&
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
             short? nativeWalk=null;
-            IslandTimber.Grade? nativeGrade=null;
-            if(islandTimber!=null && nativeCliff)
+            WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
+            if(fourCornersPassages && nativeCliff)
+            {
+                nativeGrade=FourCornersPassages.Grade(x,y);
+                if(walkable)nativeWalk=FourCornersPassages.Field(x,y);
+                else if(nativeGrade is {Shape:WalkLevels.GradeShape.FullTile})nativeGrade=null;
+            }
+            else if(islandTimber!=null && nativeCliff)
             {
                 int i=y*back.LayerWidth+x;
                 if(islandTimber.Levels[i]>=0)nativeWalk=islandTimber.Levels[i];

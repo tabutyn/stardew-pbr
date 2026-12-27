@@ -56,7 +56,7 @@ internal sealed partial class Capture
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(GateDraw)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawDebris",new[]{typeof(SpriteBatch)}),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepDebris)));
         harmony.Patch(AccessTools.Method(typeof(TemporaryAnimatedSprite),"draw",
             new[]{typeof(SpriteBatch),typeof(bool),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
@@ -244,6 +244,12 @@ internal sealed partial class Capture
         !backgroundOnly || detached?.Crops.Owns(__1,__instance)!=true;
     static bool KeepActor()=>!backgroundOnly;
     static bool KeepTransient()=>recording==null;
+    static bool KeepDebris(GameLocation __instance)
+    {
+        if(recording!=null)return false;
+        actorPass?.ObserveDrops(__instance);
+        return true;
+    }
 
     static bool IsFarmer(string name)=>name.StartsWith("@FarmerRenderer",StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("Characters/Farmer/",StringComparison.OrdinalIgnoreCase)
@@ -309,12 +315,19 @@ internal sealed partial class Capture
         readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D,Color[]> cache=new();
         Cutout[] result=Array.Empty<Cutout>();
         readonly TrainCapture railway=new();
+        readonly PickupDrops drops=new();
+        GameLocation? dropLocation;
+        internal void ObserveDrops(GameLocation location)
+        {
+            if(location==Game1.currentLocation)dropLocation=location;
+        }
         internal bool TrackTrain {get;private set;}
         internal bool HasFarmer {get;private set;}
         internal MapWindow Area;
         internal LiveObjects? Objects;
         internal void Reload(SceneArt batch)
         {
+            drops.Reload(batch);
             // Asset edits can replace pixels in the same Texture2D. In that
             // case identical draw commands still need a fresh silhouette.
             foreach(var (texture,_) in cache)
@@ -330,6 +343,7 @@ internal sealed partial class Capture
         internal void Begin(LiveObjects? objects)
         {
             Objects=objects;
+            dropLocation=null;
             Quads.Clear();
             islandAnchors.Clear();
             calderaAnchors.Clear();
@@ -653,11 +667,14 @@ internal sealed partial class Capture
         internal Cutout[] Collect()
         {
             ReadAnchors();
+            // The native draw has finished and the world batch has
+            // flushed. No atlas reads run inside the game's draw hook.
+            drops.Read(dropLocation,Area);
             int foot=(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom;
             if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors) &&
                 islandAnchors.SequenceEqual(previousIslandAnchors) &&
                 serpentAnchors.SequenceEqual(priorSerpentAnchors) &&
-                critterPoses.SequenceEqual(priorCritters))return result;
+                critterPoses.SequenceEqual(priorCritters) && drops.SamePose)return result;
             lastFoot=foot;
             priorAnchors.Clear();priorAnchors.AddRange(anchors);
             priorSerpentAnchors.Clear();priorSerpentAnchors.AddRange(serpentAnchors);
@@ -706,6 +723,7 @@ internal sealed partial class Capture
             HasFarmer=points.Count>0;
             FinishSheet(null,dx,dy);
             if(TrackTrain)railway.Collect(Quads,t=>cache.GetValue(t,Alpha),sheets);
+            drops.Finish(sheets);
             // The worker may still be sampling the last pose for the cursor.
             result=sheets.ToArray();
             return result;

@@ -25,11 +25,18 @@ internal sealed class LiveFurniture
     int generation;
 
     readonly record struct Variant(Texture2D Texture,Rectangle Source,int Depth,int Turn,bool Flip,Design Design,UpholsteryLayout? Upholstery=null);
-    readonly record struct HeldDye(int Frame,uint Tint,bool WholeFrame)
+    readonly record struct HeldDye(int? Frame,uint Tint,int Overlay,string? Fish=null)
     {
-        internal static HeldDye? Read(StardewValley.Object? item)=>
-            item is ColoredObject dyed && item.GetType()==typeof(ColoredObject) && item.ItemId!="SmokedFish"
-                ?new(item.ParentSheetIndex,dyed.color.Value.PackedValue,dyed.ColorSameIndexAsParentSheetIndex):null;
+        internal static HeldDye? Read(StardewValley.Object? item)
+        {
+            if(item is not ColoredObject dyed || item.GetType()!=typeof(ColoredObject))return null;
+            if(item.ItemId=="SmokedFish")
+            {
+                var fish=TabletopPlacement.SmokedParent(dyed.preservedParentSheetIndex.Value);
+                return fish==null?null:new(null,TabletopPlacement.SmokeTint,0,fish);
+            }
+            return new(item.ParentSheetIndex,dyed.color.Value.PackedValue,dyed.ColorSameIndexAsParentSheetIndex?-1:1);
+        }
     }
 
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
@@ -78,7 +85,7 @@ internal sealed class LiveFurniture
             item.heldObject.Value is { } held &&
             (held.GetType()==typeof(Furniture) ||
              !held.bigCraftable.Value && (held.GetType()==typeof(StardewValley.Object) ||
-                 HeldDye.Read(held).HasValue && ForageArt.Item(held.QualifiedItemId)!=ForageForm.None)));
+                 HeldDye.Read(held) is { } dye && ForageArt.Item(dye.Fish??held.QualifiedItemId)!=ForageForm.None)));
 
     Cutout? Place(Furniture item,Pose pose)
     {
@@ -110,11 +117,12 @@ internal sealed class LiveFurniture
     Cutout? Display(Furniture item,Pose pose,Cutout table)
     {
         if(item.heldObject.Value is not { } held || table.Prop==null)return null;
-        var data=ItemRegistry.GetData(held.QualifiedItemId);
+        var dye=pose.Dye;
+        var artId=dye?.Fish??held.QualifiedItemId;
+        var data=ItemRegistry.GetData(artId);
         if(data==null)return null;
         var texture=data.GetTexture();
         var furniture=held as Furniture;
-        var dye=pose.Dye;
         var source=furniture?.sourceRect.Value??data.GetSourceRect(0,dye?.Frame);
         if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             source.Width is <2 or >64 || source.Height is <2 or >64 || !texture.Bounds.Contains(source))return null;
@@ -122,10 +130,10 @@ internal sealed class LiveFurniture
         bool secondObjectSheet=texture==Game1.objectSpriteSheet_2;
         var pickup=(held.GetType()==typeof(StardewValley.Object) || dye.HasValue) &&
             (texture==Game1.objectSpriteSheet || secondObjectSheet) && source.Width==16 && source.Height==16
-            ?ForageArt.Match(held.QualifiedItemId,texture.Width/16,source.X,source.Y,secondObjectSheet):ForageForm.None;
+            ?ForageArt.Match(artId,texture.Width/16,source.X,source.Y,secondObjectSheet):ForageForm.None;
         if(dye.HasValue && pickup==ForageForm.None)return null;
-        var overlay=dye is {WholeFrame:false} color?data.GetSourceRect(1,color.Frame):default;
-        if(dye is {WholeFrame:false} && (overlay.IsEmpty || overlay.Size!=source.Size || !texture.Bounds.Contains(overlay)))
+        var overlay=dye is {Overlay:>=0} color?data.GetSourceRect(color.Overlay,color.Frame):default;
+        if(dye is {Overlay:>=0} && (overlay.IsEmpty || overlay.Size!=source.Size || !texture.Bounds.Contains(overlay)))
             return null;
         var key=(texture,source,overlay,flip,pickup,dye?.Tint);
         if(!displays.TryGetValue(key,out var display))
@@ -138,6 +146,8 @@ internal sealed class LiveFurniture
             {
                 if(overlay.IsEmpty)
                     TabletopPlacement.Tint(ink,ReadOnlySpan<uint>.Empty,pigment.Tint);
+                else if(overlay==source)
+                    TabletopPlacement.Tint(ink,ink,pigment.Tint);
                 else
                 {
                     texture.GetData(0,overlay,pixels,0,pixels.Length);

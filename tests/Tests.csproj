@@ -64,6 +64,9 @@
     <Compile Include="../src/QuestPickups.cs" />
     <Compile Include="../src/TradeMaterials.cs" />
     <Compile Include="../src/GatheredPlants.cs" />
+    <Compile Include="../src/BookPickups.cs" />
+    <Compile Include="../src/RarePickups.cs" />
+    <Compile Include="../src/DropGeometry.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />
@@ -207,6 +210,8 @@
     <Compile Include="../src/IslandApron.cs" />
     <Compile Include="../src/IslandWestLanding.cs" />
     <Compile Include="../src/IslandTimber.cs" />
+    <Compile Include="../src/IslandSouthSteps.cs" />
+    <Compile Include="../src/FourCornersPassages.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/TreeState.cs" />

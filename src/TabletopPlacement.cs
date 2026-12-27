@@ -2,6 +2,17 @@ namespace StardewPBR;
 
 internal static class TabletopPlacement
 {
+    // Furniture calls the native menu draw, which layers this glaze
+    // over the parent fish before drawing separate animated smoke.
+    internal const uint SmokeTint=0x99061230u;
+
+    internal static string? SmokedParent(string? id)
+    {
+        if(string.IsNullOrEmpty(id))return null;
+        string key=id[0]=='('?id:"(O)"+id;
+        return ForageArt.Item(key) is >=ForageForm.NarrowFish and <=ForageForm.Stingray?key:null;
+    }
+
     internal readonly record struct Placement(int Left,int Top,int AnchorY);
 
     // Furniture draws held items in game pixels. The contact plane is the

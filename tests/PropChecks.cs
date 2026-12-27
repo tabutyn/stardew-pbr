@@ -43,6 +43,50 @@ internal static class PropChecks
             sunlight.Project(view,sky,pose,shared,false);
             return exact.SequenceEqual(shared);
         }
+        var dropArt=new DropGeometry.Art(ink,ForageForm.Wood);
+        var falling=DropGeometry.Project(97.9f,115.8f,147,.8f,false,true,17,5,4,2);
+        var shown=DropGeometry.Project(97.9f,115.8f,147,.8f,true,false,17,5,4,2);
+        var shifted=DropGeometry.Project(97.9f,115.8f,147,.8f,false,true,21,9,12,6);
+        check(falling==new DropGeometry.Projection(20,26,.25f,.75f,.8f,8,true) &&
+              shown.Left==29 && shown.Top==36 && Math.Abs(shown.PhaseX-.85f)<.0001f &&
+              Math.Abs(shown.PhaseY-.35f)<.0001f &&
+              shifted==falling with {Left=12,Top=22},
+            "dropping a native item keeps the viewport-snapped pose and menu centering across scene origins");
+        var dropShape=dropArt.Fit(falling.Scale,falling.PhaseX,falling.PhaseY,falling.Flip)!;
+        var suspended=dropShape.Place(falling.Left,falling.Top,rise:falling.Rise);
+        var settled=dropShape.Place(falling.Left,falling.Top+falling.Rise);
+        bool CoversDrop(int x,int y)
+        {
+            int u=(int)MathF.Floor((x+.5f-falling.PhaseX)/falling.Scale);
+            int v=(int)MathF.Floor((y+.5f-falling.PhaseY)/falling.Scale);
+            return (uint)u<16 && (uint)v<16 &&
+                suspended.Pixel(falling.Left+x,falling.Top+y)==ink[v*16+15-u] ||
+                ((uint)u>=16 || (uint)v>=16) && !suspended.Covers(falling.Left+x,falling.Top+y);
+        }
+        check(dropShape.NativeContacts && Enumerable.Range(0,256).All(i=>CoversDrop(i%16,i/16)) &&
+              suspended.AnchorY==settled.AnchorY &&
+              Enumerable.Range(0,suspended.Width*suspended.Height).All(i=>
+              {
+                  int x=suspended.Left+i%suspended.Width,y=suspended.Y-suspended.Height+i/suspended.Width;
+                  return !suspended.Covers(x,y) || Math.Abs(scene.Pick(x,y,new[]{suspended}).Point.Z-
+                      scene.Pick(x,y+falling.Rise,new[]{settled}).Point.Z-falling.Rise)<.012f;
+              }),
+            "an airborne pickup retains its scaled paint and lifts geometry without moving the resting anchor");
+        var dropLayer=new ObjectSheets();
+        dropLayer.Replace(new[]{suspended});
+        var dropView=new View(0,0,w,h,0,0);
+        var dropSky=Sky.At(427,1100,1220,0,0);
+        var airShadow=new float[w*h];var restShadow=new float[w*h];var noDropShadow=new float[w*h];
+        sunlight.Project(dropView,dropSky,dropLayer.Include(Array.Empty<Cutout>()),airShadow);
+        sunlight.Project(dropView,dropSky,new[]{settled},restShadow);
+        dropLayer.Replace(Array.Empty<Cutout>());
+        sunlight.Project(dropView,dropSky,dropLayer.Include(Array.Empty<Cutout>()),noDropShadow);
+        var noObjects=new float[w*h];
+        sunlight.Project(dropView,dropSky,Array.Empty<Cutout>(),noObjects);
+        check(!airShadow.SequenceEqual(restShadow) && !airShadow.SequenceEqual(noDropShadow) &&
+              noDropShadow.SequenceEqual(noObjects),
+            "a falling pickup moves its cast shadow and removal restores the original ground lighting");
+
         check(SaplingFrame.ForStage(0)==new SaplingFrame(32,128,16) &&
             SaplingFrame.ForStage(1)==new SaplingFrame(0,128,16) &&
             SaplingFrame.ForStage(2)==new SaplingFrame(16,128,16) &&
@@ -573,6 +617,15 @@ internal static class PropChecks
               jarInk.SequenceEqual(new[]{0xff3060c0u,0xff202020u,0xff804020u}) && tinted[0]==0xff202020u,
             "native colorable preserves use their secondary sprite and compose their dye without losing the base");
 
+        uint[] smokedInk={0xff986432u,0,0xff283c90u};
+        TabletopPlacement.Tint(smokedInk,smokedInk,TabletopPlacement.SmokeTint);
+        check(TabletopPlacement.SmokedParent("145")=="(O)145" &&
+              TabletopPlacement.SmokedParent("(O)Goby")=="(O)Goby" &&
+              TabletopPlacement.SmokedParent("(R)145")==null && TabletopPlacement.SmokedParent("168")==null &&
+              TabletopPlacement.SmokedParent(null)==null &&
+              smokedInk.SequenceEqual(new[]{0xff412f1du,0u,0xff111c55u}),
+            "smoked fish keep the parent silhouette and overlay the native glaze on that same frame");
+
         var service=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)341"))!;
         var token=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)GoldCoin"))!;
         var serviceFaces=service.At(service.Place(0,0)).Mesh!.WorldFaces;
@@ -590,6 +643,34 @@ internal static class PropChecks
               teaLeaves.Form==Form.Shrub && bokChoy.Top>teaLeaves.Top+1 &&
               Enumerable.Range(628,6).Concat(new[]{69,835}).All(id=>ForageArt.Item($"(O){id}")==ForageForm.FruitSaplingBag),
             "loose flowers, leaves and orchard saplings use their own native rooted shapes");
+
+        var paper=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)79"))!;
+        var hardback=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)Book_PriceCatalogue"))!;
+        check(paper.NativeContacts && hardback.NativeContacts && paper.Top<1.25f && hardback.Top>3 &&
+              hardback.At(hardback.Place(0,0)).Mesh!.WorldFaces.Any(f=>Math.Abs(f.A.Z-2.88f)<.01f) &&
+              ForageArt.Match("(O)Book_PriceCatalogue",8,2*16,14*16,secondary:true)==ForageForm.ReferenceBook &&
+              ForageArt.Match("(O)Book_PriceCatalogue",8,3*16,14*16,secondary:true)==ForageForm.None,
+            "native book frames seat thick sewn bindings and loose paper at different heights");
+
+        var fossilRibs=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)824"))!;
+        var dragonTooth=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)852"))!;
+        var boneChip=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)881"))!;
+        var ribFaces=fossilRibs.At(fossilRibs.Place(0,0)).Mesh!.WorldFaces;
+        check(Enumerable.Range(820,9).All(id=>ForageArt.Item($"(O){id}")!=ForageForm.None) &&
+              fossilRibs.NativeContacts && ribFaces.Any(f=>f.A.Z==0) &&
+              ribFaces.Any(f=>f.A.Z>2 && Math.Abs(f.Normal.Y)>.3f) &&
+              dragonTooth.Top>boneChip.Top+3 && boneChip.Top<2.5f,
+            "island finds retain rounded rib sections while a bone fragment sits lower than the tooth");
+
+        var pearl=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)797"))!;
+        var wing=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)767"))!;
+        var egg=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)413"))!;
+        check(pearl.NativeContacts && wing.NativeContacts && wing.Top<pearl.Top/2 && egg.Top>pearl.Top &&
+              ForageArt.Item("(O)439")==ForageForm.SlimeEgg &&
+              ForageArt.Item("(O)857")==ForageForm.TigerSlimeEgg &&
+              ForageArt.Match("(O)CalicoEgg",8,7*16,0,secondary:true)==ForageForm.CalicoEgg &&
+              ForageArt.Match("(O)FarAwayStone",8,16,0,secondary:true)==ForageForm.None,
+            "native valuables distinguish rounded eggs and pearls, low wing membranes and correct atlas frames");
 
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
