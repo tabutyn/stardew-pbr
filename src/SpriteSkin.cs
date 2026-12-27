@@ -79,6 +79,11 @@ internal static class SpriteSkin
                 ink++;
             }
             if(ink==0)continue;
+            if(frame.World.Beds.TryGetValue(id,out var bed) && sprite.Width==bed.Width && sprite.Height==BedLayout.Height)
+            {
+                proxies[id]=proxy with {Mesh=Builder.FitBed(bed,template,mask)};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

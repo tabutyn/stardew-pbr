@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
@@ -52,7 +52,9 @@ internal sealed class PlacedFurniture
             if(!textures.TryGetValue(atlas,out var pieces))textures[atlas]=pieces=new();
             pieces.Add(furniture is RandomizedPlantFurniture plant
                 ?Plant(plant,texture,draw,depth)
-                :new(source,draw,depth,Turn(furniture),Model(furniture)));
+                :new(source,draw,depth,Turn(furniture),Model(furniture),Bed:source.Height==BedLayout.Height &&
+                    source.Width is 32 or 48 && source.Right+source.Width<=texture.Width && !furniture.flipped.Value
+                        ?BedLayout.Stock(furniture.QualifiedItemId):null));
         }
     }
 

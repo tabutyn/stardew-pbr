@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace StardewPBR;
 
 internal static class FurnitureGeometryChecks
@@ -82,6 +84,7 @@ internal static class FurnitureGeometryChecks
             "empty or incomplete furniture frames stay on the fallback path");
         NativeTables(check);
         CurvedTables(check);
+        Beds(check);
         SlatSeats(check);
     }
 
@@ -138,6 +141,56 @@ internal static class FurnitureGeometryChecks
             !turned.BlocksColumn(8,6,11.5f,11.5f),
             "the raised mahogany arm casts its own shadow and leaves space beneath it");
 
+    }
+
+    static void Beds(Action<bool,string> check)
+    {
+        const int width=48,height=64,depth=48;
+        const uint wood=0xff273f5au,linen=0xffa1d2e1u,shadow=0xa7080501u;
+        uint Paint(int x,int y)
+        {
+            bool front=x>=width;
+            x%=width;
+            bool slot=x is 5 or 6 or 7;
+            if(y is >=8 and <18 && !front)return y is >=12 and <=16 && slot?0:wood;
+            if(y is >=19 and <41)return !front || y>=25?linen:0;
+            if(y is >=41 and <58)return y is >=45 and <50 && slot?linen:wood;
+            if(y is >=58 and <=62)return x<5 || x>=43?wood:!front && y==59?shadow:0;
+            return 0;
+        }
+
+        var layout=BedLayout.Stock("(F)2496")!.Value;
+        var art=new BedArt(layout,width,Paint);
+        var mask=new byte[width*height];
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+            if(BedArt.Solid(Paint(x,y)) || BedArt.Solid(Paint(x+width,y)))mask[y*width+x]=1;
+        var template=Builder.Make(Design.FurnitureBed,width,height,depth);
+        var mesh=Builder.FitBed(art,template,mask);
+        check(mesh.NativeContacts && mesh.WorldFaces.All(f=>float.IsFinite(f.Normal.X)) &&
+              mesh.Hit(24,33,out var quilt,out var coverNormal) && quilt==layout.Mattress &&
+              coverNormal==Vector3.UnitZ && mesh.Hit(24,11,out _,out var headNormal) &&
+              headNormal==Vector3.UnitY && mesh.Hit(24,46,out _,out var footNormal) && footNormal==Vector3.UnitY,
+            "the native bed has a flat mattress and distinct vertical end boards with finite lighting normals");
+
+        float footZ=height-art.Foot-47.5f,headZ=height-layout.Head-14.5f;
+        int footColumn=(int)(depth-art.Foot-.5f),headColumn=(int)(depth-layout.Head-.5f);
+        check(!mesh.BlocksColumn(6,footColumn,footZ,footZ) && mesh.BlocksColumn(9,footColumn,footZ,footZ) &&
+              !mesh.BlocksColumn(6,headColumn,headZ,headZ) && mesh.BlocksColumn(9,headColumn,headZ,headZ),
+            "paint behind the two end-board slits stays behind the real slats for light and shadows");
+
+        var platform=Builder.FitBed(new BedArt(BedLayout.Stock("(F)2192")!.Value,width,Paint),template,mask);
+        int middle=depth-16;
+        check(!mesh.BlocksColumn(24,middle,2,2) &&
+              mesh.BlocksColumn(24,middle,layout.Mattress-.5f,layout.Mattress-.5f) &&
+              platform.BlocksColumn(24,middle,2,2) && !BedArt.Solid(shadow),
+            "the native raised bed clears a low ray, while a solid plinth blocks it and contact paint casts no geometry");
+
+        check(art.Sample(new(24,-18,layout.Mattress),Vector3.UnitZ)==linen &&
+              art.Sample(new(9,-art.Foot,footZ),Vector3.UnitY)==wood &&
+              art.Sample(new(24,-layout.Head-layout.HeadThickness,headZ),-Vector3.UnitY)==wood &&
+              BedLayout.Stock("(F)UnknownBed")==null,
+            "bed materials stay on their own surfaces and other bed frames keep the existing fallback");
     }
 
     static void CurvedTables(Action<bool,string> check)

@@ -1798,6 +1798,13 @@ internal sealed partial class Capture
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;
+            if(decorated.Bed is { } layout && tex.Art is { } bedInk && !world.Beds.ContainsKey(id))
+            {
+                var source=decorated.Source;
+                world.Beds.Add(id,new BedArt(layout,source.Width,
+                    (x,y)=>bedInk[(source.Y+y)*tex.Width+source.X+x].PackedValue));
+                silhouettes[id]=decorated.Draw;
+            }
             if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
                 decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
                 wallMounts[id]=mount;
@@ -1951,6 +1958,7 @@ internal sealed partial class Capture
                 !MapBuildings.SolidInk(built,y+region.Y,rawInk):
                 stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
+            if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;
