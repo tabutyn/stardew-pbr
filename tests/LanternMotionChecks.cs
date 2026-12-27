@@ -100,6 +100,30 @@ internal static class LanternMotionChecks
         check(terraceClear && largestStep<6.68f && Vector3.Distance(point,baseOfShelf)<.06f,
             $"the calibrated lantern slides off the upper shelf and follows lower terrain without a jump ({point})");
 
+        // The pond's face and basin share an owner yet have different
+        // world depths. Sample the marked rear water edge and open water.
+        const int left=24,top=8;
+        var pond=new Sprite(Kind.Prop,left,top,80,80,top+80,71,Design.Pond);
+        var owner=new int[width*height];
+        var mesh=Proxy.Build(new[]{pond})[0].Mesh!;
+        for(int y=0;y<80;y++)
+        for(int x=0;x<80;x++)
+            if(mesh.Hit(x,y,out _,out _))owner[(top+y)*width+left+x]=1;
+        var pool=new Scene(frame with {Owner=owner,Sprites=new[]{frame.Sprites[0],pond}});
+        const int size=Scene.CursorStampSize,half=size/2;
+        var stamp=new byte[size*size];
+        var edge=pool.Pick(left+48,top+12);
+        pool.CursorStamp(edge,null,stamp);
+        bool At(int x,int y,byte ink)=>stamp[(y+half)*size+x+half]==ink;
+        check(edge.Normal==Vector3.UnitZ && At(-3,-1,2) && At(3,-1,2) &&
+            At(-3,1,2) && At(3,1,2) && At(3,-3,1) && At(4,-2,0) && At(0,0,0),
+            "the rear pond water keeps a complete outlined cursor where the rim clips the projected ring");
+        var clearWater=pool.Pick(left+40,top+44);
+        pool.CursorStamp(clearWater,null,stamp);
+        check(At(-3,-1,2) && At(4,-2,1) && pool.LanternFits(
+            LanternMotion.FindSpace(pool,pool.LanternTarget(edge)),LanternMotion.Radius),
+            "the open surface keeps its projected ring and the rim lantern still finds clear space");
+
         var closeToEdge=new Vector3(46.5f,55,8);
         var nearest=LanternMotion.FindSpace(room,closeToEdge);
         check(nearest.Z==closeToEdge.Z && nearest.X<closeToEdge.X &&

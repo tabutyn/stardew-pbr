@@ -89,36 +89,10 @@ internal static class SurfaceCursor
             }
             return;
         }
-        // Intersect a small circle with the picked surface. Sampling the
-        // proxy avoids painting a second half-ring onto distant background.
-        // Build the one-pixel rim around the lit pixels even on a slope,
-        // where equal-width distance bands can leave holes in the outline.
-        Span<byte> stamp=stackalloc byte[15*15];
-        ReadOnlySpan<int> neighbors=stackalloc int[]{-15,-1,1,15};
-        stamp.Clear();
-        bool drew=false;
-        for(int j=-6;j<=6;j++)
-        for(int i=-5;i<=5;i++)
-        {
-            int u=x+i,v=y+j;
-            if((uint)u>=scene.W || (uint)v>=scene.H)continue;
-            var sample=scene.Pick(u,v,actors);
-            if(sample.Owner!=hit.Owner && (sample.Form!=Form.Plane || hit.Form!=Form.Plane))continue;
-            var delta=sample.Point-hit.Point;
-            int k=(j+7)*15+i+7;
-            float distance=delta.LengthSquared();
-            if(distance<7 || distance>12)
-            {
-                if(distance>=3 && distance<=20)stamp[k]=1;
-                continue;
-            }
-            foreach(int offset in neighbors)
-                if(stamp[k+offset]==0)stamp[k+offset]=1;
-            stamp[k]=2;
-            drew=true;
-        }
-        if(!drew){stamp[112]=2;stamp[111]=stamp[113]=stamp[97]=stamp[127]=1;}
+        const int stampWidth=Scene.CursorStampSize,half=stampWidth/2;
+        Span<byte> stamp=stackalloc byte[stampWidth*stampWidth];
+        scene.CursorStamp(hit,actors,stamp);
         for(int i=0;i<stamp.Length;i++)
-            if(stamp[i]>0)Pixel(x+i%15-7,y+i/15-7,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
+            if(stamp[i]>0)Pixel(x+i%stampWidth-half,y+i/stampWidth-half,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
     }
 }

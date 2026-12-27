@@ -482,6 +482,53 @@ internal sealed class Scene
         return new Vector2(point.X,row);
     }
 
+    internal const int CursorStampSize=15;
+    internal void CursorStamp(Contact hit,Cutout[]? actors,Span<byte> stamp)
+    {
+        const int size=CursorStampSize,half=size/2;
+        int x=(int)Floor(hit.Screen.X),y=(int)Floor(hit.Screen.Y);
+        ReadOnlySpan<int> neighbors=stackalloc int[]{-size,-1,1,size};
+        stamp.Clear();
+        int quadrants=0,count=0;
+        for(int j=-6;j<=6;j++)
+        for(int i=-5;i<=5;i++)
+        {
+            int u=x+i,v=y+j;
+            if((uint)u>=W || (uint)v>=H)continue;
+            var sample=Pick(u,v,actors);
+            if(sample.Owner!=hit.Owner && (sample.Form!=Form.Plane || hit.Form!=Form.Plane))continue;
+            var delta=sample.Point-hit.Point;
+            // A single owner can contain both a rim and its basin.
+            // Leave the ring on the same local surface as the contact.
+            if(Vector3.Dot(sample.Normal,hit.Normal)<.55f ||
+               Abs(Vector3.Dot(delta,hit.Normal))>1.5f)continue;
+            int k=(j+half)*size+i+half;
+            float distance=delta.LengthSquared();
+            if(distance<7 || distance>12)
+            {
+                if(stamp[k]==0 && distance>=3 && distance<=20)stamp[k]=1;
+                continue;
+            }
+            foreach(int offset in neighbors)
+                if(stamp[k+offset]==0)stamp[k+offset]=1;
+            stamp[k]=2;
+            count++;
+            if(i!=0 && j!=0)quadrants|=1<<((i<0?1:0)+(j<0?2:0));
+        }
+        if(quadrants==15 && count>=8)return;
+
+        // At a steep edge, the visible part of the ring can disappear
+        // into the sprite. Keep a complete reticle on the pointer's ray
+        // while the lantern and contact still follow the actual geometry.
+        stamp.Clear();
+        for(int j=-4;j<=4;j++)
+        for(int i=-4;i<=4;i++)
+        {
+            int d=i*i+j*j;
+            if(d is >=4 and <=18)stamp[(j+half)*size+i+half]=(byte)(d is >=7 and <=12?2:1);
+        }
+    }
+
     internal static Vector3 ReviewActor(Cutout actor,int x,int y,DisplayMode mode,Reconstruction calibration=default)
     {
         var n=calibration.Normal(actor.LocalNormal(x,y));
