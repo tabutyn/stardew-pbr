@@ -36,7 +36,7 @@ for file in sorted(args.seeds.glob("map-*.json")):
     face=dry & (flags&2!=0)
     solid=face & rock
     z=p["z"]
-    side_support=(abs(p["nx"])>=42) & dry
+    side_support=(abs(p["nx"])>=42) & face
     lts=np.zeros((3,2),dtype=np.int64)
     discontinuities=Counter()
     exact_samples=Counter()

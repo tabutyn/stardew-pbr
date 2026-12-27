@@ -495,7 +495,9 @@ def side_guides(p,levels,fronts,front_samples):
     h,w=p.shape
     dry=(p["flags"] & BAD) == 0
     rock=p["rock"]!=0
-    side=(abs(p["nx"])>=42) & (abs(p["ny"])<=62)
+    # A steep normal on continuous soil is still a grade. Measure a
+    # side only at exposed wall, a material seam, or a real height jump.
+    side=(abs(p["nx"])>=42) & (abs(p["ny"])<=62) & (p["flags"]&2!=0)
     paint=rock & dry
     options=[]
     for along in (False,True):
@@ -528,7 +530,8 @@ def side_guides(p,levels,fronts,front_samples):
                 if not dry[v,u] or not dry[vv,uu]:continue
                 line=paint[v,u] and not paint[vv,uu] or paint[vv,uu] and not paint[v,u]
                 side_wall=side[v,u] or side[vv,uu]
-                if not (line or side_wall):continue
+                step=abs(float(p["z"][v,u])-float(p["z"][vv,uu]))>=8
+                if not (line or side_wall or step):continue
                 z=max(float(p["z"][v,u]),float(p["z"][vv,uu]))
                 error=abs(z-high)
                 if error>14:continue
