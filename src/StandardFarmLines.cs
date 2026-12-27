@@ -9,6 +9,7 @@ namespace StardewPBR;
 // This is a starting drawing. No geometry is baked into the renderer here.
 internal static class StandardFarmLines
 {
+    internal const int Width=80*16,Height=65*16;
     internal static readonly Lazy<ElevationEdits> Initial=new(Build);
 
     static ElevationEdits Build()

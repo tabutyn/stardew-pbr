@@ -14,7 +14,7 @@ internal sealed partial class Terrain
     int editedLeft,editedRight;
     // One mask for the XY footprint and the projected cells. Neighboring
     // plan edits have their own side quads, a band boundary still needs a join.
-    const byte Plan=1,Projected=2,Passage=4;
+    const byte Plan=1,Projected=2,Passage=4,Shelf=8;
     const int BaseStrip=16,PassWidth=64;
     byte[]? bandMask;
     internal bool HasElevationEdits=>editedGround!=null;
@@ -22,7 +22,8 @@ internal sealed partial class Terrain
     bool BandAt(int x,int y)=>bandMask!=null && (uint)x<w && (uint)y<h && (bandMask[y*w+x]&Plan)!=0;
     internal bool PassageAt(int i)=>bandMask!=null && (bandMask[i]&Passage)!=0;
     internal bool SharedEdit(int a,int b)=>Edited(a) && Edited(b) &&
-        (bandMask==null || ((bandMask[a]^bandMask[b])&(Math.Abs(a-b)==1?Projected|Passage:Projected))==0);
+        (bandMask==null || ((bandMask[a]^bandMask[b])&(Math.Abs(a-b)==1?Projected|Passage:Projected))==0 &&
+            (((bandMask[a]|bandMask[b])&Shelf)==0 || Height(a)==Height(b)));
     internal bool EditedWorld(float x,float y)=>BandAt((int)Floor(x),(int)Floor(y)) || editedField?.Changed(
         Grid(x+editedArea.X),Grid(y+editedArea.Y))==true;
     static int Grid(float value)=>(int)Floor(value/ElevationField.Cell);
@@ -41,9 +42,9 @@ internal sealed partial class Terrain
         if(frame.ElevationEdits is not {HasEdits:true} raw || !raw.Authored().HasEdits)return;
         var area=frame.Area;
         var bands=new List<CliffBand>();
+        CliffRegions? regions=null;
         // A capture can contain the path or just the floor in front
         // of a wall whose painted face is outside the frame.
-        int sides=frame.FarmCliffs?PassWidth:0,below=frame.FarmCliffs?BaseStrip:0;
         var native=raw.NativeGuides.ToHashSet();
         if(raw.Stencils.Length!=0)
         {
@@ -51,8 +52,11 @@ internal sealed partial class Terrain
             raw=network.Drawing;
             foreach(var face in network.Faces())
             {
-                if(face.Owners.All(native.Contains) || CliffBand.Measure(face) is not { } band ||
-                    band.Right<=area.X-sides || band.Left>=area.X+w+sides || band.North>=area.Y+h || Math.Max(band.South,band.WestEnd)<=area.Y-below)continue;
+                if(face.Owners.All(native.Contains) || CliffBand.Measure(face) is not { } band)continue;
+                // On the farm a wall outside the current capture may be
+                // the only height measurement for a visible plateau.
+                if(!frame.FarmCliffs && (band.Right<=area.X || band.Left>=area.X+w ||
+                    band.North>=area.Y+h || band.South<=area.Y))continue;
                 // Explicit height pins in this wall retain priority over
                 // automatic measurements and use the constrained plan solve.
                 if(raw.Pins.Any(pin=>pin.X*ElevationEdits.Cell>=band.Left && pin.X*ElevationEdits.Cell<band.Right &&
@@ -82,6 +86,8 @@ internal sealed partial class Terrain
                 band.Floor=levels[levels.Count/2];
                 bands.Add(band);
             }
+            if(frame.FarmCliffs && bands.Count>0)
+                regions=new(network,StandardFarmLines.Width,StandardFarmLines.Height);
         }
         if(bands.Count==0){ApplyPlanEdits(frame,raw);return;}
 
@@ -113,8 +119,9 @@ internal sealed partial class Terrain
                     host.Left-upper.Right<=PassWidth)
                     upper.Floor=host.Rise(host.Left);
         }
-        foreach(var band in bands)ApplyBand(band,rear);
-        if(frame.FarmCliffs)LevelFarmGround(bands,raw);
+        regions?.Solve(bands);
+        foreach(var band in bands)ApplyBand(band,rear,regions);
+        if(regions!=null)LevelFarmGround(bands,raw,regions);
     }
 
     // A separate back crest can run behind a recessed face, as at
@@ -131,10 +138,19 @@ internal sealed partial class Terrain
     // The Base separates two surfaces. Native cliff sprites often extend
     // several pixels past it. Retire their feet in both projections, even
     // where the stored terrain is already zero but the sprite proxy isn't.
-    void LevelFarmGround(List<CliffBand> bands,ElevationEdits raw)
+    void LevelFarmGround(List<CliffBand> bands,ElevationEdits raw,CliffRegions regions)
     {
         var area=editedArea;
         int bottom=area.Y+h;
+        // Commit exact component ownership first. Never write a guessed
+        // second plan height under the outline at a junction or turn.
+        var window=new MapWindow(area.X,area.Y,w,h);
+        foreach(var (row,left,right,level) in regions.Flats(window))
+            for(int col=left;col<right;col++)Ground(col,row,level,true);
+        foreach(var (row,left,right) in regions.Margins(window,BaseStrip))
+            for(int col=left;col<right;col++)
+                if(Tile(col-area.X,row-area.Y).NativeWalk==null)Ground(col,row,0,true);
+
         foreach(var band in bands)
         {
             int first=Math.Max(area.X,band.Left),last=Math.Min(area.X+w,band.Right);
@@ -170,7 +186,7 @@ internal sealed partial class Terrain
         // into the low path between the two front faces.
         foreach(var host in bands)
         {
-            if(host.North>0 || host.WestEnd<=0 || host.Left>PassWidth)continue;
+            if(regions.Solved(host) || host.North>0 || host.WestEnd<=0 || host.Left>PassWidth)continue;
             float height=host.Rise(host.Left);
             for(int y=area.Y;y<Math.Min(bottom,host.WestEnd);y++)
             {
@@ -179,11 +195,12 @@ internal sealed partial class Terrain
             }
         }
 
-        void Ground(int col,int row,float height)
+        void Ground(int col,int row,float height,bool measured=false)
         {
             int x=col-area.X,y=row-area.Y,i=y*w+x;
-            if((bandMask![i]&Projected)!=0 || ProtectedSurface(x,y))return;
+            if((bandMask![i]&(Projected|Shelf))!=0 || ProtectedSurface(x,y))return;
             if(raw.Pins.Length!=0 && editedField?.Changed(Grid(col),Grid(row))==true)return;
+            if(measured)bandMask[i]|=Shelf;
             if(height==0)SetHilltopFlat(x,y,0);
             else SetHilltopCell(x,y,new(height,height,height,height),false);
             if(editedGround==null){editedGround=new bool[w*h];editedLeft=x;editedRight=x+1;}
@@ -203,12 +220,13 @@ internal sealed partial class Terrain
             IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
     }
 
-    void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests)
+    void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests,CliffRegions? regions)
     {
         // The four shared vertices below feed picking, floor support,
         // shadow rays, the orbit mesh and the height editor alike.
         int first=Math.Max(0,band.Left-editedArea.X),last=Math.Min(w,band.Right-editedArea.X);
-        if(first>=last || band.South<=editedArea.Y)return;
+        if(first>=last || band.South<=editedArea.Y || band.North>=editedArea.Y+h)return;
+        bool bounded=regions?.Solved(band)==true;
         if(editedGround==null){editedGround=new bool[w*h];editedLeft=first;editedRight=last;}
         editedLeft=Math.Min(first,editedLeft);
         editedRight=Math.Max(last,editedRight);
@@ -223,10 +241,12 @@ internal sealed partial class Terrain
             if(rearCrests!=null)
                 foreach(int rim in rearCrests[col])
                     if(rim>north && rim<=top-32)north=rim;
+            if(bounded)north=(int)Floor(top);
             int start=Math.Max(0,north-editedArea.Y);
+            if(start>=h)continue;
             // A painted rear rim is a hard boundary. Only blend the
             // distant end of an unmarked inland shelf.
-            bool hardBack=north>band.North || band.HasBack;
+            bool hardBack=bounded || north>band.North || band.HasBack;
             float Rear(int u)=>start>0?Height((start-1)*w+Math.Clamp(u,0,w-1)):0;
             float left=Rear(x),right=Rear(x+1);
             float VertexZ(int dx,int row)
@@ -243,8 +263,9 @@ internal sealed partial class Terrain
             for(int y=start;y<end;y++)
             {
                 int row=y+editedArea.Y;
-                if(!band.Inside(col,row) || ProtectedSurface(x,y))continue;
                 bool open=band.Open(col,row);
+                if(bounded ? !open && !regions!.FaceAt(band,col,row) : !band.Inside(col,row))continue;
+                if(ProtectedSurface(x,y))continue;
                 var cell=open?new BankCell(band.Floor,band.Floor,band.Floor,band.Floor):
                     new BankCell(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1));
                 bool wall=!open && row+.5f>=top && row+.5f<foot;
