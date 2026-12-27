@@ -92,7 +92,9 @@ internal sealed partial class Builder
         int width=sprite.Width,height=sprite.Height;
         int depth=(sprite.Design,width,height) switch
         {
-            (Design.MapGlassPlanter,32,32)=>18,
+            // The trough's native base starts 16 units in front of the
+            // rear sill. Keep the plant and its shadow on the room side.
+            (Design.MapGlassPlanter,32,32)=>16,
             (Design.MapGlassShelf,32,32)=>15,
             (Design.MapGlassHose,16,16)=>12,
             (Design.MapAnimalBasin,32,32)=>15,
@@ -138,7 +140,7 @@ internal sealed partial class Builder
         if(sprite.Design==Design.MapGlassPlanter)
             // These native leaf tips are one texel tall. The rest of
             // the crown is a fitted volume across the trough.
-            foreach(var (x,row) in new[]{(23,6),(2,10),(30,15)})
+            foreach(var (x,row) in new[]{(14,6),(17,6),(23,6),(2,10),(30,15)})
                 if(Painted(x,row))
                 {
                     float z=height-12-row;
@@ -150,7 +152,7 @@ internal sealed partial class Builder
     static bool GreenhousePlanter(int x,int d,int z,int row,uint ink)
     {
         if(z<=3)return d<=15 && (x is >=1 and <=30 || row is 28 or 29);
-        if(z<=8 && (row>=22 || x<2 || x>=30 || d>=15))return true;
+        if(z<=8 && (row>=22 || x<2 || x>=30 || d>=14))return true;
         // Keep the layered crown over the actual trough. The low stone
         // lip remains level under either the hanging or upright art.
         int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);

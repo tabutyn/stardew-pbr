@@ -24,7 +24,7 @@ internal static class GlassRoomChecks
         Array.Fill(wallPaint,(byte)1);
         for(int y=0;y<112;y++)
         for(int x=0;x<256;x++)
-            wallArt.Paint(x,y,y<6?0xff040305u:y<15 || x is >=22 and <26?0xff2c72ddu:0xffffae66u);
+            wallArt.Paint(x,y,y<6?0xff040305u:y<15 || y>=108 || x is >=22 and <26?0xff2c72ddu:0xffffae66u);
         var fitted=Builder.FitGlassRoomFrame(wallSprite,wallArt,wallPaint)!;
         int front=fitted.Depth-1;
         check(!fitted.Comparison.Hit(12,2,out _,out _) &&
@@ -43,6 +43,18 @@ internal static class GlassRoomChecks
         check(water.Length==2 && water.All(f=>f.A.Z==7.5f && f.B.Z==f.A.Z && f.C.Z==f.A.Z) &&
             !basin.BlocksColumn(16,basin.Depth-1-8,6,6) && basin.BlocksColumn(1,basin.Depth-1-8,6,6),
             "the trough contains one level water surface and its stone sides cast independently");
+        var troughPaint=new byte[32*32];
+        Array.Fill(troughPaint,(byte)1);
+        var planter=Builder.FitGreenhouseFixture(new(Kind.Prop,0,0,32,32,Design:Design.MapGlassPlanter),
+            basinArt,troughPaint)!;
+        var sharedHeights=new byte[256*132];
+        var sharedOwners=new int[sharedHeights.Length];
+        var sharedOpenings=new Dictionary<int,(int Owner,ShadowGap Gap)>();
+        fitted.Stamp(1,0,112,0,256,132,sharedHeights,sharedOwners,openings:sharedOpenings);
+        planter.Stamp(2,0,128,0,256,132,sharedHeights,sharedOwners,openings:sharedOpenings);
+        check(sharedOpenings.TryGetValue(111*256+12,out var lightGap) && lightGap.Owner==1 &&
+            lightGap.Gap.Contains(91) && sharedOwners[112*256+12]==2,
+            "a fitted planter sits in front of the sill without closing the rear glass shadow gap");
         var matte=new bool[50*50];
         GlassRoomArt.KeepBackdrop(matte,50,50,32,96);
         check(matte[15*50+20] && !matte[16*50+20],
