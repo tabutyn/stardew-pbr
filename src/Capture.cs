@@ -855,7 +855,7 @@ internal sealed partial class Capture
     readonly TileInfo[] tileData;
     readonly bool railBluff;
     readonly string locationName;
-    readonly bool reviewChannel;
+    readonly bool reviewChannel,shoreReview;
     readonly (int Width,Atlas Source)? reviewBank;
     readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop;
     readonly int caveColumns;
@@ -901,6 +901,7 @@ internal sealed partial class Capture
         w=area.Width;h=area.Height;
         locationName=farm.Name;
         reviewChannel=ReviewYard.IsReviewMap(locationName);
+        shoreReview=ReviewYard.IsShoreMap(locationName);
         Standard=farm is Farm && Game1.whichFarm==0;
         // Native Hill-top ledge courses use a 36-texel step. Terrain
         // measures the stair and landing separately from that course.
@@ -1443,9 +1444,12 @@ internal sealed partial class Capture
         }
         var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
-            coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) && edge.Art is { } bank &&
-            bank.Source==tex && (int)xy.X==bank.Id%bank.Columns*16 && (int)xy.Y==bank.Id/bank.Columns*16)
+            (shoreReview && tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
+             coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
+             (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
             kind=Kind.Ground;
+        bool ShoreDraw(ShoreArt? stamp)=>stamp is { } bank && bank.Source==tex &&
+            (int)xy.X==bank.Id%bank.Columns*16 && (int)xy.Y==bank.Id/bank.Columns*16;
         if(locationName=="Desert" && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             DesertPond.Draw(tex.Name,xy.X,xy.Y))kind=Kind.Ground;
         // Match the crop at this tile as well as its art. That keeps custom

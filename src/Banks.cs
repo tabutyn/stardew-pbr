@@ -240,7 +240,7 @@ internal sealed partial class Terrain
                 var cell=mesh.Sample(u,v);
                 distance[i]=cell.Center<0?byte.MaxValue:(byte)0;
                 elevation[i]=(short)MathF.Floor(cell.Center);
-                if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)continue;
+                if(cell.Center==0 || cell.Center==mesh.Level)continue;
                 face[i]=14;
                 banks[i]=cell;
             }
