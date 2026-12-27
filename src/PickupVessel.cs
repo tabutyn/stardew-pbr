@@ -16,7 +16,7 @@ internal static class PickupVessel
     internal static void Bottle(List<Facet> faces,Vector3 foot,Vector3 neck,float width,float depth,params Ring[] rings)
     {
         var axis=Vector3.Normalize(neck-foot);
-        var across=Vector3.Normalize(Vector3.Cross(Vector3.UnitZ,axis));
+        var across=Abs(axis.Z)>.999f?Vector3.UnitX:Vector3.Normalize(Vector3.Cross(Vector3.UnitZ,axis));
         Turn(faces,foot,width,depth,20,false,across,Vector3.Cross(axis,across),axis,rings);
     }
 
