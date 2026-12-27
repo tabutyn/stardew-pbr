@@ -270,6 +270,46 @@ def refit_rock_caps(p,tracks):
         next_tracks.append(result)
     return next_tracks
 
+def painted_turf(p):
+    art=p["art"]
+    r=(art&255).astype(np.int16)
+    g=(art>>8&255).astype(np.int16)
+    b=(art>>16&255).astype(np.int16)
+    return (g-r>=18) & (g-b>=12)
+
+def trace_turf_caps(p,tracks,turf):
+    # The native shape can name an entire tile "cliff" even where turf
+    # continues several pixels down its painted diagonal lip.
+    solid=(p["flags"]&(BAD|2)==2) & (p["rock"]!=0)
+    h,w=turf.shape
+    best=turf[:-1] & ~turf[1:] & solid[1:]
+    result=[]
+    for track in tracks:
+        candidates=[]
+        for x,crest,toe,plane in track:
+            choice=None
+            if 0<x<w and crest>=3:
+                start=max(3,crest-4)
+                limit=min(h-5,toe-6,crest+17)
+                for y in range(start,limit+1):
+                    if not best[y-1,x] or turf[y-3:y,x].sum()<2:continue
+                    if (solid[y:y+5,x] & ~turf[y:y+5,x]).sum()<4:continue
+                    choice=y
+                    break
+            candidates.append(choice)
+        fitted=[]
+        for i,(x,crest,toe,plane) in enumerate(track):
+            y=candidates[i]
+            if y is not None:
+                support=sum(candidates[j] is not None and abs(candidates[j]-y)<=2*abs(j-i)+1
+                    for j in range(max(0,i-2),min(len(track),i+3)) if j!=i)
+                if support>=2:
+                    crest=y
+                    plane=float(y+p["z"][y,x])
+            fitted.append((x,crest,toe,plane))
+        result.append(fitted)
+    return result
+
 def xy_edge(x,y,along):
     return {"X":x,"Y":y,"AlongX":along}
 
@@ -683,7 +723,7 @@ def preview(p,path,model):
         d.line((piece["AX"],piece["AY"],piece["BX"],piece["BY"]),fill=INK[piece["Line"]],width=1)
     image.save(path)
 
-def run(data,out,base,csv_out,only,caves):
+def run(data,out,base,csv_out,only,caves,turf_reference=None):
     out.mkdir(parents=True,exist_ok=True)
     previews=out/"previews"
     previews.mkdir(exist_ok=True)
@@ -706,6 +746,13 @@ def run(data,out,base,csv_out,only,caves):
             sides={edge:guide for edge,guide in sides.items() if edge not in fronts}
         else:
             tracks=refit_rock_caps(p,pair_tracks(p))
+            if turf_reference:
+                reference=paths if turf_reference==data else sorted(
+                    turf_reference.glob(quote(key,safe="")+".*.bin"))
+                if reference:
+                    ref=p if reference==paths else mosaic(reference)[0]
+                    if ref.shape!=p.shape:raise ValueError(f"Turf reference size changed for {key}")
+                    tracks=trace_turf_caps(p,tracks,painted_turf(ref))
             fronts,front_samples=front_guides(tracks,scale,p.shape[0],p)
             sides=side_guides(p,levels,fronts,front_samples)
             if key=="maps/summit":sides.update(rim_guides(p))
@@ -728,5 +775,7 @@ if __name__ == "__main__":
     parser.add_argument("--map",action="append",default=[])
     parser.add_argument("--cave",action="append",default=[],
         help="Fit the exposed rock and floor seams for this native cave map")
+    parser.add_argument("--turf-reference",type=Path,
+        help="Use the native spring atlas capture to trace grass-covered cliff crests")
     args=parser.parse_args()
-    run(args.native,args.output,args.base,args.output/"survey-summary.json",set(args.map),set(args.cave))
+    run(args.native,args.output,args.base,args.output/"survey-summary.json",set(args.map),set(args.cave),args.turf_reference)

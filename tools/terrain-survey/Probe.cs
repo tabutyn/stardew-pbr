@@ -280,11 +280,20 @@ public sealed class Probe : Mod
                 I(Value(mark,"Edge")!,"X")*4>=job.X+16 && I(Value(mark,"Edge")!,"X")*4<=job.X+job.W-36)
             .ToArray();
 
-        int count=0,changed=0,wallCount=0,pinned=0;
-        float target=0;
+        int count=0,changed=0,wallCount=0,pinned=0,verifiedX=0;
+        float target=0,verifiedRow=0;
+        int focusX=job.X+job.W/2;
+        int? focusY=null;
+        string[]? focus=Environment.GetEnvironmentVariable("PBR_SURVEY_CREST_NEAR")?.Split(',');
+        if(focus is {Length:2} && int.TryParse(focus[0],out int requestedX) && int.TryParse(focus[1],out int requestedY))
+        {
+            focusX=requestedX;
+            focusY=requestedY;
+        }
+        float Distance(object mark)=>Math.Abs(I(Value(mark,"Edge")!,"X")*4-focusX)+
+            (focusY is int row?Math.Abs((float)Value(mark,"CrestGuide")!-row):0);
         var setType=typeof(HashSet<>).MakeGenericType(T("CliffEdge"));
-        foreach(var start in fronts.OrderBy(mark=>Math.Abs(I(Value(mark,"Edge")!,"X")*4
-            -(job.X+job.W/2))).Take(12))
+        foreach(var start in fronts.OrderBy(Distance).Take(12))
         {
             int first=I(Value(start,"Edge")!,"X");
             float crest=(float)Value(start,"CrestGuide")!,toe=(float)Value(start,"ToeGuide")!;
@@ -332,10 +341,13 @@ public sealed class Probe : Mod
             if(changed==0)throw new InvalidDataException("A retargeted crest produced no elevation change.");
             count=course.Length;
             wallCount=walls.Length;
+            verifiedX=first*4;
+            verifiedRow=crest;
             break;
         }
         if(pinned==0)throw new InvalidDataException("No painted crest held its source row at the selected height.");
-        var result=new {Map=job.Key,job.X,job.Y,initial,selected=count,target,wallCount,pinned,changed,rebuildMatches=true};
+        var result=new {Map=job.Key,job.X,job.Y,initial,crestX=verifiedX,crestRow=verifiedRow,
+            selected=count,target,wallCount,pinned,changed,rebuildMatches=true};
         File.WriteAllText(WindowPath(job)+".surface.json",JsonSerializer.Serialize(result));
     }
 
