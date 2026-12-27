@@ -10,6 +10,10 @@ internal static class DungeonChecks
                 .All(name=>DungeonArt.Sheet("Maps\\Mines\\"+name)) &&
               !DungeonArt.Sheet("Mods/Custom/mine_frost") && !DungeonArt.Sheet("Maps/Mines/mine_extra"),
             "the native mine palettes include dark Skull Cavern's matching stone tile layout");
+        check(new[]{"FarmCave","Island_FarmCave","IslandSouthEastCave","SkullCave","WitchWarpCave"}
+                .All(name=>DungeonArt.FixedCave("Maps\\"+name)) &&
+              !DungeonArt.FixedCave("Maps/MasteryCave") && !DungeonArt.FixedCave("Mods/Cave/Maps/FarmCave"),
+            "fixed cave stone fitting is scoped to native rooms that use the mine atlas");
         check(DungeonArt.Surface(69)==Kind.Ridge && DungeonArt.Surface(77)==Kind.Ridge &&
               DungeonArt.Surface(115)==Kind.Ridge && DungeonArt.Surface(226)==Kind.Paving &&
               DungeonArt.Surface(138)==Kind.Ground && MineLobbyArt.VoidInk(5,3,4) &&

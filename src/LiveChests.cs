@@ -18,7 +18,7 @@ internal static class ChestArt
     static IMonitor? log;
     [ThreadStatic] static List<Layer>? capture;
     readonly record struct Layer(Rectangle Frame,Vector2 At,Color Tint,float Depth);
-    internal readonly record struct Pose(string Id,int Index,int Lid,Color Base,Color Dye);
+    internal readonly record struct Pose(string Id,int Index,int Start,int Lid,Color Base,Color Dye);
 
     internal static void Hook(Harmony harmony,IMonitor monitor)
     {
@@ -74,11 +74,15 @@ internal static class ChestArt
     internal static bool TryPose(Chest chest,out Pose pose)
     {
         pose=default;
-        if(lid==null || chest.GetType()!=typeof(Chest) || !chest.playerChest.Value || chest.giftbox.Value ||
-            chest.fridge.Value || chest.specialChestType.Value is not (Chest.SpecialChestTypes.None or Chest.SpecialChestTypes.BigChest) ||
-            chest.QualifiedItemId is not ("(BC)130" or "(BC)232" or "(BC)BigChest" or "(BC)BigStoneChest"))
+        if(lid==null || chest.GetType()!=typeof(Chest) || !chest.playerChest.Value || chest.giftbox.Value)return false;
+        string id=chest.QualifiedItemId;
+        if(id is not ("(BC)130" or "(BC)232" or "(BC)BigChest" or "(BC)BigStoneChest" or "(BC)216" or "(BC)256"))
             return false;
-        pose=new(chest.QualifiedItemId,chest.ParentSheetIndex,lid(chest),chest.tint.Value,chest.playerChoiceColor.Value);
+        if(chest.fridge.Value!=(id=="(BC)216"))return false;
+        var kind=chest.specialChestType.Value;
+        if(kind is not (Chest.SpecialChestTypes.None or Chest.SpecialChestTypes.BigChest) &&
+            !(id=="(BC)256" && kind==Chest.SpecialChestTypes.JunimoChest))return false;
+        pose=new(chest.QualifiedItemId,chest.ParentSheetIndex,chest.startingLidFrame.Value,lid(chest),chest.tint.Value,chest.playerChoiceColor.Value);
         return true;
     }
 
@@ -101,6 +105,8 @@ internal static class ChestArt
                 capture[j]=part;
             }
             int stride=Game1.bigCraftableSpriteSheet.Width;
+            var design=Designs.Craft(chest.ParentSheetIndex,chest.Name,true,chest.QualifiedItemId);
+            bool storage=NativeStorage.Model(design);
             Span<uint> ink=stackalloc uint[512];
             ink.Clear();
             foreach(var layer in capture)
@@ -116,12 +122,14 @@ internal static class ChestArt
                     uint pixel=atlas[(r.Y+v)*stride+r.X+u].PackedValue;
                     // Only the opaque base and lid define the volume. The
                     // translucent contact shadow belongs to the 2D draw.
-                    if(pixel>>24==255 || ink[k]!=0)
+                    if(pixel>>24==255 || storage && NativeStorage.SolidColor(pixel) || ink[k]!=0)
                         ink[k]=WorldGeometry.IconInk(ink[k],pixel,layer.Tint.PackedValue);
                 }
             }
-            return template?.Repaint(ink,16,32) ??
-                PlacedShape.Fit(Kind.Chest,Designs.Craft(chest.ParentSheetIndex,chest.Name,true,chest.QualifiedItemId),0,0,16,32,false,ink);
+            if(template?.Repaint(ink,16,32) is { } recolored)return recolored;
+            if(storage)
+                return NativeStorage.Fit(design,NativeStorage.Opening(design,chest.startingLidFrame.Value,lid!(chest)),ink);
+            return PlacedShape.Fit(Kind.Chest,design,0,0,16,32,false,ink);
         }
         catch(Exception ex)
         {
@@ -146,14 +154,14 @@ internal sealed partial class LiveObjects
 
     readonly Dictionary<Vector2,LiveChest> chests=new();
     readonly Dictionary<ChestArt.Pose,PropShape> chestFrames=new();
-    readonly Dictionary<(int Index,int Lid,bool Dyed),PropShape> chestMeshes=new();
+    readonly Dictionary<(string Id,int Index,int Start,int Lid,bool Dyed),PropShape> chestMeshes=new();
 
     PropShape? ChestFrame(Chest source,Vector2 tile,ChestArt.Pose pose)
     {
         if(chestFrames.TryGetValue(pose,out var shape))return shape;
         var texture=Game1.bigCraftableSpriteSheet;
         if(ItemRegistry.GetData(pose.Id)?.GetTexture()!=texture || Atlas(texture) is not { } atlas)return null;
-        var key=(pose.Index,pose.Lid,pose.Dye!=Color.Black);
+        var key=(pose.Id,pose.Index,pose.Start,pose.Lid,pose.Dye!=Color.Black);
         chestMeshes.TryGetValue(key,out var template);
         shape=ChestArt.Read(source,tile,atlas,template);
         if(shape==null)return null;

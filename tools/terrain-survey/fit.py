@@ -90,8 +90,7 @@ def pair_tracks(p):
         joins = likely[:-gap] & likely[gap:] & (abs(planes[:-gap]-planes[gap:])<=5)
         for step in range(1,gap):
             likely[step:step-gap] |= joins & dry_face[step:step-gap]
-    tracks = []
-    active = []
+    columns=[]
     for x,col in enumerate(likely.T):
         samples = []
         for start,end in ranges(col):
@@ -113,6 +112,13 @@ def pair_tracks(p):
                     if y1>=len(col) or not (rock[y1,x] and dry_face[y1,x]) or abs(planes[y1,x]-mid)>8:break
                     y1+=1
                 if y1-y0>=8:samples.append((x,y0,y1,mid))
+        columns.append(samples)
+    return link_courses(columns)
+
+def link_courses(columns,minimum=12,can_join=None):
+    tracks=[]
+    active=[]
+    for x,samples in enumerate(columns):
         links=[]
         for i,track in enumerate(active):
             x0,a,b,plane=track[-1]
@@ -124,6 +130,7 @@ def pair_tracks(p):
         used_tracks,used_samples=set(),set()
         for _,i,j in sorted(links):
             if i in used_tracks or j in used_samples:continue
+            if can_join and not can_join(active[i][-1],samples[j]):continue
             track=active[i]
             sample=samples[j]
             previous=track[-1]
@@ -138,10 +145,42 @@ def pair_tracks(p):
         next_active = []
         for i,track in enumerate(active):
             if x-track[-1][0]<=2:next_active.append(track)
-            elif len(track)>=12:tracks.append(track)
+            elif len(track)>=minimum:tracks.append(track)
         active=next_active+[[sample] for j,sample in enumerate(samples) if j not in used_samples]
-    tracks.extend(t for t in active if len(t)>=12)
+    tracks.extend(t for t in active if len(t)>=minimum)
     return tracks
+
+def cave_masks(p):
+    dry=p["flags"] & BAD == 0
+    wall=dry & (p["flags"]&2!=0) & (p["rock"]!=0)
+    floor=dry & (p["flags"]&1!=0) & ~wall
+    return wall,floor
+
+def cave_tracks(p,wall,floor):
+    # Stone and floor ownership come from the cave's native atlas layers.
+    # Start at the solid floor contact and follow the exposed rock above.
+    h,w=p.shape
+    columns=[]
+    for x in range(w):
+        samples=[]
+        for top,toe in ranges(wall[:,x]):
+            if toe-top<9 or toe==h or not floor[toe,x]:continue
+            near=p[max(top,toe-7):toe,x]
+            if ((near["ny"]>=26) & (near["ny"]>=abs(near["nx"]))).sum()<3:continue
+            samples.append((x,top,toe,float(toe+p["z"][toe,x])))
+        columns.append(samples)
+
+    def joins(before,after):
+        left,a,b,_=before
+        right,c,d,_=after
+        gap=right-left
+        if gap==1:return True
+        if gap!=2:return False
+        top=(a+c)//2
+        base=(b+d)//2
+        return base>top and wall[top:base,left+1].mean()>.90 and floor[base,left+1]
+
+    return link_courses(columns,minimum=8,can_join=joins)
 
 def refit_rock_caps(p,tracks):
     # The first pass needs a strong vertical core to establish a wall. Its
@@ -484,13 +523,13 @@ def rim_guides(p):
     dry=p["flags"] & BAD == 0
     void=(p["flags"] & 32 != 0) | (p["art"]==0)
     rim=dry & (p["flags"] & 2 != 0)
+    return silhouette_guides((void[:-1,:] & rim[1:,:]) | (rim[:-1,:] & void[1:,:]),
+        (void[:,:-1] & rim[:,1:]) | (rim[:,:-1] & void[:,1:]))
+
+def silhouette_guides(horizontal,vertical,minimum=10):
     limits=collections.defaultdict(list)
     links=collections.defaultdict(set)
-    for along in (True,False):
-        if along:
-            border=(void[:-1,:] & rim[1:,:]) | (rim[:-1,:] & void[1:,:])
-        else:
-            border=(void[:,:-1] & rim[:,1:]) | (rim[:,:-1] & void[:,1:])
+    for along,border in ((True,horizontal),(False,vertical)):
         for y,x in zip(*np.nonzero(border)):
             x,y=int(x),int(y)
             a=(x+(0 if along else 1),y+(1 if along else 0))
@@ -515,7 +554,7 @@ def rim_guides(p):
         for end in sorted(links[start]):
             if frozenset((start,end)) in walked:continue
             course=ordered_rim(start,end)
-            if len(course)>=10:paths.append(course)
+            if len(course)>=minimum:paths.append(course)
     for course in paths:
         # Merge pixel-sized stairs into short diagonals when both pixels
         # are steps around the same corner, keeping all larger turns.
@@ -606,7 +645,7 @@ def preview(p,path,model):
         d.line((piece["AX"],piece["AY"],piece["BX"],piece["BY"]),fill=INK[piece["Line"]],width=1)
     image.save(path)
 
-def run(data,out,base,csv_out,only):
+def run(data,out,base,csv_out,only,caves):
     out.mkdir(parents=True,exist_ok=True)
     previews=out/"previews"
     previews.mkdir(exist_ok=True)
@@ -619,10 +658,19 @@ def run(data,out,base,csv_out,only):
     for key,paths in sorted(maps.items()):
         p,levels,scale=mosaic(paths)
         bridge_authored_vines(p)
-        tracks=refit_rock_caps(p,pair_tracks(p))
-        fronts,front_samples=front_guides(tracks,scale,p.shape[0],p)
-        sides=side_guides(p,levels,fronts,front_samples)
-        if key=="maps/summit":sides.update(rim_guides(p))
+        if key in caves:
+            wall,floor=cave_masks(p)
+            tracks=cave_tracks(p,wall,floor)
+            fronts,_=front_guides(tracks,scale,p.shape[0],p)
+            # The north-facing floor contact is already the front's base.
+            sides=silhouette_guides(floor[:-1] & wall[1:],
+                (floor[:,:-1] & wall[:,1:]) | (wall[:,:-1] & floor[:,1:]),minimum=14)
+            sides={edge:guide for edge,guide in sides.items() if edge not in fronts}
+        else:
+            tracks=refit_rock_caps(p,pair_tracks(p))
+            fronts,front_samples=front_guides(tracks,scale,p.shape[0],p)
+            sides=side_guides(p,levels,fronts,front_samples)
+            if key=="maps/summit":sides.update(rim_guides(p))
         filename="map-"+quote(key,safe="")+".json"
         original=load_model(base/filename if base else None,key)
         model,counts_front,count_side=merge(key,original,fronts,sides)
@@ -640,5 +688,7 @@ if __name__ == "__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--base",type=Path)
     parser.add_argument("--map",action="append",default=[])
+    parser.add_argument("--cave",action="append",default=[],
+        help="Fit the exposed rock and floor seams for this native cave map")
     args=parser.parse_args()
-    run(args.native,args.output,args.base,args.output/"survey-summary.json",set(args.map))
+    run(args.native,args.output,args.base,args.output/"survey-summary.json",set(args.map),set(args.cave))

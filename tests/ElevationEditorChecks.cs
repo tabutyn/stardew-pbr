@@ -528,6 +528,16 @@ internal static class ElevationEditorChecks
         check(summit.SingleEdges.Length>0 && summit.Fronts.Length==0 &&
             summit.SingleEdges.ToHashSet().SetEquals(rim.Edits.SingleEdges) && !summit.Authored().HasEdits,
             "a surveyed rim keeps its full silhouette despite grid simplification and adds no imaginary base");
+
+        var cave=ElevationFiles.Seed(TerrainMapKey.From("Maps/FarmCave","FarmCave"));
+        var caveLayout=CliffLayout.Fit(cave);
+        var caveInk=new TerrainGuideInk(caveLayout,(edge,z)=>(
+            new Vector2(edge.X*4,edge.Y*4-(z??0)),new Vector2(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+        var caveSides=caveInk.Segments.Where(line=>line.Part.Line==CliffLine.Single && line.Exact)
+            .Select(line=>line.Part).ToHashSet();
+        check(caveSides.Count>0 && cave.SingleEdges.All(edge=>caveSides.Contains(new(edge,CliffLine.Single))) &&
+            !cave.Authored().HasEdits,
+            "exact cave side guides remain visible through plan connectors and leave native heights unchanged");
         var seed=ElevationFiles.Seed(map);
         var other=ElevationFiles.Seed(island);
         check(seed.Fronts.Length>0 && seed.SingleEdges.Length>0 && seed.Stencils.Length>0 &&

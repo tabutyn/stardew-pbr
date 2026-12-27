@@ -83,6 +83,7 @@ internal enum Design
     TopHatScarecrow, WitchScarecrow, AlienScarecrow, SnowScarecrow, HoodedScarecrow,
     CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
     StoneSign, LightningRod, AutoGrabber, AutoPetter, MushroomLog, RipeMushroomLog,
+    StoneChest, BigStoneChest, JunimoChest, MiniFridge,
     WaterObelisk, IslandObelisk
 }
 
@@ -123,6 +124,8 @@ internal static class Designs
 
     internal static Design Craft(int index,string? name=null,bool chest=false,string? itemId=null)
     {
+        var storage=NativeStorage.DesignFor(itemId,name);
+        if(storage!=Design.None)return storage;
         if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
         return name switch
         {
@@ -197,7 +200,11 @@ internal static class Designs
                 90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
                 265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
                 154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114 or 115=>Design.Kiln,
+                216 or 217 or 218=>Design.MiniFridge,
+                >=232 and <=235=>Design.StoneChest,
+                >=256 and <=259=>Design.JunimoChest,
                 >=304 and <=309=>Design.BigChest,
+                >=328 and <=331=>Design.BigStoneChest,
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
                 141 or 142 or 159 or 219=>Design.Arcade, 152=>Design.TimberLantern, 153=>Design.IronLantern,
                 101=>Design.Incubator, 104=>Design.PanelHeater,

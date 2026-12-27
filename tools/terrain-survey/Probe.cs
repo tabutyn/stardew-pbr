@@ -7,6 +7,7 @@ using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Locations;
 using StardewValley.Menus;
+using V2=System.Numerics.Vector2;
 using V3=System.Numerics.Vector3;
 
 namespace TerrainSurveyCheck;
@@ -20,7 +21,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
-    bool verifySurface,verifyFallback;
+    bool verifySurface,verifyFallback,verifyCamera;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -46,6 +47,7 @@ public sealed class Probe : Mod
         saveSlot=slot;
         verifySurface=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_SURFACE")=="1";
         verifyFallback=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_FALLBACK")=="1";
+        verifyCamera=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_CAMERA")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
         if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
            Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
@@ -178,7 +180,7 @@ public sealed class Probe : Mod
                 var height=Math.Min(h,1280);
                 var rowStarts=Windows(h,height);
                 var colStarts=Windows(w,width);
-                bool firstWindow=verifySurface || verifyFallback;
+                bool firstWindow=verifySurface || verifyFallback || verifyCamera;
                 foreach(int y in firstWindow?rowStarts.Take(1):rowStarts)
                 foreach(int x in firstWindow?colStarts.Take(1):colStarts)
                     {
@@ -228,7 +230,7 @@ public sealed class Probe : Mod
         var fronts=((Array)Value(seed,"Fronts")!).Cast<object>()
             .Where(mark=>Value(mark,"CrestGuide") is float top && Value(mark,"ToeGuide") is float bottom &&
                 Value(mark,"TargetHeight") is float datum && bottom-top>=12 && datum is >=6 and <=128 &&
-                top>=job.Y+32 && bottom<=job.Y+job.H-32 &&
+                top>job.Y && bottom<=job.Y+job.H-4 &&
                 I(Value(mark,"Edge")!,"X")*4>=job.X+16 && I(Value(mark,"Edge")!,"X")*4<=job.X+job.W-36)
             .ToArray();
 
@@ -312,6 +314,52 @@ public sealed class Probe : Mod
         File.WriteAllText(WindowPath(job)+".fallback.json",JsonSerializer.Serialize(result));
     }
 
+    void VerifyCamera(Job job,object frame,object scene,object land)
+    {
+        int width=I(scene,"W"),height=I(scene,"H");
+        var calibration=Value(frame,"Reconstruction")!;
+        float pitch=(float)Value(calibration,"Pitch")!;
+        var lens=HarmonyLib.AccessTools.Method(T("OrbitLens"),"FromGame")
+            .Invoke(null,new object[]{width,height,V2.Zero,V3.Zero});
+        var pixels=new uint[width*height];
+
+        object Render(float yaw,float angle,object? camera)
+        {
+            var orbit=Activator.CreateInstance(T("Orbit"),yaw,angle);
+            var survey=Activator.CreateInstance(T("Survey"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
+                null,new[]{width,height,orbit,false,pixels,null,camera,null,true,calibration,false},null)!;
+            Method(survey,"Draw").Invoke(survey,new[]{scene,null,null});
+            var bytes=new byte[pixels.Length*sizeof(uint)];
+            Buffer.BlockCopy(pixels,0,bytes,0,bytes.Length);
+            File.WriteAllBytes(WindowPath(job)+$".{yaw:0}.rgba",bytes);
+            return survey;
+        }
+
+        var atGame=Render(0,pitch,lens);
+        Render(36,55,null);
+        var pick=Method(atGame,"SurfaceAt").CreateDelegate<Func<int,int,V3?>>(atGame);
+        var matte=Method(land,"OrbitBackdropAt").CreateDelegate<Func<int,int,bool>>(land);
+        var face=Method(scene,"CliffFace").CreateDelegate<Func<int,bool>>(scene);
+        var water=Method(land,"Visible").CreateDelegate<Func<int,bool>>(land);
+        var ground=(bool[])Value(scene,"Ground")!;
+        var heights=(float[])Value(scene,"Height")!;
+        var expected=new int[4];var matched=new int[4];
+        for(int y=1;y<height;y+=2)
+        for(int x=1;x<width;x+=2)
+        {
+            int i=y*width+x;
+            int kind=matte(x,y)?0:face(i)?1:water(i)?2:ground[i]?3:-1;
+            if(kind<0)continue;
+            expected[kind]++;
+            var hit=pick(x,y);
+            if(kind==0?hit==null:hit is V3 point && MathF.Abs(point.Z-heights[i])<.05f)matched[kind]++;
+        }
+        var result=new {Map=job.Key,job.X,job.Y,Width=width,Height=height,
+            matte=matched[0],matteExpected=expected[0],wall=matched[1],wallExpected=expected[1],
+            water=matched[2],waterExpected=expected[2],ground=matched[3],groundExpected=expected[3]};
+        File.WriteAllText(WindowPath(job)+".camera.json",JsonSerializer.Serialize(result));
+    }
+
     void Capture(Job job)
     {
         var loc=job.Location;
@@ -342,6 +390,7 @@ public sealed class Probe : Mod
         if(verifySurface)VerifySurface(job,frame!,scene);
         var land=Value(scene,"Terrain")!;
         if(verifyFallback)VerifyFallback(job,scene,land);
+        if(verifyCamera)VerifyCamera(job,frame!,scene,land);
         var area=Value(frame!,"Area")!;
         int w=I(scene,"W"),h=I(scene,"H"),ox=I(area,"X"),oy=I(area,"Y");
         if((w,h,ox,oy)!=(job.W,job.H,job.X,job.Y))throw new InvalidDataException($"Unexpected window: {ox},{oy} {w}x{h}.");
