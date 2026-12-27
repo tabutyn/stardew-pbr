@@ -53,6 +53,7 @@
     <Compile Include="../src/FossilPickups.cs" />
     <Compile Include="../src/NativeUtilityFixtures.cs" />
     <Compile Include="../src/CurioFigures.cs" />
+    <Compile Include="../src/FishPickups.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />
@@ -216,6 +217,7 @@
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/BackwoodsTrail.cs" />
     <Compile Include="../src/RailBluff.cs" />
+    <Compile Include="../src/RailApproach.cs" />
     <Compile Include="../src/RearApproaches.cs" />
     <Compile Include="../src/HilltopStairCliff.cs" />
     <Compile Include="../src/HilltopRim.cs" />

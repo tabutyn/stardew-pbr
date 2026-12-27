@@ -403,6 +403,27 @@ internal static class PropChecks
               boneFaces.Any(f=>f.A.Z==0 || f.B.Z==0 || f.C.Z==0),
             "fossil marks stay shallow on their slab while bones keep physically seated joints and crania");
 
+        var tunaForm=ForageArt.Match("(O)130",24,10*16,5*16);
+        var goby=ForageArt.Match("(O)Goby",8,7*16,16*16,secondary:true);
+        var tuna=PropShape.Make(Kind.Prop,relicInk,false,forage:tunaForm)!;
+        var flatFish=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)267"))!;
+        var puffer=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)128"))!;
+        check(tunaForm==ForageForm.StreamFish && goby==ForageForm.NarrowFish &&
+              ForageArt.Match("(O)Goby",8,6*16,16*16,secondary:true)==ForageForm.None &&
+              ForageArt.Match("(O)130",24,9*16,5*16)==ForageForm.None &&
+              tuna.NativeContacts && flatFish.Top<tuna.Top*.84f && puffer.Top>tuna.Top,
+            "native fish authenticate both atlas frames and keep flat bodies distinct from rounded fish");
+
+        var fins=tuna.At(tuna.Place(0,0)).Mesh!.WorldFaces;
+        var reversedTuna=PropShape.Make(Kind.Prop,relicInk,true,forage:tunaForm)!;
+        var reversedFins=reversedTuna.At(reversedTuna.Place(0,0)).Mesh!.WorldFaces;
+        check(fins.Length==reversedFins.Length &&
+              fins.Zip(reversedFins).All(f=>Math.Abs(f.First.A.X+f.Second.A.X-16)<.001f &&
+                    Math.Abs(f.First.A.Y-f.Second.A.Y)<.001f && Math.Abs(f.First.A.Z-f.Second.A.Z)<.001f) &&
+              fins.All(f=>f.A.Z>=-.001f && f.B.Z>=-.001f && f.C.Z>=-.001f) &&
+              fins.Any(f=>Math.Abs(f.A.Z)<.001f && f.Normal.Z<0),
+            "fish fins and tail mirror as physical pieces and the belly sits on the support");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

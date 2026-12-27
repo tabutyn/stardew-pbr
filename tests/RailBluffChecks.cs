@@ -48,5 +48,30 @@ internal static class RailBluffChecks
         check(RailBluff.StairHeight(474)==60 && RailBluff.StairHeight(574)==0 &&
             Math.Abs(RailBluff.StairHeight(524)-30)<.001f,
             "the summit approach attaches to the upper terrace and clears the lower rail yard");
+
+        int EastStone(int x,int y)=>(x,y) switch {
+            (35,2)=>466,(46,8)=>542,(62,10)=>541,(67,14)=>922,(57,37)=>541,(66,46)=>268,
+            (68,28)=>416,(68,29)=>441,(68,36)=>541,_=>-1
+        };
+        int EastGround(int x,int y)=>y switch {13=>x==56?228:226,20=>472,_=>338+(x+y)%2};
+        check(RailApproach.Native(EastStone,EastGround) &&
+            !RailApproach.Native(EastStone,(x,y)=>x==55 && y==17?337:EastGround(x,y)),
+            "the Railroad east reconstruction requires the native north wall and every timber tread");
+
+        check(RailApproach.Band(40,4)==RailApproach.NorthWall &&
+            RailApproach.Band(52,17)==RailApproach.MixedStairCheek &&
+            RailApproach.Band(54,17)==RailApproach.EastWalk &&
+            RailApproach.Band(62,33)==RailApproach.YardWall && RailApproach.Band(62,47)==0,
+            "the north wall, timber flight, and rail-yard face use distinct terrain courses");
+
+        float Step(int row)=>RailApproach.WalkHeight(880,row);
+        int turn=1076;
+        check(Step(224)==120 && Step(320)==60 && Math.Abs(Step(272)-90)<.001f &&
+            Enumerable.Range(224,96).All(row=>Step(row)-Step(row+1) is >0 and <1) &&
+            RailApproach.WalkHeight(turn,RailApproach.North(turn).Toe)==120 &&
+            RailApproach.Yard(848)==(RailBluff.Lip,RailBluff.Toe) &&
+            RailApproach.ReturnRise(1088,360)==0 && RailApproach.ReturnRise(1104,360)==60 &&
+            RailApproach.ReturnRise(1104,590)==0,
+            "the timber flight joins level landings, and the north and yard bends meet their own floors");
     }
 }

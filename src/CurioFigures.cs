@@ -7,13 +7,13 @@ internal static class CurioFigures
 {
     internal static Design Frame(int slot)=>slot switch
     {
-        29=>Design.PortalFigure,56=>Design.SlimeBall,155=>Design.MechanicalFigure,
+        29=>Design.PortalFigure,51=>Design.WinterSnowFigure,56=>Design.SlimeBall,155=>Design.MechanicalFigure,
         161=>Design.PinkFigure,162=>Design.GreenFigure,175=>Design.LeverCrate,
         _=>Design.None
     };
 
     internal static bool Model(Design design)=>design is Design.PortalFigure or Design.SlimeBall or
-        Design.MechanicalFigure or Design.PinkFigure or Design.GreenFigure or Design.LeverCrate;
+        Design.MechanicalFigure or Design.PinkFigure or Design.GreenFigure or Design.LeverCrate or Design.WinterSnowFigure;
 }
 
 internal sealed partial class Builder
@@ -27,6 +27,7 @@ internal sealed partial class Builder
             case Design.MechanicalFigure:MechanicalFigure();break;
             case Design.PinkFigure:PinkFigure();break;
             case Design.GreenFigure:GreenFigure();break;
+            case Design.WinterSnowFigure:WinterSnowFigure();break;
             case Design.LeverCrate:
                 Turn(8,5.34f,7.65f,4.62f,12,(0,.76f),(1.20f,.91f),
                     (3.8f,.98f),(10.4f,1),(13.1f,.83f),(14.7f,.64f));
@@ -147,6 +148,22 @@ internal sealed partial class Builder
             (26.00f,.96f),(27.45f,.73f),(28.21f,.41f));
         Beam(P(4.14f,5.95f,26.0f),P(2.95f,6.23f,29.3f),.76f,.59f);
         Beam(P(10.77f,6.41f,25.55f),P(12.25f,6.90f,28.74f),.85f,.56f);
+    }
+
+    void WinterSnowFigure()
+    {
+        // Three snowballs overlap along the same support axis. The
+        // scarf collar wraps the neck, with a short loose end at its side.
+        Turn(8.12f,5.23f,7.26f,4.75f,24,(0,.59f),(.76f,.81f),(2.88f,.98f),
+            (4.45f,1),(6.15f,.85f),(8.14f,.63f),(9.30f,.34f));
+        Turn(8.24f,5.41f,5.53f,3.93f,20,(6.37f,.61f),(8.16f,.86f),(10.58f,1),
+            (13.32f,.91f),(15.31f,.67f),(16.01f,.50f));
+        Turn(8.46f,5.49f,4.65f,3.60f,20,(13.77f,.49f),(15.42f,.81f),(17.82f,1),
+            (20.35f,.94f),(22.21f,.74f),(23.48f,.43f));
+        Turn(8.38f,5.38f,4.41f,3.85f,16,(13.52f,.88f),(14.27f,1),
+            (15.28f,1),(15.86f,.91f));
+        Beam(P(11.73f,3.53f,14.41f),P(13.58f,2.82f,9.43f),.82f,.52f);
+        Beam(P(8.43f,2.32f,17.90f),P(8.66f,.82f,17.66f),.55f,.09f);
     }
 
     void ClearShadow(int start)

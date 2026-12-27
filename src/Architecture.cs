@@ -221,7 +221,7 @@ internal sealed partial class Builder
         MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || design==Design.CrabPot || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
-        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design) || CurioFigures.Model(design) || design==Design.Anvil;
+        DisplayArt.Model(design) || OrnamentArt.Model(design) || SeasonalFieldArt.Model(design) || PortableArcades.Model(design) || CurioFigures.Model(design) || design is Design.Anvil or Design.Bonfire;
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||

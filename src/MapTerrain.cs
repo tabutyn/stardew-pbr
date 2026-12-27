@@ -155,6 +155,7 @@ internal static class MapTerrain
                 .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:Stone(Cell(layer,x,y));
         bool railBluff=location.Name=="Railroad" && RailBluff.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
         bool railUpper=railBluff && RailBluff.NativeUpper(IslandStone);
+        bool railEast=railUpper && RailApproach.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
         var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
             !location.isWaterTile(x,y) && (railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
@@ -310,9 +311,11 @@ internal static class MapTerrain
             // obstacles (crops, actors, buildings) don't divide a terrace.
             bool walkable=!water && !molten && floor!=null &&
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
-            byte railBand=railBluff && nativeCliff?RailBluff.Band(x,y,RailroadArt(buildings,x,y),
-                railTerrace?.Contains((x,y))==true,railUpper):(byte)0;
-            if(railBand is RailBluff.Face or RailBluff.Upper)foot=0;
+            byte railBand=railEast && nativeCliff?RailApproach.Band(x,y):(byte)0;
+            if(railBand==0 && railBluff && nativeCliff)
+                railBand=RailBluff.Band(x,y,RailroadArt(buildings,x,y),railTerrace?.Contains((x,y))==true,railUpper);
+            if(railBand is RailBluff.Face or RailBluff.Upper or RailApproach.NorthWall or
+                RailApproach.YardWall or RailApproach.MixedStairCheek or RailApproach.EastWalk or RailApproach.EastReturn)foot=0;
             bool outdoor=top!=null && top.TileSheet.SheetWidth==25 &&
                 top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             byte taper=0;
