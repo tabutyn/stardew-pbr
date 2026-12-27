@@ -34,6 +34,7 @@ internal static class ElevationEditorChecks
         ProjectedGuides(check);
         UnifiedCrests(check);
         PixelStencil(check);
+        CliffRetracing(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -715,6 +716,86 @@ internal static class ElevationEditorChecks
 
         static (Vector2 A,Vector2 B) Project(CliffEdge edge,float? hint)=>
             (new(edge.X*cell,edge.Y*cell-(hint??0)),new(edge.Next.X*cell,edge.Next.Y*cell-(hint??0)));
+    }
+
+    static void CliffRetracing(Action<bool,string> check)
+    {
+        var stencils=new List<GuideStencil>();
+        var cuts=new Dictionary<CliffEdge,float>();
+        AddCourse(11,45,24,56);
+        AddCourse(12,47,32,48);
+        AddCourse(14,54,24,56);
+        var draft=ElevationEdits.Empty.JoinCrest(cuts).WithStencil(stencils);
+        var gesture=Enumerable.Range(30,21).Select(y=>new Vector2(46,y)).ToArray();
+        var drawn=Retouch(draft,gesture);
+        var after=Ink(drawn);
+        var middle=Core(after);
+        check(middle.Length==10 && middle.All(path=>path.A.X==46 && path.B.X==46) &&
+            drawn.Edges.SequenceEqual(draft.Edges),
+            "retracing a vertical course replaces parallel ink owned by different grid edges without adding a cut");
+        var unchanged=stencils.Where(piece=>piece.Edge.X==14);
+        check(drawn.Stencils.Where(piece=>piece.Edge.X==14).SequenceEqual(unchanged),
+            "retracing leaves a separate neighboring cliff outside the stroke untouched");
+
+        var reversed=gesture.Reverse().Skip(1).Select(point=>new Vector2(45,point.Y)).Prepend(gesture[^1]).ToArray();
+        var redrawn=Retouch(drawn,reversed);
+        var ink=Ink(redrawn);
+        var active=ink.Segments.Where(path=>path.A!=path.B && path.Part.Edge.X!=14).ToArray();
+        var links=active.SelectMany(path=>new[]{path.A,path.B}).GroupBy(point=>point).ToArray();
+        check(Core(ink).Length==10 && Core(ink).All(path=>path.A.X==45 && path.B.X==45) &&
+            links.Count(group=>group.Count()==1)==2 && links.All(group=>group.Count()<=2) &&
+            redrawn.Edges.SequenceEqual(draft.Edges),
+            "reversing a retrace leaves a single joined crest with both outside ends still attached");
+
+        var partedA=new CliffEdge(10,16,true);
+        var partedB=new CliffEdge(12,16,true);
+        var parted=ElevationEdits.Empty.JoinCrest(new Dictionary<CliffEdge,float>{{partedA,24},{partedB,24}})
+            .WithStencil(new[]{new GuideStencil(partedA,CliffLine.Single,40,40,44,40),
+                new GuideStencil(partedB,CliffLine.Single,44,40,48,40)});
+        var welded=Retouch(parted,Enumerable.Range(41,7).Select(x=>new Vector2(x,40)).ToArray());
+        check(welded.Edges.Contains(new CliffEdge(11,16,true)) && CliffLayout.Fit(welded).OpenEnds.Count==2,
+            "retracing adjoining ink also welds nearby open ends in the terrain graph");
+
+        var bendA=new CliffEdge(10,16,true);
+        var bendB=new CliffEdge(11,16,false);
+        var bendC=new CliffEdge(11,17,false);
+        var flap=new CliffEdge(12,16,false);
+        var corner=ElevationEdits.Empty.JoinCrest(new Dictionary<CliffEdge,float>{
+            {bendA,24},{bendB,24},{bendC,24},{flap,24}}).WithStencil(new[]{
+                new GuideStencil(bendA,CliffLine.Single,40,40,44,40),
+                new GuideStencil(bendB,CliffLine.Single,44,40,44,44),
+                new GuideStencil(bendC,CliffLine.Single,44,44,44,48),
+                new GuideStencil(flap,CliffLine.Single,45,40,45,44)
+            });
+        var rounded=Retouch(corner,new Vector2[]{new(41,40),new(42,40),new(43,41),new(44,42),new(44,43),
+            new(44,44),new(44,45)});
+        var bend=Ink(rounded).Segments.Where(path=>path.A!=path.B).ToArray();
+        var ends=bend.SelectMany(path=>new[]{path.A,path.B}).GroupBy(point=>point)
+            .Where(group=>group.Count()==1).Select(group=>group.Key).ToHashSet();
+        check(ends.SetEquals(new[]{new Vector2(40,40),new Vector2(44,48)}) && bend.All(path=>path.Part.Edge!=flap),
+            "tracing around a corner welds its horizontal and vertical neighbors and clears the redundant edge");
+
+        check(CrestSketch.DoublesBack(gesture,new Vector2(47,49)) &&
+            !CrestSketch.DoublesBack(gesture,new Vector2(48,50)) &&
+            !CrestSketch.DoublesBack(gesture,new Vector2(48,49)),
+            "a close backwards pass can replace ink within the same gesture while a corner continues drawing");
+
+        TerrainGuideSegment[] Core(TerrainGuideInk guide)=>guide.Segments.Where(path=>path.A!=path.B &&
+            path.Part.Edge.X!=14 && Math.Min(path.A.Y,path.B.Y)>=35 && Math.Max(path.A.Y,path.B.Y)<=45).ToArray();
+        static TerrainGuideInk Ink(ElevationEdits state)=>new(CliffLayout.Fit(state),(edge,z)=>
+            (new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+        static ElevationEdits Retouch(ElevationEdits state,Vector2[] path)=>CrestSketch.DrawStencil(state,path,24,
+            Ink(state),CliffLayout.Fit(state).Edits.Edges.ToHashSet(),CliffLine.Crest);
+
+        void AddCourse(int column,int x,int from,int to)
+        {
+            for(int y=from;y<to;y+=4)
+            {
+                var edge=new CliffEdge(column,(y+24)/4,false);
+                cuts.Add(edge,24);
+                stencils.Add(new(edge,CliffLine.Single,x,y,x,y+4));
+            }
+        }
     }
 
     static void PixelStencil(Action<bool,string> check)

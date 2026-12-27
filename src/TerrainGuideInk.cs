@@ -98,7 +98,10 @@ internal sealed class TerrainGuideInk
                 point=candidate;
             }
         }).Distinct().ToArray();
-        anchorsByColumn=CrestAnchors.ToLookup(anchor=>anchor.Vertex.X);
+        var visibleCrests=Segments.Where(path=>path.A!=path.B && path.Part.Line!=CliffLine.Toe)
+            .Select(path=>path.Part.Edge).ToHashSet();
+        anchorsByColumn=CrestAnchors.Where(anchor=>visibleCrests.Contains(anchor.Source))
+            .ToLookup(anchor=>anchor.Vertex.X);
         Pins=displayed.Pins.Select(pin=>new TerrainGuidePin((pin.X,pin.Y),pinPoint(pin),pin.Height)).ToArray();
 
         void AddFront(CliffFront front,CliffLine line)
@@ -149,6 +152,24 @@ internal sealed class TerrainGuideInk
             var end=(other.X,other.Y)==vertex?path.A:path.B;
             if(Vector2.DistanceSquared(point,end)>1)return point;
             return (middle+(path.A+path.B)*.5f)*.5f;
+        }
+    }
+
+    internal IEnumerable<TerrainCrestAnchor> OpenCrests()
+    {
+        var paths=Segments.Where(path=>path.A!=path.B && path.Part.Line!=CliffLine.Toe)
+            .ToLookup(path=>path.Part.Edge);
+        foreach(var anchor in CrestAnchors)
+        {
+            if(!layout.OpenEnds.Contains(anchor.Vertex) || !paths.Contains(anchor.Source))continue;
+            var guide=paths[anchor.Source];
+            bool start=guide.Select(path=>path.Part).Distinct().SelectMany(part=>fittedParts[part])
+                .Any(edge=>(edge.X,edge.Y)==anchor.Vertex);
+            // Use the actual tip of the ink. Nearest-point snapping alone
+            // can pick the same ink point for both ends of a shifted guide.
+            var tip=guide.SelectMany(path=>new[]{path.A,path.B}).MinBy(point=>
+                (start?1:-1)*(anchor.Source.AlongX?point.X:point.Y));
+            yield return anchor with {Point=tip};
         }
     }
 

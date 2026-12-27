@@ -41,6 +41,7 @@ internal sealed partial class OrbitMenu
     readonly List<V2> crestPoints=new();
     readonly List<(Vector2 A,Vector2 B,Color Color)> visibleInk=new();
     TerrainGuideInk? crestInk;
+    ElevationEdits? crestDraft;
     HashSet<CliffEdge>? crestExisting;
     Vector2? previousFront,previousCrest;
     Point lastNudge;
@@ -350,6 +351,7 @@ internal sealed partial class OrbitMenu
             crestInk=GetInk(layout,image);
             crestExisting=layout.Edits.Edges.ToHashSet();
         }
+        float height=strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
         var from=previousCrest??art;
         var motion=art-from;
         if(previousCrest.HasValue && motion.LengthSquared()<.45f)return;
@@ -363,12 +365,23 @@ internal sealed partial class OrbitMenu
                 point=new(snapped.X,snapped.Y);
             }
             var pixel=new V2(MathF.Round(point.X),MathF.Round(point.Y));
+            if(CrestSketch.DoublesBack(crestPoints,pixel))
+            {
+                // A return pass over the same line edits the earlier leg
+                // of this gesture. Both legs remain a single undo step.
+                crestDraft=CrestSketch.DrawStencil(crestDraft??mapEdits,crestPoints,height,crestInk,crestExisting!,CliffLine.Crest);
+                var tip=crestPoints[^1];
+                crestPoints.Clear();
+                crestPoints.Add(tip);
+                var layout=Layout(crestDraft);
+                crestInk=GetInk(layout,image);
+                crestExisting=layout.Edits.Edges.ToHashSet();
+            }
             if(crestPoints.Count==0 || crestPoints[^1]!=pixel)crestPoints.Add(pixel);
         }
         previousCrest=art;
 
-        float height=strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
-        var draft=CrestSketch.DrawStencil(mapEdits,crestPoints,height,crestInk,crestExisting!,CliffLine.Crest);
+        var draft=CrestSketch.DrawStencil(crestDraft??mapEdits,crestPoints,height,crestInk,crestExisting!,CliffLine.Crest);
         strokePreview=draft.SameGeometry(mapEdits)?null:draft;
     }
 
@@ -598,7 +611,7 @@ internal sealed partial class OrbitMenu
         previousRetarget=null;previousFront=null;previousCrest=null;
         previousStroke=null;
         frontGuide=null;
-        crestInk=null;crestExisting=null;crestPoints.Clear();
+        crestInk=null;crestDraft=null;crestExisting=null;crestPoints.Clear();
         strokeEdges=null;
         strokeFronts=null;
         strokePreview=null;
@@ -875,7 +888,6 @@ internal sealed partial class OrbitMenu
             var displayed=DesiredTerrain;
             var layout=Layout(displayed);
             var ink=GetInk(layout,image);
-            var native=displayed.NativeGuides.ToHashSet();
             var mouse=LiveLighting.TerrainPointer();
             if(terrainTool==TerrainTool.Nudge && nudgeDragStart==null && autoPreview==null &&
                 panStart==null && InElevationCanvas(mouse.X,mouse.Y))
@@ -899,13 +911,16 @@ internal sealed partial class OrbitMenu
             }
             foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,3.5f);
             foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
-            foreach(var anchor in ink.CrestAnchors)
+            if(autoPreview!=null)
             {
-                if(!layout.OpenEnds.Contains(anchor.Vertex) || native.Contains(anchor.Source) && autoPreview==null)continue;
-                var tip=cam.At(anchor.Point.X,anchor.Point.Y);
-                if(tip.X<0 || tip.X>width || tip.Y<0 || tip.Y>height)continue;
-                Square(batch,tip,6,Color.Black);
-                Square(batch,tip,4,new Color(255,155,75));
+                foreach(var anchor in ink.CrestAnchors)
+                {
+                    if(!layout.OpenEnds.Contains(anchor.Vertex))continue;
+                    var tip=cam.At(anchor.Point.X,anchor.Point.Y);
+                    if(tip.X<0 || tip.X>width || tip.Y<0 || tip.Y>height)continue;
+                    Square(batch,tip,6,Color.Black);
+                    Square(batch,tip,4,new Color(255,155,75));
+                }
             }
             foreach(var pin in ink.Pins)
             {

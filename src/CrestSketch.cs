@@ -52,84 +52,123 @@ internal static class CrestSketch
             ((int)MathF.Round(points[i].X/cell),(int)MathF.Round((points[i].Y+levels[i])/cell));
     }
 
+    internal static bool DoublesBack(IReadOnlyList<Vector2> stroke,Vector2 point)
+    {
+        if(stroke.Count<3)return false;
+        var step=point-stroke[^1];
+        float length=step.Length();
+        if(length==0)return false;
+        float reach=0;
+        for(int i=stroke.Count-1;i>0 && reach<=8;i--)
+        {
+            var a=stroke[i-1];
+            var b=stroke[i];
+            var run=b-a;
+            float span=run.Length();
+            reach+=span;
+            if(Vector2.Dot(step,run)>=-.65f*length*span)continue;
+            float along=Vector2.Dot(point-a,run);
+            if(along<0 || along>run.LengthSquared())continue;
+            if(TerrainGuideInk.DistanceSquared(point,a,b)<=2.25f)return true;
+        }
+        return false;
+    }
+
     internal static ElevationEdits DrawStencil(ElevationEdits draft,IReadOnlyList<Vector2> points,float height,
         TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing,CliffLine role)
     {
         if(points.Count<2)return draft;
-        var added=role==CliffLine.Toe?new Dictionary<CliffEdge,float>():Trace(points,height,guides,existing);
-        if(added.Count==0 && role!=CliffLine.Toe)
+        var nearby=guides.Segments.Where(path=>path.A!=path.B && TerrainGuideInk.SameLine(role,path.Part.Line))
+            .ToLookup(path=>Bucket((path.A+path.B)*.5f));
+        var owners=new TerrainGuideSegment?[points.Count-1];
+        for(int i=0;i<owners.Length;i++)
+            if(points[i]!=points[i+1])owners[i]=Nearby(Candidates(i),points[i],points[i+1],role);
+
+        var added=new Dictionary<CliffEdge,float>();
+        if(role!=CliffLine.Toe)
         {
-            var start=points[0];var delta=points[^1]-start;
-            if(delta!=Vector2.Zero)
+            // Trace into the plan only where the stroke leaves existing ink.
+            // Reusing an existing cut must not leave a second grid cut.
+            for(int first=0;first<owners.Length;)
             {
-                const int cell=ElevationEdits.Cell;
-                var edge=new CliffEdge((int)MathF.Round(start.X/cell),
-                    (int)MathF.Round((start.Y+height)/cell),Math.Abs(delta.X)>=Math.Abs(delta.Y));
-                if(!existing.Contains(edge))added[edge]=height;
+                if(owners[first].HasValue){first++;continue;}
+                int end=first+1;
+                while(end<owners.Length && !owners[end].HasValue)end++;
+                var gap=points.Skip(first).Take(end-first+1).ToArray();
+                var edges=Trace(gap,height,guides,existing);
+                if(edges.Count==0 && first==0 && end==owners.Length)
+                {
+                    var delta=gap[^1]-gap[0];
+                    if(delta!=Vector2.Zero && NearEnd(Candidates(first),gap[0],role)==null)
+                    {
+                        const int cell=ElevationEdits.Cell;
+                        var edge=new CliffEdge((int)MathF.Round(gap[0].X/cell),
+                            (int)MathF.Round((gap[0].Y+height)/cell),Math.Abs(delta.X)>=Math.Abs(delta.Y));
+                        if(!existing.Contains(edge))edges.Add(edge,height);
+                    }
+                }
+                var fresh=edges.Select(pair=>Path(pair.Key,pair.Value)).ToArray();
+                var neighbor=first>0?owners[first-1]:end<owners.Length?owners[end]:null;
+                for(int i=first;i<end;i++)
+                {
+                    var mid=(points[i]+points[i+1])*.5f;
+                    owners[i]=fresh.Length!=0?fresh.MinBy(path=>TerrainGuideInk.DistanceSquared(mid,path.A,path.B)):
+                        NearEnd(Candidates(i),mid,role)??neighbor;
+                }
+                foreach(var (edge,level) in edges)added.TryAdd(edge,level);
+                first=end;
             }
+            JoinOpenEnds();
         }
-        var newPaths=added.Select(pair=>Path(pair.Key,pair.Value)).ToArray();
-        var nearby=guides.Segments.ToLookup(path=>Bucket((path.A.X+path.B.X)*.5f));
+
         var pieces=new List<GuideStencil>();
-        bool needsNew=false;
-        for(int i=1;i<points.Count;i++)
+        for(int i=0;i<owners.Length;i++)
         {
-            var a=points[i-1];var b=points[i];
-            if(a==b)continue;
-            var mid=(a+b)*.5f;
-            int bucket=Bucket(mid.X);
-            var candidates=nearby[bucket-1].Concat(nearby[bucket]).Concat(nearby[bucket+1]);
-            var picked=Nearby(candidates,a,b,role);
-            if(picked==null && newPaths.Length!=0)
-            {
-                picked=newPaths.MinBy(path=>TerrainGuideInk.DistanceSquared(mid,path.A,path.B));
-                needsNew=true;
-            }
-            // Two ink ends can have a visible gap even when they share
-            // one terrain vertex. Give the bridging ink to an existing
-            // part in that case so it stays editable on the same outline.
-            if(picked==null && role!=CliffLine.Toe)
-                picked=NearEnd(candidates,mid,role);
-            if(picked is { } part)
-            {
-                var piece=GuideStencil.At(part.Part,a,b);
-                if(piece.A!=piece.B)pieces.Add(piece);
-            }
+            if(owners[i] is not { } owner)continue;
+            var piece=GuideStencil.At(owner.Part,points[i],points[i+1]);
+            if(piece.A!=piece.B)pieces.Add(piece);
         }
         if(pieces.Count==0)return draft;
-        if(pieces[0].A!=pieces[^1].B)
-        {
-            var old=guides.Segments.ToLookup(path=>path.Part);
-            var first=pieces[0];
-            var last=pieces[^1];
-            KeepTail(old[first.Part],first.A,first.A-first.B);
-            KeepTail(old[last.Part],last.B,last.B-last.A);
-        }
 
-        if(needsNew)
+        if(role!=CliffLine.Toe)Splice(pieces,guides.Segments,role);
+        var drawn=pieces.Select(piece=>piece.Part).ToHashSet();
+        foreach(var (edge,level) in added)
         {
-            draft=draft.JoinCrest(added,role==CliffLine.Crest);
-            var drawn=pieces.Select(piece=>piece.Part).ToHashSet();
-            foreach(var path in newPaths)
-                if(!drawn.Contains(path.Part))pieces.Add(GuideStencil.At(path.Part,path.A,path.A));
+            var path=Path(edge,level);
+            if(!drawn.Contains(path.Part))pieces.Add(GuideStencil.At(path.Part,path.A,path.A));
         }
-        return draft.WithStencil(pieces);
+        return draft.JoinCrest(added,role==CliffLine.Crest).WithStencil(pieces);
 
-        // A retouch replaces the covered section of a guide. Clip its
-        // untouched ends to the stroke so they still meet the new ink.
-        void KeepTail(IEnumerable<TerrainGuideSegment> paths,Vector2 end,Vector2 outward)
+        void JoinOpenEnds()
         {
-            foreach(var path in paths)
+            var tips=guides.OpenCrests().ToLookup(anchor=>anchor.Source);
+            for(int i=1;i<owners.Length;i++)
             {
-                float a=Vector2.Dot(path.A-end,outward);
-                float b=Vector2.Dot(path.B-end,outward);
-                if(a<=0 && b<=0)continue;
-                var tail=GuideStencil.At(path.Part,a>0?path.A:end,b>0?path.B:end);
-                if(tail.A!=tail.B)pieces.Add(tail);
+                if(owners[i-1] is not { } head || owners[i] is not { } tail || head.Part.Edge==tail.Part.Edge)continue;
+                var joint=points[i];
+                foreach(var a in tips[head.Part.Edge])
+                foreach(var b in tips[tail.Part.Edge])
+                {
+                    int cells=Math.Abs(a.Vertex.X-b.Vertex.X)+Math.Abs(a.Vertex.Y-b.Vertex.Y);
+                    if(cells is <1 or >2 ||
+                        Vector2.DistanceSquared(a.Point,joint)>4 || Vector2.DistanceSquared(b.Point,joint)>4 ||
+                        Vector2.Dot(a.Point-points[i-1],joint-points[i-1])<=0 ||
+                        Vector2.Dot(points[i+1]-b.Point,points[i+1]-joint)<=0)continue;
+                    foreach(var edge in CliffEdge.Trace(a.Vertex,b.Vertex))
+                        if(!existing.Contains(edge))added.TryAdd(edge,(a.Height+b.Height)*.5f);
+                }
             }
         }
 
-        static int Bucket(float x)=>(int)MathF.Floor(x/8);
+        IEnumerable<TerrainGuideSegment> Candidates(int i)
+        {
+            var (x,y)=Bucket((points[i]+points[i+1])*.5f);
+            for(int row=y-1;row<=y+1;row++)
+            for(int column=x-1;column<=x+1;column++)
+            foreach(var guide in nearby[(column,row)])yield return guide;
+        }
+
+        static (int X,int Y) Bucket(Vector2 point)=>((int)MathF.Floor(point.X/8),(int)MathF.Floor(point.Y/8));
 
         static TerrainGuideSegment Path(CliffEdge edge,float level)
         {
@@ -158,7 +197,7 @@ internal static class CrestSketch
             var direction=Vector2.Normalize(b-a);
             var middle=(a+b)*.5f;
             TerrainGuideSegment? best=null;
-            float distance=9;
+            float distance=ElevationEdits.Cell*ElevationEdits.Cell;
             foreach(var candidate in paths)
             {
                 if(!TerrainGuideInk.SameLine(role,candidate.Part.Line))continue;
@@ -174,6 +213,105 @@ internal static class CrestSketch
                 best=candidate;
             }
             return best;
+        }
+    }
+
+    static void Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,CliffLine role)
+    {
+        const float radius=ElevationEdits.Cell;
+        var start=pieces[0];
+        var end=pieces[^1];
+        bool closed=start.A==end.B;
+        var sweep=new Dictionary<(int X,int Y),List<GuideStencil>>();
+        foreach(var piece in pieces)
+        foreach(var bin in Bins(piece.A,piece.B,radius))
+        {
+            if(!sweep.TryGetValue(bin,out var strokes))sweep[bin]=strokes=new();
+            strokes.Add(piece);
+        }
+
+        var touched=new Dictionary<TerrainGuidePart,Vector2>();
+        var untouched=new List<TerrainGuideSegment>();
+        var tails=new List<(TerrainGuidePart Part,Vector2 Free,Vector2 Cut,bool AtStart)>();
+        foreach(var guide in guides)
+        {
+            if(guide.A==guide.B || !TerrainGuideInk.SameLine(guide.Part.Line,role))continue;
+            bool covered=Bins(guide.A,guide.B,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
+                strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,radius,guide.A,guide.B)));
+            if(!covered || !closed && (KeepOutside(guide,start.A,start.A-start.B,true) ||
+                    KeepOutside(guide,end.B,end.B-end.A,false)))untouched.Add(guide);
+            else touched.TryAdd(guide.Part,guide.A);
+        }
+
+        // Parts may have multiple fragments in an older draft. Replace all
+        // their covered fragments, even if the new stroke uses another part.
+        foreach(var guide in untouched)
+            if(touched.ContainsKey(guide.Part))pieces.Add(GuideStencil.At(guide.Part,guide.A,guide.B));
+        JoinEnd(start,true);
+        JoinEnd(end,false);
+        var retained=pieces.Select(piece=>piece.Part).ToHashSet();
+        foreach(var (part,point) in touched)
+            if(!retained.Contains(part))pieces.Add(GuideStencil.At(part,point,point));
+
+        bool KeepOutside(TerrainGuideSegment guide,Vector2 endpoint,Vector2 outward,bool atStart)
+        {
+            if(TerrainGuideInk.DistanceSquared(endpoint,guide.A,guide.B)>radius*radius)return false;
+            float a=Vector2.Dot(guide.A-endpoint,outward);
+            float b=Vector2.Dot(guide.B-endpoint,outward);
+            if(a<=0 && b<=0)return false;
+            if(a>=0 && b>=0)return true;
+            var cut=Vector2.Lerp(guide.A,guide.B,a/(a-b));
+            if(Vector2.DistanceSquared(endpoint,cut)>radius*radius)return false;
+            tails.Add((guide.Part,a>0?guide.A:guide.B,cut,atStart));
+            return false;
+        }
+
+        void JoinEnd(GuideStencil piece,bool atStart)
+        {
+            if(closed)return;
+            var tip=atStart?piece.A:piece.B;
+            var candidates=tails.Where(tail=>tail.AtStart==atStart).ToArray();
+            if(candidates.Length!=0)
+            {
+                var best=candidates.MinBy(tail=>Vector2.DistanceSquared(tail.Cut,tip));
+                foreach(var tail in candidates)
+                {
+                    var kept=GuideStencil.At(tail.Part,tail.Free,tail==best?tip:tail.Cut);
+                    if(atStart)pieces.Add(kept);
+                    else pieces.Add(GuideStencil.At(kept.Part,kept.B,kept.A));
+                }
+                return;
+            }
+
+            // Connect to a nearby surviving open tip even when the mouse
+            // stopped a source pixel short of the neighboring section.
+            var ends=untouched.SelectMany(guide=>new[]{guide.A,guide.B}).ToLookup(point=>point);
+            float bestDistance=radius*radius;
+            Vector2? join=null;
+            foreach(var group in ends)
+            {
+                if(group.Count()!=1)continue;
+                var point=group.Key;
+                var outward=atStart?piece.A-piece.B:piece.B-piece.A;
+                if(Vector2.Dot(point-tip,outward)<0)continue;
+                float distance=Vector2.DistanceSquared(point,tip);
+                if(distance>=bestDistance)continue;
+                bestDistance=distance;
+                join=point;
+            }
+            if(join is { } other && other!=tip)
+                pieces.Add(atStart?GuideStencil.At(piece.Part,other,tip):GuideStencil.At(piece.Part,tip,other));
+        }
+
+        static IEnumerable<(int X,int Y)> Bins(Vector2 a,Vector2 b,float pad)
+        {
+            const int span=8;
+            int left=(int)MathF.Floor((Math.Min(a.X,b.X)-pad)/span);
+            int right=(int)MathF.Floor((Math.Max(a.X,b.X)+pad)/span);
+            int top=(int)MathF.Floor((Math.Min(a.Y,b.Y)-pad)/span);
+            int bottom=(int)MathF.Floor((Math.Max(a.Y,b.Y)+pad)/span);
+            for(int y=top;y<=bottom;y++)
+            for(int x=left;x<=right;x++)yield return (x,y);
         }
     }
 
