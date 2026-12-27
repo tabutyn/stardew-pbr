@@ -25,6 +25,7 @@ internal sealed partial class ReviewYard
     internal static string SavedMapName(string name)=>(name.StartsWith(TemporaryMapPrefix,StringComparison.Ordinal) || name.StartsWith("Temp_"+InteriorPrefix,StringComparison.Ordinal))
         ?name["Temp_".Length..]:name;
     internal static bool IsReviewMap(string name)=>SavedMapName(name).StartsWith(MapPrefix,StringComparison.Ordinal);
+    internal static bool IsShoreMap(string name)=>SavedMapName(name).StartsWith(MapPrefix+ShoreLayout.Prefix,StringComparison.Ordinal);
     internal static bool IsQueueMap(string name)=>SavedMapName(name).StartsWith(MapPrefix+QueueKey,StringComparison.Ordinal);
     internal const int WaterStart=13;
     const int MapRows=20, LeftStart=4, RightMargin=7;
@@ -346,7 +347,7 @@ internal sealed partial class ReviewYard
         {
             if(layout!=null)
             {
-                if(layout.Water.ContainsKey((x,y)))continue;
+                if(layout.Sandy || layout.Water.ContainsKey((x,y)))continue;
                 var ground=new StaticTile(back,sheet,BlendMode.Alpha,layout.Ground(x,y));
                 ground.Properties["StardewPBR.Material"]="ground";
                 back.Tiles[x,y]=ground;
@@ -598,7 +599,7 @@ internal sealed partial class ReviewYard
                 ?new V3(note.X,note.Y,note.Z):null;
         // A shoreline ID occurs on several different bends. Keep its note
         // on the exact join that was clicked, even when the queue reorders.
-        if(SavedMapName(note.Map).StartsWith(MapPrefix+ShoreLayout.Prefix,StringComparison.Ordinal))
+        if(IsShoreMap(note.Map))
         {
             if(SavedMapName(note.Map)!=SavedMapName(yard!.NameOrUniqueName) ||
                 YardStation(note.X,note.Y-note.Z)?.Exhibit.Id!=note.ModelId)return null;

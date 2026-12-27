@@ -57,7 +57,7 @@ internal class ShoreMesh
             float dx=((b.Z-a.Z)*cy-(c.Z-a.Z)*by)/det;
             float dy=((c.Z-a.Z)*bx-(b.Z-a.Z)*cx)/det;
             int left=(int)MathF.Min(a.X,MathF.Min(b.X,c.X));
-            int top=(int)MathF.Min(v,MathF.Min(Row(b),Row(c)));
+            int top=(int)MathF.Floor(MathF.Min(v,MathF.Min(Row(b),Row(c))));
             float right=MathF.Max(a.X,MathF.Max(b.X,c.X)),bottom=MathF.Max(v,MathF.Max(Row(b),Row(c)));
             for(int y=top;y<bottom;y++)
             for(int x=left;x<right;x++)
@@ -70,7 +70,13 @@ internal class ShoreMesh
                 if(z<level+.0001f)z=level;
                 if(z>-.0001f)z=0;
                 if(projected)samples[i]=new(dx,dy,z);
-                else bed[i-level*stride]=(sbyte)MathF.Floor(z);
+                else
+                {
+                    // A vertical face projects to one horizontal sample.
+                    // Its highest incident triangle is visible from above.
+                    ref sbyte cell=ref bed[i-level*stride];
+                    if(cell==sbyte.MaxValue || z>cell)cell=(sbyte)MathF.Floor(z);
+                }
             }
         }
     }
@@ -79,6 +85,7 @@ internal class ShoreMesh
         normals!=null && normals.TryGetValue(p,out var n)?Vector3.Normalize(n):fallback;
 
     int Index(int x,int y)=>(y-top)*stride+x-left;
+    internal int Level=>level;
     internal float Height(int x,int y)=>samples[Index(x,y)].Z;
     internal short Floor(int x,int y)=>bed[Index(x,y)-level*stride];
     internal Terrain.BankCell Sample(int x,int y)
@@ -104,6 +111,41 @@ internal sealed class ShoreTile : ShoreMesh
         (dry(x,y+1)?Dry.S:0) | (dry(x-1,y)?Dry.W:0) |
         (dry(x-1,y-1)?Dry.NW:0) | (dry(x+1,y-1)?Dry.NE:0) |
         (dry(x+1,y+1)?Dry.SE:0) | (dry(x-1,y+1)?Dry.SW:0);
+
+    // Split only where the slope changes. The end knots at 0 and 16
+    // coincide across tiles, the inner knots are texel centers.
+    internal ShoreTile(int level,float[] grid):base(0,0,16,16,level)
+    {
+        static float Knot(int i)=>i==0?0:i==17?16:i-.5f;
+        Vector3 Point(int x,int y)
+        {
+            float z=grid[18*y+x];
+            return new(Knot(x),Knot(y)+z,z);
+        }
+        Span<bool> used=stackalloc bool[17*17];
+        used.Clear();
+        for(int y=0;y<17;y++)
+        for(int x=0;x<17;x++)
+        {
+            if(used[y*17+x])continue;
+            int u=x+1,v=y+1;
+            float z=grid[y*18+x];
+            bool Same(int a,int b)=>grid[18*b+a]==z;
+            if(Same(u,y) && Same(x,v) && Same(u,v))
+            {
+                while(u<17 && !used[y*17+u] && Same(u+1,y) && Same(u+1,v))u++;
+                while(v<17)
+                {
+                    int i=x;
+                    while(i<u && !used[v*17+i] && Same(i,v+1))i++;
+                    if(i!=u || !Same(u,v+1))break;
+                    v++;
+                }
+            }
+            for(int b=y;b<v;b++)used.Slice(b*17+x,u-x).Fill(true);
+            Add(new(Point(x,y),Point(u,y),Point(u,v),Point(x,v)));
+        }
+    }
 
     // Endpoints are a contract between adjacent cells. Only the interior
     // shoulders follow the ink. Vary the horizontal run, never the height
