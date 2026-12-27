@@ -236,6 +236,16 @@ internal static class CliffTracing
     }
 
     readonly record struct Face(int Column,int Crest,int Toe);
+
+    internal static ElevationEdits Survey(ElevationEdits draft,MapRegion view,Func<int,int,bool> stone,
+        Func<int,int,float?> floor,Func<int,int,float?> plan)
+    {
+        var found=Initialize(draft,view,stone,floor,plan);
+        if(ReferenceEquals(found,draft))return draft;
+        var discovered=found.Edges.Except(draft.Edges).ToArray();
+        return draft.AddSurvey(found with {NativeGuides=discovered});
+    }
+
     internal static ElevationEdits Initialize(ElevationEdits draft,MapRegion view,Func<int,int,bool> stone,
         Func<int,int,float?> floor,Func<int,int,float?> plan)
     {

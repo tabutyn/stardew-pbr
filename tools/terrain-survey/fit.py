@@ -362,6 +362,67 @@ def side_guides(p,levels,fronts,front_samples):
             if a!=b:results[item]=(None,round(high,3),[point_piece(item,2,a,b)])
     return results
 
+def rim_guides(p):
+    # A shallow native rim can end at a void or turn edge-on. Trace the
+    # exposed source silhouette and keep it unpaired where no base is shown.
+    dry=p["flags"] & BAD == 0
+    void=(p["flags"] & 32 != 0) | (p["art"]==0)
+    rim=dry & (p["flags"] & 2 != 0)
+    limits=collections.defaultdict(list)
+    links=collections.defaultdict(set)
+    for along in (True,False):
+        if along:
+            border=(void[:-1,:] & rim[1:,:]) | (rim[:-1,:] & void[1:,:])
+        else:
+            border=(void[:,:-1] & rim[:,1:]) | (rim[:,:-1] & void[:,1:])
+        for y,x in zip(*np.nonzero(border)):
+            x,y=int(x),int(y)
+            a=(x+(0 if along else 1),y+(1 if along else 0))
+            b=(a[0]+int(along),a[1]+int(not along))
+            links[a].add(b);links[b].add(a)
+
+    def ordered_rim(a,b):
+        course=[a,b]
+        walked.add(frozenset((a,b)))
+        while len(links[b])==2:
+            c=next(n for n in links[b] if n!=a)
+            edge=frozenset((b,c))
+            if edge in walked:break
+            walked.add(edge)
+            course.append(c)
+            a,b=b,c
+        return course
+
+    walked=set()
+    paths=[]
+    for start in sorted(links,key=lambda q:(len(links[q])==2,q[1],q[0])):
+        for end in sorted(links[start]):
+            if frozenset((start,end)) in walked:continue
+            course=ordered_rim(start,end)
+            if len(course)>=10:paths.append(course)
+    for course in paths:
+        # Merge pixel-sized stairs into short diagonals when both pixels
+        # are steps around the same corner, keeping all larger turns.
+        segment_index=0
+        while segment_index<len(course)-1:
+            a,b=course[segment_index:segment_index+2]
+            next_index=segment_index+1
+            if next_index+1<len(course):
+                c=course[next_index+1]
+                if abs(c[0]-a[0])==abs(c[1]-a[1])==1:
+                    b=c
+                    next_index+=1
+            d=(b[0]-a[0],b[1]-a[1])
+            along=abs(d[0])>=abs(d[1])
+            x,y=min(a[0],b[0]),min(a[1],b[1])
+            gx=x//CELL if along else round(x/CELL)
+            gy=round(y/CELL) if along else y//CELL
+            edge=(gx,gy,along)
+            limits[edge].append((a,b))
+            segment_index=next_index
+    return {edge:(None,0,[point_piece(edge,2,a,b) for a,b in pairs])
+        for edge,pairs in limits.items()}
+
 def load_model(path,key):
     if not path or not path.exists():
         return dict(Version=1,Map=key,Pins=[],Edges=[])
@@ -444,6 +505,7 @@ def run(data,out,base,csv_out,only):
         tracks=refit_rock_caps(p,pair_tracks(p))
         fronts,front_samples=front_guides(tracks,scale,p.shape[0])
         sides=side_guides(p,levels,fronts,front_samples)
+        if key=="maps/summit":sides.update(rim_guides(p))
         filename="map-"+quote(key,safe="")+".json"
         original=load_model(base/filename if base else None,key)
         model,counts_front,count_side=merge(key,original,fronts,sides)

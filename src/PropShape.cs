@@ -27,7 +27,7 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump) && mesh.NativeContacts)
+        if(Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
             MachineTexture=MachinePaint.From(art,model.Art.Design);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
@@ -53,7 +53,8 @@ internal sealed class PropShape
         return pixel>middle?pixel-1:pixel;
     }
 
-    public static PropShape? Make(Kind kind,uint[] pixels,bool flip,SpriteProfiles.CropForm crop=default)
+    public static PropShape? Make(Kind kind,uint[] pixels,bool flip,SpriteProfiles.CropForm crop=default,
+        Boulder boulder=Boulder.None)
     {
         int rows=kind switch
         {
@@ -65,23 +66,23 @@ internal sealed class PropShape
         };
         int width=kind==Kind.Grass?15:16;
         if(rows==0 || pixels.Length!=width*rows)return null;
-        return Fit(kind,width,rows,pixels,flip,crop);
+        return Fit(kind,width,rows,pixels,flip,crop,boulder:boulder);
     }
 
-    internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels,FieldWoodForm wood=default)
+    internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels,FieldWoodForm wood=default,Boulder boulder=Boulder.None)
     {
         if(kind is not (Kind.Stump or Kind.FallenLog or Kind.GiantCrop or Kind.Rock) ||
             width is <16 or >128 || height is <16 or >128 || width%16!=0 || height%16!=0 ||
             pixels.Length!=width*height)return null;
         return Fit(kind,width,height,pixels,false,
-            wood:width==32 && height==32?wood:FieldWoodForm.None);
+            wood:width==32 && height==32?wood:FieldWoodForm.None,boulder:boulder);
     }
 
     static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,
-        SpriteProfiles.CropForm crop=default,FieldWoodForm wood=default)
+        SpriteProfiles.CropForm crop=default,FieldWoodForm wood=default,Boulder boulder=Boulder.None)
     {
         var profiles=new SpriteProfiles(width,rows);
-        var stamp=profiles.Shape(0,0,0,width,rows,crop:crop,wood:wood)!;
+        var stamp=profiles.Shape(0,0,0,width,rows,boulder,crop,wood,mirrored:flip)!;
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         for(int y=0;y<rows;y++)

@@ -198,7 +198,9 @@ internal sealed class LiveResources
                 if(previous!=null && previous.TryGetValue((rect,kind),out var old) &&
                     old.Pixels.AsSpan().SequenceEqual(packed))frame=old;
                 else frame=new(packed,PropShape.Resource(kind,w,h,packed,
-                    FieldWood.Match(kind,texture==Game1.objectSpriteSheet,w,h)));
+                    FieldWood.Match(kind,texture==Game1.objectSpriteSheet,w,h),
+                    kind==Kind.Rock && texture==Game1.objectSpriteSheet && w==h
+                        ?FieldStone.Match(state.Index,w):Boulder.None));
                 if(shapes.Count>=128)shapes.Clear();
                 shapes.Add(key,frame);
             }

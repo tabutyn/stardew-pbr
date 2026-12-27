@@ -25,7 +25,7 @@ internal sealed class SpriteProfiles
 
     // These mine minerals share the native weed interaction but have
     // solid stone silhouettes between the ordinary leaf atlas slots.
-    internal static bool CrystalDebris(string? id)=>id is "(O)319" or "(O)320" or "(O)321";
+    internal static bool CrystalDebris(string? id)=>FieldStone.Crystal(id)!=Boulder.None;
 
     internal static bool RockTile(int tile)
     {
@@ -132,11 +132,16 @@ internal sealed class SpriteProfiles
         return true;
     }
 
-    internal enum CropForm { Ordinary, LowHead, Upright, Deep }
+    internal enum CropForm { Ordinary, LowHead, Upright, Deep, GroundFruit, Rosette, BeanFrame, HopFrame, GrapeFrame }
 
     internal static CropForm CropShape(string? seed,bool mature)=>mature?seed switch {
-        "474"=>CropForm.LowHead, "481" or "487"=>CropForm.Upright,
-        "490"=>CropForm.Deep, _=>CropForm.Ordinary
+        "474" or "485" or "BroccoliSeeds"=>CropForm.LowHead,
+        "431" or "481" or "483" or "486" or "487" or "802"=>CropForm.Upright,
+        "433" or "482" or "493" or "745" or "833"=>CropForm.Deep,
+        "479" or "490" or "PowdermelonSeeds"=>CropForm.GroundFruit,
+        "477" or "491" or "SummerSquashSeeds"=>CropForm.Rosette,
+        "473"=>CropForm.BeanFrame, "302"=>CropForm.HopFrame, "301"=>CropForm.GrapeFrame,
+        _=>CropForm.Ordinary
     }:CropForm.Ordinary;
 
     internal sealed class Stamp
@@ -145,10 +150,11 @@ internal sealed class SpriteProfiles
         internal readonly Boulder Boulder;
         internal readonly CropForm CropProfile;
         internal readonly FieldWoodForm Wood;
+        internal readonly bool Mirrored;
         readonly byte[] pixels;
-        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,FieldWoodForm wood)
+        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,FieldWoodForm wood,bool mirrored)
         {
-            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;Wood=wood;pixels=new byte[W*H];
+            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;Wood=wood;Mirrored=mirrored;pixels=new byte[W*H];
         }
         public void Set(int x,int y,byte tone)
         {
@@ -164,10 +170,10 @@ internal sealed class SpriteProfiles
         }
     }
     internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None,
-        CropForm crop=CropForm.Ordinary,FieldWoodForm wood=default)
+        CropForm crop=CropForm.Ordinary,FieldWoodForm wood=default,bool mirrored=false)
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
-        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood);
+        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood,FieldStone.Authored(boulder) && mirrored);
         return stamp;
     }
 
@@ -206,7 +212,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,bool,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -221,11 +227,13 @@ internal sealed class SpriteProfiles
             var pixels=stamp.Crop(s);
             var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
-                stamp.Wood,Convert.ToBase64String(pixels));
+                stamp.Wood,stamp.Mirrored,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=stamp.Wood!=FieldWoodForm.None
                     ?FieldWood.Build(stamp.Wood,s.Width,s.Height,offset.Item1,offset.Item2,pixels)
-                    :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
+                    :FieldStone.Authored(stamp.Boulder)
+                        ?FieldStone.Build(stamp.Boulder,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
+                        :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
             var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
@@ -236,6 +244,10 @@ internal sealed class SpriteProfiles
     // transparent forks, leaf gaps, or the space between separate stems.
     static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm)
     {
+        if(shape==Kind.Plant && cropForm==CropForm.GroundFruit)
+            return FieldGrowth.GroundFruit(w,h,pixels,leaves=>
+                Foliage(w,h,leaves,shape,Boulder.None,0,0,CropForm.LowHead));
+
         bool twig=shape==Kind.Twig, brush=shape==Kind.Brush;
         bool crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy or Kind.Seedling;
@@ -347,21 +359,40 @@ internal sealed class SpriteProfiles
                 crop?Min(h*.25f,.45f+Sqrt(radius)*1.3f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
             if(crop)
             {
-                if(cropForm==CropForm.LowHead)
+                switch(cropForm)
                 {
-                    center=-row*.33f;
-                    thickness=Min(w*.33f,.55f+Sqrt(radius)*1.75f);
+                    case CropForm.LowHead:
+                        center=-row*.33f;
+                        thickness=Min(w*.33f,.55f+Sqrt(radius)*1.75f);
+                        break;
+                    case CropForm.Upright:
+                        center=-row*.93f;
+                        thickness=Min(2.8f,.4f+Sqrt(radius)*1.25f);
+                        break;
+                    case CropForm.Deep:
+                        center=-row*.61f;
+                        thickness=Min(w*.41f,.95f+Sqrt(radius)*2.65f);
+                        break;
+                    case CropForm.Rosette:
+                    {
+                        float crown=1-Abs(2f*x/w-1);
+                        center=-row*(.37f+.17f*crown);
+                        thickness=Min(w*.29f,.42f+Sqrt(radius)*(1.05f+1.1f*crown));
+                        toneFactor=1;
+                        break;
+                    }
                 }
-                else if(cropForm==CropForm.Upright)
-                {
-                    center=-row*.93f;
-                    thickness=Min(2.8f,.4f+Sqrt(radius)*1.25f);
-                }
-                else if(cropForm==CropForm.Deep)
-                {
-                    center=-row*.61f;
-                    thickness=Min(w*.41f,.95f+Sqrt(radius)*2.65f);
-                }
+            }
+            if(trellis && cropForm is CropForm.BeanFrame or CropForm.HopFrame or CropForm.GrapeFrame)
+            {
+                // Keep wood skinny where it lines the vine. Inside the
+                // frame, broad attached leaves can spread forward.
+                float u=(float)x/w;
+                float span=cropForm==CropForm.BeanFrame?Abs(u-.5f)*4:Min(u,1-u)*8;
+                float leaf=Min(1,span)*Math.Clamp(radius*.63f,0,1);
+                if(cropForm==CropForm.GrapeFrame && y<=3)leaf=0;
+                center=-row*(.92f-.10f*leaf);
+                thickness=Min(4.4f,.46f+leaf*(.92f+2.05f*Sqrt(radius)));
             }
             if(shape is Kind.Stump or Kind.FallenLog)
             {

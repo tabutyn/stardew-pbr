@@ -153,8 +153,12 @@ internal sealed partial class LiveObjects
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         string id=obj.QualifiedItemId;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
-        if(kind==Kind.Brush && SpriteProfiles.CrystalDebris(id) &&
-            ItemRegistry.GetData(id)?.GetTexture()==Game1.objectSpriteSheet)kind=Kind.Rock;
+        var mineral=kind==Kind.Brush?FieldStone.Crystal(id):Boulder.None;
+        if(mineral!=Boulder.None)
+        {
+            if(ItemRegistry.GetData(id)?.GetTexture()==Game1.objectSpriteSheet)kind=Kind.Rock;
+            else mineral=Boulder.None;
+        }
         Cutout? sheet;
         if(kind is Kind resource)
         {
@@ -166,7 +170,7 @@ internal sealed partial class LiveObjects
             {
                 var pixels=Pixels(id,false);
                 if(pixels==null)return false;
-                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3);
+                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral);
                 if(model==null)return false;
                 models.Add(key,shape=model);
             }

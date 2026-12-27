@@ -1,6 +1,10 @@
 namespace StardewPBR;
 
-internal enum Boulder { None, MinePile, Glittering }
+internal enum Boulder
+{
+    None, MinePile, Glittering, Meteorite, FarmHeap, RoundClump, ClusterClump,
+    TallCrystal, LowCrystal, CrystalGroup
+}
 
 internal static class BoulderRelief
 {

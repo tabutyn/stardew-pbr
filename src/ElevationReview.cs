@@ -657,16 +657,27 @@ internal sealed partial class OrbitMenu
         CancelTerrainStroke();
         CancelAutomaticGuides();
         nudgeSelection=null;
-        var draft=mapEdits.AddSurvey(ElevationFiles.Seed(terrainMap));
+        var surveyed=ElevationFiles.Seed(terrainMap);
+        bool hasSurvey=surveyed.HasEdits;
+        var draft=mapEdits.AddSurvey(surveyed);
+        if(!hasSurvey && elevationImage is ElevationImage image && image.Scene.Terrain is Terrain land)
+        {
+            var area=image.Scene.Frame.Area;
+            var region=new MapRegion(area.X,area.Y,image.Scene.W,image.Scene.H);
+            draft=CliffTracing.Survey(mapEdits,region,(x,y)=>Stone(image,x,y),
+                (x,y)=>TerrainOverlay.Pick(image.Scene,x-area.X,y-area.Y,land)?.Z,
+                (x,y)=>NativePlan(image,land,x,y));
+        }
         int added=draft.Edges.Length-mapEdits.Edges.Length;
         if(added==0)
         {
-            editStatus="No more surveyed lines for this map";
+            editStatus=hasSurvey?"No more surveyed lines for this map":"No cliff guides found in this map section";
             return;
         }
         autoPreviousEdges=Layout(mapEdits).Edits.Edges.ToHashSet();
         autoPreview=draft;
-        editStatus=$"{added} surveyed sections across this map · Enter apply";
+        editStatus=hasSurvey?$"{added} surveyed sections across this map · Enter apply":
+            $"{added} surveyed sections in this capture · Enter apply";
     }
 
     void InitializeTerrainView()
@@ -691,13 +702,13 @@ internal sealed partial class OrbitMenu
             Game1.addHUDMessage(new HUDMessage(editStatus,2));
             return;
         }
-        int cell=ElevationEdits.Cell;
         var bounds=new MapRegion(left,top,right-left,bottom-top);
         var original=Layout(mapEdits);
         autoPreviousEdges=original.Edits.Edges.ToHashSet();
         var refitted=CliffTracing.Refit(mapEdits,original,bounds,(x,y)=>Stone(image,x,y));
         var draft=CliffTracing.Initialize(refitted,bounds,(x,y)=>Stone(image,x,y),
-            (x,y)=>TerrainOverlay.Pick(image.Scene,x-area.X,y-area.Y,land)?.Z,Plan);
+            (x,y)=>TerrainOverlay.Pick(image.Scene,x-area.X,y-area.Y,land)?.Z,
+            (x,y)=>NativePlan(image,land,x,y));
         autoPreview=draft;
         int fronts=draft.Fronts.Length-mapEdits.Fronts.Length;
         int edges=draft.SingleEdges.Length-mapEdits.SingleEdges.Length;
@@ -707,15 +718,17 @@ internal sealed partial class OrbitMenu
             $"{fronts} new pairs · {adjusted} refit · {edges} edges · Enter apply";
         if(open>0)editStatus+=$" · {open} open tips to join";
         log.Log(editStatus,StardewModdingAPI.LogLevel.Trace);
+    }
 
-        float? Plan(int x,int y)
-        {
-            int px=x*cell+cell/2-area.X,py=y*cell+cell/2-area.Y;
-            if((uint)px>=image.Scene.W || (uint)py>=image.Scene.H)return null;
-            var tile=land.Tile(px,py);
-            if(tile.Water || tile.Deck || land.OrbitBackdropAt(px,py))return null;
-            return land.PlanHeight(px+.5f,py+.5f);
-        }
+    static float? NativePlan(ElevationImage image,Terrain land,int x,int y)
+    {
+        const int cell=ElevationEdits.Cell;
+        var area=image.Scene.Frame.Area;
+        int px=x*cell+cell/2-area.X,py=y*cell+cell/2-area.Y;
+        if((uint)px>=image.Scene.W || (uint)py>=image.Scene.H)return null;
+        var tile=land.Tile(px,py);
+        if(tile.Water || tile.Deck || land.OrbitBackdropAt(px,py))return null;
+        return land.PlanHeight(px+.5f,py+.5f);
     }
 
     void ApplyAutomaticGuides()
