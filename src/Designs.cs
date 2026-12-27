@@ -75,6 +75,7 @@ internal enum Design
     FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable,
     TimberLantern, IronLantern,
     StoneFrog, ClawedOwl, PlinthOwl, WickedSculpture, SingingCrystal, MiniObelisk,
+    FortuneCat, HeartEffigy, BlessingFigure, DwarfFigure,
     FurniturePubTable, FurnitureLuxuryTable, FurnitureTeaTable, FurnitureMahoganyTeaTable
 }
 
@@ -145,6 +146,9 @@ internal static class Designs
             "Stone Frog"=>Design.StoneFrog, "Stone Owl"=>index==54?Design.ClawedOwl:Design.PlinthOwl,
             "Wicked Statue"=>Design.WickedSculpture, "Singing Stone"=>Design.SingingCrystal,
             "Mini-Obelisk"=>Design.MiniObelisk,
+            "Statue Of Endless Fortune" or "Statue Of Perfection"=>Design.FortuneCat,
+            "Statue Of True Perfection"=>Design.HeartEffigy,
+            "Statue Of Blessings"=>Design.BlessingFigure, "Statue Of The Dwarf King"=>Design.DwarfFigure,
             "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
             "Sprinkler"=>Design.Sprinkler,
             "Torch"=>Design.Torch, "Anvil"=>Design.Anvil,
@@ -167,6 +171,8 @@ internal static class Designs
                 29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46 or 283=>Design.Log,
                 52=>Design.StoneFrog, 54=>Design.ClawedOwl, 83 or 84=>Design.WickedSculpture,
                 94=>Design.SingingCrystal, 95=>Design.PlinthOwl,
+                127 or 160=>Design.FortuneCat, 280=>Design.HeartEffigy,
+                290=>Design.BlessingFigure, 292=>Design.DwarfFigure,
                 37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
