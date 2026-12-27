@@ -36,6 +36,26 @@ internal static class ApertureTests
 
     public static void Run(Action<bool,string> check)
     {
+        var lens=new FocusDistance();
+        check(lens.Approach(120,0)==120 && lens.Approach(1000,1d/60)>120 &&
+            lens.Approach(1000,1d/60)<1000 && lens.Target==1000,
+            "the lens approaches a new target from its current distance instead of jumping to it");
+        float before=lens.Approach(1000,2d/60);
+        check(lens.Approach(300,2d/60)==before && lens.Target==300,
+            "a second aperture pass in the same frame can update the target without advancing twice");
+        var fast=new FocusDistance();
+        var slow=new FocusDistance();
+        fast.Approach(0,0);slow.Approach(0,0);
+        float fastValue=0,slowValue=0;
+        for(int i=1;i<=60;i++)fastValue=fast.Approach(500,i/120d);
+        for(int i=1;i<=15;i++)slowValue=slow.Approach(500,i/30d);
+        check(Math.Abs(fastValue-slowValue)<.001f && fastValue<500 && fastValue>450,
+            "the focus pull follows elapsed time at different frame rates");
+        float reversed=fast.Approach(100,.51);
+        for(int i=52;i<=250;i++)fast.Approach(100,i/100d);
+        check(reversed<fastValue && reversed>100 && fast.Approach(100,2.51)==100,
+            "the lens reverses smoothly when the target moves and settles to allow mesh reuse");
+
         var cameras=Enumerable.Range(0,CameraFocus.Views).ToArray();
         var slopes=cameras.Select(i=>CameraFocus.Slope(i)).ToArray();
         var grid=cameras.Select(i=>CameraFocus.Slope(i,true)).ToArray();
@@ -92,6 +112,10 @@ internal static class ApertureTests
         check(Front(map,16,40)<0 && Front(map,16,80)>0,"near and far surfaces shift in opposite directions");
         check(map.Count<4*w*h/2,"the flat stretches share geometry across pixels");
         check(!map.Update(scene,empty,view),"stationary projection geometry stays on the GPU");
+        var pulling=view with {Distance=view.Depth(default)+8};
+        check(map.Update(scene,empty,pulling) && Front(map,16,64)==-8 &&
+            !map.Update(scene,empty,pulling) && map.Update(scene,empty,view),
+            "the lens mesh follows the interpolated distance while retaining the current camera position");
         bool Foreground(int i,int x,int y)
         {
             var hit=Hit(map,i,new(x+.5f,y+.5f));

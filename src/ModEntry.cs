@@ -49,7 +49,9 @@ public sealed class ModEntry : Mod
         live.ReviewNotePosition=review.NotePosition;
         live.ReviewApprove=review.Approve;
         live.ReviewEditing=()=>review.Editing;
-        OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
+        var inputHarmony=new Harmony(ModManifest.UniqueID);
+        OrbitToolInput.Hook(inputHarmony,Monitor);
+        TerrainReviewInput.Hook(inputHarmony,live);
         aperture = new Aperture(helper,Monitor,live);
         menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture);
         startup?.Open(helper,Monitor,live,review);

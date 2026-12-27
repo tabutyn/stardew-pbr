@@ -32,6 +32,8 @@ internal static class ElevationEditorChecks
             "diagonal strokes form the same connected edges in either drawing direction");
 
         ProjectedGuides(check);
+        ContourCourses(check);
+        TerrainCanvas(check);
         EraseAndNudge(check);
         ContinuousBase(check);
         UnifiedCrests(check);
@@ -281,6 +283,74 @@ internal static class ElevationEditorChecks
         NudgeAndArt(check,frame);
         GuidedTracing(check);
         Storage(check,frame,pinEdges,single);
+    }
+
+    static void ContourCourses(Action<bool,string> check)
+    {
+        const int cell=ElevationEdits.Cell,size=64;
+        var fronts=Enumerable.Range(10,12).Select((x,i)=>
+        {
+            float crest=i<6?64-i*2:54+(i-5)*4;
+            float toe=i<6?crest+24:78;
+            return new CliffFront(new(x,20+(i%2)*2,true),crest,toe,true,true,TargetHeight:48);
+        }).ToArray();
+        var ink=fronts.SelectMany(front=>new[]{
+            new GuideStencil(front.Edge,CliffLine.Crest,front.Edge.X*cell,(int)front.Crest!.Value,
+                front.Edge.Next.X*cell,(int)front.Crest.Value),
+            new GuideStencil(front.Edge,CliffLine.Toe,front.Edge.X*cell,(int)front.Toe!.Value,
+                front.Edge.Next.X*cell,(int)front.Toe.Value)
+        }).ToArray();
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),fronts.Select(f=>f.Edge).ToArray()){
+            Fronts=fronts,Stencils=ink
+        };
+        var layout=CliffLayout.Fit(draft,Reconstruction.Game.ZScale);
+        var floor=fronts.ToDictionary(f=>f.Edge,f=>f.Edge.X==13?72f:0f);
+        var course=layout.FitLevels(floor);
+        check(fronts.Take(6).All(front=>course[front.Edge]==new CliffLayout.Levels(24,0)),
+            "parallel crest and base traces keep a level crest despite different drag heights and stray floor samples");
+        check(fronts.Skip(6).Select(f=>course[f.Edge].Crest).SequenceEqual(new float[]{20,16,12,8,4,0}),
+            "a converging crest and base taper continuously to their shared ground height");
+
+        var solved=CliffLayout.Fit(draft,Reconstruction.Game.ZScale,course:course);
+        var fitted=solved.Geometry.Fronts.ToDictionary(f=>f.Edge,f=>course[solved.Source(f.Edge)]);
+        var field=new ElevationField(0,0,size,size,new float[size*size],new bool[size*size],
+            solved.Geometry,1,_=>null,returns:solved.Returns,openFaces:solved.OpenMeasuredFaces,courses:fitted);
+        check(solved.Geometry.Fronts.Length==fronts.Length &&
+            fitted.All(pair=>field.Sample(pair.Key.X,pair.Key.Y-1,.5f,1)==pair.Value.Crest &&
+                field.Sample(pair.Key.X,pair.Key.Y,.5f,0)==pair.Value.Base) &&
+            draft.Stencils.SequenceEqual(ink) && draft.Fronts.SequenceEqual(fronts),
+            "rebuilding uses the guided heights on both sides of the wall while preserving the draft");
+    }
+
+    static void TerrainCanvas(Action<bool,string> check)
+    {
+        var canvas=new TerrainStrokeBounds(Vector2.Zero,new(100,100));
+        check(canvas.Clip(new(20,10),new(20,-5),out _,out var exit) && exit==new Vector2(20,0) &&
+            !canvas.Clip(new(20,-5),new(80,-5),out _,out _) &&
+            canvas.Clip(new(80,-5),new(80,10),out var enter,out _) && enter==new Vector2(80,0),
+            "leaving and re-entering at the top clips each leg without dragging ink along the margin");
+        check(CliffContours.SnapStroke((x,y)=>x>=12 || (x,y)==(9,4),new(9,4),Vector2.UnitY,CliffLine.Crest)==new Vector2(12,4) &&
+            CliffContours.SnapStroke((x,y)=>y>=20 && y<40,new(9,37),Vector2.UnitX,CliffLine.Toe)==new Vector2(9,40),
+            "automatic tracing follows the painted boundary without shifting the pointer along the stroke");
+        var crest=new CliffEdge(8,11,false);
+        var debris=new CliffEdge(9,11,false);
+        var junction=new CliffEdge(8,12,true);
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),new[]{crest,debris,junction}){
+            CrestEdges=new[]{crest},SingleEdges=new[]{debris,junction},
+            CliffGuideHeights=new float?[]{24,24,24},
+            Stencils=new[]{new GuideStencil(crest,CliffLine.Single,32,20,32,34),
+                new GuideStencil(debris,CliffLine.Single,34,24,35,26),
+                new GuideStencil(debris,CliffLine.Single,35,26,34,28),
+                new GuideStencil(junction,CliffLine.Single,32,30,42,30)}
+        };
+        var layout=CliffLayout.Fit(draft);
+        var ink=new TerrainGuideInk(layout,(edge,z)=>
+            (new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+        var redrawn=CrestSketch.DrawStencil(draft,new[]{new Vector2(32,20),new Vector2(32,34)},24,
+            ink,draft.Edges.ToHashSet(),CliffLine.Crest);
+        check(!redrawn.Edges.Contains(debris) && redrawn.Edges.Contains(junction) &&
+            redrawn.Stencils.Any(span=>span.Edge==junction && span.AX==32 && span.BX==42),
+            "redrawing a crest removes the covered Edge elbow and keeps a transverse junction");
     }
 
     static void Joins(Action<bool,string> check,Frame frame,float[] native,bool[] locked)

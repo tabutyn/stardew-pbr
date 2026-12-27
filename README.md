@@ -23,12 +23,12 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 | Shortcut | Opens |
 | --- | --- |
 | **Stardew PBR - Latest** | Modded Stardew at the title screen. |
-| **Stardew PBR - Terrain Review** | The offline Standard Farm at the north cliff, with the cliff editor in Height Map view. The inspection view hides trees, debris and placed objects. |
+| **Stardew PBR - Terrain Review** | The offline Standard Farm at the north cliff, with the cliff editor in Height Map view. The review freezes time and hides trees, debris and placed objects. |
 | **Stardew PBR - Object Review** | The custom model review yard, starting at the first page of the current queue. |
 
 ### How the aperture works
 
-Sixteen orthographic views form a ring with a 0.45° radius and converge at the depth of the cursor hit. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
+Sixteen orthographic views form a ring with a 0.45° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
 In crowded views, lighting and aperture share the current frame’s depth. The CPU can prepare lens geometry while shading the scene. Adjacent samples on the same side of focus can share a strip when the projected difference is less than a quarter of a game pixel. The limit is tighter near focus.
 
@@ -41,7 +41,7 @@ For comparison tests, the renderer also accepts a 4×4 square grid with the same
 Press **H** in the game view or model preview. The editor opens centered on your farmer in the normal game view. **Shift+left-drag** pans independently while the live farmer marker moves across the map. The wheel zooms, **Home** centers on the farmer and resets zoom, and **H** returns to orbit. **V** switches between grayscale elevation and terrain art with foreground trees, foliage and debris hidden. Black is the lowest elevation in the captured area and white is the highest. Crests are gold, bases are cyan, and side and back edges are pink in both views. **G** hides or shows the tools in the corner.
 
 - **1 Height:** Left-click to pin a height, or left-drag to set a strip. Right-click to sample the existing elevation. **[** and **]** change the brush height in four-unit steps.
-- With **2 Cliff**, use **T** for Crest, **E** for Edge, or **B** for Base. Redraw a section with its tool to replace the covered line and reconnect the ends. Draw across a gap and onto both sides to join them. End an Edge at a Crest to connect them at a shared point. Hold **Alt** (Option on Mac) when starting to snap to nearby artwork. A measured Crest and Base can form a wall while the rear outline is still open. A lone unfinished guide stays editable until it can be fitted.
+- With **2 Cliff**, use **T** for Crest, **E** for Edge, or **B** for Base. Redraw a section with its tool to replace the covered line and reconnect the ends. Draw across a gap and onto both sides to join them. End an Edge at a Crest to connect them at a shared point. Strokes snap to nearby cliff pixels. Hold **Alt** (Option on Mac) when starting to trace manually. A paired Crest and Base set the drop from their separation, including where they converge. A lone unfinished guide stays editable until it can be fitted.
 - **3 Erase:** Drag the dotted circle over a guide or pin. The brush removes the guide sections it touches, including fitted joins. **Z** undoes the stroke.
 - **I Auto:** From the game view, model preview or the terrain editor, refit nearby guides to the sprites and preview missing crest, base, side and back edges. In the terrain editor, **Shift+I** previews missing surveyed guides across the entire current map. Proposed lines keep their Crest, Base or Edge color and gain a white outline. Open tips are orange. **Enter** applies the preview and **Esc** cancels.
 

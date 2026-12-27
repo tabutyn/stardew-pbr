@@ -66,10 +66,39 @@ internal static class CameraFocus
     }
 }
 
+internal struct FocusDistance
+{
+    const double HalfLife=.12;
+    double? previousTime;
+    float current;
+    internal float Target {get;private set;}
+
+    internal float Approach(float target,double time)
+    {
+        Target=target;
+        if(previousTime is not double previous)
+        {
+            previousTime=time;
+            return current=target;
+        }
+        // World preparation and drawing can both sample the same frame.
+        // Only spend elapsed time once, and don't jump after a long pause.
+        double elapsed=time-previous;
+        if(elapsed<=0)return current;
+        previousTime=time;
+        float remaining=target-current;
+        if(Math.Abs(remaining)<=.05f)return current=target;
+        float step=(float)(1-Math.Pow(.5,Math.Min(elapsed,.1)/HalfLife));
+        return current+=remaining*step;
+    }
+}
+
 // View origin in game pixels relative to the captured map section. Keep
 // sub-texel camera movement instead of snapping the viewport to a tile.
-internal readonly record struct FocusView(int X, int Y, Vector3 Subject)
+internal readonly record struct FocusView(int X, int Y, Vector3 Subject,float? Distance=null)
 {
+    internal float Depth(Reconstruction calibration)=>Distance??CameraFocus.Depth(Subject,calibration);
+
     // Reuse the exact sprite offsets, occlusion and height at the lens sample.
     // The cursor is in game pixels. X and Y already include the capture origin.
     public static FocusView AtCursor(Scene scene,Cutout[] actors,int x,int y,int mouseX,int mouseY)
@@ -218,10 +247,10 @@ internal sealed class ApertureMap
     {
         var calibration=scene.Frame.Reconstruction;
         if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView.X==view.X && lastView.Y==view.Y &&
-            CameraFocus.Depth(lastView.Subject,calibration)==CameraFocus.Depth(view.Subject,calibration))
+            lastView.Depth(calibration)==view.Depth(calibration))
             return false;
         BeginMesh();
-        float focus = CameraFocus.Depth(view.Subject,calibration);
+        float focus = view.Depth(calibration);
         for (int top = 0; top < height;)
         {
             int screenY = top + view.Y;
@@ -273,9 +302,8 @@ internal sealed class ApertureMap
         return true;
     }
 
-    internal bool UpdateMenu(MenuRelief menu,float x,float y)
+    internal bool UpdateMenu(MenuRelief menu,float focus)
     {
-        float focus=menu.Focus(x,y);
         if(lastMenu==menu && menuVersion==menu.Version && menuFocus==focus)return false;
         lastMenu=menu;
         menuVersion=menu.Version;

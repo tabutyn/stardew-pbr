@@ -36,6 +36,7 @@ internal sealed class MenuLighting : IDisposable
     Texture2D? scale,highlight;
     RenderTarget2D? copy;
     ApertureRenderer? lens;
+    FocusDistance focusDistance;
     Color[] scaleColors=Array.Empty<Color>(),highlightColors=Array.Empty<Color>();
     DisplayMode mode,lastMode;
     V2 lastPointer;
@@ -211,7 +212,9 @@ internal sealed class MenuLighting : IDisposable
                 try
                 {
                     lens??=new(device,width,height);
-                    lens.ApplyMenu(screen,relief,new Vector2(pointer.X,pointer.Y));
+                    float focus=focusDistance.Approach(relief.Focus(pointer.X,pointer.Y),
+                        Game1.currentGameTime.TotalGameTime.TotalSeconds);
+                    lens.ApplyMenu(screen,relief,focus);
                 }
                 catch(Exception error)
                 {

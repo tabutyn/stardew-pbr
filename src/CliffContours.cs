@@ -64,6 +64,33 @@ internal static class CliffContours
 {
     internal const int SnapRadius=5;
 
+    internal static Vector2 SnapStroke(Func<int,int,bool> stone,Vector2 point,Vector2 motion,CliffLine line)
+    {
+        int x=(int)point.X,y=(int)point.Y;
+        bool vertical=MathF.Abs(motion.Y)>MathF.Abs(motion.X);
+        if(!vertical && line!=CliffLine.Single)
+            return SnapRow(row=>stone(x,row),y,line) is int row?new(x,row):point;
+
+        int along=vertical?y:x,across=vertical?x:y;
+        for(int offset=0;offset<=SnapRadius;offset++)
+        {
+            if(Boundary(across-offset))return At(across-offset);
+            if(offset>0 && Boundary(across+offset))return At(across+offset);
+        }
+        return point;
+
+        Vector2 At(int side)=>vertical?new(side,y):new(x,side);
+        bool Rock(int side,int axis)=>vertical?stone(side,axis):stone(axis,side);
+        bool Boundary(int side)
+        {
+            bool positive=Rock(side,along),negative=Rock(side-1,along);
+            if(positive==negative)return false;
+            return Matches(along-1) || Matches(along+1);
+
+            bool Matches(int axis)=>Rock(side,axis)==positive && Rock(side-1,axis)==negative;
+        }
+    }
+
     // Verify the transition close to the cursor. The other end of the
     // face can be hidden by scenery, darkness, or the capture boundary.
     internal static int? SnapRow(Func<int,bool> stone,float row,CliffLine side)

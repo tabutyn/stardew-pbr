@@ -36,6 +36,7 @@ internal sealed partial class OrbitMenu
     ElevationEdits? guideDraft;
     (ElevationEdits Draft,TerrainGuideInk Ink,HashSet<CliffEdge> Edges)? guideInput;
     Vector2? previousGuide;
+    Vector2? previousTerrainPointer;
     internal bool CliffEditing=>ElevationReview && terrainTool==TerrainTool.Cliff;
     HashSet<(int X,int Y)>? strokeCells;
     (int X,int Y)? previousStroke;
@@ -230,7 +231,6 @@ internal sealed partial class OrbitMenu
             mapCenter=panCenter-(new Vector2(x,y)-start)/mapZoom;
             return;
         }
-        if(!InElevationCanvas(x,y))return;
         if(editingStroke)ExtendTerrainStroke(x,y);
     }
 
@@ -259,30 +259,70 @@ internal sealed partial class OrbitMenu
         if(scene.Terrain==null || elevationImage==null)return;
         if(autoPreview!=null)return;
         editingStroke=true;
-        strokeSnap=keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
+        strokeSnap=!keys.IsKeyDown(Keys.LeftAlt) && !keys.IsKeyDown(Keys.RightAlt);
         strokeHeight=brushHeight;
         elevationStroke++;
         strokeCells=new();
         previousStroke=null;
+        previousTerrainPointer=null;
         ExtendTerrainStroke(x,y);
     }
 
     void ExtendTerrainStroke(int x,int y)
     {
-        var art=Canvas().World(x,y);
         if(elevationImage is not ElevationImage image)return;
+        if(ToolBounds().Contains(x,y) || CliffToolBounds().Contains(x,y))
+        {
+            FinishVisibleLeg();
+            previousTerrainPointer=null;
+            return;
+        }
+        var canvas=Canvas();
+        var art=canvas.World(x,y);
+        var from=previousTerrainPointer??art;
+        previousTerrainPointer=art;
+        var bounds=new TerrainStrokeBounds(Numerics(canvas.World(0,0)),
+            Numerics(canvas.World(Game1.uiViewport.Width-1,Game1.uiViewport.Height-1)));
+        var area=image.Scene.Frame.Area;
+        var map=new TerrainStrokeBounds(new(area.X,area.Y),new(area.X+image.Scene.W-1,area.Y+image.Scene.H-1));
+        if(terrainTool!=TerrainTool.Erase)bounds=bounds.Intersect(map);
+        if(bounds.Clip(Numerics(from),Numerics(art),out var start,out var end))
+        {
+            if(!bounds.Contains(Numerics(from)))ApplyTerrainStroke(image,new(start.X,start.Y),map);
+            ApplyTerrainStroke(image,new(end.X,end.Y),map);
+        }
+        if(!bounds.Contains(Numerics(art)))FinishVisibleLeg();
+
+        static V2 Numerics(Vector2 point)=>new(point.X,point.Y);
+    }
+
+    void FinishVisibleLeg()
+    {
+        if(terrainTool==TerrainTool.Cliff)
+        {
+            guideDraft=strokePreview??guideDraft;
+            guidePoints.Clear();
+            guideInput=null;
+            previousGuide=null;
+            cliffGuideHeight=null;
+        }
+        previousStroke=null;
+        previousErase=null;
+    }
+
+    void ApplyTerrainStroke(ElevationImage image,Vector2 art,TerrainStrokeBounds map)
+    {
         if(terrainTool==TerrainTool.Erase)
         {
             ExtendErase(image,art);
             return;
         }
         var area=image.Scene.Frame.Area;
-        if(art.X<area.X || art.X>=area.X+image.Scene.W || art.Y<area.Y || art.Y>=area.Y+image.Scene.H)return;
         if(terrainTool==TerrainTool.Cliff)
         {
             if(cliffLine is CliffLine.Toe or CliffLine.Single)
                 cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
-            ExtendGuide(image,art);
+            ExtendGuide(image,art,map);
             return;
         }
 
@@ -312,29 +352,19 @@ internal sealed partial class OrbitMenu
         previousStroke=cell;
     }
 
-    void ExtendGuide(ElevationImage image,Vector2 art)
+    void ExtendGuide(ElevationImage image,Vector2 art,TerrainStrokeBounds map)
     {
         var from=previousGuide??art;
         var motion=art-from;
-        if(previousGuide.HasValue && motion.LengthSquared()<.45f)return;
+        if(!previousGuide.HasValue){previousGuide=art;return;}
+        if(motion==Vector2.Zero)return;
         int count=Math.Clamp((int)MathF.Ceiling(motion.Length()/2),1,128);
-        for(int i=1;i<=count;i++)
+        for(int i=guidePoints.Count==0?0:1;i<=count;i++)
         {
             var point=Vector2.Lerp(from,art,(float)i/count);
-            if(strokeSnap)
-            {
-                if(cliffLine!=CliffLine.Toe)
-                {
-                    var snapped=CliffContours.SnapSingle((x,y)=>Stone(image,x,y),point.X,point.Y);
-                    point=new(snapped.X,snapped.Y);
-                }
-                else
-                {
-                    int x=(int)MathF.Round(point.X);
-                    if(CliffContours.SnapRow(y=>Stone(image,x,y),point.Y,CliffLine.Toe) is int row)point.Y=row;
-                }
-            }
             var pixel=new V2(MathF.Round(point.X),MathF.Round(point.Y));
+            if(strokeSnap)pixel=CliffContours.SnapStroke((x,y)=>Stone(image,x,y),pixel,new(motion.X,motion.Y),cliffLine);
+            pixel=V2.Clamp(pixel,map.Min,map.Max);
             guideDraft=CrestSketch.AppendPoint(guideDraft??mapEdits,guidePoints,pixel,DrawLeg);
         }
         previousGuide=art;
@@ -439,6 +469,7 @@ internal sealed partial class OrbitMenu
         editingStroke=false;
         panStart=null;
         previousGuide=null;
+        previousTerrainPointer=null;
         previousStroke=null;
         guideDraft=null;guideInput=null;guidePoints.Clear();
         strokePreview=null;
@@ -712,12 +743,14 @@ internal sealed partial class OrbitMenu
             var displayed=DesiredTerrain;
             var layout=Layout(displayed);
             var ink=GetInk(layout,image);
+            var limits=new TerrainStrokeBounds(new(area.X,area.Y),
+                new(area.X+image.Scene.W,area.Y+image.Scene.H));
             visibleInk.Clear();
             foreach(var path in ink.Segments)
             {
-                if(path.A==path.B)continue;
-                var a=cam.At(path.A.X,path.A.Y);
-                var b=cam.At(path.B.X,path.B.Y);
+                if(!limits.Clip(path.A,path.B,out var start,out var end) || start==end)continue;
+                var a=cam.At(start.X,start.Y);
+                var b=cam.At(end.X,end.Y);
                 if(Math.Max(a.X,b.X)<-3 || Math.Min(a.X,b.X)>width+3 ||
                     Math.Max(a.Y,b.Y)<-3 || Math.Min(a.Y,b.Y)>height+3)continue;
                 bool proposed=autoPreviousEdges!=null && !autoPreviousEdges.Contains(path.Part.Edge);

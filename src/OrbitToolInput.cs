@@ -1,5 +1,6 @@
 using HarmonyLib;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using System.Reflection;
 using StardewModdingAPI;
 using StardewValley;
@@ -45,4 +46,40 @@ internal static class OrbitToolInput
 
     static void MouseX(ref int __result){if(world is Point p)__result=p.X-Game1.viewport.X;}
     static void MouseY(ref int __result){if(world is Point p)__result=p.Y-Game1.viewport.Y;}
+}
+
+internal static class TerrainReviewInput
+{
+    static LiveLighting? view;
+
+    internal static void Hook(Harmony harmony,LiveLighting live)
+    {
+        view=live;
+        Patch("drawMouseCursor",nameof(DrawCursor),Type.EmptyTypes);
+        Patch("pressUseToolButton",nameof(Interact),Type.EmptyTypes);
+        Patch("pressActionButton",nameof(Interact),new[]{typeof(KeyboardState),typeof(MouseState),typeof(GamePadState)});
+        Patch("shouldTimePass",nameof(Clock),new[]{typeof(bool)});
+
+        void Patch(string native,string prefix,Type[] signature)
+        {
+            if(AccessTools.Method(typeof(Game1),native,signature) is { } method)
+                harmony.Patch(method,prefix:new HarmonyMethod(typeof(TerrainReviewInput),prefix));
+        }
+    }
+
+    static bool DrawCursor()=>view?.TerrainEditorOpen!=true || Game1.activeClickableMenu!=null;
+
+    static bool Interact(ref bool __result)
+    {
+        if(view?.TerrainEditorOpen!=true && view?.TerrainClockPaused!=true)return true;
+        __result=false;
+        return false;
+    }
+
+    static bool Clock(ref bool __result)
+    {
+        if(view?.TerrainClockPaused!=true)return true;
+        __result=false;
+        return false;
+    }
 }

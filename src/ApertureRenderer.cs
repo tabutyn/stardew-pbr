@@ -123,9 +123,9 @@ internal sealed class ApertureRenderer : IDisposable
         Apply(world,scene.Frame.Reconstruction,square,strength);
     }
 
-    internal void ApplyMenu(RenderTarget2D screen,MenuRelief menu,Vector2 pointer)
+    internal void ApplyMenu(RenderTarget2D screen,MenuRelief menu,float focus)
     {
-        needsUpload|=map.UpdateMenu(menu,pointer.X,pointer.Y);
+        needsUpload|=map.UpdateMenu(menu,focus);
         if(map.Range>48)Apply(screen,default,false,.8f);
     }
 

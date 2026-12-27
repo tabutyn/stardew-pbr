@@ -11,6 +11,8 @@ internal sealed class Aperture
     readonly LiveLighting lighting;
     readonly RenderTargetBinding[] binding = new RenderTargetBinding[1];
     ApertureRenderer? renderer;
+    FocusDistance distance;
+    GameLocation? focusLocation;
     bool enabled = true;
     internal bool Enabled=>enabled;
 
@@ -28,7 +30,7 @@ internal sealed class Aperture
                 !MenuLighting.Active && (!Context.IsPlayerFree || !Available())) return;
             helper.Input.Suppress(e.Button);
             enabled = !enabled;
-            if (!enabled) Reset();
+            if (!enabled) ReleaseRenderer();
             if(Context.IsWorldReady)
                 Game1.addHUDMessage(new HUDMessage(enabled ? "Aperture on" : "Aperture off", 2));
         };
@@ -41,8 +43,19 @@ internal sealed class Aperture
     {
         var area=scene.Frame.Area;
         var mouse=lighting.Aim;
-        return FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
+        var view=FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
             mouse.X,mouse.Y);
+        if(!ReferenceEquals(Game1.currentLocation,focusLocation))
+        {
+            focusLocation=Game1.currentLocation;
+            distance=default;
+        }
+        // Hold the target in map coordinates so a recapture at another
+        // viewport origin doesn't look like a sudden change in distance.
+        var calibration=scene.Frame.Reconstruction;
+        float origin=CameraFocus.SourceDepth(area.Y,0,calibration);
+        float focus=distance.Approach(view.Depth(calibration)+origin,Game1.currentGameTime.TotalGameTime.TotalSeconds);
+        return view with {Distance=focus-origin};
     }
 
     // Snapshot input here on the game thread. An aperture error must
@@ -63,6 +76,13 @@ internal sealed class Aperture
 
     void Reset()
     {
+        distance=default;
+        focusLocation=null;
+        ReleaseRenderer();
+    }
+
+    void ReleaseRenderer()
+    {
         failed=null;
         renderer?.Dispose();
         renderer = null;
@@ -76,7 +96,7 @@ internal sealed class Aperture
     {
         if (!lighting.Enabled)
         {
-            if (renderer != null) Reset();
+            if (renderer != null) ReleaseRenderer();
             return;
         }
         if (!enabled || lighting.Inspecting || !Available()
@@ -97,7 +117,7 @@ internal sealed class Aperture
             var view=Focus(scene,actors);
             if (renderer == null || !renderer.Matches(world))
             {
-                Reset();
+                ReleaseRenderer();
                 renderer = new ApertureRenderer(device, world.Width, world.Height);
             }
             batch.End();

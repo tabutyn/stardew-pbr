@@ -37,6 +37,8 @@ internal sealed class LiveLighting
     static bool saveRestored;
     readonly bool standardFarmTerrainReview;
     bool TerrainReview(GameLocation location)=>standardFarmTerrainReview && location is Farm && Game1.whichFarm==0;
+    internal bool TerrainEditorOpen=>orbit?.ElevationReview==true;
+    internal bool TerrainClockPaused=>Context.IsWorldReady && standardFarmTerrainReview;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     static TerrainMapKey TerrainMap(GameLocation location,string save)
@@ -548,8 +550,6 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
-        if(orbit?.ElevationReview==true && Game1.currentLocation is { } editing && TerrainReview(editing))
-            Game1.gameTimeInterval=0;
         if(!enabled || Game1.game1.takingMapScreenshot ||
             Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
         if(!Available())

@@ -36,8 +36,8 @@ internal static class MenuReliefChecks
         var lens=new ApertureMap(33,17);
         float focus=field.Focus(6,6);
         check(field.DepthAt(0,1,focus)<-800 && field.DepthAt(2,1,focus)==0 &&
-            lens.UpdateMenu(field,6,6) && lens.Range>800 && lens.Count>0 &&
-            !lens.UpdateMenu(field,6,6) && lens.UpdateMenu(field,2,6),
+            lens.UpdateMenu(field,field.Focus(6,6)) && lens.Range>800 && lens.Count>0 &&
+            !lens.UpdateMenu(field,field.Focus(6,6)) && lens.UpdateMenu(field,field.Focus(2,6)),
             "the aperture converges on the hovered menu plane while distant art shifts across its edge");
         check(new MenuRelief(3840,2160).Cells.Length<=400*240,
             "menu material cell count stays bounded at 4K");

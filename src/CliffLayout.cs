@@ -6,7 +6,9 @@ namespace StardewPBR;
 // saving and undo, since their screen rows are the authored measurements.
 internal sealed class CliffLayout
 {
-    internal readonly record struct Side(CliffEdge Front,bool RaisedPositive,bool LevelGround=false);
+    internal readonly record struct Side(CliffEdge Front,bool RaisedPositive,bool LevelGround=false,
+        float? StartHeight=null,float? EndHeight=null);
+    internal readonly record struct Levels(float Crest,float Base);
     readonly record struct Anchor(Vertex Point,CliffFront Front,bool LeftEnd);
     internal ElevationEdits Edits {get;}
     internal ElevationEdits SourceEdits {get;}
@@ -63,9 +65,149 @@ internal sealed class CliffLayout
         neighbors.TryGetValue((edge,end),out var front)?front:null;
     const int Cell=ElevationEdits.Cell;
 
+    // Older drafts can assign an unbroken painted line to several owners
+    // after a redraw. Restore missing front columns from the visible ink
+    // on the solver's copy. The editable lines and their roles stay put.
+    internal static ElevationEdits CompleteCourses(ElevationEdits draft)
+    {
+        if(draft.Stencils.Length==0)return draft;
+        var native=draft.NativeGuides.ToHashSet();
+        var measured=draft.Fronts.Where(front=>front.CrestGuide.HasValue && front.ToeGuide.HasValue &&
+            !native.Contains(front.Edge)).ToLookup(front=>front.Edge.X);
+        if(measured.Count==0)return draft;
+        var ink=draft.Stencils.Where(span=>span.AX!=span.BX)
+            .SelectMany(span=>Enumerable.Range(Math.Min(span.AX,span.BX)/Cell,
+                Math.Max(span.AX,span.BX)/Cell-Math.Min(span.AX,span.BX)/Cell+1)
+                .Select(x=>(x,span))).ToLookup(entry=>entry.x,entry=>entry.span);
+        var edges=draft.Edges.ToHashSet();
+        var added=new List<CliffFront>();
+        foreach(var column in measured)
+        foreach(var front in column)
+        {
+            int x=front.Edge.X;
+            if(measured[x+1].Any(next=>Matches(front,next,1)))continue;
+            for(int gap=2;gap<=7;gap++)
+            {
+                var end=measured[x+gap].FirstOrDefault(next=>Matches(front,next,gap));
+                if(!end.CrestGuide.HasValue)continue;
+                var bridge=new List<CliffFront>();
+                for(int step=1;step<gap;step++)
+                {
+                    float crest=Lerp(front.CrestGuide!.Value,end.CrestGuide.Value,step/(float)gap);
+                    float toe=Lerp(front.ToeGuide!.Value,end.ToeGuide!.Value,step/(float)gap);
+                    if(Row(x+step,crest,CliffLine.Crest) is not float top ||
+                        Row(x+step,toe,CliffLine.Toe) is not float bottom)break;
+                    int row=(int)MathF.Round(Lerp(front.Edge.Y,end.Edge.Y,step/(float)gap));
+                    var edge=new CliffEdge(x+step,row,true);
+                    while(edges.Contains(edge))edge=edge with {Y=edge.Y+1};
+                    bridge.Add(new(edge,top,Math.Max(top,bottom),true,true));
+                }
+                if(bridge.Count!=gap-1)continue;
+                foreach(var filled in bridge)
+                    if(edges.Add(filled.Edge))added.Add(filled);
+                break;
+            }
+        }
+        if(added.Count==0)return draft;
+        return draft with {Edges=draft.Edges.Concat(added.Select(front=>front.Edge)).ToArray(),
+            Fronts=draft.Fronts.Concat(added).ToArray(),
+            CliffGuideHeights=Enumerable.Range(0,draft.Edges.Length).Select(draft.GuideHeight)
+                .Concat(added.Select(_=>(float?)null)).ToArray()};
+
+        static float Lerp(float a,float b,float t)=>a+(b-a)*t;
+        static bool Matches(CliffFront a,CliffFront b,int gap)=>
+            MathF.Abs(a.CrestGuide!.Value-b.CrestGuide!.Value)<=gap*7 &&
+            MathF.Abs(a.ToeGuide!.Value-b.ToeGuide!.Value)<=gap*5;
+
+        float? Row(int col,float expected,CliffLine line)
+        {
+            float x=(col+.5f)*Cell,best=Cell*1.5f;
+            float? result=null;
+            foreach(var span in ink[col])
+            {
+                if(span.Line!=line && (line!=CliffLine.Crest || span.Line!=CliffLine.Single))continue;
+                float t=(x-span.AX)/(span.BX-span.AX);
+                if(t<0 || t>1)continue;
+                float y=Lerp(span.AY,span.BY,t);
+                float cost=MathF.Abs(y-expected)+(span.Line==line?0:1);
+                if(cost>=best)continue;
+                best=cost;
+                result=y;
+            }
+            return result;
+        }
+    }
+
+    internal Dictionary<CliffEdge,Levels> FitLevels(IReadOnlyDictionary<CliffEdge,float> ground)
+    {
+        var native=SourceEdits.NativeGuides.ToHashSet();
+        var levels=new Dictionary<CliffEdge,Levels>();
+        var visited=new HashSet<CliffEdge>();
+        foreach(var head in Edits.Fronts.OrderBy(front=>front.Edge.X))
+        {
+            if(!visited.Add(head.Edge) || native.Contains(Source(head.Edge)) || !head.CrestDrawn)continue;
+            var run=new List<CliffFront>{head};
+            while(NextGuide(run[^1].Edge,true) is CliffFront next && next.CrestDrawn &&
+                !native.Contains(Source(next.Edge)) && visited.Add(next.Edge))run.Add(next);
+            // Pixel courses supersede the preview heights that older
+            // editors stored on each column while pairing a base.
+            if(!run.Any(front=>Stencilled(front,CliffLine.Crest) || Stencilled(front,CliffLine.Toe)))continue;
+            var samples=run.Where(front=>front.ToeDrawn && ground.ContainsKey(Source(front.Edge)))
+                .Select(front=>ground[Source(front.Edge)]).OrderBy(z=>z).ToArray();
+            if(samples.Length==0)continue;
+            float floor=samples[samples.Length/2];
+            var rise=new float?[run.Count];
+            var profile=(float?[])rise.Clone();
+            for(int i=0;i<run.Count;i++)
+            {
+                var crest=FrontRow(run[i],CliffLine.Crest,.5f);
+                var toe=FrontRow(run[i],CliffLine.Toe,.5f);
+                if(crest.HasValue && toe.HasValue)rise[i]=Math.Max(0,toe.Value-crest.Value);
+            }
+            for(int i=0;i<run.Count;i++)
+            {
+                if(rise[i] is not float measured)
+                {
+                    int left=i-1,right=i+1;
+                    while(left>=0 && i-left<=3 && !rise[left].HasValue)left--;
+                    while(right<run.Count && right-i<=3 && !rise[right].HasValue)right++;
+                    if(left<0 || right>=run.Count || right-left>4 ||
+                        rise[left] is not float a || rise[right] is not float b)continue;
+                    measured=a+(b-a)*(i-left)/(right-left);
+                }
+                // Median rejects one stray rock pixel and keeps a linear
+                // taper unchanged. The first and last measurements hold.
+                if(i>0 && i+1<rise.Length && rise[i-1] is float prev && rise[i+1] is float after)
+                    measured=Math.Clamp(measured,Math.Min(prev,after),Math.Max(prev,after));
+                profile[i]=measured;
+            }
+            for(int start=0;start<profile.Length;)
+            {
+                int end=start+1;
+                while(end<profile.Length && profile[end-1] is float a && profile[end] is float b &&
+                    Math.Abs(a-b)<=2.5f)end++;
+                if(end-start>=4)
+                {
+                    var sorted=profile[start..end].Select(z=>z!.Value).OrderBy(z=>z).ToArray();
+                    float level=sorted[sorted.Length/2];
+                    if(sorted[^1]-sorted[0]<=Math.Max(2,level*.16f))
+                        Array.Fill(profile,level,start,end-start);
+                }
+                start=end;
+            }
+            for(int i=0;i<run.Count;i++)
+                if(profile[i] is float measured)levels[Source(run[i].Edge)]=new(floor+measured,floor);
+        }
+        return levels;
+
+        bool Stencilled(CliffFront front,CliffLine line)=>
+            stencils[new(Source(front.Edge),line)].Any(piece=>piece.AX!=piece.BX);
+    }
+
     CliffLayout(ElevationEdits edits,Dictionary<CliffEdge,Side> returns,
         Dictionary<(CliffEdge,bool),CliffFront> neighbors,Dictionary<CliffEdge,CliffEdge> source,
-        Dictionary<CliffEdge,List<CliffEdge>> coincident,bool requireClosed,ElevationEdits raw)
+        Dictionary<CliffEdge,List<CliffEdge>> coincident,bool requireClosed,ElevationEdits raw,
+        IReadOnlyDictionary<CliffEdge,Levels>? course=null)
     {
         Edits=edits;
         SourceEdits=raw;
@@ -79,7 +221,8 @@ internal sealed class CliffLayout
         // A paired lip and toe gives the wall a measured height even
         // when its rear outline is outside the edited area. Single
         // unfinished guides still need the rest of their outline.
-        OpenMeasuredFaces=edits.Fronts.Where(front=>front.Rise.HasValue && !closed.Contains(front.Edge))
+        OpenMeasuredFaces=edits.Fronts.Where(front=>(front.Rise.HasValue ||
+            course?.ContainsKey(source.GetValueOrDefault(front.Edge,front.Edge))==true) && !closed.Contains(front.Edge))
             .Select(front=>front.Edge).ToHashSet();
         closed.UnionWith(OpenMeasuredFaces);
         foreach(var (edge,side) in returns)
@@ -106,7 +249,8 @@ internal sealed class CliffLayout
         stencils=edits.Stencils.ToLookup(piece=>piece.Part);
     }
 
-    internal static CliffLayout Fit(ElevationEdits raw,float zScale=1,IReadOnlyDictionary<CliffEdge,float>? toePlanes=null)
+    internal static CliffLayout Fit(ElevationEdits raw,float zScale=1,IReadOnlyDictionary<CliffEdge,float>? toePlanes=null,
+        IReadOnlyDictionary<CliffEdge,Levels>? course=null)
     {
         var returns=new Dictionary<CliffEdge,Side>();
         var neighbors=new Dictionary<(CliffEdge,bool),CliffFront>();
@@ -157,6 +301,7 @@ internal sealed class CliffLayout
         var drawnEdges=guides.Keys.ToHashSet();
         var input=courses.ToDictionary(f=>f.Edge);
         var columns=courses.ToLookup(f=>f.Edge.X);
+        var fittedLevels=new Dictionary<CliffEdge,Levels>();
         var fitted=new Dictionary<CliffEdge,CliffFront>();
         var anchors=new Dictionary<Vertex,Anchor>();
         var seen=new HashSet<CliffEdge>();
@@ -167,7 +312,7 @@ internal sealed class CliffLayout
             while(Neighbor(run[^1],1) is CliffFront next && Neighbor(next,-1)==run[^1] && seen.Add(next.Edge))
                 run.Add(next);
 
-            var proposed=FitRun(run,zScale,toePlanes);
+            var proposed=FitRun(run,zScale,toePlanes,course);
             var original=run.Select(f=>f.Edge).ToHashSet();
             if(proposed.Any(f=>fitted.ContainsKey(f.Edge) || input.ContainsKey(f.Edge) && !original.Contains(f.Edge)))
                 proposed=run.ToArray();
@@ -181,6 +326,7 @@ internal sealed class CliffLayout
                 var front=proposed[i];
                 fitted[front.Edge]=front;
                 source[front.Edge]=run[i].Edge;
+                if(course?.TryGetValue(run[i].Edge,out var level)==true)fittedLevels[front.Edge]=level;
                 guides[front.Edge]=Height(front);
                 if(i==0)continue;
                 var previous=proposed[i-1];
@@ -201,7 +347,8 @@ internal sealed class CliffLayout
         // A one-cell break is enough to lose an entire rear edge, so close
         // that break between unambiguous neighboring ends of single strokes.
         var sideEdges=raw.Edges.Where(e=>!e.AlongX || single.Contains(e))
-            .Where(e=>guides.ContainsKey(e) && !native.Contains(e) && !crests.Contains(e) && !returns.ContainsKey(e)).ToHashSet();
+            .Where(e=>guides.ContainsKey(e) && !native.Contains(e) &&
+                !crests.Contains(e) && !returns.ContainsKey(e)).ToHashSet();
         var links=new Dictionary<Vertex,List<CliffEdge>>();
         var erasedJoins=raw.ErasedJoins.ToHashSet();
         foreach(var edge in sideEdges)Link(edge);
@@ -243,6 +390,57 @@ internal sealed class CliffLayout
 
         var walked=new HashSet<CliffEdge>();
         var replace=new List<(CliffEdge Edge,Side Side,float Height,CliffEdge Drawn)>();
+        if(course!=null)
+        {
+            var crestLinks=raw.Stencils.Where(piece=>crests.Contains(piece.Edge) && !native.Contains(piece.Edge) &&
+                piece.Line==CliffLine.Single && piece.A!=piece.B)
+                .SelectMany(piece=>new[]{(From:piece.A,To:piece.B,piece.Edge),(From:piece.B,To:piece.A,piece.Edge)})
+                .ToLookup(link=>link.From);
+            var fittedCrests=new HashSet<CliffEdge>();
+            var visitedCrests=new HashSet<System.Numerics.Vector2>();
+            foreach(var anchor in anchors.Values.Distinct())
+            {
+                if(!fittedLevels.TryGetValue(anchor.Front.Edge,out var level) ||
+                    anchor.Front.CrestGuide is not float artY)continue;
+                var tip=new System.Numerics.Vector2(anchor.Point.Item1*Cell,artY);
+                System.Numerics.Vector2? chosen=null;
+                float distance=Cell*Cell;
+                foreach(var node in crestLinks)
+                {
+                    if(node.Count()!=1 || visitedCrests.Contains(node.Key))continue;
+                    float gap=System.Numerics.Vector2.DistanceSquared(node.Key,tip);
+                    if(gap>=distance)continue;
+                    distance=gap;
+                    chosen=node.Key;
+                }
+                if(chosen is not { } near)continue;
+                var vertex=near;
+                var previous=anchor.Point;
+                while(visitedCrests.Add(vertex))
+                {
+                    var options=crestLinks[vertex].Where(link=>!visitedCrests.Contains(link.To)).ToArray();
+                    if(options.Length!=1)break;
+                    var link=options[0];
+                    vertex=link.To;
+                    var next=((int)MathF.Round(vertex.X/Cell),(int)MathF.Round((vertex.Y+level.Crest)/Cell));
+                    foreach(var cut in CliffEdge.Trace(previous,next))
+                    {
+                        if(fitted.ContainsKey(cut) || !fittedCrests.Add(cut))continue;
+                        bool forward=cut.AlongX?previous.Item1<next.Item1:previous.Item2<next.Item2;
+                        replace.Add((cut,new(anchor.Front.Edge,cut.AlongX^(forward!=anchor.LeftEnd),true),
+                            level.Crest,link.Edge));
+                    }
+                    walked.Add(link.Edge);
+                    previous=next;
+                }
+            }
+        }
+        var sideInk=course==null?null:raw.Stencils.Where(piece=>piece.Line==CliffLine.Single &&
+            piece.A!=piece.B && !crests.Contains(piece.Edge))
+            .SelectMany(piece=>new[]{(piece.A,piece.B),(piece.B,piece.A)})
+            .ToLookup(link=>link.Item1,link=>link.Item2);
+        var baseInk=course==null?null:raw.Stencils.Where(piece=>piece.Line==CliffLine.Toe && piece.A!=piece.B)
+            .ToLookup(piece=>Math.Min(piece.AX,piece.BX)/Cell);
         foreach(var (point,anchor) in anchors)
         {
             if(!links.TryGetValue(point,out var first) || first.Count!=1)continue;
@@ -258,7 +456,36 @@ internal sealed class CliffLayout
                 edge=turns[0]==edge?turns[1]:turns[0];
                 if(edge==first[0])break;
             }
-            if(!path.Any(p=>single.Contains(p.Edge)) || Height(anchor.Front) is not float upper)continue;
+            if(!path.Any(p=>single.Contains(p.Edge)))continue;
+            if(Height(anchor.Front) is not float upper)continue;
+
+            // A side which terminates at the painted base is a descent.
+            // A crest-only return carries the same level around the corner.
+            if(path.Any(segment=>single.Contains(segment.Edge) && !crests.Contains(segment.Edge)) &&
+                !anchors.ContainsKey(path[^1].End) && fittedLevels.TryGetValue(anchor.Front.Edge,out var level) &&
+                BaseTip() is { } toe)
+            {
+                var last=((int)MathF.Round(toe.X/Cell),(int)MathF.Round((toe.Y+level.Base)/Cell));
+                var grade=CliffEdge.Trace(anchor.Point,last).ToArray();
+                if(grade.Length!=0 && grade.All(edge=>!fitted.ContainsKey(edge)))
+                {
+                    if(Start(grade[0])!=anchor.Point && grade[0].Next!=anchor.Point)Array.Reverse(grade);
+                    var end=anchor.Point;
+                    for(int i=0;i<grade.Length;i++)
+                    {
+                        var cut=grade[i];
+                        bool forward=Start(cut)==end;
+                        float a=upper+(level.Base-upper)*i/grade.Length;
+                        float b=upper+(level.Base-upper)*(i+1)/grade.Length;
+                        var drawn=path[i*path.Count/grade.Length].Edge;
+                        replace.Add((cut,new(anchor.Front.Edge,cut.AlongX^(forward!=anchor.LeftEnd),true,
+                            forward?a:b,forward?b:a),(a+b)*.5f,drawn));
+                        end=forward?cut.Next:Start(cut);
+                    }
+                    walked.UnionWith(path.Select(segment=>segment.Edge));
+                    continue;
+                }
+            }
 
             var previous=anchor.Point;
             for(int i=0;i<path.Count;i++)
@@ -284,10 +511,43 @@ internal sealed class CliffLayout
                 {
                     if(fitted.ContainsKey(fittedEdge))continue;
                     bool forward=fittedEdge.AlongX?previous.Item1<next.Item1:previous.Item2<next.Item2;
-                    replace.Add((fittedEdge,new(anchor.Front.Edge,fittedEdge.AlongX^(forward!=anchor.LeftEnd),LevelGround:true),upper,segment.Edge));
+                    replace.Add((fittedEdge,new(anchor.Front.Edge,fittedEdge.AlongX^(forward!=anchor.LeftEnd),
+                        LevelGround:true),upper,segment.Edge));
                 }
                 walked.Add(segment.Edge);
                 previous=next;
+            }
+
+            System.Numerics.Vector2? BaseTip()
+            {
+                if(baseInk==null || sideInk==null)return null;
+                // A turn in the visible Edge can be several provisional
+                // grid edges away from its toe. Follow the original art
+                // to decide whether this is a graded return.
+                if(anchor.Front.CrestGuide is not float top || anchor.Front.ToeGuide is not float toe)return null;
+                var start=new System.Numerics.Vector2(anchor.Point.Item1*Cell,top);
+                var seen=new HashSet<System.Numerics.Vector2>();
+                var queue=new Queue<System.Numerics.Vector2>();
+                foreach(var node in sideInk)
+                    if(System.Numerics.Vector2.DistanceSquared(start,node.Key)<=Cell*Cell && seen.Add(node.Key))
+                        queue.Enqueue(node.Key);
+                while(queue.TryDequeue(out var next))
+                {
+                    if(next.Y>=toe-Cell && IsBase(next))return next;
+                    foreach(var adjacent in sideInk[next])
+                        if(adjacent.Y>=top-Cell && adjacent.Y<=toe+Cell && seen.Add(adjacent))
+                            queue.Enqueue(adjacent);
+                }
+                return null;
+
+                bool IsBase(System.Numerics.Vector2 candidate)
+                {
+                    int col=(int)MathF.Floor(candidate.X/Cell);
+                    for(int i=col-2;i<=col+1;i++)
+                    foreach(var ink in baseInk[i])
+                        if(TerrainGuideInk.DistanceSquared(candidate,ink.A,ink.B)<=Cell*Cell)return true;
+                    return false;
+                }
             }
         }
         foreach(var old in walked){guides.Remove(old);single.Remove(old);}
@@ -306,7 +566,7 @@ internal sealed class CliffLayout
         }
         return new(raw with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
             Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray(),
-            CrestEdges=raw.CrestEdges.Where(usable.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed,raw);
+            CrestEdges=raw.CrestEdges.Where(usable.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed,raw,course);
 
         CliffFront Measure(CliffFront front)
         {
@@ -327,7 +587,8 @@ internal sealed class CliffLayout
             return (crest.HasValue || toe.HasValue) && crest is not >2.5f && toe is not >2.5f;
         }
 
-        float? Height(CliffFront front)=>front.TargetHeight is float target?target/zScale:DrawnHeight(front);
+        float? Height(CliffFront front)=>fittedLevels.TryGetValue(front.Edge,out var level)?level.Crest:
+            front.TargetHeight is float target?target/zScale:DrawnHeight(front);
 
         void Link(CliffEdge edge)
         {
@@ -345,10 +606,10 @@ internal sealed class CliffLayout
             foreach(var next in columns[front.Edge.X+step])
             {
                 int plan=Math.Abs(front.Edge.Y-next.Edge.Y);
-                if(plan>4)continue;
                 float? crest=Difference(front.Anchor(CliffLine.Crest),next.Anchor(CliffLine.Crest));
                 float? toe=Difference(front.Anchor(CliffLine.Toe),next.Anchor(CliffLine.Toe));
                 if(crest==null && toe==null)continue;
+                if(plan>4 && (course==null || crest is null or >8 || toe is >8))continue;
                 var left=step>0?front:next;
                 var right=step>0?next:front;
                 bool joins=CliffEdge.Trace(left.Edge.Next,Start(right.Edge)).All(e=>drawnEdges.Contains(e) && !single.Contains(e));
@@ -387,7 +648,8 @@ internal sealed class CliffLayout
         return result;
     }
 
-    static CliffFront[] FitRun(List<CliffFront> run,float zScale,IReadOnlyDictionary<CliffEdge,float>? toePlanes)
+    static CliffFront[] FitRun(List<CliffFront> run,float zScale,IReadOnlyDictionary<CliffEdge,float>? toePlanes,
+        IReadOnlyDictionary<CliffEdge,Levels>? course)
     {
         // Crests and bases from a continuous course can start on different
         // native depths. Their sprite rows and one shared datum fit the
@@ -413,7 +675,9 @@ internal sealed class CliffLayout
         for(int i=0;i<result.Length;i++)
         {
             var front=result[i];
-            if(front.TargetHeight is float height && front.CrestGuide is float row)
+            if(course?.TryGetValue(run[i].Edge,out var level)==true && front.CrestGuide is float projected)
+                result[i]=front with {Edge=front.Edge with {Y=(int)MathF.Round((projected+level.Crest)/Cell)}};
+            else if(front.TargetHeight is float height && front.CrestGuide is float row)
                 result[i]=front with {Edge=front.Edge with {Y=(int)MathF.Round((row+height/zScale)/Cell)}};
             else if(toePlanes?.TryGetValue(run[i].Edge,out float plane)==true)
                 result[i]=front with {Edge=front.Edge with {Y=(int)MathF.Round(plane/Cell)}};

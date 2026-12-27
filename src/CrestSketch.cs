@@ -159,8 +159,13 @@ internal static class CrestSketch
         var painted=pieces.Where(piece=>piece.Line==CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
         var replaced=pieces.Select(piece=>piece.Part).ToHashSet();
         if(role!=CliffLine.Toe)
-            Splice(pieces,guides.Segments.Where(path=>!AtJunction(path) &&
-                (guides.Line(path.Part)==role || replaced.Contains(path.Part))));
+        {
+            var obsolete=role==CliffLine.Crest?guides.Segments.Where(path=>path.A!=path.B &&
+                guides.Line(path.Part)==CliffLine.Single && !replaced.Contains(path.Part)).ToArray():null;
+            var removed=Splice(pieces,guides.Segments.Where(path=>!AtJunction(path) &&
+                (guides.Line(path.Part)==role || replaced.Contains(path.Part))),obsolete,AtJunction);
+            if(removed.Count!=0)draft=draft.EraseInk(removed,new HashSet<(int,int)>());
+        }
         if(role==CliffLine.Crest)
             draft=DropReplacedFronts(draft,pieces,CliffLine.Crest);
         var drawn=pieces.Select(piece=>piece.Part).ToHashSet();
@@ -398,7 +403,8 @@ internal static class CrestSketch
         }));
     }
 
-    static void Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides)
+    static HashSet<TerrainGuidePart> Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,
+        TerrainGuideSegment[]? obsolete=null,Func<TerrainGuideSegment,bool>? junction=null)
     {
         const float radius=ElevationEdits.Cell;
         var start=pieces[0];
@@ -434,6 +440,44 @@ internal static class CrestSketch
         var retained=pieces.Select(piece=>piece.Part).ToHashSet();
         foreach(var (part,point) in touched)
             if(!retained.Contains(part))pieces.Add(GuideStencil.At(part,point,point));
+
+        // An abandoned Edge strand fully inside the crest stroke belongs
+        // to the replaced ink. A strand that continues across the corridor
+        // is a separate boundary, including real Crest/Edge junctions.
+        var removed=new HashSet<TerrainGuidePart>();
+        if(obsolete is {Length:>0})
+        {
+            var at=obsolete.SelectMany(span=>new[]{(span.A,span),(span.B,span)})
+                .ToLookup(link=>link.Item1,link=>link.span);
+            var seen=new HashSet<TerrainGuideSegment>();
+            var discarded=new HashSet<TerrainGuideSegment>();
+            foreach(var head in obsolete)
+            {
+                if(!Covered(head) || !seen.Add(head))continue;
+                var branch=new List<TerrainGuideSegment>{head};
+                for(int i=0;i<branch.Count;i++)
+                {
+                    var span=branch[i];
+                    foreach(var next in at[span.A].Concat(at[span.B]))
+                        if(seen.Add(next))branch.Add(next);
+                }
+                if(branch.All(Covered))discarded.UnionWith(branch);
+            }
+            foreach(var group in obsolete.GroupBy(span=>span.Part))
+            {
+                if(!group.Any(discarded.Contains))continue;
+                var keep=group.Where(span=>!discarded.Contains(span)).ToArray();
+                if(keep.Length==0)removed.Add(group.Key);
+                else pieces.AddRange(keep.Select(span=>GuideStencil.At(span.Part,span.A,span.B)));
+            }
+        }
+        return removed;
+
+        bool Covered(TerrainGuideSegment guide)=>junction?.Invoke(guide)!=true && Near(guide.A) &&
+            Near(guide.B) && Near((guide.A+guide.B)*.5f);
+
+        bool Near(Vector2 point)=>Bins(point,point,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
+            strokes.Any(piece=>TerrainGuideInk.DistanceSquared(point,piece.A,piece.B)<=radius*radius));
 
         bool KeepOutside(TerrainGuideSegment guide,Vector2 endpoint,Vector2 outward,bool atStart)
         {

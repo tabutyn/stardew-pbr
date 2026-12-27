@@ -30,6 +30,7 @@ internal sealed partial class Terrain
     void ApplyElevationEdits(Frame frame)
     {
         if(frame.ElevationEdits is not {HasEdits:true} raw || !raw.Authored().HasEdits)return;
+        raw=CliffLayout.CompleteCourses(raw);
         const int cell=ElevationField.Cell;
         var area=frame.Area;
         float zScale=frame.Reconstruction.ZScale;
@@ -40,8 +41,7 @@ internal sealed partial class Terrain
         foreach(var face in layout.Edits.Fronts)
         {
             var source=layout.Source(face.Edge);
-            if(!layout.OpenMeasuredFaces.Contains(face.Edge) || face.TargetHeight.HasValue || native.Contains(source) ||
-                layout.FrontRow(face,CliffLine.Toe,.5f) is not float toe)continue;
+            if(native.Contains(source) || layout.FrontRow(face,CliffLine.Toe,.5f) is not float toe)continue;
             int x=face.Edge.X*cell+cell/2-area.X,y=(int)Floor(toe)-area.Y;
             if((uint)x>=w || (uint)y>=h)continue;
             for(int row=y;row<Math.Min(y+5,h);row++)
@@ -49,15 +49,17 @@ internal sealed partial class Terrain
                 int i=row*w+x;
                 if(IsFace(i) || Protected(x,row))continue;
                 toes[source]=Height(i);
-                toePlanes[source]=toe+toes[source];
+                if(layout.OpenMeasuredFaces.Contains(face.Edge) && !face.TargetHeight.HasValue)
+                    toePlanes[source]=toe+toes[source];
                 break;
             }
         }
         // These paired strokes describe a measured rise off the native
         // floor. Their first crest guess is not a lower-floor datum.
-        if(toePlanes.Count!=0)
+        var course=layout.FitLevels(toes);
+        if(toePlanes.Count!=0 || course.Count!=0)
         {
-            layout=CliffLayout.Fit(raw,zScale,toePlanes);
+            layout=CliffLayout.Fit(raw,zScale,toePlanes,course.Count==0?null:course);
             foreach(var face in layout.Edits.Fronts)
             {
                 var source=layout.Source(face.Edge);
@@ -153,6 +155,24 @@ internal sealed partial class Terrain
         var fronts=new Dictionary<CliffEdge,CliffFront>();
         foreach(var mark in edits.Fronts)
             if(!fronts.ContainsKey(mark.Edge) || mark.TargetHeight.HasValue)fronts[mark.Edge]=mark;
+        var fittedLevels=fronts.Keys.Where(edge=>course.ContainsKey(layout.Source(edge)))
+            .ToDictionary(edge=>edge,edge=>course[layout.Source(edge)]);
+
+        CliffLayout.Levels AtEnd(CliffEdge edge,bool end)
+        {
+            var level=fittedLevels[edge];
+            if(layout.NextGuide(edge,end) is not CliffFront neighbor ||
+                !fittedLevels.TryGetValue(neighbor.Edge,out var other))return level;
+            return new((level.Crest+other.Crest)*.5f,(level.Base+other.Base)*.5f);
+        }
+
+        float CourseHeight(CliffEdge edge,float u)
+        {
+            float middle=fittedLevels[edge].Crest;
+            return u<=.5f?Mix(AtEnd(edge,false).Crest,middle,u*2):
+                Mix(middle,AtEnd(edge,true).Crest,u*2-1);
+        }
+
         var offsets=new Dictionary<(int X,int Y),(float Total,int Count)>();
         foreach(var (edge,mark) in fronts)
         {
@@ -169,9 +189,12 @@ internal sealed partial class Terrain
 
         float? PlanRow(CliffFront front,float u)
         {
+            if(fittedLevels.ContainsKey(front.Edge) && layout.FrontRow(front,CliffLine.Crest,u) is float crest)
+                return crest+CourseHeight(front.Edge,u);
             if(front.TargetHeight is float target && layout.FrontRow(front,CliffLine.Crest,u) is float top)
                 return top+target/zScale;
-            return toes.TryGetValue(layout.Source(front.Edge),out float baseZ)
+            var source=layout.Source(front.Edge);
+            return toePlanes.ContainsKey(source) && toes.TryGetValue(source,out float baseZ)
                 ?layout.FrontRow(front,CliffLine.Toe,u)+baseZ:null;
         }
 
@@ -181,7 +204,7 @@ internal sealed partial class Terrain
             float a=Offset(x,y),b=Offset(x+1,y);
             if(fronts.TryGetValue(new(x,y,true),out var mark) && PlanRow(mark,.5f) is float middle)
             {
-                var line=mark.TargetHeight.HasValue?CliffLine.Crest:CliffLine.Toe;
+                var line=mark.TargetHeight.HasValue || fittedLevels.ContainsKey(mark.Edge)?CliffLine.Crest:CliffLine.Toe;
                 // Keep the painted contour's subcell detail.
                 if(u is >0 and <1 && layout.StencilRow(mark,line,u).HasValue && PlanRow(mark,u) is float traced)
                     return traced-y*cell;
@@ -225,7 +248,8 @@ internal sealed partial class Terrain
             zScale,VisibleRise,paintedToe:edge=>HeightAtGuide(edge,false),
             paintedCrest:edge=>HeightAtGuide(edge,true),
             selectedCrest:edge=>fronts.TryGetValue(edge,out var mark) && mark.TargetHeight is float z?z/zScale:null,
-            returns:layout.Returns,perimeterCrests:crestLevels,openFaces:layout.OpenMeasuredFaces);
+            returns:layout.Returns,perimeterCrests:crestLevels,openFaces:layout.OpenMeasuredFaces,
+            courses:fittedLevels,courseEnd:AtEnd);
         if(!field.HasChanges)return;
         editedField=field;
         editedArea=area;

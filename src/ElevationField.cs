@@ -20,7 +20,8 @@ internal sealed class ElevationField
         Func<CliffEdge,float?>? paintedToe=null,Func<CliffEdge,float?>? paintedCrest=null,
         IReadOnlyDictionary<CliffEdge,CliffLayout.Side>? returns=null,Func<CliffEdge,float?>? selectedCrest=null,
         IReadOnlyDictionary<CliffEdge,(bool RaisedPositive,float Height)>? perimeterCrests=null,
-        IReadOnlySet<CliffEdge>? openFaces=null)
+        IReadOnlySet<CliffEdge>? openFaces=null,IReadOnlyDictionary<CliffEdge,CliffLayout.Levels>? courses=null,
+        Func<CliffEdge,bool,CliffLayout.Levels>? courseEnd=null)
     {
         X=x;Y=y;this.width=width;this.height=height;
         heights=(float[])native.Clone();
@@ -48,9 +49,17 @@ internal sealed class ElevationField
         }
         var selected=new List<(int Upper,int Lower)>();
         var ordered=cuts.OrderBy(e=>e.Y).ThenBy(e=>e.X).ThenBy(e=>e.AlongX).ToArray();
-        foreach(var edge in ordered)
+        foreach(var edge in ordered.OrderByDescending(edge=>courses?.ContainsKey(edge)==true))
         {
             int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
+            if(courses?.TryGetValue(edge,out var level)==true)
+            {
+                float shift=manual.TryGetValue(b,out float basePin)?basePin-level.Base:
+                    manual.TryGetValue(a,out float crestPin)?crestPin-level.Crest:0;
+                Hold(a,level.Crest+shift);
+                Hold(b,level.Base+shift);
+                continue;
+            }
             if(perimeterCrests?.TryGetValue(edge,out var perimeter)==true)
             {
                 int upper=perimeter.RaisedPositive?b:a,lower=perimeter.RaisedPositive?a:b;
@@ -126,7 +135,9 @@ internal sealed class ElevationField
                 var front=side.Front;
                 int upper=IndexAt(front.Across.X,front.Across.Y),lower=IndexAt(front.X,front.Y);
                 if(upper<0 || lower<0 || !fixedHeights[upper])continue;
-                Hold(side.RaisedPositive?b:a,heights[upper]);
+                float upperHeight=side.StartHeight is float start && side.EndHeight is float end?
+                    (start+end)*.5f:heights[upper];
+                Hold(side.RaisedPositive?b:a,upperHeight);
                 Hold(side.RaisedPositive?a:b,heights[lower]);
             }
 
@@ -158,9 +169,10 @@ internal sealed class ElevationField
         // immediately adjacent floor level before blending into stock.
         foreach(var edge in ordered)
         {
-            if(openFaces?.Contains(edge)!=true)continue;
+            bool fitted=courses?.ContainsKey(edge)==true;
+            if(!fitted && openFaces?.Contains(edge)!=true)continue;
             int upper=IndexAt(edge.X,edge.Y-1),lower=IndexAt(edge.X,edge.Y);
-            if(!fixedHeights[upper] || !fixedHeights[lower] || heights[upper]<=heights[lower])continue;
+            if(!fixedHeights[upper] || !fixedHeights[lower] || heights[upper]<heights[lower])continue;
             for(int step=1;step<=3;step++)
             {
                 int row=edge.Y-1-step;
@@ -168,6 +180,14 @@ internal sealed class ElevationField
                 if(i<0 || locked[i] || fixedHeights[i] && Math.Abs(heights[i]-heights[upper])>.001f ||
                     cuts.Contains(new(edge.X,row+1,true)))break;
                 Hold(i,heights[upper]);
+            }
+            if(!fitted)continue;
+            for(int step=1;step<=3;step++)
+            {
+                int row=edge.Y+step,i=IndexAt(edge.X,row);
+                if(i<0 || locked[i] || fixedHeights[i] && Math.Abs(heights[i]-heights[lower])>.001f ||
+                    cuts.Contains(new(edge.X,row,true)))break;
+                Hold(i,heights[lower]);
             }
         }
 
@@ -232,6 +252,29 @@ internal sealed class ElevationField
         {
             corners[upper*4+2]=corners[upper*4+3]=heights[upper];
             corners[lower*4]=corners[lower*4+1]=heights[lower];
+        }
+        foreach(var edge in ordered)
+        {
+            int a=IndexAt(edge.Across.X,edge.Across.Y),b=IndexAt(edge.X,edge.Y);
+            if(courses?.TryGetValue(edge,out var course)==true && fixedHeights[a] && fixedHeights[b])
+            {
+                var start=courseEnd?.Invoke(edge,false)??course;
+                var end=courseEnd?.Invoke(edge,true)??course;
+                corners[a*4+3]=start.Crest+heights[a]-course.Crest;
+                corners[a*4+2]=end.Crest+heights[a]-course.Crest;
+                corners[b*4]=start.Base+heights[b]-course.Base;
+                corners[b*4+1]=end.Base+heights[b]-course.Base;
+            }
+            else if(returns?.TryGetValue(edge,out var side)==true &&
+                side.StartHeight is float first && side.EndHeight is float last)
+            {
+                int upper=side.RaisedPositive?b:a;
+                if(!fixedHeights[upper])continue;
+                var (start,end)=edge.AlongX?(side.RaisedPositive?(0,1):(3,2)):
+                    (side.RaisedPositive?(0,3):(1,2));
+                corners[upper*4+start]=first;
+                corners[upper*4+end]=last;
+            }
         }
 
         bool Contains(int cx,int cy)=>IndexAt(cx,cy)>=0;
