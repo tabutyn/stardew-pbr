@@ -94,11 +94,19 @@ internal static class CrestSketch
         TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing,CliffLine role)
     {
         if(points.Count<2)return draft;
+        var (firstJoint,lastJoint)=Junctions(points,guides,role);
+        if(firstJoint.HasValue || lastJoint.HasValue)
+        {
+            var snapped=points.ToArray();
+            if(firstJoint is { } start)snapped[0]=start.Point;
+            if(lastJoint is { } end)snapped[^1]=end.Point;
+            points=snapped;
+        }
         var nearby=guides.Segments.Where(path=>path.A!=path.B && TerrainGuideInk.SameLine(role,path.Part.Line))
             .ToLookup(path=>Bucket((path.A+path.B)*.5f));
         var owners=new TerrainGuideSegment?[points.Count-1];
         for(int i=0;i<owners.Length;i++)
-            if(points[i]!=points[i+1])owners[i]=Nearby(Candidates(i),points[i],points[i+1],role);
+            if(points[i]!=points[i+1])owners[i]=Nearby(Candidates(i),points[i],points[i+1]);
 
         var added=new Dictionary<CliffEdge,float>();
         if(role!=CliffLine.Toe)
@@ -115,7 +123,7 @@ internal static class CrestSketch
                 if(edges.Count==0 && first==0 && end==owners.Length)
                 {
                     var delta=gap[^1]-gap[0];
-                    if(delta!=Vector2.Zero && NearEnd(Candidates(first),gap[0],role)==null)
+                    if(delta!=Vector2.Zero && NearEnd(Candidates(first),gap[0])==null)
                     {
                         const int cell=ElevationEdits.Cell;
                         var edge=new CliffEdge((int)MathF.Round(gap[0].X/cell),
@@ -129,7 +137,7 @@ internal static class CrestSketch
                 {
                     var mid=(points[i]+points[i+1])*.5f;
                     owners[i]=fresh.Length!=0?fresh.MinBy(path=>TerrainGuideInk.DistanceSquared(mid,path.A,path.B)):
-                        NearEnd(Candidates(i),mid,role)??neighbor;
+                        NearEnd(Candidates(i),mid)??neighbor;
                 }
                 foreach(var (edge,level) in edges)added.TryAdd(edge,level);
                 first=end;
@@ -149,14 +157,42 @@ internal static class CrestSketch
         // Splicing can add the untouched tails of old guides. Only the
         // parts receiving the new stroke take the selected outline type.
         var painted=pieces.Where(piece=>piece.Line==CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
-        if(role!=CliffLine.Toe)Splice(pieces,guides.Segments,role);
+        var replaced=pieces.Select(piece=>piece.Part).ToHashSet();
+        if(role!=CliffLine.Toe)
+            Splice(pieces,guides.Segments.Where(path=>!AtJunction(path) &&
+                (guides.Line(path.Part)==role || replaced.Contains(path.Part))));
+        if(role==CliffLine.Crest)
+            draft=DropReplacedFronts(draft,pieces,CliffLine.Crest);
         var drawn=pieces.Select(piece=>piece.Part).ToHashSet();
         foreach(var (edge,level) in added)
         {
             var path=Path(edge,level);
             if(!drawn.Contains(path.Part))pieces.Add(GuideStencil.At(path.Part,path.A,path.A));
         }
-        return draft.JoinCrest(added,role==CliffLine.Crest,painted).WithStencil(pieces);
+        var edited=draft.JoinCrest(added,role==CliffLine.Crest,painted).WithStencil(pieces);
+        // An exact stroke over a surveyed crest now supplies that section's
+        // contour to the height solver. Survey imports themselves stay neutral.
+        if(role==CliffLine.Crest)
+        {
+            var latest=edited.Stencils.Where(piece=>piece.Line==CliffLine.Crest && piece.AX!=piece.BX)
+                .ToLookup(piece=>piece.Edge);
+            edited=edited with {
+                NativeGuides=edited.NativeGuides.Where(edge=>
+                    !replaced.Contains(new(edge,CliffLine.Crest)) && !painted.Contains(edge)).ToArray(),
+                Fronts=edited.Fronts.Select(front=>UpdateRow(front)).ToArray()
+            };
+
+            CliffFront UpdateRow(CliffFront front)
+            {
+                if(!replaced.Contains(new(front.Edge,CliffLine.Crest)) || !latest.Contains(front.Edge))return front;
+                float x=(front.Edge.X+.5f)*ElevationEdits.Cell;
+                return CliffLayout.ExactRow(latest[front.Edge],x) is float row?
+                    front with {Crest=row,CrestDrawn=true,CrestSnap=false,CrestNudge=0}:front;
+            }
+        }
+        return AddJunctions(edited,guides,firstJoint,lastJoint);
+
+        bool AtJunction(TerrainGuideSegment path)=>firstJoint?.Guide.Part==path.Part || lastJoint?.Guide.Part==path.Part;
 
         void JoinOpenEnds()
         {
@@ -196,13 +232,13 @@ internal static class CrestSketch
             return new(new(edge,CliffLine.Single),start,new(edge.Next.X*cell,edge.Next.Y*cell-level));
         }
 
-        static TerrainGuideSegment? NearEnd(IEnumerable<TerrainGuideSegment> paths,Vector2 point,CliffLine role)
+        TerrainGuideSegment? NearEnd(IEnumerable<TerrainGuideSegment> paths,Vector2 point)
         {
             TerrainGuideSegment? closest=null;
             float distance=ElevationEdits.Cell*ElevationEdits.Cell;
             foreach(var path in paths)
             {
-                if(!TerrainGuideInk.SameLine(path.Part.Line,role) || path.A==path.B)continue;
+                if(guides.Line(path.Part)!=role || AtJunction(path) || path.A==path.B)continue;
                 float d=Math.Min(Vector2.DistanceSquared(point,path.A),Vector2.DistanceSquared(point,path.B));
                 if(d>=distance)continue;
                 distance=d;
@@ -211,7 +247,7 @@ internal static class CrestSketch
             return closest;
         }
 
-        static TerrainGuideSegment? Nearby(IEnumerable<TerrainGuideSegment> paths,Vector2 a,Vector2 b,CliffLine role)
+        TerrainGuideSegment? Nearby(IEnumerable<TerrainGuideSegment> paths,Vector2 a,Vector2 b)
         {
             var direction=Vector2.Normalize(b-a);
             var middle=(a+b)*.5f;
@@ -219,9 +255,11 @@ internal static class CrestSketch
             float distance=ElevationEdits.Cell*ElevationEdits.Cell;
             foreach(var candidate in paths)
             {
-                if(!TerrainGuideInk.SameLine(role,candidate.Part.Line))continue;
+                if(AtJunction(candidate))continue;
+                bool same=guides.Line(candidate.Part)==role;
+                if(!same && candidate.Part.Line!=CliffLine.Single)continue;
                 var segment=candidate.B-candidate.A;
-                if(segment==Vector2.Zero || Math.Abs(Vector2.Dot(direction,Vector2.Normalize(segment)))<.65f)continue;
+                if(segment==Vector2.Zero || Math.Abs(Vector2.Dot(direction,Vector2.Normalize(segment)))<(same?.65f:.9f))continue;
                 // Stay on the existing stroke when the new gesture follows
                 // it. End-on contact is left to the outline join.
                 float t=Vector2.Dot(middle-candidate.A,segment)/segment.LengthSquared();
@@ -233,6 +271,48 @@ internal static class CrestSketch
             }
             return best;
         }
+    }
+
+    internal static ElevationEdits TraceBase(ElevationEdits original,IReadOnlyList<Vector2> points,
+        float height,float zScale,TerrainGuideInk ink,Func<int,int,bool> stone,bool snap)
+    {
+        if(points.Count<2)return original;
+        points=ink.ExtendBase(points,stone);
+        const int cell=ElevationEdits.Cell;
+        var rows=new Dictionary<int,float>();
+        for(int i=1;i<points.Count;i++)
+        {
+            var from=points[i-1];
+            var to=points[i];
+            float left=Math.Min(from.X,to.X),right=Math.Max(from.X,to.X);
+            int first=(int)MathF.Floor(left/cell);
+            // The contact at an exact column boundary belongs to the
+            // segment reaching it. Do not invent a base past that tip.
+            int last=Math.Max(first,(int)MathF.Ceiling(right/cell)-1);
+            for(int col=first;col<=last;col++)
+            {
+                float x=(col+.5f)*cell;
+                float t=from.X==to.X?1:Math.Clamp((x-from.X)/(to.X-from.X),0,1);
+                rows[col]=from.Y+(to.Y-from.Y)*t;
+            }
+        }
+
+        var course=CliffTracing.Fit(rows,CliffLine.Toe,stone,snap,radius:CliffContours.SnapRadius);
+        var marks=new Dictionary<CliffEdge,CliffFront>();
+        int? priorRow=null;
+        foreach(var sample in course)
+        {
+            var key=CliffEdge.StrokeVertex(sample.Column*cell,sample.Row,height,
+                priorRow.HasValue?(sample.Column,priorRow.Value):null);
+            var edge=new CliffEdge(sample.Column,key.Y,true);
+            marks.Add(edge,CliffFront.Trace(edge,CliffLine.Toe,sample.Row,
+                sample.Fitted?(int)MathF.Round(sample.Row):null));
+            priorRow=key.Y;
+        }
+
+        var edited=new HashSet<CliffEdge>();
+        var draft=original.WithCliffStroke(marks.Keys,height,marks,zScale:zScale,editedFronts:edited);
+        return DrawBase(draft,points,ink,CliffLayout.Fit(draft,zScale),edited);
     }
 
     internal static ElevationEdits DrawBase(ElevationEdits draft,IReadOnlyList<Vector2> points,
@@ -260,11 +340,65 @@ internal static class CrestSketch
             if(piece.A!=piece.B)pieces.Add(piece);
         }
         if(pieces.Count==0)return draft;
-        Splice(pieces,guides.Segments,CliffLine.Toe);
-        return draft.WithStencil(pieces);
+        Splice(pieces,guides.Segments.Where(path=>path.Part.Line==CliffLine.Toe));
+        return DropReplacedFronts(draft,pieces,CliffLine.Toe).WithStencil(pieces);
     }
 
-    static void Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,CliffLine role)
+    static ElevationEdits DropReplacedFronts(ElevationEdits draft,List<GuideStencil> pieces,CliffLine role)
+    {
+        // A fully replaced front guide needs to disappear from the wall
+        // fit too. Keep the other guide of a pair.
+        var removed=pieces.Where(piece=>piece.Line==role && piece.A==piece.B).Select(piece=>piece.Part).ToHashSet();
+        if(removed.Count==0)return draft;
+        pieces.RemoveAll(piece=>removed.Contains(piece.Part));
+        return draft.EraseInk(removed,new HashSet<(int,int)>());
+    }
+
+    readonly record struct Junction(TerrainGuideSegment Guide,Vector2 Point);
+
+    static (Junction? First,Junction? Last) Junctions(IReadOnlyList<Vector2> points,TerrainGuideInk ink,CliffLine line)
+    {
+        if(line==CliffLine.Toe || points[0]==points[^1])return default;
+        return (Find(points[0],points[0]-points[1]),Find(points[^1],points[^1]-points[^2]));
+
+        Junction? Find(Vector2 tip,Vector2 approach)
+        {
+            if(approach==Vector2.Zero)return null;
+            float best=ElevationEdits.Cell*ElevationEdits.Cell+.001f;
+            Junction? result=null;
+            foreach(var other in ink.Segments)
+            {
+                var role=ink.Line(other.Part);
+                var delta=other.B-other.A;
+                if(role==line || role==CliffLine.Toe || delta==Vector2.Zero ||
+                    Math.Abs(Vector2.Dot(Vector2.Normalize(approach),Vector2.Normalize(delta)))>.75f)continue;
+                var at=TerrainGuideInk.ClosestPoint(tip,other.A,other.B);
+                float d=Vector2.DistanceSquared(tip,at);
+                if(d>=best)continue;
+                best=d;
+                // Preserve a corner already within one source pixel of
+                // the contact. Otherwise split both arms at the same pixel.
+                if(Vector2.DistanceSquared(at,other.A)<=1)at=other.A;
+                else if(Vector2.DistanceSquared(at,other.B)<=1)at=other.B;
+                result=new(other,new(MathF.Round(at.X),MathF.Round(at.Y)));
+            }
+            return result;
+        }
+    }
+
+    static ElevationEdits AddJunctions(ElevationEdits draft,TerrainGuideInk ink,Junction? first,Junction? last)
+    {
+        var contacts=new[]{first,last}.OfType<Junction>()
+            .Where(j=>j.Point!=j.Guide.A && j.Point!=j.Guide.B).ToLookup(j=>j.Guide.Part);
+        return draft.WithStencil(ink.Segments.Where(path=>contacts.Contains(path.Part)).SelectMany(path=>
+        {
+            var points=contacts[path.Part].Where(j=>j.Guide==path).Select(j=>j.Point).Distinct()
+                .OrderBy(point=>Vector2.DistanceSquared(path.A,point)).Prepend(path.A).Append(path.B).ToArray();
+            return points.Zip(points.Skip(1),(a,b)=>GuideStencil.At(path.Part,a,b));
+        }));
+    }
+
+    static void Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides)
     {
         const float radius=ElevationEdits.Cell;
         var start=pieces[0];
@@ -283,7 +417,7 @@ internal static class CrestSketch
         var tails=new List<(TerrainGuidePart Part,Vector2 Free,Vector2 Cut,bool AtStart)>();
         foreach(var guide in guides)
         {
-            if(guide.A==guide.B || !TerrainGuideInk.SameLine(guide.Part.Line,role))continue;
+            if(guide.A==guide.B)continue;
             bool covered=Bins(guide.A,guide.B,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
                 strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,radius,guide.A,guide.B)));
             if(!covered || !closed && (KeepOutside(guide,start.A,start.A-start.B,true) ||

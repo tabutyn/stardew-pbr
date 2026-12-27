@@ -9,6 +9,7 @@ internal sealed class CliffLayout
     internal readonly record struct Side(CliffEdge Front,bool RaisedPositive,bool LevelGround=false);
     readonly record struct Anchor(Vertex Point,CliffFront Front,bool LeftEnd);
     internal ElevationEdits Edits {get;}
+    internal ElevationEdits SourceEdits {get;}
     internal ElevationEdits Geometry {get;}
     internal IReadOnlySet<CliffEdge> Pending {get;}
     internal IReadOnlySet<CliffEdge> OpenMeasuredFaces {get;}
@@ -17,10 +18,12 @@ internal sealed class CliffLayout
     readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
     readonly Dictionary<CliffEdge,CliffEdge> source;
     readonly Dictionary<CliffEdge,List<CliffEdge>> coincident;
+    readonly HashSet<CliffEdge> aliases;
     readonly ILookup<TerrainGuidePart,GuideStencil> stencils;
     internal CliffEdge Source(CliffEdge edge)=>source.GetValueOrDefault(edge,edge);
     internal IReadOnlyList<CliffEdge> Coincident(CliffEdge edge)=>
         coincident.TryGetValue(edge,out var aliases)?aliases:Array.Empty<CliffEdge>();
+    internal bool IsAlias(CliffEdge edge)=>aliases.Contains(edge);
 
     internal float? FrontRow(CliffFront front,CliffLine line,float u)
     {
@@ -35,9 +38,16 @@ internal sealed class CliffLayout
     internal float? StencilRow(CliffFront front,CliffLine line,float u)
     {
         float x=(front.Edge.X+u)*Cell;
-        float distance=float.PositiveInfinity;
+        return ExactRow(stencils[new(Source(front.Edge),line)],x);
+    }
+
+    internal static float? ExactRow(IEnumerable<GuideStencil> pieces,float x)
+    {
+        // One contour owner can retain several independent pieces after
+        // a redraw. A remote piece shouldn't set this column's height.
+        float distance=2.001f;
         float? traced=null;
-        foreach(var piece in stencils[new(Source(front.Edge),line)])
+        foreach(var piece in pieces)
         {
             int span=piece.BX-piece.AX;
             if(span==0)continue;
@@ -55,9 +65,11 @@ internal sealed class CliffLayout
 
     CliffLayout(ElevationEdits edits,Dictionary<CliffEdge,Side> returns,
         Dictionary<(CliffEdge,bool),CliffFront> neighbors,Dictionary<CliffEdge,CliffEdge> source,
-        Dictionary<CliffEdge,List<CliffEdge>> coincident,bool requireClosed)
+        Dictionary<CliffEdge,List<CliffEdge>> coincident,bool requireClosed,ElevationEdits raw)
     {
         Edits=edits;
+        SourceEdits=raw;
+        aliases=coincident.Values.SelectMany(edges=>edges).ToHashSet();
         Returns=returns;
         // A base left after erasing its crest is reference ink only.
         // Keeping it in the cut graph can invent a new patch of ground.
@@ -104,7 +116,7 @@ internal sealed class CliffLayout
         var crests=raw.CrestEdges.ToHashSet();
         if(raw.Fronts.Length==0)
         {
-            if(raw.Edges.Length<4)return new(raw,returns,neighbors,source,coincident,requireClosed);
+            if(raw.Edges.Length<4)return new(raw,returns,neighbors,source,coincident,requireClosed,raw);
             var keep=raw.Edges.ToHashSet();
             var sides=raw.SingleEdges.ToHashSet();
             CliffTracing.Trim(keep,e=>crests.Contains(e)?3:sides.Contains(e)?1:0);
@@ -114,19 +126,20 @@ internal sealed class CliffLayout
             // underlying surface untouched until edited.
             keep.UnionWith(raw.NativeGuides);
             var indices=Enumerable.Range(0,raw.Edges.Length).Where(i=>keep.Contains(raw.Edges[i])).ToArray();
-            if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source,coincident,requireClosed);
+            if(indices.Length==raw.Edges.Length)return new(raw,returns,neighbors,source,coincident,requireClosed,raw);
             return new(raw with {Edges=indices.Select(i=>raw.Edges[i]).ToArray(),
                 CliffGuideHeights=indices.Select(raw.GuideHeight).ToArray(),
                 SingleEdges=raw.SingleEdges.Where(keep.Contains).ToArray(),
-                CrestEdges=raw.CrestEdges.Where(keep.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed);
+                CrestEdges=raw.CrestEdges.Where(keep.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed,raw);
         }
 
         var guides=new Dictionary<CliffEdge,float?>();
         for(int i=0;i<raw.Edges.Length;i++)guides[raw.Edges[i]]=raw.GuideHeight(i);
         var single=raw.SingleEdges.ToHashSet();
         var native=raw.NativeGuides.ToHashSet();
+        var sourceInk=raw.Stencils.ToLookup(piece=>piece.Part);
         var courses=new List<CliffFront>();
-        foreach(var column in raw.Fronts.GroupBy(f=>f.Edge.X))
+        foreach(var column in raw.Fronts.Select(Measure).GroupBy(f=>f.Edge.X))
         {
             var keep=new List<CliffFront>();
             foreach(var mark in column.OrderBy(f=>native.Contains(f.Edge))
@@ -293,7 +306,20 @@ internal sealed class CliffLayout
         }
         return new(raw with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
             Fronts=fitted.Values.ToArray(),SingleEdges=single.ToArray(),
-            CrestEdges=raw.CrestEdges.Where(usable.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed);
+            CrestEdges=raw.CrestEdges.Where(usable.Contains).ToArray()},returns,neighbors,source,coincident,requireClosed,raw);
+
+        CliffFront Measure(CliffFront front)
+        {
+            if(native.Contains(front.Edge))return front;
+            // The saved pixel line drives both the drawing and the wall
+            // fit, including drafts from the older editor.
+            float x=(front.Edge.X+.5f)*Cell;
+            if(front.CrestDrawn && ExactRow(sourceInk[new(front.Edge,CliffLine.Crest)],x) is float crest)
+                front=front with {Crest=crest,CrestNudge=0,CrestSnap=false};
+            if(front.ToeDrawn && ExactRow(sourceInk[new(front.Edge,CliffLine.Toe)],x) is float toe)
+                front=front with {Toe=toe,ToeNudge=0,ToeSnap=false};
+            return front;
+        }
 
         static bool SameContour(CliffFront a,CliffFront b)
         {

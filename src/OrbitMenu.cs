@@ -389,7 +389,17 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(ElevationReview)
         {
             DrawElevation(b);
-            if(!TerrainEraseVisible())drawMouse(b);
+            if(!TerrainEraseVisible())
+            {
+                // A tool or placeable held in the world has no preview on the map canvas.
+                var cursor=LiveLighting.TerrainPointer().ToVector2();
+                var x=new Vector2(7,0);
+                var y=new Vector2(0,7);
+                Line(b,cursor-x,cursor+x,Color.Black,4);
+                Line(b,cursor-y,cursor+y,Color.Black,4);
+                Line(b,cursor-x,cursor+x,Color.White,2);
+                Line(b,cursor-y,cursor+y,Color.White,2);
+            }
             return;
         }
         var at=visible==null?firstAt:inset;
