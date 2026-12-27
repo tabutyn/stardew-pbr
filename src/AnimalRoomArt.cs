@@ -23,7 +23,31 @@ internal static class AnimalRoomArt
 
     internal static bool TroughTile(int tile)=>tile is 28 or 29 or 30 or 49 or 50 or 51;
 
-    internal static bool Model(Design shape)=>shape is Design.MapAnimalTrough or
+    internal static bool Trough(Design shape)=>shape is Design.MapAnimalTrough or Design.MapAnimalAutoTrough;
+
+    internal static Design EndPiece(int tile)=>tile switch
+    {
+        32=>Design.MapAnimalRoll,40=>Design.MapAnimalHopper,
+        34=>Design.MapAnimalFeed,41=>Design.MapAnimalBale,_=>Design.None
+    };
+
+    // Each rear tile includes part of the wall above the feeding boards.
+    // The ordinary ends only start at the last four pixels of the jamb.
+    internal static bool TroughInk(int u,int v)
+    {
+        int x=u&15,y=v&15;
+        return (v/16*Columns+u/16) switch
+        {
+            28=>x>=12 && y>=10,30=>x<4 && y>=10,
+            29=>y>=8,33=>true,
+            49=>y>=8 || y>=2 && x>=4,
+            50=>y>=2,51=>y>=8 || y>=2 && x<12,
+            _=>false
+        };
+    }
+
+    internal static bool Model(Design shape)=>Trough(shape) || shape is
+        Design.MapAnimalRoll or Design.MapAnimalBale or
         Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
         Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
         Design.MapAnimalPen;
@@ -33,14 +57,31 @@ internal static class AnimalRoomArt
 
 internal sealed partial class Builder
 {
-    void MapAnimalTrough(int width)
+    void MapAnimalTrough(int width,bool automatic)
     {
-        float right=width-1;
-        Box(1,right,1,19,0,4);
-        Box(1,right,1,3,4,13);
-        Box(1,right,16,19,4,12);
-        Box(1,4,2,18,4,15);
-        Box(right-3,right,2,18,4,15);
+        // Back tile 33 is the slatted floor of an open feeding bay.
+        // The lower edge meets the floor. Only the rear and ends rise.
+        Across(16,width-16,0,(0,0),(2,1),(14,1));
+        Box(16,width-16,14,16,0,8);
+        Box(12,16,12,16,0,6);
+        Box(width-16,width-12,12,16,0,6);
+        if(!automatic)return;
+        Box(20,width-20,14,16,9,13);
+        for(int x=24;x<width-16;x+=16)Box(x-3,x+3,13,16,8,14);
+    }
+
+    // Round ends face the aisle. Turn's axis normally points upward.
+    void FeedLog(float center,float radius,float length)
+    {
+        int start=faces.Count;
+        Turn(center,0,radius,radius,12,(0,.9f),(.5f,1),(length-.5f,1),(length,.92f));
+        static Vector3 Rotate(Vector3 p)=>new(p.X,-p.Z,p.Y);
+        Vector3 Place(Vector3 p)=>Rotate(p)+P(0,.5f,radius);
+        for(int i=start;i<faces.Count;i++)
+        {
+            var (a,b,c,n)=faces[i];
+            faces[i]=(Place(a),Place(b),Place(c),Rotate(n));
+        }
     }
 
     void MapAnimalBasin()
@@ -84,9 +125,22 @@ internal sealed partial class Builder
                 Turn(8,7,6.8f,6,10,(0,.94f),(2,1),(7,.85f),(10,.35f));break;
             case Design.MapAnimalTools: MapAnimalTools();break;
             case Design.MapAnimalHopper:
-                Box(1,15,2,12,1,7);Box(2,14,3,12,7,11);Box(4,12,2,7,0,3);break;
+            case Design.MapAnimalRoll:
+                Box(12,16,0,12,0,4);
+                if(shape==Design.MapAnimalRoll)FeedLog(6,5,5.5f);
+                else Turn(6,4,4.5f,4,12,(0,.73f),(6,1),(7,.93f));
+                break;
             case Design.MapAnimalFeed:
-                Box(2,14,2,11,0,9);Box(1,15,4,12,6,12);break;
+            case Design.MapAnimalBale:
+                Box(0,4,0,12,0,4);
+                if(shape==Design.MapAnimalBale)Box(5,15,1,9,0,5);
+                else
+                {
+                    FeedLog(6,1.85f,10);
+                    FeedLog(10,1.95f,11);
+                    FeedLog(14,1.8f,9);
+                }
+                break;
             case Design.MapAnimalPen: MapAnimalPen();break;
         }
     }

@@ -15,12 +15,32 @@ internal static class AnimalRoomChecks
             AnimalRoomArt.TroughEnd(0,deluxe.Length,i=>deluxe[i])==5 &&
             AnimalRoomArt.TroughEnd(0,broken.Length,i=>broken[i])<0,
             "ordinary and auto-feed troughs stop at the real endcap");
-        var small=Builder.Make(Design.MapAnimalTrough,96,32,19);
-        var deluxeBody=Builder.Make(Design.MapAnimalTrough,224,32,19);
-        check(small.Column(48,2)>small.Column(48,10) &&
-            deluxeBody.Column(110,2)==small.Column(48,2) &&
-            deluxeBody.Column(3,9)==small.Column(3,9) && deluxeBody.SeparateShadowParts,
-            "long feed trough keeps the open channel and measured endcap thickness");
+        static Structure Fixture(Design design,int width,int height)=>
+            Builder.Make(design,width,height,Designs.Depth(design,width,height,0));
+        var small=Fixture(Design.MapAnimalTrough,96,32);
+        var large=Fixture(Design.MapAnimalTrough,160,32);
+        var deluxeBody=Fixture(Design.MapAnimalAutoTrough,224,32);
+        check(small.Column(48,1)==8 && small.Column(48,8)==1 &&
+            deluxeBody.Column(110,1)>small.Column(48,1) && deluxeBody.SeparateShadowParts &&
+            small.Column(12,0)==6 && small.Column(11,0)==0,
+            "feed boards have a short rear lip and only automatic feeders have the elevated rail");
+        // Big Barn. The three saved locations were measured in world X,Y,Z.
+        // The rear wall projects to y=32..39 here. No feeder face may own it.
+        check(!AnimalRoomArt.TroughInk(6,7*16+1) && !AnimalRoomArt.TroughInk(16+6,7*16+7) &&
+            AnimalRoomArt.TroughInk(16+6,7*16+8) && AnimalRoomArt.TroughInk(16+6,8*16) &&
+            !large.Hit(6,1,out _,out _) && large.Column(6,0)==0,
+            "Big Barn wall boards above the bucket retain their wall normals and no phantom protrusion");
+        check(large.Hit(87,19,out float z,out var n) && z<=1 && n.Z>.99f &&
+            Enumerable.Range(16,128).All(x=>large.Column(x,15)<1 && large.Column(x,14)<=1),
+            "Big Barn feeding bay has a horizontal plank bed and no raised front across the aisle");
+        check(AnimalRoomArt.EndPiece(34)==Design.MapAnimalFeed && AnimalRoomArt.EndPiece(41)==Design.MapAnimalBale &&
+            AnimalRoomArt.EndPiece(32)==Design.MapAnimalRoll && AnimalRoomArt.EndPiece(40)==Design.MapAnimalHopper,
+            "the four painted feed end tiles distinguish the logs, bale, roll and bucket");
+        var logs=Fixture(AnimalRoomArt.EndPiece(34),16,16);
+        check(logs.Hit(10,8,out float logZ,out _) && logZ>3 && logZ<4 &&
+            new[]{6,10,14}.All(x=>logs.Column(x,8)>3 && logs.Column(x-2,8)<logs.Column(x,8) &&
+                logs.Column(x+1,8)<logs.Column(x,8)) && logs.Column(10,1)>0 && logs.Column(14,1)==0,
+            "the three Big Barn logs have separate rounded crowns, staggered ends and shadow columns");
         var basin=Builder.Make(Design.MapAnimalBasin,32,32,15);
         check(basin.Column(15,1)>basin.Column(15,8) &&
             basin.Column(2,8)>basin.Column(15,8) && basin.SeparateShadowParts,

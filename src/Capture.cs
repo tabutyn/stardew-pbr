@@ -1842,6 +1842,12 @@ internal sealed partial class Capture
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f &&
             MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
             ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
+        // Animal feed tiles contain both upright wall paint and boards.
+        // Route each part to its own plane, including the mixed corners.
+        int feedWall=-1;
+        if(AnimalRoomArt.Trough(model) &&
+            wallpaper?.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y) is { } rear)
+            feedWall=RoomPanel(rear);
         var border=wallSpan==null && wallpaper!=null && landmark==null && furnishing==null &&
             sign<0 && placed<0 && r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f && MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
@@ -1898,11 +1904,7 @@ internal sealed partial class Capture
             }
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree)shape.ProxyOwner=id;
-        if(wallSpan.HasValue && !world.Paint.TryGetValue(id,out shape))
-        {
-            var bounds=silhouettes[id];
-            world.Paint[id]=shape=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
-        }
+        if(wallSpan.HasValue)shape=world.Paint[id];
         if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);
         if(furnishing is {Design:not Design.None} decorated)
         {
@@ -2208,6 +2210,16 @@ internal sealed partial class Capture
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,stationInk?[px+py*tex.Width]??siteInk))
             {
+                if(feedWall>=0 && x>=left && x<right && y>=top && y<bottom)
+                {
+                    int index=y*w+x;
+                    owner[index]=feedWall;
+                    if(actors!=null)actors[index]=false;
+                    var tint=q.Tint;
+                    world.Paint[feedWall].Paint(x,y,new Color(siteInk.R*tint.R/255,
+                        siteInk.G*tint.G/255,siteInk.B*tint.B/255).PackedValue);
+                    continue;
+                }
                 if(!(MineLobbyArt.MixedWall(mapSite.Design) || DungeonArt.Model(mapSite.Design)))continue;
                 caveStone=true;
             }
@@ -2488,8 +2500,9 @@ internal sealed partial class Capture
         roomWalls.Add(wall,id=kinds.Count);
         kinds.Add(Kind.Prop);
         designs[id]=Design.RoomWall;
-        silhouettes[id]=new Rectangle(wall.Left-region.X,wall.Top-region.Y,
+        var bounds=silhouettes[id]=new Rectangle(wall.Left-region.X,wall.Top-region.Y,
             wall.Right-wall.Left,wall.Bottom-wall.Top);
+        world.Paint[id]=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
         return id;
     }
 

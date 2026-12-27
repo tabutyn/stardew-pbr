@@ -115,10 +115,11 @@ internal sealed partial class Builder
         Design.MapFlowerBarrel or Design.MapFlowerBunch=>(16,11), Design.MapFlowerTub=>(32,20),
         Design.MapMazeAcross=>(100,14), Design.MapMazeAlong=>(16,100),
         Design.MapMazeTower=>(64,35), Design.MapMazeHands=>(32,18),
-        Design.MapAnimalTrough=>(100,19),
+        Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>(100,16),
         Design.MapAnimalBeam=>(16,16), Design.MapAnimalBarrel=>(16,13),
         Design.MapAnimalBasin=>(32,15), Design.MapAnimalBucket=>(16,10),
-        Design.MapAnimalWood or Design.MapAnimalHopper or Design.MapAnimalFeed=>(16,13),
+        Design.MapAnimalWood=>(16,13),
+        Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalRoll or Design.MapAnimalBale=>(16,12),
         Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,7),
         Design.MapScienceWalls=>(100,5), Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
         Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14), Design.MapScienceBed=>(32,30),
@@ -486,7 +487,8 @@ internal sealed partial class Builder
             case Design.MapMazeTower: MapMazeTower();break;
             case Design.MapMazeHands: MapMazeHands();break;
             case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
-                 Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalPen:
+                 Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
+                 Design.MapAnimalRoll or Design.MapAnimalBale or Design.MapAnimalPen:
                 MapAnimalFixture(shape);break;
             case Design.MapScienceWalls: MapScienceWall();break;
             case Design.MapScienceCounter or Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench:

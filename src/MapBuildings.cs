@@ -59,7 +59,7 @@ internal sealed class MapBuildings
         {
             if(map.GetLayer("Front") is { } animalFront && map.TileSheets.FirstOrDefault(s=>
                 s.SheetWidth==AnimalRoomArt.Columns && AnimalRoomArt.Sheet(s.ImageSource)) is { } room)
-                RegisterAnimalRoom(walls,animalFront,layers,room);
+                RegisterAnimalRoom(walls,animalFront,map.GetLayer("Back"),layers,room);
             return;
         }
         if(location.Name is "WizardHouse" or "WizardHouseBasement")
@@ -864,7 +864,7 @@ internal sealed class MapBuildings
         }
     }
 
-    void RegisterAnimalRoom(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    void RegisterAnimalRoom(MapLayer walls,MapLayer front,MapLayer? floor,MapLayer[] layers,TileSheet sheet)
     {
         int width=walls.LayerWidth,height=walls.LayerHeight;
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
@@ -880,8 +880,10 @@ internal sealed class MapBuildings
             RegisterPart(new(model,x*16,y*16,(x+w)*16,(y+h)*16),layers,sheet,ink);
         // RoomPerimeter owns the walls independently of the fixtures.
         // Do not stencil a second, shorter wall from the trough or sill.
-        Fit(Design.MapAnimalTrough,trough,2,end-trough+1,2,
-            (_,row,id)=>row==0 && AnimalRoomArt.TroughTile(id));
+        var bay=Wall(trough+1,2)==49?Design.MapAnimalAutoTrough:Design.MapAnimalTrough;
+        var feedLayers=floor==null?layers:layers.Append(floor).ToArray();
+        RegisterPart(new(bay,trough*16,32,(end+1)*16,64),feedLayers,sheet,
+            (_,row,id)=>row==0?AnimalRoomArt.TroughTile(id):id==33);
         for(int y=1;y<height;y++)
         for(int x=1;x<width-1;x++)
         {
@@ -899,10 +901,8 @@ internal sealed class MapBuildings
             if(current==59 && lower==63)
                 Fit(Design.MapAnimalTools,x,y,1,2,(_,row,id)=>id==59+row*4);
             if(current==57)Fit(Design.MapAnimalBucket,x,y,1,1,(_,_,id)=>id==57);
-            if(y==3 && x==trough && current is 32 or 40)
-                Fit(Design.MapAnimalHopper,x,y,1,1,(_,_,id)=>id is 32 or 40);
-            if(y==3 && x==end && current is 34 or 41)
-                Fit(Design.MapAnimalFeed,x,y,1,1,(_,_,id)=>id is 34 or 41);
+            if(y==3 && (x==trough && current is 32 or 40 || x==end && current is 34 or 41))
+                Fit(AnimalRoomArt.EndPiece(current),x,y,1,1,(_,_,id)=>id==current);
         }
     }
 
@@ -1465,6 +1465,7 @@ internal sealed class MapBuildings
 
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
+        Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>AnimalRoomArt.TroughInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)

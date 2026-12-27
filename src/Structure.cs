@@ -379,7 +379,10 @@ internal sealed partial class Builder
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder();
         var shell=Shell(shape);
-        if(shape==Design.MapAnimalTrough)b.MapAnimalTrough(width);
+        // The two end tiles and at least one feed tile form a complete
+        // bay. Scale that minimum profile as a unit for smaller previews.
+        int feedWidth=Math.Max(48,width);
+        if(AnimalRoomArt.Trough(shape))b.MapAnimalTrough(feedWidth,shape==Design.MapAnimalAutoTrough);
         else if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
         else if(WizardRoomArt.Model(shape))b.Box(0,100,0,100,0,100);
         else if(NativeStorage.Model(shape))b.StorageCase(shape,turn);
@@ -398,7 +401,7 @@ internal sealed partial class Builder
         // Find the largest vertical scale for which every projected vertex
         // is within the sprite. Keep depth fixed while fitting the height.
         float zScale=float.PositiveInfinity;
-        float dx=shape==Design.MapAnimalTrough?1:width/(shell.Width>0?(float)shell.Width:100f);
+        float dx=AnimalRoomArt.Trough(shape)?width/(float)feedWidth:width/(shell.Width>0?(float)shell.Width:100f);
         float dy=depth/(shell.Depth>0?(float)shell.Depth:100f);
         foreach(var (a,c,d,_) in b.faces){Fit(a);Fit(c);Fit(d);}
         void Fit(Vector3 p)
@@ -449,7 +452,7 @@ internal sealed partial class Builder
             or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
             or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
             or Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic
-            or Design.MapAnimalTrough or Design.MapAnimalBasin or Design.MapAnimalPen
+            or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen
             or Design.MapClinicBed or Design.MapShopGondola or Design.MapShopShelf or Design.MapClinicSeat or Design.MapCenterHearth or Design.MapCenterTank
             or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.StoneFireplace);
     }
