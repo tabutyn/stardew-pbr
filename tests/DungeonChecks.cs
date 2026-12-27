@@ -82,6 +82,24 @@ internal static class DungeonChecks
         check(ladder.Column(2,2)>42 && ladder.Column(8,0)==0 && ladder.Underside(8,3)>0,
             "the ladder has load-bearing rails and raised rungs with space below");
 
+        check(VolcanoArt.Sheet("Maps/Mines/volcano_dungeon") &&
+              !VolcanoArt.Sheet("Maps/Mines/volcano_caldera") &&
+              new[]{69,91,148,164,180,196,208,211,224,227,241,244,267,317}.All(VolcanoArt.Wall) &&
+              !new[]{32,76,258,274,320,405,544}.Any(VolcanoArt.Wall),
+            "the volcano cliff courses keep loose stone, cutaway, lava lips and ruins separate");
+        check(VolcanoArt.LavaFloor("Maps\\Mines\\volcano_dungeon",4) &&
+              !VolcanoArt.LavaFloor("Maps/Mines/volcano_dungeon",142) &&
+              !VolcanoArt.LavaFloor("Maps/Mines/mine_lava",4) &&
+              VolcanoArt.Matte(76,0,0,0) && !VolcanoArt.Matte(164,50,49,79),
+            "native molten tiles and open space differ from the refill pool and basalt");
+        check(VolcanoArt.TerrainInstance("99","VolcanoDungeon1",1,220)!=
+              VolcanoArt.TerrainInstance("99","VolcanoDungeon1",1,221) &&
+              VolcanoArt.TerrainInstance("99","VolcanoDungeon0",0,220)==
+              VolcanoArt.TerrainInstance("99","VolcanoDungeon0",0,221) &&
+              VolcanoArt.TerrainInstance("99","VolcanoDungeon5",5,220)==
+              VolcanoArt.TerrainInstance("99","VolcanoDungeon5",5,221),
+            "moving volcano layouts keep different drafts and fixed chambers share their draft across visits");
+
         var viewArea=new MapRegion(0,0,54,50);
         bool Wall(int x,int y)=>x is >=20 and <32 && y is >=10 and <38 ||
             x is >=42 and <44 && y is >=12 and <14;

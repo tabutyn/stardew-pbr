@@ -789,7 +789,7 @@ internal sealed partial class Capture
     readonly string locationName;
     readonly bool reviewChannel;
     readonly bool[]? reviewLip;
-    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,Hilltop;
+    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop;
     readonly int caveColumns;
     readonly MapWindow region;
     readonly List<Draw> draws;
@@ -842,11 +842,13 @@ internal sealed partial class Capture
             s=>s.SheetWidth==MasteryCaveArt.Width/16 && MasteryCaveArt.Sheet(s.ImageSource));
         compactCave=DungeonArt.CompactCave(farm.mapPath.Value);
         bugLair=DungeonArt.Lair(farm.mapPath.Value);
+        volcano=farm is StardewValley.Locations.VolcanoDungeon && farm.Map.TileSheets.Any(
+            s=>s.SheetWidth==VolcanoArt.Columns && VolcanoArt.Sheet(s.ImageSource));
         fixedCave=compactCave || bugLair || DungeonArt.FixedCave(farm.mapPath.Value);
         caveBackfill=fixedCave && farm.Name=="IslandFarmCave" && region.X==0 && region.Y==0 &&
             w*4==farm.Map.DisplayWidth && h*4==farm.Map.DisplayHeight;
         caveColumns=compactCave?DungeonArt.CompactColumns:bugLair?DungeonArt.LairColumns:DungeonArt.Columns;
-        dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave) && farm.Map.TileSheets.Any(
+        dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave || volcano) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==caveColumns && DungeonSheet(s.ImageSource));
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];
@@ -1116,7 +1118,7 @@ internal sealed partial class Capture
     }
 
     bool DungeonSheet(string name)=>compactCave?DungeonArt.CompactSheet(name):
-        bugLair?DungeonArt.LairSheet(name):DungeonArt.TerrainSheet(name);
+        bugLair?DungeonArt.LairSheet(name):volcano?VolcanoArt.Sheet(name):DungeonArt.TerrainSheet(name);
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
@@ -1132,7 +1134,8 @@ internal sealed partial class Capture
         if(dungeonWalls && DungeonSheet(name))
         {
             int index=u/16+caveColumns*(v/16);
-            var surface=compactCave?DungeonArt.CompactSurface(index):
+            var surface=volcano?(VolcanoArt.Wall(index)?Kind.Ridge:Kind.Ground):
+                compactCave?DungeonArt.CompactSurface(index):
                 bugLair?DungeonArt.LairSurface(index):DungeonArt.Surface(index);
             if(!fixedCave || surface!=Kind.Ground)return surface;
         }
@@ -1478,6 +1481,8 @@ internal sealed partial class Capture
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
         int tileColumns=(w+15)/16;
+        if(volcano && k==Kind.Water && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
+            tileData[ty*tileColumns+tx].Molten)return;
         bool islandTile=tex.Art!=null && tex.Width==32*16 && IslandArt.IsSheet(tex.Name) &&
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16;
         var cavernTile=islandTile?tileData[ty*tileColumns+tx]:default;
@@ -1993,7 +1998,7 @@ internal sealed partial class Capture
         if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
         {
             world.Rock=new uint[16*32];
-            const int stoneX=9*16,stoneY=5*16;
+            int stoneX=(volcano?5:9)*16,stoneY=(volcano?9:5)*16;
             for(int row=0;row<32;row++)
             for(int col=0;col<16;col++)
             {
@@ -2143,7 +2148,8 @@ internal sealed partial class Capture
             if(grassEdge)profiles.GrassEdge(x,y);
             bool desertStone=desertFace && sample is Color stone && DesertCliff.Stone(stone.R,stone.G,stone.B);
             bool mineVoid=(dungeonTile || mineWall || caveStone) && sample is Color caveInk &&
-                (compactCave?DungeonArt.CompactMatte(caveInk.R,caveInk.G,caveInk.B):
+                (volcano?VolcanoArt.Matte(px/16+VolcanoArt.Columns*(py/16),caveInk.R,caveInk.G,caveInk.B):
+                    compactCave?DungeonArt.CompactMatte(caveInk.R,caveInk.G,caveInk.B):
                     DungeonArt.Matte(caveBackdrop,caveInk.R,caveInk.G,caveInk.B));
             byte masterySurface=masteryTile && sample is Color wallInk?
                 MasteryCaveArt.Surface(x+region.X,y+region.Y,wallInk.R,wallInk.G):(byte)0;

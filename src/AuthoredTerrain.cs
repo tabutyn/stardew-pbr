@@ -99,7 +99,7 @@ internal sealed partial class Terrain
         {
             var tile=Tile(x,y);
             int i=y*w+x;
-            return tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
+            return tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
                 IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
         }
 
