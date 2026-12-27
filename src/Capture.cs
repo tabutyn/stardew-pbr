@@ -2117,6 +2117,8 @@ internal sealed partial class Capture
         bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || fittedShrub || fittedTree || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
+        int troughWall=landmark is {Design:Design.MapAnimalTrough} && wallpaper?.Perimeter is { } enclosure &&
+            enclosure.Faces.TryGetValue(((int)cellTile.X,(int)cellTile.Y),out var panel)?RoomPanel(panel):-1;
         bool mineProp=MinePropArt.Model(model);
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
         for(int y=y0;y<y1;y++)
@@ -2208,6 +2210,14 @@ internal sealed partial class Capture
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,stationInk?[px+py*tex.Width]??siteInk))
             {
+                if(troughWall>=0 && x>=left && x<right && y>=top && y<bottom)
+                {
+                    int index=y*w+x;
+                    owner[index]=troughWall;
+                    if(actors!=null)actors[index]=false;
+                    if(world.OrbitMatte!=null)world.OrbitMatte[index]=true;
+                    continue;
+                }
                 if(!(MineLobbyArt.MixedWall(mapSite.Design) || DungeonArt.Model(mapSite.Design)))continue;
                 caveStone=true;
             }

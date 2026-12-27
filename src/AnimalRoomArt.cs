@@ -23,6 +23,24 @@ internal static class AnimalRoomArt
 
     internal static bool TroughTile(int tile)=>tile is 28 or 29 or 30 or 49 or 50 or 51;
 
+    // The upper course shares its tile with the barn wall. Coordinates
+    // here are texels in CoopTiles, before tint or light is applied.
+    internal static bool TroughInk(int u,int v)
+    {
+        int tile=u/16+Columns*(v/16),x=u&15,y=v&15;
+        return tile switch
+        {
+            28=>x>=12 && y>=(x==12?13:24-x),
+            30=>x<4 && y>=(x==3?13:9+x),
+            29=>y>=9,
+            33=>true,
+            49 or 50 or 51=>y>=9 ||
+                y is >=3 and <=5 && (tile!=49 || x>=4) && (tile!=51 || x<12) ||
+                y>=4 && x is >=4 and <=11 || y>=3 && x is >=5 and <=10 || y>=2 && x is >=6 and <=9,
+            _=>false
+        };
+    }
+
     internal static bool Model(Design shape)=>shape is Design.MapAnimalTrough or
         Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
         Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
@@ -33,14 +51,23 @@ internal static class AnimalRoomArt
 
 internal sealed partial class Builder
 {
-    void MapAnimalTrough(int width)
+    void MapAnimalTrough(int width,bool automatic)
     {
-        float right=width-1;
-        Box(1,right,1,19,0,4);
-        Box(1,right,1,3,4,13);
-        Box(1,right,16,19,4,12);
-        Box(1,4,2,18,4,15);
-        Box(right-3,right,2,18,4,15);
+        // The actual boards start twelve pixels inside the end tiles.
+        // The rear rim projects to row 9 and clears the wall at depth 16.
+        int right=width-12;
+        Box(12,right,0,15,0,4);
+        Box(12,right,0,3,4,12);
+        Box(12,right,12,15,4,8);
+        Box(12,16,3,13,4,8);
+        Box(right-4,right,3,13,4,8);
+        if(!automatic)return;
+        Box(20,width-20,14,15,12,14);
+        for(int x=24;x<right;x+=16)
+        {
+            Box(x-4,x+4,13,15,9,13);
+            Box(x-2,x+2,13,15,13,15);
+        }
     }
 
     void MapAnimalBasin()

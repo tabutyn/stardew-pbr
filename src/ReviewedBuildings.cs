@@ -42,16 +42,24 @@ internal sealed partial class Builder
 
     void HousePorch()
     {
-        // The near wall cap begins at 127.5. The painted stairs
-        // span rows 129–143, with the three tread edges at 133,
-        // 137 and 140. The rear of the last tread meets the deck.
-        Box(0,63,2,12,0,14.5f);
-        Box(112,128,2,12,0,14.5f);
-        Box(0,128,6,52,0,9);
-        Box(63,112,0,1.5f,0,2.25f);
-        Box(63,112,1.5f,3,0,4.5f);
-        Box(63,112,3,4.5f,0,6.75f);
-        Box(63,112,4.5f,6,0,9);
+        // The front band at rows 128–143 is vertical fascia beside
+        // two eight-row steps. All three sections share the row 127 deck.
+        Box(0,128,7,52,0,9);
+        Box(0,63,2,7,0,9);
+        Box(112,128,2,7,0,9);
+        Box(63,112,0,4,0,4);
+        Box(63,112,4,7,0,8);
+    }
+
+    void HouseMailbox()
+    {
+        // Local 12 x 32. The red flag occupies the rightmost column
+        // of the lid alone. The timber post stops short of either side.
+        Box(3,8,1,5,0,17);
+        Box(2,7,1,4,0,2);
+        Box(2,10,0,6,17,19);
+        Roof(0,8,18,(0,22),(1,24),(10,24),(11,22));
+        Box(10,12,1,7,23,25);
     }
 
     void HollowFlue(float left,float right,float front,float rear,float leftSeat,float rightSeat,
@@ -112,70 +120,73 @@ internal sealed partial class Builder
         }
     }
 
+    void DeluxeCoop()
+    {
+        // At native x=2..7 the last occupied rows are 107,108,109,
+        // 110,110,111. Mirror that turn at the right end of the facade.
+        // The long horizontal rails are paint on the same flat boards.
+        (float X,float D)[] toe={(2,4.6f),(3.5f,2.95f),(4.5f,1.95f),(5.5f,1.24f),
+            (6.5f,.65f),(7.5f,.28f),(9,0)};
+        float Turn(float x)=>toe.FirstOrDefault(p=>p.X==MathF.Min(x,96-x)).D;
+        float Wall(float x)=>MathF.Min(60,32+MathF.Min(x,96-x));
+        var edge=toe.Select(p=>p.X).ToArray();
+        var opposite=edge.Reverse().Select(x=>96-x).ToArray();
+        void Panel(float bottom,IEnumerable<float> xs)
+        {
+            var profile=xs.Select(x=>(x,Wall(x))).ToArray();
+            Extrude(0,0,bottom,0,profile,Turn,x=>Turn(x)+3);
+        }
+        var door=AnimalDoor(Design.DeluxeCoop);
+        float right=door.Left+door.Width;
+        Panel(0,edge.Append((float)door.Left));
+        Panel(door.Height,new[]{(float)door.Left,28,right});
+        Panel(0,new[]{right,68}.Concat(opposite));
+        // Side walls start behind the rounded returns. No full-depth
+        // box or projecting posts run through the corners of the facade.
+        Extrude(0,40,0,0,edge.Take(4).Select(x=>(x,Wall(x))).ToArray(),x=>Turn(x)+3);
+        Extrude(0,40,0,0,opposite.TakeLast(4).Select(x=>(x,Wall(x))).ToArray(),x=>Turn(x)+3);
+        Roof(40,43,0,(2,34),(28,60),(68,60),(94,34));
+
+        // Rows 3 and 50 are the far and near edges of the central
+        // shingle course. The soffit clears the gable on both slopes.
+        Extrude(-3,44,0,5,new[]{(0f,37f),(28f,65f),(68f,65f),(96f,37f)},
+            x=>x is 0 or 96?0:-3, x=>x is 0 or 96?43:44);
+        Box(9,10,43,44,46,61);
+        Box(1,17,43,44,55,56);
+        Roof(43,44,59,(4,64),(6,67),(10,61),(15,65));
+    }
+
     void CoopShell(Design design,int width)
     {
-        (float X,float Z)[] roof=design switch
-        {
-            Design.Coop=>new[]{(0f,37f),(16f,51f),(30f,65f),(34f,65f),(48f,52f),(64f,35f)},
-            // Rows 2 and 49 bound the crown; the eaves run to
-            // about row 80 at both tips. Keep each roof pitch planar.
-            Design.DeluxeCoop=>new[]{(0f,31f),(31f,62f),(65f,62f),(96f,30f)},
-            _=>new[]{(0f,32f),(30f,63f),(50f,63f),(80f,32f)}
-        };
-        const float lip=3;
-        float door=design==Design.DeluxeCoop?25:32;
+        if(design==Design.DeluxeCoop){DeluxeCoop();return;}
+        (float X,float Z)[] roof=design==Design.Coop
+            ?new[]{(0f,37f),(16f,51f),(30f,65f),(34f,65f),(48f,52f),(64f,35f)}
+            :new[]{(0f,32f),(30f,63f),(50f,63f),(80f,32f)};
+        const float lip=3,door=32;
         var wall=roof.Select(p=>(p.X,Z:p.Z-lip)).ToArray();
-        // Under the deluxe coop's projecting horizontal rail, panels
-        // return into the wall on both sides of the actual animal opening.
-        if(design==Design.DeluxeCoop)
+        if(design!=Design.Coop)Roof(0,3,16,wall);
+        if(design==Design.Coop)
         {
-            Roof(0,3,16,wall.Select(p=>(Math.Clamp(p.X,3,93),p.Z)).ToArray());
-            Box(3,door,0,6,0,2);
-            Box(door+16,93,0,6,0,2);
+            // The native left toe ends on rows 101, 103, 104,
+            // 105, 106, 107, and 108 as it turns into the front.
+            // Fit one rounding on the wall, from the shoe to the gable.
+            (float X,float D)[] toe={(2,7.75f),(3.5f,5.55f),(4.5f,4.35f),(5.5f,3.38f),
+                (6.5f,2.43f),(7.5f,1.65f),(8.5f,1.02f),(9.5f,.48f),(11,.1f),(13,0)};
+            float Front(float x)=>toe.FirstOrDefault(p=>p.X==x).D;
+            // The gable eaves remain independent of the rounded wall.
+            var left=toe.Select(p=>(p.X,34+14*p.X/16)).Append((16f,48f))
+                .Append((30f,62f)).Append((door,62f)).ToArray();
+            Extrude(0,0,0,0,left,Front,x=>Front(x)+3);
+            Roof(0,3,16,(door,62),(34,62),(48,49),(64,32));
+            Extrude(0,40,0,0,new[]{(2f,29f),(3.5f,29f)},x=>Front(x)+2);
         }
-        else if(design!=Design.Coop) Roof(0,3,16,wall);
-        if(design==Design.DeluxeCoop)
-        {
-            // At the marked left shoe the wood and straw are behind
-            // the return. The uprights at x6 and x20 frame that pocket.
-            Box(4,20,5,7,0,16);
-            Box(20,door,1,5,0,16);
-            Box(door+16,84,4,6,0,16);
-            Box(84,width-3,5,7,0,16);
-            Box(5,7,1,5,0,16);
-            Box(19,21,1,5,0,16);
-            Box(83,86,1,5,0,16);
-            Box(width-5,width-3,1,5,0,16);
-            Box(4,door,1,4,15,18);
-            Box(door+16,width-3,1,4,15,18);
-        }
-        else
-        {
-            if(design==Design.Coop)
-            {
-                // The native left toe ends on rows 101, 103, 104,
-                // 105, 106, 107, and 108 as it turns into the front.
-                // Fit one rounding on the wall, from the shoe to the gable.
-                (float X,float D)[] toe={(2,7.75f),(3.5f,5.55f),(4.5f,4.35f),(5.5f,3.38f),
-                    (6.5f,2.43f),(7.5f,1.65f),(8.5f,1.02f),(9.5f,.48f),(11,.1f),(13,0)};
-                float Front(float x)=>toe.FirstOrDefault(p=>p.X==x).D;
-                // The gable eaves remain independent of the rounded wall.
-                var left=toe.Select(p=>(p.X,34+14*p.X/16)).Append((16f,48f))
-                    .Append((30f,62f)).Append((door,62f)).ToArray();
-                Extrude(0,0,0,0,left,Front,x=>Front(x)+3);
-                Roof(0,3,16,(door,62),(34,62),(48,49),(64,32));
-                Extrude(0,40,0,0,new[]{(2f,29f),(3.5f,29f)},x=>Front(x)+2);
-            }
-            else Box(1,door,0,3,0,16);
-            Box(door+16,width-1,0,3,0,16);
-        }
+        else Box(1,door,0,3,0,16);
+        Box(door+16,width-1,0,3,0,16);
         if(design!=Design.Coop)Box(1,3,3,45,0,29);
         Box(width-3,width-1,3,design==Design.Coop?40:45,0,29);
         int roofBack=design==Design.Coop?43:48;
         Roof(roofBack-3,roofBack-1,0,wall);
-        if(design==Design.DeluxeCoop)
-            Extrude(0,roofBack,0,lip,roof,x=>Math.Max(0,5-Math.Min(x,width-x)));
-        else Eaves(0,roofBack,lip,roof);
+        Eaves(0,roofBack,lip,roof);
     }
 
     void ShedShell()
@@ -209,38 +220,34 @@ internal sealed partial class Builder
         // Each rear crest height is projected against the same row as its
         // stone in the native 80px composite.
         (float X,float D,float Z)[] outline={
-            (4,0,7),(10,.5f,7.5f),(16,1.2f,7),(20,.45f,8.1f),(24,.45f,8.3f),
-            (29,1.2f,7),(34,.45f,8.6f),(39,1.1f,7.4f),(44,.5f,8.1f),
-            (50,1.1f,7.4f),(56,.4f,8.55f),(76,0,7),(80,5,7),
+            (4,0,7),(10,0,7.5f),(16,0,7),(20,0,8.1f),(24,0,8.3f),
+            (29,0,7),(34,0,8.6f),(39,0,7.4f),(44,0,8.1f),
+            (50,0,7.4f),(56,0,8.55f),(76,0,7),(80,5,7),
             (80,20,8),(79,36,8),(80,59,8),(77,66,8),(69,72,8),(53,72,8.75f),
             (51,72,8.65f),(43,72,8.1f),(42,72,8),(34,72,9),(23,71.5f,8),(9,70,9),(3,61,8),
             (1,47,8),(.5f,23,8),(0,5,7)
         };
         var center=P(40,36,0);
-        const float bevel=.25f;
         for(int i=0;i<outline.Length;i++)
         {
             int j=(i+1)%outline.Length;
             Vector3 Outer(int k)=>P(outline[k].X,outline[k].D,outline[k].Z);
-            Vector3 Inner(int k)=>P(PondInside[k].X,PondInside[k].D,PondWaterZ);
-            var a=Outer(i);var b=Outer(j);var c=Inner(j);var d=Inner(i);
-            var topI=Vector3.Lerp(d,a,.015f) with {Z=a.Z-bevel};
-            var topJ=Vector3.Lerp(c,b,.015f) with {Z=b.Z-bevel};
-            var outwards=(a+b)/2-center;outwards.Z=0;
-            Quad(a,b,topJ,topI,Vector3.UnitZ);
-            Quad(topI,topJ,c,d,Vector3.UnitZ);
-            // Follow the leading face and low toe of the individual
-            // painted front stones. The seams sit behind their crowns.
-            var footA=a with {Y=i<=11?0:a.Y,Z=0};
-            var footB=b with {Y=j<=11?0:b.Y,Z=0};
-            if(i<11)
+            Vector3 Inner(int k)
             {
-                var edgeA=a with {Y=a.Y+(i>0?.68f:0),Z=a.Z*.64f};
-                var edgeB=b with {Y=b.Y+(j<11?.68f:0),Z=b.Z*.64f};
-                Quad(footA,footB,edgeB,edgeA,outwards);
-                Quad(edgeA,edgeB,b,a,outwards);
+                // The front stones occlude the water up to their inner
+                // top edge. Keep that edge on the measured waterline.
+                float z=outline[k].Z;
+                float d=PondInside[k].D-(k<=11?z-PondWaterZ:0);
+                return P(PondInside[k].X,d,z);
             }
-            else Quad(footA,footB,b,a,outwards);
+            var a=Outer(i);var b=Outer(j);var c=Inner(j);var d=Inner(i);
+            // The stones have a single cap and a plumb face.
+            // Painted highlights are not a second lip around the rim.
+            var outwards=(a+b)/2-center;outwards.Z=0;
+            Quad(a,b,c,d,Vector3.UnitZ);
+            var footA=a with {Z=0};
+            var footB=b with {Z=0};
+            Quad(footA,footB,b,a,outwards);
             Quad(d,c,c with {Z=0},d with {Z=0},-outwards);
             Quad(footA,d with {Z=0},c with {Z=0},footB,-Vector3.UnitZ);
         }
