@@ -20,7 +20,7 @@ internal static class PlaceableChecks
         ("Charcoal Kiln",114,16,29,Design.Kiln),
         ("Cheese Press",16,14,29,Design.CheesePress),
         ("Chest",130,16,22,Design.Chest),
-        ("Crab Pot",-1,16,15,Design.Trough),
+        ("Crab Pot",-1,16,15,Design.CrabPot),
         ("Crystalarium",21,16,26,Design.Machine),
         ("Dark Sign",39,16,31,Design.DarkSign),
         ("Dehydrator",286,16,29,Design.Dehydrator),
@@ -269,8 +269,10 @@ internal static class PlaceableChecks
             "the jar and cask keep flat lids with raised handles that cast their own shadows");
 
         var keg=Model(Design.Keg,16,29,12);
-        check(Front(keg,5,12,.6f) && Front(keg,10,13,.6f) && Front(keg,8,16,.6f),
-            "the keg's wooden end cap samples one flat plane across its width");
+        check(Front(keg,5,14,.6f) && Front(keg,10,14,.6f) && Front(keg,8,16,.6f) &&
+              keg.Hit(8,12,out _,out var nearHoop) && nearHoop.Z>.15f &&
+              keg.Hit(8,11,out _,out var farHoop) && farHoop.Z>.15f,
+            "the keg has a flat wooden face below two shaded rows of the curved hoop");
 
         var mayo=Model(Design.MayonnaiseMachine,14,26,11);
         var cheese=Model(Design.CheesePress,14,29,10);
@@ -282,12 +284,15 @@ internal static class PlaceableChecks
         var tapper=Model(Design.FarmTapper,11,25,7);
         check(Front(hive,7,12,.25f) && hive.Hit(6,5,out _,out var roof) && roof.Z>.5f &&
               tapper.Column(5,3)>17 && tapper.Underside(1,3)>0.5f &&
-              tapper.Column(1,0)==0 && tapper.Column(1,6)==0,
-            "the hive's gable stays on the front and the tapper's mounted hood has clearance");
+              tapper.Column(1,0)==0 && tapper.Column(1,6)==0 &&
+              tapper.Column(5,3)>tapper.Column(5,4) &&
+              tapper.WorldFaces.Any(f=>Math.Abs(f.A.Z-11.4f)<.01f && f.Normal.Z>.98f),
+            "the tapper has a shallow open bucket under its hood and the hive keeps its vertical gable");
 
         var seed=Model(Design.SeedMaker,14,24,8);
         var oil=Model(Design.OilMaker,14,23,8);
         check(seed.Column(7,4)<15 && seed.Column(4,4)>16 &&
+              Math.Abs(seed.Column(3,6)-12.55f)<.01f && seed.Column(1,1)==0 &&
               oil.BlocksColumn(4,4,16,16) && oil.BlocksColumn(9,4,16,16) &&
               !oil.BlocksColumn(7,4,16,16) && oil.BlocksColumn(7,4,18,18),
             "the seed cylinder has a recessed opening and the oil pipes have a real gap below the crosspiece");
@@ -307,7 +312,16 @@ internal static class PlaceableChecks
               !loom.BlocksColumn(11,4,9.5f,9.5f) &&
               loom.BlocksColumn(14,4,12.75f,12.75f) &&
               loom.WorldFaces.Any(f=>f.A.Z<5.4f && f.Normal.X>.2f && f.Normal.Y>.2f),
-            "the loom has an eight-sided foot, a solid wheel and space between spokes");
+            "the loom has a broad eight-sided foot, a solid wheel and space between spokes");
+        check(loom.WorldFaces.Where(f=>Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z))<=6.25f &&
+                  Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z))==0 &&
+                  Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z))>1).All(f=>f.Normal.Z==0) &&
+              loom.Column(3,3)>=6f,
+            "the loom foot carries straight vertical walls up to the stand");
+        var crabPot=Model(Design.CrabPot,16,15,10);
+        check(crabPot.Column(7,5)<crabPot.Column(2,5) && crabPot.Column(0,0)==0 &&
+              crabPot.WorldFaces.Any(f=>f.Normal.X>.4f && f.Normal.Y>.2f),
+            "the crab pot has an inset opening and a rounded barrel instead of square corners");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)

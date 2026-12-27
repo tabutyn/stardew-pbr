@@ -39,6 +39,7 @@ internal static class ElevationEditorChecks
         CliffRetracing(check);
         ReturnStrokes(check);
         PaintedBaseGuides(check);
+        CliffToolRole(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -953,6 +954,55 @@ internal static class ElevationEditorChecks
             degrees.All(group=>group.Count()<=2) && toe.All(piece=>piece.AY==40 && piece.BY==40) &&
             refitted.Stencils.Where(piece=>piece.Edge==separate).SequenceEqual(draft.Stencils.Where(piece=>piece.Edge==separate)),
             "moving a base endpoint welds the nearby continuation and keeps a separate toe untouched");
+    }
+
+    static void CliffToolRole(Action<bool,string> check)
+    {
+        var first=new CliffEdge(12,24,false);
+        var next=new CliffEdge(12,25,false);
+        var tail=new CliffEdge(12,26,false);
+        var wall=new CliffEdge(20,30,true);
+        var baseInk=new GuideStencil(wall,CliffLine.Toe,80,113,84,113);
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),new[]{wall}){
+            Fronts=new[]{new CliffFront(wall,84,113,true,true)}
+        }.JoinCrest(new Dictionary<CliffEdge,float>{{first,16},{next,16},{tail,16}},crest:false)
+            .WithStencil(new[]{new GuideStencil(first,CliffLine.Single,48,80,48,84),
+                new GuideStencil(next,CliffLine.Single,48,84,48,88),
+                new GuideStencil(tail,CliffLine.Single,48,88,48,92),baseInk});
+
+        var drawn=Draw(draft,CliffLine.Crest,80,87);
+        check(drawn.CrestEdges.ToHashSet().SetEquals(new[]{first,next}) &&
+            drawn.Edges.SequenceEqual(draft.Edges) && drawn.CliffGuideHeights!.SequenceEqual(draft.CliffGuideHeights!) &&
+            drawn.Fronts.SequenceEqual(draft.Fronts) &&
+            drawn.Stencils.Where(piece=>piece.Line==CliffLine.Toe).SequenceEqual(new[]{baseInk}),
+            "a Crest retrace changes the covered Edge sections into crests without creating or retyping a base");
+
+        var edged=Draw(drawn,CliffLine.Single,80,83);
+        check(edged.CrestEdges.SequenceEqual(new[]{next}) && edged.Stencils.Contains(baseInk),
+            "an Edge retrace retypes its own section and keeps the untouched crest and base");
+
+        var folder=Path.Combine(Path.GetTempPath(),"pbr-cliff-tool-role-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var map=TerrainMapKey.From("Maps/Farm","Farm");
+            var store=new ElevationFiles(folder);
+            var initial=store.Update(map,"test","Farm",ElevationEdits.Empty,draft);
+            store.Update(map,"test","Farm",initial,drawn);
+            var read=store.Read(map,"test","Farm");
+            check(read.CrestEdges.ToHashSet().SetEquals(new[]{first,next}) &&
+                read.Stencils.Where(piece=>piece.Line==CliffLine.Toe).SequenceEqual(new[]{baseInk}),
+                "saved crest retypes survive reopening with the separate base unchanged");
+        }
+        finally {Directory.Delete(folder,true);}
+
+        static ElevationEdits Draw(ElevationEdits state,CliffLine tool,int first,int last)
+        {
+            var layout=CliffLayout.Fit(state);
+            var ink=new TerrainGuideInk(layout,(edge,z)=>(
+                new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+            return CrestSketch.DrawStencil(state,Enumerable.Range(first,last-first+1).Select(y=>new Vector2(48,y)).ToArray(),
+                16,ink,layout.Edits.Edges.ToHashSet(),tool);
+        }
     }
 
     static void CliffRetracing(Action<bool,string> check)

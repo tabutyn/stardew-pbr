@@ -8,7 +8,22 @@ namespace StardewPBR;
 // branches and bark without borrowing colours from the ground.
 internal static class TreeRelief
 {
-    public static bool IsTree(Kind k)=>k is Kind.Tree or Kind.Canopy or Kind.Seedling;
+    internal enum OrchardPiece { Other, Crown, Trunk, Litter }
+
+    internal static OrchardPiece Orchard(int x,int y,int width,int height)
+    {
+        if(width!=48 || y<0)return OrchardPiece.Other;
+        int row=y%80;
+        bool mature=x is >=192 and <=336 && (x-192)%48==0;
+        return (mature,row,height) switch {
+            (true,0,64)=>OrchardPiece.Crown,
+            (true,64,16)=>OrchardPiece.Litter,
+            _ when x==384 && row==48 && height==32=>OrchardPiece.Trunk,
+            _=>OrchardPiece.Other
+        };
+    }
+
+    public static bool IsTree(Kind k)=>k is Kind.Tree or Kind.Canopy or Kind.Seedling or Kind.FruitTree;
 
     public static void Apply(Scene scene,float[] luma)
     {
@@ -88,9 +103,28 @@ internal static class TreeRelief
                 float dx=(Relief(j-1)-Relief(j+1))*.5f;
                 float dz=(Relief(j+stride)-Relief(j-stride))*.5f;
                 int pixel=Index(x,y);
-                scene.Normal[pixel]=scene.Proxies[id].Mesh!=null
-                    ?Vector3.Normalize(scene.SurfaceNormal[pixel]+new Vector3(dx*.55f,0,dz*.55f))
-                    :Vector3.Normalize(new(dx,1,dz));
+                if(scene.Proxies[id].Mesh==null)
+                {
+                    scene.Normal[pixel]=Vector3.Normalize(new(dx,1,dz));
+                    continue;
+                }
+
+                float trunk=s.Kind is Kind.Tree or Kind.FruitTree
+                    ?Math.Clamp((y-s.Height+34)/12f,0,1):0;
+                var normal=scene.SurfaceNormal[pixel];
+                if(trunk>0)
+                {
+                    var blended=normal*2;
+                    for(int u=-2;u<=2;u++)
+                    {
+                        if(u==0 || x+u<left || x+u>right || distance[j+u]==0)continue;
+                        blended+=scene.SurfaceNormal[pixel+u]*(3-Math.Abs(u))*.5f;
+                    }
+                    if(blended.LengthSquared()>.01f)
+                        normal=Vector3.Lerp(normal,Vector3.Normalize(blended),trunk*.7f);
+                }
+                float relief=.55f-.32f*trunk;
+                scene.Normal[pixel]=Vector3.Normalize(normal+new Vector3(dx*relief,0,dz*relief));
             }
         }
     }

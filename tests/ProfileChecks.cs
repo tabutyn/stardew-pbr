@@ -151,6 +151,7 @@ internal static class ProfileChecks
         NativeCaveLintel(check);
         CropShapes(check);
         OrchardShape(check);
+        GroundedRoots(check);
         ForestCrown(check);
         ResourceShapes(check);
         MountainBoulders(check);
@@ -323,6 +324,12 @@ internal static class ProfileChecks
     private static void CropShapes(Action<bool,string> check)
     {
         var profiles=new SpriteProfiles(64,64);
+        check(SpriteProfiles.CropShape("474",true)==SpriteProfiles.CropForm.LowHead &&
+              SpriteProfiles.CropShape("481",true)==SpriteProfiles.CropForm.Upright &&
+              SpriteProfiles.CropShape("487",true)==SpriteProfiles.CropForm.Upright &&
+              SpriteProfiles.CropShape("490",true)==SpriteProfiles.CropForm.Deep &&
+              SpriteProfiles.CropShape("490",false)==SpriteProfiles.CropForm.Ordinary,
+            "the marked crop profiles start at maturity and do not change seedlings or custom crops");
         var plants=Proxy.Build(new[]{
             new Sprite(Kind.Plant,12,16,14,22),
             new Sprite(Kind.Trellis,32,16,14,22),
@@ -351,6 +358,22 @@ internal static class ProfileChecks
             "the trellis is shallower and more upright than a broad leaf canopy");
         check(plants[2].Mesh!.Hit(2,1,out float shoot,out _) && shoot>0 &&
             plants[2].Mesh!.Faces.Any(f=>f.Normal.Z>.1f),"small sprouts have a lit top surface");
+        var forms=new SpriteProfiles(32,32);
+        var variants=new[]{SpriteProfiles.CropForm.LowHead,SpriteProfiles.CropForm.Upright,SpriteProfiles.CropForm.Deep};
+        var formsMeshes=Proxy.Build(variants.Select(_=>new Sprite(Kind.Plant,0,0,14,22)).ToArray());
+        for(int v=0;v<variants.Length;v++)
+        {
+            var stamp=forms.Shape(v,0,0,14,22,crop:variants[v])!;
+            for(int y=0;y<22;y++)
+            for(int x=0;x<14;x++)
+                if(Leaf(x,y))stamp.Set(x,y,160);
+        }
+        forms.Fit(formsMeshes,false);
+        var low=formsMeshes[0].Mesh!;var upright=formsMeshes[1].Mesh!;var deep=formsMeshes[2].Mesh!;
+        check(low.Hit(7,5,out var head,out _) && upright.Hit(7,5,out var stalk,out _) &&
+              head+5<stalk && deep.Faces.Min(f=>f.A.Y)<crop.Faces.Min(f=>f.A.Y)-2 &&
+              formsMeshes.All(p=>Enumerable.Range(0,14*22).All(i=>p.Mesh!.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14))),
+            "low heads, vertical stems and deeper pumpkin volume keep the same painted stencil");
         var grass=plants[3].Mesh!;
         check(Enumerable.Range(0,14*14).All(i=>grass.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14)) &&
             grass.Faces.Any(f=>f.Normal.Y>.2f) && grass.Faces.Any(f=>f.Normal.Y<-.2f),
@@ -368,6 +391,11 @@ internal static class ProfileChecks
 
     private static void OrchardShape(Action<bool,string> check)
     {
+        check(TreeRelief.Orchard(240,80,48,64)==TreeRelief.OrchardPiece.Crown &&
+              TreeRelief.Orchard(384,128,48,32)==TreeRelief.OrchardPiece.Trunk &&
+              TreeRelief.Orchard(240,144,48,16)==TreeRelief.OrchardPiece.Litter &&
+              TreeRelief.Orchard(144,80,48,64)==TreeRelief.OrchardPiece.Other,
+            "native orchard layers distinguish the root and canopy from the painted litter");
         const int width=40,height=62;
         var profiles=new SpriteProfiles(80,80);
         var sprites=Proxy.Build(new[]{new Sprite(Kind.FruitTree,5,6,width,height)});
@@ -394,6 +422,30 @@ internal static class ProfileChecks
         check(gaps.Keys.Any(i=>i/80>68 && top[i]>28 && gaps[i].Bottom>13) &&
             top[67*80+25]>0,
             "the canopy casts at height without putting an invisible wall around the trunk");
+    }
+
+    static void GroundedRoots(Action<bool,string> check)
+    {
+        const int w=30,h=48;
+        foreach(var kind in new[]{Kind.Tree,Kind.FruitTree,Kind.Stump})
+        {
+            var stamps=new SpriteProfiles(w,h);
+            var proxy=Proxy.Build(new[]{new Sprite(kind,0,0,w,h)});
+            var stamp=stamps.Shape(0,0,0,w,h)!;
+            bool Ink(int x,int y)=>(x is >=11 and <=18 && y>=10) ||
+                (x is >=6 and <=10 && y is >=35 and <=41) ||
+                (x is >=19 and <=23 && y is >=33 and <=44);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+                if(Ink(x,y))stamp.Set(x,y,160);
+            stamps.Fit(proxy,false);
+            var mesh=proxy[0].Mesh!;
+            var points=mesh.Faces.SelectMany(f=>new[]{f.A,f.B,f.C});
+            check(points.Any(p=>p.X==7 && p.Y==-6 && p.Z==0) &&
+                  points.Any(p=>p.X==22 && p.Y==-3 && p.Z==0) &&
+                  Enumerable.Range(0,w*h).All(i=>mesh.Hit(i%w,i/w,out _,out _)==Ink(i%w,i/w)),
+                $"{kind} roots meet the floor at both painted tip rows without filling the surrounding gaps");
+        }
     }
 
     private static void ForestCrown(Action<bool,string> check)

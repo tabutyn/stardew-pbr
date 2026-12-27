@@ -146,6 +146,9 @@ internal static class CrestSketch
         }
         if(pieces.Count==0)return draft;
 
+        // Splicing can add the untouched tails of old guides. Only the
+        // parts receiving the new stroke take the selected outline type.
+        var painted=pieces.Where(piece=>piece.Line==CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
         if(role!=CliffLine.Toe)Splice(pieces,guides.Segments,role);
         var drawn=pieces.Select(piece=>piece.Part).ToHashSet();
         foreach(var (edge,level) in added)
@@ -153,7 +156,7 @@ internal static class CrestSketch
             var path=Path(edge,level);
             if(!drawn.Contains(path.Part))pieces.Add(GuideStencil.At(path.Part,path.A,path.A));
         }
-        return draft.JoinCrest(added,role==CliffLine.Crest).WithStencil(pieces);
+        return draft.JoinCrest(added,role==CliffLine.Crest,painted).WithStencil(pieces);
 
         void JoinOpenEnds()
         {
