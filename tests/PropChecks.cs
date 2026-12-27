@@ -293,6 +293,29 @@ internal static class PropChecks
               broccoli.Blocks(new Vector3(7.5f,-20,1.0f),new Vector3(0,40,0)),
             "broccoli crowns stay above the floor with a rooted stalk and clear space beside it");
 
+        var star=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)268"))!;
+        var fruit=star.At(star.Place(0,0)).Mesh!.WorldFaces;
+        var pumpkin=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)276"))!;
+        var pumpkinArt=pumpkin.At(pumpkin.Place(0,0));
+        var ribs=pumpkinArt.Mesh!.WorldFaces;
+        int ring=0;
+        for(int i=0;i<10;i++)
+        {
+            float a=i*MathF.Tau/10;
+            if(ribs.Any(f=>MathF.Abs(f.A.Z-2.51f)<.001f &&
+                MathF.Abs(pumpkinArt.Art.X+f.A.X-(7.98f+6.37f*1.074f*MathF.Cos(a)))<.001f))ring++;
+        }
+        check(fruit.Any(f=>f.Normal.Y>.99f && f.A.Z>4 && f.B.Z>4 && f.C.Z>8) &&
+              fruit.Any(f=>MathF.Abs(f.A.Z)<.001f) && ring==10,
+            "the starfruit has a seated five-point cross section and the pumpkin has ten rounded ribs");
+
+        var pine=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)832"))!;
+        var tropical=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)91"))!;
+        var arc=tropical.At(tropical.Place(0,0)).Mesh!.WorldFaces;
+        check(pine.Top>tropical.Top+4 && arc.All(f=>f.A.Z>=-.001f && f.B.Z>=-.001f && f.C.Z>=-.001f) &&
+              ForageArt.Match("(O)Powdermelon",8,3*16,10*16,secondary:true)==ForageForm.Powdermelon,
+            "pineapple leaves rise above the low ground-seated banana and modern melon uses its own art");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

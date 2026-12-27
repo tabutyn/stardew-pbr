@@ -45,6 +45,7 @@
     <Compile Include="../src/ArtisanPickups.cs" />
     <Compile Include="../src/DrinkPickups.cs" />
     <Compile Include="../src/HarvestRoots.cs" />
+    <Compile Include="../src/HarvestFruit.cs" />
     <Compile Include="../src/WildForage.cs" />
     <Compile Include="../src/WildTreeGeometry.cs" />
     <Compile Include="../src/BareTreeGeometry.cs" />

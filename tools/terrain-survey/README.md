@@ -32,7 +32,7 @@ The probe exits when the batch finishes. Start it again with the same output dir
 
 To test a small crest adjustment against native geometry, use a fresh output directory and set `PBR_SURVEY_VERIFY_SURFACE=1` for a selection of bundled maps with paired crest and base guides, such as `maps/farm,maps/island_secret`. The probe checks the first window of each map. The untouched overlay must leave the reconstructed height field identical. A raised crest must still project onto the painted crest. The preview and the terrain rebuilt from the saved JSON must agree. Results are in `*.surface.json` beside the capture.
 
-The surface check also accepts `PBR_SURVEY_VOLCANO_LEVELS`. It saves the generated guides to a disposable draft, checks that importing them leaves native heights intact, and verifies that the edited crest rebuilds from the layout’s own file.
+The surface check also accepts `PBR_SURVEY_MINES` and `PBR_SURVEY_VOLCANO_LEVELS`. It saves the generated guides to a disposable draft, checks that importing them leaves native heights intact, and verifies that the edited crest rebuilds from the layout’s own file.
 
 The camera check reports which matte, rock, ground and water samples match the captured terrain depth in `*.camera.json`. The two `*.rgba` images contain row-major RGBA bytes at the reported width and height.
 
