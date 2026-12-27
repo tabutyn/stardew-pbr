@@ -52,7 +52,10 @@ internal enum ForageForm
     Sandstone, Granite, Basalt, Limestone, Soapstone, Hematite, Mudstone, Obsidian, Slate, FairyStone, StarShards,
     PlainBait, DeluxeBait, SpecificBait, ChallengeBait, MagicBait, WildBait, MagnetBait,
     Spinner, DressedSpinner, BarbedHook, CuriosityLure, QualityBobber, SonarBobber,
-    LeadBobber, TreasureHunter, TrapBobber, CorkBobber, GoldenBobber
+    LeadBobber, TreasureHunter, TrapBobber, CorkBobber, GoldenBobber,
+    WarpTotem, RainTotem, TreasureTotem, CherryBomb, Bomb, MegaBomb, TranslationGuide, EnergyTonic, MuscleRemedy,
+    FieldSnack, Stardrop, DecorativePot, PumpkinLantern, BugSteak, MonsterMusk, MushroomTreeSeed,
+    Firework, GalaxySoul, HorseFlute, IceCrate, LatchedCrate, BoardedCrate, CookoutKit, TentKit
 }
 
 internal static class ForageArt
@@ -81,6 +84,8 @@ internal static class ForageArt
         "(O)SonarBobber"=>(56,ForageForm.SonarBobber),
         "(O)SpecificBait"=>(57,ForageForm.SpecificBait),
         "(O)ChallengeBait"=>(72,ForageForm.ChallengeBait),
+        "(O)TentKit"=>(59,ForageForm.TentKit),
+        "(O)TreasureTotem"=>(71,ForageForm.TreasureTotem),
         _=>(-1,ForageForm.None)
     };
 
@@ -155,7 +160,8 @@ internal static class ForageArt
         _ when PlatedMeals.Frame(index) is var plate && plate!=ForageForm.None=>plate,
         _ when BowlMeals.Frame(index) is var bowl && bowl!=ForageForm.None=>bowl,
         _ when CountertopFood.Frame(index) is var food && food!=ForageForm.None=>food,
-        _=>FishingTackle.Frame(index)
+        _ when FishingTackle.Frame(index) is var tackle && tackle!=ForageForm.None=>tackle,
+        _=>SmallCrafts.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -205,5 +211,6 @@ internal static class ForageArt
         art<=ForageForm.MossSoup?BowlMeals.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.GingerAle?CountertopFood.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.StarShards?MineralPickups.Build(art,width,height,left,top,mask,mirror):
-        FishingTackle.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.GoldenBobber?FishingTackle.Build(art,width,height,left,top,mask,mirror):
+        SmallCrafts.Build(art,width,height,left,top,mask,mirror);
 }
