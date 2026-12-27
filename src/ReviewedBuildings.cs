@@ -37,29 +37,19 @@ internal sealed partial class Builder
         Box(71,75,3,8,4,17);
         Box(67,79,3,10,16,22);
         Box(77,79,4,6,20,30);
-        HollowFlue(55,68,19,28,58,47,77,2,5);
+        // The front course starts at row 14 in the 111-row frame.
+        HollowFlue(55,68,20,28,57,46,77,1.5f,5);
     }
 
     void HousePorch()
     {
-        // The front band at rows 128–143 is vertical fascia beside
-        // two eight-row steps. All three sections share the row 127 deck.
-        Box(0,128,7,52,0,9);
-        // The upright boards reach row 128. Their fronts are seven
-        // units behind the stair toe, flush with the top landing.
-        Fascia(0,63);Fascia(112,128);
-        void Fascia(float left,float right)
-        {
-            // A short splayed foot joins the vertical boards to the toe.
-            // The upright portion shares its upper edge with the deck.
-            var a=P(left,2,0);var b=P(right,2,0);var c=P(right,7,2);var d=P(left,7,2);
-            Quad(a,b,c,d,Vector3.UnitY);
-            Tri(a,d,P(left,7,0),-Vector3.UnitX);
-            Tri(b,c,P(right,7,0),Vector3.UnitX);
-            Quad(a,b,P(right,7,0),P(left,7,0),-Vector3.UnitZ);
-        }
-        Box(63,112,0,3.5f,0,4.5f);
-        Box(63,112,3.5f,7,0,9);
+        // Rows 128–141 are fourteen upright board pixels. The toe
+        // is two pixels behind the step and the top is level across both
+        // sides, including the six-pixel strip under the right railing.
+        Box(0,63,2,52,0,14);
+        Box(112,128,2,52,0,14);
+        Box(63,112,0,2,0,6);
+        Box(63,112,2,52,0,14);
     }
 
     void HouseMailbox()

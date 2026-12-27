@@ -6,6 +6,18 @@ internal static class LanternMotionChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        check(Enumerable.Range(26,12).All(d=>LanternMotion.GuideDots(d)>=7) &&
+            LanternMotion.GuideDots(31)==9,"guide survives the usual floor separation and crosses the former cutoff");
+        check(LanternMotion.GuideDots(8.9f)==0 && LanternMotion.GuideDots(9)==1 &&
+            LanternMotion.GuideDots(float.NaN)==0,"overlapping cursor stamps stay clear");
+        check(new[]{1f,2.5f,4f,6f}.All(scale=>
+        {
+            var offset=new Vector2(96,-72)*scale;
+            float d=offset.Length()/scale;
+            int dots=LanternMotion.GuideDots(d);
+            float gap=d-(6+(dots-1)*LanternMotion.DotPitch);
+            return dots==45 && gap>=3 && gap<3+LanternMotion.DotPitch;
+        }),"long displaced HUD guide reaches the lamp at every zoom");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},

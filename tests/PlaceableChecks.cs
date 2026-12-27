@@ -223,10 +223,11 @@ internal static class PlaceableChecks
               kiln.BlocksColumn(8,0,6.75f,7.25f) && firing.BlocksColumn(8,0,6.75f,7.25f),
             "the native charcoal kiln closes its front without removing the back of the chamber");
 
-        var incubator=Builder.Make(Design.Incubator,16,32,10);
+        var incubator=Builder.Make(Design.Incubator,16,32,13);
         check(Designs.Craft(101)==Design.Incubator && Designs.Craft(102)==Design.Incubator &&
-              !incubator.BlocksColumn(7,5,20.25f,21.65f) && incubator.BlocksColumn(7,5,18.5f,19.5f) &&
-              incubator.BlocksColumn(12,5,20.25f,21.65f),
+              !incubator.BlocksColumn(7,6,17.65f,19.55f) && incubator.BlocksColumn(7,6,16.5f,17.25f) &&
+              incubator.BlocksColumn(12,6,17.65f,19.55f) && incubator.Hit(7,0,out _,out _) &&
+              incubator.Hit(7,11,out float lip,out _) && lip>19,
             "both native egg poses use a recessed bed and a raised incubator rim");
 
         var computer=Builder.Make(Design.FarmComputer,16,32,10);

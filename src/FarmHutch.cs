@@ -104,7 +104,7 @@ internal sealed partial class Builder
         foreach(var (left,right) in hutchMerlons)
         {
             Box(left,right,57,63,37,44.25f);
-            Box(left,right,12,18,38,44.5f);
+            Box(left,right,14,18,38,46);
         }
 
         (float X,float Z)[] arch={(44,39),(47,42),(48,45),(52,50),(60,50),(64,45),(65,42),(68,39)};
@@ -116,7 +116,9 @@ internal sealed partial class Builder
             if(x==0)Roof(55,63,39,(0,39.75f),(2,42),(7,42));
             else Roof(55,63,39,(105,42),(110,42),(112,39.75f));
             Box(x,x+7,42,49,39,44);
-            Box(x,x+7,27,34,39,42);
+            // The side finial reaches above the 50-high front corner.
+            // Its back edge still ends on the native stone course.
+            Box(x,x+7,18,25,39,51);
             Box(x,x+7,18,23,38,41);
         }
     }
@@ -126,7 +128,9 @@ internal sealed partial class Builder
         // A shallow projecting stone hood sits above the centered doors.
         // The dark grille and timber door paint stay on the upright wall.
         Roof(.25f,4,32,(39,32),(44,37),(68,37),(73,32));
-        Roof(2,14,43,(44,43),(48,49),(52,60.5f),(60,60.5f),(64,49),(68,43));
+        // At the centre the crest starts on row 42. Leave the roof
+        // above it clear and align the shallow lip with the next course.
+        Roof(2,9,43,(44,43),(48,49),(52,60.5f),(60,60.5f),(64,49),(68,43));
         Box(43,47,1,3,0,32);
         Box(65,69,1,3,0,32);
     }

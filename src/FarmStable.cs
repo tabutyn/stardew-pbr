@@ -22,8 +22,8 @@ internal sealed partial class Builder
         Eaves(3.75f,32,3,(0,StableRoofAt(0)),(64,StableRoofAt(64)));
         StablePost(2,8);
         StablePost(57,62);
-        Box(1,9,16.5f,18.5f,StableDeck,4);
-        Box(55,63,16.5f,19,StableDeck,4.5f);
+        Box(1,9,4,9,StableDeck,4);
+        Box(55,63,4,9,StableDeck,4.5f);
 
         // The four open panes come from the transparent sections of the
         // back wall. A thin horizontal rail splits both pairs of panes.
@@ -43,7 +43,7 @@ internal sealed partial class Builder
     }
 
     void StablePost(float left,float right)=>
-        Roof(16.5f,20.5f,StableDeck,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
+        Roof(4.5f,8.5f,StableDeck,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
 
     void StableWall(float left,float right,float bottom)=>
         Roof(StableWallNear,StableWallFar,bottom,(left,StableRoofAt(left)-3),(right,StableRoofAt(right)-3));
@@ -64,7 +64,9 @@ internal sealed partial class Builder
     {
         // Rounded ends face along Y. The painted dark center sits low
         // above the deck, to the left of the square trough.
-        DisplayRod(P(15.5f,19,7),P(15.5f,29,7),5.3f,5.3f,24);
+        // In the 96-row frame hay begins at row 63. Keep the upper
+        // tangent on that row and the bottom tangent on the deck.
+        DisplayRod(P(15.5f,19,6),P(15.5f,23,6),4,4,24);
     }
 
     // The blue water occupies x50–56, rows 63–67. This ellipse is

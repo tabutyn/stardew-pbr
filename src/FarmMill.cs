@@ -100,12 +100,16 @@ internal sealed partial class Builder
     {
         // The tan channel begins at x37, row94 and falls diagonally
         // toward the bin opening. Leave the dark channel between its lips.
-        (float X,float Z)[] top={(37,25),(41,23),(49.5f,12),(50,11.5f)};
-        float Rear(float x)=>11+Math.Clamp(x-40,0,9.5f)*.45f;
-        Extrude(6,11,0,2,top,backAt:Rear);
-        var lips=top.Select(p=>(p.X,p.Z+1.5f)).ToArray();
-        Eaves(4,6,3.5f,lips);
-        Extrude(11,13,0,3.5f,lips,Rear,x=>Rear(x)+2);
+        // The dark slot is x41–49, between two parallel raised edges.
+        // Its floor descends into the opening and the outer lip steps
+        // in towards the bin, leaving the underside clear.
+        (float X,float Z)[] top={(37,24),(40,22),(42,20),(48,14),(50,12.5f),(51,12.25f)};
+        float Near(float x)=>5+Math.Clamp(x-40,0,11)*.47f;
+        float Far(float x)=>Near(x)+5;
+        Extrude(5,10,0,1.5f,top,Near,Far);
+        var lips=top.Select(p=>(p.X,p.Z+2)).ToArray();
+        Extrude(3,5,0,4.5f,lips,x=>Near(x)-2,Near);
+        Extrude(10,12,0,3.5f,lips,Far,x=>Far(x)+1.5f);
     }
 
     void MillBin()
@@ -122,9 +126,13 @@ internal sealed partial class Builder
             Vector3 Along(Vector2 p,float z)=>P(p.X,p.Y,z);
             var a=outer[i];var b=outer[j];var c=inner[j];var d=inner[i];
             var side=Along((a+b)*.5f-center,0);
-            Quad(Along(a,0),Along(b,0),Along(b,12),Along(a,12),side);
-            Quad(Along(a,12),Along(b,12),Along(c,12),Along(d,12),Vector3.UnitZ);
-            Quad(Along(d,2.5f),Along(c,2.5f),Along(c,12),Along(d,12),-side);
+            // The two-row band at rows 112–113 is the front rim.
+            // Keep the back rim at 98 and the floor below both rims.
+            float Rim(Vector2 p)=>p.Y<=4?14:12;
+            float za=Rim(a),zb=Rim(b);
+            Quad(Along(a,0),Along(b,0),Along(b,zb),Along(a,za),side);
+            Quad(Along(a,za),Along(b,zb),Along(c,zb),Along(d,za),Vector3.UnitZ);
+            Quad(Along(d,2.5f),Along(c,2.5f),Along(c,zb),Along(d,za),-side);
             Tri(Along(center,2.5f),Along(d,2.5f),Along(c,2.5f),Vector3.UnitZ);
             Tri(Along(center,0),Along(a,0),Along(b,0),-Vector3.UnitZ);
         }

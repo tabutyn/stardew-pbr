@@ -86,7 +86,16 @@ internal sealed class BedArt
                         start=y;break;
                     }
             }
-            if(post && !layout.Platform)start=Math.Min(start,layout.FootRow-3);
+            // The round finial can project outside the post footprint.
+            // Trace its contiguous wood above the board, stopping at
+            // the first quilt texel instead of squaring off the corners.
+            if(layout.CarvedFoot && (x<6 || x>=width-6))
+            {
+                int top=start;
+                while(top>layout.FootRow-7 && Wood(x,top-1))top--;
+                start=top;
+            }
+            else if(post && !layout.Platform)start=Math.Min(start,layout.FootRow-3);
             if(layout.Slots==41 && Wood(x,layout.FootRow-1))start=Math.Min(start,layout.FootRow-1);
             for(int y=start;y<=last;y++)
             {

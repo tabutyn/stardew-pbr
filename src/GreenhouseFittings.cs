@@ -141,7 +141,7 @@ internal sealed partial class Builder
         if(sprite.Design==Design.MapAnimalBarrel)
         {
             // Lid spans rows 3..12, with a flat ring at Z19.
-            builder.Turn(8,6.75f,7.9f,6.2f,24,(0,.8f),(4,.96f),(11,1),(17,.92f),(19,.86f));
+            builder.MapAnimalFixture(Design.MapAnimalBarrel);
         }
         else if(sprite.Design==Design.MapAnimalBasin)
         {

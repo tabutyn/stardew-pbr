@@ -60,7 +60,7 @@ internal sealed class Sunlight
                 sheet.Y+256<view.Y || sheet.Y>view.Y+view.Height+256)return;
             float rise=Max(.34f,d.Z);
             sheet.Project(mask,w,h,sheet.X+10000*d.X,sheet.AnchorY+10000*d.Y,
-                rise*10000,20000,65,stamps);
+                rise*10000,20000,65,stamps,directional:true);
         }
         if(includeStatic)foreach(var sheet in map.Sheets)if(!sheet.Flame)Cast(sheet);
         foreach(var actor in actors)Cast(actor);
