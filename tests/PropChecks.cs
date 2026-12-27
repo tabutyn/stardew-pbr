@@ -609,6 +609,16 @@ internal static class PropChecks
               dragonTooth.Top>boneChip.Top+3 && boneChip.Top<2.5f,
             "island finds retain rounded rib sections while a bone fragment sits lower than the tooth");
 
+        var pearl=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)797"))!;
+        var wing=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)767"))!;
+        var egg=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)413"))!;
+        check(pearl.NativeContacts && wing.NativeContacts && wing.Top<pearl.Top/2 && egg.Top>pearl.Top &&
+              ForageArt.Item("(O)439")==ForageForm.SlimeEgg &&
+              ForageArt.Item("(O)857")==ForageForm.TigerSlimeEgg &&
+              ForageArt.Match("(O)CalicoEgg",8,7*16,0,secondary:true)==ForageForm.CalicoEgg &&
+              ForageArt.Match("(O)FarAwayStone",8,16,0,secondary:true)==ForageForm.None,
+            "native valuables distinguish rounded eggs and pearls, low wing membranes and correct atlas frames");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

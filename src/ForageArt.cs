@@ -67,7 +67,10 @@ internal enum ForageForm
     FairyRose, BlueJazz, RottenPlant, RottenLeaves, PickedTeaLeaves,
     SecretNote, LostBook, JournalScrap, OrnateBook, FieldJournal, Guidebook, ReferenceBook,
     IslandSkull, IslandSpine, IslandTail, IslandLeg, IslandRibs, SnakeSkull, SnakeVertebrae,
-    MummifiedBat, MummifiedFrog, DragonTooth, BoneFragment
+    MummifiedBat, MummifiedFrog, DragonTooth, BoneFragment,
+    GoldenWalnut, GoldenPumpkin, LooseStone, SlimeEgg, MermaidPendant, BugMeat, SlimeDrop, BatWing,
+    SolarEssence, VoidEssence, Pearl, VoidPendant, SquidInk, TigerSlimeEgg, QiGem, FairyDust, QiFruit,
+    FarAwayStone, CalicoEgg
 }
 
 internal static class ForageArt
@@ -113,7 +116,8 @@ internal static class ForageArt
         "(O)TroutDerbyTag"=>(13,ForageForm.TroutDerbyTag),
         "(O)PetLicense"=>(138,ForageForm.PetLicense),
         "(O)GoldenAnimalCracker"=>(121,ForageForm.GoldenAnimalCracker),
-        _=>BookPickups.Modern(id)
+        _ when BookPickups.Modern(id) is var book && book.Form!=ForageForm.None=>book,
+        _=>RarePickups.Modern(id)
     };
 
     static ForageForm Frame(int index)=>index switch {
@@ -193,7 +197,8 @@ internal static class ForageArt
         _ when TradeMaterials.Frame(index) is var goods && goods!=ForageForm.None=>goods,
         _ when GatheredPlants.Frame(index) is var plant && plant!=ForageForm.None=>plant,
         _ when BookPickups.Frame(index) is var book && book!=ForageForm.None=>book,
-        _=>FossilPickups.IslandFrame(index)
+        _ when FossilPickups.IslandFrame(index) is var fossil && fossil!=ForageForm.None=>fossil,
+        _=>RarePickups.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -249,5 +254,6 @@ internal static class ForageArt
         art<=ForageForm.GoldenAnimalCracker?TradeMaterials.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.PickedTeaLeaves?GatheredPlants.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.ReferenceBook?BookPickups.Build(art,width,height,left,top,mask,mirror):
-        FossilPickups.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.BoneFragment?FossilPickups.Build(art,width,height,left,top,mask,mirror):
+        RarePickups.Build(art,width,height,left,top,mask,mirror);
 }
