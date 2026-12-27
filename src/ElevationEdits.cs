@@ -165,9 +165,10 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         }
     }
 
-    internal ElevationEdits JoinCrest(IReadOnlyDictionary<CliffEdge,float> added,bool crest=true)
+    internal ElevationEdits JoinCrest(IReadOnlyDictionary<CliffEdge,float> added,bool crest=true,
+        IReadOnlySet<CliffEdge>? painted=null)
     {
-        if(added.Count==0)return this;
+        if(added.Count==0 && painted is not {Count:>0})return this;
         var guides=new Dictionary<CliffEdge,float?>();
         for(int i=0;i<Edges.Length;i++)guides[Edges[i]]=GuideHeight(i);
         var crests=CrestEdges.ToHashSet();
@@ -177,6 +178,19 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             if(!guides.TryAdd(edge,height))continue;
             if(crest)crests.Add(edge);
             sides.Add(edge);
+        }
+        if(painted is {Count:>0})
+        {
+            var fronts=Fronts.Select(front=>front.Edge).ToHashSet();
+            foreach(var edge in painted)
+            {
+                if(!guides.ContainsKey(edge) || fronts.Contains(edge))continue;
+                // Reusing an outline position keeps its datum but takes
+                // the type of the stroke the user just drew over it.
+                sides.Add(edge);
+                if(crest)crests.Add(edge);
+                else crests.Remove(edge);
+            }
         }
         return this with {Edges=guides.Keys.ToArray(),CliffGuideHeights=guides.Values.ToArray(),
             SingleEdges=sides.ToArray(),CrestEdges=crests.ToArray(),
