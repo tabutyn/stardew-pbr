@@ -66,6 +66,7 @@
     <Compile Include="../src/GatheredPlants.cs" />
     <Compile Include="../src/BookPickups.cs" />
     <Compile Include="../src/RarePickups.cs" />
+    <Compile Include="../src/DropGeometry.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />

@@ -43,6 +43,50 @@ internal static class PropChecks
             sunlight.Project(view,sky,pose,shared,false);
             return exact.SequenceEqual(shared);
         }
+        var dropArt=new DropGeometry.Art(ink,ForageForm.Wood);
+        var falling=DropGeometry.Project(97.9f,115.8f,147,.8f,false,true,17,5,4,2);
+        var shown=DropGeometry.Project(97.9f,115.8f,147,.8f,true,false,17,5,4,2);
+        var shifted=DropGeometry.Project(97.9f,115.8f,147,.8f,false,true,21,9,12,6);
+        check(falling==new DropGeometry.Projection(20,26,.25f,.75f,.8f,8,true) &&
+              shown.Left==29 && shown.Top==36 && Math.Abs(shown.PhaseX-.85f)<.0001f &&
+              Math.Abs(shown.PhaseY-.35f)<.0001f &&
+              shifted==falling with {Left=12,Top=22},
+            "dropping a native item keeps the viewport-snapped pose and menu centering across scene origins");
+        var dropShape=dropArt.Fit(falling.Scale,falling.PhaseX,falling.PhaseY,falling.Flip)!;
+        var suspended=dropShape.Place(falling.Left,falling.Top,rise:falling.Rise);
+        var settled=dropShape.Place(falling.Left,falling.Top+falling.Rise);
+        bool CoversDrop(int x,int y)
+        {
+            int u=(int)MathF.Floor((x+.5f-falling.PhaseX)/falling.Scale);
+            int v=(int)MathF.Floor((y+.5f-falling.PhaseY)/falling.Scale);
+            return (uint)u<16 && (uint)v<16 &&
+                suspended.Pixel(falling.Left+x,falling.Top+y)==ink[v*16+15-u] ||
+                ((uint)u>=16 || (uint)v>=16) && !suspended.Covers(falling.Left+x,falling.Top+y);
+        }
+        check(dropShape.NativeContacts && Enumerable.Range(0,256).All(i=>CoversDrop(i%16,i/16)) &&
+              suspended.AnchorY==settled.AnchorY &&
+              Enumerable.Range(0,suspended.Width*suspended.Height).All(i=>
+              {
+                  int x=suspended.Left+i%suspended.Width,y=suspended.Y-suspended.Height+i/suspended.Width;
+                  return !suspended.Covers(x,y) || Math.Abs(scene.Pick(x,y,new[]{suspended}).Point.Z-
+                      scene.Pick(x,y+falling.Rise,new[]{settled}).Point.Z-falling.Rise)<.012f;
+              }),
+            "an airborne pickup retains its scaled paint and lifts geometry without moving the resting anchor");
+        var dropLayer=new ObjectSheets();
+        dropLayer.Replace(new[]{suspended});
+        var dropView=new View(0,0,w,h,0,0);
+        var dropSky=Sky.At(427,1100,1220,0,0);
+        var airShadow=new float[w*h];var restShadow=new float[w*h];var noDropShadow=new float[w*h];
+        sunlight.Project(dropView,dropSky,dropLayer.Include(Array.Empty<Cutout>()),airShadow);
+        sunlight.Project(dropView,dropSky,new[]{settled},restShadow);
+        dropLayer.Replace(Array.Empty<Cutout>());
+        sunlight.Project(dropView,dropSky,dropLayer.Include(Array.Empty<Cutout>()),noDropShadow);
+        var noObjects=new float[w*h];
+        sunlight.Project(dropView,dropSky,Array.Empty<Cutout>(),noObjects);
+        check(!airShadow.SequenceEqual(restShadow) && !airShadow.SequenceEqual(noDropShadow) &&
+              noDropShadow.SequenceEqual(noObjects),
+            "a falling pickup moves its cast shadow and removal restores the original ground lighting");
+
         check(SaplingFrame.ForStage(0)==new SaplingFrame(32,128,16) &&
             SaplingFrame.ForStage(1)==new SaplingFrame(0,128,16) &&
             SaplingFrame.ForStage(2)==new SaplingFrame(16,128,16) &&
