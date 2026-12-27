@@ -915,12 +915,12 @@ internal sealed partial class Survey
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             MachinePaint? machine=paint?sheet?.Prop?.MachineTexture:null;
             if(paint && owner>=0 && (Builder.AuthoredCraftablePaint(p.Art.Design) ||
-                ((p.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant or Kind.Bush or Kind.Brush or Kind.Grass or Kind.Tree or Kind.Twig) ||
+                ((p.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant or Kind.Bush or Kind.Brush or Kind.Grass or Kind.Tree or Kind.Twig or Kind.FruitTree) ||
                  p.Art.Kind==Kind.Prop && p.Form is Form.Stone or Form.Shrub or Form.Branch) && p.Mesh.NativeContacts) &&
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
             {
                 scene.Frame.World.PlacardInk.TryGetValue(owner,out var glyph);
-                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind is Kind.Bush or Kind.Brush or Kind.Grass or Kind.Tree || PlanterArt.Model(p.Art.Design)?MachinePaint.LeafWrap.From(art,p):default,
+                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind is Kind.Bush or Kind.Brush or Kind.Grass or Kind.Tree or Kind.FruitTree || PlanterArt.Model(p.Art.Design)?MachinePaint.LeafWrap.From(art,p):default,
                     new MachinePaint.FaceDecal(glyph,p.Art.X,(int)p.Front));
             }
             // Compare with normals in stored coordinates, where the

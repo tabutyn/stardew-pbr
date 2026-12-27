@@ -1,17 +1,52 @@
 namespace StardewPBR;
 
+internal enum DungeonBackdrop { Mine,Slime,Desert,Quarry }
+
 internal static class DungeonArt
 {
     internal const int Columns=16;
 
-    internal static bool Sheet(string name)
+    static string Palette(string name)
     {
         const string folder="maps/mines/";
         var asset=name.Replace((char)92,'/').ToLowerInvariant();
-        return asset.StartsWith(folder,StringComparison.Ordinal) && asset[folder.Length..] is
-            "mine" or "mine_dark" or "mine_frost" or "mine_lava" or "mine_lava_dark" or
-            "mine_desert" or "mine_desert_dark";
+        return asset.StartsWith(folder,StringComparison.Ordinal)?asset[folder.Length..]:"";
     }
+
+    static bool Standard(string palette)=>palette is
+        "mine" or "mine_dark" or "mine_frost" or "mine_lava" or "mine_lava_dark" or
+        "mine_desert" or "mine_desert_dark";
+
+    internal static bool Sheet(string name)=>Standard(Palette(name));
+
+    // These native palettes retain the terrain stamp layout. Fixture
+    // recipes still require the original atlas validation.
+    internal static bool TerrainSheet(string name)
+    {
+        string palette=Palette(name);
+        return Standard(palette) || palette is "mine_slime" or "mine_quarryshaft" or "mine_dino" or "mine_frost_dark" or
+            "mine_dangerous" or "mine_dark_dangerous" or "mine_frost_dangerous" or "mine_frost_dark_dangerous" or
+            "mine_lava_dangerous" or "mine_lava_dark_dangerous" or "mine_desert_dangerous" or
+            "mine_desert_dark_dangerous" or "mine_slime_dangerous";
+    }
+
+    internal static DungeonBackdrop Backdrop(string name)=>Palette(name) switch
+    {
+        "mine_slime_dangerous"=>DungeonBackdrop.Slime,
+        "mine_desert_dark_dangerous"=>DungeonBackdrop.Desert,
+        "mine_quarryshaft"=>DungeonBackdrop.Quarry,
+        _=>DungeonBackdrop.Mine
+    };
+
+    internal static bool Matte(DungeonBackdrop backdrop,int red,int green,int blue)=>backdrop switch
+    {
+        DungeonBackdrop.Slime=>(red|green|blue)==0,
+        DungeonBackdrop.Desert=>(red,green,blue)==(1,0,1),
+        // The quarry has several dark mottled backdrop colors. Its
+        // masonry starts at higher green values even in its toe shadows.
+        DungeonBackdrop.Quarry=>red<50 && green<19 && blue<50,
+        _=>MineLobbyArt.VoidInk(red,green,blue)
+    };
 
     internal static bool FixedCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
         "maps/farmcave" or "maps/island_farmcave" or "maps/skullcave" or "maps/witchwarpcave" or "maps/islandsoutheastcave";

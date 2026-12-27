@@ -283,30 +283,66 @@ def trace_turf_caps(p,tracks,turf):
     solid=(p["flags"]&(BAD|2)==2) & (p["rock"]!=0)
     h,w=turf.shape
     best=turf[:-1] & ~turf[1:] & solid[1:]
+
+    def joins(track,candidates,i,j):
+        return abs(candidates[i]-track[j][1])<=max(3,abs(track[i][1]-track[j][1]))
+
     result=[]
     for track in tracks:
         candidates=[]
         for x,crest,toe,plane in track:
             choice=None
-            if 0<x<w and crest>=3:
-                start=max(3,crest-4)
+            if 0<x<w and crest>=7:
+                start=max(7,crest-20)
                 limit=min(h-5,toe-6,crest+17)
                 for y in range(start,limit+1):
-                    if not best[y-1,x] or turf[y-3:y,x].sum()<2:continue
+                    if not best[y-1,x] or turf[y-7:y,x].sum()<5:continue
                     if (solid[y:y+5,x] & ~turf[y:y+5,x]).sum()<4:continue
+                    # A spot of moss inside the stone is not a new cap.
+                    # When climbing above the fitted lip, follow this wall
+                    # without crossing a floor gap or another course.
+                    if y<crest:
+                        span=solid[y:crest+1,x]
+                        if len(span)-span.sum()>2:continue
+                        projected=np.arange(y,crest+1)+p["z"][y:crest+1,x]
+                        if (abs(np.diff(projected))>8).any():continue
                     choice=y
                     break
             candidates.append(choice)
-        fitted=[]
-        for i,(x,crest,toe,plane) in enumerate(track):
-            y=candidates[i]
-            if y is not None:
-                support=sum(candidates[j] is not None and abs(candidates[j]-y)<=2*abs(j-i)+1
-                    for j in range(max(0,i-2),min(len(track),i+3)) if j!=i)
-                if support>=2:
-                    crest=y
-                    plane=float(y+p["z"][y,x])
-            fitted.append((x,crest,toe,plane))
+        supported=[]
+        for i,y in enumerate(candidates):
+            support=0 if y is None else sum(candidates[j] is not None and abs(candidates[j]-y)<=2*abs(j-i)+1
+                for j in range(max(0,i-2),min(len(track),i+3)) if j!=i)
+            supported.append(support>=2)
+        for i in range(len(track)-1):
+            if supported[i] and supported[i+1] and abs(candidates[i+1]-candidates[i])>max(
+                3,abs(track[i+1][1]-track[i][1])):
+                supported[i]=False
+        for first,last in ranges(np.logical_not(supported)):
+            if first==0 or last==len(track) or last-first>3:continue
+            left,right=candidates[first-1],candidates[last]
+            gap=last-first+1
+            if abs(right-left)>2*gap:continue
+            join=[]
+            for i in range(first,last):
+                x,old,toe,_=track[i]
+                y=round(left+(right-left)*(i-first+1)/gap)
+                if not (0<y<toe-5 and old-20<=y<=old+17 and solid[y,x]):break
+                join.append(y)
+            if len(join)==last-first:
+                candidates[first:last]=join
+                supported[first:last]=[True]*len(join)
+        fitted=list(track)
+        for first,last in ranges(supported):
+            # The painted correction must rejoin the measured run.
+            # Keep a sharp step only where the native course already has it.
+            while first<last and first>0 and not joins(track,candidates,first,first-1):first+=1
+            while last>first and last<len(track) and not joins(track,candidates,last-1,last):last-=1
+            if last-first<4:continue
+            for i in range(first,last):
+                x,crest,toe,plane=track[i]
+                y=candidates[i]
+                fitted[i]=(x,y,toe,float(y+p["z"][y,x]))
         result.append(fitted)
     return result
 
@@ -369,10 +405,30 @@ def unique_front_pieces(strokes,occupied):
             run.append(b)
         yield from pieces(edge,role,run)
 
+def join_front_pieces(strokes,added,owner):
+    combined=[]
+    for role in (0,1):
+        course=[piece for piece in strokes if piece["Line"]==role]
+        covered={x for piece in course for x in range(piece["AX"],piece["BX"])}
+        for piece in added:
+            if piece["Line"]!=role:continue
+            ax,ay,bx,by=(piece[k] for k in ("AX","AY","BX","BY"))
+            for first,last in ranges([x not in covered for x in range(ax,bx)]):
+                a=(ax+first,round(ay+(by-ay)*first/(bx-ax)))
+                b=(ax+last,round(ay+(by-ay)*last/(bx-ax)))
+                course.append(point_piece(owner,role,a,b))
+                covered.update(range(a[0],b[0]))
+        course.sort(key=lambda stroke:stroke["AX"])
+        for left,right in zip(course,course[1:]):
+            if left["BX"]==right["AX"] and abs(left["BY"]-right["AY"])<=2:
+                left["BY"]=right["AY"]=round((left["BY"]+right["AY"])/2)
+        combined.extend(course)
+    strokes[:]=combined
+
 def front_guides(tracks,scale,height,pixels=None):
     guides={}
     occupied=set()
-    painted_fronts={}
+    painted_fronts=collections.defaultdict(list)
     front_samples=collections.defaultdict(list)
     # Prefer full painted courses if a thin fragment resolves to the same cut.
     for track in sorted(tracks,key=len,reverse=True):
@@ -421,13 +477,15 @@ def front_guides(tracks,scale,height,pixels=None):
                 mark.update(Crest=None,CrestDrawn=False,CrestSnap=False)
                 mark.pop("TargetHeight",None)
             if 1 not in roles:mark.update(Toe=None,ToeDrawn=False,ToeSnap=False)
-            front=(col,crest,toe)
-            if roles=={0,1} and front in painted_fronts:
-                owner=painted_fronts[front]
-                guides[owner][2].extend(dict(stroke,Edge=xy_edge(*owner)) for stroke in strokes)
+            owner=None
+            if roles=={0,1}:
+                owner=next((prior for prior in painted_fronts[col]
+                    if abs(guides[prior][0]["Crest"]-crest)<=2.5 and abs(guides[prior][0]["Toe"]-toe)<=2.5),None)
+            if owner is not None:
+                join_front_pieces(guides[owner][2],strokes,owner)
             else:
                 guides[edge]=(mark,round(high,3),strokes)
-                if roles=={0,1}:painted_fronts[front]=edge
+                if roles=={0,1}:painted_fronts[col].append(edge)
             for j in ids:
                 x,a,b,depth=track[j]
                 front_samples[x].append((a,b))

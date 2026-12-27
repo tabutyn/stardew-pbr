@@ -157,11 +157,19 @@ public sealed class Probe : Mod
         }
         var mineFloors=(Environment.GetEnvironmentVariable("PBR_SURVEY_MINES")??"").Split(',',
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if(mineFloors.Length!=0)locations.Clear();
+        if(mineFloors.Length!=0)
+        {
+            locations.Clear();
+            if(Environment.GetEnvironmentVariable("PBR_SURVEY_DANGEROUS_MINES")=="1")
+            {
+                Game1.netWorldState.Value.MinesDifficulty=1;
+                Game1.netWorldState.Value.SkullCavesDifficulty=1;
+            }
+        }
         foreach(string number in mineFloors)
         {
-            if(!int.TryParse(number,out int floor) || floor is <1 or >999)
-                throw new InvalidDataException("Mine floors must be positive numbers below 1000.");
+            if(!int.TryParse(number,out int floor) || (floor is <1 or >999) && floor!=MineShaft.quarryMineShaft)
+                throw new InvalidDataException("Select a numbered floor or the native quarry shaft.");
             locations.Add((MineShaft.GetMine($"UndergroundMine{floor}"),Game1.whichFarm));
         }
 
@@ -355,7 +363,9 @@ public sealed class Probe : Mod
     {
         var empty=HarmonyLib.AccessTools.Field(T("ElevationEdits"),"Empty").GetValue(null)!;
         var scan=HarmonyLib.AccessTools.Method(T("CliffTracing"),"SurveyCapture");
+        var clock=System.Diagnostics.Stopwatch.StartNew();
         var guide=scan.Invoke(null,new[]{empty,scene,land})!;
+        double elapsed=clock.Elapsed.TotalMilliseconds;
         var merged=scan.Invoke(null,new[]{guide,scene,land})!;
         var edges=(Array)Value(guide,"Edges")!;
         var fronts=((Array)Value(guide,"Fronts")!).Cast<object>().ToArray();
@@ -366,10 +376,13 @@ public sealed class Probe : Mod
            !(bool)Method(guide,"SameGeometry").Invoke(guide,new[]{merged})!)
             throw new InvalidDataException("A fallback scan produced an active or unstable terrain edit.");
         var result=new {Map=job.Key,Location=job.Location.Name,job.X,job.Y,edges=edges.Length,sides=sides.Length,
-            crests=fronts.Count(front=>Value(front,"CrestGuide")!=null),
+            milliseconds=Math.Round(elapsed,2),crests=fronts.Count(front=>Value(front,"CrestGuide")!=null),
             bases=fronts.Count(front=>Value(front,"ToeGuide")!=null),
             sheets=job.Location.Map.TileSheets.Select(sheet=>new{sheet.ImageSource,sheet.SheetWidth,sheet.SheetHeight})};
         File.WriteAllText(WindowPath(job)+".fallback.json",JsonSerializer.Serialize(result));
+        if(Environment.GetEnvironmentVariable("PBR_SURVEY_EXPORT_GUIDES")=="1")
+            File.WriteAllText(WindowPath(job)+".guides.json",JsonSerializer.Serialize(
+                new {Fronts=Value(guide,"Fronts"),Stencils=Value(guide,"Stencils")}));
     }
 
     void VerifyCamera(Job job,object frame,object scene,object land)

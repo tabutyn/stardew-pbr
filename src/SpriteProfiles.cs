@@ -154,6 +154,7 @@ internal sealed class SpriteProfiles
         internal readonly ShrubProfile Shrub;
         internal readonly ForageForm Forage;
         internal WildTreeProfile Tree;
+        internal OrchardStyle Orchard;
         internal (int Left,int Foot) TreeOrigin;
         readonly byte[] pixels;
         public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,FieldWoodForm wood,
@@ -196,7 +197,7 @@ internal sealed class SpriteProfiles
         int right=sprite.X+sprite.Width;
         if(sprite.Width is <2 or >128 || rows is <2 or >128 ||
            right<=0 || bottom<=0 || sprite.X>=width || sprite.Y>=height ||
-           !tree.WildTree.Authored && (sprite.X<0 || sprite.Y<0 || right>width))
+           !tree.WildTree.Authored && !tree.Orchard.Authored && (sprite.X<0 || sprite.Y<0 || right>width))
             return false;
         for(int y=Math.Max(0,sprite.Y);y<Math.Min(bottom,height);y++)
         for(int x=Math.Max(0,sprite.X);x<Math.Min(right,width);x++)
@@ -204,7 +205,8 @@ internal sealed class SpriteProfiles
 
         var stamp=Shape(id,sprite.X,sprite.Y,sprite.Width,rows)!;
         stamp.Tree=tree.WildTree;
-        if(stamp.Tree.Authored)
+        stamp.Orchard=tree.Orchard;
+        if(stamp.Tree.Authored || stamp.Orchard.Authored)
             stamp.TreeOrigin=(tree.X-WildTreeGeometry.Width/2,tree.Y);
         foreach(var (left,end,row) in tree.Rows())
         {
@@ -224,7 +226,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,ForageForm,bool,WildTreeProfile,(int,int),string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,ForageForm,bool,WildTreeProfile,OrchardStyle,(int,int),string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -239,12 +241,14 @@ internal sealed class SpriteProfiles
             var pixels=stamp.Crop(s);
             var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None && !stamp.Shrub.NativeGround && stamp.Forage==ForageForm.None
                 ?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
-            var treeOffset=stamp.Tree.Authored?(s.X-stamp.TreeOrigin.Left,stamp.TreeOrigin.Foot-s.Y-s.Height):default;
+            var treeOffset=stamp.Tree.Authored || stamp.Orchard.Authored?(s.X-stamp.TreeOrigin.Left,stamp.TreeOrigin.Foot-s.Y-s.Height):default;
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
-                stamp.Wood,stamp.Shrub,stamp.Forage,stamp.Mirrored,stamp.Tree,treeOffset,Convert.ToBase64String(pixels));
+                stamp.Wood,stamp.Shrub,stamp.Forage,stamp.Mirrored,stamp.Tree,stamp.Orchard,treeOffset,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=stamp.Tree.Authored
                     ?WildTreeGeometry.Build(stamp.Tree,s.Width,s.Height,treeOffset.Item1,treeOffset.Item2,pixels)
+                    :stamp.Orchard.Authored
+                    ?OrchardGeometry.Build(stamp.Orchard,s.Width,s.Height,treeOffset.Item1,treeOffset.Item2,pixels)
                     :stamp.Wood!=FieldWoodForm.None
                     ?FieldWood.Build(stamp.Wood,s.Width,s.Height,offset.Item1,offset.Item2,pixels)
                     :FieldStone.Authored(stamp.Boulder)
