@@ -22,6 +22,7 @@ internal static class WalkLevels
         return (end-start)/width+1;
     }
 
+    internal readonly record struct Grade(short Top,short Bottom,bool IslandSouth=false);
     internal readonly record struct ForwardFlight(int Last,int LeftFoot,int RightFoot,int TopInset);
 
     // Match the treads and both cliff cheeks before tracing the two

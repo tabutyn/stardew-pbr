@@ -28,6 +28,9 @@ internal static class TerrainSurveyAudit
             var drawn=visible.Where(segment=>segment.Exact)
                 .Select(segment=>(segment.Part,Canonical(segment.A,segment.B,segment.Part.Line))).ToHashSet();
             var expected=edits.Stencils.Select(stroke=>stroke.Part).ToHashSet();
+            var sides=expected.Where(part=>part.Line==CliffLine.Single).Select(part=>part.Edge).ToHashSet();
+            if(!sides.SetEquals(edits.SingleEdges))
+                throw new InvalidDataException($"Surveyed side strokes and their saved roles disagree in {label}.");
             var hidden=edits.Stencils.Where(stroke=>!drawn.Contains((stroke.Part,Canonical(stroke.A,stroke.B,stroke.Line))))
                 .Select(stroke=>stroke.Part).Distinct().ToArray();
             int repeatedSpans=visible.Select(s=>Canonical(s.A,s.B,s.Part.Line)).GroupBy(s=>s).Count(group=>group.Count()>1);

@@ -127,6 +127,7 @@ internal static class MapTerrain
         int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
+        bool islandSouthSteps=islandSouth && IslandSouthSteps.Native(IslandSand,IslandStone);
         // The stream sides cycle through the outdoor atlas. Their first
         // authored frame identifies the course across every recapture.
         int FirstStone(int x,int y)
@@ -381,7 +382,7 @@ internal static class MapTerrain
                     ReviewYard.IsReviewMap(location.Name) &&
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
             short? nativeWalk=null;
-            IslandTimber.Grade? nativeGrade=null;
+            WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
             if(islandTimber!=null && nativeCliff)
             {
                 int i=y*back.LayerWidth+x;

@@ -207,6 +207,7 @@
     <Compile Include="../src/IslandApron.cs" />
     <Compile Include="../src/IslandWestLanding.cs" />
     <Compile Include="../src/IslandTimber.cs" />
+    <Compile Include="../src/IslandSouthSteps.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/TreeState.cs" />

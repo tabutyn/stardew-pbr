@@ -2,9 +2,8 @@ namespace StardewPBR;
 
 internal static class IslandTimber
 {
-    internal readonly record struct Grade(short Top,short Bottom);
     readonly record struct Flight(int Left,int Right,int Top,int Bottom);
-    internal sealed record Plan(short[] Levels,Dictionary<int,Grade> Grades);
+    internal sealed record Plan(short[] Levels,Dictionary<int,WalkLevels.Grade> Grades);
 
     const int Length=4;
     static bool Tread(int tile)=>tile is 312 or 338 or 339;
@@ -36,7 +35,7 @@ internal static class IslandTimber
             }
         var levels=WalkLevels.Resolve(regions,width,links,WalkLevels.Rise);
         if(cliffFoot!=null)FitShelves(levels,regions,width,height,cliffFoot);
-        var grades=new Dictionary<int,Grade>();
+        var grades=new Dictionary<int,WalkLevels.Grade>();
         foreach(var flight in flights)
             for(int x=flight.Left;x<flight.Right;x++)
             {
@@ -110,7 +109,7 @@ internal sealed partial class Terrain
 {
     // The complete map supplies both landings, even when only part of
     // the treads or a grass shelf fits in the current capture.
-    void FitNativeWalk()
+    void FitNativeWalk(MapWindow area)
     {
         for(int i=0;i<tiles.Length;i++)
         {
@@ -122,8 +121,9 @@ internal sealed partial class Terrain
             for(int x=left;x<right;x++)
             {
                 int index=y*w+x;
-                if(tile.NativeGrade is IslandTimber.Grade grade)
+                if(tile.NativeGrade is WalkLevels.Grade grade)
                 {
+                    if(grade.IslandSouth && !IslandSouthSteps.Covers(area.X+x,area.Y+y))continue;
                     float step=(grade.Bottom-grade.Top)/16f;
                     float z=grade.Top+(y-top)*step;
                     crossGrades.Remove(index);
