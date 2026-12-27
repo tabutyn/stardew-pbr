@@ -1276,6 +1276,19 @@ internal static class ElevationEditorChecks
             piece.B==shiftedAgain.Value.Point.Point)==2,
             "the selected handle remains attached to the current fitted contour for a second edit");
 
+        var crestPart=new TerrainGuidePart(left,CliffLine.Crest);
+        var remotePiece=GuideStencil.At(crestPart,new Vector2(40,116),new Vector2(44,116));
+        var extended=connected.WithStencil(new[]{
+            GuideStencil.At(crestPart,new Vector2(40,40),new Vector2(44,40)),remotePiece});
+        var extendedInk=new TerrainGuideInk(CliffLayout.Fit(extended),Project,_=>default);
+        var center=extendedInk.PickPoint(new(42,40),2,editable)!.Value;
+        var subdivision=extendedInk.RefitPoint(center,center.Point,editable)!.Value;
+        var localDrag=extendedInk.RefitPoint(center,new(42,38),editable)!.Value;
+        check(center.InsertOn.HasValue && subdivision.Pieces.Contains(remotePiece) &&
+            localDrag.Pieces.Contains(remotePiece) &&
+            localDrag.Pieces.Count(piece=>piece.A==localDrag.Point.Point || piece.B==localDrag.Point.Point)==2,
+            "local contour nudge and subdivision retain distant exact ink from the same guide");
+
         var overlapping=connected.WithStencil(new[]{GuideStencil.At(new(right,CliffLine.Crest),
             new Vector2(44,40),new Vector2(58,40))});
         var overlappingInk=new TerrainGuideInk(CliffLayout.Fit(overlapping),Project,_=>default);
