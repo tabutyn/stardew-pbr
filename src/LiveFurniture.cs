@@ -19,13 +19,21 @@ internal sealed class LiveFurniture
     readonly Queue<Variant> insertionOrder=new();
     readonly Dictionary<Variant,PropShape?> models=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
-    readonly Dictionary<(Texture2D Texture,Rectangle Source,bool Flip,ForageForm Pickup),PropShape?> displays=new();
+    readonly Dictionary<(Texture2D Texture,Rectangle Source,Rectangle Overlay,bool Flip,ForageForm Pickup,uint? Tint),PropShape?>
+        displays=new();
     readonly ObjectSheets layer=new();
     int generation;
 
     readonly record struct Variant(Texture2D Texture,Rectangle Source,int Depth,int Turn,bool Flip,Design Design,UpholsteryLayout? Upholstery=null);
+    readonly record struct HeldDye(int Frame,uint Tint,bool WholeFrame)
+    {
+        internal static HeldDye? Read(StardewValley.Object? item)=>
+            item is ColoredObject dyed && item.GetType()==typeof(ColoredObject) && item.ItemId!="SmokedFish"
+                ?new(item.ParentSheetIndex,dyed.color.Value.PackedValue,dyed.ColorSameIndexAsParentSheetIndex):null;
+    }
+
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
-        string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,int Top,int Middle,int Bottom)
+        string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,HeldDye? Dye,int Top,int Middle,int Bottom)
     {
         public static Pose Read(Furniture item)
         {
@@ -34,6 +42,7 @@ internal sealed class LiveFurniture
             return new(item.TileLocation,item.GetBoundingBox(),Eligible(item)?item.sourceRect.Value:default,
                 item.currentRotation.Value,item.flipped.Value,item.heldObject.Value?.QualifiedItemId,item.drawHeldObjectLow.Value,
                 display?.sourceRect.Value??default,display?.flipped.Value==true,
+                HeldDye.Read(item.heldObject.Value),
                 plant?.topIndex.Value??0,plant?.middleIndex.Value??0,plant?.bottomIndex.Value??0);
         }
     }
@@ -68,7 +77,8 @@ internal sealed class LiveFurniture
          item.furniture_type.Value is Furniture.table or Furniture.longTable &&
             item.heldObject.Value is { } held &&
             (held.GetType()==typeof(Furniture) ||
-             held.GetType()==typeof(StardewValley.Object) && !held.bigCraftable.Value));
+             !held.bigCraftable.Value && (held.GetType()==typeof(StardewValley.Object) ||
+                 HeldDye.Read(held).HasValue && ForageArt.Item(held.QualifiedItemId)!=ForageForm.None)));
 
     Cutout? Place(Furniture item,Pose pose)
     {
@@ -104,21 +114,36 @@ internal sealed class LiveFurniture
         if(data==null)return null;
         var texture=data.GetTexture();
         var furniture=held as Furniture;
-        var source=furniture?.sourceRect.Value??data.GetSourceRect();
+        var dye=pose.Dye;
+        var source=furniture?.sourceRect.Value??data.GetSourceRect(0,dye?.Frame);
         if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             source.Width is <2 or >64 || source.Height is <2 or >64 || !texture.Bounds.Contains(source))return null;
         bool flip=furniture?.flipped.Value==true;
         bool secondObjectSheet=texture==Game1.objectSpriteSheet_2;
-        var pickup=held.GetType()==typeof(StardewValley.Object) && (texture==Game1.objectSpriteSheet || secondObjectSheet) &&
-            source.Width==16 && source.Height==16
+        var pickup=(held.GetType()==typeof(StardewValley.Object) || dye.HasValue) &&
+            (texture==Game1.objectSpriteSheet || secondObjectSheet) && source.Width==16 && source.Height==16
             ?ForageArt.Match(held.QualifiedItemId,texture.Width/16,source.X,source.Y,secondObjectSheet):ForageForm.None;
-        var key=(texture,source,flip,pickup);
+        if(dye.HasValue && pickup==ForageForm.None)return null;
+        var overlay=dye is {WholeFrame:false} color?data.GetSourceRect(1,color.Frame):default;
+        if(dye is {WholeFrame:false} && (overlay.IsEmpty || overlay.Size!=source.Size || !texture.Bounds.Contains(overlay)))
+            return null;
+        var key=(texture,source,overlay,flip,pickup,dye?.Tint);
         if(!displays.TryGetValue(key,out var display))
         {
             Art.Track(texture.Name);
             var pixels=new Color[source.Width*source.Height];
             texture.GetData(0,source,pixels,0,pixels.Length);
             var ink=Array.ConvertAll(pixels,pixel=>pixel.PackedValue);
+            if(dye is { } pigment)
+            {
+                if(overlay.IsEmpty)
+                    TabletopPlacement.Tint(ink,ReadOnlySpan<uint>.Empty,pigment.Tint);
+                else
+                {
+                    texture.GetData(0,overlay,pixels,0,pixels.Length);
+                    TabletopPlacement.Tint(ink,Array.ConvertAll(pixels,pixel=>pixel.PackedValue),pigment.Tint);
+                }
+            }
             display=pickup==ForageForm.None
                 ?PlacedShape.Fit(Kind.Furniture,Design.FurniturePlant,
                     Math.Max(2,Math.Min(source.Width,source.Height)/2),0,source.Width,source.Height,flip,ink)

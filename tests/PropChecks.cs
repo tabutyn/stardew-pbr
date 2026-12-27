@@ -559,6 +559,20 @@ internal static class PropChecks
               vapor.Any(f=>!f.CastsShadow && f.A.Z>4) && vapor.Any(f=>f.CastsShadow && f.A.Z<.9f),
             "flat quest papers, a sealed jar and translucent ectoplasm retain different shadow volumes");
 
+        var wineFrame=ForageArt.Match("(O)348",8,3*16,15*16,secondary:true);
+        var pickleFrame=ForageArt.Match("(O)342",8,0,16*16,secondary:true);
+        var jarInk=new[]{0xff204080u,0x00000000u,0xff804020u};
+        var dyeInk=new[]{0x80808080u,0xff804020u,0x00000000u};
+        var tinted=new[]{0xff804020u};
+        TabletopPlacement.Tint(jarInk,dyeInk,0xff4080ffu);
+        TabletopPlacement.Tint(tinted,ReadOnlySpan<uint>.Empty,0xff4080ffu);
+        check(wineFrame==ForageForm.Wine && pickleFrame==ForageForm.Pickles &&
+              ForageArt.Match("(O)348",8,4*16,15*16,secondary:true)==ForageForm.None &&
+              ForageArt.Match("(O)344",8,2*16,16*16,secondary:true)==ForageForm.Jelly &&
+              ForageArt.Match("(O)350",8,5*16,15*16,secondary:true)==ForageForm.Juice &&
+              jarInk.SequenceEqual(new[]{0xff3060c0u,0xff202020u,0xff804020u}) && tinted[0]==0xff202020u,
+            "native colorable preserves use their secondary sprite and compose their dye without losing the base");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
