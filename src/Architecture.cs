@@ -149,6 +149,8 @@ internal sealed partial class Builder
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _ when AuthoredFireFixture(shape)=>FireFixtureShell(shape),
         _ when AuthoredSculpture(shape)=>SculptureShell(shape),
+        _ when AuthoredContainer(shape)=>ContainerShell(shape),
+        _ when AuthoredUtility(shape)=>UtilityShell(shape),
         _=>MachineShell(shape)
     };
 
@@ -193,7 +195,8 @@ internal sealed partial class Builder
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable;
 
-    internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) || AuthoredSculpture(design);
+    internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
+        AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow or Design.CrabPot;

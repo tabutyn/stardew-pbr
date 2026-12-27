@@ -9,6 +9,8 @@ internal static class PlaceableChecks
     {
         ("Anvil",293,16,22,Design.Anvil),
         ("Bait Maker",285,16,28,Design.BaitMaker),
+        ("Barrel",118,16,27,Design.StorageBarrel),
+        ("Bongo",75,11,20,Design.Bongo),
         ("Barrel Brazier",150,16,25,Design.BarrelFireBowl),
         ("Bee House",10,16,31,Design.Hive),
         ("Big Chest",304,16,26,Design.BigChest),
@@ -27,17 +29,20 @@ internal static class PlaceableChecks
         ("Dehydrator",286,16,29,Design.Dehydrator),
         ("Deluxe Scarecrow",167,16,31,Design.Scarecrow),
         ("Deluxe Worm Bin",298,16,27,Design.WormBin),
+        ("Decorative Pitcher",111,16,23,Design.DecorativePitcher),
+        ("Dried Sunflowers",112,15,31,Design.DriedSunflowers),
+        ("Tub o' Flowers",109,16,21,Design.EmptyFlowerTub),
         ("Drum Block",-1,14,15,Design.Box),
         ("Farm Computer",239,16,30,Design.FarmComputer),
         ("Fish Smoker",296,15,32,Design.Smoker),
         ("Feed Hopper",99,16,32,Design.FeedHopper),
         ("Flute Block",-1,14,15,Design.Box),
         ("Furnace",13,14,28,Design.StandardFurnace),
-        ("Garden Pot",62,16,20,Design.Pot),
+        ("Garden Pot",62,16,20,Design.GardenPlanter),
         ("Geode Crusher",182,16,28,Design.GeodeCrusher),
         ("Gold Brazier",145,14,24,Design.GoldFireBowl),
         ("Heavy Furnace",288,14,30,Design.HeavyFurnace),
-        ("Heavy Tapper",264,15,26,Design.Tapper),
+        ("Heavy Tapper",264,15,26,Design.HeavyTapper),
         ("Hopper",275,16,27,Design.ItemHopper),
         ("Iridium Sprinkler",-1,16,15,Design.IridiumSprinkler),
         ("Iron Lamp-post",153,10,31,Design.IronLantern),
@@ -47,20 +52,24 @@ internal static class PlaceableChecks
         ("Marble Brazier",151,14,25,Design.MarbleFireBowl),
         ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
         ("Mini-Forge",294,16,28,Design.MiniForge),
-        ("Mini-Jukebox",209,16,32,Design.Machine),
+        ("Mini-Jukebox",209,16,32,Design.MiniJukebox),
         ("Mini-Obelisk",238,16,31,Design.MiniObelisk),
         ("Mushroom Log",283,16,22,Design.Log),
         ("Oil Maker",19,14,23,Design.OilMaker),
         ("Ostrich Incubator",254,16,32,Design.OstrichIncubator),
+        ("Obsidian Vase",89,15,25,Design.ObsidianVase),
         ("Preserves Jar",15,16,26,Design.PreservesJar),
         ("Quality Sprinkler",-1,16,14,Design.QualitySprinkler),
         ("Recycling Machine",20,14,24,Design.RecyclingMachine),
         ("Scarecrow",8,16,31,Design.FarmScarecrow),
         ("Seed Maker",25,14,24,Design.SeedMaker),
+        ("Sewing Machine",247,16,24,Design.SewingStation),
+        ("Heater",104,16,25,Design.PanelHeater),
+        ("Workbench",208,16,27,Design.Workbench),
         ("Skull Brazier",149,14,23,Design.SkullFireBowl),
         ("Slime Egg-Press",158,16,32,Design.SlimePress),
         ("Slime Incubator",156,16,32,Design.SlimeIncubator),
-        ("Solar Panel",231,16,26,Design.Solar),
+        ("Solar Panel",231,16,26,Design.SolarCollector),
         ("Sprinkler",-1,14,13,Design.Sprinkler),
         ("Staircase",71,16,16,Design.Flat),
         ("Statue Of Blessings",290,16,31,Design.BlessingFigure),
@@ -79,7 +88,7 @@ internal static class PlaceableChecks
         ("Tapper",105,11,25,Design.FarmTapper),
         ("Text Sign",281,14,22,Design.TextSign),
         ("Torch",-1,3,5,Design.Torch),
-        ("Tub o' Flowers",108,16,30,Design.Plant),
+        ("Tub o' Flowers",108,16,30,Design.FlowerTub),
         ("Wicked Statue",83,16,31,Design.WickedSculpture),
         ("Wood Lamp-post",152,10,31,Design.TimberLantern),
         ("Wood Sign",37,16,31,Design.Sign),
@@ -97,6 +106,8 @@ internal static class PlaceableChecks
         HeatAndPressProfiles(check);
         FireFixtureProfiles(check);
         LanternProfiles(check);
+        ContainerProfiles(check);
+        UtilityProfiles(check);
         SculptureProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
@@ -475,6 +486,46 @@ internal static class PlaceableChecks
               dwarf.BlocksColumn(8,10,3,3) && heart.BlocksColumn(8,11,2,2) &&
               heart.WorldFaces.Any(f=>f.A.Y==-.55f && f.Normal.Y>.99f && f.A.Z>7 && f.A.Z<14),
             "the dwarf visor is recessed and the heart stands proud of a grounded figure");
+    }
+
+    static void ContainerProfiles(Action<bool,string> check)
+    {
+        var pot=Builder.Make(Design.GardenPlanter,16,20,12);
+        var tub=Builder.Make(Design.EmptyFlowerTub,16,21,12);
+        var filled=Builder.Make(Design.FlowerTub,16,30,12);
+        check(pot.Column(0,5)>pot.Column(8,5)+.6f && pot.Column(8,5)>7 &&
+              tub.Column(8,5)<9 && filled.Center.Z+filled.Radius.Z>20 &&
+              Designs.Craft(109,"Tub o' Flowers")==Design.EmptyFlowerTub,
+            "soil sits inside the pot rim and a bare tub has no tall flower volume");
+
+        var vase=Builder.Make(Design.ObsidianVase,15,25,10);
+        var barrel=Builder.Make(Design.StorageBarrel,16,27,12);
+        check(vase.Column(3,5)>vase.Column(7,5)+1 &&
+              barrel.Column(2,5)>barrel.Column(7,5)+.65f &&
+              barrel.BlocksColumn(7,5,1,1) &&
+              vase.WorldFaces.Any(f=>f.A.X<1.4f && f.A.Z>7 && f.Normal.Z<-.3f),
+            "the vase has an inset opening and loop handles while the barrel has a solid recessed head");
+    }
+
+    static void UtilityProfiles(Action<bool,string> check)
+    {
+        var panel=Builder.Make(Design.SolarCollector,16,26,12);
+        check(panel.Column(8,2)>panel.Column(8,8)+5 &&
+              !panel.BlocksColumn(8,7,2,2) && panel.BlocksColumn(2,10,2,2) &&
+              panel.WorldFaces.Any(f=>f.Normal.Y>.45f && f.Normal.Z>.3f),
+            "a thin sloping solar collector stays open between the physical supports");
+
+        var heater=Builder.Make(Design.PanelHeater,16,25,8);
+        check(heater.BlocksColumn(1,3,10,10) && !heater.BlocksColumn(2,3,10,10) &&
+              heater.BlocksColumn(2,3,3,3),
+            "light passes between the radiator fins above their return pipe");
+
+        var sewing=Builder.Make(Design.SewingStation,16,24,10);
+        var bench=Builder.Make(Design.Workbench,16,27,10);
+        float arm=sewing.Column(6,5)-.3f;
+        check(arm>14 && !sewing.BlocksColumn(6,5,11,11) && sewing.BlocksColumn(6,5,arm,arm) &&
+              !bench.BlocksColumn(8,7,1.5f,1.5f) && bench.BlocksColumn(8,7,4,4),
+            "the sewing arm and the workbench drawer leave the spaces beneath them open");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)

@@ -18,9 +18,7 @@ internal static class TerrainSurveyAudit
             var key=new TerrainMapKey(Uri.UnescapeDataString(name[prefix.Length..^5]));
             var edits=ElevationFiles.Seed(key);
             var layout=CliffLayout.Fit(edits,Reconstruction.Game.ZScale);
-            var ink=new TerrainGuideInk(layout,(edge,z)=>(
-                new Vector2(edge.X*ElevationEdits.Cell,edge.Y*ElevationEdits.Cell-(z??0)),
-                new Vector2(edge.Next.X*ElevationEdits.Cell,edge.Next.Y*ElevationEdits.Cell-(z??0))),_=>default);
+            var ink=Ink(layout);
             var visible=ink.Segments.Where(segment=>segment.A!=segment.B).ToArray();
             var drawn=visible.Where(segment=>segment.Exact).Select(segment=>segment.Part).ToHashSet();
             var expected=edits.Stencils.Select(stroke=>stroke.Part).ToHashSet();
@@ -40,6 +38,37 @@ internal static class TerrainSurveyAudit
         if(invalid.Count!=0)
             throw new InvalidDataException($"Surveyed strokes are hidden or repeated on {string.Join(", ",invalid)}.");
     }
+
+    internal static void Draft(string folder,string asset)
+    {
+        var key=TerrainMapKey.From(asset,asset);
+        string path=Path.Combine(folder,key.FileName);
+        if(!File.Exists(path))throw new FileNotFoundException("The map draft does not exist.",path);
+        var file=new ElevationFiles(folder);
+        var draft=file.Read(key,"draft",asset);
+        var survey=ElevationFiles.Seed(key);
+        var preview=draft.AddSurvey(survey);
+        int added=preview.Edges.Length-draft.Edges.Length;
+        var before=Exact(draft);
+        var after=Exact(preview);
+        var lost=before.Except(after).ToArray();
+        if(!preview.Pins.SequenceEqual(draft.Pins) || !ReferenceEquals(preview.Surfaces,draft.Surfaces) ||
+            !preview.ErasedJoins.SequenceEqual(draft.ErasedJoins) || !preview.AddSurvey(survey).SameGeometry(preview) ||
+            !preview.Stencils.Take(draft.Stencils.Length).SequenceEqual(draft.Stencils))
+            throw new InvalidDataException("Adding a survey changed the existing stored draft.");
+        Console.WriteLine($"{key.Value}: {draft.Edges.Length} saved edges, {added} proposed, {before.Count-lost.Length}/{before.Count} existing exact spans displayed.");
+        foreach(var lostSpan in lost.Take(12))Console.WriteLine($"missing from preview: {lostSpan}");
+        if(lost.Length!=0)throw new InvalidDataException("A new surveyed section obscures a drawn stroke.");
+
+        static HashSet<(Vector2,Vector2,CliffLine)> Exact(ElevationEdits edits)=>
+            Ink(CliffLayout.Fit(edits,Reconstruction.Game.ZScale)).Segments
+                .Where(span=>span.Exact && span.A!=span.B)
+                .Select(span=>Canonical(span.A,span.B,span.Part.Line)).ToHashSet();
+    }
+
+    static TerrainGuideInk Ink(CliffLayout layout)=>new(layout,(edge,z)=>(
+        new Vector2(edge.X*ElevationEdits.Cell,edge.Y*ElevationEdits.Cell-(z??0)),
+        new Vector2(edge.Next.X*ElevationEdits.Cell,edge.Next.Y*ElevationEdits.Cell-(z??0))),_=>default);
 
     static (Vector2,Vector2,CliffLine) Canonical(Vector2 a,Vector2 b,CliffLine line)=>
         a.X<b.X || a.X==b.X && a.Y<b.Y?(a,b,line):(b,a,line);

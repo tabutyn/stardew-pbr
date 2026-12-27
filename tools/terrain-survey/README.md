@@ -37,3 +37,10 @@ dotnet run --project tests/Tests.csproj -c Release -- --survey-audit
 ```
 
 If the audit reports a `hidden` row for a side piece already represented by a front connection, save the audit output and rerun `pack.py` with `--layout-audit` and that file. Inspect any hidden crest, hidden base, or repeated visible span before replacing the bundled drafts. After packaging, rerun the audit to confirm that all stencils remain visible.
+
+
+Check an existing draft against the currently bundled guide set without saving a change.
+
+```sh
+dotnet run --project tests/Tests.csproj -c Release -- --survey-draft /path/to/terrain-edits maps/farm
+```

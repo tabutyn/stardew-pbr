@@ -75,6 +75,8 @@ internal sealed partial class Builder
             default:
                 if(AuthoredFireFixture(shape))FireFixture(shape);
                 else if(AuthoredSculpture(shape))Sculpture(shape);
+                else if(AuthoredContainer(shape))ContainerGeometry(shape);
+                else if(AuthoredUtility(shape))UtilityGeometry(shape);
                 break;
         }
     }
