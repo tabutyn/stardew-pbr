@@ -178,7 +178,7 @@ internal sealed partial class Builder
         if(z<=15)return true;
         // Instruments sit on the long side return where their own
         // printed tiles place them, rather than raising the whole slab.
-        if(x>=13)return false;
+        if(x>=13 || z>21)return false;
         return row<22 || row is >=48 and <=60 or >=67 and <=77;
     }
 

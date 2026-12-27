@@ -64,5 +64,9 @@ internal static class ScienceRoomChecks
         check(At(fittedLab,21,9,18) && At(fittedLab,55,9,19) &&
             !At(fittedLab,76,9,18) && At(fittedLab,76,9,8),
             "the laboratory glassware and microscope stand above a level unobstructed work surface");
+        var labSide=Fitted(Design.MapScienceLabSide,16,96,23,16);
+        check(At(labSide,7,63,12) && At(labSide,7,22,18) &&
+            labSide.WorldFaces.All(f=>f.A.Z<=22 && f.B.Z<=22 && f.C.Z<=22),
+            "the long laboratory return extends in depth without turning the rear instruments into a tall wall");
     }
 }
