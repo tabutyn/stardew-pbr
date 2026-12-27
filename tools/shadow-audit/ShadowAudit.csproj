@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseAppHost>false</UseAppHost>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GamePath)/StardewValley.GameData.dll')" Text="Set GamePath to the folder containing the game's DLLs." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="MonoGame.Framework;StardewValley.GameData">
+      <HintPath>$(GamePath)/%(Identity).dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

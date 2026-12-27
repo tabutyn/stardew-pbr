@@ -224,6 +224,8 @@ GamePath should contain StardewModdingAPI.dll and smapi-internal. On macOS point
 
 Tests use synthetic pixels and run independently of Stardew Valley. They cover materials, tree normals, cliff shadows, pond elevation, occlusion, moving lights, actor alignment, cache invalidation, surface picking, camera rotation, aperture convergence, blur across silhouettes and all eleven layers.
 
+For fixed ground shadows, see the [native shadow audit and read-only sprite scanner](tools/shadow-audit/README.md).
+
 ### Measuring crowded views
 
 Run `dotnet run --project tests -c Release -- --render-bench` to compare lighting, geometry, aperture preparation and rotated views with 1 to 512 synthetic sprites. A quarter of the sprites move between two poses. The benchmark reports median and 95th percentile times, allocations on the calling thread and an output checksum for each pass. These timings exclude game updates, GPU uploads and display costs. Compare runs on the same machine.
