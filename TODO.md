@@ -107,6 +107,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- The review cursor draws one contact ring. The Linux before-and-after SMAPI replay covered eight spots on the native Fish Pond. Each retained all four marker quadrants. Only the teal ground ring pixels disappeared. The Release build passed 1,934 checks.
 - `bd98f58` fits the Wizard basement’s straight rear wall, front sill, wall sconce and ladder. The merged build passed 1,938 Release checks. Isolated SMAPI matched all 21,263 native fixture and wall contacts, preserved the original RGB exactly and found zero floor spill.
 - `74c186c` fits all four painted Wizard Tower stair risers and the raised library floor. In SMAPI, 1,024/1,024 treads and riser pixels match the game-angle F6 view. Seven continuous side runs match all 6,080 painted trim contacts and preserve both rooms’ native RGB exactly. Combined build passed 1,930 checks with zero diagnostics.
 - `2526e3c` fits 24 native Wizard Tower and basement fixtures. Both rooms preserve original colors exactly. All 20,905 visible native contacts match both the physical mesh and F6 depth, with zero floor spill and five inspected views per room. The rebuilt main passed 1,923 Release checks. The hearth and shrine preserve openings, and the cauldron has a recessed horizontal liquid plane.
