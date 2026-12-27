@@ -399,6 +399,9 @@ internal sealed partial class Builder
         // The native Stable cuts the upper right roof edge at row zero.
         // Preserve its measured pitch up to the crop and the seated props below.
         if(shape==Design.Stable && width==64 && height==96 && depth==32)zScale=1;
+        // The measured stone bowl rim reaches the top edge. Its own
+        // curve already fits the canvas, so retain the exact water Z.
+        if(PetBowlModel(shape) && width==PetBowlSize && height==PetBowlSize)zScale=1;
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
