@@ -39,9 +39,13 @@ internal static class RailChecks
             if(z<=0)continue;
             var gap=mesh.ColumnGap(x,y);
             float low=mesh.Underside(x,y);
-            if(gap.Exists)
-                Interval(low,gap.Bottom);
-            Interval(gap.Exists?gap.Top:low,z);
+            for(int i=0;i<gap.Count;i++)
+            {
+                var opening=gap.At(i);
+                Interval(low,opening.Bottom);
+                low=opening.Top;
+            }
+            Interval(low,z);
             void Interval(float bottom,float topZ)
             {
                 int steps=(int)MathF.Ceiling((topZ-bottom)*Math.Max(Math.Abs(sx),Math.Abs(sy)));

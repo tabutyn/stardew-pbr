@@ -179,6 +179,21 @@ internal static class OrbitArt
         return ArtCamera.Project(point with {Y=2*center-point.Y});
     }
 
+    internal static Vector2 StablePaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        float z=point.Z-level,d=proxy.Front+level-point.Y;
+        if(normal.Y<-.5f && d is >=28 and <=30 && z>2 && z<61)
+        {
+            // The rear wall has the same board spacing and open frame.
+            // Use material from the other face at the same physical height.
+            float row=68-z;
+            float x=point.X-proxy.Art.X;
+            if(x is >=37 and <50 && row is >=35 and <47)return new(uv.X,proxy.Art.Y+row);
+            return new(proxy.Art.X+16+x%20,proxy.Art.Y+47+row%13);
+        }
+        return uv;
+    }
+
     internal static Vector2 MillPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         if(normal.Y>=-.25f)return uv;

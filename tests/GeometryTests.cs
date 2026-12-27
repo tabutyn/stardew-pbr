@@ -673,6 +673,39 @@ internal static class GeometryTests
             "the unseen well slope borrows the matching shingle row from the front pitch");
 
 
+        var stable=Fit(Design.Stable,64,96,32);
+        check(stable.Hit(30,93,out var stableDeck,out var stableDeckNormal) && stableDeck==2 &&
+              stableDeckNormal==Vector3.UnitZ && stable.Hit(12,24,out _,out var roofNear) &&
+              stable.Hit(48,14,out _,out var roofFar) && Vector3.Dot(roofNear,roofFar)>.999f &&
+              roofNear.X<-.2f && roofNear.Y==0,
+            "stable floor stays low and level while the complete roof rises only along X");
+        check(stable.Hit(53,65,out var stableWater,out var waterNormal) && stableWater==10 &&
+              waterNormal==Vector3.UnitZ && stable.WorldFaces.Count(f=>!f.CastsShadow)==20 &&
+              stable.Hit(32,53,out var wallDepth,out var wallNormal) &&
+              wallDepth==14.5f && wallNormal==Vector3.UnitY,
+            "stable pail water is horizontal and the backdrop is a planar wall behind it");
+        const int sw=100,sh=128,stableFront=112;
+        var stableScene=new Scene(new Frame(sw,sh,new byte[3*sw*sh],new int[sw*sh],
+            new[]{new Sprite(Kind.Ground,0,0,sw,sh),
+                new Sprite(Kind.Stable,12,stableFront-96,64,96,stableFront,32,Design.Stable)},Array.Empty<Vector2>()));
+        var stableSky=new Sky(Vector3.Normalize(new Vector3(0,-1,1)),Vector3.One,Vector3.One,Vector3.Zero,0);
+        var stableLight=new OrbitLight(stableScene,stableSky,new Vector3(-500));
+        bool StableShadow(float x,float z)=>stableLight.Blocked(new Vector3(x+12,99,z),new Vector3(0,-24,0),-1);
+        var stableSun=new Sunlight(stableScene);
+        bool StableSunShadow(float x,float z)
+        {
+            float h=z-.8f;
+            int i=(int)(99-h)*sw+(int)x+12;
+            return stableSun.ActorVisibility(i,h,-Vector3.UnitY)==0;
+        }
+        check(new[]{41.5f,47.5f}.All(x=>new[]{24f,27.5f,31f}.All(z=>
+                StableShadow(x,z)==(z==27.5f) && StableSunShadow(x,z)==(z==27.5f))) &&
+              StableShadow(44.5f,24) && StableShadow(44.5f,31),
+            "orbit and live rays pass through all four rear panes and stop at their two rails");
+        check(!stableLight.Blocked(new Vector3(11,96,25),new Vector3(65,0,0),-1) &&
+              stableLight.Blocked(new Vector3(11,94,25),new Vector3(65,0,0),-1),
+            "the stable side stays open in front of the two fitted posts");
+
         var mill=Fit(Design.Mill,64,128,32);
         check(mill.Hit(24,0,out _,out var crown) && crown.Z>.95f &&
               mill.Hit(13,94,out _,out var frontWall) && frontWall==Vector3.UnitY &&

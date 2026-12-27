@@ -179,7 +179,7 @@ internal sealed class Structure
         float top=Column(x,y);
         if(top<=0 || low>=top || high<Underside(x,y))return false;
         var gap=ColumnGap(x,y);
-        return !(gap.Contains(low) && gap.Contains(high));
+        return !gap.Find(low,high).Exists;
     }
 
     internal float[] BackSamples()
@@ -394,7 +394,10 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(MeasuredCraftable(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.Mill or Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        if(MeasuredCraftable(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.Mill or Design.Stable or Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || GlassRoomArt.Model(shape) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        // The native Stable cuts the upper right roof edge at row zero.
+        // Preserve its measured pitch up to the crop and the seated props below.
+        if(shape==Design.Stable && width==64 && height==96 && depth==32)zScale=1;
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
         var scale=new Vector3(dx,dy,zScale);
@@ -410,8 +413,9 @@ internal sealed partial class Builder
         }
         if(shape==Design.Pond)PondWater(triangles,scale);
         if(shape==Design.Well)WellPailWater(triangles,scale);
+        if(shape==Design.Stable)StablePailWater(triangles,scale);
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),
-            forwardDepth:shape==Design.Pond?1:0,separateShadowParts:MeasuredCraftable(shape) || shape is Design.Shed or Design.Coop or Design.Well or Design.Mill or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+            forwardDepth:shape==Design.Pond?1:0,separateShadowParts:MeasuredCraftable(shape) || shape is Design.Shed or Design.Coop or Design.Well or Design.Mill or Design.Stable or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf

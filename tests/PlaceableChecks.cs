@@ -389,8 +389,9 @@ internal static class PlaceableChecks
             "the forge has a recessed pitched tray above a raised heater between its feet");
 
         var geodes=Builder.Make(Design.GeodeCrusher,16,28,10);
-        check(!geodes.BlocksColumn(7,8,9,9) && geodes.BlocksColumn(7,8,13,13) &&
-              geodes.BlocksColumn(7,2,9,9) && !geodes.BlocksColumn(7,8,2,2),
+        check(!geodes.BlocksColumn(7,8,9,9) && geodes.BlocksColumn(7,8,12,12) &&
+              !geodes.BlocksColumn(7,8,14,14) && geodes.BlocksColumn(7,2,9,9) &&
+              geodes.BlocksColumn(7,2,14,14) && !geodes.BlocksColumn(7,8,2,2),
             "the crusher openings and foot gap stop at the physical cabinet rear");
 
         var press=Builder.Make(Design.SlimePress,16,32,12);

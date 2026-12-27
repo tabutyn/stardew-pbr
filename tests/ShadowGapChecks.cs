@@ -20,8 +20,13 @@ internal static class ShadowGapChecks
         var gaps=parts.Finish();
         check(gaps[0]==new ShadowGap(12,22) && !gaps[0].Contains(12) && gaps[0].Contains(17) &&
             !gaps[0].Contains(22),"layered shadows keep the air between overlapping closed parts");
-        check(!gaps[1].Exists && !gaps[2].Exists && gaps[3]==new ShadowGap(10,24),
+        check(!gaps[1].Exists && !gaps[2].Exists,
             "open meshes keep conservative shadows and no gap is added between touching parts");
+        var two=gaps[3];
+        check(two.Count==2 && two.At(0)==new ShadowGap(5,7) && two.At(1)==new ShadowGap(10,24) &&
+            two.Contains(6) && two.Contains(11) && !two.Find(6,11).Exists &&
+            two.Lift(4).Contains(10) && two.Lift(4).Contains(15),
+            "separate window openings keep both clear spans and the solid rail between them");
 
         const int w=128,h=144;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],new Sprite[]

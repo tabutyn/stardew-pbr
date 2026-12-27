@@ -302,9 +302,14 @@ internal sealed class PropShape
     static void ProjectColumn(float[] mask,int w,int h,int left,int right,int row,float sx,float sy,
         float penumbra,int rise,Column column)
     {
-        if(column.Gap.Exists)
-            Interval(column.Bottom,column.Gap.Bottom);
-        Interval(column.Gap.Exists?column.Gap.Top:column.Bottom,column.Roof);
+        float floor=column.Bottom;
+        for(int i=0;i<column.Gap.Count;i++)
+        {
+            var opening=column.Gap.At(i);
+            Interval(floor,opening.Bottom);
+            floor=opening.Top;
+        }
+        Interval(floor,column.Roof);
 
         void Interval(float bottom,float top)
         {

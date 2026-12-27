@@ -191,7 +191,7 @@ internal sealed partial class Builder
 
     internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
-        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well or Design.Mill;
+        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) || AuthoredSculpture(design);
 
@@ -692,13 +692,7 @@ internal sealed partial class Builder
                 Box(36,39,0,4,0,19);Box(73,76,0,4,0,19);
                 break;
             case Design.Stable:
-                // A single pitch across the full width above the stall.
-                Box(0,64,0,32,0,6);
-                Roof(28,32,6,(1,44),(63,60));
-                foreach(int x in new[]{2,57})Box(x,x+5,0,30,6,45+x/4f);
-                Box(18,50,17,26,6,15);
-                Box(20,48,15,23,12,16);
-                Eaves(0,32,4,(0,48),(64,64));
+                FarmStable();
                 break;
             case Design.Mill:
                 FarmMill();

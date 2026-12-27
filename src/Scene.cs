@@ -313,14 +313,15 @@ internal sealed class Scene
                     ?raised.Bottom:float.NegativeInfinity;
                 float bottom=Math.Max(low,baseZ);
                 float ceiling=Blockers[i],top=Math.Min(high,ceiling);
-                bool hasGap=openings.TryGetValue(i,out var opening) && opening.Owner==owner;
-                if(top>bottom && !(hasGap && bottom>=opening.Gap.Bottom && top<=opening.Gap.Top) &&
+                var gap=openings.TryGetValue(i,out var opening) && opening.Owner==owner?opening.Gap:default;
+                if(top>bottom && !gap.Find(bottom,top,includeEdges:true).Exists &&
                     !(owner==StardewPBR.Terrain.ShadowOwner && Terrain?.ClearsCliffLip(i,bottom,top)==true))
                 {
-                    if(hasGap && center.Z>=opening.Gap.Bottom && center.Z<=opening.Gap.Top)
+                    var window=gap.Find(center.Z,center.Z,includeEdges:true);
+                    if(window.Exists)
                     {
-                        if(bottom<opening.Gap.Bottom)ceiling=opening.Gap.Bottom;
-                        else baseZ=opening.Gap.Top;
+                        if(bottom<window.Bottom)ceiling=window.Bottom;
+                        else baseZ=window.Top;
                     }
                     float z=center.Z-Math.Clamp(center.Z,baseZ,ceiling);
                     if(!findNormal)return false;
