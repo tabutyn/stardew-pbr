@@ -13,7 +13,8 @@ internal enum ForageForm
     Bar, IridiumBar, RefinedQuartz, RadioactiveBar, CopperOre, IronOre, Coal, GoldOre, IridiumOre, RadioactiveOre, CinderShard,
     Egg, LargeEgg, DuckEgg, VoidEgg, GoldenEgg, DinosaurEgg, OstrichEgg,
     CowMilk, LargeCowMilk, GoatMilk, LargeGoatMilk, Wool, Cloth, DuckFeather, RabbitFoot,
-    Honey, Mayo, DuckMayo, VoidMayo, DinosaurMayo, Pickles, Jelly, Caviar, AgedRoe, Roe, Cheese, GoatCheese
+    Honey, Mayo, DuckMayo, VoidMayo, DinosaurMayo, Pickles, Jelly, Caviar, AgedRoe, Roe, Cheese, GoatCheese,
+    Wine, Juice, Beer, PaleAle, Mead, Coffee, Espresso, GreenTea, MapleSyrup, OakResin, PineTar, Oil, Vinegar, TruffleOil
 }
 
 internal static class ForageArt
@@ -50,6 +51,10 @@ internal static class ForageArt
         340=>ForageForm.Honey,306=>ForageForm.Mayo,307=>ForageForm.DuckMayo,308=>ForageForm.VoidMayo,807=>ForageForm.DinosaurMayo,
         342=>ForageForm.Pickles,344=>ForageForm.Jelly,445=>ForageForm.Caviar,447=>ForageForm.AgedRoe,
         812=>ForageForm.Roe,424=>ForageForm.Cheese,426=>ForageForm.GoatCheese,
+        348=>ForageForm.Wine,350=>ForageForm.Juice,346=>ForageForm.Beer,303=>ForageForm.PaleAle,459=>ForageForm.Mead,
+        395=>ForageForm.Coffee,253=>ForageForm.Espresso,614=>ForageForm.GreenTea,
+        724=>ForageForm.MapleSyrup,725=>ForageForm.OakResin,726=>ForageForm.PineTar,
+        247=>ForageForm.Oil,419=>ForageForm.Vinegar,432=>ForageForm.TruffleOil,
         _=>ForageForm.None
     };
 
@@ -74,5 +79,6 @@ internal static class ForageArt
         art<ForageForm.Emerald?GroundMaterials.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Egg?MineralPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Honey?FarmProducts.Build(art,width,height,left,top,mask,mirror):
-        ArtisanPickups.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Wine?ArtisanPickups.Build(art,width,height,left,top,mask,mirror):
+        DrinkPickups.Build(art,width,height,left,top,mask,mirror);
 }

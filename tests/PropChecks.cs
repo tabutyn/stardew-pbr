@@ -266,6 +266,16 @@ internal static class PropChecks
               cheese.WorldFaces.Any(f=>f.A.Z==0) && wheel.WorldFaces.Length>cheese.WorldFaces.Length,
             "the diagonal cheese wedge has a sloping cut plane and the goat cheese has a rounded rind");
 
+        var wine=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)348"))!;
+        var cookingOil=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)247"))!;
+        var laidBottle=wine.At(wine.Place(0,0)).Mesh!;
+        var beer=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)346"))!;
+        var coffee=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)395"))!;
+        check(wine.Top<cookingOil.Top*.65f && wine.NativeContacts &&
+              laidBottle.WorldFaces.Min(f=>MathF.Min(f.A.Z,MathF.Min(f.B.Z,f.C.Z)))<.035f &&
+              beer.At(beer.Place(0,0)).Mesh!.WorldFaces.Length>coffee.At(coffee.Place(0,0)).Mesh!.WorldFaces.Length,
+            "wine lies across its heel, oil stands upright, and the mug has separate foam");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

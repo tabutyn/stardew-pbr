@@ -63,29 +63,7 @@ internal static class FarmProducts
             Turn(foot+new Vector3(-.27f,0,0),large?3.08f:2.73f,2.25f,16,true,
                 new(8.22f,.84f),new(8.72f,1),new(10.25f,.97f),new(10.58f,.86f));
             if(!large)return;
-            Handle(At(3.55f,9.5f,4.3f),3.05f,1.92f,.73f);
-        }
-
-        void Handle(Vector3 middle,float wide,float tall,float thickness)
-        {
-            const int sides=18;
-            Vector3 At(int i,bool inside,bool rear)
-            {
-                float angle=i*Tau/sides;
-                float scale=inside?.59f:1;
-                return middle+new Vector3(wide*scale*Cos(angle),rear?-thickness:thickness,tall*scale*Sin(angle));
-            }
-            for(int i=0;i<sides;i++)
-            {
-                var a=At(i,false,false);var b=At(i+1,false,false);
-                var c=At(i+1,true,false);var d=At(i,true,false);
-                var e=At(i,false,true);var f=At(i+1,false,true);
-                var g=At(i+1,true,true);var h=At(i,true,true);
-                SpriteProfiles.Quad(faces,a,d,c,b);
-                SpriteProfiles.Quad(faces,e,f,g,h);
-                SpriteProfiles.Quad(faces,a,b,f,e);
-                SpriteProfiles.Quad(faces,d,h,g,c);
-            }
+            PickupVessel.Handle(faces,At(3.55f,9.5f,4.3f),3.05f,1.92f,.73f);
         }
 
         void Wool()
@@ -140,7 +118,7 @@ internal static class FarmProducts
             Tuft(At(5.92f,11.35f,1.02f),new(2.65f,1.91f,1.02f));
             Tuft(At(7.8f,9.92f,1.47f),new(2.67f,2.18f,1.4f));
             Cylinder(heel,At(11.35f,7.02f,1.98f),1.72f,1.09f);
-            Handle(At(12.25f,8.23f,2.05f),1.85f,1.4f,.50f);
+            PickupVessel.Handle(faces,At(12.25f,8.23f,2.05f),1.85f,1.4f,.50f);
         }
 
         void Turn(Vector3 foot,float width,float depth,int sides,bool squared,params Ring[] rings)=>

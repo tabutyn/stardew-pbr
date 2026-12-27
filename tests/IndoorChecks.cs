@@ -181,6 +181,15 @@ internal static class IndoorChecks
         check(vase==new TabletopPlacement.Placement(76,44,80),
             "furniture placed on a table uses the native furniture offset and sits on the tabletop");
 
+        var bottleInk=Enumerable.Repeat(0xff584787u,256).ToArray();
+        var bottle=PropShape.Make(Kind.Prop,bottleInk,false,forage:ForageArt.Item("(O)348"))!;
+        var tabletopBottle=bottle.Place(high.Left,high.Top,rise:high.AnchorY-high.Top-16);
+        var floorBottle=bottle.Place(high.Left,high.Top);
+        check(tabletopBottle.Covers(high.Left+6,high.Top+10) && tabletopBottle.AnchorY==high.AnchorY &&
+              MathF.Abs(tabletopBottle.LocalHeight(high.Left+6,high.Top+10)-floorBottle.LocalHeight(high.Left+6,high.Top+10)-12)<.001f &&
+              bottle.At(tabletopBottle).Mesh!.WorldFaces.SequenceEqual(bottle.At(floorBottle).Mesh!.WorldFaces),
+            "a fitted bottle retains its art and physical shape when placed at tabletop height");
+
         const int width=232,height=192;
         var house=new Sprite(Kind.House,32,12,144,112,Design:Design.House);
         var scene=new Scene(new Frame(width,height,new byte[3*width*height],new int[width*height],
