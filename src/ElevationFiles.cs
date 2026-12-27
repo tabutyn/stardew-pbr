@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 
 namespace StardewPBR;
@@ -42,19 +43,25 @@ internal sealed class ElevationFiles
     static readonly System.Reflection.Assembly Assembly=typeof(ElevationFiles).Assembly;
     static readonly HashSet<string> SeedResources=Assembly.GetManifestResourceNames()
         .Where(name=>name.StartsWith(SeedResourcePrefix,StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
-    static readonly System.Collections.Concurrent.ConcurrentDictionary<TerrainMapKey,ElevationEdits> Seeds=new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,ElevationEdits> Seeds=
+        new(StringComparer.Ordinal);
 
     // Seeds are editable starting points. A saved map, including an
     // intentionally empty file, wins over the version bundled in the mod.
-    internal static ElevationEdits Seed(TerrainMapKey map)
+    internal static ElevationEdits Seed(TerrainMapKey map,string? season=null)
     {
         if(string.IsNullOrEmpty(map.Value))return ElevationEdits.Empty;
-        string name=SeedResourcePrefix+map.FileName;
+        string standard=SeedResourcePrefix+map.FileName;
+        string? seasonal=season is "spring" or "summer" or "fall" or "winter"?
+            SeedResourcePrefix+season+"-"+map.FileName+".gz":null;
+        bool fitted=seasonal!=null && SeedResources.Contains(seasonal);
+        string name=fitted?seasonal!:standard;
         if(!SeedResources.Contains(name))return ElevationEdits.Empty;
-        return Seeds.GetOrAdd(map,key=>
+        return Seeds.GetOrAdd(name,resource=>
         {
-            using var stream=Assembly.GetManifestResourceStream(name)!;
-            return Decode(JsonSerializer.Deserialize<MapFile>(stream),key);
+            using var stream=Assembly.GetManifestResourceStream(resource)!;
+            using var expanded=fitted?new GZipStream(stream,CompressionMode.Decompress,leaveOpen:true):null;
+            return Decode(JsonSerializer.Deserialize<MapFile>(expanded is { } gzip?gzip:stream),map);
         });
     }
 
@@ -91,11 +98,11 @@ internal sealed class ElevationFiles
         static bool IsRevision(string name)=>name.Length==40 && name.All(Uri.IsHexDigit);
     }
 
-    internal ElevationEdits Read(TerrainMapKey map,string save,string location)
+    internal ElevationEdits Read(TerrainMapKey map,string save,string location,string? season=null)
     {
         string path=Path.Combine(root,map.FileName);
         if(ReadMap(path,map) is { } current)return current;
-        if(ReadLegacy(save,location) is not { } legacy)return Seed(map);
+        if(ReadLegacy(save,location) is not { } legacy)return Seed(map,season);
 
         // Import only the active save's legacy map, and only if the shared
         // model has no file yet. An empty shared file also counts as authored.
@@ -117,11 +124,12 @@ internal sealed class ElevationFiles
 
     // Replay the user's stroke against the current file. Distinct changes
     // can be saved in either order. Conflicting pins require a fresh read.
-    internal ElevationEdits Update(TerrainMapKey map,string save,string location,ElevationEdits before,ElevationEdits after)
+    internal ElevationEdits Update(TerrainMapKey map,string save,string location,ElevationEdits before,
+        ElevationEdits after,string? season=null)
     {
         string path=Path.Combine(root,map.FileName);
         using var lease=AcquireWriteLock();
-        var latest=ReadMap(path,map)??ReadLegacy(save,location)??Seed(map);
+        var latest=ReadMap(path,map)??ReadLegacy(save,location)??Seed(map,season);
         var merged=Merge(latest,Normalize(before),Normalize(after));
         WriteMap(path,map,merged);
         return merged;

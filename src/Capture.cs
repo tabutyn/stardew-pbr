@@ -789,7 +789,7 @@ internal sealed partial class Capture
     readonly string locationName;
     readonly bool reviewChannel;
     readonly bool[]? reviewLip;
-    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,caveBackfill,Hilltop;
+    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,Hilltop;
     readonly int caveColumns;
     readonly MapWindow region;
     readonly List<Draw> draws;
@@ -838,11 +838,14 @@ internal sealed partial class Capture
         // measures the stair and landing separately from that course.
         Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
+        masteryCave=MasteryCaveArt.Native(farm.mapPath.Value) && farm.Map.TileSheets.Any(
+            s=>s.SheetWidth==MasteryCaveArt.Width/16 && MasteryCaveArt.Sheet(s.ImageSource));
         compactCave=DungeonArt.CompactCave(farm.mapPath.Value);
-        fixedCave=compactCave || DungeonArt.FixedCave(farm.mapPath.Value);
+        bugLair=DungeonArt.Lair(farm.mapPath.Value);
+        fixedCave=compactCave || bugLair || DungeonArt.FixedCave(farm.mapPath.Value);
         caveBackfill=fixedCave && farm.Name=="IslandFarmCave" && region.X==0 && region.Y==0 &&
             w*4==farm.Map.DisplayWidth && h*4==farm.Map.DisplayHeight;
-        caveColumns=compactCave?DungeonArt.CompactColumns:DungeonArt.Columns;
+        caveColumns=compactCave?DungeonArt.CompactColumns:bugLair?DungeonArt.LairColumns:DungeonArt.Columns;
         dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==caveColumns && DungeonSheet(s.ImageSource));
         this.pixels=pixels;
@@ -898,7 +901,7 @@ internal sealed partial class Capture
                     ?tile.TileIndex:-1);
             if(jungle!=null)world.Jungle=new JunglePaint[w*h];
         }
-        if(mapBuildings.MineLobby || dungeonWalls)world.MineWallPaint=new byte[w*h];
+        if(mapBuildings.MineLobby || dungeonWalls || masteryCave)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Museum && farm is StardewValley.Locations.LibraryMuseum museum)
             foreach(var (tile,item) in museum.museumPieces.Pairs)
             {
@@ -1112,7 +1115,8 @@ internal sealed partial class Capture
         }
     }
 
-    bool DungeonSheet(string name)=>compactCave?DungeonArt.CompactSheet(name):DungeonArt.Sheet(name);
+    bool DungeonSheet(string name)=>compactCave?DungeonArt.CompactSheet(name):
+        bugLair?DungeonArt.LairSheet(name):DungeonArt.Sheet(name);
 
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
@@ -1124,10 +1128,12 @@ internal sealed partial class Capture
             if(SewerArt.Masonry(tile))return Kind.Ridge;
             if(SewerArt.Channel(tile) || tile==0)return Kind.Ground;
         }
+        if(masteryCave && MasteryCaveArt.Sheet(name) && v<MasteryCaveArt.Height)return Kind.Ground;
         if(dungeonWalls && DungeonSheet(name))
         {
             int index=u/16+caveColumns*(v/16);
-            var surface=compactCave?DungeonArt.CompactSurface(index):DungeonArt.Surface(index);
+            var surface=compactCave?DungeonArt.CompactSurface(index):
+                bugLair?DungeonArt.LairSurface(index):DungeonArt.Surface(index);
             if(!fixedCave || surface!=Kind.Ground)return surface;
         }
         if(mapBuildings.Tunnel && TunnelArt.Sheet(name))
@@ -1909,7 +1915,10 @@ internal sealed partial class Capture
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
         bool dungeonTile=dungeonWalls && DungeonSheet(tex.Name) && tex.Width==caveColumns*16 &&
             (!fixedCave || k is Kind.Ground or Kind.Paving or Kind.Ridge);
+        bool masteryTile=masteryCave && tex.Width==MasteryCaveArt.Width && MasteryCaveArt.Sheet(tex.Name) &&
+            xy.Y<MasteryCaveArt.Height;
         bool mineWall=k==Kind.Ridge && (dungeonTile || mapBuildings.MineLobby && MineLobbyArt.Sheet(tex.Name));
+        bool sewerStone=k==Kind.Ridge && mapBuildings.Sewer && SewerArt.Sheet(tex.Name);
         if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
         {
             world.Rock=new uint[16*32];
@@ -1965,7 +1974,7 @@ internal sealed partial class Capture
         bool preserve=torchFlame || rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !summitTile && !dungeonTile && !masteryTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -2057,11 +2066,14 @@ internal sealed partial class Capture
             bool mineVoid=(dungeonTile || mineWall || caveStone) && sample is Color caveInk &&
                 (compactCave?DungeonArt.CompactMatte(caveInk.R,caveInk.G,caveInk.B):
                     MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B));
-            if((rock || desertStone || (mineWall || caveStone) && !mineVoid || stamp!=null) && tex.Art!=null)
+            byte masterySurface=masteryTile && sample is Color wallInk?
+                MasteryCaveArt.Surface(x+region.X,y+region.Y,wallInk.R,wallInk.G):(byte)0;
+            if((rock || desertStone || sewerStone || (mineWall || caveStone) && !mineVoid ||
+                masterySurface==MineLobbyArt.Rock || stamp!=null) && tex.Art!=null)
             {
                 var source=tex.Art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
-                if(rock || desertStone || mineWall || caveStone)profiles.Stone(x,y,tone,source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
+                if(rock || desertStone || sewerStone || mineWall || caveStone || masterySurface==MineLobbyArt.Rock)profiles.Stone(x,y,tone,source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
             }
             if(StandingSign.Model(model) && sample is Color signToe && StandingSign.FootPaint(py%32,signToe.PackedValue))continue;
@@ -2095,6 +2107,7 @@ internal sealed partial class Capture
                 if(actors!=null)actors[i]=false;
                 continue;
             }
+            if(masterySurface!=0)world.MineWallPaint![i]=masterySurface;
             if((dungeonTile || mineWall || caveStone) && world.MineWallPaint is { } mine)
             {
                 mine[i]=mineVoid?MineLobbyArt.Void:mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;
@@ -2385,6 +2398,9 @@ internal sealed partial class Capture
             }
         }
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground]);
+        if(masteryCave && w==MasteryCaveArt.Width && h==MasteryCaveArt.Height &&
+            region.X==0 && region.Y==0 && world.MineWallPaint is { } chamber)
+            MasteryCaveArt.CutDetached(chamber,w,h);
         if(caveBackfill && world.MineWallPaint is { } cave)
             DungeonArt.CutDetachedBorderFloor(cave,w,h,i=>kinds[owner[i]]==Kind.Water);
         if(edits?.Surfaces is { } corrections)
