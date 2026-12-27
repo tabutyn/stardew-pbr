@@ -157,12 +157,14 @@ internal sealed class PlacedFurniture
                 "(F)JunimoStool"=>Design.FurnitureJunimoStool,
                 "(F)RetroStool"=>Design.FurnitureRetroStool,
                 "(F)WizardStool"=>Design.FurnitureWizardStool,
+                "(F)PlasticLawnChair"=>Design.FurnitureLawnChair,
                 _=>Design.FurnitureSeat
             },
             Furniture.bench=>furniture.QualifiedItemId switch
             {
                 "(F)192" or "(F)197" or "(F)202"=>Design.FurnitureSlatBench,
                 "(F)207"=>Design.FurnitureMahoganyBench,
+                "(F)212"=>Design.FurnitureModernBench,
                 _=>Design.FurnitureSeat
             },
             Furniture.couch or Furniture.armchair=>Design.FurnitureSofa,

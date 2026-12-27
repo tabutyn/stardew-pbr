@@ -20,7 +20,7 @@ internal sealed partial class Builder
                 1=>x is >=4 and <=13, 2=>false, 3=>x is >=2 and <=11,
                 _=>x is >=3 and <=12
             };
-            model.StoolPad(w,h,d,mask,seatRow,h-8,7.25f,10,lastColumns:LastPadColumn);
+            model.SeatDeck(w,h,d,mask,seatRow,h-8,7.25f,10,lastColumns:LastPadColumn);
             model.OfficePedestal(w,h,d,mask,LastPadColumn);
             if(design==Design.FurnitureOfficeChair)
                 model.OfficeChairBack(w,h,d,mask,turn);
@@ -38,7 +38,7 @@ internal sealed partial class Builder
                 _=>(10,4f,7f,3)
             };
             bool vine=design==Design.FurnitureJunimoStool;
-            float rear=model.StoolPad(w,h,d,mask,0,last,lower,top,inset:vine?2:0);
+            float rear=model.SeatDeck(w,h,d,mask,0,last,lower,top,inset:vine?2:0);
             model.StoolFeet(w,h,mask,feet,lower,rear,vine);
             if(vine)model.StoolVines(w,h,mask,last+1);
             else model.StoolApron(design,w,h,lower);
@@ -52,7 +52,7 @@ internal sealed partial class Builder
         return model.SkinMeasuredFurniture(w,h,d,mask);
     }
 
-    float StoolPad(int w,int h,int d,byte[] mask,int firstRow,int lastRow,float bottom,float top,
+    float SeatDeck(int w,int h,int d,byte[] mask,int firstRow,int lastRow,float bottom,float top,
         Func<int,bool>? firstColumns=null,Func<int,bool>? lastColumns=null,int inset=0)
     {
         var profile=new List<(float X,float Z)>();
@@ -165,7 +165,7 @@ internal sealed partial class Builder
     {
         // The chrome highlights are painted onto one continuous shallow
         // base. Its lower texel runs constrain the heel and rim.
-        StoolPad(w,h,d,mask,h-8,h-1,0,1.625f,firstColumns:x=>!lastPadColumn(x));
+        SeatDeck(w,h,d,mask,h-8,h-1,0,1.625f,firstColumns:x=>!lastPadColumn(x));
         Turn(8,3.75f,1.55f,1.45f,10,(1.35f,1),(4,1),(7.4f,.78f));
     }
 
