@@ -732,10 +732,11 @@ internal static class GeometryTests
             "the captured closed Barn panel restores a caster only when the native draw covers its opening");
 
         var farmhouse=Fit(Design.House,144,144,80);
-        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,71-d)==(d<3?4.5f:9)) &&
+        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,71-d)==(d<2?6:14)) &&
             farmhouse.Hit(22,63,out _,out var leanTo) && leanTo.Y>.18f && Upright(farmhouse,110,12),
             "two farmhouse steps rise to the landing and the lean-to follows a shallow pitch");
-        check(Enumerable.Range(0,128).All(x=>farmhouse.Hit(x,120,out float z,out var n) && z==9 && n==Vector3.UnitZ),
+        check(Enumerable.Range(0,134).All(x=>farmhouse.Hit(x,120,out float z,out var n) && z==14 && n==Vector3.UnitZ) &&
+            Enumerable.Range(128,14).All(y=>Upright(farmhouse,52,y) && Upright(farmhouse,119,y)),
             "the farmhouse deck is level from the woodpile across both marked boards");
         var mail=Fit(Design.Mailbox,12,32,0);
         check(mail.Hit(5,22,out _,out _) && !mail.Hit(1,22,out _,out _) &&
@@ -813,8 +814,9 @@ internal static class GeometryTests
         check(clock.Hit(4,61,out var leftWing,out var leftGold) && clock.Hit(40,54,out var rightWing,out var rightGold) &&
               leftWing==7.5f && rightWing==leftWing && leftGold==Vector3.UnitZ && rightGold==Vector3.UnitZ,
             "both marked Gold Clock wings sit on a single horizontal plinth");
-        check(Enumerable.Range(57,11).All(y=>Flat(clock,y,7,40,4)),
-            "the Gold Clock lower scrollwork and rails are flush with its case");
+        check(Enumerable.Range(60,10).All(y=>Flat(clock,y,11,36,2)) &&
+              clock.Hit(10,69,out var cornerZ,out var curve) && cornerZ>7.5f && curve.X<0 && curve.Y>.8f,
+            "the Gold Clock scrollwork meets its curved case at the painted lower edge");
         check(clock.Hit(24,39,out var faceHeight,out var dialNormal) &&
               faceHeight==34.25f && dialNormal==Vector3.UnitY &&
               clock.Hit(24,46,out var lowerDial,out var lowerDialNormal) &&
@@ -984,8 +986,9 @@ internal static class GeometryTests
                 StableShadow(x,z)==(z==27.5f) && StableSunShadow(x,z)==(z==27.5f))) &&
               StableShadow(44.5f,24) && StableShadow(44.5f,31),
             "orbit and live rays pass through all four rear panes and stop at their two rails");
-        check(!stableLight.Blocked(new Vector3(11,96,25),new Vector3(65,0,0),-1) &&
-              stableLight.Blocked(new Vector3(11,94,25),new Vector3(65,0,0),-1),
+        check(!stableLight.Blocked(new Vector3(11,109,25),new Vector3(65,0,0),-1) &&
+              !stableLight.Blocked(new Vector3(11,94,25),new Vector3(65,0,0),-1) &&
+              stableLight.Blocked(new Vector3(11,106,25),new Vector3(65,0,0),-1),
             "the stable side stays open in front of the two fitted posts");
 
         var mill=Fit(Design.Mill,64,128,32);

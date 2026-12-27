@@ -44,10 +44,10 @@ internal static class WorldChecks
         survey.Draw(wood);
         var crown=wood.Pick(24,16).Point;
         var oval=wood.Fences.Parts.Single(p=>p.Oval);
-        check(oval.Contains(24,33) && !oval.Contains(26.5f,31.1f) &&
-            wood.Fences.Blocks(33*w+24,21.5f,0) && !wood.Fences.Blocks(31*w+26,21.5f,0) &&
-            oval.Hi.Z-oval.Lo.Z<3,
-            "the wooden fence has a shallow oval crown with clear corners in the shared shadow volume");
+        check(oval.Contains(24,33) && !oval.Contains(27.5f,30.5f) &&
+            wood.Fences.Blocks(33*w+24,21.5f,0) && !wood.Fences.Blocks(30*w+27,21.5f,0) &&
+            oval.Hi.Z==22 && oval.Lo.Z==0 && oval.Hi.X-oval.Lo.X==oval.Hi.Y-oval.Lo.Y,
+            "native wood uses one circular log and level end grain from ground to crown");
         check(crown.Z>15 && survey.SurfaceAt(24,16) is { } cap && Vector3.Distance(cap,crown)<.001f &&
             wood.Pick(23,16).Point.Z==0,
             "native fence ink above the capture box retains post depth without covering the adjacent ground");
@@ -59,8 +59,8 @@ internal static class WorldChecks
         var connected=new FenceGeometry(w,h,linked,null);
         check(connected.Blocks(33*w+31,12,0) && connected.Blocks(33*w+32,12,0) &&
             connected.Blocks(33*w+31,4,0) && !connected.Blocks(33*w+31,8,0) &&
-            !connected.Blocks(33*w+31,1,0) && !connected.Blocks(32*w+21,21.5f,0),
-            "the two native rail shadows cross the tile seam with a gap between and a narrower post cap");
+            !connected.Blocks(33*w+31,1,0) && connected.Blocks(32*w+21,21.5f,0),
+            "the two native rail shadows cross the tile seam with a gap between and a full-width post cap");
         terrain.Register(409,7,6);terrain.Register(384,7,7);
         check(terrain.FenceFoot(409,7,6)==7 && terrain.FenceFoot(384,7,7)==7,
             "broken upper rail retains the lower post alignment");

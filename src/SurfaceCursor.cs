@@ -40,13 +40,19 @@ internal static class SurfaceCursor
         // dark rim to keep the gold marker legible over the lit hotspot.
         {
             var p=ArtCamera.Project(lantern??hit.Light);
-            var span=p-hit.Screen;
-            float length=span.Length();
-            if(length<=28 && (!overlay.HasValue ||
-                Vector2.DistanceSquared(overlay.Value,origin+new Vector2(hit.Screen.X,hit.Screen.Y)*scale)<16*scale*scale))
-                for(int j=6;j<length-2;j+=2)
-                    Pixel(x+(int)MathF.Round(j*span.X/length),y+(int)MathF.Round(j*span.Y/length),new Color(42,31,24));
             int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y);
+            // The indoor cutaway can move the ring in HUD space. Join the
+            // actual stamp centres, including while the emitter catches up.
+            var ring=overlay??origin+new Vector2(x+.5f,y+.5f)*scale;
+            var delta=origin+new Vector2(u+.5f,v+.5f)*scale-ring;
+            float distance=delta.Length()/scale;
+            int dots=LanternMotion.GuideDots(distance);
+            for(int i=0;i<dots;i++)
+            {
+                var c=ring+delta*((6+i*LanternMotion.DotPitch)/distance);
+                ScreenPixel(batch,c.X-.65f*scale,c.Y-.65f*scale,1.3f*scale,new Color(42,31,24));
+                if(scale>=2)ScreenPixel(batch,c.X-.25f*scale,c.Y-.25f*scale,.5f*scale,new Color(255,214,126));
+            }
             for(int j=-2;j<=2;j++)
             for(int i=-2;i<=2;i++)
                 if(Math.Abs(i)+Math.Abs(j)<=2)

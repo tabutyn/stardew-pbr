@@ -17,6 +17,37 @@ internal static class ReviewFixtureChecks
         check(hutch.Hit(9,56,out _,out var bevel) && bevel.X<-.7f && bevel.Y>.7f &&
             hutch.Hit(56,50,out _,out var face) && face==Vector3.UnitY,
             "the Hutch turns on a diagonal course below the clean upright center plaque");
+        check(hutch.Hit(56,40,out var terrace,out var roof) && terrace==36 && roof==Vector3.UnitZ &&
+            hutch.Hit(36,53,out _,out var brick) && brick==Vector3.UnitY &&
+            hutch.Hit(3,42,out var ornament,out _) && ornament>50,
+            "Hutch roof, stone face and tall side finial follow their painted row breaks");
+        check(mill.Hit(41,102,out _,out var lip) && lip.X>.3f && lip.Y>.8f &&
+            mill.Hit(55,113,out var band,out _) && band>13,
+            "mill chute narrows into the bin and its front band stays clear of the floor");
+        var cabin=Shape(Design.StoneCabin,80,111);
+        check(cabin.Hit(64,14,out _,out var flue) && flue==Vector3.UnitY &&
+            cabin.Hit(64,13,out _,out var cap) && cap==Vector3.UnitZ,
+            "the stone cabin chimney changes from cap to front at row fourteen");
+        var stable=Shape(Design.Stable,64,96);
+        check(stable.Hit(15,62,out _,out var back) && back==Vector3.UnitY &&
+            stable.Hit(15,69,out var hay,out var end) && hay<10 && end==Vector3.UnitY &&
+            stable.Hit(58,55,out var beam,out _) && beam==36,
+            "the stable keeps the wall off the hay roll and brings the front posts to the eave");
+        check(ArchitecturalRelief.Polished(Design.Greenhouse,0xffdb947a) &&
+            !ArchitecturalRelief.Polished(Design.Greenhouse,0xff4a155b) &&
+            ArchitecturalRelief.Polished(Design.GoldClock,0xff45abd8) &&
+            !ArchitecturalRelief.Polished(Design.GoldClock,0xffe3c7de),
+            "cool greenhouse glass and clock brass react separately from timber and enamel");
+        var plank=new Cutout(8,32,16,32);
+        for(int v=0;v<32;v++)for(int u=0;u<16;u++)plank.Paint(u,v,u<8?0xff685544u:0xffaa9966u);
+        var fitted=new PropShape(plank,Proxy.Build(new[]{
+            new Sprite(Kind.Furniture,0,0,16,32,32,12,Design.FurnitureSlatChair)})[0]);
+        var moved=fitted.Place(11,17);
+        var geometric=moved.LocalNormal(18,33);
+        var detail=moved.ShadingNormal(18,33,default,geometric);
+        check(Vector3.Distance(geometric,detail)>.02f && Math.Abs(detail.Length()-1)<.001f &&
+            moved.LocalNormal(18,33)==geometric && moved.ShadingNormal(18,33,default,-Vector3.UnitY)==-Vector3.UnitY,
+            "furniture relief travels with placed art without changing physical or hidden faces");
         var bars=Shape(Design.MapHutchBars,16,32);
         var bowl=Shape(Design.MapHutchBowl,16,16);
         check(bars.BlocksColumn(6,1,24,24) && !bars.BlocksColumn(9,1,24,24) &&
@@ -41,7 +72,7 @@ internal static class ReviewFixtureChecks
             !MachinePaint.MetalTexel(Design.DriedSunflowers,15,6,22),
             "the blue sunflower vessel alone receives the metallic finish");
         var camera=Shape(Design.TripodCamera,16,28);
-        check(camera.Hit(8,10,out var center,out var cn) && camera.Hit(4,10,out var edge,out _) &&
+        check(camera.Hit(6,7,out _,out var panel) && panel==Vector3.UnitY && camera.Hit(8,10,out var center,out var cn) && camera.Hit(4,10,out var edge,out _) &&
             cn==Vector3.UnitY && Math.Abs(center-edge)<.001f,
             "the tripod camera keeps a flush red face across the painted latch");
         var glass=new Cutout(8,128,16,128);

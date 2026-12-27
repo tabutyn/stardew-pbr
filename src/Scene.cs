@@ -89,6 +89,13 @@ internal sealed class Cutout
     public float LocalHeight(int x,int y)=>
         RailArt!=null?RailArt.Depth[SurfaceIndex(x,y)]:
         Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume is { } body?body.DepthAt(x,y)+body.ShiftAt(x,y):0));
+    internal Vector3 ShadingNormal(int x,int y,Reconstruction camera,Vector3 face)
+    {
+        if(Prop?.Kind!=Kind.Furniture || face.Y+face.Z<=.001f || !Covers(x,y))return face;
+        int u=x-Left,v=y-Y+Height;
+        if(Vector3.Dot(face,Prop.Normal(u,v))<.995f)return face;
+        return Prop.Detail(u,v,face,camera);
+    }
     public Vector3 LocalNormal(int x,int y)
     {
         if(RailArt!=null)return RailArt.Normal(SurfaceIndex(x,y));
@@ -131,7 +138,7 @@ internal sealed class Cutout
     // A bounded shear avoids infinite projections above a low point light.
     // Forward mapping stays defined when the whole sheet is edge-on.
     public void Project(float[] buffer,int w,int h,float lightX,float lightY,float altitude,float radius,float softness,
-        PropShape.Shadows? stamps=null)
+        PropShape.Shadows? stamps=null,bool directional=false)
     {
         if(altitude<=Lift)return;
         // The same hinge can have several sprite centres. Its shadow
@@ -142,7 +149,8 @@ internal sealed class Cutout
         float sx=dx*scale,sy=dy*scale;
         if(Gate!=null)
         {
-            Gate.Project(buffer,w,h,sx,sy,softness*scale*.16f);
+            Gate.Project(buffer,w,h,sx,sy,softness*scale*.16f,
+                directional?null:new Vector3(lightX+.5f,lightY+.5f,altitude));
             return;
         }
         if(Prop!=null)
@@ -591,7 +599,8 @@ internal sealed class Scene
         if(ReviewLayers.IsMaterial(mode))
             return ReviewLayers.MaterialColor(ReviewMaterial(actor.Prop?.Kind??Kind.Farmer,ink,
                 actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true),mode);
-        var n=calibration.Normal(actor.LocalNormal(x,y));
+        var face=actor.LocalNormal(x,y);
+        var n=calibration.Normal(mode==DisplayMode.SurfaceNormals?actor.ShadingNormal(x,y,calibration,face):face);
         return mode==DisplayMode.SurfaceNormals?EncodeNormal(n):OrbitArt.Tint(ink,n);
     }
     public Vector3 Review(int i,DisplayMode mode,Cutout[]? actors=null)
@@ -856,6 +865,9 @@ internal sealed class Scene
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
             if(s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
+            if(s.Design is Design.GoldClock or Design.Greenhouse &&
+                ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i)))
+                m=s.Design==Design.GoldClock?new(.86f,.24f):new(.46f,.18f);
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;

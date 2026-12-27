@@ -397,18 +397,31 @@ internal sealed class OrbitLight
         return cosine*(torch?.46f*Lighting.TorchEnergy(dd):.85f*fall*Sqrt(fall)/(1+dd/(range*15)));
     }
 
+    Vector3 Detail(Vector3 point,Vector3 normal,int owner)
+    {
+        if(!options.Normals)return normal;
+        int index=ActorRays.Owner(0)-owner;
+        if((uint)index>=moving.Length)return scene.PaintedNormal(point,normal,owner);
+        var actor=moving[index];
+        if(actor.Prop?.Kind!=Kind.Furniture)return normal;
+        int x=(int)Floor(point.X),y=(int)Floor(point.Y-point.Z);
+        if(!actor.Covers(x,y) || Abs(point.Z-scene.SheetSupport(actor)-actor.LocalHeight(x,y))>1)return normal;
+        return actor.ShadingNormal(x,y,scene.Frame.Reconstruction,normal);
+    }
+
     internal Vector3 HandleGlint(Vector3 point,Vector3 normal,Vector3 eye,int owner)
     {
         var calibration=scene.Frame.Reconstruction;
-        normal=calibration.Normal(normal);
-        var contact=point+calibration.Stored(normal*.7f);
+        var contact=point+calibration.Stored(calibration.Normal(normal)*.7f);
+        normal=calibration.Normal(Detail(point,normal,owner));
         var ray=calibration.Physical(lamp-contact);
         float distance=ray.LengthSquared();
         if(distance<.01f || distance>=125*125)return Vector3.Zero;
         float power=Point(contact,normal,owner,lamp,125);
         if(power<=0)return Vector3.Zero;
-        float shine=Lighting.MetalSpecular(normal,ray/Sqrt(distance),eye,.86f*options.Metal,
-            .24f+options.Roughness,1)*power*105;
+        bool glazing=(uint)owner<scene.Frame.Sprites.Length && scene.Frame.Sprites[owner].Design==Design.Greenhouse;
+        float shine=Lighting.MetalSpecular(normal,ray/Sqrt(distance),eye,(glazing?.46f:.86f)*options.Metal,
+            (glazing?.18f:.24f)+options.Roughness,1)*power*105;
         return new Vector3(1,.77f,.58f)*shine;
     }
 
@@ -421,7 +434,7 @@ internal sealed class OrbitLight
         // painted normal as gameplay for the light's angle of incidence.
         var geometric=calibration.Normal(n);
         var p=point+calibration.Stored(geometric*.7f);
-        var detail=options.Normals?scene.PaintedNormal(point,n,owner):n;
+        var detail=Detail(point,n,owner);
         n=detail==n?geometric:calibration.Normal(detail);
         var ambient=sky.Ambient*(.70f+.10f*Max(0,n.Z));
         var direction=sky.Direction;

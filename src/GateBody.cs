@@ -30,21 +30,13 @@ internal sealed class GateBody
     internal static Timber[] Post(FenceCell cell)
     {
         int x=cell.X,y=cell.Y;
-        // The native wooden post is eight texels across, narrowing to
-        // six under its four-texel cap. Its boot sits three texels beyond
-        // the old generic post. Other fence materials keep their profiles.
+        // Native posts are one log. The dark grain around the end
+        // is paint on the level cut, not a smaller piece on top.
         bool wood=cell.NativeWood && !cell.Gate;
-        var parts=new Timber[(wood?4:2)+2*BitOperations.PopCount((uint)cell.Links)];
+        var parts=new Timber[(wood?1:2)+2*BitOperations.PopCount((uint)cell.Links)];
         int i=0;
         if(wood)
-        {
-            parts[i++]=new(cell.Owner,new(x-3,y-1,0),new(x+3,y+5,2),cell.Ink,Bevel:1);
-            parts[i++]=new(cell.Owner,new(x-4,y-2,2),new(x+4,y+4,19),cell.Ink,Bevel:1);
-            parts[i++]=new(cell.Owner,new(x-3,y-1,19),new(x+3,y+3,19.75f),cell.Ink,Bevel:1);
-            // The native end grain covers four pixels at the crown,
-            // then six across the lower round shoulder in the sprite.
-            parts[i++]=new(cell.Owner,new(x-2.6f,y-1,19.75f),new(x+2.6f,y+3,22),cell.Ink,Oval:true);
-        }
+            parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,22),cell.Ink,Oval:true);
         else
         {
             parts[i++]=new(cell.Owner,new(x-2,y-2,0),new(x+2,y+2,14),cell.Ink);
@@ -135,7 +127,12 @@ internal sealed class GateBody
             if(distance>best || distance==best && z<=height)continue;
             best=distance;
             height=z;
-            normal=front>part.Hi.Z?Vector3.UnitZ:Vector3.UnitY;
+            normal=front>=part.Hi.Z?Vector3.UnitZ:Vector3.UnitY;
+            if(part.Oval && front<part.Hi.Z)
+            {
+                var middle=(part.Lo+part.Hi)*.5f;
+                normal=Vector3.Normalize(new Vector3(x+.5f-middle.X,edge-middle.Y,0));
+            }
         }
         return height;
     }
@@ -174,17 +171,33 @@ internal sealed class GateBody
         return false;
     }
 
-    public void Project(float[] mask,int width,int height,float sx,float sy,float softness)
+    public void Project(float[] mask,int width,int height,float sx,float sy,float softness,Vector3? source=null)
     {
+        // At a point light the two halves of a horizontal rail used
+        // to shear away from one another at the join. Both halves now
+        // project each shared edge from the same world coordinate.
+        static float Shift(float edge,float lamp,float z,float altitude)
+        {
+            float delta=edge-lamp;
+            return z*delta/Max(1,Max(altitude,.65f*Abs(delta)));
+        }
         void Cast(in Timber p)
         {
-            int steps=(int)Ceiling((p.Hi.Z-p.Lo.Z)*Max(Abs(sx),Abs(sy)));
+            bool beam=NativeWood && source.HasValue && !p.Oval;
+            int steps=(int)Ceiling((p.Hi.Z-p.Lo.Z)*(beam?1.55f:Max(Abs(sx),Abs(sy))));
             for(int j=0;j<=steps;j++)
             {
                 float z=steps==0?p.Lo.Z:p.Lo.Z+(p.Hi.Z-p.Lo.Z)*j/steps;
                 int dx=(int)Round(z*sx),dy=(int)Round(z*sy);
                 int left=Math.Max(0,(int)Floor(p.Lo.X)+dx),right=Math.Min(width,(int)Ceiling(p.Hi.X)+dx);
                 int top=Math.Max(0,(int)Floor(p.Lo.Y)+dy),bottom=Math.Min(height,(int)Ceiling(p.Hi.Y)+dy);
+                if(beam && source is { } lamp)
+                {
+                    int X(float u)=>(int)Round(u+Shift(u,lamp.X,z,lamp.Z));
+                    int Y(float v)=>(int)Round(v+Shift(v,lamp.Y,z,lamp.Z));
+                    left=Math.Max(0,X(p.Lo.X));right=Math.Min(width,X(p.Hi.X));
+                    top=Math.Max(0,Y(p.Lo.Y));bottom=Math.Min(height,Y(p.Hi.Y));
+                }
                 float edge=Min(.52f,softness*z);
                 for(int y=top;y<bottom;y++)
                 for(int x=left;x<right;x++)
@@ -209,24 +222,24 @@ internal sealed class FenceStamp
 {
     readonly Cutout source;
     internal readonly float[] Depth;
-    readonly bool[] upward;
+    readonly Vector3[] normals;
 
     internal FenceStamp(Cutout art)
     {
         source=art;
         Depth=new float[art.Width*art.Height];
-        upward=new bool[Depth.Length];
+        normals=new Vector3[Depth.Length];
         for(int v=0;v<art.Height;v++)
         for(int u=0;u<art.Width;u++)
         {
             int x=art.Left+u,y=art.Y-art.Height+v,i=v*art.Width+u;
             if(!art.Covers(x,y)){Depth[i]=float.NegativeInfinity;continue;}
             Depth[i]=art.Gate!.Height(x,y,out var n);
-            upward[i]=n.Z>0;
+            normals[i]=n;
         }
     }
 
-    internal Vector3 Normal(int i)=>upward[i]?Vector3.UnitZ:Vector3.UnitY;
+    internal Vector3 Normal(int i)=>normals[i];
     internal Cutout Place(FenceCell cell,GateBody body)=>
         new(source,cell.X-source.AnchorX,cell.SupportY-source.AnchorY,null)
             {AnchorX=cell.X,AnchorY=cell.SupportY,Gate=body,RailArt=this};

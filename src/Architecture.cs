@@ -39,7 +39,7 @@ internal sealed partial class Builder
         Design.StrangeCapsule or Design.BrokenCapsule=>(16,11),
         Design.StoneChest or Design.JunimoChest=>(16,11),
         Design.FarmComputer=>(16,10),
-        Design.Incubator or Design.Kiln or Design.FiringKiln or Design.Anvil=>(16,10),
+        Design.Incubator=>(16,13), Design.Kiln or Design.FiringKiln or Design.Anvil=>(16,10),
         Design.CrabPot=>(16,10),
         _ when CurioFigures.Model(shape)=>(16,10),
         Design.DrumBlock or Design.FluteBlock=>(16,9),
@@ -126,7 +126,7 @@ internal sealed partial class Builder
         Design.MapAnimalBasin=>(32,15), Design.MapAnimalBucket=>(16,10),
         Design.MapAnimalWood=>(16,13),
         Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalRoll or Design.MapAnimalBale=>(16,12),
-        Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,7),
+        Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,16),
         Design.MapScienceWalls=>(100,5), Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
         Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14), Design.MapScienceBed=>(32,30),
         Design.MapScienceShelf or Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
@@ -642,12 +642,14 @@ internal sealed partial class Builder
                 }
                 if(!wide)
                 {
-                    Box(0,left+3,21,48,10,46);
-                    if(shape==Design.House)Across(0,left+4,46,(21,46),(48,52));
+                    bool starter=shape==Design.House;
+                    Box(0,left+3,starter?16:21,starter?43:48,starter?14:10,starter?51:46);
+                    if(starter)Across(0,left+4,51,(16,51),(43,57));
                     else Box(0,left+4,21,48,46,52);
                     // Leave the slot between the cabin and the right rail open.
-                    Box(128,134,front,31,0,10);
-                    Box(128,134,17,31,10,17);
+                    int landing=shape==Design.House?14:10;
+                    Box(128,134,front,31,0,landing);
+                    Box(128,134,17,31,landing,17);
                     Box(130,134,66,71,0,24);
                     Box(134,144,1,71,0,24);
                 }
@@ -656,10 +658,13 @@ internal sealed partial class Builder
                     Box(2,10,22,26,12,47);
                     Box(0,14,21,48,47,52);
                 }
-                Gable(24,52,8,2,22,54,5,(left,49),(a,90),(b,90),(right,49));
+                // Seat the starter house on its higher deck. Equal
+                // vertical and forward shifts retain the original pixels.
+                if(shape==Design.House)Gable(19,47,14,2,17,49,5,(left,54),(a,95),(b,95),(right,54));
+                else Gable(24,52,8,2,22,54,5,(left,49),(a,90),(b,90),(right,49));
                 // The painted brickwork sits directly on the right slope.
                 int flue=wide?119:103;
-                if(shape==Design.House)HollowFlue(103,116,36,43,74,61,97,2,5);
+                if(shape==Design.House)HollowFlue(103,116,31,38,79,66,102,2,5);
                 else Box(flue,flue+14,34,48,49,92);
                 break;
             }

@@ -6,6 +6,11 @@ namespace StardewPBR;
 // a damped, collision-tested path to it on the game thread.
 internal sealed class LanternMotion
 {
+    // Spacing in art pixels. Keep the ring and diamond clear at every zoom.
+    internal const float DotPitch=2.5f;
+    internal static int GuideDots(float distance)
+        =>float.IsFinite(distance) && distance>=9 ? 1+(int)MathF.Floor(MathF.Min(distance-9,4096)/DotPitch) : 0;
+
     internal const float Radius=2.75f;
     const float Frequency=17,Speed=400;
     Vector3 position,velocity;

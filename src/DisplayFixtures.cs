@@ -168,7 +168,7 @@ internal sealed partial class Builder
 
     void CameraTripod()
     {
-        var hub=P(8.1f,6.02f,13.25f);
+        var hub=P(8.1f,6.02f,11.25f);
         foreach(var (x,depth) in new[]{(1.62f,1.65f),(14.38f,2.1f),(8.05f,10.65f)})
         {
             var toe=P(x,depth,.66f);
@@ -177,10 +177,11 @@ internal sealed partial class Builder
             DisplayRod(toe,collar,.75f,.61f);
             DisplayRod(collar,hub,.71f,1.02f);
         }
-        Turn(8.1f,6.02f,2.65f,2.1f,16,(12.7f,.79f),(13.65f,1),(14.2f,.76f));
-        CornerBody(.65f,15.35f,2.05f,9.77f,14.0f,21.8f,1.24f,1.22f,3);
-        CornerBody(4.05f,11.95f,4.05f,8.11f,21.55f,23.25f,.76f,.78f,2);
-        // The red front panel carries a painted latch on a flush face.
+        Turn(8.1f,6.02f,2.65f,2.1f,16,(10.7f,.79f),(11.65f,1),(12.2f,.76f));
+        // The native red panel spans rows 3–11. The shallow top
+        // returns three pixels to the back, including the raised catch.
+        CornerBody(1,15,4,7,12,21,1,.7f,3);
+        CornerBody(4,12,5.25f,6.75f,21,21.25f,.5f,.4f,2);
     }
 
     void DisplayRod(Vector3 start,Vector3 finish,float a,float b,int sides=10)
