@@ -10,9 +10,21 @@ namespace StardewPBR;
 // The normal mod runs without a startup action.
 internal sealed record ReviewStartup(bool Terrain,string Slot)
 {
-    // Optional one-run view for inspecting the perimeter.
-    // Do not persist the view in the farm or the shared launcher settings.
-    readonly string? view=Environment.GetEnvironmentVariable("PBR_TERRAIN_VIEW");
+    readonly string? view=Terrain?StartView():null;
+
+    // Keep a preferred editor view alongside this profile's drafts. An
+    // explicit single-launch selection always takes precedence.
+    static string? StartView()
+    {
+        string? requested=Environment.GetEnvironmentVariable("PBR_TERRAIN_VIEW");
+        if(!string.IsNullOrWhiteSpace(requested))return requested;
+        string? folder=Environment.GetEnvironmentVariable("PBR_LAUNCH_TERRAIN_EDITS");
+        if(string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder))return null;
+        string path=Path.Combine(folder,"start-view.txt");
+        try { return File.Exists(path)?File.ReadLines(path).FirstOrDefault()?.Trim():null; }
+        catch(IOException) { return null; }
+        catch(UnauthorizedAccessException) { return null; }
+    }
 
     internal static ReviewStartup? Read(IMonitor log)
     {
@@ -44,6 +56,7 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
         var deadline=DateTime.UtcNow.AddSeconds(90);
         var (cliff,place)=view switch
         {
+            "forest" or "forest-height"=>(new Vector2(69,2),"Cindersap Forest"),
             "backwoods" or "backwoods-height"=>(new Vector2(14,30),"Backwoods"),
             "backwoods-steps"=>(new Vector2(14,30),"Backwoods south steps"),
             "walkway"=>(new Vector2(41,5),"north walkway"),
@@ -52,7 +65,12 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
             _=>(new Vector2(39,10),"north cliff")
         };
         bool lit=view=="walkway";
-        string destination=view is "backwoods" or "backwoods-height" or "backwoods-steps"?"Backwoods":"Farm";
+        string destination=view switch
+        {
+            "forest" or "forest-height"=>"Forest",
+            "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
+            _=>"Farm"
+        };
         live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
@@ -115,7 +133,7 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                     opening=live.OpenLaunchTerrain(view);
                 }
                 if(!opening || !live.LaunchTerrainReady)return;
-                var mode=view=="backwoods"?"terrain art":"Height Map";
+                var mode=view is "backwoods" or "forest"?"terrain art":"Height Map";
                 log.Log($"Terrain Review ready at the {place} in {mode} view.",LogLevel.Info);
                 Finish();
             }

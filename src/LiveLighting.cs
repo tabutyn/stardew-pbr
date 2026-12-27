@@ -37,7 +37,8 @@ internal sealed class LiveLighting
     static bool saveRestored;
     readonly bool standardFarmTerrainReview;
     bool TerrainReview(GameLocation location)=>standardFarmTerrainReview &&
-        (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods");
+        (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods" ||
+         location.Name=="Forest" && TerrainMapKey.From(location.mapPath.Value,location.Name).Value=="maps/forest");
     // The editor needs a bare map. In play the game draws every tree
     // and building again, so the lens and the lights need their owners too.
     internal bool LaunchBareMap { get; set; }
@@ -551,8 +552,9 @@ internal sealed class LiveLighting
         petBowlState=PetBowlState(location);
         checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
         changes??=new ObjectChanges(location);
-        var layer=new LiveObjects(location,Capture.Window(location));
-        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),BareMap(location));
+        bool bare=BareMap(location);
+        var layer=new LiveObjects(location,Capture.Window(location,bare));
+        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),bare);
         stagedObjects=layer;
         var initial=Current(capture.Area);
         var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();

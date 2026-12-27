@@ -776,8 +776,12 @@ internal sealed partial class Capture
         }
     }
 
-    internal static MapWindow Window(GameLocation location)
+    internal static MapWindow Window(GameLocation location,bool terrainOnly=false)
     {
+        // The editor pans independently of the farmer. Include the southern
+        // cliffs even when entering through the north warp. Play stays windowed.
+        if(terrainOnly && location.Name=="Forest" && location.Map.DisplayWidth==1920*4 &&
+            location.Map.DisplayHeight==1920*4)return new(0,0,1920,1920);
         var view=Game1.viewport;
         return MapWindow.Around(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
             (view.X+view.Width/2)/4,(view.Y+view.Height/2)/4);
@@ -795,7 +799,7 @@ internal sealed partial class Capture
 
     static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn,bool terrainOnly=false)
     {
-        captureArea=Window(farm);
+        captureArea=Window(farm,terrainOnly);
         var file="StardewPBR-"+Guid.NewGuid().ToString("N");
         var quads=new List<Quad>();
         using var reader=new MemoryStream();
