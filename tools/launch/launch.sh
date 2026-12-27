@@ -83,7 +83,7 @@ mod="$mods/StardewPBR"
 if [[ ! -f $build/ready || ! -s $mod/StardewPBR.dll || ! -f $mod/manifest.json ]]; then
     printf 'Building %s...\n' "$revision"
     mkdir -p "$build/Source" "$mod"
-    git -C "$repo" archive "$revision" src sprite-inventory.json | tar -xf - -C "$build/Source"
+    git -C "$repo" archive "$revision" | tar -xf - -C "$build/Source"
     "$dotnet" build "$build/Source/src/StardewPBR.csproj" -c Release "-p:GamePath=$game" \
         -p:DebugType=none -p:IncludeSourceRevisionInInformationalVersion=false -p:NuGetAudit=false -o "$mod"
     printf '%s\n' "$revision" > "$build/ready"

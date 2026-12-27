@@ -4,15 +4,16 @@ using static System.MathF;
 namespace StardewPBR;
 
 internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence, Cliff, Plateau, Water, Bank, Branch, Shrub }
-internal enum DisplayMode { Lit, Geometry, SurfaceNormals, Metalness, Roughness }
+internal enum DisplayMode { Lit, Geometry, SurfaceNormals, Metalness, Roughness, Mesh }
 
 internal static class ReviewLayers
 {
-    internal static DisplayMode Next(DisplayMode mode)=>mode switch
+    internal static DisplayMode Next(DisplayMode mode,bool preview=false)=>mode switch
     {
         DisplayMode.SurfaceNormals=>DisplayMode.Metalness,
         DisplayMode.Metalness=>DisplayMode.Roughness,
-        DisplayMode.Roughness=>DisplayMode.Lit,
+        DisplayMode.Roughness=>preview?DisplayMode.Mesh:DisplayMode.Lit,
+        DisplayMode.Mesh=>DisplayMode.Lit,
         _=>DisplayMode.SurfaceNormals
     };
 
@@ -21,6 +22,7 @@ internal static class ReviewLayers
         DisplayMode.SurfaceNormals=>"Normal",
         DisplayMode.Metalness=>"Metal",
         DisplayMode.Roughness=>"Roughness",
+        DisplayMode.Mesh=>"Untextured mesh",
         _=>"RGB"
     };
 

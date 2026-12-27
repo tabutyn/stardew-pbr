@@ -52,7 +52,7 @@ internal sealed class LiveLighting
     internal ElevationEdits ElevationFor(GameLocation location,string? season=null)
     {
         string save=ElevationSave;
-        try {return elevationFiles.Read(TerrainMap(location,save),save,location.NameOrUniqueName,season??TerrainSeason);}
+        try {return elevationFiles.Read(TerrainMap(location,save),save,ReviewYard.SavedMapName(location.NameOrUniqueName),season??TerrainSeason);}
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             log.LogOnce($"Terrain edits could not be read for {location.NameOrUniqueName}. {error.Message}",LogLevel.Warn);
@@ -153,7 +153,7 @@ internal sealed class LiveLighting
             var location=Game1.currentLocation;
             string save=ElevationSave;
             var map=TerrainMap(location,save);
-            string name=location.NameOrUniqueName;
+            string name=ReviewYard.SavedMapName(location.NameOrUniqueName);
             string season=TerrainSeason;
             var edits=ElevationFor(location,season);
             var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
@@ -178,12 +178,17 @@ internal sealed class LiveLighting
     {
         this.helper=helper;this.log=log;
         standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
-        notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile));
+        string? sharedNotes=!Path.IsPathFullyQualified(noteConfig.NotesFile) &&
+            noteConfig.SpriteInventoryFile is { } path && Path.IsPathFullyQualified(path)
+            ?Path.GetDirectoryName(path):null;
+        notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile),sharedNotes);
+        notes.Changed+=()=>orbit?.ReloadNotes();
         elevationFiles=new ElevationFiles(
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
             ElevationFiles.LegacyInstallations(helper.DirectoryPath));
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
+        events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
         events.Content.AssetsInvalidated+=(_,e)=>{
             if(farm==null)return;
             foreach(var name in e.NamesWithoutLocale)invalidated.Enqueue(name.Name);
@@ -286,17 +291,17 @@ internal sealed class LiveLighting
                             var p=TerrainPointer();
                             orbit.SampleElevation(p.X,p.Y);
                         }
-                        else orbit.receiveRightClick(Game1.getMouseX(true),Game1.getMouseY(true));
+                        else if(orbit.Editing)orbit.EndNote();
                     }
                     else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
                     {
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.Z or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.I or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.Enter ||
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.G or SButton.V or SButton.Enter ||
                         orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E ||
                         e.Button==SButton.P && orbit.CanApproveSprite) &&
                         e.Button.TryGetKeyboard(out var orbitKey))

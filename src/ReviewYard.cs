@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -20,9 +19,13 @@ internal sealed class ReviewYard
 {
     const string MapAsset="Mods/BallRoller.StardewPBR/ReviewYard";
     const string MapPrefix="StardewPBR_ReviewYard_";
+    // Stardew updates unregistered locations with its reserved Temp prefix.
+    const string TemporaryMapPrefix="Temp_"+MapPrefix;
     const string QueueKey="queue-";
-    internal static bool IsReviewMap(string name)=>name.StartsWith(MapPrefix,StringComparison.Ordinal);
-    internal static bool IsQueueMap(string name)=>name.StartsWith(MapPrefix+QueueKey,StringComparison.Ordinal);
+    internal static string SavedMapName(string name)=>name.StartsWith(TemporaryMapPrefix,StringComparison.Ordinal)
+        ?name["Temp_".Length..]:name;
+    internal static bool IsReviewMap(string name)=>SavedMapName(name).StartsWith(MapPrefix,StringComparison.Ordinal);
+    internal static bool IsQueueMap(string name)=>SavedMapName(name).StartsWith(MapPrefix+QueueKey,StringComparison.Ordinal);
     const int WaterStart=13, MapRows=20, LeftStart=4, RightMargin=7;
     internal const int WalkRow=17;
     const int FrontRow=WaterStart-1;
@@ -137,10 +140,8 @@ internal sealed class ReviewYard
             if(live.ReviewPick(pixel) is V3 hit)Approve(hit);
             else Hint("Point at a model to approve it.");
         }
-        else if(e.Button==SButton.MouseRight)
+        else if(e.Button==SButton.Z)
         {
-            var keys=Keyboard.GetState();
-            if(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift))return;
             helper.Input.Suppress(e.Button);
             Reload();
             var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
@@ -149,7 +150,7 @@ internal sealed class ReviewYard
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
             if(live.ReviewPick(pixel) is not V3 contact)
             {
-                Hint("Right-click a model surface. Wait for lighting to load after entering.");
+                Hint("Point at a model and press Z once the scene loads.");
                 return;
             }
             if(CreateNote(contact) is { } draft)editor.Open(draft,false);
@@ -205,7 +206,7 @@ internal sealed class ReviewYard
             reviewMap=MakeMap(newWidth);
             reviewAsset=$"{MapAsset}/{page.Key}";
             helper.GameContent.InvalidateCache(reviewAsset);
-            var location=new GameLocation(reviewAsset,$"{MapPrefix}{page.Key}");
+            var location=new GameLocation(reviewAsset,TemporaryMapPrefix+page.Key);
             location.isOutdoors.Value=true;
             var wet=new bool[newWidth,MapRows];
             for(int y=WaterStart;y<WalkRow;y++)
@@ -495,7 +496,7 @@ internal sealed class ReviewYard
         if(station==null)return null;
         var local=hit-station.Anchor;
         return new WorldNote{
-            Map=yard!.NameOrUniqueName,Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z,
+            Map=SavedMapName(yard!.NameOrUniqueName),Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z,
             ModelId=station.Exhibit.Id,ModelName=station.Exhibit.Name,ModelRevision=station.Revision,
             ModelX=local.X,ModelY=local.Y,ModelZ=local.Z
         };
@@ -505,7 +506,7 @@ internal sealed class ReviewYard
     {
         if(!Active)return null;
         if(note.ModelId==null)
-            return note.Map==yard!.NameOrUniqueName &&
+            return SavedMapName(note.Map)==SavedMapName(yard!.NameOrUniqueName) &&
                 float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
                 ?new V3(note.X,note.Y,note.Z):null;
         var station=stations.FirstOrDefault(s=>s.Exhibit.Id==note.ModelId);
@@ -547,6 +548,7 @@ internal sealed class ReviewYard
     void Reload()
     {
         reviewLoaded=false;
+        markers.Clear();
         try
         {
             var saved=notes.Load();

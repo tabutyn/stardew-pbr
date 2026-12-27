@@ -14,15 +14,15 @@ internal sealed partial class OrbitMenu
     readonly List<(WorldNote Note,V3 Point)> markers=new();
     string noteError="";
     internal bool Editing=>noteEditor.Editing;
-    string Map=>Game1.currentLocation.NameOrUniqueName;
+    string Map=>ReviewYard.SavedMapName(Game1.currentLocation.NameOrUniqueName);
     string SaveId=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    void ReloadNotes()
+    internal void ReloadNotes()
     {
+        markers.Clear();
         try
         {
             var saved=notes.Load();
-            markers.Clear();
             foreach(var note in saved)
             {
                 if(note.Save!=SaveId && (reviewNotePosition==null || note.ModelId==null))continue;
@@ -58,9 +58,8 @@ internal sealed partial class OrbitMenu
         return closest;
     }
 
-    public override void receiveRightClick(int x,int y,bool playSound=true)
+    void EditNoteAt(int x,int y)
     {
-        if(Editing){EndNote();return;}
         if(returning || ElevationReview || current.Elevation)return;
         if(drag!=null || press!=null)return;
         ReloadNotes();
@@ -78,11 +77,11 @@ internal sealed partial class OrbitMenu
             if(ReviewYard.IsQueueMap(Map))return;
             note=new WorldNote {Map=Map,Save=SaveId,X=point.X,Y=point.Y,Z=point.Z};
         }
-        noteEditor.Open(note,existing!=null,ReloadNotes);
+        noteEditor.Open(note,existing!=null);
         drag=null;press=null;pan=null;
     }
 
-    void EndNote()=>noteEditor.Close();
+    internal void EndNote()=>noteEditor.Close();
     void NoteClick(int x,int y)=>noteEditor.Click(x,y);
     void NoteWheel(int direction)=>noteEditor.Wheel(direction);
     void NoteKey(Keys key)=>noteEditor.Key(key);

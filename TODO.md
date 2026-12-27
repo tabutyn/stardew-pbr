@@ -110,6 +110,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 ## Recently merged
 
 - Shared launch modes for normal modded play, clean Terrain Review and Object Review. Combined Windows Release passed 1,947 checks and the native offline replay reached all three destinations. The shared Mac and Debian installation tasks are above.
+- `45d1070` lets Stardew expire review-yard effects, moves feedback to Z and adds the untextured mesh to the preview Q cycle. Preserved the three Barn deletions in `7478ed3` and recorded earlier deleted IDs. Clean Release build, 1,956 checks, and a native impact lifetime check passed.
 - `7b555d2fd68f` keeps building faces outside the original camera's view untextured in orbit and corrects the Barn trim and Big Barn roof against their native sprites. Debian passed 1,952 Release checks. Native SMAPI matched 56,755 game-angle contacts across five buildings. All 27,579 hidden samples across 15 rotated views used neutral gray while exposed faces retained their paint.
 - `4117c97` shortens the review HUD, adds an aisle in front of the exhibits, and separates drag-to-orbit from the Q material cycle. Release build clean, 1,949 checks including live/orbit material parity.
 - `0454217` draws the review pointer above the note panel. Isolated SMAPI verified the ring over Delete, and the merged Release suite passed 1,946 checks. The Linux shortcut uses its existing local note file alongside the shared sprite inventory.

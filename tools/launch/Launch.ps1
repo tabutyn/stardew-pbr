@@ -86,7 +86,7 @@ try {
         Write-Host "Building $revision..."
         New-Item -ItemType Directory -Path $mod -Force | Out-Null
         $archive = Join-Path $build 'source.zip'
-        & git -C $repo archive --format=zip "--output=$archive" $revision src sprite-inventory.json
+        & git -C $repo archive --format=zip "--output=$archive" $revision
         if ($LASTEXITCODE) { throw 'Could not prepare the source files.' }
         Expand-Archive -LiteralPath $archive -DestinationPath $build -Force
         & dotnet build (Join-Path $build 'src\StardewPBR.csproj') -c Release "-p:GamePath=$game" `

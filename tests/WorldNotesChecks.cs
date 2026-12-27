@@ -57,6 +57,32 @@ internal static class WorldNotesChecks
             check(loaded.ModelId == model.ModelId && loaded.ModelName == "Barn" && loaded.ModelX == 7.5f &&
                 loaded.ModelY == -14.875f && loaded.ModelZ == 33.5f && store.Load()[0].ModelId == null,
                 "review notes persist native IDs and exact model coordinates alongside older world notes");
+            int refreshes=0;
+            store.Changed+=()=>refreshes++;
+            string oldCopy=System.Text.Json.JsonSerializer.Serialize(new[]{second,model,first});
+            string otherCopy=Path.Combine(directory,"other-machine","notes.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(otherCopy)!);
+            File.WriteAllText(otherCopy,oldCopy);
+            var other=new WorldNotes(otherCopy,directory);
+            check(other.Load().All(note=>note.Id!=first.Id) && !other.Save(first,false) &&
+                other.Load().Select(note=>note.Id).SequenceEqual(new[]{second.Id,model.Id}),
+                "a shared deletion hides the same note in a stale copy and rejects a stale editor save");
+            File.WriteAllText(Path.Combine(directory,"notes.json"),oldCopy);
+            store.Refresh();
+            store.Refresh();
+            check(refreshes==1 && store.Load().All(note=>note.Id!=first.Id),
+                "external file changes refresh markers once and cannot resurrect deleted notes");
+
+            using var packaged=typeof(WorldNotes).Assembly.GetManifestResourceStream(WorldNotes.DeletionsResource)!;
+            var deleted=System.Text.Json.JsonSerializer.Deserialize<string[]>(packaged)!;
+            string standalone=Path.Combine(directory,"old-build-notes","notes.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(standalone)!);
+            File.WriteAllText(standalone,System.Text.Json.JsonSerializer.Serialize(new[]
+            {
+                new WorldNote{Id=deleted[0],Resolved=true,Text="Already deleted"},second
+            }));
+            check(new WorldNotes(standalone).Load().Single().Id==second.Id,
+                "packaged deletion history protects older local notes on a fresh build");
         }
         finally
         {
