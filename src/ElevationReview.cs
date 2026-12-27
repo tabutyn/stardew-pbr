@@ -363,7 +363,8 @@ internal sealed partial class OrbitMenu
         {
             var point=Vector2.Lerp(from,art,(float)i/count);
             var pixel=new V2(MathF.Round(point.X),MathF.Round(point.Y));
-            if(strokeSnap)pixel=CliffContours.SnapStroke((x,y)=>Stone(image,x,y),pixel,new(motion.X,motion.Y),cliffLine);
+            // Detect changes of direction in pointer space. A change of
+            // nearest rock pixel must never commit a partial stroke.
             pixel=V2.Clamp(pixel,map.Min,map.Max);
             guideDraft=CrestSketch.AppendPoint(guideDraft??mapEdits,guidePoints,pixel,DrawLeg);
         }
@@ -380,6 +381,7 @@ internal sealed partial class OrbitMenu
                 input=(before,GetInk(layout,image),layout.Edits.Edges.ToHashSet());
                 guideInput=input;
             }
+            if(strokeSnap)points=CliffContours.FitStroke(points,(x,y)=>Stone(image,x,y),cliffLine,map);
             if(cliffLine==CliffLine.Toe)return CrestSketch.TraceBase(before,points,cliffGuideHeight!.Value,
                 image.Scene.Frame.Reconstruction.ZScale,input.Ink,(x,y)=>Stone(image,x,y),strokeSnap);
             float height=cliffLine==CliffLine.Single?cliffGuideHeight!.Value:

@@ -72,6 +72,52 @@ internal sealed partial class Capture
 
     internal sealed partial class ActorPass
     {
+        // During the north-facing impact the native game skips the entire
+        // tool draw behind the farmer. Capture the active tool frame even
+        // if the previous wind-up wasn't rendered (e.g. at low frame rates).
+        readonly record struct ToolPose(int Facing,bool Can,Texture2D? Impact=null,int Tile=0,int TargetY=0);
+        ToolPose lastTool;
+
+        ToolPose ReadTool()
+        {
+            var farmer=Game1.player;
+            if(!farmer.UsingTool || farmer.CurrentTool is not { } tool)return default;
+            int facing=farmer.FacingDirection;
+            if(facing==0 && tool is Axe or Pickaxe or Hoe &&
+                farmer.FarmerSprite.currentAnimationIndex is 3 or 4)
+            {
+                var atlas=ItemRegistry.GetData(tool.QualifiedItemId)?.GetTexture()??Game1.toolSpriteSheet;
+                int target=(int)MathF.Floor(farmer.GetToolLocation().Y/4)-Area.Y;
+                return new(0,false,atlas,tool.CurrentParentTileIndex,target);
+            }
+            return new(facing,tool is WateringCan);
+        }
+
+        void CollectImpact(Texture2D atlas)
+        {
+            int tile=lastTool.Tile;
+            if(atlas.IsDisposed || tile<0 || atlas.Width<16 || tile>=(atlas.Width/16)*(atlas.Height/16))return;
+            int u=tile%(atlas.Width/16)*16,v=tile/(atlas.Width/16)*16;
+            if(v+32>atlas.Height)return;
+            var foot=Game1.player.GetBoundingBox();
+            int x=foot.Center.X/4-Area.X,y=foot.Bottom/4-Area.Y;
+            int reach=y-lastTool.TargetY;
+            if(reach<10 || reach>32)return;
+
+            // The native 16x32 rear tool cell contains the head followed
+            // by the grip. Trim transparent rows before foreshortening it.
+            AddPixels(new(atlas,default,Vector2.Zero,new(16,0),new(0,32),new(u,v),new(16,32),Color.White));
+            if(points.Count==0)return;
+            int top=points.Min(p=>p.Y),rows=points.Max(p=>p.Y)-top+1;
+            int span=Math.Min(rows,Math.Max(4,reach-12));
+            for(int i=0;i<points.Count;i++)
+            {
+                var p=points[i];
+                points[i]=(x+p.X-8,lastTool.TargetY+(p.Y-top)*span/rows,p.Color);
+            }
+            FinishSheet(heldTool:true,impact:true);
+        }
+
         void CollectHeldTool()
         {
             int dx=0,dy=0;
@@ -85,7 +131,9 @@ internal sealed partial class Capture
                 }
                 AddPixels(quad,dx,dy);
             }
-            FinishSheet(phaseX:dx,phaseY:dy,heldTool:true);
+            if(points.Count==0 && HasFarmer && lastTool.Impact is { } atlas)
+                CollectImpact(atlas);
+            else FinishSheet(phaseX:dx,phaseY:dy,heldTool:true);
         }
     }
 }

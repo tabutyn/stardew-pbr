@@ -501,7 +501,7 @@ internal sealed partial class Capture
         }
 
         void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null,
-            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null,bool heldTool=false)
+            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null,bool heldTool=false,bool impact=false)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -547,9 +547,12 @@ internal sealed partial class Capture
                     sheet.IsFarmer=!heldTool;
                     sheet.IsHeldTool=heldTool;
                     sheet.AnchorX=root.X;
-                    // A tool can swing ahead of the player's feet and
-                    // still take its terrain support from those feet.
-                    if(heldTool || Math.Abs(root.Y-sheet.Y)<=64)sheet.AnchorY=Math.Max(root.Y,sheet.Y);
+                    if(heldTool)
+                    {
+                        profile=impact?ActorProfile.Impact:lastTool.Can?ActorProfile.WateringCan:ActorProfile.Default;
+                        sheet.AnchorY=ActorVolume.ToolPlane(root.Y,sheet.Y,lastTool.Facing,profile);
+                    }
+                    else if(Math.Abs(root.Y-sheet.Y)<=64)sheet.AnchorY=Math.Max(root.Y,sheet.Y);
                 }
                 else
                 {
@@ -569,7 +572,7 @@ internal sealed partial class Capture
                 }
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 string name=body?.Name??"";
-                float thickness=heldTool?.08f:swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
+                float thickness=heldTool?.15f:swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
                 if(!millHub.HasValue)sheet.Volume=new ActorVolume(sheet,thickness,profile);
                 sheets.Add(sheet);
             }
@@ -681,11 +684,12 @@ internal sealed partial class Capture
             // flushed. No atlas reads run inside the game's draw hook.
             drops.Read(dropLocation,Area);
             int foot=(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()).Bottom;
-            if(Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors) &&
+            var tool=ReadTool();
+            if(tool==lastTool && Quads.SequenceEqual(last) && foot==lastFoot && anchors.SequenceEqual(priorAnchors) &&
                 islandAnchors.SequenceEqual(previousIslandAnchors) &&
                 serpentAnchors.SequenceEqual(priorSerpentAnchors) &&
                 critterPoses.SequenceEqual(priorCritters) && drops.SamePose)return result;
-            lastFoot=foot;
+            lastFoot=foot;lastTool=tool;
             priorAnchors.Clear();priorAnchors.AddRange(anchors);
             priorSerpentAnchors.Clear();priorSerpentAnchors.AddRange(serpentAnchors);
             priorCritters.Clear();priorCritters.AddRange(critterPoses);

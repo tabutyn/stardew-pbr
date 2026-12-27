@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent, Insect, Cattle }
+internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent, Insect, Cattle, WateringCan, Impact }
 
 // A pose keeps the same projection as the painted sprite. Two surfaces
 // spread along the view ray, with narrower limbs and gaps between them.
@@ -11,7 +11,23 @@ internal sealed class ActorVolume
     readonly int left,top,stride,columns;
     readonly float[] depth;
     readonly float[]? centerline;
-    internal bool OffsetFeet=>centerline!=null;
+    internal bool OffsetFeet {get;}
+    internal bool Shifted=>centerline!=null;
+
+    // Keep the painted projection while moving the tool along the eye
+    // ray. Its support stays at the farmer's feet, even across a ledge.
+    internal static int ToolPlane(int feet,int bottom,int facing,ActorProfile profile)
+    {
+        int offset=facing switch
+        {
+            0 when profile==ActorProfile.Impact => -4,
+            0 => -7,
+            2 => 6,
+            _ when profile==ActorProfile.WateringCan => 2,
+            _ => 0
+        };
+        return Math.Max(bottom,feet+offset);
+    }
     readonly bool[] patches;
     public readonly float Reach;
 
@@ -21,12 +37,21 @@ internal sealed class ActorVolume
         top=pose.Y-pose.Top;
         stride=pose.Width+1;
         depth=new float[stride*(pose.Top+1)];
-        // Far hooves end up to two rows higher. The third row can be
-        // the underside of the torso and must stay off the ground.
-        // Move each tip back along its camera ray to the floor, blending
-        // into the common body plane above the ankles. Keep jumps airborne.
-        if(profile==ActorProfile.Cattle)
+        if(profile==ActorProfile.Impact)
         {
+            // The head meets the tool target at Z=0. The handle rises
+            // back towards the hand along both Y and Z.
+            centerline=new float[depth.Length];
+            for(int y=0;y<=pose.Top;y++)
+                Array.Fill(centerline,(top-pose.AnchorY)*(1-y/(float)pose.Top),y*stride,stride);
+        }
+        else if(profile==ActorProfile.Cattle)
+        {
+            // Far hooves end up to two rows higher. The third row can be
+            // the underside of the torso and must stay off the ground.
+            // Move each tip back along its camera ray to the floor, blending
+            // into the common body plane above the ankles. Keep jumps airborne.
+            OffsetFeet=true;
             centerline=new float[depth.Length];
             for(int x=0;x<stride;x++)
             for(int gap=0;gap<=2 && gap<pose.Top;gap++)
@@ -49,6 +74,8 @@ internal sealed class ActorVolume
         }
         float fraction=profile switch
         {
+            ActorProfile.WateringCan => .32f,
+            ActorProfile.Impact => .24f,
             ActorProfile.Rounded => .41f,
             ActorProfile.Armored => .31f,
             ActorProfile.Winged => .22f,
@@ -74,6 +101,9 @@ internal sealed class ActorVolume
             float z=pose.AnchorY-(top+y)+shift;
             float half=profile switch
             {
+                // A rounded reservoir, with narrower spout and handle
+                // measured independently from the current animation mask.
+                ActorProfile.WateringCan => Math.Min(limit,.5f+radius*1.16f),
                 ActorProfile.Rounded => Math.Min(limit,.30f+radius*1.32f),
                 ActorProfile.Armored => Math.Min(limit,.40f+radius*1.05f),
                 ActorProfile.Serpent => Math.Min(limit,.24f+radius*1.22f),
@@ -147,6 +177,28 @@ internal sealed class ActorVolume
         float dx=(Front(b)+Front(c)-Front(a)-Front(d))*.5f;
         float dy=(Front(d)+Front(c)-Front(a)-Front(b))*.5f;
         return Vector3.Normalize(new(-dx,1-dy,dy));
+    }
+
+    // Tools are small enough to trace against their actual front and back
+    // facets. A stamp per sprite row leaves gaps when the handle slopes
+    // towards the camera, and collapses a side-lit can onto its centre.
+    internal void ProjectTool(Cutout pose,float[] buffer,int width,int height,float sx,float sy)
+    {
+        float center=pose.AnchorY+pose.OffsetY*.25f;
+        float zMax=pose.AnchorY-top+Reach;
+        float x=left+pose.OffsetX*.25f;
+        int x0=Math.Max(0,(int)MathF.Floor(x+Math.Min(0,sx*zMax)));
+        int x1=Math.Min(width,(int)MathF.Ceiling(x+pose.Width+Math.Max(0,sx*zMax)));
+        int y0=Math.Max(0,(int)MathF.Floor(center-Reach+Math.Min(0,sy*zMax)));
+        int y1=Math.Min(height,(int)MathF.Ceiling(center+Reach+Math.Max(0,sy*zMax)));
+        var ray=new Vector3(-sx,-sy,1);
+        for(int row=y0;row<y1;row++)
+        for(int col=x0;col<x1;col++)
+        {
+            int i=row*width+col;
+            if(buffer[i]<.93f && Occludes(pose,center,new(col+.5f,row+.5f,0),ray,0,zMax))
+                buffer[i]=.93f;
+        }
     }
 
     // Clip first to the occupied art rectangle and the body's thickness.

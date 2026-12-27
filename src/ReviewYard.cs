@@ -131,7 +131,12 @@ internal sealed partial class ReviewYard
             return;
         }
         if(!Active || !Context.IsPlayerFree || live.Orbiting)return;
-        if(e.Button==SButton.K && !InRoom)
+        if(e.Button==SButton.J && !ShorePages)
+        {
+            helper.Input.Suppress(e.Button);
+            JumpToNotes();
+        }
+        else if(e.Button==SButton.K && !InRoom)
         {
             helper.Input.Suppress(e.Button);
             Open(0,rebuildQueue:true,shoreline:!ShorePages);
@@ -139,7 +144,11 @@ internal sealed partial class ReviewYard
         else if(e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets)
         {
             helper.Input.Suppress(e.Button);
-            if(!InRoom)Open(section+(e.Button==SButton.OemCloseBrackets?1:-1));
+            if(!InRoom && sections.Count>1)
+            {
+                int step=e.Button==SButton.OemCloseBrackets?1:-1;
+                Open((section+step+sections.Count)%sections.Count);
+            }
         }
         else if(e.Button==SButton.P)
         {
@@ -267,6 +276,7 @@ internal sealed partial class ReviewYard
         // Leave plenty of time for reviewing without advancing the day.
         Game1.gameTimeInterval=0;
         if(crossing || editor.Editing || !Context.IsPlayerFree || live.Orbiting)return;
+        if(pendingRoom!=null && !Game1.fadeToBlack){ContinueJump();return;}
         var position=Game1.player.TilePoint;
         if(InRoom)
         {
@@ -294,6 +304,8 @@ internal sealed partial class ReviewYard
     void Clear()
     {
         editor.Close();
+        pendingRoom=null;
+        roomNotes.Clear();
         yard=origin=null;
         roomVisit=null;
         reviewMap=null;
@@ -575,23 +587,27 @@ internal sealed partial class ReviewYard
 
     SpriteReview Status(string id)=>SpriteInventory.Status(id,entries,comments);
 
+    bool Approved(Station station)=>station.Revision!=null &&
+        entries.GetValueOrDefault(station.Exhibit.Id)?.ReviewedRevision==station.Revision;
+
     internal void Approve(V3 hit)
     {
         if(StationAt(hit) is not { } station){Hint("Point at a model to approve it.");return;}
         Reload();
         if(!reviewLoaded){Hint("The sprite inventory could not be read.");return;}
         string id=station.Exhibit.Id;
-        if(comments.GetValueOrDefault(id)){Hint("This model has open feedback. Resolve it before approving.");return;}
+        bool revoke=Approved(station);
+        if(!revoke && comments.GetValueOrDefault(id)){Hint("This model has open feedback. Resolve it before approving.");return;}
         if(station.Revision is not { } revision){Hint("This model still needs a geometry revision.");return;}
         try
         {
-            if(!inventory.Approve(id,revision,DateTime.UtcNow))
+            if(!(revoke?inventory.Revoke(id,revision):inventory.Approve(id,revision,DateTime.UtcNow)))
             {
                 Hint("This revision is unavailable for approval.");
                 return;
             }
             Reload();
-            Hint($"Approved {station.Exhibit.Name}");
+            Hint(revoke?$"Approval removed for {station.Exhibit.Name}":$"Approved {station.Exhibit.Name}");
         }
         catch(Exception error)
         {
@@ -604,10 +620,12 @@ internal sealed partial class ReviewYard
     {
         reviewLoaded=false;
         markers.Clear();
+        roomNotes.Clear();
         try
         {
             var saved=notes.Load();
             markers=saved.Where(n=>(n.ModelId!=null || n.Save==SaveId) && NotePosition(n)!=null).ToList();
+            IndexRooms(saved);
             comments=SpriteInventory.Comments(saved);
             entries=inventory.Load();
             reviewLoaded=true;
@@ -649,12 +667,17 @@ internal sealed partial class ReviewYard
         string page=InRoom?$"{station!.Exhibit.Name} interior  ·  F10 returns to the aisle":
             $"{section+1}/{sections.Count}  ·  {sections[section].Label}";
         if(!InRoom)page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
+        if(!ShorePages && NextRoom() is { } next)
+            page+=$"  ·  J  {next.Name} ({next.Count} open)";
         DrawLabel(b,page,20);
-        if(station!=null && !InRoom)
+        if(station!=null)
         {
-            string name=station.Exhibit.Name;
-            var status=SpriteInventory.Label(Status(station.Exhibit.Id));
-            if(status!=sections[section].Label)name+=$"  ·  {status}";
+            string id=station.Exhibit.Id;
+            var status=SpriteInventory.Label(Status(id));
+            string name=InRoom?status:$"{station.Exhibit.Name}  ·  {status}";
+            if(roomNotes.Find(r=>r.Id==id) is { } room)name+=$"  ·  {room.Count} open inside";
+            if(Approved(station))name+="  ·  P  Undo approval";
+            else if(station.Revision!=null && !comments.GetValueOrDefault(id))name+="  ·  P  Approve";
             DrawLabel(b,name,44);
         }
         foreach(var note in markers)
