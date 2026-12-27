@@ -16,6 +16,7 @@ internal sealed class CliffLayout
     readonly Dictionary<(CliffEdge Edge,bool End),CliffFront> neighbors;
     readonly Dictionary<CliffEdge,CliffEdge> source;
     readonly Dictionary<CliffEdge,List<CliffEdge>> coincident;
+    readonly ILookup<TerrainGuidePart,GuideStencil> stencils;
     internal CliffEdge Source(CliffEdge edge)=>source.GetValueOrDefault(edge,edge);
     internal IReadOnlyList<CliffEdge> Coincident(CliffEdge edge)=>
         coincident.TryGetValue(edge,out var aliases)?aliases:Array.Empty<CliffEdge>();
@@ -24,6 +25,20 @@ internal sealed class CliffLayout
     {
         float? Row(CliffFront mark)=>line==CliffLine.Crest?mark.CrestGuide:mark.ToeGuide;
         if(Row(front) is not float row)return null;
+        float x=(front.Edge.X+u)*Cell;
+        float distance=float.PositiveInfinity;
+        float? traced=null;
+        foreach(var piece in stencils[new(Source(front.Edge),line)])
+        {
+            int span=piece.BX-piece.AX;
+            if(span==0)continue;
+            float t=Math.Clamp((x-piece.AX)/span,0,1);
+            float d=Math.Abs(piece.AX+span*t-x);
+            if(d>=distance)continue;
+            distance=d;
+            traced=piece.AY+(piece.BY-piece.AY)*t;
+        }
+        if(traced.HasValue)return traced;
         bool end=u>.5f;
         return NextGuide(front.Edge,end) is CliffFront adjacent && Row(adjacent) is float other
             ?row+(other-row)*Math.Abs(u-.5f):row;
@@ -38,7 +53,11 @@ internal sealed class CliffLayout
     {
         Edits=edits;
         Returns=returns;
-        var closed=requireClosed?CliffTracing.ClosedOutlines(edits.Edges):edits.Edges.ToHashSet();
+        // A base left after erasing its crest is reference ink only.
+        // Keeping it in the cut graph can invent a new patch of ground.
+        var basesOnly=edits.Fronts.Where(front=>!front.CrestDrawn).Select(front=>front.Edge).ToHashSet();
+        var cuts=edits.Edges.Where(edge=>!basesOnly.Contains(edge));
+        var closed=requireClosed?CliffTracing.ClosedOutlines(cuts):cuts.ToHashSet();
         Pending=edits.Edges.Where(e=>!closed.Contains(e)).ToHashSet();
         var degree=new Dictionary<(int,int),int>();
         foreach(var edge in edits.Edges)
@@ -58,6 +77,7 @@ internal sealed class CliffLayout
         this.neighbors=neighbors;
         this.source=source;
         this.coincident=coincident;
+        stencils=edits.Stencils.ToLookup(piece=>piece.Part);
     }
 
     internal static CliffLayout Fit(ElevationEdits raw,float zScale=1)

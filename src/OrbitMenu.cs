@@ -226,7 +226,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(returning)return;
         if(ElevationReview)
         {
-            mapZoom=Math.Clamp(mapZoom*MathF.Pow(1.2f,Math.Sign(direction)),.55f,9);
+            var pointer=LiveLighting.TerrainPointer();
+            var point=Canvas().World(pointer.X,pointer.Y);
+            mapZoom=Math.Clamp(mapZoom*MathF.Pow(1.2f,Math.Sign(direction)),.55f,16);
+            mapCenter+=point-Canvas().World(pointer.X,pointer.Y);
             return;
         }
         float zoom=Math.Clamp(target.Lens.Zoom*MathF.Pow(1.2f,Math.Sign(direction)),.25f,8);

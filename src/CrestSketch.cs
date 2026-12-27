@@ -52,6 +52,115 @@ internal static class CrestSketch
             ((int)MathF.Round(points[i].X/cell),(int)MathF.Round((points[i].Y+levels[i])/cell));
     }
 
+    internal static ElevationEdits DrawStencil(ElevationEdits draft,IReadOnlyList<Vector2> points,float height,
+        TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing,CliffLine role)
+    {
+        if(points.Count<2)return draft;
+        var added=role==CliffLine.Toe?new Dictionary<CliffEdge,float>():Trace(points,height,guides,existing);
+        if(added.Count==0 && role!=CliffLine.Toe)
+        {
+            var start=points[0];var delta=points[^1]-start;
+            if(delta!=Vector2.Zero)
+            {
+                const int cell=ElevationEdits.Cell;
+                var edge=new CliffEdge((int)MathF.Round(start.X/cell),
+                    (int)MathF.Round((start.Y+height)/cell),Math.Abs(delta.X)>=Math.Abs(delta.Y));
+                if(!existing.Contains(edge))added[edge]=height;
+            }
+        }
+        var newPaths=added.Select(pair=>Path(pair.Key,pair.Value)).ToArray();
+        var nearby=guides.Segments.ToLookup(path=>Bucket((path.A.X+path.B.X)*.5f));
+        var pieces=new List<GuideStencil>();
+        bool needsNew=false;
+        for(int i=1;i<points.Count;i++)
+        {
+            var a=points[i-1];var b=points[i];
+            if(a==b)continue;
+            var mid=(a+b)*.5f;
+            int bucket=Bucket(mid.X);
+            var picked=Nearby(nearby[bucket-1].Concat(nearby[bucket]).Concat(nearby[bucket+1]),a,b,role);
+            if(picked==null && newPaths.Length!=0)
+            {
+                picked=newPaths.MinBy(path=>TerrainGuideInk.DistanceSquared(mid,path.A,path.B));
+                needsNew=true;
+            }
+            if(picked is { } part)pieces.Add(GuideStencil.At(part.Part,a,b));
+        }
+        if(needsNew)
+        {
+            draft=draft.JoinCrest(added,role==CliffLine.Crest);
+            var drawn=pieces.Select(piece=>piece.Part).ToHashSet();
+            foreach(var path in newPaths)
+                if(!drawn.Contains(path.Part))pieces.Add(GuideStencil.At(path.Part,path.A,path.A));
+        }
+        return draft.WithStencil(pieces);
+
+        static int Bucket(float x)=>(int)MathF.Floor(x/8);
+
+        static TerrainGuideSegment Path(CliffEdge edge,float level)
+        {
+            const int cell=ElevationEdits.Cell;
+            var start=new Vector2(edge.X*cell,edge.Y*cell-level);
+            return new(new(edge,CliffLine.Single),start,new(edge.Next.X*cell,edge.Next.Y*cell-level));
+        }
+
+        static TerrainGuideSegment? Nearby(IEnumerable<TerrainGuideSegment> paths,Vector2 a,Vector2 b,CliffLine role)
+        {
+            var direction=Vector2.Normalize(b-a);
+            var middle=(a+b)*.5f;
+            TerrainGuideSegment? best=null;
+            float distance=9;
+            foreach(var candidate in paths)
+            {
+                if(role==CliffLine.Toe ? candidate.Part.Line!=CliffLine.Toe :
+                    candidate.Part.Line==CliffLine.Toe || role==CliffLine.Single && candidate.Part.Line==CliffLine.Crest)continue;
+                var segment=candidate.B-candidate.A;
+                if(segment==Vector2.Zero || Math.Abs(Vector2.Dot(direction,Vector2.Normalize(segment)))<.65f)continue;
+                // Stay on the existing stroke when the new gesture follows
+                // it. End-on contact is left to the outline join.
+                float t=Vector2.Dot(middle-candidate.A,segment)/segment.LengthSquared();
+                if(t<0 || t>1)continue;
+                float d=Vector2.DistanceSquared(middle,candidate.A+segment*t);
+                if(d>=distance)continue;
+                distance=d;
+                best=candidate;
+            }
+            return best;
+        }
+    }
+
+    internal static Dictionary<CliffEdge,(bool RaisedPositive,float Height)> PerimeterLevels(ElevationEdits outline)
+    {
+        var result=new Dictionary<CliffEdge,(bool RaisedPositive,float Height)>();
+        if(outline.CrestEdges.Length==0)return result;
+        var marks=outline.CrestEdges.ToHashSet();
+        var sides=outline.SingleEdges.ToHashSet();
+        var adjacent=sides.SelectMany(edge=>new[]{((edge.X,edge.Y),edge),(edge.Next,edge)})
+            .ToLookup(pair=>pair.Item1,pair=>pair.edge);
+        var levels=new Dictionary<CliffEdge,float>();
+        var queue=new Queue<CliffEdge>();
+        for(int i=0;i<outline.Edges.Length;i++)
+        {
+            var edge=outline.Edges[i];
+            if(marks.Contains(edge) && outline.GuideHeight(i) is float level && levels.TryAdd(edge,level))
+                queue.Enqueue(edge);
+        }
+
+        // A drawn side of a closed contour shares the nearest crest's
+        // level. Separate outlines and junctions keep their own datum.
+        while(queue.TryDequeue(out var edge))
+        foreach(var vertex in new[]{(edge.X,edge.Y),edge.Next})
+        {
+            var links=adjacent[vertex];
+            if(links.Count()!=2)continue;
+            foreach(var next in links)
+                if(levels.TryAdd(next,levels[edge]))queue.Enqueue(next);
+        }
+        foreach(var (edge,raised) in Orient(outline with {CrestEdges=levels.Keys.ToArray()}))
+            result[edge]=(raised,levels[edge]);
+        return result;
+    }
+
     // Closed stitched outlines define the high side at every angle.
     // A ray along a cell row crosses one vertical edge per in/out change.
     internal static Dictionary<CliffEdge,bool> Orient(ElevationEdits outline)

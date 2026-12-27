@@ -33,6 +33,7 @@ internal static class ElevationEditorChecks
 
         ProjectedGuides(check);
         UnifiedCrests(check);
+        PixelStencil(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -589,6 +590,15 @@ internal static class ElevationEditorChecks
                 reloadedSide.Fronts.SequenceEqual(restoredGuide.Fronts),
                 "a unified side crest survives reload alongside existing saved front and base profiles");
 
+            var pixel=new GuideStencil(crestSide,CliffLine.Single,15,19,15,20);
+            var retouched=reloadedSide.WithStencil(new[]{pixel});
+            installed.Update(nextSection,"1","StardewPBR_ReviewYard_2",reloadedSide,retouched);
+            var reloadedInk=restarted.Read(nextSection,"2","StardewPBR_ReviewYard_2");
+            var undoneInk=restarted.Update(nextSection,"2","StardewPBR_ReviewYard_2",reloadedInk,reloadedSide);
+            check(reloadedInk.Stencils.SequenceEqual(new[]{pixel}) && undoneInk.Stencils.Length==0 &&
+                undoneInk.Edges.SequenceEqual(reloadedSide.Edges),
+                "pixel traces compare by value across saves and undo removes ink without removing its cut");
+
             string future=Path.Combine(shared,hilltop.FileName);
             const string unsupported="{\"Version\":2,\"Map\":\"maps/farm_mining\",\"Pins\":[],\"Edges\":[]}";
             File.WriteAllText(future,unsupported);
@@ -686,6 +696,10 @@ internal static class ElevationEditorChecks
             field.Sample(12,13,0,.5f)==16 && field.Sample(11,13,1,.5f)==0 &&
             field.Sample(13,12,.5f,0)==16 && field.Sample(13,11,.5f,1)==0,
             "the same crest tool defines front, side and rear height cuts around one plateau");
+        var mixed=plateau.Geometry with {CrestEdges=new[]{front}};
+        var levels=CrestSketch.PerimeterLevels(mixed);
+        check(levels.Count==16 && levels[leftSide]==(true,16f) && levels[rightSide]==(false,16f) &&
+            levels[back]==(true,16f),"closing a crest with Edge strokes carries its height around the four sides");
         var edited=joined.EraseInk(new HashSet<TerrainGuidePart>{new(stroke.Keys.First(),CliffLine.Single)},
             new HashSet<(int,int)>());
         check(edited.CrestEdges.Length==2 && edited.Fronts.SequenceEqual(draft.Fronts),
@@ -693,5 +707,47 @@ internal static class ElevationEditorChecks
 
         static (Vector2 A,Vector2 B) Project(CliffEdge edge,float? hint)=>
             (new(edge.X*cell,edge.Y*cell-(hint??0)),new(edge.Next.X*cell,edge.Next.Y*cell-(hint??0)));
+    }
+
+    static void PixelStencil(Action<bool,string> check)
+    {
+        var left=new CliffEdge(10,16,true);
+        var right=new CliffEdge(14,16,true);
+        var before=new ElevationEdits(Array.Empty<HeightPin>(),new[]{left,right}) {
+            Fronts=new[]{new CliffFront(left,40,64,true,true,TargetHeight:24),
+                new CliffFront(right,40,64,true,true,TargetHeight:24)}
+        };
+        var first=CliffLayout.Fit(before);
+        var firstInk=new TerrainGuideInk(first,Project,_=>default);
+        var path=Enumerable.Range(40,21).Select(x=>new Vector2(x,41)).ToArray();
+        var joined=CrestSketch.DrawStencil(before,path,24,firstInk,first.Edits.Edges.ToHashSet(),CliffLine.Crest);
+        var joinedLayout=CliffLayout.Fit(joined);
+        var ink=new TerrainGuideInk(joinedLayout,Project,_=>default);
+        var retraced=CrestSketch.DrawStencil(joined,path,24,ink,joinedLayout.Edits.Edges.ToHashSet(),CliffLine.Crest);
+        var exact=ink.Segments.Where(piece=>piece.Exact).ToArray();
+        check(joinedLayout.OpenEnds.Count==2 && joined.Edges.Length==5 &&
+            retraced.Edges.SequenceEqual(joined.Edges) &&
+            exact.All(piece=>piece.A.Y==41 && piece.B.Y==41) &&
+            exact.Any(piece=>piece.Part.Edge==left) && exact.Any(piece=>piece.Part.Edge==right),
+            "pixel retracing welds both crest ends and overwrites the existing ink without adding duplicate cuts");
+
+        var emptyInk=new TerrainGuideInk(CliffLayout.Fit(ElevationEdits.Empty),Project,_=>default);
+        var edge=CrestSketch.DrawStencil(ElevationEdits.Empty,new Vector2[]{new(18,20),new(18,21),new(18,22)},
+            0,emptyInk,new HashSet<CliffEdge>(),CliffLine.Single);
+        var pieces=edge.Stencils.Where(piece=>piece.A!=piece.B).ToArray();
+        var moved=edge.WithStencil(pieces.Select(piece=>piece.Move(1,-1)));
+        check(edge.CrestEdges.Length==0 && edge.SingleEdges.Length>0 && pieces.Length==2 &&
+            moved.Stencils.Where(piece=>piece.A!=piece.B).All(piece=>piece.AX==19 && piece.BX==19) &&
+            moved.Edges.SequenceEqual(edge.Edges),
+            "Edge records a vertical stencil and moves one pixel without adding a second line");
+
+        var removed=joined.EraseInk(new HashSet<TerrainGuidePart>{new(left,CliffLine.Crest)},new HashSet<(int,int)>());
+        check(removed.Fronts.Any(front=>front.Edge==left && !front.CrestDrawn && front.ToeDrawn) &&
+            !removed.Stencils.Any(piece=>piece.Part==new TerrainGuidePart(left,CliffLine.Crest)) &&
+            !CliffLayout.Fit(removed).Geometry.Edges.Contains(left),
+            "erasing a crest clears its ink and keeps the surviving base out of the terrain cuts");
+
+        static (Vector2 A,Vector2 B) Project(CliffEdge e,float? z)=>
+            (new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0)));
     }
 }

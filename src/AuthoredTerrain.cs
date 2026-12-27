@@ -33,11 +33,7 @@ internal sealed partial class Terrain
             layout.Returns.TryGetValue(edge,out var side) && !side.LevelGround &&
             native.Contains(layout.Source(side.Front))).ToArray()}).Authored();
         if(!edits.HasEdits)return;
-        var orientation=CrestSketch.Orient(outline);
-        var crestLevels=new Dictionary<CliffEdge,(bool RaisedPositive,float Height)>();
-        for(int i=0;i<edits.Edges.Length;i++)
-            if(orientation.TryGetValue(edits.Edges[i],out bool raised) && edits.GuideHeight(i) is float level)
-                crestLevels[edits.Edges[i]]=(raised,level);
+        var crestLevels=CrestSketch.PerimeterLevels(outline);
         int left=Grid(area.X),top=Grid(area.Y),right=Grid(area.X+w-1),bottom=Grid(area.Y+h-1)+256/cell;
         int x0=right+1,y0=bottom+1,x1=left-1,y1=top-1;
         foreach(var pin in edits.Pins)Include(pin.X,pin.Y);
@@ -140,7 +136,7 @@ internal sealed partial class Terrain
             if(fronts.TryGetValue(new(x,y,true),out var mark) && mark.TargetHeight is float target &&
                 mark.CrestGuide is float crest)
             {
-                float mid=crest+target/zScale-y*cell;
+                float mid=(layout.FrontRow(mark,CliffLine.Crest,.5f)??crest)+target/zScale-y*cell;
                 return u<=.5f?Mix(a,mid,u*2):Mix(mid,b,u*2-1);
             }
             return Mix(a,b,u);
@@ -166,7 +162,7 @@ internal sealed partial class Terrain
         {
             if(!fronts.TryGetValue(edge,out var front))return null;
             if(crest && front.TargetHeight is float target)return target/zScale;
-            var row=crest?front.CrestGuide:front.ToeGuide;
+            var row=layout.FrontRow(front,crest?CliffLine.Crest:CliffLine.Toe,.5f);
             float planY=edge.Y*cell+(front.TargetHeight.HasValue?EdgeOffset(edge.X,edge.Y,.5f):0);
             return row.HasValue?planY-row.Value:null;
         }

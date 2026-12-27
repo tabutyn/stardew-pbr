@@ -23,8 +23,17 @@ internal sealed class ElevationFiles
     const int Version=1;
     sealed record MapFile(int Version,string Map,HeightPin[] Pins,CliffEdge[] Edges,
         float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null,MapSurfaceEdits? Surfaces=null,CliffEdge[]? NativeGuides=null,
-        CliffEdge[]? CrestEdges=null);
-    readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single,bool NativeGuide,bool Crest);
+        CliffEdge[]? CrestEdges=null,GuideStencil[]? Stencils=null);
+    readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single,bool NativeGuide,bool Crest,GuideStencil[] Ink)
+    {
+        internal static bool Same(EdgeEdit? a,EdgeEdit? b)
+        {
+            if(!a.HasValue || !b.HasValue)return a.HasValue==b.HasValue;
+            var x=a.Value;var y=b.Value;
+            return x.Guide==y.Guide && x.Front==y.Front && x.Single==y.Single &&
+                x.NativeGuide==y.NativeGuide && x.Crest==y.Crest && x.Ink.AsSpan().SequenceEqual(y.Ink);
+        }
+    }
 
     readonly string root;
     readonly string[] legacyRoots;
@@ -116,7 +125,8 @@ internal sealed class ElevationFiles
         return Normalize(new ElevationEdits(data.Pins,data.Edges){
             CliffGuideHeights=data.CliffGuideHeights,Fronts=data.Fronts??Array.Empty<CliffFront>(),
             SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>(),Surfaces=data.Surfaces,
-            NativeGuides=data.NativeGuides??Array.Empty<CliffEdge>(),CrestEdges=data.CrestEdges??Array.Empty<CliffEdge>()});
+            NativeGuides=data.NativeGuides??Array.Empty<CliffEdge>(),CrestEdges=data.CrestEdges??Array.Empty<CliffEdge>(),
+            Stencils=data.Stencils??Array.Empty<GuideStencil>()});
     }
 
     ElevationEdits? ReadLegacy(string save,string location)
@@ -152,7 +162,8 @@ internal sealed class ElevationFiles
     {
         var data=new MapFile(Version,map.Value,edits.Pins,edits.Edges,
             edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges,edits.Surfaces,
-            edits.NativeGuides.Length==0?null:edits.NativeGuides,edits.CrestEdges.Length==0?null:edits.CrestEdges);
+            edits.NativeGuides.Length==0?null:edits.NativeGuides,edits.CrestEdges.Length==0?null:edits.CrestEdges,
+            edits.Stencils.Length==0?null:edits.Stencils);
         string temporary=Path.Combine(Path.GetDirectoryName(path)!,".terrain-model-"+Guid.NewGuid().ToString("N")+".tmp");
         try
         {
@@ -170,6 +181,9 @@ internal sealed class ElevationFiles
            edits.Pins.Any(pin=>!Coordinate(pin.X) || !Coordinate(pin.Y) || !float.IsFinite(pin.Height) ||
                pin.Height<ElevationEdits.Lowest || pin.Height>ElevationEdits.Highest) ||
            edits.Edges.Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
+           edits.Stencils.Any(piece=>!Coordinate(piece.AX) || !Coordinate(piece.AY) ||
+               !Coordinate(piece.BX) || !Coordinate(piece.BY) || Math.Abs((long)piece.AX-piece.BX)>256 ||
+               Math.Abs((long)piece.AY-piece.BY)>256 || piece.Line is <CliffLine.Crest or >CliffLine.Single) ||
            edits.CliffGuideHeights?.Any(value=>value is float z && !float.IsFinite(z))==true ||
            edits.Fronts?.Any(front=>!front.Edge.AlongX ||
                front.CrestNudge is < -CliffFront.MaxNudge or > CliffFront.MaxNudge ||
@@ -191,13 +205,14 @@ internal sealed class ElevationFiles
         var single=(edits.SingleEdges??Array.Empty<CliffEdge>()).ToHashSet();
         var native=edits.NativeGuides.ToHashSet();
         var crests=edits.CrestEdges.ToHashSet();
+        var strokes=edits.Stencils.ToLookup(piece=>piece.Edge);
         var edges=new Dictionary<CliffEdge,EdgeEdit>();
         for(int i=0;i<edits.Edges.Length;i++)
         {
             var edge=edits.Edges[i];
             CliffFront? front=fronts.TryGetValue(edge,out var value)?value:null;
             edges[edge]=new(edits.GuideHeight(i),front,front==null && single.Contains(edge),native.Contains(edge),
-                front==null && single.Contains(edge) && crests.Contains(edge));
+                front==null && single.Contains(edge) && crests.Contains(edge),strokes[edge].ToArray());
         }
         return edges;
     }
@@ -211,7 +226,8 @@ internal sealed class ElevationFiles
             Fronts=ordered.Where(pair=>pair.Value.Front.HasValue).Select(pair=>pair.Value.Front!.Value).ToArray(),
             SingleEdges=ordered.Where(pair=>pair.Value.Single).Select(pair=>pair.Key).ToArray(),
             NativeGuides=ordered.Where(pair=>pair.Value.NativeGuide).Select(pair=>pair.Key).ToArray(),
-            CrestEdges=ordered.Where(pair=>pair.Value.Crest).Select(pair=>pair.Key).ToArray()
+            CrestEdges=ordered.Where(pair=>pair.Value.Crest).Select(pair=>pair.Key).ToArray(),
+            Stencils=ordered.SelectMany(pair=>pair.Value.Ink).ToArray()
         };
     }
 
@@ -238,9 +254,9 @@ internal sealed class ElevationFiles
         {
             EdgeEdit? old=originalEdges.TryGetValue(edge,out var was)?was:null,
                 next=desiredEdges.TryGetValue(edge,out var wanted)?wanted:null;
-            if(old==next)continue;
+            if(EdgeEdit.Same(old,next))continue;
             EdgeEdit? current=edges.TryGetValue(edge,out var now)?now:null;
-            if(current!=old && current!=next)
+            if(!EdgeEdit.Same(current,old) && !EdgeEdit.Same(current,next))
                 throw new InvalidOperationException("A cliff guide changed on disk. Reopen the terrain editor to reload it.");
             if(next is EdgeEdit edit)edges[edge]=edit;
             else edges.Remove(edge);

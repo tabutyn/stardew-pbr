@@ -3,7 +3,7 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal readonly record struct TerrainGuidePart(CliffEdge Edge,CliffLine Line);
-internal readonly record struct TerrainGuideSegment(TerrainGuidePart Part,Vector2 A,Vector2 B);
+internal readonly record struct TerrainGuideSegment(TerrainGuidePart Part,Vector2 A,Vector2 B,bool Exact=false);
 internal readonly record struct TerrainGuidePin((int X,int Y) Cell,Vector2 Point,float Height);
 internal readonly record struct TerrainCrestAnchor(CliffEdge Source,(int X,int Y) Vertex,Vector2 Point)
 {
@@ -64,8 +64,32 @@ internal sealed class TerrainGuideInk
                 result.Add(new(part,middle,last));
             }
         }
-        Segments=result.ToArray();
-        CrestAnchors=anchors.Distinct().ToArray();
+        var visibleParts=result.Select(segment=>segment.Part).ToHashSet();
+        var stencils=displayed.Stencils.Where(piece=>visibleParts.Contains(piece.Part)).ToLookup(piece=>piece.Part);
+        Segments=result.Where(segment=>!stencils.Contains(segment.Part))
+            .Concat(stencils.SelectMany(group=>group.Select(piece=>new TerrainGuideSegment(piece.Part,piece.A,piece.B,true))))
+            .ToArray();
+        CrestAnchors=anchors.Select(anchor=>
+        {
+            var group=stencils[new(anchor.Source,CliffLine.Crest)].Concat(stencils[new(anchor.Source,CliffLine.Single)]);
+            var point=anchor.Point;
+            float nearest=64;
+            foreach(var stroke in group)
+            {
+                if(stroke.A==stroke.B)continue;
+                Consider(stroke.A);
+                Consider(stroke.B);
+            }
+            return anchor with {Point=point};
+
+            void Consider(Vector2 candidate)
+            {
+                float distance=Vector2.DistanceSquared(candidate,anchor.Point);
+                if(distance>=nearest)return;
+                nearest=distance;
+                point=candidate;
+            }
+        }).Distinct().ToArray();
         anchorsByColumn=CrestAnchors.ToLookup(anchor=>anchor.Vertex.X);
         Pins=displayed.Pins.Select(pin=>new TerrainGuidePin((pin.X,pin.Y),pinPoint(pin),pin.Height)).ToArray();
 
