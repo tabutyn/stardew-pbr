@@ -1815,11 +1815,17 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
         var wood=FieldWood.Match(k,tex.Name=="maps/springobjects" && q.Span.X==32 && q.Span.Y==32,32,32);
         bool fittedWood=wood!=FieldWoodForm.None;
+        if(boulder==Boulder.None && k==Kind.Rock && tex.Name=="maps/springobjects" &&
+            MathF.Abs(q.Span.X)==q.Span.Y && MathF.Abs(xy.X%16)<.01f && MathF.Abs(xy.Y%16)<.01f)
+        {
+            int index=(int)xy.X/16+(int)xy.Y/16*(tex.Width/16);
+            boulder=FieldStone.Match(index,(int)MathF.Round(q.Span.Y));
+        }
         var stamp=tex.Art!=null && (k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis
             or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
             ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
                 (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
-                boulder,cropForm,wood)
+                boulder,cropForm,wood,mirrored:q.Span.X<0)
             :null;
         if((k==Kind.FruitTree || fittedWood) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
         {

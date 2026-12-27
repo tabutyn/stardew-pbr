@@ -156,6 +156,7 @@ internal static class ProfileChecks
         ResourceShapes(check);
         HollowLogProfile(check);
         NativeStumpProfile(check);
+        NativeFieldStone(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -567,6 +568,30 @@ internal static class ProfileChecks
               roots.Any(p=>p.X is >14 and <18 && p.Y>-.3f) &&
               FieldWood.Match(Kind.Stump,false,32,32)==FieldWoodForm.None,
             "the stock stump roots land independently while custom stump art keeps the fallback");
+    }
+
+    static void NativeFieldStone(Action<bool,string> check)
+    {
+        var ink=Enumerable.Repeat(0xffc19a34u,16*16).ToArray();
+        var crystal=PropShape.Make(Kind.Rock,ink,false,boulder:FieldStone.Match(319,16))!;
+        var prism=crystal.At(crystal.Place(0,0)).Mesh!;
+        check(prism.NativeContacts && prism.WorldFaces.Any(f=>MathF.Abs(f.Normal.Z)<.001f) &&
+              prism.WorldFaces.Any(f=>f.Normal.Z>.35f && f.Normal.X>.15f),
+            "the crystal has flat vertical sides and a bevel above the column");
+
+        var stone=PropShape.Make(Kind.Rock,ink,false,boulder:FieldStone.Match(320,16))!;
+        var flipped=PropShape.Make(Kind.Rock,ink,true,boulder:FieldStone.Match(320,16))!;
+        var a=stone.At(stone.Place(0,0)).Mesh!;
+        var b=flipped.At(flipped.Place(0,0)).Mesh!;
+        check(a.Depth==b.Depth && Enumerable.Range(0,a.Width*a.Depth).All(i=>
+              MathF.Abs(a.Column(i%a.Width,i/a.Width)-b.Column(a.Width-1-i%a.Width,i/a.Width))<.01f),
+            "mirroring a crystal grouping also mirrors its cast footprint");
+
+        check(FieldStone.Match(752,32)==FieldStone.Match(756,32) &&
+              FieldStone.Match(754,32)==FieldStone.Match(758,32) &&
+              FieldStone.Match(752,32)!=FieldStone.Match(754,32) &&
+              FieldStone.Match(622,16)==Boulder.None,
+            "stock rock clumps share a shape only with their corresponding palette variant");
     }
 
     private static void ResourceShapes(Action<bool,string> check)

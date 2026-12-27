@@ -25,7 +25,7 @@ internal sealed class SpriteProfiles
 
     // These mine minerals share the native weed interaction but have
     // solid stone silhouettes between the ordinary leaf atlas slots.
-    internal static bool CrystalDebris(string? id)=>id is "(O)319" or "(O)320" or "(O)321";
+    internal static bool CrystalDebris(string? id)=>FieldStone.Crystal(id)!=Boulder.None;
 
     internal static bool RockTile(int tile)
     {
@@ -145,10 +145,11 @@ internal sealed class SpriteProfiles
         internal readonly Boulder Boulder;
         internal readonly CropForm CropProfile;
         internal readonly FieldWoodForm Wood;
+        internal readonly bool Mirrored;
         readonly byte[] pixels;
-        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,FieldWoodForm wood)
+        public Stamp(int left,int top,int w,int h,Boulder boulder,CropForm crop,FieldWoodForm wood,bool mirrored)
         {
-            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;Wood=wood;pixels=new byte[W*H];
+            Left=left;Top=top;W=w;H=h;Boulder=boulder;CropProfile=crop;Wood=wood;Mirrored=mirrored;pixels=new byte[W*H];
         }
         public void Set(int x,int y,byte tone)
         {
@@ -164,10 +165,10 @@ internal sealed class SpriteProfiles
         }
     }
     internal Stamp? Shape(int id,int left,int top,int w,int h,Boulder boulder=Boulder.None,
-        CropForm crop=CropForm.Ordinary,FieldWoodForm wood=default)
+        CropForm crop=CropForm.Ordinary,FieldWoodForm wood=default,bool mirrored=false)
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
-        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood);
+        if(!shapes.TryGetValue(id,out var stamp))shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood,FieldStone.Authored(boulder) && mirrored);
         return stamp;
     }
 
@@ -206,7 +207,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,bool,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -221,11 +222,13 @@ internal sealed class SpriteProfiles
             var pixels=stamp.Crop(s);
             var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
-                stamp.Wood,Convert.ToBase64String(pixels));
+                stamp.Wood,stamp.Mirrored,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=stamp.Wood!=FieldWoodForm.None
                     ?FieldWood.Build(stamp.Wood,s.Width,s.Height,offset.Item1,offset.Item2,pixels)
-                    :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
+                    :FieldStone.Authored(stamp.Boulder)
+                        ?FieldStone.Build(stamp.Boulder,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
+                        :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
             var form=s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
