@@ -1607,6 +1607,10 @@ internal sealed partial class Capture
             k=Kind.Tree;
             (tx,ty)=Root(q);
             anchor=shape.Y;
+            if(r==new Vector2(WildTreeGeometry.Width,0) && s==new Vector2(0,WildTreeGeometry.Height) &&
+                q.Origin==new Vector2(shape.X-WildTreeGeometry.Width/2,shape.Y-WildTreeGeometry.Height))
+                shape.WildTree=WildTreeGeometry.Match(tex.Name,tex.Width,tex.Height,(int)xy.X,(int)xy.Y,
+                    (int)Math.Abs(q.Span.X),(int)Math.Abs(q.Span.Y),q.Span.X<0);
         }
         if(k==Kind.FruitTree && orchardPiece is TreeRelief.OrchardPiece.Crown or TreeRelief.OrchardPiece.Trunk)
         {
@@ -1622,6 +1626,7 @@ internal sealed partial class Capture
             }
         }
 
+        bool fittedTree=k==Kind.Tree && shape?.WildTree.Authored==true;
         Design model=transport;
         bool stencil=false,machineStencil=false;
         if(furnishing is { } piece)model=piece.Design;
@@ -1966,7 +1971,7 @@ internal sealed partial class Capture
         // A viewport can clip the top or flank of a large building. Fit
         // the complete quad in local coordinates, writing only visible
         // samples. This keeps its ridge fixed when the window moves.
-        bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
+        bool full=transport!=Design.None || boulder!=Boulder.None || fittedWood || groundFruit || fittedShrub || fittedTree || k==Kind.FruitTree && shape!=null || model!=Design.None && hi.X-lo.X<=512 && hi.Y-lo.Y<=512 &&
             (lo.X<0 || lo.Y<0 || hi.X>w || hi.Y>h);
         int x0=full?(int)MathF.Floor(lo.X):left,x1=full?(int)MathF.Ceiling(hi.X):right;
         int y0=full?(int)MathF.Floor(lo.Y):top,y1=full?(int)MathF.Ceiling(hi.Y):bottom;
@@ -2074,7 +2079,7 @@ internal sealed partial class Capture
             if(obeliskBody && sample is Color obeliskInk && obeliskInk.A<255)continue;
             if(petBowl>=0 && sample is Color bowlInk && bowlInk.A<255)continue;
             measure?.Observe(x,y);
-            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
+            if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || fittedTree || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {
                 var tint=q.Tint;
                 uint ink=new Color(paint.R*tint.R/255,paint.G*tint.G/255,paint.B*tint.B/255).PackedValue;

@@ -105,7 +105,8 @@ internal sealed partial class MapGeometry
     readonly List<Proxy> slopes=new();
     public static bool TreeTexture(string name)=>
         name.StartsWith("terrainfeatures/tree",StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("terrainfeatures/mushroom_tree",StringComparison.OrdinalIgnoreCase);
+        name.Equals("terrainfeatures/mushroom_tree",StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("terrainfeatures/mystic_tree",StringComparison.OrdinalIgnoreCase);
     public static Cutout TreeAt(int x,int y)=>new(x*16+8,(y+1)*16);
 
     // Some end posts turn away from the art camera. The narrow strip

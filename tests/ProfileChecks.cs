@@ -153,6 +153,7 @@ internal static class ProfileChecks
         OrchardShape(check);
         GroundedRoots(check);
         ForestCrown(check);
+        NativeWildTreeProfiles(check);
         ResourceShapes(check);
         HollowLogProfile(check);
         NativeStumpProfile(check);
@@ -548,6 +549,56 @@ internal static class ProfileChecks
             new Scene(frame with {Sprites=new[]{sprites[0],outside}, Owner=edgeOwner, Profiles=over})
                 .Pick(35,95).Point.Z>16,
             "the last captured tree row uses the true root beyond the viewport");
+    }
+
+    static void NativeWildTreeProfiles(Action<bool,string> check)
+    {
+        const int w=96,h=128,root=112;
+        var mushroom=WildTreeGeometry.Match("terrainfeatures/mushroom_tree",144,160,96,0,48,96,false);
+        var mystic=WildTreeGeometry.Match("terrainfeatures/mystic_tree",48,160,0,0,48,96,true);
+        var palm=WildTreeGeometry.Match("terrainfeatures/tree_palm2",96,160,0,0,48,96,false);
+        var fruit=palm with { Fruit=true };
+        check(mushroom.Form==WildTreeForm.Mushroom && MapGeometry.TreeTexture("TerrainFeatures/Mystic_Tree") &&
+              mystic is { Form:WildTreeForm.Mystic, Mirror:true } &&
+              WildTreeGeometry.Match("terrainfeatures/tree_palm2",96,160,48,0,48,96,false)==fruit &&
+              !WildTreeGeometry.Match("terrainfeatures/tree_palm2",96,160,0,96,16,32,false).Authored &&
+              !WildTreeGeometry.Match("mods/tree_palm2",96,160,0,0,48,96,false).Authored,
+            "only complete native wild tree crowns select a species mesh, including mirrored mystic and fruit palms");
+
+        var stamps=new SpriteProfiles(w,h);
+        var art=new Sprite(Kind.Tree,28,36,40,60);
+        var tree=new Cutout(48,root){ProxyOwner=1,WildTree=mushroom};
+        var owner=new int[w*h];
+        bool Painted(int x,int y)=>y is >=36 and <68 && x is >=28 and <68 && x+y!=93 ||
+            y is >=68 and <root && x is >=43 and <=52;
+        for(int y=36;y<root;y++)
+        for(int x=28;x<68;x++)
+            if(Painted(x,y))
+            {
+                tree.Paint(x,y,0xff3158c9);
+                // Foreground covers the trunk below the visible bounds.
+                if(y<96)owner[y*w+x]=1;
+            }
+        bool captured=stamps.CaptureTree(1,ref art,tree,owner);
+        var proxies=Proxy.Build(new[]{new Sprite(Kind.Ground,0,0,w,h),art});
+        stamps.Fit(proxies,false);
+        var cap=proxies[1].Mesh;
+        check(captured && cap is { NativeContacts:true } && art.Y+art.Height==root &&
+              Enumerable.Range(0,art.Width*art.Height).All(i=>
+                cap.Hit(i%art.Width,i/art.Width,out _,out _)==Painted(art.X+i%art.Width,art.Y+i/art.Width)),
+            "the cropped mushroom keeps its raised dome, rooted trunk and exact game-view silhouette");
+        check(cap!=null && Enumerable.Range(0,cap.Depth).Any(y=>
+                cap.Column(6,y)>53 && cap.Underside(6,y)>44) &&
+              Enumerable.Range(0,cap.Depth).Any(y=>
+                cap.Column(20,y)>55 && cap.Underside(20,y)<.1f),
+            "light passes under the mushroom cap while the same ray height hits its grounded trunk");
+
+        var mask=Enumerable.Repeat((byte)1,48*96).ToArray();
+        var barren=WildTreeGeometry.Build(palm,48,96,0,0,mask);
+        var coconuts=WildTreeGeometry.Build(fruit,48,96,0,0,mask);
+        check(coconuts.WorldFaces.Length>barren.WorldFaces.Length &&
+              coconuts.WorldFaces.Take(barren.WorldFaces.Length).SequenceEqual(barren.WorldFaces),
+            "the native coconut frame adds separate fruit without shifting the rooting or fronds");
     }
 
     static void HollowLogProfile(Action<bool,string> check)
