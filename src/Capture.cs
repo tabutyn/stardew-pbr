@@ -13,7 +13,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     internal readonly record struct Quad(Texture2D Texture, Rectangle Clip, Vector2 Origin,
-        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint,bool Basket=false);
+        Vector2 Right, Vector2 Down, Vector2 Uv, Vector2 Span, Color Tint,NativeProp Prop=NativeProp.None);
     [ThreadStatic] static List<Quad>? recording;
     [ThreadStatic] static bool backgroundOnly;
     [ThreadStatic] static LiveObjects? detached;
@@ -40,7 +40,8 @@ internal sealed partial class Capture
         // later leaves their colour in the static RGB and reflection maps.
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGroundMarkers)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.IndoorPot),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
@@ -320,7 +321,7 @@ internal sealed partial class Capture
             {
                 if(!batch.Contains(texture.Name))continue;
                 cache.Remove(texture);
-                basketModels.Remove(texture);
+                nativeProps.Remove(texture);
                 if(ShippingLidAtlas(texture.Name??""))shippingLids.Clear();
                 last.Clear();
                 lastFoot=int.MinValue;
@@ -669,7 +670,7 @@ internal sealed partial class Capture
             for(int i=0;i<Quads.Count;i++)
             {
                 var q=Quads[i];
-                if(q.Basket){ReadBasket(q);continue;}
+                if(q.Prop!=NativeProp.None){ReadNativeProp(q);continue;}
                 if(ReadShippingLid(q))continue;
                 if(MillAtlas(q.Texture.Name??""))
                 {

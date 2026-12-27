@@ -76,6 +76,7 @@ internal sealed class Structure
     internal bool NativeContacts=>measuredSolid!=null;
     internal Structure Comparison=>measuredSolid??this;
     Structure? measuredSolid;
+    internal void UsePaintedContacts()=>measuredSolid=this;
     readonly int rearDepth;
 
     public Structure(Facet[] faces, int width, int height, int depth, bool raisedParts=false,int forwardDepth=0,Facet[]? physicalFaces=null,

@@ -316,6 +316,22 @@ internal static class PropChecks
               ForageArt.Match("(O)Powdermelon",8,3*16,10*16,secondary:true)==ForageForm.Powdermelon,
             "pineapple leaves rise above the low ground-seated banana and modern melon uses its own art");
 
+        var markerInk=new uint[17*16];
+        markerInk[7*17+8]=0xff373e3a;
+        markerInk[6*17+8]=0xff37593a;
+        markerInk[5*17+8]=0xff378052;
+        markerInk[4*17+9]=0xff37aa84;
+        var sprout=GroundMarker.Fit(NativeProp.SeedSpot,17,false,markerInk)!;
+        var reversed=GroundMarker.Fit(NativeProp.SeedSpot,17,true,markerInk)!.Place(16,16);
+        var sproutMesh=sprout.At(sprout.Place(0,0)).Mesh!;
+        check(GroundMarker.Match(true,160+3*16,0,17,16)==NativeProp.SeedSpot &&
+              GroundMarker.Match(false,368,32,16,16)==NativeProp.Worms &&
+              GroundMarker.Match(true,160+4*16,0,17,16)==NativeProp.None &&
+              sprout.Height(8,7)==0 && sprout.Height(8,6)>0 &&
+              reversed.Covers(16+7,16+4) && sproutMesh.NativeContacts &&
+              sproutMesh.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z==0 && f.Normal==Vector3.UnitZ),
+            "native marker phases mirror the sprout and keep soil paint flat and out of the shadow mesh");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
