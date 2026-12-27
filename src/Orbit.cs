@@ -912,7 +912,9 @@ internal sealed class Survey
             if(paint && owner>=0 && Builder.AuthoredCraftablePaint(p.Art.Design) &&
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
                 machine=MachinePaint.From(art,p.Art.Design);
-            var eye=new Vector3(sin*forward,cos*forward,up);
+            // Compare with normals in stored coordinates, where the
+            // native 30 degree camera views (0,1,1) scaled uniformly.
+            var eye=calibration.Stored(new Vector3(sin*forward,cos*forward,up));
             // The native color view can match authored sprite edges.
             // Geometry and normal inspection always show the caster.
             foreach(var f in artAngle && paint?p.Mesh.Faces:p.Mesh.WorldFaces)

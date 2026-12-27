@@ -23,6 +23,10 @@ internal sealed class SpriteProfiles
     }
     internal int GrassEdge(int x,int tileRow,int fallback)=>grassRim.GetValueOrDefault(tileRow*width+x,fallback);
 
+    // These mine minerals share the native weed interaction but have
+    // solid stone silhouettes between the ordinary leaf atlas slots.
+    internal static bool CrystalDebris(string? id)=>id is "(O)319" or "(O)320" or "(O)321";
+
     internal static bool RockTile(int tile)
     {
         if(MapGeometry.IsCliff(tile) || CliffTaper.IsRock(tile) || tile is 291 or 316 or 341 or 296 or 321 or 346 or 371 or 396 or 391 or 394 or 445 or 447 or 448
@@ -227,7 +231,8 @@ internal sealed class SpriteProfiles
     // transparent forks, leaf gaps, or the space between separate stems.
     static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm)
     {
-        bool twig=shape==Kind.Twig, crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
+        bool twig=shape==Kind.Twig, brush=shape==Kind.Brush;
+        bool crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy or Kind.Seedling;
         bool stone=shape==Kind.Rock;
         var faces=new List<Facet>();
@@ -235,6 +240,7 @@ internal sealed class SpriteProfiles
         var front=new Vector3[stride*(h+1)];
         var back=new Vector3[front.Length];
         byte At(int x,int y)=>(uint)x<w && (uint)y<h?pixels[y*w+x]:(byte)0;
+        var groundContour=twig || brush?GroundContour(w,h,pixels):null;
         // Distance from the nearest transparent boundary gives a local
         // radius. A narrow twig tip stays thin even at the centre of a tile.
         var distance=new int[front.Length];
@@ -290,6 +296,33 @@ internal sealed class SpriteProfiles
         for(int x=w;x>=0;x--)
         {
             int i=y*stride+x;
+            if(groundContour!=null)
+            {
+                float width=Sqrt(groundContour[i]);
+                float rise,baseZ;
+                if(twig)
+                {
+                    // Two sides meet at the bark edge. Thick portions
+                    // rest on the dirt while the narrow tips taper.
+                    rise=.14f+Min(3.35f,1.65f*width);
+                    baseZ=Max(0,.14f-.35f*width);
+                }
+                else
+                {
+                    // Leaves fan away from the root. Preserve low, thin
+                    // tips and put the height in the middle of the rosette.
+                    float u=(x-w*.5f)/(w*.5f),v=(y-h*.55f)/(h*.55f);
+                    float root=Max(0,1-Sqrt(u*u+v*v));
+                    float stemLift=.24f+4.2f*root;
+                    float leaf=Min(.95f,.64f*width);
+                    rise=stemLift+leaf;
+                    baseZ=Max(0,stemLift-leaf-Math.Clamp((root-.43f)*3.2f,0,1)*stemLift);
+                }
+                float artRow=y-h,top=Min(-artRow,rise);
+                front[i]=ArtCamera.Surface(x,artRow,top);
+                back[i]=ArtCamera.Surface(x,artRow,Min(top,baseZ));
+                continue;
+            }
             if(distance[i]>0)distance[i]=Math.Min(distance[i],1+Math.Min(distance[i+1],distance[i+stride]));
             float radius=distance[i];
             int count=0,sum=0;
@@ -303,16 +336,10 @@ internal sealed class SpriteProfiles
             float row=y-h;
             // Crop leaves rise from a narrower footprint than bushes.
             // A trellis stands upright with a shallow gap behind its posts.
-            float center=twig?0:-row*(trellis?.90f:grass?.77f:crop?.72f:.57f);
-            float thickness=twig?Min(3.5f,.38f+radius*.92f):
-                trellis?Min(1.6f,.38f+radius*.35f):
+            float center=-row*(trellis?.90f:grass?.77f:crop?.72f:.57f);
+            float thickness=trellis?Min(1.6f,.38f+radius*.35f):
                 grass?Min(1.7f,.26f+radius*.56f):
                 crop?Min(h*.25f,.45f+Sqrt(radius)*1.3f):Min(h*.26f,.48f+Sqrt(radius)*1.6f);
-            if(twig)
-            {
-                center=Min(2.1f,-row*.19f);
-                thickness=Min(3.2f,.46f+radius*.94f);
-            }
             if(crop)
             {
                 if(cropForm==CropForm.LowHead)
@@ -449,7 +476,39 @@ internal sealed class SpriteProfiles
         }
         return tree
             ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit)
-            : new Structure(faces.ToArray(),w,h,h,crop || trellis || grass);
+            : new Structure(faces.ToArray(),w,h,h,brush || crop || trellis || grass);
+    }
+
+    // Measure the 16px debris silhouettes against their actual pixel
+    // edges. Equal thickness in both axes keeps diagonal branches round.
+    static float[] GroundContour(int w,int h,byte[] pixels)
+    {
+        var edges=new List<(Vector2 A,Vector2 Direction)>();
+        bool Solid(int x,int y)=>(uint)x<w && (uint)y<h && pixels[y*w+x]!=0;
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            if(!Solid(x,y))continue;
+            if(!Solid(x,y-1))edges.Add((new(x,y),Vector2.UnitX));
+            if(!Solid(x,y+1))edges.Add((new(x,y+1),Vector2.UnitX));
+            if(!Solid(x-1,y))edges.Add((new(x,y),Vector2.UnitY));
+            if(!Solid(x+1,y))edges.Add((new(x+1,y),Vector2.UnitY));
+        }
+        var radius=new float[(w+1)*(h+1)];
+        for(int y=0;y<=h;y++)
+        for(int x=0;x<=w;x++)
+        {
+            if(!Solid(x,y) || !Solid(x-1,y) || !Solid(x,y-1) || !Solid(x-1,y-1))continue;
+            float best=float.PositiveInfinity;
+            foreach(var (a,direction) in edges)
+            {
+                var delta=new Vector2(x,y)-a;
+                float along=Math.Clamp(Vector2.Dot(delta,direction),0,1);
+                best=Min(best,(delta-direction*along).LengthSquared());
+            }
+            radius[y*(w+1)+x]=Sqrt(best);
+        }
+        return radius;
     }
 
     internal static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d)

@@ -261,6 +261,22 @@ internal static class ProfileChecks
             survey.SurfaceAt(i%w,i/w) is Vector3 point &&
             Vector3.Distance(point,scene.Pick(i%w,i/w).Point)<.002f),
             "orbit and cursor share the twig and bush contact depths");
+        var calibrated=new Survey(w,h,new Orbit(0,30),false,pixels,null,lens,cache,
+            calibration:Reconstruction.Game);
+        calibrated.Draw(scene);
+        check(Enumerable.Range(0,w*h).Where(i=>owner[i]>0).All(i=>
+            calibrated.SurfaceAt(i%w,i/w) is Vector3 point &&
+            Vector3.Distance(point,scene.Pick(i%w,i/w).Point)<.002f),
+            "the calibrated camera keeps visible sloped branch and leaf faces");
+        var twig=scene.Proxies[1].Mesh!;
+        var brush=scene.Proxies[3].Mesh!;
+        check(twig.Center.Z+twig.Radius.Z<3.55f && brush.Center.Z+brush.Radius.Z<5.55f &&
+              twig.WorldFaces.Any(f=>f.A.Z==0 && f.A.Y<-.5f) &&
+              brush.WorldFaces.Any(f=>f.A.Z==0 && f.A.Y<-.5f),
+            "low debris retains grounded branch contact and a rooted rosette centre");
+        check(SpriteProfiles.CrystalDebris("(O)319") && SpriteProfiles.CrystalDebris("(O)321") &&
+              !SpriteProfiles.CrystalDebris("(O)318") && !SpriteProfiles.CrystalDebris("(O)322"),
+            "the three native crystal debris IDs stay separate from leafy variants");
         foreach(var angle in new[]{new Orbit(-28,76),new Orbit(29,22),new Orbit(147,39)})
         {
             var refPixels=new uint[w*h];
