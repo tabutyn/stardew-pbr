@@ -1370,7 +1370,7 @@ internal sealed partial class Terrain
             {
                 s.Height[i]=Height(i);
                 s.Ground[i]=!IsFace(i);
-                var n=IsFace(i)?FaceNormal(i):HasCorners(i)?Corners(i).Normal:Vector3.UnitZ;
+                var n=IsFace(i)?FaceNormal(i):IsRamp(i)?RampNormal(i):HasCorners(i)?Corners(i).Normal:Vector3.UnitZ;
                 s.SurfaceNormal[i]=n;
                 s.Normal[i]=s.Ground[i]?n:s.Frame.Profiles?.RockNormal(x,y,n)??n;
             }

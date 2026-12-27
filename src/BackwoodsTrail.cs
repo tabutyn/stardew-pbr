@@ -7,7 +7,7 @@ internal static class BackwoodsTrail
     internal const int Left=204,Right=260,Top=505,Bottom=592;
     internal const int WestCheek=12*16,EastCheek=17*16;
     internal const int ShortcutTop=18*16+8,ShortcutBottom=23*16;
-    internal const byte Landing=1,Step=2,Foot=3,Apron=4,Shortcut=5;
+    internal const byte Landing=1,Step=2,Foot=3,Apron=4,Shortcut=5,Surround=6;
 
     internal static bool Native(Func<int,int,int> back,Func<int,int,int> wall)
     {
@@ -59,7 +59,9 @@ internal static class BackwoodsTrail
         if(x is >=12 and <=16 && y is >=31 and <=36)return Step;
         if(x is >=13 and <=15 && y is 37 or 38)return Foot;
         if(raised.Contains((x,y)))return Landing;
-        return x is 11 or 17 && y is >=29 and <=36?Apron:(byte)0;
+        // Retain the native map identification in a capture that contains
+        // only the high shelf or road, far from either staircase.
+        return x is 11 or 17 && y is >=29 and <=36?Apron:Surround;
     }
 
     internal static float GrassHeight(int x,int y)
@@ -84,7 +86,7 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             byte band=Tile(x,y).BackwoodsBand;
-            if(band==0)continue;
+            if(band is 0 or BackwoodsTrail.Surround)continue;
             int worldColumn=x+area.X,worldRow=y+area.Y;
             if(band==BackwoodsTrail.Step &&
                 (worldColumn<BackwoodsTrail.WestCheek || worldColumn>=BackwoodsTrail.EastCheek))continue;

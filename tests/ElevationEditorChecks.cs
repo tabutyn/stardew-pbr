@@ -1069,7 +1069,7 @@ internal static class ElevationEditorChecks
         var mark=StairGuide.Across(true,new(260,507),new(204,506),true)!.Value;
         var next=source.MarkStair(mark);
         check(next.Stairs.Length==2 && next.Stairs.Contains(new(true,204,507,260,507)) &&
-            source.SameGeometry(next) && !source.SameDrawing(next) &&
+            source.SameCliffs(next) && !source.SameGeometry(next) && !source.SameDrawing(next) &&
             next.MarkStair(mark).SameDrawing(next) && !StairGuide.Across(true,new(99,4),new(99,4),false).HasValue,
             "redrawing a stair top backwards replaces just that label without altering the cliff or creating a dot");
         var diagonal=StairGuide.Across(false,new(71,23),new(51,12),false)!.Value;

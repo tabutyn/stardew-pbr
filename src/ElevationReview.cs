@@ -91,6 +91,13 @@ internal sealed partial class OrbitMenu
         if(location is "backwoods" or "backwoods-height")FitMap();
         showGrayElevation=location!="backwoods";
         terrainTool=TerrainTool.Cliff;
+        if(location=="backwoods-steps")
+        {
+            mapZoom=Math.Min(Game1.uiViewport.Width/245f,Game1.uiViewport.Height/240f);
+            mapCenter=new((BackwoodsTrail.Left+BackwoodsTrail.Right)/2f,BackwoodsLines.Height-100);
+            terrainTool=TerrainTool.Stairs;
+            stairTop=true;
+        }
     }
 
     void FitMap()
@@ -345,18 +352,6 @@ internal sealed partial class OrbitMenu
         {
             var before=guideDraft??mapEdits;
             var point=new V2(art.X,art.Y);
-            if(strokeSnap)
-            {
-                var ink=GetInk(Layout(before),image);
-                float best=Math.Min(16,64/(mapZoom*mapZoom));
-                foreach(var joint in ink.Connections.Dots)
-                {
-                    float distance=V2.DistanceSquared(new(art.X,art.Y),joint);
-                    if(distance>best)continue;
-                    point=joint;
-                    best=distance;
-                }
-            }
             stairStart??=point;
             var mark=StairGuide.Across(stairTop,stairStart.Value,point,strokeSnap);
             strokePreview=mark.HasValue?before.MarkStair(mark.Value):guideDraft;
@@ -498,9 +493,8 @@ internal sealed partial class OrbitMenu
 
     CliffLayout Layout(ElevationEdits raw)
     {
-        // A stair label changes only the overlay. Reuse the cliff network
-        // during the drag and avoid rebuilding it for every pointer sample.
-        if(fittedStrokes==null || !raw.SameGeometry(fittedStrokes))
+        // A landing drag changes heights but can reuse the cliff network.
+        if(fittedStrokes==null || !raw.SameCliffs(fittedStrokes))
         {
             fittedStrokes=raw;
             fittedCliffs=CliffLayout.Fit(raw,scene.Frame.Reconstruction.ZScale);

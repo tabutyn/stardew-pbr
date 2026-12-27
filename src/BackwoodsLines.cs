@@ -7,6 +7,7 @@ namespace StardewPBR;
 // both sides of a return connected even under trees and at the map cuts.
 internal static class BackwoodsLines
 {
+    internal const int Width=800,Height=640;
     internal static ElevationEdits Connect(ElevationEdits survey)
     {
         var drawing=new TerrainLineBuilder();
@@ -50,6 +51,11 @@ internal static class BackwoodsLines
             new Point[]{(460,360),(469,363),(583,363),(608,377),(647,378),(672,363),(800,363)});
         drawing.Edge((460,310),(459,319),(461,329),(459,342),(461,351),(460,360));
         drawing.Edge((800,304),(800,363));
+
+        // The stone tunnel return and the grass lip below the road
+        // close the lower terrace against the southern map cut.
+        drawing.Rim((382,424),(374,419),(360,419),(357,449),(359,473),
+            (357,512),(360,527),(367,534),(612,535),(650,567),(652,568));
 
         // Keep the last exposed lip at the map cut. Its base is offscreen.
         drawing.Rim((590,612),(596,609),(646,609),(652,602),(653,581),(652,568));

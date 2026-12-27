@@ -45,13 +45,14 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
         var (cliff,place)=view switch
         {
             "backwoods" or "backwoods-height"=>(new Vector2(14,30),"Backwoods"),
+            "backwoods-steps"=>(new Vector2(14,30),"Backwoods south steps"),
             "walkway"=>(new Vector2(41,5),"north walkway"),
             "west"=>(new Vector2(9,34),"west cliffs"),
             "northwest"=>(new Vector2(7,10),"northwest corner"),
             _=>(new Vector2(39,10),"north cliff")
         };
         bool lit=view=="walkway";
-        string destination=view is "backwoods" or "backwoods-height"?"Backwoods":"Farm";
+        string destination=view is "backwoods" or "backwoods-height" or "backwoods-steps"?"Backwoods":"Farm";
         live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
