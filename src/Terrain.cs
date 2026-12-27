@@ -778,7 +778,7 @@ internal sealed partial class Terrain
         next.AuthoredWalls=new();
         next.ApplyElevationEdits(frame);
         next.RespectCoastEdits();
-        if(next.editedField!=null)
+        if(next.HasElevationEdits)
         {
             int first=next.editedLeft,end=next.editedRight;
             for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);

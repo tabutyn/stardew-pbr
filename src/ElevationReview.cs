@@ -493,6 +493,7 @@ internal sealed partial class OrbitMenu
         CancelTerrainStroke();
         if(updated.SameGeometry(mapEdits))return;
         var before=mapEdits;
+        if(terrainTool==TerrainTool.Cliff)updated=CliffNetwork.CommitLinks(before,updated);
         if(SaveTerrain(before,updated))
         {
             undoEdits.Push((before,updated));
@@ -755,7 +756,7 @@ internal sealed partial class OrbitMenu
             var limits=new TerrainStrokeBounds(new(area.X,area.Y),
                 new(area.X+image.Scene.W,area.Y+image.Scene.H));
             visibleInk.Clear();
-            foreach(var path in ink.Segments)
+            foreach(var path in ink.Segments.Concat(ink.Connections.Links))
             {
                 if(!limits.Clip(path.A,path.B,out var start,out var end) || start==end)continue;
                 var a=cam.At(start.X,start.Y);
@@ -772,6 +773,14 @@ internal sealed partial class OrbitMenu
                 if(path.Highlight)Line(batch,path.A,path.B,Color.White,GuideOutlineWidth);
             }
             foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
+            foreach(var joint in ink.Connections.Dots)
+            {
+                if(!limits.Contains(joint))continue;
+                var at=cam.At(joint.X,joint.Y);
+                if(at.X<0 || at.X>width || at.Y<0 || at.Y>height)continue;
+                Dot(batch,at,5,Color.Black);
+                Dot(batch,at,3,Color.White);
+            }
             if(autoPreview!=null)
             {
                 foreach(var anchor in ink.CrestAnchors)
@@ -914,6 +923,16 @@ internal sealed partial class OrbitMenu
         }
         batch.Draw(farmerTexture!,at,null,Color.White,0,new(FarmerWidth/2,FarmerHeight-4),
             1.75f,SpriteEffects.None,0);
+    }
+
+    static void Dot(SpriteBatch batch,Vector2 point,int radius,Color color)
+    {
+        int x=(int)MathF.Round(point.X),y=(int)MathF.Round(point.Y);
+        for(int row=-radius;row<=radius;row++)
+        {
+            int half=(int)MathF.Sqrt(radius*radius-row*row);
+            batch.Draw(Game1.staminaRect,new Rectangle(x-half,y+row,2*half+1,1),color);
+        }
     }
 
     static void Square(SpriteBatch batch,Vector2 point,int size,Color color)=>

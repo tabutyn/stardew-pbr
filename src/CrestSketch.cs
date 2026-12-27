@@ -114,27 +114,7 @@ internal static class CrestSketch
         if(points.Count<2)return draft;
         var axis=CliffContours.RunAxis(points);
         var (firstJoint,lastJoint)=Junctions(points,guides,role,axis);
-        if(firstJoint.HasValue || lastJoint.HasValue)
-        {
-            // A contact may lie a few samples inside the stroke. Trim
-            // the overshoot instead of folding the end back over itself.
-            int first=0,last=points.Count-1;
-            if(firstJoint is { } start)
-                while(first+1<last && Passed(start.Point,first,1))first++;
-            if(lastJoint is { } end)
-                while(last-1>first && Passed(end.Point,last,-1))last--;
-            var snapped=points.Skip(first).Take(last-first+1).ToArray();
-            if(firstJoint is { } a)snapped[0]=a.Point;
-            if(lastJoint is { } b)snapped[^1]=b.Point;
-            points=snapped;
-
-            bool Passed(Vector2 joint,int i,int step)
-            {
-                var next=points[i+step];
-                return Vector2.DistanceSquared(next,joint)<=ElevationEdits.Cell*ElevationEdits.Cell &&
-                    Vector2.Dot(next-joint,axis*step??(next-points[i]))<=0;
-            }
-        }
+        points=SnapEnds(points,axis,firstJoint,lastJoint);
         var nearby=guides.Segments.Where(path=>path.A!=path.B && TerrainGuideInk.SameLine(role,path.Part.Line))
             .ToLookup(path=>Bucket((path.A+path.B)*.5f));
         var owners=new TerrainGuideSegment?[points.Count-1];
@@ -338,6 +318,9 @@ internal static class CrestSketch
     {
         if(points.Count<2)return original;
         points=ink.ExtendBase(points,stone);
+        var axis=CliffContours.RunAxis(points);
+        var (firstJoint,lastJoint)=Junctions(points,ink,CliffLine.Toe,axis);
+        points=SnapEnds(points,axis,firstJoint,lastJoint);
         const int cell=ElevationEdits.Cell;
         var rows=new Dictionary<int,float>();
         for(int i=1;i<points.Count;i++)
@@ -372,7 +355,8 @@ internal static class CrestSketch
 
         var edited=new HashSet<CliffEdge>();
         var draft=original.WithCliffStroke(marks.Keys,height,marks,zScale:zScale,editedFronts:edited);
-        return DrawBase(draft,points,ink,CliffLayout.Fit(draft,zScale),edited);
+        var drawn=DrawBase(draft,points,ink,CliffLayout.Fit(draft,zScale),edited);
+        return AddJunctions(drawn,ink,firstJoint,lastJoint);
     }
 
     internal static ElevationEdits DrawBase(ElevationEdits draft,IReadOnlyList<Vector2> points,
@@ -414,11 +398,37 @@ internal static class CrestSketch
         return draft.EraseInk(removed,new HashSet<(int,int)>());
     }
 
+    static IReadOnlyList<Vector2> SnapEnds(IReadOnlyList<Vector2> points,Vector2? axis,Junction? firstJoint,Junction? lastJoint)
+    {
+        if(firstJoint.HasValue || lastJoint.HasValue)
+        {
+            // A contact may lie a few samples inside the stroke. Trim
+            // the overshoot instead of folding the end back over itself.
+            int first=0,last=points.Count-1;
+            if(firstJoint is { } start)
+                while(first+1<last && Passed(start.Point,first,1))first++;
+            if(lastJoint is { } end)
+                while(last-1>first && Passed(end.Point,last,-1))last--;
+            var snapped=points.Skip(first).Take(last-first+1).ToArray();
+            if(firstJoint is { } a)snapped[0]=a.Point;
+            if(lastJoint is { } b)snapped[^1]=b.Point;
+            return snapped;
+
+            bool Passed(Vector2 joint,int i,int step)
+            {
+                var next=points[i+step];
+                return Vector2.DistanceSquared(next,joint)<=ElevationEdits.Cell*ElevationEdits.Cell &&
+                    Vector2.Dot(next-joint,axis*step??(next-points[i]))<=0;
+            }
+        }
+        return points;
+    }
+
     readonly record struct Junction(TerrainGuideSegment Guide,Vector2 Point);
 
     static (Junction? First,Junction? Last) Junctions(IReadOnlyList<Vector2> points,TerrainGuideInk ink,CliffLine line,Vector2? axis)
     {
-        if(line==CliffLine.Toe || points[0]==points[^1])return default;
+        if(points[0]==points[^1])return default;
         return (Find(points[0],-axis??(points[0]-points[1])),Find(points[^1],axis??(points[^1]-points[^2])));
 
         Junction? Find(Vector2 tip,Vector2 approach)
@@ -439,15 +449,26 @@ internal static class CrestSketch
             {
                 var role=ink.Line(other.Part);
                 var delta=other.B-other.A;
-                if(role==line || role==CliffLine.Toe || delta==Vector2.Zero ||
-                    Math.Abs(Vector2.Dot(Vector2.Normalize(approach),Vector2.Normalize(delta)))>.75f)continue;
+                if(role==line || delta==Vector2.Zero)continue;
                 var at=TerrainGuideInk.ClosestPoint(tip,other.A,other.B);
+                bool baseContact=role==CliffLine.Toe || line==CliffLine.Toe;
+                if(baseContact)
+                {
+                    // A base can end on a side or converge to a crest.
+                    // Keep closely spaced parallel runs independent.
+                    if(!other.Exact || Vector2.DistanceSquared(tip,at)>9)continue;
+                    if(role!=CliffLine.Single && line!=CliffLine.Single &&
+                        !ink.Connections.IsTip(other.A) && !ink.Connections.IsTip(other.B))continue;
+                }
+                if(Math.Abs(Vector2.Dot(Vector2.Normalize(approach),Vector2.Normalize(delta)))>.75f &&
+                    !(baseContact && (ink.Connections.IsTip(other.A) || ink.Connections.IsTip(other.B))))continue;
                 float da=Vector2.DistanceSquared(at,other.A),db=Vector2.DistanceSquared(at,other.B);
                 if(contacts.Contains(other.A) || contacts.Contains(other.B))
                     at=contacts.Contains(other.A) && (!contacts.Contains(other.B) || da<=db)?other.A:other.B;
                 else if(Math.Min(da,db)<=1)at=da<=db?other.A:other.B;
                 float d=Vector2.DistanceSquared(tip,at);
                 if(contacts.Contains(at))d-=ElevationEdits.Cell*ElevationEdits.Cell;
+                else if(baseContact && ink.Connections.IsTip(at))d-=3;
                 if(d>=best)continue;
                 best=d;
                 result=new(other,new(MathF.Round(at.X),MathF.Round(at.Y)));

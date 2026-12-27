@@ -1,0 +1,142 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace StardewPBR;
+
+// A wall bounded in the game's projected coordinates. Its two rims are
+// measured independently of the approximate plan cells used for editing.
+internal sealed class CliffBand
+{
+    readonly int first;
+    readonly float[] crest,ground,rise;
+    readonly float[] west,east;
+    internal readonly int Left,Right,North,South;
+    internal readonly HashSet<CliffEdge> Owners;
+    internal float Floor;
+    internal float Top(int x)=>At(crest,x);
+    internal float Bottom(int x)=>At(ground,x);
+    internal float Rise(int x)=>At(rise,x);
+    float At(float[] values,int x)=>values[Math.Clamp(x-first,0,values.Length-1)];
+    internal bool Inside(int x,int y)=>y>=North && y<South && x+.5f>=west[y-North] && x+.5f<east[y-North];
+
+    internal float Z(int x,int y)
+    {
+        float top=Top(x),bottom=Bottom(x);
+        float level=Rise(x);
+        if(level==0)return Floor;
+        // An Edge is the end of the wall. Even if the rock outline
+        // wiggles left and right, its descent must remain monotonic.
+        int row=Math.Clamp(y-North,0,west.Length-1);
+        if(rise[0]>0 && x<=west[row]+1){top=crest[0];bottom=ground[0];}
+        if(rise[^1]>0 && x>=east[row]-1){top=crest[^1];bottom=ground[^1];}
+        return Floor+level*Math.Clamp((bottom-y)/Max(1,bottom-top),0,1);
+    }
+
+    internal static CliffBand? Measure(CliffNetwork.Face face)
+    {
+        var band=new CliffBand(face);
+        // Reject crossed guides and implausible drops. Leave those to
+        // the ordinary partial-stroke and pin solver.
+        if(band.rise.Max()<2 || band.rise.Max()>192)return null;
+        for(int i=0;i<band.crest.Length;i++)
+            if(band.crest[i]>band.ground[i]+1)return null;
+        return band;
+    }
+
+    CliffBand(CliffNetwork.Face face)
+    {
+        Owners=face.Owners;
+        first=(int)Min(face.Crest[0].X,face.Ground[0].X);
+        int last=(int)Max(face.Crest[^1].X,face.Ground[^1].X);
+        crest=Profile(face.Crest,first,last,false);
+        ground=Profile(face.Ground,first,last,false);
+        rise=Heights(crest,ground,face.Left.Length==1,face.Right.Length==1);
+        var left=face.LeftRim.Reverse().Concat(face.Left.Reverse().Skip(1)).ToArray();
+        var right=face.RightRim.Reverse().Concat(face.Right.Reverse().Skip(1)).ToArray();
+        Left=(int)Min(first,left.Min(p=>p.X));
+        Right=(int)Max(last,right.Max(p=>p.X));
+        // The upper ground continues behind the lip. A drawn return
+        // determines its lateral extent all the way to the map boundary.
+        North=(int)Min(Min(left[0].Y,right[0].Y),crest.Min()-ElevationField.Reach*ElevationEdits.Cell);
+        South=(int)Ceiling(ground.Max())+ElevationEdits.Cell;
+        west=Profile(left,North,South,true);
+        east=Profile(right,North,South,true);
+    }
+
+    static float[] Profile(Vector2[] path,int first,int last,bool side)
+    {
+        // Intersect each source grid line once. For steps along it use
+        // the middle of the step, keeping the actual endpoints fixed.
+        var rows=new float[last-first+1];
+        int Index(Vector2 p)=>(int)(side?p.Y:p.X)-first;
+        float Value(Vector2 p)=>side?p.X:p.Y;
+        Array.Fill(rows,Value(path[0]));
+        int at=Index(path[0]);
+        for(int i=1;i<path.Length;i++)
+        {
+            int next=Index(path[i]);
+            if(next==at)
+            {
+                if(at>=0 && at<rows.Length)rows[at]=(rows[at]+Value(path[i]))*.5f;
+                continue;
+            }
+            for(int k=at+Math.Sign(next-at);;k+=Math.Sign(next-at))
+            {
+                if(k>=0 && k<rows.Length)
+                    rows[k]=Value(path[i-1])+(Value(path[i])-Value(path[i-1]))*(k-at)/(next-at);
+                if(k==next)break;
+            }
+            at=next;
+        }
+        int end=Math.Clamp(at,0,rows.Length);
+        Array.Fill(rows,Value(path[^1]),end,rows.Length-end);
+        return rows;
+    }
+
+    // Fit a level shelf and a linear fall to each shared tip. Choose
+    // the bend by least squares across the whole gap signal, so small
+    // rocks and stair-steps in the base do not become separate terraces.
+    static float[] Heights(float[] top,float[] bottom,bool leftTip,bool rightTip)
+    {
+        var gap=top.Zip(bottom,(a,b)=>Max(0,b-a)).ToArray();
+        int n=gap.Length;
+        var sorted=gap.OrderBy(v=>v).ToArray();
+        float level;
+        if(leftTip && rightTip)level=sorted[^1];
+        else if(leftTip)level=gap[^1];
+        else if(rightTip)level=gap[0];
+        else if(sorted[^1]-sorted[0]<=Max(2,sorted[n/2]*.2f))level=sorted[n/2];
+        else
+        {
+            // Two separate side edges can have different measured heights.
+            // Preserve a sustained grade while rejecting single-pixel noise.
+            var profile=(float[])gap.Clone();
+            for(int i=1;i<n-1;i++)profile[i]=(gap[i-1]+2*gap[i]+gap[i+1])*.25f;
+            return profile;
+        }
+        var result=Enumerable.Repeat(level,n).ToArray();
+        if(leftTip)FitTip(0,1);
+        if(rightTip)FitTip(n-1,-1);
+        return result;
+
+        void FitTip(int start,int direction)
+        {
+            int length=n-1;
+            if(leftTip && rightTip)length=Math.Abs(Array.IndexOf(gap,level)-start);
+            float best=float.PositiveInfinity,sum=0,cross=0,square=0;
+            int run=1;
+            // Incremental change in squared error vs a constant shelf.
+            for(int k=1;k<=length;k++)
+            {
+                float z=gap[start+k*direction];
+                sum+=level*level-2*level*z;
+                cross+=k*z;
+                square+=(float)k*k;
+                float slope=level/k;
+                float error=slope*slope*square-2*slope*cross-sum;
+                if(error<best){best=error;run=k;}
+            }
+            for(int i=0;i<run;i++)result[start+i*direction]=level*i/run;
+        }
+    }
+}
