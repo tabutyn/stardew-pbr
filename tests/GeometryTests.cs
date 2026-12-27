@@ -450,6 +450,18 @@ internal static class GeometryTests
               sawn.WorldFaces.Any(f=>f.Normal==Vector3.UnitY && f.A.Y>-.9f) &&
               sawn.WorldFaces.Any(f=>f.A.Z==0),
             "the upright timber sits on its foot and the low log has an end grain face");
+        const int drum=463,flute=464;
+        var stoneBlock=Builder.Make(Designs.Small("Drum Block"),16,15,9);
+        var timberBlock=Builder.Make(Designs.Small("Flute Block"),16,15,9);
+        check(FieldBlockArt.Match("(O)463",24,drum%24*16,drum/24*16)==Design.DrumBlock &&
+              FieldBlockArt.Match("(O)464",24,flute%24*16,flute/24*16)==Design.FluteBlock &&
+              FieldBlockArt.Match("(O)463",24,flute%24*16,flute/24*16)==Design.None &&
+              FieldBlockArt.Match("(O)463",8,drum%24*16,drum/24*16)==Design.None,
+            "each native block requires its own registered atlas frame");
+        check(stoneBlock.Column(8,4)<stoneBlock.Column(12,4) &&
+              timberBlock.Column(8,4)<timberBlock.Column(14,4) &&
+              stoneBlock.BlocksColumn(8,4,1,1) && timberBlock.BlocksColumn(8,4,1,1),
+            "the drum head and flute block panels sit below their rims on solid grounded cases");
         var pond=Builder.Make(Design.Pond,80,80,66);
         var basin=new byte[80*80];
         pond.Stamp(2,0,80,0,80,80,basin,new int[basin.Length]);

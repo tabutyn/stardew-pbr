@@ -94,7 +94,8 @@ internal enum Design
     BoxedCactus, BoxedCactusBloom, BoxedEmpty, SeasonHedge, BoxedFlowers, BoxedMushrooms, BoxedConifer,
     SkeletonReplica, SlothHead, SlothRibs, SlothTail, StandingGeode, RitualMask, TripodCamera,
     VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
-    MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap
+    MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
+    DrumBlock, FluteBlock
 }
 
 internal static class Designs
@@ -261,7 +262,7 @@ internal static class Designs
     {
         "Quality Sprinkler"=>Design.QualitySprinkler, "Iridium Sprinkler"=>Design.IridiumSprinkler,
         "Sprinkler"=>Design.Sprinkler,
-        "Drum Block" or "Flute Block"=>Design.Box, "Crab Pot"=>Design.CrabPot,
+        "Drum Block"=>Design.DrumBlock, "Flute Block"=>Design.FluteBlock, "Crab Pot"=>Design.CrabPot,
         "Torch"=>Design.Torch, _=>Design.None
     };
 

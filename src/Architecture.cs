@@ -38,6 +38,7 @@ internal sealed partial class Builder
         Design.StoneChest or Design.JunimoChest=>(16,11),
         Design.FarmComputer=>(16,10),
         Design.CrabPot=>(16,10),
+        Design.DrumBlock or Design.FluteBlock=>(16,9),
         Design.MapSaloon=>(112,64),
         Design.MapMarket=>(192,79),
         Design.MapFishShop=>(149,62),
@@ -212,14 +213,14 @@ internal sealed partial class Builder
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
         MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) ||
-        MinePropArt.Model(design) || OpaqueCraftable(design);
+        MinePropArt.Model(design) || FieldBlockArt.Model(design) || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
         DisplayArt.Model(design) || OrnamentArt.Model(design);
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
-        CapsuleArt.Model(design) || MinePropArt.Model(design) || OpaqueCraftable(design)?.125f:0;
+        CapsuleArt.Model(design) || MinePropArt.Model(design) || FieldBlockArt.Model(design) || OpaqueCraftable(design)?.125f:0;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
@@ -757,6 +758,9 @@ internal sealed partial class Builder
                 break;
             case Design.Well:
                 FarmWell();
+                break;
+            case Design.DrumBlock:case Design.FluteBlock:
+                FieldBlock(shape);
                 break;
             case Design.CrabPot:
                 Turn(8,5,8,5,24,(0,.63f),(1.25f,.82f),(4.25f,1),(5.75f,1),
