@@ -23,7 +23,7 @@ internal sealed class LiveFurniture
     readonly ObjectSheets layer=new();
     int generation;
 
-    readonly record struct Variant(Texture2D Texture,Rectangle Source,int Depth,int Turn,bool Flip,Design Design);
+    readonly record struct Variant(Texture2D Texture,Rectangle Source,int Depth,int Turn,bool Flip,Design Design,UpholsteryLayout? Upholstery=null);
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
         string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,int Top,int Middle,int Bottom)
     {
@@ -83,7 +83,7 @@ internal sealed class LiveFurniture
         if(texture==null || texture.IsDisposed || !texture.Bounds.Contains(source) ||
             texture.Format!=SurfaceFormat.Color)return null;
         var key=new Variant(texture,source,bounds.Height/4,PlacedFurniture.Turn(item),
-            pose.Flip,PlacedFurniture.Model(item));
+            pose.Flip,PlacedFurniture.Model(item),UpholsteryLayout.Stock(item.QualifiedItemId));
         if(!models.TryGetValue(key,out var shape))
         {
             shape=Build(key);
@@ -131,6 +131,19 @@ internal sealed class LiveFurniture
         var tex=key.Texture;
         Art.Track(tex.Name);
         var r=key.Source;
+        if(key.Upholstery is { } layout && r.Width==layout.FrameWidth(key.Turn) && r.Height==layout.FrameHeight(key.Turn) &&
+            key.Flip==(key.Turn==3))
+        {
+            var group=new Rectangle(r.X-layout.Offset(key.Turn),r.Y,layout.AtlasWidth,layout.Width);
+            if(tex.Bounds.Contains(group))
+            {
+                var faces=new Color[group.Width*group.Height];
+                tex.GetData(0,group,faces,0,faces.Length);
+                var art=new UpholsteryArt(layout,key.Turn,(x,y)=>faces[y*group.Width+x].PackedValue);
+                if(FurnitureShape.Cushions(art,key.Depth) is { } fitted)return fitted;
+            }
+        }
+
         var pixels=new uint[r.Width*r.Height];
         if((long)tex.Width*tex.Height<=2_097_152 && (atlases.ContainsKey(tex) || atlases.Count<2))
         {

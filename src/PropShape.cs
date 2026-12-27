@@ -17,15 +17,17 @@ internal sealed class PropShape
     internal bool NativeContacts=>mesh.NativeContacts;
     internal MachinePaint? MachineTexture { get; }
     internal ShippingLid.Material? LidPaint { get; }
+    internal UpholsteryArt? Upholstery { get; }
     internal bool MetalAt(int x,int rise)=>MachinePaint.MetalTexel(model.Art.Design,art.Width,x,rise);
     public int Depth=>mesh.Depth;
     internal int RearDepth=>mesh.RearDepth;
     internal int ForwardDepth=>mesh.ForwardDepth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
 
-    internal PropShape(Cutout art,Proxy model,bool foliage=false,ShippingLid.Material? lidPaint=null,bool ownPaint=false)
+    internal PropShape(Cutout art,Proxy model,bool foliage=false,ShippingLid.Material? lidPaint=null,bool ownPaint=false,UpholsteryArt? upholstery=null)
     {
         LidPaint=lidPaint;
+        Upholstery=upholstery;
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;

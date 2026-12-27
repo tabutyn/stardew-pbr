@@ -87,6 +87,7 @@ internal static class FurnitureGeometryChecks
         Beds(check);
         Bookcases(check);
         Dressers(check);
+        Upholstery(check);
         SlatSeats(check);
     }
 
@@ -201,6 +202,54 @@ internal static class FurnitureGeometryChecks
               art.Sample(new(24,-layout.Head-layout.HeadThickness,headZ),-Vector3.UnitY)==wood &&
               BedLayout.Stock("(F)UnknownBed")==null,
             "bed materials stay on their own surfaces and other bed frames keep the existing fallback");
+    }
+
+    static void Upholstery(Action<bool,string> check)
+    {
+        const uint cloth=0xff574261,wood=0xff341e23,shadow=0x69000000;
+        UpholsteryArt Art(UpholsteryLayout layout,int turn,bool open=false)
+        {
+            uint Native(int u,int y)
+            {
+                bool side=u>=layout.Width && u<layout.Width+32;
+                int width=side?32:layout.Width,height=side?layout.Width:32;
+                int x=u-(side?layout.Width:u>=layout.Width+32?layout.Width+32:0);
+                if(y>=height)return 0;
+                if(y>=height-3)return x is >=5 and <9 || x>=width-9 && x<width-5?wood:shadow;
+                if(side && y<6 && x>=12 || !side && y<2 && (x<8 || x>=width-8))return 0;
+                if(open && x is >=21 and <26 && y is >=6 and <10)return 0;
+                return cloth;
+            }
+            return new UpholsteryArt(layout,turn,Native);
+        }
+
+        var layout=UpholsteryLayout.Stock("(F)416")!.Value;
+        var source=Art(layout,0);
+        var shape=FurnitureShape.Cushions(source,16)!;
+        var proxy=shape.At(shape.Place(0,0));
+        var mesh=proxy.Mesh!;
+        var flipped=FurnitureShape.Cushions(Art(layout,3),32)!;
+        check(mesh.NativeContacts && flipped.NativeContacts &&
+              mesh.Comparison.Hit(21,21,out float seat,out var seatNormal) && seat==9 && seatNormal==Vector3.UnitZ &&
+              flipped.Height(14,22)==seat && flipped.Normal(14,22)==seatNormal,
+            "the couch cushion retains a level seat and the same height in the side view");
+        check(mesh.WorldFaces.Any(f=>Math.Abs(f.Normal.Y)>.15f && f.Normal.Z>.15f) &&
+              mesh.WorldFaces.Any(f=>f.Normal.Equals(Vector3.UnitY)) &&
+              mesh.WorldFaces.Any(f=>f.Normal.Equals(Vector3.UnitX)),
+            "the couch keeps planar faces and a physical bevel through the padded rim");
+
+        var middle=-(source.Depth+source.Toe)*.5f;
+        var across=new Vector3(source.Width+6,0,0);
+        check(!shape.Blocks(new(-3,middle,.75f),across) && shape.Blocks(new(-3,middle,5),across) &&
+              !mesh.Comparison.Hit(20,31,out _,out _),
+            "the couch volume clears the light ray under its base and leaves the floor tint unowned");
+
+        var frame=Art(UpholsteryLayout.Stock("(F)536")!.Value,0,true);
+        var woodShape=FurnitureShape.Cushions(frame,16)!;
+        var woodMesh=woodShape.At(woodShape.Place(0,0)).Mesh!.Comparison;
+        check(!woodMesh.Hit(23,8,out _,out _) && woodMesh.Hit(19,8,out _,out _) &&
+              UpholsteryLayout.Stock("(F)OtherCouch")==null,
+            "a cut-out in the wooden couch remains open and unknown furniture keeps its usual fit");
     }
 
     static void Dressers(Action<bool,string> check)

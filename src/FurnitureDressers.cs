@@ -226,40 +226,7 @@ internal sealed partial class Builder
     {
         var model=new Builder();
         int width=art.Width,height=art.Height,depth=art.DepthLimit;
-        var cells=new bool[width*height*depth];
-        int At(int x,int d,int z)=>(z*depth+d)*width+x;
-        for(int z=0;z<height;z++)
-        for(int d=0;d<depth;d++)
-        for(int x=0;x<width;x++)cells[At(x,d,z)]=art.Body(x,d,z);
-
-        // Coalesce native silhouette cuts into a few axis-aligned
-        // solids. A drawer line or paint texture adds no mesh ridges.
-        for(int z=0;z<height;z++)
-        for(int d=0;d<depth;d++)
-        for(int x=0;x<width;)
-        {
-            if(!cells[At(x,d,z)]){x++;continue;}
-            int right=x+1,back=d+1,top=z+1;
-            while(right<width && cells[At(right,d,z)])right++;
-            while(back<depth && Row(back,z))back++;
-            while(top<height && Layer(top))top++;
-            for(int k=z;k<top;k++)
-            for(int y=d;y<back;y++)Array.Fill(cells,false,At(x,y,k),right-x);
-            model.Box(x,right,d,back,z,top);
-
-            bool Row(int y,int level)
-            {
-                for(int u=x;u<right;u++)if(!cells[At(u,y,level)])return false;
-                return true;
-            }
-            bool Layer(int level)
-            {
-                for(int y=d;y<back;y++)if(!Row(y,level))return false;
-                return true;
-            }
-            x=right;
-        }
-
+        model.FurnitureVolume(width,height,depth,art.Body);
         if(art.Layout.Style==DresserStyle.Junimo)
             model.FurnitureVines(width,height,(x,y)=>y<30 && art.Leaf(x,y),art.Front,depth);
         return model.SkinMeasuredFurniture(width,height,depth,mask);

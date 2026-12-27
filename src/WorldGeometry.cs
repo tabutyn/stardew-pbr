@@ -26,6 +26,7 @@ internal sealed class WorldGeometry
     internal readonly Dictionary<int,BedArt> Beds=new();
     internal readonly Dictionary<int,BookcaseArt> Bookcases=new();
     internal readonly Dictionary<int,DresserArt> Dressers=new();
+    internal readonly Dictionary<int,UpholsteryArt> Upholstered=new();
     internal readonly Dictionary<int,Cutout> PlacardInk=new();
     internal readonly Dictionary<int,(int X,int Y)> TreeMounts=new();
     internal readonly Dictionary<int,IndoorWall.Trim> RoomTrim=new();

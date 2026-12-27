@@ -4,6 +4,26 @@ namespace StardewPBR;
 // once per variant, then translate the same shape for each instance.
 internal static class FurnitureShape
 {
+    internal static PropShape? Cushions(UpholsteryArt source,int footprint)
+    {
+        int w=source.Width,h=source.Height;
+        var paint=new Cutout(w/2,h,w,h);
+        var mask=new byte[w*h];
+        int covered=0;
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            if(!source.Painted(x,y))continue;
+            paint.Paint(x,y,source.Ink(x,y));
+            mask[y*w+x]=1;
+            covered++;
+        }
+        if(covered==0)return null;
+        var art=new Sprite(Kind.Furniture,0,0,w,h,h,footprint,Design.FurnitureSofa,Turn:source.Turn);
+        if(Builder.FitUpholstery(source,mask) is not { } mesh)return null;
+        return new(paint,new Proxy(art,Form.Box,h,mesh.RearDepth,mesh),upholstery:source);
+    }
+
     internal static PropShape? Make(Design design,int depth,int turn,int width,int height,bool flip,
         ReadOnlySpan<uint> pixels)
     {

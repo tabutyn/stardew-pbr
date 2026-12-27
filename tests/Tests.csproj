@@ -69,6 +69,7 @@
     <Compile Include="../src/FurnitureBeds.cs" />
     <Compile Include="../src/FurnitureBookcases.cs" />
     <Compile Include="../src/FurnitureDressers.cs" />
+    <Compile Include="../src/FurnitureUpholstery.cs" />
     <Compile Include="../src/ShippingLid.cs" />
     <Compile Include="../src/MineLobbyArt.cs" />
     <Compile Include="../src/DungeonArt.cs" />

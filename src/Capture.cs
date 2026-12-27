@@ -1821,6 +1821,14 @@ internal sealed partial class Capture
                     (x,y)=>dresserInk[start+y*tex.Width+x].PackedValue));
                 silhouettes[id]=decorated.Draw;
             }
+            if(decorated.Upholstery is { } cushions && tex.Art is { } cushionInk && !world.Upholstered.ContainsKey(id))
+            {
+                var source=decorated.Source;
+                int start=source.Y*tex.Width+source.X-cushions.Offset(decorated.Turn);
+                world.Upholstered.Add(id,new UpholsteryArt(cushions,decorated.Turn,
+                    (x,y)=>cushionInk[start+y*tex.Width+x].PackedValue));
+                silhouettes[id]=decorated.Draw;
+            }
             if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
                 decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
                 wallMounts[id]=mount;
@@ -1980,6 +1988,7 @@ internal sealed partial class Capture
             if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;
             if(furnishing?.Bookcase!=null && sample is Color shelfPixel && !BookcaseArt.Solid(shelfPixel.PackedValue))continue;
             if(furnishing?.Dresser!=null && sample is Color dresserPixel && !DresserArt.Solid(dresserPixel.PackedValue))continue;
+            if(furnishing?.Upholstery!=null && sample is Color cushionPixel && !UpholsteryArt.Solid(cushionPixel.PackedValue))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
                 continue;

@@ -100,6 +100,94 @@ internal sealed partial class Builder
         };
     }
 
+    void FurnitureVolume(int width,int height,int depth,Func<int,int,int,bool> solid,bool exterior=false)
+    {
+        var cells=new bool[width*height*depth];
+        int At(int x,int d,int z)=>(z*depth+d)*width+x;
+        for(int z=0;z<height;z++)
+        for(int d=0;d<depth;d++)
+        for(int x=0;x<width;x++)cells[At(x,d,z)]=solid(x,d,z);
+
+        if(exterior)
+        {
+            FurnitureSurface(width,height,depth,cells);
+            return;
+        }
+
+        // Coalesce native silhouette cuts into a few axis-aligned
+        // solids. A drawer line or paint texture adds no mesh ridges.
+        for(int z=0;z<height;z++)
+        for(int d=0;d<depth;d++)
+        for(int x=0;x<width;)
+        {
+            if(!cells[At(x,d,z)]){x++;continue;}
+            int right=x+1,back=d+1,top=z+1;
+            while(right<width && cells[At(right,d,z)])right++;
+            while(back<depth && Row(back,z))back++;
+            while(top<height && Layer(top))top++;
+            for(int k=z;k<top;k++)
+            for(int y=d;y<back;y++)Array.Fill(cells,false,At(x,y,k),right-x);
+            Box(x,right,d,back,z,top);
+
+            bool Row(int y,int level)
+            {
+                for(int u=x;u<right;u++)if(!cells[At(u,y,level)])return false;
+                return true;
+            }
+            bool Layer(int level)
+            {
+                for(int y=d;y<back;y++)if(!Row(y,level))return false;
+                return true;
+            }
+            x=right;
+        }
+    }
+
+    void FurnitureSurface(int width,int height,int depth,bool[] cells)
+    {
+        bool Has(int x,int d,int z)=>(uint)x<width && (uint)d<depth && (uint)z<height &&
+            cells[(z*depth+d)*width+x];
+        for(int axis=0;axis<3;axis++)
+        {
+            int cuts=axis==0?width:axis==1?depth:height;
+            int w=axis==0?depth:width,h=axis==2?depth:height;
+            var panel=new sbyte[w*h];
+            bool Occupied(int k,int u,int v)=>axis switch
+            {
+                0=>Has(k,u,v),1=>Has(u,k,v),_=>Has(u,v,k)
+            };
+            Vector3 Corner(int k,int u,int v)=>axis switch
+            {
+                0=>P(k,u,v),1=>P(u,k,v),_=>P(u,v,k)
+            };
+            Vector3 outside=axis switch {0=>Vector3.UnitX,1=>-Vector3.UnitY,_=>Vector3.UnitZ};
+            for(int k=0;k<=cuts;k++)
+            {
+                for(int v=0;v<h;v++)
+                for(int u=0;u<w;u++)
+                    panel[v*w+u]=(sbyte)((Occupied(k-1,u,v)?1:0)-(Occupied(k,u,v)?1:0));
+                for(int v=0;v<h;v++)
+                for(int u=0;u<w;)
+                {
+                    sbyte face=panel[v*w+u];
+                    if(face==0){u++;continue;}
+                    int right=u+1,bottom=v+1;
+                    while(right<w && panel[v*w+right]==face)right++;
+                    while(bottom<h && Matches(bottom))bottom++;
+                    for(int y=v;y<bottom;y++)Array.Clear(panel,y*w+u,right-u);
+                    Quad(Corner(k,u,v),Corner(k,right,v),Corner(k,right,bottom),Corner(k,u,bottom),outside*face);
+                    u=right;
+
+                    bool Matches(int row)
+                    {
+                        for(int x=u;x<right;x++)if(panel[row*w+x]!=face)return false;
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
     void FurnitureLegs(float insetX,float insetY,float width,float length,float height)
     {
         for(int v=0;v<2;v++)

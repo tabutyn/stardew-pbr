@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal sealed class PlacedFurniture
 {
     internal readonly record struct Layer(Rectangle Source,Point Draw);
-    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null);
+    internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null);
     readonly Dictionary<Capture.Atlas,List<Piece>> textures=new();
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
@@ -64,7 +64,12 @@ internal sealed class PlacedFurniture
                     Dresser:furniture.furniture_type.Value==Furniture.dresser &&
                         source.Width==DresserLayout.Width(turn) && source.Height==DresserLayout.Height(turn) &&
                         texture.Bounds.Contains(group)
-                        ?DresserLayout.Stock(furniture.QualifiedItemId):null));
+                        ?DresserLayout.Stock(furniture.QualifiedItemId):null,
+                    Upholstery:UpholsteryLayout.Stock(furniture.QualifiedItemId) is { } cushions &&
+                        source.Width==cushions.FrameWidth(turn) && source.Height==cushions.FrameHeight(turn) &&
+                        furniture.flipped.Value==(turn==3) &&
+                        texture.Bounds.Contains(new Rectangle(source.X-cushions.Offset(turn),source.Y,cushions.AtlasWidth,cushions.Width))
+                        ?cushions:null));
         }
     }
 
