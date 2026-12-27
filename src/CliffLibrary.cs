@@ -646,7 +646,7 @@ internal sealed partial class Terrain
     // course between them supplies the full surface, including the turf
     // above the drawn line and fragments below the drawn base.
     internal int FittedRockColumns {get;private set;}
-    void FitDrawnRocks(List<CliffBand> bands)
+    void FitDrawnRocks(List<CliffBand> bands,bool bounded=false)
     {
         if(editedGround==null || bandMask==null)return;
         var sections=new Dictionary<int,CliffSection>();
@@ -676,7 +676,7 @@ internal sealed partial class Terrain
         }
         FittedRockColumns=sections.Count;
         if(sections.Count==0)return;
-        BuildRockFaces(sections);
+        BuildRockFaces(sections,bounded);
         WeldDrawnRocks();
     }
 
@@ -740,7 +740,7 @@ internal sealed partial class Terrain
         }
     }
 
-    void BuildRockFaces(Dictionary<int,CliffSection> sections)
+    void BuildRockFaces(Dictionary<int,CliffSection> sections,bool bounded=false)
     {
         foreach(var (key,current) in sections)
         {
@@ -793,6 +793,7 @@ internal sealed partial class Terrain
                     // Do not fill a path through a wall or turn an edge
                     // between adjoining regions into additional rock.
                     if(!Edited(i) || (bandMask![i]&(Passage|Walkway))!=0 || ProtectedSurface(x,y))continue;
+                    if(bounded && (bandMask[i]&Projected)==0)continue;
                     if(!IsFace(i) && Height(i)!=current.Low && Height(i)!=current.High)continue;
                     SetHilltopCell(x,y,cell,y>=firstLip && cell.Center<current.High);
                     bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);

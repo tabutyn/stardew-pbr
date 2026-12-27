@@ -906,6 +906,7 @@ internal sealed partial class Capture
         locationName=farm.Name;
         world.CliffYard=ReviewYard.IsCliffMap(locationName);
         world.ForestBluffs=MapTerrain.ForestBluffs(farm);
+        if(world.ForestBluffs)world.ForestBank=new(farm.isWaterTile);
         reviewChannel=ReviewYard.IsReviewMap(locationName) && !world.CliffYard;
         shoreReview=ReviewYard.IsShoreMap(locationName);
         Standard=farm is Farm && Game1.whichFarm==0;

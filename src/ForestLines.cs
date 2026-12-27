@@ -16,17 +16,6 @@ internal static class ForestLines
         face.Ground[0].Y>=BluffStart && face.Openings.Length==0 &&
         face.Ground.Average(p=>p.Y)-face.Crest.Average(p=>p.Y)>5*16;
 
-    // The western trail rises to a flat clearing before the drop. The
-    // small shelf by the stone crossing has only two dry tiles behind it.
-    // East of the river the native terrace is already at the high level.
-    internal static (int Start,int Run) Approach(CliffBand band,int x)
-    {
-        int lip=(int)MathF.Floor(band.Top(x));
-        if(x>=Size/2)return (Math.Max(band.North,lip-144),0);
-        if(lip<1400)return (lip-32,24);
-        return (Math.Max(band.North,lip-144),80);
-    }
-
     // The paired seven-tile faces use mixed, interrupted rock stacks.
     // Require the actual native contacts on both sides of the river.
     internal static bool Matches(Func<int,int,int> tile)=>
@@ -148,5 +137,59 @@ internal static class ForestLines
             new StairGuide(true,76,480,116,480),new StairGuide(false,76,544,116,544),
             new StairGuide(true,1564,1513,1604,1513),new StairGuide(false,1564,1584,1604,1584)
         }};
+    }
+}
+
+// The dry clearing above the sewer and the trail north of the river
+// share one contour region. Find the clearing on the full native map,
+// before cropping. End the search at the pair of stone crossings so
+// walking across their roofs cannot flood the opposite bank.
+internal sealed class ForestBank
+{
+    const int Width=ForestLines.Size/16,Rows=96;
+    readonly byte[,] inland=new byte[Width,Rows];
+
+    internal ForestBank(Func<int,int,bool> wet)
+    {
+        var queue=new Queue<(int X,int Y)>();
+        void Visit(int x,int y)
+        {
+            if((uint)x>=Width || (uint)y>=Rows || inland[x,y]!=0 || wet(x,y))return;
+            inland[x,y]=1;
+            queue.Enqueue((x,y));
+        }
+        Visit(100,80);
+        while(queue.TryDequeue(out var p))
+        {
+            Visit(p.X-1,p.Y);
+            Visit(p.X+1,p.Y);
+            Visit(p.X,p.Y-1);
+            Visit(p.X,p.Y+1);
+        }
+        // Count dry rings from the shore. The first one meets the
+        // fitted bank at zero. Share each vertex across all four tiles.
+        for(int r=1;r<=4;r++)
+        for(int y=0;y<Rows;y++)
+        for(int x=0;x<Width;x++)
+            if(inland[x,y]==r && (x==0 || inland[x-1,y]>=r) && (x==Width-1 || inland[x+1,y]>=r)
+                && (y==0 || inland[x,y-1]>=r) && (y==Rows-1 || inland[x,y+1]>=r))
+                inland[x,y]++;
+    }
+
+    float Corner(int x,int y)
+    {
+        int l=Math.Clamp(x-1,0,Width-1),r=Math.Min(x,Width-1);
+        int a=Math.Clamp(y-1,0,Rows-1),b=Math.Min(y,Rows-1);
+        int d=Math.Min(Math.Min(inland[l,a],inland[l,b]),Math.Min(inland[r,a],inland[r,b]));
+        return Math.Max(0,d-1)*.25f;
+    }
+
+    internal float Grade(int x,int y)
+    {
+        int i=x/16,j=y/16;
+        float u=(x%16)/16f,v=(y%16)/16f;
+        float a=Corner(i,j)*(1-u)+Corner(i+1,j)*u;
+        float b=Corner(i,j+1)*(1-u)+Corner(i+1,j+1)*u;
+        return a*(1-v)+b*v;
     }
 }

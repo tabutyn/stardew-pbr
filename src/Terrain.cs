@@ -1345,8 +1345,8 @@ internal sealed partial class Terrain
         return Vector3.Normalize(new Vector3(-slope*(a-b),a-b,1+b-a));
     }
     public int ShoreDistance(int i)=>distance[i];
-    public bool Visible(int i)=>distance[i]>0 && !Bank(i) && Tile(i%w,i/w).Water;
-    internal bool OpenWater(int i)=>distance[i]>0 && !Plank(i) && Tile(i%w,i/w).Water;
+    public bool Visible(int i)=>distance[i]>0 && !Bank(i) && Tile(i%w,i/w).Water && !(Edited(i) && IsFace(i));
+    internal bool OpenWater(int i)=>distance[i]>0 && !Plank(i) && Tile(i%w,i/w).Water && !(Edited(i) && IsFace(i));
     public void Apply(Scene s)
     {
         for(int i=0;i<w*h;i++)
