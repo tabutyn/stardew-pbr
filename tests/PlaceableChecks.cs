@@ -190,6 +190,7 @@ internal static class PlaceableChecks
             bigChest.Column(8,5)>bigChest.Column(8,1) &&
             bigChest.Column(8,5)-bigChest.Column(8,1)<2 &&
             !bigChest.Hit(3,0,out _,out _) && bigChest.Hit(4,0,out _,out _) &&
+            !bigChest.Hit(0,2,out _,out _) && bigChest.Hit(1,2,out _,out _) &&
             !bigChest.Hit(0,25,out _,out _) && bigChest.Hit(1,25,out _,out _),
             "the Big Chest has a shallow lid arch and inset rear corners in the shadow mesh");
         DynamicMachine(check);
