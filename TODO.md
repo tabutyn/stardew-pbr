@@ -110,6 +110,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- [17d1b22](https://github.com/tabutyn/stardew-pbr/commit/17d1b22fa06d8ee73d710d79f280e58489d78880) keeps straight terrain strokes together through pixel snapping, masked gaps and existing Crest/Edge junctions. Windows Release built cleanly with 2,056 passing checks. All 22 saved and reopened north-cliff replays on isolated copies of two Fall drafts had one stroke with no missing or repeated rows in the retraced section. No private draft changes.
+
 - [c06d088](https://github.com/tabutyn/stardew-pbr/commit/c06d08809a36b69703785a2e6e947e2f5971d9c1) wraps the bracket keys at both ends of the reviewer. Linux verified actual bracket input in offline SMAPI from page 1 to Approved on page 136, back to 1, forward to 2 and back to 1. All 2,049 Release checks passed.
 
 - [73ff0b7](https://github.com/tabutyn/stardew-pbr/commit/73ff0b79e92053906eb02e8fa0e4139999cd000d) includes Linux tool volume and review changes (6b4790b, bb8e8c1). P toggles the current approval. J visits exact rooms with open notes. Isolated SMAPI round-trip between Big Barn and Deluxe Barn preserved separate markers. Five tools in four directions cast and cleared at idle, including hidden rear impacts and both watering can sides. 2,049 Release checks, clean mod build. Interior wall geometry stays with macOS.
