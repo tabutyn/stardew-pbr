@@ -152,6 +152,30 @@ internal sealed class TerrainGuideInk
         return result;
     }
 
+    internal static bool SameLine(CliffLine a,CliffLine b)=>(a==CliffLine.Toe)==(b==CliffLine.Toe);
+
+    internal GuideStencil[] Nudge(IReadOnlySet<CliffEdge> selected,CliffLine line,int dx,int dy)
+    {
+        if(dx==0 && dy==0)return Array.Empty<GuideStencil>();
+        var paths=Segments.Where(path=>SameLine(path.Part.Line,line))
+            .Select(path=>GuideStencil.At(path.Part,path.A,path.B)).ToArray();
+        var joints=new HashSet<Vector2>();
+        foreach(var path in paths)
+        {
+            if(path.A==path.B || !selected.Contains(path.Edge))continue;
+            joints.Add(path.A);
+            joints.Add(path.B);
+        }
+
+        // Replace all the ink for a touched part, including any stationary
+        // pieces. Neighboring parts follow only at their shared vertices.
+        var changed=paths.Where(path=>joints.Contains(path.A) || joints.Contains(path.B))
+            .Select(path=>path.Part).ToHashSet();
+        var move=new Vector2(dx,dy);
+        return paths.Where(path=>changed.Contains(path.Part)).Select(path=>GuideStencil.At(path.Part,
+            joints.Contains(path.A)?path.A+move:path.A,joints.Contains(path.B)?path.B+move:path.B)).ToArray();
+    }
+
     // The same shape is used for a click and for the swept brush between
     // two input samples. Test the painted segment, not its world-grid cell.
     internal static bool Touches(Vector2 from,Vector2 to,float radius,Vector2 a,Vector2 b)

@@ -733,13 +733,58 @@ internal static class ElevationEditorChecks
 
         var emptyInk=new TerrainGuideInk(CliffLayout.Fit(ElevationEdits.Empty),Project,_=>default);
         var edge=CrestSketch.DrawStencil(ElevationEdits.Empty,new Vector2[]{new(18,20),new(18,21),new(18,22)},
-            0,emptyInk,new HashSet<CliffEdge>(),CliffLine.Single);
+            0,emptyInk,new HashSet<CliffEdge>(),CliffLine.Crest);
         var pieces=edge.Stencils.Where(piece=>piece.A!=piece.B).ToArray();
         var moved=edge.WithStencil(pieces.Select(piece=>piece.Move(1,-1)));
-        check(edge.CrestEdges.Length==0 && edge.SingleEdges.Length>0 && pieces.Length==2 &&
+        check(edge.CrestEdges.Length>0 && edge.SingleEdges.Length>0 && pieces.Length==2 &&
             moved.Stencils.Where(piece=>piece.A!=piece.B).All(piece=>piece.AX==19 && piece.BX==19) &&
             moved.Edges.SequenceEqual(edge.Edges),
-            "Edge records a vertical stencil and moves one pixel without adding a second line");
+            "the same cliff tool records a vertical line and preserves its editable source pixels");
+
+        var diagonal=Enumerable.Range(0,17).Select(i=>new Vector2(64+i,30+i)).ToArray();
+        var slope=CrestSketch.DrawStencil(ElevationEdits.Empty,diagonal,24,emptyInk,new HashSet<CliffEdge>(),
+            CliffLine.Crest);
+        var slopeLayout=CliffLayout.Fit(slope);
+        var slopeInk=new TerrainGuideInk(slopeLayout,Project,_=>default);
+        var visible=slopeInk.Segments.Where(piece=>piece.A!=piece.B).ToArray();
+        check(diagonal.Zip(diagonal.Skip(1)).All(pair=>visible.Any(piece=>piece.A==pair.First && piece.B==pair.Second)) &&
+            slopeLayout.OpenEnds.Count==2,
+            "a diagonal stroke stays continuous in both the visible outline and the terrain graph");
+
+        var partial=CrestSketch.DrawStencil(before,new Vector2[]{new(41,41),new(42,41),new(43,41)},24,
+            firstInk,first.Edits.Edges.ToHashSet(),CliffLine.Crest);
+        var retouch=partial.Stencils.Where(piece=>piece.Edge==left).ToArray();
+        check(retouch.Any(piece=>piece.A==new Vector2(40,40) && piece.B==new Vector2(41,41)) &&
+            retouch.Any(piece=>piece.A==new Vector2(43,41) && piece.B==new Vector2(44,40)),
+            "retouching the center of a cliff guide leaves both neighboring ends attached");
+
+        var next=new CliffEdge(11,16,true);
+        var shortGap=ElevationEdits.Empty.JoinCrest(new Dictionary<CliffEdge,float>{{left,24},{next,24}})
+            .WithStencil(new[]{new GuideStencil(left,CliffLine.Single,40,40,41,40),
+                new GuideStencil(next,CliffLine.Single,43,40,45,40)});
+        var gapLayout=CliffLayout.Fit(shortGap);
+        var gapInk=new TerrainGuideInk(gapLayout,Project,_=>default);
+        var bridge=Enumerable.Range(40,6).Select(x=>new Vector2(x,40)).ToArray();
+        var filled=CrestSketch.DrawStencil(shortGap,bridge,24,gapInk,gapLayout.Edits.Edges.ToHashSet(),CliffLine.Crest);
+        check(filled.Edges.SequenceEqual(shortGap.Edges) &&
+            bridge.Zip(bridge.Skip(1)).All(pair=>filled.Stencils.Any(piece=>piece.A==pair.First && piece.B==pair.Second)),
+            "a visible gap at a shared terrain vertex fills without adding a duplicate terrain edge");
+
+        var corner=new CliffEdge(11,16,false);
+        var connected=before.JoinCrest(new Dictionary<CliffEdge,float>{{corner,24}});
+        var connectedLayout=CliffLayout.Fit(connected);
+        var cornerInk=new TerrainGuideInk(connectedLayout,Project,_=>default);
+        var translated=cornerInk.Nudge(new HashSet<CliffEdge>{left},CliffLine.Crest,1,-2);
+        var nudged=connected.WithStencil(translated);
+        var afterInk=new TerrainGuideInk(CliffLayout.Fit(nudged),Project,_=>default);
+        var joint=new Vector2(45,38);
+        check(translated.Any(path=>path.Edge==left && path.Line==CliffLine.Crest && path.B==joint) &&
+            afterInk.Segments.Any(path=>path.Part.Edge==corner && path.Part.Line==CliffLine.Single &&
+                path.A==joint && path.B==new Vector2(44,44)) &&
+            afterInk.Segments.Where(path=>path.Part.Line==CliffLine.Toe)
+                .SequenceEqual(cornerInk.Segments.Where(path=>path.Part.Line==CliffLine.Toe)) &&
+            nudged.Edges.SequenceEqual(connected.Edges),
+            "nudging a front cliff moves its shared side joint without moving the far end, base, or plan edges");
 
         var removed=joined.EraseInk(new HashSet<TerrainGuidePart>{new(left,CliffLine.Crest)},new HashSet<(int,int)>());
         check(removed.Fronts.Any(front=>front.Edge==left && !front.CrestDrawn && front.ToeDrawn) &&

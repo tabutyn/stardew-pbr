@@ -78,14 +78,34 @@ internal static class CrestSketch
             if(a==b)continue;
             var mid=(a+b)*.5f;
             int bucket=Bucket(mid.X);
-            var picked=Nearby(nearby[bucket-1].Concat(nearby[bucket]).Concat(nearby[bucket+1]),a,b,role);
+            var candidates=nearby[bucket-1].Concat(nearby[bucket]).Concat(nearby[bucket+1]);
+            var picked=Nearby(candidates,a,b,role);
             if(picked==null && newPaths.Length!=0)
             {
                 picked=newPaths.MinBy(path=>TerrainGuideInk.DistanceSquared(mid,path.A,path.B));
                 needsNew=true;
             }
-            if(picked is { } part)pieces.Add(GuideStencil.At(part.Part,a,b));
+            // Two ink ends can have a visible gap even when they share
+            // one terrain vertex. Give the bridging ink to an existing
+            // part in that case so it stays editable on the same outline.
+            if(picked==null && role!=CliffLine.Toe)
+                picked=NearEnd(candidates,mid,role);
+            if(picked is { } part)
+            {
+                var piece=GuideStencil.At(part.Part,a,b);
+                if(piece.A!=piece.B)pieces.Add(piece);
+            }
         }
+        if(pieces.Count==0)return draft;
+        if(pieces[0].A!=pieces[^1].B)
+        {
+            var old=guides.Segments.ToLookup(path=>path.Part);
+            var first=pieces[0];
+            var last=pieces[^1];
+            KeepTail(old[first.Part],first.A,first.A-first.B);
+            KeepTail(old[last.Part],last.B,last.B-last.A);
+        }
+
         if(needsNew)
         {
             draft=draft.JoinCrest(added,role==CliffLine.Crest);
@@ -94,6 +114,20 @@ internal static class CrestSketch
                 if(!drawn.Contains(path.Part))pieces.Add(GuideStencil.At(path.Part,path.A,path.A));
         }
         return draft.WithStencil(pieces);
+
+        // A retouch replaces the covered section of a guide. Clip its
+        // untouched ends to the stroke so they still meet the new ink.
+        void KeepTail(IEnumerable<TerrainGuideSegment> paths,Vector2 end,Vector2 outward)
+        {
+            foreach(var path in paths)
+            {
+                float a=Vector2.Dot(path.A-end,outward);
+                float b=Vector2.Dot(path.B-end,outward);
+                if(a<=0 && b<=0)continue;
+                var tail=GuideStencil.At(path.Part,a>0?path.A:end,b>0?path.B:end);
+                if(tail.A!=tail.B)pieces.Add(tail);
+            }
+        }
 
         static int Bucket(float x)=>(int)MathF.Floor(x/8);
 
@@ -104,6 +138,21 @@ internal static class CrestSketch
             return new(new(edge,CliffLine.Single),start,new(edge.Next.X*cell,edge.Next.Y*cell-level));
         }
 
+        static TerrainGuideSegment? NearEnd(IEnumerable<TerrainGuideSegment> paths,Vector2 point,CliffLine role)
+        {
+            TerrainGuideSegment? closest=null;
+            float distance=ElevationEdits.Cell*ElevationEdits.Cell;
+            foreach(var path in paths)
+            {
+                if(!TerrainGuideInk.SameLine(path.Part.Line,role) || path.A==path.B)continue;
+                float d=Math.Min(Vector2.DistanceSquared(point,path.A),Vector2.DistanceSquared(point,path.B));
+                if(d>=distance)continue;
+                distance=d;
+                closest=path;
+            }
+            return closest;
+        }
+
         static TerrainGuideSegment? Nearby(IEnumerable<TerrainGuideSegment> paths,Vector2 a,Vector2 b,CliffLine role)
         {
             var direction=Vector2.Normalize(b-a);
@@ -112,8 +161,7 @@ internal static class CrestSketch
             float distance=9;
             foreach(var candidate in paths)
             {
-                if(role==CliffLine.Toe ? candidate.Part.Line!=CliffLine.Toe :
-                    candidate.Part.Line==CliffLine.Toe || role==CliffLine.Single && candidate.Part.Line==CliffLine.Crest)continue;
+                if(!TerrainGuideInk.SameLine(role,candidate.Part.Line))continue;
                 var segment=candidate.B-candidate.A;
                 if(segment==Vector2.Zero || Math.Abs(Vector2.Dot(direction,Vector2.Normalize(segment)))<.65f)continue;
                 // Stay on the existing stroke when the new gesture follows

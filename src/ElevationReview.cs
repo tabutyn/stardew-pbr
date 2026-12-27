@@ -37,6 +37,7 @@ internal sealed partial class OrbitMenu
     HashSet<CliffEdge>? autoPreviousEdges;
     Dictionary<int,float>? frontGuide;
     readonly List<V2> crestPoints=new();
+    readonly List<(Vector2 A,Vector2 B,Color Color)> visibleInk=new();
     TerrainGuideInk? crestInk;
     HashSet<CliffEdge>? crestExisting;
     Vector2? previousFront,previousCrest;
@@ -305,7 +306,7 @@ internal sealed partial class OrbitMenu
                 RetargetAt(art);
                 return;
             }
-            if(cliffLine is CliffLine.Crest or CliffLine.Single)
+            if(cliffLine==CliffLine.Crest)
             {
                 ExtendCrest(image,art);
                 return;
@@ -367,10 +368,7 @@ internal sealed partial class OrbitMenu
         previousCrest=art;
 
         float height=strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
-        if(cliffLine==CliffLine.Single)cliffGuideHeight??=At(image,art)?.Z??height;
-        var draft=CrestSketch.DrawStencil(mapEdits,crestPoints,cliffGuideHeight??height,crestInk,crestExisting!,cliffLine);
-        strokeEdges!.Clear();
-        strokeEdges.UnionWith(draft.Stencils.Select(piece=>piece.Edge));
+        var draft=CrestSketch.DrawStencil(mapEdits,crestPoints,height,crestInk,crestExisting!,CliffLine.Crest);
         strokePreview=draft.SameGeometry(mapEdits)?null:draft;
     }
 
@@ -516,7 +514,7 @@ internal sealed partial class OrbitMenu
         float distance=radius*radius;
         foreach(var path in ink.Segments)
         {
-            if(role.HasValue && path.Part.Line!=role.Value ||
+            if(role is CliffLine line && (sides==null?path.Part.Line!=line:!TerrainGuideInk.SameLine(path.Part.Line,line)) ||
                 path.Part.Line==CliffLine.Single && sides?.Contains(path.Part.Edge)==false)continue;
             float d=TerrainGuideInk.DistanceSquared(new(point.X,point.Y),path.A,path.B);
             if(d>=distance)continue;
@@ -555,7 +553,7 @@ internal sealed partial class OrbitMenu
             var point=Vector2.Lerp(from,to,(float)step/steps);
             if(PickGuide(ink,point,nudgeLine,sides) is not TerrainGuidePart picked)continue;
             nudgeSelection.Add(picked.Edge);
-            nudgeLine=picked.Line;
+            nudgeLine=picked.Line==CliffLine.Toe?CliffLine.Toe:CliffLine.Crest;
         }
         nudgePoint=to;
         editStatus=nudgeSelection.Count>0?"Drag the selected guide":"Select a cliff guide";
@@ -565,11 +563,12 @@ internal sealed partial class OrbitMenu
     {
         if(elevationImage is not ElevationImage image || nudgeLine is not CliffLine line ||
             nudgeSelection.Count==0)return mapEdits;
-        var layout=Layout(mapEdits);
-        var draft=line==CliffLine.Single || dy==0?mapEdits:mapEdits.Nudge(nudgeSelection,line,dy);
-        var ink=GetInk(layout,image);
-        return draft.WithStencil(ink.Segments.Where(path=>path.Part.Line==line && nudgeSelection.Contains(path.Part.Edge))
-            .Select(path=>GuideStencil.At(path.Part,path.A,path.B).Move(dx,dy)));
+        var ink=GetInk(Layout(mapEdits),image);
+        var moved=ink.Nudge(nudgeSelection,line,dx,dy);
+        var draft=mapEdits.WithStencil(moved);
+        if(dy==0 || moved.Length==0)return draft;
+        var fronts=moved.Where(piece=>piece.Line!=CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
+        return draft with {NativeGuides=draft.NativeGuides.Where(edge=>!fronts.Contains(edge)).ToArray()};
     }
 
     void NudgeCliff(int x,int y)
@@ -717,16 +716,15 @@ internal sealed partial class OrbitMenu
             case Keys.D3:terrainTool=TerrainTool.Erase;break;
             case Keys.N:
                 CancelAutomaticGuides();
-                terrainTool=TerrainTool.Nudge;editStatus="Click a crest, base or edge";break;
+                terrainTool=TerrainTool.Nudge;editStatus="Click a cliff or base guide";break;
             case Keys.Up or Keys.Down or Keys.Left or Keys.Right when terrainTool==TerrainTool.Nudge:
                 var keys=Keyboard.GetState();
                 int amount=keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift)?4:1;
                 NudgeCliff(key==Keys.Left?-amount:key==Keys.Right?amount:0,
                     key==Keys.Up?-amount:key==Keys.Down?amount:0);
                 break;
-            case Keys.T when CliffEditing:cliffLine=CliffLine.Crest;break;
+            case Keys.T or Keys.E when CliffEditing:cliffLine=CliffLine.Crest;break;
             case Keys.B when CliffEditing:cliffLine=CliffLine.Toe;break;
-            case Keys.E when CliffEditing:cliffLine=CliffLine.Single;break;
             case Keys.P when CliffEditing:
                 cliffLine=CliffLine.Retarget;
                 editStatus="Drag over a saved crest to set its height";
@@ -797,7 +795,7 @@ internal sealed partial class OrbitMenu
     };
 
     static readonly (Keys Key,string Text)[] CliffButtons={
-        (Keys.T,"T Crest"),(Keys.B,"B Base"),(Keys.E,"E Edge"),(Keys.P,"P Set saved crest")
+        (Keys.T,"T Cliff"),(Keys.B,"B Base"),(Keys.P,"P Set saved crest")
     };
 
     static string HeightLabel(float height)=>FormattableString.Invariant($"{height:0.#}");
@@ -859,7 +857,7 @@ internal sealed partial class OrbitMenu
             var layout=Layout(displayed);
             var ink=GetInk(layout,image);
             var native=displayed.NativeGuides.ToHashSet();
-            var crests=displayed.CrestEdges.ToHashSet();
+            visibleInk.Clear();
             foreach(var path in ink.Segments)
             {
                 if(path.A==path.B)continue;
@@ -867,34 +865,19 @@ internal sealed partial class OrbitMenu
                 var b=cam.At(path.B.X,path.B.Y);
                 if(Math.Max(a.X,b.X)<-3 || Math.Min(a.X,b.X)>width+3 ||
                     Math.Max(a.Y,b.Y)<-3 || Math.Min(a.Y,b.Y)>height+3)continue;
-                bool selected=terrainTool==TerrainTool.Nudge && nudgeLine==path.Part.Line &&
-                    nudgeSelection.Contains(path.Part.Edge);
-                bool perimeter=crests.Contains(path.Part.Edge);
-                bool preview=strokeEdges?.Contains(path.Part.Edge)==true && (cliffLine==path.Part.Line || perimeter);
+                bool selected=terrainTool==TerrainTool.Nudge && nudgeLine is CliffLine line &&
+                    TerrainGuideInk.SameLine(line,path.Part.Line) && nudgeSelection.Contains(path.Part.Edge);
+                bool preview=strokeEdges?.Contains(path.Part.Edge)==true &&
+                    TerrainGuideInk.SameLine(cliffLine,path.Part.Line);
                 bool proposed=autoPreviousEdges!=null && !autoPreviousEdges.Contains(path.Part.Edge);
-                Color color=path.Part.Line switch {
-                    CliffLine.Toe=>showGrayElevation?new(185,185,185):new(113,218,244),
-                    CliffLine.Single when !perimeter && !showGrayElevation && native.Contains(path.Part.Edge)=>new(150,235,212),
-                    _=>showGrayElevation?Color.White:new(255,201,94)
-                };
+                Color color=path.Part.Line==CliffLine.Toe
+                    ?(showGrayElevation?new(185,185,185):new(113,218,244))
+                    :(showGrayElevation?Color.White:new(255,201,94));
                 color=selected?new Color(250,134,231):preview?Color.White:proposed?new Color(132,239,154):color;
-                if(path.Exact && cam.Scale>=2)
-                {
-                    foreach(var (px,py) in GuideStencil.Pixels((int)path.A.X,(int)path.A.Y,(int)path.B.X,(int)path.B.Y))
-                    {
-                        var top=cam.At(px,py);
-                        var bottom=cam.At(px+1,py+1);
-                        int x=(int)MathF.Round(top.X),y=(int)MathF.Round(top.Y);
-                        batch.Draw(Game1.staminaRect,new Rectangle(x,y,(int)MathF.Round(bottom.X)-x,
-                            (int)MathF.Round(bottom.Y)-y),color);
-                    }
-                }
-                else
-                {
-                    Line(batch,a,b,Color.Black,3.5f);
-                    Line(batch,a,b,color,1.75f);
-                }
+                visibleInk.Add((a,b,color));
             }
+            foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,3.5f);
+            foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
             foreach(var anchor in ink.CrestAnchors)
             {
                 if(!layout.OpenEnds.Contains(anchor.Vertex) || native.Contains(anchor.Source) && autoPreview==null)continue;
@@ -953,7 +936,7 @@ internal sealed partial class OrbitMenu
             for(int i=0;i<count;i++)
             {
                 int width=ButtonWidth(i,cliff);
-                var activeCliff=cliffLine switch {CliffLine.Crest=>Keys.T,CliffLine.Toe=>Keys.B,CliffLine.Single=>Keys.E,_=>Keys.P};
+                var activeCliff=cliffLine switch {CliffLine.Toe=>Keys.B,CliffLine.Retarget=>Keys.P,_=>Keys.T};
                 if(cliff?CliffButtons[i].Key==activeCliff:i==(int)terrainTool)
                     batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),showGrayElevation?new Color(74,74,74):new Color(53,82,88));
                 batch.DrawString(Game1.smallFont,cliff?CliffButtons[i].Text:ButtonLabel(i),
@@ -1033,7 +1016,9 @@ internal sealed partial class OrbitMenu
     {
         var delta=b-a;
         var pixel=Game1.staminaRect;
-        batch.Draw(pixel,a,null,color,MathF.Atan2(delta.Y,delta.X),new Vector2(0,pixel.Height*.5f),
-            new Vector2(delta.Length()/pixel.Width,width/pixel.Height),SpriteEffects.None,0);
+        float length=delta.Length();
+        float overlap=width*.5f;
+        batch.Draw(pixel,a-delta*(overlap/length),null,color,MathF.Atan2(delta.Y,delta.X),new Vector2(0,pixel.Height*.5f),
+            new Vector2((length+width)/pixel.Width,width/pixel.Height),SpriteEffects.None,0);
     }
 }

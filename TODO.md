@@ -18,7 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
-| Restore Edge and make retouching terrain guides pixel-accurate | Ready for review | Windows | windows/standard-farm-base (cf1701f) | Release 1,432 checks cover joined crest ends, one-pixel Edge nudge, duplicate-free retracing, saved stencils, and an erased crest leaving its base out of the terrain cuts. |
+| Unify cliff strokes and keep joints connected during nudge | Ready for review | Windows | this commit | 1,448 Release checks. Covers one tool for all directions, diagonal and gap continuity, preserving retouched ends and moving a shared front-to-side joint while leaving the base in place. In-game review pending. |
 
 ## Recently merged
 

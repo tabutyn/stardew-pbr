@@ -144,7 +144,12 @@ internal sealed partial class Terrain
         var singles=edits.SingleEdges.ToHashSet();
         float? VisibleRise(CliffEdge edge)
         {
-            if(fronts.TryGetValue(edge,out var front))return front.Rise;
+            if(fronts.TryGetValue(edge,out var front))
+            {
+                var crest=layout.FrontRow(front,CliffLine.Crest,.5f);
+                var toe=layout.FrontRow(front,CliffLine.Toe,.5f);
+                return crest is float a && toe is float b && b-a>=2?b-a:null;
+            }
             if(!edge.AlongX || singles.Contains(edge))return null;
             int row=edge.Y-y0,col=edge.X-x0;
             float rise=0;
