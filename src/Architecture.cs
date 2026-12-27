@@ -27,6 +27,7 @@ internal sealed partial class Builder
         Design.Silo=>(48,25),
         Design.Sprinkler=>(14,6),
         Design.QualitySprinkler or Design.IridiumSprinkler=>(16,11),
+        _ when IrrigationArt.Model(shape)=>(16,11),
         Design.FarmScarecrow=>(16,8),
         Design.Well=>(48,34),
         Design.Sign=>(16,4),
@@ -213,14 +214,15 @@ internal sealed partial class Builder
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
         MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) ||
-        MinePropArt.Model(design) || FieldBlockArt.Model(design) || OpaqueCraftable(design);
+        MinePropArt.Model(design) || FieldBlockArt.Model(design) || IrrigationArt.Model(design) || OpaqueCraftable(design);
 
     internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
         DisplayArt.Model(design) || OrnamentArt.Model(design);
 
     internal static float CraftableContactMinimum(Design design)=>
         AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
-        CapsuleArt.Model(design) || MinePropArt.Model(design) || FieldBlockArt.Model(design) || OpaqueCraftable(design)?.125f:0;
+        CapsuleArt.Model(design) || MinePropArt.Model(design) || FieldBlockArt.Model(design) ||
+        IrrigationArt.Model(design) || IrrigationArt.BaseModel(design) || OpaqueCraftable(design)?.125f:0;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
@@ -235,6 +237,20 @@ internal sealed partial class Builder
     };
 
     // The two side tips and two end tips surround the colored union.
+    void BasicSprinkler()
+    {
+        // Native cropped frame: a two-column stem, transverse
+        // nozzles out to x0 and x13 and a fore-aft head at x5–8.
+        Box(6,8,0,6,0,2);
+        Box(5,9,1,5,.4f,4);
+        Box(4,10,2,4,2.5f,4);
+        Box(6,8,2,4,3,7);
+        Box(0,14,2.5f,3.5f,4.5f,5.5f);
+        Box(1,13,2,4,4,6);
+        Box(5,9,0,6,4.5f,6);
+        Box(6,8,2,4,6,9);
+    }
+
     // The measured silver heads are centered at x1.5/14.5 and x8.
     void SprinklerHead(int height,bool iridium)
     {
@@ -736,16 +752,7 @@ internal sealed partial class Builder
                     (109.7f,.47f),(111.5f,.35f),(113,.22f),(115,.10f),(115.5f,.04f));
                 break;
             case Design.Sprinkler:
-                // Native cropped frame: a two-column stem, transverse
-                // nozzles out to x0 and x13 and a fore-aft head at x5–8.
-                Box(6,8,0,6,0,2);
-                Box(5,9,1,5,.4f,4);
-                Box(4,10,2,4,2.5f,4);
-                Box(6,8,2,4,3,7);
-                Box(0,14,2.5f,3.5f,4.5f,5.5f);
-                Box(1,13,2,4,4,6);
-                Box(5,9,0,6,4.5f,6);
-                Box(6,8,2,4,6,9);
+                BasicSprinkler();
                 break;
             case Design.QualitySprinkler: case Design.IridiumSprinkler:
                 SprinklerHead(frameHeight,shape==Design.IridiumSprinkler);
@@ -774,6 +781,7 @@ internal sealed partial class Builder
                 else if(DisplayArt.Model(shape))DisplayFixture(shape);
                 else if(OrnamentArt.Model(shape))Ornament(shape);
                 else if(MinePropArt.Model(shape))MineProp(shape);
+                else if(IrrigationArt.Mounted(shape) is {Native:true} mount)MountedSprinkler(mount);
                 else CraftableGeometry(shape);
                 break;
         }

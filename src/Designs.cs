@@ -95,7 +95,8 @@ internal enum Design
     SkeletonReplica, SlothHead, SlothRibs, SlothTail, StandingGeode, RitualMask, TripodCamera,
     VesselEmblem, HayBale, TeddyTimer, DeadTreeOrnament, DecorativeSpears, PlushBunny,
     MineCrate, IceCrate, SandCrate, MineBarrel, IceBarrel, SandBarrel, CavernBarrel, UprightTimber, SawnLog, StoneHeap,
-    DrumBlock, FluteBlock
+    DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
+    EnrichedIridiumSprinkler, NozzleIridiumSprinkler
 }
 
 internal static class Designs

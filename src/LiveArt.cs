@@ -74,7 +74,8 @@ internal sealed partial class LiveObjects
             foreach(var key in models.Keys.Where(k=>dirty.Contains(k.Id)).ToArray())models.Remove(key);
             foreach(var tile in pickups.Keys.ToArray())
             {
-                if(machines.ContainsKey(tile) || chests.ContainsKey(tile) || !dirty.Contains(placed[tile].QualifiedItemId))continue;
+                if(machines.ContainsKey(tile) || chests.ContainsKey(tile) || irrigation.ContainsKey(tile) ||
+                    !dirty.Contains(placed[tile].QualifiedItemId))continue;
                 if(!Add(tile,placed[tile]))
                 {
                     pickups.Remove(tile);
@@ -82,6 +83,7 @@ internal sealed partial class LiveObjects
                 }
                 changed=true;
             }
+            structural|=SyncIrrigation(reload:true);
             foreach(var machine in machines.Values)
             {
                 // Even if the item ID stayed the same, discard the old
