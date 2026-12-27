@@ -97,6 +97,7 @@
     <Compile Include="../src/DungeonSlope.cs" />
     <Compile Include="../src/SewerArt.cs" />
     <Compile Include="../src/GuildArt.cs" />
+    <Compile Include="../src/GuildFittings.cs" />
     <Compile Include="../src/MuseumArt.cs" />
     <Compile Include="../src/SaloonArt.cs" />
     <Compile Include="../src/SaloonFixtures.cs" />

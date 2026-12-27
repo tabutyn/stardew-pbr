@@ -20,6 +20,8 @@ internal static class GuildArt
         Design.MapGuildCabinet or Design.MapGuildShelf or Design.MapGuildBarrel or Design.MapGuildKeg or
         Design.MapGuildTable or Design.MapGuildStool;
 
+    internal static bool Fixture(Design shape)=>Model(shape) && !Side(shape);
+
     internal static bool Tile(Design shape,int x,int y,int tile)=>shape switch
         {
             Design.MapGuildHearth => x is >=0 and <=1 && y is >=0 and <=4 && tile==668+x+32*y,

@@ -137,6 +137,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=clinicFitting,Depth=clinicFitting.RearDepth};
                 continue;
             }
+            if(GuildArt.Fixture(sprite.Design) && art!=null &&
+                Builder.FitGuildFixture(sprite,art,mask) is { } guildFitting)
+            {
+                proxies[id]=proxy with {Mesh=guildFitting,Depth=guildFitting.RearDepth};
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);

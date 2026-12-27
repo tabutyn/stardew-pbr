@@ -52,5 +52,27 @@ internal static class GuildChecks
             east.Hit(5,50,out float c,out var reflected) && Math.Abs(a-b)<.001f && Math.Abs(a-c)<.001f &&
             n==m && Math.Abs(n.X+reflected.X)<.001f,
             "the painted side walls have one continuous course with mirrored inward normals");
+        Structure Fitted(Design design,int w,int h)
+        {
+            var sprite=new Sprite(Kind.Prop,0,0,w,h,Design:design);
+            var art=new Cutout(w/2,h,w,h);
+            var paint=new byte[w*h];
+            Array.Fill(paint,(byte)1);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)art.Paint(x,y,0xff67564a);
+            return Builder.FitGuildFixture(sprite,art,paint)!;
+        }
+        var cask=Fitted(Design.MapGuildBarrel,32,32);
+        check(cask.Column(16,11)==cask.Column(12,11) && cask.Column(16,11)==19 &&
+              cask.BlocksColumn(16,17,.5f,.5f) && !cask.BlocksColumn(3,17,.5f,.5f),
+            "the native cask has a level cap and its rounded foot stops at the painted ground contact");
+        var bunks=Fitted(Design.MapGuildShelf,48,48);
+        check(bunks.BlocksColumn(22,15,5.5f,5.5f) && bunks.BlocksColumn(22,15,27.5f,27.5f) &&
+              !bunks.BlocksColumn(22,15,15.5f,15.5f) && bunks.BlocksColumn(1,15,15.5f,15.5f),
+            "the Guild bunks have two flat decks with space ahead of the back between them");
+        var fittedTable=Fitted(Design.MapGuildTable,32,32);
+        check(!fittedTable.BlocksColumn(5,8,3,3) && fittedTable.BlocksColumn(5,8,11,11) &&
+              fittedTable.BlocksColumn(16,13,2,2),
+            "the round Guild table has open knee space, a solid apron and a seated center pedestal");
     }
 }
