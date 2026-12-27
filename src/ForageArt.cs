@@ -33,7 +33,12 @@ internal enum ForageForm
     Eel, LavaEel, SeaCucumber, SuperCucumber, Octopus, Squid, MidnightSquid,
     Lobster, Crayfish, Crab, Shrimp, Snail, Periwinkle, Stingray,
     GreenAlgae, WhiteAlgae, ColaCan, FishingTrash, BrokenGlasses, BrokenDisc, SoggyNewspaper,
-    RiverJelly, CaveJelly, SeaJelly
+    RiverJelly, CaveJelly, SeaJelly,
+    FriedEgg, Omelet, Salad, CheeseCauliflower, BakedFish, VegetableMedley, CompleteBreakfast, FriedCalamari,
+    LuckyLunch, FriedMushroom, GlazedYams, CarpSurprise, Hashbrowns, Pancakes, SalmonDinner, CrispyBass,
+    PepperPoppers, Spaghetti, FriedEel, SpicyEel, Sashimi, MakiRoll, RedPlate, EggplantParmesan,
+    AutumnBounty, SuperMeal, FarmersLunch, DishOfTheSea, RootsPlatter, RadishSalad, Bruschetta,
+    FiddleheadRisotto, CrabCakes
 }
 
 internal static class ForageArt
@@ -125,7 +130,8 @@ internal static class ForageArt
         586=>ForageForm.NautilusFossil,587=>ForageForm.AmphibianFossil,588=>ForageForm.PalmFossil,589=>ForageForm.Trilobite,
         _ when FishPickups.Frame(index) is var fish && fish!=ForageForm.None=>fish,
         _ when AquaticPickups.Frame(index) is var catchForm && catchForm!=ForageForm.None=>catchForm,
-        _=>FishingBycatch.Frame(index)
+        _ when FishingBycatch.Frame(index) is var bycatch && bycatch!=ForageForm.None=>bycatch,
+        _=>PlatedMeals.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -170,5 +176,6 @@ internal static class ForageArt
         art<=ForageForm.Trilobite?FossilPickups.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.Blobfish?FishPickups.Build(art,width,height,mask,mirror):
         art<=ForageForm.Stingray?AquaticPickups.Build(art,width,height,left,top,mask,mirror):
-        FishingBycatch.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.SeaJelly?FishingBycatch.Build(art,width,height,left,top,mask,mirror):
+        PlatedMeals.Build(art,width,height,left,top,mask,mirror);
 }
