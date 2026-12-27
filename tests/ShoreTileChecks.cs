@@ -9,7 +9,7 @@ static class ShoreTileChecks
         using var stream=typeof(SpriteInventoryChecks).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var entries=SpriteInventory.Read(stream);
         var shores=entries.Where(p=>p.Value.Category==ShoreCatalog.Category).ToArray();
-        check(shores.Length>=280 && shores.All(p=>{
+        check(shores.Length>=282 && shores.All(p=>{
             var frame=p.Value;
             var patch=ShoreCatalog.Neighbourhood(frame);
             return frame.GeometryRevision!=null && patch[4]==p.Key && patch.Contains(null) &&
@@ -163,21 +163,29 @@ static class ShoreTileChecks
                 connected&=count>=32;
                 widths.Add(right-left+1);
             }
-            connected&=widths.Any(width=>width>=20) && widths.Any(width=>width<15) &&
-                layout.Water.Keys.All(t=>t.Y>=1 && t.Y<aisle && t.X>=2 && t.X<layout.End) &&
+            connected&=widths.Count>=2 && (layout.Label is "Beach" or "River mouth" ||
+                widths.Any(width=>width>=20) && widths.Any(width=>width<15)) &&
+                layout.Water.Keys.All(t=>t.Y>=1 && t.Y<20 && t.X>=2 && t.X<layout.End) &&
                 !layout.Water.ContainsKey(layout.Entrance);
             foreach(var (pos,id) in layout.Water)
             {
                 var mask=ShoreTile.Neighbours(pos.X,pos.Y,Land);
                 if(id.Length==0)
                 {
-                    edges&=mask==0;
+                    edges&=(mask&(Dry.N|Dry.E|Dry.S|Dry.W))==0;
                     selection&=layout.TileAt(pos.X*16+8,pos.Y*16+8)==null;
                     continue;
                 }
                 var patch=ShoreCatalog.Neighbourhood(entries[id]);
                 var example=ShoreTile.Neighbours(1,1,(x,y)=>patch[y*3+x]==null);
-                edges&=mask!=0 && ShoreLayout.Role(mask)==ShoreLayout.Role(example);
+                var role=ShoreLayout.Role(example);
+                int side=layout.SandReturn(pos.X,pos.Y);
+                if(side>=0)
+                {
+                    var under=ShoreCatalog.Neighbourhood(entries["shore:beach:"+side]);
+                    role|=ShoreLayout.Role(ShoreTile.Neighbours(1,1,(x,y)=>under[y*3+x]==null));
+                }
+                edges&=mask!=0 && ShoreLayout.Role(mask)==role;
                 var tile=new ShoreTile(mask,-8,null);
                 foreach(int u in new[]{0,7,15})
                 foreach(int v in new[]{0,7,15})
@@ -188,9 +196,48 @@ static class ShoreTileChecks
                 }
             }
         }
-        check(connected,"each page contains a complete pond and a winding river with dry paths and no isolated samples");
+        check(connected,"ponds, rivers and coastal bays have dry entrances and no isolated samples");
         check(edges,"every assembly bank including inside corners faces the same way as its native sprite");
         check(selection,"projected shoreline picks distinguish both banks, exclude open water and retain the clicked copy");
+        var forest=pages.First();
+        var farm=pages.Single(p=>p.Label=="Farm");
+        var mountain=pages.Single(p=>p.Label=="Mountain");
+        check(forest.Label=="Forest" && pages.Where(p=>p.Label!="River mouth")
+            .All(p=>p.Water.Values.All(id=>id=="" || p.Models.Contains(id))) &&
+            farm.Models.Contains("shore:outdoorsTileSheet:184") && mountain.Models.Contains("shore:outdoorsTileSheet:709") &&
+            forest.Models.Contains("shore:outdoorsTileSheet2:537"),
+            "the grass shore opens first and ordinary assemblies never substitute another palette for a missing turn");
+        bool grass=true;
+        foreach(var page in pages)
+        for(int y=0;y<20;y++)
+        for(int x=0;x<page.End;x++)
+        {
+            if(page.Water.ContainsKey((x,y)) || page.Board(x,y))continue;
+            if(page==forest || ShoreTile.Neighbours(x,y,(u,v)=>page.Water.ContainsKey((u,v)))==0)
+                grass&=page.Ground(x,y)==175;
+        }
+        check(grass && farm.Ground(10,1)==201 && mountain.Ground(10,1)==655,
+            "seasonal grass covers dry ground right to the forest bank and meets each soil with its own one-tile border");
+        var beach=pages.Single(p=>p.Label=="Beach");
+        check(beach.Water.Where(c=>c.Value!="").All(c=>
+            (entries[c.Value].Frame>=370)==(ShoreTile.Neighbours(c.Key.X,c.Key.Y,beach.Board)!=0)),
+            "only timber receives the pier trim while the beach uses sand");
+        var mouth=pages.Single(p=>p.Label=="River mouth");
+        check(mouth.Water.Where(c=>c.Value=="shore:outdoorsTileSheet2:417")
+            .All(c=>mouth.Water[(c.Key.X+1,c.Key.Y)]=="shore:outdoorsTileSheet2:418"),
+            "the two halves of each waterfall lip meet in a narrow channel");
+        check(pages.Single(p=>p.Label=="Swamp").WaterBase==("Maps/witchSwampTiles",7) &&
+            pages.Single(p=>p.Label=="Marsh").WaterBase==("Maps/bugLandTiles",7) &&
+            pages.Single(p=>p.Label=="Oasis").WaterBase==("Maps/DesertTiles",124),
+            "opaque shore paint and the open water behind it use the same native sheet");
+        foreach(var (page,first) in new[]{(farm,1024),(mountain,1028),(forest,1032)})
+        {
+            string Id(int n)=>"shore:outdoorsTileSheet2:"+n;
+            check(page.Water.Where(c=>c.Value==Id(first+1)).All(c=>
+                page.Water.GetValueOrDefault((c.Key.X-1,c.Key.Y))==Id(first) &&
+                page.Water.GetValueOrDefault((c.Key.X+1,c.Key.Y))==Id(first+2)),
+                $"the {page.Label} waterline keeps all three parts of the painted edge together");
+        }
         var rebuilt=ShoreLayout.Build(entries.Reverse().ToDictionary(p=>p.Key,p=>p.Value with
             {ReviewedRevision=p.Value.GeometryRevision}),aisle).ToDictionary(p=>p.Key);
         check(pages.All(page=>page.Water.SequenceEqual(rebuilt[page.Key].Water)),
