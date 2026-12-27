@@ -18,7 +18,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Reduce pauses on first entry to a large map | Open | — | — | The Windows 1080p transition run had a 191.8 ms frame on first farm entry. Measure game-thread capture separately from background scene preparation. |
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
-| Replace overlapping cliff guide ink during retrace | Ready for review | Windows | this commit | 1,464 Release checks. Replaced all 18 sampled overlaps in a copy of the saved farm draft. Vertical return passes, corner splices and nearby terrain joins pass. Point Nudge and draft format retained. |
+| Fix terrain erasing, local Nudge and continuous cliff bases | Ready for review | Windows | this commit | 1,478 Release checks. Saved-draft replay cleared 590 erase positions and preserved the exact crest and full base at 56 paired sections. Subdivision, sideways Nudge, reopen and undo have regression checks. |
 
 ## Recently merged
 

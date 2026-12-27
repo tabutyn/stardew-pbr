@@ -32,6 +32,8 @@ internal static class ElevationEditorChecks
             "diagonal strokes form the same connected edges in either drawing direction");
 
         ProjectedGuides(check);
+        EraseAndNudge(check);
+        ContinuousBase(check);
         UnifiedCrests(check);
         PixelStencil(check);
         CliffRetracing(check);
@@ -672,6 +674,124 @@ internal static class ElevationEditorChecks
             "a north cliff stroke follows the pointer and optional snapping misses a distant course");
     }
 
+    static void EraseAndNudge(Action<bool,string> check)
+    {
+        var neighbors=new[]{new CliffEdge(1,20,true),new CliffEdge(2,20,true),
+            new CliffEdge(4,20,true),new CliffEdge(5,20,true)};
+        var gap=new CliffEdge(3,20,true);
+        var front=new CliffEdge(30,15,true);
+        var draft=new ElevationEdits(Array.Empty<HeightPin>(),neighbors.Append(front).ToArray()){
+            Fronts=new[]{new CliffFront(front,40,64,true,true)},SingleEdges=neighbors
+        };
+        var initial=Ink(draft);
+        var spot=new Vector2(14,80);
+        var erased=initial.Erase(draft,spot,spot,.25f,.25f);
+        check(initial.Segments.Any(path=>path.Part.Edge==gap) && erased.ErasedJoins.Contains(gap) &&
+            erased.Edges.SequenceEqual(draft.Edges) &&
+            Ink(erased).Segments.All(path=>path.Part.Edge!=gap),
+            "erasing an inferred cliff join keeps the gap open through a rebuild");
+        var drawn=draft with {Edges=draft.Edges.Append(gap).ToArray(),SingleEdges=neighbors.Append(gap).ToArray()};
+        var after=Ink(drawn).Erase(drawn,spot,spot,.25f,.25f);
+        check(!after.Edges.Contains(gap) && !CliffLayout.Fit(after).Edits.Edges.Contains(gap) &&
+            CliffLayout.Fit(after.JoinCrest(new Dictionary<CliffEdge,float>{{gap,0}})).Edits.Edges.Contains(gap),
+            "a removed single section stays erased until the user draws it back");
+
+        var edge=new CliffEdge(10,16,false);
+        var key=new TerrainGuidePart(edge,CliffLine.Single);
+        var line=ElevationEdits.Empty.JoinCrest(new Dictionary<CliffEdge,float>{{edge,24}})
+            .WithStencil(new[]{GuideStencil.At(key,new(40,20),new(40,64))});
+        var ink=Ink(line);
+        var editable=line.Edges.ToHashSet();
+        var point=new Vector2(40,40);
+        var grabbed=ink.PickPoint(point,2,editable)!.Value;
+        var split=ink.MovePoint(grabbed,point,editable);
+        check(grabbed.InsertOn.HasValue && split.Length==2 &&
+            split[0].A==new Vector2(40,20) && split[0].B==point &&
+            split[1].A==point && split[1].B==new Vector2(40,64),
+            "clicking the middle of a long guide subdivides it at the grab without shifting the line");
+        var shifted=ink.MovePoint(grabbed,new(44,40),editable);
+        check(shifted.Length==4 && shifted[0].A==new Vector2(40,20) && shifted[0].B==new Vector2(40,36) &&
+            shifted[1].B==new Vector2(44,40) && shifted[2].B==new Vector2(40,44) &&
+            shifted[3].B==new Vector2(40,64) && ink.MovePoint(grabbed,new(44,46),editable).Length==0,
+            "sideways Nudge bends only the local guide and prevents a folded vertical section");
+        var local=line.WithStencil(shifted);
+        var clipped=Ink(local).Erase(local,new(44,40),new(44,40),.25f,.25f);
+        check(clipped.Edges.SequenceEqual(line.Edges) && clipped.Stencils.SequenceEqual(new[]{shifted[0],shifted[3]}),
+            "the eraser clears the covered spans and keeps the unhit parts of a subdivided guide");
+
+        var dir=Path.Combine(Path.GetTempPath(),"pbr-erased-join-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var map=TerrainMapKey.From("Maps/Farm","Farm");
+            var store=new ElevationFiles(dir);
+            var saved=store.Update(map,"play","Farm",ElevationEdits.Empty,draft);
+            var clean=Ink(saved).Erase(saved,spot,spot,.25f,.25f);
+            store.Update(map,"play","Farm",saved,clean);
+            var reopened=new ElevationFiles(dir).Read(map,"play","Farm");
+            var undone=store.Update(map,"play","Farm",reopened,saved);
+            check(reopened.ErasedJoins.SequenceEqual(new[]{gap}) && Ink(reopened).Segments.All(path=>path.Part.Edge!=gap) &&
+                undone.ErasedJoins.Length==0 && Ink(undone).Segments.Any(path=>path.Part.Edge==gap),
+                "saved erased joins persist on reopen and undo restores the prior fitted guide");
+        }
+        finally {Directory.Delete(dir,true);}
+
+        static TerrainGuideInk Ink(ElevationEdits edits)=>new(CliffLayout.Fit(edits),(edge,_)=>(
+            new(edge.X*4,edge.Y*4),new(edge.Next.X*4,edge.Next.Y*4)),_=>default);
+    }
+
+    static void ContinuousBase(Action<bool,string> check)
+    {
+        var left=new CliffEdge(10,16,true);
+        var right=new CliffEdge(11,17,true);
+        var old=ElevationEdits.Empty.JoinCrest(new Dictionary<CliffEdge,float>{{left,24},{right,24}})
+            .WithStencil(new[]{
+                new GuideStencil(left,CliffLine.Single,40,40,42,41),new GuideStencil(left,CliffLine.Single,42,41,44,44),
+                new GuideStencil(right,CliffLine.Single,44,44,46,46),new GuideStencil(right,CliffLine.Single,46,46,48,48)
+            });
+        var targets=new HashSet<CliffEdge>();
+        var measured=new Dictionary<CliffEdge,CliffFront>{
+            {left,CliffFront.Trace(left,CliffLine.Toe,65,null)},
+            {right,CliffFront.Trace(right,CliffLine.Toe,72,null)}
+        };
+        var paired=old.WithCliffStroke(measured.Keys,24,measured,editedFronts:targets);
+        var path=new Vector2[]{new(40,65),new(42,65),new(42,69),new(42,72),new(44,72),new(46,72),new(48,72)};
+        var traced=CrestSketch.DrawBase(paired,path,Ink(old),CliffLayout.Fit(paired),targets);
+        var ink=Ink(traced);
+        var top=ink.Segments.Where(span=>span.Part.Line==CliffLine.Crest).Select(span=>(span.A,span.B));
+        var bottom=ink.Segments.Where(span=>span.Part.Line==CliffLine.Toe).Select(span=>(span.A,span.B));
+        check(targets.SetEquals(measured.Keys) && top.ToHashSet().SetEquals(old.Stencils.Select(span=>(span.A,span.B))),
+            "adding a base keeps the original crest ink exactly at its drawn coordinates");
+        check(bottom.ToHashSet().SetEquals(path.Zip(path.Skip(1))),
+            "the base keeps every segment through a vertical turn and joins adjoining sections");
+
+        var alias=new CliffEdge(10,17,true);
+        var overlap=new ElevationEdits(Array.Empty<HeightPin>(),new[]{left,alias}){
+            Fronts=new[]{new CliffFront(left,40,65,true,true),new CliffFront(alias,41,66,true,true)}
+        };
+        var overlapLayout=CliffLayout.Fit(overlap);
+        var aliasPath=new Vector2[]{new(40,65),new(42,67),new(42,70),new(44,70)};
+        var aliasDraft=CrestSketch.DrawBase(overlap,aliasPath,Ink(overlap),overlapLayout,new HashSet<CliffEdge>{alias});
+        check(Ink(aliasDraft).Segments.Where(span=>span.Part.Line==CliffLine.Toe)
+            .Select(span=>(span.A,span.B)).ToHashSet().SetEquals(aliasPath.Zip(aliasPath.Skip(1))),
+            "a base drawn on a fitted duplicate is saved on the visible section without losing any spans");
+
+        var dir=Path.Combine(Path.GetTempPath(),"pbr-legacy-crest-ink-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new ElevationFiles(dir);
+            var map=TerrainMapKey.From("Maps/Farm","Farm");
+            store.Update(map,"play","Farm",ElevationEdits.Empty,paired with {Stencils=old.Stencils});
+            var migrated=store.Read(map,"play","Farm");
+            check(Ink(migrated).Segments.Where(span=>span.Part.Line==CliffLine.Crest)
+                .Select(span=>(span.A,span.B)).ToHashSet().SetEquals(old.Stencils.Select(span=>(span.A,span.B))),
+                "older paired cliffs recover exact crest points stored under the side role");
+        }
+        finally {Directory.Delete(dir,true);}
+
+        static TerrainGuideInk Ink(ElevationEdits edits)=>new(CliffLayout.Fit(edits),(edge,z)=>(
+            new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+    }
+
     static void UnifiedCrests(Action<bool,string> check)
     {
         const int cell=ElevationEdits.Cell;
@@ -864,7 +984,7 @@ internal static class ElevationEditorChecks
         var connectedLayout=CliffLayout.Fit(connected);
         var cornerInk=new TerrainGuideInk(connectedLayout,Project,_=>default);
         var editable=connected.Edges.ToHashSet();
-        var selected=cornerInk.PickPoint(new(44,40),2,1,editable);
+        var selected=cornerInk.PickPoint(new(44,40),2,editable);
         var joint=new Vector2(45,38);
         var adjusted=cornerInk.MovePoint(selected!.Value,joint,editable);
         var nudged=connected.WithStencil(adjusted);
@@ -880,7 +1000,7 @@ internal static class ElevationEditorChecks
             nudged.Edges.SequenceEqual(connected.Edges),
             "moving one shared handle stretches its two attached lines and keeps all other points and terrain edges");
 
-        var inserted=cornerInk.PickPoint(new(41,40),2,.4f,editable);
+        var inserted=cornerInk.PickPoint(new(41,40),2,editable);
         var movedPoint=new Vector2(41,38);
         var split=cornerInk.MovePoint(inserted!.Value,movedPoint,editable);
         var splitDraft=connected.WithStencil(split);
