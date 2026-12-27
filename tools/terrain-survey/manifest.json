@@ -1,0 +1,15 @@
+{
+  "Name": "Offline Map Terrain Survey",
+  "Author": "Stardew PBR contributors",
+  "Version": "1.0.0",
+  "Description": "Samples native map surfaces in an offline review copy.",
+  "UniqueID": "BallRoller.TerrainSurveyProbe",
+  "EntryDll": "TerrainSurveyProbe.dll",
+  "MinimumApiVersion": "4.5.2",
+  "Dependencies": [
+    {
+      "UniqueID": "BallRoller.StardewPBR",
+      "IsRequired": true
+    }
+  ]
+}

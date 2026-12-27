@@ -154,6 +154,8 @@ internal static class ProfileChecks
         GroundedRoots(check);
         ForestCrown(check);
         ResourceShapes(check);
+        HollowLogProfile(check);
+        NativeStumpProfile(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -527,6 +529,44 @@ internal static class ProfileChecks
             new Scene(frame with {Sprites=new[]{sprites[0],outside}, Owner=edgeOwner, Profiles=over})
                 .Pick(35,95).Point.Z>16,
             "the last captured tree row uses the true root beyond the viewport");
+    }
+
+    static void HollowLogProfile(Action<bool,string> check)
+    {
+        var ink=new uint[32*32];
+        for(int y=2;y<31;y++)
+        for(int x=1;x<31;x++)
+            if(Math.Abs(x+y-33)<10 && (x!=26 || y!=14))ink[y*32+x]=0xff3967a5;
+        var body=PropShape.Resource(Kind.FallenLog,32,32,ink,wood:FieldWoodForm.HollowLog)!;
+        var log=body.Place(20,32);
+        var shell=body.At(log).Mesh!;
+        check(log.Covers(37,48) && !log.Covers(46,46) &&
+              shell.NativeContacts && shell.WorldFaces.Length<shell.Faces.Length &&
+              shell.WorldFaces.Any(f=>f.A.Z==0 && f.A.Y<-.5f),
+            "the log keeps its painted gaps and uses a separate grounded trunk for shadows");
+
+        // Crop origin is (1,2). The physical cut face has an open
+        // entrance along the trunk axis and solid wood at its back.
+        var start=new Vector3(6.6f,.35f,5.35f);
+        var intoMouth=new Vector3(5.5f,-5.8f,0);
+        check(!body.Blocks(start,intoMouth) && body.Blocks(start,intoMouth*3) &&
+              body.Blocks(start+Vector3.UnitZ*4,intoMouth),
+            "a ray enters the hollow log until it meets the back, while the rim blocks higher light");
+    }
+
+    static void NativeStumpProfile(Action<bool,string> check)
+    {
+        var ink=Enumerable.Repeat(0xff3967a5u,32*32).ToArray();
+        var body=PropShape.Resource(Kind.Stump,32,32,ink,wood:FieldWood.Match(Kind.Stump,true,32,32))!;
+        var stump=body.At(body.Place(0,0)).Mesh!;
+        bool Flat(int x)=>stump.Hit(x,8,out float z,out var n) && z==14.5f && n==Vector3.UnitZ;
+        check(Flat(8) && Flat(15) && Flat(22),
+            "the visible cut of the stump is one horizontal plane");
+        var roots=stump.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C}).Where(p=>p.Z==0).ToArray();
+        check(roots.Any(p=>p.X<2.4f && p.Y>-3) && roots.Any(p=>p.X>29 && p.Y>-4) &&
+              roots.Any(p=>p.X is >14 and <18 && p.Y>-.3f) &&
+              FieldWood.Match(Kind.Stump,false,32,32)==FieldWoodForm.None,
+            "the stock stump roots land independently while custom stump art keeps the fallback");
     }
 
     private static void ResourceShapes(Action<bool,string> check)
