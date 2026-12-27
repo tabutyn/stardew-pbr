@@ -738,7 +738,8 @@ internal sealed partial class Survey
                 {
                     if(y%16==0)
                     {
-                        var offset=new Vector3(x,y,0);
+                        int level=land.ShoreLevel(x,y);
+                        var offset=new Vector3(x,y+level,level);
                         foreach(var p in land.CoastAt(x,y)!.Panels)
                         {
                             Vector3 n=p.Normal;

@@ -71,7 +71,7 @@ internal sealed partial class Terrain
     readonly int[] deckLevels;
     internal IEnumerable<KeyValuePair<int,int>> Planks=>planks;
     internal bool Plank(int i)=>face[i]==11;
-    internal float Bed(int i)=>Plank(i)?Tile(i%w,i/w).WaterZ??DefaultWater:Height(i);
+    internal float Bed(int i)=>Plank(i)?WaterLevel(i%w,i/w):Height(i);
     internal bool BlocksDeck(float x,float y,float z,Vector3 ray)=>BlocksDeck(x,y,z,ray,out _);
 
     internal bool BlocksDeck(float x,float y,float z,Vector3 ray,out float height)
@@ -844,6 +844,7 @@ internal sealed partial class Terrain
 
     void BuildFloor(Frame f,int first,int end)
     {
+        FillLowerBeds(first,end);
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
         for(int y=0;y<h;y++)
@@ -851,24 +852,33 @@ internal sealed partial class Terrain
         {
             int i=y*w+x;
             var data=Tile(x,y);
+            // Byte shadow columns cannot describe faces below zero.
+            // Store their signed floor, even on rock spanning a wet tile.
+            if(f.World.ForestBluffs && GradedCourse(i) && Corners(i).Bottom<0)
+            {
+                var cell=Corners(i);
+                WriteGrade(x,y,cell.Top,cell.Bottom);
+                continue;
+            }
             if(CoastAt(x,y) is { } mesh)
             {
                 // A projected tile can begin up to one water depth north
                 // of its map row. Write only its covered world texels.
                 if(y%16==0)
                 {
-                    for(int v=Math.Max(mesh.Level,-y);v<16;v++)
+                    int offset=ShoreLevel(x,y);
+                    for(int v=Math.Max(mesh.Level,-y-offset);v<16;v++)
                     {
                         short bed=mesh.Floor(x%16,v);
                         if(bed==sbyte.MaxValue || Edited((y+v)*w+x))continue;
                         // Where a vertical join spans two tile rows the
                         // higher lip also owns the shared shadow column.
-                        if(v<0 && CoastAt(x,y-1) is { } north)
+                        if(v<0 && CoastAt(x,y-1) is { } north && ShoreLevel(x,y-1)==offset)
                         {
                             short top=north.Floor(x%16,v+16);
                             if(top!=sbyte.MaxValue)bed=Math.Max(top,bed);
                         }
-                        floor[(y+v)*w+x]=bed;
+                        floor[(y+v+offset)*w+x]=(short)(bed+offset);
                     }
                 }
                 continue;
@@ -880,7 +890,7 @@ internal sealed partial class Terrain
             }
             if(data.Water && distance[i]!=0)
             {
-                if(Bank(i) && (f.ReviewChannel || NativeRiser(i)))
+                if(Bank(i) && (f.ReviewChannel || NativeRiser(i) || ShoreLevel(x,y)!=0))
                 {
                     // Only a slope with forward run can be the floor.
                     // An undercut leaves the level bed beneath it open.
@@ -888,14 +898,19 @@ internal sealed partial class Terrain
                     WriteGrade(x,y,cell.Top,cell.Bottom);
                     continue;
                 }
-                int level=data.WaterZ??DefaultWater,row=y+level;
+                int level=WaterLevel(x,y),row=y+level;
                 if((uint)row<h)
                 {
                     short bed=(short)level;
-                    if(y%16==0 && y>0 && level is >= -16 and <0 && CoastAt(x,y-1) is { } north)
+                    if(y%16==0 && y>0 && CoastAt(x,y-1) is { } north)
                     {
-                        short top=north.Floor(x%16,level+16);
-                        if(top!=sbyte.MaxValue)bed=Math.Max(top,bed);
+                        int offset=ShoreLevel(x,y-1);
+                        int local=level-offset;
+                        if(local is >= -16 and <0)
+                        {
+                            short top=north.Floor(x%16,local+16);
+                            if(top!=sbyte.MaxValue)bed=Math.Max((short)(top+offset),bed);
+                        }
                     }
                     floor[row*w+x]=bed;
                 }
