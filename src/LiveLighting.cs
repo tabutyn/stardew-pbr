@@ -414,20 +414,25 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
-    (TreeState Trees,int Orchard) plants;
+    (TreeState Trees,int Orchard,int Shrubs) plants;
     // A stump can change the world without a terrain list event.
-    static (TreeState Trees,int Orchard) ReadPlants(GameLocation location)
+    static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location)
     {
         var trees=new TreeState();
-        int orchard=0;
+        int orchard=0,shrubs=0;
         foreach(var (tile,feature) in location.terrainFeatures.Pairs)
         {
             if(feature is StardewValley.TerrainFeatures.Tree tree)
                 trees.Add((int)tile.X,(int)tile.Y,tree.stump.Value,tree.falling.Value);
             else if(feature is StardewValley.TerrainFeatures.FruitTree fruit)
                 orchard^=HashCode.Combine(tile,fruit.treeId.Value,fruit.growthStage.Value,fruit.fruit.Count,fruit.stump.Value);
+            else if(feature is StardewValley.TerrainFeatures.Bush bush)
+                shrubs^=HashCode.Combine(tile,bush.sourceRect.Value,bush.flipped.Value);
         }
-        return (trees,orchard);
+        foreach(var feature in location.largeTerrainFeatures)
+            if(feature is StardewValley.TerrainFeatures.Bush bush)
+                shrubs^=HashCode.Combine(bush.Tile,bush.sourceRect.Value,bush.flipped.Value);
+        return (trees,orchard,shrubs);
     }
     static (int Count,int Signature) MuseumState(GameLocation location)
     {

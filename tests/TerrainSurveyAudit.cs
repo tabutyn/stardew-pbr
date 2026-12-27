@@ -24,7 +24,7 @@ internal static class TerrainSurveyAudit
             var expected=edits.Stencils.Select(stroke=>stroke.Part).ToHashSet();
             var hidden=expected.Except(drawn).ToArray();
             var duplicates=visible.Select(s=>Canonical(s.A,s.B,s.Part.Line)).GroupBy(s=>s).Count(group=>group.Count()>1);
-            if(edits.NativeGuides.Length!=edits.Edges.Length || edits.Authored().HasEdits ||
+            if(edits.Surfaces!=null || edits.NativeGuides.Length!=edits.Edges.Length || edits.Authored().HasEdits ||
                 edits.Fronts.Any(mark=>mark.CrestGuide==null && mark.ToeGuide==null ||
                     mark.CrestGuide.HasValue && mark.ToeGuide.HasValue && mark.Rise==null) ||
                 edits.Stencils.Any(stroke=>stroke.A==stroke.B) ||

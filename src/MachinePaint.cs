@@ -11,10 +11,17 @@ internal sealed class MachinePaint
     readonly uint[] body;
     readonly uint[] metal;
     readonly Design design;
+    readonly LeafWrap leaves;
     static readonly ConditionalWeakTable<Cutout,MachinePaint> stencils=new();
 
-    internal static MachinePaint From(Cutout art,Design design)=>
-        stencils.GetValue(art,texture=>new(texture,design));
+    internal readonly record struct LeafWrap(int Width,int Rear,int Front,int LeftOffset,int BottomOffset)
+    {
+        internal static LeafWrap From(Cutout art,Proxy p)=>new(p.Art.Width,p.Mesh!.RearDepth,
+            p.Mesh.ForwardDepth,p.Art.X-art.Left,(int)p.Front-art.Y);
+    }
+
+    internal static MachinePaint From(Cutout art,Design design,LeafWrap leaves=default)=>
+        stencils.GetValue(art,texture=>new(texture,design,leaves));
 
     internal readonly record struct Handle(float Left,float Right,float Depth,float Lid,float Rise);
     internal static Handle Pull(Design design)=>design switch {
@@ -34,9 +41,10 @@ internal sealed class MachinePaint
         };
     }
 
-    MachinePaint(Cutout art,Design design)
+    MachinePaint(Cutout art,Design design,LeafWrap leaves)
     {
         this.design=design;
+        this.leaves=leaves;
         width=art.Width;height=art.Height;
         body=new uint[width*height];
         metal=Pull(design).Rise>0?new uint[body.Length]:Array.Empty<uint>();
@@ -85,6 +93,20 @@ internal sealed class MachinePaint
         // Only the forward fascia carries the controls and grille.
         // Newly exposed hood surfaces take paint from the near crown.
         int x=(int)MathF.Floor(local.X),y=(int)MathF.Floor(height+local.Y-local.Z);
+        if(leaves.Width>0)
+        {
+            // Use transverse paint around the side. A forward projection
+            // of the same X would stretch one leaf through the whole crown.
+            float u=local.X/leaves.Width;
+            float side=Math.Clamp(MathF.Abs(normal.X)*1.45f,0,1);
+            float depth=Math.Clamp((local.Y+leaves.Rear)/(leaves.Rear+leaves.Front),0,1);
+            float across=normal.X<0?depth:1-depth;
+            float rear=Math.Clamp(-normal.Y,0,1);
+            u+=(1-2*u)*rear;
+            u+=(across-u)*side;
+            x=leaves.LeftOffset+(int)MathF.Floor(Math.Clamp(u,.02f,.98f)*leaves.Width);
+            y+=leaves.BottomOffset;
+        }
         if(design==Design.HeavyFurnace && normal.Y<.3f)
             x=local.X<width*.5f?2:width-3;
         if(design==Design.GeodeCrusher && normal.Y<.3f && (normal.Z<.65f || local.Z>17.65f))

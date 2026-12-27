@@ -1,6 +1,8 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
 using StardewValley.Objects;
+using StardewValley.TerrainFeatures;
 
 namespace StardewPBR;
 
@@ -9,6 +11,8 @@ internal sealed partial class LiveObjects
     readonly Dictionary<Vector2,Planter> pots=new();
     readonly Dictionary<int,PropShape?> potFrames=new();
     readonly ObjectSheets potSheets=new();
+    readonly Dictionary<(Rectangle Frame,bool Flip),PropShape?> teaFrames=new();
+    Color[]? teaAtlas;
     bool potsDirty;
 
     sealed class Planter
@@ -19,17 +23,22 @@ internal sealed partial class LiveObjects
         public Planter(IndoorPot source)=>Source=source;
     }
 
+    readonly record struct BushPose(Bush Source,Rectangle Frame,bool Flip)
+    {
+        public static BushPose Read(Bush bush)=>new(bush,bush.sourceRect.Value,bush.flipped.Value);
+    }
+
     readonly record struct PlantPose(bool Wet,Crop? Crop,LiveCrops.Pose Draw,
-        bool Fertilized,bool Bush,StardewValley.Object? Held)
+        bool Fertilized,BushPose? Bush,StardewValley.Object? Held)
     {
         public static PlantPose Read(IndoorPot pot,Vector2 tile)
         {
             var soil=pot.hoeDirt.Value;
             var crop=soil?.crop;
             return new(pot.showNextIndex.Value,crop,crop==null?default:LiveCrops.PotPose(crop,soil!,tile),
-                soil?.HasFertilizer()==true,pot.bush.Value!=null,pot.heldObject.Value);
+                soil?.HasFertilizer()==true,pot.bush.Value is { } bush?BushPose.Read(bush):null,pot.heldObject.Value);
         }
-        public bool Simple=>!Fertilized && !Bush && Held==null;
+        public bool Simple=>!Fertilized && Held==null && (Bush==null || Crop==null);
     }
 
     bool OwnsPot(Vector2 tile)=>pots.TryGetValue(tile,out var pot) && pot.Body!=null;
@@ -53,8 +62,8 @@ internal sealed partial class LiveObjects
 
     bool FitPot(Vector2 tile,Planter pot,PlantPose pose)
     {
-        // Keep fertilizer, tea bushes and held attachments on their native
-        // draw path until all of their separate layers can be represented.
+        // Fertilizer and held attachments use independent source draws.
+        // Leave the complete pot in the capture when those layers are present.
         if(!pose.Simple)return false;
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         int offset=pose.Wet?1:0;
@@ -75,10 +84,39 @@ internal sealed partial class LiveObjects
         if(shape==null)return false;
         var body=shape.Place(left,top-16,pot.Body);
         var plant=pose.Crop==null?null:Crops.PlaceInPot(pose.Crop,pose.Draw,body);
-        if(pose.Crop!=null && plant==null)return false;
+        if(pose.Bush is { } bush)plant=FitTea(bush,tile,body,left,top);
+        if((pose.Crop!=null || pose.Bush.HasValue) && plant==null)return false;
         pot.Body=body;
         pot.Plant=plant;
         return true;
+    }
+
+    Cutout? FitTea(BushPose tea,Vector2 tile,Cutout body,int left,int top)
+    {
+        if(tea.Source.GetType()!=typeof(Bush) || tea.Source.size.Value!=3 || tea.Source.Tile!=tile)return null;
+        var frame=tea.Frame;
+        var kind=TeaBush.Frame(frame.X,frame.Y,frame.Width,frame.Height);
+        if(kind==TeaForm.None)return null;
+        var key=(frame,tea.Flip);
+        if(!teaFrames.TryGetValue(key,out var model))
+        {
+            var texture=Bush.texture.Value;
+            if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
+                texture.Width!=128 || !texture.Bounds.Contains(frame))return null;
+            if(teaAtlas==null)
+            {
+                teaAtlas=new Color[texture.Width*texture.Height];
+                texture.GetData(teaAtlas);
+                machineArt.Track(texture.Name);
+            }
+            Span<uint> art=stackalloc uint[16*32];
+            for(int y=0;y<32;y++)
+            for(int x=0;x<16;x++)
+                art[y*16+x]=teaAtlas[(frame.Y+y)*texture.Width+frame.X+x].PackedValue;
+            teaFrames[key]=model=TeaBush.Fit(kind,art,tea.Flip);
+        }
+        // Native Bush.draw positions the feet 24 display pixels higher.
+        return model==null?null:PlacedShape.OnPotSoil(model,body,left,top-22);
     }
 
     // The pot owns its attached crop. Watering, loss of a flower, replanting

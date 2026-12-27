@@ -24,6 +24,8 @@ Install the probe DLL and its manifest alongside Stardew PBR in the offline copy
 
 The probe exits when the batch finishes. Start it again with the same output directory to resume. It skips complete windows and writes `finished.txt` with the batch count and remaining work. `catalog.json` records dimensions and map names. Check `errors.txt` if a window repeatedly fails. The probe leaves the save files untouched.
 
+To test a small crest adjustment against native geometry, use a fresh output directory and set `PBR_SURVEY_VERIFY_SURFACE=1` for a selection of bundled maps with paired crest and base guides, such as `maps/farm,maps/island_secret`. The probe checks the first window of each map. The untouched overlay must leave the reconstructed height field identical. A raised crest must still project onto the painted crest, and both rebuilds of the adjustment must agree. Results are in `*.surface.json` beside the capture.
+
 Run the contour fit with Python, NumPy, and Pillow. The optional base directory supplies existing map corrections. Use the shared baseline when preparing bundled surveys. Point at a local draft only when making a private review copy.
 
 ```sh

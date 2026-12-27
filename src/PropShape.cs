@@ -23,14 +23,14 @@ internal sealed class PropShape
     internal int ForwardDepth=>mesh.ForwardDepth;
     internal float Top=>Max(0,mesh.Center.Z+mesh.Radius.Z);
 
-    internal PropShape(Cutout art,Proxy model,ShippingLid.Material? lidPaint=null)
+    internal PropShape(Cutout art,Proxy model,bool foliage=false,ShippingLid.Material? lidPaint=null)
     {
         LidPaint=lidPaint;
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
         if(Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
-            MachineTexture=MachinePaint.From(art,model.Art.Design);
+            MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
         if(model.Art.Kind is Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
@@ -109,7 +109,7 @@ internal sealed class PropShape
 
     internal static PropShape FromArt(Cutout art,Design design,Structure geometry,ShippingLid.Material? lidPaint=null) =>
         new(art,new Proxy(new Sprite(Kind.Transport,art.Left,art.Y-art.Height,art.Width,art.Height,Design:design),
-            Form.Box,art.Y,geometry.Depth,geometry),lidPaint);
+            Form.Box,art.Y,geometry.Depth,geometry),lidPaint:lidPaint);
 
     // The same opaque lid may appear in many colors. Retain the exact
     // mesh only if the replacement has identical coverage, including holes.
