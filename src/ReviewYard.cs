@@ -54,10 +54,11 @@ internal sealed partial class ReviewYard
     internal bool Editing=>editor.Editing;
     internal bool Active=>yard!=null && (ReferenceEquals(yard,Game1.currentLocation) || InRoom);
 
-    sealed record Exhibit(string Id,string Name,string Category,Func<int,Installation> Create);
-    sealed record Section(string Key,string Label,(Exhibit Exhibit,bool Visible)[] Slots);
+    record Model(string Id,string Name,string Category);
+    sealed record Exhibit(string Id,string Name,string Category,Func<int,Installation> Create):Model(Id,Name,Category);
+    sealed record Section(string Key,string Label,(Exhibit Exhibit,bool Visible)[] Slots,ShoreLayout? Coast=null);
     sealed record Installation(int Width,int FootY,Action<GameLocation> Place);
-    sealed record Station(Exhibit Exhibit,int Left,int Width,int FootY,string? Revision)
+    sealed record Station(Model Exhibit,int Left,int Width,int FootY,string? Revision)
     {
         public bool Covers(float x)=>x>=Left*16-12 && x<(Left+Width)*16+12;
         public V3 Anchor=>new(Left*16,FootY,0);
@@ -210,9 +211,9 @@ internal sealed partial class ReviewYard
                 }
                 catch(Exception error){log.Log($"Couldn't prepare {item.Id} for review. {error.Message}",LogLevel.Warn);}
             }
-            int newWidth=next+RightMargin;
+            int newWidth=(page.Coast?.End??next)+RightMargin;
             var wet=new bool[newWidth,MapRows];
-            reviewMap=MakeMap(newWidth,placements.Select(p=>p.Station),wet);
+            reviewMap=MakeMap(newWidth,page.Coast,wet);
             reviewAsset=$"{MapAsset}/{page.Key}";
             helper.GameContent.InvalidateCache(reviewAsset);
             var location=new GameLocation(reviewAsset,TemporaryMapPrefix+page.Key);
@@ -221,6 +222,15 @@ internal sealed partial class ReviewYard
 
             stations.Clear();
             markers.Clear();
+            if(page.Coast!=null)
+            {
+                foreach(var ((x,y),id) in page.Coast.Water)
+                {
+                    if(id.Length==0)continue;
+                    var entry=entries[id];
+                    stations.Add(new(new Model(id,entry.Name,entry.Category),x,1,y*16,entry.GeometryRevision));
+                }
+            }
             foreach(var (station,placement) in placements)
             {
                 try {placement.Place(location);stations.Add(station);}
@@ -231,9 +241,10 @@ internal sealed partial class ReviewYard
             section=index;
             width=newWidth;
             crossing=true;
-            int count=sections.Sum(s=>s.Slots.Count(slot=>slot.Visible));
+            int count=sections.Sum(s=>s.Coast?.Models.Length??s.Slots.Count(slot=>slot.Visible));
             log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({page.Label}), {count} catalog entries.",LogLevel.Trace);
-            Warp(location,new Point(fromRight?width-RightMargin:LeftStart,FrontRow),fromRight?3:1);
+            var entrance=page.Coast?.Entrance??(LeftStart,FrontRow);
+            Warp(location,fromRight?new Point(width-RightMargin,entrance.Y):new Point(entrance.X,entrance.Y),fromRight?3:1);
         }
         catch(Exception error)
         {
@@ -262,7 +273,7 @@ internal sealed partial class ReviewYard
             if(position==roomVisit!.Exit)LeaveRoom();
             return;
         }
-        if(position.Y<FrontRow)return;
+        if(position.Y<FrontRow && sections[section].Coast==null)return;
         int tile=position.X;
         if(tile>=width-2 && section+1<sections.Count)Open(section+1);
         else if(tile<=1 && section>0)Open(section-1,true);
@@ -298,7 +309,7 @@ internal sealed partial class ReviewYard
 
     static void Hint(string text)=>Game1.addHUDMessage(new HUDMessage(text,2));
 
-    xTile.Map MakeMap(int width,IEnumerable<Station> exhibits,bool[,] water)
+    xTile.Map MakeMap(int width,ShoreLayout? layout,bool[,] water)
     {
         static bool OutdoorSheet(TileSheet sheet)=>sheet.SheetWidth==ReviewRiver.AtlasColumns &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource)
@@ -321,6 +332,14 @@ internal sealed partial class ReviewYard
         for(int y=0;y<MapRows;y++)
         for(int x=0;x<width;x++)
         {
+            if(layout!=null)
+            {
+                // One walkable sand bed around the connected water shapes.
+                var ground=new StaticTile(back,sheet,BlendMode.Alpha,587);
+                ground.Properties["StardewPBR.Material"]="ground";
+                back.Tiles[x,y]=ground;
+                continue;
+            }
             bool wet=ReviewRiver.Wet(x,y,width,WaterStart,WalkRow);
             water[x,y]=wet;
             var art=ReviewRiver.Art(x,y,width,WaterStart,WalkRow);
@@ -337,7 +356,7 @@ internal sealed partial class ReviewYard
             banks.Tiles[x,y]=art.Wave<0?bank:new AnimatedTile(banks,
                 new[]{bank,new StaticTile(banks,sheet,BlendMode.Alpha,art.Wave)},1000);
         }
-        PlaceShores(map,sheet,back,banks,exhibits,water);
+        if(layout!=null)PlaceShores(map,sheet,back,banks,layout,water);
         return map;
     }
 
@@ -359,15 +378,22 @@ internal sealed partial class ReviewYard
     List<Section> BuildSections(bool queue)
     {
         Reload();
-        var catalog=Catalog(queue).Concat(ShoreExhibits()).ToArray();
+        var catalog=Catalog(queue).ToArray();
         var pages=new List<Section>();
         if(queue)
         {
             var ordered=SpriteInventory.Queue(catalog,item=>item.Id,entries,comments);
             int pageNumber=0;
-            foreach(var status in ordered.GroupBy(item=>Status(item.Id)))
-            foreach(var page in status.Chunk(ExhibitsPerSection))
-                pages.Add(new($"{QueueKey}{++pageNumber}",SpriteInventory.Label(status.Key),page.Select(item=>(item,true)).ToArray()));
+            var items=ordered.ToLookup(item=>Status(item.Id));
+            // Move a whole shoreline page with its first pending review.
+            // Sorting individual tiles would break the river on approval.
+            var shores=Assemblies().ToLookup(Priority);
+            foreach(var status in Enum.GetValues<SpriteReview>())
+            {
+                foreach(var page in items[status].Chunk(ExhibitsPerSection))
+                    pages.Add(new($"{QueueKey}{++pageNumber}",SpriteInventory.Label(status),page.Select(item=>(item,true)).ToArray()));
+                pages.AddRange(shores[status]);
+            }
             return pages;
         }
         var byId=catalog.ToDictionary(e=>e.Id,StringComparer.Ordinal);
@@ -389,6 +415,7 @@ internal sealed partial class ReviewYard
             var slots=page.Select(e=>(Exhibit:e,Visible:!featured.Contains(e.Id))).ToArray();
             pages.Add(new(key,group.Key,slots));
         }
+        pages.AddRange(Assemblies());
         return pages;
     }
 
@@ -530,14 +557,21 @@ internal sealed partial class ReviewYard
             return SavedMapName(note.Map)==SavedMapName(yard!.NameOrUniqueName) &&
                 float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
                 ?new V3(note.X,note.Y,note.Z):null;
+        // A shoreline ID occurs on several different bends. Keep its note
+        // on the exact join that was clicked, even when the queue reorders.
+        if(SavedMapName(note.Map).StartsWith(MapPrefix+ShoreLayout.Prefix,StringComparison.Ordinal))
+        {
+            if(SavedMapName(note.Map)!=SavedMapName(yard!.NameOrUniqueName) ||
+                YardStation(note.X,note.Y-note.Z)?.Exhibit.Id!=note.ModelId)return null;
+            return new V3(note.X,note.Y,note.Z);
+        }
         var station=stations.FirstOrDefault(s=>s.Exhibit.Id==note.ModelId);
         if(station==null || note.ModelX is not float x || note.ModelY is not float y || note.ModelZ is not float z ||
             !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))return null;
         return station.Anchor+new V3(x,y,z);
     }
 
-    Station? StationAt(V3 hit)=>InRoom?roomVisit!.Station:Active && hit.Y-hit.Z<FrontRow*16
-        ?stations.FirstOrDefault(station=>station.Covers(hit.X)):null;
+    Station? StationAt(V3 hit)=>InRoom?roomVisit!.Station:Active?YardStation(hit.X,hit.Y-hit.Z):null;
 
     SpriteReview Status(string id)=>SpriteInventory.Status(id,entries,comments);
 
@@ -611,7 +645,7 @@ internal sealed partial class ReviewYard
     {
         if(!Active || live.Orbiting || Game1.game1.takingMapScreenshot)return;
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
-        var station=InRoom?roomVisit!.Station:cursor.Y<FrontRow*16?stations.FirstOrDefault(s=>s.Covers(cursor.X)):null;
+        var station=InRoom?roomVisit!.Station:YardStation(cursor.X,cursor.Y);
         string page=InRoom?$"{station!.Exhibit.Name} interior  ·  F10 returns to the aisle":
             $"{section+1}/{sections.Count}  ·  {sections[section].Label}";
         if(!InRoom)page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
@@ -619,8 +653,6 @@ internal sealed partial class ReviewYard
         if(station!=null && !InRoom)
         {
             string name=station.Exhibit.Name;
-            if(station.Exhibit.Category==ShoreCatalog.Category)
-                name+=cursor.X<(station.Left+3.5f)*16?"  ·  Single":"  ·  Joined";
             var status=SpriteInventory.Label(Status(station.Exhibit.Id));
             if(status!=sections[section].Label)name+=$"  ·  {status}";
             DrawLabel(b,name,44);

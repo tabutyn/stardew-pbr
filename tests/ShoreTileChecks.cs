@@ -16,12 +16,14 @@ static class ShoreTileChecks
                 patch.Count(k=>!string.IsNullOrEmpty(k))>=2 &&
                 ShoreCatalog.Known(ShoreCatalog.Family(frame.Asset!),frame.Frame!.Value) &&
                 patch.All(k=>string.IsNullOrEmpty(k) || entries[k].Category==ShoreCatalog.Category);
-        }),"each shoreline station uses a registered center, a land boundary and valid connected frames");
+        }),"each shoreline example uses a registered center, a land boundary and valid connected frames");
         check(ShoreCatalog.Known(ShoreCatalog.Family("Maps/winter_outdoorsTileSheet"),184) &&
               !ShoreCatalog.Known("beach",184) && ShoreCatalog.Known("beach",141) &&
               ShoreCatalog.Known("outdoorsTileSheet2",1058) &&
               ShoreCatalog.Known("outdoorsTileSheet2",884) && !ShoreCatalog.Known("outdoorsTileSheet",884),
               "shoreline frames are scoped by atlas, shared across seasons and independent of map name");
+
+        Assemblies(entries,check);
 
         var ink=new uint[256];
         for(int v=0;v<16;v++)
@@ -124,5 +126,74 @@ static class ShoreTileChecks
         }
         check(scene.Terrain!.WaterPixels.All(i=>!scene.Water!.Receiver(i) ||
             scene.Height[i]==-8 && !scene.Terrain.Bank(i)),"only the shared flat water plane receives shoreline reflections");
+    }
+
+    static void Assemblies(Dictionary<string,SpriteEntry> entries,Action<bool,string> check)
+    {
+        const int aisle=12;
+        var pages=ShoreLayout.Build(entries,aisle).ToArray();
+        var ids=entries.Where(p=>p.Value.Category==ShoreCatalog.Category).Select(p=>p.Key);
+        check(pages.Length==pages.Select(p=>p.Key).Distinct().Count() &&
+            pages.SelectMany(p=>p.Models).OrderBy(id=>id).SequenceEqual(ids.OrderBy(id=>id)) &&
+            pages.All(p=>p.Models.All(id=>p.Water.Values.Count(value=>value==id)>=2)),
+            "each inventory shoreline has one home page with multiple instances of its own art");
+
+        bool edges=true,selection=true,connected=true;
+        foreach(var layout in pages)
+        {
+            bool Land(int x,int y)=>!layout.Water.ContainsKey((x,y));
+            var unseen=layout.Water.Keys.ToHashSet();
+            var widths=new List<int>();
+            while(unseen.Count>0)
+            {
+                var start=unseen.First();
+                var queue=new Queue<(int X,int Y)>();
+                queue.Enqueue(start);
+                unseen.Remove(start);
+                int count=0,left=start.X,right=start.X;
+                while(queue.TryDequeue(out var cell))
+                {
+                    var (x,y)=cell;
+                    count++;
+                    left=Math.Min(left,x);
+                    right=Math.Max(right,x);
+                    foreach(var next in new[]{(x-1,y),(x+1,y),(x,y-1),(x,y+1)})
+                        if(unseen.Remove(next))queue.Enqueue(next);
+                }
+                connected&=count>=32;
+                widths.Add(right-left+1);
+            }
+            connected&=widths.Any(width=>width>=20) && widths.Any(width=>width<15) &&
+                layout.Water.Keys.All(t=>t.Y>=1 && t.Y<aisle && t.X>=2 && t.X<layout.End) &&
+                !layout.Water.ContainsKey(layout.Entrance);
+            foreach(var (pos,id) in layout.Water)
+            {
+                var mask=ShoreTile.Neighbours(pos.X,pos.Y,Land);
+                if(id.Length==0)
+                {
+                    edges&=mask==0;
+                    selection&=layout.TileAt(pos.X*16+8,pos.Y*16+8)==null;
+                    continue;
+                }
+                var patch=ShoreCatalog.Neighbourhood(entries[id]);
+                var example=ShoreTile.Neighbours(1,1,(x,y)=>patch[y*3+x]==null);
+                edges&=mask!=0 && ShoreLayout.Role(mask)==ShoreLayout.Role(example);
+                var tile=new ShoreTile(mask,-8,null);
+                foreach(int u in new[]{0,7,15})
+                foreach(int v in new[]{0,7,15})
+                {
+                    float z=tile.Height(u,v);
+                    float worldY=pos.Y*16+v+.5f+z;
+                    selection&=layout.TileAt(pos.X*16+u+.5f,worldY-z)==pos;
+                }
+            }
+        }
+        check(connected,"each page contains a complete pond and a winding river with dry paths and no isolated samples");
+        check(edges,"every assembly bank including inside corners faces the same way as its native sprite");
+        check(selection,"projected shoreline picks distinguish both banks, exclude open water and retain the clicked copy");
+        var rebuilt=ShoreLayout.Build(entries.Reverse().ToDictionary(p=>p.Key,p=>p.Value with
+            {ReviewedRevision=p.Value.GeometryRevision}),aisle).ToDictionary(p=>p.Key);
+        check(pages.All(page=>page.Water.SequenceEqual(rebuilt[page.Key].Water)),
+            "approval and inventory ordering leave each assembly and its comment coordinates in place");
     }
 }
