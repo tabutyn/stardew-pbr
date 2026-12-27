@@ -95,6 +95,7 @@ internal static class FurnitureGeometryChecks
         SlatSeats(check);
         StoolSupports(check);
         FixedChairSupports(check);
+        OutdoorSeatSupports(check);
     }
 
     static void StoolSupports(Action<bool,string> check)
@@ -147,6 +148,36 @@ internal static class FurnitureGeometryChecks
             b.Column(13,12)>b.Column(2,12)+4 &&
             a.Underside(7,13)>4 && !a.BlocksColumn(7,13,1,2) && a.BlocksColumn(7,13,6,8),
             "mirroring the diner chair moves the full side panel and preserves the opening below its flat seat");
+    }
+
+    static void OutdoorSeatSupports(Action<bool,string> check)
+    {
+        uint[] pixels=new uint[32*32];
+        for(int y=2;y<32;y++)
+        for(int x=0;x<32;x++)
+            if(y<=26 || x is (>=1 and <=3 or >=28 and <=30))pixels[y*32+x]=0xff525b64;
+        var fixture=FurnitureShape.Make(Design.FurnitureModernBench,16,0,32,32,false,pixels)!;
+        var frame=fixture.At(fixture.Place(0,0)).Mesh!;
+        int joint=frame.RearDepth-8;
+        check(frame.NativeContacts && frame.Column(15,joint)==8.25f && frame.Column(15,joint-2)>16 &&
+            !frame.BlocksColumn(15,joint,1,3) && frame.BlocksColumn(15,joint,6,8) &&
+            frame.Column(1,joint)>frame.Column(15,joint),
+            "modern bench ties the flat seat to its back and sloped ends with clear floor beneath");
+
+        var white=new uint[16*32];
+        for(int y=5;y<=29;y++)
+        for(int x=2;x<16;x++)
+            if(x is >=2 and <=5 && y<25 ||
+                x is >=6 and <=13 && y is >=10 and <=14 ||
+                x is >=6 and <=14 && y is >=16 and <=24 ||
+                y==25 || y>=26 && x is (<=5 or >=10 and <=13))
+                white[y*16+x]=0xffd7d3cb;
+        var lawn=FurnitureShape.Make(Design.FurnitureLawnChair,16,1,16,32,false,white)!;
+        var molded=lawn.At(lawn.Place(0,0)).Mesh!;
+        check(molded.NativeContacts && molded.Hit(6,8,out _,out _) && !molded.Hit(6,10,out _,out _) &&
+            molded.Hit(6,11,out _,out _) && !molded.Comparison.Hit(6,10,out _,out _) &&
+            !molded.BlocksColumn(7,molded.RearDepth-3,1,2),
+            "molded chair preserves the native opening between both rails and a clear underside");
     }
 
     static void Fixtures(Action<bool,string> check)

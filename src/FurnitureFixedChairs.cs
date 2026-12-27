@@ -29,7 +29,7 @@ internal sealed partial class Builder
         int sideSeat=metal?5:4;
         int SideX(int x)=>turn==3?w-1-x:x;
         bool InSeat(int x)=>!side || SideX(x)>=sideSeat-1;
-        float rear=model.StoolPad(w,h,d,mask,first-trim,last-trim,underside,cushion,
+        float rear=model.SeatDeck(w,h,d,mask,first-trim,last-trim,underside,cushion,
             firstColumns:InSeat,lastColumns:x=>InSeat(x) || !metal && SideX(x)==2);
 
         // The native diner stripes are opaque on both sides. They carry

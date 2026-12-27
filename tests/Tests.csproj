@@ -172,6 +172,7 @@
     <Compile Include="../src/WoodenFurnitureSeats.cs" />
     <Compile Include="../src/FurnitureStools.cs" />
     <Compile Include="../src/FurnitureFixedChairs.cs" />
+    <Compile Include="../src/FurnitureOutdoorSeats.cs" />
     <Compile Include="../src/FurnitureShape.cs" />
     <Compile Include="../src/SpriteSkin.cs" />
     <Compile Include="../src/TransportGeometry.cs" />
