@@ -291,20 +291,26 @@ internal sealed class TerrainGuideInk
     {
         if(outward==Vector2.Zero)return null;
         var forward=Vector2.Normalize(outward);
-        var ends=Segments.Where(path=>path.Part.Line==CliffLine.Toe && path.A!=path.B)
-            .SelectMany(path=>new[]{(Point:Snap(path.A),Other:Snap(path.B)),(Point:Snap(path.B),Other:Snap(path.A))})
-            .ToLookup(end=>end.Point);
-        Vector2[]? best=null;
-        float nearest=64.001f;
-        foreach(var group in ends)
+        const float limit=64.001f;
+        var ends=new Dictionary<Vector2,(Vector2 Other,int Order,bool Joined)>();
+        foreach(var path in Segments)
         {
-            if(group.Count()!=1 || !accept(group.Key))continue;
-            var delta=group.Key-from;
+            if(path.Part.Line!=CliffLine.Toe || path.A==path.B)continue;
+            Count(path.A,path.B);
+            Count(path.B,path.A);
+        }
+        Vector2[]? best=null;
+        float nearest=limit;
+        int bestOrder=int.MaxValue;
+        foreach(var (point,end) in ends)
+        {
+            if(end.Joined || !accept(point))continue;
+            var delta=point-from;
             float distance=delta.LengthSquared();
-            if(distance==0 || distance>=nearest)continue;
+            if(distance==0 || distance>nearest || distance==nearest && end.Order>=bestOrder)continue;
             var step=Vector2.Normalize(delta);
             if(Vector2.Dot(step,forward)<.42f ||
-                Vector2.Dot(step,Vector2.Normalize(group.First().Other-group.Key))<-.2f)continue;
+                Vector2.Dot(step,Vector2.Normalize(end.Other-point))<-.2f)continue;
 
             int count=Math.Max(2,(int)MathF.Ceiling(MathF.Sqrt(distance)));
             var trial=Enumerable.Range(0,count+1).Select(i=>Snap(from+delta*(i/(float)count))).Distinct().ToArray();
@@ -314,9 +320,22 @@ internal sealed class TerrainGuideInk
                 vertical && CliffContours.ToeBoundary(stone,point,true,1));
             if(distance>4 && supported<Math.Max(1,(bridge.Length-1)/2))continue;
             nearest=distance;
+            bestOrder=end.Order;
             best=bridge.Distinct().ToArray();
         }
         return best;
+
+        void Count(Vector2 point,Vector2 other)
+        {
+            // Count every incident span at a nearby point, even when
+            // its other end is outside the gap search.
+            if(MathF.Abs(point.X-from.X)>8.5f || MathF.Abs(point.Y-from.Y)>8.5f)return;
+            point=Snap(point);
+            if(Vector2.DistanceSquared(point,from)>=limit)return;
+            if(ends.TryGetValue(point,out var prior))
+                ends[point]=(prior.Other,prior.Order,true);
+            else ends.Add(point,(Snap(other),ends.Count,false));
+        }
     }
 
     internal TerrainGuideRefit? RefitPoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable,

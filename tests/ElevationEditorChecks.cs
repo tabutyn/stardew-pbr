@@ -1045,6 +1045,15 @@ internal static class ElevationEditorChecks
             ink.ExtendBase(drawn,(_,_)=>false).SequenceEqual(drawn),
             "a leftward or rightward base stroke extends to the next tip only where the rock boundary continues");
 
+        var shared=draft.WithStencil(new[]{
+            new GuideStencil(right,CliffLine.Toe,26,40,32,40),
+            new GuideStencil(right,CliffLine.Toe,26,40,54,38)});
+        var sharedInk=new TerrainGuideInk(CliffLayout.Fit(shared),(edge,z)=>
+            (new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+        check(sharedInk.ExtendBase(drawn,StraightRock).SequenceEqual(drawn),
+            "a nearby junction stays unavailable to the base brush even when both connected spans extend beyond the gap");
+
+
         var editable=draft.Edges.ToHashSet();
         var selected=ink.PickPoint(new(20,40),.5f,editable)!.Value;
         var move=ink.RefitPoint(selected,new(23,42),editable,StraightRock)!.Value;
