@@ -148,7 +148,7 @@ internal sealed class LiveLighting
                     if(farm==location)delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote,dragging,
-                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null);
+                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;

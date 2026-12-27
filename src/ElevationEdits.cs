@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace StardewPBR;
 
 internal readonly record struct HeightPin(int X,int Y,float Height);
@@ -234,6 +236,91 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
             return next;
         }).ToArray();
         return this with {Fronts=fronts,NativeGuides=NativeGuides.Where(edge=>!nudged.Contains(edge)).ToArray()};
+    }
+
+    internal ElevationEdits AddSurvey(ElevationEdits survey)
+    {
+        if(survey.NativeGuides.Length==0)return this;
+        var blocked=Edges.Concat(ErasedJoins).ToHashSet();
+        var native=survey.NativeGuides.ToHashSet();
+
+        // A hand trace can describe the same sprite seam from a slightly
+        // different plan cell. Compare in the painted image as well.
+        const float tolerance=4;
+        var near=new Dictionary<(int X,int Y),List<(Vector2 A,Vector2 B)>>();
+        foreach(var piece in Stencils)Protect(piece.A,piece.B);
+        var stenciled=Stencils.Select(piece=>piece.Part).ToHashSet();
+        var fronts=Fronts.ToDictionary(front=>front.Edge);
+        for(int i=0;i<Edges.Length;i++)
+        {
+            var edge=Edges[i];
+            int x=edge.X*Cell;
+            if(fronts.TryGetValue(edge,out var front))
+            {
+                if(front.CrestGuide is float crest && !stenciled.Contains(new(edge,CliffLine.Crest)))
+                    Protect(new(x,crest),new(x+Cell,crest));
+                if(front.ToeGuide is float toe && !stenciled.Contains(new(edge,CliffLine.Toe)))
+                    Protect(new(x,toe),new(x+Cell,toe));
+            }
+            else if(GuideHeight(i) is float guide && !stenciled.Contains(new(edge,CliffLine.Single)))
+                Protect(new(x,edge.Y*Cell-guide),new(edge.Next.X*Cell,edge.Next.Y*Cell-guide));
+        }
+
+        var surveyInk=survey.Stencils.ToLookup(piece=>piece.Edge);
+        var add=new List<int>();
+        for(int i=0;i<survey.Edges.Length;i++)
+        {
+            var edge=survey.Edges[i];
+            if(!native.Contains(edge) || blocked.Contains(edge))continue;
+            if(surveyInk[edge].Any(piece=>Covered(piece.A,piece.B)))continue;
+            add.Add(i);
+        }
+        if(add.Count==0)return this;
+
+        var edges=add.Select(i=>survey.Edges[i]).ToHashSet();
+        return this with {
+            Edges=Edges.Concat(add.Select(i=>survey.Edges[i])).ToArray(),
+            CliffGuideHeights=Enumerable.Range(0,Edges.Length).Select(GuideHeight)
+                .Concat(add.Select(survey.GuideHeight)).ToArray(),
+            Fronts=Fronts.Concat(survey.Fronts.Where(front=>edges.Contains(front.Edge))).ToArray(),
+            SingleEdges=SingleEdges.Concat(survey.SingleEdges.Where(edges.Contains)).ToArray(),
+            NativeGuides=NativeGuides.Concat(add.Select(i=>survey.Edges[i])).ToArray(),
+            CrestEdges=CrestEdges.Concat(survey.CrestEdges.Where(edges.Contains)).ToArray(),
+            Stencils=Stencils.Concat(survey.Stencils.Where(piece=>edges.Contains(piece.Edge))).ToArray()
+        };
+
+        void Protect(Vector2 a,Vector2 b)
+        {
+            var lower=Key(Vector2.Min(a,b)-new Vector2(tolerance));
+            var upper=Key(Vector2.Max(a,b)+new Vector2(tolerance));
+            for(int y=lower.Y;y<=upper.Y;y++)
+            for(int x=lower.X;x<=upper.X;x++)
+            {
+                if(!near.TryGetValue((x,y),out var group))near[(x,y)]=group=new();
+                group.Add((a,b));
+            }
+        }
+
+        bool Covered(Vector2 a,Vector2 b)
+        {
+            // Inspect the middle of a piece, allowing endpoints of
+            // adjacent guides to meet without ruling out either piece.
+            var mid=(a+b)*.5f;
+            if(!near.TryGetValue(Key(mid),out var group))return false;
+            foreach(var (start,end) in group)
+            {
+                var span=end-start;
+                if(span.LengthSquared()==0)continue;
+                var relative=mid-start;
+                float along=Vector2.Dot(span,relative)/span.LengthSquared();
+                if(along<-.01f || along>1.01f)continue;
+                if((relative-along*span).LengthSquared()<=tolerance*tolerance)return true;
+            }
+            return false;
+        }
+
+        static (int X,int Y) Key(Vector2 point)=>
+            ((int)MathF.Floor(point.X/8),(int)MathF.Floor(point.Y/8));
     }
 
     // The first survey records the native edges as editable guides.

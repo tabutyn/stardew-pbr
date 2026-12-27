@@ -20,5 +20,6 @@
       <Private>false</Private>
     </Reference>
     <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../terrain-seeds/map-*.json" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

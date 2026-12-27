@@ -40,6 +40,7 @@ internal static class ElevationEditorChecks
         ReturnStrokes(check);
         PaintedBaseGuides(check);
         CliffToolRole(check);
+        SurveySeeds(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
         var next=CliffEdge.StrokeVertex(88,66.2f,guideHeight,start);
@@ -488,6 +489,54 @@ internal static class ElevationEditorChecks
             "auto-fit activates a complete front and its returns without including stray side pieces");
     }
 
+    static void SurveySeeds(Action<bool,string> check)
+    {
+        var map=TerrainMapKey.From("Maps/Backwoods","Backwoods");
+        var island=TerrainMapKey.From("Maps/Island_N","IslandNorth");
+        var seed=ElevationFiles.Seed(map);
+        var other=ElevationFiles.Seed(island);
+        check(seed.Fronts.Length>0 && seed.SingleEdges.Length>0 && seed.Stencils.Length>0 &&
+            seed.NativeGuides.Length==seed.Edges.Length && !seed.Authored().HasEdits &&
+            other.Edges.Length>0 && !seed.SameGeometry(other),
+            "bundled guides are map-specific surveyed crests, bases and edges over the native surface");
+
+        string path=Path.Combine(Path.GetTempPath(),"pbr-survey-"+Guid.NewGuid().ToString("N"));
+        var files=new ElevationFiles(path);
+        try
+        {
+            var first=files.Read(map,"1","Backwoods");
+            check(first.SameGeometry(seed) && !Directory.Exists(path),
+                "reading the initial map survey does not create or rewrite a draft");
+
+            var front=first.Fronts.First();
+            var sample=first.Stencils.First(piece=>piece.Edge==front.Edge);
+            var shifted=front.Edge with {Y=front.Edge.Y+30};
+            var own=new ElevationEdits(new[]{new HeightPin(5,14,16)},new[]{shifted}){
+                SingleEdges=new[]{shifted},Stencils=new[]{sample with {Edge=shifted,Line=CliffLine.Single}}};
+            var erased=seed.Edges.Last();
+            own=own with {ErasedJoins=new[]{erased}};
+            var combined=own.AddSurvey(first);
+            check(combined.Edges[0]==shifted && !combined.Edges.Contains(front.Edge) &&
+                !combined.Edges.Contains(erased) && combined.Pins.SequenceEqual(own.Pins) &&
+                combined.Stencils[0]==own.Stencils[0] && combined.ErasedJoins.SequenceEqual(own.ErasedJoins) &&
+                combined.Fronts.Length>0 && combined.AddSurvey(first).SameGeometry(combined),
+                "survey preview preserves a hand trace across a different plan cell, pins and erased joins");
+
+            var moved=first.RetargetCrests(new HashSet<CliffEdge>{front.Edge},40);
+            var saved=files.Update(map,"1","Backwoods",first,moved);
+            var opened=files.Read(map,"2","Backwoods");
+            check(opened.SameGeometry(saved) && opened.Authored().Edges.SequenceEqual(new[]{front.Edge}) &&
+                opened.Fronts.Single(mark=>mark.Edge==front.Edge).TargetHeight==40,
+                "a surveyed crest becomes a durable height correction when the user retargets it");
+
+            files.Update(map,"2","Backwoods",opened,ElevationEdits.Empty);
+            check(!files.Read(map,"1","Backwoods").HasEdits &&
+                files.Read(island,"1","IslandNorth").SameGeometry(other),
+                "removing guides stays saved and does not affect other map surveys");
+        }
+        finally {if(Directory.Exists(path))Directory.Delete(path,true);}
+    }
+
     static void Storage(Action<bool,string> check,Frame frame,ElevationEdits pinEdges,ElevationEdits guides)
     {
         string root=Path.Combine(Path.GetTempPath(),"pbr-edits-"+Guid.NewGuid().ToString("N"));
@@ -518,7 +567,7 @@ internal static class ElevationEditorChecks
             var restarted=new ElevationFiles(shared);
             var loaded=restarted.Read(TerrainMapKey.From("maps/farm","Farm"),"2","Farm");
             check(loaded.Pins.SequenceEqual(imported.Pins) && loaded.Edges.SequenceEqual(imported.Edges) &&
-                !restarted.Read(hilltop,"2","Farm").HasEdits &&
+                restarted.Read(hilltop,"2","Farm").SameGeometry(ElevationFiles.Seed(hilltop)) &&
                 TerrainMapKey.From("Maps/Shed","Shed","shed-a")!=TerrainMapKey.From("Maps/Shed","Shed","shed-b"),
                 "a fresh installation and another save get the same model while layout variants stay separate");
 
@@ -754,7 +803,7 @@ internal static class ElevationEditorChecks
         var dir=Path.Combine(Path.GetTempPath(),"pbr-erased-join-"+Guid.NewGuid().ToString("N"));
         try
         {
-            var map=TerrainMapKey.From("Maps/Farm","Farm");
+            var map=TerrainMapKey.From("Maps/TerrainEditorFixture","Farm");
             var store=new ElevationFiles(dir);
             var saved=store.Update(map,"play","Farm",ElevationEdits.Empty,draft);
             var clean=Ink(saved).Erase(saved,spot,spot,.25f,.25f);
@@ -811,7 +860,7 @@ internal static class ElevationEditorChecks
         try
         {
             var store=new ElevationFiles(dir);
-            var map=TerrainMapKey.From("Maps/Farm","Farm");
+            var map=TerrainMapKey.From("Maps/TerrainEditorFixture","Farm");
             store.Update(map,"play","Farm",ElevationEdits.Empty,paired with {Stencils=old.Stencils});
             var migrated=store.Read(map,"play","Farm");
             check(Ink(migrated).Segments.Where(span=>span.Part.Line==CliffLine.Crest)
@@ -984,7 +1033,7 @@ internal static class ElevationEditorChecks
         var folder=Path.Combine(Path.GetTempPath(),"pbr-cliff-tool-role-"+Guid.NewGuid().ToString("N"));
         try
         {
-            var map=TerrainMapKey.From("Maps/Farm","Farm");
+            var map=TerrainMapKey.From("Maps/TerrainEditorFixture","Farm");
             var store=new ElevationFiles(folder);
             var initial=store.Update(map,"test","Farm",ElevationEdits.Empty,draft);
             store.Update(map,"test","Farm",initial,drawn);

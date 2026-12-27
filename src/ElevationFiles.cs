@@ -38,6 +38,25 @@ internal sealed class ElevationFiles
     readonly string root;
     readonly string[] legacyRoots;
     static readonly JsonSerializerOptions Json=new(){WriteIndented=true};
+    const string SeedResourcePrefix="StardewPBR.TerrainSeeds.";
+    static readonly System.Reflection.Assembly Assembly=typeof(ElevationFiles).Assembly;
+    static readonly HashSet<string> SeedResources=Assembly.GetManifestResourceNames()
+        .Where(name=>name.StartsWith(SeedResourcePrefix,StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<TerrainMapKey,ElevationEdits> Seeds=new();
+
+    // Seeds are editable starting points. A saved map, including an
+    // intentionally empty file, wins over the version bundled in the mod.
+    internal static ElevationEdits Seed(TerrainMapKey map)
+    {
+        if(string.IsNullOrEmpty(map.Value))return ElevationEdits.Empty;
+        string name=SeedResourcePrefix+map.FileName;
+        if(!SeedResources.Contains(name))return ElevationEdits.Empty;
+        return Seeds.GetOrAdd(map,key=>
+        {
+            using var stream=Assembly.GetManifestResourceStream(name)!;
+            return Decode(JsonSerializer.Deserialize<MapFile>(stream),key);
+        });
+    }
 
     internal ElevationFiles(string root,IEnumerable<string>? legacyRoots=null)
     {
@@ -76,7 +95,7 @@ internal sealed class ElevationFiles
     {
         string path=Path.Combine(root,map.FileName);
         if(ReadMap(path,map) is { } current)return current;
-        if(ReadLegacy(save,location) is not { } legacy)return ElevationEdits.Empty;
+        if(ReadLegacy(save,location) is not { } legacy)return Seed(map);
 
         // Import only the active save's legacy map, and only if the shared
         // model has no file yet. An empty shared file also counts as authored.
@@ -102,7 +121,7 @@ internal sealed class ElevationFiles
     {
         string path=Path.Combine(root,map.FileName);
         using var lease=AcquireWriteLock();
-        var latest=ReadMap(path,map)??ReadLegacy(save,location)??ElevationEdits.Empty;
+        var latest=ReadMap(path,map)??ReadLegacy(save,location)??Seed(map);
         var merged=Merge(latest,Normalize(before),Normalize(after));
         WriteMap(path,map,merged);
         return merged;
@@ -119,7 +138,11 @@ internal sealed class ElevationFiles
     {
         string? json=TryRead(path);
         if(json==null)return null;
-        var data=JsonSerializer.Deserialize<MapFile>(json);
+        return Decode(JsonSerializer.Deserialize<MapFile>(json),map);
+    }
+
+    static ElevationEdits Decode(MapFile? data,TerrainMapKey map)
+    {
         if(data==null || data.Version!=Version || !string.Equals(data.Map,map.Value,StringComparison.Ordinal))
             throw new InvalidDataException("The terrain model has an unsupported version or belongs to another map.");
         return Normalize(new ElevationEdits(data.Pins,data.Edges){
