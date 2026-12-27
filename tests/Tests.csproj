@@ -216,6 +216,7 @@
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/BackwoodsTrail.cs" />
     <Compile Include="../src/RailBluff.cs" />
+    <Compile Include="../src/RailApproach.cs" />
     <Compile Include="../src/RearApproaches.cs" />
     <Compile Include="../src/HilltopStairCliff.cs" />
     <Compile Include="../src/HilltopRim.cs" />
