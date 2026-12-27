@@ -4,7 +4,8 @@ namespace StardewPBR;
 
 internal enum WildTreeForm
 {
-    Ordinary, Mushroom, Mystic, Palm, CoconutPalm, Oak, Maple, Pine, Mahogany, RainOak, RainMaple
+    Ordinary, Mushroom, Mystic, Palm, CoconutPalm, Oak, Maple, Pine, Mahogany, RainOak, RainMaple,
+    BareOak, BareMaple, BareMahogany, BareRainOak, BareRainMaple, Fiddlehead
 }
 
 internal readonly record struct WildTreeProfile(WildTreeForm Form,bool Mirror=false,bool Fruit=false)
@@ -37,6 +38,15 @@ internal static class WildTreeGeometry
                 "terrainfeatures/tree8_fall",48,0)=>new(WildTreeForm.Mahogany,mirror),
             ("terrainfeatures/tree1_greenrain",144,0 or 96)=>new(WildTreeForm.RainOak,mirror),
             ("terrainfeatures/tree2_greenrain",144,0 or 96)=>new(WildTreeForm.RainMaple,mirror),
+            ("terrainfeatures/tree1_winter",48,0)=>new(WildTreeForm.BareOak,mirror),
+            ("terrainfeatures/tree2_winter",48,0)=>new(WildTreeForm.BareMaple,mirror),
+            ("terrainfeatures/tree8_winter",48,0)=>new(WildTreeForm.BareMahogany,mirror),
+            ("terrainfeatures/tree1_greenrain_winter",48,0) or
+                ("terrainfeatures/tree1_greenrain_fall",144,0 or 96)=>new(WildTreeForm.BareRainOak,mirror),
+            ("terrainfeatures/tree2_greenrain_winter",48,0) or
+                ("terrainfeatures/tree2_greenrain_fall",144,0 or 96)=>new(WildTreeForm.BareRainMaple,mirror),
+            ("terrainfeatures/tree3_greenrain" or "terrainfeatures/tree3_greenrain_fall" or
+                "terrainfeatures/tree3_greenrain_winter",48,0)=>new(WildTreeForm.Fiddlehead,mirror),
             _=>default
         };
     }
@@ -64,6 +74,9 @@ internal static class WildTreeGeometry
 
     internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask)
     {
+        if(profile.Form is WildTreeForm.BareOak or WildTreeForm.BareMaple or WildTreeForm.BareMahogany or
+            WildTreeForm.BareRainOak or WildTreeForm.BareRainMaple or WildTreeForm.Fiddlehead)
+            return BareTreeGeometry.Build(profile,width,height,left,foot,mask);
         var faces=new List<Facet>();
         Vector3 Point(float x,float y,float z)=>new(x-left,y+foot,z);
         switch(profile.Form)

@@ -143,7 +143,8 @@ internal static class SpriteSkin
         return opaque*4>=(right-left)*(bottom-top)*3;
     }
 
-    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false)
+    internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
+        bool stenciledShadowGaps=false)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -272,7 +273,7 @@ internal static class SpriteSkin
         }
         var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
             forwardDepth:template.ForwardDepth,physicalFaces:preserveSolid?template.WorldFaces:null,
-            separateShadowParts:preserveSolid && template.SeparateShadowParts);
+            separateShadowParts:(preserveSolid || stenciledShadowGaps) && template.SeparateShadowParts);
         if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight);
         return fitted;
     }
