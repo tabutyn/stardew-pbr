@@ -2,6 +2,15 @@ namespace StardewPBR;
 
 internal static class ResortArt
 {
+    internal static int CoveredCliffFoot(int x,int y,int tile)=>(x,y,tile) switch
+    {
+        (30,20,1359)=>541,
+        (31,20,1360)=>539,
+        (32,21,1393)=>540,
+        (33,21,1394)=>365,
+        _=>0
+    };
+
     internal readonly record struct Part(Design Model,int X,int Y,int Columns,int Rows,int First,int Foot,int FootColumn=0)
     {
         internal bool Match(int x,int y,int index)

@@ -499,6 +499,9 @@ internal sealed partial class OrbitMenu
         if(displayedInk!=null && inkLayout==layout && inkScene==image.Scene && inkLand==image.Land)
             return displayedInk;
         inkLayout=layout;inkScene=image.Scene;inkLand=image.Land;
+        var scene=image.Scene;
+        var land=image.Land??scene.Terrain;
+        bool shortcut=land!=null && scene.Frame.Tiles?.Any(tile=>tile.BackwoodsBand==BackwoodsTrail.Shortcut)==true;
         return displayedInk=new TerrainGuideInk(layout,(edge,guide)=>
         {
             var next=edge.Next;
@@ -509,7 +512,15 @@ internal sealed partial class OrbitMenu
         {
             var point=PinPoint(image,pin.X,pin.Y);
             return new V2(point.X,point.Y);
-        });
+        },shortcut?OnStair:null);
+
+        bool OnStair(V2 point)
+        {
+            var area=scene.Frame.Area;
+            int x=(int)MathF.Floor(point.X-area.X),y=(int)MathF.Floor(point.Y-area.Y);
+            return (uint)x<scene.W && (uint)y<scene.H &&
+                land!.Tile(x,y).BackwoodsBand==BackwoodsTrail.Shortcut && land.IsRamp(y*scene.W+x);
+        }
     }
 
     TerrainGuidePart? PickGuide(TerrainGuideInk ink,Vector2 point,CliffLine role)

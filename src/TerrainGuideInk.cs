@@ -25,7 +25,7 @@ internal sealed class TerrainGuideInk
     readonly CliffLayout layout;
 
     internal TerrainGuideInk(CliffLayout layout,Func<CliffEdge,float?,(Vector2 A,Vector2 B)> edgePoints,
-        Func<HeightPin,Vector2> pinPoint)
+        Func<HeightPin,Vector2> pinPoint,Func<Vector2,bool>? nativeObscured=null)
     {
         this.layout=layout;
         var result=new List<TerrainGuideSegment>();
@@ -83,7 +83,7 @@ internal sealed class TerrainGuideInk
             if(!visibleParts.Contains(group.Key))Remember(group.Key,group.Key.Edge);
         Segments=result.Where(segment=>!stencils.Contains(segment.Part))
             .Concat(stencils.SelectMany(group=>group.Select(piece=>new TerrainGuideSegment(piece.Part,piece.A,piece.B,true))))
-            .ToArray();
+            .Where(Visible).ToArray();
         CrestAnchors=anchors.Select(anchor=>
         {
             var group=stencils[new(anchor.Source,CliffLine.Crest)].Concat(stencils[new(anchor.Source,CliffLine.Single)]);
@@ -104,12 +104,23 @@ internal sealed class TerrainGuideInk
                 nearest=distance;
                 point=candidate;
             }
-        }).Distinct().ToArray();
+        }).Where(anchor=>nativeObscured==null || !native.Contains(anchor.Source) || !nativeObscured(anchor.Point))
+            .Distinct().ToArray();
         var visibleCrests=Segments.Where(path=>path.A!=path.B && path.Part.Line!=CliffLine.Toe)
             .Select(path=>path.Part.Edge).ToHashSet();
         anchorsByColumn=CrestAnchors.Where(anchor=>visibleCrests.Contains(anchor.Source))
             .ToLookup(anchor=>anchor.Vertex.X);
         Pins=displayed.Pins.Select(pin=>new TerrainGuidePin((pin.X,pin.Y),pinPoint(pin),pin.Height)).ToArray();
+
+        bool Visible(TerrainGuideSegment path)
+        {
+            if(nativeObscured==null || !native.Contains(path.Part.Edge))return true;
+            var delta=Vector2.Abs(path.B-path.A);
+            int steps=Math.Max(1,(int)MathF.Ceiling(Math.Max(delta.X,delta.Y)));
+            for(int i=0;i<steps;i++)
+                if(!nativeObscured(Vector2.Lerp(path.A,path.B,(i+.5f)/steps)))return true;
+            return false;
+        }
 
         void AddFront(CliffFront front,CliffLine line)
         {

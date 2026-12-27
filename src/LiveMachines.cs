@@ -41,7 +41,7 @@ internal sealed partial class LiveObjects
         var design=Designs.Craft(-1,obj.Name,false,obj.QualifiedItemId);
         if(design==Design.AutoPetter)return AddPetter(tile,machine);
         bool reviewedProcessor=design is Design.AutoGrabber or Design.MushroomLog or Design.Crystalarium or Design.CoffeeMaker ||
-            Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
+            CapsuleArt.Model(design) || Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
         if(!reviewedProcessor && design is not (Design.Jar or Design.Press or Design.Kiln or Design.Furnace or Design.Machine))
             return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
@@ -69,6 +69,11 @@ internal sealed partial class LiveObjects
         var rect=data.GetSourceRect(offset,index);
         if(rect.Width!=16 || rect.Height!=32 || !texture.Bounds.Contains(rect))return false;
         var design=machine.Design==Design.MushroomLog && offset==1?Design.RipeMushroomLog:machine.Design;
+        if(CapsuleArt.Model(design))
+        {
+            design=CapsuleArt.Frame(rect.Y/32*(texture.Width/16)+rect.X/16);
+            if(design==Design.None)return false;
+        }
         var key=(design,rect);
         if(!machineFrames.TryGetValue(key,out var model))
         {

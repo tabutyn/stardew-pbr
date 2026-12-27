@@ -754,14 +754,22 @@ internal static class ElevationEditorChecks
             SingleEdges=new[]{sideA,sideB},NativeGuides=new[]{duplicate}
         };
         var fit=CliffLayout.Fit(level);
-        var ink=new TerrainGuideInk(fit,(edge,_)=>(
-            new(edge.X*4,edge.Y*4),new(edge.Next.X*4,edge.Next.Y*4)),pin=>new(pin.X*4,46));
+        static (Vector2,Vector2) Project(CliffEdge edge,float? _)=>
+            (new(edge.X*4,edge.Y*4),new(edge.Next.X*4,edge.Next.Y*4));
+        var ink=new TerrainGuideInk(fit,Project,pin=>new(pin.X*4,46));
         var crest=ink.Segments.Where(path=>path.Part.Line==CliffLine.Crest).ToArray();
         var a=crest.Where(path=>path.Part.Edge==first).Last();
         var b=crest.Where(path=>path.Part.Edge==next).First();
         check(crest.Length==4 && a.B==b.A && a.B.Y==23 && a.A.Y==20 &&
             fit.Coincident(first).SequenceEqual(new[]{duplicate}),
             "an angled crest joins across plan rows and draws one guide over a duplicate");
+        var afterRestoration=CliffLayout.Fit(level with {NativeGuides=new[]{duplicate,next}});
+        var restoredInk=new TerrainGuideInk(afterRestoration,Project,pin=>new(pin.X*4,46),
+            point=>point.X>=16 && point.Y<=28);
+        check(restoredInk.Segments.Any(path=>path.Part==new TerrainGuidePart(first,CliffLine.Crest)) &&
+            restoredInk.Segments.Any(path=>path.Part==new TerrainGuidePart(next,CliffLine.Toe)) &&
+            restoredInk.Segments.All(path=>path.Part!=new TerrainGuidePart(next,CliffLine.Crest)),
+            "a restored stair hides only the covered starter crest and keeps the adjacent authored crest and native base");
         check(ink.Segments.Any(path=>path.Part.Line==CliffLine.Single &&
             path.A.X!=path.B.X && path.A.Y!=path.B.Y),
             "projected side guide corners can follow a diagonal");

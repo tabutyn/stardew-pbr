@@ -80,6 +80,7 @@ internal static class MapTerrain
         bool hilltopShoulder=location is Farm && Game1.whichFarm==3 &&
             WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
+        bool islandSouth=location is StardewValley.Locations.IslandSouth;
         int invalid=0;
         bool desert=location.Name=="Desert";
         int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
@@ -140,8 +141,10 @@ internal static class MapTerrain
         int BackwoodsTread(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:16} sheet} cap &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
                 .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?cap.TileIndex:Stone(Cell(back,x,y));
+        bool backwoodsShortcut=location.Name=="Backwoods" && BackwoodsTrail.NativeShortcut(BackwoodsTread,IslandStone);
         var backwoods=location.Name=="Backwoods" && back!=null && BackwoodsTrail.Native(
             BackwoodsTread,IslandStone)?BackwoodsTrail.Measure(back.LayerWidth,(x,y)=>
+                !(backwoodsShortcut && BackwoodsTrail.ShortcutTread(x,y)) &&
                 BackwoodsTread(x,y)>=0 && !location.isWaterTile(x,y) &&
                 (BackwoodsTrail.TerraceInk(IslandStone(x,y)) ||
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)))):null;
@@ -160,12 +163,13 @@ internal static class MapTerrain
         bool ranchRoof=forest && RanchArt.CoveredCliffFoot(
             (x,y)=>Stone(Cell(back,x,y)),IslandStone,
             (x,y)=>Stone(Cell(always,x,y)??Cell(front,x,y)));
-        bool quarryRim=gorge && QuarryLanding.NativeRim(IslandStone);
+        // Both bridge states meet the same authored quarry banks.
+        bool quarryRim=mine && QuarryLanding.NativeRim(IslandStone);
         bool quarryEast=quarryRim && QuarryLanding.NativeSide(IslandStone,
             (x,y)=>Stone(Cell(front,x,y)),(x,y)=>Stone(Cell(back,x,y)));
         var quarry=quarryRim
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
-        var westGorge=gorge && QuarryLanding.NativeWest(IslandStone)
+        var westGorge=mine && QuarryLanding.NativeWest(IslandStone)
             ?QuarryLanding.MeasureWest(GorgeWalkable):null;
         bool QuarrySand(int x,int y)=>
             QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.isWaterTile(x,y);
@@ -263,6 +267,10 @@ internal static class MapTerrain
                 if(mineWall && MinePortal.WallFoot(x,y))foot=543;
                 if(mineReturn && MinePortal.ReturnTrim(x,y))foot=0;
                 if(quarryShoulder && QuarryShoulder.UpperTrim(x,y))foot=0;
+                if(foot==0 && (islandNorth || islandSouth) && top is {TileSheet:{SheetWidth:32} islandSheet} &&
+                    IslandArt.IsSheet(islandSheet.ImageSource))
+                    foot=islandNorth?IslandArt.TraderCliffFoot(x,y,top.TileIndex):
+                        ResortArt.CoveredCliffFoot(x,y,top.TileIndex);
             }
             bool tentOpening=false;
             if(foot==0 && islandNorth && buildings!=null && !water && !deck && material==null &&
@@ -374,7 +382,8 @@ internal static class MapTerrain
                     (u,v)=>IslandEastTile(front,u,v),(u,v)=>IslandEastTile(buildings,u,v)),
                 IslandSandCrossing:sandCrossing && dry && (IslandSandCrossing.Ground(x,y,IslandSand(x,y)) ||
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
-                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods):(byte)0,RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
+                BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
+                RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
                 NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0);
         }
         return tiles;

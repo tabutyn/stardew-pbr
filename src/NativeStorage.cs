@@ -12,19 +12,20 @@ internal static class NativeStorage
             ("(BC)BigStoneChest",_) or (_,"Big Stone Chest")=>Design.BigStoneChest,
             ("(BC)256",_) or (_,"Junimo Chest")=>Design.JunimoChest,
             ("(BC)216",_) or (_,"Mini-Fridge")=>Design.MiniFridge,
+            ("(BC)248",_) or (_,"Mini-Shipping Bin")=>Design.MiniShippingBin,
             _=>Design.None
         };
     }
 
     internal static bool Model(Design design)=>design is Design.StoneChest or Design.BigStoneChest or
-        Design.JunimoChest or Design.MiniFridge;
+        Design.JunimoChest or Design.MiniFridge or Design.MiniShippingBin;
 
     // Junimo paint uses 253/255 alpha even on solid boards. The
     // darker, much more transparent contact stamps stay on the floor.
     internal static bool SolidColor(uint ink)=>ink>>24>=250;
 
     internal static int Opening(Design design,int startingLid,int lid)=>
-        Math.Clamp(lid-startingLid,0,design==Design.MiniFridge?1:2);
+        Math.Clamp(lid-startingLid,0,design switch {Design.MiniFridge=>1,Design.MiniShippingBin=>3,_=>2});
 
     internal static PropShape? Fit(Design design,int opening,ReadOnlySpan<uint> pixels)
     {
@@ -53,6 +54,12 @@ internal sealed partial class Builder
         if(design==Design.MiniFridge)
         {
             Refrigerator(opening>0);
+            return;
+        }
+
+        if(design==Design.MiniShippingBin)
+        {
+            ShippingCrate(opening);
             return;
         }
 
@@ -90,6 +97,25 @@ internal sealed partial class Builder
         else Box(5.9f,10.1f,.22f,1.8f,rim+.25f,rim+1.55f);
         float angle=opening switch {1=>.68f,2=>1.08f,_=>0};
         RotatePart(panel,P(8,rear,rim),Matrix4x4.CreateRotationX(angle));
+    }
+
+    void ShippingCrate(int opening)
+    {
+        const float rim=9.25f,hinge=10.3f;
+        CornerBody(.33f,15.67f,.4f,11.55f,0,2.65f,1.25f,.85f,3);
+        Box(.56f,15.44f,.4f,2.35f,2.5f,rim);
+        Box(.66f,2.4f,2.35f,10.75f,2.5f,rim);
+        Box(13.6f,15.34f,2.35f,10.75f,2.5f,rim);
+        Box(.66f,15.34f,10.05f,11.55f,2.5f,rim);
+        Box(2.25f,13.75f,.28f,1.09f,1.1f,2.05f);
+        Box(1.65f,3.85f,.24f,1.01f,2.1f,8.55f);
+        Box(12.15f,14.35f,.24f,1.01f,2.1f,8.55f);
+
+        int lid=faces.Count;
+        CornerBody(.22f,15.78f,.14f,11.25f,rim-.12f,rim+1.9f,.87f,.74f,3);
+        Box(6.45f,9.55f,.75f,1.85f,rim+1.72f,rim+2.75f);
+        float angle=opening switch {1=>.42f,2=>.89f,3=>1.37f,_=>0};
+        RotatePart(lid,P(8,hinge,rim),Matrix4x4.CreateRotationX(angle));
     }
 
     void Refrigerator(bool open)
