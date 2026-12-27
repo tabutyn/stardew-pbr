@@ -49,7 +49,10 @@ internal enum ForageForm
     Alamite, Bixite, Baryte, Aerinite, Calcite, Dolomite, Esperite, Fluorapatite, Geminite, Helvite,
     Jamborite, Jagoite, Kyanite, Lunarite, Malachite, Neptunite, LemonStone, Nekoite, Orpiment, PetrifiedSlime,
     ThunderEgg, Pyrite, OceanStone, GhostCrystal, Tigerseye, Jasper, Opal, FireOpal, Celestine, Marble,
-    Sandstone, Granite, Basalt, Limestone, Soapstone, Hematite, Mudstone, Obsidian, Slate, FairyStone, StarShards
+    Sandstone, Granite, Basalt, Limestone, Soapstone, Hematite, Mudstone, Obsidian, Slate, FairyStone, StarShards,
+    PlainBait, DeluxeBait, SpecificBait, ChallengeBait, MagicBait, WildBait, MagnetBait,
+    Spinner, DressedSpinner, BarbedHook, CuriosityLure, QualityBobber, SonarBobber,
+    LeadBobber, TreasureHunter, TrapBobber, CorkBobber, GoldenBobber
 }
 
 internal static class ForageArt
@@ -73,6 +76,11 @@ internal static class ForageArt
         "(O)CaveJelly"=>(133,ForageForm.CaveJelly),
         "(O)SeaJelly"=>(134,ForageForm.SeaJelly),
         "(O)MossSoup"=>(144,ForageForm.MossSoup),
+        "(O)GoldenBobber"=>(9,ForageForm.GoldenBobber),
+        "(O)DeluxeBait"=>(14,ForageForm.DeluxeBait),
+        "(O)SonarBobber"=>(56,ForageForm.SonarBobber),
+        "(O)SpecificBait"=>(57,ForageForm.SpecificBait),
+        "(O)ChallengeBait"=>(72,ForageForm.ChallengeBait),
         _=>(-1,ForageForm.None)
     };
 
@@ -146,7 +154,8 @@ internal static class ForageArt
         _ when FishingBycatch.Frame(index) is var bycatch && bycatch!=ForageForm.None=>bycatch,
         _ when PlatedMeals.Frame(index) is var plate && plate!=ForageForm.None=>plate,
         _ when BowlMeals.Frame(index) is var bowl && bowl!=ForageForm.None=>bowl,
-        _=>CountertopFood.Frame(index)
+        _ when CountertopFood.Frame(index) is var food && food!=ForageForm.None=>food,
+        _=>FishingTackle.Frame(index)
     };
 
     internal static ForageForm Match(string? id,int columns,int x,int y,bool secondary=false)
@@ -195,5 +204,6 @@ internal static class ForageArt
         art<=ForageForm.CrabCakes?PlatedMeals.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.MossSoup?BowlMeals.Build(art,width,height,left,top,mask,mirror):
         art<=ForageForm.GingerAle?CountertopFood.Build(art,width,height,left,top,mask,mirror):
-        MineralPickups.Build(art,width,height,left,top,mask,mirror);
+        art<=ForageForm.StarShards?MineralPickups.Build(art,width,height,left,top,mask,mirror):
+        FishingTackle.Build(art,width,height,left,top,mask,mirror);
 }

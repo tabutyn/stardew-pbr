@@ -70,6 +70,34 @@ internal static class PickupVessel
     }
 
 
+    internal static void Loop(List<Facet> faces,Vector3 center,Vector3 xRadius,Vector3 yRadius,float thickness,
+        float start=0,float sweep=Tau)
+    {
+        const int segments=20,sides=8;
+        var normal=Vector3.Normalize(Vector3.Cross(xRadius,yRadius));
+        Vector3 Center(int i)
+        {
+            float a=start+sweep*i/segments;
+            return center+xRadius*Cos(a)+yRadius*Sin(a);
+        }
+        Vector3 Point(int i,int j)
+        {
+            float a=start+sweep*i/segments,b=Tau*j/sides;
+            var tangent=yRadius*Cos(a)-xRadius*Sin(a);
+            var radial=Vector3.Normalize(Vector3.Cross(tangent,normal));
+            return Center(i)+thickness*(radial*Cos(b)+normal*Sin(b));
+        }
+        for(int i=0;i<segments;i++)
+        for(int j=0;j<sides;j++)
+            SpriteProfiles.Quad(faces,Point(i,j),Point(i+1,j),Point(i+1,j+1),Point(i,j+1));
+        if(sweep>=Tau-.0001f)return;
+        for(int j=0;j<sides;j++)
+        {
+            Cap(faces,Center(0),Point(0,j),Point(0,j+1));
+            Cap(faces,Center(segments),Point(segments,j+1),Point(segments,j));
+        }
+    }
+
     internal static void ThinTriangle(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,float thickness)
     {
         var n=Vector3.Cross(b-a,c-a);

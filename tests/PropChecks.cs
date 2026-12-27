@@ -510,6 +510,23 @@ internal static class PropChecks
               specimen.Any(f=>f.A.Z>4.5f),
             "the cut specimen retains a grounded outer stone and a recess below its exposed rim");
 
+        var loop=new List<Facet>();
+        PickupVessel.Loop(loop,new(8,-4,1),new(3,0,0),new(0,2,0),.72f);
+        var eyelet=new Structure(loop.ToArray(),16,16,10,separateShadowParts:true);
+        check(eyelet.Column(8,6)==0 && eyelet.Column(10,6)>1 &&
+              eyelet.WorldFaces.Any(f=>f.Normal.Z>.88f) &&
+              eyelet.WorldFaces.Any(f=>f.Normal.Z<-.88f),
+            "a fitted tackle eyelet has physical upper and lower surfaces around an open hole");
+
+        var trap=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)694"))!;
+        var trapBody=trap.At(trap.Place(0,0)).Mesh!;
+        bool ClearTrap(int x,int d)=>trapBody.Column(x,d)>4.5f &&
+            !trapBody.BlocksColumn(x,d,2.0f,3.4f) && trapBody.BlocksColumn(x,d,.2f,.7f);
+        check(ForageArt.Match("(O)SonarBobber",8,0,7*16,secondary:true)==ForageForm.SonarBobber &&
+              ForageArt.Match("(O)SonarBobber",8,16,7*16,secondary:true)==ForageForm.None &&
+              Enumerable.Range(0,trapBody.Width*trapBody.Depth).Any(i=>ClearTrap(i%trapBody.Width,i/trapBody.Width)),
+            "native sonar art requires its own frame and the trap's uprights keep the channel clear");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
