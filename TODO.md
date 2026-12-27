@@ -19,12 +19,12 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Fix terrain erasing, local Nudge and continuous cliff bases | Ready for review | Windows | this commit | 1,478 Release checks. Saved-draft replay cleared 590 erase positions and preserved the exact crest and full base at 56 paired sections. Subdivision, sideways Nudge, reopen and undo have regression checks. |
-| Address Common machines review yard notes | In progress | macOS | mac/review-machines (8bcdc46) | Refit 13 native craftable proxies, verify captured and live geometry, and relaunch River Test. |
 
 ## Recently merged
 
 | Work | Commit | Verification |
 | --- | --- | --- |
+| Common machines review yard notes | [8ef0386](https://github.com/tabutyn/stardew-pbr/commit/8ef038670076ac0c65709019dc26768ced5d522b) | Mac clean Release and 1,489 checks. All 13 marked machines, 17 native sprite frames and 5,651 covered samples matched stationary and live picking at the game camera angle without spill. Checked the shadow columns and three orbit angles per frame. |
 | Painted shoreline reflections and six review-yard models | [e8c1688](https://github.com/tabutyn/stardew-pbr/commit/e8c1688cd396236601798893f325e5f45cc74cf0) | Debian Release 1,483 checks, clean build and native SMAPI review yard, Forest, Mountain and Beach. The water reflection follows the separated paint, including 2,600 partial receivers at the yard rim. Verified the six marked sprites in game and lit orbit views, plus both rail shadows and the Shed eave gap. |
 | Optional review yard on startup | [3045768](https://github.com/tabutyn/stardew-pbr/commit/3045768ae88695bcccfaccb1ae45b23b2d5849a1) | Mac Release passed 1,468 checks with a clean build. The River Test Dock app loaded the disposable save and opened section 1, Everyday farm, with 14 exhibits and live lighting. One game session, and both terrain files and the four save files matched their original hashes. |
 | Layered shoreline rock, water and foam | [8090ef5](https://github.com/tabutyn/stardew-pbr/commit/8090ef55bb607b20e0807599d89f585d8a3a3a37) | Debian Release 1,468 checks. Native SMAPI review yard, Forest, Mountain and Beach verified 401,160 recomposed texels, including 31,928 blended samples. The yard recovered 4,650 water receivers, matched 4,176 original-angle depth samples and removed the blue strip from 5,360 reflected bank samples. |
