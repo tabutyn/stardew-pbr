@@ -1,0 +1,127 @@
+namespace StardewPBR;
+
+// In the indoor sheets the narrow border is a plan view of the wall top.
+// Only the back of the room also has a painted vertical face. Read both
+// layers before clipping to the viewport, including corners on Buildings.
+internal sealed class RoomPerimeter
+{
+    internal readonly Dictionary<(int X,int Y),(int Tile,IndoorWall.Trim Trim)> Caps=new();
+    internal readonly Dictionary<(int X,int Y),IndoorWall.Span> Faces=new();
+    internal readonly HashSet<(int X,int Y)> Behind=new();
+
+    internal enum Family { Animal, Timber, Stone }
+
+    // Callbacks return -1 for empty cells and for tiles from other sheets.
+    internal static RoomPerimeter Read(Family family,int width,int height,
+        Func<int,int,int> front,Func<int,int,int> buildings,Func<int,int,bool> paper)
+    {
+        var result=new RoomPerimeter();
+        bool animal=family==Family.Animal,stone=family==Family.Stone;
+        int Tile(int x,int y)
+        {
+            if((uint)x>=width || (uint)y>=height)return -1;
+            bool Rim(int t)=>family switch {
+                Family.Animal=>t is >=0 and <=11,
+                Family.Stone=>t is 2131 or 2132 or 2163,
+                _=>t is 2 or 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167
+                    or 193 or 194 or 2120 or 2121 or 2152 or 2153
+            };
+            int f=front(x,y),b=buildings(x,y);
+            // A solid black Front tile masks the disused barn wing.
+            if(animal && f==48)return -1;
+            return Rim(f)?f:Rim(b)?b:-1;
+        }
+
+        // Measure one full painted course, from under the rear trim to the
+        // last wall row. Equipment and doors can hide individual columns.
+        int rows=0;
+        for(int y=0;y<height-1;y++)
+        for(int x=1;x<width-1;x++)
+        {
+            int tile=Tile(x,y);
+            if(animal && tile==1 && buildings(x,y+1) is 16 or 24 or 60 or 61)
+            {
+                if(y+2<height && buildings(x,y+2) is 20 or 47)rows=2;
+            }
+            else if(stone && tile==2132 && buildings(x,y+1)==2159 &&
+                y+3<height && buildings(x,y+3)==2160)rows=3;
+            else if(family==Family.Timber && tile is 2 or 10 && paper(x,y+1))
+            {
+                int n=1;
+                while(y+1+n<height && paper(x,y+1+n))n++;
+                rows=Math.Max(rows,n);
+            }
+        }
+        // The shadow grid stores each column in one byte.
+        if(rows==0 || rows>byte.MaxValue/16)return result;
+        int rise=rows*16;
+        int thickness=animal?7:stone?16:9;
+        int frontDepth=animal?5:stone?16:8;
+
+        bool Rear(int x,int y)=>family switch {
+            Family.Animal=>Tile(x,y) is 0 or 1 or 2 or 5 or 11,
+            Family.Stone=>Tile(x,y) is 2131 or 2132 && y+1<height && buildings(x,y+1)==2159,
+            _=>Tile(x,y) is 2 or 9 or 10 or 11 or 2121
+        };
+        bool Face(int x,int y)=>Rear(x,y) && (animal?Tile(x,y) is 1 or 11:
+            stone?Tile(x,y)==2132:Tile(x,y) is 2 or 10 or 2121);
+
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            int id=Tile(x,y);
+            if(id<0)continue;
+            bool rear=Rear(x,y);
+            // Where two caps meet back-to-back in the barn, the strip
+            // above the stall wall is the far edge of that same divider.
+            bool divider=animal && id is 3 or 9 && Rear(x,y+1);
+            bool left=animal?id is 0 or 4 or 8:stone?x==0:id is 9 or 64 or 96 or 160 or 194 or 2152;
+            bool right=animal?id is 2 or 6 or 10:stone?x==width-1:id is 11 or 68 or 130 or 167 or 193 or 2153;
+            if(stone && id==2131 && !rear && Tile(x,y-1)==2131)
+            {
+                left=Tile(x+1,y)==2131;
+                right=Tile(x-1,y)==2131;
+            }
+            int l=left?16-thickness:0,r=right?thickness:16;
+            int top=left || right?0:16-frontDepth;
+            if(rear)top=animal?9:stone?0:6;
+            // A double jamb where two rooms meet shares a continuous
+            // header. At a stepped rear corner, carry the side to the
+            // recessed panel rather than stopping at its screen row.
+            if(family==Family.Timber)
+            {
+                if(id==11 && Rear(x+1,y))r=16;
+                if(id==9 && Rear(x-1,y))l=0;
+                if(id==194 && Face(x-1,y) || id==193 && Face(x+1,y))
+                {
+                    rear=true;l=0;r=16;top=-rise;
+                }
+                if(rear && Tile(x,y-1) is 96 or 130)top=-rise;
+            }
+            if(animal && id==5)top=-rise;
+            if(divider)top=11;
+            if(animal && id is 1 or 11 && Tile(x,y-1) is 3 or 9)top=0;
+            // The stall meets the uninterrupted west exterior. Only its
+            // horizontal part is offset to the seat of the rear wall.
+            if(animal && id==0 && Tile(x,y-1)==8){rear=false;top=0;}
+            var side=left?IndoorWall.Side.Left:right?IndoorWall.Side.Right:IndoorWall.Side.Front;
+            bool hidden=!rear && result.Behind.Contains((x,y));
+            result.Caps[(x,y)]=(id,new(rise,rear || divider,hidden,side,
+                Strip:new(l,top,r,Face(x,y))));
+            if(rear)
+                for(int dy=0;dy<=rows;dy++)result.Behind.Add((x,y+dy));
+        }
+
+        for(int y=0;y+rows<height;y++)
+        for(int x=0;x<width;)
+        {
+            if(!Face(x,y)){x++;continue;}
+            int start=x++;
+            while(x<width && x-start<16 && Face(x,y))x++;
+            var wall=new IndoorWall.Span(start*16,(y+1)*16,x*16,(y+1+rows)*16);
+            for(int u=start;u<x;u++)
+            for(int dy=1;dy<=rows;dy++)result.Faces[(u,y+dy)]=wall;
+        }
+        return result;
+    }
+}

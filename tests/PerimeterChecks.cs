@@ -1,0 +1,99 @@
+using System.Numerics;
+using static StardewPBR.RoomPerimeter;
+
+namespace StardewPBR;
+
+internal static class PerimeterChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        // A synthetic livestock room with a short stall return, a recessed
+        // door and some wall paint obscured by a trough. The side trim is
+        // only on Buildings. No room name or stock dimensions are required.
+        const int cols=13,rows=12,w=cols*16,h=rows*16;
+        int Front(int x,int y)=>(x,y) switch
+        {
+            (0,0) or (0,5)=>0,(cols-1,0)=>2,(_,0)=>1,
+            (0,4) or (0,10) or (6,11)=>8,
+            (1 or 2,4)=>9,(3,4) or (6,10)=>3,(1 or 2,5)=>1,(3,5)=>11,
+            (8,10)=>7,(cols-1,10) or (8,11)=>10,(7,11)=>9,
+            (7,10)=>-1,(_,10)=>9,(_,11)=>48,_=>-1
+        };
+        int Walls(int x,int y)=>(x,y) switch
+        {
+            (0,_)=>4,(cols-1,_)=>6,(_,1)=>16,(>4 and <10,2)=>29,(_,2)=>20,_=>-1
+        };
+        var plan=Read(Family.Animal,cols,rows,Front,Walls,(_,_)=>false);
+        check(plan.Caps.Count>0 && plan.Caps.Values.All(c=>c.Trim.Height==32) &&
+            plan.Faces[(8,2)]==new IndoorWall.Span(16,16,w-16,48) &&
+            plan.Faces[(2,7)]==new IndoorWall.Span(16,96,64,128),
+            "livestock walls take their common height from the complete rear face, including the stall and hidden feed row");
+        check(!plan.Caps.ContainsKey((7,10)) && !plan.Caps.ContainsKey((0,11)) &&
+            Read(Family.Animal,cols,rows,Front,(_,_)=>-1,(_,_)=>false).Caps.Count==0,
+            "neither the doorway nor a black mask is a wall and trim alone cannot start a livestock enclosure");
+
+        var sprites=new List<Sprite>{new(Kind.Ground,0,0,w,h)};
+        var world=new WorldGeometry();
+        var owner=new int[w*h];
+        foreach(var span in plan.Faces.Values.Distinct())
+            sprites.Add(new(Kind.Prop,span.Left,span.Top,span.Right-span.Left,span.Bottom-span.Top,Design:Design.RoomWall));
+        foreach(var ((x,y),(_,trim)) in plan.Caps)
+        {
+            int id=sprites.Count;
+            world.RoomTrim[id]=trim;
+            sprites.Add(new(Kind.Prop,x*16,y*16,16,16));
+            owner[(y*16+14)*w+x*16+10]=id;
+        }
+        var scene=new Scene(new Frame(w,h,new byte[w*h*3],owner,sprites.ToArray(),Array.Empty<Vector2>())
+            {Indoors=true,World=world,Reconstruction=Reconstruction.Game});
+        bool Solid(int x,int y)=>scene.Blocks(y*w+x,31.9f,-1) && !scene.Blocks(y*w+x,32.1f,-1);
+        check(Closed(scene,32) && scene.Blockers.All(z=>z is 0 or 32) &&
+            Enumerable.Range(48,128).All(y=>Solid(13,y) && Solid(w-13,y)),
+            "near-ceiling shadow rays cannot escape the perimeter at a corner or between neighboring sides");
+        check(Solid(24,112) && Solid(63,127) && !Solid(64,127) && !Solid(32,128) &&
+            !Solid(7*16+8,175) && Solid(7*16+8,191) && Solid(6*16+12,179) && Solid(8*16+3,179),
+            "the stall ends at its tip and both doorway returns meet the outer sill without blocking the approach");
+        check(scene.Proxies.Skip(1).All(p=>p.Mesh is {NativeContacts:true} m &&
+            m.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.Normal==Vector3.UnitZ && f.A.Z==32 && f.B.Z==32 && f.C.Z==32)) &&
+            plan.Caps.Keys.All(p=>scene.Pick(p.X*16+10,p.Y*16+14).Point.Z==32),
+            "the native border and all physical wall tops agree including the lower door and upper corners");
+        var beam=Builder.Make(Design.MapAnimalBeam,16,48,Designs.Depth(Design.MapAnimalBeam,16,48,0));
+        check(beam.Depth==16 && beam.Column(8,0)==32 && beam.Column(8,15)==32,
+            "the livestock support beam meets the wall top without projecting above the enclosure");
+        var clipped=new byte[w*(h-32)];
+        var clippedOwners=new int[clipped.Length];
+        for(int i=1;i<scene.Proxies.Length;i++)
+        {
+            var p=scene.Proxies[i];
+            p.Mesh!.Stamp(i,p.Art.X,(int)p.Front-32,0,w,h-32,clipped,clippedOwners);
+        }
+        check(scene.Blockers.AsSpan(32*w).SequenceEqual(clipped),
+            "cropping the visible rear cap preserves the physical wall and its full-height shadow");
+
+        var timber=Read(Family.Timber,10,10,(x,y)=>y==0?x==0?9:x==9?11:2:-1,
+            (x,y)=>x==0?64:x==9?68:-1,(x,y)=>y<=2 || y==3 && x>2);
+        check(timber.Caps[(0,6)].Trim.Height==48 && timber.Faces[(1,3)].Bottom==64 &&
+            timber.Caps[(5,0)].Trim.Rear && timber.Caps[(9,2)].Trim.Cutaway,
+            "shed headers and Buildings-only sides keep a full wall even when a cabinet hides the first lower row");
+        var stone=Read(Family.Stone,8,10,(x,y)=>y==0?2132:x==0?2163:-1,
+            (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
+        check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,
+            "the Slime Hutch derives its side and rear height from the stone wall and plinth sprites");
+    }
+
+    static bool Closed(Scene scene,int height)
+    {
+        int w=scene.W,h=scene.H;
+        var seen=new bool[w*h];
+        var queue=new Queue<int>();
+        queue.Enqueue((h/2)*w+w/2);
+        while(queue.TryDequeue(out int i))
+        {
+            if(seen[i] || scene.Blockers[i]>=height)continue;
+            seen[i]=true;
+            if(i%w==0 || i%w==w-1 || i<w || i>=w*(h-1))return false;
+            queue.Enqueue(i-w);queue.Enqueue(i+w);queue.Enqueue(i-1);queue.Enqueue(i+1);
+        }
+        return seen.Count(x=>x)>w*h/4;
+    }
+}

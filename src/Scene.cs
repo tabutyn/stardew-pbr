@@ -268,20 +268,21 @@ internal sealed class Scene
     internal Vector3 LanternTarget(Contact contact)
     {
         if(Frame.Indoors && contact.Owner>=0 && contact.Normal.Z>.8f &&
-            Frame.World.RoomTrim.TryGetValue(contact.Owner,out var trim) && !trim.Cutaway)
+            Frame.World.RoomTrim.TryGetValue(contact.Owner,out var trim) && (!trim.Cutaway || trim.Strip.HasValue))
         {
             // The painted cutaway is wider than the wall underneath.
             // Keep the light over the walkable floor when crossing it.
             var wall=Proxies[contact.Owner];
             float level=Support(wall),x=contact.Point.X;
             float y=Math.Clamp(contact.Point.Y-trim.Height,wall.Art.Y,wall.Front);
-            if(trim.Rear)
-                return new(x,wall.Front+level+trim.Height+Contact.StandOff,
-                    level+trim.Height-LanternMotion.Radius/Frame.Reconstruction.ZScale);
-            float inset=trim.GlassTile>=0?wall.Width:0;
+            float inset=trim.GlassTile>=0 || trim.Strip.HasValue?wall.Width:0;
             if(trim.Side==IndoorWall.Side.Left)x=wall.Art.X+inset+Contact.StandOff;
             else if(trim.Side==IndoorWall.Side.Right)x=wall.Art.X+wall.Width-inset-Contact.StandOff;
             else y=wall.Front-Contact.StandOff;
+            if(trim.Rear)
+                return new(x,wall.Front+level+trim.Height+Contact.StandOff,
+                    level+trim.Height-LanternMotion.Radius/Frame.Reconstruction.ZScale);
+            if(trim.Cutaway)y=contact.Point.Y-level+Contact.StandOff;
             return new(x,y+level,level+Contact.StandOff/Frame.Reconstruction.ZScale);
         }
         return contact.Light;
