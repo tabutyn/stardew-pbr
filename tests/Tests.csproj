@@ -28,6 +28,7 @@
     <Compile Include="../src/YardSculptures.cs" />
     <Compile Include="../src/PlanterFixtures.cs" />
     <Compile Include="../src/DisplayFixtures.cs" />
+    <Compile Include="../src/OrnamentFixtures.cs" />
     <Compile Include="../src/FieldGrowth.cs" />
     <Compile Include="../src/TeaBush.cs" />
     <Compile Include="../src/PlantGeometry.cs" />

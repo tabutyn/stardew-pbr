@@ -143,7 +143,7 @@ internal sealed partial class Capture
             bool standing=StandingSign.Model(model);
             bool storage=NativeStorage.Model(model) && rect.Height==32;
             bool capsule=CapsuleArt.Model(model) && rect.Height==32;
-            bool opaqueOnly=Builder.YardSculptureModel(model) || DisplayArt.Model(model);
+            bool opaqueOnly=Builder.OpaqueCraftable(model);
             var layer=new Cutout(left+8,top+16,16,rect.Height);
             SpriteProfiles.Stamp? resourceStamp=null;
             var ore=stone && native?OreGeometry.Match(secondary,tex.Width/16,rect.X,rect.Y):Boulder.None;

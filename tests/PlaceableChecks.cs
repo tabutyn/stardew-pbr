@@ -131,6 +131,7 @@ internal static class PlaceableChecks
         YardSculptureProfiles(check);
         SeasonalPlanters(check);
         DisplayFixtures(check);
+        SmallOrnamentProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -289,6 +290,25 @@ internal static class PlaceableChecks
         check(Has(head,new(16,-6.85f,21.1f)) && Has(ribs,new(0,-6.85f,21.1f)) &&
               Has(ribs,new(16,-6.85f,18.5f)) && Has(tail,new(0,-6.85f,18.5f)),
             "both sloth skeleton joins share the neighboring display's physical spine endpoint");
+    }
+
+    static void SmallOrnamentProfiles(Action<bool,string> check)
+    {
+        var spears=Builder.Make(Design.DecorativeSpears,16,31,9);
+        int shaft=spears.RearDepth-5;
+        check(Designs.Craft(76)==Design.DecorativeSpears &&
+              spears.BlocksColumn(4,shaft,4.35f,8.4f) && spears.BlocksColumn(12,shaft,4.35f,8.4f) &&
+              !spears.BlocksColumn(8,shaft,4.35f,8.4f),
+            "the two decorative spears cast independent shadows with an open space between them");
+        var bear=Builder.Make(Design.TeddyTimer,16,32,9);
+        check(!bear.BlocksColumn(8,bear.RearDepth-4,9.1f,11.15f) &&
+              bear.BlocksColumn(8,bear.RearDepth-8,9.1f,11.15f) &&
+              bear.BlocksColumn(8,bear.RearDepth-5,6.0f,6.8f),
+            "the bear timer has a recessed cabinet and a separate pendulum bob");
+        var pedestal=Builder.Make(Design.Pedestal,16,32,11);
+        check(pedestal.WorldFaces.Any(f=>f.Normal.Z>.995f && f.A.Z==f.B.Z && f.B.Z==f.C.Z &&
+              Math.Abs(f.A.Z-13.83f)<.001f),
+            "the decorative pedestal has a level inset seat inside its round rim");
     }
 
     static void CollectorProfiles(Action<bool,string> check)

@@ -1965,7 +1965,7 @@ internal sealed partial class Capture
             bool transparent=sample is Color rawInk && (landmark is { } built?
                 !MapBuildings.SolidInk(built,y+region.Y,rawInk):
                 CapsuleArt.Model(model)?!CapsuleArt.Solid(rawInk.PackedValue):
-                Builder.YardSculptureModel(model) || PlanterArt.Model(model) || DisplayArt.Model(model)?rawInk.A!=255:
+                Builder.OpaqueCraftable(model)?rawInk.A!=255:
                 stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(furnishing?.Bed!=null && sample is Color bedPixel && !BedArt.Solid(bedPixel.PackedValue))continue;

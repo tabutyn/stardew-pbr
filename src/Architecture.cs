@@ -161,6 +161,7 @@ internal sealed partial class Builder
         _ when WorkshopModel(shape)=>WorkshopShell(shape),
         _ when PlanterArt.Model(shape)=>PlanterShell(shape),
         _ when DisplayArt.Model(shape)=>DisplayShell(shape),
+        _ when OrnamentArt.Model(shape)=>OrnamentShell(shape),
         _ when MushroomLog(shape)=>(16,12),
         _=>MachineShell(shape)
     };
@@ -209,7 +210,14 @@ internal sealed partial class Builder
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
-        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) || YardSculptureModel(design) || PlanterArt.Model(design) || DisplayArt.Model(design);
+        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design) || OpaqueCraftable(design);
+
+    internal static bool OpaqueCraftable(Design design)=>YardSculptureModel(design) || PlanterArt.Model(design) ||
+        DisplayArt.Model(design) || OrnamentArt.Model(design);
+
+    internal static float CraftableContactMinimum(Design design)=>
+        AuthoredHardware(design) || WorkshopModel(design) || NativeStorage.Model(design) ||
+        CapsuleArt.Model(design) || OpaqueCraftable(design)?.125f:0;
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
@@ -758,6 +766,7 @@ internal sealed partial class Builder
                 else if(CapsuleArt.Model(shape))Capsule(shape==Design.BrokenCapsule);
                 else if(PlanterArt.Model(shape))Planter(shape);
                 else if(DisplayArt.Model(shape))DisplayFixture(shape);
+                else if(OrnamentArt.Model(shape))Ornament(shape);
                 else CraftableGeometry(shape);
                 break;
         }
