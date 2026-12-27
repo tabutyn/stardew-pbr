@@ -18,7 +18,11 @@ internal enum ForageForm
     Parsnip, Potato, Garlic, Radish, Yam, Beet, Taro, Cauliflower, Kale, RedCabbage, Corn, Eggplant, Artichoke,
     Rhubarb, Wheat, UnmilledRice, Amaranth, Hops, HotPepper, Carrot, SummerSquash, Broccoli,
     Melon, Tomato, Blueberry, Starfruit, Pumpkin, Cranberries, Strawberry, SweetGemBerry, AncientFruit,
-    Apple, Apricot, Orange, Peach, Pomegranate, Cherry, Banana, Pineapple, Mango, Powdermelon
+    Apple, Apricot, Orange, Peach, Pomegranate, Cherry, Banana, Pineapple, Mango, Powdermelon,
+    Acorn, MapleSeed, PineCone, MahoganySeed, MossySeed, MysticTreeSeed, MixedSeeds, MixedFlowerSeeds,
+    Fiber, Moss, Hay, TeaSapling, Fertilizer, RetainingSoil, GrowthTonic, GrassStarter,
+    SeedEnvelope, SmallSeedEnvelope, TrellisStarter, RiceShoot, TaroTuber, CoffeeBean, SunflowerSeeds,
+    AncientSeedPacket, RareSeedBag, FiberSeedBag, BurlapSeedBag, QiBean
 }
 
 internal static class ForageArt
@@ -32,6 +36,11 @@ internal static class ForageArt
         "(O)SummerSquash"=>(81,ForageForm.SummerSquash),
         "(O)Broccoli"=>(82,ForageForm.Broccoli),
         "(O)Powdermelon"=>(83,ForageForm.Powdermelon),
+        "(O)Moss"=>(38,ForageForm.Moss), "(O)MossySeed"=>(39,ForageForm.MossySeed),
+        "(O)MysticTreeSeed"=>(61,ForageForm.MysticTreeSeed), "(O)MixedFlowerSeeds"=>(8,ForageForm.MixedFlowerSeeds),
+        "(O)BlueGrassStarter"=>(143,ForageForm.GrassStarter),
+        "(O)CarrotSeeds"=>(84,ForageForm.BurlapSeedBag), "(O)SummerSquashSeeds"=>(85,ForageForm.BurlapSeedBag),
+        "(O)BroccoliSeeds"=>(86,ForageForm.BurlapSeedBag), "(O)PowdermelonSeeds"=>(87,ForageForm.BurlapSeedBag),
         _=>(-1,ForageForm.None)
     };
 
@@ -77,6 +86,17 @@ internal static class ForageArt
         613=>ForageForm.Apple,634=>ForageForm.Apricot,635=>ForageForm.Orange,636=>ForageForm.Peach,
         637=>ForageForm.Pomegranate,638=>ForageForm.Cherry,91=>ForageForm.Banana,832=>ForageForm.Pineapple,
         834=>ForageForm.Mango,
+        309=>ForageForm.Acorn,310=>ForageForm.MapleSeed,311=>ForageForm.PineCone,292=>ForageForm.MahoganySeed,
+        770=>ForageForm.MixedSeeds,771=>ForageForm.Fiber,178=>ForageForm.Hay,251=>ForageForm.TeaSapling,
+        368 or 369 or 919=>ForageForm.Fertilizer,370 or 371 or 920=>ForageForm.RetainingSoil,
+        465 or 466 or 918=>ForageForm.GrowthTonic,297=>ForageForm.GrassStarter,
+        425 or 427 or 429 or 453 or 455 or 472 or 474 or 477 or 478 or >=479 and <=490 or
+            491 or 493 or 494 or 495 or 496 or 497 or 498 or 745 or 802 or 833=>ForageForm.SeedEnvelope,
+        475 or 476 or 492 or 299=>ForageForm.SmallSeedEnvelope,
+        473 or 301 or 302=>ForageForm.TrellisStarter,
+        273=>ForageForm.RiceShoot,831=>ForageForm.TaroTuber,433=>ForageForm.CoffeeBean,
+        431=>ForageForm.SunflowerSeeds,499=>ForageForm.AncientSeedPacket,
+        347=>ForageForm.RareSeedBag,885=>ForageForm.FiberSeedBag,890=>ForageForm.QiBean,
         _=>ForageForm.None
     };
 
@@ -101,7 +121,8 @@ internal static class ForageArt
     internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art)?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
         ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather or ForageForm.Kale or ForageForm.Wheat or
-        ForageForm.Amaranth or ForageForm.Rhubarb?Form.Shrub:Form.Stone;
+        ForageForm.Amaranth or ForageForm.Rhubarb or ForageForm.Fiber or ForageForm.Moss or ForageForm.Hay or
+        ForageForm.GrassStarter or ForageForm.TeaSapling or ForageForm.RiceShoot or ForageForm.TaroTuber?Form.Shrub:Form.Stone;
 
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
@@ -112,5 +133,7 @@ internal static class ForageArt
         art<ForageForm.Wine?ArtisanPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Parsnip?DrinkPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Melon?HarvestRoots.Build(art,width,height,left,top,mask,mirror):
-        HarvestFruit.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Acorn?HarvestFruit.Build(art,width,height,left,top,mask,mirror):
+        art<ForageForm.SeedEnvelope?FieldSupplies.Build(art,width,height,left,top,mask,mirror):
+        SeedPacketArt.Build(art,width,height,left,top,mask,mirror);
 }
