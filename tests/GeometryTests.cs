@@ -598,10 +598,10 @@ internal static class GeometryTests
 
         var doorSprite=new Sprite(Kind.Barn,0,0,112,104,Design:Design.LargeBarn);
         var doorPaint=new byte[112*104];
-        check(!SpriteSkin.ClosedAnimalDoor(doorSprite,doorPaint),"an empty draw keeps the native animal opening clear");
+        check(!SpriteSkin.ClosedDoor(doorSprite,doorPaint),"an empty draw keeps the native animal opening clear");
         for(int y=82;y<104;y++)Array.Fill(doorPaint,(byte)1,y*112+64,32);
         var closed=Builder.Make(Design.LargeBarn,112,104,48,closedDoor:true);
-        check(SpriteSkin.ClosedAnimalDoor(doorSprite,doorPaint) && closed.Hit(80,95,out _,out var shut) && shut.Y>.99f &&
+        check(SpriteSkin.ClosedDoor(doorSprite,doorPaint) && closed.Hit(80,95,out _,out var shut) && shut.Y>.99f &&
             !nativeBigBarn.Hit(80,95,out _,out _),
             "the captured closed Barn panel restores a caster only when the native draw covers its opening");
 
@@ -700,6 +700,55 @@ internal static class GeometryTests
               Builder.ClockDialContains(new(122,74),new(135,90),110,128) &&
               !Builder.ClockDialContains(new(118,74),new(135,90),110,128),
             "the three native clock hand quads are dial paint only inside their own clock");
+
+        var hut=Fit(Design.Hut,48,64,32);
+        var winterHut=Builder.Make(Design.Hut,48,64,32,closedDoor:true);
+        check(hut.Hit(24,3,out float topBurl,out _) && topBurl>41 &&
+              hut.Hit(46,34,out var leafTip,out _) && leafTip is >16 and <25 &&
+              hut.Hit(24,49,out var hutLintel,out var lintelNormal) && hutLintel is >12 and <15 &&
+              lintelNormal==Vector3.UnitY,
+            "the Junimo Hut's knot, draped leaf and straight lintel meet their native bands");
+        check(!hut.Hit(24,57,out _,out _) && winterHut.Hit(24,57,out _,out var gateNormal) &&
+              gateNormal==Vector3.UnitY && hut.Hit(12,60,out _,out _),
+            "the Junimo Hut exposes the arched opening until winter paints its panel");
+
+        const int hutMap=112,hutFront=96,hutLeft=24;
+        var hutSprite=new Sprite(Kind.Prop,hutLeft,hutFront-64,48,64,hutFront,32,Design.Hut);
+        OrbitLight HutLight(Structure pose)
+        {
+            var owner=new int[hutMap*hutMap];
+            for(int v=0;v<hutSprite.Height;v++)
+            for(int x=0;x<hutSprite.Width;x++)
+                if(pose.Hit(x,v,out _,out _))
+                    owner[(hutSprite.Y+v)*hutMap+hutLeft+x]=1;
+            var frame=new Frame(hutMap,hutMap,new byte[3*owner.Length],owner,
+                new[]{new Sprite(Kind.Ground,0,0,hutMap,hutMap),hutSprite},Array.Empty<Vector2>());
+            var scene=new Scene(frame);
+            var sky=new Sky(-Vector3.UnitY,Vector3.One,Vector3.One,Vector3.Zero,0);
+            return new OrbitLight(scene,sky,new Vector3(hutLeft+24,hutFront-8,5.25f));
+        }
+        var openHutLight=HutLight(hut);
+        var closedHutLight=HutLight(winterHut);
+        bool HutShadow(OrbitLight lighting,float u,float z,float distance)=>
+            lighting.Blocked(new Vector3(hutLeft+u,hutFront+5,z),new Vector3(0,-distance,0),-1);
+        check(!HutShadow(openHutLight,24.25f,5.25f,13) && HutShadow(closedHutLight,24.25f,5.25f,13) &&
+              HutShadow(openHutLight,24.25f,5.25f,36) && HutShadow(openHutLight,24.25f,14.7f,13) &&
+              HutShadow(openHutLight,16.25f,5.25f,13),
+            "the native Junimo Hut door, lintel, jamb and rear wall block the corresponding light rays");
+        check(Enumerable.Range(0,4).All(i=>Builder.HutFrame("buildings/junimo hut",
+                  i*48+.001f,.001f,47.998f,63.998f)) &&
+              !Builder.HutFrame("buildings/junimo hut",192,0,48,64) &&
+              !Builder.HutFrame("buildings/junimo hut",0,0,16,16) &&
+              !Builder.HutFloorInk(35,253) && Builder.HutFloorInk(52,201) &&
+              !Builder.HutFloorInk(52,255),
+            "only the four full hut frames own the stencil, with portal shadow kept on the ground");
+        var hutProxy=Proxy.Build(new[]{hutSprite})[0];
+        var bark=OrbitArt.HutPaint(hutProxy,new Vector3(hutLeft+22,hutFront-28,8),-Vector3.UnitY,0,Vector2.Zero);
+        var hiddenLeaf=OrbitArt.HutPaint(hutProxy,new Vector3(hutLeft+23,hutFront-25,28),
+            Vector3.Normalize(new Vector3(0,-1,1)),0,Vector2.Zero);
+        check(bark.X-hutLeft is >=5 and <15 && bark.Y-hutSprite.Y is >=44 and <=58 &&
+              hiddenLeaf.Y-hutSprite.Y is >=15 and <=35,
+            "hidden hut faces sample native bark and leaves outside the entrance and woody knot");
 
         var shipping=Fit(Design.ShippingBin,32,32,16);
         check(shipping.Hit(16,16,out float binRim,out var rimNormal) && binRim==14 && rimNormal==Vector3.UnitZ &&

@@ -1827,14 +1827,16 @@ internal sealed partial class Capture
         bool rotor=millBody && Builder.MillSail(xy.X,xy.Y,q.Span.X,q.Span.Y);
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
         bool binBody=model==Design.ShippingBin && Math.Abs(r.X-32)<.02f && Math.Abs(s.Y-32)<.02f;
-        if((model==Design.Mill || binBody) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
+        bool hutBody=model==Design.Hut && Builder.HutFrame(tex.Name,xy.X,xy.Y,q.Span.X,q.Span.Y) &&
+            r==new Vector2(Builder.HutWidth,0) && s==new Vector2(0,Builder.HutHeight);
+        if((model==Design.Mill || binBody || hutBody) && tex.Art!=null && !world.Paint.TryGetValue(id,out shape))
         {
             int l=(int)MathF.Round(lo.X),t=(int)MathF.Round(lo.Y);
             int width=(int)MathF.Round(hi.X-lo.X),height=(int)MathF.Round(hi.Y-lo.Y);
             world.Paint[id]=shape=new Cutout(l+width/2,t+height,width,height);
             // The lid is measured against the full box canvas, including
             // the one-pixel margin on both sides of the wooden boards.
-            if(binBody)silhouettes[id]=new Rectangle(l,t,width,height);
+            if(binBody || hutBody)silhouettes[id]=new Rectangle(l,t,width,height);
         }
         if(anchor>0)anchors[id]=(anchor,depth);
         if(torchFlame)world.TorchFlames.Add(id);
@@ -1989,6 +1991,7 @@ internal sealed partial class Capture
             if(model==Design.Hutch && sample is Color hutchInk && Builder.HutchToeShadow(py,hutchInk.A))continue;
             if(model==Design.GoldClock && sample is Color clockInk && Builder.ClockToeShadow(py,clockInk.A))continue;
             if(binBody && sample is Color binInk && binInk.A<255)continue;
+            if(hutBody && sample is Color hutInk && Builder.HutFloorInk(py,hutInk.A))continue;
             measure?.Observe(x,y);
             if((transport!=Design.None || boulder!=Boulder.None || machineStencil || (fittedWood || groundFruit || fittedShrub || k==Kind.FruitTree) && shape!=null) && sample is Color paint)
             {

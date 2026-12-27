@@ -193,6 +193,27 @@ internal static class OrbitArt
         return At(15+along%17,3+z%13);
     }
 
+    internal static Vector2 HutPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
+    {
+        float x=point.X-proxy.Art.X,d=proxy.Front+level-point.Y,z=point.Z-level;
+        bool side=MathF.Abs(normal.X)>.53f && normal.Y<.56f;
+        bool hidden=side || normal.Y<-.22f;
+        if(!hidden)return uv;
+        if(z<21.05f && normal.Z>-.6f)
+        {
+            // Continue the native bark onto the hidden sides. The dark
+            // arched entry and the winter gate stay on the front.
+            float course=side?d:x;
+            float u=5+course%10;
+            return new(proxy.Art.X+u,proxy.Art.Y+Math.Clamp(62-z,44,58));
+        }
+        if(z>40 && x is >19 and <30 && d is >15 and <23)return uv;
+        // Fold the leaf colours from the same season across the far
+        // slope. The small woody crown must not stretch into a stripe.
+        float leaf=(x+d*.42f)%28;
+        return new(proxy.Art.X+10+leaf,proxy.Art.Y+Math.Clamp(18+(39-z)*.73f,15,35));
+    }
+
     internal static Vector2 HutchPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
         float x=point.X-proxy.Art.X,d=proxy.Front+level-point.Y,z=point.Z-level;

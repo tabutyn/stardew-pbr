@@ -17,7 +17,7 @@ internal static class SpriteSkin
             var sprite=proxy.Art;
             bool stencil=frame.World.StencilOwners.Contains(id);
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design) || sprite.Design==Design.CrabPot;
-            bool completePaint=machine || sprite.Design is Design.Mill or Design.ShippingBin;
+            bool completePaint=machine || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
             bool measured=Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
@@ -79,7 +79,7 @@ internal static class SpriteSkin
                 ink++;
             }
             if(ink==0)continue;
-            if(measured && ClosedAnimalDoor(sprite,mask))
+            if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.Depth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
             var key=(template,Convert.ToBase64String(mask));
@@ -97,8 +97,17 @@ internal static class SpriteSkin
 
     // Only build the door when its opening is covered in the frame
     // Stardew drew. The open frame retains a gap for light and picking.
-    internal static bool ClosedAnimalDoor(Sprite sprite,byte[] paint)
+    internal static bool ClosedDoor(Sprite sprite,byte[] paint)
     {
+        if(sprite.Design==Design.Hut && sprite.Width==Builder.HutWidth && sprite.Height==Builder.HutHeight)
+        {
+            // These twelve inner arch texels are wood only in the closed
+            // seasonal frame. A ground shadow never qualifies.
+            for(int y=54;y<58;y++)
+            for(int x=22;x<25;x++)
+                if(paint[y*sprite.Width+x]==0)return false;
+            return true;
+        }
         var door=Builder.AnimalDoor(sprite.Design);
         if(door.Width==0)return false;
         int width=Builder.Shell(sprite.Design).Width;

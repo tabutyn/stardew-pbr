@@ -1149,6 +1149,8 @@ internal sealed class Survey
                         uv=OrbitArt.HutchPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.GoldClock)
                         uv=OrbitArt.GoldClockPaint(scene.Proxies[owner],p,normal,foundation,uv);
+                    if(paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.Hut)
+                        uv=OrbitArt.HutPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(paint && !artAngle && owner>=0 && MuseumArt.Model(scene.Proxies[owner].Art.Design))
                         uv=MuseumArt.HiddenPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);

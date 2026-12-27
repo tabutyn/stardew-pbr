@@ -232,19 +232,6 @@ internal sealed partial class Builder
         Eaves(0,48,6,eaves);
     }
 
-    void JunimoHut()
-    {
-        // The open doorway, woody stump and leaf canopy meet at the
-        // roof hem but have separate slopes and casting surfaces.
-        Box(3,15,4,30,0,19);
-        Box(32,45,4,30,0,19);
-        Box(14,33,22,32,0,19);
-        Roof(1,24,13,(13,17),(17,22),(30,22),(35,17));
-        Turn(23.5f,18,23.5f,17,28,(17,.98f),(22,1),(30,.82f),(42,.56f),(49,.31f));
-        Turn(14,16,7,8,12,(31,.72f),(38,1),(46,.42f));
-        Turn(32,17,7,8,12,(29,.74f),(36,1),(44,.4f));
-    }
-
     // Trace the native water boundary at the prominent changes in the
     // painted stone course. At Z4, source row v gives setback 76-v.
     // The ring is shared by the stone walls and the flat basin surface.

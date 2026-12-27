@@ -14,7 +14,7 @@ internal sealed partial class Builder
         Design.Manor=>(145,54),
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
         Design.DesertObelisk or Design.EarthObelisk=>(44,32), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
-        Design.Hut=>(48,36), Design.ShippingBin=>(32,16),
+        Design.Hut=>(HutWidth,HutDepth), Design.ShippingBin=>(32,16),
         Design.Trailer=>(80,48),
         Design.Barn=>(112,52),
         Design.LargeBarn or Design.DeluxeBarn=>(112,48),
@@ -196,7 +196,7 @@ internal sealed partial class Builder
 
     internal static bool MeasuredBuilding(Design design)=>design is Design.House or Design.Barn or
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
-        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
+        Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Hut or Design.Pond or Design.Silo or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin;
 
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
@@ -360,7 +360,7 @@ internal sealed partial class Builder
             case Design.StoneCabin: StoneCabin();break;
             case Design.DesertObelisk: case Design.EarthObelisk: ObeliskShaft();break;
             case Design.GoldClock: GoldClock();break;
-            case Design.Hut: JunimoHut();break;
+            case Design.Hut: JunimoHut(closedDoor);break;
             case Design.ShippingBin: ShippingBin();break;
             case Design.Pond: PondRim();break;
             case Design.MarketFloatLantern: MarketFloatLantern();break;
