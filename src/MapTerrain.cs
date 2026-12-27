@@ -81,6 +81,24 @@ internal static class MapTerrain
             WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool islandNorth=location is StardewValley.Locations.IslandNorth;
         bool islandSouth=location is StardewValley.Locations.IslandSouth;
+        var islandTimber=location is StardewValley.Locations.IslandWest && back!=null
+            ?IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,IslandDry,IslandFoot):null;
+        int IslandFoot(int x,int y)
+        {
+            int foot=WallTile(x,y);
+            return y>=2 && Terrain.CliffStack(foot,WallTile(x,y-1),WallTile(x,y-2),WallTile(x,y-3))?foot:0;
+        }
+        bool IslandDry(int x,int y)
+        {
+            var floor=Cell(back,x,y);
+            var upper=Cell(buildings,x,y);
+            if(floor==null || location.isWaterTile(x,y) ||
+                floor.Properties.ContainsKey("StardewPBR.Height") || upper?.Properties.ContainsKey("StardewPBR.Height")==true ||
+                floor.Properties.ContainsKey("StardewPBR.Material") || upper?.Properties.ContainsKey("StardewPBR.Material")==true ||
+                floor.Properties.ContainsKey("StardewPBR.Deck") || upper?.Properties.ContainsKey("StardewPBR.Deck")==true)
+                return false;
+            return IslandFoot(x,y)==0 && location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+        }
         int invalid=0;
         bool desert=location.Name=="Desert";
         bool volcano=location is StardewValley.Locations.VolcanoDungeon;
@@ -362,6 +380,14 @@ internal static class MapTerrain
                 (material==null && waterZ==null ||
                     ReviewYard.IsReviewMap(location.Name) &&
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
+            short? nativeWalk=null;
+            IslandTimber.Grade? nativeGrade=null;
+            if(islandTimber!=null && nativeCliff)
+            {
+                int i=y*back.LayerWidth+x;
+                if(islandTimber.Levels[i]>=0)nativeWalk=islandTimber.Levels[i];
+                if(islandTimber.Grades.TryGetValue(i,out var grade))nativeGrade=grade;
+            }
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
@@ -390,7 +416,8 @@ internal static class MapTerrain
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
                 RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
-                NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water);
+                NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
+                NativeWalk:nativeWalk,NativeGrade:nativeGrade);
         }
         return tiles;
     }

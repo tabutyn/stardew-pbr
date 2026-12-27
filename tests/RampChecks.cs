@@ -225,6 +225,7 @@ internal static class RampChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        IslandRuns(check);
         RearStair(check);
         RearApproach(check);
         FlushStair(check);
@@ -547,4 +548,29 @@ internal static class RampChecks
         check(!Build().Terrain!.CrossGrade(index(72,60)),
             "plain stairs and a single nearby side marking do not invent a connected hill");
     }
+
+    static void IslandRuns(Action<bool,string> check)
+    {
+        int Back(int x,int y)=>y is >=3 and <=6 && x is >=4 and <=6?(x==6?312:338+(y+x)%2):102;
+        int Rock(int x,int y)=>y!=7?-1:x==3?544:x==7?541:-1;
+        bool Ground(int x,int y)=>y<3 || y>6 || x is >=4 and <=6;
+        var plan=IslandTimber.Measure(12,11,Back,Rock,Ground);
+        check(plan is not null && plan.Levels[0]==60 && plan.Levels[8*12+10]==0 && plan.Grades.Count==12 &&
+            plan.Grades[3*12+4]==new IslandTimber.Grade(60,45) &&
+            plan.Grades[6*12+6]==new IslandTimber.Grade(15,0),
+            "native timber treads give both connected Island shelves a stable floor and continuous flight");
+        check(IslandTimber.Measure(12,11,(x,y)=>x==5 && y==6?102:Back(x,y),Rock,Ground)==null &&
+            IslandTimber.Measure(12,11,Back,Rock,(x,y)=>Ground(x,y) || x==0)==null,
+            "missing treads or a route that joins both landings reject a false Island rise");
+
+        int StackedBack(int x,int y)=>Back(x,y-8);
+        int StackedRock(int x,int y)=>Rock(x,y-8);
+        bool StackedGround(int x,int y)=>y<=3 || y>=8 && Ground(x,y-8);
+        int ShelfFoot(int x,int y)=>y==7 && x is >=3 and <=8?542:0;
+        var shelves=IslandTimber.Measure(12,19,StackedBack,StackedRock,StackedGround,ShelfFoot);
+        check(shelves!=null && shelves.Levels[2*12+5]==120 && shelves.Levels[9*12+5]==60 &&
+            shelves.Levels[16*12+5]==0,
+            "successive genuine cliff feet carry the staircase datum onto an isolated upper Island terrace");
+    }
+
 }
