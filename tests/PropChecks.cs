@@ -350,6 +350,21 @@ internal static class PropChecks
               ForageArt.Item("(O)MysticTreeSeed")==ForageForm.MysticTreeSeed,
             "blue and ordinary grass share a rooted starter profile but use their own atlas frames");
 
+        var packet=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)472"))!;
+        var sack=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)CarrotSeeds"))!;
+        var roughBag=sack.At(sack.Place(0,0)).Mesh!.WorldFaces;
+        check(ForageArt.Item("(O)482")==ForageForm.SeedEnvelope && ForageArt.Item("(O)300")==ForageForm.Amaranth &&
+              ForageArt.Match("(O)CarrotSeeds",8,64,160,secondary:true)==ForageForm.BurlapSeedBag &&
+              ForageArt.Match("(O)CarrotSeeds",24,64,160)==ForageForm.None &&
+              sack.Depth>packet.Depth && roughBag.Any(f=>f.A.Z==0),
+            "native paper envelopes stay narrow while tied seed sacks fill a grounded volume");
+        var seedArt=Enumerable.Repeat(0xff74a14eu,256).ToArray();
+        var beanStarter=PropShape.Make(Kind.Prop,seedArt,false,forage:ForageArt.Item("(O)473"))!;
+        check(beanStarter.Top>11 &&
+              beanStarter.Blocks(new Vector3(3.5f,-24,9),new Vector3(0,48,0)) &&
+              !beanStarter.Blocks(new Vector3(8.5f,-24,9),new Vector3(0,48,0)),
+            "a trellis starter has a separate high stake with open space over the pouch");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
