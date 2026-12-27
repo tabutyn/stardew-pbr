@@ -188,9 +188,34 @@ internal sealed class TerrainGuideInk
         return result;
     }
 
+    internal ElevationEdits Erase(ElevationEdits draft,Vector2 from,Vector2 to,float guideRadius,float pinRadius)
+    {
+        var hit=Segments.Where(path=>path.A!=path.B && Touches(from,to,guideRadius,path.A,path.B)).ToHashSet();
+        var marks=new HashSet<TerrainGuidePart>();
+        var keep=new List<GuideStencil>();
+        if(hit.Count!=0)
+        {
+            var parts=Segments.ToLookup(path=>path.Part);
+            foreach(var part in hit.Select(path=>path.Part).Distinct())
+            {
+                var remaining=parts[part].Where(path=>path.Exact && path.A!=path.B && !hit.Contains(path)).ToArray();
+                if(remaining.Length!=0)
+                {
+                    keep.AddRange(remaining.Select(path=>GuideStencil.At(path.Part,path.A,path.B)));
+                    continue;
+                }
+
+                marks.Add(part);
+                foreach(var alias in layout.Coincident(part.Edge))marks.Add(part with {Edge=alias});
+            }
+        }
+        var pins=Pins.Where(pin=>Touches(from,to,pinRadius,pin.Point,pin.Point)).Select(pin=>pin.Cell).ToHashSet();
+        return draft.EraseInk(marks,pins).WithStencil(keep.Where(piece=>!marks.Contains(piece.Part)));
+    }
+
     internal static bool SameLine(CliffLine a,CliffLine b)=>(a==CliffLine.Toe)==(b==CliffLine.Toe);
 
-    internal TerrainGuidePoint? PickPoint(Vector2 pointer,float radius,float snap,IReadOnlySet<CliffEdge> editable)
+    internal TerrainGuidePoint? PickPoint(Vector2 pointer,float radius,IReadOnlySet<CliffEdge> editable)
     {
         float best=radius*radius;
         TerrainGuideSegment? nearest=null;
@@ -209,21 +234,20 @@ internal sealed class TerrainGuideInk
             best=distance;
         }
         if(nearest is not TerrainGuideSegment segment)return null;
-        float a=Vector2.DistanceSquared(pointer,segment.A),b=Vector2.DistanceSquared(pointer,segment.B);
         var ink=GuideStencil.At(segment.Part,segment.A,segment.B);
         var point=Snap(foot);
-        if(Math.Min(a,b)<=snap*snap)point=a<=b?ink.A:ink.B;
         return new(segment.Part,point,point==ink.A || point==ink.B?null:segment);
     }
 
     internal GuideStencil[] MovePoint(TerrainGuidePoint selected,Vector2 destination,IReadOnlySet<CliffEdge> editable)
     {
-        if(destination==selected.Point)return Array.Empty<GuideStencil>();
+        if(destination==selected.Point && selected.InsertOn==null)return Array.Empty<GuideStencil>();
         var paths=Segments.Where(segment=>editable.Contains(segment.Part.Edge) &&
             SameLine(segment.Part.Line,selected.Part.Line)).ToArray();
         if(selected.InsertOn==null && !paths.Any(path=>path.Part==selected.Part &&
             (Snap(path.A)==selected.Point || Snap(path.B)==selected.Point)))return Array.Empty<GuideStencil>();
         var changed=new HashSet<TerrainGuidePart>();
+        var neighbors=new HashSet<Vector2>();
         var replacements=new GuideStencil[]?[paths.Length];
         for(int i=0;i<paths.Length;i++)
         {
@@ -234,22 +258,24 @@ internal sealed class TerrainGuideInk
             {
                 if(path!=split)continue;
                 if(destination==ink.A || destination==ink.B)return Array.Empty<GuideStencil>();
-                replacements[i]=new[]{GuideStencil.At(ink.Part,ink.A,destination),
-                    GuideStencil.At(ink.Part,destination,ink.B)};
+                replacements[i]=Rewrite(ink,before:true,after:true);
             }
             else
             {
                 if(!Joins(selected.Part,path.Part))continue;
                 bool a=ink.A==selected.Point,b=ink.B==selected.Point;
                 if(!a && !b)continue;
-                Vector2 start=a?destination:ink.A,end=b?destination:ink.B;
-                if(start==end)return Array.Empty<GuideStencil>();
-                replacements[i]=new[]{GuideStencil.At(ink.Part,start,end)};
+                if(destination==(a?ink.B:ink.A))return Array.Empty<GuideStencil>();
+                replacements[i]=Rewrite(ink,before:b,after:a);
             }
-            if(replacements[i]!.Any(piece=>Math.Abs(piece.BX-piece.AX)>256 || Math.Abs(piece.BY-piece.AY)>256))
+            if(replacements[i]!.Length==0 ||
+                replacements[i]!.Any(piece=>Math.Abs(piece.BX-piece.AX)>256 || Math.Abs(piece.BY-piece.AY)>256))
                 return Array.Empty<GuideStencil>();
             changed.Add(path.Part);
         }
+
+        if(destination!=selected.Point && (neighbors.Contains(destination) || Folds(neighbors)))
+            return Array.Empty<GuideStencil>();
 
         // Only rewrite parts whose selected vertex moved. Keep the rest of
         // their ink so adjacent points and untouched contours stay fixed.
@@ -262,6 +288,55 @@ internal sealed class TerrainGuideInk
             else result.Add(GuideStencil.At(path.Part,path.A,path.B));
         }
         return result.ToArray();
+
+        GuideStencil[] Rewrite(GuideStencil ink,bool before,bool after)
+        {
+            var pieces=new List<GuideStencil>(4);
+            var left=before?Support(ink.A):destination;
+            var right=after?Support(ink.B):destination;
+            if(before)
+            {
+                Add(ink.A,left);
+                Add(left,destination);
+            }
+            if(after)
+            {
+                Add(destination,right);
+                Add(right,ink.B);
+            }
+            return pieces.ToArray();
+
+            void Add(Vector2 a,Vector2 b)
+            {
+                if(a!=b)pieces.Add(GuideStencil.At(ink.Part,a,b));
+            }
+        }
+
+        Vector2 Support(Vector2 far)
+        {
+            var offset=far-selected.Point;
+            float length=offset.Length();
+            // Anchor the unchanged part of a long stroke close to the
+            // grab. A sideways nudge then bends just the local section.
+            var fixedPoint=destination!=selected.Point && length>ElevationEdits.Cell
+                ?Snap(selected.Point+offset*(ElevationEdits.Cell/length)):far;
+            neighbors.Add(fixedPoint);
+            return fixedPoint;
+        }
+
+        bool Folds(HashSet<Vector2> fixedPoints)
+        {
+            if(fixedPoints.Count!=2 || destination==selected.Point)return false;
+            var pair=fixedPoints.ToArray();
+            var first=pair[0]-selected.Point;
+            var second=pair[1]-selected.Point;
+            // Keep the order of points along a straight course. Corners
+            // can still pivot without moving either of the neighboring pins.
+            if(Vector2.Dot(first,second)>-.9f*first.Length()*second.Length())return false;
+            var axis=pair[1]-pair[0];
+            float along=Vector2.Dot(destination-pair[0],axis);
+            return along<0 || along>axis.LengthSquared();
+        }
 
         bool Joins(TerrainGuidePart first,TerrainGuidePart second)
         {

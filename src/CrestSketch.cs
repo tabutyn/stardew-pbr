@@ -216,6 +216,35 @@ internal static class CrestSketch
         }
     }
 
+    internal static ElevationEdits DrawBase(ElevationEdits draft,IReadOnlyList<Vector2> points,
+        TerrainGuideInk guides,CliffLayout layout,IReadOnlySet<CliffEdge> edited)
+    {
+        if(points.Count<2)return draft;
+        var sections=layout.Edits.Fronts.Where(front=>front.ToeGuide.HasValue)
+            .Select(front=>(Front:front,Source:layout.Source(front.Edge)))
+            .Where(section=>edited.Contains(section.Source) || layout.Coincident(section.Source).Any(edited.Contains))
+            .ToArray();
+        if(sections.Length==0)return draft;
+        var columns=sections.ToLookup(section=>section.Front.Edge.X);
+        var pieces=new List<GuideStencil>();
+        for(int i=1;i<points.Count;i++)
+        {
+            if(points[i-1]==points[i])continue;
+            var mid=(points[i-1]+points[i])*.5f;
+            int column=(int)MathF.Floor(mid.X/ElevationEdits.Cell);
+            var options=columns.Contains(column)?columns[column]:sections;
+            // Each segment belongs to the base section this gesture
+            // edited. Vertical and steep pieces use the same rule.
+            var section=options.MinBy(item=>Math.Abs(item.Front.Edge.X-column)*ElevationEdits.Cell+
+                MathF.Abs(item.Front.ToeGuide!.Value-mid.Y));
+            var piece=GuideStencil.At(new(section.Source,CliffLine.Toe),points[i-1],points[i]);
+            if(piece.A!=piece.B)pieces.Add(piece);
+        }
+        if(pieces.Count==0)return draft;
+        Splice(pieces,guides.Segments,CliffLine.Toe);
+        return draft.WithStencil(pieces);
+    }
+
     static void Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,CliffLine role)
     {
         const float radius=ElevationEdits.Cell;

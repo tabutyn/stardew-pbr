@@ -66,14 +66,12 @@ internal sealed partial class OrbitMenu
     int elevationStroke;
     Vector2? previousRetarget;
     ElevationImage? elevationImage;
-    const float EraseRadius=14;
-    TerrainGuideInk? displayedInk,eraseInk;
-    CliffLayout? inkLayout,eraseLayout;
+    const float EraseRadius=14,GuideOutlineWidth=3.5f;
+    TerrainGuideInk? displayedInk;
+    CliffLayout? inkLayout;
     Scene? inkScene;
     Terrain? inkLand;
     Vector2? previousErase;
-    readonly HashSet<TerrainGuidePart> erasedGuides=new();
-    readonly HashSet<(int X,int Y)> erasedPins=new();
     bool strokeSnap;
     Texture2D? elevationTexture,elevationGray,farmerTexture;
     bool showTerrainTools=true,showGrayElevation=true,farmerGray;
@@ -242,7 +240,7 @@ internal sealed partial class OrbitMenu
                 lastNudge=delta;
                 strokePreview=Nudged(nudgeInk!,delta.X,delta.Y,out nudgePreview);
                 editStatus=nudgePreview.HasValue?$"Point {delta.X:+#;-#;0}, {delta.Y:+#;-#;0} px":
-                    delta==Point.Zero?"Drag the selected point":"Keep the point distinct from its neighbors";
+                    delta==Point.Zero?"Drag the selected point":"Keep the point between its neighbors";
             }
         }
         else if(editingStroke)ExtendTerrainStroke(x,y);
@@ -251,6 +249,9 @@ internal sealed partial class OrbitMenu
     void ReleaseTerrainPointer(int x,int y)
     {
         MoveTerrainPointer(x,y);
+        if(nudgeDragStart!=null && lastNudge==Point.Zero && InElevationCanvas(x,y) &&
+            nudgeSelection?.InsertOn!=null)
+            strokePreview=Nudged(nudgeInk!,0,0,out nudgePreview);
         panStart=null;
         if(nudgeDragStart!=null || editingStroke)CommitTerrainStroke();
     }
@@ -387,22 +388,19 @@ internal sealed partial class OrbitMenu
 
     void ExtendErase(ElevationImage image,Vector2 art)
     {
-        eraseLayout??=Layout(mapEdits);
-        eraseInk??=GetInk(eraseLayout,image);
         var from=previousErase??art;
         previousErase=art;
-        float radius=EraseRadius/mapZoom;
-        bool changed=false;
-        foreach(var path in eraseInk.Segments)
+        float lineRadius=(EraseRadius+GuideOutlineWidth*.5f)/mapZoom;
+        var draft=DesiredTerrain;
+        // Refitting can reveal another guide under the same sweep. Test
+        // the ink the editor is showing now, including after removals.
+        while(true)
         {
-            if(erasedGuides.Contains(path.Part) || !TerrainGuideInk.Touches(new(from.X,from.Y),new(art.X,art.Y),radius,path.A,path.B))continue;
-            changed|=erasedGuides.Add(path.Part);
-            foreach(var alias in eraseLayout.Coincident(path.Part.Edge))
-                erasedGuides.Add(path.Part with {Edge=alias});
+            var ink=GetInk(Layout(draft),image);
+            var erased=ink.Erase(draft,new(from.X,from.Y),new(art.X,art.Y),lineRadius,EraseRadius/mapZoom);
+            if(erased.SameGeometry(draft))break;
+            strokePreview=draft=erased;
         }
-        foreach(var pin in eraseInk.Pins)
-            if(TerrainGuideInk.Touches(new(from.X,from.Y),new(art.X,art.Y),radius,pin.Point,pin.Point))changed|=erasedPins.Add(pin.Cell);
-        if(changed)strokePreview=mapEdits.EraseInk(erasedGuides,erasedPins);
     }
 
     float GuideHeightNear(Vector2 art,ElevationImage image)
@@ -466,11 +464,12 @@ internal sealed partial class OrbitMenu
                 sample.Fitted?(int)MathF.Round(sample.Row):null,cliffLine==CliffLine.Crest?strokeHeight:null));
             before=key.Y;
         }
+        var edited=new HashSet<CliffEdge>();
         var draft=mapEdits.WithCliffStroke(strokeEdges,cliffGuideHeight!.Value,strokeFronts,
-            zScale:image.Scene.Frame.Reconstruction.ZScale);
-        var draftLayout=Layout(draft);
-        strokePreview=CrestSketch.DrawStencil(draft,crestPoints,cliffGuideHeight.Value,GetInk(draftLayout,image),
-            draftLayout.Edits.Edges.ToHashSet(),CliffLine.Toe);
+            zScale:image.Scene.Frame.Reconstruction.ZScale,editedFronts:edited);
+        // Splice against the original guides. Fitted toe hints are
+        // geometry inputs, not additional ink to keep after drawing.
+        strokePreview=CrestSketch.DrawBase(draft,crestPoints,GetInk(Layout(mapEdits),image),Layout(draft),edited);
     }
 
     void RetargetAt(Vector2 art)
@@ -546,8 +545,7 @@ internal sealed partial class OrbitMenu
     }
 
     TerrainGuidePoint? PickNudgePoint(TerrainGuideInk ink,Vector2 point)=>
-        ink.PickPoint(new(point.X,point.Y),Math.Clamp(10/mapZoom,.65f,10),
-            Math.Clamp(5/mapZoom,.35f,2),NudgeEdges());
+        ink.PickPoint(new(point.X,point.Y),Math.Clamp(10/mapZoom,.65f,10),NudgeEdges());
 
     void BeginNudge(Vector2 at)
     {
@@ -564,19 +562,21 @@ internal sealed partial class OrbitMenu
         nudgeDragStart=at;
         lastNudge=default;
         elevationStroke++;
-        editStatus="Drag the point or use the arrow keys";
+        editStatus=nudgeSelection.Value.InsertOn.HasValue?"Click to subdivide or drag to move a new point":
+            "Drag the point or use the arrow keys";
     }
 
     ElevationEdits? Nudged(TerrainGuideInk ink,int dx,int dy,out TerrainGuidePoint? moved)
     {
         moved=null;
-        if(dx==0 && dy==0 || nudgeSelection is not TerrainGuidePoint selected)return null;
+        if(nudgeSelection is not TerrainGuidePoint selected ||
+            dx==0 && dy==0 && selected.InsertOn==null)return null;
         var at=selected.Point+new V2(dx,dy);
         var pieces=ink.MovePoint(selected,at,NudgeEdges());
         if(pieces.Length==0)return null;
         moved=selected.At(at);
         var draft=mapEdits.WithStencil(pieces);
-        if(dy==0)return draft;
+        if(dx==0 && dy==0)return draft;
         var fronts=pieces.Where(piece=>piece.Line!=CliffLine.Single).Select(piece=>piece.Edge).ToHashSet();
         return draft with {NativeGuides=draft.NativeGuides.Where(edge=>!fronts.Contains(edge)).ToArray()};
     }
@@ -618,10 +618,6 @@ internal sealed partial class OrbitMenu
         strokeCells=null;
         cliffGuideHeight=null;
         previousErase=null;
-        eraseInk=null;
-        eraseLayout=null;
-        erasedGuides.Clear();
-        erasedPins.Clear();
     }
 
     void CommitTerrainStroke()
@@ -909,7 +905,7 @@ internal sealed partial class OrbitMenu
                 color=preview?Color.White:proposed?new Color(132,239,154):color;
                 visibleInk.Add((a,b,color));
             }
-            foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,3.5f);
+            foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,GuideOutlineWidth);
             foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
             if(autoPreview!=null)
             {

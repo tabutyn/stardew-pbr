@@ -156,10 +156,9 @@ internal sealed class LiveLighting
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);return false;}
     }
 
-    public LiveLighting(IModHelper helper,IMonitor log)
+    public LiveLighting(IModHelper helper,IMonitor log,WorldNotesConfig noteConfig)
     {
         this.helper=helper;this.log=log;
-        var noteConfig=helper.ReadConfig<WorldNotesConfig>();
         standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
         notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile));
         elevationFiles=new ElevationFiles(

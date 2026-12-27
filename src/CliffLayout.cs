@@ -176,6 +176,7 @@ internal sealed class CliffLayout
         var sideEdges=raw.Edges.Where(e=>!e.AlongX || single.Contains(e))
             .Where(e=>guides.ContainsKey(e) && !native.Contains(e) && !crests.Contains(e) && !returns.ContainsKey(e)).ToHashSet();
         var links=new Dictionary<Vertex,List<CliffEdge>>();
+        var erasedJoins=raw.ErasedJoins.ToHashSet();
         foreach(var edge in sideEdges)Link(edge);
         foreach(var (point,edges) in links.ToArray())
         {
@@ -187,7 +188,7 @@ internal sealed class CliffLayout
             if(matches.Length!=1)continue;
             var tip=matches[0];
             var edge=CliffEdge.Trace(point,tip).Single();
-            if(guides.ContainsKey(edge))continue;
+            if(guides.ContainsKey(edge) || erasedJoins.Contains(edge))continue;
             guides[edge]=guides[edges[0]];
             single.Add(edge);
             Link(edge);

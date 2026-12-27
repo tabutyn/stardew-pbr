@@ -23,7 +23,7 @@ internal sealed class ElevationFiles
     const int Version=1;
     sealed record MapFile(int Version,string Map,HeightPin[] Pins,CliffEdge[] Edges,
         float?[]? CliffGuideHeights=null,CliffFront[]? Fronts=null,CliffEdge[]? SingleEdges=null,MapSurfaceEdits? Surfaces=null,CliffEdge[]? NativeGuides=null,
-        CliffEdge[]? CrestEdges=null,GuideStencil[]? Stencils=null);
+        CliffEdge[]? CrestEdges=null,GuideStencil[]? Stencils=null,CliffEdge[]? ErasedJoins=null);
     readonly record struct EdgeEdit(float? Guide,CliffFront? Front,bool Single,bool NativeGuide,bool Crest,GuideStencil[] Ink)
     {
         internal static bool Same(EdgeEdit? a,EdgeEdit? b)
@@ -126,7 +126,7 @@ internal sealed class ElevationFiles
             CliffGuideHeights=data.CliffGuideHeights,Fronts=data.Fronts??Array.Empty<CliffFront>(),
             SingleEdges=data.SingleEdges??Array.Empty<CliffEdge>(),Surfaces=data.Surfaces,
             NativeGuides=data.NativeGuides??Array.Empty<CliffEdge>(),CrestEdges=data.CrestEdges??Array.Empty<CliffEdge>(),
-            Stencils=data.Stencils??Array.Empty<GuideStencil>()});
+            Stencils=data.Stencils??Array.Empty<GuideStencil>(),ErasedJoins=data.ErasedJoins??Array.Empty<CliffEdge>()});
     }
 
     ElevationEdits? ReadLegacy(string save,string location)
@@ -163,7 +163,7 @@ internal sealed class ElevationFiles
         var data=new MapFile(Version,map.Value,edits.Pins,edits.Edges,
             edits.CliffGuideHeights,edits.Fronts,edits.SingleEdges,edits.Surfaces,
             edits.NativeGuides.Length==0?null:edits.NativeGuides,edits.CrestEdges.Length==0?null:edits.CrestEdges,
-            edits.Stencils.Length==0?null:edits.Stencils);
+            edits.Stencils.Length==0?null:edits.Stencils,edits.ErasedJoins.Length==0?null:edits.ErasedJoins);
         string temporary=Path.Combine(Path.GetDirectoryName(path)!,".terrain-model-"+Guid.NewGuid().ToString("N")+".tmp");
         try
         {
@@ -180,7 +180,7 @@ internal sealed class ElevationFiles
         if(edits.Pins==null || edits.Edges==null || edits.Surfaces is {Valid:false} ||
            edits.Pins.Any(pin=>!Coordinate(pin.X) || !Coordinate(pin.Y) || !float.IsFinite(pin.Height) ||
                pin.Height<ElevationEdits.Lowest || pin.Height>ElevationEdits.Highest) ||
-           edits.Edges.Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
+           edits.Edges.Concat(edits.ErasedJoins).Any(edge=>!Coordinate(edge.X) || !Coordinate(edge.Y)) ||
            edits.Stencils.Any(piece=>!Coordinate(piece.AX) || !Coordinate(piece.AY) ||
                !Coordinate(piece.BX) || !Coordinate(piece.BY) || Math.Abs((long)piece.AX-piece.BX)>256 ||
                Math.Abs((long)piece.AY-piece.BY)>256 || piece.Line is <CliffLine.Crest or >CliffLine.Single) ||
@@ -195,7 +195,8 @@ internal sealed class ElevationFiles
 
         var pins=edits.Pins.GroupBy(pin=>(pin.X,pin.Y)).Select(group=>group.Last())
             .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
-        return WithEdges(pins,ReadEdges(edits)) with {Surfaces=edits.Surfaces};
+        return WithEdges(pins,ReadEdges(edits)) with {
+            Surfaces=edits.Surfaces,ErasedJoins=OrderedJoins(edits.ErasedJoins.Except(edits.Edges))};
     }
 
     static Dictionary<CliffEdge,EdgeEdit> ReadEdges(ElevationEdits edits)
@@ -211,11 +212,21 @@ internal sealed class ElevationFiles
         {
             var edge=edits.Edges[i];
             CliffFront? front=fronts.TryGetValue(edge,out var value)?value:null;
+            var ink=strokes[edge];
+            // Older saves kept a traced crest under the side role after
+            // pairing it with a base. Recover it unless newer crest ink exists.
+            var savedInk=front is not { } mark?ink.ToArray():ink.Where(piece=>piece.Line!=CliffLine.Single)
+                .Concat(mark.CrestDrawn && !ink.Any(piece=>piece.Line==CliffLine.Crest)
+                    ?ink.Where(piece=>piece.Line==CliffLine.Single).Select(piece=>piece with {Line=CliffLine.Crest})
+                    :Array.Empty<GuideStencil>()).ToArray();
             edges[edge]=new(edits.GuideHeight(i),front,front==null && single.Contains(edge),native.Contains(edge),
-                front==null && single.Contains(edge) && crests.Contains(edge),strokes[edge].ToArray());
+                front==null && single.Contains(edge) && crests.Contains(edge),savedInk);
         }
         return edges;
     }
+
+    static CliffEdge[] OrderedJoins(IEnumerable<CliffEdge> joins)=>
+        joins.OrderBy(edge=>edge.Y).ThenBy(edge=>edge.X).ThenBy(edge=>edge.AlongX).ToArray();
 
     static ElevationEdits WithEdges(HeightPin[] pins,Dictionary<CliffEdge,EdgeEdit> edits)
     {
@@ -263,6 +274,10 @@ internal sealed class ElevationFiles
         }
         var pins=currentPins.Select(pair=>new HeightPin(pair.Key.X,pair.Key.Y,pair.Value!.Value))
             .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
-        return WithEdges(pins,edges) with {Surfaces=latest.Surfaces};
+        var erased=latest.ErasedJoins.ToHashSet();
+        erased.UnionWith(after.ErasedJoins.Except(before.ErasedJoins));
+        erased.ExceptWith(before.ErasedJoins.Except(after.ErasedJoins));
+        erased.ExceptWith(edges.Keys);
+        return WithEdges(pins,edges) with {Surfaces=latest.Surfaces,ErasedJoins=OrderedJoins(erased)};
     }
 }
