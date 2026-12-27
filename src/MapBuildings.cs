@@ -1021,11 +1021,12 @@ internal sealed class MapBuildings
         var withBack=new[]{back}.Concat(layers).ToArray();
         void Fit(Design shape,int x,int y,int w,int h,Func<int,bool> ink,bool behind=false)=>
             RegisterPart(new(shape,x*16,y*16,(x+w)*16,(y+h)*16),behind?withBack:layers,sheet,(_,_,id)=>ink(id));
-        Fit(Design.MapGlassRear,2,0,16,7,id=>GlassRoomArt.Pane(id) || id==10,true);
-        Fit(Design.MapGlassLeft,1,0,1,8,id=>GlassRoomArt.Pane(id) || id==1);
-        Fit(Design.MapGlassRight,18,0,1,8,id=>GlassRoomArt.Pane(id) || id is 3 or 11);
-        Fit(Design.MapGuildLeftWall,0,2,1,20,id=>id==64);
-        Fit(Design.MapGuildRightWall,19,2,1,20,id=>id==68);
+        // The pane behind the basin is on Back. The beveled bays start
+        // on Front and continue on Buildings. The remaining perimeter
+        // is a connected cutaway, registered by IndoorWallpaper.
+        Fit(Design.MapGlassRear,2,0,16,7,GlassRoomArt.Rear,true);
+        Fit(Design.MapGlassLeft,1,0,1,8,GlassRoomArt.LeftBay);
+        Fit(Design.MapGlassRight,18,0,1,8,GlassRoomArt.RightBay);
         for(int y=1;y<walls.LayerHeight-1;y++)
         for(int x=1;x<walls.LayerWidth-1;x++)
         {

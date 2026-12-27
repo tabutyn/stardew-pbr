@@ -570,7 +570,7 @@ for(int y=30;y<83;y++)Array.Fill(lakeCells,1,w*y+16,80);
 var pond=new Scene(field with {Owner=lakeCells,Sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),
     new Sprite(Kind.Water,16,30,80,53)},Torches=Array.Empty<Vector2>()});
 var surface=pond.Pick(56,50);
-Check(surface.Form==Form.Water && surface.Point.Z==-8 && surface.Light.Z==4 && surface.Point.Y==42.5f,
+Check(surface.Form==Form.Water && surface.Point.Z==-8 && surface.Light.Z==Contact.StandOff-8 && surface.Point.Y==42.5f,
     "pond is a half tile below its bank");
 Check(pond.Pick(56,22).Form==Form.Bank && pond.Pick(56,22).Normal==Vector3.UnitY &&
     pond.Pick(56,29).Point.Y==pond.Pick(56,22).Point.Y && pond.Pick(56,21).Point.Z==0,

@@ -16,7 +16,7 @@ internal sealed class IndoorWallpaper
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
     readonly Dictionary<(int X,int Y),IndoorWall.Span> mounts=new();
 
-    internal IndoorWallpaper(GameLocation location)
+    internal IndoorWallpaper(GameLocation location,bool greenhouse=false)
     {
         var groups=(location as DecoratableLocation)?.wallpaperTiles??new();
         if(groups.Count==0 && !location.Map.TileSheets.Any(sheet=>
@@ -55,14 +55,33 @@ internal sealed class IndoorWallpaper
         var front=location.Map.GetLayer("Front");
         var buildings=location.Map.GetLayer("Buildings");
         if(back==null || front==null)return;
+        var rimLayers=new[]{front,buildings};
         for(int y=0;y<back.LayerHeight;y++)
         for(int x=0;x<back.LayerWidth;x++)
         {
             if(back.Tiles[x,y] is { } tile && (tile.TileIndex!=0 || tile.TileSheet.Id!="untitled tile sheet"))
                 floor.Add((x,y));
-            if((uint)x>=front.LayerWidth || (uint)y>=front.LayerHeight ||
-                front.Tiles[x,y] is not { } cap || !IndoorWall.TrimTile(cap.TileIndex))
+            if((uint)x>=front.LayerWidth || (uint)y>=front.LayerHeight)continue;
+            if(greenhouse)
+            {
+                // A return can be drawn on Buildings alone, or painted
+                // again on Front. Both draws must share a single owner.
+                foreach(var layer in rimLayers)
+                {
+                    if(layer?.Tiles[x,y] is not { } rim || rim.TileSheet.SheetWidth!=32 ||
+                        !IndoorWall.TrimSheet(rim.TileSheet.ImageSource) ||
+                        GlassRoomArt.Border(x,y,rim.TileIndex) is not { } part)continue;
+                    if(!borderTiles.TryGetValue((x,y),out var layersAtRim))
+                    {
+                        borderTiles[(x,y)]=layersAtRim=new();
+                        borders[(x,y)]=part;
+                    }
+                    layersAtRim.Add(new(IndoorWall.AtlasKey(rim.TileSheet.ImageSource),
+                        rim.TileIndex,32,default,true));
+                }
                 continue;
+            }
+            if(front.Tiles[x,y] is not { } cap || !IndoorWall.TrimTile(cap.TileIndex))continue;
             bool native=cap.TileSheet.SheetWidth==32 && IndoorWall.TrimSheet(cap.TileSheet.ImageSource);
             if(!native && (wallSpans.Length==0 || cap.TileSheet.Id!="indoor"))continue;
             // A painted sill below an open exit is still part of the

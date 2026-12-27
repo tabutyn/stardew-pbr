@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent, Insect }
+internal enum ActorProfile { Default, Rounded, Armored, Winged, Serpent, Insect, Cattle }
 
 // A pose keeps the same projection as the painted sprite. Two surfaces
 // spread along the view ray, with narrower limbs and gaps between them.
@@ -10,6 +10,8 @@ internal sealed class ActorVolume
 {
     readonly int left,top,stride,columns;
     readonly float[] depth;
+    readonly float[]? centerline;
+    internal bool OffsetFeet=>centerline!=null;
     readonly bool[] patches;
     public readonly float Reach;
 
@@ -19,6 +21,23 @@ internal sealed class ActorVolume
         top=pose.Y-pose.Top;
         stride=pose.Width+1;
         depth=new float[stride*(pose.Top+1)];
+        // Far hooves end up to two rows higher. The third row can be
+        // the underside of the torso and must stay off the ground.
+        // Move each tip back along its camera ray to the floor, blending
+        // into the common body plane above the ankles. Keep jumps airborne.
+        if(profile==ActorProfile.Cattle)
+        {
+            centerline=new float[depth.Length];
+            for(int x=0;x<stride;x++)
+            for(int gap=0;gap<=2 && gap<pose.Top;gap++)
+            {
+                int y=pose.Y-1-gap;
+                if(!pose.Covers(left+x-1,y) && !pose.Covers(left+x,y))continue;
+                for(int rise=gap;rise<gap+5 && rise<=pose.Top;rise++)
+                    centerline[(pose.Top-rise)*stride+x]=-gap*(1-Math.Max(0,rise-gap-1)*.25f);
+                break;
+            }
+        }
         var distance=new byte[depth.Length];
         for(int y=1;y<pose.Top;y++)
         for(int x=1;x<pose.Width;x++)
@@ -51,7 +70,8 @@ internal sealed class ActorVolume
             int radius=distance[i];
             if(radius>0)
                 distance[i]=(byte)(radius=Math.Min(radius,1+Math.Min(distance[i+stride],distance[i+1])));
-            float z=pose.AnchorY-(top+y);
+            float shift=centerline?[i]??0;
+            float z=pose.AnchorY-(top+y)+shift;
             float half=profile switch
             {
                 ActorProfile.Rounded => Math.Min(limit,.30f+radius*1.32f),
@@ -64,7 +84,7 @@ internal sealed class ActorVolume
                 _ => Math.Min(limit,.38f+radius*.75f)
             };
             depth[i]=Math.Min(Math.Max(0,z)*.45f,half);
-            Reach=Math.Max(Reach,depth[i]);
+            Reach=Math.Max(Reach,depth[i]+Math.Abs(shift));
         }
 
         // Smooth contiguous interior quads at two texels per facet. Pose
@@ -88,7 +108,11 @@ internal sealed class ActorVolume
             Average(d+1,d,c);
             Average(a+stride+1,a,c);
         }
-        void Average(int i,int a,int b)=>depth[i]=(depth[a]+depth[b])*.5f;
+        void Average(int i,int a,int b)
+        {
+            depth[i]=(depth[a]+depth[b])*.5f;
+            if(centerline!=null)centerline[i]=(centerline[a]+centerline[b])*.5f;
+        }
     }
 
     // 0 skips interior vertices already covered by the larger face.
@@ -108,11 +132,20 @@ internal sealed class ActorVolume
         return (depth[i]+depth[i+stride+1])*.5f;
     }
 
+    internal float ShiftAt(int x,int y)
+    {
+        if(centerline==null)return 0;
+        int i=(y-top)*stride+x-left;
+        return (centerline[i]+centerline[i+stride+1])*.5f;
+    }
+
+    float Front(int i)=>depth[i]+(centerline?[i]??0);
+
     internal Vector3 NormalAt(int x,int y)
     {
         int a=(y-top)*stride+x-left,b=a+1,d=a+stride,c=d+1;
-        float dx=(depth[b]+depth[c]-depth[a]-depth[d])*.5f;
-        float dy=(depth[d]+depth[c]-depth[a]-depth[b])*.5f;
+        float dx=(Front(b)+Front(c)-Front(a)-Front(d))*.5f;
+        float dy=(Front(d)+Front(c)-Front(a)-Front(b))*.5f;
         return Vector3.Normalize(new(-dx,1-dy,dy));
     }
 
@@ -139,9 +172,11 @@ internal sealed class ActorVolume
             if(!pose.Covers(left+x,top+y))continue;
             float a0=u-x,b0=v-y;
             int a=y*stride+x,b=a+1,d=a+stride,c=d+1;
-            float halfDepth=a0>=b0?depth[a]+(depth[b]-depth[a])*a0+(depth[c]-depth[b])*b0:
-                depth[a]+(depth[c]-depth[d])*a0+(depth[d]-depth[a])*b0;
-            if(Math.Abs(offset)<=halfDepth)return true;
+            float Interpolate(float[] values)=>a0>=b0?
+                values[a]+(values[b]-values[a])*a0+(values[c]-values[b])*b0:
+                values[a]+(values[c]-values[d])*a0+(values[d]-values[a])*b0;
+            float middle=centerline!=null?Interpolate(centerline):0;
+            if(Math.Abs(offset-middle)<=Interpolate(depth))return true;
         }
         return false;
     }
@@ -161,7 +196,8 @@ internal sealed class ActorVolume
 
     internal Vector3 Corner(int x,int y,float front,int side)
     {
-        float offset=side*depth[(y-top)*stride+x-left];
+        int i=(y-top)*stride+x-left;
+        float offset=side*depth[i]+(centerline?[i]??0);
         return ArtCamera.Surface(x,y,front-y+offset);
     }
 }

@@ -341,7 +341,8 @@ internal sealed partial class Survey
             if(p.Mesh is { } solid)
             {
                 var offset=new Vector3(p.Art.X,p.Front+level,level);
-                if(!InView(solid.Center+offset,solid.Radius))continue;
+                if(!(artAngle && paint && scene.Frame.World.RoomTrim.ContainsKey(id)) &&
+                    !InView(solid.Center+offset,solid.Radius))continue;
             }
             else
             {
@@ -1163,7 +1164,8 @@ internal sealed partial class Survey
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
-        if(roomTrim && normal.Z<.8f)spriteInk=0xff808080u;
+        bool glassRim=roomTrim && trim.GlassTile>=0;
+        if(roomTrim && !glassRim && normal.Z<.8f)spriteInk=0xff808080u;
         if(owner>=0 && (IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
@@ -1267,13 +1269,14 @@ internal sealed partial class Survey
                     var point=Unproject(x,y,z);
                     if(editedTerrain.ReplacesInferredCliff(point))continue;
                 }
-                if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask)
+                if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask || glassRim && artAngle && paint)
                 {
                     int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
                     int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
                     if((uint)sx<w && (uint)sy<h)
                     {
                         int source=sy*w+sx,visibleOwner=scene.Frame.Owner[source];
+                        if(glassRim && artAngle && paint && visibleOwner!=owner)continue;
                         // The native AlwaysFront border draws over scene
                         // depth in the game camera. The fitted crowns
                         // use actual depth once the camera rotates.
@@ -1388,6 +1391,8 @@ internal sealed partial class Survey
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
                         uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
+                        if(glassRim && !artAngle && (normal.Z<.8f || trimInk==0))
+                            trimInk=GlassRoomArt.WallInk(scene.Frame.World.Paint[owner],trim,p,foundation);
                         // The fitted channel is a single-valued surface in
                         // sprite space. Every rotation has the same painted
                         // UV, including the two different rock courses.

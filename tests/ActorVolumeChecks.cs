@@ -6,6 +6,25 @@ internal static class ActorVolumeChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var cow=new Cutout(36,48,20,20){AnchorY=53};
+        cow.SeatHooves(0);
+        for(int y=30;y<48;y++)
+        for(int x=26;x<46;x++)
+            if(y<40 || x is >=27 and <=30 || x is >=40 and <=43 && y<46)cow.Paint(x,y);
+        cow.Volume=new(cow,.28f,ActorProfile.Cattle);
+        check(cow.SupportAnchor==(36,53) && cow.AnchorY==48 &&
+            cow.Volume.Corner(29,48,48,1).Z==0 && cow.Volume.Corner(41,46,48,1).Z==0 &&
+            cow.LocalHeight(41,45)<1,"both cow hooves rest on the ground independently of the collision box");
+        foreach(int source in new[]{6,86})
+        {
+            var mask=new float[96*96];
+            cow.Project(mask,96,96,36,source,18,120,0);
+            check(mask[(source<48?48:47)*96+28]>.8f && mask[(source<48?46:45)*96+41]>.8f &&
+                mask[47*96+35]==0,$"a light at Y {source} keeps the cow's two foot shadows attached with open space between");
+        }
+        cow.AnchorY=53;
+        cow.SeatHooves(4);
+        check(cow.AnchorY==52,"a jumping cow keeps the real elevation of the jump");
         var near=SerpentArt.At(2560,1200,384,160);
         var trailing=SerpentArt.At(2600,1296,384,160);
         check(near.Center==new Vector2(272,152) && near.Foot==new Vector2(272,164) &&

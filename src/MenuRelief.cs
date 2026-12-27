@@ -3,10 +3,10 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal enum MenuLayer { Backdrop, Cloud, Scenery, Panel, Icon, Ink }
-internal enum MenuCoin { None, TitleIcon, Gold }
+internal enum MenuArt { None, TitleButtons, Gold }
 
 internal readonly record struct MenuSprite(uint[] Pixels,int Width,int Height,Vector2 At,Vector2 Right,
-    Vector2 Down,Vector2 Uv,Vector2 Span,float Opacity,MenuLayer Layer,MenuClip Clip=default,MenuCoin Coin=MenuCoin.None);
+    Vector2 Down,Vector2 Uv,Vector2 Span,float Opacity,MenuLayer Layer,MenuClip Clip=default,MenuArt Art=MenuArt.None);
 internal readonly record struct MenuClip(int Left,int Top,int Right,int Bottom);
 
 // The menu is drawn by Stardew. Sample its native sprite layers in paint
@@ -23,20 +23,13 @@ internal sealed class MenuRelief
     // The title cloud atlas also holds the foreground trees and publisher art.
     internal static bool TitleCloudFrame(float y,float span)=>Math.Max(y,y+span)<=540.01f;
 
-    // Native gold icon on the Exit button, in its normal and hover frames.
-    // The surrounding board, red ribbon and painted shadow keep their materials.
-    static readonly ushort[] exitGold={
-        0x03c0,0x0220,0x0190,0x01f8,0x7bfc,0xfffc,0xfffe,
-        0x7ffc,0xfffe,0xffff,0x7fff,0x7fff,0x7ffe,0x3ffc
-    };
+    // The three silver nail shades only occur on the 23 nail heads in
+    // the native title lettering. Source coordinates survive menu scaling.
+    static bool Nail(int x,int y,uint paint)=>x is >=26 and <375 && y is >=26 and <170 &&
+        (paint&0xffffff) is 0xb8c6e0 or 0x717c91 or 0xedf3ff;
 
-    static bool IsCoin(MenuCoin coin,int x,int y)
-    {
-        if(coin==MenuCoin.Gold)return true;
-        if(coin!=MenuCoin.TitleIcon || (uint)(x-250)>=16)return false;
-        int row=y>=280?y-280:y-222;
-        return (uint)row<exitGold.Length && (exitGold[row]&(1<<(x-250)))!=0;
-    }
+    internal static bool CurrencyFrame(int x,int y,int width,int height)=>
+        x==193 && y==373 && width==9 && height is 9 or 10;
 
     public MenuRelief(int width,int height)
     {
@@ -55,7 +48,7 @@ internal sealed class MenuRelief
 
     internal void Stamp(in MenuSprite sprite)
     {
-        var (pixels,width,height,at,right,down,uv,span,opacity,layer,clip,coin)=sprite;
+        var (pixels,width,height,at,right,down,uv,span,opacity,layer,clip,art)=sprite;
         float det=right.X*down.Y-right.Y*down.X;
         if(MathF.Abs(det)<.01f || opacity<.12f)return;
         var a=at/Step;var b=(at+right)/Step;var c=(at+down)/Step;var d=(at+right+down)/Step;
@@ -110,8 +103,14 @@ internal sealed class MenuRelief
                 MenuLayer.Scenery=>Kind.Rock,
                 _=>Kind.Ground
             };
-            bool polished=IsCoin(coin,sx,sy);
-            var material=polished?new Material(1,.13f):Surface.Estimate(kind,red,green,blue,Math.Min(1,gradient.Length()));
+            bool polished=art==MenuArt.Gold;
+            bool nail=art==MenuArt.TitleButtons && Nail(sx,sy,paint);
+            bool chicken=art==MenuArt.TitleButtons && sx is >=248 and <=266 &&
+                sy is >=222 and <=237 or >=280 and <=295;
+            var material=polished?new Material(1,.13f):nail?new Material(.94f,.28f):
+                chicken?new Material(0,1):Surface.Estimate(kind,red,green,blue,Math.Min(1,gradient.Length()));
+            if(nail || polished)
+                normal=Vector3.Normalize(new Vector3(-gradient*(nail?.45f:.68f),1));
             float depth=layer switch {MenuLayer.Backdrop=>-960,MenuLayer.Cloud=>-800,MenuLayer.Scenery=>-620,
                 MenuLayer.Panel=>0,_=>110};
             Cells[index]=new(normal,material,depth+(layer==MenuLayer.Cloud?0:relief*38),false,polished);
@@ -143,11 +142,12 @@ internal sealed class MenuRelief
         var scaled=fromLight/radius;
         float falloff=Surface.Sat(1-scaled.LengthSquared());
         if(falloff==0)return (.86f,0);
-        var direction=Vector3.Normalize(new Vector3(scaled,.64f));
+        var direction=Vector3.Normalize(new Vector3(scaled,.96f));
         float incidence=Math.Max(0,Vector3.Dot(sample.Normal,direction));
         float spec=Lighting.MetalSpecular(sample.Normal,direction,Vector3.UnitZ,
             sample.Material.Metal,sample.Material.Rough,incidence);
-        float reflection=sample.Coin?Math.Min(.85f,spec*.24f):Math.Min(.24f,spec*.08f);
-        return (Math.Min(1,.86f+falloff*incidence*.2f),falloff*falloff*(incidence*.042f+reflection));
+        float reflection=sample.Coin?Math.Min(.82f,spec*.24f):
+            sample.Material.Metal>.9f?Math.Min(.47f,spec*.14f):Math.Min(.20f,spec*.068f);
+        return (Math.Min(1,.86f+falloff*incidence*.16f),sample.Material.Rough==1?0:falloff*(incidence*.027f+reflection));
     }
 }

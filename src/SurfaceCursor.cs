@@ -54,10 +54,9 @@ internal static class SurfaceCursor
         }
         if(overlay is Vector2 pointer)
         {
-            // Indoors the actual pointer stays above the cutaway and does
-            // not inherit the radius or occlusion of the picked geometry.
-            DrawPointer(batch,pointer,scale);
-            return;
+            // Keep the indoor overlay above the cutaway, but sample the same
+            // depth contour as the outdoor and object review views.
+            origin=pointer-new Vector2(x+.5f,y+.5f)*scale;
         }
         const int stampWidth=Scene.CursorStampSize,half=stampWidth/2;
         Span<byte> stamp=stackalloc byte[stampWidth*stampWidth];

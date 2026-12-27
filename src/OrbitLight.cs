@@ -224,7 +224,7 @@ internal sealed class ActorRays
             float inv=1/ray.Y,t=(plane.Y-p.Y)*inv;
             float reach=(volume?.Reach??0)*Abs(inv);
             if(t+reach<=0 || t-reach>=1)return false;
-            if(t>0 && t<1)
+            if(t>0 && t<1 && volume?.OffsetFeet!=true)
             {
                 float x=p.X+t*ray.X,y=plane.Y-p.Z-t*ray.Z;
                 if(volume!=null)
@@ -387,7 +387,7 @@ internal sealed class OrbitLight
         if(cosine<=0 || (options.Shadows && Blocked(p,ray,owner,lantern:light==lamp)))return 0;
         // Orbit applies direct exposure to the whole color, while the
         // live pass splits it across diffuse and additive channels.
-        return cosine*(torch?.46f*Lighting.TorchEnergy(dd):fall*fall/(1+dd/(range*10)));
+        return cosine*(torch?.46f*Lighting.TorchEnergy(dd):.85f*fall*Sqrt(fall)/(1+dd/(range*15)));
     }
 
     internal Vector3 HandleGlint(Vector3 point,Vector3 normal,Vector3 eye,int owner)

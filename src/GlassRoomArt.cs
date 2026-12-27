@@ -9,8 +9,87 @@ internal static class GlassRoomArt
         (wall(9,7) is 2009 or 2046) && (wall(10,7) is 1977 or 2047) && front(9,6)==2014 && front(18,4)==2077;
 
     internal static bool Basin(int index)=>index is 2014 or 2015 or 2009 or 1977 or 2046 or 2047;
+    // Native townInterior sprites. The roof turns are layered over the
+    // outer pane, so both 3 and 11 belong to the right bay.
     internal static bool Pane(int index)=>index is >=1978 and <=1981 or >=2010 and <=2013 or
         >=2042 and <=2045 or 2074 or 2077;
+    internal static bool Rear(int id)=>id is 10 or 1979 or 1980 or 2011 or 2012 or 2043 or 2044;
+    internal static bool LeftBay(int id)=>id is 1 or 1978 or 2010 or 2042 or 2074;
+    internal static bool RightBay(int id)=>id is 3 or 11 or 1981 or 2013 or 2045 or 2077;
+
+    // First rim pixel is at row 8, rear sill at row 112. The cutaway
+    // paint above the side bays projects into their existing walls.
+    // At the south entrance the last 165 is a threshold, never a dam.
+    internal const int RailHeight=112-8;
+    internal static IndoorWall.Trim? Border(int x,int y,int id)
+    {
+        bool matches=(x,y,id) switch
+        {
+            (0,1,32) or (19,1,11 or 36)=>true,
+            (0,>=2 and <=21,64) or (19,>=2 and <=21,68)=>true,
+            (0,22,160) or (1,22,161) or (9,22,162) or (11,22,163) or
+            (18,22,166) or (19,22,167)=>true,
+            (>=2 and <=8 or >=12 and <=17,22,165)=>true,
+            (9,23,96) or (10,23,165) or (11,23,130)=>true,
+            _=>false
+        };
+        if(!matches)return null;
+        var side=id switch
+        {
+            32 or 64 or 96=>IndoorWall.Side.Left,
+            36 or 68 or 130=>IndoorWall.Side.Right,
+            _=>IndoorWall.Side.Front
+        };
+        return new(RailHeight,false,y<8 || y==23 && id==165,side,id);
+    }
+
+    // The orange band is eight texels wide. Sweep it around the two
+    // chamfered corners and turn the jambs south at the open door.
+    // Native-view caps keep the painted top at its original projection.
+    internal static Structure Wall(Facet[] caps,int id)
+    {
+        var faces=new List<Facet>(12);
+        void Strip(float x0,float x1,float back0,float back1,float front0,float front1)
+        {
+            var a=new Vector3(x0,back0-16,0);var b=new Vector3(x1,back1-16,0);
+            var c=new Vector3(x1,front1-16,0);var d=new Vector3(x0,front0-16,0);
+            var up=Vector3.UnitZ*RailHeight;
+            faces.Add(new(a+up,b+up,c+up,Vector3.UnitZ));
+            faces.Add(new(c+up,d+up,a+up,Vector3.UnitZ));
+            Side(a,b);Side(b,c);Side(c,d);Side(d,a);
+            void Side(Vector3 p,Vector3 q)
+            {
+                var n=Vector3.Normalize(Vector3.Cross(q-p,up));
+                faces.Add(new(p,q,q+up,n));faces.Add(new(q+up,p+up,p,n));
+            }
+        }
+        switch(id)
+        {
+            case 64: case 96: Strip(8,16,0,0,16,16);break;
+            case 68: case 130: Strip(0,8,0,0,16,16);break;
+            case 160: Strip(8,16,0,0,8,16);break;
+            case 167: Strip(0,8,0,0,16,8);break;
+            case 161: Strip(0,8,0,8,16,16);Strip(8,16,8,8,16,16);break;
+            case 166: Strip(0,8,8,8,16,16);Strip(8,16,8,0,16,16);break;
+            default: Strip(0,16,8,8,16,16);break;
+        }
+        return new(caps,16,16,16,physicalFaces:faces.ToArray());
+    }
+
+    // Use the captured rail grain on the previously hidden faces.
+    // The light/dark edges at each panel joint come from the same tile.
+    internal static uint WallInk(Cutout art,IndoorWall.Trim trim,Vector3 point,float level)
+    {
+        int strip=9+((int)Math.Max(0,point.Z-level)%32)/5;
+        int u=((int)MathF.Floor(point.X)-art.Left)&15;
+        int v=((int)MathF.Floor(point.Y-level)-art.Y)&15;
+        if(trim.Side==IndoorWall.Side.Left)u=strip;
+        else if(trim.Side==IndoorWall.Side.Right)u=15-strip;
+        else v=strip;
+        uint sample=art.Pixel(art.Left+u,art.Y-16+v);
+        return sample==0?0xff284c82u:sample;
+    }
+
     internal static bool Frame(Design shape)=>shape is Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight;
     internal static bool Model(Design shape)=>Frame(shape) || shape is Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose;
 

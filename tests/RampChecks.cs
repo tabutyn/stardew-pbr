@@ -242,7 +242,7 @@ internal static class RampChecks
             var hit=scene.Pick(Mid,y);
             return Near(hit.Point.Z,Z(y+.5f)) && Near(hit.Point.Y,y+.5f+Z(y+.5f)) &&
                 Near(hit.Screen.Y,y+.5f) && hit.Form==Form.Plane && Vector3.Distance(hit.Normal,normal)<.0001f &&
-                Vector3.Distance(hit.Light,hit.Point+normal*12)<.001f && scene.Ground[y*W+Mid];
+                Vector3.Distance(hit.Light,hit.Point+normal*Contact.StandOff)<.001f && scene.Ground[y*W+Mid];
         }),"the exact 71 painted rows have a continuous world grade, normal, lamp and inverse projection");
         check(t.Support(Mid,Start)==60 && t.Support(Mid,End)==0 &&
               Near(t.Support(Mid,End-1),Z(159)) && Near(t.Support(Mid,End-2),Z(158)),

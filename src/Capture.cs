@@ -59,7 +59,10 @@ internal sealed partial class Capture
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepDebris)));
         harmony.Patch(AccessTools.Method(typeof(TemporaryAnimatedSprite),"draw",
             new[]{typeof(SpriteBatch),typeof(bool),typeof(int),typeof(int),typeof(float)}),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTransient)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(ObserveIntake)));
+        harmony.Patch(AccessTools.Method(typeof(Farmer),"showItemIntake",new[]{typeof(Farmer)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(BeforeIntake)),
+            postfix:new HarmonyMethod(typeof(Capture),nameof(AfterIntake)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"GetScreenshotRegion"),
             postfix:new HarmonyMethod(typeof(Capture),nameof(Crop)));
         var type=typeof(SpriteBatch).Assembly.GetType("Microsoft.Xna.Framework.Graphics.SpriteBatcher",true);
@@ -345,6 +348,7 @@ internal sealed partial class Capture
         {
             Objects=objects;
             dropLocation=null;
+            Fruit=null;
             Quads.Clear();
             islandAnchors.Clear();
             calderaAnchors.Clear();
@@ -424,6 +428,7 @@ internal sealed partial class Capture
                 }
                 var profile=c switch
                 {
+                    FarmAnimal animal when animal.type.Value.EndsWith("Cow",StringComparison.OrdinalIgnoreCase) => ActorProfile.Cattle,
                     StardewValley.Monsters.GreenSlime or StardewValley.Monsters.BigSlime or
                         StardewValley.Monsters.DustSpirit => ActorProfile.Rounded,
                     StardewValley.Monsters.RockCrab or StardewValley.Monsters.RockGolem => ActorProfile.Armored,
@@ -557,6 +562,7 @@ internal sealed partial class Capture
                         best=dx*dx+dy*dy;
                         sheet.AnchorX=a.X;
                         sheet.AnchorY=a.Y;
+                        if(a.Profile==ActorProfile.Cattle)sheet.SeatHooves(a.Y-a.DrawY);
                         swimming=a.Swimming;
                         profile=a.Profile;
                     }
@@ -915,7 +921,7 @@ internal sealed partial class Capture
         mapBuildings=new(farm);
         if(!farm.IsOutdoors)
         {
-            wallpaper=new(farm);
+            wallpaper=new(farm,mapBuildings.GlassRoom);
             if(wallpaper.HasWalls || farm is StardewValley.Locations.DecoratableLocation)
             {
                 world.OrbitMatte=new bool[w*h];

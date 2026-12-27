@@ -47,7 +47,14 @@ internal sealed class Cutout
     internal OrchardStyle Orchard;
     // A fruit sheet sits in front of its crown but uses the root's ground.
     internal int? PanelY;
-    internal (int X,int Y)? SupportAnchor {get;init;}
+    internal (int X,int Y)? SupportAnchor {get;set;}
+    internal void SeatHooves(int jump)
+    {
+        // Sample the terrain at the animal's collision footprint but
+        // project the silhouette from its lowest painted hoof.
+        SupportAnchor=(AnchorX,AnchorY);
+        AnchorY=Y+Math.Max(0,jump);
+    }
     internal int PlaneY=>PanelY??AnchorY;
     internal Cutout Snapshot()=>(Cutout)MemberwiseClone();
     public void Paint(int x,int y,uint rgba)
@@ -81,7 +88,7 @@ internal sealed class Cutout
     int SurfaceIndex(int x,int y)=>(y-Y+Height)*Width+x-Left;
     public float LocalHeight(int x,int y)=>
         RailArt!=null?RailArt.Depth[SurfaceIndex(x,y)]:
-        Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume?.DepthAt(x,y)??0));
+        Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume is { } body?body.DepthAt(x,y)+body.ShiftAt(x,y):0));
     public Vector3 LocalNormal(int x,int y)
     {
         if(RailArt!=null)return RailArt.Normal(SurfaceIndex(x,y));
@@ -155,13 +162,23 @@ internal sealed class Cutout
             for(int j=0;j<samples;j++)
             {
                 float z=Lift+v+(j+.5f)/samples;
-                int row=AnchorY+Lift+(int)Floor((z+AnchorY-Y)*sy);
-                if((uint)row>=h)continue;
-                int left=origin+(int)Floor((z+AnchorY-Y)*sx+.5f);
-                int start=Math.Max(0,-left),end=Math.Min(Width,w-left);
+                float rise=z+AnchorY-Y;
+                int baseRow=AnchorY+Lift+(int)Floor(rise*sy);
+                int baseLeft=origin+(int)Floor(rise*sx+.5f);
+                bool hooves=v<7 && Volume?.OffsetFeet==true;
+                if(!hooves && (uint)baseRow>=h)continue;
+                int start=hooves?0:Math.Max(0,-baseLeft),end=hooves?Width:Math.Min(Width,w-baseLeft);
                 for(int u=start;u<end;u++)
                 {
                     if(alpha[v*Width+u]==0)continue;
+                    int row=baseRow,left=baseLeft;
+                    if(hooves)
+                    {
+                        float shift=Volume!.ShiftAt(origin+u,Y-v-1);
+                        row=AnchorY+Lift+(int)Floor(shift+(rise+shift)*sy);
+                        left=origin+(int)Floor((rise+shift)*sx+.5f);
+                        if((uint)row>=h || (uint)(left+u)>=w)continue;
+                    }
                     int i=row*w+left+u;
                     buffer[i]=Max(buffer[i],amount);
                     if(Volume is { } body)
@@ -256,8 +273,9 @@ internal sealed class Scene
             if(trim.Rear)
                 return new(x,wall.Front+level+trim.Height+Contact.StandOff,
                     level+trim.Height-LanternMotion.Radius/Frame.Reconstruction.ZScale);
-            if(trim.Side==IndoorWall.Side.Left)x=wall.Art.X+Contact.StandOff;
-            else if(trim.Side==IndoorWall.Side.Right)x=wall.Art.X+wall.Width-Contact.StandOff;
+            float inset=trim.GlassTile>=0?wall.Width:0;
+            if(trim.Side==IndoorWall.Side.Left)x=wall.Art.X+inset+Contact.StandOff;
+            else if(trim.Side==IndoorWall.Side.Right)x=wall.Art.X+wall.Width-inset-Contact.StandOff;
             else y=wall.Front-Contact.StandOff;
             return new(x,y+level,level+Contact.StandOff/Frame.Reconstruction.ZScale);
         }
@@ -483,6 +501,45 @@ internal sealed class Scene
         int x=(int)Floor(hit.Screen.X),y=(int)Floor(hit.Screen.Y);
         ReadOnlySpan<int> neighbors=stackalloc int[]{-size,-1,1,size};
         stamp.Clear();
+        if(hit.Form is not (Form.Plane or Form.Water))
+        {
+            // Clip the footprint against the visible sprite. A curved face
+            // can turn through a large angle within three source pixels.
+            // Trace its connected interior, including a rim where it ends.
+            Span<int> queue=stackalloc int[size*size];
+            int head=0,tail=1;
+            queue[0]=half*size+half;
+            stamp[queue[0]]=3;
+            while(head<tail)
+            {
+                int k=queue[head++];
+                foreach(int offset in neighbors)
+                {
+                    int next=k+offset;
+                    if(stamp[next]!=0)continue;
+                    int u=x+next%size-half,v=y+next/size-half;
+                    if((uint)u>=W || (uint)v>=H || Abs(u-x)>5 || Abs(v-y)>5)continue;
+                    var p=Pick(u,v,actors);
+                    if(p.Owner!=hit.Owner || p.Form!=hit.Form ||
+                        Vector3.DistanceSquared(p.Point,hit.Point)>12.25f)continue;
+                    stamp[next]=3;
+                    queue[tail++]=next;
+                }
+            }
+            for(int j=0;j<tail;j++)
+            {
+                int k=queue[j];
+                foreach(int offset in neighbors)
+                {
+                    if(stamp[k+offset]>=2)continue;
+                    stamp[k]=2;
+                    stamp[k+offset]=1;
+                }
+            }
+            for(int j=0;j<tail;j++)
+                if(stamp[queue[j]]==3)stamp[queue[j]]=0;
+            return;
+        }
         int quadrants=0,count=0;
         for(int j=-6;j<=6;j++)
         for(int i=-5;i<=5;i++)
