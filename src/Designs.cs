@@ -84,7 +84,8 @@ internal enum Design
     CritterScarecrow, MaskScarecrow, DeluxeScarecrow,
     StoneSign, LightningRod, AutoGrabber, AutoPetter, MushroomLog, RipeMushroomLog,
     StoneChest, BigStoneChest, JunimoChest, MiniFridge,
-    WaterObelisk, IslandObelisk
+    WaterObelisk, IslandObelisk,
+    Crystalarium, CoffeeMaker, Telephone, SodaCabinet, MushroomTray
 }
 
 internal static class Designs
@@ -155,7 +156,9 @@ internal static class Designs
             "Mini-Shipping Bin"=>Design.Bin, "Bait Maker"=>Design.BaitMaker,
             "Worm Bin" or "Deluxe Worm Bin"=>Design.WormBin,
             "Dehydrator"=>Design.Dehydrator, "Recycling Machine"=>Design.RecyclingMachine,
-            "Seed Maker"=>Design.SeedMaker, "Crystalarium"=>Design.Machine,
+            "Seed Maker"=>Design.SeedMaker, "Crystalarium"=>Design.Crystalarium,
+            "Coffee Maker"=>Design.CoffeeMaker, "Telephone"=>Design.Telephone,
+            "Soda Machine"=>Design.SodaCabinet, "Mushroom Box"=>Design.MushroomTray,
             "Wood Chipper"=>Design.WoodChipper, "Hopper"=>Design.ItemHopper, "Feed Hopper"=>Design.FeedHopper,
             "Bone Mill"=>Design.BoneMill, "Deconstructor"=>Design.Deconstructor,
             "Stone Frog"=>Design.StoneFrog, "Stone Owl"=>index==54?Design.ClawedOwl:Design.PlinthOwl,
@@ -182,7 +185,8 @@ internal static class Designs
                 96 or 97 or 98=>Design.Jar, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
                 16=>Design.CheesePress, 158=>Design.SlimePress, 182=>Design.GeodeCrusher, 17 or 18=>Design.Textile, 247=>Design.SewingStation,
                 20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
-                21 or 246=>Design.Machine, 209=>Design.MiniJukebox,
+                21=>Design.Crystalarium, 246=>Design.CoffeeMaker, 214 or 215=>Design.Telephone,
+                117=>Design.SodaCabinet, 128=>Design.MushroomTray, 209=>Design.MiniJukebox,
                 239=>Design.FarmComputer, 22 or 23 or 26 or 66=>Design.Bench, 208=>Design.Workbench, 67=>Design.Stool, 27=>Design.Chair, 65=>Design.FancyTable,
                 29=>Design.Obelisk, 238=>Design.MiniObelisk, 35 or 46=>Design.Log,
                 283=>Design.MushroomLog, 284=>Design.RipeMushroomLog,
@@ -192,7 +196,7 @@ internal static class Designs
                 290=>Design.BlessingFigure, 292=>Design.DwarfFigure,
                 9=>Design.LightningRod, 165 or 166=>Design.AutoGrabber, 272 or 273=>Design.AutoPetter,
                 37=>Design.Sign, 38=>Design.StoneSign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.GardenPlanter,
-                68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
+                68=>Design.Clock, 71 or 45=>Design.Flat,
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
                 147=>Design.StumpFireBowl, 148=>Design.CarvedFireBowl, 149=>Design.SkullFireBowl,
                 150=>Design.BarrelFireBowl, 151=>Design.MarbleFireBowl,
@@ -210,7 +214,7 @@ internal static class Designs
                 101=>Design.Incubator, 104=>Design.PanelHeater,
                 221=>Design.Pedestal, 231=>Design.SolarCollector, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
-                64 or 79 or 80 or 81 or 117 or 119 or 121 or 123 or 125 or 175 or 216 or 263=>Design.Box,
+                64 or 79 or 80 or 81 or 119 or 121 or 123 or 125 or 175 or 216 or 263=>Design.Box,
                 _=>Design.Figure
             }
         };

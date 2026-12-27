@@ -40,7 +40,8 @@ internal sealed partial class LiveObjects
         if(obj.GetType()!=typeof(ItemObject) || obj.isLamp.Value || !MachinePose.Supported)return false;
         var design=Designs.Craft(-1,obj.Name,false,obj.QualifiedItemId);
         if(design==Design.AutoPetter)return AddPetter(tile,machine);
-        bool reviewedProcessor=design is Design.AutoGrabber or Design.MushroomLog || Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
+        bool reviewedProcessor=design is Design.AutoGrabber or Design.MushroomLog or Design.Crystalarium or Design.CoffeeMaker ||
+            Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
         if(!reviewedProcessor && design is not (Design.Jar or Design.Press or Design.Kiln or Design.Furnace or Design.Machine))
             return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
@@ -59,7 +60,9 @@ internal sealed partial class LiveObjects
         var obj=machine.Source;
         int index=obj.ParentSheetIndex;
         if(machine.Design==Design.AutoGrabber && (index!=165 || offset is <0 or >1) ||
-            machine.Design==Design.MushroomLog && (index!=283 || offset is <0 or >1))return false;
+            machine.Design==Design.MushroomLog && (index!=283 || offset is <0 or >1) ||
+            machine.Design==Design.Crystalarium && (index!=21 || offset!=0) ||
+            machine.Design==Design.CoffeeMaker && (index!=246 || offset!=0))return false;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
         var texture=Game1.bigCraftableSpriteSheet;
         if(data==null || texture==null || data.GetTexture()!=texture)return false;

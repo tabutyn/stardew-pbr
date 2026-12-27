@@ -25,7 +25,7 @@ internal static class PlaceableChecks
         ("Cheese Press",16,14,29,Design.CheesePress),
         ("Chest",130,16,22,Design.Chest),
         ("Crab Pot",-1,16,15,Design.CrabPot),
-        ("Crystalarium",21,16,26,Design.Machine),
+        ("Crystalarium",21,16,26,Design.Crystalarium),
         ("Dark Sign",39,16,30,Design.DarkSign),
         ("Deconstructor",265,16,31,Design.Deconstructor),
         ("Dehydrator",286,16,29,Design.Dehydrator),
@@ -126,6 +126,7 @@ internal static class PlaceableChecks
         HardwareProfiles(check);
         CollectorProfiles(check);
         StorageProfiles(check);
+        WorkshopProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -180,6 +181,26 @@ internal static class PlaceableChecks
             NativeStorage.Opening(Design.MiniFridge,217,217)==0 &&
             NativeStorage.Opening(Design.MiniFridge,217,218)==1,
             "only the mini fridge's lower door opens forward, with the upper cabinet fixed");
+    }
+
+    static void WorkshopProfiles(Action<bool,string> check)
+    {
+        var coffee=Builder.Make(Design.CoffeeMaker,16,28,10);
+        int spoutRow=coffee.RearDepth-4;
+        check(!coffee.BlocksColumn(8,spoutRow,7.75f,9.25f) && coffee.BlocksColumn(8,spoutRow,11.75f,12.25f) &&
+              coffee.BlocksColumn(2,spoutRow,7.75f,9.25f) && coffee.BlocksColumn(8,spoutRow,14.75f,16.75f),
+            "the coffee maker has clearance under its solid spout, housing and side support");
+
+        var crystal=Builder.Make(Design.Crystalarium,16,26,10);
+        check(crystal.WorldFaces.Any(f=>!f.CastsShadow) && !crystal.BlocksColumn(8,crystal.RearDepth-2,6.75f,8.75f) &&
+              crystal.BlocksColumn(8,crystal.RearDepth-5,6.75f,8.75f) &&
+              crystal.BlocksColumn(8,crystal.RearDepth-9,6.75f,8.75f),
+            "the crystalarium pane passes light into the chamber and the crystal and rear case cast shadows");
+
+        var tray=Builder.Make(Design.MushroomTray,16,22,13);
+        check(!tray.BlocksColumn(8,8,5.55f,6.55f) && tray.BlocksColumn(8,8,3.75f,4.05f) &&
+              tray.BlocksColumn(1,8,5.55f,6.55f),
+            "the mushroom tray soil is recessed below the physical rim");
     }
 
     static void CollectorProfiles(Action<bool,string> check)
