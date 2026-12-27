@@ -8,6 +8,7 @@ internal static class OrbitColorTests
     internal static void Run(Action<bool,string> check)
     {
         PaintedBank(check);
+        BuildingPaint(check);
         const int w=112,h=144,rw=79,rh=65;
         var rgb=new byte[w*h*3];
         var tiles=new TileInfo[7*9];
@@ -113,6 +114,46 @@ internal static class OrbitColorTests
         check(small==game && game.Approach(new Orbit(.01f,45),.5f)==new Orbit(.01f,45),
             "camera easing crosses north by the short arc and settles exactly");
     }
+    static void BuildingPaint(Action<bool,string> check)
+    {
+        const int w=144,h=176,left=16,top=20;
+        var barn=new Sprite(Kind.Barn,left,top,112,107,top+107,52,Design.Barn);
+        var mesh=Proxy.Build(new[]{barn})[0].Mesh!;
+        var rgb=new byte[w*h*3];
+        var owners=new int[w*h];
+        for(int y=0;y<barn.Height;y++)
+        for(int x=0;x<barn.Width;x++)
+        {
+            if(!mesh.Hit(x,y,out _,out _))continue;
+            int i=(y+top)*w+x+left;
+            owners[i]=1;
+            rgb[i*3]=200;
+            rgb[i*3+1]=31;
+        }
+        var scene=new Scene(new(w,h,rgb,owners,new[]{new Sprite(Kind.Ground,0,0,w,h),barn},
+            Array.Empty<Vector2>()));
+        var facade=scene.Pick(left+37,top+81);
+        var roof=scene.Pick(left+68,top+28);
+        check(OrbitArt.HasBuildingPaint(scene,1,facade.Point,facade.Normal,0) &&
+            OrbitArt.HasBuildingPaint(scene,1,roof.Point,roof.Normal,0) &&
+            !OrbitArt.HasBuildingPaint(scene,1,facade.Point,Vector3.UnitX,0) &&
+            !OrbitArt.HasBuildingPaint(scene,1,facade.Point,-Vector3.UnitY,0) &&
+            !OrbitArt.HasBuildingPaint(scene,1,roof.Point-new Vector3(0,8,8),roof.Normal,0),
+            "building paint belongs to the visible facade and roof, clear of hidden walls and occluded faces");
+
+        var pixels=new uint[w*h];
+        var buffers=new OrbitBuffers(pixels.Length);
+        var lens=new OrbitLens(w,h,new Vector3(w/2,top+97,20),new Vector2(w/2,h/2));
+        var survey=new Survey(w,h,new Orbit(145,35),false,pixels,null,lens,Survey.Prepare(scene));
+        survey.Reuse(buffers);
+        var sky=new Sky(Vector3.UnitZ,Vector3.One,Vector3.Zero,Vector3.Zero,0);
+        survey.Draw(scene,null,new OrbitLight(scene,sky,new Vector3(-1000)));
+        int[] walls=Enumerable.Range(0,pixels.Length).Where(i=>buffers.Owners[i]==1 &&
+            (Math.Abs(buffers.Normals[i].X)>.99f || buffers.Normals[i].Y<-.99f)).ToArray();
+        check(walls.Length>0 && walls.All(i=>pixels[i]==0xff595959u),
+            "the rotated building raster uses one plain gray albedo for side and rear walls");
+    }
+
     static void PaintedBank(Action<bool,string> check)
     {
         const int w=96,h=112;

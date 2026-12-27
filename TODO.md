@@ -108,6 +108,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- `7b555d2fd68f` keeps building faces outside the original camera's view untextured in orbit and corrects the Barn trim and Big Barn roof against their native sprites. Debian passed 1,952 Release checks. Native SMAPI matched 56,755 game-angle contacts across five buildings. All 27,579 hidden samples across 15 rotated views used neutral gray while exposed faces retained their paint.
 - `4117c97` shortens the review HUD, adds an aisle in front of the exhibits, and separates drag-to-orbit from the Q material cycle. Release build clean, 1,949 checks including live/orbit material parity.
 - `0454217` draws the review pointer above the note panel. Isolated SMAPI verified the ring over Delete, and the merged Release suite passed 1,946 checks. The Linux shortcut uses its existing local note file alongside the shared sprite inventory.
 - `9905aae` keeps terrain redraws continuous, joins Edges to Crests, and fits walls to the saved Crest and Base strokes. Height view uses a plain cursor and distinct guide colors. Nudge and Crest Height were removed. The combined Windows build passed 1,941 Release checks.
