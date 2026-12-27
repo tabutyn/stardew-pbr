@@ -28,12 +28,14 @@ internal static class DropGeometry
     {
         readonly uint[] pixels;
         readonly ForageForm form;
+        readonly ChipForm chip;
         readonly Structure?[] profile=new Structure?[2];
 
-        internal Art(uint[] pixels,ForageForm form)
+        internal Art(uint[] pixels,ForageForm form,ChipForm chip=default)
         {
             this.pixels=pixels;
             this.form=form;
+            this.chip=chip;
         }
 
         bool Solid(uint color)=>ForageArt.Solid(form,(byte)(color>>24));
@@ -82,7 +84,8 @@ internal static class DropGeometry
                 for(int y=0;y<16;y++)
                 for(int x=0;x<16;x++)
                     if(Solid(pixels[y*16+(flip?15-x:x)]))full[y*16+x]=1;
-                profile[hand]=ForageArt.Build(form,16,16,0,0,full,flip);
+                profile[hand]=chip==ChipForm.None?ForageArt.Build(form,16,16,0,0,full,flip):
+                    ResourceChip.Build(chip,full);
             }
 
             // Scale the original physical form uniformly. Its former
@@ -92,10 +95,29 @@ internal static class DropGeometry
             Vector3 At(Vector3 p)=>p*scale+shift;
             var faces=profile[hand]!.WorldFaces.Select(f=>f with {A=At(f.A),B=At(f.B),C=At(f.C)}).ToList();
             var mesh=PlantGeometry.Stencil(faces,width,height,mask,.125f,separateShadowParts:true);
-            var material=ForageArt.Surface(form);
+            if(chip!=ChipForm.None && !mesh.NativeContacts)
+                mesh=SampleTinyChip(mesh,width,height,mask);
+            var material=chip==ChipForm.None?ForageArt.Surface(form):ResourceChip.Surface(chip);
             var sprite=new Sprite(Kind.Prop,left,top,width,height);
             return new PropShape(art,new Proxy(sprite,material,bottom,mesh.Depth,mesh),
                 foliage:material==Form.Shrub,ownPaint:true);
+        }
+
+        // A chip smaller than a source texel can leave no triangle at the
+        // raster center even when its point-sampled art is visible. Seed
+        // the painted contact from its shallow crown and keep the original
+        // physical facets for all oblique viewing and light rays.
+        static Structure SampleTinyChip(Structure physical,int w,int h,byte[] mask)
+        {
+            int first=Array.IndexOf(mask,(byte)1);
+            int x=first%w,y=first/w-h;
+            float z=Math.Clamp((physical.Center.Z+physical.Radius.Z)*.55f,.10f,-y-.5f);
+            var seed=new List<Facet>(2);
+            SpriteProfiles.Quad(seed,ArtCamera.Surface(x,y,z),ArtCamera.Surface(x+1,y,z),
+                ArtCamera.Surface(x+1,y+1,z),ArtCamera.Surface(x,y+1,z));
+            var guide=new Structure(seed.ToArray(),w,h,physical.RearDepth,true,physical.ForwardDepth,
+                physical.WorldFaces,separateShadowParts:true);
+            return SpriteSkin.Shape(guide,mask,false,preserveSolid:true,measuredContacts:true,minimumHeight:.125f);
         }
     }
 }
