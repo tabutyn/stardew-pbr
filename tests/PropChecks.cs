@@ -573,6 +573,15 @@ internal static class PropChecks
               jarInk.SequenceEqual(new[]{0xff3060c0u,0xff202020u,0xff804020u}) && tinted[0]==0xff202020u,
             "native colorable preserves use their secondary sprite and compose their dye without losing the base");
 
+        uint[] smokedInk={0xff986432u,0,0xff283c90u};
+        TabletopPlacement.Tint(smokedInk,smokedInk,TabletopPlacement.SmokeTint);
+        check(TabletopPlacement.SmokedParent("145")=="(O)145" &&
+              TabletopPlacement.SmokedParent("(O)Goby")=="(O)Goby" &&
+              TabletopPlacement.SmokedParent("(R)145")==null && TabletopPlacement.SmokedParent("168")==null &&
+              TabletopPlacement.SmokedParent(null)==null &&
+              smokedInk.SequenceEqual(new[]{0xff412f1du,0u,0xff111c55u}),
+            "smoked fish keep the parent silhouette and overlay the native glaze on that same frame");
+
         var service=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)341"))!;
         var token=PropShape.Make(Kind.Prop,relicInk,false,forage:ForageArt.Item("(O)GoldCoin"))!;
         var serviceFaces=service.At(service.Place(0,0)).Mesh!.WorldFaces;
