@@ -2138,6 +2138,7 @@
     {"Edge": {"X": 8, "Y": 143, "AlongX": true}, "Line": 0, "AX": 35, "AY": 510, "BX": 36, "BY": 510},
     {"Edge": {"X": 8, "Y": 143, "AlongX": true}, "Line": 1, "AX": 32, "AY": 569, "BX": 33, "BY": 569},
     {"Edge": {"X": 8, "Y": 143, "AlongX": true}, "Line": 1, "AX": 33, "AY": 569, "BX": 34, "BY": 570},
-    {"Edge": {"X": 8, "Y": 143, "AlongX": true}, "Line": 1, "AX": 34, "AY": 570, "BX": 36, "BY": 570}
+    {"Edge": {"X": 8, "Y": 143, "AlongX": true}, "Line": 1, "AX": 34, "AY": 570, "BX": 36, "BY": 570},
+    {"Edge": {"X": 131, "Y": 87, "AlongX": true}, "Line": 0, "AX": 528, "AY": 288, "BX": 529, "BY": 288}
   ]
 }
