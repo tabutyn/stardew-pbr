@@ -16,7 +16,9 @@ internal sealed partial class Builder
         Design.Smoker=>(15,12),
         Design.BoneMill=>(16,12), Design.WoodChipper=>(16,11), Design.Deconstructor=>(16,11),
         Design.FeedHopper=>(16,10), Design.ItemHopper=>(16,11), Design.BaitMaker=>(16,12),
-        Design.WormBin=>(16,12), _=>default
+        Design.WormBin=>(16,12), Design.HeavyFurnace=>(14,13), Design.MiniForge=>(16,12),
+        Design.SlimePress=>(16,12), Design.GeodeCrusher=>(16,10),
+        Design.SlimeIncubator=>(16,12), Design.OstrichIncubator=>(16,13), _=>default
     };
 
     // Source-pixel profiles use the cropped sprite's lower edge as the
@@ -164,7 +166,74 @@ internal sealed partial class Builder
                 Turn(8,5.7f,8,5.4f,24,(10.8f,.8f),(12.75f,1),(15,1),(15.5f,.43f),(13.45f,.4f));
                 Box(4.4f,11.6f,8.2f,10.15f,14.3f,16.4f);
                 break;
+            case Design.HeavyFurnace:
+                HeavyHearth();
+                break;
+            case Design.MiniForge:
+                Box(1.2f,5.1f,.1f,10.8f,0,10.5f);
+                Box(10.9f,14.8f,.1f,10.8f,0,10.5f);
+                Box(5.1f,10.9f,1.4f,10.8f,1.15f,10.5f);
+                Box(.5f,15.5f,.35f,11.4f,9.4f,12.25f);
+                Across(.45f,2.6f,11.5f,(.5f,12.8f),(11.4f,17.15f));
+                Across(13.4f,15.55f,11.5f,(.5f,12.8f),(11.4f,17.15f));
+                Box(2.6f,13.4f,.45f,2.35f,11.5f,13.4f);
+                Box(2.6f,13.4f,9.55f,11.4f,11.5f,17.15f);
+                Across(2.6f,13.4f,11.4f,(2.35f,12.35f),(9.55f,15.65f));
+                break;
+            case Design.SlimePress:
+                CornerBody(.05f,15.95f,.1f,10.8f,0,7.15f,2,1.55f,3);
+                Turn(8,5,5.55f,4.15f,24,(6.25f,.99f),(8.75f,1),(10.55f,.63f),(9.5f,.49f));
+                Turn(8,5.5f,1.68f,1.6f,16,(9.5f,1),(21.6f,1),(23,1.55f));
+                Box(1.45f,14.55f,4.45f,6.15f,13,15.55f);
+                foreach(float x in new[]{1.65f,14.35f})
+                    Turn(x,5.35f,1.6f,1.15f,16,(11.05f,.77f),(11.9f,1),(16.5f,1),(17.6f,.66f));
+                Inlet(8,6.15f,24.35f,7.45f,4.2f,-MathF.PI/3.5f);
+                break;
+            case Design.GeodeCrusher:
+                Box(.05f,3.15f,.1f,9.75f,0,19.5f);
+                Box(11.2f,14.8f,.1f,9.75f,0,19.5f);
+                Box(3.15f,11.2f,7.15f,9.75f,3.2f,19.5f);
+                Box(3.15f,11.2f,.1f,9.75f,3.2f,7.45f);
+                Box(3.15f,11.2f,.1f,9.75f,11.85f,13.55f);
+                Box(3.15f,11.2f,.1f,9.75f,17.7f,19.5f);
+                Box(14.55f,16,1.4f,4.55f,11.3f,14.5f);
+                Box(14.55f,16,1.4f,4.55f,5.0f,7.75f);
+                break;
+            case Design.SlimeIncubator:
+                CornerBody(.025f,15.975f,0,11.25f,0,4.4f,2.95f,1.6f,3);
+                Turn(8,6,7.95f,5.7f,24,(3.35f,.99f),(4.8f,1),(6.35f,.89f),(6.75f,.72f));
+                CornerBody(2.3f,13.7f,.65f,10.15f,4.75f,12.6f,1.55f,1.2f,3);
+                IncubatorGlass(12.2f,23.4f);
+                break;
+            case Design.OstrichIncubator:
+                CornerBody(.15f,15.85f,0,12.4f,0,13,2.5f,1.85f,3,.95f);
+                Turn(8,6.25f,7.85f,5.95f,24,(10.5f,.88f),(13.35f,1),(14.9f,.94f),
+                    (14.9f,.67f),(12.65f,.65f));
+                IncubatorGlass(13.5f,23.4f);
+                break;
         }
+    }
+
+    void HeavyHearth()
+    {
+        CornerBody(.1f,13.9f,0,12.85f,0,7.4f,2.25f,1.7f,3);
+        Box(.44f,3.05f,.35f,12.55f,6.3f,16.25f);
+        Box(10.95f,13.56f,.35f,12.55f,6.3f,16.25f);
+        Box(3.05f,10.95f,8.9f,12.55f,6.3f,18.25f);
+
+        (float X,float Z)[] crown={(.44f,16),(3.05f,19.8f),(5.15f,21.15f),
+            (8.85f,21.15f),(10.95f,19.8f),(13.56f,16)};
+        (float X,float Z)[] mouth={(.44f,15.65f),(3.05f,15.65f),(5.15f,17.1f),
+            (8.85f,17.1f),(10.95f,15.65f),(13.56f,15.65f)};
+        Extrude(.35f,10.15f,0,0,crown,underside:mouth);
+        Turn(7,8.45f,4.35f,2.6f,20,(19.1f,1),(22.5f,.9f),
+            (23.1f,.73f),(23.1f,.42f),(21.5f,.39f));
+    }
+
+    void IncubatorGlass(float bottom,float top)
+    {
+        Turn(8,6.4f,6.0f,4.5f,24,(bottom,.91f),(bottom+1.3f,1),(top-2.1f,1),
+            (top-.85f,.94f),(top,.65f));
     }
 
     // A hollow ring with an inset floor follows the painted opening.

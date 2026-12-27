@@ -34,9 +34,9 @@ internal static class PlaceableChecks
         ("Flute Block",-1,14,15,Design.Box),
         ("Furnace",13,14,28,Design.StandardFurnace),
         ("Garden Pot",62,16,20,Design.Pot),
-        ("Geode Crusher",182,16,28,Design.Press),
+        ("Geode Crusher",182,16,28,Design.GeodeCrusher),
         ("Gold Brazier",145,14,24,Design.Brazier),
-        ("Heavy Furnace",288,14,30,Design.Furnace),
+        ("Heavy Furnace",288,14,30,Design.HeavyFurnace),
         ("Heavy Tapper",264,15,26,Design.Tapper),
         ("Hopper",275,16,27,Design.ItemHopper),
         ("Iridium Sprinkler",-1,16,15,Design.IridiumSprinkler),
@@ -46,20 +46,20 @@ internal static class PlaceableChecks
         ("Loom",17,16,24,Design.Textile),
         ("Marble Brazier",151,14,25,Design.Brazier),
         ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
-        ("Mini-Forge",294,16,28,Design.Furnace),
+        ("Mini-Forge",294,16,28,Design.MiniForge),
         ("Mini-Jukebox",209,16,32,Design.Machine),
         ("Mini-Obelisk",238,16,31,Design.Obelisk),
         ("Mushroom Log",283,16,22,Design.Log),
         ("Oil Maker",19,14,23,Design.OilMaker),
-        ("Ostrich Incubator",254,16,32,Design.Jar),
+        ("Ostrich Incubator",254,16,32,Design.OstrichIncubator),
         ("Preserves Jar",15,16,26,Design.PreservesJar),
         ("Quality Sprinkler",-1,16,14,Design.QualitySprinkler),
         ("Recycling Machine",20,14,24,Design.RecyclingMachine),
         ("Scarecrow",8,16,31,Design.FarmScarecrow),
         ("Seed Maker",25,14,24,Design.SeedMaker),
         ("Skull Brazier",149,14,23,Design.Brazier),
-        ("Slime Egg-Press",158,16,32,Design.Press),
-        ("Slime Incubator",156,16,32,Design.Jar),
+        ("Slime Egg-Press",158,16,32,Design.SlimePress),
+        ("Slime Incubator",156,16,32,Design.SlimeIncubator),
         ("Solar Panel",231,16,26,Design.Solar),
         ("Sprinkler",-1,14,13,Design.Sprinkler),
         ("Staircase",71,16,16,Design.Flat),
@@ -87,6 +87,7 @@ internal static class PlaceableChecks
         ReviewedMachineSurfaces(check);
         MachinePaintOwnership(check);
         FeedAndCollectionProfiles(check);
+        HeatAndPressProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -362,6 +363,49 @@ internal static class PlaceableChecks
               worm.Column(3,5)>worm.Column(8,5)+1 &&
               worm.WorldFaces.Any(face=>face.Normal.X>.4f && face.Normal.Y>.4f),
             "the bait maker has two raised fittings and the worm bin an inset lid within curved sides");
+    }
+
+    static void HeatAndPressProfiles(Action<bool,string> check)
+    {
+        var furnace=Builder.Make(Design.HeavyFurnace,14,30,13);
+        check(!furnace.BlocksColumn(7,11,11,11) && furnace.BlocksColumn(7,2,11,11) &&
+              furnace.BlocksColumn(2,11,11,11) && furnace.BlocksColumn(7,11,5,5) &&
+              furnace.BlocksColumn(7,11,15,15),
+            "the furnace mouth is open with solid jambs, a floor, an arch and an inside back");
+
+        var forge=Builder.Make(Design.MiniForge,16,28,12);
+        check(forge.Column(1,4)>forge.Column(8,4)+.8f && forge.Column(1,3)>forge.Column(1,8)+1 &&
+              !forge.BlocksColumn(8,7,.5f,.5f) && forge.BlocksColumn(2,7,.5f,.5f),
+            "the forge has a recessed pitched tray above a raised heater between its feet");
+
+        var geodes=Builder.Make(Design.GeodeCrusher,16,28,10);
+        check(!geodes.BlocksColumn(7,8,9,9) && geodes.BlocksColumn(7,8,13,13) &&
+              geodes.BlocksColumn(7,2,9,9) && !geodes.BlocksColumn(7,8,2,2),
+            "the crusher openings and foot gap stop at the physical cabinet rear");
+
+        var press=Builder.Make(Design.SlimePress,16,32,12);
+        check(press.BlocksColumn(8,6,11,11) && !press.BlocksColumn(5,9,11,11) &&
+              press.BlocksColumn(2,6,13,13) && press.WorldFaces.Any(f=>f.A.Z>23 && f.Normal.Z>.4f),
+            "the slime press has a central stem, side fittings and a raised funnel");
+
+        var slime=Builder.Make(Design.SlimeIncubator,16,32,12);
+        var egg=Builder.Make(Design.OstrichIncubator,16,32,13);
+        check(slime.Column(8,6)>22 && egg.Column(8,6)>22 &&
+              slime.Column(1,6)<7 && egg.Column(1,6)>slime.Column(1,6)+5 &&
+              slime.WorldFaces.Any(f=>f.A.Z>16 && f.Normal.X>.3f && f.Normal.Y>.3f),
+            "the glass capsules round around both axes above different supports");
+
+        var paint=new Cutout(7,30,14,30);
+        const uint shell=0xff444444, heat=0xff0000cc;
+        for(int y=0;y<30;y++)
+        for(int x=0;x<14;x++)
+            paint.Paint(x,y,x is >=4 and <=9?heat:shell);
+        var ink=MachinePaint.From(paint,Design.HeavyFurnace);
+        var front=new Vector3(7,0,12);
+        check(ink.Sample(front,Vector3.UnitY,out _)==heat &&
+              ink.Sample(front with {Y=-12},-Vector3.UnitY,out _)==shell &&
+              ink.Sample(front with {Y=-4},Vector3.UnitX,out _)==shell,
+            "hot furnace paint stays at the front and does not repeat on the shell");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)
