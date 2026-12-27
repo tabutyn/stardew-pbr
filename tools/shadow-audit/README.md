@@ -29,12 +29,12 @@ The checks use stored, premultiplied RGBA. A match is a **candidate**. Some may 
 
 For example, a Keg shadow pixel transmits about 59% of the underlying ground color before the sprite contribution is added. The parsnip mark transmits about 67%. Building a perfectly clean mesh does not restore the original ground color once that blend has happened.
 
-## Implications for this mod
+## Runtime behavior after the audit
 
-- [Capture.cs](../../src/Capture.cs) already intercepts the base building shadow for completed, modeled buildings during private capture and the active live pass. Construction and normal map screenshots retain the native path. The base method hook does not cover the greenhouse override. Tree, bush and farmer shadows have their own hooks.
-- Ignoring the shared oval during classification keeps it out of geometry. [LiveCrops](../../src/LiveCrops.cs) and [PlacedShape](../../src/FurnitureShape.cs) also filter alpha when forming silhouettes. These checks cannot undo the original world draw. 189 machine candidate pixels even meet the generic alpha cutoff of 128, before model-specific exceptions.
-- [LiveLighting](../../src/LiveLighting.cs) applies lighting after the native draw. For comparisons, switch the mod off with F8 in gameplay. Q Original skips the final composite after the live draw hooks may already have run.
-- To remove the fixed marks, keep the original assets intact. In PBR world draws and private capture, substitute a cached copy of each reviewed frame with just the confirmed shadow texels set to transparent black. Use the same mask for geometry, color and orbit. Invalidate copies on asset reload. Leave inventory icons, menus, native comparison mode and ordinary screenshots unchanged. Guard edge trim, glass, crop tints and working frames with before/after tests. Keep the dynamic PBR shadows.
+- [Capture](../../src/Capture.cs) suppresses the separate native shadow of completed, modeled buildings in PBR, including the greenhouse override. The game draws ordinary screenshots, Original gameplay and F8-off gameplay using the source textures.
+- [NativeShadowInk](../../src/NativeShadowInk.cs) checks the stock atlas, frame and premultiplied color. [ShadowTextures](../../src/ShadowTextures.cs) creates a cached private copy for PBR world draws, private captures and geometry. These include working machine frames and the lower tapper marks. The tapper strap, seed pigment, door artwork, pond water and glass stay in the image. Independent sun and lamp shadows stay enabled.
+- The rotated Original preview puts native marks from the current game draws back on the floor without adding geometry. It can only compare objects submitted by the game. It does not synthesize marks for unseen sprites.
+- The scanner below remains a baseline measurement of the original candidate colors. The runtime filter has additional frame and palette checks. Custom packs, opaque painted shading and unrecognized textures may retain shadows.
 
 ## Repeat the scan
 

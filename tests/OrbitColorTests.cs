@@ -85,6 +85,16 @@ internal static class OrbitColorTests
         original.Draw(scene,actors,lamp);
         check(pixels.SequenceEqual(raw) && cliff.Depth.SequenceEqual(original.Depth),
             "Original excludes the lamp and shadows while keeping the same rotated texture samples and depth");
+        var contacts=new SoilPaint(w,h);
+        contacts.Stamp(25,26,0x69180900);
+        var comparison=new Survey(w,h,game,false,raw,null,lens,mesh,channel:DisplayMode.Original){OriginalInk=contacts};
+        comparison.Draw(scene,actors);
+        var nativeInk=raw[At(25,26)];
+        var clean=new Survey(w,h,game,false,pixels,null,lens,mesh){OriginalInk=contacts};
+        clean.Draw(scene,actors);
+        check(nativeInk==SoilPaint.Over(0x69180900,pixels[At(25,26)]) && Same(25,26) &&
+            comparison.Depth.SequenceEqual(clean.Depth),
+            "Original restores contact paint to the preview floor without modifying PBR or depth");
         var flat=new Survey(w,h,game,false,pixels,null,lens,mesh,false);
         flat.Draw(scene,actors);
         check(!Same(25,26) && !Same(64,36),"clay inspection omits paint without removing the actor");

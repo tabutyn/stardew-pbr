@@ -131,7 +131,7 @@ internal sealed partial class Capture
         Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
     {
         if(backgroundOnly && IslandAtlas(texture.Name))return;
-        if((actorPass!=null || backgroundOnly) && texture==Game1.shadowTexture)return;
+        if(FilterShadows && texture==Game1.shadowTexture)return;
         batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 

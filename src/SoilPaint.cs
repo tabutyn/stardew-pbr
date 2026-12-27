@@ -31,6 +31,16 @@ internal sealed class SoilPaint
         next.tiles[i]=swatch;
     }
 
+    // Only on a fresh, unpublished contact layer. The next frame may
+    // still be reading the previous layer from a survey worker.
+    internal void Stamp(int x,int y,uint ink)
+    {
+        if((uint)(x>>4)>=columns || (uint)(y>>4)>=rows)return;
+        var tile=tiles[(y>>4)*columns+(x>>4)]??=new uint[256];
+        int i=(y&15)*16+(x&15);
+        tile[i]=Over(ink,tile[i]);
+    }
+
     internal static uint Over(uint ink,uint below)
     {
         uint weight=255-(ink>>24);

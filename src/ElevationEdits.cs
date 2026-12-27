@@ -410,7 +410,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         return Keep(pins,keep);
     }
 
-    ElevationEdits Keep(HeightPin[] pins,int[] keep)
+    internal ElevationEdits Keep(HeightPin[] pins,int[] keep)
     {
         var remaining=keep.Select(i=>Edges[i]).ToArray();
         var set=remaining.ToHashSet();

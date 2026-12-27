@@ -115,10 +115,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         dirty=true;discard=render!=null;
     }
 
-    SoilPaint? soil;
-    internal void Follow(Cutout[] shapes,bool changed,SoilPaint? ground)
+    internal bool OriginalPreview=>target.Channel==DisplayMode.Original && !target.Elevation && !returning;
+    SoilPaint? soil,contacts;
+    internal void Follow(Cutout[] shapes,bool changed,SoilPaint? ground,SoilPaint? originalInk)
     {
-        dirty|=!target.Elevation && (changed || !ReferenceEquals(actors,shapes) || !ReferenceEquals(soil,ground));
+        dirty|=!target.Elevation && (changed || !ReferenceEquals(actors,shapes) ||
+            !ReferenceEquals(soil,ground) || !ReferenceEquals(contacts,originalInk));
+        contacts=originalInk;
         soil=ground;
         actors=shapes;
         var player=Foot();
@@ -388,7 +391,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         submittedArea=source.Frame.Area;
         var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
-            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil};
+            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts};
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;

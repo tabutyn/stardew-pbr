@@ -9,6 +9,7 @@
     <EmbeddedResource Include="../src/TerrainSeeds/map-*.json" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../src/TerrainSeeds/*-map-*.json.gz" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
     <Compile Include="../src/WorldNotes.cs" />
+    <Compile Include="../src/NativeShadowInk.cs" />
     <Compile Include="../src/MenuRelief.cs" />
     <Compile Include="../src/TerrainStrokeBounds.cs" />
     <Compile Include="../src/SpriteInventory.cs" />
@@ -235,6 +236,8 @@
     <Compile Include="../src/ElevationEdits.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />
+    <Compile Include="../src/CliffNetwork.cs" />
+    <Compile Include="../src/CliffBand.cs" />
     <Compile Include="../src/CliffTracing.cs" />
     <Compile Include="../src/TerrainGuideInk.cs" />
     <Compile Include="../src/CrestSketch.cs" />

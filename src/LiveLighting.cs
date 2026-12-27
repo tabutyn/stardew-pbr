@@ -249,7 +249,7 @@ internal sealed class LiveLighting
                 if(stagedObjects?.SyncWorld(Game1.currentLocation)??structural)Invalidate(Game1.currentLocation);
             }
             catch(Exception error){RefreshFailed(error);}
-            if(Renderer!=null)actors.Begin(objects);
+            if(Renderer!=null)actors.Begin(objects,mode,orbit?.OriginalPreview==true);
         };
         events.Display.RenderedWorld+=Draw;
         // Keep the simulation and native movement controls running. Only
@@ -395,6 +395,7 @@ internal sealed class LiveLighting
     {
         var batch=new SceneArt();
         while(invalidated.TryDequeue(out var name))batch.Track(name);
+        ShadowTextures.Reload(batch);
         actors.Reload(batch);
         bool structural=objects?.Reload(location,batch)??false;
         // Keep changes made during a capture. Only the newest snapshot
@@ -421,6 +422,7 @@ internal sealed class LiveLighting
         changes=null;
         objects=stagedObjects=null;
         invalidated.Clear();
+        ShadowTextures.Reload();
         actors.End();
         actors=new();
         pendingRipples=false;
@@ -651,7 +653,8 @@ internal sealed class LiveLighting
                     var soil=objects?.Crops.Snapshot(out fallback);
                     if(fallback)Invalidate(Game1.currentLocation);
                     bool terrainOnly=TerrainReview(Game1.currentLocation);
-                    orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil);
+                    orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil,
+                        terrainOnly?null:actors.Contacts?.Snapshot(area));
                     orbit.update(Game1.currentGameTime);
                     if(!orbit.Closed && orbit.ShowingPreview)return;
                 }

@@ -67,13 +67,19 @@ internal sealed partial class Capture
             postfix:new HarmonyMethod(typeof(Capture),nameof(Crop)));
         var type=typeof(SpriteBatch).Assembly.GetType("Microsoft.Xna.Framework.Graphics.SpriteBatcher",true);
         harmony.Patch(AccessTools.Method(type,"FlushVertexArray"),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(Record)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(Record)),
+            postfix:new HarmonyMethod(typeof(Capture),nameof(RestoreBinding)));
+        harmony.Patch(AccessTools.Method(typeof(BuildingPainter),"Apply"),
+            postfix:new HarmonyMethod(typeof(ShadowTextures),nameof(ShadowTextures.Painted)));
         harmony.Patch(AccessTools.Method(typeof(Farmer),"DrawShadow",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepShadow)));
-        var shadow=AccessTools.Method(typeof(StardewValley.Buildings.Building),"drawShadow",
-            new[]{typeof(SpriteBatch),typeof(int),typeof(int)});
-        if(shadow is { IsStatic:false })
-            harmony.Patch(shadow,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepBuildingShadow)));
+        foreach(var building in new[]{typeof(StardewValley.Buildings.Building),typeof(StardewValley.Buildings.GreenhouseBuilding)})
+        {
+            // Greenhouse.drawBackground calls its own override even when DrawShadow is false.
+            var shadow=AccessTools.DeclaredMethod(building,"drawShadow",new[]{typeof(SpriteBatch),typeof(int),typeof(int)});
+            if(shadow is { IsStatic:false })
+                harmony.Patch(shadow,prefix:new HarmonyMethod(typeof(Capture),nameof(KeepBuildingShadow)));
+        }
         foreach(var actorType in new[]{typeof(Farmer),typeof(FarmAnimal)})
             harmony.Patch(AccessTools.Method(actorType,"draw",new[]{typeof(SpriteBatch)}),
                 prefix:new HarmonyMethod(typeof(Capture),nameof(KeepActor)));
@@ -108,7 +114,7 @@ internal sealed partial class Capture
     {
         // Both stock Bush.draw shadow branches use this depth. The
         // foliage atlas itself belongs to the raised volume.
-        if(depth==.000001f && (recording!=null || actorPass!=null && !Game1.game1.takingMapScreenshot) &&
+        if(depth==.000001f && FilterShadows &&
             texture!=StardewValley.TerrainFeatures.Bush.texture.Value)return;
         batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
@@ -145,7 +151,7 @@ internal sealed partial class Capture
     {
         // Tree.draw uses a separate 8x8 quad for each falling leaf.
         if(recording!=null && source is {Width:8,Height:8,X:16 or 24,Y:>=112})return;
-        if((recording!=null || actorPass!=null && !Game1.game1.takingMapScreenshot) &&
+        if(FilterShadows &&
            (texture==Game1.mouseCursors && source==new Rectangle(663,1011,41,30) ||
             texture==Game1.mouseCursors_1_6 && source==new Rectangle(469,298,42,31)))return;
         batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
@@ -228,11 +234,13 @@ internal sealed partial class Capture
 
     // Only suppress the vanilla farmer oval during our own capture and
     // world pass. F8 off, other locations, and normal screenshots keep it.
-    static bool KeepShadow()=>recording==null && actorPass?.HasFarmer!=true;
+    static bool FilterShadows=>NativeShadowInk.Active(recording!=null,actorPass!=null,
+        actorPass?.Mode??DisplayMode.Original,Game1.game1?.takingMapScreenshot==true);
+    static bool KeepShadow()=>!FilterShadows || recording==null && actorPass?.HasFarmer!=true;
     // The native contact shadow is baked into the sprites drawn before
     // lighting. Suppress it where a completed building has a PBR caster.
     static bool KeepBuildingShadow(StardewValley.Buildings.Building __instance) =>
-        (recording==null && (actorPass==null || Game1.game1.takingMapScreenshot)) ||
+        !FilterShadows ||
         __instance.daysOfConstructionLeft.Value>0 ||
         !Designs.HasBuildingProxy(__instance.buildingType.Value);
 
@@ -266,11 +274,26 @@ internal sealed partial class Capture
     static bool MillAtlas(string name)=>name.Equals("Buildings/Mill",StringComparison.OrdinalIgnoreCase) ||
         name.Equals(@"Buildings\Mill",StringComparison.OrdinalIgnoreCase);
 
-    static void Record(int __0,int __1,Texture __3,VertexPositionColorTexture[] ____vertexArray)
+    static void RestoreBinding(Texture2D? __state)
     {
+        if(__state!=null)__state.GraphicsDevice.Textures[0]=__state;
+    }
+
+    static void Record(int __0,int __1,ref Texture __3,VertexPositionColorTexture[] ____vertexArray,out Texture2D? __state)
+    {
+        __state=null;
         if(__3 is Texture2D menuTexture)
             MenuLighting.Record(menuTexture,__0,__1,____vertexArray);
         if((recording==null&&actorPass==null) || __3 is not Texture2D tex || tex is RenderTarget2D)return;
+        // MonoGame has already bound slot zero for ordinary batches.
+        // Effect passes bind the texture argument again. Change both for
+        // this flush only, retaining tex as the registry/coverage key.
+        if(__1>__0 && FilterShadows && ShadowTextures.Filtered(tex) is { } clean)
+        {
+            __state=tex;
+            __3=clean;
+            tex.GraphicsDevice.Textures[0]=clean;
+        }
         // Weather and fades draw solid tint quads across screenshot chunks.
         // These have no world depth and must never replace the surface below.
         if(recording!=null && (tex==Game1.rainTexture || tex==Game1.fadeToBlackRect ||
@@ -279,8 +302,9 @@ internal sealed partial class Capture
         bool railway=false,mill=false,shipping=false;
         if(list==null)
         {
+            actorPass!.Contacts?.Observe(tex,____vertexArray,__0,__1,actorPass.Area);
             var name=tex.Name??"";
-            railway=actorPass!.TrackTrain && TrainCapture.Atlas(name);
+            railway=actorPass.TrackTrain && TrainCapture.Atlas(name);
             mill=MillAtlas(name);
             shipping=ShippingLidAtlas(name);
             if(!railway && !mill && !shipping && !IsFarmer(name) && !IsAnimal(name) && !actorPass.HasIslandActor(tex))return;
@@ -331,6 +355,7 @@ internal sealed partial class Capture
         internal LiveObjects? Objects;
         internal void Reload(SceneArt batch)
         {
+            Contacts=null;
             drops.Reload(batch);
             // Asset edits can replace pixels in the same Texture2D. In that
             // case identical draw commands still need a fresh silhouette.
@@ -344,8 +369,13 @@ internal sealed partial class Capture
                 lastFoot=int.MinValue;
             }
         }
-        internal void Begin(LiveObjects? objects)
+        internal DisplayMode Mode {get;private set;}
+        internal OriginalContacts? Contacts {get;private set;}
+        internal void Begin(LiveObjects? objects,DisplayMode mode,bool originalPreview)
         {
+            if(originalPreview)(Contacts??=new()).Begin();
+            else Contacts=null;
+            Mode=originalPreview?DisplayMode.Original:mode;
             Objects=objects;
             dropLocation=null;
             Fruit=null;
@@ -905,7 +935,7 @@ internal sealed partial class Capture
         {
             if(!masks.TryGetValue(tex,out var atlas))
             {
-                Color[]? art=detached?.Atlas(tex);
+                Color[]? art=detached?.Atlas(tex)??ShadowTextures.Art(tex);
                 if(art==null && tex.Format==SurfaceFormat.Color && (long)tex.Width*tex.Height<=16777216)
                 {
                     art=new Color[tex.Width*tex.Height];

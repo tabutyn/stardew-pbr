@@ -12,9 +12,16 @@ internal sealed partial class Terrain
     MapWindow editedArea;
     internal List<AuthoredWall> AuthoredWalls {get;private set;}=new();
     int editedLeft,editedRight;
-    internal bool HasElevationEdits=>editedField!=null;
+    // One mask for the XY footprint and the projected cells. Neighboring
+    // plan edits have their own side quads, a band boundary still needs a join.
+    const byte Plan=1,Projected=2;
+    byte[]? bandMask;
+    internal bool HasElevationEdits=>editedGround!=null;
     internal bool Edited(int i)=>editedGround?[i]==true;
-    internal bool EditedWorld(float x,float y)=>editedField?.Changed(
+    bool BandAt(int x,int y)=>bandMask!=null && (uint)x<w && (uint)y<h && (bandMask[y*w+x]&Plan)!=0;
+    internal bool SharedEdit(int a,int b)=>Edited(a) && Edited(b) &&
+        (bandMask==null || ((bandMask[a]^bandMask[b])&Projected)==0);
+    internal bool EditedWorld(float x,float y)=>BandAt((int)Floor(x),(int)Floor(y)) || editedField?.Changed(
         Grid(x+editedArea.X),Grid(y+editedArea.Y))==true;
     static int Grid(float value)=>(int)Floor(value/ElevationField.Cell);
 
@@ -30,6 +37,120 @@ internal sealed partial class Terrain
     void ApplyElevationEdits(Frame frame)
     {
         if(frame.ElevationEdits is not {HasEdits:true} raw || !raw.Authored().HasEdits)return;
+        var area=frame.Area;
+        var bands=new List<CliffBand>();
+        var native=raw.NativeGuides.ToHashSet();
+        if(raw.Stencils.Length!=0)
+        {
+            foreach(var face in new CliffNetwork(raw).Faces())
+            {
+                if(face.Owners.All(native.Contains) || CliffBand.Measure(face) is not { } band ||
+                    band.Right<=area.X || band.Left>=area.X+w || band.North>=area.Y+h || band.South<=area.Y)continue;
+                // Explicit height pins in this wall retain priority over
+                // automatic measurements and use the constrained plan solve.
+                if(raw.Pins.Any(pin=>pin.X*ElevationEdits.Cell>=band.Left && pin.X*ElevationEdits.Cell<band.Right &&
+                    pin.Y*ElevationEdits.Cell>=band.North && pin.Y*ElevationEdits.Cell<band.South+192))continue;
+                var levels=new List<float>();
+                for(int x=Math.Max(band.Left,area.X);x<Math.Min(band.Right,area.X+w);x++)
+                {
+                    int u=x-area.X;
+                    int start=(int)Ceiling(band.Bottom(x))-area.Y;
+                    for(int y=start;y<start+5 && (uint)y<h;y++)
+                    {
+                        if(IsFace(y*w+u) || ProtectedSurface(u,y))continue;
+                        levels.Add(Height(y*w+u));
+                        break;
+                    }
+                }
+                if(levels.Count==0)continue;
+                levels.Sort();
+                band.Floor=levels[levels.Count/2];
+                bands.Add(band);
+            }
+        }
+        if(bands.Count==0){ApplyPlanEdits(frame,raw);return;}
+
+        // Grid cuts underneath a connected face are editing handles. They
+        // must not make a second cliff, even when the old preview stored
+        // the base on another row. Keep independent edits and survey data.
+        var used=bands.SelectMany(b=>b.Owners).ToHashSet();
+        var stencils=raw.Stencils.ToLookup(s=>s.Edge);
+        var remaining=raw.Keep(raw.Pins,Enumerable.Range(0,raw.Edges.Length).Where(i=>
+        {
+            var e=raw.Edges[i];
+            if(used.Contains(e))return false;
+            if(!stencils.Contains(e) || stencils[e].Any(s=>s.A!=s.B))return true;
+            return !stencils[e].Any(s=>bands.Any(b=>s.AX>=b.Left-4 && s.AX<=b.Right+4 &&
+                s.AY>=b.North && s.AY<=b.South+4));
+        }).ToArray());
+        if(remaining.Authored().HasEdits)ApplyPlanEdits(frame,remaining);
+        editedArea=area;
+        bandMask=new byte[w*h];
+        foreach(var band in bands)ApplyBand(band);
+    }
+
+    bool ProtectedSurface(int x,int y)
+    {
+        var tile=Tile(x,y);
+        int i=y*w+x;
+        return tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
+            IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
+    }
+
+    void ApplyBand(CliffBand band)
+    {
+        // The four shared vertices below feed picking, floor support,
+        // shadow rays, the orbit mesh and the height editor alike.
+        int first=Math.Max(0,band.Left-editedArea.X),last=Math.Min(w,band.Right-editedArea.X);
+        if(editedGround==null){editedGround=new bool[w*h];editedLeft=first;editedRight=last;}
+        editedLeft=Math.Min(first,editedLeft);
+        editedRight=Math.Max(last,editedRight);
+        for(int x=first;x<last;x++)
+        {
+            int col=x+editedArea.X;
+            float top=(band.Top(col)+band.Top(col+1))*.5f;
+            float foot=(band.Bottom(col)+band.Bottom(col+1))*.5f;
+            bool face=false;
+            int start=Math.Max(0,band.North-editedArea.Y);
+            // Blend the distant back of an inland shelf into the existing
+            // ground. At the map boundary the drawn shelf stays level.
+            float Rear(int u)=>start>0?Height((start-1)*w+Math.Clamp(u,0,w-1)):0;
+            float left=Rear(x),right=Rear(x+1);
+            float VertexZ(int dx,int row)
+            {
+                float z=band.Z(col+dx,row);
+                if(start==0 || row>=band.North+32)return z;
+                float t=(row-band.North)/32f;
+                float rear=dx==0?left:right;
+                return rear+(z-rear)*t*t*(3-2*t);
+            }
+            int end=Math.Min(h,(int)Ceiling(foot)+ElevationEdits.Cell-editedArea.Y);
+            for(int y=start;y<end;y++)
+            {
+                int row=y+editedArea.Y;
+                if(!band.Inside(col,row) || ProtectedSurface(x,y))continue;
+                var cell=new BankCell(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1));
+                bool wall=row+.5f>=top && row+.5f<foot;
+                face|=wall;
+                SetHilltopCell(x,y,cell,wall);
+                editedGround[y*w+x]=true;
+                int worldY=(int)Floor(y+.5f+cell.Center);
+                bandMask![y*w+x]|=Projected;
+                if((uint)worldY<h)bandMask[worldY*w+x]|=Plan;
+            }
+            if(!face)continue;
+            Vector3 Vertex(int dx,bool upper)
+            {
+                float z=band.Floor+(upper?band.Rise(col+dx):0);
+                float art=upper?band.Top(col+dx):band.Bottom(col+dx);
+                return new(x+dx,art-editedArea.Y+z,z);
+            }
+            AuthoredWalls.Add(new(Vertex(0,true),Vertex(1,true),Vertex(1,false),Vertex(0,false),Vector3.UnitY));
+        }
+    }
+
+    void ApplyPlanEdits(Frame frame,ElevationEdits raw)
+    {
         raw=CliffLayout.CompleteCourses(raw);
         const int cell=ElevationField.Cell;
         var area=frame.Area;
@@ -47,7 +168,7 @@ internal sealed partial class Terrain
             for(int row=y;row<Math.Min(y+5,h);row++)
             {
                 int i=row*w+x;
-                if(IsFace(i) || Protected(x,row))continue;
+                if(IsFace(i) || ProtectedSurface(x,row))continue;
                 toes[source]=Height(i);
                 if(layout.OpenMeasuredFaces.Contains(face.Edge) && !face.TargetHeight.HasValue)
                     toePlanes[source]=toe+toes[source];
@@ -97,13 +218,6 @@ internal sealed partial class Terrain
         Array.Fill(best,float.PositiveInfinity);
         Array.Fill(faceMin,float.PositiveInfinity);
         Array.Fill(faceMax,float.NegativeInfinity);
-        bool Protected(int x,int y)
-        {
-            var tile=Tile(x,y);
-            int i=y*w+x;
-            return tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
-                IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
-        }
 
         for(int col=0;col<columns;col++)
         {
@@ -122,7 +236,7 @@ internal sealed partial class Terrain
                 {
                     // The native face is already tied to the source outline.
                     // Use its vertical course around this plan boundary.
-                    if(Protected(x,y) || frame.Profiles is { } art && art.Sample(x,y)==0)continue;
+                    if(ProtectedSurface(x,y) || frame.Profiles is { } art && art.Sample(x,y)==0)continue;
                     faceMin[at]=Min(faceMin[at],z-.5f);
                     faceMax[at]=Max(faceMax[at],z+.5f);
                     continue;
@@ -131,7 +245,7 @@ internal sealed partial class Terrain
                 if(error>=best[at])continue;
                 best[at]=error;
                 stock[at]=z;
-                locked[at]=Protected(x,y);
+                locked[at]=ProtectedSurface(x,y);
             }
             int last=-1;
             for(int row=0;row<rows;row++)
@@ -315,7 +429,7 @@ internal sealed partial class Terrain
             for(int y=0;y<h;y++)
             {
                 var sample=samples[y];
-                if(!float.IsFinite(sample.Depth) || Protected(x,y))continue;
+                if(!float.IsFinite(sample.Depth) || ProtectedSurface(x,y))continue;
                 int i=y*w+x;
                 float old=Height(i);
                 if(!field.Changed(col,Grid(y+.5f+old+area.Y)) && old>sample.Depth+.25f)continue;
@@ -355,6 +469,7 @@ internal sealed partial class Terrain
     {
         int column=(int)Floor(x),row=(int)Floor(y);
         if((uint)column>=w || (uint)row>=h)return 0;
+        if(BandAt(column,row))return FloorAt(row*w+column);
         float wx=x+editedArea.X,wy=y+editedArea.Y;
         int cx=Grid(wx),cy=Grid(wy);
         return editedField?.Changed(cx,cy)==true
@@ -371,14 +486,15 @@ internal sealed partial class Terrain
             float top=wall.A.Z+(wall.B.Z-wall.A.Z)*t;
             float low=wall.D.Z+(wall.C.Z-wall.D.Z)*t;
             float plane=wall.A.Y+(wall.B.Y-wall.A.Y)*t;
-            if(sourceY>=plane-top-1 && sourceY<=plane-low)return top-low;
+            float toe=wall.D.Y+(wall.C.Y-wall.D.Y)*t;
+            if(sourceY>=plane-top-1 && sourceY<=toe-low)return top-low;
         }
         return null;
     }
 
     internal void ClearInferredBlockers(Scene scene)
     {
-        if(editedField==null)return;
+        if(!HasElevationEdits)return;
         for(int y=0;y<h;y++)
         for(int x=editedLeft;x<editedRight;x++)
         {
