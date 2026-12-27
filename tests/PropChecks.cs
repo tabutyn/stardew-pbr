@@ -332,6 +332,24 @@ internal static class PropChecks
               sproutMesh.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z==0 && f.Normal==Vector3.UnitZ),
             "native marker phases mirror the sprout and keep soil paint flat and out of the shadow mesh");
 
+        var fertilizer=ForageArt.Item("(O)368");
+        var carton=PropShape.Make(Kind.Prop,ink,false,forage:fertilizer)!;
+        var soilBag=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)370"))!;
+        var flatPackage=carton.At(carton.Place(0,0)).Mesh!.WorldFaces;
+        var acorn=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)309"))!;
+        var mapleSeed=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)310"))!;
+        check(ForageArt.Item("(O)369")==fertilizer && ForageArt.Item("(O)919")==fertilizer &&
+              carton.NativeContacts && soilBag.Depth>carton.Depth &&
+              flatPackage.Count(f=>f.Normal.Z>.99f && f.A.Z>9 && f.B.Z==f.A.Z && f.C.Z==f.A.Z)==2 &&
+              acorn.Top>mapleSeed.Top*2,
+            "fertilizer grades share the folded carton while retaining soil is deeper and maple seed lies low");
+        var blueGrass=ForageArt.Match("(O)BlueGrassStarter",8,112,272,secondary:true);
+        var longGrass=PropShape.Make(Kind.Prop,ink,false,forage:blueGrass)!;
+        check(blueGrass==ForageArt.Item("(O)297") && longGrass.NativeContacts &&
+              ForageArt.Match("(O)BlueGrassStarter",24,112,272)==ForageForm.None &&
+              ForageArt.Item("(O)MysticTreeSeed")==ForageForm.MysticTreeSeed,
+            "blue and ordinary grass share a rooted starter profile but use their own atlas frames");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();

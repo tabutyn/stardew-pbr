@@ -46,6 +46,7 @@
     <Compile Include="../src/DrinkPickups.cs" />
     <Compile Include="../src/HarvestRoots.cs" />
     <Compile Include="../src/HarvestFruit.cs" />
+    <Compile Include="../src/FieldSupplies.cs" />
     <Compile Include="../src/CrabBasket.cs" />
     <Compile Include="../src/GroundMarker.cs" />
     <Compile Include="../src/WildForage.cs" />

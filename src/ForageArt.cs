@@ -18,7 +18,9 @@ internal enum ForageForm
     Parsnip, Potato, Garlic, Radish, Yam, Beet, Taro, Cauliflower, Kale, RedCabbage, Corn, Eggplant, Artichoke,
     Rhubarb, Wheat, UnmilledRice, Amaranth, Hops, HotPepper, Carrot, SummerSquash, Broccoli,
     Melon, Tomato, Blueberry, Starfruit, Pumpkin, Cranberries, Strawberry, SweetGemBerry, AncientFruit,
-    Apple, Apricot, Orange, Peach, Pomegranate, Cherry, Banana, Pineapple, Mango, Powdermelon
+    Apple, Apricot, Orange, Peach, Pomegranate, Cherry, Banana, Pineapple, Mango, Powdermelon,
+    Acorn, MapleSeed, PineCone, MahoganySeed, MossySeed, MysticTreeSeed, MixedSeeds, MixedFlowerSeeds,
+    Fiber, Moss, Hay, TeaSapling, Fertilizer, RetainingSoil, GrowthTonic, GrassStarter
 }
 
 internal static class ForageArt
@@ -32,6 +34,9 @@ internal static class ForageArt
         "(O)SummerSquash"=>(81,ForageForm.SummerSquash),
         "(O)Broccoli"=>(82,ForageForm.Broccoli),
         "(O)Powdermelon"=>(83,ForageForm.Powdermelon),
+        "(O)Moss"=>(38,ForageForm.Moss), "(O)MossySeed"=>(39,ForageForm.MossySeed),
+        "(O)MysticTreeSeed"=>(61,ForageForm.MysticTreeSeed), "(O)MixedFlowerSeeds"=>(8,ForageForm.MixedFlowerSeeds),
+        "(O)BlueGrassStarter"=>(143,ForageForm.GrassStarter),
         _=>(-1,ForageForm.None)
     };
 
@@ -77,6 +82,10 @@ internal static class ForageArt
         613=>ForageForm.Apple,634=>ForageForm.Apricot,635=>ForageForm.Orange,636=>ForageForm.Peach,
         637=>ForageForm.Pomegranate,638=>ForageForm.Cherry,91=>ForageForm.Banana,832=>ForageForm.Pineapple,
         834=>ForageForm.Mango,
+        309=>ForageForm.Acorn,310=>ForageForm.MapleSeed,311=>ForageForm.PineCone,292=>ForageForm.MahoganySeed,
+        770=>ForageForm.MixedSeeds,771=>ForageForm.Fiber,178=>ForageForm.Hay,251=>ForageForm.TeaSapling,
+        368 or 369 or 919=>ForageForm.Fertilizer,370 or 371 or 920=>ForageForm.RetainingSoil,
+        465 or 466 or 918=>ForageForm.GrowthTonic,297=>ForageForm.GrassStarter,
         _=>ForageForm.None
     };
 
@@ -101,7 +110,8 @@ internal static class ForageArt
     internal static Form Surface(ForageForm art)=>GroundMaterials.Timber(art)?Form.Branch:art is ForageForm.Seaweed or ForageForm.Coral or
         ForageForm.Daffodil or ForageForm.Dandelion or ForageForm.Fiddlehead or ForageForm.Holly or
         ForageForm.SweetPea or ForageForm.Crocus or ForageForm.DuckFeather or ForageForm.Kale or ForageForm.Wheat or
-        ForageForm.Amaranth or ForageForm.Rhubarb?Form.Shrub:Form.Stone;
+        ForageForm.Amaranth or ForageForm.Rhubarb or ForageForm.Fiber or ForageForm.Moss or ForageForm.Hay or
+        ForageForm.GrassStarter or ForageForm.TeaSapling?Form.Shrub:Form.Stone;
 
     internal static Structure Build(ForageForm art,int width,int height,int left,int top,byte[] mask,bool mirror)=>
         art<=ForageForm.Oyster?TidalForage.Build(art,width,height,left,top,mask,mirror):
@@ -112,5 +122,6 @@ internal static class ForageArt
         art<ForageForm.Wine?ArtisanPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Parsnip?DrinkPickups.Build(art,width,height,left,top,mask,mirror):
         art<ForageForm.Melon?HarvestRoots.Build(art,width,height,left,top,mask,mirror):
-        HarvestFruit.Build(art,width,height,left,top,mask,mirror);
+        art<ForageForm.Acorn?HarvestFruit.Build(art,width,height,left,top,mask,mirror):
+        FieldSupplies.Build(art,width,height,left,top,mask,mirror);
 }
