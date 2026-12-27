@@ -75,6 +75,7 @@
     <Compile Include="../src/RanchGeometry.cs" />
     <Compile Include="../src/RegionalArchitecture.cs" />
     <Compile Include="../src/CraftableGeometry.cs" />
+    <Compile Include="../src/FireFixtures.cs" />
     <Compile Include="../src/ReviewedMachines.cs" />
     <Compile Include="../src/MachinePaint.cs" />
     <Compile Include="../src/FurnitureGeometry.cs" />

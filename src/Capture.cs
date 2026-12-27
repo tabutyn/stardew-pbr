@@ -1577,7 +1577,7 @@ internal sealed partial class Capture
             int index=(int)MathF.Round(xy.Y)/32*(tex.Width/16)+(int)MathF.Round(xy.X)/16;
             model=Designs.Craft(index,item?.Name,item?.Chest==true,item?.QualifiedItemId);
             bool wholeFrame=Math.Abs(q.Span.X-16)<.02f && Math.Abs(q.Span.Y-32)<.02f;
-            machineStencil=wholeFrame && tex.Art!=null && Builder.AuthoredMachine(model);
+            machineStencil=wholeFrame && tex.Art!=null && Builder.AuthoredCraftablePaint(model);
             stencil=machineStencil || wholeFrame && Designs.StencilCraft(index);
         }
         else if(tex.Name=="maps/springobjects" && item!=null && k is Kind.Torch or Kind.Prop)

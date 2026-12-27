@@ -59,6 +59,6 @@ internal static class PlacedShape
         }
         return new(art,proxy with {Mesh=SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable,
-            measuredContacts:Builder.AuthoredMachine(design) || design==Design.BigChest)});
+            measuredContacts:Builder.AuthoredCraftablePaint(design) || design==Design.BigChest)});
     }
 }

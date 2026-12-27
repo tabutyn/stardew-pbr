@@ -1,0 +1,101 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal sealed partial class Builder
+{
+    internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design);
+
+    static bool AuthoredFireFixture(Design design)=>FireFixtureShell(design).Width>0;
+
+    static (int Width,int Depth) FireFixtureShell(Design design)=>design switch {
+        Design.TripodBrazier=>(16,10),
+        Design.StoneFireBowl or Design.GoldFireBowl or Design.CarvedFireBowl or
+        Design.SkullFireBowl or Design.MarbleFireBowl=>(14,11),
+        Design.StumpFireBowl=>(14,12), Design.BarrelFireBowl or Design.Campfire=>(16,12),
+        _=>default
+    };
+
+    void FireFixture(Design design)
+    {
+        switch(design)
+        {
+            case Design.StoneFireBowl:
+                CornerBody(.1f,13.9f,0,10.8f,0,2.5f,1.8f,1.3f,2);
+                Turn(7,5.1f,4.45f,3.35f,16,(2,1),(3.35f,.86f),(7.5f,.48f),(11.3f,.6f));
+                FireBowl(7,5.55f,7,5.05f,10.8f,14.6f);
+                break;
+            case Design.GoldFireBowl:
+                CornerBody(.05f,13.95f,0,10.85f,0,2.7f,1.1f,1.25f,1);
+                Box(3.3f,10.7f,2.15f,8.4f,2.25f,4.35f);
+                Box(4.4f,9.6f,2.8f,7.75f,4.1f,12);
+                FireBowl(7,5.45f,7,5.2f,10.25f,14.6f);
+                break;
+            case Design.CarvedFireBowl:
+                CornerBody(.05f,13.95f,0,10.7f,0,2.25f,2.4f,1.45f,3);
+                Turn(7,5.35f,6.9f,5.35f,20,(1.85f,.92f),(3.15f,1),
+                    (4.2f,.83f),(5.5f,.56f),(8,.32f),(12.7f,.37f));
+                Turn(7,5.6f,7,5.15f,24,(10.25f,.44f),(11.5f,.65f),(13.25f,1),
+                    (14.65f,1),(14.65f,.73f),(13,.55f));
+                break;
+            case Design.MarbleFireBowl:
+                CornerBody(0,14,0,10.6f,0,3.65f,1.85f,1.35f,2);
+                Turn(6.9f,5.55f,2.9f,2.65f,16,(3.2f,.83f),(4.7f,1),(6.1f,.57f),
+                    (7.85f,.88f),(9.45f,.55f),(10.95f,.8f),(12.15f,.55f));
+                FireBowl(7,5.45f,7,5.15f,10.75f,14.9f);
+                break;
+            case Design.SkullFireBowl:
+                CornerBody(.15f,13.85f,0,10.8f,0,2.35f,1.85f,1.35f,2);
+                Turn(7,5.8f,4.65f,3.5f,20,(2,.72f),(4.1f,.8f),(5.2f,.92f),(8,1),(9.7f,.82f));
+                Box(4.85f,6.45f,1.4f,4.3f,2.3f,5.6f);
+                Box(7.55f,9.15f,1.4f,4.3f,2.3f,5.6f);
+                FireBowl(7,5.6f,6.85f,5.05f,8.9f,13.75f);
+                break;
+            case Design.StumpFireBowl:
+                // The top follows the end grain; the furrow inside
+                // the rim remains below the lip on all four sides.
+                CornerBody(.05f,13.95f,0,11.6f,0,4.85f,2.65f,1.5f,3);
+                Turn(7,6,7,5.85f,20,(3.8f,.97f),(5.8f,1),(11.9f,1),
+                    (13.6f,.96f),(14,.66f),(11.9f,.56f));
+                break;
+            case Design.BarrelFireBowl:
+                CornerBody(.5f,15.5f,0,11.55f,0,3.5f,2.7f,1.75f,3);
+                Turn(8,6,8,5.95f,24,(2.85f,.94f),(4.2f,.99f),
+                    (6.35f,.99f),(6.35f,1),(7.65f,1),(7.65f,.95f),
+                    (10.5f,1),(13.3f,.93f),(13.85f,.93f),(13.85f,.70f),(10.95f,.61f));
+                break;
+            case Design.Campfire:
+                CornerBody(.5f,15.5f,0,11.65f,0,2.1f,3.55f,2.15f,3);
+                for(int i=0;i<8;i++)
+                {
+                    float a=i*MathF.Tau/8;
+                    float crest=4.85f+.9f*MathF.Max(0,MathF.Sin(a));
+                    Turn(8+5.85f*MathF.Cos(a),6+3.98f*MathF.Sin(a),2.12f,1.95f,8,
+                        (0,.65f),(1.6f,1),(crest-.65f,.88f),(crest,.56f));
+                }
+                Firewood(8,5.65f,.35f);
+                Firewood(8,5.65f,-.75f);
+                break;
+        }
+    }
+
+    void FireBowl(float x,float d,float radius,float depth,float baseZ,float rim)
+    {
+        Turn(x,d,radius,depth,24,(baseZ,.42f),(baseZ+.7f,.59f),(rim-1.4f,1),
+            (rim,1),(rim,.73f),(rim-1.65f,.55f));
+    }
+
+    void Firewood(float x,float depth,float yaw)
+    {
+        int start=faces.Count;
+        CornerBody(x-4.7f,x+4.7f,depth-1.1f,depth+1.1f,1.5f,4.05f,.85f,.75f,1);
+        Vector3 axis=P(x,depth,0);
+        var turn=Matrix4x4.CreateRotationZ(yaw);
+        Vector3 Rotate(Vector3 p)=>Vector3.Transform(p-axis,turn)+axis;
+        for(int i=start;i<faces.Count;i++)
+        {
+            var (a,b,c,normal)=faces[i];
+            faces[i]=(Rotate(a),Rotate(b),Rotate(c),Vector3.TransformNormal(normal,turn));
+        }
+    }
+}

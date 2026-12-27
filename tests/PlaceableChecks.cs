@@ -9,13 +9,13 @@ internal static class PlaceableChecks
     {
         ("Anvil",293,16,22,Design.Anvil),
         ("Bait Maker",285,16,28,Design.BaitMaker),
-        ("Barrel Brazier",150,16,25,Design.Brazier),
+        ("Barrel Brazier",150,16,25,Design.BarrelFireBowl),
         ("Bee House",10,16,31,Design.Hive),
         ("Big Chest",304,16,26,Design.BigChest),
         ("Big Stone Chest",328,16,26,Design.Chest),
         ("Bone Mill",90,16,29,Design.BoneMill),
-        ("Campfire",146,16,17,Design.Brazier),
-        ("Carved Brazier",148,14,24,Design.Brazier),
+        ("Campfire",146,16,17,Design.Campfire),
+        ("Carved Brazier",148,14,24,Design.CarvedFireBowl),
         ("Cask",163,16,28,Design.Cask),
         ("Charcoal Kiln",114,16,29,Design.Kiln),
         ("Cheese Press",16,14,29,Design.CheesePress),
@@ -35,7 +35,7 @@ internal static class PlaceableChecks
         ("Furnace",13,14,28,Design.StandardFurnace),
         ("Garden Pot",62,16,20,Design.Pot),
         ("Geode Crusher",182,16,28,Design.GeodeCrusher),
-        ("Gold Brazier",145,14,24,Design.Brazier),
+        ("Gold Brazier",145,14,24,Design.GoldFireBowl),
         ("Heavy Furnace",288,14,30,Design.HeavyFurnace),
         ("Heavy Tapper",264,15,26,Design.Tapper),
         ("Hopper",275,16,27,Design.ItemHopper),
@@ -44,7 +44,7 @@ internal static class PlaceableChecks
         ("Keg",12,16,29,Design.Keg),
         ("Lightning Rod",9,7,27,Design.Post),
         ("Loom",17,16,24,Design.Textile),
-        ("Marble Brazier",151,14,25,Design.Brazier),
+        ("Marble Brazier",151,14,25,Design.MarbleFireBowl),
         ("Mayonnaise Machine",24,14,26,Design.MayonnaiseMachine),
         ("Mini-Forge",294,16,28,Design.MiniForge),
         ("Mini-Jukebox",209,16,32,Design.Machine),
@@ -57,7 +57,7 @@ internal static class PlaceableChecks
         ("Recycling Machine",20,14,24,Design.RecyclingMachine),
         ("Scarecrow",8,16,31,Design.FarmScarecrow),
         ("Seed Maker",25,14,24,Design.SeedMaker),
-        ("Skull Brazier",149,14,23,Design.Brazier),
+        ("Skull Brazier",149,14,23,Design.SkullFireBowl),
         ("Slime Egg-Press",158,16,32,Design.SlimePress),
         ("Slime Incubator",156,16,32,Design.SlimeIncubator),
         ("Solar Panel",231,16,26,Design.Solar),
@@ -65,10 +65,10 @@ internal static class PlaceableChecks
         ("Staircase",71,16,16,Design.Flat),
         ("Statue Of Blessings",290,16,31,Design.Figure),
         ("Statue Of The Dwarf King",292,16,32,Design.Figure),
-        ("Stone Brazier",144,14,24,Design.Brazier),
+        ("Stone Brazier",144,14,24,Design.StoneFireBowl),
         ("Stone Chest",232,16,22,Design.Chest),
         ("Stone Sign",38,16,31,Design.Sign),
-        ("Stump Brazier",147,14,24,Design.Brazier),
+        ("Stump Brazier",147,14,24,Design.StumpFireBowl),
         ("Tapper",105,11,25,Design.FarmTapper),
         ("Text Sign",281,14,22,Design.TextSign),
         ("Torch",-1,3,5,Design.Torch),
@@ -88,6 +88,7 @@ internal static class PlaceableChecks
         MachinePaintOwnership(check);
         FeedAndCollectionProfiles(check);
         HeatAndPressProfiles(check);
+        FireFixtureProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -406,6 +407,28 @@ internal static class PlaceableChecks
               ink.Sample(front with {Y=-12},-Vector3.UnitY,out _)==shell &&
               ink.Sample(front with {Y=-4},Vector3.UnitX,out _)==shell,
             "hot furnace paint stays at the front and does not repeat on the shell");
+    }
+
+    static void FireFixtureProfiles(Action<bool,string> check)
+    {
+        var stone=Builder.Make(Design.StoneFireBowl,14,24,11);
+        var gold=Builder.Make(Design.GoldFireBowl,14,24,11);
+        check(stone.Column(1,5)>stone.Column(7,5)+1 && gold.Column(1,5)>gold.Column(7,5)+1 &&
+              stone.WorldFaces.Any(f=>f.A.Z>5 && f.A.Z<9 && f.Normal.X>.3f && f.Normal.Y>.2f) &&
+              gold.WorldFaces.Any(f=>f.A.Z<6 && MathF.Max(f.B.Z,f.C.Z)>6 && f.Normal.X>.99f),
+            "both bowls have hollow rims above rounded stone and square gold stems");
+
+        var tripod=Builder.Make(Design.TripodBrazier,16,24,10);
+        var barrel=Builder.Make(Design.BarrelFireBowl,16,25,12);
+        check(!tripod.BlocksColumn(8,7,3,3) && tripod.BlocksColumn(8,5,10.2f,10.2f) &&
+              barrel.BlocksColumn(8,7,3,3) && barrel.Column(1,5)>barrel.Column(8,5)+1,
+            "light passes under the open wooden tripod but stops at the barrel staves");
+
+        var fire=Builder.Make(Design.Campfire,16,17,12);
+        check(fire.Column(7,1)>fire.Column(7,5)+1 &&
+              fire.Column(0,0)==0 && fire.Column(15,11)==0 &&
+              fire.WorldFaces.Any(f=>f.Normal.X>.3f && f.Normal.Y>.3f && f.Normal.Z>0),
+            "the campfire stays low and keeps individual rounded stones around the fuel");
     }
 
     static void MachinePaintOwnership(Action<bool,string> check)
