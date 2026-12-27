@@ -15,4 +15,13 @@ internal static class TabletopPlacement
         int rise=Math.Max(1,(int)MathF.Round(surface));
         return new(left,top,top+height+rise);
     }
+    // Vanilla either tints the full frame or draws a separately tinted
+    // layer over its untinted base. Reuse the premultiplied icon blend.
+    internal static void Tint(Span<uint> pixels,ReadOnlySpan<uint> overlay,uint tint)
+    {
+        if(overlay.IsEmpty)
+            for(int i=0;i<pixels.Length;i++)pixels[i]=WorldGeometry.IconInk(0,pixels[i],tint);
+        else
+            for(int i=0;i<pixels.Length;i++)pixels[i]=WorldGeometry.IconInk(pixels[i],overlay[i],tint);
+    }
 }

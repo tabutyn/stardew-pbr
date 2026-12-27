@@ -68,6 +68,8 @@ internal static class ForageArt
         int.TryParse(id.AsSpan(3),out int index)?Frame(index):Modern(id).Form;
 
     static (int Slot,ForageForm Form) Modern(string? id)=>id switch {
+        "(O)342"=>(128,ForageForm.Pickles), "(O)344"=>(130,ForageForm.Jelly),
+        "(O)348"=>(123,ForageForm.Wine), "(O)350"=>(125,ForageForm.Juice),
         "(O)Carrot"=>(80,ForageForm.Carrot),
         "(O)SummerSquash"=>(81,ForageForm.SummerSquash),
         "(O)Broccoli"=>(82,ForageForm.Broccoli),
