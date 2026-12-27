@@ -33,7 +33,8 @@ internal sealed partial class Builder
         Design.StoneSign or Design.DarkSign=>(16,5),
         Design.TextSign=>(14,4),
         Design.Torch=>(3,3),
-        Design.BigChest or Design.BigStoneChest or Design.MiniFridge=>(16,12),
+        Design.BigChest or Design.BigStoneChest or Design.MiniFridge or Design.MiniShippingBin=>(16,12),
+        Design.StrangeCapsule or Design.BrokenCapsule=>(16,11),
         Design.StoneChest or Design.JunimoChest=>(16,11),
         Design.FarmComputer=>(16,10),
         Design.CrabPot=>(16,10),
@@ -205,7 +206,7 @@ internal sealed partial class Builder
     internal static bool AuthoredCraftablePaint(Design design)=>AuthoredMachine(design) || AuthoredFireFixture(design) ||
         AuthoredSculpture(design) || AuthoredContainer(design) || AuthoredUtility(design) ||
         IsScarecrow(design) || StandingSign.Model(design) || AuthoredHardware(design) || WorkshopModel(design) ||
-        MushroomLog(design) || NativeStorage.Model(design);
+        MushroomLog(design) || NativeStorage.Model(design) || CapsuleArt.Model(design);
 
     internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.CrabPot;
@@ -751,6 +752,7 @@ internal sealed partial class Builder
             default:
                 if(AuthoredMachine(shape))ReviewedMachine(shape);
                 else if(WorkshopModel(shape))Workshop(shape);
+                else if(CapsuleArt.Model(shape))Capsule(shape==Design.BrokenCapsule);
                 else CraftableGeometry(shape);
                 break;
         }

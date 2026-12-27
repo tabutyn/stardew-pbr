@@ -39,16 +39,20 @@ internal static class PlacedShape
         ReadOnlySpan<uint> pixels)
     {
         int l=width,r=0,t=height,b=0;
+        bool capsule=CapsuleArt.Model(design) && width==16 && height==32;
+        bool Covered(int y,uint ink)=>capsule?CapsuleArt.Solid(ink):
+            ink>>24>=128 && (!StandingSign.Model(design) || !StandingSign.FootPaint(y,ink));
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
         {
             int u=flip?width-1-x:x;
             uint color=pixels[y*width+u];
-            if(color>>24<128 || StandingSign.Model(design) && StandingSign.FootPaint(y,color))continue;
+            if(!Covered(y,color))continue;
             l=Math.Min(l,x);r=Math.Max(r,x+1);
             t=Math.Min(t,y);b=Math.Max(b,y+1);
         }
         if(r-l<2 || b-t<2)return null;
+        if(capsule){l=t=0;r=width;b=height;}
         int w=r-l,h=b-t;
         if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);
@@ -60,13 +64,13 @@ internal static class PlacedShape
         for(int x=l;x<r;x++)
         {
             uint pixel=pixels[y*width+(flip?width-1-x:x)];
-            if(pixel>>24<128 || StandingSign.Model(design) && StandingSign.FootPaint(y,pixel))continue;
+            if(!Covered(y,pixel))continue;
             mask[(y-t)*w+x-l]=1;
             art.Paint(x,y,pixel|0xff000000u);
         }
         var mesh=Builder.FitMeasuredFurniture(sprite,template,mask) ?? SpriteSkin.Shape(template,mask,false,
             preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable || Builder.TableModel(design),
-            minimumHeight:Builder.AuthoredHardware(design) || Builder.WorkshopModel(design) ? .125f : 0,
+            minimumHeight:Builder.AuthoredHardware(design) || Builder.WorkshopModel(design) || CapsuleArt.Model(design) ? .125f : 0,
             measuredContacts:Builder.AuthoredCraftablePaint(design) || design==Design.BigChest);
         return new(art,proxy with {Mesh=mesh});
     }

@@ -1949,6 +1949,7 @@ internal sealed partial class Capture
             var sample=tex.Art?[px+py*tex.Width];
             bool transparent=sample is Color rawInk && (landmark is { } built?
                 !MapBuildings.SolidInk(built,y+region.Y,rawInk):
+                CapsuleArt.Model(model)?!CapsuleArt.Solid(rawInk.PackedValue):
                 stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(transport!=Design.None && sample is Color color &&

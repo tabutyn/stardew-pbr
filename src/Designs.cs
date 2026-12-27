@@ -86,7 +86,8 @@ internal enum Design
     StoneChest, BigStoneChest, JunimoChest, MiniFridge,
     WaterObelisk, IslandObelisk,
     Crystalarium, CoffeeMaker, Telephone, SodaCabinet, MushroomTray,
-    StoneBowl, HayBowl, WetBowl, WetStoneBowl, WetHayBowl
+    StoneBowl, HayBowl, WetBowl, WetStoneBowl, WetHayBowl,
+    MiniShippingBin, StrangeCapsule, BrokenCapsule
 }
 
 internal static class Designs
@@ -155,7 +156,8 @@ internal static class Designs
             "Decorative Pitcher"=>Design.DecorativePitcher, "Bongo"=>Design.Bongo,
             "Barrel"=>Design.StorageBarrel, "Workbench"=>Design.Workbench, "Mini-Jukebox"=>Design.MiniJukebox,
             "Dark Sign"=>Design.DarkSign, "Wood Sign"=>Design.Sign, "Stone Sign"=>Design.StoneSign, "Text Sign"=>Design.TextSign,
-            "Mini-Shipping Bin"=>Design.Bin, "Bait Maker"=>Design.BaitMaker,
+            "Strange Capsule"=>index==98?Design.BrokenCapsule:Design.StrangeCapsule,
+            "Empty Capsule"=>Design.BrokenCapsule, "Bait Maker"=>Design.BaitMaker,
             "Worm Bin" or "Deluxe Worm Bin"=>Design.WormBin,
             "Dehydrator"=>Design.Dehydrator, "Recycling Machine"=>Design.RecyclingMachine,
             "Seed Maker"=>Design.SeedMaker, "Crystalarium"=>Design.Crystalarium,
@@ -184,7 +186,7 @@ internal static class Designs
                 12=>Design.Keg, 118 or 120 or 122 or 124=>Design.StorageBarrel, 262=>Design.Drum, 163=>Design.Cask, 174=>Design.Spout,
                 13 or 14=>Design.StandardFurnace, 288 or 289=>Design.HeavyFurnace, 294=>Design.MiniForge, 295=>Design.Furnace,
                 15=>Design.PreservesJar, 19=>Design.OilMaker, 24=>Design.MayonnaiseMachine,
-                96 or 97 or 98=>Design.Jar, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
+                96 or 97=>Design.StrangeCapsule, 98=>Design.BrokenCapsule, 156 or 157=>Design.SlimeIncubator, 254 or 255=>Design.OstrichIncubator,
                 16=>Design.CheesePress, 158=>Design.SlimePress, 182=>Design.GeodeCrusher, 17 or 18=>Design.Textile, 247=>Design.SewingStation,
                 20=>Design.RecyclingMachine, 25=>Design.SeedMaker, 286=>Design.Dehydrator,
                 21=>Design.Crystalarium, 246=>Design.CoffeeMaker, 214 or 215=>Design.Telephone,
@@ -214,7 +216,7 @@ internal static class Designs
                 >=130 and <=135 or >=232 and <=237 or >=256 and <=261 or >=310 and <=351=>Design.Chest,
                 141 or 142 or 159 or 219=>Design.Arcade, 152=>Design.TimberLantern, 153=>Design.IronLantern,
                 101=>Design.Incubator, 104=>Design.PanelHeater,
-                221=>Design.Pedestal, 231=>Design.SolarCollector, 248=>Design.Bin, 272 or 273 or 274=>Design.Rod,
+                221=>Design.Pedestal, 231=>Design.SolarCollector, >=248 and <=252=>Design.MiniShippingBin, 272 or 273 or 274=>Design.Rod,
                 293=>Design.Anvil, 296 or 297=>Design.Smoker,
                 64 or 79 or 80 or 81 or 119 or 121 or 123 or 125 or 175 or 216 or 263=>Design.Box,
                 _=>Design.Figure

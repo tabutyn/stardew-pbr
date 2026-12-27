@@ -76,12 +76,13 @@ internal static class ChestArt
         pose=default;
         if(lid==null || chest.GetType()!=typeof(Chest) || !chest.playerChest.Value || chest.giftbox.Value)return false;
         string id=chest.QualifiedItemId;
-        if(id is not ("(BC)130" or "(BC)232" or "(BC)BigChest" or "(BC)BigStoneChest" or "(BC)216" or "(BC)256"))
+        if(id is not ("(BC)130" or "(BC)232" or "(BC)BigChest" or "(BC)BigStoneChest" or "(BC)216" or "(BC)256" or "(BC)248"))
             return false;
         if(chest.fridge.Value!=(id=="(BC)216"))return false;
         var kind=chest.specialChestType.Value;
         if(kind is not (Chest.SpecialChestTypes.None or Chest.SpecialChestTypes.BigChest) &&
-            !(id=="(BC)256" && kind==Chest.SpecialChestTypes.JunimoChest))return false;
+            !(id=="(BC)256" && kind==Chest.SpecialChestTypes.JunimoChest) &&
+            !(id=="(BC)248" && kind==Chest.SpecialChestTypes.MiniShippingBin))return false;
         pose=new(chest.QualifiedItemId,chest.ParentSheetIndex,chest.startingLidFrame.Value,lid(chest),chest.tint.Value,chest.playerChoiceColor.Value);
         return true;
     }

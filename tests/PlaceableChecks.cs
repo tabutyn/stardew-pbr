@@ -127,6 +127,7 @@ internal static class PlaceableChecks
         CollectorProfiles(check);
         StorageProfiles(check);
         WorkshopProfiles(check);
+        CapsuleAndShippingProfiles(check);
         const int w=32,h=48;
         foreach(var (name,index,width,height,expected) in Items)
         {
@@ -201,6 +202,30 @@ internal static class PlaceableChecks
         check(!tray.BlocksColumn(8,8,5.55f,6.55f) && tray.BlocksColumn(8,8,3.75f,4.05f) &&
               tray.BlocksColumn(1,8,5.55f,6.55f),
             "the mushroom tray soil is recessed below the physical rim");
+    }
+
+    static void CapsuleAndShippingProfiles(Action<bool,string> check)
+    {
+        var bin=Builder.Make(Design.MiniShippingBin,16,32,12);
+        var open=Builder.Make(Design.MiniShippingBin,16,32,12,turn:3);
+        int mouth=bin.RearDepth-6;
+        check(NativeStorage.Opening(Design.MiniShippingBin,249,252)==3 &&
+              bin.BlocksColumn(8,mouth,9.5f,10.5f) && !open.BlocksColumn(8,mouth,9.5f,10.5f) &&
+              open.BlocksColumn(8,mouth,.8f,1.65f),
+            "the mini shipping bin opens its own hinged lid and keeps the cavity floor");
+
+        var sealedTube=Builder.Make(Design.StrangeCapsule,16,32,11);
+        var fractured=Builder.Make(Design.BrokenCapsule,16,32,11);
+        bool CoversFracture(Structure mesh)=>mesh.WorldFaces.Any(f=>!f.CastsShadow && f.Normal.Y>.45f &&
+            MathF.Max(f.A.Y,MathF.Max(f.B.Y,f.C.Y))>-2.15f &&
+            MathF.Min(f.A.X,MathF.Min(f.B.X,f.C.X))<8.1f && MathF.Max(f.A.X,MathF.Max(f.B.X,f.C.X))>7.9f &&
+            MathF.Min(f.A.Z,MathF.Min(f.B.Z,f.C.Z))<8 && MathF.Max(f.A.Z,MathF.Max(f.B.Z,f.C.Z))>8);
+        check(CoversFracture(sealedTube) && !CoversFracture(fractured) &&
+              sealedTube.WorldFaces.Where(f=>f.CastsShadow).SequenceEqual(fractured.WorldFaces.Where(f=>f.CastsShadow)),
+            "breaking the capsule opens its transparent front and retains the same cast shadows from the base and rim");
+        check(CapsuleArt.Solid(0x78444444u) && !CapsuleArt.Solid(0xab281218u) &&
+              CapsuleArt.Frame(96)==Design.StrangeCapsule && CapsuleArt.Frame(98)==Design.BrokenCapsule,
+            "the pale fracture is visible while the painted floor shadow stays out of the capsule");
     }
 
     static void CollectorProfiles(Action<bool,string> check)
