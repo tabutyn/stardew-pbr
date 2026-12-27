@@ -144,7 +144,11 @@ internal sealed partial class ReviewYard
         else if(e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets)
         {
             helper.Input.Suppress(e.Button);
-            if(!InRoom)Open(section+(e.Button==SButton.OemCloseBrackets?1:-1));
+            if(!InRoom && sections.Count>1)
+            {
+                int step=e.Button==SButton.OemCloseBrackets?1:-1;
+                Open((section+step+sections.Count)%sections.Count);
+            }
         }
         else if(e.Button==SButton.P)
         {
