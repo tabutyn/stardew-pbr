@@ -81,7 +81,7 @@ internal sealed class ShoreLayout
 
     const string Outdoors="outdoorsTileSheet",Extra="outdoorsTileSheet2";
     static string Id(string sheet,int number)=>$"shore:{sheet}:{number}";
-    sealed record Frame(string Id,string Family,int Number,string?[] Patch)
+    sealed record Frame(string Id,string Family,int Number,string?[] Patch,int[]? Widths)
     {
         internal readonly Dry Mask=ShoreTile.Neighbours(1,1,(x,y)=>Patch[3*y+x]==null);
     }
@@ -95,10 +95,10 @@ internal sealed class ShoreLayout
         Extra=>f.Number switch
         {
             545 or 546 or 547 or 550 or 551 or 565 or 566 or 608 or 609 or >=1072=>"Island",
-            417 or 418 or 632 or 633 or 665 or 682 or 683=>"River mouth",
+            417 or 418 or 617 or 632 or 633 or 665 or 682 or 683=>"River mouth",
             <700 or 893 or 906 or 922 or 938 or 954 or 968 or 970 or 984 or 986 or
                 1032 or 1033 or 1034 or 1067=>"Forest",
-            <884 or 909 or 924 or 925 or 958 or 990 or 1022 or 1036 or 1037 or 1038=>"Highland",
+            <884 or 909 or 924 or 925 or 958 or 990 or 1006 or 1022 or 1036 or 1037 or 1038=>"Highland",
             886 or 887 or 901 or 902 or 916 or 917 or 918 or 934 or 950 or 964 or 966 or
                 980 or 982 or 998 or 999 or 1014 or 1028 or 1029 or 1030 or 1063=>"Mountain",
             _=>"Farm"
@@ -112,7 +112,7 @@ internal sealed class ShoreLayout
     {
         var frames=entries.Where(p=>p.Value.Category==ShoreCatalog.Category && p.Value.ShoreJoin!=null)
             .Select(p=>new Frame(p.Key,ShoreCatalog.Family(p.Value.Asset!),p.Value.Frame!.Value,
-                ShoreCatalog.Neighbourhood(p.Value)))
+                ShoreCatalog.Neighbourhood(p.Value),p.Value.ShoreWidths))
             .OrderBy(f=>f.Family,StringComparer.Ordinal).ThenBy(f=>f.Number);
         foreach(var group in frames.GroupBy(Palette).OrderBy(g=>g.Key switch
             {"Forest"=>0,"Farm"=>1,"Mountain"=>2,"Highland"=>3,_=>4}).ThenBy(g=>g.Key,StringComparer.Ordinal))
@@ -131,7 +131,15 @@ internal sealed class ShoreLayout
         End+=rows[0].Length+3;
     }
 
-    internal Dry Edges(int x,int y)=>ShoreTile.Neighbours(x,y,(u,v)=>!Water.ContainsKey((u,v)));
+    internal Dry Edges(int x,int y)
+    {
+        var dry=ShoreTile.Neighbours(x,y,(u,v)=>!Water.ContainsKey((u,v)));
+        // The two spillway tiles are wet along their north end only.
+        // The next row meets a solid sill along the full bottom edge.
+        if(Label=="River mouth" && Water.GetValueOrDefault((x,y-1)) is
+            "shore:outdoorsTileSheet2:417" or "shore:outdoorsTileSheet2:418")dry|=Dry.N;
+        return dry;
+    }
 
     internal (string Sheet,int Index) WaterBase=>Label switch
     {
@@ -185,12 +193,32 @@ internal sealed class ShoreLayout
             AddMouth(17);
             return;
         }
-        Add(pond);
+        // Make room for a broad turn followed by a full north-facing bank.
+        if(label=="Forest")
+        {
+            var lake=(string[])pond.Clone();
+            lake[2]=".~~~~~~~~~...";
+            lake[4]="~~~~~~~~~~~~~";
+            Add(lake);
+        }
+        else Add(pond);
         Entrance=(End-2,aisle-pond.Length/2);
         Add(river);
         var places=Water.Keys.ToLookup(p=>Role(Edges(p.X,p.Y)));
-        if(frames.GroupBy(f=>Role(f.Mask)).Any(g=>places[g.Key].Count()<2*g.Count()))
+        if(label=="Forest")
+        {
+            // Continue the peninsula down to the narrow foot of the
+            // grassy shoulder. Its two banks cannot share a tile.
+            var fork=lagoon.Append("................~~~.............").ToArray();
+            fork[4]=fork[5]="~~~~....~~~~~~~~~~~~.~~~...~~~~~";
+            fork[6]="~~~~~...~~~~~..~~~~~.~~~...~~~~~";
+            Add(fork);
+        }
+        else if(frames.GroupBy(f=>Role(f.Mask)).Any(g=>places[g.Key].Count()<2*g.Count()))
             Add(lagoon);
+        if(label is "Forest" or "Farm" or "Mountain" or "Highland")InsideTurns();
+        if(label is "Swamp" or "Marsh")WaterPlants(label=="Swamp"?"witchSwampTiles":"bugLandTiles");
+        if(label is "Farm" or "Mountain")WideningBanks();
         if(label=="Island")
         {
             // Keep the dark northern overhang in its own coves. Its
@@ -226,14 +254,16 @@ internal sealed class ShoreLayout
     // between the corresponding grass and sandy runs, as on the Forest.
     void AddMouth(int width)
     {
-        int left=End+2,right=left+width-1,top=aisle-7;
+        int left=End+2,right=left+width-1,top=aisle-6;
         // The waterfall lip is a single two-frame span. It belongs in
         // the neck between pools, never on opposite sides of a lake.
         for(int i=0;i<4;i++)
         {
-            Water.Add((left+2+i,top-3),Id(Extra,i==0?536:i==3?538:537));
-            Water.Add((left+2+i,top-2),i is 0 or 3?Id(Extra,i==0?584:586):"");
+            Water.Add((left+2+i,top-4),Id(Extra,i==0?536:i==3?538:537));
+            Water.Add((left+2+i,top-3),i is 0 or 3?Id(Extra,i==0?584:586):"");
         }
+        Water.Add((left+3,top-2),Id(Extra,602));
+        Water.Add((left+4,top-2),Id(Extra,600));
         Water.Add((left+3,top-1),Id(Extra,417));
         Water.Add((left+4,top-1),Id(Extra,418));
         int[] west={0,0,-1,-2,-2,-1,1},east={0,0,1,2,2,1,-1};
@@ -249,7 +279,7 @@ internal sealed class ShoreLayout
             {
                 if(x==left)number=536;
                 else if(x<=left+2)number=537;
-                else if(x<=left+4)number=0;
+                else if(x<=left+4)number=617;
                 else if(x==left+5)number=633;
                 else if(x==right){number=185;sheet=Outdoors;}
                 else if(x==right-3)number=632;
@@ -258,18 +288,20 @@ internal sealed class ShoreLayout
                 else {number=(x-left)%2==0?184:211;sheet=Outdoors;}
                 if(x>=left+6 && x<right-3 || x==right)sand.Add((x,y));
             }
-            else if(y==aisle-1)
+            else if(j==west.Length-1)
             {
-                if(x==left+west[j])number=584;
-                else if(x==right+east[j])number=586;
+                if(x==left+west[j])number=699;
+                else if(x==right+east[j])number=698;
                 else if(x==left+west[j]+1)number=683;
                 else if(x==right+east[j]-1)number=682;
                 else {number=259;sheet=Outdoors;sand.Add((x,y));}
             }
             else number=Role(Edges(x,y)) switch
             {
-                Dry.W=>568,Dry.E=>j==1?665:570,Dry.N=>537,Dry.S=>585,
-                Dry.N|Dry.W=>536,Dry.N|Dry.E=>538,Dry.S|Dry.W=>584,Dry.S|Dry.E=>586,_=>0
+                Dry.W=>568,Dry.E=>j==1?665:570,Dry.N=>537,Dry.S=>585,Dry.NW=>618,Dry.NE=>616,
+                Dry.N|Dry.W=>536,Dry.N|Dry.E=>538,
+                Dry.S|Dry.W=>(Edges(x,y-1)&Dry.W)!=0?584:699,
+                Dry.S|Dry.E=>(Edges(x,y-1)&Dry.E)!=0?586:698,_=>0
             };
             if(number!=0)Water[(x,y)]=Id(sheet,number);
         }
@@ -294,9 +326,91 @@ internal sealed class ShoreLayout
         return Label=="Mountain"?frame+454:frame;
     }
 
+    // These native wetland tiles are objects in the middle of the pool.
+    // A dry neighbour in one map does not turn a reed into a rock bank.
+    void WaterPlants(string family)
+    {
+        var open=Water.Keys.Where(p=>Edges(p.X,p.Y)==0).ToHashSet();
+        var stacks=open.Where(p=>open.Contains((p.X,p.Y+1))).OrderBy(p=>p.X).ThenBy(p=>p.Y).ToArray();
+        foreach(var (x,y) in new[]{stacks.First(),stacks.Last()})
+        {
+            Water[(x,y)]=Id(family,14);
+            Water[(x,y+1)]=Id(family,22);
+        }
+        var singles=open.Where(p=>Water[p]=="" && Role(Edges(p.X,p.Y+1))==Dry.S)
+            .OrderBy(p=>p.X).ThenBy(p=>p.Y).ToArray();
+        foreach(var p in new[]{singles.First(),singles.Last()})
+            Water[p]=Id(family,family=="witchSwampTiles"?15:31);
+    }
+
+    // The extra sheet has two different starts for each wide side.
+    // After an inset use the one-pixel entry and the corresponding taper.
+    void WideningBanks()
+    {
+        foreach(var side in new[]{Dry.W,Dry.E})
+        {
+            var (head,tail)=(Label,side) switch
+            {
+                ("Farm",Dry.W)=>(884,930),("Farm",Dry.E)=>(885,978),
+                (_,Dry.W)=>(886,934),_=>(887,982)
+            };
+            var turns=Water.Keys.Where(p=>Role(Edges(p.X,p.Y))==side &&
+                Role(Edges(p.X,p.Y+1))==side && (Role(Edges(p.X,p.Y-1))&side)==0)
+                .OrderBy(p=>Role(Edges(p.X,p.Y+2))==side).Take(2).ToArray();
+            foreach(var (x,y) in turns)
+            {
+                Water[(x,y)]=Id(Extra,head);
+                Water[(x,y+1)]=Id(Extra,tail);
+            }
+        }
+    }
+
+    // Native inside turns use either a narrow inside overlay or a broad
+    // shoulder made of three tiles. The latter only fits a full straight
+    // beyond the bend. A grassy spur beside a receding bank likewise needs
+    // the wide middle and the taper below it.
+    void InsideTurns()
+    {
+        Dry At(int x,int y)=>Water.ContainsKey((x,y))?Role(Edges(x,y)):0;
+        var (above,turn,exit)=Label switch
+        {
+            "Forest"=>(968,984,1067),"Farm"=>(960,976,1058),
+            "Mountain"=>(964,980,1063),_=>(909,925,924)
+        };
+        bool west=Label=="Highland";
+        int dx=west?-1:1,placed=0;
+        foreach(var (x,y) in Water.Keys.ToArray())
+        {
+            if(At(x,y)==(west?Dry.NW:Dry.NE) && At(x,y-1)==(Dry.N|(west?Dry.W:Dry.E)) &&
+               At(x+dx,y)==(west?Dry.N|Dry.W:Dry.N) && Water[(x,y-1)]=="" && Water[(x+dx,y)]=="")
+            {
+                Water[(x,y-1)]=Id(Extra,above);
+                Water[(x,y)]=Id(Extra,turn);
+                Water[(x+dx,y)]=Id(Extra,Label=="Farm"?exit+placed++%2:exit);
+            }
+            if(Label=="Forest" && At(x+1,y-1)==(Dry.S|Dry.E) && At(x,y)==Dry.E &&
+               At(x,y+1)==Dry.E && At(x,y+2)==Dry.E && At(x,y+3)==(Dry.S|Dry.E))
+            {
+                Water[(x+1,y-1)]=Id(Extra,At(x+1,y-2)==Dry.E?586:698);
+                Water[(x,y)]=Id(Extra,893);
+                Water[(x,y+1)]=Id(Extra,970);
+                Water[(x,y+2)]=Id(Extra,986);
+                Water[(x,y+3)]=Id(Extra,586);
+            }
+        }
+    }
+
     void Fit(IEnumerable<Frame> source,Func<(int X,int Y),bool> include)
     {
-        var choices=source.ToLookup(f=>Role(f.Mask));
+        var frames=source.ToDictionary(f=>f.Id);
+        // Leave already assembled turns intact. A few straight cutoffs
+        // and tapers are also used by the long three-frame runs below.
+        var reserved=Water.Values.Where(id=>id!="").GroupBy(id=>id)
+            .Where(g=>g.Count()>=2).Select(g=>g.Key).ToHashSet();
+        var choices=frames.Values.Where(f=>f.Family!=Extra || !reserved.Contains(f.Id) ||
+            f.Number is 586 or 698 or 930 or 934 or 970 or 978 or 982 or 986)
+            .ToLookup(f=>Role(f.Mask));
+        var movable=new List<(int X,int Y)>();
         var places=Water.Keys.Where(p=>Water[p].Length==0 && include(p)).ToLookup(p=>Role(Edges(p.X,p.Y)));
         foreach(var group in places)
         {
@@ -320,10 +434,13 @@ internal sealed class ShoreLayout
                 int dx=step==1?1:0,dy=1-dx;
                 for(int copy=0;copy<2;copy++)
                 {
-                    int index=remaining.FindIndex(p=>remaining.Contains((p.X+dx,p.Y+dy)) &&
+                    var starts=remaining.Where(p=>remaining.Contains((p.X+dx,p.Y+dy)) &&
                         remaining.Contains((p.X+dx*2,p.Y+dy*2)));
-                    if(index<0)break;
-                    var at=remaining[index];
+                    // Straight shoulders begin under a bank, never under
+                    // open water when the sheet has a matching start.
+                    var at=starts.OrderByDescending(p=>dy==0 ||
+                        (Role(Edges(p.X,p.Y-1))&group.Key)!=0).FirstOrDefault();
+                    if(at==default)break;
                     foreach(string id in new[]{head.Id,mid,tail})
                     {
                         remaining.Remove(at);
@@ -335,6 +452,7 @@ internal sealed class ShoreLayout
             }
             var singles=pool.Where(f=>!used.Contains(f.Id)).ToArray();
             if(singles.Length==0)singles=pool;
+            if(singles.Length>1)movable.AddRange(remaining);
             // Show each variant twice, then favour adjoining frames that
             // actually occur together instead of cycling through accents.
             int Score(Frame frame,(int X,int Y) p)
@@ -354,6 +472,67 @@ internal sealed class ShoreLayout
                 Water[at]=frame.Id;
                 remaining.Remove(at);
             }
+        }
+        if(movable.Count>0 && frames.Values.All(f=>f.Widths?.Length==4))MatchWidths(frames,movable);
+    }
+
+    // A direction alone does not identify which end of a transition
+    // belongs here. Minimize the discontinuity in painted land across
+    // each seam, keeping complete runs fixed and two copies per variant.
+    void MatchWidths(Dictionary<string,Frame> frames,List<(int X,int Y)> movable)
+    {
+        var counts=Water.Values.GroupBy(id=>id).ToDictionary(g=>g.Key,g=>g.Count());
+        int Cost((int X,int Y) p,string id)
+        {
+            var widths=frames[id].Widths!;
+            int Edge(int x,int y,int side)
+            {
+                int adjacent=!Water.TryGetValue((x,y),out var other)?16:other==""?0:
+                    frames[other].Widths![side^2];
+                int d=widths[side]-adjacent;
+                return d*d;
+            }
+            return Edge(p.X,p.Y-1,0)+Edge(p.X+1,p.Y,1)+Edge(p.X,p.Y+1,2)+Edge(p.X-1,p.Y,3);
+        }
+        // Only compare alternative tiles for the same bank direction.
+        // A swap keeps rare transitions represented even after all
+        // surplus copies of that frame have been replaced.
+        foreach(var group in movable.GroupBy(p=>Role(frames[Water[p]].Mask)))
+        {
+            var cells=group.ToArray();
+            var variants=cells.Select(p=>Water[p]).Distinct().ToArray();
+            bool improved;
+            do
+            {
+                improved=false;
+                foreach(var p in cells)
+                {
+                    var old=Water[p];
+                    int score=Cost(p,old);
+                    if(score==0)continue;
+                    if(counts[old]>2)
+                    {
+                        var best=variants.MinBy(id=>Cost(p,id))!;
+                        if(Cost(p,best)<score)
+                        {
+                            Water[p]=best;
+                            counts[old]--;counts[best]++;
+                            improved=true;
+                            continue;
+                        }
+                    }
+                    foreach(var q in cells)
+                    {
+                        var other=Water[q];
+                        if(old==other || Math.Abs(p.X-q.X)+Math.Abs(p.Y-q.Y)==1)continue;
+                        if(Cost(p,other)+Cost(q,old)>=score+Cost(q,other))continue;
+                        Water[p]=other;
+                        Water[q]=old;
+                        improved=true;
+                        break;
+                    }
+                }
+            }while(improved);
         }
     }
 

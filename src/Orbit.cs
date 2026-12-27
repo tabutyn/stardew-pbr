@@ -84,6 +84,7 @@ internal sealed partial class Survey
     readonly bool materialChannel;
     internal SoilPaint? Soil {get;init;}
     internal SoilPaint? OriginalInk {get;init;}
+    internal CursorRipples.Field Rings {get;init;}
     readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
     readonly OrbitMesh? mesh;
@@ -235,7 +236,13 @@ internal sealed partial class Survey
                 var rgb=new Vector3(color&255,color>>8&255,color>>16&255);
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
                 var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
-                pixels[i]=Pack(Vector3.Min(new Vector3(255),rgb*factor+glint));
+                var lit=rgb*factor+glint;
+                if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1)
+                {
+                    float ring=Rings.Wave(scene,point);
+                    lit=lit*(1+.32f*ring)+new Vector3(10,20,30)*Max(0,ring);
+                }
+                pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
         });
         if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);

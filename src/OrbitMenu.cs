@@ -20,7 +20,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly OrbitBuffers scratch;
     Cutout[] actors;
     V3 feet;
-    bool dirty;
+    bool dirty,ringsVisible;
     internal bool Closed {get;private set;}
     readonly Texture2D screen;
     readonly IMonitor log;
@@ -384,6 +384,16 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             }
             render=null;
         }
+        CursorRipples.Field rings=default;
+        if(target.Channel==DisplayMode.Lit && source.Water is { } water && !returning)
+        {
+            V3? hit=Game1.game1.IsActive && !Editing && drag==null && pan==null && visible!=null
+                ?NoteHit(x,y)-new V3(source.Frame.Area.X,source.Frame.Area.Y,0):null;
+            rings=water.Cursor.Update(source,hit,time.TotalGameTime.TotalSeconds);
+        }
+        // One last frame clears a fading ring when the camera is idle.
+        dirty|=rings.Active || ringsVisible;
+        ringsVisible=rings.Active;
         if(!dirty && current==target && visible!=null)return;
         dirty=false;
         var next=target with {View=current.View.Approach(target.View,.56f),
@@ -391,7 +401,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         submittedArea=source.Frame.Area;
         var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
-            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts};
+            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,Rings=rings};
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;

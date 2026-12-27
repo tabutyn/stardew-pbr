@@ -56,7 +56,9 @@ internal sealed partial class Capture
             int level=t.WaterZ??Terrain.DefaultWater;
             if(level is >=0 or < -10)continue;
             var edges=ShoreTile.Neighbours(x,y,DryAt);
-            if(edges==0)continue;
+            // The yard also shows isolated wetland plants. Their solid
+            // pixels interrupt reflections even in the middle of a pool.
+            if(edges==0 && (!shoreReview || Upper(x,y)==null))continue;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=Sprite(Upper(x,y))??Sprite(floor.Tiles[x,y]);

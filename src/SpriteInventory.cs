@@ -6,7 +6,8 @@ namespace StardewPBR;
 internal enum SpriteReview { NewRevision, ReadyToReview, NeedsWork, Approved }
 
 internal sealed record SpriteEntry(string Name,string Category,string? Asset=null,int? Frame=null,
-    string? GeometryRevision=null,string? ReviewedRevision=null,DateTime? ReviewedUtc=null,string? ShoreJoin=null)
+    string? GeometryRevision=null,string? ReviewedRevision=null,DateTime? ReviewedUtc=null,string? ShoreJoin=null,
+    int[]? ShoreWidths=null)
 {
     internal SpriteReview Status(bool openComment,bool resolvedComment)
     {

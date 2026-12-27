@@ -12,7 +12,8 @@ static class ShoreTileChecks
         check(shores.Length>=282 && shores.All(p=>{
             var frame=p.Value;
             var patch=ShoreCatalog.Neighbourhood(frame);
-            return frame.GeometryRevision!=null && patch[4]==p.Key && patch.Contains(null) &&
+            return frame.GeometryRevision!=null && patch[4]==p.Key && (patch.Contains(null) ||
+                ShoreCatalog.Family(frame.Asset!) is "witchSwampTiles" or "bugLandTiles") &&
                 patch.Count(k=>!string.IsNullOrEmpty(k))>=2 &&
                 ShoreCatalog.Known(ShoreCatalog.Family(frame.Asset!),frame.Frame!.Value) &&
                 patch.All(k=>string.IsNullOrEmpty(k) || entries[k].Category==ShoreCatalog.Category);
@@ -187,6 +188,7 @@ static class ShoreTileChecks
                 Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,w)){
                     Reconstruction=Reconstruction.Game,ReviewChannel=true,World=new(){Coast=meshes}});
             var shape=Survey.Prepare(scene);
+            Ripples(scene,shape,check);
             var front=new Survey(w,w,new Orbit(0,30),false,new uint[w*w],mesh:shape,
                 lens:new(w,w,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game);
             var top=new Survey(w,w,new Orbit(0,90),false,new uint[w*w],mesh:shape,
@@ -219,6 +221,66 @@ static class ShoreTileChecks
         }
     }
 
+    static void Ripples(Scene scene,OrbitMesh mesh,Action<bool,string> check)
+    {
+        int w=scene.W,h=scene.H;
+        var water=scene.Water!;
+        var trail=water.Cursor;
+        var hit=scene.Pick(34,37).Point;
+        var dry=scene.Pick(12,37).Point;
+        check(!trail.Update(scene,dry,0).Active && !trail.Update(scene,hit+Vector3.UnitZ,0).Active,
+            "ground and raised picks above a wet tile cannot start a ripple");
+        var start=trail.Update(scene,hit,1);
+        var wake=trail.Update(scene,null,1.22);
+        var crest=hit+5*Vector3.UnitX;
+        check(start.Wave(scene,hit+Vector3.UnitX)>.95f && start.Wave(scene,crest)==0 &&
+            wake.Wave(scene,crest)>.7f && wake.Wave(scene,hit+3*Vector3.UnitX)<0 &&
+            wake.Wave(scene,dry)==0 && wake.Wave(scene,crest+Vector3.UnitZ)==0,
+            $"a crest and trailing trough spread across the picked water plane at {hit.Z}");
+        var moved=trail.Update(scene,hit+6*Vector3.UnitX,1.24);
+        var hover=trail.Update(scene,hit+6*Vector3.UnitX,1.92);
+        check(moved.Drops?.Length==2 && hover.Drops?.Length==3 && !trail.Update(scene,null,3.1).Active &&
+            wake.Wave(scene,crest)>.7f,"moving leaves a wake, hovering repeats and expired drops leave worker snapshots intact");
+
+        var left=scene.Pick(30,31).Point;
+        var right=scene.Pick(35,31).Point;
+        trail.Update(scene,left,4);
+        var blocked=trail.Update(scene,null,4.22);
+        check(water.Receiver(31*w+30) && !water.Receiver(31*w+31) && water.Receiver(31*w+35) &&
+            blocked.Wave(scene,right)==0 && blocked.Wave(scene,left+5*Vector3.UnitY)>.7f,
+            "a single dry pixel breaks the path between two receivers at the same water level");
+
+        var lamp=new Lighting(scene);
+        var shown=new LightWindow(w,h){View=new(0,0,w,h,3,2),Seconds=1.22f};
+        var spare=new LightWindow(w,h);
+        lamp.PrepareLive(shown);
+        lamp.PrepareRipples(shown,spare,shown.Seconds,wake);
+        var changed=shown.Water.Zip(spare.Water).Where(pair=>pair.First!=pair.Second).ToArray();
+        shown.Rings=wake;
+        lamp.PrepareLive(shown);
+        check(changed.Length>5 && changed.All(pair=>water.Receiver(pair.First.Index)) &&
+            shown.Water.SequenceEqual(spare.Water),"water-only refresh and full lighting produce identical masked cursor ripples");
+
+        var light=new OrbitLight(scene,default,new Vector3(-100));
+        uint[] Render(DisplayMode channel,CursorRipples.Field field,int yaw=0)
+        {
+            var pixels=new uint[w*h];
+            var survey=new Survey(w,h,new Orbit(yaw,30),false,pixels,mesh:mesh,channel:channel,
+                lens:new(w,h,hit,new(hit.X,hit.Y-hit.Z)),calibration:Reconstruction.Game){Rings=field};
+            survey.Draw(scene,null,light);
+            return pixels;
+        }
+        var still=Render(DisplayMode.Lit,default);
+        var disturbed=Render(DisplayMode.Lit,wake);
+        var changes=Enumerable.Range(0,w*h).Where(i=>still[i]!=disturbed[i]).ToArray();
+        check(!Render(DisplayMode.Lit,wake,57).SequenceEqual(Render(DisplayMode.Lit,default,57)) &&
+            Render(DisplayMode.SurfaceNormals,wake,57).SequenceEqual(Render(DisplayMode.SurfaceNormals,default,57)),
+            "the wake follows a rotated camera without changing the normals view");
+        check(changes.Length>5 && changes.All(water.Receiver) &&
+            Render(DisplayMode.Original,wake).SequenceEqual(Render(DisplayMode.Original,default)),
+            "model preview ripples only shade visible water while Original stays byte-identical");
+    }
+
     static void Assemblies(Dictionary<string,SpriteEntry> entries,Action<bool,string> check)
     {
         const int aisle=12;
@@ -232,7 +294,6 @@ static class ShoreTileChecks
         bool edges=true,selection=true,connected=true;
         foreach(var layout in pages)
         {
-            bool Land(int x,int y)=>!layout.Water.ContainsKey((x,y));
             var unseen=layout.Water.Keys.ToHashSet();
             var widths=new List<int>();
             while(unseen.Count>0)
@@ -260,7 +321,7 @@ static class ShoreTileChecks
                 !layout.Water.ContainsKey(layout.Entrance);
             foreach(var (pos,id) in layout.Water)
             {
-                var mask=ShoreTile.Neighbours(pos.X,pos.Y,Land);
+                var mask=layout.Edges(pos.X,pos.Y);
                 if(id.Length==0)
                 {
                     edges&=(mask&(Dry.N|Dry.E|Dry.S|Dry.W))==0;
@@ -276,7 +337,7 @@ static class ShoreTileChecks
                     var under=ShoreCatalog.Neighbourhood(entries["shore:beach:"+side]);
                     role|=ShoreLayout.Role(ShoreTile.Neighbours(1,1,(x,y)=>under[y*3+x]==null));
                 }
-                edges&=mask!=0 && ShoreLayout.Role(mask)==role;
+                edges&=ShoreLayout.Role(mask)==role && (mask!=0 || layout.Label is "Swamp" or "Marsh");
                 var tile=new ShoreTile(mask,-8,null);
                 foreach(int u in new[]{0,7,15})
                 foreach(int v in new[]{0,7,15})
@@ -298,6 +359,41 @@ static class ShoreTileChecks
             farm.Models.Contains("shore:outdoorsTileSheet:184") && mountain.Models.Contains("shore:outdoorsTileSheet:709") &&
             forest.Models.Contains("shore:outdoorsTileSheet2:537"),
             "the grass shore opens first and ordinary assemblies never substitute another palette for a missing turn");
+        string ForestTile(int x,int y)=>forest.Water.GetValueOrDefault((x,y),"");
+        const string river="shore:outdoorsTileSheet2:";
+        check(ForestTile(15,6)==river+"984" && ForestTile(15,5)==river+"968" &&
+            ForestTile(16,6)==river+"1067" && ForestTile(14,5)==river+"616" &&
+            forest.Water.Where(c=>c.Value==river+"984").All(c=>
+                ForestTile(c.Key.X,c.Key.Y-1)==river+"968" && ForestTile(c.Key.X+1,c.Key.Y)==river+"1067"),
+            "the marked northeast bend and every wide Forest return have both companion frames in Original");
+        check(ForestTile(78,9)==river+"893" && ForestTile(79,8)==river+"586" &&
+            forest.Water.Where(c=>c.Value==river+"893").All(c=>
+                ForestTile(c.Key.X,c.Key.Y+1)==river+"970" && ForestTile(c.Key.X,c.Key.Y+2)==river+"986" &&
+                ForestTile(c.Key.X,c.Key.Y+3)==river+"586" && !forest.Water.ContainsKey((c.Key.X+1,c.Key.Y))),
+            "each grassy shoulder stays attached to land and narrows back into a stone foot");
+        foreach(var page in pages.Where(p=>p.Label is "Forest" or "Farm" or "Mountain" or "Highland" or "Oasis"))
+        {
+            int Width(int x,int y,int side)=>!page.Water.TryGetValue((x,y),out var id)?16:
+                id==""?0:entries[id].ShoreWidths![side];
+            int worst=0;
+            foreach(var (x,y) in page.Water.Keys)
+            {
+                int side=0;
+                foreach(var (dx,dy) in new[]{(0,-1),(1,0),(0,1),(-1,0)})
+                {
+                    worst=Math.Max(worst,Math.Abs(Width(x,y,side)-Width(x+dx,y+dy,side^2)));
+                    side++;
+                }
+            }
+            check(worst<=5,$"{page.Label} adjacent painted banks have no wide-to-open jumps (largest difference {worst}/16)");
+        }
+        foreach(var page in pages.Where(p=>p.Label is "Swamp" or "Marsh"))
+        {
+            var reeds=page.Water.Where(p=>p.Value!="" && entries[p.Value].Frame==14);
+            check(reeds.Count()==2 && reeds.All(p=>page.Edges(p.Key.X,p.Key.Y)==0 &&
+                page.Edges(p.Key.X,p.Key.Y+1)==0 && entries[page.Water[(p.Key.X,p.Key.Y+1)]].Frame==22),
+                $"{page.Label} reed tops stay with their bases in open water");
+        }
         bool grass=true;
         foreach(var page in pages)
         for(int y=0;y<20;y++)
@@ -319,8 +415,10 @@ static class ShoreTileChecks
             "only timber receives the pier trim while the beach uses sand");
         var mouth=pages.Single(p=>p.Label=="River mouth");
         check(mouth.Water.Where(c=>c.Value=="shore:outdoorsTileSheet2:417")
-            .All(c=>mouth.Water[(c.Key.X+1,c.Key.Y)]=="shore:outdoorsTileSheet2:418"),
-            "the two halves of each waterfall lip meet in a narrow channel");
+            .All(c=>mouth.Water[(c.Key.X+1,c.Key.Y)]==river+"418" &&
+                mouth.Water[(c.Key.X,c.Key.Y-1)]==river+"602" && mouth.Water[(c.Key.X+1,c.Key.Y-1)]==river+"600" &&
+                mouth.Water[(c.Key.X,c.Key.Y+1)]==river+"617" && mouth.Water[(c.Key.X+1,c.Key.Y+1)]==river+"617"),
+            "the paired spillway has a narrow channel upstream and a continuous bank downstream");
         check(pages.Single(p=>p.Label=="Swamp").WaterBase==("Maps/witchSwampTiles",7) &&
             pages.Single(p=>p.Label=="Marsh").WaterBase==("Maps/bugLandTiles",7) &&
             pages.Single(p=>p.Label=="Oasis").WaterBase==("Maps/DesertTiles",124),

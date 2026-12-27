@@ -674,13 +674,18 @@ internal sealed class LiveLighting
             {
                 float seconds=(float)clock;
                 bool fishing=Fishing();
+                // Use the actual pointer hit, before the lamp's collision
+                // response and smoothing move its projected position.
+                bool hover=v.Mode==DisplayMode.Lit && !fishing && CursorReady() && !EditingNote &&
+                    Game1.game1.IsActive && !Game1.dialogueUp && contact.Owner>=0;
+                var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
                     var shownWindow=ready!;
                     var spare=work;
                     pendingRipples=true;
-                    pending=Task.Run(()=>renderer.PrepareRipples(shownWindow,spare,seconds));
+                    pending=Task.Run(()=>renderer.PrepareRipples(shownWindow,spare,seconds,rings));
                 }
                 else if(update==LightUpdate.Full)
                 {
@@ -691,6 +696,7 @@ internal sealed class LiveLighting
                     work.Fishing=fishing;
                     work.Actors=shapes;
                     work.RequestedLantern=source;
+                    work.Rings=rings;
                     var target=work;
                     pending=Task.Run(()=>renderer.PrepareLive(target));
                 }

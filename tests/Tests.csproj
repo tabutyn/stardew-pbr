@@ -269,6 +269,7 @@
 
     <Compile Include="../src/WaterSurface.cs" />
     <Compile Include="../src/Reflections.cs" />
+    <Compile Include="../src/CursorRipples.cs" />
     <Compile Include="../src/MapWindow.cs" />
     <Compile Include="../src/MapReadback.cs" />
     <Compile Include="../src/Sky.cs" />

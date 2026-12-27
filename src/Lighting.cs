@@ -391,7 +391,7 @@ internal sealed class Lighting
     // Only the single background worker writes the static lamp fields.
     // Between sky or viewpoint changes, sample waves at the already known
     // receiver indices. The presenter can still read and shade the old list.
-    public void PrepareRipples(LightWindow shown,LightWindow spare,float seconds)
+    public void PrepareRipples(LightWindow shown,LightWindow spare,float seconds,CursorRipples.Field rings=default)
     {
         var view=shown.View;
         spare.Water.Clear();
@@ -401,7 +401,7 @@ internal sealed class Lighting
             int j=sample.Index;
             int i=(view.Y+j/view.Width)*w+view.X+j%view.Width;
             spare.Water.Add((j,map.Water!.Prepare(i,seconds,shown.Sky,shown.Ambient,
-                direct,fixedLight,reflected,fixedBounce)));
+                direct,fixedLight,reflected,fixedBounce,rings:rings)));
         }
     }
 
@@ -461,7 +461,7 @@ internal sealed class Lighting
                 }
             }
             if(!window.Fishing && map.Water?.ReceivesLight(i)==true)
-                window.Water.Add((j,map.Water.Prepare(i,window.Seconds,window.Sky,ambient,direct,fixedLight,reflected,fixedBounce)));
+                window.Water.Add((j,map.Water.Prepare(i,window.Seconds,window.Sky,ambient,direct,fixedLight,reflected,fixedBounce,rings:window.Rings)));
             else Encode(factor,glow,false,out window.BaseScale[j],out window.BaseEmit[j]);
             window.Exposure[j]=exposure;
             window.Factor[j]=factor;
@@ -939,6 +939,7 @@ internal sealed class LightWindow
     public View View;
     internal FruitLight? Fruit;
     internal Vector3? RequestedLantern;
+    internal CursorRipples.Field Rings;
     public float Seconds,WaveSeconds;
     public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)
     {

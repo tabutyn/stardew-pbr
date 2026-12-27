@@ -7,6 +7,7 @@ namespace StardewPBR;
 // image respond to the same lantern as the real rock without a GPU readback.
 internal sealed class Reflections
 {
+    internal readonly CursorRipples Cursor=new();
     readonly Scene map;
     readonly Terrain land;
     readonly int[] source;
@@ -272,7 +273,7 @@ internal sealed class Reflections
     }
 
     internal Sample Prepare(int i,float seconds,Sky? sky,Vector3 ambient,Vector3[] direct,Vector3[] torches,
-        Vector3[] shine,Vector3[] glints,bool snapshot=false)
+        Vector3[] shine,Vector3[] glints,bool snapshot=false,CursorRipples.Field rings=default)
     {
         Rim edge=default;
         bool paintedEdge=waterDistance[i]==0 && rim.TryGetValue(i,out edge);
@@ -284,7 +285,9 @@ internal sealed class Reflections
         // Hold the footprint at the painted edge. Swell grows only
         // after a full texel of water separates it from dry paint.
         float amplitude=Math.Clamp((waterDistance[plane]-2)/4f,0,1);
-        int dy=(int)Round(swell*(.45f+1.25f*depth)*amplitude);
+        float level=map.Height[plane];
+        float ring=paintedEdge || !rings.Active?0:rings.Wave(map,new(x+.5f,y+.5f+level,level));
+        int dy=(int)Round((swell*(.45f+1.25f*depth)+ring*2)*amplitude);
         int dx=(int)Round(drift*amplitude);
         int column=Math.Clamp(x+dx,0,w-1);
         int j=y*w+column;
@@ -300,7 +303,7 @@ internal sealed class Reflections
         // into the river. Reusing a neighboring ray here repeats the
         // bank's edge and can also paint objects up onto the cliff.
         int s=paintedEdge?-1:Source(j);
-        var waterTint=Tint(plane);
+        var waterTint=Tint(plane)*(1+.32f*ring);
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
         if(s>=0)
@@ -337,6 +340,6 @@ internal sealed class Reflections
             share=new(Channel(0),Channel(8),Channel(16));
         }
         return new(paintedEdge?-1:j,waterTint,color,sun,ambient+direct[plane]+torches[plane],
-            mix,actorMix,Max(0,swell)*amplitude,coverage,share);
+            mix,actorMix,Max(0,swell)*amplitude+Max(0,ring)*5,coverage,share);
     }
 }
