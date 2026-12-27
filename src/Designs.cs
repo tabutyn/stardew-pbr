@@ -98,7 +98,9 @@ internal enum Design
     DrumBlock, FluteBlock, EnrichedSprinkler, NozzleSprinkler, EnrichedQualitySprinkler, NozzleQualitySprinkler,
     EnrichedIridiumSprinkler, NozzleIridiumSprinkler, TallTorch, PrairieCabinet, JunimoCabinet, CursedCabinet, FiringKiln,
     PortalFigure, SlimeBall, MechanicalFigure, PinkFigure, GreenFigure, LeverCrate,
-    SpringFlowerBarrel, SummerDecorPot, FallSunflowerPot, WinterSnowFigure, Bonfire
+    SpringFlowerBarrel, SummerDecorPot, FallSunflowerPot, WinterSnowFigure, Bonfire,
+    FurnitureOfficeChair, FurnitureOfficeStool, FurnitureWoodStool, FurnitureMetalStool,
+    FurnitureJojaStool, FurnitureJunimoStool, FurnitureRetroStool, FurnitureWizardStool
 }
 
 internal static class Designs
@@ -287,7 +289,7 @@ internal static class Designs
         if(design==Design.MapMuseumDivider)return Math.Max(1,h-24);
         if(design==Design.MapMuseumBackWall)return Math.Min(13,Math.Max(1,h-4));
         if(GuildArt.Side(design))return GuildArt.WallDepth(h);
-        if((Builder.TableModel(design) || Builder.WoodSeatModel(design)) && footprint>0)return Math.Clamp(footprint,1,h);
+        if((Builder.TableModel(design) || Builder.WoodSeatModel(design) || Builder.StoolModel(design)) && footprint>0)return Math.Clamp(footprint,1,h);
         if(design==Design.FurniturePanel)return Math.Clamp(h/18,1,4);
         if(Builder.FurnitureModel(design))
         {

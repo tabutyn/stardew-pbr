@@ -93,6 +93,42 @@ internal static class FurnitureGeometryChecks
         Hearths(check);
         Windows(check);
         SlatSeats(check);
+        StoolSupports(check);
+    }
+
+    static void StoolSupports(Action<bool,string> check)
+    {
+        const uint paint=0xff512684;
+        uint[] Pixels(Func<int,int,bool> ink)=>Enumerable.Range(0,16*32)
+            .Select(i=>ink(i%16,i/16)?paint:0).ToArray();
+        bool Wooden(int x,int y)=> y is >=15 and <=25 && x is >=1 and <=14 ||
+            y is >=26 and <=31 && x is (>=2 and <=5 or >=10 and <=13);
+        Structure Mesh(Design design,uint[] ink)
+        {
+            var shape=FurnitureShape.Make(design,16,0,16,32,false,ink)!;
+            return shape.At(shape.Place(0,0)).Mesh!;
+        }
+        var wood=Mesh(Design.FurnitureWoodStool,Pixels(Wooden));
+        int front=wood.RearDepth-2;
+        check(wood.NativeContacts && wood.WorldFaces.Any(face=>face.Normal.Z>.999f && face.A.Z==9) &&
+            !wood.BlocksColumn(7,front,1,2) && wood.BlocksColumn(2,front,1,2) &&
+            wood.BlocksColumn(7,front,7,8),
+            "wooden stool has a horizontal cushion and a low shadow opening between its feet");
+        var metal=Mesh(Design.FurnitureMetalStool,
+            Pixels((x,y)=>Wooden(x,y) || y is >=27 and <=29 && x is >=6 and <=9));
+        check(metal.BlocksColumn(7,front,2,2.5f) && !metal.BlocksColumn(7,front,.25f,.75f),
+            "the metal stool's stretcher casts above the preserved floor opening");
+
+        bool Office(int x,int y)=>y is >=15 and <=24 && x is >=1 and <=14 ||
+            y is >=25 and <=31 && x>=Math.Abs(y-28)-1 && x<=16-Math.Abs(y-28) ||
+            y is >=5 and <=10 && x is >=3 and <=12 ||
+            y is >=11 and <=14 && x is >=6 and <=9;
+        var swivel=Mesh(Design.FurnitureOfficeChair,Pixels(Office));
+        check(swivel.NativeContacts && swivel.WorldFaces.Any(face=>face.Normal.Z>.999f && face.A.Z==10) &&
+            swivel.Column(8,swivel.RearDepth-8)>swivel.Column(8,swivel.RearDepth-2) &&
+            swivel.BlocksColumn(8,swivel.RearDepth-4,3,5) &&
+            !swivel.BlocksColumn(3,swivel.RearDepth-4,3,5),
+            "swivel chair separates the curved rear pad, flat seat and central pedestal");
     }
 
     static void Fixtures(Action<bool,string> check)
