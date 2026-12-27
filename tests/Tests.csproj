@@ -93,6 +93,7 @@
     <Compile Include="../src/NativeStorage.cs" />
     <Compile Include="../src/BoulderRelief.cs" />
     <Compile Include="../src/MinePortal.cs" />
+    <Compile Include="../src/ArchitecturalRelief.cs" />
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
     <Compile Include="../src/ActorCoverage.cs" />

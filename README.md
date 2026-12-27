@@ -98,7 +98,7 @@ These controls apply to the separate **F9** outdoor inspector.
 | 5 / 6 | Metalness / roughness |
 | 7 / 8 | Shadows / reflected light |
 | P | Toggle the 45° proxy comparison and original art at the same zoom |
-| 9 / 0 | Color geometry / surface normals including tree relief |
+| 9 / 0 | Color geometry / surface normals including sprite detail |
 | Arrow keys in 9 or 0 | Orbit left or right in 15° steps, tilt up or down in 10° steps |
 | R | Return from orbit to the game's projection |
 | T / N / S / B | Toggle farm torches, normal map detail, shadows or metal reflections |
@@ -106,7 +106,7 @@ These controls apply to the separate **F9** outdoor inspector.
 
 ### Checking the shapes
 
-Turn the camera to see the ground behind cutouts, angled rock faces, walls and roofs. In a rotated color view, each exposed surface gets light from the sky, sun, lantern and nearby torches at its own position. Shadows fall across newly revealed surfaces. The lantern stays where it was when you began rotating. Normal view shows surface directions without the paint.
+Turn the camera to see the ground behind cutouts, angled rock faces, walls and roofs. In a rotated color view, each exposed surface gets light from the sky, sun, lantern and nearby torches at its own position. Shadows fall across newly revealed surfaces. The lantern stays where it was when you began rotating. Normal view shows the directions the lighting uses, including texture detail on building fronts and roofs, indoor walls and floors.
 
 The mod reads the location’s placed objects and map layers before checking which sprite is visible. Stones and standard big craftables retain their own sprite data even behind a tree. Connected posts, rails and gates have depth in both directions, so light can pass between rails. Common single-sprite processors such as kegs, furnaces, preserves jars and cheese presses use the game's placement and current sprite frame. Adding, replacing or removing one updates its tile before the next draw. The underlying ground stays in place. A ready machine has an opaque output bubble with its product on a separate plane just in front. These indicators cast no shadows.
 
@@ -123,6 +123,8 @@ On the standard farm, the outdoor tiles identify the shelf behind the northern r
 Press **F9**, then **9**. Hover over a building to read the shape, height and surface normal at the pointer. Use the wheel to zoom in. Left-drag on the roof, then release and drag on a different wall to change the pivot. Right-drag to pan. **Home** fits the captured region at the current angle. For exact steps from the original view, press the right arrow three times for an angled view or six times to see the farm from the side. At 90°, the upright tree silhouettes disappear edge-on while the buildings, chests and machines retain their depth. In orbit the mouse controls inspection only. Press **R** to return to the contact ring.
 
 Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
+
+To check the detail in the object reviewer, start in RGB inside the Cabin. Move the light across the back wall and floorboards. Press **Q** once for the unlit artwork, then again for **Normal**. In orbit, **0** jumps to Normal and **9** returns to RGB. Compare the seams in the boards with the stonework outside and the red siding on the Big Barn. The mod derives these grooves from nearby pixels in the same sprite. They change how light falls across the surface. The solid mesh still determines cursor contact and cast shadows. Unpainted sides stay smooth.
 
 Trees have a normal map derived from their silhouettes and painted details. The trunk rounds out across its width. The canopy curves around clusters of leaves at several scales. The map changes how the tree catches light, while its shadow and the lantern contact stay on the upright silhouette.
 

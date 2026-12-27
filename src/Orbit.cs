@@ -335,7 +335,7 @@ internal sealed partial class Survey
             if(elevationMap && p.Art.Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge or Kind.DescendingRidge) &&
                p.Art.Design!=Design.IslandSuspension && !GorgeBridge.Model(p.Art.Design))continue;
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
-            if(artAngle && paint && p.Mesh?.NativeContacts==true)continue;
+            if(artAngle && (paint || normals && scene.HasRelief(id)) && p.Mesh?.NativeContacts==true)continue;
             if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
             float support=scene.Support(p);
             float level=support+p.Lift;
@@ -359,7 +359,7 @@ internal sealed partial class Survey
         if(elevationMap)return;
         foreach(var part in scene.Fences.Parts)
             if(!artAngle || !paint || !scene.Fences.UsesNativeWood(part.Owner))Bar(part);
-        if(artAngle && paint && (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
+        if(artAngle && (paint || normals) && (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
             NativeSurfaces();
         timber=default;owner=-1;
         foreach(var s in scene.Sheets)Panel(s);
@@ -408,11 +408,13 @@ internal sealed partial class Survey
             if((uint)sx>=w || (uint)sy>=h)continue;
             int i=sy*w+sx,id=scene.Frame.Owner[i];
             if(!scene.Fences.UsesNativeWood(id) && scene.Proxies[id].Mesh?.NativeContacts!=true)continue;
+            if(normals && !scene.HasRelief(id))continue;
             // Preserve the capture's paint order with the same fitted
             // depth as live picking. Rotated views use the physical mesh.
             var sprite=scene.Frame.Sprites[id];
             bool metal=MachinePaint.MetalTexel(sprite.Design,sprite.Width,sx-sprite.X,sprite.Y+sprite.Height-sy);
-            NativePixel(x,y,scene.Height[i],scene.Normal[i],OrbitArt.Rgb(scene.Frame,i),id,true,metal);
+            var n=scene.HasRelief(id) && fragmentNormal!=null?scene.SurfaceNormal[i]:scene.Normal[i];
+            NativePixel(x,y,scene.Height[i],n,OrbitArt.Rgb(scene.Frame,i),id,true,metal);
         }
     }
 
@@ -423,6 +425,11 @@ internal sealed partial class Survey
         int i=y*rw+x;
         if(!authoredOrder && d<=depth[i])return;
         depth[i]=d;
+        if(normals)
+        {
+            pixels[i]=Pack(Scene.EncodeNormal(calibration.Normal(normal)));
+            return;
+        }
         if(materialChannel)
         {
             int sx=(int)Floor(pivot.X+(x+.5f-anchor.X)/scale);
@@ -430,7 +437,7 @@ internal sealed partial class Survey
             pixels[i]=MaterialPixel(id,sx,sy,ink,metal);
             return;
         }
-        pixels[i]=fragmentNormal==null?Pack(OrbitArt.Tint(ink,normal)):ink;
+        pixels[i]=fragmentNormal==null && channel!=DisplayMode.Original?Pack(OrbitArt.Tint(ink,normal)):ink;
         if(fragmentNormal==null)return;
         fragmentNormal[i]=normal;fragmentOwner![i]=id;fragmentMetal![i]=metal;
     }
@@ -1080,7 +1087,7 @@ internal sealed partial class Survey
             // native 30 degree camera views (0,1,1) scaled uniformly.
             var eye=calibration.Stored(new Vector3(sin*forward,cos*forward,up));
             // The native color view can match authored sprite edges.
-            // Geometry and normal inspection always show the caster.
+            // Untextured mesh inspection always shows the physical caster.
             var world=scene.Frame.World;
             bool glazed=paint && !artAngle && owner>=0 &&
                 (world.Aquariums.ContainsKey(owner) || world.FixtureGlazing.Contains(owner));
@@ -1177,7 +1184,9 @@ internal sealed partial class Survey
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
-        bool buildingPaint=paint && !artAngle && owner>=0 && sheet==null &&
+        bool detailed=normals && sheet==null && !underDeck && spriteInk==0 &&
+            scene.HasRelief(owner);
+        bool buildingPaint=(paint || detailed) && !artAngle && owner>=0 && sheet==null &&
             OrbitArt.Building(scene.Proxies[owner].Art);
         bool ranch=paint && owner>=0 && RanchArt.Model(scene.Proxies[owner].Art.Design);
         bool treehouse=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandTreehouse &&
@@ -1308,7 +1317,7 @@ internal sealed partial class Survey
                     pixels[i]=ElevationScale.Color(z+pivot.Z*calibration.ZScale);
                     continue;
                 }
-                if(paint || rockLight || normals && (sideRock || mesaBack))
+                if(paint || detailed || rockLight || normals && (sideRock || mesaBack))
                 {
                     var p=Unproject(x,y,z);
                     var uv=transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
@@ -1387,7 +1396,12 @@ internal sealed partial class Survey
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;
                     if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
-                    if(normals)color=Pack(Scene.EncodeNormal(calibration.Normal(lightNormal)));
+                    if(normals)
+                    {
+                        if(detailed && (!buildingPaint || OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)))
+                            lightNormal=scene.PaintedNormal(p,lightNormal,owner);
+                        color=Pack(Scene.EncodeNormal(calibration.Normal(lightNormal)));
+                    }
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
@@ -1483,7 +1497,7 @@ internal sealed partial class Survey
                             fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;fragmentMetal![i]=metal;
                             color=ink;
                         }
-                        else color=cliffArt?ink:Pack(OrbitArt.Tint(ink,lightNormal));
+                        else color=cliffArt || channel==DisplayMode.Original?ink:Pack(OrbitArt.Tint(ink,lightNormal));
                     }
                 }
                 pixels[i]=color;
