@@ -11,6 +11,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Cliff rocks, toe debris and stair approach | In progress | macOS | mac/cliff-assemblies from 0b7968d | Three Recessed trail markers. Fit continuous rock relief, side shadows, loose chips and the local landing. Preserve Windows guides and Linux model records. |
 | North terrain guides, tool clicks and farm orbit | In progress | Windows | windows/terrain-line-repair from ab29bea | Initialize editable lines without overwriting existing drafts. Keep objects in orbit and restore game input in play. |
 | 38 yard and room notes | In progress | Linux | main from 1c7eb08 | Check eight buildings and 26 craftables against SMAPI. Revisit crown steps, roofs, rails, glazing, lamp and arcade light, tagged props and finishes. Reserve those marked variants within the shared sprite family work. |
 | Native replay for menu lighting and loading transitions | Ready for review | Windows | main | Check title and load menus, a game menu, material views and focus on the menu layers. Verify the first revealed frame after save load and a door warp, plus the Greenhouse threshold and a house wall cap. Windows Release passed 1,965 checks. Native replay is pending while the machine is running another workload. |
