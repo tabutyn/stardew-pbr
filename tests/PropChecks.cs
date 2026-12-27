@@ -224,6 +224,30 @@ internal static class PropChecks
         check(cinder.Top>ore.Top+4 && cinder.NativeContacts && ore.NativeContacts,
             "cinder shards have tall separate plates above the smaller iridium ore grains");
 
+        var standardEgg=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)176"))!;
+        var largeEgg=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)182"))!;
+        var dinoEgg=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)107"))!;
+        check(ForageArt.Item("(O)180")==ForageForm.Egg && ForageArt.Item("(O)174")==ForageForm.LargeEgg &&
+              standardEgg.Top<largeEgg.Top && largeEgg.Top<dinoEgg.Top &&
+              dinoEgg.At(dinoEgg.Place(0,0)).Mesh!.WorldFaces.Any(f=>f.A.Z==0),
+            "native egg variants keep their individual proportions and grounded bottoms");
+
+        var jug=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)438"))!;
+        var alongY=new Vector3(0,48,0);
+        check(jug.Top>10 && !jug.Blocks(new Vector3(2.5f,-24,4.3f),alongY) &&
+              jug.Blocks(new Vector3(3.5f,-24,5.7f),alongY) &&
+              jug.Blocks(new Vector3(8.5f,-24,4.3f),alongY),
+            "large goat milk blocks light at its handle rim and jug but leaves a path through the loop");
+
+        var featherInk=new uint[256];
+        for(int i=2;i<13;i++)featherInk[i*16+12-i]=0xff569236;
+        var feather=PropShape.Make(Kind.Prop,featherInk,false,forage:ForageForm.DuckFeather)!;
+        var featherBody=feather.At(feather.Place(0,0)).Mesh!;
+        var cloth=PropShape.Make(Kind.Prop,ink,false,forage:ForageForm.Cloth)!;
+        check(feather.NativeContacts && feather.Form==Form.Shrub && cloth.Top>4 &&
+              featherBody.WorldFaces.Length>0 && feather.Height(6,4)>0 && !feather.Place(0,0).Covers(8,5),
+            "duck feather follows the thin native vane and folded cloth has a raised roll");
+
         var layer=new ObjectSheets();
         layer.Replace(new[]{rock});
         var actors=Array.Empty<Cutout>();
