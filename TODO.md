@@ -19,6 +19,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 | Improve frame pacing during dense edits and scene refreshes | Open | — | — | The mixed-object replay averaged about 60 FPS while reusing the scene. A separate run that forced a scene refresh had a 94 ms frame. Compare the same workload with and without a refresh, and record the 95th and 99th percentile frame times. |
 
 | Restore Edge and make retouching terrain guides pixel-accurate | Ready for review | Windows | windows/standard-farm-base (cf1701f) | Release 1,432 checks cover joined crest ends, one-pixel Edge nudge, duplicate-free retracing, saved stencils, and an erased crest leaving its base out of the terrain cuts. |
+| Farmhouse perimeter, viewer pan and stone fireplace | In progress | macOS | mac/room-perimeter (b2f8769) | Follow the shared Windows editor. Fix cutaway wall edges, cursor and floor lighting, hidden sprite silhouettes, Shift-drag camera pan and the mantel. |
 
 ## Recently merged
 
