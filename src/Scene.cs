@@ -389,6 +389,7 @@ internal sealed class Scene
     internal float TerrainSupport(Proxy p)
     {
         if(Terrain==null)return 0;
+        if(p.Art.FurnitureFoot is { } foot)return Terrain.Support(foot.X,foot.Y);
         if(GorgeBridge.Model(p.Art.Design) && Terrain.GorgeFoundation(p.Art.X,(int)p.Front) is float foundation)
             return foundation;
         if(p.Art.Design==Design.IslandSuspension && Terrain.SuspensionAt(p.Art.X,(int)p.Front) is { } grade)
@@ -596,6 +597,14 @@ internal sealed class Scene
             }
             frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
             SpriteSkin.Fit(frame,Proxies);
+            foreach(var (id,wall) in frame.World.WallMounts)
+            {
+                var p=Proxies[id];
+                if(p.Mesh is not { } mesh)continue;
+                int lift=IndoorWall.MountLift(wall,(int)p.Front,frame.Area.Y,mesh.RearDepth);
+                var foot=((wall.Left+wall.Right)/2-frame.Area.X,wall.Bottom-frame.Area.Y);
+                Proxies[id]=p with {Art=p.Art with {Level=lift,FurnitureFoot=foot}};
+            }
         }
         porches=Proxies.Where(p=>p.Mesh!=null &&
             p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge).ToArray();

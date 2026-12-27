@@ -8,8 +8,7 @@ internal static class IndoorChecks
     {
         const int w=192,h=192,x=53,y=33;
         var span=new IndoorWall.Span(16,16,176,64);
-        var window=new Sprite(Kind.Furniture,49,20,15,24,Design:Design.FurniturePanel,
-            Level:IndoorWall.MountLift(span,44,0));
+        var window=new Sprite(Kind.Furniture,49,20,15,24,Design:Design.FurniturePanel);
         var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),
             new Sprite(Kind.Prop,16,16,160,48,Design:Design.RoomWall),window,
             new Sprite(Kind.Prop,48,0,16,16)};
@@ -27,6 +26,7 @@ internal static class IndoorChecks
         for(int col=48;col<64;col++)owners[row*w+col]=3;
         var world=new WorldGeometry();
         world.RoomTrim[3]=new(48,true);
+        world.WallMounts[2]=span;
         world.Paint[2]=paint;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>()){
             Indoors=true,World=world,Reconstruction=Reconstruction.Game
@@ -45,6 +45,54 @@ internal static class IndoorChecks
         check(rim.Normal==Vector3.UnitZ && rim.Light.Z>48 && target.Z<48 &&
             target.Y>span.Bottom && scene.LanternFits(target,LanternMotion.Radius),
             "aiming at the rear wall cap keeps the lantern on the room side below the wall top");
+    }
+
+    static void FurnitureSupport(Action<bool,string> check)
+    {
+        const int size=96;
+        // Put the front of a low table on a raised tile. Its display sits
+        // across the boundary in screen space, where an independent floor
+        // query would put the bottle back at ground level.
+        var tiles=new TileInfo[36];
+        tiles[3*6+3]=new(false,SurfaceZ:24,Walkable:true);
+        var tableShape=FurnitureShape.Make(Design.FurnitureModernTeaTable,32,0,32,32,false,
+            Enumerable.Repeat(0xff584787u,32*32).ToArray())!;
+        var table=tableShape.Place(32,32,support:(48,64));
+        float rise=TabletopPlacement.Surface(table,48,48);
+        var seat=TabletopPlacement.At(192,192,false,0,0,rise);
+        var bottle=PropShape.Make(Kind.Prop,Enumerable.Repeat(0xff584787u,256).ToArray(),false,
+            forage:ForageArt.Item("(O)348"))!;
+        var display=TabletopPlacement.Seat(bottle,table,seat,16);
+        var ground=bottle.Place(seat.Left,seat.Top);
+        var floor=new Sprite(Kind.Ground,0,0,size,size);
+        var frame=new Frame(size,size,new byte[size*size*3],new int[size*size],new[]{floor},
+            Array.Empty<Vector2>(),Tiles:tiles);
+        var live=new Scene(frame);
+        check(MathF.Abs(rise-5)<.001f && display.SupportAnchor==table.SupportAnchor &&
+            live.ActorSupport(display)==24 && live.ActorSupport(ground)==0 &&
+            display.Left==ground.Left && display.Y==ground.Y,
+            "the table owns the elevation of its display across a terrain boundary");
+
+        var world=new WorldGeometry();
+        var owners=new int[size*size];
+        var sprites=new[]{floor,TabletopPlacement.Frozen(table).Art,TabletopPlacement.Frozen(display).Art};
+        foreach(var (id,body) in new[]{(1,table),(2,display)})
+        {
+            world.Paint[id]=body;
+            foreach(var (left,right,z) in body.Rows())
+                Array.Fill(owners,id,(body.Y-1-z)*size+left,right-left);
+        }
+        var frozen=new Scene(frame with {Owner=owners,Sprites=sprites,World=world});
+        var item=frozen.Proxies[2];
+        check(ReferenceEquals(item.Mesh,bottle.At(display).Mesh) &&
+            ReferenceEquals(frozen.Proxies[1].Mesh,tableShape.At(table).Mesh) &&
+            frozen.Support(item)==29 && frozen.Support(frozen.Proxies[1])==24,
+            "a frozen room reuses the live solids and their common support for shadow rays");
+        int sample=Array.IndexOf(owners,2),x=sample%size,y=sample/size;
+        var picked=frozen.Pick(x,y);
+        check(picked.Owner==2 && MathF.Abs(picked.Point.Z-display.LocalHeight(x,y)-24)<.001f &&
+            MathF.Abs(picked.Screen.Y-y-.5f)<.001f,
+            "the displayed item has identical F9 and live contacts at its native screen position");
     }
 
     static void Cutaway(Action<bool,string> check)
@@ -155,12 +203,16 @@ internal static class IndoorChecks
             "the rear cap meets the wallpaper plane while side and front caps sit above their footprints");
         var mount=spans[("back",2,1)];
         const int inkBottom=39;
-        int lift=IndoorWall.MountLift(mount,inkBottom,0);
+        int lift=IndoorWall.MountLift(mount,inkBottom,0,1);
         var decoration=Proxy.Build(new[]{new Sprite(Kind.Furniture,32,15,32,24,
             BaseY:48,Design:Design.FurniturePanel,Level:lift)})[0];
         float backOfFrame=decoration.Mesh!.WorldFaces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y)));
-        check(decoration.Front+lift+backOfFrame>mount.Bottom,
-            "the cropped decoration mesh sits completely in front of the wallpaper");
+        check(decoration.Front+lift+backOfFrame==mount.Bottom,
+            "the cropped decoration seats flush against the wallpaper");
+        check(new[]{1,3,4,6,7}.All(depth=>IndoorWall.MountLift(mount,inkBottom,16,depth)+
+            inkBottom-depth+16==mount.Bottom),
+            "a cropped room seats flat art and deep sconces on the same authored wall plane");
+        FurnitureSupport(check);
         FarmhouseWindow(check);
         Cutaway(check);
         StoneMantel(check);

@@ -19,7 +19,7 @@ internal sealed class LiveFurniture
     readonly Queue<Variant> insertionOrder=new();
     readonly Dictionary<Variant,PropShape?> models=new();
     readonly Dictionary<Texture2D,Color[]> atlases=new();
-    readonly Dictionary<(Texture2D Texture,Rectangle Source,Rectangle Overlay,bool Flip,ForageForm Pickup,uint? Tint,IndoorPlantLayout? Plant),PropShape?>
+    readonly Dictionary<(Variant Art,Rectangle Overlay,ForageForm Pickup,uint? Tint,IndoorPlantLayout? Plant),PropShape?>
         displays=new();
     readonly ObjectSheets layer=new();
     int generation;
@@ -40,7 +40,7 @@ internal sealed class LiveFurniture
     }
 
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
-        string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,HeldDye? Dye,int Top,int Middle,int Bottom,
+        string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,int HeldTurn,HeldDye? Dye,int Top,int Middle,int Bottom,
         IndoorCactusFrames? HeldCactus)
     {
         public static Pose Read(Furniture item)
@@ -50,7 +50,7 @@ internal sealed class LiveFurniture
             return new(item.TileLocation,item.GetBoundingBox(),Eligible(item)?item.sourceRect.Value:default,
                 item.currentRotation.Value,item.flipped.Value,item.heldObject.Value?.QualifiedItemId,item.drawHeldObjectLow.Value,
                 display?.sourceRect.Value??default,display?.flipped.Value==true,
-                HeldDye.Read(item.heldObject.Value),
+                display==null?0:PlacedFurniture.Turn(display),HeldDye.Read(item.heldObject.Value),
                 plant?.topIndex.Value??0,plant?.middleIndex.Value??0,plant?.bottomIndex.Value??0,
                 PlacedFurniture.Cactus(display));
         }
@@ -68,11 +68,30 @@ internal sealed class LiveFurniture
     internal bool SameOwnership(LiveFurniture next)=>entries.Count==next.entries.Count &&
         entries.All(p=>(p.Value.Sheet!=null)==next.Owns(p.Key));
 
-    public LiveFurniture(GameLocation location,MapWindow area)
+    public LiveFurniture(GameLocation location,MapWindow area):this(location,area,true) {}
+    LiveFurniture(GameLocation location,MapWindow area,bool track)
     {
         this.location=location;
         this.area=area;
-        Sync();
+        if(track)Sync();
+    }
+
+    // F9 captures foreground and background together. Resolve the same
+    // parent/child poses as the moving view before handing off the frame.
+    internal delegate void RecordDraw(Texture2D texture,Rectangle source,Point position,Cutout body);
+    internal static void CaptureTables(GameLocation location,MapWindow area,RecordDraw capture)
+    {
+        var snapshot=new LiveFurniture(location,area,false);
+        foreach(var item in location.furniture)
+        {
+            if(!item.IsTable() || !Eligible(item))continue;
+            var pose=Pose.Read(item);
+            if(snapshot.Place(item,pose) is not { } table)continue;
+            if(pose.Held!=null && snapshot.Display(item,pose,table,capture)==null)continue;
+            var draw=PlacedFurniture.Position(item,pose.Bounds,pose.Source);
+            var at=new Point((int)MathF.Round(draw.X)-area.X,(int)MathF.Round(draw.Y)-area.Y);
+            capture(ItemRegistry.GetData(item.QualifiedItemId)!.GetTexture(),pose.Source,at,table);
+        }
     }
 
     public bool Owns(Furniture item)=>entries.TryGetValue(item,out var state) && state.Sheet!=null;
@@ -81,9 +100,9 @@ internal sealed class LiveFurniture
     // Ordinary objects and furniture on a table have their own painted
     // frame and use the same support regardless of the item's type.
     static bool Eligible(Furniture item)=>item.GetType()==typeof(Furniture) &&
-        (item.heldObject.Value==null && item.furniture_type.Value is Furniture.chair or Furniture.bench or
-            Furniture.armchair or Furniture.couch or Furniture.table or Furniture.longTable ||
-         item.furniture_type.Value is Furniture.table or Furniture.longTable &&
+        (item.heldObject.Value==null && (item.IsTable() || item.furniture_type.Value is Furniture.chair or
+            Furniture.bench or Furniture.armchair or Furniture.couch) ||
+         item.IsTable() &&
             item.heldObject.Value is { } held &&
             (held.GetType()==typeof(Furniture) || PlacedFurniture.Cactus(held as Furniture)!=null ||
              !held.bigCraftable.Value && (held.GetType()==typeof(StardewValley.Object) ||
@@ -110,13 +129,15 @@ internal sealed class LiveFurniture
             insertionOrder.Enqueue(key);
             models[key]=shape;
         }
-        return shape?.Place(left,top);
+        // Terrain support belongs to the native footprint, independent
+        // of the transparent margin in the current animation/rotation.
+        return shape?.Place(left,top,support:PlacedFurniture.Footprint(bounds,area));
     }
 
     // Furniture.draw places ordinary held objects relative to the bounding
     // box center. Keep that painted position and lift its shadow/contact
     // plane to the table surface instead of treating it as a floor pickup.
-    Cutout? Display(Furniture item,Pose pose,Cutout table)
+    Cutout? Display(Furniture item,Pose pose,Cutout table,RecordDraw? capture=null)
     {
         if(item.heldObject.Value is not { } held || table.Prop==null)return null;
         var dye=pose.Dye;
@@ -141,7 +162,10 @@ internal sealed class LiveFurniture
         if(cactus.HasValue && (source.Width!=16 || source.Height!=16 ||
             !IndoorCactusFrames.Matches(texture.Name,texture.Width,texture.Height)))return null;
         var plant=cactus?.Layout()??(furniture!=null?PlacedFurniture.IndoorPlant(furniture,texture,source):null);
-        var key=(texture,source,overlay,flip,pickup,dye?.Tint,plant);
+        var variant=new Variant(texture,source,furniture?.GetBoundingBox().Height/4??0,
+            pose.HeldTurn,flip,
+            furniture==null?Design.Figure:PlacedFurniture.Model(furniture));
+        var key=(variant,overlay,pickup,dye?.Tint,plant);
         if(!displays.TryGetValue(key,out var display))
         {
             Art.Track(texture.Name);
@@ -163,17 +187,36 @@ internal sealed class LiveFurniture
                 }
             }
             display=plant is { } layout?IndoorPlantGeometry.Placeable(layout,ink):pickup==ForageForm.None
-                ?PlacedShape.Fit(Kind.Furniture,Design.FurniturePlant,
-                    Math.Max(2,Math.Min(source.Width,source.Height)/2),0,source.Width,source.Height,flip,ink)
+                ?PlacedShape.Fit(furniture==null?Kind.Prop:Kind.Furniture,variant.Design,
+                    variant.Depth,variant.Turn,source.Width,source.Height,flip,ink)
                 :PropShape.Make(Kind.Prop,ink,flip,forage:pickup);
             if(displays.Count>=CacheLimit)displays.Clear();
             displays[key]=display;
         }
         var center=pose.Bounds.Center;
-        var p=TabletopPlacement.At(center.X,center.Y,pose.HeldLow,area.X,area.Y,table.Prop.Top,
+        float surface=TabletopPlacement.Surface(table,center.X/4-area.X,center.Y/4-area.Y);
+        var p=TabletopPlacement.At(center.X,center.Y,pose.HeldLow,area.X,area.Y,surface,
             source.Height,furniture!=null);
         int dx=cactus.HasValue?IndoorCactusFrames.Left:0,dy=cactus.HasValue?IndoorCactusFrames.Top:0;
-        return display?.Place(p.Left+dx,p.Top+dy,rise:p.AnchorY-p.Top-source.Height);
+        if(display==null)return null;
+        var body=TabletopPlacement.Seat(display,table,p,source.Height,dx,dy);
+        if(capture!=null)
+        {
+            if(cactus is { } layers)
+            {
+                void Part(int index,int row,int x,int y)=>capture(texture,
+                    new(index%8*16,(row+index/8)*16,16,16),new(p.Left+x,p.Top+y),body);
+                Part(layers.Crown,0,-1,-24);
+                Part(layers.Body,3,-1,-8);
+                Part(layers.Pot,6,0,0);
+            }
+            else
+            {
+                capture(texture,source,new(p.Left,p.Top),body);
+                if(!overlay.IsEmpty)capture(texture,overlay,new(p.Left,p.Top),body);
+            }
+        }
+        return body;
     }
 
     PropShape? Build(Variant key)

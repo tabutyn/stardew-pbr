@@ -408,6 +408,14 @@ internal sealed partial class Builder
         if(PetBowlModel(shape) && width==PetBowlSize && height==PetBowlSize)zScale=1;
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);
+        int rise=FixedTableRise(shape);
+        if(rise>0 && height>rise)
+        {
+            // The normalized tabletop is at 57. Trim its rear overhang
+            // to the painted frame without changing its support height.
+            zScale=rise/57f;
+            dy=Min(dy,(height-rise)/100f);
+        }
         var scale=new Vector3(dx,dy,zScale);
         var triangles=new List<Facet>(b.faces.Count);
         for(int i=0;i<b.faces.Count;i++)

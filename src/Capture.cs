@@ -848,7 +848,8 @@ internal sealed partial class Capture
     readonly IndoorWallpaper? wallpaper;
     readonly Dictionary<IndoorWall.Span,int> roomWalls=new();
     readonly Dictionary<(int X,int Y),int> roomTrimOwners=new();
-    readonly Dictionary<int,IndoorWall.Span> wallMounts=new();
+    readonly Dictionary<int,(int X,int Y)> furnitureFeet=new();
+    readonly Dictionary<Cutout,int> tableOwners=new();
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
     readonly bool live,terrainOnly;
@@ -959,7 +960,7 @@ internal sealed partial class Capture
             var bridgeAtlas=Pixels(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet"));
             if(bridgeAtlas.Art is { } art)mapBuildings.ReadGorgeInk(art,bridgeAtlas.Width);
         }
-        furniture=new(farm,region,Pixels,detached?.Furniture);
+        furniture=new(farm,region,Pixels,wallpaper,detached?.Furniture);
         profiles=new(w,h);
         spans=farm is StardewValley.Locations.IslandNorth island
             ?island.suspensionBridges.Select(b=>b.bridgeBounds).Where(b=>b.Width==384 && b.Height==64)
@@ -1308,6 +1309,21 @@ internal sealed partial class Capture
         if(ClockHand(q,lo,hi))return;
         if(PaintPlacard(q,lo,hi,left,top,right,bottom))return;
         var xy=Vector2.Min(q.Uv,q.Uv+q.Span);
+        // Associate the exact native draw at its original place in the
+        // draw order. A foreground chair can still hide part of the item.
+        if(!live && furniture.TableDraw(tex,lo,xy,q.Span) is { } body)
+        {
+            if(!tableOwners.TryGetValue(body,out int tableId))
+            {
+                tableOwners[body]=tableId=kinds.Count;
+                kinds.Add(body.Prop!.Kind);
+                world.Paint[tableId]=body;
+            }
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+                if(body.Covers(x,y))owner[y*w+x]=tableId;
+            return;
+        }
         bool checkoutPack=false;
         if(mapBuildings.ShopRoom && locationName=="SeedShop" && tex.Cursors)
         {
@@ -1893,6 +1909,7 @@ internal sealed partial class Capture
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;
+            furnitureFeet[id]=decorated.Foot;
             if(decorated.IndoorPlant is { } plant)
             {
                 world.IndoorPlants.TryAdd(id,plant);
@@ -1960,9 +1977,7 @@ internal sealed partial class Capture
                     (x,y)=>hearthInk[(source.Y+y)*tex.Width+source.X+x].PackedValue,decorated.HearthLit));
                 silhouettes[id]=decorated.Draw;
             }
-            if(decorated.Design==Design.FurniturePanel && wallpaper?.Mount(
-                decorated.Draw.Center.X+region.X,decorated.Draw.Center.Y+region.Y) is { } mount)
-                wallMounts[id]=mount;
+            if(decorated.Mount is { } mount)world.WallMounts[id]=mount;
             if(!world.Paint.TryGetValue(id,out shape))
             {
                 var draw=decorated.Draw;
@@ -2620,13 +2635,13 @@ internal sealed partial class Capture
             var model=designs.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
                 model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
-                Level:wallMounts.TryGetValue(id,out var wallMount)
-                    ?IndoorWall.MountLift(wallMount,b.Bottom,region.Y):
-                    mapBuildings.WizardBasementWall
-                        ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
+                Level:mapBuildings.WizardBasementWall
+                    ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;
+        foreach(var (body,id) in tableOwners)sprites[id]=TabletopPlacement.Frozen(body).Art;
+        foreach(var (id,foot) in furnitureFeet)sprites[id]=sprites[id] with {FurnitureFoot=foot};
         foreach(var tree in trees.Values.Concat(forest.Values).Concat(orchardTrees.Values))
         {
             int id=tree.ProxyOwner;

@@ -4,6 +4,7 @@ using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.GameData.Buildings;
 using StardewValley.Objects;
+using StardewValley.Locations;
 
 namespace StardewPBR;
 
@@ -58,15 +59,27 @@ internal sealed partial class ReviewYard
                 Game1.getLocationFromName(data.NonInstancedIndoorLocation);
             string? map=!string.IsNullOrEmpty(data.IndoorMap)?"Maps/"+data.IndoorMap:original?.mapPath.Value;
             if(string.IsNullOrEmpty(map))return null;
-            instance=new GameLocation(map,name);
-            if(original!=null && original.mapPath.Value==map)
+            bool sameMap=original?.mapPath.Value is { } path && string.Equals(path.Replace('\\','/'),
+                map.Replace('\\','/'),StringComparison.OrdinalIgnoreCase);
+            instance=sameMap && original is DecoratableLocation
+                ?new DecoratableLocation(map,name):new GameLocation(map,name);
+            if(sameMap && original!=null)
+            {
+                if(original is DecoratableLocation home && instance is DecoratableLocation room)
+                    foreach(var (id,tiles) in home.wallpaperTiles)
+                        room.wallpaperTiles[id]=new(tiles);
                 foreach(var furnishing in original.furniture)
                     if(furnishing.getOne() is Furniture copy)
                     {
                         copy.TileLocation=furnishing.TileLocation;
                         copy.updateDrawPosition();
+                        // getOne copies the furniture frame, but leaves a
+                        // display table empty. Never reparent the real item.
+                        if(furnishing.IsTable() && furnishing.heldObject.Value?.getOne() is StardewValley.Object child)
+                            copy.SetHeldObject(child);
                         instance.furniture.Add(copy);
                     }
+            }
             return instance;
         }
         internal Point? Exit(GameLocation room)
