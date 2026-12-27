@@ -32,7 +32,6 @@ internal sealed partial class Builder
         Design.TextSign=>(14,4),
         Design.Torch=>(3,3),
         Design.BigChest=>(16,12),
-        Design.TripodBrazier=>(16,10),
         Design.FarmComputer=>(16,10),
         Design.CrabPot=>(16,10),
         Design.MapSaloon=>(112,64),
@@ -148,6 +147,7 @@ internal sealed partial class Builder
         Design.MapStationBench=>(48,8), Design.MapStationChair=>(16,12),
         Design.MapStationSignal=>(16,7), Design.MapStationDropBox=>(32,13),
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
+        _ when AuthoredFireFixture(shape)=>FireFixtureShell(shape),
         _=>MachineShell(shape)
     };
 
@@ -192,7 +192,7 @@ internal sealed partial class Builder
         Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.DeluxeCoop or Design.Shed or Design.BigShed or
         Design.StoneCabin or Design.DesertObelisk or Design.EarthObelisk or Design.GoldClock or Design.Pond or Design.Silo;
 
-    internal static bool MeasuredCraftable(Design design)=>AuthoredMachine(design) || design is
+    internal static bool MeasuredCraftable(Design design)=>AuthoredCraftablePaint(design) || design is
         Design.BigChest or Design.Sprinkler or Design.QualitySprinkler or Design.IridiumSprinkler or Design.FarmScarecrow or Design.CrabPot;
 
     internal static (int Left,int Width,int Height) AnimalDoor(Design design)=>design switch

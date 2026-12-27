@@ -909,7 +909,7 @@ internal sealed class Survey
             bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             MachinePaint? machine=paint?sheet?.Prop?.MachineTexture:null;
-            if(paint && owner>=0 && Builder.AuthoredMachine(p.Art.Design) &&
+            if(paint && owner>=0 && Builder.AuthoredCraftablePaint(p.Art.Design) &&
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
                 machine=MachinePaint.From(art,p.Art.Design);
             var eye=new Vector3(sin*forward,cos*forward,up);

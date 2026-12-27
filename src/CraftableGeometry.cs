@@ -72,6 +72,9 @@ internal sealed partial class Builder
                 Box(9,11,5,7,20,28);
                 Box(8,12,5,7,27,29);
                 break;
+            default:
+                if(AuthoredFireFixture(shape))FireFixture(shape);
+                break;
         }
     }
 

@@ -71,6 +71,7 @@ internal enum Design
     StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, CrabPot, BigChest,
     BoneMill, WoodChipper, Deconstructor, FeedHopper, ItemHopper, BaitMaker, WormBin,
     HeavyFurnace, MiniForge, SlimePress, GeodeCrusher, SlimeIncubator, OstrichIncubator,
+    StoneFireBowl, GoldFireBowl, Campfire, StumpFireBowl, CarvedFireBowl, SkullFireBowl, BarrelFireBowl, MarbleFireBowl,
     FurniturePlankTable, FurnitureEndTable, FurnitureCoffeeTable, FurnitureDiningTable, FurnitureSteelDiningTable
 }
 
@@ -116,6 +117,10 @@ internal static class Designs
             "Heater"=>Design.Heater, "Incubator"=>Design.Incubator,
             "Bee House"=>Design.Hive, "Keg"=>Design.Keg, "Cask"=>Design.Cask,
             "Farm Computer"=>Design.FarmComputer, "Wooden Brazier"=>Design.TripodBrazier,
+            "Stone Brazier"=>Design.StoneFireBowl, "Gold Brazier"=>Design.GoldFireBowl,
+            "Campfire"=>Design.Campfire, "Stump Brazier"=>Design.StumpFireBowl,
+            "Carved Brazier"=>Design.CarvedFireBowl, "Skull Brazier"=>Design.SkullFireBowl,
+            "Barrel Brazier"=>Design.BarrelFireBowl, "Marble Brazier"=>Design.MarbleFireBowl,
             "Furnace"=>Design.StandardFurnace, "Heavy Furnace"=>Design.HeavyFurnace, "Mini-Forge"=>Design.MiniForge,
             "Charcoal Kiln"=>Design.Kiln, "Fish Smoker"=>Design.Smoker,
             "Preserves Jar"=>Design.PreservesJar, "Mayonnaise Machine"=>Design.MayonnaiseMachine,
@@ -155,7 +160,10 @@ internal static class Designs
                 29 or 238=>Design.Obelisk, 35 or 46 or 283=>Design.Log,
                 37 or 38=>Design.Sign, 281=>Design.TextSign, 39=>Design.DarkSign, 62=>Design.Pot,
                 68=>Design.Clock, 71 or 128 or 45=>Design.Flat,
-                143=>Design.TripodBrazier, 74 or >=144 and <=151 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
+                143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
+                147=>Design.StumpFireBowl, 148=>Design.CarvedFireBowl, 149=>Design.SkullFireBowl,
+                150=>Design.BarrelFireBowl, 151=>Design.MarbleFireBowl,
+                74 or 278=>Design.Brazier, 75 or 89 or 111=>Design.Vase,
                 90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
                 265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
                 154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114 or 115=>Design.Kiln,
