@@ -32,9 +32,10 @@ public sealed class ModEntry : Mod
         }
         var config=helper.ReadConfig<WorldNotesConfig>();
         live=new LiveLighting(helper,Monitor,config);
-        var review=new ReviewYard(helper,Monitor,live,live.Notes,config.ReviewYardStartSection);
+        var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
         live.ReviewNote=review.CreateNote;
         live.ReviewNotePosition=review.NotePosition;
+        live.ReviewApprove=review.Approve;
         live.ReviewEditing=()=>review.Editing;
         OrbitToolInput.Hook(new Harmony(ModManifest.UniqueID),Monitor);
         aperture = new Aperture(helper,Monitor,live);

@@ -19,7 +19,9 @@ internal sealed class ReviewYard
 {
     const string MapAsset="Mods/BallRoller.StardewPBR/ReviewYard";
     const string MapPrefix="StardewPBR_ReviewYard_";
+    const string QueueKey="queue-";
     internal static bool IsReviewMap(string name)=>name.StartsWith(MapPrefix,StringComparison.Ordinal);
+    internal static bool IsQueueMap(string name)=>name.StartsWith(MapPrefix+QueueKey,StringComparison.Ordinal);
     const int WaterStart=13, MapRows=20, LeftStart=4, RightMargin=7;
     internal const int WalkRow=17;
     const int ExhibitsPerSection=14;
@@ -27,8 +29,12 @@ internal sealed class ReviewYard
     readonly IMonitor log;
     readonly LiveLighting live;
     readonly WorldNotes notes;
+    readonly SpriteInventory inventory;
     readonly WorldNoteEditor editor;
-    readonly List<Section> sections=new();
+    List<Section> sections=new();
+    Dictionary<string,SpriteEntry> entries=new(StringComparer.Ordinal);
+    Dictionary<string,bool> comments=new(StringComparer.Ordinal);
+    bool reviewLoaded;
     readonly List<Station> stations=new();
     List<WorldNote> markers=new();
     GameLocation? yard,origin;
@@ -37,7 +43,7 @@ internal sealed class ReviewYard
     xTile.Map? reviewMap;
     string? reviewAsset;
     bool crossing;
-    int? pendingStartSection;
+    (int Section,bool Queue)? pendingStart;
     string SaveId=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
     internal bool Editing=>editor.Editing;
     internal bool Active=>yard!=null && ReferenceEquals(yard,Game1.currentLocation);
@@ -45,20 +51,22 @@ internal sealed class ReviewYard
     sealed record Exhibit(string Id,string Name,string Category,Func<int,Installation> Create);
     sealed record Section(string Key,string Label,(Exhibit Exhibit,bool Visible)[] Slots);
     sealed record Installation(int Width,int FootY,Action<GameLocation> Place);
-    sealed record Station(Exhibit Exhibit,int Left,int Width,int FootY)
+    sealed record Station(Exhibit Exhibit,int Left,int Width,int FootY,string? Revision)
     {
         public bool Covers(float x)=>x>=Left*16-12 && x<(Left+Width)*16+12;
         public V3 Anchor=>new(Left*16,FootY,0);
     }
 
-    internal ReviewYard(IModHelper helper,IMonitor log,LiveLighting live,WorldNotes notes,int? startSection)
+    internal ReviewYard(IModHelper helper,IMonitor log,LiveLighting live,WorldNotes notes,WorldNotesConfig config)
     {
         this.helper=helper;
         this.log=log;
         this.live=live;
         this.notes=notes;
+        inventory=SpriteInventory.Open(helper.DirectoryPath,config.NotesFile,config.SpriteInventoryFile);
         editor=new(notes,log,enterSaves:true);
-        helper.ConsoleCommands.Add("pbr_review","Open or leave the proxy review yard. Usage: pbr_review [section].",Command);
+        notes.Changed+=()=>{if(Active)Reload();};
+        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
             {
@@ -69,8 +77,9 @@ internal sealed class ReviewYard
         helper.Events.Input.ButtonPressed+=Input;
         helper.Events.Input.MouseWheelScrolled+=(_,e)=>editor.Wheel(e.Delta);
         helper.Events.Display.Rendered+=(_,e)=>Draw(e.SpriteBatch);
-        if(startSection is int number && number>0)
-            helper.Events.GameLoop.SaveLoaded+=(_,_)=>pendingStartSection=number-1;
+        if(config.ReviewYardStartQueue || config.ReviewYardStartSection is >0)
+            helper.Events.GameLoop.SaveLoaded+=(_,_)=>pendingStart=config.ReviewYardStartQueue || config.ReviewYardStartSection==1
+                ?(0,true):(config.ReviewYardStartSection!.Value-1,false);
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>Update();
         helper.Events.Player.Warped+=(_,e)=>{
             if(!e.IsLocalPlayer)return;
@@ -84,7 +93,7 @@ internal sealed class ReviewYard
                 Clear();
         };
         helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{
-            pendingStartSection=null;
+            pendingStart=null;
             Clear();
         };
     }
@@ -92,8 +101,9 @@ internal sealed class ReviewYard
     void Command(string name,string[] args)
     {
         if(args.Length==0)Switch();
-        else if(args.Length==1 && int.TryParse(args[0],out int number) && number>0)Open(number-1);
-        else log.Log("Usage: pbr_review [section]",LogLevel.Info);
+        else if(args.Length==1 && string.Equals(args[0],"queue",StringComparison.OrdinalIgnoreCase))Open(0,rebuildQueue:true);
+        else if(args.Length==1 && int.TryParse(args[0],out int number) && number>0)Open(number-1,rebuildQueue:false);
+        else log.Log("Usage: pbr_review [queue|section]",LogLevel.Info);
     }
 
     void Input(object? sender,ButtonPressedEventArgs e)
@@ -118,20 +128,27 @@ internal sealed class ReviewYard
             helper.Input.Suppress(e.Button);
             Open(section+(e.Button==SButton.OemCloseBrackets?1:-1));
         }
+        else if(e.Button==SButton.P)
+        {
+            helper.Input.Suppress(e.Button);
+            var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
+            if(live.ReviewPick(pixel) is V3 hit)Approve(hit);
+            else Hint("Point at a model to approve it.");
+        }
         else if(e.Button==SButton.MouseRight)
         {
             helper.Input.Suppress(e.Button);
             Reload();
             var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
             var existing=markers.LastOrDefault(n=>TryScreen(n,out var point) && Vector2.DistanceSquared(point,mouse)<144);
-            if(existing!=null){editor.Open(existing,true,Reload);return;}
+            if(existing!=null){editor.Open(existing,true);return;}
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
             if(live.ReviewPick(pixel) is not V3 contact)
             {
                 Hint("Right-click a model surface. Wait for lighting to load after entering.");
                 return;
             }
-            if(CreateNote(contact) is { } draft)editor.Open(draft,false,Reload);
+            if(CreateNote(contact) is { } draft)editor.Open(draft,false);
         }
         // Keep the display in its original state. F6's left drag still
         // enters the normal orbit inspector with the native input path.
@@ -142,12 +159,12 @@ internal sealed class ReviewYard
     void Switch()
     {
         if(Active)Leave();
-        else Open(0);
+        else Open(0,rebuildQueue:true);
     }
 
-    void Open(int index,bool fromRight=false)
+    void Open(int index,bool fromRight=false,bool? rebuildQueue=null)
     {
-        if(crossing || !Context.IsPlayerFree)return;
+        if(crossing || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
         {
             Hint("The review yard opens from a loaded single-player world.");
@@ -156,10 +173,10 @@ internal sealed class ReviewYard
 
         try
         {
-            if(sections.Count==0)BuildSections();
-            if(index<0 || index>=sections.Count)
+            var pages=rebuildQueue.HasValue || sections.Count==0?BuildSections(rebuildQueue??true):sections;
+            if(index<0 || index>=pages.Count)
             {
-                Hint($"Review yard sections run from 1 to {sections.Count}.");
+                Hint($"Review yard sections run from 1 to {pages.Count}.");
                 return;
             }
             if(origin==null)
@@ -170,7 +187,7 @@ internal sealed class ReviewYard
                 originClock=Game1.gameTimeInterval;
             }
 
-            var page=sections[index];
+            var page=pages[index];
             var placements=new List<(Station Station,Installation Placement)>();
             int next=7;
             foreach(var (item,visible) in page.Slots)
@@ -178,7 +195,8 @@ internal sealed class ReviewYard
                 try
                 {
                     var placement=item.Create(next);
-                    if(visible)placements.Add((new(item,next,placement.Width,placement.FootY),placement));
+                    if(visible)placements.Add((new(item,next,placement.Width,placement.FootY,
+                        entries.GetValueOrDefault(item.Id)?.GeometryRevision),placement));
                     next+=placement.Width+6;
                 }
                 catch(Exception error){log.Log($"Couldn't prepare {item.Id} for review. {error.Message}",LogLevel.Warn);}
@@ -203,13 +221,14 @@ internal sealed class ReviewYard
                 catch(Exception error){log.Log($"Couldn't place {station.Exhibit.Id} for review. {error.Message}",LogLevel.Warn);}
             }
             yard=location;
+            sections=pages;
             section=index;
             width=newWidth;
             crossing=true;
             int count=sections.Sum(s=>s.Slots.Count(slot=>slot.Visible));
             log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({page.Label}), {count} catalog entries.",LogLevel.Trace);
             Warp(location,new Point(fromRight?width-RightMargin:LeftStart,WalkRow),fromRight?3:1);
-            Hint($"Review yard  {index+1}/{sections.Count}  ·  {page.Label}  ·  Right-click to note  ·  F10 to leave");
+            Hint($"Review yard  {index+1}/{sections.Count}  ·  {page.Label}  ·  P Approve  ·  Right-click to note  ·  F10 Exit");
         }
         catch(Exception error)
         {
@@ -222,11 +241,11 @@ internal sealed class ReviewYard
 
     void Update()
     {
-        if(pendingStartSection is int index && !crossing && !Game1.fadeToBlack &&
+        if(pendingStart is { } start && !crossing && !Game1.fadeToBlack &&
             Context.IsPlayerFree && LiveLighting.Available())
         {
-            pendingStartSection=null;
-            if(!Active)Open(index);
+            pendingStart=null;
+            if(!Active)Open(start.Section,rebuildQueue:start.Queue);
         }
         if(!Active)return;
         // Leave plenty of time for reviewing without advancing the day.
@@ -258,6 +277,9 @@ internal sealed class ReviewYard
         reviewMap=null;
         reviewAsset=null;
         sections.Clear();
+        entries.Clear();
+        comments.Clear();
+        reviewLoaded=false;
         stations.Clear();
         markers.Clear();
         crossing=false;
@@ -321,16 +343,27 @@ internal sealed class ReviewYard
             "(F)1614","(F)1792","(F)2048","(F)2076","(F)1376","(F)1466"})
     };
 
-    void BuildSections()
+    List<Section> BuildSections(bool queue)
     {
-        var catalog=Catalog().ToArray();
+        Reload();
+        var catalog=Catalog(queue).ToArray();
+        var pages=new List<Section>();
+        if(queue)
+        {
+            var ordered=SpriteInventory.Queue(catalog,item=>item.Id,entries,comments);
+            int pageNumber=0;
+            foreach(var status in ordered.GroupBy(item=>Status(item.Id)))
+            foreach(var page in status.Chunk(ExhibitsPerSection))
+                pages.Add(new($"{QueueKey}{++pageNumber}",SpriteInventory.Label(status.Key),page.Select(item=>(item,true)).ToArray()));
+            return pages;
+        }
         var byId=catalog.ToDictionary(e=>e.Id,StringComparer.Ordinal);
         var featured=new HashSet<string>(StringComparer.Ordinal);
         foreach(var (key,label,ids) in starterSections)
         {
             var slots=ids.Where(id=>byId.ContainsKey(id) && featured.Add(id))
                 .Select(id=>(byId[id],true)).ToArray();
-            if(slots.Length>0)sections.Add(new(key,label,slots));
+            if(slots.Length>0)pages.Add(new(key,label,slots));
         }
 
         // Do not renumber the existing map keys or shift the other slots.
@@ -341,8 +374,9 @@ internal sealed class ReviewYard
         {
             string key=(++oldPage).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var slots=page.Select(e=>(Exhibit:e,Visible:!featured.Contains(e.Id))).ToArray();
-            sections.Add(new(key,group.Key,slots));
+            pages.Add(new(key,group.Key,slots));
         }
+        return pages;
     }
 
     sealed class ReviewShippingBin : ShippingBin
@@ -356,7 +390,7 @@ internal sealed class ReviewYard
         public override bool doAction(Vector2 tile,Farmer who)=>false;
     }
 
-    static IEnumerable<Exhibit> Catalog()
+    static IEnumerable<Exhibit> Catalog(bool expanded)
     {
         var buildings=DataLoader.Buildings(Game1.content);
         foreach(var (id,data) in buildings.OrderBy(p=>p.Key,StringComparer.Ordinal))
@@ -394,10 +428,10 @@ internal sealed class ReviewYard
                 return new(Math.Max(1,(size.X+63)/64),WaterStart*16,location=>location.furniture.Add(furniture));
             });
         }
-        foreach(var (item,label) in new[]{("(O)599","Sprinkler"),("(O)621","Quality Sprinkler"),
+        var smallObjects=new[]{("(O)599","Sprinkler"),("(O)621","Quality Sprinkler"),
             ("(O)645","Iridium Sprinkler"),("(O)93","Torch"),("(O)710","Crab Pot"),
-            ("(O)463","Drum Block"),("(O)464","Flute Block"),("(O)390","Stone"),("(O)294","Twig")})
-            yield return ObjectExhibit(item,label,"Small objects");
+            ("(O)463","Drum Block"),("(O)464","Flute Block"),("(O)390","Stone"),("(O)294","Twig")};
+        foreach(var (item,label) in smallObjects)yield return ObjectExhibit(item,label,"Small objects");
         foreach(string id in new[]{"322","323","324","298"})
         foreach(bool gate in new[]{false,true})
             yield return new($"fence:{id}:{gate}",gate?"Gate":"Fence","Fences and gates",x=>{
@@ -438,25 +472,33 @@ internal sealed class ReviewYard
             yield return new($"clump:{index}",label,"Vegetation and resources",x=>
                 new(2,WaterStart*16,location=>location.resourceClumps.Add(
                     new ResourceClump(index,2,2,new Vector2(x,WaterStart-2)))));
+        if(!expanded)yield break;
+        var displayed=smallObjects.Select(item=>item.Item1).ToHashSet(StringComparer.Ordinal);
+        foreach(var (key,data) in DataLoader.Objects(Game1.content).OrderBy(pair=>pair.Key,StringComparer.Ordinal))
+        {
+            string id="(O)"+key;
+            if(data.Type=="Ring" || displayed.Contains(id))continue;
+            yield return ObjectExhibit(id,data.Name,"Objects",spawned:true);
+        }
     }
 
-    static Exhibit ObjectExhibit(string id,string name,string category)=>new(id,name,category,x=>{
+    static Exhibit ObjectExhibit(string id,string name,string category,bool spawned=false)=>new(id,name,category,x=>{
         var tile=new Vector2(x,WaterStart-1);
         var item=(StardewValley.Object)ItemRegistry.Create(id);
         item.TileLocation=tile;
-        item.IsSpawnedObject=false;
+        item.IsSpawnedObject=spawned;
         return new(1,WaterStart*16,location=>location.objects[tile]=item);
     });
 
     internal WorldNote? CreateNote(V3 hit)
     {
-        if(!Active || hit.Y-hit.Z>=WaterStart*16)return null;
-        var station=stations.FirstOrDefault(s=>s.Covers(hit.X));
+        var station=StationAt(hit);
         if(station==null)return null;
         var local=hit-station.Anchor;
         return new WorldNote{
             Map=yard!.NameOrUniqueName,Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z,
-            ModelId=station.Exhibit.Id,ModelName=station.Exhibit.Name,ModelX=local.X,ModelY=local.Y,ModelZ=local.Z
+            ModelId=station.Exhibit.Id,ModelName=station.Exhibit.Name,ModelRevision=station.Revision,
+            ModelX=local.X,ModelY=local.Y,ModelZ=local.Z
         };
     }
 
@@ -473,10 +515,48 @@ internal sealed class ReviewYard
         return station.Anchor+new V3(x,y,z);
     }
 
+    Station? StationAt(V3 hit)=>Active && hit.Y-hit.Z<WaterStart*16
+        ?stations.FirstOrDefault(station=>station.Covers(hit.X)):null;
+
+    SpriteReview Status(string id)=>SpriteInventory.Status(id,entries,comments);
+
+    internal void Approve(V3 hit)
+    {
+        if(StationAt(hit) is not { } station){Hint("Point at a model to approve it.");return;}
+        Reload();
+        if(!reviewLoaded){Hint("The sprite inventory could not be read.");return;}
+        string id=station.Exhibit.Id;
+        if(comments.GetValueOrDefault(id)){Hint("This model has open feedback. Resolve it before approving.");return;}
+        if(station.Revision is not { } revision){Hint("This model still needs a geometry revision.");return;}
+        try
+        {
+            if(!inventory.Approve(id,revision,DateTime.UtcNow))
+            {
+                Hint("This revision is unavailable for approval.");
+                return;
+            }
+            Reload();
+            Hint($"Approved {station.Exhibit.Name}");
+        }
+        catch(Exception error)
+        {
+            log.Log($"Couldn't save sprite approval. {error.Message}",LogLevel.Warn);
+            Hint("The sprite approval could not be saved.");
+        }
+    }
+
     void Reload()
     {
-        try {markers=notes.Load().Where(n=>n.Save==SaveId && NotePosition(n)!=null).ToList();}
-        catch(Exception error){log.Log($"Couldn't read review notes. {error.Message}",LogLevel.Warn);}
+        reviewLoaded=false;
+        try
+        {
+            var saved=notes.Load();
+            markers=saved.Where(n=>(n.ModelId!=null || n.Save==SaveId) && NotePosition(n)!=null).ToList();
+            comments=SpriteInventory.Comments(saved);
+            entries=inventory.Load();
+            reviewLoaded=true;
+        }
+        catch(Exception error){log.Log($"Couldn't load the sprite inventory or review notes. {error.Message}",LogLevel.Warn);}
     }
 
     bool TryScreen(WorldNote n,out Vector2 screen)
@@ -494,8 +574,8 @@ internal sealed class ReviewYard
         if(!Active || live.Orbiting || Game1.game1.takingMapScreenshot)return;
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
         var station=cursor.Y<WaterStart*16?stations.FirstOrDefault(s=>s.Covers(cursor.X)):null;
-        string label=$"Review yard {section+1}/{sections.Count}  ·  {sections[section].Label}   [ ] Sections   F10 Exit";
-        if(station!=null)label+=$"   ·   {station.Exhibit.Name}";
+        string label=$"Review yard {section+1}/{sections.Count}  ·  {sections[section].Label}   [ ] Sections   P Approve   F10 Exit";
+        if(station!=null)label+=$"   ·   {station.Exhibit.Name} ({SpriteInventory.Label(Status(station.Exhibit.Id))})";
         Utility.drawTextWithShadow(b,label,Game1.smallFont,new Vector2(18,22),Color.White);
         foreach(var note in markers)
             if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point,note.Resolved);

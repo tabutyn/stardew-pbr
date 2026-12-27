@@ -25,7 +25,7 @@ internal sealed partial class OrbitMenu
             markers.Clear();
             foreach(var note in saved)
             {
-                if(note.Save!=SaveId)continue;
+                if(note.Save!=SaveId && (reviewNotePosition==null || note.ModelId==null))continue;
                 V3? point=reviewNotePosition!=null?reviewNotePosition(note):
                     note.Map==Map?new V3(note.X,note.Y,note.Z):null;
                 if(point is V3 p && float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z))
@@ -80,9 +80,12 @@ internal sealed partial class OrbitMenu
     void OpenNote(V3 point,WorldNote? existing=null)
     {
         if(noteError.Length!=0)return;
-        var note=existing??(reviewNote?.Invoke(point)??new WorldNote {
-            Map=Map,Save=SaveId,X=point.X,Y=point.Y,Z=point.Z
-        });
+        var note=existing??reviewNote?.Invoke(point);
+        if(note==null)
+        {
+            if(ReviewYard.IsQueueMap(Map))return;
+            note=new WorldNote {Map=Map,Save=SaveId,X=point.X,Y=point.Y,Z=point.Z};
+        }
         noteEditor.Open(note,existing!=null,ReloadNotes);
         drag=null;press=null;pan=null;
     }

@@ -26,7 +26,7 @@ internal sealed class WorldNoteEditor
         this.enterSaves=enterSaves;
     }
 
-    internal void Open(WorldNote note,bool existing,Action saved)
+    internal void Open(WorldNote note,bool existing,Action? saved=null)
     {
         Close();
         editing=note.Copy();

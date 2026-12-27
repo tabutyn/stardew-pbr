@@ -16,6 +16,7 @@ internal sealed class LiveLighting
     internal WorldNotes Notes=>notes;
     internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
     internal Func<WorldNote,System.Numerics.Vector3?>? ReviewNotePosition;
+    internal Action<System.Numerics.Vector3>? ReviewApprove;
     internal Func<bool>? ReviewEditing;
     internal bool EditingNote=>ReviewEditing?.Invoke()==true || orbit?.Editing==true;
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel)
@@ -155,7 +156,8 @@ internal sealed class LiveLighting
                     if(farm==location)delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote,dragging,
-                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map,season);
+                ReviewYard.IsReviewMap(name)?ReviewNotePosition:null,map,season,
+                ReviewYard.IsReviewMap(name)?ReviewApprove:null);
             if(annotate)orbit.NoteAtGamePixel(hit);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
@@ -286,7 +288,8 @@ internal sealed class LiveLighting
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.I or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.Z or SButton.G or SButton.V or SButton.Enter ||
-                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E) &&
+                        orbit.CliffEditing && e.Button is SButton.T or SButton.B or SButton.E ||
+                        e.Button==SButton.P && orbit.CanApproveSprite) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
                     {
                         helper.Input.Suppress(e.Button);
