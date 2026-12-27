@@ -20,6 +20,7 @@ internal static class FieldStone
 
     internal static Structure Build(Boulder model,int width,int height,int left,int top,byte[] ink,bool mirrored)
     {
+        if(OreGeometry.Model(model))return OreGeometry.Build(model,width,height,left,top,ink,mirrored);
         var faces=new List<Facet>();
         int span=model>=Boulder.TallCrystal?16:32;
         float X(float x)=>(mirrored?span-x:x)-left;

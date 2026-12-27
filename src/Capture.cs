@@ -789,7 +789,8 @@ internal sealed partial class Capture
     readonly string locationName;
     readonly bool reviewChannel;
     readonly bool[]? reviewLip;
-    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,Hilltop;
+    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,caveBackfill,Hilltop;
+    readonly int caveColumns;
     readonly MapWindow region;
     readonly List<Draw> draws;
     internal MapWindow Area=>region;
@@ -837,9 +838,13 @@ internal sealed partial class Capture
         // measures the stair and landing separately from that course.
         Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
-        fixedCave=DungeonArt.FixedCave(farm.mapPath.Value);
+        compactCave=DungeonArt.CompactCave(farm.mapPath.Value);
+        fixedCave=compactCave || DungeonArt.FixedCave(farm.mapPath.Value);
+        caveBackfill=fixedCave && farm.Name=="IslandFarmCave" && region.X==0 && region.Y==0 &&
+            w*4==farm.Map.DisplayWidth && h*4==farm.Map.DisplayHeight;
+        caveColumns=compactCave?DungeonArt.CompactColumns:DungeonArt.Columns;
         dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave) && farm.Map.TileSheets.Any(
-            s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource));
+            s=>s.SheetWidth==caveColumns && DungeonSheet(s.ImageSource));
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
@@ -1107,6 +1112,8 @@ internal sealed partial class Capture
         }
     }
 
+    bool DungeonSheet(string name)=>compactCave?DungeonArt.CompactSheet(name):DungeonArt.Sheet(name);
+
     Kind? Classify(string name,int u,int v,float height,int x,int y,Item? item)
     {
         if(MapGeometry.Transient(name) || MapGeometry.PaintOnly(name))return null;
@@ -1117,9 +1124,10 @@ internal sealed partial class Capture
             if(SewerArt.Masonry(tile))return Kind.Ridge;
             if(SewerArt.Channel(tile) || tile==0)return Kind.Ground;
         }
-        if(dungeonWalls && DungeonArt.Sheet(name))
+        if(dungeonWalls && DungeonSheet(name))
         {
-            var surface=DungeonArt.Surface(u/16+DungeonArt.Columns*(v/16));
+            int index=u/16+caveColumns*(v/16);
+            var surface=compactCave?DungeonArt.CompactSurface(index):DungeonArt.Surface(index);
             if(!fixedCave || surface!=Kind.Ground)return surface;
         }
         if(mapBuildings.Tunnel && TunnelArt.Sheet(name))
@@ -1323,7 +1331,7 @@ internal sealed partial class Capture
         if(sign<0 && objects.TryGetValue((tx,ty),out var objectId) &&
             ((tex.Name.StartsWith("loosesprites/fence") && item?.Fence==true) ||
              (item?.Big==true && tex.Name=="tilesheets/craftables") ||
-             (stoneTextures.TryGetValue(objectId,out var stoneTex) && stoneTex==tex)))
+             (resourceTextures.TryGetValue(objectId,out var resourceTex) && resourceTex==tex)))
             placed=objectId;
         // Gate rails can use an offset 24px quad spanning two tiles.
         if(placed<0 && tex.Name.StartsWith("loosesprites/fence"))
@@ -1367,7 +1375,7 @@ internal sealed partial class Capture
         bool transient=live && (sign>=0 && !world.ScenerySigns.Contains(sign) || placed<0 && item?.Loose==tex);
         // Beach and custom tilesheets can use different texture names.
         // A matching Back tile is a floor, not an upright 16px decoration.
-        if((k==Kind.Decor || fixedCave && k==Kind.Ridge) &&
+        if((k==Kind.Decor || (fixedCave || mapBuildings.MineLobby) && k==Kind.Ridge) &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
         {
             int width=(w+15)/16;
@@ -1863,7 +1871,7 @@ internal sealed partial class Capture
         Sections.Measure? measure=null;
         if(Sections.Useful(model) && hi.X-lo.X<=32 && hi.Y-lo.Y<=48 &&
             !measures.TryGetValue(id,out measure))measures[id]=measure=new();
-        bool dungeonTile=dungeonWalls && DungeonArt.Sheet(tex.Name) && tex.Width==DungeonArt.Columns*16 &&
+        bool dungeonTile=dungeonWalls && DungeonSheet(tex.Name) && tex.Width==caveColumns*16 &&
             (!fixedCave || k is Kind.Ground or Kind.Paving or Kind.Ridge);
         bool mineWall=k==Kind.Ridge && (dungeonTile || mapBuildings.MineLobby && MineLobbyArt.Sheet(tex.Name));
         if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
@@ -1891,6 +1899,12 @@ internal sealed partial class Capture
             Math.Abs(r.X-Math.Abs(q.Span.X))<.02f && Math.Abs(s.Y-q.Span.Y)<.02f
             ?ShrubGeometry.Frame((int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
                 (int)MathF.Round(r.X),(int)MathF.Round(s.Y)):default;
+        var grass=k==Kind.Grass && tex.Name=="terrainfeatures/grass" && r.Y==0 && s.X==0 &&
+            MathF.Abs(r.X-15)<.02f && MathF.Abs(s.Y-20)<.02f &&
+            MathF.Abs(MathF.Abs(q.Span.X)-15)<.02f && MathF.Abs(s.Y-q.Span.Y)<.02f
+            ?GrassArt.Frame(tex.Width,tex.Height,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y)):GrassForm.None;
+        bool fittedGrass=grass!=GrassForm.None;
+        if(fittedGrass)shrub=new(ShrubForm.Pasture,Grass:grass);
         bool fittedShrub=shrub.Authored;
         if(boulder==Boulder.None && k==Kind.Rock && tex.Name=="maps/springobjects" &&
             MathF.Abs(q.Span.X)==q.Span.Y && MathF.Abs(xy.X%16)<.01f && MathF.Abs(xy.Y%16)<.01f)
@@ -1900,8 +1914,10 @@ internal sealed partial class Capture
         }
         var stamp=tex.Art!=null && (k is Kind.Bush or Kind.Twig or Kind.Brush or Kind.Plant or Kind.Trellis
             or Kind.Grass or Kind.Rock or Kind.Stump or Kind.FallenLog or Kind.GiantCrop || k==Kind.FruitTree && shape==null)
-            ?profiles.Shape(id,(int)MathF.Floor(lo.X),(int)MathF.Floor(lo.Y),
-                (int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
+            ?profiles.Shape(id,fittedGrass?(int)MathF.Ceiling(lo.X-.5f):(int)MathF.Floor(lo.X),
+                fittedGrass?(int)MathF.Ceiling(lo.Y-.5f):(int)MathF.Floor(lo.Y),
+                fittedGrass?15:(int)MathF.Ceiling(hi.X)-(int)MathF.Floor(lo.X),
+                fittedGrass?20:(int)MathF.Ceiling(hi.Y)-(int)MathF.Floor(lo.Y),
                 boulder,cropForm,wood,mirrored:q.Span.X<0,shrub:shrub)
             :null;
         if((k==Kind.FruitTree || fittedWood || groundFruit || fittedShrub) && stamp!=null && !world.Paint.TryGetValue(id,out shape))
@@ -1932,7 +1948,8 @@ internal sealed partial class Capture
             if((uint)px>=tex.Width || (uint)py>=tex.Height)continue;
             var sample=tex.Art?[px+py*tex.Width];
             bool transparent=sample is Color rawInk && (landmark is { } built?
-                !MapBuildings.SolidInk(built,y+region.Y,rawInk):rawInk.A<128);
+                !MapBuildings.SolidInk(built,y+region.Y,rawInk):
+                stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):rawInk.A<128);
             if(bridgeSpan is { } plank && (y<plank.ArtTop || y>=plank.Bottom))continue;
             if(transport!=Design.None && sample is Color color &&
                 !TransportArt.SolidInk(transport,py-(int)MathF.Round(xy.Y),color.R,color.G,color.B,color.A))
@@ -1947,7 +1964,8 @@ internal sealed partial class Capture
             }
             if(sewerWater && sample is Color wet && SewerArt.WaterInk(wet.R,wet.G,wet.B,wet.A))
                 profiles.SewerWet(x,y);
-            if(transparent)continue;
+            if(transparent || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
+                !OreGeometry.Solid(resourceInk.PackedValue))continue;
             if(guildSide!=Design.None && GuildArt.SideMatte(guildSide,px&15) ||
                 guildMatteTile && sample is Color trim && GuildArt.Matte(trim.R,trim.G,trim.B) ||
                 fieldMatteTile && sample is Color blank && FieldOfficeArt.Matte(blank.R,blank.G,blank.B) ||
@@ -1993,7 +2011,9 @@ internal sealed partial class Capture
                 sample is Color beam && PaintMinePortal(x,y,beam,q.Tint))continue;
             if(grassEdge)profiles.GrassEdge(x,y);
             bool desertStone=desertFace && sample is Color stone && DesertCliff.Stone(stone.R,stone.G,stone.B);
-            bool mineVoid=(dungeonTile || mineWall || caveStone) && sample is Color caveInk && MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B);
+            bool mineVoid=(dungeonTile || mineWall || caveStone) && sample is Color caveInk &&
+                (compactCave?DungeonArt.CompactMatte(caveInk.R,caveInk.G,caveInk.B):
+                    MineLobbyArt.VoidInk(caveInk.R,caveInk.G,caveInk.B));
             if((rock || desertStone || (mineWall || caveStone) && !mineVoid || stamp!=null) && tex.Art!=null)
             {
                 var source=tex.Art[px+py*tex.Width];
@@ -2322,6 +2342,8 @@ internal sealed partial class Capture
             }
         }
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground]);
+        if(caveBackfill && world.MineWallPaint is { } cave)
+            DungeonArt.CutDetachedBorderFloor(cave,w,h,i=>kinds[owner[i]]==Kind.Water);
         if(edits?.Surfaces is { } corrections)
             foreach(var recess in corrections.Backdrops)
             {

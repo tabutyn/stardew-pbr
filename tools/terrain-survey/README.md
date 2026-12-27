@@ -24,6 +24,7 @@ Install the probe DLL and its manifest alongside Stardew PBR in the offline copy
 | `PBR_SURVEY_MINES` | Optional comma-separated mine levels such as `12,55,90,125`. Replaces the default world catalog with native generated floors. |
 | `PBR_SURVEY_VERIFY_FALLBACK` | Set to 1 to check the F6 unsurveyed-map preview on the first window of each selected layout. |
 | `PBR_SURVEY_VERIFY_CAMERA` | Set to 1 to sample cave and terrain depth at the native camera angle and save both native and rotated pixel views. |
+| `PBR_SURVEY_RESTORED_MAPS` | Set to 1 to apply the native restored stairs in Backwoods, sewer cleanup in the Forest, Mountain bridge and Island trader and resort overlays. Use a separate output folder. |
 
 The probe exits when the batch finishes. Start it again with the same output directory to resume. It skips complete windows and writes `finished.txt` with the batch count and remaining work. `catalog.json` records dimensions and map names. Check `errors.txt` if a window repeatedly fails. The probe leaves the save files untouched.
 

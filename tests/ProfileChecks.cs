@@ -157,6 +157,9 @@ internal static class ProfileChecks
         HollowLogProfile(check);
         NativeStumpProfile(check);
         NativeFieldStone(check);
+        NativeOreProfiles(check);
+        NativeGroundTufts(check);
+        NativeGrassProfiles(check);
         MountainBoulders(check);
         MountainPortal(check);
         const int w=64,h=128;
@@ -607,6 +610,67 @@ internal static class ProfileChecks
               FieldStone.Match(752,32)!=FieldStone.Match(754,32) &&
               FieldStone.Match(622,16)==Boulder.None,
             "stock rock clumps share a shape only with their corresponding palette variant");
+    }
+
+    static void NativeOreProfiles(Action<bool,string> check)
+    {
+        var topaz=OreGeometry.Match(false,24,10*16,0);
+        var egg=OreGeometry.Match(true,8,2*16,16);
+        check(topaz==Boulder.OreTopaz && egg==Boulder.OreEggTall &&
+              OreGeometry.Match(true,24,10*16,0)==Boulder.None && OreGeometry.Match(false,24,10*16+1,0)==Boulder.None,
+            "native mineral geometry uses the correct sheet and aligned source slot");
+
+        var ink=Enumerable.Repeat(0xff8ab755u,256).ToArray();
+        ink[14*16+2]=0x99000000;
+        var rock=PropShape.Make(Kind.Rock,ink,false,boulder:topaz)!;
+        var stone=rock.Place(0,0);
+        var mirrored=PropShape.Make(Kind.Rock,ink,true,boulder:topaz)!;
+        var flipped=mirrored.Place(0,0);
+        check(!stone.Covers(2,14) && !flipped.Covers(13,14) && stone.Covers(3,14) && flipped.Covers(12,14),
+            "mineral meshes keep the opaque ore while leaving translucent floor stamps flat");
+        var a=rock.At(stone).Mesh!;
+        var b=mirrored.At(flipped).Mesh!;
+        check(a.Depth==b.Depth && a.Width==b.Width && Enumerable.Range(0,a.Width*a.Depth).All(i=>
+              MathF.Abs(a.Column(i%a.Width,i/a.Width)-b.Column(a.Width-1-i%a.Width,i/a.Width))<.01f),
+            "flipping a fitted mineral reverses its mineral clusters and shadow columns");
+    }
+
+    static void NativeGroundTufts(Action<bool,string> check)
+    {
+        var fern=GroundTuft.Match(true,8,0,96);
+        var sandstone=GroundTuft.Match(false,24,19*16,13*16);
+        check(fern==TuftForm.RainFern && sandstone==TuftForm.None &&
+              GroundTuft.Match(false,24,20*16,18*16)==TuftForm.Dried,
+            "green rain fern and dry weed use their native art without claiming the mine crystal");
+
+        var ink=Enumerable.Repeat(0xfd298623u,256).ToArray();
+        ink[16*14+1]=0x99000000;
+        var shape=PropShape.Make(Kind.Brush,ink,false,shrub:new(ShrubForm.GroundTuft,Tuft:fern))!;
+        var leaf=shape.Place(0,0);
+        var mesh=shape.At(leaf).Mesh!;
+        check(!leaf.Covers(1,14) && leaf.Covers(12,14) && mesh.NativeContacts &&
+              mesh.WorldFaces.Any(f=>f.A.Z==0) && mesh.WorldFaces.Any(f=>f.Normal.Z<-.4f && f.A.Z>1),
+            "native weed paint retains solid green, a grounded root and a curved leaf underside");
+    }
+
+    static void NativeGrassProfiles(Action<bool,string> check)
+    {
+        var dense=GrassArt.Frame(66,240,0,0);
+        var fork=GrassArt.Frame(66,240,30,180);
+        var web=GrassArt.Frame(66,240,15,140);
+        check(dense==GrassForm.Dense && fork==GrassForm.Fork && web==GrassForm.Web && GrassArt.Frame(64,240,15,140)==GrassForm.None,
+            "grass blades and cave silk require the stock atlas and their native source bands");
+
+        var ink=Enumerable.Repeat(0xff469733u,15*20).ToArray();
+        ink[9*15+3]=0x330b0b0b;
+        var meadow=PropShape.Make(Kind.Grass,ink,false,shrub:new(ShrubForm.Pasture,Grass:dense))!;
+        var pasture=meadow.Place(0,0);
+        var silk=PropShape.Make(Kind.Grass,ink,false,shrub:new(ShrubForm.Pasture,Grass:web))!;
+        var cobweb=silk.Place(0,0);
+        check(!pasture.Covers(3,9) && cobweb.Covers(3,9) && meadow.Top>10 && silk.Top<.85f,
+            "grass discards light ground paint while translucent silk stays close to the cave floor");
+        check(meadow.At(pasture).Mesh!.WorldFaces.Any(f=>f.A.Z==0) && meadow.NativeContacts && silk.NativeContacts,
+            "pasture blades have grounded sections and both native forms retain their game-angle stencil");
     }
 
     private static void ResourceShapes(Action<bool,string> check)

@@ -14,6 +14,27 @@ internal static class DungeonChecks
                 .All(name=>DungeonArt.FixedCave("Maps\\"+name)) &&
               !DungeonArt.FixedCave("Maps/MasteryCave") && !DungeonArt.FixedCave("Mods/Cave/Maps/FarmCave"),
             "fixed cave stone fitting is scoped to native rooms that use the mine atlas");
+        check(DungeonArt.CompactCave("Maps/IslandNorthCave1") && DungeonArt.CompactCave("Maps/IslandWestCave1") &&
+              DungeonArt.CompactSheet("Maps\\Cave") && !DungeonArt.CompactSheet("Maps/Mines/mine") &&
+              DungeonArt.CompactSurface(8)==Kind.Ridge && DungeonArt.CompactSurface(34)==Kind.Ground &&
+              DungeonArt.CompactMatte(6,1,7) && !DungeonArt.CompactMatte(30,32,44),
+            "small island caves use their own backdrop and keep puzzle stones out of the wall course");
+        var chamber=new byte[8*6];
+        for(int y=0;y<6;y++)
+        {
+            chamber[y*8]=MineLobbyArt.Floor;
+            chamber[y*8+7]=MineLobbyArt.Floor;
+            chamber[y*8+4]=MineLobbyArt.Floor;
+        }
+        DungeonArt.CutDetachedBorderFloor(chamber,8,6,i=>i==23);
+        check(Enumerable.Range(0,6).All(y=>chamber[y*8]==MineLobbyArt.Void &&
+              chamber[y*8+4]==MineLobbyArt.Floor && chamber[y*8+7]==MineLobbyArt.Floor),
+            "the cave cutaway removes detached border paint and keeps the inner floor and wet strip");
+        chamber[0]=chamber[1]=chamber[2]=chamber[3]=MineLobbyArt.Floor;
+        for(int y=1;y<6;y++)chamber[y*8]=MineLobbyArt.Floor;
+        DungeonArt.CutDetachedBorderFloor(chamber,8,6,i=>i==23);
+        check(Enumerable.Range(0,6).All(y=>chamber[y*8]==MineLobbyArt.Floor),
+            "an edge connected to the playable chamber remains physical ground");
         check(DungeonArt.Surface(69)==Kind.Ridge && DungeonArt.Surface(77)==Kind.Ridge &&
               DungeonArt.Surface(115)==Kind.Ridge && DungeonArt.Surface(226)==Kind.Paving &&
               DungeonArt.Surface(138)==Kind.Ground && MineLobbyArt.VoidInk(5,3,4) &&

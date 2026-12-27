@@ -2,11 +2,14 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum ShrubForm { None, Compact, Berry, Broad, Ornamental, Pointed, Walnut, Tea }
+internal enum ShrubForm { None, Compact, Berry, Broad, Ornamental, Pointed, Walnut, Tea, GroundTuft, Pasture }
 
-internal readonly record struct ShrubProfile(ShrubForm Form,TeaForm Tea=TeaForm.None)
+internal readonly record struct ShrubProfile(ShrubForm Form,TeaForm Tea=TeaForm.None,TuftForm Tuft=TuftForm.None,
+    GrassForm Grass=GrassForm.None)
 {
     internal bool Authored=>Form!=ShrubForm.None;
+    internal bool NativeGround=>Tuft!=TuftForm.None || Grass!=GrassForm.None;
+    internal bool Solid(uint ink)=>Grass==GrassForm.None?GroundTuft.Solid(ink):GrassArt.Solid(ink,Grass);
 }
 
 internal static class ShrubGeometry

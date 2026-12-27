@@ -188,7 +188,23 @@ internal sealed partial class LiveObjects
             {
                 var pixels=Pixels(id,false);
                 if(pixels==null)return false;
-                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral);
+                ShrubProfile shrub=default;
+                if(resource is Kind.Rock or Kind.Brush && mineral==Boulder.None && ItemRegistry.GetData(id) is { } data)
+                {
+                    var texture=data.GetTexture();
+                    bool secondary=texture==Game1.objectSpriteSheet_2;
+                    if(texture==Game1.objectSpriteSheet || secondary)
+                    {
+                        var rect=data.GetSourceRect();
+                        if(resource==Kind.Rock)mineral=OreGeometry.Match(secondary,texture.Width/16,rect.X,rect.Y);
+                        else
+                        {
+                            var tuft=GroundTuft.Match(secondary,texture.Width/16,rect.X,rect.Y);
+                            if(tuft!=TuftForm.None)shrub=new(ShrubForm.GroundTuft,Tuft:tuft);
+                        }
+                    }
+                }
+                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral,shrub:shrub);
                 if(model==null)return false;
                 models.Add(key,shape=model);
             }

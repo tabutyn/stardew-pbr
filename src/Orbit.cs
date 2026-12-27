@@ -910,11 +910,11 @@ internal sealed class Survey
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             MachinePaint? machine=paint?sheet?.Prop?.MachineTexture:null;
             if(paint && owner>=0 && (Builder.AuthoredCraftablePaint(p.Art.Design) ||
-                (p.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant or Kind.Bush) && p.Mesh.NativeContacts) &&
+                (p.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant or Kind.Bush or Kind.Brush or Kind.Grass) && p.Mesh.NativeContacts) &&
                 scene.Frame.World.Paint.TryGetValue(owner,out var art))
             {
                 scene.Frame.World.PlacardInk.TryGetValue(owner,out var glyph);
-                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind==Kind.Bush?MachinePaint.LeafWrap.From(art,p):default,
+                machine=MachinePaint.From(art,p.Art.Design,p.Art.Kind is Kind.Bush or Kind.Brush or Kind.Grass?MachinePaint.LeafWrap.From(art,p):default,
                     new MachinePaint.FaceDecal(glyph,p.Art.X,(int)p.Front));
             }
             // Compare with normals in stored coordinates, where the
