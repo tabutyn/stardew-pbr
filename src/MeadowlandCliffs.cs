@@ -3,14 +3,19 @@ namespace StardewPBR;
 internal static class MeadowlandCliffs
 {
     internal const int Rise=24;
-    internal const int West=1036,East=1521,South=224;
+    internal const int East=1521,South=224;
     internal static readonly GroundRamp ShrineSteps=new(1127,1157,111,146,2*Rise,Rise,0,0){High=1.8f*Rise};
 
     internal static bool Native(Func<int,int,int> floor,Func<int,int,int> wall)=>
         (floor(70,7),floor(71,7),floor(70,8),floor(71,8))==(338,338,339,339) &&
         (wall(70,7),wall(70,8),wall(72,8),wall(72,9),wall(79,4))==(371,387,384,400,386);
 
-    internal static bool Tile(int x,int y)=>x*16<East && (x+1)*16>West && y*16<South;
+    internal static bool NativeWest(Func<int,int,int> wall)=>
+        (wall(12,3),wall(38,12),wall(66,2),wall(9,7))==(400,401,400,483);
+
+    internal static bool EastTile(int x,int y)=>x is >=64 and <96 && y*16<South;
+    internal static bool WestTile(int x,int y)=>y*16<South &&
+        (x is >=0 and <5 || x is >=12 and <44 || x is >=49 and <63);
     internal static bool Rock(int index)=>index is >=368 and <=413 or 438 or 454 or 455;
 
     readonly record struct Contact(int X,int Crest,int Base);
@@ -35,6 +40,40 @@ internal static class MeadowlandCliffs
         new(1510,34,60),new(1521,37,63)
     };
 
+    // The two stream cuts break the land into independent shelves.
+    // Stop the short courses at their dry abutments and leave the wet cells open.
+    static readonly Contact[] WestBankHigh={
+        new(0,20,42),new(20,17,44),new(40,15,38),new(60,5,29),new(77,0,26)
+    };
+    static readonly Contact[] WestOverlook={
+        new(192,16,44),new(207,32,58),new(226,34,61),new(249,27,52),
+        new(270,18,46),new(301,16,42),new(325,8,33),new(349,1,29),new(367,2,29)
+    };
+    static readonly Contact[] CaveReturn={
+        new(272,97,161),new(280,108,164),new(288,119,165),new(300,128,166),
+        new(315,130,166),new(328,126,164),new(335,113,153)
+    };
+    static readonly Contact[] CenterFront={
+        new(335,103,126),new(360,96,125),new(461,96,124),new(481,105,132),
+        new(524,115,144),new(540,139,165),new(580,148,175),new(600,172,196),
+        new(622,179,204),new(676,179,205),new(697,176,203),new(703,162,191)
+    };
+    static readonly Contact[] CenterRear={
+        new(368,46,70),new(400,53,78),new(439,64,92),new(518,65,93),
+        new(539,68,95),new(573,80,107),new(673,82,108),new(697,80,102)
+    };
+    static readonly Contact[] CenterKnoll={
+        new(496,19,41),new(506,17,45),new(538,15,42),new(550,0,26)
+    };
+    static readonly Contact[] EastBankFront={
+        new(784,140,171),new(820,122,149),new(859,113,141),new(921,114,140),
+        new(942,106,137),new(960,81,109),new(983,81,110),new(1000,68,100)
+    };
+    static readonly Contact[] EastBankRear={
+        new(790,38,61),new(827,35,62),new(841,28,54),new(856,2,29),
+        new(904,3,29),new(948,0,25)
+    };
+
     internal static ElevationEdits Guides(ElevationEdits survey)
     {
         var pen=new TerrainLineBuilder(survey);
@@ -43,12 +82,21 @@ internal static class MeadowlandCliffs
         Wall(Middle,1093,ShrineSteps.Left);
         Wall(Middle,ShrineSteps.Right,1466);
         Wall(High,1105,1521);
+        Whole(WestBankHigh);
+        Whole(WestOverlook);
+        Whole(CaveReturn);
+        Whole(CenterFront);
+        Whole(CenterRear);
+        Whole(CenterKnoll);
+        Whole(EastBankFront);
+        Whole(EastBankRear);
         var guides=survey.AddSurvey(pen.Finish(survey:true));
         return guides with {Stairs=guides.Stairs.Concat(new StairGuide[]{
             new(true,ShrineSteps.Left,ShrineSteps.Top,ShrineSteps.Right,ShrineSteps.Top),
             new(false,ShrineSteps.Left,ShrineSteps.Bottom,ShrineSteps.Right,ShrineSteps.Bottom)
         }).Distinct().ToArray()};
 
+        void Whole(Contact[] course)=>Wall(course,course[0].X,course[^1].X);
         void Wall(Contact[] course,int left,int right)
         {
             var line=course.Where(p=>p.X>=left && p.X<=right).ToArray();
@@ -68,14 +116,24 @@ internal static class MeadowlandCliffs
         internal float Height(float row)=>Low.Height(row)+Middle.Height(row)+High.Height(row);
     }
 
-    internal static Column Sample(float x)=>new(Profile(Low,x),Profile(Middle,x),Profile(High,x));
+    internal static Column Sample(float x)=>x switch
+    {
+        <80=>new(Profile(WestBankHigh,x,openWest:true),default,default),
+        >=192 and <272=>new(Profile(WestOverlook,x),default,default),
+        >=272 and <335=>new(Profile(CaveReturn,x,openWest:true,height:54,followPaint:true),Profile(WestOverlook,x),default),
+        >=335 and <368=>new(Profile(CenterFront,x),Profile(WestOverlook,x),default),
+        >=368 and <=704=>new(Profile(CenterFront,x),Profile(CenterRear,x),Profile(CenterKnoll,x)),
+        >=784 and <=1000=>new(Profile(EastBankFront,x),Profile(EastBankRear,x),default),
+        >=1042=>new(Profile(Low,x),Profile(Middle,x),Profile(High,x)),
+        _=>default
+    };
 
-    static Course Profile(Contact[] course,float x)
+    static Course Profile(Contact[] course,float x,bool openWest=false,float height=Rise,bool followPaint=false)
     {
         // At the ends the stone thins into grass on the return to the
         // lower field. Keep the interior of each bench a single level.
         int left=course[0].X,right=course[^1].X;
-        float run=MathF.Min(x-left,right-x);
+        float run=openWest?right-x:MathF.Min(x-left,right-x);
         if(run<=0)return default;
         for(int j=1;j<course.Length;j++)
         {
@@ -86,7 +144,7 @@ internal static class MeadowlandCliffs
             float lip=a.Crest+(b.Crest-a.Crest)*t;
             float toe=a.Base+(b.Base-a.Base)*t;
             float edge=Math.Clamp(run/14,0,1);
-            float rise=Rise*edge*edge*(3-2*edge);
+            float rise=(followPaint?Math.Min(height,toe-lip):height)*edge*edge*(3-2*edge);
             return new(Math.Min(lip,toe-rise),toe,rise);
         }
         return default;
@@ -105,21 +163,25 @@ internal sealed partial class Terrain
             Top=stairs.Top-area.Y,Bottom=stairs.Bottom-area.Y,
             Ease=GroundRamp.ApproachEase(stairs.Bottom-stairs.Top,stairs.High-stairs.Low,frame.Reconstruction)
         };
-        int first=Math.Max(0,MeadowlandCliffs.West-area.X);
         int last=Math.Min(w,MeadowlandCliffs.East-area.X);
         int bottom=Math.Min(h,MeadowlandCliffs.South-area.Y);
         var bowl=new StairBowl(ramp.Shelf,ramp.High,23);
         float mid=(ramp.Left+ramp.Right)*.5f;
-        for(int x=first;x<last;x++)
+        for(int x=0;x<last;x++)
         {
-            var left=MeadowlandCliffs.Sample(area.X+x);
-            var right=MeadowlandCliffs.Sample(area.X+x+1);
-            var center=MeadowlandCliffs.Sample(area.X+x+.5f);
+            int col=area.X+x;
+            var left=MeadowlandCliffs.Sample(col);
+            var right=MeadowlandCliffs.Sample(col+1);
+            if(left==default && right==default)continue;
+            var center=MeadowlandCliffs.Sample(col+.5f);
             bool path=x>=ramp.Left && x<ramp.Right;
+            int foundation=col<80 || col is >=192 and <272?terraceRise:0;
             for(int y=0;y<bottom;y++)
             {
                 int i=y*w+x,row=y+area.Y;
-                if(!Tile(x,y).MeadowCliff || !HilltopDry(Tile(x,y)) || Bank(i) || CoastAt(x,y)!=null)continue;
+                var tile=Tile(x,y);
+                if(!tile.MeadowCliff || !HilltopDry(tile) || tile.CliffOpening ||
+                    Bank(i) || CoastAt(x,y)!=null || CaveCourse(i))continue;
                 if(path && y>=ramp.Top-29 && y<ramp.Bottom+16)
                 {
                     if(y>=ramp.Bottom)
@@ -139,6 +201,8 @@ internal sealed partial class Terrain
                 }
                 var cell=new BankCell(left.Height(row),right.Height(row),right.Height(row+1),left.Height(row+1));
                 if(cell.Center<=0)continue;
+                if(foundation!=0)
+                    cell=new(cell.A+foundation,cell.B+foundation,cell.C+foundation,cell.D+foundation);
                 SetHilltopCell(x,y,cell,center.Rock(row+.5f));
             }
         }

@@ -108,8 +108,10 @@ internal static class MapTerrain
         WalkLevels.Plan? walkPlan=null;
         short[]? farmBasin=null;
         bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
-        bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase) &&
-            MeadowlandCliffs.Native(BackTile,(x,y)=>SecondOutdoor(buildings,x,y));
+        bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase);
+        int ShortRock(int x,int y)=>SecondOutdoor(buildings,x,y);
+        bool meadowEast=meadow && MeadowlandCliffs.Native(BackTile,ShortRock);
+        bool meadowWest=meadow && MeadowlandCliffs.NativeWest(ShortRock);
         if(back!=null)
         {
             if(location is StardewValley.Locations.IslandWest || visit?.Source=="Island_W")
@@ -512,7 +514,8 @@ internal static class MapTerrain
                 NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
-                MeadowCliff:meadow && nativeCliff && MeadowlandCliffs.Tile(x,y),
+                MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
+                    meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));

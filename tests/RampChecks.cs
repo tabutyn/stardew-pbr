@@ -252,7 +252,13 @@ internal static class RampChecks
             Near(MeadowlandCliffs.Sample(1115).Height(105),stair.Shelf) &&
             Near(MeadowlandCliffs.Sample(1163).Height(105),stair.Shelf),
             "the short Meadowlands flight joins flat benches below the height of its outer stone cheeks");
-        check(Enumerable.Range(1042,479).Select(x=>MeadowlandCliffs.Sample(x+.5f)).All(column=>
+        check(Near(MeadowlandCliffs.Sample(437).Height(40),2*MeadowlandCliffs.Rise) &&
+            Near(MeadowlandCliffs.Sample(437).Height(94),MeadowlandCliffs.Rise) &&
+            Near(MeadowlandCliffs.Sample(437).Height(150),0) &&
+            Near(MeadowlandCliffs.Sample(740).Height(50),0) &&
+            Near(MeadowlandCliffs.Sample(880).Height(45),MeadowlandCliffs.Rise),
+            "the western Meadowlands benches stay level and stop at both sides of the river");
+        check(Enumerable.Range(0,1521).Select(x=>MeadowlandCliffs.Sample(x+.5f)).All(column=>
             Enumerable.Range(0,MeadowlandCliffs.South-1).All(y=>y+1+column.Height(y+1)>=
                 y+column.Height(y)-.001f)),
             "the layered Meadowlands faces do not fold back through the camera rays");
