@@ -62,7 +62,10 @@ internal sealed partial class MapBuildings
                 {
                     switch(id)
                     {
-                        case 358 or 359 or 360: Rect(Design.TownRail,1,2);break;
+                        case 358 or 359 or 360:
+                            Rect(id==358?Design.TownRailStart:id==360?Design.TownRailEnd:Design.TownRail,1,2);break;
+                        case 409 when Has(x,y+1,434):Rect(Design.TownRailFoot,1,2);break;
+                        case 110:Rect(Design.TownSeed,1,1);break;
                         case 386 or 411 or 436 or 361:
                             Run(Design.TownPost,k=>k is 361 or 386 or 411 or 436);break;
                         case 232: Rect(Design.TownPebble,1,1);break;
@@ -74,6 +77,8 @@ internal sealed partial class MapBuildings
                         case 1497: Rect(Design.TownBarrel,1,2);break;
                         case 1205 when Has(x,y-1,1181):
                             Place(Design.TownChest,x,y-1,1,2,(_,v,k)=>k==(v==0?1181:1205));break;
+                        case 257 or 307 when x is >=61 and <=64 && y is 85 or 86:
+                            Place(Design.TownFlowerCluster,x,y,1,2,(_,v,k)=>v==0 && k==id);break;
                         case 125 or 257 or 307: Rect(Design.TownBloom,1,1);break;
                         case 129 when Has(x,y-1,100):
                             Place(Design.TownStump,x,y-1,1,2,(_,v,k)=>k==(v==0?100:129));break;
@@ -88,7 +93,18 @@ internal sealed partial class MapBuildings
                     case 951: Rect(Design.TownPots,3,3);break;
                     case 1141: Rect(Design.TownChair,1,2);break;
                     case 1142: Rect(Design.TownTable,1,2);break;
-                    case 1052: Rect(Design.TownPicnic,2,3);break;
+                    case 1051 when Has(x+1,y+1,1084):Rect(Design.TownPicnic,3,3);break;
+                    case 24:Rect(Design.TownTrough,1,1);break;
+                    case 23 when Has(x,y+1,55):Rect(Design.TownPlantedBox,1,2);break;
+                    case 887:Rect(Design.TownCap,1,1);break;
+                    case 885 or 886 when (x is >=61 and <=64 && y is 85 or 86):
+                        // Flowers are on a raised masonry bed. Keep their own
+                        // atlas and extend the local origin below the soil.
+                        Place(Design.TownFlowerCluster,x,y,1,2,(_,v,k)=>v==0 && k==id);break;
+                    case 886:Rect(Design.TownLeaves,1,1);break;
+                    case 905 when Has(x,y+1,905) && !Has(x,y-1,905) &&
+                        (Has(x-1,y,970) || Has(x+1,y,970)):
+                        Run(Design.TownParapet,k=>k==905);break;
                     case 972 when Has(x+1,y,980) && Has(x+2,y,981):
                         Place(Design.TownCoping,x,y,3,1,(u,_,k)=>k==(u==0?972:979+u));break;
                     case 1046: Rect(Design.TownSpade,1,3);break;
@@ -126,8 +142,10 @@ internal sealed partial class MapBuildings
                     case 1938: Rect(Design.TownParcelBin,1,2);break;
                     case 1959 when Has(x+1,y,1960) && Has(x,y-1,1927):
                         Place(Design.TownJoin,x,y-1,2,2,(u,v,k)=>k==1927+u+32*v);break;
-                    case 1841 when Has(x+2,y+2,1907):
-                        Place(Design.TownBillboard,x,y,3,4,(u,v,k)=>v==3?u==2 && k==1936:k==1841+u+32*v);break;
+                    case 1840 when Has(x+3,y+2,1907) && Has(x,y+3,1936) && Has(x+3,y+3,1936):
+                        Place(Design.TownBillboard,x,y,4,5,(u,v,k)=>v switch {
+                            3=>u is 0 or 3 && k==1936,4=>k==(u is 0 or 3?1968:1971),_=>k==1840+u+32*v});
+                        break;
                     case 864: Run(Design.TownLeft,k=>k==864);break;
                     case 740 or 772 or 866: Run(Design.TownRight,k=>k is 740 or 772 or 866);break;
                     case 804: Rect(Design.TownPanel,1,2);break;
@@ -149,8 +167,8 @@ internal sealed partial class MapBuildings
                 if(back!=null)
                 for(int y=0;y<back.LayerHeight;y++)
                 for(int x=0;x<back.LayerWidth;x++)
-                    if(back.Tiles[x,y] is { } t && t.TileSheet==sheet && t.TileIndex is 304 or 257 or 307)
-                        RegisterPart(new(t.TileIndex==304?Design.TownTuft:Design.TownBloom,x*16,y*16,x*16+16,y*16+16),
+                    if(back.Tiles[x,y] is { } t && t.TileSheet==sheet && t.TileIndex is 304 or 257 or 307 or 110)
+                        RegisterPart(new(t.TileIndex==110?Design.TownSeed:t.TileIndex==304?Design.TownTuft:Design.TownBloom,x*16,y*16,x*16+16,y*16+16),
                             new[]{back},sheet,(_,_,k)=>k==t.TileIndex);
             }
             if(sheet.SheetWidth==16 && family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))

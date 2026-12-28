@@ -4,12 +4,13 @@ namespace StardewPBR;
 
 internal static class TownDetails
 {
-    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot;
+    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFlowerCluster;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
-        Design.TownPost=>Design.TownRail,
+        Design.TownRailStart or Design.TownRailEnd or Design.TownRailFoot or Design.TownPost=>Design.TownRail,
         Design.TownPicnicPot=>Design.TownPicnic,
+        Design.TownFlowerCluster=>Design.MapMayorHouse,
         _=>d
     };
     internal static bool Return(Design d)=>d is Design.TownLeft or Design.TownRight or Design.TownPost;
@@ -69,23 +70,58 @@ internal sealed partial class Builder
         }
     }
 
+    void TownChute()
+    {
+        // 1132..1264. Deck begins at row 18 and meets the face
+        // at 33. The back rail stands on the rear deck edge.
+        Box(1,31,3,6,0,44);
+        Box(1,32,3,18,42,44);
+        foreach(int x in new[]{2,29})Box(x,x+2,16,18,0,44);
+        foreach(int x in new[]{1,5,24,29})Box(x,x+2,16,18,44,55);
+        Box(1,31,16,18,53,55);
+        Turn(14,16,6,1.5f,16,(47,.5f),(54,1),(60,.44f),(62,.08f));
+        // Two concentric open half-pipes with the near and far lips
+        // on the same incline. The last eight source pixels level off.
+        Vector3 Point(int i,int section,float radius)
+        {
+            float theta=i*MathF.PI/16;
+            return P(section==0?30:section==1?72:80,10+radius*MathF.Cos(theta),
+                (section==0?49:7)-radius*MathF.Sin(theta));
+        }
+        for(int j=0;j<2;j++)
+        for(int i=0;i<16;i++)
+        {
+            Vector3 Rim(int k,int end,float r)=>Point(i+k,j+end,r);
+            var a=Rim(0,0,6);var b=Rim(1,0,6);var c=Rim(1,1,6);var e=Rim(0,1,6);
+            var u=Rim(0,0,7);var v=Rim(1,0,7);var w=Rim(1,1,7);var t=Rim(0,1,7);
+            var inward=(a-u)+(b-v);
+            Quad(a,b,c,e,inward);Quad(u,v,w,t,-inward);
+            if(j==0)Quad(a,b,v,u,-Vector3.UnitX);
+            if(j==1)Quad(c,e,t,w,Vector3.UnitX);
+            if(i==0)Quad(a,e,t,u,Vector3.UnitZ);
+            if(i==15)Quad(b,c,w,v,Vector3.UnitZ);
+        }
+        foreach(int x in new[]{33,46,60})Box(x,x+3,8,11,0,76-x);
+    }
+
     void TownPickets(int left=0,int right=16,bool rails=true)
     {
         // Two eight-pixel slats share the rails. Leave the gaps open.
         for(int x=0;x<16;x+=8)
         {
             if(x+4<left || x+4>=right)continue;
-            Roof(1,3,0,(x+1,26),(x+3,28),(x+5,28),(x+7,26));
+            Roof(1,4,0,(x+.65f,25),(x+2.6f,27),(x+5.4f,27),(x+7.35f,25));
         }
         if(rails)
         {
             Box(left,right,0,4,4,7);
-            Box(left,right,0,4,18,21);
+            Box(left,right,0,4,19,22);
         }
         if(left>0)Box(5,9,0,4,0,28);
         if(right<16)Box(8,12,0,4,0,28);
     }
 
+    int streetWidth;
     void StreetFurniture(Design d,int h)
     {
         switch(d)
@@ -96,17 +132,35 @@ internal sealed partial class Builder
             case Design.TownMarker:
                 Roof(1,6,0,(2,8),(3,9),(13,9),(14,8));break;
             case Design.TownPots:
-                foreach(var (x,r,y) in new[]{(13,11,9),(36,8,6)})
-                {
-                    Turn(x,y,r,r*.63f,14,(0,.65f),(12,1),(16,1));
-                    for(int j=-1;j<=1;j++)
-                    {
-                        float top=(j==0?34:27)-(x==36?4:0);
-                        TownRod(P(x,y,15),P(x+j*r*.7f,y,top),1.6f,1);
-                        Turn(x+j*r*.7f,y,5,4,8,(top-4,.44f),(top,1),(top+3,.4f));
-                    }
-                }
+                // Three separate rims. The tallest plant is in the wide pot,
+                // two others overlap in projection on the right.
+                // Rim centers in sheet 951 are (14,25), (35,23), (37,37).
+                Turn(14,8,12,7,24,(0,.62f),(4,.82f),(12,.95f),(13,1),(15,1));
+                Turn(35,17,8,5,20,(0,.64f),(6,1),(8,1));
+                Turn(37,6,9,5,20,(0,.57f),(4,.96f),(5,1));
+                TownRod(P(14,8,15),P(13,6,23),1.2f,.8f);
+                TownRod(P(35,17,8),P(36,16,13),.8f,.6f);
+                TownRod(P(37,6,5),P(37,4,11),.7f,.5f);
                 break;
+            case Design.TownTrough:
+            case Design.TownPlantedBox:
+                // Blue ceramic, dark earth surrounded by a one-pixel lip.
+                Box(2,14,3,9,0,3);Box(1,15,2,10,2,5);
+                Box(1,15,2,3,5,6);Box(1,15,9,10,5,6);
+                Box(1,2,3,9,5,6);Box(14,15,3,9,5,6);break;
+            case Design.TownSeed:
+                Turn(7,6,2.8f,2.5f,12,(0,.55f),(1,1),(2.4f,.6f));
+                TownRod(P(7,6,2),P(6,7,3),.6f,.3f);break;
+            case Design.TownCap:
+                Turn(8,6,2,1.8f,10,(0,1),(5,.7f),(7,1));
+                Turn(8,6,5.3f,4,16,(5,.62f),(6,1),(7,.84f),(9,.24f));break;
+            case Design.TownLeaves:
+            case Design.TownFlowerCluster:
+                int z=d==Design.TownFlowerCluster?7:0;
+                // Blades and flowers are cut out from the captured tile below.
+                Turn(8,z==7?12:6,1.4f,1,8,(z,1),(z+6,.5f));break;
+            case Design.TownParapet:
+                Box(0,16,0,72,0,8);break;
             case Design.TownChair:
                 Box(1,15,1,9,7,9);
                 foreach(int x in new[]{1,12})foreach(int a in new[]{1,7})Box(x,x+2,a,a+2,0,8);
@@ -117,17 +171,19 @@ internal sealed partial class Builder
                 Turn(8,6,4,3,12,(12,.8f),(16,1),(17,1));
                 Turn(8,6,5,4,8,(17,.3f),(20,1),(22,.55f));break;
             case Design.TownPicnic:
-                Box(0,32,6,21,10,12);
-                foreach(int a in new[]{2,26})Box(0,32,a,a+7,5,7);
-                foreach(int x in new[]{3,26})
+                // The back and front planks project to 14..20 and 37..42.
+                // The top covers 20..35. Leave the leg openings empty.
+                Box(1,47,1,6,5,7);Box(1,47,27,32,5,7);
+                Box(0,48,9,24,11,13);
+                foreach(int x in new[]{3,42})
                 {
-                    Box(x,x+3,2,34,3,5);
-                    foreach(int a in new[]{4,28})Box(x,x+3,a,a+3,0,5);
-                    foreach(int a in new[]{8,18})Box(x,x+3,a,a+3,4,10);
+                    Box(x,x+3,1,33,3,5);
+                    foreach(int a in new[]{1,28})Box(x,x+3,a,a+4,0,5);
+                    foreach(int a in new[]{10,21})Box(x,x+3,a,a+3,5,11);
                 }
                 break;
             case Design.TownPicnicPot:
-                Turn(8,7,7,5,16,(12,.66f),(18,1),(20,1));break;
+                Turn(8,8,7.8f,5.3f,24,(13,.7f),(17,1),(19,1),(20,.91f));break;
             case Design.TownCoping:
                 // Single course of dressed blocks, front right corner turns inward.
                 Box(0,41,0,12,0,4);Box(41,45,4,12,0,4);Box(45,48,8,12,0,4);break;
@@ -178,28 +234,35 @@ internal sealed partial class Builder
                 Box(0,2,4,35,0,13);Box(46,48,4,20,0,13);Box(62,64,20,35,0,13);
                 break;
             case Design.TownBench:
-                Box(1,31,3,12,7,10);
-                Box(1,31,12,14,11,12);
-                Box(1,31,12,14,17,18);
-                for(int x=2;x<31;x+=3)Box(x,x+1,12,14,12,17);
-                foreach(int x in new[]{1,28})
+                // Native end stamps are 290/291, optional center stamps
+                // add 16 pixels each. Do not stretch the arms or legs.
+                int width=Math.Max(32,streetWidth);
+                Box(3,width-3,1,8,7,9);
+                Box(2,width-2,8,10,11,12);
+                Box(2,width-2,8,10,8,9);
+                for(int x=5;x<width-4;x+=5)Box(x,x+2,8,10,8,12);
+                foreach(int x in new[]{2,width-6})
                 {
-                    Box(x,x+3,3,14,0,10);
-                    Box(x,x+2,11,14,10,18);
-                    Box(x,x+2,3,5,10,14);
-                    Box(x,x+2,3,13,14,15);
+                    Box(x,x+3,1,9,0,7);
+                    Box(x,x+3,8,10,7,14);
+                    Box(x,x+3,1,3,7,10);
+                    Box(x-1,x+3,1,10,10,11);
                 }
                 break;
             case Design.TownRightBench:
             case Design.TownSideBench:
-                int edge=d==Design.TownRightBench?11:3;
+                int edge=d==Design.TownRightBench?11:2;
                 int hand=d==Design.TownRightBench?2:12;
-                Box(2,14,2,29,9,12);Box(edge,edge+2,2,29,9,18);
-                foreach(int a in new[]{2,25})
+                Box(2,15,3,21,8,12);
+                Box(edge,edge+3,3,22,15,18);
+                Box(edge,edge+3,3,22,11,13);
+                for(int a=3;a<21;a+=4)Box(edge,edge+2,a,a+2,12,17);
+                foreach(int a in new[]{1,17})
                 {
-                    Box(2,14,a,a+3,0,11);
-                    Box(hand,hand+2,a,a+2,12,17);
-                    Box(2,14,a,a+2,16,18);
+                    foreach(int x in new[]{3,12})Box(x,x+3,a,a+3,0,9);
+                    Box(edge,edge+3,a,a+4,7,18);
+                    Box(hand,hand+2,a,a+3,8,14);
+                    Box(1,15,a,a+3,14,16);
                 }
                 break;
             case Design.TownSewer:
@@ -237,22 +300,19 @@ internal sealed partial class Builder
             case Design.TownPickup: TownTruck(false);break;
             case Design.TownPot:
                 Turn(8,6,7,5,12,(0,.65f),(8,1),(10,1));
-                Turn(8,6,4,3,8,(10,.25f),(16,.8f),(21,.5f),(23,.9f));
-                Turn(8,6,4,3,8,(21,.7f),(24,1),(26,.4f));break;
+                TownRod(P(8,6,9),P(8,6,19),.8f,.5f);break;
             case Design.TownBridge:
-                // Two spans with separate feet. The middle of each arch
-                // stays open below the fascia instead of sealing the river.
-                Box(0,128,0,13,15,19);
-                foreach(int x in new[]{0,64})
+                // Bottom rows 1004..1013: the two 36px openings are
+                // centered on 32 and 96 with wide, nearly level crowns.
+                for(int i=0;i<128;i++)
                 {
-                    // Native arch has a narrow spring at the pier and a long flat crown.
-                    for(int u=0;u<64;u++)
-                    {
-                        int t=Math.Min(u,63-u);
-                        float bottom=t<4?0:12.5f*MathF.Sqrt(1-MathF.Pow(Math.Max(0,19-t)/16f,2));
-                        float cut=x+u<8?8-u:x+u>=120?u-55:0;
-                        Box(x+u,x+u+1,cut,13,bottom,15);
-                    }
+                    int p=i%64,t=Math.Min(p,63-p),margin=Math.Min(i,127-i);
+                    float gap=t switch {<13=>0,13=>3,14=>5,15=>6,16=>7,<20=>8,_=>9};
+                    float corner=Math.Clamp(10-margin,0,7);
+                    if(margin<4)continue;
+                    // Receding chamfer at either end of the masonry.
+                    Box(i,i+1,corner*.45f,12,gap,17);
+                    Box(i,i+1,corner*.45f,8,17,20-corner*.2f);
                 }
                 break;
             case Design.TownStump:
@@ -284,20 +344,34 @@ internal sealed partial class Builder
                 }
                 Turn(69,9,5,4,14,(23,1),(31,1),(35,.85f));
                 break;
-            case Design.TownParcel: Box(0,16,0,10,0,6);break;
+            case Design.TownParcel: Box(0,16,0,11,0,5);break;
             case Design.TownPair:
-                Box(0,16,0,12,0,10);Box(0,16,0,12,10,20);break;
-            case Design.TownParcelBin: Box(1,15,0,10,0,14);break;
+                Box(0,16,1,21,0,6);
+                Box(7,9,1,21,6,6.3f);break;
+            case Design.TownParcelBin:
+                Box(1,14,1,9,0,6);
+                Box(1,14,1,2,6,8);Box(1,14,8,9,6,8);
+                Box(1,2,1,9,6,8);Box(13,14,1,9,6,8);
+                Vector3 Handle(int j)=>P(7.5f-5.5f*MathF.Cos(j*MathF.PI/12),5,8+5*MathF.Sin(j*MathF.PI/12));
+                for(int j=0;j<12;j++)TownRod(Handle(j),Handle(j+1),.74f,.74f);
+                break;
             case Design.TownJoin:
                 Box(2,30,1,4,5,20);
                 foreach(int x in new[]{2,28})Box(x,x+2,2,4,0,7);break;
             case Design.TownBillboard:
-                Box(0,48,1,5,15,59);Box(38,42,1,5,0,17);break;
+                Box(0,64,4,7,28,73);
+                Box(0,64,3,7,73,73.5f);
+                foreach(int x in new[]{7,55})
+                {
+                    Box(x-6,x+7,0,10,0,3);
+                    Box(x-2,x+3,3,8,2,30);
+                }
+                break;
             case Design.TownPebble:
-                Turn(8,5,6,4.8f,9,(0,1),(1,.83f),(2,.4f));break;
+                // Asymmetric, low cap over a 12 by 10 footprint.
+                Turn(8,5,6,5,16,(0,.9f),(.75f,1),(1.5f,.82f),(1.8f,.61f));break;
             case Design.TownBloom:
-                foreach(int x in new[]{4,9,12})
-                    Turn(x,4,3,3,6,(0,.25f),(4,.45f),(7,1),(9,.3f));break;
+                TownRod(P(8,4,0),P(8,4,7),.8f,.55f);break;
             case Design.TownTimber:
                 // Open timber walls around native sand, no central fill.
                 Box(0,64,0,3,0,10);Box(0,64,51,54,0,10);
@@ -305,20 +379,27 @@ internal sealed partial class Builder
             case Design.TownTimberPost: Turn(8,6,7,5,12,(0,1),(7,1),(8,.9f));break;
             case Design.TownTimberBox:
                 Box(2,46,0,18,0,10);Box(6,42,1,17,10,15);break;
+            case Design.TownRailStart:
+            case Design.TownRailEnd:
             case Design.TownRail:
-                Turn(7,3.5f,4,3.5f,14,(0,1),(21,1),(22,.8f));
-                Box(0,16,1,3,7,11);Box(0,16,1,3,16,20);break;
+            case Design.TownRailFoot:
+                int pole=d switch {Design.TownRailStart=>4,Design.TownRailEnd=>12,_=>7};
+                int lo=d==Design.TownRailStart?4:0,hi=d==Design.TownRailEnd?12:16;
+                bool half=d==Design.TownRailFoot;
+                Turn(pole,3.5f,4,3.5f,20,(0,.91f),(half?12:22,.95f),(half?14:24,1),(half?15:25,.8f));
+                Box(lo,hi,2,5,7,10);
+                if(!half)Box(lo,hi,2,5,15,18);
+                break;
             case Design.TownPost:
-                // The atlas shows the rails edge-on. Both rails continue
-                // past each repeated post, with light between them.
-                int rise=TownDetails.Rise(d,h);
-                float length=h-rise;
+                // Each 386 repeat carries a cap at local row 6.
+                // Inverse Y-Z gives the actual axial spacing of 16.
+                float length=h-TownDetails.Rise(d,h);
+                float Depth(float value)=>value*14/length;
                 Box(6,10,0,14,4,7);Box(6,10,0,14,12,15);
-                int count=Math.Max(1,(int)MathF.Round(length/16));
-                for(int j=0;j<=count;j++)
+                for(float center=7;center<length;center+=16)
                 {
-                    float half=Math.Min(6,4*14/length),center=half+(14-2*half)*j/count;
-                    Turn(8,center,4,half,14,(0,1),(rise-1,1),(rise,.8f));
+                    float radius=Depth(Math.Min(3.5f,length-center));
+                    Turn(8,Depth(center),4,radius,16,(0,.91f),(18,.93f),(19,1));
                 }
                 break;
             case Design.TownLeft:
@@ -333,35 +414,51 @@ internal sealed partial class Builder
         }
     }
 
-    // The mirror tips, cab, windscreen, flat hood, bed and four wheels
+    // The mirror tips, cab, windscreen, folded hood, bed and four wheels
     // are measured separately in the 64-pixel-wide vehicle stamps.
     void TownTruck(bool delivery)
     {
-        int rear=delivery?89:84;
-        Box(8,56,5,rear,6,14);
-        Box(7,57,6,23,12,20);
-        Box(16,48,4,25,18,21);
-        Across(9,55,14,(21,21),(29,30),(38,30),(44,24));
-        Box(4,60,25,38,12,20);
+        // The van windshield starts at row 73 and the pickup at 57.
+        // Both end 39 rows above the foot, with the mirrors on row -48.
+        Box(8,56,7,delivery?82:75,5,14);
+        Box(8,56,6,23,11,16);
+        Across(12,52,16,(18,20),(23,20),(33,31),(46,31));
+        Across(11,53,20,(27,30),(30,34),(48,34),(50,28));
         foreach(int x in new[]{1,54})
         {
-            Box(x,x+9,21,25,20,25);
-            Box(x+3,x+6,25,32,18,21);
+            Box(x,x+9,24,27,21,24);
+            Box(x+3,x+6,25,33,18,22);
         }
+        // Highlight breaks run from x16 and x48 at the windshield to
+        // x23 and x41 at the grille. Both shoulders slope down.
+        float[] nose={7,23,41,57},glass={7,16,48,57};
+        float[] top={16,21,21,16};
+        for(int k=0;k<3;k++)
+        {
+            var a=P(nose[k],6,top[k]);var b=P(nose[k+1],6,top[k+1]);
+            var c=P(glass[k+1],19,top[k+1]);var e=P(glass[k],19,top[k]);
+            Quad(a,b,c,e,Vector3.UnitZ);
+            Quad(a,b,b with{Z=12},a with{Z=12},Vector3.UnitY);
+            Quad(c,e,e with{Z=12},c with{Z=12},-Vector3.UnitY);
+            if(k==0)Quad(a,e,e with{Z=12},a with{Z=12},-Vector3.UnitX);
+            if(k==2)Quad(b,c,c with{Z=12},b with{Z=12},Vector3.UnitX);
+        }
+        foreach(int x in new[]{8,44})Box(x,x+12,6,13,9,16);
         if(delivery)
         {
-            Box(7,57,32,89,15,39);
-            Box(6,58,32,34,37,39);
+            Box(7,57,47,94,12,34);
+            Box(6,58,37,94,33,34);
+            Box(6,58,37,48,19,33);
         }
         else
         {
-            Box(9,55,45,83,14,18);
-            Box(8,11,45,84,15,28);Box(53,56,45,84,15,28);
-            Box(10,54,81,84,15,28);
+            Box(9,55,45,81,12,15);
+            Box(8,11,46,81,14,21);Box(53,56,46,81,14,21);
+            Box(10,54,78,81,15,21);
         }
-        Box(10,54,1,6,5,10);
-        foreach(float x in new[]{7f,57f})
-        foreach(float y in new[]{21f,71f})
-            Turn(x,y,5,6,12,(0,.54f),(2,.89f),(6,1),(10,.84f),(12,.47f));
+        Box(10,54,5,8,2,9);
+        foreach(float x in new[]{8f,56f})
+        foreach(float y in new[]{18f,69f})
+            Turn(x,y,4,6,12,(0,.54f),(2,.89f),(6,1),(10,.84f),(12,.47f));
     }
 }

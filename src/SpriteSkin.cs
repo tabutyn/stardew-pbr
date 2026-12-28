@@ -237,6 +237,8 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
                 continue;
             }
+            if(art!=null && TownNative.Fitted(sprite.Design))
+                template=TownNative.Attach(template,sprite.Design,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
             if(sprite.Design==Design.MapCommunityHall && sprite.Width==192 && sprite.Height==160 && art!=null)
             {
                 template=TownDetails.HallLeaves(template,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
@@ -261,8 +263,8 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || streetFixture && sprite.Design is not
-                        (Design.MapTownSwings or Design.MapTownSlide or Design.TownBird or Design.TownTuft or Design.TownBloom) || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
+                    wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || sprite.Design==Design.MapTownFountain || streetFixture && sprite.Design is not
+                        (Design.TownTuft or Design.TownBloom) || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:street || streetFixture || measured || HutchHardware.Model(sprite.Design) ||

@@ -1595,6 +1595,9 @@ internal sealed partial class MapBuildings
     {
         Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>AnimalRoomArt.TroughInk(u,v),
         Design.MapBlacksmith=>v/16!=4 || u/16!=30,
+        // Brown wear patches on the sand are flat marks beneath the
+        // swings and slide. They cannot cast or catch elevated shadows.
+        Design.MapTownSwings or Design.MapTownSlide=>!TownNative.Sand(ink.R,ink.G,ink.B,v%16,v/16),
         Design.TownTuft=>TownDetails.Blade(u%16,v%16),
         Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
@@ -1678,7 +1681,7 @@ internal sealed partial class MapBuildings
         // own ink and do not stretch the forge facade onto its first ring.
         if(parts.TryGetValue(point,out var attachments))
             foreach(var part in attachments)
-                if(part.Site.Design==Design.TownBoiler && Match(part))return part.Site;
+                if(part.Site.Design is Design.TownBoiler or Design.TownFlowerCluster or Design.TownPlantedBox or Design.TownTrough && Match(part))return part.Site;
         if(cells.TryGetValue(point,out var cell) && Match(cell))return cell.Site;
         if(details.TryGetValue(point,out cell) && Match(cell))return cell.Site;
         if(parts.TryGetValue(point,out var list))

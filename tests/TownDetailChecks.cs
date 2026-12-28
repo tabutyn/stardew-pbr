@@ -13,11 +13,11 @@ internal static class TownDetailChecks
         var bench=Build(Design.TownBench,32,32);
         var side=Build(Design.TownSideBench,16,48);
         check(bench.Underside(16,7)>6 && bench.Underside(2,7)==0 &&
-            side.Column(3,10)==18 && side.Column(10,10)==12 && side.Underside(10,10)>7,
+            side.Column(3,10)==18 && side.Column(10,10)==16 && side.Column(10,16)==12 && side.Underside(10,16)>7,
             "both orientations of park bench keep air below seats and legs on the path");
         var rail=Build(Design.TownPost,16,96);
-        check(rail.Column(8,1)>18 && rail.Column(8,8)==15 && rail.ColumnGap(8,8).Contains(9) &&
-            rail.Column(8,75)>18 && TownDetails.ReviewKey(Design.TownPost)==Design.TownRail,
+        check(Enumerable.Range(0,5).All(i=>rail.Column(8,6+i*16)==19) &&
+            rail.Column(8,13)==15 && rail.ColumnGap(8,13).Contains(9) && TownDetails.ReviewKey(Design.TownPost)==Design.TownRail,
             "both cemetery rails cross the side run with shadow gaps between rooted posts");
         var pickets=Build(Design.TownPanel,16,32);
         check(pickets.Column(4,2)>25 && pickets.Column(12,2)>25 && pickets.Column(8,2)<24 &&
@@ -31,8 +31,8 @@ internal static class TownDetailChecks
             "the tire's horizontal ring casts no shadow in the center");
         var span=Build(Design.TownBridge,128,32);
         check(TownDetails.BridgeTile(0,0,972) && TownDetails.BridgeTile(7,1,1013) &&
-            !TownDetails.BridgeTile(3,0,975) && span.Underside(32,8)>11 &&
-            span.Underside(96,8)>11 && span.Underside(64,8)==0,
+            !TownDetails.BridgeTile(3,0,975) && span.Underside(32,8)==9 &&
+            span.Underside(96,8)==9 && span.Underside(64,8)==0,
             "both bridge fronts share open spans and a solid central foot");
         var duct=Build(Design.TownBoiler,80,48);
         check(duct.Underside(28,13)>20 && duct.Column(28,13)>30 &&
@@ -42,8 +42,10 @@ internal static class TownDetailChecks
         check(van.Hit(9,80,out _,out _) && van.Hit(55,80,out _,out _) &&
             van.Hit(28,98,out float hood,out var flat) && hood==21 && flat.Z>.99f &&
             van.Hit(30,55,out _,out var roof) && roof.Z>.99f && !van.Hit(4,40,out _,out _) &&
-            van.Hit(26,64,out _,out var front) && front.Y>.99f,
-            "the narrow Joja cargo roof, paired mirrors and level hood match their native pixels");
+            van.Hit(26,64,out _,out var front) && front.Y>.7f && front.Z>.4f &&
+            van.Hit(14,100,out _,out var driver) && driver.X<-.2f &&
+            van.Hit(48,100,out _,out var passenger) && passenger.X>.2f,
+            "the two hood creases flank a flat center below the tilted glass and level cargo roof");
         var market=Build(Design.MapMarket,192,156);
         check(market.Hit(19,105,out _,out var left) && left.X<-.65f && left.Y>.65f &&
             market.Hit(48,107,out _,out var v) && v.X>.65f && v.Y>.65f &&
@@ -65,6 +67,47 @@ internal static class TownDetailChecks
             !MachinePaint.MetalTexel(Design.MapHaleyHouse,127,27,67) &&
             MachinePaint.MetalTexel(Design.MapHaleyHouse,127,29,67),
             "the sun has a limited brass finish and the wide chimney has a top face");
+        var clinic=Build(Design.MapClinicShops,239,163);
+        check(clinic.Hit(13,98,out _,out var pitch) && pitch.X<-.6f && pitch.Z>.6f &&
+            clinic.Hit(196,60,out _,out var flue) && flue.Y>.99f &&
+            clinic.Hit(47,73,out float west,out _) && clinic.Hit(75,77,out float east,out _) && west==east,
+            "clinic return continues the pitch, dormer shelf stays level and chimney stands clear");
+        var manor=Build(Design.MapMayorHouse,144,223);
+        check(manor.Hit(36,94,out _,out var joint) && joint.Z>.6f &&
+            manor.Hit(48,185,out _,out var entry) && entry.Y>.99f &&
+            manor.Hit(107,54,out _,out var chimney) && chimney.Y>.99f,
+            "manor entrance pitch meets the roof without a vertical step at the marked join");
+        var can=Build(Design.MapTownBin,16,32);
+        check(Enumerable.Range(10,9).All(y=>can.Hit(8,y,out float h,out var n) && h==12.5f && n.Z>.99f)
+            && !can.Hit(8,8,out _,out _) && can.Hit(8,21,out _,out var binWall) && binWall.Y>.9f,
+            "the 46/78 can lid stays flat across its painted diameter and returns to vertical stripes");
+        var wide=Build(Design.TownBench,64,32);
+        check(wide.Column(2,7)==bench.Column(2,7) && wide.Column(4,7)==bench.Column(4,7) &&
+            wide.Underside(32,7)==7 && wide.Column(32,7)==9 && wide.Underside(59,7)==0,
+            "the four-tile bench adds planks between the same measured armrests");
+        var arch=TownNative.Attach(span,Design.TownBridge,(x,y)=>
+            y>=4 && (x is <14 or >=50 || y<23)?0xffbb8877u:0);
+        check(arch.Underside(32,8)==9 && arch.Underside(64,8)==0 &&
+            arch.Hit(32,4,out _,out _) && !arch.Hit(32,23,out _,out _) && arch.Hit(64,31,out _,out _),
+            "the native arch ends at the last painted row and leaves the center pile intact");
+        var slide=Build(Design.MapTownSlide,80,80);
+        var fitted=TownNative.Attach(slide,Design.MapTownSlide,(x,y)=>
+            x==18 && y==52?0xff2233bbu:0xffbb7711u);
+        check(fitted.Hit(18,52,out float knob,out _) && fitted.Hit(19,52,out float panel,out _) &&
+            knob>panel+1 && fitted.WorldFaces.All(t=>!t.CastsShadow),
+            "colored climbing grip stands proud of the blue panel and shares its shadow policy");
+        var pots=Build(Design.TownPots,48,48);
+        var plant=TownNative.Attach(pots,Design.TownPots,(x,y)=>x==10 && y==13?0xff118822u:0);
+        check(pots.Column(9,19)==15 && pots.Column(32,10)==8 && pots.Column(40,21)==5 &&
+              !pots.Hit(10,13,out _,out _) && plant.Hit(10,13,out _,out _),
+            "pot assembly 951 has three independently seated rims and painted leaf tips");
+        var capTile=GroundTiers.Pave(48,16,null,new(){(6,838,false),(8,838,false)},
+            (_,_,_,_)=>0xff5c7a92u,new(){6});
+        check(capTile[8*49+8]==76 && capTile[8*49+40]==12,
+            "a dressed upper return elevates only the paving directly below it and keeps stone relief");
+        check(ModelLights.JojaPanel(88,79) && !ModelLights.JojaPanel(88,90) &&
+            ModelLights.Lamps(Design.MapMarket).All(l=>l.Tint.Z>l.Tint.Y && l.Tint.Y>1),
+            "the bright cool Joja spill excludes the sign face and reaches the wall under it");
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&

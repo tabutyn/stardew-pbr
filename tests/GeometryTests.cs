@@ -439,12 +439,13 @@ internal static class GeometryTests
             }
             var blockers=new byte[w*h];
             model.Stamp(1,0,h,0,w,h,blockers,new int[w*h]);
-            solid&=pixels>0 && blockers.Any(b=>b>0) && model.Faces.Any(f=>f.Normal.Y<0);
+            bool playground=design is Design.MapTownSlide or Design.MapTownSwings or Design.TownBird;
+            solid&=pixels>0 && blockers.Any(b=>b>0)==!playground && model.Faces.Any(f=>f.Normal.Y<0);
         }
         check(valid,"all designs have finite unit normals perpendicular to their facets");
         check(bounded,"all fitted vertices stay inside the footprint and art projection");
         check(registered,"45-degree orthographic rays coincide with art pixels after aspect conversion");
-        check(solid,"every design presents a visible surface, a rear face and a shadow volume");
+        check(solid,"all designs have front and rear faces, and only the three playground fixtures omit shadow volumes");
 
         var barn=Builder.Make(Design.Barn,112,107,64);
         bool joined=true;

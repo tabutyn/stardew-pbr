@@ -71,7 +71,7 @@ internal sealed partial class Builder
         Design.MapFestivalKitchen=>(FestivalArt.Width,62), Design.MapFestivalArena=>(112,57),
         Design.MapFestivalAidTent=>(80,39), Design.MapFestivalWagon=>(96,34), Design.MapFestivalPig=>(32,14),
         Design.MapFestivalCotSide=>(48,19), Design.MapFestivalCotFront=>(32,44),
-        Design.MapMarketVan=>(64,89), Design.MapPamHouse=>(128,61), Design.MapPamPlanter or Design.MapPamChair=>(16,13),
+        Design.MapMarketVan=>(64,94), Design.MapPamHouse=>(128,61), Design.MapPamPlanter or Design.MapPamChair=>(16,13),
         Design.MapRuinedMarket=>(192,79), Design.MapMarketBin=>(16,13), Design.MapMarketClosedSign=>(32,6),
         Design.MapDogHouse=>(48,30), Design.MapDogPen=>(80,72), Design.MapDogBowl=>(16,10),
         Design.MapRaccoonStump or Design.MapRaccoonHouse=>(112,52), Design.MapLeoTreehouse=>(112,59),
@@ -90,10 +90,15 @@ internal sealed partial class Builder
         Design.TownMail=>(16,8),
         Design.TownRightBench=>(16,30),
         Design.TownMarker=>(16,6),
-        Design.TownPots=>(48,16),
+        Design.TownPots=>(48,28),
         Design.TownChair=>(16,11),
         Design.TownTable=>(16,13),
-        Design.TownPicnic=>(32,36),
+        Design.TownPicnic=>(48,34),
+        Design.TownTrough or Design.TownPlantedBox=>(16,10),
+        Design.TownCap or Design.TownSeed or Design.TownLeaves=>(16,12),
+        Design.TownRailStart or Design.TownRailEnd or Design.TownRailFoot=>(16,7),
+        Design.TownParapet=>(16,72),
+        Design.TownFlowerCluster=>(16,22),
         Design.TownCoping=>(48,12),
         Design.TownSpade=>(16,5),
         Design.TownBoard=>(16,10),
@@ -110,15 +115,15 @@ internal sealed partial class Builder
         Design.TownGraveSide=>(16,10),
         Design.TownKennel=>(16,16),
         Design.TownTire=>(16,12),
-        Design.TownPickup=>(64,84),
+        Design.TownPickup=>(64,82),
         Design.TownPot=>(16,12),
-        Design.TownBridge=>(128,13),
+        Design.TownBridge=>(128,12),
         Design.TownStump=>(16,10),
         Design.TownBoiler=>(96,21),
-        Design.TownParcel=>(16,10),
-        Design.TownPair=>(16,12),
+        Design.TownParcel=>(16,11),
+        Design.TownPair=>(16,21),
         Design.TownJoin=>(32,4),
-        Design.TownBillboard=>(48,5),
+        Design.TownBillboard=>(64,10),
         Design.TownPebble=>(16,10),
         Design.TownBloom=>(16,9),
         Design.TownTimber=>(64,54),
@@ -131,10 +136,10 @@ internal sealed partial class Builder
         Design.TownEnd=>(16,4),
         Design.TownPanel=>(16,4),
         Design.TownShort=>(16,4),
-        Design.TownParcelBin=>(16,10),
+        Design.TownParcelBin=>(16,9),
         Design.MapTownLamp or Design.MapTownBin=>(16,14), Design.MapTownFence=>(16,4),
-        Design.MapTownSwings=>(80,12), Design.MapTownSlide=>(80,18),
-        Design.MapTownFountain=>(80,52), Design.MapWoodsShrine=>(32,18),
+        Design.MapTownSwings=>(80,12), Design.MapTownSlide=>(80,27),
+        Design.MapTownFountain=>(76,61), Design.MapWoodsShrine=>(32,18),
         Design.MapWoodsColumn or Design.MapWoodsBrokenColumn=>(16,12), Design.MapWoodsFallenColumn=>(48,14),
         Design.MapTheater=>(TheaterArt.Width,TheaterArt.Depth),
         Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
@@ -372,7 +377,13 @@ internal sealed partial class Builder
         Extrude(16,25,0,0,new (float,float)[]{(48,74),(51,74),(54,74),(74,74)},
             u=>16+MathF.Max(0,3-MathF.Abs(u-51)));
         Box(116,144,16,25,0,74);
-        Box(74,116,16,25,34,74);
+        Box(74,116,16,25,0,74);
+        // The long horizontal fold on either side of the entry follows
+        // the same turns as the two blue housings below it.
+        foreach(int x in new[]{16,144})
+            Extrude(12,19,20,0,new (float,float)[]{(x,24),(x+5,24),(x+27,24),(x+32,24)},
+                u=>12+MathF.Max(0,5-MathF.Min(u-x,x+32-u)));
+        Box(48,74,13,18,20,24);Box(116,144,13,18,20,24);
         Box(0,192,4,79,69,77);
         Box(1,191,4,9,77,81);Box(1,191,74,79,77,81);
         Box(1,6,9,74,77,81);Box(186,191,9,74,77,81);
@@ -382,7 +393,7 @@ internal sealed partial class Builder
             Box(x-7,x+7,0,15,0,3);
             Turn(x,7,5,6,14,(2,1),(70,1));
         }
-        Box(67,133,3,6,71,85);
+        Box(67,134,2,6,69,80);
     }
 
     void MapFishShop()
@@ -402,48 +413,55 @@ internal sealed partial class Builder
 
     void MapClinicShops()
     {
-        // The clinic ends one tile behind the store entrance. Its upper
-        // window and cross share a vertical wall, below the red ridge.
-        // With the detached cap restored, that ridge is at x=55, row 0
-        // of the 239 x 163 painted footprint, above a 16 px setback.
-        // Native dormer, west return and main store are distinct ridges.
-        Roof(17,43,0,(1,46),(53,100),(79,76));
-        Eaves(15,42,4,(0,47),(55,105),(80,81));
-        Gable(15,41,57,2,13,40,3,(35,100),(55,123),(75,104));
-        Box(35,76,13,18,57,74);
-        Box(0,34,28,44,52,59);
-        Gable(4,58,0,2,2,60,4,(79,72),(106,100),(176,100),(203,72));
-        Across(201,239,0,(4,68),(62,68));
-        Box(188,203,38,50,57,90);Box(188,203,38,50,90,92);
-        // Pierre's upper balcony is the only projecting front section.
-        Box(135,180,0,13,47,51);
-        foreach(int x in new[]{135,177})Box(x,x+3,0,5,50,66);
-        Box(135,180,0,2,62,66);
+        // Local y=163-depth-height. The painted apron is shared with
+        // the pavement below the clinic. The shop extends to row 162.
+        Gable(16,46,0,2,13,44,4,(0,36),(36,73),(78,73),(82,70));
+        // Short horizontal eave over the west window (rows 55..67).
+        Box(0,34,31,45,61,65);
+        // Windowed dormer, ridge at x55. The orange strip below its
+        // window is a level roof, not a high vertical continuation.
+        Gable(21,47,72,1,19,43,3,(35,98),(54,119),(57,119),(76,98));
+        Box(35,78,21,45,79,96);
+        Box(35,79,10,25,71,74);
+        Box(36,78,16,45,0,72);
+        // Pierre's ridge is continuous between x106 and x175, and
+        // the smaller right roof projects to rows 32 through 91.
+        Eaves(1,61,3,(78,73),(106,101),(175,101),(204,72));
+        Roof(1,55,0,(81,72),(106,98),(135,98));Box(135,180,1,55,0,51);
+        Box(135,180,12,55,51,98);Roof(1,55,0,(180,93),(204,69));
+        Box(203,237,1,57,0,70);
+        Box(203,239,1,60,70,72);
+        Box(188,203,18,30,59,109);Box(187,204,18,30,109,112);
+        // Set the upstairs wall back so the balcony can extend from it.
+        // The rails project above the platform. Its front edge is level.
+        Box(135,180,0,12,51,54);
+        foreach(int x in new[]{135,152,169,177})Box(x,x+2,0,3,54,64);
+        Box(135,180,0,3,63,65);
     }
 
     void MapCommunityHall()
     {
-        // Flank eaves meet the vertical siding at row 75. Recessed
-        // windows sit behind a pair of upright jambs and the ivy.
+        // The wide side roofs meet the central gable at row 74. Both
+        // flanks have the same rise. The clock tower projects forward.
         foreach(int x in new[]{4,121})
         {
-            int l=x+14,r=x+52;
-            Box(x,x+66,21,52,0,74);Box(x,x+66,11,21,0,22);
-            Box(x,l,11,21,22,74);Box(r,x+66,11,21,22,74);
-            Box(l,r,11,21,53,74);
-            Box(l+8,r-8,12,21,22,25);
-            Box(l+8,r-8,12,21,49,53);
-            Box(l,l+8,11,21,22,52);Box(r-8,r,11,21,22,52);
-            Box((l+r)/2-1,(l+r)/2+1,12,21,25,49);
-            Box(l+8,r-8,12,21,35,37);
-            Box(x+9,x+58,0,11,0,9);
-
+            int l=x+28,r=l+17;
+            Box(x,x+66,21,53,0,77);
+            Box(x,l,7,21,0,77);Box(r,x+66,7,21,0,77);
+            Box(l,r,7,21,0,22);Box(l,r,7,21,50,77);
+            Box(l+7,l+9,7,21,22,50);Box(l,r,7,21,34,36);
+            Box(x+9,x+58,2,11,0,9);
         }
-        Eaves(8,54,4,(0,71),(10,78),(69,78));
-        Eaves(8,54,4,(123,78),(182,78),(192,71));
-        Gable(8,54,0,1,5,53,4,(65,70),(94,107),(99,107),(127,70));
-        foreach(int x in new[]{66,116})Box(x,x+10,5,12,0,73);
-        Box(78,114,0,9,0,4);Box(78,114,4,9,4,7);
+        Eaves(7,52,3,(0,73),(10,79),(182,79),(192,73));
+        // Intersect the continuous roof with the tower without adding
+        // a raised step at the seam between the two painted sections.
+        Gable(7,53,0,1,6,53,3,(65,74),(95,107),(97,107),(127,74));
+        foreach(int x in new[]{69,112})
+        {
+            Box(x,x+11,0,10,0,75);
+            Box(x-1,x+12,0,11,0,4);
+        }
+        Box(80,112,0,9,0,4);Box(80,112,4,9,4,7);
     }
 
     // The dry walls carry two recessed terraces, with a smaller octagon
@@ -508,40 +526,32 @@ internal sealed partial class Builder
             case Design.MapResortUmbrella: ResortUmbrella();break;
             case Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable: ResortFurniture(shape);break;
             case Design.MapTownLamp:
-                // The four-footed base is narrower than the lantern cap.
-                Box(3,13,2,11,0,4);
-                Turn(8,6,4,4,12,(3,1),(9,.52f),(39,.46f),(41,.85f));
-                Turn(8,6,6,5,8,(41,.5f),(48,1),(51,1),(56,.2f));
+                // 907,939,971,1003. Housing spans x3..12, the central
+                // sleeve x4..11 and the masonry plinth the full tile.
+                Box(0,16,0,10,0,5);
+                Roof(1,9,5,(0,7),(4,12),(12,12),(16,7));
+                Turn(8,5,3,3,16,(10,1),(29,.76f),(31,1));
+                Turn(8,5,4,3,16,(27,.8f),(29,1),(40,1),(42,.62f));
+                Turn(8,5,2,2,12,(40,1),(47,1));
+                Turn(8,5,5,4,16,(46,.72f),(48,.78f),(52,.8f),(54,1),(56,1),(59,.18f));
                 break;
             case Design.MapTownFence: TownPickets();break;
             case Design.MapTownBin:
-                Turn(8,6,7,5,20,(0,.83f),(12,.96f),(13,1));
-                Turn(8,6,7.7f,5.5f,20,(12,1),(14,1),(16,.9f));
-                Turn(8,6,2,1,10,(16,1),(17,1));break;
+                // The lid on 46/78 extends between rows 10 and 19.
+                // One plane with a rolled edge, no spurious handle.
+                Turn(8,5,7,5,24,(0,.91f),(2,1),(10,1),(11,.96f));
+                Turn(8,5,8,4.5f,32,(10,.94f),(11,1),(12,1),(12.5f,.97f));break;
             case Design.MapTownSwings:
-                Box(2,6,4,9,0,63);Box(75,79,4,9,0,63);
-                Box(2,79,4,9,62,66);
+                Box(2,6,4,9,0,66);Box(75,79,4,9,0,66);
+                Box(2,79,4,9,63,67);
                 foreach(int seat in new[]{24,56})
                 {
-                    Box(seat-7,seat+7,2,10,9,12);
-                    foreach(int x in new[]{seat-7,seat+7})
-                        TownRod(P(x,6,11),P(x,6,64),.74f,.74f);
+                    Box(seat-7,seat+7,2,8,18,20);
+                    foreach(float x in new[]{seat-6.5f,seat+6.5f})
+                        TownRod(P(x,6,19),P(x,6,64),.55f,.55f);
                 }
                 break;
-            case Design.MapTownSlide:
-                // Front climbing wall and a separate open rail on the far side.
-                Box(1,31,2,4,0,44);Box(1,32,2,17,42,45);
-                foreach(int x in new[]{2,15,23,29})
-                    Box(x,x+2,15,17,44,55);
-                Box(1,31,15,17,54,56);
-                foreach(int x in new[]{2,29})Box(x,x+2,14,17,0,44);
-                foreach(var (x,z) in new[]{(9,34),(20,36),(22,29),(6,24),(13,22),(26,21),
-                    (8,17),(16,14),(24,12),(12,8),(5,5),(20,3)})
-                    TownRod(P(x,2,z),P(x,0,z),2.2f,1.9f);
-                Eaves(3,14,2,(30,45),(72,3),(80,3));
-                foreach(int a in new[]{2,13})Eaves(a,a+2,6,(30,48),(72,6),(80,6));
-                foreach(int x in new[]{34,48,64})Box(x,x+2,7,10,0,75-x);
-                break;
+            case Design.MapTownSlide: TownChute();break;
             case Design.MapTownFountain: TownFountain();break;
             case Design.MapWoodsShrine or Design.MapWoodsColumn or Design.MapWoodsBrokenColumn or
                 Design.MapWoodsFallenColumn: WoodsRuins(shape);break;

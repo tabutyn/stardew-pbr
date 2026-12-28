@@ -195,7 +195,7 @@ internal sealed class Lighting
             target[b]+=energy*(fall*fall*inv);
         }
     }
-    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null,int emittingPost=int.MinValue)
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null,int emittingPost=int.MinValue,int sign=-1)
     {
         var lightPosition=source??(torch?new Vector3(px+.5f,py+TorchAltitude+.5f,TorchAltitude):map.Pick(px,py).Light);
         if(torch && !source.HasValue && map.Terrain!=null){
@@ -237,6 +237,7 @@ internal sealed class Lighting
         for(int x=left;x<=right;x++)
         {
             int i=y*w+x,id=map.Frame.Owner[i];
+            if(sign>=0 && id==sign && ModelLights.JojaPanel(x-map.Proxies[id].Art.X,y-map.Proxies[id].Art.Y))continue;
             float z=map.Height[i];
             // The underside of a raised shelf cannot illuminate its top.
             if(z>=altitude && map.SurfaceNormal[i].Z>.999f)continue;
@@ -344,7 +345,7 @@ internal sealed class Lighting
                     pixel.Y>=h+TorchReach*calibration.ProjectedRadius || pos.Y<=-TorchReach)continue;
                 if(moving)fixtureShade??=new Vector3[w*h];
                 Illuminate(x,y,true,options,fixedLight,fixedBounce,fixedShade,moving,pos,lamp.Tint,
-                    ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue);
+                    ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,proxy.Art.Design==Design.MapMarket?id:-1);
             }
         }
     }

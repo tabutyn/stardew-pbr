@@ -17,6 +17,9 @@ internal static class ModelLights
     // One red cycle per second. Keep a little light in the trough
     // instead of switching every nearby shadow completely off.
     internal static float PortalPower(float seconds)=>.65f+.35f*MathF.Cos(seconds*MathF.Tau);
+    // The lightbox projects onto the street and its surround. Suppress
+    // both diffuse and specular on the emitting panel itself.
+    internal static bool JojaPanel(float x,float row)=>x is >=67 and <134 && row is >=70 and <86;
     internal static bool Emits(Design d)=>d is Design.MapMarket or Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
         GlowingPost(d) || PortableArcades.Model(d);
 
@@ -26,12 +29,12 @@ internal static class ModelLights
     // glass interval, above both metal bases and below both caps.
     internal static IEnumerable<FixtureEmitter> Lamps(Design d)
     {
-        // Two weak cyan sources just ahead of the Joja sign. Both
+        // Cool outward spill under the Joja sign. Both
         // renderers get the same world-space light positions.
         if(d==Design.MapMarket)
         {
-            foreach(int x in new[]{84,116})
-                yield return new(new(x,2,78),new(.12f,.57f,.68f),Lighting.TorchReach);
+            foreach(int x in new[]{82,116})
+                yield return new(new(x,8,68),new(.54f,1.93f,2.9f),Lighting.TorchReach);
         }
         // Just outside the rim on the red membrane's front axis.
         if(d==Design.PortalFigure)
