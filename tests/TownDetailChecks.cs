@@ -473,6 +473,17 @@ internal static class TownDetailChecks
             fittedSpade.Hit(8,44,out float boardRise,out var boardSurface) && boardRise<=1.45f &&
             boardSurface.Z>.99f,
             "the painted spade handle, blade and horizontal board keep independent depths and normals");
+        var onePotPaint=SmallArt(32,(x,y)=>x is >=3 and <=12 && y is >=17 and <=29 ||
+            x is >=6 and <=8 && y is >=4 and <=17 || x is >=4 and <=10 && y is 8 or 13);
+        uint PlantPaint(int x,int y)=>onePotPaint[y*16+x]!=0?
+            y<17?0xff55aa30u:0xff11358au:0;
+        var plantedPot=TownNative.Attach(Build(Design.TownPot,16,32),Design.TownPot,PlantPaint);
+        var castPot=SpriteSkin.Shape(plantedPot,onePotPaint,false,.35f,stenciledShadowGaps:true,compactRuns:true);
+        castPot.UsePaintedContacts();
+        check(Exact(castPot,onePotPaint) && ReferenceEquals(castPot.WorldFaces,castPot.Faces) &&
+            castPot.Hit(7,5,out float flowerRise,out _) && flowerRise>10 &&
+            castPot.Hit(8,28,out float clayFoot,out _) && clayFoot<4 && !castPot.Hit(2,22,out _,out _),
+            "the native planted vessel casts through the same clay rim and separate flower silhouette seen in orbit");
         var spade=Build(Design.TownSpade,16,48);
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),

@@ -307,13 +307,18 @@ internal static class SpriteSkin
             }
             if(art!=null && TownNative.Fitted(sprite.Design))
                 template=TownNative.Attach(template,sprite.Design,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
-            if(sprite.Design==Design.TownPicnicPot && sprite.Width==16 && sprite.Height==32 && art!=null)
+            bool groundPot=sprite is {Design:Design.TownPot,Width:16,Height:32};
+            bool gardenDisplay=sprite is {Design:Design.TownPots,Width:48,Height:48};
+            bool tablePot=sprite is {Design:Design.TownPicnicPot,Width:16,Height:32};
+            if(art!=null && (groundPot || gardenDisplay || tablePot))
             {
-                // The pot art shares the table's datum. Keep the same
-                // shaped vessel and leaf contacts in orbit and shadows.
-                var pot=Shape(template,mask,false,minimumHeight:8.75f,stenciledShadowGaps:true,compactRuns:true);
+                // Use the fitted lip, contained soil and native stem
+                // poses in both orbit and cast geometry. The table pot
+                // shares its support height with the wood underneath.
+                var pot=Shape(template,mask,gardenDisplay,tablePot?.3f:.35f,minimumHeight:tablePot?8.75f:0,
+                    stenciledShadowGaps:true,compactRuns:true);
                 pot.UsePaintedContacts();
-                proxies[id]=proxy with { Mesh=pot };
+                proxies[id]=proxy with {Mesh=pot,Depth=pot.RearDepth};
                 continue;
             }
             if(art!=null && TownNative.FitFacade(sprite))
