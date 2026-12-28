@@ -102,6 +102,8 @@ internal sealed partial class Capture
         ReadTownCliffs(layer,front,always,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
+        if(locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0))
+            ReadRailroadCliffArt(location.Map,Sheet);
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
         var forestWalls=forest?.GetLayer("Buildings");
         var forestFront=forest?.GetLayer("Front");
@@ -416,6 +418,55 @@ internal sealed partial class Capture
             ?ElevationFiles.Seed(new("maps/forest"),season):null);
     }
 
+    readonly List<(int X,int Y,CliffDraw Draw)> railroadCliffPaint=new();
+
+    void ReadRailroadCliffArt(xTile.Map map,Func<xTile.Tiles.TileSheet,Atlas> read)
+    {
+        // The vertical interval must include the whole native course,
+        // even when the camera only sees a few rows of its stone face.
+        int first=Math.Max(0,(region.X-1)/16),last=(region.X+w+1)/16;
+        foreach(string name in new[]{"Back","Buildings","Front","AlwaysFront"})
+        {
+            if(map.GetLayer(name) is not { } layer)continue;
+            for(int y=0;y<layer.LayerHeight;y++)
+            for(int x=first;x<=Math.Min(last,layer.LayerWidth-1);x++)
+            {
+                if(layer.Tiles[x,y] is not xTile.Tiles.StaticTile tile)continue;
+                var sheet=tile.TileSheet;
+                string family=ShoreCatalog.Family(sheet.ImageSource);
+                int columns=family=="outdoorsTileSheet"?25:family=="outdoorsTileSheet2"?16:0;
+                if(columns==0 || columns!=sheet.SheetWidth ||
+                    !CliffVisit.Target("Railroad",family,name,x,y,tile.TileIndex))continue;
+                var atlas=read(sheet);
+                if(atlas.Width!=columns*16 || atlas.Art==null ||
+                    (uint)tile.TileIndex>=(uint)(columns*(atlas.Height/16)))continue;
+                railroadCliffPaint.Add((x*16-region.X+1,y*16,new(atlas,tile.TileIndex,false)));
+            }
+        }
+    }
+
+    void FitRailroadCliffArt()
+    {
+        if(railroadCliffPaint.Count==0)return;
+        // Include both neighbours so the last shared vertex and the cap
+        // stencil remain the same when the source window moves sideways.
+        int height=railroadCliffPaint.Max(p=>p.Y)+16;
+        var atlas=new SpriteProfiles(w+3,height);
+        var main=railroadCliffPaint.FirstOrDefault(p=>p.Draw.Sheet?.Width==400).Draw.Sheet;
+        var turf=main is {Height:>=336}
+            ?CliffProfile.TurfPalette((id,x,y)=>new CliffDraw(main,id,false).Ink(x,y).Ink):new HashSet<uint>();
+        foreach(var (x,y,draw) in railroadCliffPaint)
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+        {
+            uint ink=draw.Ink(u,v).Ink;
+            if(ink>>24<200)continue;
+            int r=(byte)ink,g=(byte)(ink>>8),b=(byte)(ink>>16);
+            atlas.Stone(x+u,y+v,(byte)Math.Max(1,(r+2*g+b)/4),turf.Contains(ink));
+        }
+        profiles.RailroadCliffs=atlas;
+    }
+
     bool VineWallPaint(int x,int y,Atlas tex,float u,float v)=>
         tex.Width==512 && IslandArt.IsSheet(tex.Name) &&
         vinePaint.TryGetValue((x,y),out int id) && u==id%32*16 && v==id/32*16;
@@ -427,6 +478,7 @@ internal sealed partial class Capture
         FitMountainTrailCliffArt();
         FitNativeCliffArt();
         FitSewerCliffArt();
+        FitRailroadCliffArt();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;

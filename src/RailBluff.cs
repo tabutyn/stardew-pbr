@@ -150,34 +150,24 @@ internal sealed partial class Terrain
         var west=tiles.Any(tile=>tile.RailBluffBand==RailApproach.WestWall)?new (int Lip,int Toe)[w+1]:null;
         for(int x=0;x<=w;x++)
         {
-            int lip=RailBluff.Lip-area.Y,toe=RailBluff.Toe-area.Y;
-            if(x+area.X>=RailBluff.Left && x+area.X<=RailBluff.Right &&
-                frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int crest,out int end)==true)
-            {
-                lip=Math.Clamp(crest,lip-7,lip+7);
-                toe=Math.Clamp(end,toe-8,toe+1);
-            }
-            edge[x]=(lip,toe);
-            toe=RailBluff.UpperToe(x+area.X)-area.Y;
-            lip=toe-104;
-            if(!RailBluff.HasNorthBend(x+area.X) &&
-                frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int upperCrest,out int upperEnd)==true)
-            {
-                lip=Math.Clamp(upperCrest,lip-7,lip+7);
-                toe=Math.Clamp(upperEnd,toe-8,toe+1);
-            }
-            upper[x]=(lip,toe);
-            if(north!=null)north[x]=NativeCourse(x,RailApproach.North(x+area.X));
-            if(yard!=null)yard[x]=NativeCourse(x,RailApproach.Yard(x+area.X));
-            if(west!=null)west[x]=NativeCourse(x,RailApproach.West(x+area.X));
+            int col=x+area.X;
+            edge[x]=NativeCourse(x,(RailBluff.Lip,RailBluff.Toe),col is >=RailBluff.Left and <=RailBluff.Right);
+            int toe=RailBluff.UpperToe(col);
+            upper[x]=NativeCourse(x,(toe-104,toe),!RailBluff.HasNorthBend(col));
+            if(north!=null)north[x]=NativeCourse(x,RailApproach.North(col));
+            if(yard!=null)yard[x]=NativeCourse(x,RailApproach.Yard(col));
+            if(west!=null)west[x]=NativeCourse(x,RailApproach.West(col));
         }
 
-        (int Lip,int Toe) NativeCourse(int x,(int Lip,int Toe) measured)
+        (int Lip,int Toe) NativeCourse(int x,(int Lip,int Toe) measured,bool trace=true)
         {
-            int lip=measured.Lip-area.Y,toe=measured.Toe-area.Y;
-            if(frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int crest,out int foot)==true)
-                return (Math.Clamp(crest,lip-7,lip+7),Math.Clamp(foot,toe-8,toe+1));
-            return (lip,toe);
+            var (lip,toe)=measured;
+            if(trace && frame.Profiles?.RailroadCliffs?.Trace(x+1,lip,toe,out int crest,out int foot)==true)
+            {
+                lip=Math.Clamp(crest,lip-7,lip+7);
+                toe=Math.Clamp(foot,toe-8,toe+1);
+            }
+            return (lip-area.Y,toe-area.Y);
         }
 
         var westBowl=new StairBowl(WalkLevels.Rise,RailBluff.StairRise,34);
