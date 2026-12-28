@@ -382,6 +382,12 @@ internal sealed class SpriteProfiles
             shape==Kind.Canopy && (h>=56 || h>w);
         int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(19,h/4);
         var roots=rooted?RootFoot.Trace(w,h,pixels,rootBand,shape==Kind.Stump):null;
+        // Native Town tree 782 has two tiers of root tips. The rear toes
+        // reach the soil 15 rows above the center toe, even with connected
+        // bark between those tiers. Keep the crown's full 4x7 frame.
+        bool spur=shape==Kind.Canopy && w==64 && h==112 && roots!=null &&
+            roots.Ends.Count(end=>end>0) is >=24 and <=31;
+        if(spur)roots=roots! with {Y=(roots.Ends.Max()-h-21)*.5f};
         var trunk=tree?new (float Center,float Radius)[h+1]:Array.Empty<(float,float)>();
         if(tree)
         {
@@ -544,6 +550,12 @@ internal sealed class SpriteProfiles
             if(roots!=null)
             {
                 float lift=roots.Weight(x,y);
+                if(spur && y>h-29)
+                {
+                    float side=Math.Clamp((Math.Abs(x-roots.X)-4f)/4f,0,1);
+                    float toe=Math.Clamp((y-h+29)/8f,0,1);
+                    lift*=1-side*toe*toe*(3-2*toe);
+                }
                 z*=lift;rearZ*=lift;
             }
             front[i]=ArtCamera.Surface(x,row,z);

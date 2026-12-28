@@ -11,7 +11,7 @@ internal sealed partial class Builder
     {
         // Painted roof apex x56, flue x36..42. The flue disappears
         // into the rear slope 29 rows below the cap.
-        Gable(4,62,0,3,1,65,4,(0,46),(54,99),(58,99),(128,32));
+        Gable(0,62,0,3,0,65,4,(0,46),(54,99),(58,99),(128,32));
         Turn(39,56,3.2f,3.2f,12,(73,1),(101,1));
         Turn(39,56,5,4,12,(99,.64f),(101,1),(103,1));
     }
@@ -20,13 +20,13 @@ internal sealed partial class Builder
     {
         // Recess the foundation with the facade. Only the two real door
         // treads and the separate flower box project in front of it.
-        Gable(18,77,0,2,6,79,3,(0,53),(23,76),(26,76),(48,52));
-        Gable(18,66,0,2,7,75,3,(45,53),(72,83),(102,83),(128,49));
+        Gable(17,77,0,2,6,79,3,(0,53),(23,76),(26,76),(48,52));
+        Gable(4,66,0,2,4,75,3,(45,56),(72,83),(102,83),(128,52));
         Box(108,122,44,60,49,91);
         Box(106,124,43,61,89,94);
         Box(109,121,46,58,94,95);
         Box(16,34,6,19,0,3);Box(16,34,11,19,3,5);
-        Box(64,113,0,12,0,10);
+        Box(64,113,0,4,0,10);
 
         // The brass sun is centered over the small door, not on the roof.
         var center=P(24.5f,15,46);
@@ -55,36 +55,45 @@ internal sealed partial class Builder
 
     void MapMayorHouse()
     {
-        // Keep the central clapboard on one plane and meet it with the
-        // smaller roof only over the entry. The two pale columns stand
-        // at x23 and x72 in the native 144-wide sprite.
-        Gable(48,80,48,3,43,103,4,(0,53),(70,120),(74,120),(144,52));
-        Eaves(12,46,4,(15,57),(45,87),(51,87),(80,57));
-        Roof(23,48,49,(17,55),(47,85),(50,85),(78,55));
-        Box(4,140,48,80,0,49);
+        // Native Manor: dormer return projects to x11..48 at row 49.
+        // The small front ridge runs through to the main roof and has
+        // no vertical step halfway up its west face.
+        Gable(55,95,0,3,54,103,4,(0,53),(70,120),(74,120),(144,52));
+        Eaves(10,82,4,(15,57),(45,87),(51,87),(80,57));
+        Roof(26,56,0,(17,55),(47,85),(50,85),(78,55));
+        Box(11,49,65,77,94,97);
+        Box(13,44,67,79,64,94);
         foreach(int x in new[]{23,72})
         {
             Box(x-6,x+6,14,25,0,6);
             Turn(x,19,5,5,12,(5,1),(9,.78f),(50,.78f),(54,1),(58,1));
             Box(x-6,x+6,14,25,52,58);
         }
-        Box(30,66,16,28,0,4);Box(30,66,21,28,4,7);
-        Box(98,114,62,72,70,138);Box(97,115,62,72,138,140);
-        Box(80,143,0,40,0,7);
+        Box(30,66,16,27,0,4);Box(30,66,21,28,4,7);
+        Box(98,114,62,72,66,138);Box(97,115,62,72,138,140);
+        // The four-tile soil patch stands above the boards at the foot.
+        Box(80,143,0,47,0,7);
+        Box(80,143,0,3,7,9);
     }
 
     void MapMuseum()
     {
-        // Green gable and wall share a front plane. A log canopy over
-        // the stone stair stands clear of the recessed door.
-        Eaves(3,39,4,(0,52),(70,89),(74,89),(144,52));
-        Roof(12,37,0,(4,50),(71,85),(74,85),(140,50));
+        // Front at d=12. Both side returns of the wide half-hexagonal
+        // opening are inside the log ends. Posts stand in the recess.
+        Eaves(7,39,4,(0,45),(70,89),(74,89),(144,45));
+        Roof(12,37,39,(4,45),(71,85),(74,85),(140,45));
+        Extrude(12,37,0,0,new (float,float)[]{(4,39),(51,39),(66,39),(112,39),(126,39),(140,39)},
+            x=>x is >=66 and <=112?27:12);
         for(int x=55;x<127;x+=6)
-            TownRod(P(x,1,41),P(x,13,41),3,3);
+            TownRod(P(x,4,35),P(x,27,35),3,3);
         foreach(int x in new[]{72,105})
-            Turn(x,5,6,5,12,(0,1),(6,.82f),(36,.82f),(39,1));
-        Box(79,99,0,11,0,3);Box(79,99,4,11,3,6);
-        Box(17,29,29,39,43,69);Box(16,30,29,39,69,71);
+        {
+            Turn(x,17,6,5,16,(0,1),(6,.82f),(29,.82f),(32,1));
+            Box(x-6,x+6,12,22,0,3);
+        }
+        Box(79,99,9,27,0,3);Box(79,99,15,27,3,6);
+        Roof(25,38,39,(16,48),(29,56));
+        Box(17,29,25,38,49,69);Box(16,30,24,39,69,71);
     }
 
     void MapBlacksmith()

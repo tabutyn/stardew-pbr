@@ -9,7 +9,7 @@ internal static class TownFormChecks
     {
         var sam=Build(Design.MapSamHouse,128,164);
         check(sam.Hit(52,3,out _,out _) && !sam.Hit(12,14,out _,out _) &&
-              sam.Hit(35,159,out _,out _) && !sam.Hit(35,162,out _,out _),"Sam's steep roof narrows at the ridge and the facade meets its sill");
+              sam.Hit(35,159,out _,out _) && sam.Hit(35,163,out _,out var sill) && sill.Y>.99f,"Sam's steep roof narrows at the ridge and the facade meets its sill");
         var haley=Build(Design.MapHaleyHouse,127,159);
         check(haley.Hit(22,11,out _,out _) && haley.Hit(83,6,out _,out _) && !haley.Hit(47,10,out _,out _)
             && haley.Hit(87,156,out _,out _) && !haley.Hit(49,155,out _,out _),

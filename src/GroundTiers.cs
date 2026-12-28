@@ -31,7 +31,7 @@ internal static class GroundTiers
     }
 
     internal static byte[] Pave(int w,int h,byte[]? ground,List<(int Cell,int Tile,bool Town)> sites,
-        Func<bool,int,int,int,uint> ink)
+        Func<bool,int,int,int,uint> ink,HashSet<int>? raised=null)
     {
         var field=ground??new byte[(w+1)*(h+1)];
         int cols=(w+15)/16+2;
@@ -52,16 +52,24 @@ internal static class GroundTiers
                     mask[j]+=value;mask[j+1]+=value;mask[j+17]+=value;mask[j+18]+=value;
                 }
             }
+            // Four samples total at most 88. The spare high bit marks
+            // only vertices touching the elevated course, including seams.
+            bool upper=raised?.Contains(cell)==true;
             int left=(cell%cols-1)*16,top=(cell/cols-1)*16;
             for(int y=Math.Max(0,-top);y<=16 && top+y<=h;y++)
             for(int x=Math.Max(0,-left);x<=16 && left+x<=w;x++)
             {
                 int j=(top+y)*(w+1)+left+x;
                 shared[j]+=mask[y*17+x];
+                if(upper)shared[j]|=128;
             }
         }
         for(int i=0;i<field.Length;i++)
-            if(shared[i]!=0)field[i]=(byte)Math.Max(field[i],(shared[i]+2)/4);
+        {
+            int level=shared[i]>=128?2*StepHeight*Units:0;
+            int relief=((shared[i]&127)+2)/4;
+            field[i]=(byte)Math.Max(field[i],level+relief);
+        }
         return field;
     }
 

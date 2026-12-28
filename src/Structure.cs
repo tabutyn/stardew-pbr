@@ -420,7 +420,7 @@ internal sealed partial class Builder
         if(GorgeBridge.Model(shape))return GorgeDeck(width,height,shape==Design.MapGorgeWest);
         if(shape==Design.MapIslandTent)return IslandTent(width,height);
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
-        var b=new Builder();
+        var b=new Builder{streetWidth=width};
         var shell=Shell(shape);
         // The two end tiles and at least one feed tile form a complete
         // bay. Scale that minimum profile as a unit for smaller previews.
@@ -444,7 +444,7 @@ internal sealed partial class Builder
         // Find the largest vertical scale for which every projected vertex
         // is within the sprite. Keep depth fixed while fitting the height.
         float zScale=float.PositiveInfinity;
-        float dx=AnimalRoomArt.Trough(shape)?width/(float)feedWidth:width/(shell.Width>0?(float)shell.Width:100f);
+        float dx=shape==Design.TownBench && width>=32?1:AnimalRoomArt.Trough(shape)?width/(float)feedWidth:width/(shell.Width>0?(float)shell.Width:100f);
         float dy=depth/(shell.Depth>0?(float)shell.Depth:100f);
         foreach(var (a,c,d,_) in b.faces){Fit(a);Fit(c);Fit(d);}
         void Fit(Vector3 p)
@@ -453,7 +453,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(TownDetails.Model(shape) || shape==Design.MapTownBin || shape is Design.FurnitureTubeTV or Design.MapFarmStump or Design.MapFarmFlowers || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        if(TownStreet.Fixture(shape) || shape is Design.MapTownFountain or Design.MapMarketVan or Design.MapCommunityHall or Design.MapMayorHouse or Design.MapMuseum or Design.MapClinicShops or Design.MapMarket || shape is Design.FurnitureTubeTV or Design.MapFarmStump or Design.MapFarmFlowers || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The native Stable cuts the upper right roof edge at row zero.
         // Preserve its measured pitch up to the crop and the seated props below.
         if(shape==Design.Stable && width==64 && height==96 && depth==32)zScale=1;
@@ -479,7 +479,7 @@ internal sealed partial class Builder
             if(cross.LengthSquared()<1e-10f)continue;
             var n=Vector3.Normalize(cross);
             if(Vector3.Dot(n,outside)<0)n=-n;
-            triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:b.transparentFaces?.Contains(i)!=true));
+            triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:shape is not (Design.MapTownSlide or Design.MapTownSwings or Design.TownBird) && b.transparentFaces?.Contains(i)!=true));
         }
         if(shape==Design.Pond)PondWater(triangles,scale);
         if(shape==Design.Well)WellPailWater(triangles,scale);

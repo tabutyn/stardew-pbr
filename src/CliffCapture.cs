@@ -27,6 +27,7 @@ internal sealed partial class Capture
     // Tile atlas and frame IDs are captured on the game thread. Never
     // sample the final scene (shadows and passing actors are transient).
     Atlas? townPavers;
+    readonly HashSet<int> cappedPaving=new();
     readonly List<(int Cell,int Tile,bool Town)> paving=new();
 
     void ReadGroundTiers(GameLocation location,Func<Texture2D,Atlas> read)
@@ -50,6 +51,11 @@ internal sealed partial class Capture
             {
                 ids[j]=tile.TileIndex;
                 if(GroundTiers.StoneTile(tile.TileIndex,false))paving.Add((j,tile.TileIndex,false));
+                // The three paving tiles under the dressed stone return
+                // share the second grass tier. Other street 838s stay low.
+                if(tile.TileIndex==838 && y>0 && layers.Any(l=>l!=null && x<l.LayerWidth && y<=l.LayerHeight &&
+                    l.Tiles[x,y-1] is { } cap && town.Contains(cap.TileSheet) && cap.TileIndex is 972 or 980 or 981))
+                    cappedPaving.Add(j);
             }
             else if(back.Tiles[x,y] is xTile.Tiles.StaticTile road && town.Contains(road.TileSheet) &&
                 GroundTiers.StoneTile(road.TileIndex,true))paving.Add((j,road.TileIndex,true));
@@ -78,7 +84,7 @@ internal sealed partial class Capture
             if(townPavers is not {Width:512,Art:{ } art} atlas || id>=32*(atlas.Height/16))return 0;
             return art[(id/32*16+y)*512+id%32*16+x].PackedValue;
         }
-        return GroundTiers.Pave(w,h,field,paving,Paint);
+        return GroundTiers.Pave(w,h,field,paving,Paint,cappedPaving);
     }
     readonly Dictionary<(int X,int Y),int> calderaCrown=new();
 

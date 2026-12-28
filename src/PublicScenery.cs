@@ -58,41 +58,39 @@ internal sealed partial class Builder
 {
     void TownFountain()
     {
-        const int sides=32;
+        // The 76px basin has two straight side runs between circular
+        // segments. The rear and front curves meet the rim at rows 9/69.
+        const int sides=64;
         Vector3 Ring(int i,float radius,float z)
         {
             float angle=i*MathF.Tau/sides;
-            return P(40+38*radius*MathF.Cos(angle),27+25*radius*MathF.Sin(angle),z);
+            // Clip the sides of the ellipse, retaining vertical tangents.
+            float x=Math.Clamp(42*MathF.Cos(angle),-38,38);
+            return P(38+radius*x,30.5f+radius*30.5f*MathF.Sin(angle),z);
         }
         var up=Vector3.UnitZ;
         for(int i=0;i<sides;i++)
         {
-            var a=Ring(i,.94f,0);var b=Ring(i+1,.94f,0);
+            var a=Ring(i,.95f,0);var b=Ring(i+1,.95f,0);
             var c=Ring(i+1,1,4);var d=Ring(i,1,4);
-            var e=Ring(i+1,.97f,16);var f=Ring(i,.97f,16);
-            var g=Ring(i+1,.83f,16);var h=Ring(i,.83f,16);
-            var j=Ring(i+1,.82f,11);var k=Ring(i,.82f,11);
-            var radial=(c+d)*.5f-P(40,27,4);
-            Quad(a,b,c,d,radial);
-            Quad(d,c,e,f,radial);
-            Quad(f,e,g,h,up);
-            Quad(h,g,j,k,-radial);
-            Tri(P(40,27,11),k,j,up);
-            Tri(P(40,27,0),b,a,-up);
+            var e=Ring(i+1,1,17);var f=Ring(i,1,17);
+            var g=Ring(i+1,.89f,17);var h=Ring(i,.89f,17);
+            var j=Ring(i+1,.89f,13);var k=Ring(i,.89f,13);
+            var radial=(c+d)*.5f-P(38,30.5f,4);
+            Quad(a,b,c,d,radial);Quad(d,c,e,f,radial);
+            Quad(f,e,g,h,up);Quad(h,g,j,k,-radial);
+            Tri(P(38,30.5f,13),k,j,up);
+            Tri(P(38,30.5f,0),b,a,-up);
         }
-        Turn(40,27,5,5,12,(11,1),(14,1),(17,.5f),(35,.34f),(39,.59f),(41,.28f));
-        var source=P(40,27,37);
-        foreach(var (dx,dy) in new[]{(-17f,1f),(16f,2f),(-4f,18f)})
+        Turn(38,30,7.5f,7,24,(13,1),(17,1),(20,.74f),(24,.55f),(27,.84f),(29,.72f),
+            (34,.42f),(39,.6f),(42,.45f),(45,.77f),(49,.62f),(52,.37f),(54,.48f),(56,.18f));
+        for(int axis=0;axis<4;axis++)
         {
-            const int steps=12;
-            Vector3 Jet(float t)=>source+new Vector3(dx*t,dy*t,23*t*(1-t)-26*t*t);
-            for(int i=0;i<steps;i++)
-            {
-                var a=Jet(i/(float)steps);var b=Jet((i+1)/(float)steps);
-                var offset=new Vector3(-dy,dx,0)*(.56f/MathF.Sqrt(dx*dx+dy*dy));
-                Quad(a-offset,b-offset,b+offset,a+offset,up);
-                Quad(a-up*.45f,b-up*.45f,b+up*.45f,a+up*.45f,offset);
-            }
+            float dx=MathF.Cos(axis*MathF.PI/2),dy=MathF.Sin(axis*MathF.PI/2);
+            var source=P(38+dx*4,30+dy*4,45);
+            TownRod(source,source+new Vector3(dx*3,-dy*3,0),1.9f,1.2f);
+            Vector3 Jet(float t)=>source+new Vector3(13*dx*t,-13*dy*t,21*t*(1-t)-32*t*t);
+            for(int i=0;i<12;i++)TownRod(Jet(i/12f),Jet((i+1)/12f),.48f,.48f);
         }
     }
 

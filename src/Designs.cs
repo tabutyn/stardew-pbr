@@ -146,6 +146,8 @@ internal enum Design
     TownTuft,
     TownBird,
     TownRound, TownPicnicPot, CookoutFire,
+    TownTrough, TownPlantedBox, TownCap, TownSeed, TownLeaves, TownRailStart, TownRailEnd,
+    TownRailFoot, TownParapet, TownFlowerCluster,
 }
 
 internal static class Designs
@@ -329,6 +331,7 @@ internal static class Designs
     {
         if(TownDetails.Return(design))return Math.Max(1,h-TownDetails.Rise(design,h));
         if(design==Design.TownSewer)return h-1;
+        if(design==Design.TownParapet)return Math.Max(1,h-8);
         if(design==Design.RoomWall)return 1;
         if(design==Design.MapGlassEdging)return 16;
         if(Builder.PetBowlModel(design))return Math.Min(footprint>0?footprint:Builder.PetBowlDepth,Builder.PetBowlDepth);

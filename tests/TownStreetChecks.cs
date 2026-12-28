@@ -66,7 +66,8 @@ internal static class TownStreetChecks
             "Town canopy at game pitch retains captured leaf ownership over a nearer prop");
         var swings=Builder.Make(Design.MapTownSwings,80,80,12);
         check(swings.Hit(3,32,out _,out _) && !swings.Hit(32,32,out _,out _) &&
-            swings.Column(3,6)>40 && swings.Column(32,6)>40,
-            "swing supports and overhead bar leave open air between the chains");
+            swings.Hit(32,10,out float beam,out _) && beam>62 && swings.Hit(17,40,out _,out _) &&
+            swings.Column(3,6)==0 && swings.Column(32,6)==0,
+            "swing frame, chains and upper bar remain pickable without casting a shadow on the sand");
     }
 }

@@ -292,7 +292,7 @@ internal sealed class OrbitLight
     readonly Sky sky;
     readonly Vector3 lamp;
     readonly Dictionary<(int,int),List<(Vector3 Position,float Energy)>> near;
-    readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse)>> nearbyFixtures;
+    readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse,int Sign)>> nearbyFixtures;
     internal bool Pulsing {get;private set;}
     readonly float power=1;
     readonly ActorRays? rays;
@@ -367,7 +367,7 @@ internal sealed class OrbitLight
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {
                     if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
-                    cell.Add((light,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,proxy.Art.Design==Design.PortalFigure));
+                    cell.Add((light,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,proxy.Art.Design==Design.PortalFigure,proxy.Art.Design==Design.MapMarket?id:-1));
                 }
             }
         }
@@ -458,7 +458,12 @@ internal sealed class OrbitLight
             foreach(var light in lights)direct+=light.Energy*Point(p,n,owner,light.Position,Lighting.TorchReach,torch:true);
         var exposure=ambient+new Vector3(1,.60f,.29f)*direct;
         if(nearbyFixtures.TryGetValue(cell,out var forms))
-            foreach(var (light,post,pulse) in forms)exposure+=light.Tint*(pulse?power:1)*Point(p,n,owner,light.Position,light.Reach,true,post);
+            foreach(var (light,post,pulse,sign) in forms)
+            {
+                if(sign>=0 && sign==owner && ModelLights.JojaPanel(p.X-scene.Proxies[sign].Art.X,
+                    p.Y-p.Z-scene.Proxies[sign].Art.Y))continue;
+                exposure+=light.Tint*(pulse?power:1)*Point(p,n,owner,light.Position,light.Reach,true,post);
+            }
         return exposure;
     }
 }
