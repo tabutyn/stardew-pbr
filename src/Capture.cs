@@ -1661,7 +1661,7 @@ internal sealed partial class Capture
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
-                Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump=>Kind.Prop,
+                Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || TradesRoomArt.Model(siteModel.Design) || (GlassRoomArt.Model(siteModel.Design) || HutchHardware.Model(siteModel.Design)) || ScienceRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design) || WizardRoomArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,

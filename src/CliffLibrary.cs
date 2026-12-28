@@ -160,6 +160,7 @@ internal sealed class CliffProfile
     {
         Art=art;
         if(!art.Known)return;
+        ReadBlades(spring??texel);
         var mask=new SpriteProfiles(16,80);
         for(int row=0;row<80;row++)
         {
@@ -167,7 +168,10 @@ internal sealed class CliffProfile
             if(id<0)continue;
             for(int u=0;u<16;u++)
             {
-                uint ink=texel(id,u,row%16);
+                // Use the unplanted rock frame under each frond so
+                // the green ink never sculpts or interrupts the stone.
+                int baseId=Blade(u,row-16)?id switch {446=>467,447=>492,448=>517,_=>id}:id;
+                uint ink=texel(baseId,u,row%16);
                 // Semitransparent paint under the foot can bridge the
                 // black outline to a pebble and make a false rock column.
                 if(ink>>24<(row>=64?200:128))continue;
@@ -214,7 +218,7 @@ internal sealed class CliffProfile
             if(!art.NorthEdge)Span=length/valid;
             ToeOffset=offset/valid;
         }
-        Sculpt(mask,spring??texel);
+        Sculpt(mask);
     }
 
     // Follow opaque stone sideways as well as down. A narrow notch at
@@ -270,31 +274,29 @@ internal sealed class CliffProfile
     // The little clumps rooted in a seam belong to the wall. Trace their
     // spring silhouette separately from the continuous grass at the lip.
     byte[]? blades;
-    float Tuft(int x,int y)
-    {
-        if(blades==null)return 0;
-        int mass=0;
-        for(int u=Math.Max(x-1,0);u<=Math.Min(15,x+1);u++)
-        for(int v=Math.Max(y-2,0);v<=Math.Min(79,y+2);v++)
-            mass+=blades[v*16+u]*(2-Math.Abs(u-x))*(3-Math.Abs(y-v));
-        return mass*.125f;
-    }
+    internal bool Blade(int u,int row)=>blades!=null && (uint)u<16 && (uint)row<48 && blades[row*16+u]!=0;
+    internal bool HasBlades=>blades!=null;
 
-    void Sculpt(SpriteProfiles mask,Func<int,int,int,uint> spring)
+    void ReadBlades(Func<int,int,int,uint> spring)
     {
         for(int layer=0;layer<3;layer++)
         {
             int tile=Art.At(3-layer);
             if(tile is not (446 or 447 or 448))continue;
-            blades??=new byte[80*16];
             for(int y=tile==446?5:0;y<16;y++)
             for(int x=0;x<16;x++)
             {
                 uint color=spring(tile,x,y);
                 int r=(int)(color&255),g=(int)((color>>8)&255),b=(int)((color>>16)&255);
-                if(color>>24>=128 && g>r && g>b+8)blades[(16+layer*16+y)*16+x]=1;
+                if(color>>24<128 || g<=r || g<=b+8)continue;
+                blades??=new byte[48*16];
+                blades[(layer*16+y)*16+x]=1;
             }
         }
+    }
+
+    void Sculpt(SpriteProfiles mask)
+    {
         // Subtract broad local tone so the baked fade toward the base
         // cannot tilt the whole wall. Each bright rock projects forward
         // from its dark joints. Never filter grass or sky into the stone.
@@ -368,7 +370,7 @@ internal sealed class CliffProfile
                         weight+=k;
                     }
                 }
-                float depth=.30f+sum/weight+Tuft(x,y);
+                float depth=.30f+sum/weight;
                 // Roll each boulder into its contacts, retaining its
                 // rounded belly all the way down to the dark outline.
                 float edge=Math.Clamp(Math.Min(y-lip,toe-y)/5f,0,1);
@@ -554,36 +556,7 @@ internal sealed partial class Terrain
             break;
         }
 
-        // The paired outdoor side tiles have eleven pixels of turf and
-        // three of exposed rock before the transparent fringe. The guide
-        // selects the cliff and both elevations. Keep its narrow stone
-        // face plumb across rows instead of projecting it as a flat cap.
-        foreach(var (left,top,east) in art.FarmSides)
-        {
-            int dx=east?-1:1,start=east?left+15:left;
-            if(left<0 || left+16>w)continue;
-            for(int y=Math.Max(0,top);y<Math.Min(h,top+16);y++)
-            {
-                int i=y*w+start;
-                int outside=(uint)(start+16*dx)<w?16:15;
-                short high=elevation[i+10*dx],low=elevation[i+outside*dx];
-                if(high-low<24 || high-low>64)continue;
-                bool clear=true;
-                for(int u=10;u<=outside;u++)
-                {
-                    int j=i+dx*u;
-                    if(IsFace(j) || IsRamp(j) || HasCorners(j) || elevation[j]!=low && elevation[j]!=high ||
-                        ProtectedSurface(j%w,y)){clear=false;break;}
-                }
-                if(!clear)continue;
-                float Z(int u)=>high-(high-low)*Smooth((u-11)/3f);
-                for(int u=11;u<16;u++)
-                {
-                    float a=Z(u),b=Z(u+1);
-                    SetHilltopCell(start+dx*u,y,east?new(b,a,a,b):new(a,b,b,a),true);
-                }
-            }
-        }
+        FitSideRuns(frame,art);
     }
 
     Dictionary<int,int> stairShoulderBacks=new();
@@ -1028,6 +1001,8 @@ internal sealed partial class Terrain
         }
     }
 
+    Dictionary<int,float> rockCaps=new();
+
     void BuildRockFaces(Dictionary<(int Bottom,int X),CliffSection> sections,bool bounded=false,SpriteProfiles? capArt=null)
     {
         foreach(var (key,current) in sections)
@@ -1085,6 +1060,7 @@ internal sealed partial class Terrain
                         ((bandMask[i]&Shelf)==0 || Height(i)!=(y<current.Lip?current.High:current.Low)))continue;
                     if(!IsFace(i) && Height(i)!=current.Low && Height(i)!=current.High)continue;
                     SetHilltopCell(x,y,cell,y>=firstLip && cell.Center<current.High);
+                    if(y<firstLip+GroundTiers.EdgePadding)rockCaps[i]=current.High;
                     bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);
                     int v=(int)MathF.Floor(y+.5f+cell.Center);
                     if((uint)v<h)bandMask[v*w+x]|=Plan;
@@ -1092,6 +1068,7 @@ internal sealed partial class Terrain
                 }
                 if(HasCorners(i) || Traced(i) || IsFace(i) &&
                     (y<current.FootRow-terraceRise || y>=current.FootRow))continue;
+                if(y<firstLip+GroundTiers.EdgePadding)rockCaps[i]=current.High;
                 if(y<firstLip || cell.Center>=current.High)
                 {
                     if(cell.A!=current.High || cell.B!=current.High || cell.C!=current.High || cell.D!=current.High)

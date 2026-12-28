@@ -120,7 +120,7 @@ internal enum Design
     MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV,
     MapFarmStatue,
     MapTownLamp, MapTownFence, MapTownBin, MapTownSwings, MapTownSlide,
-    MapFarmStump
+    MapFarmStump, MapFarmFlowers
 }
 
 internal static class Designs

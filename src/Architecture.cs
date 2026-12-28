@@ -81,6 +81,7 @@ internal sealed partial class Builder
         Design.MarketFloatLantern=>(16,10),
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
+        Design.MapFarmFlowers=>(16,9),
         Design.MapFarmStump=>(16,14),
         Design.MapFarmStatue=>(16,12),
         Design.MapTownLamp or Design.MapTownBin=>(16,14), Design.MapTownFence=>(16,4),
@@ -599,6 +600,18 @@ internal sealed partial class Builder
             case Design.MapSummitGateRock: MapSummitGateRock();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
+            case Design.MapFarmFlowers:
+                // The back flower rises above the rosette. Two smaller
+                // blooms stand either side, at different depths.
+                Turn(8,4,5,3,8,(0,.5f),(2,1),(5,.72f),(7,.2f));
+                foreach(int sign in new[]{-1,1})
+                    Turn(8+3*sign,5,3,2,6,(0,.25f),(3,1),(6,.3f));
+                foreach(var (x,d,h) in new[]{(10,6,8),(4,3,5),(13,2,4)})
+                {
+                    Turn(x,d,.55f,.55f,5,(0,1),(h,1));
+                    Turn(x,d,2.6f,1.9f,8,(h-1,.4f),(h,1),(h+1,.8f),(h+2,.35f));
+                }
+                break;
             case Design.MapFarmStump:
                 Turn(9,7,4,4,16,(0,1.45f),(6,1.05f),(16,1),(17,.92f));
                 foreach(int dx in new[]{-1,1})

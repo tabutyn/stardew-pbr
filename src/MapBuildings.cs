@@ -61,6 +61,14 @@ internal sealed class MapBuildings
             .OfType<MapLayer>().ToArray();
         if(standardFarm)
         {
+            // These matched flower clusters are on Buildings. Their
+            // translucent contact shadow stays on the underlying lawn.
+            for(int y=0;y<walls.LayerHeight;y++)
+            for(int x=0;x<walls.LayerWidth;x++)
+                if(walls.Tiles[x,y] is {TileSheet:{SheetWidth:25} flowers,TileIndex:257 or 307} &&
+                    ShoreCatalog.Family(flowers.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+                    RegisterPart(new(Design.MapFarmFlowers,x*16,y*16,(x+1)*16,(y+1)*16),
+                        layers,flowers,(_,_,index)=>index is 257 or 307);
             // One sawn trunk, split across two different map layers.
             // The same roots also appear under full trees.
             if(map.GetLayer("Front") is { } tops)
@@ -1525,7 +1533,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=WizardRoomArt.Boundary(site.Design);
         bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;

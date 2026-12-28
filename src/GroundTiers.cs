@@ -6,11 +6,16 @@ namespace StardewPBR;
 internal static class GroundTiers
 {
     internal const int Units=16;
+    internal const int StepHeight=2;
+    // Leave room for the half-pixel slope limiter to finish inside the
+    // wall mask, past the last grass vertex. Stone itself never moves.
+    internal const int EdgePadding=2*StepHeight;
 
     // Only continuous ground art may replace the base. Ignore trees,
     // grass sprites, crops, posts and other objects sharing this palette.
     internal static bool GrassOverlay(int tile)=>tile is 175 or 326 or 329 or 350 or 351 or
-        352 or 355 or 376 or 380 or 391 or 394 or 405 or >=412 and <=416 or 419;
+        352 or 355 or 376 or 377 or 380 or 391 or 394 or 405 or >=412 and <=416 or 419 or
+        290 or 295 or 296 or 342 or 367 or 368 or >=437 and <=441 or >=444 and <=446 or >=464 and <=470;
 
     // The tile window has one extra tile on each side. A bevel at a
     // capture boundary sees the same soil and turf as the full map.
@@ -46,7 +51,11 @@ internal static class GroundTiers
                 mask=masks[id]=new byte[256];
                 for(int v=0;v<16;v++)
                 for(int u=0;u<16;u++)
-                    mask[v*16+u]=palette.GetValueOrDefault(ink(id,u,v));
+                {
+                    // Frame 446 also carries a separate clump on the face.
+                    // Only the narrow cap at the very top belongs to the lawn.
+                    if(id!=446 || v<5)mask[v*16+u]=palette.GetValueOrDefault(ink(id,u,v));
+                }
                 turf|=mask.Any(p=>p>0);
             }
             int start=(j/columns*stride+j%columns)*16;
@@ -77,7 +86,7 @@ internal static class GroundTiers
             int value=Filter(across,i+3*width,width);
             int band=value/256;
             int fraction=Math.Clamp((value%256-32+6)/12,0,Units);
-            vertices[i]=(byte)(band*Units+fraction);
+            vertices[i]=(byte)((band*Units+fraction)*StepHeight);
         }
         return vertices;
     }
@@ -86,13 +95,16 @@ internal static class GroundTiers
 internal sealed partial class Terrain
 {
     bool hasTurf;
+    internal bool CapJoint(int i,int j)=>hasTurf && IsFace(i)!=IsFace(j) &&
+        rockCaps.ContainsKey(i) && rockCaps.ContainsKey(j);
     void FitGroundTiers(Frame f)
     {
         if(f.Indoors || f.TurfHeights is not { } field)return;
         hasTurf=true;
         int stride=w+1;
-        // Keep rock, stairs, water and authored slopes fixed. Roll the
-        // turf down to their shared boundary on the flat side only.
+        // Keep a dry cliff crown at the same height as the lawn. Its
+        // cut edge can end abruptly. Stairs, shores and authored ramps
+        // still get a gradual approach on their dry side.
         byte[] levels=(byte[])field.Clone();
         for(int i=0;i<w*h;i++)
         {
@@ -100,10 +112,12 @@ internal sealed partial class Terrain
             int j=i+y;
             if((levels[j]|levels[j+1]|levels[j+stride]|levels[j+stride+1])==0)continue;
             var tile=Tile(x,y);
+            if(SideCell(i) || rockCaps.ContainsKey(i))continue;
             if(face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
                 tile.Material==null && tile.SurfaceZ==null && !tile.MineCeiling &&
                 tile.NativeGrade==null && CoastAt(x,y)==null &&
-                (x==0 || elevation[i-1]==elevation[i]) && (x==w-1 || elevation[i+1]==elevation[i]) &&
+                (x==0 || SideCell(i-1) || elevation[i-1]==elevation[i]) &&
+                (x==w-1 || SideCell(i+1) || elevation[i+1]==elevation[i]) &&
                 (y==0 || elevation[i-w]==elevation[i]) && (y==h-1 || elevation[i+w]==elevation[i]))continue;
             levels[j]=levels[j+1]=levels[j+stride]=levels[j+stride+1]=0;
         }
@@ -128,6 +142,18 @@ internal sealed partial class Terrain
         {
             int i=y*w+x,j=i+y;
             if((levels[j]|levels[j+1]|levels[j+stride]|levels[j+stride+1])==0)continue;
+            if(SideCell(i))continue;
+            if(rockCaps.TryGetValue(i,out float cap))
+            {
+                // Raise the grass vertices only. A joint at the rim
+                // connects them to the unmodified first stone row.
+                if(IsFace(i))continue;
+                // Replace the old small lip bump. Adding both profiles
+                // would double the bevel and fold the grade backwards.
+                float Top(int k)=>cap+levels[k]/(float)GroundTiers.Units;
+                SetHilltopCell(x,y,new(Top(j),Top(j+1),Top(j+stride+1),Top(j+stride)),false);
+                continue;
+            }
             if(levels[j]==levels[j+1] && levels[j]==levels[j+stride] &&
                 levels[j]==levels[j+stride+1] && levels[j]%GroundTiers.Units==0)
             {
@@ -137,5 +163,46 @@ internal sealed partial class Terrain
             float Z(int v)=>elevation[i]+levels[v]/(float)GroundTiers.Units;
             SetHilltopCell(x,y,new(Z(j),Z(j+1),Z(j+stride+1),Z(j+stride)),false);
         }
+    }
+
+    // These are separate closed tufts rooted on an intact stone surface.
+    // The original projection is invariant under the (0,d,d) displacement.
+    internal Dictionary<int,BankCell> CliffGrass {get;private set;}=new();
+
+    void FitCliffGrass(Frame frame)
+    {
+        CliffGrass=new();
+        void Plant(int left,int bottom,CliffProfile profile)
+        {
+            if(!profile.HasBlades)return;
+            for(int row=0;row<48;row++)
+            for(int u=0;u<16;u++)
+            {
+                int x=left+u,y=bottom-64+row,i=y*w+x;
+                if((uint)x>=w || (uint)y>=h || !profile.Blade(u,row) || !GradedCourse(i))continue;
+                // At shared vertices average the same four blade samples.
+                // Fine tips stand clear, denser centres project farther,
+                // and the roots settle back into the rock at the bottom.
+                float Lift(int col,int v)
+                {
+                    float mass=0;
+                    for(int a=col-1;a<=col;a++)
+                    {
+                        if(profile.Blade(a,v-1))mass+=.35f;
+                        if(profile.Blade(a,v))mass+=.75f;
+                        if(profile.Blade(a,v+1))mass+=.6f;
+                    }
+                    return .2f+mass;
+                }
+                var stone=Corners(i);
+                CliffGrass[i]=new(stone.A+Lift(u,row),stone.B+Lift(u+1,row),
+                    stone.C+Lift(u+1,row+1),stone.D+Lift(u,row+1));
+            }
+        }
+        for(int j=0;j<tiles.Length;j++)
+            if(tiles[j].Cliff is {HasBlades:true} profile)
+                Plant(j%columns*16,(j/columns+1)*16,profile);
+        if(frame.Profiles!=null)
+            foreach(var (x,y,profile) in frame.Profiles.CliffsOutsideCrop)Plant(x,y,profile);
     }
 }

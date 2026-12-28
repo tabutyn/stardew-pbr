@@ -174,6 +174,9 @@ internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,
         return new Vector2(MathF.Cos(angle),MathF.Sin(angle));
     }).ToArray();
 
+    // A round log is eight pixels deep. The painted cut end on
+    // frames 358–360 occupies rows 3–7 only, followed by the shaft.
+    internal float CapRow(float y)=>Lo.Y-Hi.Z+Math.Clamp((y-Lo.Y)*5/(Hi.Y-Lo.Y),0,4.99f);
     internal Vector3 OvalPoint(int i)
     {
         var center=(Lo+Hi)*.5f;
@@ -236,6 +239,7 @@ internal sealed class FenceGeometry
     internal bool Linked(int first,int second)=>links.TryGetValue(first,out var adjacent) && adjacent.Contains(second);
     internal bool HasNativeWood=>wooden.Count!=0;
     internal bool UsesNativeWood(int owner)=>wooden.ContainsKey(owner);
+    internal bool ShortCap(int owner)=>wooden.TryGetValue(owner,out var post) && post.Item1.ShortCap;
     readonly int width;
     public FenceGeometry(int w,int h,WorldGeometry data,Terrain? land)
     {

@@ -742,7 +742,7 @@ internal sealed partial class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
-            bool BackdropAt(int x,int y)=>backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            bool BackdropAt(int x,int y)=>land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -1015,6 +1015,31 @@ internal sealed partial class Survey
                 Quad(new(x,y+cell.A,cell.A),new(x+1,y+cell.B,cell.B),
                     new(x+1,y+1+cell.C,cell.C),new(x,y+1+cell.D,cell.D),cell.Normal);
             }
+            foreach(var side in land.SideRuns)
+            {
+                var offset=new Vector3(side.Left,side.Top+side.High,side.High);
+                for(int j=0;j<side.Panels.Count;j++)
+                {
+                    var panel=side.Panels[j];
+                    Quad(panel.A+offset,panel.B+offset,panel.C+offset,panel.D+offset,panel.Normal,
+                        unpainted:j>=side.VisiblePanels,rockSide:panel.Normal.Z<.8f,paintHiddenGround:true);
+                }
+            }
+            foreach(var (i,tuft) in land.CliffGrass)
+            {
+                int x=i%w,y=i/w;
+                var stone=land.Corners(i);
+                Vector3 At(int u,int v,float z)=>new(x+u,y+v+z,z);
+                var a=At(0,0,tuft.A);var b=At(1,0,tuft.B);
+                var c=At(1,1,tuft.C);var d=At(0,1,tuft.D);
+                Quad(a,b,c,d,tuft.Normal);
+                // Close the silhouette once, leaving internal seams shared.
+                var edge=Vector3.Normalize(new Vector3(0,-1,1));
+                if(!land.CliffGrass.ContainsKey(i-w))Quad(a,b,At(1,0,stone.B),At(0,0,stone.A),edge);
+                if(!land.CliffGrass.ContainsKey(i+w))Quad(d,c,At(1,1,stone.C),At(0,1,stone.D),-edge);
+                if(x==0 || !land.CliffGrass.ContainsKey(i-1))Quad(a,d,At(0,1,stone.D),At(0,0,stone.A),-Vector3.UnitX);
+                if(x==w-1 || !land.CliffGrass.ContainsKey(i+1))Quad(b,c,At(1,1,stone.C),At(1,0,stone.B),Vector3.UnitX);
+            }
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
@@ -1158,7 +1183,7 @@ internal sealed partial class Survey
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
-            if(backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y))continue;
+            if(land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y))continue;
             int i=y*w+x;
             float z=land.Bed(i);
             bool wall=land.IsFace(i);
@@ -1184,7 +1209,7 @@ internal sealed partial class Survey
             }
             else if(x>0 && !(x==portalEdge &&
                 y+area.Y is >=BackwoodsPortal.Top and <BackwoodsPortal.Foot) &&
-                !Fitted(x-1,y) && !CoastalCut(i,i-1) && !land.SharedEdit(i,i-1) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+                !land.SideCell(i-1) && !Fitted(x-1,y) && !CoastalCut(i,i-1) && (!land.SharedEdit(i,i-1) || land.CapJoint(i,i-1)) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -1211,6 +1236,7 @@ internal sealed partial class Survey
                             unpainted:caves && (land.CaveCourse(i) || land.CaveCourse(i-1)));
                 }
             }
+            if(y>0 && land.SideCell(i-w))continue;
             if(y>0 && raisedCliff && CliffCap(i)!=CliffCap(i-w) &&
                 (CliffCap(i)?LowerSide(i-w,i):LowerSide(i,i-w)))
             {
@@ -1237,7 +1263,7 @@ internal sealed partial class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || Fitted(x,y-1) || CoastalCut(i,i-w) || land.SharedEdit(i,i-w) ||
+            if(y==0 || Fitted(x,y-1) || CoastalCut(i,i-w) || land.SharedEdit(i,i-w) && !land.CapJoint(i,i-w) ||
                 bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
@@ -1279,7 +1305,7 @@ internal sealed partial class Survey
                 bool fittedReturn=returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
                     land.CoversPaintedReturn(x,y,d.Z-b.Z) || land.CoversPaintedReturn(x,y,e.Z-c.Z));
                 bool retainingCut=land.StairShoulderBack(i) || land.FarmBack(i);
-                if(!retainingCut && (side || cavern || cave || fittedReturn || paintedSeam || shapedStair ||
+                if(!retainingCut && (side || land.CapJoint(i,i-w) || cavern || cave || fittedReturn || paintedSeam || shapedStair ||
                     land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.WaterfallCourse(i) || land.WaterfallCourse(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
@@ -1625,7 +1651,7 @@ internal sealed partial class Survey
         bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<0 &&
             (normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0 ||
              scene.Frame.FarmCliffs && normal.Y>.99f && Abs(normal.Z)<.01f);
-        bool sideRock=rock!=null && sheet==null && (rockSide || Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
+        bool sideRock=rock!=null && sheet==null && (rockSide && !artAngle || Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null));
         bool mesaBack=rock!=null && sheet==null && owner<0 && !artAngle && normal.Y<-.99f &&
             Abs(normal.Z)<.01f && scene.Terrain!=null;
@@ -1734,6 +1760,8 @@ internal sealed partial class Survey
                     var p=Unproject(x,y,z);
                     var uv=wave?new Vector2(p.X,p.Y-height):transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    if(timber.Oval && normal.Z>.99f && !artAngle && scene.Fences.ShortCap(owner))
+                        uv.Y=timber.CapRow(p.Y);
                     if(roomTrim && !artAngle)uv=ArtCamera.Project(p)+new Vector2(0,trim.PaintShift);
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
                     if(treehouse)uv=IslandTreehouseArt.HiddenPaint(scene.Proxies[owner],p,foundation);
@@ -1816,7 +1844,10 @@ internal sealed partial class Survey
                     bool groveSide=rock!=null && !artAngle && terrainSample && Abs(normal.Z)<.75f &&
                         (Abs(normal.X)>.5f || normal.Y+normal.Z<.04f) &&
                         scene.Terrain?.Tile(sx,sy).GroveTerrace==true;
-                    bool exposedStone=sideRock || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool behindGrass=rock!=null && terrainSample && !artAngle &&
+                        scene.Terrain is {CliffGrass.Count:>0} turf && turf.CliffGrass.TryGetValue(sample,out var grass) &&
+                        p.Z<grass.Center-.5f && p.Z<=turf.Height(sample)+.35f;
+                    bool exposedStone=behindGrass || sideRock || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     var coolingRock=scene.Frame.World.CalderaRock;
                     bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&

@@ -10,11 +10,12 @@ internal sealed class GateBody
 {
     internal readonly Timber[] Parts;
     internal readonly Vector3 MinPoint,MaxPoint;
-    internal readonly bool NativeWood;
+    internal readonly bool NativeWood,ShortCap;
 
     internal GateBody(FenceCell cell,bool pairedStart,bool pairedEnd)
     {
         NativeWood=cell.NativeWood && !cell.Gate;
+        ShortCap=NativeWood && cell.MapFrame is >=358 and <=360;
         Parts=cell.Gate && cell.Links!=Links.None?Leaves(cell,pairedStart,pairedEnd):Post(cell);
         MinPoint=new(float.PositiveInfinity);
         MaxPoint=new(float.NegativeInfinity);
@@ -137,6 +138,8 @@ internal sealed class GateBody
             float dy=Max(0,Max(back-part.Hi.Z-y-.5f,y+.5f-edge+part.Lo.Z));
             float distance=dx*dx+dy*dy;
             float front=edge-y-.5f;
+            if(ShortCap && part.Oval && y+.5f>=part.Lo.Y-part.Hi.Z+5)
+                front=Math.Min(front,part.Hi.Z-(y+.5f-(part.Lo.Y-part.Hi.Z+5))*.8f);
             float z=Math.Clamp(front,part.Lo.Z,part.Hi.Z);
             if(distance>best || distance==best && z<=height)continue;
             best=distance;
