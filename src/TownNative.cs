@@ -18,11 +18,15 @@ internal static class TownNative
         row/16==34 && row%16>=11 &&
         (r>g+24 && g>b+8 || g>r+24 && b>=g-4);
 
+    internal static bool TimberShade(int y,int r,int g,int b)=>
+        y>=3 && (r<<16|g<<8|b) is 0xb67a29 or 0x835532 or 0xa45500 or
+            0x914419 or 0x70301c or 0xc16024 or 0x6ebcfb or 0x4667a7;
+
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownPlantedBox or
         Design.TownFlowerCluster or Design.TownPots or Design.TownLeaves or Design.TownPicnicPot or
         Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom or Design.TownStump or
         Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon or
-        Design.TownBird or Design.TownRound or Design.TownDesk;
+        Design.TownBird or Design.TownRound or Design.TownDesk or Design.TownTimber or Design.TownTimberPost;
 
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
@@ -34,12 +38,23 @@ internal static class TownNative
         bool curb=d==Design.TownCoping && w==48 && h==16;
         bool rider=d==Design.TownBird && w==32 && h==32;
         bool litter=d==Design.TownRound && w==16 && h==16;
-        var faces=bridge || stump || pebble || bench || curb || rider || litter
+        bool post=d==Design.TownTimberPost && w==16 && h==16;
+        var faces=bridge || stump || pebble || bench || curb || rider || litter || post
             ?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && (pixel(x,y)>>24)>=128;
 
-        if(rider)
+        if(post)
+        {
+            // The two log stamps start a pixel apart. Read the center
+            // from their solid wood at mid-height after removing sand.
+            int left=0,right=w;
+            while(left<w && !Ink(left,6))left++;
+            while(right>left && !Ink(right-1,6))right--;
+            if(right-left!=13)return shape;
+            added.TimberPost((left+right)*.5f);
+        }
+        else if(rider)
         {
             added.TownRider(Ink);
         }
@@ -183,6 +198,11 @@ internal static class TownNative
                             x>=32 && y is >=30 and <=35 && r>g && g>100)
                             return x<27?6:y<26?16:4;
                         return -1;
+                    case Design.TownTimber:
+                        // Only the two tufts in front of the rear boards.
+                        return w==64 && h==64 && y is >=16 and <=24 &&
+                            (x is >=10 and <=23 or >=34 and <=45) &&
+                            (green || (r<<16|g<<8|b)==0x363b44)?39.1f:-1;
                     case Design.TownDesk:
                         // Match the green leaves and blue flowers on the
                         // right-hand counter. Their pot remains seated.

@@ -187,19 +187,9 @@ internal sealed partial class Builder
                 break;
             case Design.TownBoard: TownLooseBoard(false);break;
             case Design.TownDesk: VendorDisplay();break;
-            case Design.TownBarrel:
-                Turn(8,6,8,6,16,(0,.82f),(9,1),(18,.85f),(20,.94f),(22,.9f));break;
-            case Design.TownChest:
-                Box(0,16,0,11,0,11);Box(0,16,0,11,11,14);Box(6,10,0,2,9,13);break;
-            case Design.TownCart:
-                Box(2,14,2,16,3,6);Box(0,16,1,3,5,13);Box(0,16,14,16,5,13);
-                foreach(int x in new[]{0,14})
-                {
-                    Box(x,x+2,2,15,5,13);
-                    foreach(int a in new[]{4,12})
-                        TownRod(P(x,a,3),P(x+2,a,3),3,3);
-                }
-                break;
+            case Design.TownBarrel: ForgeBarrel();break;
+            case Design.TownChest: SupplyCrate();break;
+            case Design.TownCart: ForgeCart();break;
             case Design.TownTuft:
                 foreach(int x in new[]{3,5,8,11,13})
                     TownRod(P(8,4,1),P(x,4,10-Math.Abs(x-8)),1,.35f);
@@ -342,13 +332,9 @@ internal sealed partial class Builder
                 break;
             case Design.TownBloom:
                 TownRod(P(8,4,0),P(8,4,7),.8f,.55f);break;
-            case Design.TownTimber:
-                // Open timber walls around native sand, no central fill.
-                Box(0,64,0,3,0,10);Box(0,64,51,54,0,10);
-                Box(0,5,3,51,0,10);Box(59,64,3,51,0,10);break;
-            case Design.TownTimberPost: Turn(8,6,7,5,12,(0,1),(7,1),(8,.9f));break;
-            case Design.TownTimberBox:
-                Box(2,46,0,18,0,10);Box(6,42,1,17,10,15);break;
+            case Design.TownTimber: TownTimberEnclosure();break;
+            case Design.TownTimberPost: TimberPost(8.5f);break;
+            case Design.TownTimberBox: TimberTrough();break;
             case Design.TownRailStart:
             case Design.TownRailEnd:
             case Design.TownRail:
@@ -484,6 +470,102 @@ internal sealed partial class Builder
         Quad(c,c+below,d+below,d,-Vector3.UnitY);
         Quad(d,d+below,a+below,a,-Vector3.UnitX);
         Quad(b,b+below,c+below,c,Vector3.UnitX);
+    }
+
+    void TownTimberEnclosure()
+    {
+        // Native edges: rear cap row 7, rear toe row 23, front
+        // coping row 46, and the bottom plank course at row 63.
+        Box(.3f,63.9f,39.9f,43.1f,0,13.75f);
+        Box(.1f,7.9f,3.1f,41.8f,0,14.1f);
+        Box(56.15f,63.9f,3.1f,41.8f,0,14.1f);
+        Box(.1f,63.9f,.75f,4.4f,0,13.3f);
+        Box(.1f,63.9f,.2f,4.6f,10.7f,12.2f);
+        Box(.1f,63.9f,0,3.25f,0,2.2f);
+        for(float x=1.15f;x<63;x+=7.1f)
+            Box(x,MathF.Min(x+6.55f,63.75f),.12f,1.5f,2.2f,10.65f);
+    }
+
+    internal void TimberPost(float center)
+    {
+        // The darker end grain ends above the cast shade at the foot.
+        Turn(center,4.75f,6.49f,2.8f,20,(0,.91f),(1.65f,1),(6.9f,1),
+            (8.5f,.9f),(8.85f,.73f));
+    }
+
+    void ForgeBarrel()
+    {
+        // The ellipse on rows 3–11 is the fitted lid. Two thin iron
+        // courses follow the change in radius at rows 12 and 24.
+        TurnRings(8,5.35f,7.99f,5.25f,24,true,
+            (0,.87f),(1.4f,.96f),(5.3f,.968f),(5.3f,.997f),(6.6f,1),
+            (6.6f,.975f),(16.4f,.983f),(16.4f,1),(17.65f,1),
+            (17.65f,.974f),(18.65f,.942f),(18.65f,.75f),(18.05f,.72f));
+    }
+
+    void SupplyCrate()
+    {
+        // Four front slats below a narrow rim. The dark native
+        // inset between them and the rear rim is the open crate.
+        Box(.15f,15.85f,.1f,10.8f,0,1.75f);
+        Box(.15f,15.85f,0,1.3f,1.75f,10);
+        Box(.15f,15.85f,9.3f,10.8f,1.75f,10);
+        Box(.15f,1.5f,1.3f,9.3f,1.75f,10);
+        Box(14.5f,15.85f,1.3f,9.3f,1.75f,10);
+        for(float x=.4f;x<15;x+=3.9f)Box(x,MathF.Min(x+3.25f,15.85f),0,.45f,1.75f,8.75f);
+    }
+
+    void ForgeCart()
+    {
+        // The body narrows through rows 23–28. Both axle ends
+        // visible on rows 29–30 are wheels, leaving the center open.
+        OpenTray(TrayRing(2,14,.65f,16.5f,1.35f,2.8f),
+            TrayRing(.1f,15.9f,1.3f,17.9f,1.65f,9.9f),
+            TrayRing(1.9f,14.1f,2.95f,16.45f,.8f,9.9f),
+            TrayRing(2.9f,13.1f,3.65f,15.4f,.65f,5.2f),
+            TrayRing(.15f,15.85f,.85f,17.6f,1.25f,6.35f));
+        foreach(float axle in new[]{2.05f,13.85f})
+        {
+            TownRod(P(2.35f,axle,1.65f),P(5.65f,axle,1.65f),1.65f,1.65f);
+            TownRod(P(10.35f,axle,1.65f),P(13.65f,axle,1.65f),1.65f,1.65f);
+            TownRod(P(5.7f,axle,1.9f),P(10.3f,axle,1.9f),.36f,.36f);
+        }
+    }
+
+    void TimberTrough()
+    {
+        // Tile 221 has one shallow hollow with a broad, beveled
+        // wooden surround. The dark interior belongs below the rim.
+        OpenTray(TrayRing(.05f,47.95f,0,17.25f,1.15f,0),
+            TrayRing(.15f,47.85f,.8f,18.3f,1.65f,9.55f),
+            TrayRing(6.35f,41.65f,2.85f,15.7f,3.15f,9.55f),
+            TrayRing(8.5f,39.5f,4.45f,14.05f,3.05f,4));
+    }
+
+    static Vector3[] TrayRing(float left,float right,float front,float back,float corner,float z)=>
+        new[]{P(left+corner,front,z),P(right-corner,front,z),P(right,front+corner,z),P(right,back-corner,z),
+            P(right-corner,back,z),P(left+corner,back,z),P(left,back-corner,z),P(left,front+corner,z)};
+
+    void OpenTray(Vector3[] bottom,Vector3[] outer,Vector3[] inner,Vector3[] floor,Vector3[]? shoulder=null)
+    {
+        var underside=(bottom[0]+bottom[4])*.5f;
+        var well=(floor[0]+floor[4])*.5f;
+        for(int i=0;i<outer.Length;i++)
+        {
+            int next=(i+1)%outer.Length;
+            var normal=(outer[i]+outer[next])*.5f-underside;
+            normal.Z=0;
+            Tri(underside,bottom[i],bottom[next],-Vector3.UnitZ);
+            if(shoulder!=null)
+            {
+                Quad(bottom[i],bottom[next],shoulder[next],shoulder[i],normal);
+                Quad(shoulder[i],shoulder[next],outer[next],outer[i],normal);
+            }
+            else Quad(bottom[i],bottom[next],outer[next],outer[i],normal);
+            Quad(outer[i],outer[next],inner[next],inner[i],Vector3.UnitZ);
+            Quad(inner[i],inner[next],floor[next],floor[i],-normal);
+            Tri(well,floor[i],floor[next],Vector3.UnitZ);
+        }
     }
 
     void VendorDisplay()

@@ -187,6 +187,40 @@ internal static class TownDetailChecks
         check(stockedDisplay.Hit(54,40,out float potSide,out _) && potSide>boardTop &&
             snowyDisplay.Hit(54,40,out float bareTop,out _) && bareTop==boardTop,
             "the painted plant seats on the tabletop and winter snow adds no phantom pot");
+        var timber=Build(Design.TownTimber,64,64);
+        check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
+            timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&
+            !timber.Hit(32,30,out _,out _) && timber.Column(32,24)==0 &&
+            timber.Hit(32,47,out float coping,out var copingNormal) && coping>13 && copingNormal.Z>.99f &&
+            timber.Hit(4,30,out _,out _),
+            "the timber enclosure has a clear floor between two seated courses and continuous sides");
+        var trough=Build(Design.TownTimberBox,48,32);
+        check(trough.Hit(23,5,out float troughLip,out var lipNormal) && lipNormal.Z>.99f &&
+            trough.Hit(23,15,out float troughFloor,out var troughNormal) && troughNormal.Z>.99f &&
+            troughLip-troughFloor>5 && trough.Hit(8,10,out _,out var innerBevel) && MathF.Abs(innerBevel.X)>.35f,
+            "the wooden trough keeps a recessed floor and sloped side inside the painted rim");
+        var post=Build(Design.TownTimberPost,16,16);
+        var leftPost=TownNative.Attach(post,Design.TownTimberPost,(x,y)=>x is >=1 and <=13?0xff272966u:0);
+        var rightPost=TownNative.Attach(post,Design.TownTimberPost,(x,y)=>x is >=2 and <=14?0xff272966u:0);
+        float MinX(Structure mesh)=>mesh.WorldFaces.Min(f=>MathF.Min(f.A.X,MathF.Min(f.B.X,f.C.X)));
+        check(MathF.Abs(MinX(rightPost)-MinX(leftPost)-1)<.001f &&
+            TownNative.TimberShade(3,182,122,41) && TownNative.TimberShade(9,110,188,251) &&
+            TownNative.TimberShade(10,164,85,0) && TownNative.TimberShade(10,112,48,28) &&
+            !TownNative.TimberShade(9,58,41,41), "the two native log stamps keep their one-pixel shift and seasonal shade stays flat");
+        var supply=Build(Design.TownChest,16,32);
+        check(supply.Hit(8,12,out float crateLip,out var crateTop) && crateLip==10 && crateTop.Z>.99f &&
+            supply.Hit(8,20,out float crateInside,out _) && crateInside<4 && !supply.Hit(8,10,out _,out _),
+            "the forge supply crate stays open to the light and has no geometry over its rim");
+        var cart=Build(Design.TownCart,16,32);
+        check(cart.Hit(8,5,out float cartLip,out _) && cart.Hit(8,17,out float cartFloor,out _) && cartLip-cartFloor>4 &&
+            cart.Hit(3,29,out float leftWheel,out _) && leftWheel<3 &&
+            cart.Hit(12,29,out float rightWheel,out _) && rightWheel<3 &&
+            !cart.Hit(8,29,out _,out _) && cart.Underside(8,8)>2,
+            "the forge cart has a hollow bed, a separate axle and clearance between the two wheel treads");
+        var barrel=Build(Design.TownBarrel,16,32);
+        check(barrel.Hit(8,7,out float lidZ,out var barrelLid) && lidZ>17 && barrelLid.Z>.99f &&
+            barrel.Hit(8,30,out float barrelHeel,out _) && barrelHeel<1.25f && !barrel.Hit(8,2,out _,out _),
+            "the measured barrel lid and grounded heel follow the painted ellipses");
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&
