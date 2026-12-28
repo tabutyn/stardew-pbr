@@ -68,6 +68,13 @@ internal static class CliffTests
                 y+IslandTreehouseArt.SeatedHeight(y)<y+1+IslandTreehouseArt.SeatedHeight(y+1)),
             "the Island East flights seat beneath their landings and retain the native toes and forward run");
 
+        check(IslandOutletShell.Covers(528,904) && IslandOutletShell.Floor(528.5f,904.5f)==Terrain.DefaultWater &&
+            IslandOutletShell.Covers(500,962) && IslandOutletShell.Floor(500.5f,962.5f)==60 &&
+            !IslandOutletShell.Covers(528,962) && !IslandOutletShell.Covers(496,904) &&
+            IslandOutletShell.Floor(528,948)==60 && IslandOutletShell.Covers(500,971) &&
+            !IslandOutletShell.Covers(500,972),
+            "the Island North outlet keeps a level concealed bed and closes against the existing landing");
+
         check(Terrain.CliffStack(539,518,493,464) && Terrain.CliffStack(443,448,393,368) &&
               !Terrain.CliffStack(539,518,493,465) && !Terrain.CliffStack(443,448,393,369),
             "only complete west Forest transition courses restore the missing diagonal columns");
