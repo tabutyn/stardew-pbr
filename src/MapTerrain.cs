@@ -108,6 +108,8 @@ internal static class MapTerrain
         WalkLevels.Plan? walkPlan=null;
         short[]? farmBasin=null;
         bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
+        bool beachFarm=string.Equals(farmMap,"Maps/Farm_Island",StringComparison.OrdinalIgnoreCase);
+        bool beachEastReturn=beachFarm && BeachFarmWalk.NativeEastReturn(WallTile,BeachSand);
         bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase);
         int ShortRock(int x,int y)=>SecondOutdoor(buildings,x,y);
         bool meadowEast=meadow && MeadowlandCliffs.Native(BackTile,ShortRock);
@@ -116,7 +118,7 @@ internal static class MapTerrain
         {
             if(location is StardewValley.Locations.IslandWest || visit?.Source=="Island_W")
                 walkPlan=IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk,IslandFoot);
-            else if(string.Equals(farmMap,"Maps/Farm_Island",StringComparison.OrdinalIgnoreCase))
+            else if(beachFarm)
                 walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
             else if(farmMap!=null)
                 farmBasin=FarmWalkBasins.Measure(farmMap,back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk);
@@ -453,6 +455,7 @@ internal static class MapTerrain
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
             int mapIndex=y*back.LayerWidth+x;
             short? nativeWalk=farmBasin?[mapIndex] is >=0 and short datum?datum:null;
+            WalkLevels.NativeStair? nativeStair=null;
             WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
             if(wizardLoft && dry)
             {
@@ -469,6 +472,13 @@ internal static class MapTerrain
             {
                 if(walkPlan.Levels[mapIndex]>=0)nativeWalk=walkPlan.Levels[mapIndex];
                 if(walkPlan.Grades.TryGetValue(mapIndex,out var grade))nativeGrade=grade;
+                if(walkPlan.Stairs is { } stairs)
+                    foreach(var site in stairs)
+                        if(site.CoversTile(x,y))
+                        {
+                            nativeStair=site;
+                            break;
+                        }
             }
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
@@ -508,7 +518,9 @@ internal static class MapTerrain
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
                 RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
                 NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
-                NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeFlat:farmBasin!=null && nativeWalk==0,
+                NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
+                BeachEastReturn:beachEastReturn && nativeCliff && x==49 && y is >=9 and <12,
+                NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),

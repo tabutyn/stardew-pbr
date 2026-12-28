@@ -567,7 +567,8 @@ public sealed class Probe : Mod
                     Left=I(ramp,"Left")+job.X,Right=I(ramp,"Right")+job.X,
                     Top=I(ramp,"Top")+job.Y,Bottom=I(ramp,"Bottom")+job.Y,
                     Shelf=I(ramp,"Shelf"),Low=I(ramp,"Low"),Board=Value(ramp,"High"),
-                    LeftFoot=I(ramp,"LeftFoot")+job.Y,RightFoot=I(ramp,"RightFoot")+job.Y
+                    LeftFoot=I(ramp,"LeftFoot") is >0 and int left?left+job.Y:0,
+                    RightFoot=I(ramp,"RightFoot") is >0 and int right?right+job.Y:0
                 }).ToArray();
                 File.WriteAllText(WindowPath(job)+".stairs.json",JsonSerializer.Serialize(flights));
             }
