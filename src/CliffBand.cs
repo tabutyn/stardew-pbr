@@ -117,6 +117,20 @@ internal sealed class CliffBand
         return knots;
     }
 
+    // An outlined terrace chooses the landings and the run of the wall.
+    // Use one plumb section for its entire depth, shared by adjoining
+    // columns. Surplus painted rows belong on the cap and apron. Only a
+    // shortened return with too little room still needs a tapered face.
+    internal CliffPlane? Solid(int x)
+    {
+        float high=Floor+Rise(x);
+        float back=Top(x)+high,front=Bottom(x)+Floor;
+        if(high<=Floor || front<back)return null;
+        var panel=panels?[Math.Clamp(x-first,0,panels.Length-1)]??new Vector2(Top(x),Bottom(x));
+        float axis=(panel.X+high+panel.Y+Floor)*.5f;
+        return new(Math.Clamp(axis,back,front),Floor,high);
+    }
+
     float FaceHeight(int x,int y,float top,float bottom,float level)
     {
         if(y>=bottom)return Floor;

@@ -635,10 +635,12 @@ internal sealed class SpriteProfiles
             float a=F(x),b=F(x+1),depth=Math.Max(1,p.Depth);
             var left=new Vector3(x,a-depth,rise);
             var right=new Vector3(x+1,b-depth,rise);
-            var frontRight=new Vector3(x+1,b,rise);
-            var frontLeft=new Vector3(x,a,rise);
-            var footLeft=frontLeft with {Z=0};
-            var footRight=frontRight with {Z=0};
+            var west=new CliffPlane(a,0,rise);
+            var east=new CliffPlane(b,0,rise);
+            var frontRight=east.Lip(x+1);
+            var frontLeft=west.Lip(x);
+            var footLeft=west.Foot(x);
+            var footRight=east.Foot(x+1);
             Quad(faces,left,right,frontRight,frontLeft);
             Quad(faces,frontLeft,frontRight,footRight,footLeft);
             Quad(faces,footLeft,footRight,right with {Z=0},left with {Z=0});

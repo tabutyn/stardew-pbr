@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -63,6 +63,9 @@ internal sealed partial class Terrain
     public readonly List<int> WaterPixels = new();
     public bool HasWater => WaterPixels.Count!=0;
     public const int DefaultWater = -8;
+
+    internal static bool BridgeLanding(int back,int west,int east)=>
+        back is 585 or 589 && east==779 || back is 178 or 589 && west==782;
 
     internal static bool BridgeTile(int id)=>id is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910;
     // Sparse screen-space coverage, independent of the river floor. The
@@ -955,6 +958,8 @@ internal sealed partial class Terrain
                 floor[row*w+x]=(short)MathF.Floor(bottom);
         }
 
+        if(f.World.ForestBluffs && HasElevationEdits)
+            FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
         OpenPortal(f,first,end);
         void WriteGrade(int x,int y,float a,float b)
         {

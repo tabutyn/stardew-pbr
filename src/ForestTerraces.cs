@@ -253,10 +253,39 @@ internal sealed partial class Terrain
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
-        foreach(var (band,span) in courses)ApplyBand(band,null,regions,span,forest:true);
+        foreach(var (band,span) in courses)ApplyBand(band,null,regions,span,forest:true,solid:frame.Reconstruction.Calibrated);
         FitForestSteps(net.Drawing,regions,area,step);
         FinishTerraces(frame,raw,courses);
+        FitDrainLip(step);
         return true;
+    }
+
+    // The open channel from the round grate projects past the second
+    // cliff. Its 14-pixel trough ends three rows into the outlet tile.
+    // The lower beach can occupy the same world column in the side view.
+    // Stamp the upper contact last when building the signed shadow field.
+    void FitDrainLip(int step,bool shadow=false)
+    {
+        for(int j=0;j<tiles.Length;j++)
+        {
+            if(!tiles[j].DrainLip)continue;
+            int left=j%columns*16,top=j/columns*16;
+            int end=Math.Min(h,top+(editedArea.Y+top==103*16?3:16));
+            for(int y=top;y<end;y++)
+            for(int x=left+1;x<Math.Min(w,left+15);x++)
+            {
+                int i=y*w+x;
+                if(shadow)
+                {
+                    if(y>=step)floor[i-step*w]=(short)-step;
+                    continue;
+                }
+                SetHilltopFlat(x,y,-step);
+                editedGround![i]=true;
+                bandMask![i]=(byte)((bandMask[i]&Plan)|Shelf);
+                if(y>=step)bandMask[i-step*w]|=Plan;
+            }
+        }
     }
 
     void FitForestSteps(ElevationEdits drawing,CliffRegions regions,MapWindow area,int step)

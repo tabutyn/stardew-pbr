@@ -291,6 +291,23 @@ static class ShoreTileChecks
     static void Ripples(Scene scene,OrbitMesh mesh,Action<bool,string> check)
     {
         int w=scene.W,h=scene.H;
+        foreach(var (x,y,z) in new[]{(627f,987f,-62f),(723f,843f,-8f)})
+        {
+            bool contained=true;
+            for(int j=2;j<64;j++)
+            {
+                var endA=new Vector3(x-1,y,z);
+                var endB=new Vector3(x+j-1,y,z);
+                var endC=new Vector3(x,y-1,z);
+                var endD=new Vector3(x,y+j-1,z);
+                var cut=new Vector3(x,y,z);
+                contained&=Survey.WaterCut(endA,endB,true,x)==cut && Survey.WaterCut(endB,endA,true,x)==cut &&
+                    Survey.WaterCut(endC,endD,false,y)==cut && Survey.WaterCut(endD,endC,false,y)==cut;
+                var sliver=Survey.WaterCut(endC with { X=MathF.BitDecrement(x) },endD,false,y);
+                contained&=sliver.X>=MathF.BitDecrement(x) && sliver.X<=x && sliver.Y==y;
+            }
+            check(contained,$"ripple clipping at {x},{y} never reopens endA perpendicular grid cut");
+        }
         var water=scene.Water!;
         var trail=water.Cursor;
         var hit=scene.Pick(34,37).Point;

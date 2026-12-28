@@ -1,15 +1,36 @@
 namespace StardewPBR;
 
+// One vertical section of a solid wall. The map camera projects Y-Z,
+// so a horizontal cap and the foot of a plumb face share one world Y.
+// Use the same section for proxy vertices and terrain sample contacts.
+internal readonly record struct CliffPlane(float Front,float Low,float High)
+{
+    internal System.Numerics.Vector3 Foot(float x)=>new(x,Front,Low);
+    internal System.Numerics.Vector3 Lip(float x)=>new(x,Front,High);
+    internal float Height(float row)=>Math.Clamp(Front-row,Low,High);
+}
+
 // A course is the vertical sequence on Buildings, in drawing order. Keep
 // the extra half of a bend or stair cap with the four tiles below it.
 internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,int Cap=-1)
 {
+    // Along the southern bluff the four middle rows are infill, often
+    // from the second outdoor sheet. Match the actual cap and toe pairs.
+    internal bool Tall {get;init;}=false;
+    internal static CliffArt? DoubleCourse(int foot,Func<int,int> above)
+    {
+        if(foot is not (542 or 543))return null;
+        var art=new CliffArt(above(7),above(6),above(1),foot){Tall=true};
+        return art.Known?art:null;
+    }
+
     internal int At(int above)=>above switch {0=>Foot,1=>Lower,2=>Upper,3=>Crest,4=>Cap,_=>-1};
 
     // Many maps replace one piece with a cracked or grass-covered variant.
     // Only the full, same-sheet silhouette qualifies for a shared profile.
     internal bool Known=>Foot switch {
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
+        542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
         542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
             (Crest,Upper,Lower) is (467,492,518) or (294,319,344),
         543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518,
@@ -303,6 +324,17 @@ internal sealed partial class Terrain
         internal float Z(int y)
         {
             if(y>=Toe)return Low+Profile.Chip(Column,y-Origin);
+            if(Profile.Art.Tall)
+            {
+                // The crown and foot share the ordinary four-tile rock
+                // mesh. Extend the solid between them by one course,
+                // keeping the relief at its original scale on each end.
+                int row=y-Origin;
+                float detail=row< -32?Profile.Relief(Column,row+64):
+                    row>=32?Profile.Relief(Column,row):0;
+                var plane=new CliffPlane(Axis+Profile.ToeOffset+Low,Low,High);
+                return Math.Clamp(plane.Height(y)+detail,Low,High);
+            }
             float relief=Profile.Relief(Column,y-Origin);
             if(y<=Lip)return High+relief;
             float t=(y-Lip)/(float)(Toe-Lip);
@@ -601,7 +633,7 @@ internal sealed partial class Terrain
         var sections=new Dictionary<int,CliffSection>();
         for(int j=0;j<tiles.Length;j++)
         {
-            if(tiles[j].Cliff is not { } profile)continue;
+            if(tiles[j].Cliff is not { } profile || profile.Art.Tall)continue;
             int bottom=(j/columns+1)*16,first=j%columns*16;
             for(int u=0;u<16 && first+u<w;u++)
             {
@@ -646,15 +678,16 @@ internal sealed partial class Terrain
             {
                 if(profile.Columns[u] is not { } slice)continue;
                 int x=first+u,col=x+editedArea.X;
-                int lip=bottom-64+slice.Lip,toe=bottom-64+slice.Toe;
+                int lip=bottom-64+slice.Lip-(profile.Art.Tall?64:0),toe=bottom-64+slice.Toe;
                 int mid=(lip+toe)/2;
-                if((uint)mid>=h || !IsFace(mid*w+x) || !Edited(mid*w+x))continue;
+                if((uint)mid>=h || !Edited(mid*w+x) || (bandMask[mid*w+x]&Projected)==0)continue;
                 foreach(var band in bands)
                 {
                     if(col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;
                     int start=(int)MathF.Floor(band.Top(col))-editedArea.Y;
                     int end=band.BaseRow(col)-editedArea.Y;
-                    if(start>=mid || end<=mid || Math.Abs(start-lip)>16 || Math.Abs(end-toe)>16)continue;
+                    if(start>=mid || end<=mid || Math.Abs(start-lip)>24 || Math.Abs(end-toe)>24 ||
+                        profile.Art.Tall!=(band.Rise(col)>80))continue;
                     float axis=CliffArt.Edge(profile.Art.Foot,bottom,u+.5f);
                     sections[bottom*w+x]=new(lip,toe,band.Floor+band.Rise(col),band.Floor,
                         axis,end,profile,u,bottom-64){DrawnTop=start};
@@ -781,7 +814,8 @@ internal sealed partial class Terrain
                     // Do not fill a path through a wall or turn an edge
                     // between adjoining regions into additional rock.
                     if(!Edited(i) || (bandMask![i]&(Passage|Walkway))!=0 || ProtectedSurface(x,y))continue;
-                    if(bounded && (bandMask[i]&Projected)==0)continue;
+                    if(bounded && (bandMask[i]&Projected)==0 &&
+                        ((bandMask[i]&Shelf)==0 || Height(i)!=(y<current.Lip?current.High:current.Low)))continue;
                     if(!IsFace(i) && Height(i)!=current.Low && Height(i)!=current.High)continue;
                     SetHilltopCell(x,y,cell,y>=firstLip && cell.Center<current.High);
                     bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);

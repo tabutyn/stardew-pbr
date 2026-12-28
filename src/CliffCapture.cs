@@ -23,23 +23,41 @@ internal sealed partial class Capture
                     ?t.TileIndex:-1);
         var sheets=new Dictionary<xTile.Tiles.TileSheet,Atlas>();
         int cols=(w+15)/16;
-        bool guided=farmCourses || tileData.Any(t=>t.BackwoodsBand!=0);
+        bool guided=farmCourses || world.ForestBluffs || tileData.Any(t=>t.BackwoodsBand!=0);
+        var front=guided?location.Map.GetLayer("Front"):null;
         for(int i=0;i<tileData.Length;i++)
         {
             int foot=tileData[i].CliffFoot;
             if(foot==0 && !guided)continue;
             int x=region.X/16+i%cols,y=region.Y/16+i/cols;
-            if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight || layer.Tiles[x,y] is not { } tile ||
-                tile.TileSheet.SheetWidth!=25)continue;
-            // Some transition stones, the cave jambs and the shrine
-            // replace the ordinary foot. They are art, not extra rises.
-            if(farmCourses && tileData[i].TaperFoot!=0)foot=tile.TileIndex;
-            if(foot==0 && tile.TileIndex is 542 or 544 or 1708 or 1710 or >=1956 and <=1958)
-                foot=tile.TileIndex;
-            if(foot==0 || tile.TileIndex!=foot ||
-                !ShoreCatalog.Family(tile.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
-            int Above(int n)=>y>=n && layer.Tiles[x,y-n] is { } t && t.TileSheet==tile.TileSheet?t.TileIndex:-1;
-            if(CliffArt.Match(foot,Above) is not { } art)continue;
+            if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
+            // Look past an overlay only if the whole same-atlas course
+            // matches. Resolve these against the map, even across crops.
+            bool hasFront=front!=null && x<front.LayerWidth && y<front.LayerHeight;
+            var tile=layer.Tiles[x,y];
+            CliffArt? Course(bool overlay)
+            {
+                if(tile==null || tile.TileSheet.SheetWidth!=25 || !guided && tile.TileIndex!=foot)return null;
+                int id=tile.TileIndex;
+                if(id is not (365 or 370 or 371 or 396 or 442 or 443 or >=539 and <=548 or
+                    1708 or 1710 or >=1956 and <=1958))return null;
+                if(!ShoreCatalog.Family(tile.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))return null;
+                int Above(int n)
+                {
+                    if(y<n)return -1;
+                    if(overlay && front!.Tiles[x,y-n] is { } f && f.TileSheet==tile.TileSheet)return f.TileIndex;
+                    return layer.Tiles[x,y-n] is { } t && t.TileSheet==tile.TileSheet?t.TileIndex:-1;
+                }
+                return CliffArt.Match(id,Above) ??
+                    (world.ForestBluffs && y>=96?CliffArt.DoubleCourse(id,Above):null);
+            }
+            var match=Course(false);
+            if(!match.HasValue && hasFront && front!.Tiles[x,y] is { } overlay)
+            {
+                tile=overlay;
+                match=Course(true);
+            }
+            if(match is not { } art || tile==null)continue;
             if(!sheets.TryGetValue(tile.TileSheet,out var sheet))
                 sheets[tile.TileSheet]=sheet=read(Game1.content.Load<Texture2D>(tile.TileSheet.ImageSource));
             if(sheet is { Width:400,Height:>=352,Art:not null } && (foot/25+1)*16<=sheet.Height)

@@ -3431,5 +3431,33 @@
     "Resolution": "Removed the extra tree height that cast a false shadow onto the approach. Verified the marked ground is level with no overhead blocker at the pin.",
     "ResolutionCommit": "2decec1cc29ae4fce5265339b9ce58ba1e03a53c",
     "ResolvedUtc": "2026-12-28T00:12:37Z"
+  },
+  {
+    "Id": "b623505b152944c6a45978f9edc48674",
+    "Save": "330393898",
+    "Map": "Forest",
+    "X": 1226.0835,
+    "Y": 786.5169,
+    "Z": -3.2644935,
+    "Text": "this is weird this shouldn't bowl down",
+    "UpdatedUtc": "2026-12-28T00:15:55.3843814Z",
+    "Resolved": true,
+    "Resolution": "Levelled the dirt approaches at both ends of the Forest bridges. The marked west approach is flat at level 3, and the boards stay above the river.",
+    "ResolutionCommit": "176f30e862f8255f0a637d78efb1f134468b09c8",
+    "ResolvedUtc": "2026-12-28T00:41:02Z"
+  },
+  {
+    "Id": "bb3e43b0350647fb9f890a4c266312e2",
+    "Save": "330393898",
+    "Map": "Forest",
+    "X": 1512.4977,
+    "Y": 1574.3943,
+    "Z": -74.05761,
+    "Text": "I can stand on this gue so is should be on level 2",
+    "UpdatedUtc": "2026-12-28T00:17:22.283957Z",
+    "Resolved": true,
+    "Resolution": "Extended the level 2 stair landing through the walkable green channel to the edge of the outlet. The stream below the outlet remains on the lower level.",
+    "ResolutionCommit": "176f30e862f8255f0a637d78efb1f134468b09c8",
+    "ResolvedUtc": "2026-12-28T00:41:02Z"
   }
 ]

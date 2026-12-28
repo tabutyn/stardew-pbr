@@ -138,7 +138,7 @@ internal sealed partial class Terrain
                     upper.Floor=host.Rise(host.Left);
         }
         regions?.Solve(bands);
-        foreach(var band in bands)ApplyBand(band,rear,regions);
+        foreach(var band in bands)ApplyBand(band,rear,regions,solid:band.MeasuredCourse);
         if(regions!=null)
         {
             LevelFarmGround(bands,raw,regions);
@@ -264,7 +264,7 @@ internal sealed partial class Terrain
     }
 
     void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests,CliffRegions? regions,
-        (int Top,int Foot)[]? coverage=null,bool forest=false)
+        (int Top,int Foot)[]? coverage=null,bool forest=false,bool solid=false)
     {
         // The four shared vertices below feed picking, floor support,
         // shadow rays, the orbit mesh and the height editor alike.
@@ -272,6 +272,9 @@ internal sealed partial class Terrain
         if(first>=last || band.South<=editedArea.Y || band.North>=editedArea.Y+h)return;
         bool bounded=regions?.Solved(band)==true;
         bool crossing=forest && regions!.SpansWater(band);
+        // A waterfall must span the run between both signed beds. A
+        // plumb cap there would replace its top rows with horizontal water.
+        solid&=!crossing;
         if(editedGround==null){editedGround=new bool[w*h];editedLeft=first;editedRight=last;}
         editedLeft=Math.Min(first,editedLeft);
         editedRight=Math.Max(last,editedRight);
@@ -295,9 +298,11 @@ internal sealed partial class Terrain
             bool hardBack=bounded || north>band.North || band.HasBack;
             float Rear(int u)=>start>0?Height((start-1)*w+Math.Clamp(u,0,w-1)):0;
             float left=Rear(x),right=Rear(x+1);
+            var west=solid?band.Solid(col):null;
+            var east=solid?band.Solid(col+1):null;
             float VertexZ(int dx,int row)
             {
-                float z=band.Z(col+dx,row);
+                float z=(dx==0?west:east)?.Height(row)??band.Z(col+dx,row);
                 if(hardBack || start==0 || row>=north+32)return z;
                 float t=(row-north)/32f;
                 float rear=dx==0?left:right;
@@ -365,6 +370,11 @@ internal sealed partial class Terrain
                 {
                     float edge=VertexZ(dx,lintel+editedArea.Y);
                     return new(x+dx,lintel+edge,edge);
+                }
+                if((dx==0?west:east) is { } course)
+                {
+                    var plane=course with {Front=course.Front-editedArea.Y};
+                    return upper?plane.Lip(x+dx):plane.Foot(x+dx);
                 }
                 float z=band.Floor+(upper?band.Rise(col+dx):0);
                 float art=upper?band.Top(col+dx):band.Bottom(col+dx);
