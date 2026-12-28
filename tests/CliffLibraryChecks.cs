@@ -199,7 +199,7 @@ internal static class CliffLibraryChecks
             float delta=ramp.Z(mid)-ramp.Z(mid+1);
             float angle=MathF.Atan2(delta*f.Reconstruction.ZScale,1-delta)*180/MathF.PI;
             return Math.Abs(angle-45)<.01f && Math.Abs(ramp.High-ramp.Low-.8f*rise)<.001f &&
-                land.Corners(ramp.Top*w+walk).A==ramp.High &&
+                land.Edges(ramp.Top*w+walk).Top==ramp.High &&
                 land.Edges(ramp.Top*w+walk).Top==land.Support(walk,ramp.Top) &&
                 land.Edges((ramp.Bottom-1)*w+walk).Bottom==ramp.Low &&
                 !land.IsRamp(ramp.Bottom*w+walk) && land.Height(ramp.Bottom*w+walk)==ramp.Low;
@@ -217,7 +217,7 @@ internal static class CliffLibraryChecks
             int mid=(r.Left+r.Right)/2;
             float Z(int dx,int north)=>land.Support(mid+dx,r.Top-north);
             return Math.Abs((Z(0,0)-r.Low)/rise-.8f)<.001f &&
-                Z(0,0)<Z(6,0) && Z(6,0)<Z(12,0) && Z(0,10)<Z(12,10) &&
+                Z(0,0)==Z(6,0) && Z(6,0)==Z(12,0) && Z(0,10)<Z(12,10) &&
                 Math.Abs(Z(-13,10)-Z(12,10))<.001f &&
                 Enumerable.Range(0,Math.Min(r.Top,64)).All(d=>Z(0,d)<=Z(0,d+1)+.001f) &&
                 Enumerable.Range(0,r.Right-mid+28).All(d=>Z(d,0)<=Z(d+1,0)+.001f);
@@ -225,17 +225,15 @@ internal static class CliffLibraryChecks
         check(land.Ramps.All(r=>Enumerable.Range(r.Left,r.Right-r.Left).All(x=>{
             int first=r.Top*w+x;
             var a=land.Corners(first-w);
-            var b=land.Corners(first);
-            if(a.D!=b.A || a.C!=b.B)return false;
-            for(int i=first;i<r.Bottom*w;i+=w)
+            if(a.D!=r.High || a.C!=r.High)return false;
+            for(int y=r.Top;y<r.Bottom;y++)
             {
-                if(!land.IsRamp(i))return false;
-                if(!land.HasCorners(i))continue;
-                var c=land.Corners(i);
-                if(c.A-c.D>=1 || c.B-c.C>=1)return false;
+                int i=y*w+x;
+                if(!land.IsRamp(i) || land.HasCorners(i) ||
+                    land.Edges(i)!=(r.Z(y),r.Z(y+1)) || land.RampNormal(i).X!=0)return false;
             }
             return true;
-        })),label+"the entire first board joins the bowl with no folded outer treads");
+        })),label+"the full width of each tread is level and the top board joins the bowl");
         if(page.Rock.ContainsValue(366))
         {
             int edge=194*w+140;
@@ -332,12 +330,27 @@ internal static class CliffLibraryChecks
                 land.Height(64*w+213)==rise && land.Height(62*w+235)<rise &&
                 land.Height(75*w+256)<rise && land.Height(93*w+256)<rise,
                 "both grass shoulders stay at full height from the yellow tips down to the top tread");
-            var radial=land.Corners(96*w+266);
-            float radius=MathF.Sqrt(100+MathF.Pow(radial.A-.8f*rise,2));
-            var rear=land.Corners(85*w+256);
-            float north=11+.8f*rise-rear.A;
-            check(Math.Abs(radius-north)<1 && Math.Abs(radial.A-rear.A)<.4f,
-                "similar ground distances along and across the slope give similar heights");
+            var stairs=land.Ramps.Single();
+            var stairMesh=Survey.Prepare(scene);
+            check(new[]{stairs.Left,stairs.Right}.All(edge=>stairMesh.Ground.Any(q=>
+                    q.A.X==edge && q.B.X==edge && q.C.X==edge && q.D.X==edge &&
+                    Math.Abs(q.N.X)>.99f && Math.Max(q.A.Z,q.B.Z)==rise && Math.Min(q.A.Z,q.B.Z)<rise)),
+                "the stair opening has a sharp drop along both retaining edges");
+            int cap=stairs.Top-32;
+            check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>stairMesh.Ground.Any(q=>
+                    q.A.X==x && q.B.X==x+1 && q.A.Y==cap+rise && q.B.Y==q.A.Y &&
+                    q.C.Y==q.A.Y && q.D.Y==q.A.Y && q.N.Y== -1 &&
+                    q.D.Z==rise && q.A.Z<rise)) &&
+                !stairMesh.Ground.Any(q=>q.A.X==256 && q.N.Y== -1 &&
+                    q.A.Y==cap+rise && q.D.Z==rise),
+                "both back cuts are vertical and leave the center of the trail open");
+            check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>{
+                int row=cap+rise;
+                float lower=land.Corners((cap-1)*w+x).Bottom;
+                return lower<rise-1 && land.FloorAt((row-1)*w+x)==MathF.Floor(lower) &&
+                    land.FloorAt(row*w+x)==rise && land.BlocksFloor(row*w+x,(rise+lower)*.5f) &&
+                    !land.BlocksFloor((row-1)*w+x,(rise+lower)*.5f);
+            }),"shadow rays see the same sharp rear cut as the orbit mesh");
 
             // Shorten the fixture to the three-board Hill-top layout. Give
             // it the native origin to exercise the older eastern shoulder.
@@ -347,7 +360,7 @@ internal static class CliffLibraryChecks
             var farm=new Scene(f with {Tiles=native,Area=new(48*16,15*16,w,h)});
             var t=farm.Terrain!;
             check(t.Ramps.Single() is {Top:105,Bottom:176} &&
-                t.Corners(105*w+256).A==.8f*rise && t.Corners(104*w+246).Bottom==t.Edges(105*w+246).Top &&
+                t.Edges(105*w+256).Top==.8f*rise && t.Corners(104*w+246).Bottom==t.Edges(105*w+246).Top &&
                 t.Height(92*w+232)>t.Height(92*w+246) && t.Height(92*w+279)==rise && t.Height(92*w+232)==rise &&
                 t.Height(119*w+235)>48,
                 "the in-game Hill-top flight uses both fitted shoulders and its own landing height");

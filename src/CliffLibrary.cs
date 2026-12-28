@@ -345,15 +345,18 @@ internal sealed partial class Terrain
         static readonly float scale=1/(1-(1+K)*tail);
         internal float Height(float dx,float row)
         {
-            float cut=Shelf-Board,dy=row+cut;
+            if(row>=0)return Board;
+            // A level board is the south boundary of the bowl. Recover
+            // its round shape north of the retaining walls.
+            dx*=Smooth(-row/24f);
+            float cut=Shelf-Board;
             float rr=Radius*Radius;
-            if(dx*dx+dy*dy>=rr)return Shelf;
-            if(dx==0 && row==0)return Board;
+            if(dx*dx+(row+cut)*(row+cut)>=rr && row+cut<=0)return Shelf;
             float lo=Board,hi=Shelf;
             for(int j=0;j<17;j++)
             {
                 float z=(lo+hi)*.5f;
-                dy=row+(z-Board);
+                float dy=Math.Min(0,row+(z-Board));
                 float t=Math.Min(1,(dx*dx+dy*dy)/rr);
                 float weight=(MathF.Exp(-K*t)-tail*(1+K*(1-t)))*scale;
                 if(z<Shelf-cut*weight)lo=z;
@@ -363,20 +366,8 @@ internal sealed partial class Terrain
         }
     }
 
-    // The very top of the flight shares the actual curved edge of the
-    // bowl. Spend the extra height gradually on the outer treads. Even
-    // the shortest flight drops .675 per row down the centre. Distribute
-    // up to 10.8 extra units over 38 effective rows so Y never reverses.
-    const int TreadBlend=44;
-    void SetBowlTread(int i,float from,float a,float b,float west,float east)
-    {
-        float u=GroundRamp.Grade(from,TreadBlend,1,6),v=GroundRamp.Grade(from+1,TreadBlend,1,6);
-        var cell=new BankCell(a+west*u,a+east*u,b+east*v,b+west*v);
-        SetIncline(i,cell.Top,cell.Bottom);
-        if(cell.A==cell.B && cell.C==cell.D)return;
-        face[i]=BowlTread;
-        crossGrades[i]=cell;
-    }
+    readonly Dictionary<int,int> stairShoulderBacks=new();
+    internal bool StairShoulderBack(int i)=>!Edited(i) && !Edited(i-w) && stairShoulderBacks.ContainsKey(i);
 
     bool FitStairApproach(GroundRamp ramp)
     {
@@ -399,22 +390,12 @@ internal sealed partial class Terrain
         float radius=mid-ramp.Left+CrownReach;
         if(first>0)radius=Math.Min(radius,top-first-(ramp.Shelf-ramp.High));
         var bowl=new StairBowl(ramp.Shelf,ramp.High,radius);
-        float Z(int x,int y)
-        {
-            // 438/439 are the flat heads of the two retaining walls.
-            // Only the north meadow and the gap between them may sink.
-            // Ease the last few pixels of the path onto the shelf before
-            // the first painted row, keeping the inner bowl circular.
-            int inside=Math.Min(x-ramp.Left,ramp.Right-x);
-            float open=Smooth((inside+2)/8f);
-            float grass=Smooth((cap+5-y)/12f);
-            float weight=grass+(1-grass)*open;
-            if(weight<=0)return ramp.Shelf;
-            float z=bowl.Height(x-mid,y-top);
-            return weight>=1?z:ramp.Shelf+(z-ramp.Shelf)*weight;
-        }
-        // Adjacent cells read the same solved vertex, including the
-        // outside edge where the two stair cheeks attach.
+        float Z(int x,int y)=>bowl.Height(x-mid,y-top);
+
+        // On the north side of the paired cap, the hollow can spread
+        // into the meadow. Past the cap, lower only the stair opening.
+        // The high sides keep their own vertices at the shared edges
+        // so the mesh can form a drop along both cheeks and their backs.
         var north=new float[right-left+1];
         var south=new float[north.Length];
         for(int x=left;x<=right;x++)north[x-left]=Z(x,first);
@@ -423,10 +404,16 @@ internal sealed partial class Terrain
             for(int x=left;x<=right;x++)south[x-left]=Z(x,y+1);
             for(int x=left;x<right;x++)
             {
+                bool besideStairs=x<ramp.Left || x>=ramp.Right;
+                if(y>=cap && besideStairs)continue;
                 int k=x-left;
                 var cell=new BankCell(north[k],north[k+1],south[k+1],south[k]);
                 if(cell.A!=ramp.Shelf || cell.B!=ramp.Shelf || cell.C!=ramp.Shelf || cell.D!=ramp.Shelf)
+                {
                     SetHilltopCell(x,y,cell,false);
+                    if(y+1==cap && besideStairs && cell.Bottom<ramp.Shelf)
+                        stairShoulderBacks[(y+1)*w+x]=ramp.Shelf;
+                }
             }
             (north,south)=(south,north);
         }
@@ -458,19 +445,21 @@ internal sealed partial class Terrain
         }
         int mid=(ramp.Left+ramp.Right)/2;
         var bowl=new StairBowl(ramp.Shelf,ramp.High,Math.Min(mid-left,top-first-(ramp.Shelf-ramp.High)));
-        float Z(int x,int y)
+        float Z(int x,int y,bool path,bool west)
         {
-            float center=bowl.Height(x-mid,y-top);
-            if(x>=ramp.Left && x<=ramp.Right)return center;
-            bool west=x<ramp.Left;
+            if(path)return bowl.Height(x-mid,y-top);
             int i=y*w+(west?left-1:right);
             float outer=HasCorners(i)?(west?Corners(i).B:Corners(i).A):ramp.Shelf;
             int d=west?ramp.Left-x:x-ramp.Right;
-            return d==StairShoulder?outer:center+(outer-ramp.Shelf)*Smooth(d/(float)StairShoulder);
+            return d==StairShoulder?outer:ramp.Shelf+(outer-ramp.Shelf)*Smooth(d/(float)StairShoulder);
         }
         for(int x=left;x<right;x++)
-        for(int y=first;y<top;y++)
-            SetHilltopCell(x,y,new(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)),false);
+        {
+            bool west=x<ramp.Left,path=!west && x<ramp.Right;
+            for(int y=first;y<top;y++)
+                SetHilltopCell(x,y,new(Z(x,y,path,west),Z(x+1,y,path,west),
+                    Z(x+1,y+1,path,west),Z(x,y+1,path,west)),false);
+        }
         return true;
     }
 
@@ -519,12 +508,8 @@ internal sealed partial class Terrain
         var far=new float[near.Length];
         void Row(int y,float[] vertices)
         {
-            int tread=y*w+edge-step;
-            float floor=y<ramp.Bottom && face[tread]==BowlTread
-                ?step<0?Corners(tread).A:Corners(tread).B
-                :Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
+            float floor=Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
             float boundary=Boundary(y);
-            vertices[0]=floor;
             vertices[^1]=boundary;
             int Gap(int offset)=>gaps[Math.Clamp(y-top+offset,0,gaps.Length-1)];
             float gap=(Gap(-3)+2*Gap(-2)+3*Gap(-1)+3*Gap(0)+2*Gap(1)+Gap(2))/12f;
@@ -551,6 +536,11 @@ internal sealed partial class Terrain
                 return IsRamp(i)?Edges(i).Bottom:Height(i);
             }
             float a=Front(0),b=Rim(0);
+            // The end rock starts flush with the cap and drops to the
+            // tread where its painted face reaches the lower landing.
+            float shoulder=Smooth((ramp.Bottom-8-y)/48f);
+            float nearHeight=Math.Clamp(floor+(b-ramp.High)*shoulder,floor,Math.Max(floor,b));
+            vertices[0]=nearHeight;
             for(int d=0;d<width;d++)
             {
                 float next=Front(d+1),lip=d+1==width?Boundary(top):Rim(d+1);
@@ -560,14 +550,14 @@ internal sealed partial class Terrain
                     float t=j/(float)parts;
                     float wall=a+(next-a)*t,cap=b+(lip-b)*t;
                     float k=Smooth((d+t-gap)/3.4f);
-                    float height=floor+(wall-floor)*k;
+                    float height=nearHeight+(wall-nearHeight)*k;
                     // Exposed stone follows world Y and Z around the
                     // turn. Fade to the actual end rock at the front.
-                    if(k>0 && k<1 && wall>floor)
+                    if(k>0 && k<1 && wall>nearHeight)
                     {
                         float z=high-height;
                         float relief=profile.SideRock(y+height,z);
-                        height+=Math.Min(height-floor,wall-height)*Math.Clamp(relief*.18f,-.32f,.32f);
+                        height+=Math.Min(height-nearHeight,wall-height)*Math.Clamp(relief*.18f,-.32f,.32f);
                     }
                     if(y<top+6)height=cap+(height-cap)*Smooth((y-top)/6f);
                     vertices[d*parts+j]=height;

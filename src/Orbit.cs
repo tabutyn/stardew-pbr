@@ -1092,6 +1092,14 @@ internal sealed partial class Survey
                 var g=new Vector3(e.X,e.Y,c.Z);
                 Quad(b,c,g,f,Vector3.UnitZ);
                 Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY);
+                // At the ends of a rear stair cut, the lower plane runs
+                // behind the shoulder. Close its triangle against the
+                // side wall, where the projected edges meet at a point.
+                if(land.StairShoulderBack(i))
+                {
+                    if(x>0 && !land.StairShoulderBack(i-1) && b!=f)Quad(b,f,d,d,-Vector3.UnitX);
+                    if(x+1<w && !land.StairShoulderBack(i+1) && c!=g)Quad(c,g,e,e,Vector3.UnitX);
+                }
                 continue;
             }
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
