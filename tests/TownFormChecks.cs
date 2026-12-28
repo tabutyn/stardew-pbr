@@ -9,7 +9,7 @@ internal static class TownFormChecks
     {
         var sam=Build(Design.MapSamHouse,128,164);
         check(sam.Hit(52,3,out _,out _) && !sam.Hit(12,14,out _,out _) &&
-              sam.Hit(35,162,out _,out _),"Sam's steep roof narrows at the ridge and the facade meets its sill");
+              sam.Hit(35,159,out _,out _) && !sam.Hit(35,162,out _,out _),"Sam's steep roof narrows at the ridge and the facade meets its sill");
         var haley=Build(Design.MapHaleyHouse,127,159);
         check(haley.Hit(22,11,out _,out _) && haley.Hit(83,6,out _,out _) && !haley.Hit(47,10,out _,out _)
             && haley.Hit(87,156,out _,out _) && !haley.Hit(49,155,out _,out _),
@@ -18,8 +18,8 @@ internal static class TownFormChecks
         check(alex.Hit(55,3,out _,out _) && !alex.Hit(130,26,out _,out _) && alex.Hit(130,83,out _,out _),
             "Alex's right-hand wing sits below the main roof");
         var mayor=Build(Design.MapMayorHouse,144,223);
-        check(mayor.Column(18,79)>45 && mayor.Column(75,79)>45 &&
-              mayor.Column(45,80)>45 && mayor.Column(4,80)==0,
+        check(mayor.Column(23,65)>50 && mayor.Column(72,65)>50 &&
+              mayor.Column(45,62)>45 && mayor.Column(4,80)==0,
             "the Mayor's porch has an independent projection above the entry");
         var blacksmith=Build(Design.MapBlacksmith,96,127);
         check(blacksmith.Hit(38,9,out _,out _) && !blacksmith.Hit(92,38,out _,out _) &&

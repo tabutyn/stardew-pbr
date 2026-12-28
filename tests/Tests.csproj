@@ -225,6 +225,7 @@
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/TownStreet.cs" />
+    <Compile Include="../src/TownDetails.cs" />
     <Compile Include="../src/RimApproaches.cs" />
     <Compile Include="../src/GroundGrades.cs" />
     <Compile Include="../src/GrassTurn.cs" />

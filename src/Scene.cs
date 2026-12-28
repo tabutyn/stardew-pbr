@@ -850,7 +850,7 @@ internal sealed class Scene
             {
                 var p=Proxies[id];
                 float support=Support(p);
-                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs,openings);
+                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs,openings,Terrain);
             }
             if(s.Width>128||s.Height>192)continue;
             if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy or Kind.Railing))
@@ -899,7 +899,6 @@ internal sealed class Scene
                     Normal[i]=frame.Profiles.RockNormal(i%W,i/W,SurfaceNormal[i]);
         TreeRelief.Apply(this,luma);
         Shore=new Shoreline(this);
-        Terrain?.ClearInferredBlockers(this);
         Terrain?.Apply(this);
         Fences.Apply(this);
         groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Tiles!=null);

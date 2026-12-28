@@ -120,7 +120,15 @@ internal enum Design
     MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV,
     MapFarmStatue,
     MapTownLamp, MapTownFence, MapTownBin, MapTownSwings, MapTownSlide,
-    MapFarmStump, MapFarmFlowers
+    MapFarmStump,
+    TownPlanter, TownBench, TownSideBench, TownSewer, TownGrave,
+    TownGraveSide, TownKennel, TownTire, TownPickup, TownPot,
+    TownBridge, TownStump, TownBoiler, TownParcel, TownPair,
+    TownJoin, TownBillboard, TownPebble, TownBloom, TownTimber,
+    TownTimberPost, TownTimberBox, TownRail, TownPost, TownLeft,
+    TownRight, TownEnd, TownPanel, TownShort,
+    TownParcelBin,
+    MapFarmFlowers
 }
 
 internal static class Designs
@@ -300,6 +308,8 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        if(TownDetails.Return(design))return Math.Max(1,h-TownDetails.Rise(design,h));
+        if(design==Design.TownSewer)return h-1;
         if(design==Design.RoomWall)return 1;
         if(design==Design.MapGlassEdging)return 16;
         if(Builder.PetBowlModel(design))return Math.Min(footprint>0?footprint:Builder.PetBowlDepth,Builder.PetBowlDepth);
