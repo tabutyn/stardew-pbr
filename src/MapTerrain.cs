@@ -93,7 +93,7 @@ internal static class MapTerrain
         bool wizardLoft=siteName=="WizardHouse" && WizardRoomArt.NativeStair(
             (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
         bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
-        bool townTerrace=siteName=="Town" && TownTerraces.Native(BackTile,WallTile);
+        bool townTerrace=(siteName is "Town" or "Temp") && TownTerraces.Native(BackTile,WallTile);
         bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(
             (x,y)=>Cell(back,x,y) is { } tile && TownUpgradeArt.Sheet(tile.TileSheet.ImageSource)?tile.TileIndex:-1,WallTile);
         bool tunnel=siteName=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);

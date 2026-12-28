@@ -92,7 +92,7 @@
         "map": "Maps/Town",
         "phase": 0,
         "through": null,
-        "stops": 4,
+        "stops": 5,
         "frames": 96,
         "stations": [
           1077,
@@ -1646,7 +1646,6 @@
         "stop": "High rail cut",
         "frames": [
           "cliff:outdoorsTileSheet2:54",
-          "cliff:outdoorsTileSheet:349",
           "cliff:outdoorsTileSheet:373",
           "cliff:outdoorsTileSheet:541",
           "cliff:outdoorsTileSheet:823"
@@ -1765,6 +1764,13 @@
           "cliff:outdoorsTileSheet:517",
           "cliff:outdoorsTileSheet:542"
         ]
+      },
+      {
+        "page": "Town",
+        "stop": "Town tree and stone return",
+        "frames": [
+          "cliff:outdoorsTileSheet:349"
+        ]
       }
     ]
   },
@@ -1779,8 +1785,8 @@
     "typesInReview": 60,
     "distinctFrames": 84,
     "framesInReview": 84,
-    "matchedColumns": 3302,
-    "matchedColumnsInReview": 3302,
+    "matchedColumns": 3307,
+    "matchedColumnsInReview": 3307,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -1965,7 +1971,7 @@
         "demo": true,
         "review": "Maps/Farm_Island (36,17) \u00B7 Beach Farm cave",
         "distance": 2,
-        "placements": 208,
+        "placements": 209,
         "first": "Maps/Backwoods (21,8)",
         "locations": [
           "Maps/Backwoods",
@@ -2282,7 +2288,7 @@
         "demo": true,
         "review": "Maps/Farm_Mining (58,49) \u00B7 Hill-top lower wall",
         "distance": 2,
-        "placements": 162,
+        "placements": 163,
         "first": "Maps/Backwoods (28,8)",
         "locations": [
           "Maps/Backwoods",
@@ -2616,7 +2622,7 @@
         "demo": true,
         "review": "Maps/Farm_Mining (61,9) \u00B7 Hill-top shelf",
         "distance": 1,
-        "placements": 185,
+        "placements": 186,
         "first": "Maps/Backwoods (23,7)",
         "locations": [
           "Maps/Backwoods",
@@ -2729,7 +2735,7 @@
         "demo": true,
         "review": "Maps/Farm_FourCorners (37,28) \u00B7 Four Corners center",
         "distance": 2,
-        "placements": 123,
+        "placements": 124,
         "first": "Maps/Backwoods (25,7)",
         "locations": [
           "Maps/Backwoods",
@@ -3230,7 +3236,7 @@
         "demo": true,
         "review": "Maps/Farm_Mining (60,9) \u00B7 Hill-top shelf",
         "distance": 1,
-        "placements": 780,
+        "placements": 781,
         "first": "Maps/Backwoods (26,7)",
         "locations": [
           "Maps/Backwoods",
@@ -3910,6 +3916,33 @@
       },
       {
         "stack": [
+          492,
+          448,
+          542
+        ],
+        "review": "Maps/Town (57,50) \u00B7 Town tree and stone return",
+        "placements": 9,
+        "first": "Maps/Town (57,50)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
           468,
           518,
           543
@@ -3920,6 +3953,33 @@
         "locations": [
           "Maps/Forest-FlowerFestival",
           "Maps/Forest-FlowerFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          493,
+          518,
+          543
+        ],
+        "review": "Maps/Town (58,50) \u00B7 Town tree and stone return",
+        "placements": 9,
+        "first": "Maps/Town (58,50)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
         ],
         "fittedColumns": [
           16,
@@ -4638,17 +4698,6 @@
         ]
       },
       {
-        "stack": "-1/392/417/442",
-        "context": "diagonal join",
-        "review": "Maps/Town-Halloween (32,9) \u00B7 Spirit\u2019s Eve west return",
-        "distance": 4,
-        "placements": 1,
-        "first": "Maps/Town-Halloween (32,9)",
-        "locations": [
-          "Maps/Town-Halloween"
-        ]
-      },
-      {
         "stack": "-1/447/517/542",
         "context": "crest outside the run",
         "review": "Maps/Railroad (39,35) \u00B7 Station stairs",
@@ -4657,17 +4706,6 @@
         "first": "Maps/Railroad (48,8)",
         "locations": [
           "Maps/Railroad"
-        ]
-      },
-      {
-        "stack": "-1/490/515/540",
-        "context": "diagonal join",
-        "review": "Maps/Town-Halloween (28,9) \u00B7 Spirit\u2019s Eve west return",
-        "distance": 4,
-        "placements": 1,
-        "first": "Maps/Town-Halloween (28,9)",
-        "locations": [
-          "Maps/Town-Halloween"
         ]
       },
       {
@@ -4684,51 +4722,12 @@
       {
         "stack": "-1/492/448/542",
         "context": "crest outside the run",
-        "review": "Maps/Town-Halloween (31,9) \u00B7 Spirit\u2019s Eve west return",
-        "distance": 4,
-        "placements": 11,
+        "review": "Maps/Island_N (25,53) \u00B7 Waterfall arch",
+        "distance": 11,
+        "placements": 1,
         "first": "Maps/Island_N (25,53)",
         "locations": [
-          "Maps/Island_N",
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
-        ]
-      },
-      {
-        "stack": "-1/492/517/542",
-        "context": "crest outside the run",
-        "review": "Maps/Town-Halloween (29,9) \u00B7 Spirit\u2019s Eve west return",
-        "distance": 4,
-        "placements": 1,
-        "first": "Maps/Town-Halloween (29,9)",
-        "locations": [
-          "Maps/Town-Halloween"
-        ]
-      },
-      {
-        "stack": "-1/493/518/543",
-        "context": "crest outside the run",
-        "review": "Maps/Town-Halloween (30,9) \u00B7 Spirit\u2019s Eve west return",
-        "distance": 4,
-        "placements": 10,
-        "first": "Maps/Town (58,50)",
-        "locations": [
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
+          "Maps/Island_N"
         ]
       },
       {

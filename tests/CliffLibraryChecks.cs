@@ -11,7 +11,7 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==124 &&
+        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==125 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==36 &&
             pages.Concat(native).Select(p=>p.Key).Distinct().Count()==44 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
@@ -185,6 +185,7 @@ internal static class CliffLibraryChecks
         check(sideVines.IsFace(88*32+8) && Math.Abs(sideVines.Height(88*32+8)-vineLand.Height(88*poolWidth+40))<.01f,
             "a vine face still follows its surviving neighbor when a crop clips one side");
         CheckGroveRelief(check);
+        CheckTownCliffs(check);
         var quarry=new CliffProfile(art,Quarry);
         check(quarry.Columns[6]?.Toe==58 && quarry.Columns[9]?.Toe==58 &&
             quarry.Chip(9,59)==0 && quarry.Chip(9,62)>1 && quarry.Chip(9,64)==0 &&
@@ -228,6 +229,40 @@ internal static class CliffLibraryChecks
             SecretGrove.FittedBand(765,623,transparent,eastReturn:true)==SecretGrove.Band.None &&
             SecretGrove.Fringe(SecretGrove.NearbyBand(765,623,eastReturn:true),765,623)==SecretGrove.Rise,
             "the authentic east return sits on the middle lawn even outside the lower bluff's view");
+    }
+
+    static void CheckTownCliffs(Action<bool,string> check)
+    {
+        var course=CliffArt.ShortCourse(542,492,448);
+        check(course is { Short:true, Crest:-1, Known:true } &&
+            CliffArt.ShortCourse(543,493,518) is { Short:true, Crest:-1, Known:true } &&
+            CliffArt.ShortCourse(543,492,448)==null,
+            "Town short courses require the original rock frames and no invented crest");
+
+        const int width=48,left=672;
+        Terrain Build(int top,int height)
+        {
+            var profiles=new SpriteProfiles(width,height);
+            foreach(var band in new[]{TownCliffCourses.NorthUpper,TownCliffCourses.NorthLower})
+            {
+                int span=band.Right-band.Left;
+                profiles.TownCliffs.Add((band,
+                    new CliffReliefField(span,band.Bottom-band.Top,(x,y)=>
+                        (x%9<=3?0xff514639:0xff384843,false),new()),
+                    Enumerable.Repeat(542,span/16).ToArray()));
+            }
+            var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
+                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
+                Tiles:new TileInfo[width*height/256],Area:new(left,top,width,height)){Profiles=profiles};
+            return new Scene(frame).Terrain!;
+        }
+        var wide=Build(0,160);
+        var cut=Build(16,128);
+        const int x=12,row=25;
+        check(wide.IsFace(row*width+x) && wide.Corners(row*width+x)==cut.Corners((row-16)*width+x) &&
+            wide.Level(x,56)==54 && wide.Level(x,76)==54 && wide.Level(x,148)==0 &&
+            wide.Corners(102*width+x).B==wide.Corners(102*width+x+1).A,
+            "both Town walls remain joined and the lane stays at Z54 when the crest leaves the crop");
     }
 
     static void CheckFlowerCliffs(Action<bool,string> check)

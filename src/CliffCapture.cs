@@ -90,6 +90,7 @@ internal sealed partial class Capture
             return sheet;
         }
         ReadGroveCliffs(layer,front,Sheet);
+        ReadTownCliffs(layer,front,always,Sheet);
         if(region.Y<WoodlandCliffEnd.Bottom && region.Y+h>48 &&
             string.Equals(location.mapPath.Value?.Replace('\\','/'),"Maps/Farm_Foraging",StringComparison.OrdinalIgnoreCase) &&
             WoodlandCliffEnd.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>Outdoor(location.Map.GetLayer("Back"),x,y)))
@@ -236,6 +237,11 @@ internal sealed partial class Capture
                         ?crown.TileIndex:-1;
                 var match=CliffArt.Match(id,Above,frontCrest,northEdge:y==2);
                 if(match.HasValue)return match;
+                if(townSouth && TownCliffCourses.SouthShort(x,y) && Above(3)<0)
+                    return CliffArt.ShortCourse(id,Above(2),Above(1));
+                if(townMaze && TownCliffCourses.MazeColumn(x,y) && Above(3)<0 &&
+                    always?.Tiles[x,y-3] is xTile.Tiles.StaticTile mazeCrest && mazeCrest.TileSheet==tile.TileSheet)
+                    return CliffArt.Match(id,n=>n==3?mazeCrest.TileIndex:Above(n));
                 if(flower && FlowerDanceCliffs.NorthCourse(x,y,id,Above) is { } festival)return festival;
                 if(id==542 && y>=3 && layer.Tiles[x,y-3] is xTile.Tiles.StaticTile
                     {TileSheet:{SheetWidth:16} other} cover &&
@@ -296,6 +302,7 @@ internal sealed partial class Capture
     void FitCliffs()
     {
         FitGroveCliffs();
+        FitTownCliffArt();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;
