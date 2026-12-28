@@ -29,7 +29,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // cache and its single render worker. Reuse it for every camera pose.
 internal sealed class OrbitMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false);
     internal readonly List<Patch> Ground=new();
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
@@ -392,7 +392,7 @@ internal sealed partial class Survey
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
-                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide);
+                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround);
                 }
             }
         }
@@ -966,6 +966,7 @@ internal sealed partial class Survey
                 }
             }
             if(land.HasRiverlandCrownWall)DrawRiverlandCrown(land,area);
+            DrawIslandOutletShell(land,area);
             // A coastal jamb may occupy the foreground where the sea
             // mesh supplies the layer behind it.
             if(land.HasWetCliff && scene.Frame.Profiles is { } coastArt)
@@ -1452,11 +1453,11 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false)
     {
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround));
             return;
         }
         if(unpainted && artAngle)return;
@@ -1498,7 +1499,7 @@ internal sealed partial class Survey
             return;
         }
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
-        uint ink=unpainted && !rockSide?OrbitArt.UnpaintedBuilding:0;
+        uint ink=unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
         Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
         Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
     }

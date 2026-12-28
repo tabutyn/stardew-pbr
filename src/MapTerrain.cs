@@ -194,6 +194,9 @@ internal static class MapTerrain
         bool islandEastShelf=islandShore && IslandNortheast.GrassShelf(BackTile,WallTile);
         bool islandOutlet=islandNorth && IslandOutlet.Native(FirstStone,
             (x,y)=>Stone(Cell(back,x,y)),(x,y)=>IslandEastTile(buildings,x,y));
+        // The hidden lower closure only depends on the native arch.
+        // The exposed stream banks also require their own board and water tiles.
+        bool islandOutletShell=islandNorth && Terrain.WaterfallArch(30,51,FirstStone)==1;
         bool islandTrailReturn=islandNorth && IslandTrailReturn.Native(IslandStone,FrontTile,IslandSand,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool sandCrossing=islandTrailReturn && IslandSandCrossing.Native(IslandSand,
@@ -515,6 +518,7 @@ internal static class MapTerrain
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
                 TunnelSide:tunnelSide,
                 IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
+                IslandOutletShell:islandOutletShell && x is >=28 and <=34 && y is >=51 and <=60,
                 IslandTrailReturn:islandTrailReturn && dry && IslandTrailReturn.Covers(x,y),
                 IslandCavern:islandCavern && dry && IslandCavern.Covers(x,y),
                 IslandShore:islandShore && dry && floor==null && IslandNortheast.Opening(x,y),
