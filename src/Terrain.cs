@@ -1656,6 +1656,13 @@ internal sealed partial class Terrain
                 (uint)row<SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop)
                 return apron.Turf(col,row)?normal:apron.RockNormal(col,row,normal,side);
         }
+        if(frame.Profiles?.TownEastInk is { } town)
+        {
+            var band=TownCliffCourses.EastBank;
+            int col=x+frame.Area.X-band.Left,row=y+frame.Area.Y-band.Top;
+            if((uint)col<band.Right-band.Left && (uint)row<band.Bottom-band.Top)
+                return town.Turf(col,row)?normal:town.RockNormal(col,row,normal,side);
+        }
         return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }
 }

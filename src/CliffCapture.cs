@@ -216,7 +216,11 @@ internal sealed partial class Capture
             int foot=outside?0:tileData[i].CliffFoot;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
-            if(!outside && !farmCourses && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
+            var bank=TownCliffCourses.EastBank;
+            // The complete Town course already owns these side tiles.
+            // A second fit from a clipped stamp would change its depth.
+            bool townBank=townEast && x*16>=bank.Left && x*16<bank.Right && y*16<bank.Bottom;
+            if(!outside && !farmCourses && !townBank && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
                 TileSheet:{SheetWidth:25} stripSheet} &&
                 ShoreCatalog.Family(stripSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
             {
