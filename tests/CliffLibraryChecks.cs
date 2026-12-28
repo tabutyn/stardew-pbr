@@ -11,7 +11,7 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==125 &&
+        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==126 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==36 &&
             pages.Concat(native).Select(p=>p.Key).Distinct().Count()==44 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
@@ -186,6 +186,7 @@ internal static class CliffLibraryChecks
             "a vine face still follows its surviving neighbor when a crop clips one side");
         CheckGroveRelief(check);
         CheckTownCliffs(check);
+        CheckNativeCliffTurns(check);
         var quarry=new CliffProfile(art,Quarry);
         check(quarry.Columns[6]?.Toe==58 && quarry.Columns[9]?.Toe==58 &&
             quarry.Chip(9,59)==0 && quarry.Chip(9,62)>1 && quarry.Chip(9,64)==0 &&
@@ -229,6 +230,41 @@ internal static class CliffLibraryChecks
             SecretGrove.FittedBand(765,623,transparent,eastReturn:true)==SecretGrove.Band.None &&
             SecretGrove.Fringe(SecretGrove.NearbyBand(765,623,eastReturn:true),765,623)==SecretGrove.Rise,
             "the authentic east return sits on the middle lawn even outside the lower bluff's view");
+    }
+
+    static void CheckNativeCliffTurns(Action<bool,string> check)
+    {
+        ElevationEdits survey=ElevationFiles.Seed(new("maps/backwoods"),"fall");
+        var rock=new CliffProfile(new(469,494,519,544,444),Ink);
+        Terrain Backwoods(int height)
+        {
+            const int width=112,left=208,top=96;
+            const int footX=240-left,footY=15*16-top,columns=width/16;
+            var tiles=Enumerable.Repeat(new TileInfo(false,BackwoodsBand:BackwoodsTrail.Surround),
+                columns*(height/16)).ToArray();
+            var profiles=new SpriteProfiles(width,height);
+            if(footY<=height)
+                tiles[(footY/16-1)*columns+footX/16]=new(false,CliffFoot:544,
+                    BackwoodsBand:BackwoodsTrail.Surround,Cliff:rock);
+            else profiles.CliffsOutsideCrop.Add((footX,footY,rock));
+            var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
+                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
+                Tiles:tiles,Area:new(left,top,width,height))
+                {Profiles=profiles,ElevationEdits=survey,Reconstruction=Reconstruction.Game};
+            return new Scene(frame).Terrain!;
+        }
+        var full=Backwoods(160);
+        var clipped=Backwoods(112);
+        const int sample=(184-96)*112+(244-208);
+        check(full.FittedRockColumns>0 && clipped.FittedRockColumns==full.FittedRockColumns &&
+            full.Corners(sample)==clipped.Corners(sample),
+            "the native Backwoods upper return keeps its rock relief when the foot is below the viewport");
+
+        var patch=new CliffReliefField(16,80,(x,_)=>x<6?(0xff504037,false):(0xffd7a648,false),new(){0xffd7a648});
+        var turn=new NativeCliffTurn(NativeCliffTurn.FourCornersSouth,patch);
+        check(turn.Height(576,780)>25 && turn.Height(584,780)==0 && turn.Height(591,780)==0 &&
+            turn.Height(576,816)==0,
+            "the Four Corners stone turns into the low turf at the painted boundary");
     }
 
     static void CheckTownCliffs(Action<bool,string> check)

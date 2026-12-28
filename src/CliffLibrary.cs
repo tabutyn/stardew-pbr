@@ -691,7 +691,7 @@ internal sealed partial class Terrain
     {
         // Resolve contacts against the untouched level field first. A
         // previous column's shoulder must never influence the next one.
-        var sections=new Dictionary<int,CliffSection>();
+        var sections=new Dictionary<(int Bottom,int X),CliffSection>();
         for(int j=0;j<tiles.Length;j++)
         {
             if(tiles[j].Cliff is not { } profile || profile.Art.Tall)continue;
@@ -741,7 +741,7 @@ internal sealed partial class Terrain
                         IsFace(i)!=(y>=start && y<end)){clear=false;break;}
                 }
                 if(!clear)continue;
-                sections[bottom*w+x]=new(lip,toe,high,low,axis,end,profile,u,bottom-64);
+                sections[(bottom,x)]=new(lip,toe,high,low,axis,end,profile,u,bottom-64);
             }
         }
         BuildRockFaces(sections,capArt:art);
@@ -751,27 +751,36 @@ internal sealed partial class Terrain
     // course between them supplies the full surface, including the turf
     // above the drawn line and fragments below the drawn base.
     internal int FittedRockColumns {get;private set;}
-    void FitDrawnRocks(List<CliffBand> bands,bool bounded=false)
+    void FitDrawnRocks(List<CliffBand> bands,SpriteProfiles? art,bool bounded=false)
     {
         if(editedGround==null || bandMask==null)return;
-        var sections=new Dictionary<int,CliffSection>();
-        for(int j=0;j<tiles.Length;j++)
+        var sections=new Dictionary<(int Bottom,int X),CliffSection>();
+        IEnumerable<(int Left,int Bottom,CliffProfile Profile)> Stamps()
         {
-            if(tiles[j].Cliff is not { } profile)continue;
-            int bottom=(j/columns+1)*16,first=j%columns*16;
-            for(int u=0;u<16 && first+u<w;u++)
+            for(int j=0;j<tiles.Length;j++)
+                if(tiles[j].Cliff is { } profile)yield return (j%columns*16,(j/columns+1)*16,profile);
+            if(art!=null)
+                foreach(var stamp in art.CliffsOutsideCrop)yield return stamp;
+        }
+        foreach(var (first,bottom,profile) in Stamps())
+        {
+            for(int u=0;u<16;u++)
             {
                 if(profile.Columns[u] is not { } slice)continue;
                 int x=first+u,col=x+editedArea.X;
+                if(x< -2 || x>=w+2)continue;
                 int lip=bottom-64+slice.Lip-(profile.Art.Tall?64:0),toe=bottom-64+slice.Toe;
                 int mid=(lip+toe)/2;
                 // Both columns of the sewer cheek can enter through the
                 // top of a crop. Check the visible contact, then fit the
                 // full authored band at its original midpoint.
+                int j=(bottom/16-1)*columns+first/16;
+                bool outside=(uint)x>=w;
                 bool sewerCheek=profile.Art.Foot==523 || profile.Art.Foot==544 &&
-                    j%columns>0 && tiles[j-1].Cliff?.Art.Foot==523;
-                int sample=sewerCheek && toe>0?Math.Max(0,mid):mid;
-                if((uint)sample>=h || !Edited(sample*w+x) || (bandMask[sample*w+x]&Projected)==0)continue;
+                    !outside && first>0 && j<tiles.Length && tiles[j-1].Cliff?.Art.Foot==523;
+                int sample=bottom>h && lip<h?Math.Min(mid,h-1):mid;
+                if(sewerCheek && toe>0)sample=Math.Max(0,sample);
+                if((uint)sample>=h || !outside && (!Edited(sample*w+x) || (bandMask[sample*w+x]&Projected)==0))continue;
                 foreach(var band in bands)
                 {
                     if(col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;
@@ -780,14 +789,14 @@ internal sealed partial class Terrain
                     if(start>=mid || end<=mid || Math.Abs(start-lip)>24 || Math.Abs(end-toe)>24 ||
                         profile.Art.Tall!=(band.Rise(col)>80))continue;
                     float axis=CliffArt.Edge(profile.Art.Foot,bottom,u+.5f);
-                    sections[bottom*w+x]=new(lip,toe,band.Floor+band.Rise(col),band.Floor,
+                    sections[(bottom,x)]=new(lip,toe,band.Floor+band.Rise(col),band.Floor,
                         axis,end,profile,u,bottom-64){DrawnTop=start};
                     break;
                 }
             }
         }
-        FittedRockColumns=sections.Count;
-        if(sections.Count==0)return;
+        FittedRockColumns=sections.Keys.Count(key=>(uint)key.X<w);
+        if(FittedRockColumns==0)return;
         BuildRockFaces(sections,bounded);
         WeldDrawnRocks();
     }
@@ -852,17 +861,16 @@ internal sealed partial class Terrain
         }
     }
 
-    void BuildRockFaces(Dictionary<int,CliffSection> sections,bool bounded=false,SpriteProfiles? capArt=null)
+    void BuildRockFaces(Dictionary<(int Bottom,int X),CliffSection> sections,bool bounded=false,SpriteProfiles? capArt=null)
     {
         foreach(var (key,current) in sections)
         {
-            int x=key%w;
+            int x=key.X;
+            if((uint)x>=w)continue;
             CliffSection Neighbor(CliffSection from,int col,int step)
             {
-                if((uint)(col+step)>=w)return from;
-                int start=(from.Origin+64)*w+col+step;
                 for(int r=-1;r<=1;r++)
-                    if(sections.TryGetValue(start+r*16*w,out var next) &&
+                    if(sections.TryGetValue((from.Origin+64+r*16,col+step),out var next) &&
                         next.Low==from.Low && Math.Abs(next.Axis-from.Axis)<=1.01f)return next;
                 return from;
             }

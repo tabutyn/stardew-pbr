@@ -24,7 +24,8 @@ internal sealed partial class Capture
 
         void Add(int left,bool west)
         {
-            if(region.X>=left+StairCliffBank.Width || region.X+w<=left)return;
+            bool adjoining=west && region.X+w>NativeCliffTurn.MountainWest.Left && region.X<left;
+            if(!adjoining && (region.X>=left+StairCliffBank.Width || region.X+w<=left))return;
             const int columns=StairCliffBank.Width/16,rows=StairCliffBank.Height/16;
             var art=new CliffDraw[rows*columns];
             for(int y=0;y<rows;y++)

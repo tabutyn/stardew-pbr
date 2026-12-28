@@ -35,6 +35,13 @@ internal sealed class CliffReliefField
 
     internal bool Painted(int x,int y)=>(uint)x<width && (uint)y<height && paint[y*width+x];
 
+    internal bool Stone(int x,int y)
+    {
+        if((uint)x>=width || (uint)y>=height)return false;
+        int i=(y+1)*stride+x+1;
+        return count[i]-count[i-1]-count[i-stride]+count[i-stride-1]>0;
+    }
+
     internal float Depth(int x,int y)
     {
         int Area(int[] table,int radius)

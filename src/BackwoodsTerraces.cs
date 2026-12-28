@@ -131,7 +131,7 @@ internal sealed partial class Terrain
             editedLeft=0;
             editedRight=w;
         }
-        FitDrawnRocks(courses.Select(c=>c.Band).ToList(),frame.World.ForestBluffs);
+        FitDrawnRocks(courses.Select(c=>c.Band).ToList(),frame.Profiles,frame.World.ForestBluffs);
     }
 
     void FitSouthFlight(ElevationEdits drawing,MapWindow area,int rise,Reconstruction calibration)

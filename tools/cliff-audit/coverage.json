@@ -53,7 +53,7 @@
         "map": "Maps/Farm_FourCorners",
         "phase": 0,
         "through": null,
-        "stops": 4,
+        "stops": 5,
         "frames": 73,
         "stations": [
           813,
@@ -728,6 +728,15 @@
         ]
       },
       {
+        "page": "Farm_FourCorners",
+        "stop": "Four Corners grass return",
+        "frames": [
+          "cliff:outdoorsTileSheet:366",
+          "cliff:outdoorsTileSheet:391",
+          "cliff:outdoorsTileSheet:416"
+        ]
+      },
+      {
         "page": "Farm_Island",
         "stop": "Beach Farm descent",
         "frames": [
@@ -875,7 +884,6 @@
         "page": "Farm_Mining",
         "stop": "Hill-top path",
         "frames": [
-          "cliff:outdoorsTileSheet:366",
           "cliff:outdoorsTileSheet:445"
         ]
       },
@@ -971,8 +979,6 @@
           "cliff:outdoorsTileSheet2:55",
           "cliff:outdoorsTileSheet2:69",
           "cliff:outdoorsTileSheet2:80",
-          "cliff:outdoorsTileSheet:391",
-          "cliff:outdoorsTileSheet:416",
           "cliff:outdoorsTileSheet:515",
           "cliff:outdoorsTileSheet:922"
         ]
@@ -2480,7 +2486,7 @@
         ],
         "inAssembly": true,
         "demo": false,
-        "review": "Maps/Farm_Mining (20,20) \u00B7 Hill-top path",
+        "review": "Maps/Farm_FourCorners (35,50) \u00B7 Four Corners grass return",
         "distance": 2,
         "placements": 10,
         "first": "Maps/Farm_FourCorners (35,50)",
@@ -3974,6 +3980,39 @@
         "review": "Mountain trail"
       }
     ],
+    "nativeCliffTurns": [
+      {
+        "map": "Maps/Mountain",
+        "left": 48,
+        "top": 0,
+        "frames": [
+          "cliff:outdoorsTileSheet:319",
+          "cliff:outdoorsTileSheet:320",
+          "cliff:outdoorsTileSheet:344",
+          "cliff:outdoorsTileSheet:369",
+          "cliff:outdoorsTileSheet:447",
+          "cliff:outdoorsTileSheet:448",
+          "cliff:outdoorsTileSheet:492",
+          "cliff:outdoorsTileSheet:493",
+          "cliff:outdoorsTileSheet:517",
+          "cliff:outdoorsTileSheet:542",
+          "cliff:outdoorsTileSheet:543"
+        ],
+        "review": "Mountain trail"
+      },
+      {
+        "map": "Maps/Farm_FourCorners",
+        "left": 576,
+        "top": 736,
+        "frames": [
+          "cliff:outdoorsTileSheet:291",
+          "cliff:outdoorsTileSheet:316",
+          "cliff:outdoorsTileSheet:341",
+          "cliff:outdoorsTileSheet:366"
+        ],
+        "review": "Four Corners grass return"
+      }
+    ],
     "shortCourses": [
       {
         "stack": [
@@ -4386,7 +4425,7 @@
         ],
         "northEdge": false,
         "coveredToe": false,
-        "review": "Maps/Farm_Mining (21,20) \u00B7 Hill-top path",
+        "review": "Maps/Farm_FourCorners (36,50) \u00B7 Four Corners grass return",
         "placements": 94,
         "first": "Maps/Farm_FourCorners (36,50)",
         "locations": [
@@ -4825,7 +4864,7 @@
       {
         "stack": "291/316/341/366",
         "context": "side return",
-        "review": "Maps/Farm_Mining (21,20) \u00B7 Hill-top path",
+        "review": "Maps/Farm_FourCorners (36,50) \u00B7 Four Corners grass return",
         "distance": 2,
         "placements": 94,
         "first": "Maps/Farm_FourCorners (36,50)",

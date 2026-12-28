@@ -15,7 +15,7 @@ internal sealed partial class Capture
         }
     }
 
-    readonly List<(int Cell,Atlas Sheet,CliffArt Art)> cliffArt=new();
+    readonly List<(int Cell,int Left,int Bottom,Atlas Sheet,CliffArt Art)> cliffArt=new();
     readonly List<(int X,int Y,int Toe,Atlas Sheet,int Frame)> cliffCaps=new();
 
     readonly Dictionary<(int X,int Y),int> vinePaint=new();
@@ -102,6 +102,7 @@ internal sealed partial class Capture
         ReadGroveCliffs(layer,front,Sheet);
         ReadTownCliffs(layer,front,always,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
+        ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
             for(int y=0;y<4;y++)
             for(int x=31;x<=37;x++)
@@ -160,13 +161,30 @@ internal sealed partial class Capture
                 profiles.WetCliffs.Add(new(x*16-region.X,(y-3)*16-region.Y,
                     (id,u,v)=>coast.Art[(id/25*16+v)*400+id%25*16+u].PackedValue));
         }
-        for(int i=0;i<tileData.Length;i++)
+        IEnumerable<(int Cell,int X,int Y)> Candidates()
         {
-            int foot=tileData[i].CliffFoot;
-            int x=region.X/16+i%cols,y=region.Y/16+i/cols;
+            int left=region.X/16,top=region.Y/16,rows=tileData.Length/cols;
+            for(int i=0;i<tileData.Length;i++)yield return (i,left+i%cols,top+i/cols);
+            if(!guided)yield break;
+            // Read only the neighboring stamps a guided face can reach.
+            // They supply the real lower toe and the samples used to
+            // smooth across a cliff tile that straddles the viewport.
+            int last=Math.Min(layer.LayerHeight,top+rows+(world.ForestBluffs?8:4));
+            for(int y=top+rows;y<last;y++)
+            for(int x=left;x<left+cols;x++)yield return (-1,x,y);
+            for(int y=top;y<last;y++)
+            {
+                yield return (-1,left-1,y);
+                yield return (-1,left+cols,y);
+            }
+        }
+        foreach(var (i,x,y) in Candidates())
+        {
+            bool outside=i<0;
+            int foot=outside?0:tileData[i].CliffFoot;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
-            if(!farmCourses && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
+            if(!outside && !farmCourses && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
                 TileSheet:{SheetWidth:25} stripSheet} &&
                 ShoreCatalog.Family(stripSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
             {
@@ -195,7 +213,7 @@ internal sealed partial class Capture
                     }
                 }
             }
-            if(!farmCourses && tile is {TileIndex:1708} &&
+            if(!outside && !farmCourses && tile is {TileIndex:1708} &&
                 CliffMouthMap.Match(layer,front,always,x+1,y) is { } mouthSheet)
             {
                 var mouth=Sheet(mouthSheet);
@@ -206,7 +224,7 @@ internal sealed partial class Capture
             }
             // Recognize the complete mixed-sheet stamp without adding a
             // new cliff foot to the map's walkable level graph.
-            if(ReviewCliffMap.VineWall(layer,x,y))
+            if(!outside && ReviewCliffMap.VineWall(layer,x,y))
             {
                 ReadVineRelief(layer,x,y,i,Sheet);
                 vinePaint[(i%cols,i/cols-2)]=697;
@@ -257,7 +275,8 @@ internal sealed partial class Capture
             var sheet=Sheet(tile.TileSheet);
             int last=Math.Max(Math.Max(art.Crest,art.Cap),Math.Max(Math.Max(art.Foot,art.Lower),art.Upper));
             if(sheet is not { Width:400,Height:>=352,Art:not null } || (last/25+1)*16>sheet.Height)continue;
-            cliffArt.Add((i,sheet,art));
+            cliffArt.Add((i,(x-region.X/16)*16,(y-region.Y/16+1)*16,sheet,art));
+            if(outside)continue;
 
             // A completed course can carry a short raised platform over
             // the printed water. Identify the upper rim and the matching
@@ -302,6 +321,7 @@ internal sealed partial class Capture
         FitGroveCliffs();
         FitTownCliffArt();
         FitMountainTrailCliffArt();
+        FitNativeCliffArt();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;
@@ -314,7 +334,7 @@ internal sealed partial class Capture
         int cols=(w+15)/16;
         var cache=new Dictionary<(Atlas,CliffArt),CliffProfile>();
         var palettes=new Dictionary<Atlas,HashSet<uint>>();
-        foreach(var (cell,sheet,art) in cliffArt)
+        foreach(var (cell,left,bottom,sheet,art) in cliffArt)
         {
             if(!cache.TryGetValue((sheet,art),out var profile))
             {
@@ -322,8 +342,13 @@ internal sealed partial class Capture
                 if(!palettes.TryGetValue(sheet,out var palette))palettes[sheet]=palette=CliffProfile.TurfPalette(Ink);
                 cache[(sheet,art)]=profile=new(art,Ink,palette);
             }
-            if(Standard)profiles.RegisterCliff(cell%cols,cell/cols,profile);
-            tileData[cell]=tileData[cell] with {Cliff=profile};
+            if(cell<0)
+                profiles.CliffsOutsideCrop.Add((left,bottom,profile));
+            else
+            {
+                if(Standard)profiles.RegisterCliff(cell%cols,cell/cols,profile);
+                tileData[cell]=tileData[cell] with {Cliff=profile};
+            }
         }
         foreach(var cap in cliffCaps)
         {

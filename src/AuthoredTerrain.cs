@@ -142,7 +142,7 @@ internal sealed partial class Terrain
         if(regions!=null)
         {
             LevelFarmGround(bands,raw,regions);
-            FitDrawnRocks(bands);
+            FitDrawnRocks(bands,frame.Profiles);
         }
     }
 

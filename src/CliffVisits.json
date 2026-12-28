@@ -16,6 +16,7 @@
   {"Label":"Four Corners center","Source":"Farm_FourCorners","X":39,"Y":30},
   {"Label":"Four Corners return","Source":"Farm_FourCorners","X":57,"Y":12},
   {"Label":"Four Corners cave","Source":"Farm_FourCorners","X":30,"Y":39},
+  {"Label":"Four Corners grass return","Source":"Farm_FourCorners","X":37,"Y":52},
   {"Label":"Beach Farm ridge","Source":"Farm_Island","X":40,"Y":17},
   {"Label":"Beach Farm descent","Source":"Farm_Island","X":40,"Y":71},
   {"Label":"Beach Farm west cliffs","Source":"Farm_Island","X":11,"Y":12},

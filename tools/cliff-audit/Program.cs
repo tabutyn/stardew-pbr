@@ -408,6 +408,27 @@ var trailBanks=new[]{MountainTrailSteps.Left-StairCliffBank.Width,MountainTrailS
     return new {left,west,frames,fits,review=trailStop.Label};
 }).ToArray();
 
+var turns=new[]{
+    (Map:"Maps/Mountain",Site:NativeCliffTurn.MountainWest,Review:"Mountain trail"),
+    (Map:"Maps/Farm_FourCorners",Site:NativeCliffTurn.FourCornersSouth,Review:"Four Corners grass return")
+}.Select(turn=>{
+    var map=maps[turn.Map];
+    var walls=map.GetLayer("Buildings");
+    var back=map.GetLayer("Back");
+    int Wall(int x,int y)=>TrailTile(walls,x,y);
+    int Back(int x,int y)=>TrailTile(back,x,y);
+    bool native=turn.Site.Mountain?NativeCliffTurn.Mountain(Wall):NativeCliffTurn.FourCorners(Wall,Back);
+    int left=turn.Site.Left/16,top=turn.Site.Top/16;
+    var frames=(from y in Enumerable.Range(top,turn.Site.Height/16)
+                from x in Enumerable.Range(left,turn.Site.Width/16)
+                let id=Wall(x,y)
+                where SpriteProfiles.RockTile(id)
+                select CliffVisit.Id(Main,id)).Distinct().Order(StringComparer.Ordinal).ToArray();
+    if(!native || !routes[turn.Map].Any(stop=>stop.Label==turn.Review) || frames.Any(id=>!review.Contains(id)))
+        failures.Add(turn.Review+" cliff geometry");
+    return new {map=turn.Map,left=turn.Site.Left,top=turn.Site.Top,frames,review=turn.Review};
+}).ToArray();
+
 var profiles=courses.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.Upper)
     .ThenBy(p=>p.Key.Lower).ThenBy(p=>p.Key.Cap)
     .Select(p=>new { stack=Enumerable.Range(0,5).Reverse().Select(p.Key.At).Where(i=>i>=0).ToArray(),
@@ -477,6 +498,7 @@ var report=new {
                 review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
                 fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
         mountainStairCliffs=trailBanks,
+        nativeCliffTurns=turns,
         shortCourses=shortCourses.OrderBy(p=>p.Key.Foot)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
