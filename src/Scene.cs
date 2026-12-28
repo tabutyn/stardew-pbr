@@ -15,6 +15,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal bool FixedTerraces {get;init;}
     internal bool ReviewChannel {get;init;}
     internal WaterSurface.Bed[]? ShoreReference {get;init;}
+    internal TerrainSpriteMap? TerrainSprites {get;init;}
     internal bool TerrainReview {get;init;}
     internal bool Indoors {get;init;}
     internal bool PlumbBanks=>FarmCliffs || ReviewChannel;

@@ -25,7 +25,7 @@ internal readonly record struct CliffFaceColumn(float Crest,float Toe,float Cres
 // the plan position from that same texel's reconstructed height.
 internal static class TerrainOverlay
 {
-    internal static (uint[] Art,uint[] Gray,TerrainHeightRange Range) Build(Scene scene,Terrain? solved=null,uint[]? previousArt=null)
+    internal static (uint[] Art,uint[] Gray,TerrainHeightRange Range) Build(Scene scene,Terrain? solved=null,uint[]? previousArt=null,bool tintSprites=true)
     {
         var rgb=scene.Frame.Rgb;
         var art=previousArt??new uint[scene.W*scene.H];
@@ -43,7 +43,40 @@ internal static class TerrainOverlay
             int p=i*3;
             art[i]=0xff000000u|rgb[p]|((uint)rgb[p+1]<<8)|((uint)rgb[p+2]<<16);
         }
-        return (art,gray,DrawHeight(scene,gray,visibleSurfaces:false,solved));
+        var range=DrawHeight(scene,gray,visibleSurfaces:false,solved);
+        if(tintSprites && scene.Frame.TerrainSprites is { } sprites)
+            Overlay(sprites,scene.Frame.Area,scene.W,scene.H,art,gray);
+        return (art,gray,range);
+    }
+
+    // Preserve the solved height as the dominant value. Restrict stone
+    // colour to the opaque part of a tile, including a broken toe and chips.
+    internal static uint Tint(TerrainRole role,int shade,uint ink)
+    {
+        int luma=ink==0?128:((int)(ink&255)+2*(int)(ink>>8&255)+(int)(ink>>16&255))/4;
+        if(role==TerrainRole.Ground)
+            return TerrainHeightRange.Gray(Math.Clamp(17+shade*220/255+(luma-96)/8,0,255));
+        int light=Math.Clamp(147+shade*109/255+(luma-72)*2/5,122,255);
+        int dark=Math.Max(0,light*2/5-22);
+        var (r,g,b)=role switch {
+            TerrainRole.Crest=>(light,light*82/100,dark),
+            TerrainRole.Base=>(dark,light*93/100,light),
+            _=>(light*82/100,dark,light)
+        };
+        return 0xff000000u|(uint)r|((uint)g<<8)|((uint)b<<16);
+    }
+
+    static void Overlay(TerrainSpriteMap sprites,MapWindow area,int width,int height,uint[] art,uint[] gray)
+    {
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            int i=y*width+x;
+            if(gray[i]==0)continue;
+            var sprite=sprites.At(area.X+x,area.Y+y,out uint ink);
+            var role=sprite?.Role??TerrainRole.Ground;
+            gray[i]=Tint(role,(byte)gray[i],ink!=0?ink:art[i]);
+        }
     }
 
     internal static TerrainHeightRange DrawHeight(Scene scene,Span<uint> gray,bool visibleSurfaces,Terrain? solved=null)

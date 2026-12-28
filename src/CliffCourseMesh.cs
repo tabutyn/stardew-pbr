@@ -75,6 +75,7 @@ internal sealed partial class Terrain
                                 back[x]=site.Top+y+start;
                             Array.Fill(right,(float)high,y+start,height+1-y-start);
                         }
+                        if(site==TownApproaches.RiverRun)continue;
                         bool turn=site==TownApproaches.NorthSpur && id is 316 or 341 or 366;
                         if(turn || id is 391 or 394 or 416 or 419 or 369)
                         {
@@ -99,7 +100,8 @@ internal sealed partial class Terrain
                         // the neighbouring solid closes the open end. Continue
                         // only the last real section across the transparent lip.
                         int sample=u;
-                        if((model.Art.Cap<0 && model.Art.Foot==544) || TownApproaches.StairEnd(site,col))
+                        bool infill=model.Art.Cap<0 || site==TownApproaches.RiverRun && tx<cols-1;
+                        if((infill && model.Art.Foot==544) || TownApproaches.StairEnd(site,col))
                             while(model.Columns[sample]==null && sample!=8)sample+=Math.Sign(8-sample);
                         if(model.Columns[sample] is not { } slice)
                         {
@@ -127,6 +129,38 @@ internal sealed partial class Terrain
                         vertices[i+1]=right[y];
                     }
                     (left,right)=(right,left);
+                }
+            }
+
+            // A 294..369 return joins two different courses. Its outer edge
+            // shares the neighbouring foot while its inner edge stays on the
+            // high terrace until the next crest. Keep a single cross section
+            // along the alternating 394/419 trims. Taking the maximum of two
+            // independent height fields leaves a hollow behind the corner.
+            if(site==TownApproaches.RiverRun)
+            for(int tx=cols-2;tx>=0;tx--)
+            {
+                int At(int row)=>frames[row*cols+tx];
+                int corner=Enumerable.Range(3,height/16-3).FirstOrDefault(row=>
+                    (At(row-3),At(row-2),At(row-1),At(row))==(294,319,344,369));
+                if(corner==0)continue;
+                int line=corner+1;
+                while(line<height/16 && At(line)==369)line++;
+                if(line>=height/16 || At(line) is not (394 or 419))continue;
+                var bevel=Side(At(line));
+                int start=tx*16;
+                for(int y=0;y<=height;y++)
+                {
+                    int i=y*stride+start;
+                    float outside=vertices[i+17];
+                    // The first vertex of the next stack is shared with
+                    // this strip. Keep both endpoints of the bevel exact.
+                    for(int u=1;u<16;u++)
+                    {
+                        float t=(bevel[u-1]+bevel[u])*.5f;
+                        vertices[i+u]=outside+(vertices[i+u]-outside)*t;
+                    }
+                    vertices[i+16]=outside;
                 }
             }
 

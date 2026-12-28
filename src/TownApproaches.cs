@@ -12,6 +12,7 @@ internal static class TownApproaches
     internal static readonly TownCliffCourses.Band Steps=new(1056,1344,432,848,0,38);
     internal static readonly TownCliffCourses.Band Passage=new(1392,1472,0,96,0,4);
     internal static readonly TownCliffCourses.Band WestReturn=new(64,80,240,432,TownTerraces.Terrace,15);
+    internal static readonly TownCliffCourses.Band RiverRun=new(1328,1408,0,432,0,18);
     internal static readonly TownCliffCourses.Band RiverBend=new(1328,1376,224,432,0,18);
 
     // The north border cuts through an entire three-tile wall.
@@ -22,6 +23,19 @@ internal static class TownApproaches
         (491,516,541,492,517,542) &&
         (wall(103,0),wall(103,1),wall(103,2),wall(104,2),wall(104,3),wall(104,8),wall(105,8),wall(106,9))==
         (315,340,365,366,416,541,539,540);
+
+    // The three east-facing ledges along the west bank turn south
+    // through the same corner unit. The northernmost cap is at row zero.
+    internal static bool RiverSite(Func<int,int,int> wall)
+    {
+        bool End(int x,int y)=>(wall(x,y-4),wall(x,y-3),wall(x,y-2),wall(x,y-1),wall(x,y))==
+            (444,469,494,519,544);
+        bool Turn(int x,int y)=>(wall(x,y-3),wall(x,y-2),wall(x,y-1),wall(x,y))==(294,319,344,369);
+        return BendSite(wall) && End(87,4) && End(86,10) && End(85,18) &&
+            Turn(86,4) && Turn(85,10) && Turn(83,18) &&
+            (wall(86,5),wall(85,11),wall(85,12),wall(85,13))==(394,419,394,419) &&
+            (wall(84,16),wall(84,17))==(447,518);
+    }
 
     internal static bool BendSite(Func<int,int,int> wall)=>
         (wall(83,18),wall(83,19),wall(83,20),wall(83,26),wall(84,15),wall(84,18),wall(85,14),wall(85,18))==
@@ -57,5 +71,5 @@ internal static class TownApproaches
 
     internal static bool Registered(TownCliffCourses.Band band)=>
         band==Road || band==West || band==Southeast || band==Steps || band==Passage ||
-        band==WestReturn || band==RiverBend || band==NorthSpur;
+        band==RiverRun || band==WestReturn || band==RiverBend || band==NorthSpur;
 }
