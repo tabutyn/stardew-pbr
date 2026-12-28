@@ -136,7 +136,7 @@ internal sealed class SpriteProfiles
     internal SewerCliff? SewerCliff;
     internal SpriteProfiles? RailroadCliffs;
     internal SpriteProfiles? SewerApron;
-    internal SpriteProfiles? TownEastInk;
+    internal SpriteProfiles? TownEastInk,TownRiverInk;
     internal readonly List<WetCliff> WetCliffs=new();
     internal readonly List<WoodlandCliffEnd> WoodlandCliffEnds=new();
     internal FlowerDanceCliffs.Cove? FlowerDanceCove;

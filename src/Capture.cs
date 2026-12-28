@@ -1467,6 +1467,26 @@ internal sealed partial class Capture
              coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
              (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
             kind=Kind.Ground;
+        // Composite only the authenticated curtain, spray and shade
+        // into the terrain paint. Keep the underlying bed and ownership.
+        if(r==new Vector2(16,0) && s==new Vector2(0,16) &&
+            MathF.Abs(q.Span.X-16)<.01f && MathF.Abs(q.Span.Y-16)<.01f && tex.Art is { } flow &&
+            TownFlowPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,(int)xy.X,(int)xy.Y))
+        {
+            int u0=(int)xy.X-(int)lo.X,v0=(int)xy.Y-(int)lo.Y;
+            var tint=q.Tint;
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+            {
+                var c=flow[(y+v0)*tex.Width+x+u0];
+                if(c.A==0)continue;
+                int i=y*w+x;
+                var paint=tint==Color.White?c:new Color(c.R*tint.R/255,c.G*tint.G/255,
+                    c.B*tint.B/255,c.A*tint.A/255);
+                underlay[i]=ShorePaint.Over(paint.PackedValue,underlay[i]);
+            }
+            return;
+        }
         bool vineWall=r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && VineWallPaint(tx,ty,tex,xy.X,xy.Y);
         if(vineWall)kind=Kind.Ground;
         bool ShoreDraw(ShoreArt? stamp)=>stamp is { } bank && bank.Source==tex &&
@@ -2704,7 +2724,9 @@ internal sealed partial class Capture
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
+                if(profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y))
+                    owner[i]=materials[Kind.Ridge];
+                else if(hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];

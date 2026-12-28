@@ -43,7 +43,8 @@ internal static class TownCliffCourses
         // The river path stays below the whole hillside. Three bends
         // of its outside wall share the same upper landing.
         float Side(float edge)=>Math.Clamp((x-edge)/7,0,1);
-        float north=new CliffPlane(140,0,shelf).Height(row)*Side(1584);
+        float northEdge=1576+8*Math.Clamp((row-20)/54,0,1);
+        float north=new CliffPlane(140,0,shelf).Height(row)*Side(northEdge);
         float hookToe=219+18*Math.Clamp((x-1600)/48,0,1);
         float hook=new CliffPlane(hookToe,0,shelf).Height(row)*Side(1600);
         float center=shelf*Side(RiverEdge[^1].X);
