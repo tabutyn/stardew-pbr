@@ -12,7 +12,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int X,int Y),HashSet<int>> townFlow=new();
     readonly List<(int X,int Y,CliffDraw Draw)> townRiverPaint=new();
 
-    void ReadTownCliffs(MapLayer walls,MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read)
+    void ReadTownCliffs(MapLayer walls,MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read,bool townMap)
     {
         Tile? At(MapLayer? layer,int x,int y)=>layer!=null && (uint)x<layer.LayerWidth &&
             (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
@@ -28,17 +28,9 @@ internal sealed partial class Capture
         {
             Course(TownCliffCourses.NorthUpper);
             Course(TownCliffCourses.NorthLower);
-            Tree(41,2,3,3,786);
-            Tree(44,1,3,3,786);
-            Tree(47,3,2,2,882);
-            Tree(53,2,2,2,882);
-            Tree(58,1,3,3,786);
         }
-        if(townSouth)
-        {
-            Course(TownCliffCourses.South);
-            Tree(56,48,4,5,846);
-        }
+        if(townSouth)Course(TownCliffCourses.South);
+        if(!terrainOnly && townMap)ReadPlantings();
         if(townMaze)Course(TownCliffCourses.Maze);
         townEast=TownCliffCourses.EastSite(Wall);
         if(townEast)Course(TownCliffCourses.EastBank);
@@ -93,35 +85,54 @@ internal sealed partial class Capture
             townCourses.Add((band,atlas,frames,feet));
         }
 
-        void Tree(int left,int top,int width,int height,int first)
+        // A tree can have a missing corner, an obscured trunk, or a
+        // crown in a different layer. Recover its root from any visible
+        // tile and paint only the actual cells, including off-crop ones.
+        void ReadPlantings()
         {
-            if(terrainOnly || region.X>=(left+width)*16 || region.X+w<=left*16 ||
-                region.Y>=(top+height)*16 || region.Y+h<=top*16 ||
-                At(front,left,top) is not StaticTile leaf || leaf.TileIndex!=first ||
-                !Sheet(leaf.TileSheet,32,"town") || read(leaf.TileSheet) is not {Width:512,Art:{ } ink} atlas)return;
-            bool Match(Tile? tile,int id)=>tile is StaticTile && tile.TileIndex==id && tile.TileSheet==leaf.TileSheet;
-            var tree=new MapTree(left-region.X/16,top-region.Y/16,width,height,first%32,first/32);
-            var paint=new Cutout(tree.X*16+width*8,(tree.Y+height)*16,width*16,height*16){CompleteArt=true};
-            for(int y=0;y<height;y++)
-            for(int x=0;x<width;x++)
+            var seen=new HashSet<(MapTree,TileSheet)>();
+            int ox=region.X/16,oy=region.Y/16;
+            foreach(var layer in new[]{walls,front,always})
             {
-                int col=left+x,row=top+y,id=first+y*32+x;
-                if(!Match(At(front,col,row),id) && !Match(At(walls,col,row),id) &&
-                    !Match(At(always,col,row),id))continue;
-                townCanopies[(col,row,id)]=(tree,paint);
-                for(int v=0;v<16;v++)
-                for(int u=0;u<16;u++)
+                if(layer==null)continue;
+                int right=Math.Min(layer.LayerWidth,ox+(w+15)/16);
+                int bottom=Math.Min(layer.LayerHeight,oy+(h+15)/16);
+                for(int row=Math.Max(0,oy);row<bottom;row++)
+                for(int col=Math.Max(0,ox);col<right;col++)
                 {
-                    var px=ink[(id/32*16+v)*atlas.Width+id%32*16+u];
-                    if(px.A>=128)paint.Paint(tree.X*16+x*16+u,tree.Y*16+y*16+v,px.PackedValue);
+                    if(layer.Tiles[col,row] is not StaticTile tile ||
+                        tile.TileSheet.SheetWidth!=32 ||
+                        TownStreet.Plant(col,row,tile.TileIndex) is not { } site ||
+                        !Sheet(tile.TileSheet,32,"town") || !seen.Add((site,tile.TileSheet)) ||
+                        read(tile.TileSheet) is not {Width:512,Height:>=496,Art:{ } ink})continue;
+                    var tree=site with {X=site.X-ox,Y=site.Y-oy};
+                    var paint=new Cutout(tree.X*16+tree.Width*8,(tree.Y+tree.Rows)*16,
+                        tree.Width*16,tree.Rows*16){CompleteArt=true};
+                    for(int y=0;y<site.Rows;y++)
+                    for(int x=0;x<site.Width;x++)
+                    {
+                        int wx=site.X+x,wy=site.Y+y,id=(site.Row+y)*32+site.Column+x;
+                        bool Match(MapLayer? source)=>At(source,wx,wy) is StaticTile part &&
+                            part.TileSheet==tile.TileSheet && part.TileIndex==id;
+                        if(TownStreet.Plant(wx,wy,id)!=site ||
+                           !Match(front) && !Match(walls) && !Match(always))continue;
+                        townCanopies[(wx,wy,id)]=(tree,paint);
+                        for(int v=0;v<16;v++)
+                        for(int u=0;u<16;u++)
+                        {
+                            var px=ink[(id/32*16+v)*512+id%32*16+u];
+                            if(px.A>=128)paint.Paint((tree.X+x)*16+u,(tree.Y+y)*16+v,px.PackedValue);
+                        }
+                    }
                 }
             }
         }
     }
 
     (MapTree Tree,Cutout Paint)? TownCanopy(Atlas atlas,int x,int y,float u,float v)=>
-        townCanopies.Count!=0 && atlas.Width==512 && ShoreCatalog.Family(atlas.Name)=="town" &&
-        townCanopies.TryGetValue((x,y,(int)v/16*32+(int)u/16),out var tree)?tree:null;
+        townCanopies.Count!=0 && atlas.Width==512 &&
+        townCanopies.TryGetValue((x,y,(int)MathF.Round(v/16)*32+(int)MathF.Round(u/16)),out var tree) &&
+        TownUpgradeArt.Sheet(atlas.Name)?tree:null;
 
     static bool FlowSheet(string name)=>ShoreCatalog.Family(name).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase);
 

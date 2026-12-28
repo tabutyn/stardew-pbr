@@ -118,7 +118,8 @@ internal enum Design
     MapAnimalAutoTrough, MapAnimalRoll, MapAnimalBale,
     MapGlassPalm, MapGlassFlower, MapGlassPot, MapGlassSprout, MapGlassEdging,
     MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV,
-    MapFarmStatue
+    MapFarmStatue,
+    MapTownLamp, MapTownFence, MapTownBin, MapTownSwings, MapTownSlide
 }
 
 internal static class Designs

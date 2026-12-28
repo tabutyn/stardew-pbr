@@ -1666,7 +1666,7 @@ internal sealed partial class Capture
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
-                _ when PublicScenery.IsModel(siteModel.Design)=>Kind.Prop,
+                _ when PublicScenery.IsModel(siteModel.Design) || TownStreet.Fixture(siteModel.Design)=>Kind.Prop,
                 Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
                 Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
                 _ when IceFestivalArt.Model(siteModel.Design) || FlowerFestivalArt.Model(siteModel.Design)=>Kind.Prop,
@@ -2074,7 +2074,7 @@ internal sealed partial class Capture
             shape=world.Paint[id];
         }
         else if(wallSpan is { } wallKey)id=RoomPanel(wallKey);
-        else if(exhibit.Design!=Design.None || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
+        else if(exhibit.Design!=Design.None || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {
@@ -2111,6 +2111,9 @@ internal sealed partial class Capture
             silhouettes[id]=new(shape.Left,shape.Y-shape.Height,shape.Width,shape.Height);
         if(wallSpan.HasValue)shape=world.Paint[id];
         if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);
+        if(townTree is { } planting)
+            (world.TownPlants??=new())[id]=planting.Tree.Width switch
+                {4=>"town:Tree",3=>"town:Shrub",_=>"town:Bush"};
         if(furnishing is {Design:not Design.None} decorated)
         {
             turns[id]=decorated.Turn;

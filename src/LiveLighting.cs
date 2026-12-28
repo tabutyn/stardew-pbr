@@ -20,6 +20,10 @@ internal sealed class LiveLighting
     internal Action<System.Numerics.Vector3>? ReviewApprove;
     internal Func<bool>? ReviewEditing;
     internal bool EditingNote=>ReviewEditing?.Invoke()==true || orbit?.Editing==true;
+    // Use the presented frame even in orbit and normal view. FocusScene
+    // only exposes lit frames. Never pick against the previous location.
+    internal Frame? ReviewFrame=>farm==Game1.currentLocation && shown!=null?Renderer?.Scene.Frame:null;
+
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel,bool includeFloor=false)
     {
         if(Renderer==null || farm!=Game1.currentLocation || shown==null)return null;

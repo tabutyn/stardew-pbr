@@ -74,7 +74,7 @@ internal sealed partial class ReviewYard
         inventory=SpriteInventory.Open(helper.DirectoryPath,config.NotesFile,config.SpriteInventoryFile);
         editor=new(notes,log,enterSaves:true);
         notes.Changed+=()=>{if(Active)Reload();};
-        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|shoreline|cliffs|section].",Command);
+        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|shoreline|cliffs|town|section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
             {
@@ -112,8 +112,9 @@ internal sealed partial class ReviewYard
         else if(args.Length==1 && string.Equals(args[0],"queue",StringComparison.OrdinalIgnoreCase))Open(0,rebuildQueue:true);
         else if(args.Length==1 && args[0].Equals("shoreline",StringComparison.OrdinalIgnoreCase))Open(0,shoreline:true);
         else if(args.Length==1 && args[0].Equals("cliffs",StringComparison.OrdinalIgnoreCase))Open(0,cliffs:true);
+        else if(args.Length==1 && args[0].Equals("town",StringComparison.OrdinalIgnoreCase))OpenTown();
         else if(args.Length==1 && int.TryParse(args[0],out int number) && number>0)Open(number-1,rebuildQueue:false);
-        else log.Log("Usage: pbr_review [queue|shoreline|cliffs|section]",LogLevel.Info);
+        else log.Log("Usage: pbr_review [queue|shoreline|cliffs|town|section]",LogLevel.Info);
     }
 
     void Input(object? sender,ButtonPressedEventArgs e)
@@ -139,15 +140,15 @@ internal sealed partial class ReviewYard
             helper.Input.Suppress(e.Button);
             return;
         }
-        if(e.Button==SButton.J && nativeCliff!=null && !crossing)
+        if(e.Button==SButton.T && !InRoom)
         {
             helper.Input.Suppress(e.Button);
-            var stops=sections[section].Cliff!.Visits;
-            int step=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift)?-1:1;
-            cliffStop=(cliffStop+step+stops.Length)%stops.Length;
-            var target=stops[cliffStop];
-            Game1.player.setTileLocation(new Vector2(target.X,target.Y));
-            Game1.forceSnapOnNextViewportUpdate=true;
+            OpenTown();
+        }
+        else if(e.Button==SButton.J && nativeCliff!=null && !crossing)
+        {
+            helper.Input.Suppress(e.Button);
+            MoveToStop(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift)?-1:1);
         }
         else if(e.Button==SButton.J && !ShorePages && !CliffPages)
         {
@@ -188,7 +189,7 @@ internal sealed partial class ReviewYard
             var existing=markers.LastOrDefault(n=>TryScreen(n,out var point) && Vector2.DistanceSquared(point,mouse)<144);
             if(existing!=null){editor.Open(existing,true);return;}
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
-            if(live.ReviewPick(pixel,InRoom || AssemblyHit(pixel.X,pixel.Y)) is not V3 contact)
+            if(live.ReviewPick(pixel,InRoom || InTown || AssemblyHit(pixel.X,pixel.Y)) is not V3 contact)
             {
                 Hint("Point at a model and press Z once the scene loads.");
                 return;
@@ -204,7 +205,7 @@ internal sealed partial class ReviewYard
         else Open(0,rebuildQueue:true);
     }
 
-    void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false)
+    void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false,bool town=false)
     {
         if(crossing || InRoom || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
@@ -216,6 +217,11 @@ internal sealed partial class ReviewYard
         try
         {
             var pages=cliffs?CliffSections():shoreline?ShoreSections():rebuildQueue.HasValue || sections.Count==0?BuildSections(rebuildQueue??true):sections;
+            if(town)
+            {
+                if(!pages.Any(page=>page.Key==TownStreet.Page))pages=BuildSections(true);
+                index=pages.FindIndex(page=>page.Key==TownStreet.Page);
+            }
             if(index<0 || index>=pages.Count)
             {
                 Hint($"Review yard sections run from 1 to {pages.Count}.");
@@ -258,7 +264,13 @@ internal sealed partial class ReviewYard
             markers.Clear();
             nativeCliff=native;
             cliffStop=0;
-            if(native!=null)
+            if(page.Key==TownStreet.Page)
+            {
+                foreach(var stop in TownStreet.Stops)
+                    if(entries.TryGetValue(stop.Id,out var target))
+                        stations.Add(new(new Model(stop.Id,target.Name,target.Category),stop.X,1,stop.Y*16,target.GeometryRevision));
+            }
+            else if(native!=null)
             {
                 foreach(var ((x,y),ids) in native.Stations)
                 foreach(string id in ids)
@@ -440,7 +452,7 @@ internal sealed partial class ReviewYard
             int pageNumber=0;
             var items=ordered.ToLookup(item=>Status(item.Id));
             // A whole wall or river moves with its first pending review.
-            var assemblies=Assemblies().Concat(CliffAssemblies()).ToLookup(Priority);
+            var assemblies=Assemblies().Concat(CliffAssemblies()).Prepend(TownSection()).ToLookup(Priority);
             foreach(var status in Enum.GetValues<SpriteReview>())
             {
                 var aisles=items[status].Chunk(ExhibitsPerSection).Select(page=>
@@ -470,6 +482,7 @@ internal sealed partial class ReviewYard
         }
         pages.AddRange(Assemblies());
         pages.AddRange(CliffAssemblies());
+        pages.Add(TownSection());
         return pages;
     }
 
@@ -639,7 +652,14 @@ internal sealed partial class ReviewYard
     internal WorldNote? CreateNote(V3 hit)
     {
         var station=StationAt(hit);
-        if(station==null)return null;
+        if(station==null)
+        {
+            // Unidentified pieces are precisely what a map audit should
+            // capture. Keep a positional note without approving a neighbor.
+            if(InTown && !InRoom)
+                return new WorldNote {Map=MapPrefix+TownStreet.Page,Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z};
+            return null;
+        }
         var local=InRoom?hit:hit-station.Anchor;
         return new WorldNote{
             Map=SavedMapName(Game1.currentLocation.NameOrUniqueName),Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z,
@@ -658,6 +678,12 @@ internal sealed partial class ReviewYard
                 ?new V3(note.X,note.Y,note.Z):null;
         }
         if(IsInteriorMap(note.Map))return null;
+        // The Town page has one persistent map space. Markers at the
+        // far end of town must survive loading a different camera crop.
+        if(note.ModelId!=null && InTown)
+            return SavedMapName(note.Map)==MapPrefix+TownStreet.Page && Streets.Models.Contains(note.ModelId) &&
+                float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
+                ?new V3(note.X,note.Y,note.Z):null;
         if(note.ModelId==null)
             return SavedMapName(note.Map)==SavedMapName(yard!.NameOrUniqueName) &&
                 float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
@@ -766,10 +792,11 @@ internal sealed partial class ReviewYard
                 var visits=sections[section].Cliff!.Visits;
                 page=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}  ·  J {cliffStop+1}/{visits.Length}  ·  [ ] Pages";
             }
+            if(!InTown)page+="  ·  T Town";
             page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
             page+=CliffPages?"  ·  L Queue":"  ·  L Cliffs";
         }
-        if(!ShorePages && !CliffPages && NextRoom() is { } next)
+        if(nativeCliff==null && !ShorePages && !CliffPages && NextRoom() is { } next)
             page+=$"  ·  J  {next.Name} ({next.Count} open)";
         DrawLabel(b,page,20);
         if(station!=null)

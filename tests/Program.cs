@@ -58,6 +58,7 @@ MazeChecks.Run(Check);
 SummitChecks.Run(Check);
 TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);
+TownStreetChecks.Run(Check);
 TheaterChecks.Run(Check);
 TownUpgradeChecks.Run(Check);
 RegionalFormChecks.Run(Check);

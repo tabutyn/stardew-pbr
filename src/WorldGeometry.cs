@@ -22,6 +22,7 @@ internal sealed class WorldGeometry
     internal JunglePaint[]? Jungle;
     internal bool[]? CavernPaint;
     internal HashSet<int>? CavernPlants;
+    internal Dictionary<int,string>? TownPlants;
     internal byte[]? SummitPaint, SummitCollar;
     public RimApproaches? Rim;
     internal readonly List<(int Left,int Right,int Start,int Rise)> ShelfApproaches=new();

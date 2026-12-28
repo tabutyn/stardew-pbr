@@ -397,9 +397,16 @@ internal sealed partial class Survey
             }
         }
         if(!artAngle && scene.Frame.World.PortalStone!=null)DrawPortal();
+        // The Town sheet and the outdoor sheet overlap in Front and
+        // AlwaysFront. At the game angle use the captured owner and its
+        // actual pick depth. Rotate either kind of tree as normal in orbit.
+        bool townCrowns=artAngle && (paint || normals) && scene.Frame.World.TownPlants!=null;
+        bool Crown(int id)=>townCrowns && (uint)id<scene.Proxies.Length &&
+            scene.Frame.Sprites[id].Kind==Kind.Canopy;
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var p=scene.Proxies[id];
+            if(Crown(id))continue;
             if(elevationMap && p.Art.Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge or Kind.DescendingRidge) &&
                p.Art.Design!=Design.IslandSuspension && !GorgeBridge.Model(p.Art.Design))continue;
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
@@ -427,10 +434,17 @@ internal sealed partial class Survey
         if(elevationMap)return;
         foreach(var part in scene.Fences.Parts)
             if(!artAngle || !paint || !scene.Fences.UsesNativeWood(part.Owner))Bar(part);
-        if(artAngle && (paint || normals) && (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
+        if(!townCrowns && artAngle && (paint || normals) &&
+            (scene.Fences.HasNativeWood || Array.Exists(scene.Proxies,p=>p.Mesh?.NativeContacts==true)))
             NativeSurfaces();
         timber=default;owner=-1;
-        foreach(var s in scene.Sheets)Panel(s);
+        foreach(var s in scene.Sheets)
+            if(!Crown(s.ProxyOwner))Panel(s);
+        if(townCrowns)
+        {
+            sheet=null;
+            NativeSurfaces(true);
+        }
         if(actors!=null)
         for(int i=0;i<actors.Length;i++)
         {
@@ -467,7 +481,7 @@ internal sealed partial class Survey
         if(scene.Frame.World.CliffYard && !artAngle && up>.001f)CliffFloor();
     }
 
-    void NativeSurfaces()
+    void NativeSurfaces(bool townCrowns=false)
     {
         for(int y=firstRow;y<endRow;y++)
         for(int x=0;x<rw;x++)
@@ -476,8 +490,9 @@ internal sealed partial class Survey
             int sy=(int)Floor(pivot.Y-pivot.Z+(y+.5f-anchor.Y)/scale);
             if((uint)sx>=w || (uint)sy>=h)continue;
             int i=sy*w+sx,id=scene.Frame.Owner[i];
-            if(!scene.Fences.UsesNativeWood(id) && scene.Proxies[id].Mesh?.NativeContacts!=true)continue;
-            if(normals && !scene.HasRelief(id))continue;
+            bool crown=townCrowns && scene.Frame.Sprites[id].Kind==Kind.Canopy;
+            if(!crown && !scene.Fences.UsesNativeWood(id) && scene.Proxies[id].Mesh?.NativeContacts!=true)continue;
+            if(normals && !crown && !scene.HasRelief(id))continue;
             // Preserve the capture's paint order with the same fitted
             // depth as live picking. Rotated views use the physical mesh.
             var sprite=scene.Frame.Sprites[id];
