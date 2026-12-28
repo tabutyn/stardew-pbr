@@ -2129,7 +2129,10 @@ internal sealed partial class Capture
                     mineral.B*light.B/255).PackedValue;
             }
         }
-        bool rock=vineWall || portalTile || trailStone || cavernStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+        bool meadowStone=tex.Art!=null && tex.Width==16*16 && tex.Name.EndsWith("outdoorstilesheet2") &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
+            tileData[ty*tileColumns+tx].MeadowCliff && MeadowlandCliffs.Rock(desertIndex);
+        bool rock=vineWall || portalTile || trailStone || cavernStone || meadowStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);

@@ -108,6 +108,8 @@ internal static class MapTerrain
         WalkLevels.Plan? walkPlan=null;
         short[]? farmBasin=null;
         bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
+        bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase) &&
+            MeadowlandCliffs.Native(BackTile,(x,y)=>SecondOutdoor(buildings,x,y));
         if(back!=null)
         {
             if(location is StardewValley.Locations.IslandWest || visit?.Source=="Island_W")
@@ -117,7 +119,8 @@ internal static class MapTerrain
             else if(farmMap!=null)
                 farmBasin=FarmWalkBasins.Measure(farmMap,back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk);
         }
-        int BeachBoard(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:16} sheet} cell &&
+        int BeachBoard(int x,int y)=>SecondOutdoor(back,x,y);
+        static int SecondOutdoor(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is {TileSheet:{SheetWidth:16} sheet} cell &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
                 .EndsWith("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?cell.TileIndex:-1;
         int BeachSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
@@ -505,6 +508,7 @@ internal static class MapTerrain
                 NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
+                MeadowCliff:meadow && nativeCliff && MeadowlandCliffs.Tile(x,y),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));
