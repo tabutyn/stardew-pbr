@@ -179,9 +179,41 @@ internal static class TerrainTests
             "the mine roof, jambs and passage agree with every original-camera terrain sample");
     }
 
+    static void MeadowBridge(Action<bool,string> check)
+    {
+        const int size=32;
+        var tiles=new TileInfo[4];
+        tiles[3]=new(Water:true,Deck:true,MeadowCreek:true,MeadowBridge:true);
+        var shape=new SpriteProfiles(size,size);
+        var owner=new int[size*size];
+        for(int y=16;y<size;y++)
+        for(int x=16;x<size;x++)
+        {
+            bool board=x is >=20 and <28;
+            shape.DeckSample(x,y,board);
+            owner[y*size+x]=board?2:1;
+        }
+        var floor=new float[18*18];
+        Array.Fill(floor,(float)Terrain.DefaultWater);
+        var frame=new Frame(size,size,new byte[size*size*3],owner,
+            new[]{new Sprite(Kind.Ground,0,0,size,size),new Sprite(Kind.Water,16,16,16,16),
+                new Sprite(Kind.Wood,20,16,8,16)},Array.Empty<Vector2>(),Tiles:tiles)
+        {
+            Profiles=shape,
+            World=new WorldGeometry{Coast=new ShoreTile?[]{null,null,null,new(Terrain.DefaultWater,floor)}}
+        };
+        var terrain=new Terrain(frame,tiles);
+        int deck=24+26*size,water=18+26*size;
+        check(terrain.Plank(deck) && terrain.Height(deck)==0 && !terrain.Visible(deck) &&
+            terrain.Bed(deck)==Terrain.DefaultWater && terrain.Visible(water) &&
+            terrain.Height(water)==Terrain.DefaultWater,
+            "a creek plank stays level and covers the visible lake even when it shares a fitted bank tile");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         MountainMine(check);
+        MeadowBridge(check);
         DesertWater(check);
         ShoreCorner(check);
         check(Terrain.ParseHeight("12")==12 && Terrain.ParseHeight("-64")==-64 && Terrain.ParseHeight("96")==96,

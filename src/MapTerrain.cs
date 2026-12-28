@@ -361,7 +361,9 @@ internal static class MapTerrain
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
             // 884 and 885 are planks on the first outdoor sheet and
             // diagonal bank sprites on the second. Match the sheet too.
-            bool deck=beachPier || water && Terrain.BridgeTile(FirstStone(x,y));
+            bool meadowBridge=meadowWest && water && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
+                MeadowlandCliffs.CreekBridge(x,y,FirstStone);
+            bool deck=beachPier || water && (Terrain.BridgeTile(FirstStone(x,y)) || meadowBridge);
             if(Property("StardewPBR.Deck") is string value)
             {
                 if(bool.TryParse(value,out bool flag))deck=flag;
@@ -595,7 +597,9 @@ internal static class MapTerrain
                 NativeFlat:(farmBasin!=null || groveFloor!=null) && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
-                MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),
+                MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),MeadowBridge:meadowBridge && deck,
+                MeadowBridgeLanding:meadowWest && dry && x is >=24 and <=26 &&
+                    y is 17 or 18 or 22 or 23 && MeadowlandCliffs.CreekBridge(25,20,FirstStone),
                 IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
                 CalderaLava:calderaLava,
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||

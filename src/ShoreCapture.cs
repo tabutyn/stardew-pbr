@@ -7,7 +7,8 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
-    readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool OpenSea);
+    readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool OpenSea,
+        ShoreArt? Deck=null);
     readonly Dictionary<int,Coast> coast=new();
     readonly Dictionary<(int X,int Y),Coast> coastBorder=new();
     Atlas? shoreGround;
@@ -24,11 +25,16 @@ internal sealed partial class Capture
         bool nativeForest=world.ForestBluffs && location.Name=="Forest";
         bool caldera=tileData.Any(tile=>tile.CalderaLava);
         bool grove=tileData.Any(tile=>tile.GroveTerrace);
+        bool meadow=tileData.Any(tile=>tile.MeadowCreek);
         var art=new Dictionary<(TileSheet,int,bool),ShoreArt?>();
         var seaInk=new Dictionary<(TileSheet,int,bool),bool>();
         int columns=(w+15)/16,rows=(h+15)/16,ox=region.X/16,oy=region.Y/16;
         Tile? Upper(int x,int y)=>upper!=null && (uint)x<upper.LayerWidth && (uint)y<upper.LayerHeight
             ?upper.Tiles[x,y]:null;
+        bool meadowCrossing=meadow && MeadowlandCliffs.CreekBridge(25,20,(x,y)=>
+            MapTerrain.FirstFrame(Upper(x,y)) is {TileSheet:{SheetWidth:25} sheet} stamp &&
+            ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
+                ?stamp.TileIndex:-1);
         bool DryAt(int x,int y)
         {
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight)return false;
@@ -93,19 +99,23 @@ internal sealed partial class Capture
             }
         }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(nativeForest || caldera || grove)
+        if(nativeForest || caldera || grove || meadow)
         {
-            // Bank contacts can use texels from the adjacent tile.
-            // Preserve those tiles when the camera clips the shore.
-            for(int x=-1;x<=columns;x++)
+            // Meadowlands has several connected banks beneath the same
+            // crossing. Retain enough offscreen rock for their shared solve.
+            int margin=meadow?3:1;
+            for(int ring=1;ring<=margin;ring++)
             {
-                Border(x,-1);
-                Border(x,rows);
-            }
-            for(int y=0;y<rows;y++)
-            {
-                Border(-1,y);
-                Border(columns,y);
+                for(int x=-ring;x<columns+ring;x++)
+                {
+                    Border(x,-ring);
+                    Border(x,rows+ring-1);
+                }
+                for(int y=1-ring;y<rows+ring-1;y++)
+                {
+                    Border(-ring,y);
+                    Border(columns+ring-1,y);
+                }
             }
         }
         if(coast.Values.Concat(coastBorder.Values).Any(t=>t.Art?.Family is "outdoorstilesheet" or "outdoorstilesheet2"))
@@ -129,7 +139,7 @@ internal sealed partial class Capture
 
         void Read(int tx,int ty,TileInfo t,bool inside)
         {
-            if(!t.Water && !t.CalderaLava || t.Deck || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
+            if(!t.Water && !t.CalderaLava || t.Deck && !t.MeadowBridge || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
                 t.Material is not (null or Kind.Water))return;
             int x=tx+ox,y=ty+oy;
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight ||
@@ -163,7 +173,10 @@ internal sealed partial class Capture
             }
             // The yard also shows isolated wetland plants. Their solid
             // pixels interrupt reflections even in the middle of a pool.
-            var rock=Standard?Sprite(floor.Tiles[x,y],true):null;
+            // The Meadowlands crossing paints submerged stone under its
+            // boards. Its Back stamp still supplies the bank at a crop edge.
+            bool crossingRock=meadowCrossing && x is >=23 and <=25 && y is 19 or 20;
+            var rock=Standard || crossingRock?Sprite(back,true):null;
             bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
             if(edges==0 && rock==null && !belowCliff && (!shoreReview || Upper(x,y)==null))return;
             // Uncatalogued water uses the same shared edges without
@@ -175,10 +188,28 @@ internal sealed partial class Capture
                 (above==null || SeaInk(above,true));
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
                 ?Sprite(front.Tiles[x,y]):null;
-            var stamp=new Coast(edges,level,sprite,cap,rock,openSea);
+            ShoreArt? deck=null;
+            if(meadowCrossing && (inside?t.MeadowBridge:x==25 && y==20) && above is { } board)
+            {
+                deck=new(read(Game1.content.Load<Texture2D>(board.TileSheet.ImageSource)),
+                    board.TileSheet.SheetWidth,MeadowlandCliffs.CreekBridgeMiddle,"outdoorstilesheet");
+                if(inside && deck is { } plank)
+                    VisitDeck(plank,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
+            }
+            var stamp=new Coast(edges,level,sprite,cap,rock,openSea,deck);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
         }
+    }
+
+    static void VisitDeck(ShoreArt board,Action<int,int,bool> sample)
+    {
+        if(board.Source.Art is not { } timber)return;
+        int u=board.Id%board.Columns*16,v=board.Id/board.Columns*16;
+        if(u+16>board.Source.Width || v+16>board.Source.Height)return;
+        for(int y=0;y<16;y++)
+        for(int x=0;x<16;x++)
+            sample(x,y,timber[(v+y)*board.Source.Width+u+x].A>=128);
     }
 
     // Build on the capture worker, from detached pixels only. A stationary
@@ -189,8 +220,9 @@ internal sealed partial class Capture
         var fitted=world.Coast=new ShoreTile?[tileData.Length];
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
-        bool pond=coast.Values.Any(cell=>cell.Rock.HasValue);
-        bool native=shoreReview || pond || coast.Values.Concat(coastBorder.Values)
+        bool nativeRock=coast.Values.Any(cell=>cell.Rock.HasValue);
+        bool pond=Standard && nativeRock;
+        bool native=shoreReview || nativeRock || coast.Values.Concat(coastBorder.Values)
             .Any(cell=>cell.Art.HasValue || cell.OpenSea);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
@@ -254,6 +286,14 @@ internal sealed partial class Capture
                 ink=(ShoreFit.Contact[])ink.Clone();
                 for(int j=0;j<256;j++)
                     if(cap[j]!=ShoreFit.Contact.Water)ink[j]=cap[j];
+            }
+            if(cell.Deck is { } board && ink!=null)
+            {
+                // Leave the liquid plane under the board silhouette.
+                // Surrounding stone remains exposed through its margins.
+                var below=(ShoreFit.Contact[])ink.Clone();
+                VisitDeck(board,(u,v,solid)=>{if(solid)below[v*16+u]=ShoreFit.Contact.Water;});
+                ink=below;
             }
             // A missing diagonal in a review assembly is explicitly
             // open water. Unknown game tiles retain a geometric fallback.
