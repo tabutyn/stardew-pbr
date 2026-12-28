@@ -1685,7 +1685,9 @@ internal sealed partial class Capture
             sideTile.IslandEastReturn && IslandNortheast.GrassReturn((int)cellTile.X,(int)cellTile.Y,tile);
         var mountainTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
             ?MountainCanopy(tex,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
-        if(mountainTree.HasValue)k=Kind.Canopy;
+        var townTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
+            ?TownCanopy(tex,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
+        if(mountainTree.HasValue || townTree.HasValue)k=Kind.Canopy;
         if(terrainOnly && (k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
             outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
         if(!terrainOnly && (outdoors || backwoods && outdoorSheet) && terrain.FenceReturn(tile,tx,ty) is { } turn)
@@ -1737,11 +1739,12 @@ internal sealed partial class Capture
         bool side=outdoors && MapGeometry.SideTile(tile);
         bool grassEdge=tex.Art!=null && !Standard && outdoorSheet && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
             r.Y==0 && s.X==0;
-        if(k==Kind.Canopy && (mountainTree??cavernShrub??shorePalm??MapTree.FromTile(tile,tx,ty)) is MapTree group)
+        if(k==Kind.Canopy && (mountainTree??townTree?.Tree??cavernShrub??shorePalm??MapTree.FromTile(tile,tx,ty)) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))
             {
                 if(mountainTree.HasValue && mountainCanopy is { } canopy)shape=canopy.Paint;
+                else if(townTree is { } town)shape=town.Paint;
                 else
                 {
                     if(!treeAlpha.TryGetValue(tex,out var alpha) && tex.Art!=null)
@@ -1973,7 +1976,7 @@ internal sealed partial class Capture
             }
         }
         if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Railing)shape.ProxyOwner=id;
-        if(mountainTree.HasValue && shape!=null)
+        if((mountainTree.HasValue || townTree.HasValue) && shape!=null)
             silhouettes[id]=new(shape.Left,shape.Y-shape.Height,shape.Width,shape.Height);
         if(wallSpan.HasValue)shape=world.Paint[id];
         if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);

@@ -1,0 +1,109 @@
+using xTile.Tiles;
+using MapLayer=xTile.Layers.Layer;
+
+namespace StardewPBR;
+
+internal sealed partial class Capture
+{
+    readonly List<(TownCliffCourses.Band Band,Atlas Atlas,int[] Frames,int[] Feet)> townCourses=new();
+    readonly Dictionary<(int X,int Y,int Frame),(MapTree Tree,Cutout Paint)> townCanopies=new();
+    bool townSouth,townMaze;
+
+    void ReadTownCliffs(MapLayer walls,MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read)
+    {
+        Tile? At(MapLayer? layer,int x,int y)=>layer!=null && (uint)x<layer.LayerWidth &&
+            (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
+        bool Sheet(TileSheet sheet,int columns,string family)=>sheet.SheetWidth==columns &&
+            ShoreCatalog.Family(sheet.ImageSource).Equals(family,StringComparison.OrdinalIgnoreCase);
+        int Rock(MapLayer? layer,int x,int y)=>At(layer,x,y) is StaticTile tile &&
+            Sheet(tile.TileSheet,25,"outdoorsTileSheet")?tile.TileIndex:-1;
+        int Wall(int x,int y)=>Rock(walls,x,y);
+        bool north=TownCliffCourses.NorthSite(Wall);
+        townSouth=TownCliffCourses.SouthSite(Wall);
+        townMaze=TownCliffCourses.MazeSite(Wall,(x,y)=>Rock(always,x,y));
+        if(north)
+        {
+            Course(TownCliffCourses.NorthUpper);
+            Course(TownCliffCourses.NorthLower);
+            Tree(41,2,3,3,786);
+            Tree(44,1,3,3,786);
+            Tree(47,3,2,2,882);
+            Tree(53,2,2,2,882);
+            Tree(58,1,3,3,786);
+        }
+        if(townSouth)
+        {
+            Course(TownCliffCourses.South);
+            Tree(56,48,4,5,846);
+        }
+        if(townMaze)Course(TownCliffCourses.Maze);
+
+        void Course(TownCliffCourses.Band band)
+        {
+            if(region.X>=band.Right || region.X+w<=band.Left || region.Y>=band.Bottom || region.Y+h<=band.Top ||
+                At(walls,band.Left/16,band.Foot) is not StaticTile foot ||
+                read(foot.TileSheet) is not {Width:400,Height:>=352,Art:not null} atlas)return;
+            int left=band.Left/16,top=band.Top/16,columns=(band.Right-band.Left)/16;
+            int rows=(band.Bottom+15)/16-top;
+            var frames=new int[columns*rows];
+            for(int y=0;y<rows;y++)
+            for(int x=0;x<columns;x++)
+            {
+                int col=x+left,row=y+top;
+                int id=Wall(col,row);
+                if(row==band.Foot-3 && band==TownCliffCourses.Maze && Rock(always,col,row) is var crest && crest>=0)
+                    id=crest;
+                frames[y*columns+x]=id>=0 && SpriteProfiles.RockTile(id)?id:-1;
+            }
+            var feet=Enumerable.Range(left,columns).Select(col=>Wall(col,band.Foot)).ToArray();
+            townCourses.Add((band,atlas,frames,feet));
+        }
+
+        void Tree(int left,int top,int width,int height,int first)
+        {
+            if(terrainOnly || region.X>=(left+width)*16 || region.X+w<=left*16 ||
+                region.Y>=(top+height)*16 || region.Y+h<=top*16 ||
+                At(front,left,top) is not StaticTile leaf || leaf.TileIndex!=first ||
+                !Sheet(leaf.TileSheet,32,"town") || read(leaf.TileSheet) is not {Width:512,Art:{ } ink} atlas)return;
+            bool Match(Tile? tile,int id)=>tile is StaticTile && tile.TileIndex==id && tile.TileSheet==leaf.TileSheet;
+            var tree=new MapTree(left-region.X/16,top-region.Y/16,width,height,first%32,first/32);
+            var paint=new Cutout(tree.X*16+width*8,(tree.Y+height)*16,width*16,height*16){CompleteArt=true};
+            for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+            {
+                int col=left+x,row=top+y,id=first+y*32+x;
+                if(!Match(At(front,col,row),id) && !Match(At(walls,col,row),id) &&
+                    !Match(At(always,col,row),id))continue;
+                townCanopies[(col,row,id)]=(tree,paint);
+                for(int v=0;v<16;v++)
+                for(int u=0;u<16;u++)
+                {
+                    var px=ink[(id/32*16+v)*atlas.Width+id%32*16+u];
+                    if(px.A>=128)paint.Paint(tree.X*16+x*16+u,tree.Y*16+y*16+v,px.PackedValue);
+                }
+            }
+        }
+    }
+
+    (MapTree Tree,Cutout Paint)? TownCanopy(Atlas atlas,int x,int y,float u,float v)=>
+        townCanopies.Count!=0 && atlas.Width==512 && ShoreCatalog.Family(atlas.Name)=="town" &&
+        townCanopies.TryGetValue((x,y,(int)v/16*32+(int)u/16),out var tree)?tree:null;
+
+    void FitTownCliffArt()
+    {
+        foreach(var (band,atlas,frames,feet) in townCourses)
+        {
+            uint Ink(int frame,int x,int y)=>atlas.Art![(frame/25*16+y)*400+frame%25*16+x].PackedValue;
+            int width=band.Right-band.Left,columns=width/16;
+            int offset=band.Top%16;
+            (uint,bool) Pixel(int x,int y)
+            {
+                y+=offset;
+                int id=frames[y/16*columns+x/16];
+                return (id>=0?Ink(id,x%16,y%16):0,false);
+            }
+            var field=new CliffReliefField(width,band.Bottom-band.Top,Pixel,CliffProfile.TurfPalette(Ink));
+            profiles.TownCliffs.Add((band,field,feet));
+        }
+    }
+}

@@ -209,6 +209,15 @@ foreach(var layer in map.Layers)
             front.Tiles[x,y-3] is StaticTile overlay && overlay.TileSheet==tile.TileSheet
                 ?overlay.TileIndex:-1;
         var match=CliffArt.Match(foot,Above,frontCrest);
+        var always=layer.Id=="Buildings"?map.GetLayer("AlwaysFront"):null;
+        int UpperPaint(int u,int v)=>always!=null && (uint)u<always.LayerWidth &&
+            (uint)v<always.LayerHeight && always.Tiles[u,v] is StaticTile t && t.TileSheet==tile.TileSheet?t.TileIndex:-1;
+        bool mazeCrest=match==null && Above(3)<0 && TownCliffCourses.MazeColumn(x,y) &&
+            TownCliffCourses.MazeSite(At,UpperPaint);
+        if(mazeCrest)match=CliffArt.Match(foot,n=>n==3?UpperPaint(x,y-3):Above(n));
+        var townShort=layer.Id=="Buildings" && Above(3)<0 && TownCliffCourses.SouthShort(x,y) &&
+            TownCliffCourses.SouthSite(At)?CliffArt.ShortCourse(foot,Above(2),Above(1)):null;
+        if(townShort.HasValue)Record(shortCourses,townShort.Value,location,x,y,3);
         if(layer.Id=="Buildings" && y==FlowerDanceCliffs.NorthFoot &&
             FlowerDanceCliffs.NorthCourse(x,y,foot,Above) is {Short:true} shortCourse &&
             FlowerDanceCliffs.Native(At,(u,v)=>front!=null &&
@@ -247,7 +256,8 @@ foreach(var layer in map.Layers)
         if(match is { } stack)
         {
             if(layer.Id=="Buildings" && (foot is <545 or >548 || taper))
-                Record(courses,stack,location,x,y,stack.Cap<0?4:5,stack.Crest==Above(3)?-1:frontCrest);
+                Record(courses,stack,location,x,y,stack.Cap<0?4:5,
+                    stack.Crest==Above(3)?-1:mazeCrest?stack.Crest:frontCrest,mazeCrest?"AlwaysFront":"Front");
             else Record(elsewhere,layer.Id+" "+string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);
         }
         else if(layer.Id=="Buildings" && y>=3 && layer.Tiles[x,y-3] is StaticTile
@@ -256,7 +266,7 @@ foreach(var layer in map.Layers)
             Record(coveredCourses,covered,location,x,y,3);
         else if(layer.Id=="Buildings" && y==2 && CliffArt.Match(foot,Above,northEdge:true) is {NorthEdge:true} clipped)
             Record(northEdges,clipped,location,x,y,3);
-        else if(layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
+        else if(townShort==null && layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
             Terrain.SewerStack(foot,Above(1),Above(2),Above(3),Above(4)) ||
             taper || foot is 1708 or 1710 or >=1956 and <=1958))
             Record(unknown,string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);
@@ -264,13 +274,13 @@ foreach(var layer in map.Layers)
 
     // Match the complete column on the copy, including any blank
     // upper cells. A frame elsewhere on the map is insufficient.
-    void Record<T>(Dictionary<T,Uses> groups,T key,string asset,int u,int v,int depth=4,int frontCrest=-1) where T:notnull
+    void Record<T>(Dictionary<T,Uses> groups,T key,string asset,int u,int v,int depth=4,int frontCrest=-1,string paintLayer="Front") where T:notnull
     {
         if(!groups.TryGetValue(key,out var group))groups[key]=group=new($"{asset} ({u},{v})");
         group.Count++;
         group.Maps.Add(asset);
         if(!routes.TryGetValue(asset,out var stops) || layer.Id=="Paths")return;
-        if(frontCrest>=0 && seenTiles.GetValueOrDefault((asset,"Front",u,v-3),-1)!=frontCrest)return;
+        if(frontCrest>=0 && seenTiles.GetValueOrDefault((asset,paintLayer,u,v-3),-1)!=frontCrest)return;
         for(int j=0;j<depth;j++)
         {
             int original=(uint)(v-j)<layer.LayerHeight && layer.Tiles[u,v-j] is StaticTile t &&

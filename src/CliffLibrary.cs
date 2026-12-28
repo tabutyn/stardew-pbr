@@ -32,7 +32,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     // Many maps replace one piece with a cracked or grass-covered variant.
     // Only the full, same-sheet silhouette qualifies for a shared profile.
     internal bool Known=>Short?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
-        (542,467,490) or (543,468,518):
+        (542,467,490) or (543,468,518) or (542,492,448) or (543,493,518):
         Cover>=0?Crest<0 && Cap<0 && (Foot,Upper,Lower,Cover) is
         (542,492,448,23) or (542,492,517,7):
         NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is

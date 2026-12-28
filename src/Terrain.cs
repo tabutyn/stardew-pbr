@@ -786,6 +786,7 @@ internal sealed partial class Terrain
         if(hilltop)FitHilltopCreek(f.Area);
         FitSecretGrove(f);
         FitTownTerraces(f);
+        FitTownCliffCourses(f);
         if(tiles.Any(t=>t.IslandOutlet))FitIslandOutlet(f.Area);
         if(tiles.Any(t=>t.IslandTrailReturn))FitIslandTrailReturn(f);
         FitIslandCavern(f);
