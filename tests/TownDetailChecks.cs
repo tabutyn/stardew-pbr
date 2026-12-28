@@ -195,11 +195,38 @@ internal static class TownDetailChecks
         check(wide.Column(2,7)==bench.Column(2,7) && wide.Column(4,7)==bench.Column(4,7) &&
             wide.Underside(32,7)==5.2f && wide.Column(32,7)==6.75f && wide.Underside(59,12)<1,
             "the four-tile bench adds planks between the same measured armrests");
-        var fittedBench=TownNative.Attach(bench,Design.TownBench,(x,y)=>
-            y==16 && x is 9 or 10 or 13 or 14 ?0xff997755u:0);
-        check(fittedBench.Hit(9,16,out _,out _) && !fittedBench.Hit(11,16,out _,out _) &&
-            fittedBench.Hit(13,16,out _,out _) && !fittedBench.Hit(15,16,out _,out _),
-            "the Town bench keeps the true slat openings in the shadow mesh");
+        var slats=new byte[32*32];
+        for(int y=9;y<31;y++)
+        for(int x=1;x<31;x++)
+            if(y<14 || y is >=18 and <=25 ||
+               y<18 && (x<8 || x>=24 || x is 9 or 10 or 13 or 14) ||
+               y>=26 && (x is >=3 and <=5 or >=27 and <=29))
+                slats[y*32+x]=1;
+        var fittedBench=Builder.TownHardware(Design.TownBench,32,32,slats);
+        check(fittedBench.NativeContacts &&
+            Enumerable.Range(0,slats.Length).All(i=>fittedBench.Hit(i%32,i/32,out _,out _)==(slats[i]!=0)) &&
+            fittedBench.Hit(12,20,out float seatTop,out var seatNormal) && seatTop is >6.45f and <=6.75f && seatNormal.Z>.9f &&
+            fittedBench.WorldFaces.All(f=>f.CastsShadow),
+            "the full Town bench keeps the authored slat holes, flat seat and grounded narrow legs in the shadow mesh");
+        byte[] SideArt(bool mirror)
+        {
+            var mask=new byte[16*48];
+            for(int y=8;y<=46;y++)
+            for(int x=1;x<=14;x++)
+                if(y<=15 && x<=4 || y==15 && x is >=6 and <=13 ||
+                   y is >=16 and <=42 && (y!=21 || x is <=4 or 6 or 7 or 8 or 11 or 12 or 13) ||
+                   y>=43 && (x is >=3 and <=5 or >=12 and <=14))
+                    mask[y*16+(mirror?15-x:x)]=1;
+            return mask;
+        }
+        check(new[]{false,true}.All(mirror=>
+        {
+            var paint=SideArt(mirror);
+            var fitted=Builder.TownHardware(mirror?Design.TownRightBench:Design.TownSideBench,16,48,paint);
+            return fitted.NativeContacts && fitted.WorldFaces.All(f=>f.CastsShadow) &&
+                fitted.Hit(mirror?13:2,8,out _,out _) && !fitted.Hit(mirror?10:5,21,out _,out _) &&
+                Enumerable.Range(0,paint.Length).All(i=>fitted.Hit(i%16,i/16,out _,out _)==(paint[i]!=0));
+        }),"both native side benches support the painted lips, gaps and feet at the game camera angle");
         var picnic=Build(Design.TownPicnic,48,48);
         var pot=Build(Design.TownPicnicPot,16,32);
         check(picnic.Hit(24,15,out float rearSeat,out var rearFlat) && rearSeat==5.5f && rearFlat.Z>.99f &&

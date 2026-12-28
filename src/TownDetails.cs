@@ -377,14 +377,12 @@ internal sealed partial class Builder
         }
     }
 
-    internal void ParkBench(int width,bool[]? slats=null)
+    void ParkBench(int width)
     {
         Box(3,width-3,1.25f,7.2f,5.2f,6.75f);
         Box(3,width-3,1.25f,2.5f,4.5f,5.4f);
         Box(2,width-2,8,10.5f,10.6f,11.5f);
         Box(2,width-2,7,8.6f,4.55f,5.6f);
-        // The end stamps are fixed width. Native center tiles will
-        // contribute their own slat runs in the live capture.
         foreach(var (x,end) in new[]{(1,8),(width-8,width-1)})
         {
             Box(x,end,8,10,5.55f,10.6f);
@@ -395,20 +393,26 @@ internal sealed partial class Builder
             Box(x,x+2,7.75f,10,7,10.6f);
             LeaningRail(x,x+4,1.5f,8,7.65f,8.25f,1.25f);
         }
-        // Synthetic previews lack an atlas. Keep the correct family
-        // pitch and let TownNative substitute the actual slat runs.
-        if(slats==null)
-        {
-            for(int x=8;x<width-8;x+=4)Box(x,x+2,8.2f,10,5.55f,10.6f);
-            return;
-        }
-        for(int x=8;x<width-8;)
-        {
-            if(!slats[x]){x++;continue;}
-            int start=x++;
-            while(x<width-8 && slats[x])x++;
-            Box(start,x,8.2f,10,5.55f,10.6f);
-        }
+        for(int x=8;x<width-8;x+=4)Box(x,x+2,8.2f,10,5.55f,10.6f);
+    }
+
+    void FitTownBench(int width,Func<int,int,bool> ink)
+    {
+        const int h=32;
+        // The snow and caps change the upper edge by one texel. Each open
+        // slat in the two end stamps and repeated spans stays open to rays.
+        AppendPaintedVolume(width,h,(x,y)=>y<19 && ink(x,y),(x,y,_)=>
+            (Math.Max(4.75f,h-y-8.6f),Math.Max(4.1f,h-y-10.8f)),compact:true);
+        AppendPaintedVolume(width,h,(x,y)=>y is >=19 and <24 && ink(x,y),(x,y,_)=>
+            (y==21?6.45f:6.75f,5.2f),compact:true);
+        AppendPaintedVolume(width,h,(x,y)=>y is >=24 and <=26 && (y<26 || !ink(x,28)) && ink(x,y),(x,y,_)=>
+            (5.2f,4.1f),compact:true);
+        AppendPaintedVolume(width,h,(x,y)=>y>=26 && (y>26 || ink(x,28)) && ink(x,y),(x,y,_)=>
+            (Math.Max(.4f,h-y-1.25f),Math.Max(0,h-y-2.7f)),compact:true);
+        // Feet beneath the rear of the seat align to the same source
+        // columns as the front legs, while the ground in between is open.
+        for(int x=0;x<width;x++)
+            if(ink(x,28) && ink(x,22) && ink(x,23))Box(x,x+1,8.1f,9.25f,0,5.3f);
     }
 
     void SideParkBench(bool mirror)
@@ -433,6 +437,39 @@ internal sealed partial class Builder
             static Vector3 Flip(Vector3 p)=>p with {X=16-p.X};
             faces[i]=f with {A=Flip(f.A),B=Flip(f.B),C=Flip(f.C),Out=f.Out with {X=-f.Out.X}};
         }
+    }
+
+    void FitTownSideBench(bool mirror,Func<int,int,bool> ink)
+    {
+        const int w=16,h=48;
+        int X(int x)=>mirror?w-x-1:x;
+        bool Back(int x,int y)=>x<5;
+        // Both painted back slats extend along the seat. Their separate
+        // heights let light pass between them from a rotated view.
+        Slat(14,15.5f,1.1f,24,8,33,Back);
+        Slat(8.75f,10.25f,1.05f,24,15,39,Back);
+        // The darker course along the middle is the joint between
+        // the seat boards. The gaps at the high end follow the sprite.
+        AppendPaintedVolume(w,h,(x,y)=>X(x)>=5 && y is >=17 and <40 && ink(x,y),(x,y,_)=>
+        {
+            float z=7.5f-(X(x)==10?.35f:0);
+            return (z,5.55f);
+        },compact:true);
+        Slat(5.4f,13.15f,19.55f,22.4f,15,22,(x,y)=>x>=5);
+        // The low front rail meets the two visible legs. The other
+        // pair sits beneath the far end of the same seat.
+        AppendPaintedVolume(w,h,(x,y)=>y>=39 && (y>=40 || X(x)<5) && ink(x,y),(x,y,_)=>
+            (Math.Max(0,h-y-.85f),Math.Max(0,h-y-2.75f)),compact:true);
+        Brace(3,5.1f,20.35f,22.6f,0,7.25f);
+        Brace(11.85f,13.85f,20.35f,22.6f,0,7.25f);
+        Brace(1.4f,4.5f,20.35f,22.6f,6,15.5f);
+        Brace(1.4f,4.5f,.95f,2.85f,6,15.5f);
+
+        void Slat(float low,float high,float near,float far,int top,int end,Func<int,int,bool> part)=>
+            AppendPaintedVolume(w,h,(x,y)=>y>=top && y<end && part(X(x),y) && ink(x,y),(x,y,_)=>
+                (Math.Clamp(h-y-near,low,high),Math.Clamp(h-y-far,low,high)),compact:true);
+        void Brace(float left,float right,float near,float far,float bottom,float top)=>
+            Box(mirror?w-right:left,mirror?w-left:right,near,far,bottom,top);
     }
 
     // A seat support leans from the foot toward the underside of the top.

@@ -12,7 +12,9 @@ internal sealed partial class Builder
     internal static bool TownHardwareModel(Design d,int w,int h)=>
         d==Design.MapTownLamp && w==16 && h==64 || d==Design.TownBillboard && w==64 && h==80 ||
         (d is Design.TownJoin or Design.TownSewer) && w==32 && h==32 ||
-        (d is Design.TownGrave or Design.TownGraveSide) && w==16 && h==32;
+        (d is Design.TownGrave or Design.TownGraveSide) && w==16 && h==32 ||
+        (d is Design.TownSideBench or Design.TownRightBench) && w==16 && h==48 ||
+        d==Design.TownBench && w>=32 && h==32;
 
     internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
@@ -27,6 +29,10 @@ internal sealed partial class Builder
             case Design.TownGraveSide:
                 builder.FitTownGrave(design==Design.TownGraveSide,Ink);depth=12;break;
             case Design.TownSewer: builder.FitTownSewer(Ink);depth=32;break;
+            case Design.TownBench: builder.FitTownBench(w,Ink);depth=13;break;
+            case Design.TownSideBench:
+            case Design.TownRightBench:
+                builder.FitTownSideBench(design==Design.TownRightBench,Ink);depth=30;break;
             default: builder.FitTownBillboard(Ink);depth=14;break;
         }
         var faces=new List<Facet>();

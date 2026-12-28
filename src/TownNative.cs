@@ -33,7 +33,7 @@ internal static class TownNative
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or
         Design.TownPots or Design.TownPicnicPot or
         Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownStump or
-        Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon or
+        Design.TownPebble or Design.TownRight or Design.TownCoping or Design.MapSaloon or
         Design.TownBird or Design.TownRound or Design.TownDesk or Design.TownTimber or Design.TownTimberPost or
         Design.MapClinicShops;
 
@@ -44,12 +44,11 @@ internal static class TownNative
         bool bridge=d==Design.TownBridge && w==128 && h==32;
         bool stump=d==Design.TownStump && w==16 && h==32;
         bool pebble=d==Design.TownPebble && w==16 && h==16;
-        bool bench=d==Design.TownBench && w>=32 && h==32;
         bool curb=d==Design.TownCoping && w==48 && h==16;
         bool rider=d==Design.TownBird && w==32 && h==32;
         bool litter=d==Design.TownRound && w==16 && h==16;
         bool post=d==Design.TownTimberPost && w==16 && h==16;
-        var faces=bridge || stump || pebble || bench || curb || rider || litter || post
+        var faces=bridge || stump || pebble || curb || rider || litter || post
             ?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
         int rear=shape.RearDepth;
@@ -76,12 +75,6 @@ internal static class TownNative
         else if(litter)
         {
             added.TownDebris(Ink,pixel);
-        }
-        else if(bench)
-        {
-            var slats=new bool[w];
-            for(int x=0;x<w;x++)slats[x]=Ink(x,16);
-            added.ParkBench(w,slats);
         }
         else if(curb)
         {
