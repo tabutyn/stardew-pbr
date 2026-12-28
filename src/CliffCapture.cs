@@ -100,7 +100,7 @@ internal sealed partial class Capture
         }
         ReadGroveCliffs(layer,front,Sheet);
         ReadTownCliffs(layer,front,always,Sheet);
-        ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
+        ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
         if(locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0))
             ReadRailroadCliffArt(location.Map,Sheet);

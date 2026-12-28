@@ -7,9 +7,9 @@ internal sealed partial class Capture
 {
     readonly List<(int Left,bool West,CliffDraw[] Rock,Atlas Palette)> mountainTrailBanks=new();
 
-    readonly List<(int X,int Y,CliffDraw Draw)> mountainEastPaint=new();
+    readonly List<(int X,int Y,CliffDraw Draw)> mountainEastPaint=new(),mountainMinePaint=new();
 
-    void ReadMountainTrailCliffs(MapLayer walls,MapLayer? back,Func<TileSheet,Atlas> read)
+    void ReadMountainTrailCliffs(MapLayer walls,MapLayer? back,MapLayer? front,Func<TileSheet,Atlas> read)
     {
         Tile? At(MapLayer? layer,int x,int y)=>layer!=null && (uint)x<layer.LayerWidth &&
             (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
@@ -17,6 +17,7 @@ internal sealed partial class Capture
             ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase);
         int TileId(MapLayer? layer,int x,int y)=>At(layer,x,y) is StaticTile tile &&
             Outdoor(tile.TileSheet)?tile.TileIndex:-1;
+        ReadMountainMineCliff();
         if(!MountainTrailSteps.Native((x,y)=>TileId(back,x,y),(x,y)=>TileId(walls,x,y)))return;
         var stone=At(walls,8,4)!;
         if(read(stone.TileSheet) is not {Width:400,Height:>=352,Art:not null} palette)return;
@@ -33,11 +34,27 @@ internal sealed partial class Capture
                 ShoreCatalog.Family(tile.TileSheet.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)
                 ?tile.TileIndex:-1;
             if(!MountainEastCliff.Native((x,y)=>TileId(walls,x,y),Mixed))return;
-            for(int y=0;y<MountainEastCliff.Bottom/16;y++)
-            for(int x=MountainEastCliff.Left/16;x<MountainEastCliff.Right/16;x++)
+            ReadStone(mountainEastPaint,MountainEastCliff.Left,MountainEastCliff.Right,MountainEastCliff.Bottom);
+        }
+
+        void ReadMountainMineCliff()
+        {
+            if(region.Y>=MountainMineCliff.Bottom || region.X+w<=MountainMineCliff.Left ||
+                region.X>=MountainMineCliff.Right)return;
+            int Floor(int x,int y)=>TileId(back,x,y);
+            int Rock(int x,int y)=>(At(walls,x,y)??At(front,x,y)??At(back,x,y)) is StaticTile tile &&
+                Outdoor(tile.TileSheet)?tile.TileIndex:-1;
+            if(!MountainMineCliff.Native((x,y)=>TileId(walls,x,y),Floor) || !MinePortal.NativeWall(Rock,Floor))return;
+            ReadStone(mountainMinePaint,MountainMineCliff.Left,MountainMineCliff.Right,MountainMineCliff.Bottom);
+        }
+
+        void ReadStone(List<(int X,int Y,CliffDraw Draw)> paint,int left,int right,int bottom)
+        {
+            for(int y=0;y<bottom/16;y++)
+            for(int x=left/16;x<right/16;x++)
                 if(At(walls,x,y) is StaticTile stone &&
                     MapCliffDraw("Mountain",walls.Id,x,y,stone,read) is { } draw)
-                    mountainEastPaint.Add((x*16-MountainEastCliff.Left,y*16,draw));
+                    paint.Add((x*16-left,y*16,draw));
         }
 
         void Add(int left,bool west)
@@ -65,19 +82,17 @@ internal sealed partial class Capture
 
     void FitMountainTrailCliffArt()
     {
-        const int eastWidth=MountainEastCliff.Right-MountainEastCliff.Left;
-        var eastPalette=mountainEastPaint.FirstOrDefault(p=>p.Draw.Sheet?.Width==400).Draw.Sheet;
-        if(eastPalette is {Height:>=352,Art:{ } turf} &&
-            FitCliffInk(mountainEastPaint,eastWidth,MountainEastCliff.Bottom) is { } ink)
+        if(FitMountainCourse(mountainEastPaint,MountainEastCliff.Right-MountainEastCliff.Left,
+            MountainEastCliff.Bottom) is { } east)
         {
-            const int stride=eastWidth/16;
-            var rock=new CliffDraw[stride*MountainEastCliff.Bottom/16];
-            foreach(var (x,y,draw) in mountainEastPaint)rock[y/16*stride+x/16]=draw;
-            uint Turf(int id,int x,int y)=>turf[(id/25*16+y)*400+id%25*16+x].PackedValue;
-            var relief=new CliffReliefField(eastWidth,MountainEastCliff.Bottom,
-                (x,y)=>rock[y/16*stride+x/16].Ink(x%16,y%16),CliffProfile.TurfPalette(Turf));
-            profiles.MountainEastCourse=new(relief);
-            profiles.MountainEastInk=ink;
+            profiles.MountainEastCourse=new(east.Relief);
+            profiles.MountainEastInk=east.Ink;
+        }
+        if(FitMountainCourse(mountainMinePaint,MountainMineCliff.Right-MountainMineCliff.Left,
+            MountainMineCliff.Bottom) is { } mine)
+        {
+            profiles.MountainMineCourse=new(mine.Relief);
+            profiles.MountainMineInk=mine.Ink;
         }
 
         const int columns=StairCliffBank.Width/16;
@@ -89,4 +104,18 @@ internal sealed partial class Capture
             profiles.MountainTrailCliffs.Add(new(left,west,relief));
         }
     }
+    static (CliffReliefField Relief,SpriteProfiles Ink)? FitMountainCourse(
+        List<(int X,int Y,CliffDraw Draw)> paint,int width,int height)
+    {
+        var palette=paint.FirstOrDefault(p=>p.Draw.Sheet?.Width==400).Draw.Sheet;
+        if(palette is not {Height:>=352,Art:{ } turf} || FitCliffInk(paint,width,height) is not { } ink)return null;
+        int stride=width/16;
+        var rock=new CliffDraw[stride*height/16];
+        foreach(var (x,y,draw) in paint)rock[y/16*stride+x/16]=draw;
+        uint Turf(int id,int x,int y)=>turf[(id/25*16+y)*400+id%25*16+x].PackedValue;
+        var relief=new CliffReliefField(width,height,
+            (x,y)=>rock[y/16*stride+x/16].Ink(x%16,y%16),CliffProfile.TurfPalette(Turf));
+        return (relief,ink);
+    }
+
 }

@@ -86,6 +86,7 @@ internal static class CliffLibraryChecks
             "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
 
         CheckMountainEastCliff(check);
+        CheckMountainMineCliff(check);
         CheckCaveMouth(check);
         CheckPaintedReturn(check);
         CheckCliffCrop(check);
@@ -279,6 +280,62 @@ internal static class CliffLibraryChecks
             int a=(y-48)*96+x-576,b=(y-96)*96+x-608;
             return wide.IsFace(a)==crop.IsFace(b) && MathF.Abs(wide.Height(a)-crop.Height(b))<.001f;
         })), "the lower east Mountain shelf and its toe share depth across cropped views");
+    }
+
+    static void CheckMountainMineCliff(Action<bool,string> check)
+    {
+        int Wall(int x,int y)=>x is >=46 and <=49 && y is >=2 and <=4?1742+25*(y-2)+x-46:
+            (x,y) switch
+            {
+                (42,2)=>467,(45,5) or (50,5) or (60,5) or (68,8)=>543,
+                (46,5)=>1817,(49,5)=>1820,(61,5)=>539,(62,6) or (66,8)=>540,_=>-1
+            };
+        int Floor(int x,int y)=>(x,y) switch {(47,3)=>1818,(48,3)=>1819,(47,6) or (48,6)=>1246,_=>-1};
+        check(MountainMineCliff.Native(Wall,Floor) &&
+            !MountainMineCliff.Native((x,y)=>x==48 && y==4?-1:Wall(x,y),Floor),
+            "the Mine stream arch requires all native stone rows and the connected water atlas");
+        const int origin=704,w=128,h=144,center=64,jamb=32;
+        var relief=new CliffReliefField(MountainMineCliff.Right-MountainMineCliff.Left,
+            MountainMineCliff.Bottom,(x,y)=>
+            {
+                int col=x+MountainMineCliff.Left;
+                bool opening=col is >=752 and <784 && y>=54;
+                return (opening?0u:0xff7e6a59u,false);
+            },new());
+        var cliff=new MountainMineCliff(relief);
+        var profile=new SpriteProfiles(w,h){MountainMineCourse=cliff};
+        var tiles=new TileInfo[w*h/256];
+        var coast=new ShoreTile?[tiles.Length];
+        var flat=new ShoreTile(-8,Enumerable.Repeat(-8f,18*18).ToArray());
+        for(int row=3;row<h/16;row++)
+        for(int col=2;col<6;col++)
+        {
+            tiles[row*w/16+col]=new(true);
+            coast[row*w/16+col]=flat;
+        }
+        var owners=new int[w*h];
+        for(int row=0;row<h;row++)
+        for(int x=0;x<w;x++)
+            owners[row*w+x]=cliff.ArchRock(x+origin,row)?2:tiles[row/16*w/16+x/16].Water?1:0;
+        var frame=new Frame(w,h,new byte[3*w*h],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Water,32,48,64,h-48),new Sprite(Kind.Ridge,32,32,64,64)},
+            Array.Empty<Vector2>(),Tiles:tiles)
+            {Area=new(origin,0,w,h),Profiles=profile,Reconstruction=Reconstruction.Game};
+        frame.World.Coast=coast;
+        var scene=new Scene(frame);
+        var land=scene.Terrain!;
+        int toe=94*w+jamb;
+        float roof=scene.Pick(center,49).Point.Z,water=scene.Pick(center,67).Point.Z;
+        check(roof>32 && water==-8 && land.WetCliffRock(toe) && land.HasCorners(toe) && land.Height(toe)==0,
+            "the Mine arch keeps level water below its roof and has corners even for flat toe rock over water");
+        var (opening,ceiling)=cliff.OpeningAt(origin+center);
+        int tunnel=(int)MathF.Floor(opening+ceiling)-3;
+        check(land.UnderCliffLip(tunnel*w+center,8) && !land.BlocksFloor(tunnel*w+center,8) &&
+            land.BlocksFloor(tunnel*w+center,ceiling+1),
+            "the Mine stream remains open to low shadow rays under its solid stone lintel");
+        var mesh=Survey.Prepare(scene);
+        check(mesh.Ground.Any(g=>g.A.X==jamb && g.A.Z==0 && g.B.X==jamb+1),
+            "the orbit raster includes opaque toe rock above the native water mesh");
     }
 
     static void CheckNativeCliffTurns(Action<bool,string> check)

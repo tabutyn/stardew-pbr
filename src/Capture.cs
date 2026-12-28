@@ -2726,7 +2726,8 @@ internal sealed partial class Capture
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
                 bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y);
-                if(falling || profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
+                bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
+                if(falling || arch || profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
                     hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
