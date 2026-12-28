@@ -510,6 +510,30 @@ internal static class CliffLibraryChecks
             !new CliffArt(468,320,518,544).Known && !new CliffArt(467,492,517,399).Known,
             "the Town stair and road accept their mixed stone stacks only with the matching foot");
 
+        var spur=TownApproaches.NorthSpur;
+        int[] frames=Enumerable.Repeat(-1,60).ToArray();
+        int[][] tops={new[]{491,492,315,316},new[]{516,517,340,341},new[]{541,542,365,366}};
+        for(int y=0;y<3;y++)tops[y].CopyTo(frames,6*y);
+        frames[3*6+3]=416;
+        frames[8*6+3]=541;
+        frames[8*6+4]=539;
+        frames[9*6+5]=540;
+        int AboveMap(int x,int y)=>frames[y*6+x-spur.Left/16];
+        check(TownApproaches.SpurSite(AboveMap) &&
+            !TownApproaches.SpurSite((x,y)=>(x,y)==(102,1)?-1:AboveMap(x,y)),
+            "Town northeast requires the original three exposed stacks and the east turn");
+        var spurMesh=new Terrain.CliffCourseMesh(spur,frames,(_,_,_)=>stone,new());
+        check(Enumerable.Range(1616,48).All(x=>spurMesh.Owns(x) && spurMesh.Cell(x,0).Center>90 &&
+            spurMesh.Cell(x,24).Center is >65 and <82 && spurMesh.Cell(x,49).A==TownTerraces.Terrace),
+            "Town northeast rises from the upper plaza to the cut-off cliff at the map edge");
+        check(Enumerable.Range(0,48).All(y=>spurMesh.Cell(1663,y).B==spurMesh.Cell(1664,y).A &&
+            spurMesh.Cell(1663,y).C==spurMesh.Cell(1664,y).D) &&
+            spurMesh.Cell(1663,49).B>TownTerraces.Terrace,
+            "the last toe shares its outer vertices with the rising 366 return");
+        var interior=new Terrain.CliffCourseMesh(spur with {Top=16,Bottom=176},frames,(_,_,_)=>stone,new());
+        check(!interior.Owns(1636),
+            "a camera cut inside Town cannot turn an incomplete sprite stack into a north wall");
+
         var rear=TownApproaches.Southeast;
         int cols=(rear.Right-rear.Left)/16;
         var tiles=Enumerable.Repeat(-1,cols*(rear.Bottom-rear.Top)/16).ToArray();
