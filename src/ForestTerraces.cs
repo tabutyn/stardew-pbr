@@ -99,10 +99,9 @@ internal sealed partial class CliffRegions
     // Landmarks identify connected floors, never rectangular paint masks.
     // In particular the river goes THROUGH the two southern walls. Both
     // arcs can share a single perimeter with the taller walls either side.
-    internal List<(CliffBand Band,(int Top,int Foot)[] Span)> ForestCourses(CliffNetwork net,int rise)
+    internal List<(CliffBand Band,(int Top,int Foot)[] Span)> ForestCourses(CliffNetwork net,int step)
     {
         const int size=ForestLines.Size;
-        int half=rise/2;
         var contacts=Contacts(net,size);
         var result=new List<(CliffBand,(int,int)[])>();
         var columns=new Dictionary<Run,(int Top,int Foot)[]>();
@@ -115,16 +114,19 @@ internal sealed partial class CliffRegions
         {
             if(At(x,y) is { } root && root!=field && !columns.ContainsKey(root))root.Height=z;
         }
-        Level(1780,12,rise);                  // ranch
-        Level(24,400,rise);                   // west stair
-        Level(144,900,rise);                  // wizard clearing
-        Level(28,816,rise+half);
-        Level(12,1212,half);
-        Level(1600,1010,2*rise);              // cabin and the shelf above it
-        Level(1872,960,3*rise);
+        // Five evenly spaced floors. Level 3 is the native walking plane
+        // (zero), shared by both banks, the islands and all bridge decks.
+        // Only a closed contour can lift or lower a connected region.
+        Level(1780,12,step);                  // ranch
+        Level(24,400,step);                   // west stair
+        Level(144,900,step);                  // wizard clearing
+        Level(28,816,2*step);
+        Level(1600,1010,step);                // cabin and the shelf above it
+        Level(1872,960,2*step);
         var river=At(880,1680);
-        Level(880,1680,half);                 // river
-        Level(1536,1606,half);                // sewer landing
+        Level(880,1680,-step);                // river between stone crossings
+        Level(1536,1606,-step);               // sewer landing
+        Level(0,size-1,-2*step);              // sand and sea below both drops
 
         for(int y=0;y<size;y++)
         foreach(var run in rows[y])
@@ -139,7 +141,6 @@ internal sealed partial class CliffRegions
 
         // Measure across the sill, not over the arch. The actual opening
         // is still cut out by ApplyBand, with the ground at the toe level.
-        field.Height=-1;
         var arches=net.Faces().SelectMany(f=>f.Openings).ToLookup(a=>
             At((int)a[0].X,(int)a.Min(p=>p.Y)-1));
         foreach(var (root,span) in columns)
@@ -162,22 +163,23 @@ internal sealed partial class CliffRegions
             if(samples.Length<4)continue;
             int mid=samples[samples.Length/2];
             var (lip,toe)=span[mid];
-            int high=rise,low=0;
+            int high=step,low=0;
             if(left>=1500 && lip>=900 && toe<1472)
             {
                 // The cabin backs onto a second terrace. Follow the
                 // level above each face even at the vertical returns.
-                high=Math.Max(2*rise,samples.GroupBy(x=>(int)(At(x,span[x].Top-1)?.Height??0))
+                high=Math.Max(step,samples.GroupBy(x=>(int)(At(x,span[x].Top-1)?.Height??0))
                     .MaxBy(g=>g.Count())!.Key);
-                low=high-rise;
+                low=high-step;
             }
-            else if(right<=128 && lip>=1200)high=half;
-            else if(right<=128 && lip>=1100)low=half;
-            else if(right<=128 && lip>=800)(high,low)=(rise+half,rise);
-            else if(lip>=1400 && samples.Count(x=>At(x,span[x].Top-1)?.Height==half)>samples.Length/2)
-                high=half;
+            else if(lip>=1400 || right<=128 && lip>=1200)
+            {
+                high=samples.Count(x=>At(x,span[x].Top-1)?.Height==-step)>samples.Length/2?-step:0;
+                low=-2*step;
+            }
+            else if(right<=128 && lip is >=800 and <1100)(high,low)=(2*step,step);
 
-            bool Landing(int x)=>lip>=1400 && high==rise && At(x,span[x].Foot)?.Height==half;
+            bool Landing(int x)=>high==0 && At(x,span[x].Foot)?.Height==-step;
             int start=left;
             while(start<right)
             {
@@ -185,14 +187,14 @@ internal sealed partial class CliffRegions
                 bool ledge=Landing(start);
                 while(end<right && Landing(end)==ledge)end++;
                 var part=span[start..end];
-                int floor=ledge?half:low;
+                int floor=ledge?-step:low;
                 if(Fit(part,start,openings,Math.Min(40,(high-floor)*2/3)) is { } band)
                 {
                     band.Floor=floor;
                     band.SetRise(high-floor);
                     // Classify only the courses touching the enclosed
                     // river gap, never every wet tile in a bounding box.
-                    if(river?.Height==half && (floor==half || high==half) &&
+                    if(river?.Height==-step && (floor==-step || high==-step) &&
                         Enumerable.Range(start,end-start).Count(x=>
                             At(x,span[x].Foot)==river || At(x,span[x].Top-1)==river)>(end-start)/2)
                         crossings.Add(band);
@@ -212,8 +214,10 @@ internal sealed partial class Terrain
     {
         var net=new CliffNetwork(raw);
         var regions=new CliffRegions(net,ForestLines.Size,ForestLines.Size,CliffRegions.ForestSeams(net));
-        int rise=frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise;
-        var courses=regions.ForestCourses(net,rise);
+        // A tall southern bluff spans two levels. The intermediate
+        // river shelf and the short west face each span just one.
+        int step=(frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise)/2;
+        var courses=regions.ForestCourses(net,step);
         // A small independent drawing without a Forest survey still
         // uses the ordinary local stroke solver.
         if(courses.Count==0 || raw.NativeGuides.Length==0 && courses.Count==1)return false;
@@ -223,71 +227,37 @@ internal sealed partial class Terrain
         editedLeft=0;
         editedRight=w;
         var window=new MapWindow(area.X,area.Y,w,h);
-        // Both banks belong to the open trail region on a map without
-        // water cuts. Measure the approach on the western path from the
-        // traced southern lip. The opposite clearing is already elevated.
-        var approach=new int[ForestLines.Size];
-        var middle=new (int Start,int End)[ForestLines.Size];
-        foreach(var (band,span) in courses)
-        for(int u=0;u<span.Length;u++)
-        {
-            int col=band.Left+u;
-            var (top,foot)=span[u];
-            int high=(int)(band.Floor+band.Rise(col));
-            if(top>=ForestLines.BluffStart && high==rise)approach[col]=top;
-            if(band.Floor==rise/2)middle[col].Start=foot;
-            if(high==rise/2)middle[col].End=top;
-        }
-        var bank=frame.World.ForestBank;
-        float Trail(int x,int y)
-        {
-            // Keep the final stretch to the lip level. Both vertices
-            // along the shared edge use the same approach height.
-            int lip=approach[Math.Min(x,approach.Length-1)];
-            float t=lip==0?0:(y-lip+144)/80f;
-            float east=bank?.Grade(x,y)??0;
-            return Smooth(Max(t,east))*rise;
-        }
         foreach(var (row,left,right,level) in regions.Flats(window))
         for(int col=left;col<right;col++)
         {
             int x=col-area.X,y=row-area.Y,i=y*w+x;
             var tile=Tile(x,y);
-            if(tile.Water || tile.Deck || tile.Material!=null || tile.SurfaceZ.HasValue ||
-                tile.OrbitBackdrop || Bank(i) || CoastAt(x,y)!=null)continue;
+            if(tile.Deck || tile.Material!=null || tile.SurfaceZ.HasValue || tile.OrbitBackdrop)continue;
             int z=(int)level;
-            if(z<0)
+            if(tile.Water || Bank(i) || CoastAt(x,y)!=null)
             {
-                z=0;
-                if(row>=ForestLines.BluffStart || col>=ForestLines.Size/2 && row>=640)
+                // Retain the local water depth and fitted shore profile
+                // below each southern drop, including the open river gap.
+                if(z<0 && tile.WaterZ==null)
                 {
-                    float a=Trail(col,row),b=Trail(col+1,row);
-                    float c=Trail(col+1,row+1),d=Trail(col,row+1);
-                    if(a!=b || a!=c || a!=d || a!=(int)a)
-                    {
-                        SetHilltopCell(x,y,new(a,b,c,d),false);
-                        editedGround[i]=true;
-                        bandMask[i]|=Shelf;
-                        continue;
-                    }
-                    z=(int)a;
+                    shoreLevels??=new short[tiles.Length];
+                    shoreLevels[y/16*columns+x/16]=(short)z;
+                    elevation[i]+=(short)z;
                 }
-                // Some ends of the narrow west path open onto the
-                // clearing. Follow both measured contacts to the turn.
-                if(middle[col].Start>0 && row>=middle[col].Start && row<middle[col].End)z=rise/2;
-                if(z==0 && elevation[i]==0 && face[i]==0)continue;
+                continue;
             }
+            if(z==0 && elevation[i]==0 && face[i]==0)continue;
             SetHilltopFlat(x,y,z);
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
         foreach(var (band,span) in courses)ApplyBand(band,null,regions,span,forest:true);
-        FitForestSteps(net.Drawing,regions,area,rise);
+        FitForestSteps(net.Drawing,regions,area,step);
         FinishTerraces(frame,raw,courses);
         return true;
     }
 
-    void FitForestSteps(ElevationEdits drawing,CliffRegions regions,MapWindow area,int rise)
+    void FitForestSteps(ElevationEdits drawing,CliffRegions regions,MapWindow area,int step)
     {
         foreach(var top in drawing.Stairs.Where(s=>s.Top))
         {
@@ -297,7 +267,7 @@ internal sealed partial class Terrain
             if(bottom==default)continue;
             var a=top.Latch(drawing.Stencils);
             var b=bottom.Latch(drawing.Stencils);
-            int low=center>ForestLines.Size/2?rise/2:0;
+            int low=center>ForestLines.Size/2?-step:0;
             float Row(StairGuide bar,int col)=>bar.AY+(bar.BY-bar.AY)*Math.Clamp((col+.5f-bar.AX)/(bar.BX-bar.AX),0,1);
             if(a.BX<=a.AX || b.BX<=b.AX || Math.Min(b.AY,b.BY)<=Math.Max(a.AY,a.BY))continue;
             foreach(var (row,left,right) in regions.Treads(a,b))
@@ -306,9 +276,11 @@ internal sealed partial class Terrain
                 for(int col=Math.Max(area.X,left);col<Math.Min(area.X+w,right);col++)
                 {
                     int i=(row-area.Y)*w+col-area.X;
-                    if(!Edited(i) || IsFace(i))continue;
+                    if(IsFace(i) || ProtectedSurface(col-area.X,row-area.Y))continue;
+                    editedGround![i]=true;
+                    bandMask![i]|=Shelf;
                     float start=Row(a,col),end=Row(b,col);
-                    float Z(int v)=>low+GroundRamp.Grade(v-start,end-start,rise-low,0);
+                    float Z(int v)=>low+GroundRamp.Grade(v-start,end-start,step,0);
                     SetIncline(i,Z(row),Z(row+1));
                 }
             }

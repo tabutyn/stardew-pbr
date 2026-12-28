@@ -11,7 +11,6 @@ internal sealed class WorldGeometry
     public uint[]? Rock, RockPaint, RailPaint;
     internal ReviewRiver.Basin? ReviewBasin;
     internal bool CliffYard,ForestBluffs;
-    internal ForestBank? ForestBank;
     internal ShoreTile?[]? Coast;
     internal readonly Dictionary<int,byte[]> ShoreToes=new();
     internal byte[]? MineWallPaint;

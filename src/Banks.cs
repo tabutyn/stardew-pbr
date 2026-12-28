@@ -22,7 +22,39 @@ internal sealed partial class Terrain
     }
     readonly Dictionary<int,BankCell> banks=new();
     internal bool Bank(int i)=>face[i]==14;
-    internal BankCell Shore(int i)=>banks[i];
+    // A terrace translates both world Y and Z by the same amount.
+    // Keep the shared shore mesh and its local water depth unchanged.
+    short[]? shoreLevels;
+    internal int ShoreLevel(int x,int y)=>shoreLevels?[y/16*columns+x/16]??0;
+    internal int WaterLevel(int x,int y)=>Tile(x,y).WaterZ??(DefaultWater+ShoreLevel(x,y));
+
+    // A near bank hides up to one water depth of the bed in the
+    // original view. Start each lowered tile with its local bed so a
+    // gap in the projected samples cannot cast a shadow up to level 3.
+    // Actual slopes, landings and exposed water overwrite this first pass.
+    void FillLowerBeds(int first,int end)
+    {
+        if(shoreLevels==null)return;
+        for(int j=0;j<shoreLevels.Length;j++)
+        {
+            int offset=shoreLevels[j];
+            if(offset>=0)continue;
+            int x=j%columns*16,y=j/columns*16+offset;
+            int left=Math.Max(x,first),right=Math.Min(x+16,end);
+            if(left>=right)continue;
+            short bed=(short)(offset+DefaultWater);
+            for(int row=Math.Max(0,y+DefaultWater);row<Math.Min(h,y+16);row++)
+                floor.AsSpan(row*w+left,right-left).Fill(bed);
+        }
+    }
+
+    internal BankCell Shore(int i)
+    {
+        var c=banks[i];
+        if(shoreLevels==null)return c;
+        int z=ShoreLevel(i%w,i/w);
+        return z==0?c:new(c.A+z,c.B+z,c.C+z,c.D+z);
+    }
 
     readonly HashSet<int> nativeRisers=new();
     internal bool NativeRiser(int i)=>nativeRisers.Contains(i);
