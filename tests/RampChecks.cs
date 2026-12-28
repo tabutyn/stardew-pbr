@@ -242,9 +242,32 @@ internal static class RampChecks
             "the calibrated Wilderness rim connects the two levels without folding the painted stone");
     }
 
+    static void MeadowlandStair(Action<bool,string> check)
+    {
+        var stair=MeadowlandCliffs.ShrineSteps;
+        check(stair.High<stair.Shelf && Near(stair.Z(stair.Top),stair.High) &&
+            Near(stair.Z(stair.Bottom),stair.Low) &&
+            Near(MeadowlandCliffs.Sample(1140).Height(94),stair.Shelf) &&
+            Near(MeadowlandCliffs.Sample(1140).Height(160),stair.Low) &&
+            Near(MeadowlandCliffs.Sample(1115).Height(105),stair.Shelf) &&
+            Near(MeadowlandCliffs.Sample(1163).Height(105),stair.Shelf),
+            "the short Meadowlands flight joins flat benches below the height of its outer stone cheeks");
+        check(Enumerable.Range(1042,479).Select(x=>MeadowlandCliffs.Sample(x+.5f)).All(column=>
+            Enumerable.Range(0,MeadowlandCliffs.South-1).All(y=>y+1+column.Height(y+1)>=
+                y+column.Height(y)-.001f)),
+            "the layered Meadowlands faces do not fold back through the camera rays");
+        var pen=new TerrainLineBuilder();
+        pen.SurveyWall(new[]{(10,7),(14,16),(16,31)},new[]{(10,32),(14,41),(16,56)});
+        var crest=pen.Finish().Stencils.Where(s=>s.Line==CliffLine.Crest).ToArray();
+        check(crest.Length>6 && crest[0].AX==10 && crest[0].AY==7 && crest[^1].BX==16 && crest[^1].BY==31 &&
+            crest.Zip(crest.Skip(1)).All(join=>join.First.BX==join.Second.AX && join.First.BY==join.Second.AY),
+            "steep painted guide courses remain continuous between their measured endpoints");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         MainFarmBasin(check);
+        MeadowlandStair(check);
         IslandRuns(check);
         FarmPassages(check);
         BeachFarmLandings(check);

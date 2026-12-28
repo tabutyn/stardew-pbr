@@ -1192,7 +1192,7 @@ internal sealed partial class Survey
             var current=land.Tile(x,y);
             var above=land.Tile(x,y-1);
             bool paintedSeam=current.TownTerrace || above.TownTerrace ||
-                current.WildernessRim || above.WildernessRim;
+                current.WildernessRim || above.WildernessRim || current.MeadowCliff || above.MeadowCliff;
             bool shapedStair=land.IsRamp(i) && land.Tile(x,y).NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile} ||
                 land.IsRamp(i-w) && land.Tile(x,y-1).NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile};
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))

@@ -232,6 +232,7 @@
     <Compile Include="../src/FourCornersPassages.cs" />
     <Compile Include="../src/BeachFarmWalk.cs" />
     <Compile Include="../src/FarmWalkBasins.cs" />
+    <Compile Include="../src/MeadowlandCliffs.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/TreeState.cs" />

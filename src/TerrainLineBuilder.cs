@@ -33,6 +33,7 @@ internal sealed class TerrainLineBuilder
         // sampling bridges missing columns and rejects isolated chips.
         int start=path[0].Item1,end=path[^1].Item1;
         int[] rows=new int[end-start+1];
+        int[] reference=new int[rows.Length];
         for(int j=1;j<path.Length;j++)
         {
             var (x0,y0)=path[j-1];
@@ -40,6 +41,7 @@ internal sealed class TerrainLineBuilder
             for(int x=x0;x<=x1;x++)
             {
                 int row=y0+(int)MathF.Round((x-x0)*(y1-y0)/(float)(x1-x0));
+                reference[x-start]=row;
                 if(contacts!=null && x-start>=4 && end-x>=4)
                 {
                     int limit=4,nearest=row;
@@ -55,16 +57,20 @@ internal sealed class TerrainLineBuilder
                 rows[x-start]=row;
             }
         }
+        int Step(int i)=>Math.Max(1,Math.Abs(reference[i]-reference[i-1]));
+        var remaining=new int[rows.Length];
+        for(int i=rows.Length-2;i>=0;i--)remaining[i]=remaining[i+1]+Step(i+1);
+
         yield return path[0];
         int previous=rows[0];
         for(int i=1;i<rows.Length-1;i++)
         {
             int a=rows[i-1],b=rows[i+1];
             int row=Math.Clamp(rows[i],Math.Min(a,b),Math.Max(a,b));
-            // A front always advances in X. Never turn a one-column
-            // outlier into a vertical spur or double back at a joint.
-            int reach=rows.Length-1-i;
-            previous=Math.Clamp(row,Math.Max(previous-1,rows[^1]-reach),Math.Min(previous+1,rows[^1]+reach));
+            // Only the reference course can permit a steep step.
+            // Keep every point within reach of its fixed endpoint.
+            int step=Step(i),reach=remaining[i];
+            previous=Math.Clamp(row,Math.Max(previous-step,rows[^1]-reach),Math.Min(previous+step,rows[^1]+reach));
             yield return (start+i,previous);
         }
         yield return path[^1];
