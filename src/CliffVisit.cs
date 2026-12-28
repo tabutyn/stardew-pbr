@@ -18,7 +18,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
     internal bool Dungeon=>Source.StartsWith("Mines/",StringComparison.Ordinal);
     internal bool Underground=>Dungeon || Source is "BugLand" or "Mine" or "FarmCave" or
         "Island_House_Cave" or "IslandSouthEastCave" or "IslandNorthCave1" or "IslandWestCave1" or
-        "SkullCave" or "WitchWarpCave";
+        "SkullCave" or "WitchWarpCave" or "Caldera";
 
     static T Read<T>(string name)
     {
@@ -73,6 +73,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
                 return source=="SkullCave" && DungeonArt.EntryWall(id) ||
                     id is not (77 or 78 or 79 or 95) && DungeonArt.Surface(id)==Kind.Ridge;
             case "Mines/volcano_dungeon":return VolcanoArt.Wall(id);
+            case "Mines/volcano_caldera":return source=="Caldera" && layer=="Buildings" && CalderaCrown.Tile(x,y,id);
             case "bugLandTiles":return DungeonArt.LairSurface(id)==Kind.Ridge;
             case "cave":return DungeonArt.CompactSurface(id)==Kind.Ridge;
             default:return false;

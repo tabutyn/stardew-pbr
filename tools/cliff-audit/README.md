@@ -6,7 +6,7 @@ In Object Review, **L** opens Cliffs, **[** and **]** change pages, and **J** an
 
 Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. The queue sorts pages by review priority. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
 
-The 132 stops span 38 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
+The 133 stops span 39 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
 
 ## What the scan found
 
@@ -44,14 +44,17 @@ The audit records 28 additional vertical sequences at 260 placements. It keeps t
 | Desert | 59 |
 | Compact caves | 22 |
 | Volcano | 8 |
+| Caldera carved rim | 32 |
 | Bug lair | 6 |
-| **Total** | **665** |
+| **Total** | **697** |
 
 The Riverland shrine now includes both raised turf cap frames, 413 and 414, above the water. Secret Grove includes all nine placements of vine frames 697 and 729. The rock behind the vines meets the adjacent courses and uses the existing landings. Five added stops put both visible frames from each placement in reach during all four seasons.
 
 The Skull Cavern entry and Witch’s Cave now have stops inside their original rooms. Skull Cavern adds 23 door and shrine frames. Both rooms use the original floor and stone across the whole map to anchor the fitted walls, including where the camera clips the foot of a course. Detached paint remains visible at the original angle.
 
-The audit rebuilds all 42 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in every season. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
+Caldera’s carved north wall has a stop on the dry ground beside its original lava basin. The 32 crown, carved face and return frames form one rock surface. The existing cooling bank and lava plane keep their elevations.
+
+The audit rebuilds all 43 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in every season. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
 
 The desert road tile 65 and mine backdrop tiles 77, 78, 79 and 95 have no cliff relief. Slots 567, 644 and 645 on the second outdoor sheet are transparent. The `groups` entries distinguish referenced frames, unplaced art and palette differences. The 97 unplaced volcano candidates and the single unplaced candidates on each of the mine and compact cave sheets have no static layout example. The **palette only** lists are color matches that can include props, soil, water and vegetation. Live procedural combinations, map edits and mods need separate checks.
 

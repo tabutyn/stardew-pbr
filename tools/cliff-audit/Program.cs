@@ -351,6 +351,7 @@ string? Rule(string family,int id)
     if(family=="mine" && DungeonArt.EntryWall(id) && review.Contains(CliffVisit.Id(family,id)))
         return "Skull Cavern door and shrine";
     if(family=="mine" && DungeonArt.Surface(id)==Kind.Ridge)return "mine";
+    if(family=="Mines/volcano_caldera" && review.Contains(CliffVisit.Id(family,id)))return "Caldera carved rim";
     if(family=="Mines/volcano_dungeon" && VolcanoArt.Wall(id))return "volcano";
     if(family=="bugLandTiles" && DungeonArt.LairSurface(id)==Kind.Ridge)return "bug lair";
     if(family=="cave" && DungeonArt.CompactSurface(id)==Kind.Ridge)return "island cave";

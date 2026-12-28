@@ -120,6 +120,7 @@
   {"Label":"Mine stairwell","Source":"Mines/1","X":10,"Y":6},
   {"Label":"Mine passage","Source":"Mines/10","X":12,"Y":7},
   {"Label":"Mine rock seam","Source":"Mines/11","X":16,"Y":7},
+  {"Label":"Caldera carved wall","Source":"Caldera","X":23,"Y":16},
   {"Label":"Basalt gate","Source":"Mines/VolcanoTemplate","X":6,"Y":8},
   {"Label":"Beach Farm west cliffs \u00b7 foam","Source":"Farm_Island","X":11,"Y":12,"Phase":1},
   {"Label":"Beach Farm south cliffs \u00b7 foam","Source":"Farm_Island","X":23,"Y":96,"Phase":1},

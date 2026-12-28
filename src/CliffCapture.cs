@@ -22,6 +22,28 @@ internal sealed partial class Capture
     (MapTree Tree,Atlas Sheet,Cutout Paint,HashSet<(int X,int Y)> Cells)? mountainCanopy;
     (Atlas Sheet,short[] Frames)? flowerCove;
     bool farmCourses;
+    readonly Dictionary<(int X,int Y),int> calderaCrown=new();
+
+    void ReadCalderaCrown(xTile.Layers.Layer walls,Func<xTile.Tiles.TileSheet,Atlas> read)
+    {
+        if(locationName!="Caldera" || walls.LayerWidth!=48 || walls.LayerHeight!=48 ||
+            walls.Tiles[22,11] is not {TileSheet:{SheetWidth:9} native} ||
+            !CalderaArt.Sheet(native.ImageSource) ||
+            !CalderaCrown.Native((x,y)=>walls.Tiles[x,y] is { } tile && tile.TileSheet==native?tile.TileIndex:-1))
+            return;
+        var atlas=read(native);
+        if(atlas is not {Width:144,Height:>=256,Art:not null})return;
+        var paint=new List<(int X,int Y,CliffDraw Draw)>();
+        for(int y=CalderaCrown.Top/16;y<CalderaCrown.Bottom/16;y++)
+        for(int x=CalderaCrown.Left/16;x<CalderaCrown.Right/16;x++)
+        {
+            if(walls.Tiles[x,y] is not xTile.Tiles.StaticTile tile || tile.TileSheet!=native ||
+                !CalderaCrown.Tile(x,y,tile.TileIndex))continue;
+            calderaCrown.Add((x,y),tile.TileIndex);
+            paint.Add((16*x-CalderaCrown.Left,16*y-CalderaCrown.Top,new CliffDraw(atlas,tile.TileIndex,false)));
+        }
+        profiles.CalderaCrownInk=FitCliffInk(paint,CalderaCrown.Width,CalderaCrown.Height);
+    }
 
     void ReadMountainCanopy(GameLocation location,Func<Texture2D,Atlas> read)
     {
@@ -98,6 +120,7 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
+        ReadCalderaCrown(layer,Sheet);
         ReadGroveCliffs(layer,front,Sheet);
         ReadTownCliffs(layer,front,always,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
