@@ -11,10 +11,9 @@ internal sealed partial class Builder
     {
         // Painted roof apex x56, flue x36..42. The flue disappears
         // into the rear slope 29 rows below the cap.
-        TaperedGable(0,0,4,(0,47,41),(54,92,72),(58,92,72),(128,44,49));
-        Box(4,124,4,41,0,5);
-        Turn(39,57,3.2f,3.2f,12,(73,1),(101,1));
-        Turn(39,57,5.5f,4,12,(99,.64f),(101,1),(103,1));
+        Gable(4,62,0,3,1,65,4,(0,46),(54,99),(58,99),(128,32));
+        Turn(39,56,3.2f,3.2f,12,(73,1),(101,1));
+        Turn(39,56,5,4,12,(99,.64f),(101,1),(103,1));
     }
 
     void MapHaleyHouse()
@@ -47,12 +46,11 @@ internal sealed partial class Builder
 
     void MapAlexHouse()
     {
-        Box(2,141,0,61,0,6);
-        Gable(7,64,6,2,4,71,4,(0,45),(55,89),(60,89),(113,42));
-        Roof(4,59,6,(92,44),(117,42),(127,42),(144,25));
-        Eaves(2,63,4,(92,46),(117,44),(128,44),(144,27));
-        Box(8,18,40,53,41,80);
-        Box(6,20,38,54,77,82);
+        Gable(4,52,0,2,1,55,4,(0,49),(55,104),(60,104),(113,48));
+        Roof(4,52,0,(92,49),(128,48),(144,34));
+        Eaves(1,54,4,(92,52),(128,52),(144,38));
+        Box(6,19,37,47,43,82);Box(6,19,37,47,82,84);
+        Box(113,127,34,44,40,60);
     }
 
     void MapMayorHouse()
@@ -60,9 +58,10 @@ internal sealed partial class Builder
         // Keep the central clapboard on one plane and meet it with the
         // smaller roof only over the entry. The two pale columns stand
         // at x23 and x72 in the native 144-wide sprite.
-        TaperedGable(22,0,5,(0,75,78),(70,139,84),(74,139,84),(144,73,82));
-        Eaves(12,28,4,(15,60),(45,86),(51,86),(80,60));
-        Roof(23,32,54,(17,55),(47,85),(50,85),(78,55));
+        Gable(48,80,48,3,43,103,4,(0,53),(70,120),(74,120),(144,52));
+        Eaves(12,46,4,(15,57),(45,87),(51,87),(80,57));
+        Roof(23,48,49,(17,55),(47,85),(50,85),(78,55));
+        Box(4,140,48,80,0,49);
         foreach(int x in new[]{23,72})
         {
             Box(x-6,x+6,14,25,0,6);
@@ -70,7 +69,7 @@ internal sealed partial class Builder
             Box(x-6,x+6,14,25,52,58);
         }
         Box(30,66,16,28,0,4);Box(30,66,21,28,4,7);
-        Box(98,114,55,62,95,141);Box(97,115,54,64,140,145);
+        Box(98,114,62,72,70,138);Box(97,115,62,72,138,140);
         Box(80,143,0,40,0,7);
     }
 
@@ -78,36 +77,43 @@ internal sealed partial class Builder
     {
         // Green gable and wall share a front plane. A log canopy over
         // the stone stair stands clear of the recessed door.
-        Eaves(4,42,4,(0,54),(70,86),(74,86),(144,54));
-        Roof(10,40,0,(4,51),(71,82),(74,82),(140,51));
-        for(int x=53;x<125;x+=6)
-            Across(x,x+6,38,(0,46),(2,48),(11,48));
+        Eaves(3,39,4,(0,52),(70,89),(74,89),(144,52));
+        Roof(12,37,0,(4,50),(71,85),(74,85),(140,50));
+        for(int x=55;x<127;x+=6)
+            TownRod(P(x,1,41),P(x,13,41),3,3);
         foreach(int x in new[]{72,105})
             Turn(x,5,6,5,12,(0,1),(6,.82f),(36,.82f),(39,1));
         Box(79,99,0,11,0,3);Box(79,99,4,11,3,6);
-        Box(15,28,35,41,44,62);Box(13,30,34,42,61,65);
+        Box(17,29,29,39,43,69);Box(16,30,29,39,69,71);
     }
 
     void MapBlacksmith()
     {
-        Box(3,76,0,46,0,6);
-        TaperedGable(4,4,4,(0,47,41),(37,80,47),(41,80,47),(80,42,42));
-        Box(60,74,32,40,45,71);
-        Box(59,75,31,41,68,73);
-        Box(80,95,39,52,0,13);
-        Box(7,29,0,9,0,26);
-        Box(32,50,0,13,0,12);
+        Eaves(4,41,4,(0,43),(38,86),(42,86),(80,44));
+        Roof(9,40,0,(4,44),(38,82),(42,82),(76,44));
+        // Native coal alcove. Angled stone reveals meet a darker rear
+        // wall behind the tools, immediately left of the door.
+        Extrude(1,10,0,0,new (float,float)[]{(7,27),(12,27),(33,27),(39,27)},
+            x=>x is >=12 and <=33?8:1);
+        Box(7,39,1,10,27,30);
+        Box(60,74,28,38,42,73);Box(59,75,28,38,73,75);
+        // The lintel turns inward to the recessed doorway.
+        Extrude(3,12,0,0,new (float,float)[]{(41,30),(46,30),(61,30),(67,30)},
+            x=>x is >=46 and <=61?9:3);
+        Box(41,67,3,12,30,34);
+        Turn(24,5,6,4,14,(0,.8f),(11,1),(19,.9f),(21,1));
+        Turn(16,3,4,3,12,(0,.8f),(5,1),(9,.84f));
+        Turn(30,3,5,3,12,(0,.65f),(6,1),(11,.8f),(13,.51f),(14,.75f));
+        Box(5,10,3,7,0,23);
     }
 
     void MapTrailer()
     {
-        Roof(4,23,4,(0,19),(4,31),(11,40),(117,40),(124,32),(128,18));
+        Roof(4,23,0,(0,19),(4,31),(11,40),(117,40),(124,32),(128,18));
         Eaves(3,23,3,(0,20),(4,32),(11,41),(117,41),(124,33),(128,19));
-        // Raised skylight with lip and a distinct capped exhaust stack.
         Box(35,54,11,19,40,45);Box(37,52,12,18,45,46);
         Turn(96,11,4,3.5f,12,(40,.7f),(45,.7f),(46,1),(48,1));
-        Box(4,123,0,7,2,6);
-        Box(49,66,0,8,0,4);Box(51,65,3,10,4,7);
+        Box(49,66,0,8,0,3);
         foreach(int x in new[]{16,100})
         foreach(int y in new[]{3,18})Box(x,x+9,y,y+6,0,6);
     }

@@ -377,23 +377,11 @@ internal sealed class SpriteProfiles
             if(At(x,y)!=0 && At(x-1,y)!=0 && At(x,y-1)!=0 && At(x-1,y-1)!=0)
                 distance[i]=1+Math.Min(distance[i-1],distance[i-stride]);
         }
-        bool roots=shape is Kind.Tree or Kind.FruitTree or Kind.Stump;
+        bool rooted=shape is Kind.Tree or Kind.FruitTree or Kind.Stump or Kind.Seedling ||
+            shape==Kind.Canopy && (h>=56 || h>w);
         int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(19,h/4);
-        var rootEnd=roots?new int[w+1]:Array.Empty<int>();
+        var roots=rooted?RootFoot.Trace(w,h,pixels,rootBand,shape==Kind.Stump):null;
         var trunk=tree?new (float Center,float Radius)[h+1]:Array.Empty<(float,float)>();
-        if(roots)
-        {
-            // Locate the painted root edge per column. Project the tips
-            // down the original view ray so their outline stays exact.
-            int left=tree?Math.Max(0,w/2-14):0,right=tree?Math.Min(w,w/2+14):w;
-            for(int x=left;x<=right;x++)
-            for(int y=h;y>h-rootBand;y--)
-            {
-                if(At(x,y-1)==0 && At(x-1,y-1)==0)continue;
-                rootEnd[x]=y;
-                break;
-            }
-        }
         if(tree)
         {
             for(int y=Math.Max(0,h-35);y<=h;y++)
@@ -538,30 +526,23 @@ internal sealed class SpriteProfiles
                 // follows nearby gaps so branches and small saplings stay lean.
                 float crown=Math.Clamp((-row/h-.19f)*4,0,1);
                 var (trunkCenter,trunkRadius)=trunk[y];
+                if(roots!=null)trunkCenter+=(roots.X-trunkCenter)*(1-crown);
                 float u=trunkRadius>.01f?(x-trunkCenter)/trunkRadius:0;
                 float stem=trunkRadius>.01f
                     ?.14f+Min(3.55f,.46f*trunkRadius)*Sqrt(Max(0,1-u*u))
                     :Min(2.6f,.35f+radius*.5f);
                 float canopy=Min(w*.30f,.8f+Sqrt(radius)*3.8f);
                 thickness=Min(crownLimit,Min(-row*.55f,stem+(canopy-stem)*crown));
-                center=-row;
+                center=Max(0,-row+(roots?.Y??0));
                 toneFactor=1+(toneFactor-1)*crown;
             }
             // A canopy spreads forward of the trunk as well as behind it.
             // Shifting Z and Y by the same amount retains the painted view.
             float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
             float rearZ=Max(0,center-thickness);
-            if(roots && rootEnd[x]>0)
+            if(roots!=null)
             {
-                float lift=Math.Clamp((rootEnd[x]-y)/(shape==Kind.Stump?5f:6f),0,1);
-                // The outer toes of a radial root fan can sit well above
-                // the last painted row. Land those exposed edges too,
-                // keeping the thicker trunk and interior wood upright.
-                lift*=lift*(3-2*lift);
-                float outer=Math.Clamp((Abs(x-w*.5f)-(tree?3f:2.5f))/2,0,1);
-                float rootRows=Math.Clamp((y-h+rootBand)/4f,0,1);
-                float edge=Math.Clamp(radius*.65f,0,1);
-                lift*=1-outer*rootRows*(1-edge*edge);
+                float lift=roots.Weight(x,y);
                 z*=lift;rearZ*=lift;
             }
             front[i]=ArtCamera.Surface(x,row,z);
@@ -584,6 +565,7 @@ internal sealed class SpriteProfiles
             for(int y=patch;y+patch<h;y+=patch)
             for(int x=patch;x+patch<w;x+=patch)
             {
+                if(roots!=null && y+patch>=h-rootBand)continue;
                 bool interior=true;
                 for(int v=-1;v<=patch && interior;v++)
                 for(int u=-1;u<=patch && interior;u++)

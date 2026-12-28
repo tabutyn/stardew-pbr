@@ -66,7 +66,15 @@ internal sealed partial class MapBuildings
                         case 386 or 411 or 436 or 361:
                             Run(Design.TownPost,k=>k is 361 or 386 or 411 or 436);break;
                         case 232: Rect(Design.TownPebble,1,1);break;
-                        case 125 or 307: Rect(Design.TownBloom,1,1);break;
+                        case 1098 or 1123 when street.Any(l=>Matches(l,town,1084,x,y)):
+                            // A different sheet is drawn over the bench. Extend
+                            // its coordinate system down to the table feet.
+                            Place(Design.TownPicnicPot,x,y,1,2,(_,v,k)=>v==0 && k==id);break;
+                        case 933: Rect(Design.TownCart,1,2);break;
+                        case 1497: Rect(Design.TownBarrel,1,2);break;
+                        case 1205 when Has(x,y-1,1181):
+                            Place(Design.TownChest,x,y-1,1,2,(_,v,k)=>k==(v==0?1181:1205));break;
+                        case 125 or 257 or 307: Rect(Design.TownBloom,1,1);break;
                         case 129 when Has(x,y-1,100):
                             Place(Design.TownStump,x,y-1,1,2,(_,v,k)=>k==(v==0?100:129));break;
                     }
@@ -74,6 +82,23 @@ internal sealed partial class MapBuildings
                 }
                 switch(id)
                 {
+                    case 9: Rect(Design.TownMail,1,2);break;
+                    case 22: Rect(Design.TownRightBench,1,3);break;
+                    case 321: Rect(Design.TownMarker,1,1);break;
+                    case 951: Rect(Design.TownPots,3,3);break;
+                    case 1141: Rect(Design.TownChair,1,2);break;
+                    case 1142: Rect(Design.TownTable,1,2);break;
+                    case 1052: Rect(Design.TownPicnic,2,3);break;
+                    case 972 when Has(x+1,y,980) && Has(x+2,y,981):
+                        Place(Design.TownCoping,x,y,3,1,(u,_,k)=>k==(u==0?972:979+u));break;
+                    case 1046: Rect(Design.TownSpade,1,3);break;
+                    case 1109: Rect(Design.TownBoard,1,1);break;
+                    case 1179 when Has(x+3,y+1,1214):
+                        Place(Design.TownDesk,x,y,4,4,(u,v,k)=>k==1179+u+v*32);break;
+                    case 1066 when Has(x+1,y+1,1099):Rect(Design.TownBird,2,2);break;
+                    case 47:Rect(Design.TownRound,1,1);break;
+                    case 771 when Has(x,y+1,833):
+                        Place(Design.MapTownFence,x,y,1,2,(_,v,k)=>k==(v==0?771:833));break;
                     case 789 when Has(x+3,y,791) && Has(x+2,y+2,855):
                         Place(Design.TownPlanter,x,y,4,3,(_,_,k)=>k is 789 or 790 or 791 or 821 or 822 or 823 or 824 or 853 or 854 or 855 or 885 or 886 or 887);
                         break;
@@ -94,7 +119,8 @@ internal sealed partial class MapBuildings
                     case 972 when Has(x+7,y+1,1013):
                         Place(Design.TownBridge,x,y,8,2,TownDetails.BridgeTile);break;
                     case 62 when Has(x+1,y+2,127) && Has(x-3,y,158):
-                        Place(Design.TownBoiler,x-3,y,5,3,(u,v,k)=>u<3?v==0 && k==158:k==62+u-3+32*v);break;
+                        int pipe=Has(x-4,y,158)?4:3;
+                        Place(Design.TownBoiler,x-pipe,y,pipe+2,3,(u,v,k)=>u<pipe?v==0 && k==158:k==62+u-pipe+32*v);break;
                     case 1937: Rect(Design.TownPair,1,2);break;
                     case 1961: Rect(Design.TownParcel,1,1);break;
                     case 1938: Rect(Design.TownParcelBin,1,2);break;
@@ -116,7 +142,17 @@ internal sealed partial class MapBuildings
         {
             var family=ShoreCatalog.Family(sheet.ImageSource);
             if(sheet.SheetWidth==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+            {
                 Read(sheet,layers,true,false);
+                // These little stamps replace a whole Back tile. Only the
+                // tuft/flower ink may own geometry, never its turf backing.
+                if(back!=null)
+                for(int y=0;y<back.LayerHeight;y++)
+                for(int x=0;x<back.LayerWidth;x++)
+                    if(back.Tiles[x,y] is { } t && t.TileSheet==sheet && t.TileIndex is 304 or 257 or 307)
+                        RegisterPart(new(t.TileIndex==304?Design.TownTuft:Design.TownBloom,x*16,y*16,x*16+16,y*16+16),
+                            new[]{back},sheet,(_,_,k)=>k==t.TileIndex);
+            }
             if(sheet.SheetWidth==16 && family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
                 Read(sheet,layers,false,true);
         }

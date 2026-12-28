@@ -1594,6 +1594,8 @@ internal sealed partial class MapBuildings
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
         Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>AnimalRoomArt.TroughInk(u,v),
+        Design.MapBlacksmith=>v/16!=4 || u/16!=30,
+        Design.TownTuft=>TownDetails.Blade(u%16,v%16),
         Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
@@ -1672,6 +1674,11 @@ internal sealed partial class MapBuildings
     {
         bool Match(Cell cell)=>Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
         var point=(tileX,tileY);
+        // The forge roof overlaps one of the flue cells. Give the tube its
+        // own ink and do not stretch the forge facade onto its first ring.
+        if(parts.TryGetValue(point,out var attachments))
+            foreach(var part in attachments)
+                if(part.Site.Design==Design.TownBoiler && Match(part))return part.Site;
         if(cells.TryGetValue(point,out var cell) && Match(cell))return cell.Site;
         if(details.TryGetValue(point,out cell) && Match(cell))return cell.Site;
         if(parts.TryGetValue(point,out var list))

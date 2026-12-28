@@ -73,7 +73,7 @@ internal static class OrchardGeometry
                 }
         }
         if(style.Mirror)PlantGeometry.Mirror(faces,Width-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,separateShadowParts:true,
+        return PlantGeometry.Stencil(faces,width,height,mask,tree:true,separateShadowParts:true,
             physicalStencil:style.Dormant && !banana);
 
         void Lobe(float x,float y,float z,float wide,float deep,float tall)=>

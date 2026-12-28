@@ -2,7 +2,26 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum MenuLayer { Backdrop, Cloud, Scenery, Panel, Icon, Ink }
+internal enum MenuLayer { Backdrop, Cloud, Scenery, Panel, Icon, Ink, Publisher, Bird, Title }
+internal enum TitleStage { None, Logo, Fade, Birds, Menu }
+
+internal readonly record struct TitleShot(TitleStage Stage,float Visibility,float? Focus)
+{
+    internal static TitleShot Frame(bool logo,int white,int duration,bool bird,bool menu)
+    {
+        if(logo)return new(TitleStage.Logo,1,0);
+        if(white>=duration && duration>0)return new(TitleStage.Fade,0,0);
+        if(menu)return new(TitleStage.Menu,1,0);
+        float alpha=duration>0?Math.Clamp(1-white/(float)duration,0,1):1;
+        return bird || white>0?new(TitleStage.Birds,alpha,-300):default;
+    }
+    internal bool Allows(MenuLayer layer)=>Stage switch
+    {
+        TitleStage.Logo=>layer==MenuLayer.Publisher,
+        TitleStage.Fade=>false,
+        _=>true
+    };
+}
 internal enum MenuArt { None, TitleButtons, Gold }
 
 internal readonly record struct MenuSprite(uint[] Pixels,int Width,int Height,Vector2 At,Vector2 Right,
@@ -113,7 +132,10 @@ internal sealed class MenuRelief
                 normal=Vector3.Normalize(new Vector3(-gradient*(nail?.45f:.68f),1));
             float depth=layer switch {MenuLayer.Backdrop=>-960,MenuLayer.Cloud=>-800,MenuLayer.Scenery=>-620,
                 MenuLayer.Panel=>0,_=>110};
-            Cells[index]=new(normal,material,depth+(layer==MenuLayer.Cloud?0:relief*38),false,polished);
+            if(layer is MenuLayer.Publisher or MenuLayer.Title)depth=0;
+            else if(layer==MenuLayer.Bird)depth=-300;
+            else if(layer!=MenuLayer.Cloud)depth+=relief*38;
+            Cells[index]=new(normal,material,depth,false,polished);
             HasSurface=true;
         }
     }

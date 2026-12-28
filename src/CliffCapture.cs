@@ -24,6 +24,11 @@ internal sealed partial class Capture
     bool farmCourses;
     (Atlas Spring,int[] Frames,List<(int Cell,int Tile)> Overlays)? groundTiles;
 
+    // Tile atlas and frame IDs are captured on the game thread. Never
+    // sample the final scene (shadows and passing actors are transient).
+    Atlas? townPavers;
+    readonly List<(int Cell,int Tile,bool Town)> paving=new();
+
     void ReadGroundTiers(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(!outdoorsMap || location.Map.GetLayer("Back") is not { } back)return;
@@ -32,7 +37,8 @@ internal sealed partial class Capture
         Array.Fill(ids,-1);
         var outdoor=location.Map.TileSheets.Where(t=>t.SheetWidth==25 &&
             ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)).ToHashSet();
-        if(outdoor.Count==0)return;
+        var town=location.Map.TileSheets.Where(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)).ToHashSet();
+        if(outdoor.Count==0 && town.Count==0)return;
         var overlays=new List<(int Cell,int Tile)>();
         var layers=new[]{location.Map.GetLayer("Back2"),location.Map.GetLayer("Buildings"),
             location.Map.GetLayer("Front")};
@@ -41,14 +47,20 @@ internal sealed partial class Capture
             int x=Math.Clamp(region.X/16+j%columns-1,0,back.LayerWidth-1);
             int y=Math.Clamp(region.Y/16+j/columns-1,0,back.LayerHeight-1);
             if(back.Tiles[x,y] is xTile.Tiles.StaticTile tile && outdoor.Contains(tile.TileSheet))
+            {
                 ids[j]=tile.TileIndex;
+                if(GroundTiers.StoneTile(tile.TileIndex,false))paving.Add((j,tile.TileIndex,false));
+            }
+            else if(back.Tiles[x,y] is xTile.Tiles.StaticTile road && town.Contains(road.TileSheet) &&
+                GroundTiers.StoneTile(road.TileIndex,true))paving.Add((j,road.TileIndex,true));
             foreach(var layer in layers)
                 if(layer!=null && x<layer.LayerWidth && y<layer.LayerHeight &&
                     layer.Tiles[x,y] is xTile.Tiles.StaticTile t && outdoor.Contains(t.TileSheet) &&
                     GroundTiers.GrassOverlay(t.TileIndex))
                     overlays.Add((j,t.TileIndex));
         }
-        if(overlays.Count==0 && !ids.Any(id=>id>=0))return;
+        if(paving.Any(t=>t.Town))townPavers=read(Game1.content.Load<Texture2D>("Maps/spring_town"));
+        if(paving.Count==0 && overlays.Count==0 && !ids.Any(id=>id>=0))return;
         var spring=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet"));
         if(spring is {Width:400,Height:>=384,Art:not null})groundTiles=(spring,ids,overlays);
     }
@@ -58,7 +70,15 @@ internal sealed partial class Capture
         if(groundTiles is not { } data)return null;
         uint Ink(int id,int x,int y)=>(uint)id<25*(data.Spring.Height/16)
             ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
-        return GroundTiers.Fit(w,h,data.Frames,Ink,data.Overlays);
+        var field=GroundTiers.Fit(w,h,data.Frames,Ink,data.Overlays);
+        if(paving.Count==0)return field;
+        uint Paint(bool town,int id,int x,int y)
+        {
+            if(!town)return Ink(id,x,y);
+            if(townPavers is not {Width:512,Art:{ } art} atlas || id>=32*(atlas.Height/16))return 0;
+            return art[(id/32*16+y)*512+id%32*16+x].PackedValue;
+        }
+        return GroundTiers.Pave(w,h,field,paving,Paint);
     }
     readonly Dictionary<(int X,int Y),int> calderaCrown=new();
 

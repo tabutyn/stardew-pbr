@@ -21,10 +21,10 @@ internal static class TownFormChecks
         check(mayor.Column(23,65)>50 && mayor.Column(72,65)>50 &&
               mayor.Column(45,62)>45 && mayor.Column(4,80)==0,
             "the Mayor's porch has an independent projection above the entry");
-        var blacksmith=Build(Design.MapBlacksmith,96,127);
-        check(blacksmith.Hit(38,9,out _,out _) && !blacksmith.Hit(92,38,out _,out _) &&
-              blacksmith.Hit(33,126,out _,out _),
-            "the forge has a tall central gable and a short right-side surround");
+        var blacksmith=Build(Design.MapBlacksmith,80,127);
+        check(blacksmith.Hit(38,9,out _,out _) && !blacksmith.Hit(77,28,out _,out _) &&
+              blacksmith.Hit(33,116,out _,out _) && blacksmith.Hit(66,16,out _,out var flue) && flue.Z>.99f,
+            "forge keeps its own five tile gable and the chimney cap, separate from the pipe");
         var beach=Build(Design.MapBeachCabin,80,112);
         check(beach.Hit(39,7,out _,out _) && !beach.Hit(5,15,out _,out _) &&
               beach.Hit(39,107,out _,out _),

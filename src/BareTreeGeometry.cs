@@ -22,7 +22,7 @@ internal static class BareTreeGeometry
             case WildTreeForm.Fiddlehead:Fiddlehead();break;
         }
         if(profile.Mirror)PlantGeometry.Mirror(faces,WildTreeGeometry.Width-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,separateShadowParts:true,
+        return PlantGeometry.Stencil(faces,width,height,mask,tree:true,separateShadowParts:true,
             physicalStencil:profile.Form!=WildTreeForm.Fiddlehead);
 
         Vector3 Position(Joint j)

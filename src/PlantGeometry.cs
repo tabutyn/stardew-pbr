@@ -3,16 +3,102 @@ using static System.MathF;
 
 namespace StardewPBR;
 
+// A root endpoint is a point on the ground viewed down the same
+// orthographic ray as its painted pixel. Retain the actual contour,
+// including asymmetric toes and the inset at the back of a stump.
+internal sealed record RootFoot(int[] Ends,float X,float Y)
+{
+    internal static RootFoot? Trace(int width,int height,byte[] mask,int band,bool stump=false)
+    {
+        if(width<3 || band<2)return null;
+        var ends=new int[width];
+        int bottom=0;
+        for(int x=0;x<width;x++)
+        for(int y=height;y>Math.Max(0,height-band);y--)
+            if(mask[(y-1)*width+x]!=0){ends[x]=y;bottom=Math.Max(bottom,y);break;}
+        // A clipped crown is not a root. Start on the lowest connected
+        // run near the stem, then follow its shoulders in both directions.
+        if(bottom==0 || bottom<height-Math.Min(8,band/2))return null;
+        int anchor=-1;
+        for(int x=0;x<width;x++)
+            if(ends[x]>=bottom-1 && ends[x]>0 &&
+                (anchor<0 || Abs(x+.5f-width*.5f)<Abs(anchor+.5f-width*.5f)))anchor=x;
+        int l=anchor,r=anchor;
+        while(l>0 && ends[l-1]>0 && Abs(ends[l-1]-ends[l])<=8)l--;
+        while(r+1<width && ends[r+1]>0 && Abs(ends[r+1]-ends[r])<=8)r++;
+        if(l>=r || !stump && r-l>=32)return null;
+        int rear=bottom;
+        for(int i=0;i<width;i++)
+            if(i<l || i>r)ends[i]=0;
+            else rear=Math.Min(rear,ends[i]);
+        return new(ends,(l+r+1)*.5f,(rear+bottom)*.5f-height);
+    }
+
+    internal int Edge(int x)
+    {
+        int a=x>0?Ends[x-1]:0,b=x<Ends.Length?Ends[x]:0;
+        return a==0?b:b==0?a:Math.Min(a,b);
+    }
+
+    internal float Weight(int x,int y)
+    {
+        int end=Edge(x);
+        if(end==0)return 1;
+        float t=Math.Clamp((end-y)/5f,0,1);
+        return t*t*(3-2*t);
+    }
+
+    // Shift complete rings together. Blend back to authored branch
+    // positions above the trunk and leave fruit and crowns undisturbed.
+    internal void Seat(List<Facet> faces,int height)
+    {
+        float x0=float.PositiveInfinity,x1=float.NegativeInfinity,y0=x0,y1=x1;
+        void Read(Vector3 v)
+        {
+            if(v.Z>1.5f)return;
+            x0=Min(x0,v.X);x1=Max(x1,v.X);y0=Min(y0,v.Y);y1=Max(y1,v.Y);
+        }
+        foreach(var f in faces){Read(f.A);Read(f.B);Read(f.C);}
+        if(x0>x1)return;
+        var delta=new Vector3(X-(x0+x1)*.5f,Y-(y0+y1)*.5f,0);
+        Vector3 Shift(Vector3 v)=>v+delta*Math.Clamp(1-(v.Z-7)/21,0,1);
+        for(int i=0;i<faces.Count;i++)
+        {
+            var f=faces[i];
+            if(f.A.Z>=28 && f.B.Z>=28 && f.C.Z>=28)continue;
+            var a=Shift(f.A);var b=Shift(f.B);var c=Shift(f.C);
+            var n=Vector3.Cross(b-a,c-a);
+            if(n.LengthSquared()<1e-10f)continue;
+            faces[i]=new(a,b,c,Vector3.Normalize(Vector3.Dot(f.Normal,n)<0?-n:n),f.CastsShadow);
+        }
+        // Tie the solid used by side lighting and shadows to every
+        // measured toe. Adjacent wedges share the exact same edge.
+        var shoulder=new Vector3(X,Y,5);
+        var foot=shoulder with {Z=0};
+        for(int x=0;x<Ends.Length;x++)
+        {
+            if(Ends[x]==0)continue;
+            var a=new Vector3(x,Edge(x)-height,0);
+            var b=new Vector3(x+1,Edge(x+1)-height,0);
+            var n=Vector3.Normalize(Vector3.Cross(a-shoulder,b-shoulder));
+            faces.Add(new(shoulder,a,b,n.Z<0?-n:n));
+            if(MathF.Abs(n.Z)>.0001f)faces.Add(new(foot,b,a,-Vector3.UnitZ));
+        }
+    }
+}
+
 internal static class PlantGeometry
 {
     internal static Structure Stencil(List<Facet> faces,int width,int height,byte[] mask,float minimumHeight=0,
-        bool separateShadowParts=false,bool physicalStencil=false)
+        bool separateShadowParts=false,bool physicalStencil=false,bool tree=false)
     {
+        var roots=tree?RootFoot.Trace(width,height,mask,Math.Min(16,height/3)):null;
+        roots?.Seat(faces,height);
         int back=Math.Max(1,(int)Ceiling(-faces.Min(f=>Min(f.A.Y,Min(f.B.Y,f.C.Y)))));
         int front=Math.Max(0,(int)Ceiling(faces.Max(f=>Max(f.A.Y,Max(f.B.Y,f.C.Y)))));
         return SpriteSkin.Shape(new Structure(faces.ToArray(),width,height,back,true,front,separateShadowParts:separateShadowParts),mask,false,
             preserveSolid:!physicalStencil,measuredContacts:true,minimumHeight:minimumHeight,
-            stenciledShadowGaps:physicalStencil && separateShadowParts);
+            stenciledShadowGaps:physicalStencil && separateShadowParts,roots:roots);
     }
 
     // Seat a shaped pickup without moving its painted projection.

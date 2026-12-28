@@ -93,7 +93,7 @@ internal static class WildTreeGeometry
             case WildTreeForm.RainMaple:Rain(true);break;
         }
         if(profile.Mirror)PlantGeometry.Mirror(faces,Width-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,separateShadowParts:true);
+        return PlantGeometry.Stencil(faces,width,height,mask,tree:true,separateShadowParts:true);
 
         void Shoot(float x,float y,float z,float size,float tipX,float tipY,float tipZ,float tipSize)=>
             PlantGeometry.Stem(faces,Point(x,y,z),Point(tipX,tipY,tipZ),size,tipSize);

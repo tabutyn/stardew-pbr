@@ -128,7 +128,24 @@ internal enum Design
     TownTimberPost, TownTimberBox, TownRail, TownPost, TownLeft,
     TownRight, TownEnd, TownPanel, TownShort,
     TownParcelBin,
-    MapFarmFlowers
+    MapFarmFlowers,
+    TownMail,
+    TownRightBench,
+    TownMarker,
+    TownPots,
+    TownChair,
+    TownTable,
+    TownPicnic,
+    TownCoping,
+    TownSpade,
+    TownBoard,
+    TownDesk,
+    TownBarrel,
+    TownChest,
+    TownCart,
+    TownTuft,
+    TownBird,
+    TownRound, TownPicnicPot,
 }
 
 internal static class Designs

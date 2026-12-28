@@ -37,6 +37,41 @@ internal sealed class MenuLighting : IDisposable
     RenderTarget2D? copy;
     ApertureRenderer? lens;
     FocusDistance focusDistance;
+    TitleShot titleShot;
+    static readonly System.Reflection.FieldInfo? whiteTimer=AccessTools.Field(typeof(TitleMenu),"fadeFromWhiteTimer");
+    static readonly System.Reflection.FieldInfo? whiteDuration=AccessTools.Field(typeof(TitleMenu),"fadeFromWhiteDuration");
+    static readonly System.Reflection.FieldInfo? logoTimer=AccessTools.Field(typeof(TitleMenu),"logoFadeTimer");
+
+    // Measure the actual animated atlas frames, independent of UI zoom or language.
+    static MenuLayer? IntroLayer(Layer s,TitleMenu title)
+    {
+        if(s.Texture!=title.titleButtonsTexture &&
+            !string.Equals(s.Texture.Name?.Replace((char)92,'/'),"Minigames/TitleButtons",StringComparison.OrdinalIgnoreCase))return null;
+        var size=V2.Abs(s.Span);
+        int w=(int)MathF.Round(size.X),h=(int)MathF.Round(size.Y);
+        if(s.Uv.Y>=305 && (w,h) is (111,60) or (85,69))return MenuLayer.Publisher;
+        if((w,h)==(26,21) && MathF.Abs(Math.Min(s.Uv.Y,s.Uv.Y+s.Span.Y)-227)<.1f)return MenuLayer.Bird;
+        if((w,h)==(400,187))return MenuLayer.Title;
+        return null;
+    }
+
+    TitleShot Shot(TitleMenu title,int height)
+    {
+        bool logo=false,birds=false,menu=false;
+        foreach(var s in current)
+        {
+            var kind=IntroLayer(s,title);
+            if(kind==MenuLayer.Publisher)logo=true;
+            if(kind==MenuLayer.Bird)birds=true;
+            if(kind==MenuLayer.Title && s.At.Y+s.Down.Y>height*.18f && s.At.Y<height)menu=true;
+        }
+        if(!birds && !logo && !menu)return default;
+        // Stardew draws the flight behind an opaque white quad even
+        // during the publisher sequence. Respect the native skip timers.
+        int white=whiteTimer?.GetValue(title) as int? ?? 0;
+        int duration=whiteDuration?.GetValue(title) as int? ?? 2000;
+        return TitleShot.Frame(logo || (logoTimer?.GetValue(title) as int? ?? 0)>0,white,duration,birds,menu);
+    }
     Color[] scaleColors=Array.Empty<Color>(),highlightColors=Array.Empty<Color>();
     DisplayMode mode,lastMode;
     V2 lastPointer;
@@ -63,7 +98,7 @@ internal sealed class MenuLighting : IDisposable
         helper.Events.Display.RenderedActiveMenu+=End;
         helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Dispose();
         helper.Events.Display.MenuChanged+=(_,e)=>{
-            mode=DisplayMode.Lit;lastVersion=-1;
+            mode=DisplayMode.Lit;lastVersion=-1;focusDistance=default;titleShot=default;
             if(e.NewMenu==null)DisposeTargets();
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
@@ -173,7 +208,10 @@ internal sealed class MenuLighting : IDisposable
                 Game1.getMouseY(true)*height/(float)Math.Max(1,Game1.uiViewport.Height));
             var relief=field!;
             current.RemoveAll(sprite=>Cursor(sprite,pointer));
-            if(resized || !current.SequenceEqual(previous))
+            var shot=capturedMenu is TitleMenu opening?Shot(opening,height):default;
+            bool changed=titleShot!=shot;
+            titleShot=shot;
+            if(resized || changed || !current.SequenceEqual(previous))
             {
                 relief.Clear();
                 var title=capturedMenu as TitleMenu;
@@ -182,8 +220,9 @@ internal sealed class MenuLighting : IDisposable
                 var goldFrame=gold?.GetSourceRect();
                 foreach(var sprite in current)
                 {
-                    var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
                     var layer=Kind(sprite,title,width,height);
+                    if(!shot.Allows(layer))continue;
+                    var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
                     var art=sprite.Texture==title?.titleButtonsTexture?MenuArt.TitleButtons:
                         GoldCoin(sprite,goldAtlas,goldFrame)?MenuArt.Gold:MenuArt.None;
                     relief.Stamp(new(pixels,sprite.Texture.Width,sprite.Texture.Height,sprite.At,sprite.Right,
@@ -212,7 +251,7 @@ internal sealed class MenuLighting : IDisposable
                 try
                 {
                     lens??=new(device,width,height);
-                    float focus=focusDistance.Approach(relief.Focus(pointer.X,pointer.Y),
+                    float focus=focusDistance.Approach(shot.Focus??relief.Focus(pointer.X,pointer.Y),
                         Game1.currentGameTime.TotalGameTime.TotalSeconds);
                     lens.ApplyMenu(screen,relief,focus);
                 }
@@ -303,6 +342,7 @@ internal sealed class MenuLighting : IDisposable
 
     static MenuLayer Kind(Layer sprite,TitleMenu? title,int width,int height)
     {
+        if(title!=null && IntroLayer(sprite,title) is { } intro)return intro;
         var texture=sprite.Texture;
         var name=texture.Name??"";
         float w=sprite.Right.Length(),h=sprite.Down.Length();
@@ -325,10 +365,13 @@ internal sealed class MenuLighting : IDisposable
         for(int x=0;x<relief.Width;x++,i++)
         {
             var sample=relief.Cells[i];
+            float visibility=titleShot.Stage==TitleStage.None?1:titleShot.Visibility;
             if(mode==DisplayMode.Lit)
             {
                 var offset=pointer-new V2(x+.5f,y+.5f)*relief.Step;
                 var (brightness,shine)=MenuRelief.Light(sample,offset,radius);
+                brightness=1+(brightness-1)*visibility;
+                shine*=visibility;
                 scaleColors[i]=new Color(brightness,brightness,brightness);
                 highlightColors[i]=new Color(shine,shine*.78f,shine*.52f);
             }
@@ -340,6 +383,7 @@ internal sealed class MenuLighting : IDisposable
                 highlightColors[i]=mode==DisplayMode.SurfaceNormals
                     ?new Color(.5f+.5f*sample.Normal.X,.5f-.5f*sample.Normal.Y,.5f+.5f*sample.Normal.Z)
                     :new Color(value,value,value);
+                highlightColors[i]*=visibility;
             }
         }
         if(mode==DisplayMode.Lit)scale!.SetData(scaleColors);

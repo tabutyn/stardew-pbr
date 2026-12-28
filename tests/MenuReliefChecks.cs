@@ -6,6 +6,14 @@ internal static class MenuReliefChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var splash=TitleShot.Frame(true,4000,2000,true,false);
+        var white=TitleShot.Frame(false,2000,2000,true,false);
+        var flight=TitleShot.Frame(false,1000,2000,true,false);
+        check(splash.Focus==0 && splash.Allows(MenuLayer.Publisher) && !splash.Allows(MenuLayer.Bird) &&
+            !white.Allows(MenuLayer.Bird) && white.Visibility==0,"publisher and white hold hide background normals");
+        check(flight.Focus==-300 && flight.Visibility==.5f && flight.Allows(MenuLayer.Bird) &&
+            TitleShot.Frame(false,0,2000,true,true).Focus==0 && TitleShot.Frame(false,0,2000,false,false).Focus==null,
+            "intro follows the fading flight, then the title, and releases focus outside these shots");
         var field=new MenuRelief(33,17);
         var atlas=new uint[64];
         for(int y=0;y<8;y++)

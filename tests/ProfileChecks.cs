@@ -526,7 +526,19 @@ internal static class ProfileChecks
     static void GroundedRoots(Action<bool,string> check)
     {
         const int w=30,h=48;
-        foreach(var kind in new[]{Kind.Tree,Kind.FruitTree,Kind.Stump})
+        var mask=new byte[48*96];
+        for(int x=12;x<30;x++)for(int y=24;y<96-(x<16?6:x>25?2:0);y++)mask[y*48+x]=1;
+        var foot=RootFoot.Trace(48,96,mask,16);
+        check(foot is {X:21,Y:-3} && foot.Edge(13)==90 && foot.Edge(28)==94,
+            "stem centre follows the asymmetric footprint on both ground axes");
+        foreach(bool mirror in new[]{false,true})
+        {
+            var mesh=WildTreeGeometry.Build(new(WildTreeForm.Oak,mirror),48,96,0,0,mask);
+            check(mesh.Hit(13,89,out var z,out _) && z<.7f && mesh.Hit(28,93,out z,out _) && z<.7f &&
+                mesh.WorldFaces.Any(f=>f.B==new Vector3(13,-6,0)) && mesh.WorldFaces.Any(f=>f.C==new Vector3(28,-2,0)),
+                $"oak {(mirror?"mirrored":"normal")} drawn contacts and shadow geometry reach both root tips");
+        }
+        foreach(var kind in new[]{Kind.Tree,Kind.FruitTree,Kind.Stump,Kind.Canopy})
         {
             var stamps=new SpriteProfiles(w,h);
             var proxy=Proxy.Build(new[]{new Sprite(kind,0,0,w,h)});

@@ -13,7 +13,7 @@ internal static class TownDetailChecks
         var bench=Build(Design.TownBench,32,32);
         var side=Build(Design.TownSideBench,16,48);
         check(bench.Underside(16,7)>6 && bench.Underside(2,7)==0 &&
-            side.Column(3,10)>side.Column(10,10)+10 && side.Underside(10,10)>7,
+            side.Column(3,10)==18 && side.Column(10,10)==12 && side.Underside(10,10)>7,
             "both orientations of park bench keep air below seats and legs on the path");
         var rail=Build(Design.TownPost,16,96);
         check(rail.Column(8,1)>18 && rail.Column(8,8)==15 && rail.ColumnGap(8,8).Contains(9) &&
@@ -66,8 +66,9 @@ internal static class TownDetailChecks
             MachinePaint.MetalTexel(Design.MapHaleyHouse,127,29,67),
             "the sun has a limited brass finish and the wide chimney has a top face");
         var saloon=Build(Design.MapSaloon,112,144);
-        check(saloon.Hit(89,131,out float stair,out var step) && stair==6 && step.Z>.99f &&
-            saloon.Hit(50,116,out var near,out _) && saloon.Hit(80,116,out var far,out _) && near==far,
+        check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
+            saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&
+            saloon.Hit(86,116,out var door,out _) && door<near,
             "the Stardrop Saloon has a level stair at the inset door and a single front plane");
         check(TownStreet.Stops.Length>=45 &&
             Enum.GetValues<Design>().Where(TownDetails.Model).All(d=>

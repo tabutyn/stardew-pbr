@@ -18,6 +18,16 @@ internal static class FarmGroundChecks
                 {<2=>587,2=>175,3=>777,_=>351}).ToArray();
             return GroundTiers.Fit(width,h,ids,Ink)!;
         }
+        uint Blocks(bool town,int id,int x,int y)=>!town?0xff5c7a92:x==7?0xff434a64:0xff628aa2;
+        var road=GroundTiers.Pave(32,16,null,new(){(5,736,true),(6,737,true)},Blocks);
+        var roadCrop=GroundTiers.Pave(16,16,null,new(){(3,736,true),(4,737,true)},Blocks);
+        check(road[33*6+3]==12 && road[33*6+7]<12 && road[33*6+16]==12 &&
+            Enumerable.Range(0,17).All(y=>road[33*y+16]==roadCrop[17*y]),
+            "Town stones have raised faces and low grout with continuous crop-edge vertices");
+        check(GroundTiers.StoneTile(674,true) && !GroundTiers.StoneTile(839,false) &&
+            GroundTiers.StoneHeight(true,674,0xff547384)>GroundTiers.StoneHeight(false,812,0xff5c7a92) &&
+            GroundTiers.StoneHeight(true,674,0xff18a344)==0,
+            "stone curb sits above the paving and leaves adjacent grass and roofing alone");
         var field=Field(0,w);
         var tiles=new TileInfo[w*h/256];
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],

@@ -11,6 +11,60 @@ internal static class GroundTiers
     // wall mask, past the last grass vertex. Stone itself never moves.
     internal const int EdgePadding=2*StepHeight;
 
+    internal static bool StoneTile(int id,bool town)=>town
+        ?id is >=608 and <=611 or >=640 and <=643 or >=672 and <=675 or >=704 and <=707
+            or 736 or 737 or 738 or 768 or 769 or 770
+        :id is 812 or 838;
+
+    // Spring palette of the cobbled street, dressed curb and square
+    // outdoor blocks, in packed RGBA. Mortar and the surrounding grass
+    // stay at grade. The diamond highlights are part of the same stone.
+    internal static int StoneHeight(bool town,int id,uint ink)
+    {
+        if((ink>>24)<200)return 0;
+        uint rgb=ink&0xffffff;
+        if(!town)return rgb is 0x5c7a92 or 0x479ac3 or 0x88b7cb?12:0;
+        bool rim=id<736 || id==738;
+        if(rgb is 0x628aa2 or 0x6c9aa9 or 0x78abc3 or 0x547384)
+            return rim?22:12;
+        return rim && rgb is 0x3c515f or 0x495777?9:0;
+    }
+
+    internal static byte[] Pave(int w,int h,byte[]? ground,List<(int Cell,int Tile,bool Town)> sites,
+        Func<bool,int,int,int,uint> ink)
+    {
+        var field=ground??new byte[(w+1)*(h+1)];
+        int cols=(w+15)/16+2;
+        // A vertex belongs to four texels, including those beyond the
+        // window. Sum all four contributions before rounding once.
+        var shared=new byte[field.Length];
+        var masks=new Dictionary<(int,bool),byte[]>();
+        foreach(var (cell,id,town) in sites)
+        {
+            if(!masks.TryGetValue((id,town),out var mask))
+            {
+                masks[(id,town)]=mask=new byte[17*17];
+                for(int y=0;y<16;y++)
+                for(int x=0;x<16;x++)
+                {
+                    int j=y*17+x;
+                    byte value=(byte)StoneHeight(town,id,ink(town,id,x,y));
+                    mask[j]+=value;mask[j+1]+=value;mask[j+17]+=value;mask[j+18]+=value;
+                }
+            }
+            int left=(cell%cols-1)*16,top=(cell/cols-1)*16;
+            for(int y=Math.Max(0,-top);y<=16 && top+y<=h;y++)
+            for(int x=Math.Max(0,-left);x<=16 && left+x<=w;x++)
+            {
+                int j=(top+y)*(w+1)+left+x;
+                shared[j]+=mask[y*17+x];
+            }
+        }
+        for(int i=0;i<field.Length;i++)
+            if(shared[i]!=0)field[i]=(byte)Math.Max(field[i],(shared[i]+2)/4);
+        return field;
+    }
+
     // Only continuous ground art may replace the base. Ignore trees,
     // grass sprites, crops, posts and other objects sharing this palette.
     internal static bool GrassOverlay(int tile)=>tile is 175 or 326 or 329 or 350 or 351 or
@@ -117,7 +171,7 @@ internal sealed partial class Terrain
             var tile=Tile(x,y);
             if(SideCell(i) || rockCaps.ContainsKey(i))continue;
             if(face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
-                tile.Material==null && tile.SurfaceZ==null && !tile.MineCeiling &&
+                tile.Material is null or Kind.Paving && tile.SurfaceZ==null && !tile.MineCeiling &&
                 tile.NativeGrade==null && CoastAt(x,y)==null &&
                 (x==0 || SideCell(i-1) || elevation[i-1]==elevation[i]) &&
                 (x==w-1 || SideCell(i+1) || elevation[i+1]==elevation[i]) &&

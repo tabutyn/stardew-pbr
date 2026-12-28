@@ -53,6 +53,23 @@ internal static class TownStreet
             ("town:TownTimberBox","Wooden trough",114,28),
             ("town:TownRail","Timber rails",94,104),
             ("town:TownParcelBin","Blue parcel bin",110,49),
+            ("town:TownMail","Mailbox",8,89),
+            ("town:TownRightBench","East-facing bench",46,80),
+            ("town:TownMarker","Short headstone",51,87),
+            ("town:TownPots","Paired planters",34,79),
+            ("town:TownChair","Patio chair",75,70),
+            ("town:TownTable","Patio table",74,70),
+            ("town:TownPicnic","Picnic table",34,39),
+            ("town:TownCoping","Garden curb",63,16),
+            ("town:TownSpade","Garden spade",67,21),
+            ("town:TownBoard","Loose timber",66,21),
+            ("town:TownDesk","Display counter",88,93),
+            ("town:TownBarrel","Forge barrel",90,82),
+            ("town:TownChest","Supply chest",102,81),
+            ("town:TownCart","Ore cart",105,80),
+            ("town:TownTuft","Grass clump",38,98),
+            ("town:TownBird","Spring rider",24,12),
+            ("town:TownRound","Discarded wheel",57,72),
             ("town:MapMarketVan","Joja delivery van",103,54)
         }).ToArray();
 

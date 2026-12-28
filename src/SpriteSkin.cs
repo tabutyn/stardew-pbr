@@ -237,6 +237,10 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
                 continue;
             }
+            if(sprite.Design==Design.MapCommunityHall && sprite.Width==192 && sprite.Height==160 && art!=null)
+            {
+                template=TownDetails.HallLeaves(template,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.RearDepth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
@@ -257,7 +261,8 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || streetFixture || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
+                    wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || streetFixture && sprite.Design is not
+                        (Design.MapTownSwings or Design.MapTownSlide or Design.TownBird or Design.TownTuft or Design.TownBloom) || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:street || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
@@ -294,7 +299,7 @@ internal static class SpriteSkin
     }
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
-        bool stenciledShadowGaps=false)
+        bool stenciledShadowGaps=false,RootFoot? roots=null)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -348,6 +353,11 @@ internal static class SpriteSkin
             }
             float z=n==0?0:Math.Clamp(high/n,Math.Min(minimumHeight,h-y),h-y);
             float rear=n==0?0:Math.Clamp(low/n,0,Math.Max(0,z-.28f));
+            if(roots!=null)
+            {
+                float weight=roots.Weight(x,y);
+                z*=weight;rear*=weight;
+            }
             int i=y*stride+x;
             front[i]=ArtCamera.Surface(x,y-h,z);
             back[i]=ArtCamera.Surface(x,y-h,rear);
@@ -424,7 +434,7 @@ internal static class SpriteSkin
         var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
             forwardDepth:template.ForwardDepth,physicalFaces:preserveSolid?template.WorldFaces:null,
             separateShadowParts:(preserveSolid || stenciledShadowGaps) && template.SeparateShadowParts);
-        if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight);
+        if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight,roots);
         return fitted;
     }
 }

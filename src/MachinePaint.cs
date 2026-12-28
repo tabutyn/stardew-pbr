@@ -40,7 +40,8 @@ internal sealed class MachinePaint
         _=>default
     };
 
-    internal static bool Matte(Design d)=>d is Design.Textile or Design.OilMaker;
+    internal static bool Matte(Design d)=>d is Design.Textile or Design.OilMaker or
+        Design.TownGrave or Design.TownGraveSide or Design.TownMarker or Design.TownTuft or Design.TownBloom;
     internal static bool Gold(Design d)=>d is Design.GoldFireBowl or Design.GoldLewis;
 
     internal static bool MetalTexel(Design design,int width,int x,int rise,int opening=0)
