@@ -46,7 +46,7 @@ internal sealed partial class ReviewYard
         return new(visit,map,Game1.season.ToString().ToLowerInvariant(),Alpha);
     }
 
-    IEnumerable<Section> CliffAssemblies()=>CliffAssembly.Build().Concat(CliffAssembly.Native()).Select(cliff=>
+    IEnumerable<Section> CliffAssemblies()=>CliffAssembly.Native().Select(cliff=>
         new Section(cliff.Key,$"{CliffAssembly.Category} · {cliff.Label}",Array.Empty<(Exhibit,bool)>(),Cliff:cliff));
 
     List<Section> CliffSections()
