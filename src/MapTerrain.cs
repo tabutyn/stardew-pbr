@@ -231,6 +231,7 @@ internal static class MapTerrain
             !location.isWaterTile(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
         bool forest=siteName=="Forest";
+        bool flowerCliffs=FlowerDanceCliffs.Native(WallTile,FrontTile);
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
             (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool ranchRoof=forest && RanchArt.CoveredCliffFoot(
@@ -359,6 +360,9 @@ internal static class MapTerrain
             bool nativeCliff=material==null && !water && !deck && surfaceZ==null;
             if(nativeCliff)
             {
+                if(flowerCliffs && FlowerDanceCliffs.NorthReturn(x,y))foot=0;
+                if(flowerCliffs && FlowerDanceCliffs.NorthCourse(x,y,Stone(top),n=>WallTile(x,y-n)) is { } course)
+                    foot=course.Foot;
                 if(mineWall && MinePortal.WallFoot(x,y))foot=543;
                 if(mineReturn && MinePortal.ReturnTrim(x,y))foot=0;
                 if(quarryShoulder && QuarryShoulder.UpperTrim(x,y))foot=0;

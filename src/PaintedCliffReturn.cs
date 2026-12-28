@@ -2,7 +2,8 @@ namespace StardewPBR;
 
 // The grass strips in the two edge courses turn the wall sideways.
 // Their width is read separately from the stone course they meet.
-internal readonly record struct PaintedCliffReturn(int X,int Bottom,bool GrassEast,float GrassWidth,bool Covered=false,bool AtNorthEdge=false)
+internal readonly record struct PaintedCliffReturn(int X,int Bottom,bool GrassEast,float GrassWidth,bool Covered=false,
+    bool AtNorthEdge=false,int JoinBottom=0)
 {
     internal const int Width=16,Length=64;
 

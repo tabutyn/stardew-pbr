@@ -14,10 +14,10 @@ The Stardew Valley 1.6.15 scan read 259 base layouts, including festival variant
 
 | Outdoor cliff combinations | Four regression fixtures | Stock layout tour |
 | --- | ---: | ---: |
-| Distinct combinations from crest to base | 15 | 56 of 56 |
+| Distinct combinations from crest to base | 15 | 59 of 59 |
 | Different frames in those combinations | 51 | 84 of 84 |
 
-The 56 combinations occur 3,294 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits each combination in every season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
+The 59 combinations occur 3,300 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits each combination in every season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
 
 Ten northern-edge profiles cover 190 placements where the map ends above the upper wall paint. Their contours use only the three visible rows, anchored to the existing wall and lower landing. See `outdoor.northEdges`. The clean sewer forest variant has its own review stop at the northern rim. Spirit’s Eve has a stop where those same diagonal frames appear away from the map edge.
 
@@ -31,7 +31,9 @@ On western Ginger Island, two partly submerged courses use the painted rock alph
 
 The Mountain trail has two courses whose upper rock row is covered by a second-sheet tile. `outdoor.coveredCourses` records both placements. The visible stone meets the covered row on the same face, and the foreground tree keeps its own geometry.
 
-The audit records 34 additional vertical sequences at 287 placements. It keeps the cave jamb and sewer variants in this list so their surrounding crest rows can be compared. All have stops in the native layouts. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
+The Flower Dance terraces add two short profiles in 16 placements, recorded under `outdoor.shortCourses`. The two game layouts share the same fitted return and cove. The cove fit reads the full painted rock face across the tile joins, retaining the height of the nearby terrace and the original water plane.
+
+The audit records 32 additional vertical sequences at 283 placements. It keeps the cave jamb and sewer variants in this list so their surrounding crest rows can be compared. All have stops in the native layouts. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
 | Sheet family | Selectable frames |
 | --- | ---: |

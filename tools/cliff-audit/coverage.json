@@ -1775,12 +1775,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 56,
-    "typesInReview": 56,
+    "profileTypes": 59,
+    "typesInReview": 59,
     "distinctFrames": 84,
     "framesInReview": 84,
-    "matchedColumns": 3294,
-    "matchedColumnsInReview": 3294,
+    "matchedColumns": 3300,
+    "matchedColumnsInReview": 3300,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -2922,6 +2922,31 @@
       },
       {
         "stack": [
+          470,
+          495,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest-FlowerFestival (50,17) \u00B7 Flower Dance terraces",
+        "distance": 4,
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (50,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
           290,
           493,
           518,
@@ -2999,6 +3024,31 @@
           "Maps/Forest-FlowerFestival2",
           "Maps/Island_N",
           "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          295,
+          320,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest-FlowerFestival (49,17) \u00B7 Flower Dance terraces",
+        "distance": 4,
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (49,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
         ],
         "fittedColumns": [
           16,
@@ -3213,6 +3263,30 @@
         "first": "Maps/Mountain (6,4)",
         "locations": [
           "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          496,
+          521,
+          518,
+          543
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest-FlowerFestival (51,17) \u00B7 Flower Dance terraces",
+        "distance": 4,
+        "placements": 2,
+        "first": "Maps/Forest-FlowerFestival (51,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
         ],
         "fittedColumns": [
           16,
@@ -3780,6 +3854,48 @@
         "first": "Maps/Mountain (13,4)",
         "locations": [
           "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      }
+    ],
+    "shortCourses": [
+      {
+        "stack": [
+          467,
+          490,
+          542
+        ],
+        "review": "Maps/Forest-FlowerFestival (52,17) \u00B7 Flower Dance terraces",
+        "placements": 8,
+        "first": "Maps/Forest-FlowerFestival (52,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          468,
+          518,
+          543
+        ],
+        "review": "Maps/Forest-FlowerFestival (53,17) \u00B7 Flower Dance terraces",
+        "placements": 8,
+        "first": "Maps/Forest-FlowerFestival (53,17)",
+        "locations": [
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2"
         ],
         "fittedColumns": [
           16,
@@ -4675,18 +4791,6 @@
         ]
       },
       {
-        "stack": "320/493/518/543",
-        "context": "overlapping courses",
-        "review": "Maps/Forest-FlowerFestival (49,17) \u00B7 Flower Dance terraces",
-        "distance": 4,
-        "placements": 2,
-        "first": "Maps/Forest-FlowerFestival (49,17)",
-        "locations": [
-          "Maps/Forest-FlowerFestival",
-          "Maps/Forest-FlowerFestival2"
-        ]
-      },
-      {
         "stack": "341/316/341/366",
         "context": "side return",
         "review": "Maps/Railroad (69,46) \u00B7 Station return",
@@ -4868,18 +4972,6 @@
           "Maps/Forest",
           "Maps/Forest-IceFestival",
           "Maps/Forest-IceFestival2"
-        ]
-      },
-      {
-        "stack": "495/492/517/542",
-        "context": "overlapping courses",
-        "review": "Maps/Forest-FlowerFestival (50,17) \u00B7 Flower Dance terraces",
-        "distance": 4,
-        "placements": 2,
-        "first": "Maps/Forest-FlowerFestival (50,17)",
-        "locations": [
-          "Maps/Forest-FlowerFestival",
-          "Maps/Forest-FlowerFestival2"
         ]
       },
       {
