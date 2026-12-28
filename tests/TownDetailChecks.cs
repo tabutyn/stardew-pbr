@@ -221,6 +221,34 @@ internal static class TownDetailChecks
         check(barrel.Hit(8,7,out float lidZ,out var barrelLid) && lidZ>17 && barrelLid.Z>.99f &&
             barrel.Hit(8,30,out float barrelHeel,out _) && barrelHeel<1.25f && !barrel.Hit(8,2,out _,out _),
             "the measured barrel lid and grounded heel follow the painted ellipses");
+        byte[] Flower(int height)
+        {
+            var mask=new byte[16*height];
+            for(int y=0;y<height;y++)
+            for(int x=0;x<16;x++)
+                if(x is >=3 and <=6 && y is >=4 and <=8 || x is >=10 and <=12 && y is >=3 and <=7 ||
+                    x is >=6 and <=10 && y is >=7 and <=10 || x is 8 or 9 && y is >=10 and <=14)
+                    mask[y*16+x]=1;
+            return mask;
+        }
+        var flowers=Flower(16);
+        var rootedFlowers=Builder.TownGroundPlant(Design.TownBloom,16,16,flowers);
+        var missingFlowers=Builder.TownGroundPlant(Design.TownBloom,16,16,new byte[256]);
+        check(rootedFlowers.NativeContacts &&
+            Enumerable.Range(0,flowers.Length).All(i=>rootedFlowers.Hit(i%16,i/16,out _,out _)==(flowers[i]!=0)) &&
+            rootedFlowers.WorldFaces.Any(f=>f.CastsShadow && f.A.Z==0) &&
+            rootedFlowers.Hit(8,14,out float rootHeight,out _) && rootHeight<1 &&
+            rootedFlowers.Hit(11,4,out float topFlower,out _) && topFlower>7 &&
+            missingFlowers.WorldFaces.Length==0 && !missingFlowers.Hit(8,8,out _,out _),
+            "roadside flowers follow both native lobes and ground the stalk without creating a body for blank tiles");
+        var gardenFlowers=Builder.TownGroundPlant(Design.TownFlowerCluster,16,32,Flower(32));
+        check(gardenFlowers.Hit(8,14,out float raisedRoot,out _) && raisedRoot>=7 &&
+            gardenFlowers.WorldFaces.All(f=>f.A.Z>=7 && f.B.Z>=7 && f.C.Z>=7),
+            "the same leaf fitting seats raised flower clusters on the bed rather than leaving a stump below them");
+        var parcelBasket=Build(Design.TownParcelBin,16,32);
+        check(parcelBasket.Hit(7,14,out float parcelLip,out var parcelTop) && parcelLip>8 && parcelTop.Z>.99f &&
+            !parcelBasket.Hit(7,13,out _,out _) && parcelBasket.Column(7,4)<3,
+            "the blue basket has an open floor below its flat back rim with no arch above the sprite");
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&

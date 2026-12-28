@@ -150,11 +150,15 @@ internal sealed partial class Builder
                 Box(1,15,2,3,5,6);Box(1,15,9,10,5,6);
                 Box(1,2,3,9,5,6);Box(14,15,3,9,5,6);break;
             case Design.TownSeed:
-                Turn(7,6,2.8f,2.5f,12,(0,.55f),(1,1),(2.4f,.6f));
-                TownRod(P(7,6,2),P(6,7,3),.6f,.3f);break;
+                Turn(6.5f,4.42f,2.55f,1.88f,16,(0,.44f),(1.55f,.91f),(2.65f,1),(3.75f,.74f),(4.2f,.33f));
+                break;
             case Design.TownCap:
-                Turn(8,6,2,1.8f,10,(0,1),(5,.7f),(7,1));
-                Turn(8,6,5.3f,4,16,(5,.62f),(6,1),(7,.84f),(9,.24f));break;
+                // The stem starts at row 13. The broad crown is
+                // separate and rises to the small pair at row 1.
+                Turn(8,3.73f,2.95f,1.76f,16,(0,.93f),(1.55f,1),(3.25f,.69f),(4.65f,.64f),(6,.66f));
+                Turn(8,3.85f,5.13f,2.52f,20,(4.95f,.64f),(5.9f,.97f),(6.8f,1),
+                    (7.2f,.95f),(8.25f,.69f),(9.1f,.51f),(10.1f,.34f),(10.65f,.22f));
+                break;
             case Design.TownLeaves:
             case Design.TownFlowerCluster:
                 int z=d==Design.TownFlowerCluster?7:0;
@@ -306,11 +310,11 @@ internal sealed partial class Builder
                 Box(0,16,1,21,0,6);
                 Box(7,9,1,21,6,6.3f);break;
             case Design.TownParcelBin:
-                Box(1,14,1,9,0,6);
-                Box(1,14,1,2,6,8);Box(1,14,8,9,6,8);
-                Box(1,2,1,9,6,8);Box(13,14,1,9,6,8);
-                Vector3 Handle(int j)=>P(7.5f-5.5f*MathF.Cos(j*MathF.PI/12),5,8+5*MathF.Sin(j*MathF.PI/12));
-                for(int j=0;j<12;j++)TownRod(Handle(j),Handle(j+1),.74f,.74f);
+                OpenTray(TrayRing(2.5f,12.5f,1.1f,7.4f,.68f,0),
+                    TrayRing(1.15f,13.85f,1.65f,8.95f,1.25f,9.05f),
+                    TrayRing(2.4f,12.6f,2.75f,7.8f,.55f,9.05f),
+                    TrayRing(3.2f,11.8f,2.95f,7.3f,.45f,2.1f),
+                    TrayRing(1.14f,13.86f,.92f,8.75f,.85f,3.2f));
                 break;
             case Design.TownJoin:
                 Box(2,30,1,4,5,20);
@@ -491,6 +495,34 @@ internal sealed partial class Builder
         // The darker end grain ends above the cast shade at the foot.
         Turn(center,4.75f,6.49f,2.8f,20,(0,.91f),(1.65f,1),(6.9f,1),
             (8.5f,.9f),(8.85f,.73f));
+    }
+
+    void TownTrashCan()
+    {
+        // The front flutes reach the tapered heel. The lid keeps
+        // the same horizontal ellipse across its full native stamp.
+        var courses=new (float Height,float Radius)[]{(0,.985f),(1.15f,1),(4,1),(11.5f,1),(12.1f,.96f)};
+        const int sides=64;
+        Vector3 Rib(int i,int row)
+        {
+            var (height,radius)=courses[row];
+            float angle=i*MathF.Tau/sides;
+            if(i%4 is 1 or 2)radius*=.963f;
+            return P(7.28f+7.26f*radius*MathF.Cos(angle),4.56f+4.53f*radius*MathF.Sin(angle),height);
+        }
+        for(int i=0;i<sides;i++)
+        {
+            int last=courses.Length-1;
+            for(int row=0;row<last;row++)
+            {
+                var a=Rib(i,row);var b=Rib(i+1,row);
+                var normal=(a+b)*.5f-P(7.28f,4.56f,a.Z);
+                Quad(a,b,Rib(i+1,row+1),Rib(i,row+1),normal);
+            }
+            Tri(P(7.28f,4.56f,0),Rib(i,0),Rib(i+1,0),-Vector3.UnitZ);
+            Tri(P(7.28f,4.56f,courses[last].Height),Rib(i,last),Rib(i+1,last),Vector3.UnitZ);
+        }
+        Turn(8,5,8,4.36f,32,(10.05f,1),(11,1),(12,1),(12.5f,.97f));
     }
 
     void ForgeBarrel()

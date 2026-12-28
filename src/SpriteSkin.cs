@@ -96,7 +96,22 @@ internal static class SpriteSkin
                 mask[y*sprite.Width+x]=1;
                 ink++;
             }
-            if(ink==0)continue;
+            bool groundPlant=TownNative.GroundPlant(sprite.Design) && sprite.Width==16 &&
+                sprite.Height==(sprite.Design==Design.TownFlowerCluster?32:16);
+            if(ink==0)
+            {
+                if(groundPlant || sprite.Design is Design.TownCap or Design.TownSeed)
+                    proxies[id]=proxy with {Mesh=null,Depth=0};
+                continue;
+            }
+            if(groundPlant)
+            {
+                var plantKey=(template,Convert.ToBase64String(mask));
+                if(!cache.TryGetValue(plantKey,out var growth))
+                    cache[plantKey]=growth=Builder.TownGroundPlant(sprite.Design,sprite.Width,sprite.Height,mask);
+                proxies[id]=proxy with {Mesh=growth,Depth=growth.RearDepth};
+                continue;
+            }
             if(frame.World.IndoorPlants.TryGetValue(id,out var plant) && sprite.Width==plant.Width && sprite.Height==plant.Height)
             {
                 var mesh=IndoorPlantGeometry.Fit(plant,mask);

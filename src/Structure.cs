@@ -73,7 +73,12 @@ internal sealed class Structure
     internal bool SeparateShadowParts=>gaps!=null;
     internal int RearDepth=>rearDepth;
     internal int ForwardDepth=>Depth-rearDepth;
-    internal bool NativeContacts=>measuredSolid!=null;
+    internal bool NativeContacts
+    {
+        get=>nativeContacts || measuredSolid!=null;
+        init=>nativeContacts=value;
+    }
+    readonly bool nativeContacts;
     internal Structure Comparison=>measuredSolid??this;
     Structure? measuredSolid;
     internal void UsePaintedContacts()=>measuredSolid=this;

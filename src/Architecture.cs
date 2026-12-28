@@ -537,11 +537,7 @@ internal sealed partial class Builder
                 Turn(8,5,5,4,16,(46,.72f),(48,.78f),(52,.8f),(54,1),(56,1),(59,.18f));
                 break;
             case Design.MapTownFence: TownPickets();break;
-            case Design.MapTownBin:
-                // The lid on 46/78 extends between rows 10 and 19.
-                // One plane with a rolled edge, no spurious handle.
-                Turn(8,5,7,5,24,(0,.91f),(2,1),(10,1),(11,.96f));
-                Turn(8,5,8,4.5f,32,(10,.94f),(11,1),(12,1),(12.5f,.97f));break;
+            case Design.MapTownBin: TownTrashCan();break;
             case Design.MapTownSwings:
                 Box(2,6,4,9,0,66);Box(75,79,4,9,0,66);
                 Box(2,79,4,9,63,67);
