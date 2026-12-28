@@ -122,6 +122,34 @@ internal sealed partial class Capture
                 }));
             }
         if(tileData.Any(tile=>tile.IslandSoutheastCliff))
+        {
+            const int reliefLeft=IslandSoutheastCliffs.ReliefLeft,reliefTop=IslandSoutheastCliffs.ReliefTop;
+            if(region.X+w>reliefLeft && region.Y+h>reliefTop && region.Y<IslandSoutheastCliffs.End)
+            {
+                var paint=new List<(int X,int Y,CliffDraw Draw)>();
+                for(int y=reliefTop/16;y<IslandSoutheastCliffs.End/16;y++)
+                for(int x=reliefLeft/16;x<IslandSoutheastCliffs.Width/16;x++)
+                    if(layer.Tiles[x,y] is xTile.Tiles.StaticTile stone &&
+                        MapCliffDraw("Island_SE",layer.Id,x,y,stone,Sheet) is { } draw)
+                        paint.Add((x*16-reliefLeft,y*16-reliefTop,draw));
+                if(FitSolidCourseInk(paint,IslandSoutheastCliffs.ReliefWidth,IslandSoutheastCliffs.ReliefHeight) is { } coastal)
+                {
+                    profiles.IslandSoutheastRelief=coastal.Relief;
+                    profiles.IslandSoutheastInk=coastal.Ink;
+                }
+            }
+            const int archLeft=IslandSoutheastCliffs.StampLeft/16,archTop=IslandSoutheastCliffs.StampTop/16;
+            if(region.X<IslandSoutheastCliffs.StampLeft+StreamArch.Width &&
+                region.X+w>IslandSoutheastCliffs.StampLeft && region.Y<IslandSoutheastCliffs.StampTop+StreamArch.Height &&
+                StreamArch.Matches((x,y)=>Outdoor(layer,x,y),archLeft,archTop) &&
+                Sheet(layer.Tiles[archLeft,archTop].TileSheet) is {Width:400,Height:>=(1820/25+1)*16,Art:{ } stamp})
+                profiles.IslandSoutheastArch=new(IslandSoutheastCliffs.StampLeft,IslandSoutheastCliffs.StampTop,(col,row)=>
+                {
+                    int x=col-IslandSoutheastCliffs.StampLeft,y=row-IslandSoutheastCliffs.StampTop;
+                    if(y>=48 && x is >=16 and <48)return false;
+                    int id=1742+y/16*25+x/16;
+                    return stamp[(id/25*16+y%16)*400+id%25*16+x%16].A>=200;
+                });
             for(int y=25;y<28;y++)
             for(int x=34;x<43;x++)
             {
@@ -136,6 +164,7 @@ internal sealed partial class Capture
                 for(int col=0;col<16;col++)
                     if(coastalInk[(v+row)*400+u+col].A>=200)profiles.IslandSoutheastStone(left+col,top+row);
             }
+        }
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.NorthLip) &&
             front is {LayerWidth:>RiverlandRims.LipColumn,LayerHeight:>RiverlandRims.LipRow} &&
             Outdoor(front,RiverlandRims.LipColumn,RiverlandRims.LipRow)==RiverlandRims.LipFrame &&

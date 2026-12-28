@@ -131,7 +131,7 @@
         "map": "Maps/Island_SE",
         "phase": 0,
         "through": null,
-        "stops": 1,
+        "stops": 2,
         "frames": 73,
         "stations": [
           199,
@@ -995,7 +995,6 @@
           "cliff:outdoorsTileSheet2:482",
           "cliff:outdoorsTileSheet2:483",
           "cliff:outdoorsTileSheet2:496",
-          "cliff:outdoorsTileSheet:440",
           "cliff:outdoorsTileSheet:446",
           "cliff:outdoorsTileSheet:464",
           "cliff:outdoorsTileSheet:489"
@@ -1082,7 +1081,6 @@
         "stop": "Flower Dance return",
         "frames": [
           "cliff:outdoorsTileSheet:396",
-          "cliff:outdoorsTileSheet:490",
           "cliff:outdoorsTileSheet:525",
           "cliff:outdoorsTileSheet:550",
           "cliff:outdoorsTileSheet:575",
@@ -1107,8 +1105,7 @@
           "cliff:outdoorsTileSheet2:51",
           "cliff:outdoorsTileSheet2:68",
           "cliff:outdoorsTileSheet2:753",
-          "cliff:outdoorsTileSheet2:96",
-          "cliff:outdoorsTileSheet:467"
+          "cliff:outdoorsTileSheet2:96"
         ]
       },
       {
@@ -1315,19 +1312,7 @@
         "page": "Island_N",
         "stop": "Waterfall arch",
         "frames": [
-          "cliff:outdoorsTileSheet:1742",
-          "cliff:outdoorsTileSheet:1743",
-          "cliff:outdoorsTileSheet:1744",
-          "cliff:outdoorsTileSheet:1745",
-          "cliff:outdoorsTileSheet:1767",
-          "cliff:outdoorsTileSheet:1768",
-          "cliff:outdoorsTileSheet:1769",
-          "cliff:outdoorsTileSheet:1770",
-          "cliff:outdoorsTileSheet:1792",
-          "cliff:outdoorsTileSheet:1793",
-          "cliff:outdoorsTileSheet:1794",
           "cliff:outdoorsTileSheet:1795",
-          "cliff:outdoorsTileSheet:1817",
           "cliff:outdoorsTileSheet:1820"
         ]
       },
@@ -1363,6 +1348,28 @@
         "stop": "Southeast island",
         "frames": [
           "cliff:outdoorsTileSheet:345"
+        ]
+      },
+      {
+        "page": "Island_SE",
+        "stop": "Southeast sea arch",
+        "frames": [
+          "cliff:outdoorsTileSheet:1742",
+          "cliff:outdoorsTileSheet:1743",
+          "cliff:outdoorsTileSheet:1744",
+          "cliff:outdoorsTileSheet:1745",
+          "cliff:outdoorsTileSheet:1767",
+          "cliff:outdoorsTileSheet:1768",
+          "cliff:outdoorsTileSheet:1769",
+          "cliff:outdoorsTileSheet:1770",
+          "cliff:outdoorsTileSheet:1792",
+          "cliff:outdoorsTileSheet:1793",
+          "cliff:outdoorsTileSheet:1794",
+          "cliff:outdoorsTileSheet:1817",
+          "cliff:outdoorsTileSheet:440",
+          "cliff:outdoorsTileSheet:448",
+          "cliff:outdoorsTileSheet:467",
+          "cliff:outdoorsTileSheet:490"
         ]
       },
       {
@@ -1707,7 +1714,6 @@
         "frames": [
           "cliff:outdoorsTileSheet:426",
           "cliff:outdoorsTileSheet:429",
-          "cliff:outdoorsTileSheet:448",
           "cliff:outdoorsTileSheet:500",
           "cliff:outdoorsTileSheet:576"
         ]

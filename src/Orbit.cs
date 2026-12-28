@@ -968,6 +968,9 @@ internal sealed partial class Survey
             if(land.HasRiverlandCrownWall)DrawRiverlandCrown(land,area);
             DrawIslandOutletShell(land,area);
             DrawMountainMineArch(scene,land,area);
+            if(scene.Frame.Profiles?.IslandSoutheastArch is { } arch)
+                DrawStreamArchRoof(land,area,IslandSoutheastCliffs.StampLeft,
+                    IslandSoutheastCliffs.StampLeft+StreamArch.Width,x=>land.IslandSoutheastRoof(x,arch));
             foreach(var seam in land.ShoreSeams)
                 Quad(seam.A,seam.B,seam.C,seam.D,seam.Normal,unpainted:true,rockSide:true);
             // A coastal jamb may occupy the foreground where the sea

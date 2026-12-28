@@ -42,6 +42,23 @@ internal static class CliffTests
         int arch=(434-coveArea.Y)*coveArea.Width+640-coveArea.X;
         check(!cove.BlocksFloor(arch,0) && cove.BlocksFloor(arch,40) && cove.BlocksFloor(arch-26,0),
             "light clears the Island Southeast arch while the roof and adjacent rock block it");
+        var coveInk=new SpriteProfiles(coveArea.Width,coveArea.Height)
+        {
+            IslandSoutheastRelief=new(IslandSoutheastCliffs.ReliefWidth,IslandSoutheastCliffs.ReliefHeight,
+                (x,y)=>(y%11<3?0xffa18826u:0xff413a27u,false),new()),
+            IslandSoutheastArch=new(IslandSoutheastCliffs.StampLeft,IslandSoutheastCliffs.StampTop,
+                (x,y)=>x is <630 or >=650 || y<413)
+        };
+        var fittedCove=new Scene(new Frame(coveArea.Width,coveArea.Height,new byte[covePixels*3],new int[covePixels],
+            new[]{new Sprite(Kind.Ground,0,0,coveArea.Width,coveArea.Height)},Array.Empty<Vector2>(),
+            Tiles:coveTiles,Area:coveArea){Reconstruction=Reconstruction.Game,Profiles=coveInk}).Terrain!;
+        var (roof,ceiling)=fittedCove.IslandSoutheastRoof(640,coveInk.IslandSoutheastArch);
+        int cap=(372-coveArea.Y)*coveArea.Width+640-coveArea.X;
+        int ray=((int)MathF.Floor(roof+ceiling)-coveArea.Y-3)*coveArea.Width+640-coveArea.X;
+        check(roof==413 && fittedCove.Height(cap)==cove.Height(cap) &&
+            coveInk.IslandSoutheastArch.RoofRow(626)==0 &&
+            fittedCove.UnderCliffLip(ray,6) && fittedCove.BlocksFloor(ray,ceiling+1),
+            "the authored cove shelf stays level and the painted arch opening sets the height of its shared rock soffit");
         foreach(string season in new[]{"spring","summer","fall","winter"})
         {
             var river=ElevationFiles.Seed(new("maps/farm_fishing"),season);

@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace StardewPBR;
 
 // The native stream arch interrupts the west end of the mine cliff. To
@@ -8,10 +6,10 @@ internal sealed class MountainMineCliff
 {
     internal const int Left=656,Right=1104,Bottom=160;
     internal const int ArchLeft=736,ArchRight=800,ArchTop=32,ArchBottom=96;
-    internal const int ArchDepth=12;
     const int Shelf=WalkLevels.Rise,Stride=Right-Left+1;
     readonly float[] heights=new float[Stride*(Bottom+1)];
     readonly CliffReliefField relief;
+    readonly StreamArch arch;
 
     internal static bool Native(Func<int,int,int> wall,Func<int,int,int> ground)
     {
@@ -19,15 +17,13 @@ internal sealed class MountainMineCliff
             wall(60,5),wall(61,5),wall(62,6),wall(66,8),wall(68,8))!=
             (467,543,1817,1820,543,543,539,540,540,543) ||
             (ground(47,3),ground(48,3),ground(47,6),ground(48,6))!=(1818,1819,1246,1246))return false;
-        for(int y=0;y<3;y++)
-        for(int x=0;x<4;x++)
-            if(wall(46+x,2+y)!=1742+25*y+x)return false;
-        return true;
+        return StreamArch.Matches(wall,46,2);
     }
 
     internal MountainMineCliff(CliffReliefField relief)
     {
         this.relief=relief;
+        arch=new(ArchLeft,ArchTop,ArchRock);
         for(int x=Left;x<=Right;x++)
         {
             int col=x-Left;
@@ -52,10 +48,8 @@ internal sealed class MountainMineCliff
 
     internal (int Row,float Height) OpeningAt(int x)
     {
-        if(!ArchRock(x,ArchTop))return default;
-        int row=ArchTop+1;
-        while(row<ArchBottom && ArchRock(x,row))row++;
-        return row==ArchBottom?default:(row,(Height(x,row)+Height(x+1,row))*.5f);
+        int row=arch.RoofRow(x);
+        return row==0?default:(row,(Height(x,row)+Height(x+1,row))*.5f);
     }
 }
 
@@ -107,7 +101,7 @@ internal sealed partial class Terrain
             var (opening,ceiling)=cliff.OpeningAt(col);
             if(ceiling<12)continue;
             int front=(int)MathF.Floor(opening+ceiling)-area.Y;
-            caveTunnels.Add((col-area.X,front-MountainMineCliff.ArchDepth,front,DefaultWater,ceiling,WalkLevels.Rise));
+            caveTunnels.Add((col-area.X,front-StreamArch.Depth,front,DefaultWater,ceiling,WalkLevels.Rise));
         }
     }
 }
@@ -117,19 +111,6 @@ internal sealed partial class Survey
     void DrawMountainMineArch(Scene scene,Terrain land,MapWindow area)
     {
         if(scene.Frame.Profiles?.MountainMineCourse is not { } cliff)return;
-        int first=Math.Max(MountainMineCliff.ArchLeft,area.X),last=Math.Min(MountainMineCliff.ArchRight-1,area.X+w);
-        for(int col=first;col<last;col++)
-        {
-            var (left,a)=cliff.OpeningAt(col);
-            var (right,b)=cliff.OpeningAt(col+1);
-            if(a<12 || b<12 || left<area.Y || right<area.Y || left>=area.Y+h || right>=area.Y+h)continue;
-            int x=col-area.X;
-            if(land.Edited((left-area.Y)*w+x))continue;
-            var west=new Vector3(x,left+a-area.Y,a);
-            var east=new Vector3(x+1,right+b-area.Y,b);
-            var recess=new Vector3(0,-MountainMineCliff.ArchDepth,0);
-            var normal=Vector3.Normalize(new Vector3(b-a,0,-1));
-            Quad(west,east,east+recess,west+recess,normal,unpainted:true,rockSide:true);
-        }
+        DrawStreamArchRoof(land,area,MountainMineCliff.ArchLeft,MountainMineCliff.ArchRight,cliff.OpeningAt);
     }
 }

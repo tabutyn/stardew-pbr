@@ -2,7 +2,8 @@ namespace StardewPBR;
 
 internal static class IslandSoutheastCliffs
 {
-    internal const int Width=688,Height=960,End=464;
+    internal const int Width=688,Height=960,End=464,ReliefLeft=480,ReliefTop=240;
+    internal const int ReliefWidth=Width-ReliefLeft,ReliefHeight=End-ReliefTop;
     readonly record struct Contact(int X,int Crest,int Toe);
     // The cove wraps around one clearing. The steep changes with X
     // are the returning wings, not separate elevation courses.
@@ -25,6 +26,7 @@ internal static class IslandSoutheastCliffs
         (467,542,543,543,1742,1795) &&
         (backdrop(0,0),backdrop(17,1),backdrop(17,2),backdrop(17,3))==(17,180,212,244);
 
+    internal const int StampLeft=608,StampTop=384;
     internal const int ArchLeft=623,ArchRight=657;
     static readonly (int X,int Row)[] ArchRoof={
         (ArchLeft,445),(629,438),(631,413),(633,409),(645,409),
@@ -58,6 +60,12 @@ internal static class IslandSoutheastCliffs
         return (Wall[^1].Crest,Wall[^1].Toe);
     }
 
+    internal static float Surface((float Crest,float Toe) course,int row,int rise)
+    {
+        float depth=Math.Max(course.Toe-course.Crest,rise);
+        return rise*(1-Math.Clamp((row-course.Crest)/depth,0,1));
+    }
+
     internal static ElevationEdits Guides(ElevationEdits survey)
     {
         var replaced=survey.Stencils.Where(p=>Math.Min(p.AY,p.BY)>=109 &&
@@ -73,20 +81,21 @@ internal static class IslandSoutheastCliffs
 
 internal sealed partial class Terrain
 {
+    float[]? islandSoutheastRelief;
+
     void FitIslandSoutheastCliffs(Frame frame)
     {
         if(!tiles.Any(t=>t.IslandSoutheastCliff))return;
         var area=frame.Area;
         int end=Math.Min(h,IslandSoutheastCliffs.End-area.Y);
-        float Z((float Crest,float Toe) course,int row)
-        {
-            float depth=Math.Max(course.Toe-course.Crest,terraceRise);
-            return terraceRise*(1-Math.Clamp((row+area.Y-course.Crest)/depth,0,1));
-        }
+        var arch=frame.Profiles?.IslandSoutheastArch;
+        if(frame.Profiles?.IslandSoutheastRelief is { } relief)BuildIslandSoutheastRelief(relief);
         for(int x=0;x<w;x++)
         {
-            var a=IslandSoutheastCliffs.At(x+area.X);
-            var b=IslandSoutheastCliffs.At(x+area.X+1);
+            int col=x+area.X;
+            var a=IslandSoutheastCliffs.At(col);
+            var b=IslandSoutheastCliffs.At(col+1);
+            float Z(int u,int v)=>IslandSoutheastHeight(u==0?a:b,col+u,v+area.Y);
             for(int y=0;y<end;y++)
             {
                 var tile=Tile(x,y);
@@ -95,7 +104,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 bool coastRock=tile.Water && frame.Profiles?.IslandSoutheastStoneAt(i)==true;
                 if(tile.Water && !coastRock || IsRamp(i) || Bank(i) && !coastRock)continue;
-                var cell=new BankCell(Z(a,y),Z(b,y),Z(b,y+1),Z(a,y+1));
+                var cell=new BankCell(Z(0,y),Z(1,y),Z(1,y+1),Z(0,y+1));
                 crossSlope.Remove(i);
                 if(!coastRock)
                 {
@@ -111,12 +120,53 @@ internal sealed partial class Terrain
                 distance[i]=0;
                 wetCliffRock.Add(i);
             }
-            if(x+area.X is <IslandSoutheastCliffs.ArchLeft or >=IslandSoutheastCliffs.ArchRight)continue;
-            int roof=IslandSoutheastCliffs.RoofRow(x+area.X)-area.Y;
-            float ceiling=(Z(a,roof)+Z(b,roof))*.5f;
-            int front=(int)MathF.Floor(roof+ceiling);
+            var (roof,ceiling)=IslandSoutheastRoof(x+area.X,arch);
+            if(ceiling<=0)continue;
+            int front=(int)MathF.Floor(roof-area.Y+ceiling);
             if(front<0 || front>=h)continue;
-            caveTunnels.Add((x,front-12,front,DefaultWater,ceiling,(short)terraceRise));
+            caveTunnels.Add((x,front-StreamArch.Depth,front,DefaultWater,ceiling,(short)terraceRise));
         }
     }
+    void BuildIslandSoutheastRelief(CliffReliefField relief)
+    {
+        const int width=IslandSoutheastCliffs.ReliefWidth,height=IslandSoutheastCliffs.ReliefHeight,stride=width+1;
+        var fitted=new float[stride*(height+1)];
+        for(int x=0;x<=width;x++)
+        {
+            var course=IslandSoutheastCliffs.At(IslandSoutheastCliffs.ReliefLeft+x);
+            for(int y=height;y>=0;y--)
+            {
+                float z=IslandSoutheastCliffs.Surface(course,IslandSoutheastCliffs.ReliefTop+y,terraceRise);
+                float wall=Math.Clamp(Math.Min(z,terraceRise-z)/12,0,1);
+                wall*=wall*(3-2*wall);
+                float boundary=Math.Clamp(Math.Min(x,Math.Min(y,height-y))/8f,0,1);
+                float detail=relief.RoundedDepth(x,y)*wall*boundary;
+                int i=y*stride+x;
+                float minimum=Math.Clamp(terraceRise-(IslandSoutheastCliffs.ReliefTop+y-course.Crest),0,terraceRise);
+                float displaced=Math.Clamp(z+detail,minimum,terraceRise);
+                // Keep every texel in forward camera order while allowing
+                // painted stones to bulge outward between crest and toe.
+                fitted[i]=y==height?displaced:Math.Min(displaced,fitted[i+stride]+1);
+            }
+        }
+        islandSoutheastRelief=fitted;
+    }
+
+    float IslandSoutheastHeight((float Crest,float Toe) course,int col,int row)
+    {
+        int x=col-IslandSoutheastCliffs.ReliefLeft,y=row-IslandSoutheastCliffs.ReliefTop;
+        return islandSoutheastRelief is { } relief &&
+            (uint)x<=IslandSoutheastCliffs.ReliefWidth && (uint)y<=IslandSoutheastCliffs.ReliefHeight
+            ?relief[y*(IslandSoutheastCliffs.ReliefWidth+1)+x]:IslandSoutheastCliffs.Surface(course,row,terraceRise);
+    }
+
+    internal (int Row,float Height) IslandSoutheastRoof(int col,StreamArch? arch)
+    {
+        if(arch==null && (col<IslandSoutheastCliffs.ArchLeft || col>=IslandSoutheastCliffs.ArchRight))return default;
+        int row=arch?.RoofRow(col)??IslandSoutheastCliffs.RoofRow(col);
+        if(row==0)return default;
+        float Height(int x)=>IslandSoutheastHeight(IslandSoutheastCliffs.At(x),x,row);
+        return (row,(Height(col)+Height(col+1))*.5f);
+    }
+
 }

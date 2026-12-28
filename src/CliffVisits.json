@@ -46,6 +46,7 @@
   {"Label":"Winter festival taper","Source":"Town-Christmas","X":116,"Y":18},
   {"Label":"Spirit’s Eve west return","Source":"Town-Halloween","X":31,"Y":13},
   {"Label":"Southeast island","Source":"Island_SE","X":21,"Y":13},
+  {"Label":"Southeast sea arch","Source":"Island_SE","X":37,"Y":23},
   {"Label":"Bus Stop rim","Source":"BusStop","X":29,"Y":5},
   {"Label":"Road ridge","Source":"BusStop","X":39,"Y":10},
   {"Label":"Low road bank","Source":"BusStop","X":12,"Y":22},

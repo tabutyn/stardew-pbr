@@ -42,21 +42,32 @@ internal sealed class CliffReliefField
         return count[i]-count[i-1]-count[i-stride]+count[i-stride-1]>0;
     }
 
+    int Area(int[] table,int x,int y,int radius)
+    {
+        int left=Math.Clamp(x-radius,0,width),right=Math.Clamp(x+radius,0,width);
+        int top=Math.Clamp(y-radius,0,height)*stride,bottom=Math.Clamp(y+radius,0,height)*stride;
+        return table[bottom+right]-table[bottom+left]-table[top+right]+table[top+left];
+    }
+
+    float Mean(int x,int y,int radius)=>
+        Area(tone,x,y,radius)/(float)Math.Max(1,Area(count,x,y,radius));
+
+    internal float RoundedDepth(int x,int y)
+    {
+        int samples=Area(count,x,y,5);
+        if(samples==0)return 0;
+        float relief=(Mean(x,y,5)-Mean(x,y,12))*.125f;
+        return Math.Clamp(relief,-1.4f,3f)*Math.Min(1,samples/50f);
+    }
+
     internal float Depth(int x,int y)
     {
-        int Area(int[] table,int radius)
-        {
-            int l=Math.Clamp(x-radius,0,width),r=Math.Clamp(x+radius,0,width);
-            int a=Math.Clamp(y-radius,0,height)*stride,b=Math.Clamp(y+radius,0,height)*stride;
-            return table[b+r]-table[b+l]-table[a+r]+table[a+l];
-        }
-        float Mean(int radius)=>Area(tone,radius)/(float)Math.Max(1,Area(count,radius));
-        int near=Area(count,2);
+        int near=Area(count,x,y,2);
         if(near==0)return 0;
         // Compare nearby tones rather than treating the painted fade
         // across the entire cliff as a continuous slope.
-        float stone=(Mean(2)-Mean(6))*.16f+(Mean(1)-Mean(3))*.05f;
-        float leaves=1.6f*Area(vines,2)/near;
+        float stone=(Mean(x,y,2)-Mean(x,y,6))*.16f+(Mean(x,y,1)-Mean(x,y,3))*.05f;
+        float leaves=1.6f*Area(vines,x,y,2)/near;
         return Math.Clamp(stone+leaves,-2.1f,3.8f)*Math.Min(1,near/12f);
     }
 }
