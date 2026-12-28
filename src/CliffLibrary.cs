@@ -155,7 +155,8 @@ internal sealed class CliffProfile
         return palette;
     }
 
-    internal CliffProfile(CliffArt art,Func<int,int,int,uint> texel,HashSet<uint>? turf=null)
+    internal CliffProfile(CliffArt art,Func<int,int,int,uint> texel,HashSet<uint>? turf=null,
+        Func<int,int,int,uint>? spring=null)
     {
         Art=art;
         if(!art.Known)return;
@@ -213,7 +214,7 @@ internal sealed class CliffProfile
             if(!art.NorthEdge)Span=length/valid;
             ToeOffset=offset/valid;
         }
-        Sculpt(mask);
+        Sculpt(mask,spring??texel);
     }
 
     // Follow opaque stone sideways as well as down. A narrow notch at
@@ -266,8 +267,34 @@ internal sealed class CliffProfile
         return .15f*((Column(u-1)+2*a+b)*(1-t)+(a+2*b+Column(u+2))*t);
     }
 
-    void Sculpt(SpriteProfiles mask)
+    // The little clumps rooted in a seam belong to the wall. Trace their
+    // spring silhouette separately from the continuous grass at the lip.
+    byte[]? blades;
+    float Tuft(int x,int y)
     {
+        if(blades==null)return 0;
+        int mass=0;
+        for(int u=Math.Max(x-1,0);u<=Math.Min(15,x+1);u++)
+        for(int v=Math.Max(y-2,0);v<=Math.Min(79,y+2);v++)
+            mass+=blades[v*16+u]*(2-Math.Abs(u-x))*(3-Math.Abs(y-v));
+        return mass*.125f;
+    }
+
+    void Sculpt(SpriteProfiles mask,Func<int,int,int,uint> spring)
+    {
+        for(int layer=0;layer<3;layer++)
+        {
+            int tile=Art.At(3-layer);
+            if(tile is not (446 or 447 or 448))continue;
+            blades??=new byte[80*16];
+            for(int y=tile==446?5:0;y<16;y++)
+            for(int x=0;x<16;x++)
+            {
+                uint color=spring(tile,x,y);
+                int r=(int)(color&255),g=(int)((color>>8)&255),b=(int)((color>>16)&255);
+                if(color>>24>=128 && g>r && g>b+8)blades[(16+layer*16+y)*16+x]=1;
+            }
+        }
         // Subtract broad local tone so the baked fade toward the base
         // cannot tilt the whole wall. Each bright rock projects forward
         // from its dark joints. Never filter grass or sky into the stone.
@@ -341,7 +368,7 @@ internal sealed class CliffProfile
                         weight+=k;
                     }
                 }
-                float depth=.30f+sum/weight;
+                float depth=.30f+sum/weight+Tuft(x,y);
                 // Roll each boulder into its contacts, retaining its
                 // rounded belly all the way down to the dark outline.
                 float edge=Math.Clamp(Math.Min(y-lip,toe-y)/5f,0,1);
@@ -371,6 +398,25 @@ internal sealed partial class Terrain
         CliffProfile Profile,int Column,int Origin)
     {
         internal int? DrawnTop {get;init;}=null;
+
+        // One registration across all nine altar tiles. Keep a level
+        // ledge above the plinth, an arched upright and two pairs of
+        // projecting candle cups. The remaining texels stay native rock.
+        static float Shrine(float x,int row,float stone)
+        {
+            float d=Math.Abs(x-24);
+            if(row>=31 && d<=18)
+            {
+                float top=11-Math.Max(0,d-16)*.6f;
+                return Math.Min(top,Math.Max(0,48-row));
+            }
+            if(d<=10 && row>=13+Math.Max(0,d-6)*.9f && row<31)
+                return 42-row-Math.Max(0,d-8)*.8f-(row<16?16-row:0);
+            float Cup(float u,float v)=>Math.Max(0,1-u*u/20-v*v/12);
+            float cup=Math.Max(Cup(d-13.5f,row-10),Cup(d-18.5f,row-26));
+            return stone+4.5f*cup;
+        }
+
         internal float Z(int y)
         {
             if(y>=Toe)return Low+Profile.Chip(Column,y-Origin);
@@ -400,7 +446,20 @@ internal sealed partial class Terrain
             float nominal=1-(Axis+Profile.ToeOffset-y)/Profile.Span;
             float blend=Math.Min(1,Math.Min(y-Lip,Toe-y)/7f);
             float depth=t+Math.Clamp(nominal-t,-.06f,.06f)*blend*(2-blend);
-            return Math.Clamp(High-(High-Low)*depth+relief,Low,High);
+            float z=High-(High-Low)*depth+relief;
+            int v=y-Origin;
+            if(Profile.Art.Lower is 516 or 519)
+            {
+                // A single convex end stone spans the exposed cheek and
+                // the last complete column. Its toe meets the lower course.
+                float u=Profile.Art.Lower==516?Column+.5f:15.5f-Column;
+                float dx=(u-6)/8,dy=(v-34)/12f;
+                float dome=1-dx*dx-dy*dy;
+                z+=4.5f*MathF.Max(0,dome);
+            }
+            if(Profile.Art.Foot is >=1956 and <=1958)
+                z=Shrine((Profile.Art.Foot-1956)*16+Column+.5f,v-16,z-Low)+Low;
+            return Math.Clamp(z,Low,High);
         }
     }
 
@@ -469,6 +528,61 @@ internal sealed partial class Terrain
                 else hi=z;
             }
             return (lo+hi)*.5f;
+        }
+    }
+
+    Dictionary<int,short> farmBacks=new(),farmFeet=new();
+    internal bool FarmBack(int i)=>farmBacks.Count!=0 && farmBacks.ContainsKey(i);
+
+    void FitFarmEdges(Frame frame)
+    {
+        if(!frame.NativeFarmCourses || frame.Profiles is not { } art)return;
+        farmBacks=new();
+        farmFeet=new();
+        // Front-layer grass occludes the last walkable strip. The rear
+        // cut sits at the world lip, a full rise beyond its projected row.
+        foreach(var (left,top) in art.FarmForeground)
+        for(int x=Math.Max(left,0);x<Math.Min(left+16,w);x++)
+        for(int y=Math.Max(top,1);y<Math.Min(top+16,h);y++)
+        {
+            int i=y*w+x;
+            if(IsFace(i) || IsFace(i-w) || IsRamp(i) || IsRamp(i-w) ||
+                elevation[i]-elevation[i-w]<24)continue;
+            short low=elevation[i-w];
+            farmBacks[i]=low;
+            for(int j=y;j<Math.Min(top+16,h);j++)farmFeet[j*w+x]=low;
+            break;
+        }
+
+        // The paired outdoor side tiles have eleven pixels of turf and
+        // three of exposed rock before the transparent fringe. The guide
+        // selects the cliff and both elevations. Keep its narrow stone
+        // face plumb across rows instead of projecting it as a flat cap.
+        foreach(var (left,top,east) in art.FarmSides)
+        {
+            int dx=east?-1:1,start=east?left+15:left;
+            if(left<0 || left+16>w)continue;
+            for(int y=Math.Max(0,top);y<Math.Min(h,top+16);y++)
+            {
+                int i=y*w+start;
+                int outside=(uint)(start+16*dx)<w?16:15;
+                short high=elevation[i+10*dx],low=elevation[i+outside*dx];
+                if(high-low<24 || high-low>64)continue;
+                bool clear=true;
+                for(int u=10;u<=outside;u++)
+                {
+                    int j=i+dx*u;
+                    if(IsFace(j) || IsRamp(j) || HasCorners(j) || elevation[j]!=low && elevation[j]!=high ||
+                        ProtectedSurface(j%w,y)){clear=false;break;}
+                }
+                if(!clear)continue;
+                float Z(int u)=>high-(high-low)*Smooth((u-11)/3f);
+                for(int u=11;u<16;u++)
+                {
+                    float a=Z(u),b=Z(u+1);
+                    SetHilltopCell(start+dx*u,y,east?new(b,a,a,b):new(a,b,b,a),true);
+                }
+            }
         }
     }
 
@@ -811,7 +925,44 @@ internal sealed partial class Terrain
             }
         }
         FittedRockColumns=sections.Keys.Count(key=>(uint)key.X<w);
-        if(FittedRockColumns>0)BuildRockFaces(sections,bounded);
+        if(FittedRockColumns>0)
+        {
+            BuildRockFaces(sections,bounded);
+            // A transparent nick higher in 516/519 can break the vertical
+            // scan. Extend the neighbouring round stone only into painted
+            // face cells already enclosed by the artist's edge.
+            foreach(var ((_,x),rock) in sections)
+            {
+                if(rock.Profile.Art.Lower is not (516 or 519))continue;
+                int dir=rock.Profile.Art.Lower==516?-1:1;
+                if((uint)x>=w || (uint)(rock.Column+dir)>=16 ||
+                    rock.Profile.Columns[rock.Column+dir]!=null)continue;
+                for(int y=Math.Max(0,rock.Origin+22);y<Math.Min(h,rock.Origin+49);y++)
+                {
+                    int source=y*w+x;
+                    if((bandMask[source]&Sculpted)==0 || !IsFace(source))continue;
+                    var edge=Corners(source);
+                    for(int k=1;k<=5 && (uint)(rock.Column+dir*k)<16;k++)
+                    {
+                        int u=x+dir*k,i=y*w+u;
+                        if((uint)u>=w || (bandMask[i]&(Projected|Sculpted|Passage|Walkway))!=Projected ||
+                            !IsFace(i) || ProtectedSurface(u,y))break;
+                        var prior=HasCorners(i)?Corners(i):new BankCell(Height(i),Height(i),Height(i),Height(i));
+                        float Round(float z,int row,float original)
+                        {
+                            float t=Smooth(Math.Min(row-rock.Origin-22,49+rock.Origin-row)/7f);
+                            return original+t*(MathF.Max(rock.Low,z-.23f*(2*k-1))-original);
+                        }
+                        float a=dir<0?edge.A:edge.B,b=dir<0?edge.D:edge.C;
+                        var cell=dir<0?new BankCell(Round(a,y,prior.A),a,b,Round(b,y+1,prior.D)):
+                            new BankCell(a,Round(a,y,prior.B),Round(b,y+1,prior.C),b);
+                        SetHilltopCell(u,y,cell,true);
+                        bandMask[i]|=Sculpted;
+                        edge=cell;
+                    }
+                }
+            }
+        }
         // The authored Forest courses also meet when a narrow crop
         // contains only their guide surfaces, with no relief stamps.
         if(bounded || FittedRockColumns>0)WeldDrawnRocks();

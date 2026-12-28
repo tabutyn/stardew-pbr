@@ -855,6 +855,8 @@ internal sealed partial class Terrain
         FitPortal(f);
         RespectCoastEdits();
         FitShoreSeams();
+        FitFarmEdges(f);
+        FitGroundTiers(f);
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
         for(int pass=0;pass<2;pass++)
@@ -874,7 +876,7 @@ internal sealed partial class Terrain
     internal Terrain WithEdits(Frame frame)
     {
         // Do not overlay a new drawing on already fitted terrain.
-        if(HasElevationEdits || HasSewerGrates || townRailShelf || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
+        if(hasTurf || HasElevationEdits || HasSewerGrates || townRailShelf || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();
@@ -889,7 +891,7 @@ internal sealed partial class Terrain
         next.ApplyElevationEdits(frame);
         next.FitPortal(frame);
         next.RespectCoastEdits();
-        if(next.HasElevationEdits)
+        if(next.HasElevationEdits || frame.TurfHeights!=null)
         {
             if(returnDetail.Count!=0)
             {
@@ -897,7 +899,9 @@ internal sealed partial class Terrain
                 next.MatchReturnEdges();
             }
             next.FitShoreSeams();
-            int first=next.editedLeft,end=next.editedRight;
+            next.FitFarmEdges(frame);
+            next.FitGroundTiers(frame);
+            int first=frame.TurfHeights==null?next.editedLeft:0,end=frame.TurfHeights==null?next.editedRight:w;
             for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);
             next.BuildFloor(frame,first,end);
         }
@@ -1024,6 +1028,14 @@ internal sealed partial class Terrain
             int start=Math.Max(0,y+(int)MathF.Ceiling(bottom-.5f));
             for(int row=start;row<Math.Min(h,y+shelf);row++)
                 floor[row*w+x]=(short)MathF.Floor(bottom);
+        }
+
+        foreach(var (i,low) in farmBacks)
+        {
+            int x=i%w,y=i/w;
+            if(x<first || x>=end)continue;
+            for(int row=Math.Max(0,y+low);row<Math.Min(h,y+elevation[i]);row++)
+                floor[row*w+x]=low;
         }
 
         if(f.World.ForestBluffs && HasElevationEdits)
@@ -1470,6 +1482,7 @@ internal sealed partial class Terrain
             if(bridge.Span.ContainsFoot(x,foot))return bridge.Deck(x+.5f);
         foreach(var (span,height) in gorgeDecks)
             if(span.IncludesFoot(x,foot))return height;
+        if(farmFeet.Count!=0 && (uint)x<w && farmFeet.TryGetValue((foot-1)*w+x,out short low))return low;
         return BareSupport(x,foot);
     }
 

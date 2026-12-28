@@ -81,6 +81,7 @@ internal sealed partial class Builder
         Design.MarketFloatLantern=>(16,10),
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
+        Design.MapFarmStump=>(16,14),
         Design.MapFarmStatue=>(16,12),
         Design.MapTownLamp or Design.MapTownBin=>(16,14), Design.MapTownFence=>(16,4),
         Design.MapTownSwings=>(80,12), Design.MapTownSlide=>(80,18),
@@ -598,6 +599,13 @@ internal sealed partial class Builder
             case Design.MapSummitGateRock: MapSummitGateRock();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
+            case Design.MapFarmStump:
+                Turn(9,7,4,4,16,(0,1.45f),(6,1.05f),(16,1),(17,.92f));
+                foreach(int dx in new[]{-1,1})
+                    foreach(int dy in new[]{-1,1})
+                        Turn(8+dx*4,7+dy*4,4,3,8,(0,1),(3,.75f),(6,.3f));
+                Turn(8,11,2,3,8,(0,1),(4,.8f),(7,.3f));
+                break;
             case Design.MapFarmStatue:
                 Box(2,14,0,12,0,3);
                 Turn(8,6,5,5,12,(3,1),(6,.85f),(16,.85f),(18,.65f));

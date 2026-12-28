@@ -26,6 +26,37 @@ internal sealed class CliffNetwork
             Add(span.A,span.B,role,span.Part);
         }
 
+        // A short straight shortcut can survive under a retraced pixel
+        // edge in older drawings. At a jamb this produces a false fork
+        // and hides the whole wall. Keep the recorded drawing untouched.
+        foreach(var (p,arms) in nodes)
+        {
+            if(arms.Count<2)continue;
+            for(int i=arms.Count-1;i>=0;i--)
+            {
+                var arm=arms[i];
+                var q=arm.To;
+                if(arm.Role!=CliffLine.Single || Vector2.DistanceSquared(p,q) is <=2 or >16 ||
+                    !Traced(p,q))continue;
+                arms.RemoveAt(i);
+                nodes[q].RemoveAll(a=>a.To==p && a.Role==CliffLine.Single);
+            }
+        }
+
+        bool Traced(Vector2 p,Vector2 q)
+        {
+            foreach(var a in nodes[p])
+            {
+                if(a.Role!=CliffLine.Single || Vector2.DistanceSquared(p,a.To)>2)continue;
+                if(a.To==q)return true;
+                // Every step must advance in the bounding box of the chord.
+                var delta=Vector2.Abs(q-a.To);
+                if(delta.X<=Math.Abs(q.X-p.X) && delta.Y<=Math.Abs(q.Y-p.Y) &&
+                    a.To!=p && Traced(a.To,q))return true;
+            }
+            return false;
+        }
+
         // Older drafts sometimes stop one pixel short at a change of tool.
         // Bridge only mutually closest open tips. Do not move a saved vertex
         // or connect two lines merely because they pass close together.

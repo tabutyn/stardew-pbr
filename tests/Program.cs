@@ -96,6 +96,7 @@ TreeChecks.Run(Check);
 OrbitColorTests.Run(Check);
 ArchitecturalReliefChecks.Run(Check);
 GroundReliefChecks.Run(Check);
+FarmGroundChecks.Run(Check);
 OrbitWalkTests.Run(Check);
 
 static void Check(bool ok, string label)

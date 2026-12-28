@@ -22,6 +22,44 @@ internal sealed partial class Capture
     (MapTree Tree,Atlas Sheet,Cutout Paint,HashSet<(int X,int Y)> Cells)? mountainCanopy;
     (Atlas Sheet,short[] Frames)? flowerCove;
     bool farmCourses;
+    (Atlas Spring,int[] Frames,List<(int Cell,int Tile)> Overlays)? groundTiles;
+
+    void ReadGroundTiers(GameLocation location,Func<Texture2D,Atlas> read)
+    {
+        if(!outdoorsMap || location.Map.GetLayer("Back") is not { } back)return;
+        int columns=(w+15)/16+2,rows=(h+15)/16+2;
+        var ids=new int[columns*rows];
+        Array.Fill(ids,-1);
+        var outdoor=location.Map.TileSheets.Where(t=>t.SheetWidth==25 &&
+            ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        if(outdoor.Count==0)return;
+        var overlays=new List<(int Cell,int Tile)>();
+        var layers=new[]{location.Map.GetLayer("Back2"),location.Map.GetLayer("Buildings"),
+            location.Map.GetLayer("Front")};
+        for(int j=0;j<ids.Length;j++)
+        {
+            int x=Math.Clamp(region.X/16+j%columns-1,0,back.LayerWidth-1);
+            int y=Math.Clamp(region.Y/16+j/columns-1,0,back.LayerHeight-1);
+            if(back.Tiles[x,y] is xTile.Tiles.StaticTile tile && outdoor.Contains(tile.TileSheet))
+                ids[j]=tile.TileIndex;
+            foreach(var layer in layers)
+                if(layer!=null && x<layer.LayerWidth && y<layer.LayerHeight &&
+                    layer.Tiles[x,y] is xTile.Tiles.StaticTile t && outdoor.Contains(t.TileSheet) &&
+                    GroundTiers.GrassOverlay(t.TileIndex))
+                    overlays.Add((j,t.TileIndex));
+        }
+        if(overlays.Count==0 && !ids.Any(id=>id>=0))return;
+        var spring=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet"));
+        if(spring is {Width:400,Height:>=384,Art:not null})groundTiles=(spring,ids,overlays);
+    }
+
+    byte[]? FitGroundTiers()
+    {
+        if(groundTiles is not { } data)return null;
+        uint Ink(int id,int x,int y)=>(uint)id<25*(data.Spring.Height/16)
+            ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
+        return GroundTiers.Fit(w,h,data.Frames,Ink,data.Overlays);
+    }
     readonly Dictionary<(int X,int Y),int> calderaCrown=new();
 
     void ReadCalderaCrown(xTile.Layers.Layer walls,Func<xTile.Tiles.TileSheet,Atlas> read)
@@ -303,6 +341,13 @@ internal sealed partial class Capture
             int foot=outside?0:tileData[i].CliffFoot;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
+            if(!outside && farmCourses)
+            {
+                int u=x*16-region.X,v=y*16-region.Y;
+                if(Outdoor(front,x,y) is >=412 and <=415)profiles.FarmForeground.Add((u,v));
+                int side=Outdoor(layer,x,y);
+                if(side is 391 or 394 or 416 or 419)profiles.FarmSides.Add((u,v,side is 391 or 416));
+            }
             var bank=TownCliffCourses.EastBank;
             // The complete Town course already owns these side tiles.
             // A second fit from a clipped stamp would change its depth.
@@ -627,7 +672,9 @@ internal sealed partial class Capture
             {
                 uint Ink(int tile,int u,int v)=>sheet.Art![(tile/25*16+v)*sheet.Width+tile%25*16+u].PackedValue;
                 if(!palettes.TryGetValue(sheet,out var palette))palettes[sheet]=palette=CliffProfile.TurfPalette(Ink);
-                cache[(sheet,art)]=profile=new(art,Ink,palette);
+                uint Spring(int tile,int u,int v)=>groundTiles is { } data && data.Spring.Height>tile/25*16+v
+                    ?data.Spring.Art![(tile/25*16+v)*400+tile%25*16+u].PackedValue:Ink(tile,u,v);
+                cache[(sheet,art)]=profile=new(art,Ink,palette,Spring);
             }
             if(cell<0)
                 profiles.CliffsOutsideCrop.Add((left,bottom,profile));

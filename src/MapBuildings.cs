@@ -61,6 +61,16 @@ internal sealed class MapBuildings
             .OfType<MapLayer>().ToArray();
         if(standardFarm)
         {
+            // One sawn trunk, split across two different map layers.
+            // The same roots also appear under full trees.
+            if(map.GetLayer("Front") is { } tops)
+                for(int y=1;y<walls.LayerHeight;y++)
+                for(int x=0;x<walls.LayerWidth;x++)
+                    if(walls.Tiles[x,y] is {TileSheet:{SheetWidth:25} tree,TileIndex:129} &&
+                        tree.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
+                        Matches(tops,tree,100,x,y-1))
+                        RegisterPart(new(Design.MapFarmStump,x*16,(y-1)*16,(x+1)*16,(y+1)*16),
+                            layers,tree,(_,row,index)=>index==(row==0?100:129));
             if(map.GetLayer("Front") is { } farmFront && walls.LayerWidth>48 && walls.LayerHeight>6 &&
                 walls.Tiles[48,6] is {TileSheet:{SheetWidth:25} stone,TileIndex:835} &&
                 stone.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
@@ -1515,7 +1525,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=TownStreet.Fixture(site.Design) || site.Design==Design.MapFarmStatue || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=WizardRoomArt.Boundary(site.Design);
         bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;

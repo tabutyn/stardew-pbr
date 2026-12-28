@@ -135,6 +135,8 @@ internal sealed partial class MapGeometry
         return null;
     }
 
+    internal int PostFrame(int x,int row)=>CrossRail(x,row)?fenceTiles[(x,row)]:returnTiles.GetValueOrDefault((x,row));
+
     bool CrossRail(int x,int y)=>fenceTiles.GetValueOrDefault((x,y)) is >=358 and <=360 or 409;
     bool SideRail(int x,int y)=>returnTiles.GetValueOrDefault((x,y)) is 361 or 386 or 411;
     bool FarmPost(int x,int y)=>CrossRail(x,y) || SideRail(x,y);
@@ -146,7 +148,7 @@ internal sealed partial class MapGeometry
         int row=tile switch
         {
             >=358 and <=360 or 409 when CrossRail(x,y)=>y,
-            >=383 and <=385 when CrossRail(x,y-1)=>y-1,
+            >=383 and <=385 or 434 when CrossRail(x,y-1)=>y-1,
             361 or 386 or 411 when SideRail(x,y)=>y,
             436 when CrossRail(x,y) && SideRail(x,y-1)=>y,
             436 when SideRail(x,y-1)=>y-1,

@@ -29,14 +29,17 @@ internal sealed class GateBody
     // the whole hinge span. Use the same timbers for captured and live art.
     internal static Timber[] Post(FenceCell cell)
     {
-        int x=cell.X,y=cell.Y;
+        int x=cell.PostX,y=cell.PostY;
         // Native posts are one log. The dark grain around the end
         // is paint on the level cut, not a smaller piece on top.
         bool wood=cell.NativeWood && !cell.Gate;
         var parts=new Timber[(wood?1:2)+2*BitOperations.PopCount((uint)cell.Links)];
         int i=0;
         if(wood)
-            parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,cell.MapWood?24:22),cell.Ink,Oval:true);
+        {
+            int height=cell.MapFrame switch {409=>11,>0=>18,_=>cell.MapWood?24:22};
+            parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,height),cell.Ink,Oval:true);
+        }
         else
         {
             parts[i++]=new(cell.Owner,new(x-2,y-2,0),new(x+2,y+2,14),cell.Ink);
@@ -46,13 +49,23 @@ internal sealed class GateBody
         {
             if((cell.Links&dir)==0)return;
             int start=wood?3:2,along=wood?1:0;
-            int ax=x+dx*start,ay=y+dy*start,bx=x+dx*8,by=y+dy*8;
+            int ax=x+dx*start,ay=y+dy*start,bx=cell.X+dx*8,by=cell.Y+dy*8;
+            if(cell.MapFrame!=0)
+            {
+                if(dy!=0)ax=bx=cell.X;
+                if(dx!=0)ay=by=cell.Y;
+                // Bring a perpendicular rail into an offset end post,
+                // even when the projected joint is near its outer rim.
+                if(ax!=x && dx==0)ay=y;
+                if(ay!=y && dy==0)ax=x;
+            }
             int rx=dx==0?1:0,ry=dy==0?1:0;
             float x0=Min(ax,bx)-rx,y0=Min(ay,by)-ry+along,x1=Max(ax,bx)+rx,y1=Max(ay,by)+ry+along;
             // The horizontal timbers occupy native rows 15–20 and 23–28
             // of the captured 40-row crop, with a two-row open gap.
             if(wood && dx!=0)y1++;
-            float upper=cell.MapWood?15:wood?11:8,lower=cell.MapWood?7:3;
+            bool legacy=cell.MapWood && cell.MapFrame==0;
+            float upper=legacy?15:wood?11:8,lower=legacy?7:3;
             parts[i++]=new(cell.Owner,new(x0,y0,upper),new(x1,y1,upper+3),cell.Ink);
             parts[i++]=new(cell.Owner,new(x0,y0,lower),new(x1,y1,lower+(wood?3:2)),cell.Ink);
         }
