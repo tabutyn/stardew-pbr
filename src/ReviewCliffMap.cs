@@ -22,6 +22,24 @@ internal sealed class ReviewCliffMap
         return Stations.GetValueOrDefault(key)?[0];
     }
 
+    internal (int X,int Y)? Landing(int x,int y,Func<int,int,bool> passable)
+    {
+        var floor=Map.GetLayer("Back")!;
+        bool CanStand(int col,int row)=>!Water[col,row] && floor.Tiles[col,row]!=null && passable(col,row);
+        if((uint)x<floor.LayerWidth && (uint)y<floor.LayerHeight && CanStand(x,y))return (x,y);
+        (int X,int Y)? closest=null;
+        int distance=int.MaxValue;
+        for(int row=0;row<floor.LayerHeight;row++)
+        for(int col=0;col<floor.LayerWidth;col++)
+        {
+            int dx=col-x,dy=row-y,d=dx*dx+dy*dy;
+            if(d>=distance || !CanStand(col,row))continue;
+            closest=(col,row);
+            distance=d;
+        }
+        return closest;
+    }
+
     internal static string Sheet(string source,string season)
     {
         string path=Terrain.MapAsset(source);

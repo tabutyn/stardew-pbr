@@ -52,7 +52,13 @@ internal sealed partial class ReviewYard
     List<Section> CliffSections()
     {
         Reload();
-        return CliffAssemblies().OrderBy(Priority).ToList();
+        return CliffAssemblies().ToList();
+    }
+
+    static Point CliffLanding(ReviewCliffMap map,GameLocation location,Point target)
+    {
+        return map.Landing(target.X,target.Y,(x,y)=>location.isTilePassable(new Vector2(x,y))) is { } foot
+            ?new(foot.X,foot.Y):target;
     }
 
     void PlaceCliffs(xTile.Map map,TileSheet outdoor,MapLayer back,MapLayer walls,CliffAssembly layout)

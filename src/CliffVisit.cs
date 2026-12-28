@@ -27,6 +27,13 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
     }
     internal static readonly CliffVisit[] Stops=Read<CliffVisit[]>("CliffVisits");
     internal static readonly Dictionary<string,CliffVisit> Pages=Stops.DistinctBy(s=>s.MapKey).ToDictionary(s=>s.MapKey);
+    internal static CliffVisit? ForAsset(string? asset)
+    {
+        var key=TerrainMapKey.From(asset,"");
+        return Pages.Values.FirstOrDefault(visit=>visit.Through==null && visit.Phase==0 &&
+            TerrainMapKey.From(visit.Asset,visit.Region)==key);
+    }
+
     static readonly Lazy<Dictionary<string,Dictionary<string,int[]>>> index=new(()=>
         Read<Dictionary<string,Dictionary<string,int[]>>>("CliffIndex"));
 

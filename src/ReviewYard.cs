@@ -126,10 +126,25 @@ internal sealed partial class ReviewYard
             else if(e.Button.TryGetKeyboard(out var key))editor.Key(key);
             return;
         }
-        if(e.Button==SButton.F10 && Context.IsPlayerFree)
+        if(e.Button==SButton.F10 && (Context.IsPlayerFree || Active && live.Orbiting))
         {
             helper.Input.Suppress(e.Button);
-            Switch();
+            if(live.CloseOrbitForReview())Switch();
+            return;
+        }
+        if(e.Button==SButton.L && !Active && Context.IsWorldReady && (Context.IsPlayerFree || live.Orbiting) &&
+            CliffVisit.ForAsset(Game1.currentLocation.mapPath.Value) is { } visit)
+        {
+            helper.Input.Suppress(e.Button);
+            if(live.CloseOrbitForReview())Open(0,cliffs:true,fromNativeMap:visit);
+            return;
+        }
+        bool bracket=e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets;
+        int step=e.Button==SButton.OemCloseBrackets?1:-1;
+        if(bracket && Active && nativeCliff!=null && live.Orbiting && !live.TerrainEditorOpen)
+        {
+            helper.Input.Suppress(e.Button);
+            if(live.CloseOrbitForReview())StepPage(step);
             return;
         }
         if(!Active || !Context.IsPlayerFree || live.Orbiting)return;
@@ -143,10 +158,11 @@ internal sealed partial class ReviewYard
         {
             helper.Input.Suppress(e.Button);
             var stops=sections[section].Cliff!.Visits;
-            int step=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift)?-1:1;
-            cliffStop=(cliffStop+step+stops.Length)%stops.Length;
+            int direction=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift)?-1:1;
+            cliffStop=(cliffStop+direction+stops.Length)%stops.Length;
             var target=stops[cliffStop];
-            Game1.player.setTileLocation(new Vector2(target.X,target.Y));
+            var foot=CliffLanding(nativeCliff,yard!,new(target.X,target.Y));
+            Game1.player.setTileLocation(new Vector2(foot.X,foot.Y));
             Game1.forceSnapOnNextViewportUpdate=true;
         }
         else if(e.Button==SButton.J && !ShorePages && !CliffPages)
@@ -164,14 +180,10 @@ internal sealed partial class ReviewYard
             helper.Input.Suppress(e.Button);
             Open(0,rebuildQueue:true,cliffs:!CliffPages);
         }
-        else if(e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets)
+        else if(bracket)
         {
             helper.Input.Suppress(e.Button);
-            if(!InRoom && sections.Count>1)
-            {
-                int step=e.Button==SButton.OemCloseBrackets?1:-1;
-                Open((section+step+sections.Count)%sections.Count);
-            }
+            StepPage(step);
         }
         else if(e.Button==SButton.P)
         {
@@ -204,7 +216,13 @@ internal sealed partial class ReviewYard
         else Open(0,rebuildQueue:true);
     }
 
-    void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false)
+    void StepPage(int step)
+    {
+        if(!InRoom && sections.Count>1)Open((section+step+sections.Count)%sections.Count);
+    }
+
+    void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false,
+        CliffVisit? fromNativeMap=null)
     {
         if(crossing || InRoom || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
@@ -216,6 +234,7 @@ internal sealed partial class ReviewYard
         try
         {
             var pages=cliffs?CliffSections():shoreline?ShoreSections():rebuildQueue.HasValue || sections.Count==0?BuildSections(rebuildQueue??true):sections;
+            if(fromNativeMap!=null)index=pages.FindIndex(page=>page.Key==fromNativeMap.MapKey);
             if(index<0 || index>=pages.Count)
             {
                 Hint($"Review yard sections run from 1 to {pages.Count}.");
@@ -287,7 +306,21 @@ internal sealed partial class ReviewYard
             int count=sections.Sum(s=>s.Cliff?.Models.Length??s.Coast?.Models.Length??s.Slots.Count(slot=>slot.Visible));
             log.Log($"Review yard section {index+1}/{sections.Count}, {stations.Count} exhibits ({page.Label}), {count} catalog entries.",LogLevel.Trace);
             var entrance=page.Cliff?.Entrance??page.Coast?.Entrance??(LeftStart,FrontRow);
-            Warp(location,fromRight && page.Cliff==null?new Point(width-RightMargin,entrance.Y):new Point(entrance.X,entrance.Y),fromRight?3:1);
+            var tile=new Point(fromRight && page.Cliff==null?width-RightMargin:entrance.X,entrance.Y);
+            int direction=fromRight?3:1;
+            if(native!=null)
+            {
+                if(fromNativeMap!=null)
+                {
+                    tile=Game1.player.TilePoint;
+                    direction=Game1.player.FacingDirection;
+                    var visits=page.Cliff!.Visits;
+                    var closest=visits.MinBy(stop=>Vector2.DistanceSquared(new(tile.X,tile.Y),new(stop.X,stop.Y)));
+                    cliffStop=Array.IndexOf(visits,closest!);
+                }
+                tile=CliffLanding(native,location,tile);
+            }
+            Warp(location,tile,direction);
         }
         catch(Exception error)
         {
@@ -764,7 +797,7 @@ internal sealed partial class ReviewYard
             if(nativeCliff!=null)
             {
                 var visits=sections[section].Cliff!.Visits;
-                page=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}  ·  J {cliffStop+1}/{visits.Length}  ·  [ ] Pages";
+                page=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}  ·  [ ] Areas  ·  J {cliffStop+1}/{visits.Length}  ·  F10 Return";
             }
             page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
             page+=CliffPages?"  ·  L Queue":"  ·  L Cliffs";
