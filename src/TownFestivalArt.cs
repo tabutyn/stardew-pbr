@@ -17,7 +17,7 @@ internal static class TownFestivalArt
         731=>Design.MapWinterSweets,
         _=>Design.None
     };
-    internal static bool Model(Design model)=>Buffet(model) || Gift(model) ||
+    internal static bool Model(Design model)=>Buffet(model) || Gift(model) || FairDisplayArt.Model(model) ||
         model is Design.MapFairTent or Design.MapFairCabinet or Design.MapWinterTree;
 
     internal static bool DecoratedCrown(int x,int y,int tile)=>x is 1 or 2 &&

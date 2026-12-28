@@ -180,6 +180,7 @@
     <Compile Include="../src/SwampArchitecture.cs" />
     <Compile Include="../src/FestivalArchitecture.cs" />
     <Compile Include="../src/TownFestivalArt.cs" />
+    <Compile Include="../src/FairDisplayArt.cs" />
     <Compile Include="../src/IceFestivalArt.cs" />
     <Compile Include="../src/FlowerFestivalArt.cs" />
     <Compile Include="../src/MazeArt.cs" />

@@ -790,18 +790,36 @@ internal sealed partial class MapBuildings
 
     void RegisterTownFair(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
     {
+        bool fair=false;
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
         {
             bool Has(int tile,int tx,int ty)=>layers.Any(layer=>Matches(layer,sheet,tile,tx,ty));
             if(Matches(walls,sheet,241,x,y) && Matches(walls,sheet,246,x+5,y) &&
                 Has(114,x+1,y-4) && Has(115,x+2,y-4))
+            {
                 RegisterPart(new(Design.MapFairTent,x*16,(y-4)*16,(x+6)*16,(y+1)*16),
                     layers,sheet,TownFestivalArt.TentTile);
+                fair=true;
+            }
             if(Matches(walls,sheet,143,x,y) && Matches(walls,sheet,144,x+1,y) &&
                 Matches(walls,sheet,176,x+1,y+1) && Matches(front,sheet,111,x,y-1))
                 RegisterPart(new(Design.MapFairCabinet,x*16,(y-1)*16,(x+2)*16,(y+2)*16),
                     layers,sheet,TownFestivalArt.CabinetTile);
+        }
+        if(!fair)return;
+        var seen=new HashSet<(int X,int Y,Design Shape)>();
+        foreach(var layer in layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+        {
+            if(layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+            var (shape,width,height)=FairDisplayArt.Start(tile.TileIndex);
+            if(shape==Design.None || !seen.Add((x,y,shape)))continue;
+            int last=tile.TileIndex+width-1+(height-1)*32;
+            if(!layers.Any(l=>Matches(l,sheet,last,x+width-1,y+height-1)))continue;
+            RegisterPart(new(shape,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,id)=>FairDisplayArt.Tile(tile.TileIndex,u,v,id));
         }
     }
 

@@ -676,6 +676,26 @@ internal static class TownDetailChecks
             sweets.Hit(4,8,out float candyLeft,out _) && sweets.Hit(11,8,out float candyRight,out _) &&
             candyLeft>candyRight+.8f && !sweets.Hit(8,8,out _,out _),
             "the purple gift tile contains two rounded packages with their painted offset and gap");
+        var fairTableInk=new byte[48*48];
+        for(int y=12;y<=43;y++)Array.Fill(fairTableInk,(byte)1,y*48+1,46);
+        var fairMeal=Builder.FitFairDisplayFurniture(Design.MapFairPicnic,fairTableInk,(x,y)=>
+            x is >=14 and <=19 && y is >=20 and <=25?0xffd1ebbau:0xff274d87u);
+        check(FairDisplayArt.Tile(26,1,1,93) && FairDisplayArt.Tile(26,2,1,94) &&
+            !FairDisplayArt.Tile(26,2,2,94) && fairMeal.Hit(16,22,out float cupZ,out _) &&
+            fairMeal.Hit(6,20,out float mealTop,out var mealNormal) && cupZ>mealTop+.8f &&
+            mealNormal.Z>.99f && !fairMeal.BlocksColumn(24,15,0,4),
+            "the Fair cup and plate overlays sit on the painted tabletop with clearance beneath it");
+        var grangeInk=new byte[48*64];
+        for(int y=7;y<=56;y++)Array.Fill(grangeInk,(byte)1,y*48,48);
+        var grange=Builder.FitFairDisplayFurniture(Design.MapFairGrange,grangeInk,(_,_)=>0xff274d87u);
+        var dairy=Builder.FitFairDisplayFurniture(Design.MapFairDairy,grangeInk,(x,y)=>
+            x is >=15 and <=22 && y is >=30 and <=39?0xff21ecffu:0xff274d87u);
+        check(FairDisplayArt.Tile(253,2,3,351) && FairDisplayArt.Tile(125,2,3,223) &&
+            !FairDisplayArt.Tile(253,2,3,223) && grange.Hit(21,36,out float displayFloor,out _) &&
+            grange.Hit(1,36,out float displayRim,out _) && displayRim>displayFloor+1 &&
+            dairy.Hit(20,37,out float cheese,out _) && cheese>displayFloor+2 &&
+            ReferenceEquals(dairy.WorldFaces,dairy.Faces),
+            "the Fair display keeps a recessed empty tray and raises the measured dairy pieces separately");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

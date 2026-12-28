@@ -326,6 +326,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=gift,Depth=gift.RearDepth};
                 continue;
             }
+            if(art!=null && FairDisplayArt.Dimensions(sprite))
+            {
+                var fitted=Builder.FitFairDisplayFurniture(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=fitted,Depth=fitted.RearDepth};
+                continue;
+            }
             if(art!=null && sprite is {Design:Design.MapFairTent,Width:96,Height:80})
             {
                 var fairTent=Builder.FitTownFairTent(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
