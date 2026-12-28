@@ -126,6 +126,7 @@ internal sealed class SpriteProfiles
     // their contacts from the same atlas profiles as the height field.
     internal readonly List<CliffMouth> CliffMouths=new();
     internal readonly List<SewerGrate> SewerGrates=new();
+    internal readonly List<WetCliff> WetCliffs=new();
     internal readonly List<PaintedCliffReturn> PaintedCliffReturns=new();
 
     readonly Dictionary<(int Column,int Row),CliffProfile> courses=new();

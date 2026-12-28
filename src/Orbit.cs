@@ -952,6 +952,33 @@ internal sealed partial class Survey
                     Quad(new(start,row,z-.5f),new(end,row,z-.5f),new(end,row,z+.5f),new(start,row,z+.5f),Vector3.UnitY);
                 }
             }
+            // A coastal jamb may occupy the foreground where the sea
+            // mesh supplies the layer behind it.
+            if(land.HasWetCliff && scene.Frame.Profiles is { } coastArt)
+                foreach(var cliff in coastArt.WetCliffs)
+                {
+                    const int z=Terrain.DefaultWater;
+                    int left=Math.Max(0,cliff.Left),right=Math.Min(w,cliff.Left+WetCliff.Width);
+                    int bottom=Math.Min(h,cliff.Top+WetCliff.Length);
+                    // The two exposed ocean strips continue under the
+                    // occupied parts of the same native rock footprint.
+                    for(int y=Math.Max(0,cliff.Top);y<bottom;y+=16)
+                    for(int x=left;x<right;x+=16)
+                    {
+                        if(land.Tile(x,y).Water || land.Edited(y*w+x))continue;
+                        int end=Math.Min(right,x+16),front=Math.Min(bottom,y+16);
+                        Quad(new(x,y+z,z),new(end,y+z,z),new(end,front+z,z),new(x,front+z,z),
+                            Vector3.UnitZ,underDeck:true);
+                    }
+                }
+            foreach(int i in land.WetCliffFaces)
+            {
+                int x=i%w,y=i/w;
+                if(!Fitted(x,y))continue;
+                var cell=land.Corners(i);
+                Quad(new(x,y+cell.A,cell.A),new(x+1,y+cell.B,cell.B),
+                    new(x+1,y+1+cell.C,cell.C),new(x,y+1+cell.D,cell.D),cell.Normal);
+            }
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
@@ -1040,6 +1067,8 @@ internal sealed partial class Survey
         bool raisedCliff=caps?.CliffCaps.Count>0;
         bool caves=land.HasCaveCourses;
         bool returns=land.HasPaintedReturns;
+        bool wetCliffs=land.HasWetCliff;
+        bool CoastalCut(int a,int b)=>wetCliffs && (land.WetCliffRock(a) || land.WetCliffRock(b));
         bool CliffCap(int i)=>raisedCliff && caps!.CliffCapToe(i)>=0 && !land.Edited(i);
         bool LowerSide(int low,int high)=>!land.IsFace(low) && land.Bed(low)+8<land.Bed(high);
         // The fitted bank and the raised field can meet along a source
@@ -1104,7 +1133,7 @@ internal sealed partial class Survey
             }
             else if(x>0 && !(x==portalEdge &&
                 y+area.Y is >=BackwoodsPortal.Top and <BackwoodsPortal.Foot) &&
-                !Fitted(x-1,y) && !land.SharedEdit(i,i-1) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+                !Fitted(x-1,y) && !CoastalCut(i,i-1) && !land.SharedEdit(i,i-1) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -1150,7 +1179,8 @@ internal sealed partial class Survey
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
             // diagonal. Other boundaries include the rear of the river.
-            if(y==0 || Fitted(x,y-1) || land.SharedEdit(i,i-w) || bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
+            if(y==0 || Fitted(x,y-1) || CoastalCut(i,i-w) || land.SharedEdit(i,i-w) ||
+                bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
             // The generated mine courses already share their corners with
@@ -1793,6 +1823,8 @@ internal sealed partial class Survey
                             var proxy=scene.Proxies[owner];
                             shelfInk=hearth.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
+                        bool belowWetCliff=terrainSample && normal.Z>.7f && height<0 &&
+                            scene.Terrain?.WetCliffRock(sample)==true;
                         uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
@@ -1802,6 +1834,7 @@ internal sealed partial class Survey
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&
                                 scene.Frame.Owner[sy*w+sx]==owner
                                 ?OrbitArt.Rgb(scene.Frame,sy*w+sx):timber.Sample(scene.Frame.World.RailPaint,p,normal):
+                            belowWetCliff?OrbitArt.River(scene,sx,sy,scene.Terrain!.WaterLevel(sx,sy)):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             exposedStone?rockInk:
                             shoreRock && (!terrainSample || scene.Terrain?.NativeRiser(sample)!=true)?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
@@ -1815,7 +1848,7 @@ internal sealed partial class Survey
                         }
                         if(owner>=0 && ArchitecturalRelief.HasPolish(scene.Frame.Sprites[owner].Design))
                             metal=ArchitecturalRelief.Polished(scene.Frame.Sprites[owner].Design,ink);
-                        if(materialChannel)color=MaterialPixel(owner,sx,sy,ink,metal,underDeck);
+                        if(materialChannel)color=MaterialPixel(owner,sx,sy,ink,metal,underDeck || belowWetCliff);
                         else if(fragmentNormal!=null)
                         {
                             fragmentNormal[i]=lightNormal;fragmentOwner![i]=owner;fragmentMetal![i]=metal;

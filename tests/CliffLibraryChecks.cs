@@ -75,6 +75,7 @@ internal static class CliffLibraryChecks
         CheckCaveMouth(check);
         CheckPaintedReturn(check);
         CheckCliffCrop(check);
+        CheckWetCliff(check);
 
         check(CliffArt.VineCourse(467,697,729,542) && CliffArt.VineCourse(468,697,729,543) &&
             !CliffArt.VineCourse(468,697,729,542) && !CliffArt.VineCourse(467,729,697,542),
@@ -263,6 +264,55 @@ internal static class CliffLibraryChecks
             Enumerable.Range(16,48).All(y=>Enumerable.Range(0,16).All(x=>
                 throughCap.Height(y*w+x)==throughRock.Height((y-16)*w+x))),
             "cropping through a painted cap or its rock keeps the same wall depth in the overlap");
+    }
+
+    static void CheckWetCliff(Action<bool,string> check)
+    {
+        const int w=96,h=96,left=16,toe=64,join=left+WetCliff.Width;
+        int[] first={466,491,516,541},second={467,315,340,365},last={290,315,340,365};
+        int Tile(int x,int y)=>x switch {0=>first[y],1=>second[y],_=>last[y]};
+        bool Wet(int x,int y)=>x<0 || x==0 && y!=2 || x==1 && y!=3;
+        check(WetCliff.Matches(Tile,Wet) &&
+              !WetCliff.Matches((x,y)=>x==1 && y==3?541:Tile(x,y),Wet) &&
+              !WetCliff.Matches(Tile,(_,_)=>false),
+            "the coastal rock fit needs both wet courses, their dry continuation and the offshore water");
+        uint Paint(int tile,int u,int v)=>first.Contains(tile) && u<5?0:0xff576771;
+        var art=new SpriteProfiles(w,h);
+        var cliff=new WetCliff(left,0,Paint);
+        art.WetCliffs.Add(cliff);
+        var tiles=new TileInfo[w*h/256];
+        var coast=new ShoreTile?[tiles.Length];
+        var bed=new ShoreTile(-8,Enumerable.Repeat(-8f,18*18).ToArray());
+        for(int row=0;row<4;row++)
+        for(int col=0;col<=2;col++)
+            if(Wet(col-1,row))
+            {
+                int i=row*w/16+col;
+                tiles[i]=new(true);
+                coast[i]=bed;
+            }
+        tiles[(toe/16-1)*w/16+3]=new(false,CliffFoot:365);
+        var owners=new int[w*h];
+        for(int row=0;row<toe;row++)
+        for(int col=0;col<join;col++)
+            owners[row*w+col]=cliff.RockAt(col,row)?2:Wet(col/16-1,row/16)?1:0;
+        var frame=new Frame(w,h,new byte[3*w*h],owners,new[]{
+            new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,toe),
+            new Sprite(Kind.Ridge,left,0,WetCliff.Width,toe)},Array.Empty<Vector2>(),Tiles:tiles){Profiles=art};
+        frame.World.Coast=coast;
+        var scene=new Scene(frame);
+        int x=left+8,y=26;
+        var land=scene.Terrain!;
+        var p=scene.Pick(x,y).Point;
+        check(land.WetCliffRock(y*w+x) && land.WetCliffRock(y*w+join-1) &&
+              scene.Pick(left+1,y).Point.Z==-8 && p.Z>20 && scene.Pick(join,y).Point.Z>20,
+            "both opaque rock columns follow the dry wall and leave the painted gap at sea height");
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,p),Survey.Prepare(scene));
+        view.Draw(scene);
+        check(view.SurfaceAt(x,y) is Vector3 rock && Vector3.Distance(rock,p)<.002f &&
+              view.SurfaceAt(left+1,y) is Vector3 water && Math.Abs(water.Z+8)<.002f,
+            "the aligned shore mesh gives picking and orbit the same rock and sea contacts");
     }
 
     static void CheckPaintedReturn(Action<bool,string> check)

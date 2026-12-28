@@ -27,6 +27,8 @@ The audit lists eleven paired three-tile cave mouths under `outdoor.caveMouths`.
 
 The Forest Sewer grate is fitted as a nine-tile inset with recessed gaps between raised metal bars, attached to the existing stone at its perimeter. The native Forest, the sewer cleanup overlay and both Ice Festival maps all carry the same stamp. Each has a review stop. `outdoor.sewerGrates` lists those placements, and `outdoor.gratePaint` records the two depth roles in each seasonal atlas. The neighboring five-row rock return has its own course profile.
 
+On western Ginger Island, two partly submerged courses use the painted rock alpha to join an adjacent dry face. The sea remains level below the rock and between the fragments at its base. `outdoor.wetCliffs` records the native placement and review stop.
+
 The audit records 37 additional vertical sequences at 297 placements. It keeps the cave jamb and sewer variants in this list so their surrounding crest rows can be compared. All have stops in the native layouts. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
 | Sheet family | Selectable frames |

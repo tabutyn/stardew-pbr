@@ -6,8 +6,8 @@ internal static class WaterSurface
 {
     internal enum Bed:byte { Unknown, Land, Shallows, Lake }
 
-    internal static Bed Reference(uint ink)=>ink>>24<128?Bed.Unknown:
-        PaintedWater(ink)?Bed.Lake:UnderWave(ink)?Bed.Shallows:Bed.Land;
+    internal static Bed Reference(uint ink,bool islandAtlas=false)=>ink>>24<128?Bed.Unknown:
+        PaintedWater(ink) || islandAtlas && IslandShallows(ink)?Bed.Lake:UnderWave(ink)?Bed.Shallows:Bed.Land;
     internal static bool Wave(Bed bed,uint ink)=>bed==Bed.Unknown?UnderWave(ink):bed!=Bed.Land;
     internal static bool Still(Bed bed,uint ink)=>bed==Bed.Unknown?PaintedWater(ink):bed==Bed.Lake;
 
@@ -26,6 +26,11 @@ internal static class WaterSurface
         int r=(byte)ink,g=(byte)(ink>>8),b=(byte)(ink>>16);
         return b>r+12 && b>g;
     }
+
+    // The island's turquoise sea and the adjoining depth-transition
+    // frames use green-dominant ink even where there is no wave draw.
+    internal static bool IslandShallows(uint ink)=>ink is
+        0xffadd300 or 0xff70af0e or 0xffccf74f or 0xff9dde00 or 0xffa8d500;
 
     // The native Buildings tile contains both rock and wash. Trace the
     // last solid rock row per column before animation or lighting is applied.

@@ -824,6 +824,7 @@ internal sealed partial class Terrain
         FitWildernessRim(f.Area);
         FitMeadowlandCliffs(f);
         ApplyElevationEdits(f);
+        if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(sewer);
         MatchReturnEdges();
         FitPortal(f);
@@ -847,7 +848,7 @@ internal sealed partial class Terrain
     internal Terrain WithEdits(Frame frame)
     {
         // Do not overlay a new drawing on already fitted terrain.
-        if(HasElevationEdits || HasSewerGrates)return new Terrain(frame,tiles);
+        if(HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();
@@ -998,6 +999,7 @@ internal sealed partial class Terrain
 
         if(f.World.ForestBluffs && HasElevationEdits)
             FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
+        WriteWetCliffFloor(first,end);
         OpenPortal(f,first,end);
         OpenCliffMouths(first,end);
         void WriteGrade(int x,int y,float a,float b)

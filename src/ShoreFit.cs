@@ -44,7 +44,7 @@ internal sealed class ShoreFit
                 ?Contact.Water:rgb is 0xffda8f or 0xffd188?Contact.Land:Contact.Bank,
             "beach"=>rgb is 0x80eaf2 or 0xc6eff2 or 0x9cbbeb or 0xd3d8f3
                 ?Contact.Water:Contact.Land,
-            "island_tilesheet_1"=>rgb is 0x80f2ed or 0xc6f2f0?Contact.Water:
+            "island_tilesheet_1"=>rgb is 0x80f2ed or 0xc6f2f0 || WaterSurface.IslandShallows(ink)?Contact.Water:
                 rgb is 0xeeba6a or 0xd8a65f or 0xfbc565?Contact.Land:Contact.Bank,
             // Sample the grass and both kinds of flat soil in the
             // current season. Also include the dark grass fringe, which
