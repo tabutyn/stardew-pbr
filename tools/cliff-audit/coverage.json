@@ -3826,7 +3826,7 @@
         "x": 11,
         "y": 2,
         "review": "Clean sewer north rim",
-        "shoulder": false
+        "shoulder": true
       }
     ],
     "missingGrateStops": [],

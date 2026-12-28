@@ -55,20 +55,32 @@ internal sealed class SewerCliff
 {
     internal const int Left=1472,Right=1568,Top=1504,Bottom=1600;
     internal const int First=1473,Last=1564,GrateLeft=93*16,GrateTop=97*16;
+    internal const int CleanMapColumns=24,CleanMapRows=12,CleanMapX=83,CleanMapY=97;
     internal readonly SewerGrate Grate;
+    internal readonly ElevationEdits? CompactSurvey;
     readonly CliffReliefField relief;
 
-    internal SewerCliff(SewerGrate grate,CliffReliefField relief)
+    internal SewerCliff(SewerGrate grate,CliffReliefField relief,ElevationEdits? compactSurvey=null)
     {
         Grate=grate;
         this.relief=relief;
+        CompactSurvey=compactSurvey;
     }
+
+    internal MapWindow ForestArea(MapWindow area)=>CompactSurvey==null?area:
+        area with {X=area.X+CleanMapX*16,Y=area.Y+CleanMapY*16};
 
     internal static bool Native(Func<int,int,int> wall)=>
         SewerGrate.Matches((x,y)=>wall(x+93,y+97)) &&
         (wall(92,95),wall(93,95),wall(94,95),wall(95,95),wall(96,95),
          wall(92,98),wall(96,98),wall(96,99),wall(94,100))==
         (296,467,468,446,470,518,493,523,1345);
+
+    internal static bool Restored(Func<int,int,int> wall,Func<int,int,int> ground)=>
+        SewerGrate.Matches((x,y)=>wall(x+93,y+97)) &&
+        (wall(92,98),wall(96,98),wall(96,99),wall(94,100),wall(94,101),
+         ground(93,100),ground(94,100),ground(95,100),ground(94,101))==
+        (518,493,523,-1,-1,704,705,706,150);
 
     internal static int Crest(int col)=>Interpolate(ForestLines.SewerCrest,col);
     internal static int Toe(int col)=>Interpolate(ForestLines.SewerToe,col);
@@ -122,12 +134,16 @@ internal sealed partial class Terrain
     {
         SewerGrate? fitted=null;
         SewerGrate? surveyed=null;
+        int surveyY=frame.Area.Y;
         if(frame.Reconstruction.Calibrated && art.SewerCliff is { } cliff)
         {
             bool useExisting=frame.World.ForestBluffs && HasElevationEdits;
-            FitSewerStone(frame,cliff,useExisting);
+            var area=cliff.ForestArea(frame.Area);
+            surveyY=area.Y;
+            FitSewerStone(frame with {Area=area},cliff,useExisting);
             if(!useExisting)fitted=cliff.Grate;
-            else if(frame.ElevationEdits?.Authored().HasEdits==false)surveyed=cliff.Grate;
+            else if(cliff.CompactSurvey!=null && editedArea==area ||
+                frame.ElevationEdits?.Authored().HasEdits==false)surveyed=cliff.Grate;
         }
         foreach(var grate in art.SewerGrates)
         {
@@ -142,7 +158,7 @@ internal sealed partial class Terrain
             // Seat the iron in the existing sill when that survey is in
             // use. A small crop may only contain the right-hand bars.
             var seat=grate==surveyed
-                ?(landing,SewerCliff.PlateToe+landing-5-frame.Area.Y)
+                ?(landing,SewerCliff.PlateToe+landing-5-surveyY)
                 :MeasureGrateSeat(grate,first,last,top,bottom);
             if(seat is not { } mount)continue;
             var (low,plane)=mount;

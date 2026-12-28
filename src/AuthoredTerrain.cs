@@ -40,6 +40,12 @@ internal sealed partial class Terrain
     void ApplyElevationEdits(Frame frame)
     {
         var raw=frame.ElevationEdits;
+        // The cleanup asset used by Object Review is the actual window
+        // over this part of the Forest. Solve the same connected plateaus
+        // and stair at its original Forest coordinates.
+        if(frame.Profiles?.SewerCliff is {CompactSurvey:{ } survey} cleanup &&
+            raw?.Authored().HasEdits!=true && ApplyForestTerraces(frame with {Area=cleanup.ForestArea(frame.Area)},survey))
+            return;
         // A seasonal survey contains many edges but no authored work.
         // Use the closed regions for its fill, as for the old file with
         // only surface corrections. Do not write into the saved drawing.
@@ -50,7 +56,8 @@ internal sealed partial class Terrain
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
             ApplyBackwoodsTerraces(frame,raw))return;
         var area=frame.Area;
-        if(frame.World.ForestBluffs && raw.Stencils.Length!=0 && ApplyForestTerraces(frame,raw))return;
+        if(frame.World.ForestBluffs && frame.Profiles?.SewerCliff?.CompactSurvey==null &&
+            raw.Stencils.Length!=0 && ApplyForestTerraces(frame,raw))return;
         if(!raw.Authored().HasEdits)return;
         var bands=new List<CliffBand>();
         CliffRegions? regions=null;
