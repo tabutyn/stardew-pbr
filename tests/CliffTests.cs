@@ -27,6 +27,18 @@ internal static class CliffTests
                 river.Stencils.Any(p=>p.Line==CliffLine.Single && p.BX==104 && p.BY==749),
                 $"the Riverland west cliff has one connected crest and base with a joined end in {season}");
         }
+        foreach(string season in new[]{"spring","summer","fall","winter"})
+        {
+            var woodland=ElevationFiles.Seed(new("maps/farm_foraging"),season);
+            var ink=new TerrainGuideInk(CliffLayout.Fit(woodland,Reconstruction.Game.ZScale),
+                (edge,z)=>(new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
+            var dots=ink.Connections.Dots;
+            check(new[]{(628,642),(670,688)}.All(side=>
+                    dots.Any(p=>p.X>=side.Item1 && p.X<side.Item2 && p.Y is >=55 and <=70) &&
+                    dots.Any(p=>p.X>=side.Item1 && p.X<side.Item2 && p.Y is >=116 and <=132)),
+                $"both Woodland path edges connect to their crests and bases in {season}");
+        }
+
         var mountainBoards=new int[,]{{338,339},{339,338},{338,339},{405,405},{276,278}};
         int TrailTile(int x,int y)=>mountainBoards[y,x-9];
         int TrailFoot(int x,int y)=>y==4?(x==8?544:541):-1;

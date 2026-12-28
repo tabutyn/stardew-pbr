@@ -714,7 +714,7 @@ internal sealed partial class Terrain
                     elevation[i]=(short)(Level(i%w,toe)+terraceRise);
             if(tiles.Any(t=>t.Cliff!=null))FitCliffLibrary(f.Profiles);
             TraceCliffs(f.Profiles);
-            TrimOpenEnds(f.Profiles);
+            TrimOpenEnds(f.Profiles,f.Area.Y);
             foreach(var ramp in Ramps)
             {
                 CutStair(f.Profiles,ramp,ramp.Left-1,-1,ramp.LeftFoot);
@@ -824,6 +824,7 @@ internal sealed partial class Terrain
         FitWildernessRim(f.Area);
         FitMeadowlandCliffs(f);
         FitNativeStairApproaches(f);
+        if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitBeachFarmEastReturn(f.Area);
         FitRiverlandRims(f);
         FitFlowerDanceCove(f);
@@ -1152,12 +1153,14 @@ internal sealed partial class Terrain
 
     // Trace inward from open air. Ignore detached pebbles on the dirt
     // but bridge a single missing texel within a continuous rock run.
-    static int Margin(SpriteProfiles art,int edge,int step,int y)
+    static int Margin(SpriteProfiles art,int edge,int step,int y,WoodlandCliffEnd? full=null,int origin=0)
     {
         int start=16,gap=0;
         for(int d=15;d>=0;d--)
         {
-            if(art.Sample(edge+step*d,y)!=0){start=d;gap=0;}
+            int x=edge+step*d;
+            bool opaque=full==null?art.Sample(x,y)!=0:full.Opaque(x-full.Left,y+origin);
+            if(opaque){start=d;gap=0;}
             else if(++gap>=2 && start<16)break;
         }
         return start;
@@ -1166,14 +1169,15 @@ internal sealed partial class Terrain
     // A freestanding return has no stair tile to mark the void. Require a
     // verified end stack with a dry, passable path beside it and solid
     // art on its inner side. Only trim the silhouette on the exposed side.
-    void TrimOpenEnds(SpriteProfiles art)
+    void TrimOpenEnds(SpriteProfiles art,int origin)
     {
         for(int row=4;row<h/16;row++)
         for(int col=0;col<w/16;col++)
         {
             int bottom=(row+1)*16,span=terraceRise+20,top=bottom-span;
             int step=Tile(col*16,bottom-1).CliffFoot switch {541=>1,544=>-1,_=>0};
-            if(step==0 || top<1)continue;
+            if(step==0 || top<1 || bottom+origin==WoodlandCliffEnd.Bottom &&
+                art.WoodlandCliffEnds.Any(site=>site.Left==col*16))continue;
             int edge=col*16+(step==1?0:15),outer=edge-step;
             if((uint)outer>=w || Ramps.Any(r=>r.Left-1==edge || r.Right==edge))continue;
             int low=Level(outer,bottom-8);
@@ -1206,41 +1210,90 @@ internal sealed partial class Terrain
                         t.Material.HasValue || t.Stair!=0){safe=false;break;}
                 }
                 if(!safe)continue;
-                // A column that disappears and returns lower down is a
-                // separate outcrop seated on the low path. Never extrude
-                // the upper shelf across the gap.
-                int first=Array.FindIndex(margin,v=>v>d);
-                if(first<0 || first>=span*4/5)continue;
-                // A one-texel hole on the inside of a row can still
-                // be open to the ground when approached from below.
                 int toe=bottom;
                 while(toe>top && art.Sample(x,toe-1)==0)toe--;
-                for(int y=top+first;y<bottom;y++)
-                {
-                    int i=y*w+x;
-                    traced.Remove(i);
-                    if(y>=toe || margin[y-top]>d){face[i]=13;elevation[i]=(short)low;continue;}
-                    int stop=y+1;
-                    while(stop<toe && margin[stop-top]<=d)stop++;
-                    // Preserve small detached outcrops at their own depth.
-                    // On a long return fade only the last few rows into
-                    // its painted toe, leaving the middle flush with the wall.
-                    int plane=bottom-4;
-                    int rise=Math.Min(terraceRise,stop-y);
-                    var side=new Rock(y,stop,low+rise,low,plane+low);
-                    bool flush=stop-y>=24 && stop<=plane && stop>=bottom-16 && side.Shoulder<side.Base;
-                    for(int v=y;v<stop;v++)
-                    {
-                        int j=v*w+x;
-                        if(flush)StoneRow(j,side,v);
-                        else if(stop-v>terraceRise){face[j]=0;elevation[j]=(short)(low+terraceRise);traced.Remove(j);}
-                        else SetSpur(j,low+stop-v);
-                    }
-                    y=stop-1;
-                }
+                TrimOpenEndColumn(x,d,top,bottom,toe,low,margin);
             }
         }
     }
+    // Sample the same complete seasonal mask even when a crop
+    // leaves the turf lip outside the frame.
+    void TrimWoodlandEnds(SpriteProfiles art,int origin)
+    {
+        int bottom=WoodlandCliffEnd.Bottom-origin,span=terraceRise+20,top=bottom-span;
+        if(bottom<=0 || span>80)return;
+        int first=Math.Max(0,top),end=Math.Min(h,bottom);
+        foreach(var full in art.WoodlandCliffEnds)
+        {
+            int edge=full.Left+(full.Step<0?15:0),outer=edge-full.Step;
+            if(bottom<=h && Tile(edge,bottom-1).CliffFoot!=full.Foot)continue;
+            int low=Level(outer,Math.Clamp(bottom-8,0,h-1));
+            bool Dry(int x,int y)=>HilltopDry(Tile(x,y)) && Tile(x,y).Stair==0;
+            bool dry=true;
+            for(int y=first;y<end;y+=16)
+                if(!Dry(outer,y) || !Tile(outer,y).Walkable){dry=false;break;}
+            if(!dry)continue;
+
+            var margin=new int[span];
+            for(int row=0;row<span;row++)margin[row]=Margin(art,edge,full.Step,row+top,full,origin);
+            if(margin.Count(d=>d<=8)<span*3/5)continue;
+            for(int d=0;d<16;d++)
+            {
+                int x=edge+d*full.Step;
+                if(bottom<=h && Level(x,bottom-1)!=low)continue;
+                bool safe=true;
+                for(int y=first;y<end;y+=16)
+                    if(!Dry(x,y)){safe=false;break;}
+                if(!safe)continue;
+                int toe=bottom;
+                while(toe>top && !full.Opaque(x-full.Left,toe-1+origin))toe--;
+                TrimOpenEndColumn(x,d,top,bottom,toe,low,margin);
+            }
+        }
+    }
+
+    void TrimOpenEndColumn(int x,int sideOffset,int top,int bottom,int toe,int low,int[] margin)
+    {
+        // A detached patch belongs to the low landing. Follow the
+        // painted edge without extending the higher shelf over it.
+        int first=Array.FindIndex(margin,d=>d>sideOffset);
+        if(first<0 || first>=margin.Length*4/5)return;
+        for(int y=top+first;y<bottom && y<h;y++)
+        {
+            int i=y*w+x;
+            if(y>=0)traced.Remove(i);
+            if(y>=toe || margin[y-top]>sideOffset)
+            {
+                if(y>=0)
+                {
+                    face[i]=13;
+                    elevation[i]=(short)low;
+                }
+                continue;
+            }
+
+            int stop=y+1;
+            while(stop<toe && margin[stop-top]<=sideOffset)stop++;
+            int plane=bottom-4;
+            int rise=Math.Min(terraceRise,stop-y);
+            var side=new Rock(y,stop,low+rise,low,plane+low);
+            bool flush=stop-y>=24 && stop<=plane && stop>=bottom-16 && side.Shoulder<side.Base;
+            for(int row=Math.Max(0,y);row<Math.Min(h,stop);row++)
+            {
+                int j=row*w+x;
+                if(flush)StoneRow(j,side,row);
+                else if(stop-row>terraceRise)
+                {
+                    face[j]=0;
+                    elevation[j]=(short)(low+terraceRise);
+                    traced.Remove(j);
+                }
+                else SetSpur(j,low+stop-row);
+            }
+            y=stop-1;
+        }
+    }
+
     public bool CutGround(int i)=>face[i]==13;
 
     // The end caps overlap the stair art by up to one tile. Trace each
