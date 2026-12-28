@@ -9,12 +9,27 @@ internal static class CliffLibraryChecks
         using var stream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var entries=SpriteInventory.Read(stream);
         var pages=CliffAssembly.Build().ToArray();
-        var idSet=pages.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Select(p=>p.Key).Distinct().Count()==4 && idSet.Count>=70 &&
+        var native=CliffAssembly.Native().ToArray();
+        var idSet=native.SelectMany(p=>p.Models).ToHashSet();
+        check(pages.Length==4 && native.Length==32 && native.Sum(p=>p.Visits.Length)==104 &&
+            native.Select(p=>p.Visit!.Source).Distinct().Count()==30 &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==36 &&
+            native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
+                CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
+            "native cliff pages keep stable, separate map and foam identities with walkable tour stops");
+        check(idSet.Count>=631 && pages.SelectMany(p=>p.Models).All(idSet.Contains) &&
             idSet.SetEquals(entries.Where(kv=>kv.Value.Category==CliffAssembly.Category).Select(kv=>kv.Key)) &&
             idSet.All(id=>entries[id] is {GeometryRevision:not null,Frame:int frame,Asset:string path} &&
-                id==CliffAssembly.Id(frame) && id=="cliff:"+ShoreCatalog.Family(path)+":"+frame),
-            "the Cliffs inventory and all four review assemblies cover exactly the same seasonal frames");
+                id==CliffVisit.Id(ShoreCatalog.Family(path),frame)),
+            "the native cliff tours, seasonal sheets and approval inventory agree on every frame");
+        int[] missing={296,321,346,371,396,470,495,496,520,521,522,545,546,547,548,1633,1635,1658,
+            1660,1683,1685,1708,1710,1906,1907,1908,1931,1932,1933,1956,1957,1958};
+        check(missing.All(id=>idSet.Contains(CliffVisit.Id("outdoorsTileSheet",id))) &&
+            idSet.Contains("cliff:outdoorsTileSheet2:44") && !idSet.Contains("cliff:DesertTiles:65") &&
+            new[]{77,78,79,95}.All(id=>!idSet.Contains(CliffVisit.Id("mine",id))) &&
+            native.Where(p=>p.Visit!.Phase==1).All(page=>page.Models.Except(
+                native.Single(q=>q.Visit!.Source==page.Visit!.Source && q.Visit.Phase==0).Models).Any()),
+            "native diagonal, cave, shrine, summit and alternate wave frames are selectable without mine void or sand");
 
         var art=new CliffArt(467,492,517,542);
         check(CliffArt.Match(542,art.At)==art && CliffArt.Match(542,j=>j==2?-1:art.At(j))==null &&

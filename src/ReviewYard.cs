@@ -133,7 +133,17 @@ internal sealed partial class ReviewYard
             return;
         }
         if(!Active || !Context.IsPlayerFree || live.Orbiting)return;
-        if(e.Button==SButton.J && !ShorePages && !CliffPages)
+        if(e.Button==SButton.J && nativeCliff!=null && !crossing)
+        {
+            helper.Input.Suppress(e.Button);
+            var stops=sections[section].Cliff!.Visits;
+            int step=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift)?-1:1;
+            cliffStop=(cliffStop+step+stops.Length)%stops.Length;
+            var target=stops[cliffStop];
+            Game1.player.setTileLocation(new Vector2(target.X,target.Y));
+            Game1.forceSnapOnNextViewportUpdate=true;
+        }
+        else if(e.Button==SButton.J && !ShorePages && !CliffPages)
         {
             helper.Input.Suppress(e.Button);
             JumpToNotes();
@@ -227,18 +237,29 @@ internal sealed partial class ReviewYard
                 }
                 catch(Exception error){log.Log($"Couldn't prepare {item.Id} for review. {error.Message}",LogLevel.Warn);}
             }
-            int newWidth=page.Cliff!=null?CliffAssembly.Width:(page.Coast?.End??next)+RightMargin;
-            var wet=new bool[newWidth,MapRows];
-            reviewMap=MakeMap(newWidth,page.Coast,page.Cliff,wet);
+            var native=page.Cliff?.Visit is { } visit?LoadCliff(visit):null;
+            int newWidth=native?.Water.GetLength(0)??(page.Cliff!=null?CliffAssembly.Width:(page.Coast?.End??next)+RightMargin);
+            var wet=native?.Water??new bool[newWidth,MapRows];
+            if(nativeCliff!=null && reviewAsset!=null)helper.GameContent.InvalidateCache(reviewAsset);
+            reviewMap=native?.Map??MakeMap(newWidth,page.Coast,page.Cliff,wet);
             reviewAsset=$"{MapAsset}/{page.Key}";
             helper.GameContent.InvalidateCache(reviewAsset);
             var location=new GameLocation(reviewAsset,TemporaryMapPrefix+page.Key);
-            location.isOutdoors.Value=true;
+            location.isOutdoors.Value=page.Cliff?.Visit?.Underground!=true;
             location.waterTiles=new WaterTiles(wet);
 
             stations.Clear();
             markers.Clear();
-            if((page.Cliff?.Stations??page.Coast?.Water) is { } sites)
+            nativeCliff=native;
+            cliffStop=0;
+            if(native!=null)
+            {
+                foreach(var ((x,y),ids) in native.Stations)
+                foreach(string id in ids)
+                    if(entries.TryGetValue(id,out var entry))
+                        stations.Add(new(new Model(id,entry.Name,entry.Category),x,1,y*16,entry.GeometryRevision));
+            }
+            else if((page.Cliff?.Stations??page.Coast?.Water) is { } sites)
             {
                 foreach(var ((x,y),id) in sites)
                 {
@@ -290,6 +311,7 @@ internal sealed partial class ReviewYard
             if(position==roomVisit!.Exit)LeaveRoom();
             return;
         }
+        if(nativeCliff!=null)return; // The original map boundary is part of the exhibit.
         if(position.Y<FrontRow && sections[section].Coast==null && sections[section].Cliff==null)return;
         int tile=position.X;
         if(tile>=width-2 && section+1<sections.Count)Open(section+1);
@@ -315,6 +337,8 @@ internal sealed partial class ReviewYard
         roomNotes.Clear();
         yard=origin=null;
         roomVisit=null;
+        if(nativeCliff!=null && reviewAsset!=null)helper.GameContent.InvalidateCache(reviewAsset);
+        nativeCliff=null;
         reviewMap=null;
         reviewAsset=null;
         sections.Clear();
@@ -707,6 +731,11 @@ internal sealed partial class ReviewYard
             $"{section+1}/{sections.Count}  ·  {sections[section].Label}";
         if(!InRoom)
         {
+            if(nativeCliff!=null)
+            {
+                var visits=sections[section].Cliff!.Visits;
+                page=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}  ·  J {cliffStop+1}/{visits.Length}";
+            }
             page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
             page+=CliffPages?"  ·  L Queue":"  ·  L Cliffs";
         }

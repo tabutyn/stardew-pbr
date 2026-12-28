@@ -20,6 +20,8 @@
       <Private>false</Private>
     </Reference>
     <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="CliffVisits.json" LogicalName="StardewPBR.CliffVisits.json" />
+    <EmbeddedResource Include="CliffIndex.json" LogicalName="StardewPBR.CliffIndex.json" />
     <EmbeddedResource Include="../sprite-inventory.json" LogicalName="StardewPBR.SpriteInventory" />
     <EmbeddedResource Include="../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />
     <EmbeddedResource Include="TerrainSeeds/map-*.json" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />

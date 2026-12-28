@@ -1,0 +1,108 @@
+using xTile.Tiles;
+using MapLayer=xTile.Layers.Layer;
+using Size=xTile.Dimensions.Size;
+
+namespace StardewPBR;
+
+// Shared by Object Review and the offline audit. Preserve the coordinate
+// system so the terrain solver can still identify map-specific formations.
+// Never modify a cached game map or import warps, actions, NPC paths or events.
+internal sealed class ReviewCliffMap
+{
+    internal readonly xTile.Map Map=new();
+    internal readonly bool[,] Water;
+    internal readonly Dictionary<(int X,int Y),string[]> Stations=new();
+    readonly Dictionary<(int,int),string?[]> overlaps=new();
+
+    internal string? Hit(int x,int y)
+    {
+        if(x<0 || y<0)return null;
+        var key=(x/16,y/16);
+        if(overlaps.TryGetValue(key,out var pixels))return pixels[x%16+y%16*16];
+        return Stations.GetValueOrDefault(key)?[0];
+    }
+
+    internal static string Sheet(string source,string season)
+    {
+        string path=Terrain.MapAsset(source);
+        // Ginger Island always uses the summer outdoor art. Only change
+        // the season on maps authored with a spring tilesheet family.
+        return "Maps/"+(path.StartsWith("spring_",StringComparison.OrdinalIgnoreCase)
+            ?season+path[6..]:path);
+    }
+
+    internal ReviewCliffMap(CliffVisit visit,xTile.Map original,string season,Func<string,int,int,byte> alpha)
+    {
+        var floor=original.GetLayer("Back")??throw new InvalidDataException(visit.Asset+" lacks a floor.");
+        int width=floor.LayerWidth,height=floor.LayerHeight;
+        Water=new bool[width,height];
+        if(!visit.Underground)Map.Properties["Outdoors"]="T";
+        Map.Properties["NoFishing"]="T";
+        var sheets=new Dictionary<TileSheet,TileSheet>();
+        var families=new Dictionary<TileSheet,string>();
+        var candidates=new HashSet<(int,int)>();
+        var names=new Dictionary<(TileSheet,int),string>();
+        foreach(var source in original.TileSheets)
+        {
+            if(Terrain.MapAsset(source.ImageSource).Equals("paths",StringComparison.OrdinalIgnoreCase))continue;
+            var asset=Sheet(source.ImageSource,season);
+            var sheet=new TileSheet(source.Id,Map,asset,source.SheetSize,source.TileSize);
+            sheets[source]=sheet;
+            families[sheet]=ShoreCatalog.Family(asset);
+            Map.AddTileSheet(sheet);
+        }
+        foreach(var old in original.Layers)
+        {
+            if(!new[]{"Back","Buildings","Front","AlwaysFront"}.Any(n=>old.Id.StartsWith(n,StringComparison.Ordinal)))continue;
+            var layer=new MapLayer(old.Id,Map,new Size(width,height),new Size(64,64));
+            Map.AddLayer(layer);
+            StaticTile Copy(StaticTile cell)=>new(layer,sheets[cell.TileSheet],cell.BlendMode,cell.TileIndex);
+            for(int y=0;y<Math.Min(height,old.LayerHeight);y++)
+            for(int x=0;x<Math.Min(width,old.LayerWidth);x++)
+            {
+                if(old.Tiles[x,y] is not { } tile || !sheets.ContainsKey(tile.TileSheet))continue;
+                // Freeze only the paired cliff stamps. Otherwise a note
+                // can switch to a different model between hit and save.
+                if(tile is AnimatedTile wave && wave.TileFrames.Length==2 &&
+                    wave.TileFrames.All(t=>CliffVisit.Target(visit.Source,families[sheets[t.TileSheet]],old.Id,x,y,t.TileIndex)))tile=wave.TileFrames[visit.Phase];
+                var clone=layer.Tiles[x,y]=tile is AnimatedTile animated?
+                    new AnimatedTile(layer,animated.TileFrames.Select(Copy).ToArray(),animated.FrameInterval):
+                    Copy((StaticTile)tile);
+                foreach(string key in properties)
+                    if(tile.Properties.TryGetValue(key,out var value) || tile.TileIndexProperties.TryGetValue(key,out value))
+                        clone.Properties[key]=value;
+                if(old.Id=="Back" && clone.Properties.ContainsKey("Water"))Water[x,y]=true;
+                if(IsTarget(layer.Id,clone,x,y))candidates.Add((x,y));
+            }
+        }
+        bool IsTarget(string layer,Tile t,int x,int y)=>
+            t is StaticTile && CliffVisit.Target(visit.Source,families[t.TileSheet],layer,x,y,t.TileIndex);
+
+        // A single column can contain a cap on Front and another wall on
+        // Buildings. Route each exposed pixel to its own source frame.
+        var pixels=new string?[256];
+        foreach(var (x,y) in candidates)
+        {
+            Array.Clear(pixels);
+            foreach(var layer in Map.Layers)
+            {
+                if(layer.Tiles[x,y] is not { } t)continue;
+                string? model=null;
+                if(IsTarget(layer.Id,t,x,y))
+                {
+                    var key=(t.TileSheet,t.TileIndex);
+                    if(!names.TryGetValue(key,out model))
+                        names[key]=model=CliffVisit.Id(families[t.TileSheet],t.TileIndex);
+                }
+                for(int i=0;i<256;i++)
+                    if(alpha(t.TileSheet.ImageSource,t.TileIndex,i)>=128)pixels[i]=model;
+            }
+            var models=pixels.OfType<string>().Distinct().ToArray();
+            if(models.Length==0)continue;
+            Stations[(x,y)]=models;
+            if(models.Length>1 || Array.IndexOf(pixels,null)>=0)overlaps[(x,y)]=(string?[])pixels.Clone();
+        }
+    }
+
+    static readonly string[] properties={"Water","Passable","Type","NPCBarrier","NoFurniture","NoSpawn"};
+}
