@@ -3659,9 +3659,10 @@
     "ModelY": 59,
     "ModelZ": 50.611855,
     "UpdatedUtc": "2026-12-28T13:59:00.680724Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Sprite 446 keeps the rock crest under a separate grass mesh. The lawn above it rises with the surrounding turf.",
+    "ResolutionCommit": "004fda0cb48df5f503c59628ef0e16143a15cc9d",
+    "ResolvedUtc": "2026-12-28T14:27:49Z"
   },
   {
     "Id": "71d5cadbb4bd4235be8ec9729ce19cf2",
@@ -3678,9 +3679,10 @@
     "ModelY": 42,
     "ModelZ": 37.826805,
     "UpdatedUtc": "2026-12-28T13:59:28.897415Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Sprite 447 has its own raised grass blades over the unplanted rock profile. The blades no longer reshape the wall.",
+    "ResolutionCommit": "004fda0cb48df5f503c59628ef0e16143a15cc9d",
+    "ResolvedUtc": "2026-12-28T14:27:49Z"
   },
   {
     "Id": "7786e9718342416d9f5725edfba8855a",
@@ -3697,9 +3699,10 @@
     "ModelY": 27,
     "ModelZ": 20.314312,
     "UpdatedUtc": "2026-12-28T13:59:49.664572Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Sprite 448 has a separate grass mesh rooted on the lower rock face. The stone continues behind the blades.",
+    "ResolutionCommit": "004fda0cb48df5f503c59628ef0e16143a15cc9d",
+    "ResolvedUtc": "2026-12-28T14:27:49Z"
   },
   {
     "Id": "bb83247e71c446ceabde31f94abe7d08",
@@ -4504,9 +4507,10 @@
     "ModelY": 59.5,
     "ModelZ": 47,
     "UpdatedUtc": "2026-12-28T13:58:13.45647Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Sprites 394 and 419 follow the irregular grass edge. The joined side drops at fixed world Y and continues down to the foot behind the last painted row.",
+    "ResolutionCommit": "004fda0cb48df5f503c59628ef0e16143a15cc9d",
+    "ResolvedUtc": "2026-12-28T14:27:49Z"
   },
   {
     "Id": "e5be4ad8797b4bb2a904d39a8e75e741",
@@ -4517,9 +4521,10 @@
     "Z": 110,
     "Text": "geometry for this",
     "UpdatedUtc": "2026-12-28T14:01:09.664088Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The pink flowers on sprite 257 now have individual raised blooms and leaves. The same shape fits the blue flowers on 307.",
+    "ResolutionCommit": "004fda0cb48df5f503c59628ef0e16143a15cc9d",
+    "ResolvedUtc": "2026-12-28T14:27:49Z"
   },
   {
     "Id": "21cc3451a8d240f8a5145c90811b79c1",
@@ -4530,8 +4535,9 @@
     "Z": 73.03125,
     "Text": "a few front pixels on top",
     "UpdatedUtc": "2026-12-28T14:01:45.014075Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The top of post 360 samples only the cap rows. Front pixels stay on the shaft.",
+    "ResolutionCommit": "004fda0cb48df5f503c59628ef0e16143a15cc9d",
+    "ResolvedUtc": "2026-12-28T14:27:49Z"
   }
 ]
