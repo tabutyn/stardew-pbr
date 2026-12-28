@@ -40,7 +40,8 @@ internal static class TerrainSurveyAudit
                 edits.Fronts.Any(mark=>mark.CrestGuide==null && mark.ToeGuide==null ||
                     mark.CrestGuide.HasValue && mark.ToeGuide.HasValue && mark.Rise==null) ||
                 edits.Stencils.Any(stroke=>stroke.A==stroke.B) ||
-                visible.Length==0)
+                edits.Stairs.Any(stair=>stair.AX==stair.BX && stair.AY==stair.BY) ||
+                visible.Length==0 && (edits.Edges.Length!=0 || edits.Stairs.Length==0))
                 throw new InvalidDataException($"Invalid surveyed contour in {label}.");
             Console.WriteLine($"{label}\t{edits.Fronts.Length}\t{edits.SingleEdges.Length}\t{expected.Count}\t{hidden.Length}\t{duplicates}");
             if(hidden.Length!=0 || duplicates!=0)invalid.Add(label);

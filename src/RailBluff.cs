@@ -4,7 +4,8 @@ internal static class RailBluff
 {
     internal const int Left=27*16,Right=53*16;
     internal const int Lip=468,Toe=574;
-    internal const int StairLeft=381,StairRight=419,StairTop=474,StairBottom=574;
+    internal const int StairLeft=381,StairRight=419,StairTop=473,StairBottom=560;
+    internal const int StairRise=48;
     internal const byte Face=1,Ledge=2,Stair=3,Upper=4;
 
     // Final stone tile of the tall course behind the upper trail, in
@@ -109,8 +110,15 @@ internal static class RailBluff
         return rise*(1-t+rounding*(t-t*t*(3-2*t)));
     }
 
-    internal static float StairHeight(int y)=>WalkLevels.Rise*
-        Math.Clamp((StairBottom-y)/(float)(StairBottom-StairTop),0,1);
+    internal static float StairHeight(int y,Reconstruction camera=default)=>
+        SeatStair(y,StairTop,StairBottom,0,camera);
+
+    internal static float SeatStair(int y,int top,int bottom,int floor,Reconstruction camera)
+    {
+        float span=bottom-top;
+        return floor+GroundRamp.Grade(y-top,span,StairRise,
+            camera.Calibrated?GroundRamp.ApproachEase(span,StairRise,camera):0);
+    }
 }
 
 internal sealed partial class Terrain
@@ -154,6 +162,9 @@ internal sealed partial class Terrain
             return (lip,toe);
         }
 
+        var westBowl=new StairBowl(WalkLevels.Rise,RailBluff.StairRise,34);
+        var eastBowl=new StairBowl(2*WalkLevels.Rise,WalkLevels.Rise+RailBluff.StairRise,40);
+
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
@@ -161,7 +172,32 @@ internal sealed partial class Terrain
             if(band==0)continue;
             int i=y*w+x,worldRow=y+area.Y,worldColumn=x+area.X;
             bool tread=worldColumn is >=RailBluff.StairLeft and <RailBluff.StairRight;
-            if(band==RailApproach.EastWalk ||
+            bool eastTread=worldColumn is >=RailApproach.StairBoardLeft and <RailApproach.StairRight &&
+                worldRow<RailApproach.StairBottom && worldRow>=RailApproach.StairTop-50 &&
+                band==RailApproach.EastWalk;
+            bool westApproach=tread && worldRow is >=RailBluff.StairTop-44 and <RailBluff.StairTop &&
+                band is RailBluff.Ledge or RailBluff.Stair or RailApproach.WestWall;
+            if(eastTread || westApproach)
+            {
+                int top=eastTread?RailApproach.StairTop:RailBluff.StairTop;
+                if(worldRow>=top)
+                {
+                    float Z(int row)=>RailBluff.SeatStair(row,top,RailApproach.StairBottom,
+                        WalkLevels.Rise,frame.Reconstruction);
+                    ClearHilltopJoin(i);
+                    traced.Remove(i);
+                    SetIncline(i,Z(worldRow),Z(worldRow+1));
+                }
+                else
+                {
+                    var bowl=eastTread?eastBowl:westBowl;
+                    float mid=eastTread?(RailApproach.StairBoardLeft+RailApproach.StairRight)*.5f:
+                        (RailBluff.StairLeft+RailBluff.StairRight)*.5f;
+                    float Z(int dx,int dy)=>bowl.Height(worldColumn+dx-mid,worldRow+dy-top);
+                    SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                }
+            }
+            else if(band==RailApproach.EastWalk ||
                 band==RailApproach.MixedStairCheek && worldColumn>=RailApproach.StairLeft)
             {
                 float a=RailApproach.WalkHeight(worldColumn,worldRow);
@@ -202,7 +238,8 @@ internal sealed partial class Terrain
                 traced.Remove(i);
                 crossSlope.Remove(i);
                 if(worldRow is >=RailBluff.StairTop and <RailBluff.StairBottom)
-                    SetIncline(i,RailBluff.StairHeight(worldRow),RailBluff.StairHeight(worldRow+1));
+                    SetIncline(i,RailBluff.StairHeight(worldRow,frame.Reconstruction),
+                        RailBluff.StairHeight(worldRow+1,frame.Reconstruction));
                 else
                     elevation[i]=(short)(worldRow<RailBluff.StairTop?WalkLevels.Rise:0);
             }

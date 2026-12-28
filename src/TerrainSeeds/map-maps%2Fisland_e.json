@@ -1,0 +1,14 @@
+{
+  "Version": 1,
+  "Map": "maps/island_e",
+  "Pins": [],
+  "Edges": [],
+  "Stairs": [
+    {"Top": true, "AX": 336, "AY": 176, "BX": 368, "BY": 176},
+    {"Top": false, "AX": 336, "AY": 224, "BX": 368, "BY": 224},
+    {"Top": true, "AX": 336, "AY": 240, "BX": 368, "BY": 240},
+    {"Top": false, "AX": 336, "AY": 288, "BX": 368, "BY": 288},
+    {"Top": true, "AX": 336, "AY": 349, "BX": 368, "BY": 349},
+    {"Top": false, "AX": 336, "AY": 464, "BX": 368, "BY": 464}
+  ]
+}

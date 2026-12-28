@@ -3,7 +3,7 @@ namespace StardewPBR;
 internal static class RailApproach
 {
     internal const byte NorthWall=5,EastWalk=6,YardWall=7,MixedStairCheek=8,EastReturn=9,WestWall=10;
-    internal const int StairLeft=842,StairTop=224,StairBottom=320;
+    internal const int StairLeft=842,StairBoardLeft=848,StairRight=912,StairTop=224,StairBottom=320;
     const int NorthLeft=35*16,YardLeft=53*16,ReturnLeft=68*16;
 
     // Measured courses of the native atlas. The upper wall behind the
@@ -44,7 +44,15 @@ internal static class RailApproach
         var stone=WestCourse.Where(p=>p.X>=96).ToArray();
         lines.SurveyWall(stone.Select(p=>(p.X,p.Lip)).ToArray(),
             stone.Select(p=>(p.X,p.Foot)).ToArray());
-        return survey.AddSurvey(lines.Finish(survey:true));
+        var guides=survey.AddSurvey(lines.Finish(survey:true));
+        return guides with {
+            Stairs=guides.Stairs.Concat(new StairGuide[]{
+                new(true,RailBluff.StairLeft,RailBluff.StairTop,RailBluff.StairRight,RailBluff.StairTop),
+                new(false,RailBluff.StairLeft,RailBluff.StairBottom,RailBluff.StairRight,RailBluff.StairBottom),
+                new(true,StairBoardLeft,StairTop,StairRight,StairTop),
+                new(false,StairBoardLeft,StairBottom,StairRight,StairBottom)
+            }).Distinct().ToArray()
+        };
     }
 
     internal static byte WestBand(int x,int y)
