@@ -9,11 +9,11 @@ internal sealed partial class Builder
     // Fixtures such as signs and painted window trim stay on the walls.
     void MapSamHouse()
     {
-        // Painted roof apex x56, flue x36..42. The flue disappears
-        // into the rear slope 29 rows below the cap.
+        // The apex is at x56; the silver flue cap occupies x35–45.
+        // Its narrower shaft disappears into the rear slope at row 29.
         Gable(0,62,0,3,0,65,4,(0,46),(54,99),(58,99),(128,32));
-        Turn(39,56,3.2f,3.2f,12,(73,1),(101,1));
-        Turn(39,56,5,4,12,(99,.64f),(101,1),(103,1));
+        Turn(40.5f,56,3.45f,3.2f,16,(73,1),(101,1));
+        Turn(40.5f,56,5.45f,4,20,(99,.64f),(101,1),(103,1));
     }
 
     void MapHaleyHouse()

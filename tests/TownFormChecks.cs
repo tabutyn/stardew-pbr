@@ -10,6 +10,15 @@ internal static class TownFormChecks
         var sam=Build(Design.MapSamHouse,128,164);
         check(sam.Hit(52,3,out _,out _) && !sam.Hit(12,14,out _,out _) &&
               sam.Hit(35,159,out _,out _) && sam.Hit(35,163,out _,out var sill) && sill.Y>.99f,"Sam's steep roof narrows at the ridge and the facade meets its sill");
+        var samPaint=Enumerable.Range(0,128*164).Select(i=>
+            sam.Hit(i%128,i/128,out _,out _)?(byte)1:(byte)0).ToArray();
+        var fittedSam=SpriteSkin.Shape(sam,samPaint,true,.6f,compactRuns:true,
+            surfaceOffset:(x,y)=>TownNative.SamHouseInset(x,y,0xffe4d494u));
+        check(sam.Hit(24,132,out float sidingDepth,out _) &&
+            fittedSam.Hit(24,132,out float glassPane,out _) && sidingDepth-glassPane>.85f &&
+            fittedSam.Hit(44,4,out _,out _) && TownNative.SamHouseInset(10,132,0xffe4d494u)==0 &&
+            ReferenceEquals(fittedSam.Faces,fittedSam.WorldFaces),
+            "Sam's native aqua windows recede inside the walls while the actual chimney cap casts");
         bool TrailerInk(int x,int y)=>y is >=4 and <=59 && x is >=2 and <122 ||
             y>=60 && (x is >=19 and <=26 or >=46 and <=62 or >=98 and <=104);
         var trailerArt=Enumerable.Range(0,124*64).Select(i=>TrailerInk(i%124,i/124)?(byte)1:(byte)0).ToArray();

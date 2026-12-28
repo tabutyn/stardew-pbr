@@ -296,6 +296,14 @@ internal static class SpriteSkin
                 proxies[id]=proxy with { Mesh=paintedHall };
                 continue;
             }
+            if(sprite.Design==Design.MapSamHouse && sprite.Width==128 && sprite.Height==164 && art!=null)
+            {
+                var house=Shape(template,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownNative.SamHouseInset(x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
+                house.UsePaintedContacts();
+                proxies[id]=proxy with { Mesh=house };
+                continue;
+            }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.RearDepth,
                     sprite.Sections,sprite.Turn,closedDoor:true);
@@ -354,7 +362,8 @@ internal static class SpriteSkin
     }
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
-        bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false)
+        bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false,
+        Func<int,int,float>? surfaceOffset=null)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -402,7 +411,7 @@ internal static class SpriteSkin
                 int texel=(y+dv)*w+x+du;
                 int seed=closest[texel];
                 float shift=seed/w+.5f-y;
-                high+=near[seed]+shift;
+                high+=near[seed]+shift+(surfaceOffset?.Invoke(x+du,y+dv)??0);
                 low+=far[seed]+shift;
                 n++;
             }

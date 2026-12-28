@@ -28,6 +28,18 @@ internal static class TownNative
         row>=10 && ((r<<16|g<<8|b)==0x130e0b ||
             d==Design.TownPicnicPot && (r<<16|g<<8|b)==0x1f1b0f);
 
+    internal static float SamHouseInset(int x,int y,uint ink)
+    {
+        if(x is >=49 and <=63 && y is >=133 and <=160)return -1.65f;
+        bool panes=x is >=47 and <=64 && y is >=87 and <=98 ||
+            (x is >=20 and <=34 or >=86 and <=102) && y is >=124 and <=146;
+        if(!panes)return 0;
+        // The aqua panes lie behind the brown mullions and lower sills.
+        // Match the glass palette only within each authored opening.
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        return (ink>>24)>=128 && (g>r+18 && b>g+8 || (ink&0xffffff)==0xbdc9c1)?-1.15f:0;
+    }
+
     internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or
