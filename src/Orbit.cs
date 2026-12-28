@@ -29,7 +29,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // cache and its single render worker. Reuse it for every camera pose.
 internal sealed class OrbitMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false);
     internal readonly List<Patch> Ground=new();
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
@@ -392,7 +392,7 @@ internal sealed partial class Survey
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
-                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck);
+                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted);
                 }
             }
         }
@@ -940,7 +940,7 @@ internal sealed partial class Survey
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
-            if(!loft)JoinGround(land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
+            if(!loft)JoinGround(scene,land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
                 scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
         }
         else if(scene.Shore.Spans.Count==0)
@@ -991,7 +991,7 @@ internal sealed partial class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
-    void JoinGround(Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
+    void JoinGround(Scene scene,Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
@@ -1021,6 +1021,10 @@ internal sealed partial class Survey
         }
         bool backdrop=land.HasOrbitBackdrop;
         bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
+        var caps=scene.Frame.Profiles;
+        bool raisedCliff=caps?.CliffCaps.Count>0;
+        bool CliffCap(int i)=>raisedCliff && caps!.CliffCapToe(i)>=0 && !land.Edited(i);
+        bool LowerSide(int low,int high)=>!land.IsFace(low) && land.Bed(low)+8<land.Bed(high);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
@@ -1033,7 +1037,15 @@ internal sealed partial class Survey
             // a few texels into the channel. Close those small steps at
             // their world-space position instead of stretching a join
             // back to the projected water row.
-            if(reviewChannel && !continuousBasin && x>0 && land.Tile(x,y).Water && land.Tile(x-1,y).Water &&
+            if(x>0 && raisedCliff && CliffCap(i)!=CliffCap(i-1) &&
+                (CliffCap(i)?LowerSide(i-1,i):LowerSide(i,i-1)))
+            {
+                bool west=CliffCap(i-1);
+                var (a,b)=Edge(west?i-1:i,x,y,west?.5f:-.5f);
+                float foot=land.Bed(west?i:i-1);
+                Quad(a with {Z=foot},b with {Z=foot},b,a,west?Vector3.UnitX:-Vector3.UnitX,unpainted:true);
+            }
+            else if(reviewChannel && !continuousBasin && x>0 && land.Tile(x,y).Water && land.Tile(x-1,y).Water &&
                 !bank && !land.Bank(i-1) && land.OpenWater(i)!=land.OpenWater(i-1))
             {
                 const int bottom=ReviewRiver.WaterLevel;
@@ -1067,6 +1079,22 @@ internal sealed partial class Survey
                     if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
                         Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX);
                 }
+            }
+            if(y>0 && raisedCliff && CliffCap(i)!=CliffCap(i-w) &&
+                (CliffCap(i)?LowerSide(i-w,i):LowerSide(i,i-w)))
+            {
+                bool north=CliffCap(i-w);
+                var (topLeft,bottomLeft)=north?Edge(i-w,x,y-1,-.5f):Edge(i,x,y,-.5f);
+                var (topRight,bottomRight)=north?Edge(i-w,x+1,y-1,.5f):Edge(i,x+1,y,.5f);
+                var a=north?bottomLeft:topLeft;
+                var b=north?bottomRight:topRight;
+                float foot=land.Bed(north?i:i-w);
+                Quad(a with {Z=foot},b with {Z=foot},b,a,north?Vector3.UnitY:-Vector3.UnitY,unpainted:true);
+                // The water or low shelf extends beneath the projected
+                // crest until it meets the foot of this vertical return.
+                Quad(new(x,y+foot,foot),new(x+1,y+foot,foot),
+                    b with {Z=foot},a with {Z=foot},Vector3.UnitZ,underDeck:foot<0,unpainted:foot>=0);
+                continue;
             }
             // Rock cutouts turn into the bank horizontally. Close the
             // remaining height with a plumb riser, never a camera-facing
@@ -1266,13 +1294,14 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false)
     {
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted));
             return;
         }
+        if(unpainted && artAngle)return;
         float height=(a.Z+b.Z+c.Z+d.Z)*.25f;
         if(up<0 && height==ReviewRiver.WaterLevel && owner==-1)return;
         if(Rings.Active && channel is DisplayMode.Lit or DisplayMode.Mesh && !normals && !underDeck &&
@@ -1311,7 +1340,9 @@ internal sealed partial class Survey
             return;
         }
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
-        Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
+        uint ink=unpainted?OrbitArt.UnpaintedBuilding:0;
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float

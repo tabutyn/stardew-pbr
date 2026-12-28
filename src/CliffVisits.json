@@ -50,7 +50,7 @@
   {"Label":"Quarry waterfall","Source":"Mountain","X":83,"Y":9},
   {"Label":"Mine rock portal","Source":"Mountain","X":54,"Y":7},
   {"Label":"Quarry east face","Source":"Mountain","X":123,"Y":12},
-  {"Label":"Riverland shrine","Source":"Farm_Fishing","X":9,"Y":10},
+  {"Label":"Riverland shrine","Source":"Farm_Fishing","X":9,"Y":9},
   {"Label":"Riverland cave","Source":"Farm_Fishing","X":36,"Y":10},
   {"Label":"Meadowlands ridge","Source":"Farm_Ranching","X":15,"Y":12},
   {"Label":"Meadowlands cave","Source":"Farm_Ranching","X":87,"Y":58},

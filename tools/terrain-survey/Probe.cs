@@ -438,21 +438,21 @@ public sealed class Probe : Mod
         var display=Enum.Parse(T("DisplayMode"),"Lit");
         var mesh=HarmonyLib.AccessTools.Method(T("Survey"),"Prepare").Invoke(null,new[]{scene});
 
-        object Render(float yaw,float angle,object? camera)
+        object Render(float yaw,float angle,object? camera,string label,uint[] target,bool paint)
         {
             var orbit=Activator.CreateInstance(T("Orbit"),yaw,angle);
             var survey=Activator.CreateInstance(T("Survey"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
-                null,new[]{width,height,orbit,false,pixels,null,camera,mesh,true,calibration,false,display},null)!;
+                null,new[]{width,height,orbit,false,target,null,camera,mesh,paint,calibration,false,display},null)!;
             Method(survey,"Draw").Invoke(survey,new[]{scene,null,null});
-            var bytes=new byte[pixels.Length*sizeof(uint)];
-            Buffer.BlockCopy(pixels,0,bytes,0,bytes.Length);
-            File.WriteAllBytes(WindowPath(job)+$".{yaw:0}.rgba",bytes);
+            var bytes=new byte[target.Length*sizeof(uint)];
+            Buffer.BlockCopy(target,0,bytes,0,bytes.Length);
+            File.WriteAllBytes(WindowPath(job)+$".{label}.rgba",bytes);
             return survey;
         }
 
-        var atGame=Render(0,pitch,lens);
-        Render(36,55,null);
-        if(allCameraWindows)Render(324,55,null);
+        var atGame=Render(0,pitch,lens,"0",pixels,true);
+        Render(36,55,null,"36",pixels,true);
+        if(allCameraWindows)Render(324,55,null,"324",pixels,true);
         var pick=Method(atGame,"SurfaceAt").CreateDelegate<Func<int,int,V3?>>(atGame);
         var matte=Method(land,"OrbitBackdropAt").CreateDelegate<Func<int,int,bool>>(land);
         var face=Method(scene,"CliffFace").CreateDelegate<Func<int,bool>>(scene);
@@ -460,6 +460,7 @@ public sealed class Probe : Mod
         var ground=(bool[])Value(scene,"Ground")!;
         var heights=(float[])Value(scene,"Height")!;
         var expected=new int[4];var matched=new int[4];
+        var wallMisses=new Dictionary<(int X,int Y),int>();
         var mismatches=new List<(int X,int Y,int Kind,float Expected,float? Picked)>();
         for(int y=1;y<height;y+=2)
         for(int x=1;x<width;x+=2)
@@ -470,11 +471,21 @@ public sealed class Probe : Mod
             expected[kind]++;
             var hit=pick(x,y);
             if(kind==0?hit==null:hit is V3 point && MathF.Abs(point.Z-heights[i])<.05f)matched[kind]++;
-            else if(allCameraWindows)mismatches.Add((job.X+x,job.Y+y,kind,heights[i],hit?.Z));
+            else
+            {
+                if(kind==1)
+                {
+                    var tile=((x+job.X)/16,(y+job.Y)/16);
+                    wallMisses[tile]=wallMisses.GetValueOrDefault(tile)+1;
+                }
+                if(allCameraWindows)mismatches.Add((job.X+x,job.Y+y,kind,heights[i],hit?.Z));
+            }
         }
         var result=new {Map=job.Key,job.X,job.Y,Width=width,Height=height,
             matte=matched[0],matteExpected=expected[0],wall=matched[1],wallExpected=expected[1],
-            water=matched[2],waterExpected=expected[2],ground=matched[3],groundExpected=expected[3]};
+            water=matched[2],waterExpected=expected[2],ground=matched[3],groundExpected=expected[3],
+            wallMisses=wallMisses.OrderByDescending(p=>p.Value)
+                .Select(p=>new {p.Key.X,p.Key.Y,Count=p.Value})};
         File.WriteAllText(WindowPath(job)+".camera.json",JsonSerializer.Serialize(result));
         if(allCameraWindows)
         {
@@ -483,6 +494,31 @@ public sealed class Probe : Mod
             if(Value(frame,"ElevationEdits") is { } edits)
                 File.WriteAllText(WindowPath(job)+".camera-guides.json",JsonSerializer.Serialize(
                     new {Stencils=Value(edits,"Stencils"),Stairs=Value(edits,"Stairs")}));
+        }
+
+        var settings=Environment.GetEnvironmentVariable("PBR_SURVEY_CLOSEUPS");
+        if(string.IsNullOrWhiteSpace(settings))return;
+        int stop=0;
+        foreach(string line in File.ReadLines(settings))
+        {
+            if(string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))continue;
+            string[] parts=line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length!=4)throw new InvalidDataException("A close-up needs a map asset, X, projected Y and height.");
+            if(!parts[0].Equals(job.Key,StringComparison.OrdinalIgnoreCase))continue;
+            var values=parts.Skip(1).Select(s=>float.Parse(s,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            float x=values[0]-job.X,y=values[1]-job.Y,z=values[2];
+            if(x<0 || y<0 || x>=width || y>=height)continue;
+            const int viewWidth=640,viewHeight=480;
+            var focus=new V3(x,y+z,z);
+            var close=Activator.CreateInstance(T("OrbitLens"),viewWidth,viewHeight,focus,
+                new V2(viewWidth*.5f,viewHeight*.5f),4f);
+            var image=new uint[viewWidth*viewHeight];
+            stop++;
+            foreach(float angle in new[]{36f,90f,164f})
+            {
+                Render(angle,35,close,$"detail-{stop}-{angle:0}",image,true);
+                Render(angle,35,close,$"shape-{stop}-{angle:0}",image,false);
+            }
         }
     }
 

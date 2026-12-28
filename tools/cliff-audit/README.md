@@ -23,7 +23,7 @@ The 45 other vertical sequences occur 498 times. All are present with their neig
 
 | Sheet family | Selectable frames |
 | --- | ---: |
-| Seasonal outdoor | 168 |
+| Seasonal outdoor | 170 |
 | Second outdoor, including the Summit | 161 |
 | Mines | 128 |
 | Island cavern | 88 |
@@ -31,7 +31,9 @@ The 45 other vertical sequences occur 498 times. All are present with their neig
 | Compact caves | 22 |
 | Volcano | 8 |
 | Bug lair | 6 |
-| **Total** | **640** |
+| **Total** | **642** |
+
+The Riverland shrine now includes both raised turf cap frames, 413 and 414, above the water. Secret Grove includes the native 697 and 729 vine paint over the regular stone courses. The vine placements still need their shared wall and landing heights verified.
 
 The audit rebuilds all 34 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in every season. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
 

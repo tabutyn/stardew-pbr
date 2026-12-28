@@ -634,7 +634,7 @@ internal sealed partial class Terrain
         }
     }
 
-    void FitCliffLibrary()
+    void FitCliffLibrary(SpriteProfiles art)
     {
         // Resolve contacts against the untouched level field first. A
         // previous column's shoulder must never influence the next one.
@@ -659,15 +659,16 @@ internal sealed partial class Terrain
                 {
                     int i=y*w+x;
                     var tile=Tile(x,y);
-                    if(tile.Water || tile.Deck || tile.Molten || tile.SurfaceZ.HasValue || tile.Material.HasValue ||
-                        tile.CliffOpening || tile.NativeGrade!=null || HasCorners(i) || Traced(i) || IsRamp(i) ||
+                    if(tile.Water && art.CliffCapToe(i)!=end || tile.Deck || tile.Molten || tile.SurfaceZ.HasValue ||
+                        tile.Material.HasValue || tile.CliffOpening || tile.NativeGrade!=null ||
+                        HasCorners(i) || Traced(i) || IsRamp(i) ||
                         IsFace(i)!=(y>=start && y<end)){clear=false;break;}
                 }
                 if(!clear)continue;
                 sections[bottom*w+x]=new(lip,toe,high,low,axis,end,profile,u,bottom-64);
             }
         }
-        BuildRockFaces(sections);
+        BuildRockFaces(sections,capArt:art);
     }
 
     // The outlines identify the low and high regions. A complete native
@@ -769,7 +770,7 @@ internal sealed partial class Terrain
         }
     }
 
-    void BuildRockFaces(Dictionary<int,CliffSection> sections,bool bounded=false)
+    void BuildRockFaces(Dictionary<int,CliffSection> sections,bool bounded=false,SpriteProfiles? capArt=null)
     {
         foreach(var (key,current) in sections)
         {
@@ -815,7 +816,8 @@ internal sealed partial class Terrain
                 next=Row(y+1);
                 int i=y*w+x;
                 var tile=Tile(x,y);
-                if(!HilltopDry(tile) || tile.Molten || tile.NativeGrade!=null || tile.CliffOpening || IsRamp(i))continue;
+                if(!HilltopDry(tile) && capArt?.CliffCapToe(i)!=current.FootRow ||
+                    tile.Molten || tile.NativeGrade!=null || tile.CliffOpening || IsRamp(i))continue;
                 var cell=new BankCell(top.L,top.R,next.R,next.L);
                 if(current.DrawnTop.HasValue)
                 {

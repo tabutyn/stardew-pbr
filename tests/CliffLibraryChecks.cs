@@ -43,6 +43,35 @@ internal static class CliffLibraryChecks
             CliffArt.Match(442,new CliffArt(367,392,417,442).At)==null &&
             new CliffArt(367,392,417,442,342).Known && !new CliffArt(467,492,517,543).Known,
             "cliff matching requires the correct crest, wall, base and diagonal cap on one sheet");
+        // A projected land plate shares a source tile with water. Its
+        // opaque cap must carry a high foot and a vertical hidden return.
+        const int poolWidth=64,poolHeight=144,poolToe=108;
+        var poolTiles=new TileInfo[poolWidth*poolHeight/256];
+        for(int row=1;row<=3;row++)
+            Array.Fill(poolTiles,new TileInfo(true),row*4,4);
+        poolTiles[6*4+1]=new(false,CliffFoot:542,Cliff:new CliffProfile(art,Ink));
+        var capPaint=new SpriteProfiles(poolWidth,poolHeight);
+        var poolOwners=new int[poolWidth*poolHeight];
+        for(int y=16;y<64;y++)
+        for(int x=0;x<poolWidth;x++)
+        {
+            int i=y*poolWidth+x;
+            if(x is >=16 and <32 && y>=36)capPaint.CliffCap(i,poolToe);
+            else poolOwners[i]=1;
+        }
+        var poolFrame=new Frame(poolWidth,poolHeight,new byte[3*poolOwners.Length],poolOwners,
+            new[]{new Sprite(Kind.Ground,0,0,poolWidth,poolHeight),new Sprite(Kind.Water,0,16,poolWidth,48)},
+            Array.Empty<Vector2>(),Tiles:poolTiles){Profiles=capPaint,Reconstruction=Reconstruction.Game};
+        var pool=new Scene(poolFrame);
+        var poolMesh=Survey.Prepare(pool);
+        int capY=40;
+        float capHeight=poolFrame.Reconstruction.CliffRise;
+        check(pool.Terrain!.Height(capY*poolWidth+24)==capHeight && !pool.Terrain.OpenWater(capY*poolWidth+24) &&
+            pool.Terrain.WaterLevel(15,capY)==Terrain.DefaultWater && pool.Terrain.OpenWater(capY*poolWidth+15) &&
+            poolMesh.Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY && p.A.Y==36+capHeight &&
+                p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
+            "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
+
         int Tall(int n)=>n switch {7=>467,6=>492,1=>518,_=>-1};
         var doubleRock=CliffArt.DoubleCourse(543,Tall);
         check(doubleRock is {Tall:true,Known:true} && CliffArt.DoubleCourse(542,Tall)==null &&

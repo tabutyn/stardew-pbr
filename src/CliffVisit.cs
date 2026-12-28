@@ -41,7 +41,8 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
                     return id is 265 or 266 or 269 or 270 or 312 or 322 or 338 or 339 or 343 or 347 or 397;
                 // Staggered rock returns and half-buried bases on the
                 // forest, rail and quarry boundaries use separate frames.
-                return SpriteProfiles.RockTile(id) || id is 349 or 372 or 373 or 398 or 399 or
+                return source=="Farm_Fishing" && layer=="Front" && id is 413 or 414 ||
+                    SpriteProfiles.RockTile(id) || id is 349 or 372 or 373 or 398 or 399 or
                     426 or 429 or 450 or 475 or 497 or 498 or 500 or 523 or 525 or 550 or 575 or 576 or
                     600 or 602 or 605 or 646 or 649 or 772 or 797 or 799 or 822 or 823 or 847 or 872 or
                     897 or 922 || source=="Mountain" && id is 483 or 484 or 485 or 508 or 510 or 533 or 535;
@@ -60,7 +61,8 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
                 return source=="Desert" && layer!="Back" && id!=65 &&
                     (DesertCliff.WestRock(id)||DesertCliff.SouthRock(id)||DesertCliff.MesaRock(id));
             case "island_tilesheet_1":
-                return source=="Island_N" && IslandCavern.Covers(x,y) && IslandCavern.Stone(id);
+                return source=="Island_Secret" && layer=="Buildings" && id is 697 or 729 ||
+                    source=="Island_N" && IslandCavern.Covers(x,y) && IslandCavern.Stone(id);
             case "mine":
                 // These four tiles are opaque void in the standard palette.
                 return id is not (77 or 78 or 79 or 95) && DungeonArt.Surface(id)==Kind.Ridge;
