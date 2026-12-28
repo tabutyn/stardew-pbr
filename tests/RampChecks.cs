@@ -653,6 +653,22 @@ internal static class RampChecks
             !FourCornersPassages.Cheek(168) && !FourCornersPassages.Cheek(180) &&
             FourCornersPassages.Grade(11,43)==null,
             "both native dirt passages grade onto the lower field without lifting the side walls");
+        check(FourCornersPassages.Stair(11,37) is {Ramp.High:48,Ramp.Shelf:60} &&
+            FourCornersPassages.Stair(70,37) is {Ramp.High:48,Ramp.Shelf:60} &&
+            FourCornersPassages.Stair(12,43)==null && FourCornersPassages.Stair(69,37)==null,
+            "both dirt passages meet a depressed head inside their own shelf lanes");
+        check(FourCornersCenter.Height(656,736,true)==0 && FourCornersCenter.Height(656,800,true)==48 &&
+            FourCornersCenter.Height(632,800,true)==60 && FourCornersCenter.Height(656,824,true)==60 &&
+            FourCornersCenter.Height(656,896,true)==0 &&
+            Enumerable.Range(736,160).All(y=>y+FourCornersCenter.Height(656,y,true)<
+                y+1+FourCornersCenter.Height(656,y+1,true)),
+            "the rear stairs meet one lower floor and a seated approach, and return to ground without a fold");
+        int PondBack(int x,int y)=>(x,y) switch {(72,31)=>1243,(75,31)=>1244,(73,32) or (74,32)=>1269,_=>-1};
+        int PondWall(int x,int y)=>(x,y) switch {(72,31)=>183,(75,31)=>185,_=>-1};
+        check(FourCornersPassages.UpperPond(PondBack,PondWall) &&
+            !FourCornersPassages.UpperPond((x,y)=>y==31?PondBack(x,y):-1,PondWall) &&
+            FourCornersPassages.PondTile(73,32) && !FourCornersPassages.PondTile(74,61),
+            "the Four Corners east pasture pond and the separate south pool retain their own shelf datums");
     }
 
     static void BeachFarmLandings(Action<bool,string> check)

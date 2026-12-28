@@ -429,7 +429,7 @@ internal sealed partial class Terrain
     // tangent at the cutoff so height AND slope meet the flat shelf.
     // The source row is world Y minus Z. Solve for Z on that ray so
     // the bowl stays circular in plan without moving a painted pixel.
-    readonly record struct StairBowl(float Shelf,float Board,float Radius)
+    internal readonly record struct StairBowl(float Shelf,float Board,float Radius)
     {
         const float K=2.5f;
         static readonly float tail=MathF.Exp(-K);
@@ -443,11 +443,26 @@ internal sealed partial class Terrain
             float cut=Shelf-Board;
             float rr=Radius*Radius;
             if(dx*dx+(row+cut)*(row+cut)>=rr && row+cut<=0)return Shelf;
-            float lo=Board,hi=Shelf;
+            return Solve(dx,row,-1,rr);
+        }
+
+        // The upper landing is south of a rear-facing flight. Its
+        // depression is measured along the same world-space projection.
+        internal float RearHeight(float dx,float row)
+        {
+            if(row<=0)return Board;
+            if(row+Shelf-Board>=Radius)return Shelf;
+            dx*=Smooth(row/24f);
+            return Solve(dx,row,1,Radius*Radius);
+        }
+
+        float Solve(float dx,float row,int direction,float rr)
+        {
+            float cut=Shelf-Board,lo=Board,hi=Shelf;
             for(int j=0;j<17;j++)
             {
                 float z=(lo+hi)*.5f;
-                float dy=Math.Min(0,row+(z-Board));
+                float dy=Math.Max(0,direction*(row+(z-Board)));
                 float t=Math.Min(1,(dx*dx+dy*dy)/rr);
                 float weight=(MathF.Exp(-K*t)-tail*(1+K*(1-t)))*scale;
                 if(z<Shelf-cut*weight)lo=z;
