@@ -126,6 +126,23 @@ internal static class SaloonChecks
             bear.Hit(16,62,out float stoneFoot,out _) && stoneFoot<1 &&
             ReferenceEquals(bear.Faces,bear.WorldFaces),
             "the painted bear has separate ear edges, carved muzzle relief and a continuous grounded plinth");
+        var hearthInk=new byte[32*80];
+        for(int y=0;y<78;y++)
+        {
+            int margin=y<28?6:y==28?3:y<31?2:0;
+            Array.Fill(hearthInk,(byte)1,y*32+margin,32-2*margin);
+        }
+        var hearth=Builder.FitSaloonHearth(hearthInk,(x,y)=>
+            x==4 && y is >=57 and <=72?0xff5e5763u:0xff2b509fu);
+        check(!hearth.Hit(5,7,out _,out _) && hearth.Hit(6,7,out _,out _) &&
+            hearth.Hit(4,62,out float poker,out _) && hearth.Hit(5,62,out float jamb,out _) && poker>jamb+1 &&
+            hearth.Hit(16,62,out float recess,out _) && jamb>recess+8 &&
+            hearth.Hit(16,70,out float tray,out var trayNormal) && tray is >.79f and <.81f && trayNormal.Z>.99f &&
+            hearth.Hit(16,77,out float sill,out _) && sill<.5f && !hearth.Hit(16,78,out _,out _) &&
+            !hearth.BlocksColumn(16,hearth.RearDepth-6,6,9) &&
+            hearth.BlocksColumn(4,hearth.RearDepth-6,6,9) &&
+            ReferenceEquals(hearth.Faces,hearth.WorldFaces),
+            "the painted Saloon chimney and hearth have grounded masonry, a stepped firebox and genuine shadow clearance");
         var fittedPool=Model(Design.MapSaloonPool,80,48);
         check(fittedPool.Column(40,13)==16 && fittedPool.Underside(40,13)>=12 &&
               fittedPool.Column(20,2)>fittedPool.Column(40,2) &&

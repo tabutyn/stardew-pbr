@@ -64,6 +64,28 @@ internal static class ShopRoomChecks
               ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
               !ShopRoomArt.Tile(Design.MapShopProduce,1335,false),
             "the two produce banks incline and the native front basket belongs to the aisle stand");
+        byte[] shrineInk=new byte[48*48];
+        shrineInk[7*48+6]=1;
+        for(int y=8;y<=42;y++)
+        {
+            int trim=y<12?6:y<20?5:y<=39?3:5;
+            Array.Fill(shrineInk,(byte)1,y*48+trim,48-2*trim);
+        }
+        for(int y=43;y<=46;y++)
+        {
+            int width=y<45?7:6;
+            Array.Fill(shrineInk,(byte)1,y*48+5,width);
+            Array.Fill(shrineInk,(byte)1,y*48+43-width,width);
+        }
+        var shrine=Builder.FitTownShrine(shrineInk,(x,y)=>
+            x is >=19 and <=28 && y is >=29 and <=34?0xff251f7au:0xff36bff9u);
+        int d=shrine.RearDepth-5;
+        check(shrine.Hit(6,7,out _,out _) && !shrine.Hit(8,7,out _,out _) &&
+            shrine.Hit(24,31,out float bowl,out _) && shrine.Hit(17,31,out float gilding,out _) &&
+            gilding>bowl+3 && shrine.BlocksColumn(8,d,1,2) && shrine.BlocksColumn(40,d,1,2) &&
+            !shrine.BlocksColumn(24,d,1,2) && !shrine.Hit(11,45,out _,out _) &&
+            ReferenceEquals(shrine.Faces,shrine.WorldFaces),
+            "the native shrine crest and recessed bowl cast from the same model while light clears the open footwell");
         Structure Clinic(Design design,int w,int h,Func<int,int,uint> paint)
         {
             var sprite=new Sprite(Kind.Furniture,0,0,w,h,Design:design);

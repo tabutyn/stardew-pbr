@@ -61,7 +61,7 @@ internal static class ShopRoomArt
         Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat;
 
     internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or Design.MapShopShelf or
-        Design.MapShopGondola or Design.MapShopProduce or Design.MapShopProduceStand;
+        Design.MapShopGondola or Design.MapShopProduce or Design.MapShopProduceStand or Design.MapShopShrine;
 
     internal static bool ClinicFixture(Design model)=>model is Design.MapClinicBed or Design.MapClinicCurtain or
         Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat or Design.MapClinicDesk;

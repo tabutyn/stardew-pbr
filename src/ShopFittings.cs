@@ -6,6 +6,8 @@ internal sealed partial class Builder
     {
         var model=sprite.Design;
         int w=sprite.Width,h=sprite.Height;
+        if(model==Design.MapShopShrine && w==48 && h==48)
+            return FitTownShrine(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
         int depth=model switch
         {
             Design.MapShopCheckout when w==96 && h==32=>22,
@@ -60,6 +62,40 @@ internal sealed partial class Builder
                     builder.Box(x,x+1,7.25f,7.65f,24,24.3f);
         }
         return builder.SkinMeasuredFurniture(w,h,depth,mask);
+    }
+
+    internal static Structure FitTownShrine(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=48,h=48;
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        var builder=new Builder();
+        int depth=builder.AppendPaintedVolume(w,h,Ink,(x,y,_) =>
+        {
+            float p=h-y;
+            uint color=pixel(Math.Min(x,w-1),Math.Min(y,h-1))&0xffffff;
+            // The crenellated gold crest and the center emblem are a
+            // raised rear plate. The native low bowl sits in the plinth.
+            float front=y<22?12.7f:y<26?8.15f:y<=35?4.25f:y<=41?1.85f:1.10f;
+            if(y is >=8 and <=19 && x is >=20 and <=28)front-=1.75f;
+            if(y is >=12 and <=19 && (x is >=8 and <=19 or >=29 and <=39))front+=1.12f;
+            bool bowl=x is >=18 and <=30 && y is >=29 and <=34;
+            bool slots=(x is >=9 and <=15 or >=33 and <=39) && y is >=28 and <=33;
+            if((bowl || slots) && color is 0x251f7a or 0x222284 or 0x2a30e4 or 0xc95d43 or 0xe19159)
+                front+=bowl?3.5f:1.45f;
+
+            // The two near feet follow the painted toes; the central
+            // empty source span remains open below the front trim.
+            float z=Math.Max(0,p-front);
+            float clearance=x is >=12 and <=36?Math.Min(z,3.55f):0;
+            return(z,Math.Clamp(p-16.65f,clearance,z));
+        },compact:true);
+        builder.Box(5.05f,11.4f,2,8.3f,0,5.75f);
+        builder.Box(36.6f,42.95f,2,8.3f,0,5.75f);
+        builder.Box(5.05f,42.95f,3.8f,13.1f,5.6f,8);
+        builder.Box(6.1f,41.9f,12.25f,16.15f,5.6f,16);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
     }
 
     static bool Checkout(int x,int d,int z,int row,uint ink)

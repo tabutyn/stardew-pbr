@@ -228,6 +228,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=cabinetFitting,Depth=cabinetFitting.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.MapSaloonHearth,Width:32,Height:80})
+            {
+                var fittedHearth=Builder.FitSaloonHearth(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=fittedHearth,Depth=fittedHearth.RearDepth};
+                continue;
+            }
             if(art!=null && sprite is {Design:Design.MapSaloonBear,Width:32,Height:64})
             {
                 var statue=Builder.FitSaloonBear(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
