@@ -7,6 +7,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     readonly WorldGeometry world=new();
+    readonly HashSet<int> craftableOwners=new();
     readonly Dictionary<(int,int),int> objects=new();
     readonly Dictionary<(int,int),int> outputs=new();
     readonly Dictionary<(int,int),int> icons=new();

@@ -36,11 +36,13 @@ internal sealed partial class Capture
     }
 
     static IEnumerable<CodeInstruction> RouteGroundMarkers(IEnumerable<CodeInstruction> instructions)=>
-        RouteLayers(instructions,nameof(GroundMarkerLayer));
+        RouteLayers(instructions,nameof(GroundMarkerLayer),includeObject:true);
 
     static void GroundMarkerLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,Color tint,
-        float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
+        float angle,Vector2 origin,float scale,SpriteEffects effects,float depth,StardewValley.Object item)
     {
+        // The oval is a separate draw shared with unrelated objects.
+        if(texture==Game1.shadowTexture && FilterShadows && IrrigationArt.Style(item.QualifiedItemId,null).Native)return;
         if((texture==Game1.mouseCursors || texture==Game1.mouseCursors_1_6) && texture.Format==SurfaceFormat.Color &&
             tint==Color.White && scale==4 && angle==0 && origin==new Vector2(8,8) &&
             effects is SpriteEffects.None or SpriteEffects.FlipHorizontally && source is { } frame && texture.Bounds.Contains(frame))

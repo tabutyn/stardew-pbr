@@ -291,7 +291,7 @@ internal sealed class OrbitLight
     readonly Scene scene;
     readonly Sky sky;
     readonly Vector3 lamp;
-    readonly Dictionary<(int,int),List<Vector3>> near;
+    readonly Dictionary<(int,int),List<(Vector3 Position,float Energy)>> near;
     readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse)>> nearbyFixtures;
     internal bool Pulsing {get;private set;}
     readonly float power=1;
@@ -328,12 +328,13 @@ internal sealed class OrbitLight
         {
             float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
             var point=new Vector3(t.X+.5f,t.Y+.5f+z,Lighting.TorchAltitude+z);
+            float energy=scene.Frame.World.Campfires.Contains(t)?Lighting.CampfireGain:1;
             int reach=Lighting.TorchReach;
             for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
             for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
             {
                 if(!near.TryGetValue((x,y),out var list))near[(x,y)]=list=new();
-                list.Add(point);
+                list.Add((point,energy));
             }
         }
         IndexFixtures();
@@ -454,7 +455,7 @@ internal sealed class OrbitLight
         float direct=Point(p,n,owner,lamp,125)*1.25f;
         var cell=((int)Floor(p.X/64),(int)Floor(p.Y/64));
         if(near.TryGetValue(cell,out var lights))
-            foreach(var light in lights)direct+=Point(p,n,owner,light,Lighting.TorchReach,torch:true);
+            foreach(var light in lights)direct+=light.Energy*Point(p,n,owner,light.Position,Lighting.TorchReach,torch:true);
         var exposure=ambient+new Vector3(1,.60f,.29f)*direct;
         if(nearbyFixtures.TryGetValue(cell,out var forms))
             foreach(var (light,post,pulse) in forms)exposure+=light.Tint*(pulse?power:1)*Point(p,n,owner,light.Position,light.Reach,true,post);

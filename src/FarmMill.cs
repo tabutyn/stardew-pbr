@@ -67,7 +67,16 @@ internal sealed partial class Builder
         Extrude(near,30,MillFootHeight,0,right,Front,Back);
         Box(17,31,inner,30,MillFootHeight,MillWallTop);
         Box(17,31,near,inner,MillFootHeight,7);
-        (float X,float Z)[] arch={(17,17.5f),(20,20.5f),(28,20.5f),(31,17.5f)};
+        // Round the rear of the opening into the sill with a quarter circle.
+        var fillet=Enumerable.Range(0,9).Select(i=>{
+            float a=i*MathF.PI/16;
+            return (inner-2.5f+2.5f*MathF.Sin(a),9.5f-2.5f*MathF.Cos(a));
+        }).ToArray();
+        Across(17,31,7,fillet);
+        var arch=Enumerable.Range(0,15).Select(i=>{
+            float a=i*MathF.PI/14;
+            return (X:24-7*MathF.Cos(a),Z:17.5f+3*MathF.Sin(a));
+        }).ToArray();
         Extrude(near,inner,0,0,arch.Select(p=>(p.X,MillWallTop)).ToArray(),underside:arch);
     }
 

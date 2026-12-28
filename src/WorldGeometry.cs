@@ -8,6 +8,7 @@ internal sealed class WorldGeometry
 {
     internal readonly HashSet<int> StencilOwners=new();
     internal readonly HashSet<int> TorchFlames=new();
+    internal readonly HashSet<Vector2> Campfires=new();
     public uint[]? Rock, RockPaint, RailPaint, PortalStone;
     internal ReviewRiver.Basin? ReviewBasin;
     internal bool CliffYard,ForestBluffs;

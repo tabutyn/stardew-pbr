@@ -171,6 +171,22 @@ internal static class ReviewFixtureChecks
         check(relief.X>.1f && relief.Z<-.1f && relief.Y>.85f && ArchitecturalRelief.Classify(
             new Sprite(Kind.Silo,0,0,48,128,Design:Design.Silo),false)==ArchitecturalRelief.Finish.Building,
             "one-pixel clock strokes survive centered lighting and the silo uses painted normals");
+        var siding=clock with {Sprites=new[]{new Sprite(Kind.Windmill,0,0,48,80,Design:Design.Mill)}};
+        check(ArchitecturalRelief.Normal(siding,new float[48*80],23,47,Vector3.UnitY,
+            ArchitecturalRelief.Finish.Building).X>.1f && MachinePaint.Matte(Design.Mill),
+            "mill board seams perturb the normal without turning the paint into metal");
+        check(ArchitecturalRelief.Classify(new Sprite(Kind.Prop,0,0,16,32,Craftable:true),false)==
+            ArchitecturalRelief.Finish.Building && ArchitecturalRelief.Classify(new Sprite(Kind.Prop,0,0,16,32),false)==
+            ArchitecturalRelief.Finish.None,"craftable sheet relief also covers frames without a custom design");
+        foreach(var design in new[]{Design.IceCrate,Design.Dehydrator})
+        {
+            var ink=Enumerable.Range(0,512).Select(i=>i%16<8?0xff685544u:0xffaa9966u).ToArray();
+            var machine=PlacedShape.Machine(design,ink)!;
+            check(ArchitecturalRelief.Classify(new Sprite(Kind.Box,0,0,16,32,Design:design),false)==
+                ArchitecturalRelief.Finish.Building && machine.HasRelief &&
+                machine.Detail(7,16,Vector3.UnitY,Reconstruction.Game).X<-.02f,
+                $"{design} has sprite relief on both stationary and live surfaces");
+        }
         var plank=new Cutout(8,32,16,32);
         for(int v=0;v<32;v++)for(int u=0;u<16;u++)plank.Paint(u,v,u<8?0xff685544u:0xffaa9966u);
         var fitted=new PropShape(plank,Proxy.Build(new[]{
@@ -289,16 +305,25 @@ internal static class ReviewFixtureChecks
             cut.Hit(8,6,out var grain,out var grainNormal) && grain==4 && grainNormal==Vector3.UnitZ &&
             cut.Hit(8,15,out _,out var bark) && bark.Y>.95f,
             "the barrel stands above a shorter lid and the log exposes its cut grain upwards");
+        check(Enumerable.Range(4,8).All(x=>Math.Abs(upright.Column(x,5)-14)<.01f),
+            "the barrel lid is level with the hoop across the center");
         var hay=Body(Design.HayBale,16,22);
+        var tips=hay.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C}).Where(p=>p.Z>14).Distinct().ToArray();
+        check(tips.Length==9 && tips.Select(p=>p.X).Distinct().Count()==3 && tips.Select(p=>p.Y).Distinct().Count()==3,
+            "nine pointed straw bundles sit in three rows and three columns");
+        var kettle=Body(Design.CookoutFire,16,16);
+        check(Designs.Craft(278,"Campfire")==Design.CookoutFire && Designs.Craft(146,"Campfire")==Design.Campfire &&
+            kettle.Column(8,6)>9 && Body(Design.Campfire,16,17).Column(8,6)<6 && Lighting.CampfireGain>1.5f,
+            "the cooking fire has a raised kettle and bail while the plain fire keeps the open logs");
         var board=Body(Design.DarkSign,16,30);
         check(hay.Column(3,6)>=13 && hay.Hit(3,0,out _,out _) && hay.Hit(8,21,out _,out _) &&
             board.Hit(7,0,out _,out _) && board.Hit(8,25,out _,out _) && !board.Hit(8,28,out _,out _),
             "the straw reaches its tied base and the dark sign covers its crest and rail above open feet");
         var stone=Body(Design.GraveMarker,14,28);
-        check(stone.Hit(7,14,out var groove,out _) && stone.Hit(8,14,out var slab,out _) &&
-            Math.Abs(slab-groove-1)<.01f && stone.Hit(4,11,out var arm,out _) &&
-            stone.Hit(2,11,out var rim,out _) && rim>arm,
-            "the grave marker cross is recessed in the slab on both axes");
+        check(stone.Hit(7,14,out var groove,out var front) && stone.Hit(8,14,out var slab,out _) &&
+            Math.Abs(slab-groove)<.01f && front.Y>.99f && stone.Column(7,4)>stone.Column(1,4)+1 &&
+            !stone.BlocksColumn(1,4,5,7) && stone.BlocksColumn(7,4,5,7),
+            "grave tablet has one uninterrupted face, a round arch and sloping lower edges");
         var armor=Body(Design.ArmorDisplay,13,32);
         check(Enumerable.Range(0,13).All(x=>armor.Hit(x,17,out _,out _)) &&
             armor.Hit(6,0,out _,out _) && armor.Hit(12,23,out _,out _) &&
@@ -364,6 +389,9 @@ internal static class ReviewFixtureChecks
         check(leaf!=null && leaf.Hit(10,1,out _,out _) && leaf.Hit(1,12,out _,out _) &&
             leaf.Hit(14,12,out _,out _) && !leaf.Hit(8,12,out _,out _),
             "the broadleaf stencil retains outlying leaves and unpainted gaps");
+        check(leaf!.WorldFaces.Any(f=>f.A.Z>14 && f.Normal.X>.2f && f.Normal.Y>.2f) &&
+            leaf.WorldFaces.Any(f=>f.A.Z>14 && f.A.Y<-7) && leaf.WorldFaces.Any(f=>f.A.Z>14 && f.A.Y>-3),
+            "the fitted broadleaf plant has tilted leaves in front of and behind the stem");
         var glow=ModelLights.Lamps(Design.PortalFigure).Single();
         check(ModelLights.Emits(Design.PortalFigure) && glow.Position==new Vector3(8,-2.5f,16) &&
             glow.Tint.X>glow.Tint.Y*8,"both renderers receive a red light ahead of the portal membrane");
@@ -391,6 +419,20 @@ internal static class ReviewFixtureChecks
             camera.WithActors(Array.Empty<Cutout>(),.5f).Exposure(floor,Vector3.UnitZ,0).X &&
             window.Next(portal,window.View,1.06f,false,Array.Empty<Cutout>())==LightUpdate.Full,
             "a stationary portal pulses on the same cycle in live and orbit and returns to peak without drift");
+        (float Lit,float Preview) Fire(bool campfire)
+        {
+            var source=new Vector2(48,65);
+            var world=new WorldGeometry();
+            if(campfire)world.Campfires.Add(source);
+            var room=new Scene(portal.Frame with {World=world,Torches=new[]{source},Sprites=new[]{portal.Frame.Sprites[0]}});
+            var lit=new LightWindow(width,height){View=window.View};
+            new Lighting(room).PrepareLive(lit);
+            var orbit=new OrbitLight(room,default,new Vector3(-200));
+            return (lit.Factor[target].X,orbit.Exposure(floor,Vector3.UnitZ,0).X);
+        }
+        var fire=Fire(true);var torch=Fire(false);
+        check(fire.Lit>torch.Lit && fire.Preview>torch.Preview,
+            "a lit campfire throws more light than a torch onto the same floor in live and preview modes");
         foreach(var d in new[]{Design.PrairieCabinet,Design.JunimoCabinet,Design.CursedCabinet,
             Design.TimberLantern,Design.IronLantern})
         {

@@ -321,6 +321,10 @@ static class ShoreTileChecks
             wake.Wave(scene,crest)>.7f && wake.Wave(scene,hit+3*Vector3.UnitX)<0 &&
             wake.Wave(scene,dry)==0 && wake.Wave(scene,crest+Vector3.UnitZ)==0,
             $"a crest and trailing trough spread across the picked water plane at {hit.Z}");
+        var cell=new Vector3(39,37+hit.Z,hit.Z);
+        var sample=wake.Surface(scene,cell);
+        check(sample.Rise>2.5f && Math.Abs(sample.Rise-wake.At(scene,cell+new Vector3(.5f,.5f,0)))>.1f,
+            "a passing crest resolves between grid corners instead of following the diagonal");
         var moved=trail.Update(scene,hit+6*Vector3.UnitX,1.24);
         var hover=trail.Update(scene,hit+6*Vector3.UnitX,1.92);
         check(moved.Drops?.Length==2 && ReferenceEquals(moved.Drops,hover.Drops) &&
@@ -377,9 +381,20 @@ static class ShoreTileChecks
         check(gap.Update(scene,b,7.55).Wave(scene,(a+b)*.5f+Vector3.UnitY)==0,
             "losing the pointer breaks a stroke even between two water picks");
         for(int j=0;j<200;j++)gap.Update(scene,j%2==0?a:b,8+j*.004);
-        check(gap.Update(scene,b,8.8).Drops!.Length<=48 && !gap.Update(scene,null,10).Active,
+        check(gap.Update(scene,b,8.8).Drops!.Length<=48 && !gap.Update(scene,null,10.5).Active,
             "high-rate cursor input keeps a bounded history and the last push fades completely");
 
+        var shore=new Vector3(33,31+hit.Z,hit.Z);
+        var lap=new CursorRipples().Update(scene,shore+Vector3.UnitX,11);
+        check(lap.Lift(scene,shore)>.65f && lap.Lift(scene,shore-Vector3.UnitX)==0 &&
+            wake.At(scene,new Vector3(40,37+hit.Z,hit.Z))>2,
+            "a raised crest reaches the first fully wet vertex while the adjacent land seam stays fixed");
+        int coast=31*w+32;
+        var energy=new Vector3[w*h];
+        var runUp=new CursorRipples().Update(scene,scene.Pick(33,31).Point,12);
+        var foam=water.Prepare(coast,0,null,Vector3.One,energy,energy,energy,energy,rings:runUp);
+        check(water.Receiver(coast) && foam.Crest>3 && runUp.Wave(scene,scene.Pick(31,31).Point)==0,
+            "the last wet texel glints at the bank and the adjacent dry notch stays dry");
         var lamp=new Lighting(scene);
         var shown=new LightWindow(w,h){View=new(0,0,w,h,3,2),Seconds=1.22f};
         var spare=new LightWindow(w,h);

@@ -304,11 +304,10 @@ internal sealed partial class Builder
         Box(6,8,0,6,0,2);
         Box(5,9,1,5,.4f,4);
         Box(4,10,2,4,2.5f,4);
-        Box(6,8,2,4,3,7);
+        Box(6,8,2,4,3,6);
         Box(0,14,2.5f,3.5f,4.5f,5.5f);
         Box(1,13,2,4,4,6);
         Box(5,9,0,6,4.5f,6);
-        Box(6,8,2,4,6,9);
     }
 
     // The measured silver heads are centered at x1.5/14.5 and x8.

@@ -42,6 +42,9 @@ internal sealed partial class Capture
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGroundMarkers)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float),typeof(float)}),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGroundMarkers)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.IndoorPot),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
@@ -130,7 +133,7 @@ internal sealed partial class Capture
         if(recording==null)batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
-    static IEnumerable<CodeInstruction> RouteLayers(IEnumerable<CodeInstruction> instructions,string method)
+    static IEnumerable<CodeInstruction> RouteLayers(IEnumerable<CodeInstruction> instructions,string method,bool includeObject=false)
     {
         var draw=AccessTools.Method(typeof(SpriteBatch),"Draw",new[]{typeof(Texture2D),typeof(Vector2),
             typeof(Rectangle?),typeof(Color),typeof(float),typeof(Vector2),typeof(float),typeof(SpriteEffects),typeof(float)});
@@ -139,6 +142,15 @@ internal sealed partial class Capture
         {
             if(op.opcode==OpCodes.Callvirt && Equals(op.operand,draw))
             {
+                if(includeObject)
+                {
+                    // Pass the placed object after the SpriteBatch arguments.
+                    // A branch to the original draw must also load the owner.
+                    var owner=new CodeInstruction(OpCodes.Ldarg_0);
+                    owner.labels.AddRange(op.labels);
+                    op.labels.Clear();
+                    yield return owner;
+                }
                 op.opcode=OpCodes.Call;
                 op.operand=route;
             }
@@ -1045,7 +1057,13 @@ internal sealed partial class Capture
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
                 LiveObjects.Campfire(p.Value) && p.Value.isOn.Value)
-            .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
+            .Select(p=>{
+                bool fire=LiveObjects.Campfire(p.Value);
+                // Keep the flame in front of the kettle and above the logs.
+                var light=new V2(16*p.Key.X+8-region.X,16*p.Key.Y+(fire?15:12)-region.Y);
+                if(fire)world.Campfires.Add(light);
+                return light;
+            })
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
         buildings=terrainOnly?Array.Empty<Building>():farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
@@ -2223,6 +2241,7 @@ internal sealed partial class Capture
                 if(transport!=Design.None || exhibit.Design!=Design.None)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
             }
         }
+        if(tex.Name=="tilesheets/craftables")craftableOwners.Add(id);
         bool millBody=MillAtlas(tex.Name);
         bool rotor=millBody && Builder.MillSail(xy.X,xy.Y,q.Span.X,q.Span.Y);
         if(rotor)anchor=Builder.MillPlane((lo.Y+hi.Y)*.5f);
@@ -2938,6 +2957,7 @@ internal sealed partial class Capture
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;
+        foreach(int id in craftableOwners)sprites[id]=sprites[id] with {Craftable=true};
         foreach(var (body,id) in tableOwners)sprites[id]=TabletopPlacement.Frozen(body).Art;
         foreach(var (id,foot) in furnitureFeet)sprites[id]=sprites[id] with {FurnitureFoot=foot};
         foreach(var tree in trees.Values.Concat(forest.Values).Concat(orchardTrees.Values))

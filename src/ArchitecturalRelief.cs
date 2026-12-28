@@ -13,6 +13,7 @@ internal static class ArchitecturalRelief
     {
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
         if(s.Kind==Kind.Grass)return Finish.Blades;
+        if(s.Craftable || Builder.MeasuredCraftable(s.Design))return Finish.Building;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
         if(s.Design is Design.GoldClock or Design.Silo or Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat ||
             GlassRoomArt.Frame(s.Design) || s.Kind is Kind.Glasshouse or Kind.Furniture)return Finish.Building;
@@ -61,9 +62,12 @@ internal static class ArchitecturalRelief
         // Take the leading edge on the ink and the opposite edge on the
         // enamel. Keep the actual dial planar for picking and shadows.
         var sprite=frame.Sprites[id];
-        // Alternating paint on the mill siding is flat. Keep the
-        // physical slope, including the change of face at the eave.
-        if(sprite.Design==Design.Mill && y-sprite.Y is >=32 and <70 && face.Y>.95f)return face;
+        // One-sided sampling retains the fine grooves in alternating boards.
+        if(sprite.Design==Design.Mill && y-sprite.Y is >=32 and <70 && face.Y>.95f)
+        {
+            dx=.5f*dx+1.2f*(l-center);
+            dy=.5f*dy+1.2f*(t-center);
+        }
         if(sprite.Design==Design.Hutch && x-sprite.X is >=46 and <66 &&
             y-sprite.Y is >=54 and <71 && face.Y>.99f)return face;
         if(sprite.Design==Design.GoldClock && face.Y>.99f &&

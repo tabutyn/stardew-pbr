@@ -145,7 +145,7 @@ internal enum Design
     TownCart,
     TownTuft,
     TownBird,
-    TownRound, TownPicnicPot,
+    TownRound, TownPicnicPot, CookoutFire,
 }
 
 internal static class Designs
@@ -186,6 +186,8 @@ internal static class Designs
 
     internal static Design Craft(int index,string? name=null,bool chest=false,string? itemId=null)
     {
+        // Both native frames have the same display name.
+        if(index==278 || itemId=="(BC)278")return Design.CookoutFire;
         var storage=NativeStorage.DesignFor(itemId,name);
         if(storage!=Design.None)return storage;
         if(chest || itemId=="(BC)BigChest")return itemId=="(BC)BigChest" || name=="Big Chest"?Design.BigChest:Design.Chest;
@@ -289,7 +291,7 @@ internal static class Designs
                 143=>Design.TripodBrazier, 144=>Design.StoneFireBowl, 145=>Design.GoldFireBowl, 146=>Design.Campfire,
                 147=>Design.StumpFireBowl, 148=>Design.CarvedFireBowl, 149=>Design.SkullFireBowl,
                 150=>Design.BarrelFireBowl, 151=>Design.MarbleFireBowl,
-                74=>Design.Bonfire, 278=>Design.Brazier, 75=>Design.Bongo, 89=>Design.ObsidianVase, 111=>Design.DecorativePitcher,
+                74=>Design.Bonfire, 75=>Design.Bongo, 89=>Design.ObsidianVase, 111=>Design.DecorativePitcher,
                 90=>Design.BoneMill, 211 or 212=>Design.WoodChipper, 213=>Design.Hopper,
                 265=>Design.Deconstructor, 275=>Design.ItemHopper, 99=>Design.FeedHopper,
                 154 or 298=>Design.WormBin, 285=>Design.BaitMaker, 114=>Design.Kiln,115=>Design.FiringKiln,

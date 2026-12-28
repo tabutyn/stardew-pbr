@@ -258,7 +258,7 @@ internal sealed partial class Survey
                     // The triangles already supply the lamp normal. Use
                     // their actual height for a narrow crest highlight.
                     float rise=point.Z-WaterHit(point).Z;
-                    lit=lit*(1+.14f*rise)+new Vector3(7,13,19)*Max(0,rise);
+                    lit=lit*(1+.16f*rise)+new Vector3(11,19,25)*Max(0,rise);
                 }
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
@@ -388,7 +388,7 @@ internal sealed partial class Survey
         {
             foreach(var batch in mesh.Batches)
             {
-                if(!InView(batch.Center,batch.Radius+(Rings.Active?new Vector3(0,0,2):Vector3.Zero)))continue;
+                if(!InView(batch.Center,batch.Radius+(Rings.Active?new Vector3(0,0,CursorRipples.Amplitude):Vector3.Zero)))continue;
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
@@ -1563,7 +1563,7 @@ internal sealed partial class Survey
         if(points.Length<3)return;
         var lo=points[0];var hi=lo;
         foreach(var p in points){lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);}
-        if(!InView((lo+hi)*.5f,(hi-lo)*.5f+new Vector3(0,0,2)))return;
+        if(!InView((lo+hi)*.5f,(hi-lo)*.5f+new Vector3(0,0,CursorRipples.Amplitude)))return;
         if(hi.X<=lo.X || hi.Y<=lo.Y)return;
         bool across=Ceiling(hi.X)-Floor(lo.X)>=Ceiling(hi.Y)-Floor(lo.Y);
         float start=across?lo.X:lo.Y,end=across?hi.X:hi.Y;
@@ -1592,6 +1592,33 @@ internal sealed partial class Survey
         }
         for(int i=0;i<points.Length;i++)points[i].Z+=Rings.At(scene,points[i]);
         var origin=points[0];
+        if(points.Length==4 && hi.X-lo.X==1 && hi.Y-lo.Y==1 &&
+            lo.X==Floor(lo.X) && lo.Y==Floor(lo.Y) &&
+            (points[0].Z!=lo.Z || points[1].Z!=lo.Z || points[2].Z!=lo.Z || points[3].Z!=lo.Z))
+        {
+            // Only refine complete grid squares. Clipped bank polygons
+            // retain all their exact knots and the same outer edges.
+            int corners=0;
+            foreach(var p in points)
+                if((p.X==lo.X || p.X==hi.X) && (p.Y==lo.Y || p.Y==hi.Y))
+                    corners|=1<<((p.X==lo.X?0:1)+(p.Y==lo.Y?0:2));
+            if(corners==15)
+            {
+                var center=Project(lo+new Vector3(.5f,.5f,Rings.Center(scene,lo)));
+                // The cross of the diagonals gives the same smooth tangent
+                // as the four-corner derivative used in the reflection pass.
+                var normal=Vector3.Normalize(Vector3.Cross(points[2]-origin,points[3]-points[1]));
+                if(normal.Z<=0)return;
+                var a=Project(points[3]);
+                foreach(var p in points)
+                {
+                    var b=Project(p);
+                    Triangle(center,a,b,normal,lo.Z,wave:true);
+                    a=b;
+                }
+                return;
+            }
+        }
         var projected=Project(origin);
         for(int i=2;i<points.Length;i++)
         {

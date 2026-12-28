@@ -84,7 +84,9 @@ internal sealed class Reflections
     {
         int near=Math.Min(waterDistance[vertex],waterDistance[vertex-1]);
         int far=Math.Min(waterDistance[vertex-w],waterDistance[vertex-w-1]);
-        return Math.Clamp((Math.Min(near,far)-1)*.4f,0,1);
+        // Only vertices actually shared with land are pinned. The first
+        // fully wet line rises with the crest, even in a narrow cove.
+        return Math.Min(near,far) switch {0=>0,1=>.32f,2=>.64f,3=>.88f,_=>1};
     }
     internal Vector3 Tint(int i)=>Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),waterDistance[i]/16f);
     internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
@@ -295,6 +297,14 @@ internal sealed class Reflections
         float level=map.Height[plane];
         var (rise,tilt)=paintedEdge || !rings.Active ? default : rings.Surface(map,new(x,y+level,level));
         float ring=rise/CursorRipples.Amplitude;
+        // Allow the wave to glint on the wet fraction of the shore. Keep
+        // its rock and the reflection ray fixed at the water boundary.
+        float wash=0;
+        if(rings.Active && waterDistance[plane]<=3)
+        {
+            float contact=rings.Wave(map,new(x+.5f,y+.5f+level,level));
+            wash=Max(0,contact)*(4-waterDistance[plane])/3f;
+        }
         if(tilt!=Vector2.Zero)n=Vector3.Normalize(n+new Vector3(tilt*.64f,0));
         int dy=(int)Round(swell*(.45f+1.25f*depth)*amplitude+rise+tilt.Y*1.6f);
         int dx=(int)Round(drift*amplitude+tilt.X*1.7f);
@@ -355,6 +365,6 @@ internal sealed class Reflections
             share=new(Channel(0),Channel(8),Channel(16));
         }
         return new(paintedEdge?-1:j,waterTint,color,sun,ambient+direct[plane]+torches[plane],
-            mix,actorMix,Max(0,swell)*amplitude+Max(0,ring)*5,coverage,share);
+            mix,actorMix,Max(0,swell)*amplitude+Max(0,ring)*6+wash*4,coverage,share);
     }
 }

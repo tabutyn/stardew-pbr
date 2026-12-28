@@ -25,7 +25,7 @@ internal sealed class PropShape
     }
 
     // Shared across placements of this rotated or mirrored frame. Keep
-    // relief inside each blade or furnishing, clear of transparent gaps.
+    // relief inside each silhouette, clear of transparent gaps.
     static Vector2[] SpriteRelief(Cutout art)
     {
         var result=new Vector2[art.Width*art.Height];
@@ -61,7 +61,8 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(model.Art.Kind is Kind.Furniture or Kind.Grass ||
+        if(Kind is Kind.Furniture or Kind.Grass or Kind.Chest or Kind.Machine or Kind.Drum or Kind.Box ||
+            Builder.MeasuredCraftable(Design) ||
             Design is Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat)
             relief=SpriteRelief(art);
         if(ownPaint || Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)

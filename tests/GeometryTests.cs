@@ -1050,6 +1050,8 @@ internal static class GeometryTests
         check(mill.BlocksColumn(13,27,14,14) && !mill.BlocksColumn(24,27,14,14) &&
               mill.BlocksColumn(24,23,14,14),
             "mill access is recessed behind the front wall and closed by its back panel");
+        check(mill.WorldFaces.Any(f=>f.A.X>=17 && f.A.X<=31 && f.A.Z is >7 and <9.5f &&
+            f.Normal.Z>.15f && f.Normal.Y>.15f),"a rounded inside corner joins the mill sill to its back panel");
         check(mill.BlocksColumn(56,22,1,1) && !mill.BlocksColumn(56,22,8,8) &&
               mill.BlocksColumn(56,15,8,8),
             "mill flour bin has a physical floor and an open top inside the rim");

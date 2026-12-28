@@ -494,7 +494,7 @@ internal static class PlaceableChecks
                 $"{design} has four short nozzles in a cross with open diagonal corners");
         }
         var sprinkler=Builder.Make(Design.Sprinkler,14,13,6);
-        check(sprinkler.BlocksColumn(7,3,.5f,1) &&
+        check(sprinkler.Column(7,3)==6 && sprinkler.BlocksColumn(7,3,.5f,1) &&
             sprinkler.BlocksColumn(0,3,5.25f,5.4f) && sprinkler.BlocksColumn(13,3,5.25f,5.4f) &&
             sprinkler.BlocksColumn(7,0,5.5f,6) && sprinkler.BlocksColumn(7,5,5.5f,6) &&
             !sprinkler.BlocksColumn(0,3,1,2) && sprinkler.Column(0,0)==0,
@@ -637,8 +637,9 @@ internal static class PlaceableChecks
             "the recycling machine has rounded corners around its flat front");
         check(Front(dehydrator,7,17,.55f) && Front(dehydrator,7,9,.6f) &&
               dehydrator.Column(3,5)>dehydrator.Column(7,5)+1 &&
-              Front(smoker,7,19,0) && Front(smoker,7,10,.23f),
-            "the cabinet fascia stays vertical above the door and the dehydrator retains its uneven crown");
+              Front(smoker,7,19,0) && Front(smoker,7,10,.23f) &&
+              Front(smoker,3,19,.35f) && Front(smoker,6,22,0) && Front(smoker,10,19,0),
+            "the smoker has a left door, proud latch and divider, and the dehydrator retains its uneven crown");
 
         var loom=Model(Design.Textile,16,24,8);
         check(loom.BlocksColumn(8,4,12.75f,12.75f) &&

@@ -162,9 +162,21 @@ internal sealed partial class Builder
                 Bulb(P(6.5f,4.4f,24.5f),1.85f,1.1f,1.6f);
                 break;
             case Design.PottedBroadleaf:
-                Fan(6.65f,2.12f,6,4.0f);
-                Fan(9.4f,1.86f,4,3.45f);
-                Leaf(P(8,center,soil+3.15f),P(10.55f,center+1.9f,23.45f),1.79f,1.4f);
+                // Tips are measured on the native frame. Separate the
+                // upright, spreading and low drooping leaves in depth.
+                Stem(root,P(8,center,17),.75f,.4f);
+                void Blade(float start,float x,float d,float row,float width,float arch)=>
+                    Leaf(P(8,center,start),P(x,d,32-row-d),width,arch);
+                Blade(13,10.5f,6.4f,1.5f,2.1f,1.5f);
+                Blade(12,1.6f,5.8f,3.5f,2.15f,1.35f);
+                Blade(14,14.8f,5.5f,4.6f,2.15f,1.55f);
+                Blade(12,3,2.4f,9.5f,1.92f,2);
+                Blade(13,10,2.6f,8.5f,1.82f,1.8f);
+                Blade(11,5.8f,8.7f,7,1.72f,2.45f);
+                Blade(11,12,8.4f,10.4f,1.8f,2.65f);
+                Blade(10,.8f,2.8f,22.9f,2.2f,5.4f);
+                Blade(11,15.4f,2.9f,22.5f,2.25f,5.8f);
+                Blade(10,12.8f,.65f,28.2f,1.85f,5);
                 break;
             case Design.PottedSucculent:
                 Fan(4.1f,1.75f,7,2.75f);

@@ -10,7 +10,7 @@ internal sealed partial class Builder
         Design.TripodBrazier=>(16,10),
         Design.StoneFireBowl or Design.GoldFireBowl or Design.CarvedFireBowl or
         Design.SkullFireBowl or Design.MarbleFireBowl=>(14,11),
-        Design.StumpFireBowl=>(14,12), Design.BarrelFireBowl or Design.Campfire or Design.Bonfire=>(16,12),
+        Design.StumpFireBowl=>(14,12), Design.BarrelFireBowl or Design.Campfire or Design.CookoutFire or Design.Bonfire=>(16,12),
         Design.TimberLantern or Design.IronLantern=>(10,9),
         _=>default
     };
@@ -82,7 +82,7 @@ internal sealed partial class Builder
                     faces[i]=(Lip(a),Lip(b),Lip(c),n);
                 }
                 break;
-            case Design.Campfire:
+            case Design.Campfire: case Design.CookoutFire:
                 CornerBody(.5f,15.5f,0,11.65f,0,2.1f,3.55f,2.15f,3);
                 for(int i=0;i<8;i++)
                 {
@@ -93,6 +93,15 @@ internal sealed partial class Builder
                 }
                 Firewood(8,5.65f,.35f);
                 Firewood(8,5.65f,-.75f);
+                if(design==Design.CookoutFire)
+                {
+                    // Rest the kettle on the logs with a flared lip and an open bail.
+                    Turn(8,5.65f,4.1f,3.35f,20,(4.1f,.55f),(5,.85f),(6.5f,1),
+                        (8.3f,.9f),(8.55f,.99f),(9,.99f),(9,.8f),(8,.75f));
+                    Vector3 Handle(int i)=>P(8+4*MathF.Cos(i*MathF.PI/12),5.65f,
+                        8+4.4f*MathF.Sin(i*MathF.PI/12));
+                    for(int i=0;i<12;i++)Beam(Handle(i),Handle(i+1),.42f,.42f);
+                }
                 break;
             case Design.Bonfire:
                 // A teepee of tapered split logs. Leave the center

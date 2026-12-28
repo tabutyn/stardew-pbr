@@ -6,9 +6,11 @@ namespace StardewPBR;
 // swept path even if the cursor moves again during a lighting pass.
 internal sealed class CursorRipples
 {
-    const double Lifetime=1.15;
-    const float Radius=21;
-    internal const float Amplitude=1.85f;
+    // Retain the speed of the original front. Carry it farther before
+    // fading so a sweep in the channel can reach both banks.
+    const double Lifetime=1.61;
+    const float Radius=29.4f;
+    internal const float Amplitude=2.8f;
     const int Capacity=48; // one bit per segment in a water tile
     const float TileSize=16;
     internal readonly record struct Drop(Vector3 Point,double Start,Vector3 Delta,double Duration,
@@ -80,7 +82,7 @@ internal sealed class CursorRipples
             min=Vector2.Min(min,Vector2.Min(start,end));
             max=Vector2.Max(max,Vector2.Max(start,end));
         }
-        var margin=new Vector2(Radius+3);
+        var margin=new Vector2(Radius+6);
         min-=margin;
         max+=margin;
         if(drops.Length<5)return new(drops,now,min,max,null,0);
@@ -119,14 +121,16 @@ internal sealed class CursorRipples
     internal readonly record struct Field(Drop[]? Drops,double Now,Vector2 Min,Vector2 Max,ulong[]? Nearby,int Stride)
     {
         internal bool Active=>Drops!=null;
-        static float Profile(float offset)
+        // Smooth shoulders on both sides of the travelling crest. The
+        // recovery behind it is wider than the initial displacement.
+        static float Profile(float offset,float width)
         {
-            float t=MathF.Max(0,1-MathF.Abs(offset)*.72f);
+            float t=MathF.Max(0,1-MathF.Abs(offset)/width);
             return t*t*(3-2*t);
         }
 
-        // The same four displaced corners drive the game reflection and
-        // the two physical triangles in orbit. Pin the perimeter at rest
+        // The same displaced corners drive the game reflection and
+        // the physical mesh in orbit. Pin the perimeter at rest
         // so adjacent decks and bank texels can never move with the water.
         internal float Lift(Scene scene,Vector3 vertex)
         {
@@ -164,11 +168,25 @@ internal sealed class CursorRipples
             return (Nearby[y*Stride+x]|Nearby[v*Stride+x]|Nearby[y*Stride+u]|Nearby[v*Stride+u])!=0;
         }
 
+        // Refine the middle of an active water cell without adding any
+        // vertices to the shared edges. A crest can pass between the four
+        // corners. Splitting along a fixed diagonal would flatten that crest.
         internal (float Rise,Vector2 Tilt) Surface(Scene scene,Vector3 corner)
         {
             float a=Lift(scene,corner),b=Lift(scene,corner+Vector3.UnitX);
             float c=Lift(scene,corner+new Vector3(1,1,0)),d=Lift(scene,corner+Vector3.UnitY);
-            return ((a+b+c+d)*.25f,new Vector2(a+d-b-c,a+b-c-d)*.5f);
+            if(a==0 && b==0 && c==0 && d==0)return default;
+            return (Center(scene,corner),new Vector2(a+d-b-c,a+b-c-d)*.5f);
+        }
+
+        internal float Center(Scene scene,Vector3 corner)
+        {
+            int x=(int)corner.X,y=(int)(corner.Y-corner.Z);
+            var mid=corner+new Vector3(.5f,.5f,0);
+            int w=scene.W;
+            float Edge(int u,int v)=>u<=0 || u>=w || v<=0 || v>=scene.H ? 0 : scene.Water!.Freedom(v*w+u);
+            float fade=.25f*(Edge(x,y)+Edge(x+1,y)+Edge(x+1,y+1)+Edge(x,y+1));
+            return fade*Amplitude*Wave(scene,mid);
         }
 
         internal float Wave(Scene scene,Vector3 p)
@@ -204,12 +222,12 @@ internal sealed class CursorRipples
                 float age=(float)((Now-time)/Lifetime);
                 float offset=MathF.Sqrt(best)-(1+age*Radius);
                 best=float.PositiveInfinity;
-                if(age>=1 || offset is < -7.5f or > 1.4f || !Connected(scene,source,p))continue;
-                // A smaller return wave follows the trough. Fade it in
-                // behind the moving pressure point, never ahead of it.
-                float tail=Profile(offset+4.1f)-.55f*Profile(offset+6.1f);
-                height+=(Profile(offset)-.65f*Profile(offset+1.8f)+
-                    .42f*tail*MathF.Min(1,age*4))*(1-age);
+                if(age>=1 || offset is < -13 or > 3.8f || !Connected(scene,source,p))continue;
+                float front=Profile(offset,offset<0?1.55f:3.8f);
+                float trough=Profile(offset+2.25f,offset< -2.25f?3.5f:2.25f);
+                float tail=Profile(offset+6.3f,3.2f)-.55f*Profile(offset+10,3);
+                float fade=1-age*age;
+                height+=(front-.76f*trough+.40f*tail*MathF.Min(1,age*4))*fade*fade;
             }
             return Math.Clamp(height,-1,1);
         }

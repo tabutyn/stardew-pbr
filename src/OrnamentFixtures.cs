@@ -45,14 +45,22 @@ internal sealed partial class Builder
     void StrawBale()
     {
         // The bindings cross three compressed handfuls of straw. Each
-        // handful has a rounded end and a different uneven top.
-        // Rise 13 plus nine pixels of depth matches the 22-row
+        // handful carries three pointed bundles across its depth.
+        // The rear tips reach the crest of the 22-row
         // silhouette. The three raised ends span 2..4, 6..8, 11..13.
         foreach(var (left,right,tip) in new[]{(0f,5f,2f),(5f,10f,6f),(10f,16f,11f)})
         {
-            CornerBody(left,right,.05f,8,0,12,.65f,.75f,3);
-            Box(tip,tip+3,2,9,10,13);
-            Box(tip==2?1:tip,tip==2?5:tip+4,2,9,10,12);
+            CornerBody(left,right,.05f,8.65f,0,12.65f,.65f,.75f,3);
+            // Three rows of pointed bundles across each tied section.
+            for(int row=0;row<3;row++)
+            {
+                float d=2.9f*row;
+                var peak=P(tip+1.5f,d+1.45f,14.7f);
+                var a=P(left,d,12.65f);var b=P(right,d,12.65f);
+                var c=P(right,d+2.9f,12.65f);var e=P(left,d+2.9f,12.65f);
+                Tri(a,b,peak,Vector3.UnitZ);Tri(b,c,peak,Vector3.UnitZ);
+                Tri(c,e,peak,Vector3.UnitZ);Tri(e,a,peak,Vector3.UnitZ);
+            }
         }
         CornerBody(0,16,0,8.6f,3,4,1,.75f,3);
         CornerBody(0,16,0,8.6f,5,6,1,.75f,3);

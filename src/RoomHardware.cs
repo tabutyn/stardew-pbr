@@ -176,11 +176,9 @@ internal sealed partial class Builder
         switch(s.Design,s.Height)
         {
             case (Design.PottedBroadleaf,32):
-                // The crown fills both sides above the rim. Keep only
-                // the green overhang on the right below the soil.
-                b.RoundPot(4.6f,6,4.5f,6.8f);
-                b.LeafRuns(mask,16,32,21,5,3.7f);
-                b.LeafRuns(Hanging(21,29),16,32,29,2.3f,2.2f,21);break;
+                // Keep the exact front stencil over the same individual
+                // blades as the physical model, including the low overhang.
+                b.Planter(s.Design);break;
             case (Design.PottedSapling,32):
                 // Preserve the cut leaf edges in both placed and moving
                 // versions, with a short stem bridging the soil to row 21.

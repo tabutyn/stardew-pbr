@@ -106,22 +106,15 @@ internal sealed partial class Builder
     {
         // Native occupied crop x1..14, rows 2..29. The cap wraps a
         // broad stone tablet, with the carved face above a separate base.
-        Turn(7,4,7,4,40,(0,1),(2.5f,1),(3,.93f));
-        Box(3,11,3,6,2,9);
-        Box(1,13,2,6,4,8);
-        Box(0,14,2,5,3,7);
-        Extrude(2,7,6,0,new[]{(0f,18f),(2f,20f),(4f,21f),(10f,21f),(12f,20f),(14f,18f)});
-        // Recess the two central columns (atlas x7,8) on rows 11..18.
-        // The stepped branches open out to x4 and x11 on rows 13..14.
-        // Leave the underlying slab intact in the engraved channels.
-        void Face(int l,int r,int start,int end)=>Box(l,r,1,2,29-end,29-start);
-        Face(0,14,10,11);
-        Face(0,6,11,12);Face(8,14,11,12);
-        Face(0,5,12,13);Face(9,14,12,13);
-        Face(0,3,13,15);Face(11,14,13,15);
-        Face(0,6,15,18);Face(8,14,15,18);
-        Face(1,6,18,19);Face(8,13,18,19);
-        Face(2,12,19,20);Face(3,11,20,21);
+        Turn(7,4,7,4,40,(0,1),(1.5f,1),(2.1f,.97f),(2.6f,.88f),
+            (3,.69f),(3.35f,.56f),(4,.48f),(5,.45f));
+        // Keep the engraving in the paint and normal map. The two lower
+        // edges converge into the pedestal beneath the arched tablet.
+        var arch=Enumerable.Range(0,17).Select(i=>{
+            float angle=i*MathF.PI/16;
+            return (X:7-7*MathF.Cos(angle),Z:16+5*MathF.Sin(angle));
+        }).ToArray();
+        Extrude(1,7,0,0,arch,underside:arch.Select(p=>(p.X,3.1f+MathF.Abs(p.X-7))).ToArray());
     }
 
     void Trophy()

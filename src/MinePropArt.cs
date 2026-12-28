@@ -122,10 +122,7 @@ internal sealed partial class Builder
                 Quad(a,b,q,p,direction);
                 Quad(p,q,At(i+1,1,4),At(i,1,4),direction);
                 Quad(At(i,1,4),At(i+1,1,4),d,c,direction);
-                var e=At(i,.76f,top);var g=At(i+1,.76f,top);
-                Quad(c,d,g,e,Vector3.UnitZ);
-                c=At(i,.71f,top-1.3f);d=At(i+1,.71f,top-1.3f);
-                Quad(c,d,g,e,-direction);
+                // Lid planks meet the outside hoop at one height.
             }
             else Quad(a,b,d,c,direction);
             Tri(P(8,radius,c.Z),c,d,Vector3.UnitZ);

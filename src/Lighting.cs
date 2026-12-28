@@ -77,6 +77,9 @@ internal sealed class Lighting
     // artwork stays (X,Y-TorchAltitude), with a wider projected radius in Y.
     const int LightCell=32;
     internal const int TorchReach=96,TorchAltitude=8;
+    internal const float CampfireGain=1.85f;
+    Vector3? FireTint(Vector2 t)=>map.Frame.World.Campfires.Contains(t)?
+        new Vector3(1,.57f,.24f)*CampfireGain:null;
     internal static float TorchEnergy(float distanceSquared)
     {
         float fall=MathF.Max(0,1-distanceSquared/(TorchReach*TorchReach));
@@ -405,7 +408,7 @@ internal sealed class Lighting
             Array.Clear(direct);Array.Clear(reflected);
             Array.Clear(fixedLight);Array.Clear(fixedBounce);
             foreach(var t in map.Frame.Torches)
-                Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade,true);
+                Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade,true,emitterTint:FireTint(t));
             IlluminateFixtures(o,true);
             IndexTorches();
         }
@@ -925,7 +928,7 @@ internal sealed class Lighting
             if(cache!=o){
                 Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
                 if(o.Torches)foreach(var t in map.Frame.Torches)
-                    Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade);
+                    Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade,emitterTint:FireTint(t));
                 pulse=Array.Empty<PulsePixel>();
                 if(o.Torches)IlluminateFixtures(o,false);
                 cache=o;
