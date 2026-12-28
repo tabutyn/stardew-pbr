@@ -15,6 +15,13 @@ internal sealed class SpriteProfiles
     internal SpriteProfiles(int width,int height)=>(this.width,this.height)=(width,height);
 
     readonly Dictionary<int,int> grassRim=new();
+
+    readonly HashSet<int> riverlandCrown=new();
+    internal IEnumerable<int> RiverlandCrown=>riverlandCrown;
+    internal void RiverlandCap(int x,int y)
+    {
+        if((uint)x<(uint)width && (uint)y<(uint)height)riverlandCrown.Add(y*width+x);
+    }
     internal void GrassEdge(int x,int y)
     {
         if((uint)x>=width || (uint)y>=height)return;

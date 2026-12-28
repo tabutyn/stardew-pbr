@@ -109,6 +109,9 @@ internal static class MapTerrain
         short[]? farmBasin=null;
         bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
         bool beachFarm=string.Equals(farmMap,"Maps/Farm_Island",StringComparison.OrdinalIgnoreCase);
+        bool riverland=string.Equals(farmMap,"Maps/Farm_Fishing",StringComparison.OrdinalIgnoreCase);
+        bool riverlandWest=riverland && RiverlandRims.WestSite(WallTile);
+        bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
         bool beachEastReturn=beachFarm && BeachFarmWalk.NativeEastReturn(WallTile,BeachSand);
         bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase);
         int ShortRock(int x,int y)=>SecondOutdoor(buildings,x,y);
@@ -329,7 +332,7 @@ internal static class MapTerrain
             {
                 int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
                 if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
-                    y>=3 && (top.TileIndex is 371 or 396 or 443 or 539)?Above(3):-1))foot=top.TileIndex;
+                    y>=3 && (top.TileIndex is 371 or 396 or 443 or 539 or 542)?Above(3):-1))foot=top.TileIndex;
                 else if(y>=3 && top.TileIndex is >=1956 and <=1958 && top.TileSheet.SheetWidth==25 &&
                     ShoreCatalog.Family(top.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
                 {
@@ -520,6 +523,7 @@ internal static class MapTerrain
                 NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
                 BeachEastReturn:beachEastReturn && nativeCliff && x==49 && y is >=9 and <12,
+                RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
                 NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||

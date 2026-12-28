@@ -81,6 +81,25 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
+        if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
+            for(int y=0;y<4;y++)
+            for(int x=31;x<=37;x++)
+            {
+                int localX=x*16-region.X,localY=y*16-region.Y;
+                if(localX<0 || localX>=w || localY<0 || localY>=h)continue;
+                AddCap(layer.Tiles[x,y]);
+                AddCap(front?.Tiles[x,y]);
+
+                void AddCap(xTile.Tiles.Tile? t)
+                {
+                    if(t is not xTile.Tiles.StaticTile {TileSheet:{SheetWidth:25} tileSheet} ||
+                        !RiverlandRims.CrownTile(t.TileIndex) || Sheet(tileSheet) is not {Width:400,Art:{ } ink})return;
+                    int u=t.TileIndex%25*16,v=t.TileIndex/25*16;
+                    for(int row=0;row<16;row++)
+                    for(int col=0;col<16;col++)
+                        if(ink[(v+row)*400+u+col].A>=200)profiles.RiverlandCap(localX+col,localY+row);
+                }
+            }
         int firstColumn=Math.Max(0,region.X/16),firstRow=Math.Max(2,region.Y/16);
         int lastColumn=Math.Min(layer.LayerWidth-1,(region.X+w+15)/16);
         int lastRow=Math.Min(layer.LayerHeight,(region.Y+h+15)/16+3);
