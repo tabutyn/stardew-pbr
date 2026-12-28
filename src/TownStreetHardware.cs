@@ -10,18 +10,28 @@ internal static class TownBinArt
 internal sealed partial class Builder
 {
     internal static bool TownHardwareModel(Design d,int w,int h)=>
-        d==Design.MapTownLamp && w==16 && h==64 || d==Design.TownBillboard && w==64 && h==80;
+        d==Design.MapTownLamp && w==16 && h==64 || d==Design.TownBillboard && w==64 && h==80 ||
+        (d is Design.TownJoin or Design.TownSewer) && w==32 && h==32 ||
+        (d is Design.TownGrave or Design.TownGraveSide) && w==16 && h==32;
 
     internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
-        bool lamp=design==Design.MapTownLamp;
         var builder=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
-        if(lamp)builder.FitTownLamp(Ink);
-        else builder.FitTownBillboard(Ink);
+        int depth;
+        switch(design)
+        {
+            case Design.MapTownLamp: builder.FitTownLamp(Ink);depth=12;break;
+            case Design.TownJoin: builder.FitJoinBoard(Ink);depth=5;break;
+            case Design.TownGrave:
+            case Design.TownGraveSide:
+                builder.FitTownGrave(design==Design.TownGraveSide,Ink);depth=12;break;
+            case Design.TownSewer: builder.FitTownSewer(Ink);depth=32;break;
+            default: builder.FitTownBillboard(Ink);depth=14;break;
+        }
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
-        return new(faces.ToArray(),w,h,lamp?12:14,true,separateShadowParts:true){NativeContacts=true};
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
     }
 
     internal static Structure TownBin(byte[] mask,Func<int,int,uint> art)
@@ -109,6 +119,20 @@ internal sealed partial class Builder
             float face=Math.Max(0,h-y-shoulder-.72f*bevel*Math.Clamp(h-y-1,0,1));
             return (face,Math.Max(0,h-y-11.6f));
         },compact:true);
+    }
+
+    void FitJoinBoard(Func<int,int,bool> ink)
+    {
+        const int size=32;
+        // The lettering is flat on a recessed panel. The wooden header
+        // and border occupy their own raised front edge.
+        AppendPaintedVolume(size,size,(x,y)=>y<27 && ink(x,y),(x,y,_)=>
+        {
+            float near=x is >=6 and <=29 && y is >=13 and <=24?2.25f:1.18f;
+            return (size-y-near,size-y-4.35f);
+        },compact:true);
+        AppendPaintedVolume(size,size,(x,y)=>y>=27 && ink(x,y),(x,y,_)=>
+            (Math.Max(0,size-y-1.18f),Math.Max(0,size-y-4.35f)),compact:true);
     }
 
     void FitTownBillboard(Func<int,int,bool> ink)

@@ -85,6 +85,33 @@ internal static class TownStreetChecks
             board.BlocksColumn(7,brace,16,17) && !board.BlocksColumn(32,brace,16,17) &&
             board.WorldFaces.All(f=>f.CastsShadow),
             "billboard panels have scored concrete, anchored posts, and open space below the sign");
+        var signMask=HardwareMask(32,32,(x,y)=>y>=8 && (y<16?
+            TownDetails.JoinBoard(112+x,960+y):y<27?x>=3:y<31 && x is >=3 and <=6 or >=28 and <=31));
+        var sign=Builder.TownHardware(Design.TownJoin,32,32,signMask);
+        check(!TownDetails.JoinBoard(116,968) && TownDetails.JoinBoard(117,968) &&
+            TownDetails.JoinBoard(142,969) && !TownDetails.JoinBoard(143,969) &&
+            sign.Hit(4,17,out float frameHeight,out _) &&
+            sign.Hit(12,17,out float panelHeight,out _) && frameHeight-panelHeight>.75f &&
+            sign.Hit(4,29,out _,out _) && !sign.Hit(12,29,out _,out _),
+            "the sign's painted header excludes the storefront and two legs leave the recessed panel unsupported underneath");
+        var graveMask=HardwareMask(16,32,(x,y)=>y>=9 && y<=30 && x is >=2 and <=13 ||
+            y is 7 or 8 && x is >=4 and <=11);
+        var grave=Builder.TownHardware(Design.TownGrave,16,32,graveMask);
+        var sideMask=HardwareMask(16,32,(x,y)=>y is >=8 and <=29 && x is >=4 and <=12 ||
+            y is >=3 and <8 && x is >=7 and <=11 || x==2 && y==26);
+        var sideGrave=Builder.TownHardware(Design.TownGraveSide,16,32,sideMask);
+        check(grave.Hit(8,7,out float crown,out _) && crown<25 && !grave.Hit(8,5,out _,out _) &&
+            sideGrave.Hit(6,20,out float stoneNear,out _) && sideGrave.Hit(10,20,out float stoneFar,out _) &&
+            stoneNear-stoneFar>1.2f && sideGrave.Hit(2,26,out float tuft,out _) && tuft<1 &&
+            TownMarkerArt.GroundShade(0,170,0xff0b0e13u) &&
+            !TownMarkerArt.GroundShade(0,170,0xff2c2c2cu),
+            "rounded stones seat on their real bevels and the side stone leaves its grass and shadow low");
+        var coverMask=HardwareMask(32,32,(x,y)=>x is >=1 and <31 && y<31 &&
+            (x is >=5 and <27 || y is >=4 and <=27));
+        var cover=Builder.TownHardware(Design.TownSewer,32,32,coverMask);
+        check(!cover.Hit(0,0,out _,out _) && cover.Hit(10,15,out float plate,out var coverNormal) && coverNormal.Z>.99f &&
+            cover.Hit(16,5,out float handhold,out _) && plate-handhold>.45f && plate<2.5f,
+            "the low sewer cover retains its rounded rim and recessed handholds");
         var swings=Builder.Make(Design.MapTownSwings,80,80,12);
         check(swings.Hit(3,32,out _,out _) && !swings.Hit(32,32,out _,out _) &&
             swings.Hit(32,10,out float beam,out _) && beam>62 && swings.Hit(17,40,out _,out _) &&

@@ -1631,6 +1631,7 @@ internal sealed partial class MapBuildings
         // swings and slide. They cannot cast or catch elevated shadows.
         Design.MapTownSwings or Design.MapTownSlide=>!TownNative.PlaygroundSand(ink.R,ink.G,ink.B,v/16),
         Design.MapTownBin=>!TownBinArt.GroundShade(u,v,ink.PackedValue),
+        Design.TownGrave or Design.TownGraveSide=>!TownMarkerArt.GroundShade(u,v,ink.PackedValue),
         Design.TownTuft=>TownDetails.Blade(u%16,v%16),
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),

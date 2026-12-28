@@ -233,6 +233,7 @@
     <Compile Include="../src/TownFences.cs" />
     <Compile Include="../src/TownPlayground.cs" />
     <Compile Include="../src/TownStreetHardware.cs" />
+    <Compile Include="../src/TownMarkers.cs" />
     <Compile Include="../src/RimApproaches.cs" />
     <Compile Include="../src/GroundGrades.cs" />
     <Compile Include="../src/GrassTurn.cs" />

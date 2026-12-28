@@ -380,6 +380,11 @@ internal sealed partial class Builder
         Extrude(16,25,6.1f,0,new (float,float)[]{(48,74),(51,74),(54,74),(74,74)},
             u=>16+MathF.Max(0,3-MathF.Abs(u-51)));
         Box(112,144,16,25,8.1f,74);
+        // The narrow blue returns surround the curved upper corners
+        // of the separately painted recruitment board.
+        Box(112,115,16,24,0,8.1f);
+        Box(115,116,16,24,6.6f,8.1f);Box(116,117,16,24,7.5f,8.1f);
+        Box(142,143,16,24,7.5f,8.1f);Box(143,144,16,24,6.6f,8.1f);
         Box(74,112,16,25,0,74);
         // Trace the lower bevels independently. The shorter inner
         // wall has its footing behind the separate recruitment board.

@@ -52,7 +52,20 @@ internal static class TownDetails
         return row<7 || x>=16 && x<176 || row>=68 ||
             x<16 && x>=3 && x<13 || x>=179 && x<189;
     }
-    internal static bool JoinBoard(int u,int v)=>v/16==60 && u/16 is 7 or 8 && v%16>=8;
+    internal static bool JoinBoard(int u,int v)
+    {
+        int x=u-7*16,y=v%16;
+        if(v/16!=60 || (uint)x>=32)return false;
+        // The top board curves back by two pixels at each end. The
+        // blue pixels outside that wooden edge belong to the store.
+        return y switch
+        {
+            8=>x is >=5 and <30,
+            9=>x is >=4 and <31,
+            >=10=>x>=3,
+            _=>false
+        };
+    }
 }
 
 internal sealed partial class Builder
