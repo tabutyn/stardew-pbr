@@ -107,9 +107,10 @@ internal sealed partial class Terrain
                     // The local terrace contour includes its painted
                     // edge, even when this side's foot leaves the crop.
                     int col=x+area.X,row=y+area.Y;
-                    if(Tile(x,y).GroveTerrace && (SecretGrove.At(col+.5f,row+.5f)!=SecretGrove.Band.None ||
+                    var tile=Tile(x,y);
+                    if(tile.GroveTerrace && (SecretGrove.At(col+.5f,row+.5f,tile.GroveEastShelf)!=SecretGrove.Band.None ||
                         art.GroveCliffRelief!=null &&
-                            SecretGrove.NearbyBand(col,row,art.GroveEastReturn)!=SecretGrove.Band.None))
+                            SecretGrove.NearbyBand(col,row,art.GroveEastReturn,tile.GroveEastShelf)!=SecretGrove.Band.None))
                         continue;
                     var cell=new BankCell(Edge(x,y),Edge(x+1,y),Edge(x+1,y+1),Edge(x,y+1));
                     int i=y*w+x;

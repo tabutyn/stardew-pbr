@@ -64,8 +64,12 @@ internal static class FarmWalkBasins
                 =>(42,29),
             _=>(-1,-1)
         };
-        if(field.X<0 || !dry(field.X,field.Y))return null;
+        return Flood(width,height,field,dry);
+    }
 
+    internal static short[]? Flood(int width,int height,(int X,int Y) field,Func<int,int,bool> dry)
+    {
+        if((uint)field.X>=width || (uint)field.Y>=height || !dry(field.X,field.Y))return null;
         var levels=new short[width*height];
         Array.Fill(levels,(short)-1);
         var queue=new Queue<int>();

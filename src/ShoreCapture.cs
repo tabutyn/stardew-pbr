@@ -23,6 +23,7 @@ internal sealed partial class Capture
         var canopy=location.Map.GetLayer("AlwaysFront");
         bool nativeForest=world.ForestBluffs && location.Name=="Forest";
         bool caldera=tileData.Any(tile=>tile.CalderaLava);
+        bool grove=tileData.Any(tile=>tile.GroveTerrace);
         var art=new Dictionary<(TileSheet,int,bool),ShoreArt?>();
         var seaInk=new Dictionary<(TileSheet,int,bool),bool>();
         int columns=(w+15)/16,rows=(h+15)/16,ox=region.X/16,oy=region.Y/16;
@@ -92,11 +93,10 @@ internal sealed partial class Capture
             }
         }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(nativeForest || caldera)
+        if(nativeForest || caldera || grove)
         {
-            // The contact test reaches at most nine texels into the
-            // surrounding tiles. Keep these neighbours in the solve
-            // when the camera cuts through a native riverbank.
+            // Bank contacts can use texels from the adjacent tile.
+            // Preserve those tiles when the camera clips the shore.
             for(int x=-1;x<=columns;x++)
             {
                 Border(x,-1);
