@@ -47,7 +47,7 @@ internal static class DungeonChecks
         byte[] rim={MineLobbyArt.Void,MineLobbyArt.Rock,MineLobbyArt.Rock,MineLobbyArt.Void,
             MineLobbyArt.Void,MineLobbyArt.Floor,MineLobbyArt.Rock,MineLobbyArt.Void,
             MineLobbyArt.Rock,MineLobbyArt.Void,MineLobbyArt.Void,MineLobbyArt.Rock};
-        MasteryCaveArt.CutDetached(rim,4,3);
+        DungeonArt.CutDetachedStone(rim,4,3);
         check(rim[1]==MineLobbyArt.Rock && rim[2]==MineLobbyArt.Rock && rim[5]==MineLobbyArt.Floor &&
               rim[6]==MineLobbyArt.Rock && rim[8]==MineLobbyArt.Void && rim[11]==MineLobbyArt.Void,
             "Mastery Cave retains the connected stone shell without isolated flecks in orbit");
@@ -111,6 +111,12 @@ internal static class DungeonChecks
               sides.Stencils.All(stroke=>stroke.Line==CliffLine.Single && stroke.AX<42) &&
               !sides.Authored().HasEdits && CliffTracing.CaveSides(sides,viewArea,Wall,Floor,(_,_)=>0).SameGeometry(sides),
             "a level cave plan keeps exact side and rear stone contacts but ignores tiny isolated flecks");
+        check(DungeonArt.SkullEntry("Maps/SkullCave") && DungeonArt.WitchEntry("Maps/WitchWarpCave") &&
+              !DungeonArt.EntryRoom(true,16,10,(_,_)=>-1) &&
+              DungeonArt.EntryRoom(true,16,10,(x,y)=>(x,y) switch {(6,0)=>93,(4,1)=>65,(9,4)=>133,_=>-1}) &&
+              DungeonArt.EntryWall(299) && DungeonArt.EntryWall(351) &&
+              !DungeonArt.EntryWall(345) && !DungeonArt.EntryWall(287),
+            "the native Skull Cavern entry joins the carved shrine and inset door to the stone course");
 
         var caveView=new MapRegion(0,0,48,50);
         int Cap(int x)=>12+x/9-(x%6==2?1:0);
@@ -151,5 +157,17 @@ internal static class DungeonChecks
             "an unlit mine wall keeps its native projection and meets the authored floor at its foot");
         check(view.SurfaceAt(12,3)==null && view.SurfaceAt(12,22) is {Z:0},
             "the camera removes matte darkness and retains even a pitch-black physical cave floor");
+
+        var crop=new byte[16*16];
+        for(int y=0;y<16;y++)
+            Array.Copy(paint,y*width+16,crop,y*16,16);
+        var croppedFrame=new Frame(16,16,new byte[crop.Length*3],new int[crop.Length],
+            frame.Sprites,Array.Empty<Vector2>(),Tiles:new TileInfo[1],Area:new MapWindow(16,0,16,16));
+        croppedFrame.World.MineWallPaint=crop;
+        croppedFrame.World.EntryRoom=(width,height,paint,true);
+        var cropped=new Scene(croppedFrame);
+        check(cropped.Pick(8,9).Point.Z==scene.Pick(24,9).Point.Z &&
+              cropped.Pick(8,9).Normal==scene.Pick(24,9).Normal,
+            "the small native entry keeps its grade when the whole cave floor is below the capture");
     }
 }

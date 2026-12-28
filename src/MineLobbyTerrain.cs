@@ -23,10 +23,10 @@ internal sealed partial class Terrain
     {
         if(minePaint==null)return;
         mineRgb=frame.Rgb;
-        DungeonWallField=Array.IndexOf(minePaint,MineLobbyArt.Floor)>=0;
+        DungeonWallField=frame.World.EntryRoom!=null || Array.IndexOf(minePaint,MineLobbyArt.Floor)>=0;
         if(DungeonWallField)
         {
-            FitDungeonWalls(minePaint);
+            FitDungeonWalls(minePaint,frame);
             return;
         }
         var bases=new int[w*h];

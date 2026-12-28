@@ -15,6 +15,7 @@ internal sealed class WorldGeometry
     internal uint[]? CalderaRock;
     internal readonly Dictionary<int,byte[]> ShoreToes=new();
     internal byte[]? MineWallPaint;
+    internal (int Width,int Height,byte[] Paint,bool Skull)? EntryRoom;
     internal bool CenterWarehouse, Maze;
     internal CenterRoomArt.Layout CenterLayout;
     internal bool[]? OrbitMatte;

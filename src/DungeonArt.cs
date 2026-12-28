@@ -51,6 +51,20 @@ internal static class DungeonArt
     internal static bool FixedCave(string? map)=>map?.Replace('\\','/').ToLowerInvariant() is
         "maps/farmcave" or "maps/island_farmcave" or "maps/skullcave" or "maps/witchwarpcave" or "maps/islandsoutheastcave";
 
+    internal static bool SkullEntry(string? path)=>path?.Replace((char)92,'/').Equals(
+        "maps/skullcave",StringComparison.OrdinalIgnoreCase)==true;
+    internal static bool WitchEntry(string? path)=>path?.Replace((char)92,'/').Equals(
+        "maps/witchwarpcave",StringComparison.OrdinalIgnoreCase)==true;
+
+    internal static bool EntryRoom(bool skull,int width,int height,Func<int,int,int> wall)=>
+        skull ? width==16 && height==10 && (wall(6,0),wall(4,1),wall(9,4))==(93,65,133):
+            width==10 && height==10 && (wall(1,1),wall(7,1),wall(0,5))==(85,109,148);
+
+    // The painted skull and its plinth complete the right-hand stone
+    // course. The wooden door is mounted against the left-hand course.
+    internal static bool EntryWall(int tile)=>tile is 270 or 271 or 286 ||
+        tile is >=299 and <=351 && (tile-299)%16<5;
+
     internal const int LairColumns=8;
 
     internal static bool Lair(string? map)=>map?.Replace('\\','/').Equals(
@@ -103,6 +117,37 @@ internal static class DungeonArt
                 visited[i]=true;
                 floor.Add(i);
             }
+        }
+    }
+
+    // Retain the continuous stone shell joined to the original floor.
+    // Isolated scenery outside the room still exists in the source image.
+    internal static void CutDetachedStone(byte[] paint,int width,int height)
+    {
+        var attached=new bool[paint.Length];
+        var pending=new Queue<int>();
+        for(int i=0;i<paint.Length;i++)
+        {
+            if(paint[i]!=MineLobbyArt.Floor)continue;
+            attached[i]=true;
+            pending.Enqueue(i);
+        }
+        while(pending.TryDequeue(out int i))
+        {
+            int x=i%width,y=i/width;
+            if(x>0)Join(i-1);
+            if(x+1<width)Join(i+1);
+            if(y>0)Join(i-width);
+            if(y+1<height)Join(i+width);
+        }
+        for(int i=0;i<paint.Length;i++)
+            if(paint[i]==MineLobbyArt.Rock && !attached[i])paint[i]=MineLobbyArt.Void;
+
+        void Join(int i)
+        {
+            if(attached[i] || paint[i]!=MineLobbyArt.Rock)return;
+            attached[i]=true;
+            pending.Enqueue(i);
         }
     }
 
@@ -163,36 +208,6 @@ internal static class MasteryCaveArt
             MineLobbyArt.Rock:MineLobbyArt.Void;
     }
 
-    // Detached stones and faded leaves stay in the original painted view.
-    // Orbit only gets the rock shell that actually joins the chamber.
-    internal static void CutDetached(byte[] paint,int width,int height)
-    {
-        var attached=new bool[paint.Length];
-        var pending=new Queue<int>();
-        for(int i=0;i<paint.Length;i++)
-        {
-            if(paint[i]!=MineLobbyArt.Floor)continue;
-            attached[i]=true;
-            pending.Enqueue(i);
-        }
-        while(pending.TryDequeue(out int i))
-        {
-            int x=i%width,y=i/width;
-            if(x>0)Join(i-1);
-            if(x+1<width)Join(i+1);
-            if(y>0)Join(i-width);
-            if(y+1<height)Join(i+width);
-        }
-        for(int i=0;i<paint.Length;i++)
-            if(paint[i]==MineLobbyArt.Rock && !attached[i])paint[i]=MineLobbyArt.Void;
-
-        void Join(int i)
-        {
-            if(attached[i] || paint[i]!=MineLobbyArt.Rock)return;
-            attached[i]=true;
-            pending.Enqueue(i);
-        }
-    }
 
     static (byte Top,byte Bottom)[] FloorBands()
     {
