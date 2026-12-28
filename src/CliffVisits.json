@@ -49,6 +49,7 @@
   {"Label":"Southeast sea arch","Source":"Island_SE","X":37,"Y":23},
   {"Label":"Bus Stop rim","Source":"BusStop","X":29,"Y":5},
   {"Label":"Road ridge","Source":"BusStop","X":39,"Y":10},
+  {"Label":"Bus Stop north shelf","Source":"BusStop","X":43,"Y":6},
   {"Label":"Low road bank","Source":"BusStop","X":12,"Y":22},
   {"Label":"Mountain trail","Source":"Mountain","X":11,"Y":6},
   {"Label":"Mountain ridge","Source":"Mountain","X":31,"Y":6},

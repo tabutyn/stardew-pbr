@@ -144,7 +144,7 @@
         "map": "Maps/BusStop",
         "phase": 0,
         "through": null,
-        "stops": 3,
+        "stops": 4,
         "frames": 96,
         "stations": [
           288,
@@ -569,6 +569,13 @@
       },
       {
         "page": "BusStop",
+        "stop": "Bus Stop north shelf",
+        "frames": [
+          "cliff:outdoorsTileSheet:442"
+        ]
+      },
+      {
+        "page": "BusStop",
         "stop": "Low road bank",
         "frames": [
           "cliff:outdoorsTileSheet2:377",
@@ -740,8 +747,7 @@
         "page": "Farm_Island",
         "stop": "Beach Farm descent",
         "frames": [
-          "cliff:outdoorsTileSheet:372",
-          "cliff:outdoorsTileSheet:442"
+          "cliff:outdoorsTileSheet:372"
         ]
       },
       {
@@ -1981,8 +1987,8 @@
         ],
         "inAssembly": true,
         "demo": true,
-        "review": "Maps/Farm_Island (36,17) \u00B7 Beach Farm cave",
-        "distance": 2,
+        "review": "Maps/BusStop (44,5) \u00B7 Bus Stop north shelf",
+        "distance": 1,
         "placements": 209,
         "first": "Maps/Backwoods (21,8)",
         "locations": [
@@ -2076,7 +2082,7 @@
         ],
         "inAssembly": true,
         "demo": true,
-        "review": "Maps/Farm_Mining (68,25) \u00B7 Hill-top east turn",
+        "review": "Maps/BusStop (45,4) \u00B7 Bus Stop north shelf",
         "distance": 2,
         "placements": 159,
         "first": "Maps/Backwoods (22,7)",
@@ -2792,7 +2798,7 @@
         ],
         "inAssembly": true,
         "demo": true,
-        "review": "Maps/Farm_Mining (59,9) \u00B7 Hill-top shelf",
+        "review": "Maps/BusStop (42,5) \u00B7 Bus Stop north shelf",
         "distance": 1,
         "placements": 552,
         "first": "Maps/Backwoods (31,8)",
@@ -3246,7 +3252,7 @@
         ],
         "inAssembly": true,
         "demo": true,
-        "review": "Maps/Farm_Mining (60,9) \u00B7 Hill-top shelf",
+        "review": "Maps/BusStop (43,5) \u00B7 Bus Stop north shelf",
         "distance": 1,
         "placements": 781,
         "first": "Maps/Backwoods (26,7)",
