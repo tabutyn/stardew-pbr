@@ -190,6 +190,64 @@ internal sealed partial class Builder
         foreach(int y in new[]{3,18})Box(x,x+9,y,y+6,0,6);
     }
 
+    internal static Structure FitTownTrailer(byte[] paint,Func<int,int,uint> pixel)
+    {
+        const int w=124,h=64;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && paint[y*w+x]!=0;
+        bool Wheel(int x,int y)=>y>=58 && (x is >=16 and <=28 or >=95 and <=107);
+        bool Step(int x,int y)=>y>=60 && x is >=44 and <=63;
+
+        // The white roof of the native trailer curves over the face.
+        // The door, paired windows and side hatch sit on the grey panel
+        // beneath it. Grounded wheels and the step use their own outlines.
+        int shell=builder.AppendPaintedVolume(w,h,(x,y)=>y<=60 && Ink(x,y) && !Wheel(x,y) && !Step(x,y),
+            (x,y,_)=>
+            {
+                float row=h-y;
+                float shoulder=Math.Max(0,6-Math.Min(x,w-x))*.39f;
+                float roof=y<=8?39.2f+.45f*y:42.8f-.225f*(y-8);
+                float z=y<=22?roof:row-2.35f;
+                z=Math.Clamp(z-shoulder+Trim(x,y),0,row);
+                float rear=Math.Clamp(row-26.1f,0,z);
+                return (z,Math.Max(rear,Math.Min(1.35f,.75f*z)));
+            },compact:true);
+        int wheels=builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && Wheel(x,y),(x,y,_)=>
+        {
+            float radius=MathF.Abs(x-(x<50?22.5f:101.5f))/6.5f;
+            float round=MathF.Sqrt(Math.Max(0,1-radius*radius));
+            float z=Math.Max(0,h-y-(1-round)*.95f);
+            return (z,Math.Clamp(h-y-4.25f,0,z));
+        },compact:true);
+        int step=builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && Step(x,y),(x,y,_)=>
+            (Math.Min(1.4f,h-y),0),compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,Math.Max(shell,Math.Max(wheels,step)),true,
+            separateShadowParts:true){NativeContacts=true};
+
+        float Trim(int x,int y)
+        {
+            uint c=pixel(Math.Min(x,w-1),Math.Min(y,h-1));
+            int red=(int)(c&255),green=(int)(c>>8&255),blue=(int)(c>>16&255);
+            if(x is >=34 and <=52 && y is >=6 and <=14)
+                return red<210?.95f:.75f; // low rectangular skylight and surrounding lip
+            if(x is >=87 and <=97 && y is >=4 and <=13 && red<225)
+            {
+                float r=MathF.Abs(x-92.5f)/5.5f;
+                return .55f+1.6f*MathF.Sqrt(Math.Max(0,1-r*r));
+            }
+            if((x is >=13 and <=29 or >=95 and <=111) && y is >=29 and <=45 ||
+               x is >=49 and <=59 && y is >=34 and <=44)
+                return green>red+18 && blue>green+8?-.68f:.44f;
+            if(x is >=43 and <=65 && y is >=27 and <=59)
+                return x is <=46 or >=62 || y<=30?1.05f:.45f;
+            if(x is >=76 and <=89 && y is >=35 and <=44 or >=48 and <=56)
+                return red>150?.65f:.43f;
+            return y is >=50 and <=53?.45f:0;
+        }
+    }
+
     void MapBeachCabin()
     {
         Box(3,77,1,57,0,5);

@@ -10,6 +10,18 @@ internal static class TownFormChecks
         var sam=Build(Design.MapSamHouse,128,164);
         check(sam.Hit(52,3,out _,out _) && !sam.Hit(12,14,out _,out _) &&
               sam.Hit(35,159,out _,out _) && sam.Hit(35,163,out _,out var sill) && sill.Y>.99f,"Sam's steep roof narrows at the ridge and the facade meets its sill");
+        bool TrailerInk(int x,int y)=>y is >=4 and <=59 && x is >=2 and <122 ||
+            y>=60 && (x is >=19 and <=26 or >=46 and <=62 or >=98 and <=104);
+        var trailerArt=Enumerable.Range(0,124*64).Select(i=>TrailerInk(i%124,i/124)?(byte)1:(byte)0).ToArray();
+        var trailer=Builder.FitTownTrailer(trailerArt,(x,y)=>
+            y is >=6 and <=12 && (x is >=34 and <=52 or >=88 and <=97)?0xff8a8a8au:
+            x is >=19 and <=25 && y is >=33 and <=40?0xffaf8b53u:0xfffefefeu);
+        check(trailer.NativeContacts && trailer.WorldFaces.All(f=>f.CastsShadow) &&
+            Enumerable.Range(0,trailerArt.Length).All(i=>trailer.Hit(i%124,i/124,out _,out _)==(trailerArt[i]!=0)) &&
+            trailer.Hit(44,9,out float roofHatch,out _) && trailer.Hit(58,9,out float roofPaint,out _) && roofHatch>roofPaint &&
+            trailer.Hit(22,63,out float wheel,out _) && wheel<.7f &&
+            trailer.Hit(53,61,out float step,out var stepNormal) && step<=1.4f && stepNormal.Z>.9f,
+            "the native trailer fits its roof equipment, paired wheels and step using the same solid as the shadow");
         var haley=Build(Design.MapHaleyHouse,127,159);
         check(haley.Hit(22,11,out _,out _) && haley.Hit(83,6,out _,out _) && !haley.Hit(47,10,out _,out _)
             && haley.Hit(87,156,out _,out _) && !haley.Hit(49,155,out _,out _),

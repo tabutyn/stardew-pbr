@@ -107,6 +107,12 @@ internal static class SpriteSkin
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
+            if(art!=null && sprite.Design==Design.MapTrailer && sprite.Width==124 && sprite.Height==64)
+            {
+                var trailer=Builder.FitTownTrailer(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=trailer,Depth=trailer.RearDepth};
+                continue;
+            }
             if(art!=null && sprite.Design==Design.MapTownBin && sprite.Width==16 && sprite.Height==32)
             {
                 var bin=Builder.TownBin(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
