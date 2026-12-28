@@ -50,7 +50,7 @@ internal sealed class SpriteProfiles
 
     internal static bool RockTile(int tile)
     {
-        if(MapGeometry.IsCliff(tile) || CliffTaper.IsRock(tile) || tile is 291 or 316 or 341 or 296 or 321 or 346 or 371 or 396 or 391 or 394 or 416 or 419 or 438 or 439 or 445 or 447 or 448
+        if(MapGeometry.IsCliff(tile) || CliffTaper.IsRock(tile) || tile is 291 or 316 or 341 or 296 or 321 or 346 or 371 or 396 or 399 or 391 or 394 or 416 or 419 or 438 or 439 or 445 or 447 or 448
             or 1341 or 1343 or 1344 or 1366 or 1368 or 1369 or 1391 or 1393 or 1394
             or >=1742 and <=1745 or >=1767 and <=1770 or >=1792 and <=1795 or 1817 or 1820)return true;
         for(int j=0;j<=4;j++)
@@ -151,6 +151,7 @@ internal sealed class SpriteProfiles
     internal SpriteProfiles? RailroadCliffs,CaveEntryInk,CalderaCrownInk;
     internal SpriteProfiles? SewerApron;
     internal SpriteProfiles? TownEastInk,TownRiverInk;
+    internal readonly List<Terrain.CliffCourseMesh> TownMeshes=new();
     internal bool NativeTownTerrain,TownWestReturn;
     internal CliffProfile?[]? TownRidge;
     internal MountainEastCliff? MountainEastCourse;

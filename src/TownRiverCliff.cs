@@ -58,17 +58,15 @@ internal static class TownRiverCliff
         float water=new CliffPlane(axis,Terrain.DefaultWater,UpperWater).Height(row);
         float stream=Smooth((x-FallLeft)/5)*Smooth((FallRight-x)/5);
         float weir=stone+(water-stone)*stream;
-        // The fence crosses a sloping dirt approach between the two
-        // courses. It has the same upper and lower landings as the rock.
-        float west=new CliffPlane(76+3*Smooth((x-1392)/16),0,Shelf).Height(row);
-        if(x<PathLeft)return Math.Max(west,WestSide(x,row));
-        if(x<PathRight)
+        // The two vertical rock ends frame a low passage through
+        // the weir. The fence above the path is not a stair landing.
+        if(x<PathLeft)
         {
-            float road=GroundRamp.Grade(row-10,86,Shelf,12);
-            float join=Smooth((x-PathLeft)/12)*Smooth((PathRight-x)/12);
-            float outer=west+(stone-west)*Smooth((x-PathLeft)/(PathRight-PathLeft));
-            return outer+(road-outer)*join;
+            float west=new CliffPlane(76+3*Smooth((x-1392)/16),0,Shelf).Height(row);
+            return Math.Max(west,WestSide(x,row))*Smooth((PathLeft-x)/3);
         }
+        if(x<=PathRight)return 0;
+        if(x<PathRight+3)return stone*Smooth((x-PathRight)/3);
         // The right end joins the upstream face of the east shelf.
         float east=Smooth((x-1568)/(Right-1568));
         return weir+(TownCliffCourses.EastBase(x,row)-weir)*east;

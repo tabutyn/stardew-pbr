@@ -436,7 +436,7 @@ internal sealed partial class Capture
                 if(tile==null || tile.TileSheet.SheetWidth!=25 ||
                     !guided && tile.TileIndex!=foot && (tile.TileIndex,foot)!=(523,543))return null;
                 int id=tile.TileIndex;
-                if(id is not (365 or 370 or 371 or 396 or 442 or 443 or 523 or >=539 and <=548 or
+                if(id is not (365 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548 or
                     1708 or 1710 or >=1956 and <=1958))return null;
                 if(!ShoreCatalog.Family(tile.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))return null;
                 int Above(int n)

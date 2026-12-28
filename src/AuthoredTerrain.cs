@@ -257,6 +257,11 @@ internal sealed partial class Terrain
         // cross sections can run sideways, with no floor under the toe.
         float? TownLanding(int col,int x,float lip,float toe)
         {
+            foreach(var mesh in art.TownMeshes)
+            {
+                var site=mesh.Site;
+                if(mesh.Owns(col) && lip<site.Bottom && toe>site.Top)return site.Base;
+            }
             foreach(var (site,relief,feet) in art.TownCliffs)
             {
                 if(col<site.Left || col>=site.Right || lip>=site.Bottom || toe<=site.Top)continue;

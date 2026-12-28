@@ -47,7 +47,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518 ||
             (Crest,Upper,Lower) is (492,493,518) or (496,521,518) ||
             (Cap,Crest,Upper,Lower)==(295,320,493,518),
-        544=>(Crest,Upper,Lower) is (469,494,519) or (446,492,346),
+        544=>(Crest,Upper,Lower) is (469,494,519) or (446,492,346) or (468,320,519),
         >=545 and <=548=>Crest==(Foot==545?470:-1) && Upper==(Foot<=546?Foot-50:-1) &&
             Lower==(Foot<=547?Foot-25:-1),
         1708 or 1710=>Crest==Foot-75 && Upper==Foot-50 && Lower==Foot-25,
@@ -58,9 +58,11 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         443=>Crest==368 && Upper==393 && Lower is 418 or 448 || (Crest,Upper,Lower) is (296,321,346),
         539=>(Crest,Upper,Lower) is (464,489,514) or (464,493,518) or (290,489,514),
         540=>Crest==465 && Upper==490 && Lower==515 && Cap is 440 or -1,
-        371 or 396=>Crest==296 && Upper==321 && Lower==346,
+        399=>(Crest,Upper,Lower)==(467,492,346),
+        371 when (Crest,Upper,Lower) is (342,367,346) or (468,518,346) or (296,321,517)=>true,
+        371 or 396=>Crest==296 && Upper==321 && (Lower==346 || Foot==371 && Lower==448),
         365=>Crest is 290 or 467 && Upper==315 && Lower==340,
-        370=>Crest==295 && Upper==320 && Lower==345,
+        370=>Crest==295 && Upper==320 && Lower is 345 or 448,
         _=>false
     };
 

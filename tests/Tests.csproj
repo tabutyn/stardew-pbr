@@ -222,6 +222,8 @@
     <Compile Include="../src/ForestFarmRim.cs" />
     <Compile Include="../src/WestGorgeSlope.cs" />
     <Compile Include="../src/TownTerraces.cs" />
+    <Compile Include="../src/TownApproaches.cs" />
+    <Compile Include="../src/CliffCourseMesh.cs" />
     <Compile Include="../src/Sections.cs" />
     <Compile Include="../src/MapGeometry.cs" />
     <Compile Include="../src/TownStreet.cs" />

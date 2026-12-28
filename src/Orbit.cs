@@ -1324,8 +1324,12 @@ internal sealed partial class Survey
                 // visible game texels. Keep its join behind the painted
                 // crest when the native camera looks down the same ray.
                 bool hiddenVineTurn=land.VineFace(i) || land.VineFace(i-w);
-                Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn);
-                Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY,unpainted:hiddenVineTurn);
+                // The original camera sees only the painted rear lip.
+                // Its underside and the new vertical wall exist in orbit.
+                bool rearRock=land.FarmBack(i) && !scene.Frame.NativeFarmCourses;
+                Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn || rearRock,paintHiddenGround:rearRock);
+                Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY,
+                    unpainted:hiddenVineTurn || rearRock,rockSide:rearRock);
                 // At the ends of a rear stair cut, the lower plane runs
                 // behind the shoulder. Close its triangle against the
                 // side wall, where the projected edges meet at a point.
