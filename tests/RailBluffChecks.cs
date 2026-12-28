@@ -94,5 +94,30 @@ internal static class RailBluffChecks
             RailApproach.ReturnRise(1088,360)==0 && RailApproach.ReturnRise(1104,360)==60 &&
             RailApproach.ReturnRise(1104,590)==0,
             "the timber flight joins level landings, and the north and yard bends meet their own floors");
+
+        const int width=32;
+        var paint=new SpriteProfiles(width+3,176);
+        for(int y=39;y<140;y++)
+        for(int x=0;x<width+3;x++)paint.Stone(x,y,(byte)(80+x%4*8+y%12),grass:y<41);
+        Scene NorthWall(int top,int height,bool nativeInk)
+        {
+            var profiles=new SpriteProfiles(width,height);
+            if(nativeInk)profiles.RailroadCliffs=paint;
+            var tiles=Enumerable.Repeat(new TileInfo(false,RailBluffBand:RailApproach.NorthWall),
+                width*height/256).ToArray();
+            var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
+                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<System.Numerics.Vector2>(),
+                Tiles:tiles,Area:new(768,top,width,height)){Profiles=profiles,Reconstruction=Reconstruction.Game};
+            return new Scene(frame);
+        }
+        var full=NorthWall(16,144,true);
+        var cut=NorthWall(96,64,true);
+        var nominal=NorthWall(96,64,false);
+        check(cut.Terrain!.Height(8)!=nominal.Terrain!.Height(8) &&
+            Enumerable.Range(0,width*64).All(i=>
+                cut.Terrain.Height(i)==full.Terrain!.Height(i+width*80) &&
+                cut.SurfaceNormal[i]==full.SurfaceNormal[i+width*80] &&
+                cut.Normal[i]==full.Normal[i+width*80]),
+            "a clipped Railroad wall uses the same native crest, toe and rock normals as the wider view");
     }
 }

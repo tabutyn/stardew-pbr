@@ -1574,7 +1574,7 @@ internal sealed partial class Terrain
                 s.Ground[i]=!IsFace(i);
                 var n=IsFace(i)?FaceNormal(i):IsRamp(i)?RampNormal(i):HasCorners(i)?Corners(i).Normal:Vector3.UnitZ;
                 s.SurfaceNormal[i]=n;
-                s.Normal[i]=s.Ground[i]?n:s.Frame.Profiles?.RockNormal(x,y,n)??n;
+                s.Normal[i]=s.Ground[i]?n:RockMaterialNormal(s.Frame,x,y,n);
             }
             else if(Bank(i) && s.Ground[i])
             {
@@ -1596,7 +1596,8 @@ internal sealed partial class Terrain
                 s.Ground[i]=false;
                 s.Height[i]=Height(i);
                 var n=s.SurfaceNormal[i]=FaceNormal(i);
-                s.Normal[i]=s.Frame.Profiles?.RockNormal(x,y,n,(n.X>.52f && Tile(x,y).IslandTrailReturn || n.X<-.52f && Tile(x,y).IslandEastReturn))??n;
+                s.Normal[i]=RockMaterialNormal(s.Frame,x,y,n,
+                    n.X>.52f && Tile(x,y).IslandTrailReturn || n.X<-.52f && Tile(x,y).IslandEastReturn);
                 s.Materials[i]=new Material(0,.84f);
             }
             else if(!s.Frame.FarmCliffs && kind==Kind.Ridge)
@@ -1637,5 +1638,12 @@ internal sealed partial class Terrain
         scene.Blockers[index]=(byte)Math.Clamp((int)MathF.Ceiling(height),0,255);
         scene.BlockerOwner[index]=ShadowOwner;
         TrailClearance(index,Math.Max(height,floor[index]));
+    }
+
+    Vector3 RockMaterialNormal(Frame frame,int x,int y,Vector3 normal,bool side=false)
+    {
+        if(Tile(x,y).RailBluffBand!=0 && frame.Profiles?.RailroadCliffs is { } ink)
+            return ink.RockNormal(x+1,y+frame.Area.Y,normal);
+        return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }
 }
