@@ -160,7 +160,7 @@ internal sealed partial class Terrain
                 float Side(int u,int v)=>TownTerraces.WestHeight(col+u,row+v);
                 var side=new BankCell(Side(0,0),Side(1,0),Side(1,1),Side(0,1));
                 returnDetail.Remove(i);
-                SetHilltopCell(x,y,side,Math.Abs(side.A-side.B)>1 || Math.Abs(side.D-side.C)>1);
+                SetTownCell(x,y,side,Math.Abs(side.A-side.B)>1 || Math.Abs(side.D-side.C)>1);
                 continue;
             }
             if(!TownTerraces.Interior(col+.5f,row+.5f))continue;
@@ -170,7 +170,11 @@ internal sealed partial class Terrain
             bool bare=frame.Profiles?.Sample(x,y)==0;
             if(row+.5f<lip || bare && !IsFace(i) && row+.5f<(lip+toe)*.5f)
             {
-                if(!IsFace(i) || bare)SetHilltopFlat(x,y,TownTerraces.Terrace);
+                if(!IsFace(i) || bare)
+                {
+                    rockCaps.Remove(i);
+                    SetHilltopFlat(x,y,TownTerraces.Terrace);
+                }
                 continue;
             }
             if(row+.5f>=toe || frame.Profiles?.Sample(x,y) is not >0)continue;
@@ -181,7 +185,7 @@ internal sealed partial class Terrain
                 return new CliffPlane((top+TownTerraces.Terrace+baseRow)*.5f,0,TownTerraces.Terrace).Height(row+v);
             }
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-            SetHilltopCell(x,y,cell,cell.Top-cell.Bottom>.15f);
+            SetTownCell(x,y,cell,cell.Top-cell.Bottom>.15f);
         }
     }
 
@@ -209,7 +213,7 @@ internal sealed partial class Terrain
                 if(y<ramp.Top)
                 {
                     float Z(int u,int v)=>bowl.Height(x+u-center,y+v-ramp.Top);
-                    SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                    SetTownCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
                 }
                 else if(y<ramp.Bottom)
                 {

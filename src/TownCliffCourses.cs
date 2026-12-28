@@ -130,6 +130,15 @@ internal static class TownCliffCourses
 
 internal sealed partial class Terrain
 {
+    // A complete course replaces the individual stamp at this pixel.
+    // Its old turf height would otherwise resurface on top of the new
+    // bevel and cast a second shadow from the old shelf.
+    void SetTownCell(int x,int y,BankCell cell,bool wall)
+    {
+        rockCaps.Remove(y*w+x);
+        SetHilltopCell(x,y,cell,wall);
+    }
+
     void FitTownCliffCourses(Frame frame)
     {
         if(frame.Profiles?.TownCliffs is not { Count:>0 } courses)return;
@@ -179,7 +188,7 @@ internal sealed partial class Terrain
                 }
                 var west=planes[col-left];
                 var east=planes[col-left+1];
-                SetHilltopCell(x,y,new(Height(0,0),Height(1,0),Height(1,1),Height(0,1)),
+                SetTownCell(x,y,new(Height(0,0),Height(1,0),Height(1,1),Height(0,1)),
                     west.Height(row)>west.Height(row+1) || east.Height(row)>east.Height(row+1));
             }
         }
@@ -231,7 +240,7 @@ internal sealed partial class Terrain
                 a=cell.D;b=cell.C;
                 if(!HilltopDry(Tile(x,y)) || Bank(i) || IsRamp(i) || CoastAt(x,y)!=null)continue;
                 returnDetail.Remove(i);
-                SetHilltopCell(x,y,cell,cell.Top-cell.Bottom>.15f ||
+                SetTownCell(x,y,cell,cell.Top-cell.Bottom>.15f ||
                     Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.5f);
             }
         }
@@ -259,7 +268,7 @@ internal sealed partial class Terrain
                 float rim=Math.Clamp(Math.Min(z-low,high-z)/6,0,1);
                 return Math.Clamp(z+relief.Depth(inkX,inkY)*rim*.48f,low,high);
             }
-            SetHilltopCell(x,y,new(Shape(stone.A,0,0),Shape(stone.B,1,0),
+            SetTownCell(x,y,new(Shape(stone.A,0,0),Shape(stone.B,1,0),
                 Shape(stone.C,1,1),Shape(stone.D,0,1)),wall);
         }
     }

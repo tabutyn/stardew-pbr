@@ -127,7 +127,7 @@ internal sealed partial class Terrain
             bool path=col is >=TownRiverCliff.PathLeft and <TownRiverCliff.PathRight;
             bool wall=falling || !path && (cell.Top-cell.Bottom>.85f ||
                 MathF.Max(MathF.Abs(cell.A-cell.B),MathF.Abs(cell.D-cell.C))>1.5f);
-            SetHilltopCell(x,y,cell,wall);
+            SetTownCell(x,y,cell,wall);
             if(falling)distance[i]=0;
         }
         WaterPixels.RemoveAll(i=>TownRiverCliff.Falling(i%w+area.X,i/w+area.Y) && distance[i]==0);

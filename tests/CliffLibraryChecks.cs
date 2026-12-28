@@ -575,6 +575,25 @@ internal static class CliffLibraryChecks
                 RailHeight(col,y)==referenceRail.Height((y-960)*96+col-1984))),
             "the rail model keeps the same ledge and flat path under a shifted guide and a clipped view");
 
+        Terrain Turf(bool complete)
+        {
+            const int w=64,h=160;
+            var art=new SpriteProfiles(w,h);
+            var tiles=new TileInfo[w*h/256];
+            tiles[7*4+1]=new(false,CliffFoot:542,Cliff:model);
+            art.RegisterCliff(1,7,model);
+            if(complete)art.TownCliffs.Add((rail,railInk,Array.Empty<int>()));
+            return new Terrain(new Frame(w,h,Array.Empty<byte>(),new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(1984,1216,w,h)){
+                Profiles=art,Reconstruction=Reconstruction.Game,
+                TurfHeights=Enumerable.Repeat((byte)32,(w+1)*(h+1)).ToArray()},tiles);
+        }
+        var stamp=Turf(false);
+        var shelf=Turf(true);
+        check(Enumerable.Range(0,160).Any(y=>stamp.CapJoint(y*64+24,y*64+25)) &&
+            Enumerable.Range(0,160).All(y=>shelf.Height(y*64+24)==2 && !shelf.CapJoint(y*64+24,y*64+25)),
+            "the complete Town shelf clears the old turf cap instead of lifting the field back onto the stone");
+
         int Weir(int x,int y)=>(x,y) switch
         {
             (87,1)=>469,(87,4)=>544,(91,3)=>516,(91,4)=>541,(92,1)=>467,(92,3)=>517,

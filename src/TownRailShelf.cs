@@ -103,7 +103,7 @@ internal sealed partial class Terrain
                 bool wall=(cell.A+cell.B-cell.C-cell.D)*.5f>.36f ||
                     relief.Stone(col-span.Left,v) && Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.C-cell.D))>.75f;
                 returnDetail.Remove(i);
-                SetHilltopCell(x,y,cell,wall);
+                SetTownCell(x,y,cell,wall);
             }
         }
 
