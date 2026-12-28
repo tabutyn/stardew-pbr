@@ -86,6 +86,13 @@ internal static class RiverbankChecks
         check(WaterSurface.PaintedWater(0xffca9838) && !WaterSurface.PaintedWater(0xff154e8e) &&
               !WaterSurface.PaintedWater(0xff24e5d5) && !WaterSurface.PaintedWater(0),
             "still water follows blue map ink on mixed tiles");
+        uint[] shallows={0xffadd300,0xff70af0e,0xffccf74f,0xff9dde00,0xffa8d500};
+        check(shallows.All(ink=>WaterSurface.Reference(ink,islandAtlas:true)==WaterSurface.Bed.Lake &&
+            WaterSurface.Reference(ink)==WaterSurface.Bed.Shallows &&
+            ShoreFit.Classify("island_tilesheet_1",ink)==ShoreFit.Contact.Water) &&
+            WaterSurface.Reference(0xff6abaee,islandAtlas:true)==WaterSurface.Bed.Land &&
+            ShoreFit.Classify("island_tilesheet_1",0xff6abaee)==ShoreFit.Contact.Land,
+            "still turquoise ocean stays level across island atlas transitions while native sand remains dry");
         var s = Bank();
         var deck = s.Pick(36, 68);
         var high = Bank(16).Pick(36, 64);

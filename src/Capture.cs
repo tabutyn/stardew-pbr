@@ -837,7 +837,7 @@ internal sealed partial class Capture
         internal readonly int Width,Height;
         internal readonly string Name;
         internal readonly Color[]? Art;
-        internal readonly bool Cursors;
+        internal readonly bool Cursors,IslandBed;
         internal Color[]? Shore;
         internal SheetCoverage? Coverage;
         internal Atlas(Texture2D texture,Color[]? art)
@@ -846,6 +846,7 @@ internal sealed partial class Capture
             Name=(texture.Name??"").Replace((char)92,'/').ToLowerInvariant();
             Art=art;
             Cursors=texture==Game1.mouseCursors;
+            IslandBed=IslandArt.IsSheet(Name);
         }
     }
     readonly record struct Draw(Atlas Texture,Rectangle Clip,Vector2 Origin,Vector2 Right,
@@ -1314,7 +1315,7 @@ internal sealed partial class Capture
                 underlay[dst]=tint==Color.White?c.PackedValue|0xff000000u:
                     new Color(c.R*tint.R/255,c.G*tint.G/255,c.B*tint.B/255).PackedValue;
                 if(bed!=null)bed[dst]=WaterSurface.Reference(
-                    (q.Texture.Shore?[src]??c).PackedValue);
+                    (q.Texture.Shore?[src]??c).PackedValue,q.Texture.IslandBed);
                 if(actors!=null)actors[dst]=false;
                 owner[dst]=id;
                 if(world.Jungle is { } junglePaint)junglePaint[dst]=JunglePaint.None;
@@ -2397,7 +2398,7 @@ internal sealed partial class Capture
                 {
                     underlay[i]=rgba;
                     if(bed!=null && k!=Kind.Water)bed[i]=WaterSurface.Reference(
-                        (tex.Shore?[px+py*tex.Width]??c).PackedValue);
+                        (tex.Shore?[px+py*tex.Width]??c).PackedValue,tex.IslandBed);
                 }
             }
             else shape?.Paint(x,y);
