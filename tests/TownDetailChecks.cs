@@ -269,6 +269,13 @@ internal static class TownDetailChecks
             TownNative.PotShade(Design.TownPlantedBox,11,19,14,11) &&
             !TownNative.PotShade(Design.TownPlantedBox,11,38,56,84),
             "the blue planter keeps open soil, exact growth, and a separate snow cap without raised ground shade");
+        var wideSnow=TownNative.Attach(blueBox,Design.TownPlantedBox,(x,y)=>
+            y==16 && x is 0 or 15?0xffffaa51u:
+            x is >=3 and <=12 && y is >=14 and <=20?0xfffbfbf9u:0);
+        check(wideSnow.Hit(0,16,out _,out _) && wideSnow.Hit(15,16,out _,out _) &&
+            !wideSnow.Hit(0,15,out _,out _) && !snowBox.Hit(0,16,out _,out _) &&
+            ReferenceEquals(wideSnow.Faces,wideSnow.WorldFaces),
+            "only the fully painted planter snow shoulders extend to the outside pixels");
         var rosePot=Build(Design.TownPot,16,32);
         var rose=TownNative.Attach(rosePot,Design.TownPot,(x,y)=>
             x is 7 or 8 && y is >=3 and <=21?0xff178522u:0);
@@ -801,6 +808,11 @@ internal static class TownDetailChecks
             TownNative.TimberShade(3,182,122,41) && TownNative.TimberShade(9,110,188,251) &&
             TownNative.TimberShade(10,164,85,0) && TownNative.TimberShade(10,112,48,28) &&
             !TownNative.TimberShade(9,58,41,41), "the two native log stamps keep their one-pixel shift and seasonal shade stays flat");
+        check(leftPost.Hit(3,12,out _,out _) && leftPost.Hit(11,12,out _,out _) &&
+            !leftPost.Hit(2,12,out _,out _) && !leftPost.Hit(12,12,out _,out _) &&
+            leftPost.Hit(5,13,out _,out _) && leftPost.Hit(9,13,out _,out _) &&
+            rightPost.Hit(12,12,out _,out _) && !rightPost.Hit(13,12,out _,out _),
+            "both native log bollard stamps keep their nine-pixel bevel and five-pixel foot");
         byte[] parcelsInk=new byte[16*48];
         for(int y=1;y<47;y++)Array.Fill(parcelsInk,(byte)1,y*16+1,14);
         var tiers=Builder.FitTownParcelTier(parcelsInk,(_,_)=>0xffe9c4b0u);

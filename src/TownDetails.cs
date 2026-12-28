@@ -578,9 +578,12 @@ internal sealed partial class Builder
         Quad(b,b+below,c+below,c,Vector3.UnitX);
     }
 
-    internal void BluePotSnow()
+    internal void BluePotSnow(bool wideShoulder=false)
     {
-        Roof(2.3f,9.58f,5.3f,(.8f,6.7f),(2.35f,8.55f),(13.65f,8.55f),(15.2f,6.7f));
+        // The planted stamp carries snow to the outer pixels one row
+        // earlier than the shorter empty trough.
+        float edge=wideShoulder?.4f:.8f;
+        Roof(2.3f,9.58f,5.3f,(edge,6.7f),(2.35f,8.55f),(13.65f,8.55f),(16-edge,6.7f));
     }
 
     internal void PicnicSnow()
@@ -625,8 +628,9 @@ internal sealed partial class Builder
 
     internal void TimberPost(float center)
     {
-        // The darker end grain ends above the cast shade at the foot.
-        Turn(center,4.75f,6.49f,2.8f,20,(0,.91f),(1.65f,1),(6.9f,1),
+        // The native foot narrows to nine painted columns in row 12,
+        // before the five dark wood pixels at the very bottom.
+        Turn(center,4.75f,6.49f,2.8f,20,(0,.88f),(1.65f,1),(6.9f,1),
             (8.5f,.9f),(8.85f,.73f));
     }
 

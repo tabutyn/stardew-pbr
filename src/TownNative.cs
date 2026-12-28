@@ -421,7 +421,7 @@ internal static class TownNative
             }
             if(d==Design.TownPlantedBox && w==16 && h==32)
             {
-                if(SnowAbove(22))added.BluePotSnow();
+                if(SnowAbove(22))added.BluePotSnow(Ink(0,16) && Ink(15,16));
                 else
                 {
                     bool Growth(int x,int y)
