@@ -963,12 +963,17 @@ internal sealed partial class MapBuildings
             for(int row=0;row<span.Height;row++)
                 Array.Fill(modeled,true,(span.Y+row)*walls.LayerWidth+span.X,span.Width);
         }
+        foreach(var pen in MazeArt.Pens(walls.LayerWidth,walls.LayerHeight,Solid,Front))
+            RegisterPart(new(pen.Model,pen.X*16,pen.Y*16,(pen.X+pen.Width)*16,(pen.Y+pen.Height)*16),
+                layers,sheet,(_,_,id)=>MazeArt.PenTile(id));
         Fit(Design.MapMazeWitchHut,tower.Item1,tower.Item2,4,8);
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if((Solid(x,y)==528 || Upper(x,y)==528) && layers.Any(layer=>Matches(layer,sheet,561,x+1,y+1)))
                 Fit(Design.MapMazeSpider,x,y,2,2);
+            if(MazeArt.Backdrop(Solid(x,y)))
+                festivalGround[(x,y)]=new(default,sheet.ImageSource,sheet.SheetWidth,Solid(x,y));
             if(modeled[y*walls.LayerWidth+x] || !MazeArt.Leaf(Tile(back,x,y)))continue;
             int overlay=MazeArt.Leaf(Upper(x,y))?Upper(x,y):Front(x,y);
             if(MazeArt.Leaf(overlay))festivalGround[(x,y)]=new(default,sheet.ImageSource,sheet.SheetWidth,overlay);

@@ -190,7 +190,7 @@ internal sealed partial class Builder
         Design.MapIceSnowman or Design.MapIceSnowPile=>(16,12), Design.MapIceStand=>(32,13),
         Design.MapFlowerStall=>(64,36), Design.MapFlowerBanquet=>(80,35), Design.MapFlowerPicnic=>(48,16),
         Design.MapFlowerBarrel or Design.MapFlowerBunch=>(16,11), Design.MapFlowerTub=>(32,20),
-        Design.MapMazeAcross=>(100,14), Design.MapMazeAlong=>(16,100),
+        Design.MapMazeAcross=>(100,14), Design.MapMazeAlong=>(16,100), Design.MapMazePen=>(144,68),
         Design.MapMazeWitchHut=>(64,47), Design.MapMazeSpider=>(32,32),
         Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>(100,16),
         Design.MapAnimalBeam=>(16,16), Design.MapAnimalBarrel=>(16,13),
@@ -709,6 +709,7 @@ internal sealed partial class Builder
             case Design.MapMazeAcross or Design.MapMazeAlong: MapMazeHedge(shape==Design.MapMazeAcross);break;
             case Design.MapMazeWitchHut: MapMazeWitchHut();break;
             case Design.MapMazeSpider: MapMazeSpider();break;
+            case Design.MapMazePen: MapMazePen();break;
             case Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
                  Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
                  Design.MapAnimalRoll or Design.MapAnimalBale or Design.MapAnimalPen:

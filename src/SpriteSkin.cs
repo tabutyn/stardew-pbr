@@ -333,6 +333,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=gift,Depth=gift.RearDepth};
                 continue;
             }
+            if(art!=null && sprite.Design==Design.MapMazePen && sprite.Height>=96)
+            {
+                var pen=Builder.FitMazePen(sprite.Width,sprite.Height,mask);
+                proxies[id]=proxy with {Mesh=pen,Depth=pen.RearDepth};
+                continue;
+            }
             if(art!=null && sprite.Design is Design.MapMazeAcross or Design.MapMazeAlong)
             {
                 var fitKey=(template,Convert.ToBase64String(mask));

@@ -12,7 +12,7 @@ internal static class MazeArt
     internal static bool Side(int tile)=>tile is >=595 and <=597 or >=626 and <=630;
     internal static bool Leaf(int tile)=>Top(tile) || Foot(tile) || Side(tile);
     internal static bool Model(Design model)=>model is Design.MapMazeAcross or Design.MapMazeAlong or
-        Design.MapMazeWitchHut or Design.MapMazeSpider;
+        Design.MapMazeWitchHut or Design.MapMazeSpider or Design.MapMazePen;
 
     internal static bool Tile(Design model,int x,int y,int index)=>model switch
     {
@@ -22,6 +22,36 @@ internal static class MazeArt
         Design.MapMazeSpider=>index==528+x+y*32,
         _=>false
     };
+
+    internal static bool Backdrop(int tile)=>tile==482;
+    internal static bool PenTile(int tile)=>tile is 571 or 573 or 602 or 603 or 605 or 634 or
+        635 or 636 or 637 or 667 or 668 or 669;
+
+    internal static IEnumerable<Hedge> Pens(int width,int height,Func<int,int,int> solid,
+        Func<int,int,int> front)
+    {
+        int Paint(int x,int y)
+        {
+            int cell=front(x,y);
+            return PenTile(cell)?cell:solid(x,y);
+        }
+        for(int y=0;y+5<height;y++)
+        for(int x=0;x+2<width;x++)
+        {
+            if(Paint(x,y)!=571 || solid(x,y+1)!=603)continue;
+            int right=x+1;
+            while(right<width && Paint(right,y)==636 && solid(right,y+1)==668)right++;
+            if(right<=x+1 || right==width || Paint(right,y)!=573 || solid(right,y+1)!=605)continue;
+            int lower=y+2;
+            while(lower+1<height && solid(x,lower)==602 && solid(right,lower)==634)lower++;
+            if(lower+1>=height || Paint(x,lower)!=635 || Paint(right,lower)!=637 ||
+                solid(x,lower+1)!=667 || solid(right,lower+1)!=669)continue;
+            bool complete=true;
+            for(int column=x+1;column<right;column++)
+                complete&=Paint(column,lower)==636 && solid(column,lower+1)==668;
+            if(complete)yield return new(Design.MapMazePen,x,y,right-x+1,lower-y+2);
+        }
+    }
 
     internal static Vector2 OrbitPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 uv)
     {
@@ -75,6 +105,64 @@ internal static class MazeArt
 
 internal sealed partial class Builder
 {
+    void MapMazePen()
+    {
+        // Use the two native cap lengths and repeated 3-pixel bar strokes
+        // for previews that have no individual layer captures yet.
+        foreach(int y in new[]{1,65})
+        {
+            Box(1,143,y,y+2.8f,25.4f,30);
+            Box(1,143,y,y+2.8f,0,4.1f);
+            for(int x=3;x<141;x+=8)Box(x,x+3,y+.35f,y+2.45f,3.6f,26.2f);
+            Box(1,6,y,y+2.8f,0,29.8f);
+            Box(138,143,y,y+2.8f,0,29.8f);
+        }
+        Box(1,6,1,67.8f,26.2f,29.7f);
+        Box(138,143,1,67.8f,26.2f,29.7f);
+    }
+
+    internal static Structure FitMazePen(int w,int h,byte[] mask)
+    {
+        int front=h-32,mid=(32+front)/2;
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        int left=0,right=w;
+        while(left<w/2 && !Ink(left,mid))left++;
+        int leftEnd=left;
+        while(leftEnd<w/2 && Ink(leftEnd,mid))leftEnd++;
+        while(right>w/2 && !Ink(right-1,mid))right--;
+        int rightStart=right;
+        while(rightStart>w/2 && Ink(rightStart-1,mid))rightStart--;
+        bool Side(int x,int y)=>y>=4 && y<front+4 && (x<leftEnd || x>=rightStart) && Ink(x,y);
+        bool Rail(int x,int y)=>Ink(x,y) && (y<32 || y>=front) && !Side(x,y);
+        var builder=new Builder();
+
+        // The two cross-panels stand vertically. Preserve the painted
+        // cap, bottom trim and every air gap between the thin uprights.
+        builder.AppendPaintedVolume(w,h,Rail,(x,y,n)=>
+        {
+            float panel=y<=32?front:0;
+            float center=Math.Max(0,h-y-panel-2.55f);
+            float radius=n==4?1.23f:.89f;
+            return(Math.Clamp(center+radius,0,h-y),Math.Max(0,center-radius));
+        },compact:true);
+
+        // The side stripes are the top of a narrow rail running in the
+        // depth direction. It meets the cross-panel caps at their height.
+        builder.AppendPaintedVolume(w,h,Side,(x,y,n)=>
+        {
+            bool west=x<=leftEnd;
+            float middle=west?(left+leftEnd)*.5f:(rightStart+right)*.5f;
+            float span=west?leftEnd-left:right-rightStart;
+            float edge=Math.Clamp(2*MathF.Abs(middle-x)/Math.Max(1,span),0,1);
+            float cap=29.2f-1.05f*edge;
+            return(Math.Min(h-y,cap),Math.Max(0,cap-1.6f-.33f*n));
+        },compact:true);
+
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,front+5,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     void MapMazeHedge(bool across)
     {
         if(across)

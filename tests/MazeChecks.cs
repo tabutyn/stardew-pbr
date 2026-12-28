@@ -34,6 +34,37 @@ internal static class MazeChecks
             !MazeArt.Tile(Design.MapMazeWitchHut,3,7,848) &&
             MazeArt.Tile(Design.MapMazeSpider,1,1,561),
             "the witch hut and spider bind only to their corresponding authored atlas cells");
+        int PenSolid(int x,int y)=>(x,y) switch
+        {
+            (0,1)=>603,(1,1)=>668,(2,1)=>605,(0,2) or (0,3) =>602,
+            (2,2) or (2,3) or (2,4)=>634,(0,4)=>635,(0,5)=>667,(1,5)=>668,(2,5)=>669,_=>-1
+        };
+        int PenFront(int x,int y)=>(x,y) switch
+        {
+            (0,0)=>571,(1,0) or (1,4)=>636,(2,0)=>573,(2,4)=>637,_=>-1
+        };
+        check(MazeArt.Pens(3,6,PenSolid,PenFront).SequenceEqual(new[]{
+                new MazeArt.Hedge(Design.MapMazePen,0,0,3,6)}) &&
+            !MazeArt.Pens(3,6,(x,y)=>y==5 && x==1?-1:PenSolid(x,y),PenFront).Any() &&
+            MazeArt.Backdrop(482) && !MazeArt.Backdrop(590),
+            "Spirit's Eve joins the exact pen courses and only the opaque black matte is flat paint");
+
+        var penInk=new byte[48*96];
+        for(int y=0;y<96;y++)
+        for(int x=0;x<48;x++)
+        {
+            int row=y%64;
+            bool rail=y<32 || y>=64;
+            bool cross=rail && (row<5 || row>=27 || x%8 is 2 or 3 or 4);
+            if(cross || y<70 && (x is >=1 and <=5 or >=42 and <=46))penInk[y*48+x]=1;
+        }
+        var pen=Builder.FitMazePen(48,96,penInk);
+        check(pen.Hit(10,78,out _,out _) && !pen.Hit(15,78,out _,out _) &&
+            pen.Hit(3,46,out float cap,out _) && cap is >27 and <30 && !pen.Hit(25,46,out _,out _) &&
+            pen.BlocksColumn(10,pen.RearDepth-3,10,17) && !pen.BlocksColumn(15,pen.RearDepth-3,10,17) &&
+            ReferenceEquals(pen.Faces,pen.WorldFaces),
+            "the lit pen uses the same physical steel panels for contacts and shadows through the bars");
+
         byte[] crossInk=new byte[48*32];
         for(int y=3;y<31;y++)
         {
