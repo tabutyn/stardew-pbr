@@ -4,6 +4,27 @@ internal static class FourCornersPassages
 {
     const int West=11,East=70,Top=38,Bottom=43;
     const int Width=2;
+    static readonly WalkLevels.NativeStair WestFlight=Flight(West);
+    static readonly WalkLevels.NativeStair EastFlight=Flight(East);
+
+    static WalkLevels.NativeStair Flight(int left)=>
+        new(new GroundRamp(left*16,(left+Width)*16,Top*16,Bottom*16,WalkLevels.Rise,0,0,0){High=48},25);
+
+    internal static WalkLevels.NativeStair? Stair(int x,int y)=>
+        WestFlight.CoversTile(x,y)?WestFlight:EastFlight.CoversTile(x,y)?EastFlight:null;
+
+    internal static (float Top,float Bottom) CheekHeights(int column,int row,Reconstruction camera)
+    {
+        var ramp=(column>=East*16-16?EastFlight:WestFlight).Ramp;
+        ramp=ramp with {Ease=GroundRamp.ApproachEase(ramp.Bottom-ramp.Top,ramp.High,camera)};
+        return (ramp.Z(row),ramp.Z(row+1));
+    }
+
+    internal static bool UpperPond(Func<int,int,int> floor,Func<int,int,int> wall)=>
+        (floor(72,31),floor(75,31),floor(73,32),floor(74,32),wall(72,31),wall(75,31))==
+        (1243,1244,1269,1269,183,185);
+
+    internal static bool PondTile(int x,int y)=>x is >=71 and <=76 && y is >=30 and <=34;
 
     // The two farm paths use a dirt cap and repeated treads instead of
     // the board sprites used by the separate flight in the center.

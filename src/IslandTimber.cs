@@ -162,8 +162,9 @@ internal sealed partial class Terrain
 
     // The complete map supplies both landings, even when only part of
     // the treads or a grass shelf fits in the current capture.
-    void FitNativeWalk(MapWindow area)
+    void FitNativeWalk(Frame frame)
     {
+        var area=frame.Area;
         for(int i=0;i<tiles.Length;i++)
         {
             var tile=tiles[i];
@@ -183,7 +184,9 @@ internal sealed partial class Terrain
                     float step=(grade.Bottom-grade.Top)/16f;
                     float z=grade.Top+(y-top)*step;
                     float next=z+step;
-                    if(grade.Shape==WalkLevels.GradeShape.WizardTower)
+                    if(grade.Shape==WalkLevels.GradeShape.FarmPassageCheek && frame.Reconstruction.Calibrated)
+                        (z,next)=FourCornersPassages.CheekHeights(area.X+x,area.Y+y,frame.Reconstruction);
+                    else if(grade.Shape==WalkLevels.GradeShape.WizardTower)
                     {
                         z=WizardRoomArt.StairHeight(area.Y+y);
                         next=WizardRoomArt.StairHeight(area.Y+y+1);
