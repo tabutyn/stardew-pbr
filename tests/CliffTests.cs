@@ -68,6 +68,20 @@ internal static class CliffTests
                 y+IslandTreehouseArt.SeatedHeight(y)<y+1+IslandTreehouseArt.SeatedHeight(y+1)),
             "the Island East flights seat beneath their landings and retain the native toes and forward run");
 
+
+        int BusWall(int x,int y)=>(x,y) switch { (11,20)=>543,(12,20)=>544,(54,19)=>445,_=>-1 };
+        int BusShort(int x,int y)=>(x,y) switch { (6,15) or (57,20)=>401,(48,17)=>402,_=>-1 };
+        var busWest=BusStopBluffs.At(true,40);
+        var busReturn=BusStopBluffs.At(true,180);
+        var busEast=BusStopBluffs.At(false,800);
+        check(BusStopBluffs.Native(BusWall,BusShort) &&
+            !BusStopBluffs.Native(BusWall,(_,_)=>-1) && busWest.Height(160)==0 &&
+            busWest.Height(225)==48 && busWest.Height(279)==24 &&
+            busReturn.Height(225)==48 && busReturn.Height(343)==0 &&
+            busEast.Height(225)==24 && busEast.Height(343)==0 &&
+            Enumerable.Range(150,193).All(y=>y+busReturn.Height(y)<y+1+busReturn.Height(y+1)),
+            "the Bus Stop stone courses keep the road and lower path level and join a solid upper shelf");
+
         check(IslandOutletShell.Covers(528,904) && IslandOutletShell.Floor(528.5f,904.5f)==Terrain.DefaultWater &&
             IslandOutletShell.Covers(500,962) && IslandOutletShell.Floor(500.5f,962.5f)==60 &&
             !IslandOutletShell.Covers(528,962) && !IslandOutletShell.Covers(496,904) &&

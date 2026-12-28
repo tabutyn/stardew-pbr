@@ -93,6 +93,8 @@ internal static class MapTerrain
         bool wizardLoft=siteName=="WizardHouse" && WizardRoomArt.NativeStair(
             (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
         bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
+        bool busBluffs=busRoad && back is {LayerWidth:65,LayerHeight:30} &&
+            BusStopBluffs.Native(WallTile,(x,y)=>SecondOutdoor(buildings,x,y));
         bool townTerrace=(siteName is "Town" or "Temp") && TownTerraces.Native(BackTile,WallTile);
         bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(
             (x,y)=>Cell(back,x,y) is { } tile && TownUpgradeArt.Sheet(tile.TileSheet.ImageSource)?tile.TileIndex:-1,WallTile);
@@ -508,6 +510,7 @@ internal static class MapTerrain
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
+                BusStopBluff:busBluffs && dry && BusStopBluffs.Covers(x,y),
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
