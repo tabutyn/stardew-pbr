@@ -47,6 +47,23 @@ internal static class WorldNotesChecks
             editor.Move(5);editor.Delete();editor.Backspace();
             check(editor.Text=="firssecond" && editor.Caret==4,
                 "multiline editing normalizes newlines and preserves caret positions");
+            var words=new NoteText("check wet cliff  ");
+            words.Backspace(word:true);
+            check(words.Text=="check wet " && words.Caret==10,
+                "word backspace removes the previous word and trailing spaces");
+            words.Move(0);
+            words.Move(5,select:true);
+            words.Backspace(word:true);
+            check(words.Text==" wet " && words.Caret==0,
+                "word backspace deletes the selection before looking for a whole word");
+            var letters=new NoteText("Amé");
+            letters.Backspace();
+            check(letters.Text=="Am","backspace removes a combining character together with its base");
+            var repeat=new NoteBackspaceRepeat();
+            check(repeat.Press(100) && !repeat.Press(160) && !repeat.Update(true,449) &&
+                repeat.Update(true,450) && !repeat.Update(true,494) && repeat.Update(true,495) &&
+                !repeat.Update(false,540) && !repeat.Update(true,720) && repeat.Press(721),
+                "held Backspace delays, repeats steadily and resets on release or lost focus");
             store.Save(first, true);
             check(store.Load().Count == 1 && store.Load()[0].Id == second.Id, "deleting removes only the selected note");
             var model = new WorldNote { Save = "42", Map = "Review", Text = "Check this eave",

@@ -319,6 +319,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void update(GameTime time)
     {
         if(disposed)return;
+        noteEditor.Update();
         int x=Game1.getMouseX(true),y=Game1.getMouseY(true);
         var mouse=Mouse.GetState();
         if(returning)

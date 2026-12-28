@@ -110,7 +110,11 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- [Note deletion and pixel-aligned Edge strokes](https://github.com/tabutyn/stardew-pbr/commit/d0c00ea3169d60fe622942a1c612c20907de7dbd) add Backspace repeat and platform word shortcuts to the shared comment editor. New drawn and snapped Edges use connected horizontal and vertical steps, including saved joins. Mac Release passed 2,633 checks.
+
 - [Pelican Town exteriors and plantings](https://github.com/tabutyn/stardew-pbr/commit/09b5150c01da097e8a98e512f00e587c2d350701) share placement between gameplay and Object Review. Press **T** from the yard to start at the clinic, then **J** or **Shift+J** to move between 20 stops. The Linux SMAPI check visited all 20, saved and reopened a location note, and found the 50 trees and 79 shrubs on the spring Town sheet. All 1,571,457 building and canopy depth comparisons across 12 overlapping gameplay and review views matched at the game angle. Release passed 2,624 checks. Upgraded and festival layouts still need separate review.
+
+  **Windows handoff.** The Town fixes are already on main. Linux merged the [note and Edge update](https://github.com/tabutyn/stardew-pbr/commit/94f2571a311b3ce29bc8bba2bf92c20474509a8c) and verified 2,633 Release checks. No separate Town patch is needed. For a visual check, rotate around the roofs of the clinic and Pierre’s and the trees beside the plaza. The roofs should stay joined and the crowns should stay attached to their trunks in both gameplay and the Town review copy.
 
 - [Walkable native cliff copies](https://github.com/tabutyn/stardew-pbr/commit/4df2ce851af185890bd6582e3c57f9ee6ec0760e) open from the current map or Height Map at the current tile when it is walkable. Areas cycle in map order from walking view and from model preview. The native Mac replay checked Town and the Winter festival view, shared guides, clean entries and return to the original Town tile. Release passed 2,611 checks. The four-season audit retained all 43 pages, 133 stops and frame coverage.
 

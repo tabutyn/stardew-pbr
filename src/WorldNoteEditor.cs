@@ -13,6 +13,7 @@ internal sealed class WorldNoteEditor
     readonly bool enterSaves;
     WorldNote? editing;
     NoteText? input;
+    NoteBackspaceRepeat backspace;
     bool existing,openingKeyHeld;
     int noteScroll;
     string noteError="";
@@ -69,6 +70,7 @@ internal sealed class WorldNoteEditor
     {
         if(input!=null)Game1.game1.Window.TextInput-=OnNoteTextInput;
         input=null;editing=null;noteError="";noteScroll=0;
+        backspace=default;
     }
 
     internal void Save(bool delete=false,bool? resolved=null)
@@ -101,11 +103,35 @@ internal sealed class WorldNoteEditor
         }
     }
 
+    static bool Control(KeyboardState keys)=>keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl);
+    static bool WordModifier(KeyboardState keys)=>Control(keys) ||
+        OperatingSystem.IsMacOS() && (keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt));
+
+    internal void Update()
+    {
+        if(input==null)return;
+        var keys=Keyboard.GetState();
+        if(backspace.Update(Game1.game1.IsActive && keys.IsKeyDown(Keys.Back),Environment.TickCount64))
+            DeleteBackward(keys);
+    }
+
+    void DeleteBackward(KeyboardState keys)
+    {
+        if(input==null || input.End==0)return;
+        input.Backspace(WordModifier(keys));
+        KeepCaret(NoteLines());
+    }
+
     internal void Key(Keys key)
     {
         if(input==null)return;
         var keys=Keyboard.GetState();
-        bool ctrl=keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl);
+        if(key==Keys.Back)
+        {
+            if(backspace.Press(Environment.TickCount64))DeleteBackward(keys);
+            return;
+        }
+        bool ctrl=Control(keys);
         bool shift=keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
         var lines=NoteLines();
         int row=input.Row(lines,input.Caret);
@@ -116,7 +142,6 @@ internal sealed class WorldNoteEditor
                 if(ctrl || enterSaves && !shift){Save();return;}
                 input.Insert("\n");break;
             case Keys.A when ctrl: input.SelectAll();break;
-            case Keys.Back: input.Backspace();break;
             case Keys.Delete: input.Delete();break;
             case Keys.Left:
                 input.Move(!shift && input.Start!=input.End?input.Start:ctrl?0:input.Caret-1,shift);break;
@@ -202,7 +227,8 @@ internal sealed class WorldNoteEditor
             editing.Resolved && !string.IsNullOrWhiteSpace(editing.Resolution)?
                 "Fixed: "+editing.Resolution+(string.IsNullOrEmpty(editing.ResolutionCommit)?"":" ("+
                     editing.ResolutionCommit[..Math.Min(7,editing.ResolutionCommit.Length)]+")"):
-                enterSaves?"Enter saves · Shift+Enter adds a line":"Enter adds a line · Ctrl+Enter saves · Scroll to read";
+                (enterSaves?"Enter saves · Shift+Enter adds a line":"Ctrl+Enter saves · Enter adds a line")+
+                (OperatingSystem.IsMacOS()?" · Option+Backspace deletes a word":" · Ctrl+Backspace deletes a word");
         var hintText=new NoteText(hint);
         var hintLines=hintText.Lines(panel.Width-40,MeasureNote);
         for(int j=0;j<Math.Min(2,hintLines.Count);j++)

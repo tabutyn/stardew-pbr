@@ -383,17 +383,18 @@ internal sealed partial class OrbitMenu
                 input=(before,GetInk(layout,image),layout.Edits.Edges.ToHashSet());
                 guideInput=input;
             }
+            bool Rock(int x,int y)=>Stone(image,x,y);
             if(strokeSnap)
             {
                 var area=image.Scene.Frame.Area;
-                points=CliffContours.FitStroke(points,(x,y)=>Stone(image,x,y),cliffLine,map,
+                points=CliffContours.FitStroke(points,Rock,cliffLine,map,
                     (x,y)=>image.Art[(y-area.Y)*image.Scene.W+x-area.X]);
             }
             if(cliffLine==CliffLine.Toe)return CrestSketch.TraceBase(before,points,cliffGuideHeight!.Value,
                 image.Scene.Frame.Reconstruction.ZScale,input.Ink,(x,y)=>Stone(image,x,y),strokeSnap);
             float height=cliffLine==CliffLine.Single?cliffGuideHeight!.Value:
                 strokeHeight/image.Scene.Frame.Reconstruction.ZScale;
-            return CrestSketch.DrawStencil(before,points,height,input.Ink,input.Edges,cliffLine);
+            return CrestSketch.DrawStencil(before,points,height,input.Ink,input.Edges,cliffLine,strokeSnap?Rock:null);
         }
     }
 
@@ -510,7 +511,13 @@ internal sealed partial class OrbitMenu
         CancelTerrainStroke();
         if(updated.SameDrawing(mapEdits))return;
         var before=mapEdits;
-        if(terrainTool==TerrainTool.Cliff)updated=CliffNetwork.CommitLinks(before,updated);
+        if(terrainTool==TerrainTool.Cliff)
+        {
+            updated=CliffNetwork.CommitLinks(before,updated);
+            if(cliffLine==CliffLine.Single)
+                updated=updated.StepNewEdges(before,strokeSnap && elevationImage is { } image?
+                    (x,y)=>Stone(image,x,y):null);
+        }
         if(SaveTerrain(before,updated))
         {
             undoEdits.Push((before,updated));
