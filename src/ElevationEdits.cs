@@ -323,7 +323,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         return this with {Fronts=fronts,NativeGuides=NativeGuides.Where(edge=>!nudged.Contains(edge)).ToArray()};
     }
 
-    internal ElevationEdits AddSurvey(ElevationEdits survey)
+    internal ElevationEdits AddSurvey(ElevationEdits survey,bool matchPaint=true)
     {
         if(survey.NativeGuides.Length==0)return this;
         var blocked=Edges.Concat(ErasedJoins).ToHashSet();
@@ -333,10 +333,11 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         // different plan cell. Compare in the painted image as well.
         const float tolerance=4;
         var near=new Dictionary<(int X,int Y),List<(Vector2 A,Vector2 B)>>();
-        foreach(var piece in Stencils)Protect(piece.A,piece.B);
+        if(matchPaint)
+            foreach(var piece in Stencils)Protect(piece.A,piece.B);
         var stenciled=Stencils.Select(piece=>piece.Part).ToHashSet();
         var fronts=Fronts.ToDictionary(front=>front.Edge);
-        for(int i=0;i<Edges.Length;i++)
+        for(int i=0;matchPaint && i<Edges.Length;i++)
         {
             var edge=Edges[i];
             int x=edge.X*Cell;
@@ -357,7 +358,7 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         {
             var edge=survey.Edges[i];
             if(!native.Contains(edge) || blocked.Contains(edge))continue;
-            if(surveyInk[edge].Any(piece=>Covered(piece.A,piece.B)))continue;
+            if(matchPaint && surveyInk[edge].Any(piece=>Covered(piece.A,piece.B)))continue;
             add.Add(i);
         }
         if(add.Count==0)return this;

@@ -103,6 +103,19 @@ internal sealed partial class Capture
         ReadTownCliffs(layer,front,always,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
+        if(region.Y<WoodlandCliffEnd.Bottom && region.Y+h>48 &&
+            string.Equals(location.mapPath.Value?.Replace('\\','/'),"Maps/Farm_Foraging",StringComparison.OrdinalIgnoreCase) &&
+            WoodlandCliffEnd.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>Outdoor(location.Map.GetLayer("Back"),x,y)))
+            foreach(int col in WoodlandCliffEnd.Columns)
+            {
+                int left=col*16-region.X;
+                if(left<1 || left+16>=w || layer.Tiles[col,7] is not { } foot ||
+                    Sheet(foot.TileSheet) is not {Width:400,Height:>=352,Art:{ } ink})continue;
+                profiles.WoodlandCliffEnds.Add(new(col,left,(x,y)=>{
+                    int id=Outdoor(layer,col,y/16);
+                    return ink[(id/25*16+y%16)*400+id%25*16+x].A;
+                }));
+            }
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
             for(int y=0;y<4;y++)
             for(int x=31;x<=37;x++)

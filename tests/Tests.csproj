@@ -235,6 +235,7 @@
     <Compile Include="../src/MeadowlandCliffs.cs" />
     <Compile Include="../src/RiverlandRims.cs" />
     <Compile Include="../src/MountainTrailSteps.cs" />
+    <Compile Include="../src/WoodlandCliffEnd.cs" />
     <Compile Include="../src/MountainTrailCliffs.cs" />
     <Compile Include="../src/NativeCliffTurn.cs" />
     <Compile Include="../src/Shoreline.cs" />
