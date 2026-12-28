@@ -40,11 +40,11 @@ internal sealed partial class Terrain
     void ApplyElevationEdits(Frame frame)
     {
         var raw=frame.ElevationEdits;
-        // The cleanup asset used by Object Review is the actual window
-        // over this part of the Forest. Solve the same connected plateaus
-        // and stair at its original Forest coordinates.
-        if(frame.Profiles?.SewerCliff is {CompactSurvey:{ } survey} cleanup &&
-            raw?.Authored().HasEdits!=true && ApplyForestTerraces(frame with {Area=cleanup.ForestArea(frame.Area)},survey))
+        // The live Forest and the compact review asset share the same
+        // restored contour. The latter needs its original map origin.
+        if(frame.World.ForestBluffs && frame.Profiles?.SewerCliff is {RestoredSurvey:{ } survey} cleanup &&
+            (cleanup.Compact || raw is {NativeGuides.Length:>0}) && raw?.Authored().HasEdits!=true &&
+            ApplyForestTerraces(frame with {Area=cleanup.ForestArea(frame.Area)},survey,restored:true))
             return;
         // A seasonal survey contains many edges but no authored work.
         // Use the closed regions for its fill, as for the old file with
@@ -56,7 +56,7 @@ internal sealed partial class Terrain
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
             ApplyBackwoodsTerraces(frame,raw))return;
         var area=frame.Area;
-        if(frame.World.ForestBluffs && frame.Profiles?.SewerCliff?.CompactSurvey==null &&
+        if(frame.World.ForestBluffs && frame.Profiles?.SewerCliff?.Compact!=true &&
             raw.Stencils.Length!=0 && ApplyForestTerraces(frame,raw))return;
         if(!raw.Authored().HasEdits)return;
         var bands=new List<CliffBand>();
@@ -276,7 +276,7 @@ internal sealed partial class Terrain
         // The four shared vertices below feed picking, floor support,
         // shadow rays, the orbit mesh and the height editor alike.
         int first=Math.Max(0,band.Left-editedArea.X),last=Math.Min(w,band.Right-editedArea.X);
-        if(first>=last || band.South<=editedArea.Y || band.North>=editedArea.Y+h)return;
+        if(first>=last || band.North>=editedArea.Y+h || (band.South<=editedArea.Y && !band.GradeFoot))return;
         bool bounded=regions?.Solved(band)==true;
         bool crossing=forest && regions!.SpansWater(band);
         // A waterfall must span the run between both signed beds. A
@@ -309,7 +309,14 @@ internal sealed partial class Terrain
             var east=solid?band.Solid(col+1):null;
             float VertexZ(int dx,int row)
             {
-                float z=(dx==0?west:east)?.Height(row)??band.Z(col+dx,row);
+                var plane=dx==0?west:east;
+                float z=plane?.Height(row)??band.Z(col+dx,row);
+                if(band.GradeFoot && plane is { } basePlane && basePlane.Low>band.Floor)
+                {
+                    float delta=basePlane.Low-band.Floor;
+                    float along=Math.Clamp((row-basePlane.Front+basePlane.Low)/(3*delta),0,1);
+                    z-=delta*along*along*(3-2*along);
+                }
                 if(hardBack || start==0 || row>=north+32)return z;
                 float t=(row-north)/32f;
                 float rear=dx==0?left:right;
@@ -369,6 +376,21 @@ internal sealed partial class Terrain
                 int worldY=(int)Floor(y+.5f+cell.Center);
                 bandMask![y*w+x]=(byte)((bandMask[y*w+x]&~Shelf)|Projected);
                 if((uint)worldY<h)bandMask[worldY*w+x]|=Plan;
+            }
+            if(band.GradeFoot)
+            {
+                float End(CliffPlane? course)=>course is { } plane && plane.Low>band.Floor
+                    ?plane.Front-plane.Low+3*(plane.Low-band.Floor)-editedArea.Y:end;
+                int limit=Math.Min(h,(int)Ceiling(Math.Max(End(west),End(east))));
+                for(int y=Math.Max(start,end);y<limit;y++)
+                {
+                    int i=y*w+x;
+                    if(Height(i)!=band.Floor || ProtectedSurface(x,y) || CoastAt(x,y)!=null)continue;
+                    int row=y+editedArea.Y;
+                    SetHilltopCell(x,y,new(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1)),false);
+                    editedGround[y*w+x]=true;
+                    bandMask![i]|=Shelf;
+                }
             }
             if(!hasFace)continue;
             Vector3 Vertex(int dx,bool upper)

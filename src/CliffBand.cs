@@ -28,6 +28,7 @@ internal sealed class CliffBand
     internal readonly int Left,Right,North,South;
     internal readonly HashSet<CliffEdge> Owners;
     internal float Floor;
+    internal bool GradeFoot {get;set;}
     internal float Top(int x)=>At(crest,x);
     internal float Bottom(int x)=>At(ground,x);
     internal float Rise(int x)=>shelfRise??At(rise,x);
@@ -125,7 +126,11 @@ internal sealed class CliffBand
     {
         float high=Floor+Rise(x);
         float back=Top(x)+high,front=Bottom(x)+Floor;
-        if(high<=Floor || front<back)return null;
+        if(high<=Floor)return null;
+        // A short painted course can meet a shallow skirt of soil.
+        // Carry the rest of the drop through that grade so the rock
+        // can stay plumb and both surveyed landings remain in use.
+        if(front<back)return GradeFoot?new CliffPlane(back,back-Bottom(x),high):null;
         var panel=panels?[Math.Clamp(x-first,0,panels.Length-1)]??new Vector2(Top(x),Bottom(x));
         float axis=(panel.X+high+panel.Y+Floor)*.5f;
         return new(Math.Clamp(axis,back,front),Floor,high);

@@ -1181,6 +1181,32 @@ internal static class ElevationEditorChecks
             outlet.Height(Channel(8,1680))==-2*step && outlet.Height(Channel(18,1648))< -step,
             "the standable Forest drain stays on the stair landing through the lip above the lower stream");
 
+        var restored=ElevationFiles.RestoredForest("fall");
+        var cleanPlate=new SewerGrate(0,0,(_,_,_)=>0u);
+        var cleanInk=new CliffReliefField(1,1,(_,_)=>default,new());
+        Frame Clean(int top,int height,ElevationEdits edits)=>Sample(1488,top,128,height,edits) with
+        {
+            Profiles=new SpriteProfiles(128,height){SewerCliff=new(cleanPlate,cleanInk,restored)}
+        };
+        var clean=Clean(1600,144,drawing);
+        var cleanTerrain=new Terrain(clean,clean.Tiles!);
+        int CleanAt(int x,int y)=>(y-1600)*128+x-1488;
+        float CleanHeight(int y)=>cleanTerrain.Height(CleanAt(1524,y));
+        check(CleanHeight(1648)==-step && cleanTerrain.IsFace(CleanAt(1524,1664)) &&
+            !cleanTerrain.IsFace(CleanAt(1524,1697)) && CleanHeight(1697) is >-108 and <-98 &&
+            CleanHeight(1732)==-2*step &&
+            Enumerable.Range(1649,84).All(y=>CleanHeight(y-1)-CleanHeight(y) is >=0 and <=1.001f),
+            "the restored apron keeps its native lip and a plumb rock face above the graded soil toe");
+
+        var lowWindow=Clean(1696,48,drawing);
+        var lowTerrain=new Terrain(lowWindow,lowWindow.Tiles!);
+        check(Enumerable.Range(1696,48).All(y=>Enumerable.Range(1488,128).All(x=>
+            cleanTerrain.Height(CleanAt(x,y))==lowTerrain.Height((y-1696)*128+x-1488))),
+            "the restored toe grade survives a crop that contains only the lower ground");
+        var authored=Heights(Clean(1600,144,drawing with {NativeGuides=Array.Empty<CliffEdge>()}));
+        check(authored(1524,1640)<-step && !restored.Authored().HasEdits,
+            "an existing hand-drawn Forest survey keeps its own apron edge after restoration");
+
         // Retrace the continuous front across both forks of the river.
         // The upper course no longer has its own pair of side strokes.
         var connected=drawing with {Stencils=drawing.Stencils.Where(s=>!(s.Line==CliffLine.Single &&

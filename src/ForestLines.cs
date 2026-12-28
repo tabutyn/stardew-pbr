@@ -10,6 +10,7 @@ internal static class ForestLines
     internal const int Size=120*16,BluffStart=1200;
     internal const int SewerStairTop=1513,SewerStairBottom=1584;
     internal static readonly Point[] SewerCrest={(1473,1539),(1490,1522),(1535,1522),(1550,1537),(1564,1537)};
+    internal const int SewerApronLeft=1473,SewerApronRight=1624;
     internal static readonly Point[] SewerToe={(1473,1591),(1504,1591),(1536,1594),(1564,1584)};
 
     // The ordinary four-row stone and stair fit owns the other faces.
@@ -25,7 +26,7 @@ internal static class ForestLines
         (tile(30,100),tile(30,101),tile(30,106),tile(30,107))==(467,492,518,543) &&
         (tile(80,100),tile(80,101),tile(80,106),tile(80,107))==(468,492,517,542);
 
-    internal static ElevationEdits Connect(ElevationEdits survey)
+    internal static ElevationEdits Connect(ElevationEdits survey,bool restored=false)
     {
         var pen=new TerrainLineBuilder(survey);
         void Face(Point[] crest,Point[] foot)
@@ -128,8 +129,19 @@ internal static class ForestLines
         pen.Edge((1564,1537),(1564,1584));
         pen.Edge((1604,1513),(1604,1584));
         pen.Rim((1604,1513),(1608,1517),(1611,1536),(1617,1563),(1624,1570));
-        pen.SurveyWall(new[]{(1473,1591),(1499,1617),(1539,1617),(1555,1601),(1603,1601),(1624,1580)},
-             new[]{(1473,1655),(1495,1676),(1624,1676)});
+        if(restored)
+        {
+            // Forest-SewerClean paints a deep crescent in front of the
+            // stair and grate. The clean apron runs to this grass rim.
+            // The ends attach to the same two neighboring courses.
+            pen.Wall(new[]{(SewerApronLeft,1591),(1481,1615),(1498,1632),(1507,1642),(1515,1647),(1525,1649),
+                    (1539,1649),(1551,1644),(1566,1630),(1584,1617),(1600,1616),(1608,1608),(SewerApronRight,1580)},
+                new[]{(SewerApronLeft,1655),(1488,1664),(1496,1678),(1507,1685),(1520,1695),
+                    (1543,1696),(1564,1697),(1571,1681),(1588,1677),(1600,1683),(1615,1675),(SewerApronRight,1676)});
+        }
+        else
+            pen.SurveyWall(new[]{(1473,1591),(1499,1617),(1539,1617),(1555,1601),(1603,1601),(1624,1580)},
+                 new[]{(1473,1655),(1495,1676),(1624,1676)});
         pen.Edge((1624,1570),(1624,1676));
         pen.SurveyWall(new[]{(1624,1570),(1712,1570),(1744,1602),(1791,1602),(1920,1473)},
              new[]{(1624,1676),(1640,1692),(1717,1692),(1749,1724),(1789,1724),(1920,1593)});

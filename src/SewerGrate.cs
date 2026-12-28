@@ -57,17 +57,20 @@ internal sealed class SewerCliff
     internal const int First=1473,Last=1564,GrateLeft=93*16,GrateTop=97*16;
     internal const int CleanMapColumns=24,CleanMapRows=12,CleanMapX=83,CleanMapY=97;
     internal readonly SewerGrate Grate;
-    internal readonly ElevationEdits? CompactSurvey;
+    internal const int ApronBottom=1744,ApronInkLeft=1472,ApronInkRight=1632,ApronInkTop=1584,ApronInkBottom=1712;
+    internal readonly ElevationEdits? RestoredSurvey;
+    internal readonly bool Compact;
     readonly CliffReliefField relief;
 
-    internal SewerCliff(SewerGrate grate,CliffReliefField relief,ElevationEdits? compactSurvey=null)
+    internal SewerCliff(SewerGrate grate,CliffReliefField relief,ElevationEdits? restoredSurvey=null,bool compact=false)
     {
         Grate=grate;
         this.relief=relief;
-        CompactSurvey=compactSurvey;
+        RestoredSurvey=restoredSurvey;
+        Compact=compact;
     }
 
-    internal MapWindow ForestArea(MapWindow area)=>CompactSurvey==null?area:
+    internal MapWindow ForestArea(MapWindow area)=>!Compact?area:
         area with {X=area.X+CleanMapX*16,Y=area.Y+CleanMapY*16};
 
     internal static bool Native(Func<int,int,int> wall)=>
@@ -142,7 +145,7 @@ internal sealed partial class Terrain
             surveyY=area.Y;
             FitSewerStone(frame with {Area=area},cliff,useExisting);
             if(!useExisting)fitted=cliff.Grate;
-            else if(cliff.CompactSurvey!=null && editedArea==area ||
+            else if(cliff.Compact && editedArea==area ||
                 frame.ElevationEdits?.Authored().HasEdits==false)surveyed=cliff.Grate;
         }
         foreach(var grate in art.SewerGrates)

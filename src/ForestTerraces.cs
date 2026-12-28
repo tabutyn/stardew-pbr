@@ -99,7 +99,7 @@ internal sealed partial class CliffRegions
     // Landmarks identify connected floors, never rectangular paint masks.
     // In particular the river goes THROUGH the two southern walls. Both
     // arcs can share a single perimeter with the taller walls either side.
-    internal List<(CliffBand Band,(int Top,int Foot)[] Span)> ForestCourses(CliffNetwork net,int step)
+    internal List<(CliffBand Band,(int Top,int Foot)[] Span)> ForestCourses(CliffNetwork net,int step,bool restored)
     {
         const int size=ForestLines.Size;
         var contacts=Contacts(net,size);
@@ -194,6 +194,7 @@ internal sealed partial class CliffRegions
                 {
                     band.Floor=floor;
                     band.SetRise(high-floor);
+                    band.GradeFoot=restored && start==ForestLines.SewerApronLeft && end==ForestLines.SewerApronRight;
                     // Classify only the courses touching the enclosed
                     // river gap, never every wet tile in a bounding box.
                     if(river?.Height==-step && (floor==-step || high==-step) &&
@@ -212,14 +213,14 @@ internal sealed partial class CliffRegions
 
 internal sealed partial class Terrain
 {
-    bool ApplyForestTerraces(Frame frame,ElevationEdits raw)
+    bool ApplyForestTerraces(Frame frame,ElevationEdits raw,bool restored=false)
     {
         var net=new CliffNetwork(raw);
         var regions=new CliffRegions(net,ForestLines.Size,ForestLines.Size,CliffRegions.ForestSeams(net));
         // A tall southern bluff spans two levels. The intermediate
         // river shelf and the short west face each span just one.
         int step=frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise;
-        var courses=regions.ForestCourses(net,step);
+        var courses=regions.ForestCourses(net,step,restored && frame.Reconstruction.Calibrated);
         // A small independent drawing without a Forest survey still
         // uses the ordinary local stroke solver.
         if(courses.Count==0 || raw.NativeGuides.Length==0 && courses.Count==1)return false;

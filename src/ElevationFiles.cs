@@ -44,12 +44,16 @@ internal sealed class ElevationFiles
     static readonly System.Reflection.Assembly Assembly=typeof(ElevationFiles).Assembly;
     static readonly HashSet<string> SeedResources=Assembly.GetManifestResourceNames()
         .Where(name=>name.StartsWith(SeedResourcePrefix,StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
-    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,ElevationEdits> Seeds=
-        new(StringComparer.Ordinal);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Resource,bool Restored),ElevationEdits>
+        Seeds=new();
 
     // Seeds are editable starting points. A saved map, including an
     // intentionally empty file, wins over the version bundled in the mod.
-    internal static ElevationEdits Seed(TerrainMapKey map,string? season=null)
+    internal static ElevationEdits Seed(TerrainMapKey map,string? season=null)=>ReadSeed(map,season,false);
+
+    internal static ElevationEdits RestoredForest(string season)=>ReadSeed(new("maps/forest"),season,true);
+
+    static ElevationEdits ReadSeed(TerrainMapKey map,string? season,bool restored)
     {
         if(string.IsNullOrEmpty(map.Value))return ElevationEdits.Empty;
         string standard=SeedResourcePrefix+map.FileName+".gz";
@@ -58,15 +62,15 @@ internal sealed class ElevationFiles
         bool fitted=seasonal!=null && SeedResources.Contains(seasonal);
         string name=fitted?seasonal!:standard;
         if(!SeedResources.Contains(name))return ElevationEdits.Empty;
-        return Seeds.GetOrAdd(name,resource=>
+        return Seeds.GetOrAdd((name,restored),key=>
         {
-            using var stream=Assembly.GetManifestResourceStream(resource)!;
+            using var stream=Assembly.GetManifestResourceStream(key.Resource)!;
             using var expanded=new GZipStream(stream,CompressionMode.Decompress);
             var survey=Decode(JsonSerializer.Deserialize<MapFile>(expanded),map);
             return map.Value switch
             {
                 "maps/backwoods"=>Normalize(BackwoodsLines.Connect(survey)),
-                "maps/forest"=>Normalize(ForestLines.Connect(survey)),
+                "maps/forest"=>Normalize(ForestLines.Connect(survey,key.Restored)),
                 "maps/farm_mining"=>Normalize(Terrain.HilltopStairGuides(survey)),
                 "maps/farm_combat"=>Normalize(WildernessPerimeter.Guides(survey)),
                 "maps/farm_ranching"=>Normalize(MeadowlandCliffs.Guides(survey)),

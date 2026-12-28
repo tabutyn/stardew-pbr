@@ -1643,6 +1643,14 @@ internal sealed partial class Terrain
     {
         if(Tile(x,y).RailBluffBand!=0 && frame.Profiles?.RailroadCliffs is { } ink)
             return ink.RockNormal(x+1,y+frame.Area.Y,normal);
+        if(frame.Profiles is {SewerCliff:{ } cliff,SewerApron:{ } apron})
+        {
+            var area=cliff.ForestArea(frame.Area);
+            int col=x+area.X-SewerCliff.ApronInkLeft,row=y+area.Y-SewerCliff.ApronInkTop;
+            if((uint)col<SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft &&
+                (uint)row<SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop)
+                return apron.Turf(col,row)?normal:apron.RockNormal(col,row,normal,side);
+        }
         return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }
 }

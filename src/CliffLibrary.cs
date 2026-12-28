@@ -798,7 +798,7 @@ internal sealed partial class Terrain
                 if((uint)sample>=h || !outside && (!Edited(sample*w+x) || (bandMask[sample*w+x]&Projected)==0))continue;
                 foreach(var band in bands)
                 {
-                    if(col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;
+                    if(band.GradeFoot || col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;
                     int start=(int)MathF.Floor(band.Top(col))-editedArea.Y;
                     int end=band.BaseRow(col)-editedArea.Y;
                     if(start>=mid || end<=mid || Math.Abs(start-lip)>24 || Math.Abs(end-toe)>24 ||
