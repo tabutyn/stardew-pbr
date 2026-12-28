@@ -162,6 +162,7 @@ foreach(var ((x,y),id) in p.Rock)
 }
 var use=new Dictionary<(string family,int id),string>();
 var courses=new Dictionary<CliffArt,Uses>();
+var northEdges=new Dictionary<CliffArt,Uses>();
 var unknown=new Dictionary<string,Uses>();
 var elsewhere=new Dictionary<string,Uses>();
 var unresolved=new HashSet<string>();
@@ -205,6 +206,8 @@ foreach(var layer in map.Layers)
                 Record(courses,stack,location,x,y,stack.Cap<0?4:5,stack.Crest==Above(3)?-1:frontCrest);
             else Record(elsewhere,layer.Id+" "+string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);
         }
+        else if(layer.Id=="Buildings" && y==2 && CliffArt.Match(foot,Above,northEdge:true) is {NorthEdge:true} clipped)
+            Record(northEdges,clipped,location,x,y,3);
         else if(layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
             Terrain.SewerStack(foot,Above(1),Above(2),Above(3),Above(4)) ||
             taper || foot is 1708 or 1710 or >=1956 and <=1958))
@@ -357,6 +360,10 @@ var report=new {
         distinctFrames=stackFrames.Length,framesInReview=stackFrames.Length-absent.Length,
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
         missingReviewFrames=absent,profiles,vinePlacements,vineVisits,
+        northEdges=northEdges.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Upper).ThenBy(p=>p.Key.Lower)
+            .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
+                placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
+                fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
         otherLayersOrPartialTapers=elsewhere.OrderBy(p=>p.Key,StringComparer.Ordinal)
             .Select(p=>new {stack=p.Key,context=p.Key.Split(' ')[0] switch {
                 "Paths"=>"non-rendered path", "Front"=>"foreground return", _=>"partial taper"},
@@ -372,6 +379,7 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     outside.Values.All(ids=>ids.Length==0) && unknown.Values.All(v=>v.Review!=null) &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
+    northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
     profiles.All(p=>p.inAssembly) &&
     profiles.All(p=>p.fittedColumns.All(n=>n>0))?0:1;
 

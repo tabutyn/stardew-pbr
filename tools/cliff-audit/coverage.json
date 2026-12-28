@@ -115,6 +115,19 @@
         ]
       },
       {
+        "map": "Maps/Town-Halloween",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 97,
+        "stations": [
+          1036,
+          1036,
+          1036,
+          1036
+        ]
+      },
+      {
         "map": "Maps/Island_SE",
         "phase": 0,
         "through": null,
@@ -190,6 +203,19 @@
           766,
           767,
           767
+        ]
+      },
+      {
+        "map": "Maps/Forest-SewerClean",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 79,
+        "stations": [
+          164,
+          164,
+          163,
+          165
         ]
       },
       {
@@ -670,7 +696,6 @@
         "stop": "Beach Farm ridge",
         "frames": [
           "cliff:outdoorsTileSheet2:768",
-          "cliff:outdoorsTileSheet:494",
           "cliff:outdoorsTileSheet:519",
           "cliff:outdoorsTileSheet:544"
         ]
@@ -929,18 +954,14 @@
         "page": "Forest",
         "stop": "Sewer mouth",
         "frames": [
-          "cliff:outdoorsTileSheet2:17",
           "cliff:outdoorsTileSheet2:32",
           "cliff:outdoorsTileSheet2:49",
-          "cliff:outdoorsTileSheet2:51",
           "cliff:outdoorsTileSheet2:52",
           "cliff:outdoorsTileSheet2:53",
           "cliff:outdoorsTileSheet2:64",
           "cliff:outdoorsTileSheet2:67",
           "cliff:outdoorsTileSheet2:70",
-          "cliff:outdoorsTileSheet2:753",
           "cliff:outdoorsTileSheet2:82",
-          "cliff:outdoorsTileSheet2:96",
           "cliff:outdoorsTileSheet2:98",
           "cliff:outdoorsTileSheet:1341",
           "cliff:outdoorsTileSheet:1343",
@@ -961,12 +982,10 @@
         "stop": "Southern cliff seam",
         "frames": [
           "cliff:outdoorsTileSheet2:23",
-          "cliff:outdoorsTileSheet2:38",
           "cliff:outdoorsTileSheet2:6",
           "cliff:outdoorsTileSheet2:7",
           "cliff:outdoorsTileSheet2:71",
           "cliff:outdoorsTileSheet:465",
-          "cliff:outdoorsTileSheet:467",
           "cliff:outdoorsTileSheet:468",
           "cliff:outdoorsTileSheet:497"
         ]
@@ -1009,6 +1028,22 @@
         "frames": [
           "cliff:outdoorsTileSheet:294",
           "cliff:outdoorsTileSheet:475"
+        ]
+      },
+      {
+        "page": "Forest-SewerClean",
+        "stop": "Clean sewer north rim",
+        "frames": [
+          "cliff:outdoorsTileSheet2:17",
+          "cliff:outdoorsTileSheet2:38",
+          "cliff:outdoorsTileSheet2:48",
+          "cliff:outdoorsTileSheet2:51",
+          "cliff:outdoorsTileSheet2:68",
+          "cliff:outdoorsTileSheet2:753",
+          "cliff:outdoorsTileSheet2:96",
+          "cliff:outdoorsTileSheet:467",
+          "cliff:outdoorsTileSheet:469",
+          "cliff:outdoorsTileSheet:494"
         ]
       },
       {
@@ -1501,7 +1536,6 @@
         "stop": "Quarry mouth",
         "frames": [
           "cliff:outdoorsTileSheet2:0",
-          "cliff:outdoorsTileSheet2:68",
           "cliff:outdoorsTileSheet:290",
           "cliff:outdoorsTileSheet:315"
         ]
@@ -1526,8 +1560,7 @@
         "frames": [
           "cliff:outdoorsTileSheet:295",
           "cliff:outdoorsTileSheet:320",
-          "cliff:outdoorsTileSheet:444",
-          "cliff:outdoorsTileSheet:469"
+          "cliff:outdoorsTileSheet:444"
         ]
       },
       {
@@ -1548,7 +1581,6 @@
         "page": "Railroad",
         "stop": "High rail cut",
         "frames": [
-          "cliff:outdoorsTileSheet2:48",
           "cliff:outdoorsTileSheet2:54",
           "cliff:outdoorsTileSheet:349",
           "cliff:outdoorsTileSheet:373",
@@ -3395,6 +3427,212 @@
       "summer": 9,
       "winter": 9
     },
+    "northEdges": [
+      {
+        "stack": [
+          392,
+          417,
+          442
+        ],
+        "review": "Maps/Town (57,2) \u00B7 Town north rim",
+        "placements": 9,
+        "first": "Maps/Town (57,2)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          490,
+          515,
+          540
+        ],
+        "review": "Maps/BusStop (30,2) \u00B7 Bus Stop rim",
+        "placements": 1,
+        "first": "Maps/BusStop (30,2)",
+        "locations": [
+          "Maps/BusStop"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          491,
+          516,
+          541
+        ],
+        "review": "Maps/Farm_Island (42,2) \u00B7 Beach Farm north bend",
+        "placements": 20,
+        "first": "Maps/Farm_Island (42,2)",
+        "locations": [
+          "Maps/Farm_Island",
+          "Maps/Island_W",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          12,
+          12,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          447,
+          517,
+          542
+        ],
+        "review": "Maps/Town (49,2) \u00B7 Town north rim",
+        "placements": 18,
+        "first": "Maps/Town (43,2)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          492,
+          448,
+          542
+        ],
+        "review": "Maps/Mountain (29,2) \u00B7 Mountain ridge",
+        "placements": 11,
+        "first": "Maps/Mountain (29,2)",
+        "locations": [
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          492,
+          517,
+          542
+        ],
+        "review": "Maps/Town (102,2) \u00B7 Town east rim",
+        "placements": 54,
+        "first": "Maps/Town (41,2)",
+        "locations": [
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          493,
+          518,
+          543
+        ],
+        "review": "Maps/Mountain (28,2) \u00B7 Mountain ridge",
+        "placements": 64,
+        "first": "Maps/Mountain (28,2)",
+        "locations": [
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          494,
+          519,
+          544
+        ],
+        "review": "Maps/Forest-SewerClean (14,2) \u00B7 Clean sewer north rim",
+        "placements": 1,
+        "first": "Maps/Forest-SewerClean (14,2)",
+        "locations": [
+          "Maps/Forest-SewerClean"
+        ],
+        "fittedColumns": [
+          12,
+          12,
+          11,
+          11
+        ]
+      }
+    ],
     "otherLayersOrPartialTapers": [
       {
         "stack": "Buildings 102/102/232/548",
@@ -3624,51 +3862,33 @@
       {
         "stack": "-1/392/417/442",
         "context": "diagonal join",
-        "review": "Maps/Town (57,2) \u00B7 Town north rim",
-        "distance": 7,
-        "placements": 10,
-        "first": "Maps/Town (57,2)",
+        "review": "Maps/Town-Halloween (32,9) \u00B7 Spirit\u2019s Eve west return",
+        "distance": 4,
+        "placements": 1,
+        "first": "Maps/Town-Halloween (32,9)",
         "locations": [
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
+          "Maps/Town-Halloween"
         ]
       },
       {
         "stack": "-1/447/517/542",
         "context": "crest outside the run",
-        "review": "Maps/Town (49,2) \u00B7 Town north rim",
-        "distance": 7,
-        "placements": 20,
+        "review": "Maps/Railroad (39,35) \u00B7 Station stairs",
+        "distance": 12,
+        "placements": 2,
         "first": "Maps/Railroad (48,8)",
         "locations": [
-          "Maps/Railroad",
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
+          "Maps/Railroad"
         ]
       },
       {
         "stack": "-1/490/515/540",
         "context": "diagonal join",
-        "review": "Maps/BusStop (30,2) \u00B7 Bus Stop rim",
-        "distance": 3,
-        "placements": 2,
-        "first": "Maps/BusStop (30,2)",
+        "review": "Maps/Town-Halloween (28,9) \u00B7 Spirit\u2019s Eve west return",
+        "distance": 4,
+        "placements": 1,
+        "first": "Maps/Town-Halloween (28,9)",
         "locations": [
-          "Maps/BusStop",
           "Maps/Town-Halloween"
         ]
       },
@@ -3677,21 +3897,10 @@
         "context": "crest outside the run",
         "review": "Maps/Mountain (106,19) \u00B7 Quarry mouth",
         "distance": 2,
-        "placements": 21,
-        "first": "Maps/Farm_Island (42,2)",
+        "placements": 1,
+        "first": "Maps/Mountain (106,19)",
         "locations": [
-          "Maps/Farm_Island",
-          "Maps/Island_W",
-          "Maps/Mountain",
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
+          "Maps/Mountain"
         ]
       },
       {
@@ -3699,7 +3908,7 @@
         "context": "crest outside the run",
         "review": "Maps/Mountain (13,4) \u00B7 Mountain trail",
         "distance": 2,
-        "placements": 23,
+        "placements": 12,
         "first": "Maps/Island_N (25,53)",
         "locations": [
           "Maps/Island_N",
@@ -3718,32 +3927,23 @@
       {
         "stack": "-1/492/517/542",
         "context": "crest outside the run",
-        "review": "Maps/Town (102,2) \u00B7 Town east rim",
+        "review": "Maps/Town-Halloween (29,9) \u00B7 Spirit\u2019s Eve west return",
         "distance": 4,
-        "placements": 56,
+        "placements": 2,
         "first": "Maps/Mountain (21,4)",
         "locations": [
           "Maps/Mountain",
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
+          "Maps/Town-Halloween"
         ]
       },
       {
         "stack": "-1/493/518/543",
         "context": "crest outside the run",
-        "review": "Maps/Mountain (28,2) \u00B7 Mountain ridge",
+        "review": "Maps/Town-Halloween (30,9) \u00B7 Spirit\u2019s Eve west return",
         "distance": 4,
-        "placements": 74,
-        "first": "Maps/Mountain (28,2)",
+        "placements": 10,
+        "first": "Maps/Town (58,50)",
         "locations": [
-          "Maps/Mountain",
           "Maps/Town",
           "Maps/Town-Christmas",
           "Maps/Town-Christmas2",
@@ -3760,11 +3960,10 @@
         "context": "crest outside the run",
         "review": "Maps/Farm_Fishing (37,7) \u00B7 Riverland cave",
         "distance": 3,
-        "placements": 2,
+        "placements": 1,
         "first": "Maps/Farm_Fishing (37,7)",
         "locations": [
-          "Maps/Farm_Fishing",
-          "Maps/Forest-SewerClean"
+          "Maps/Farm_Fishing"
         ]
       },
       {

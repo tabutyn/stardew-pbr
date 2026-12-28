@@ -61,7 +61,7 @@ internal sealed partial class Capture
                 int frontCrest=hasFront && y>=3 &&
                     front!.Tiles[x,y-3] is xTile.Tiles.StaticTile crown && crown.TileSheet==tile.TileSheet
                         ?crown.TileIndex:-1;
-                return CliffArt.Match(id,Above,frontCrest) ??
+                return CliffArt.Match(id,Above,frontCrest,northEdge:y==2) ??
                     (world.ForestBluffs && y>=96?CliffArt.DoubleCourse(id,Above):null);
             }
             var match=Course(false);

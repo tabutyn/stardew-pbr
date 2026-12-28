@@ -6,7 +6,7 @@ In Object Review, **L** opens Cliffs, **[** and **]** change pages, and **J** an
 
 Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. The queue sorts pages by review priority. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
 
-The 115 stops span 30 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
+The 117 stops span 32 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
 
 ## What the scan found
 
@@ -19,7 +19,9 @@ The Stardew Valley 1.6.15 scan read 259 base layouts, including festival variant
 
 The 51 combinations occur 3,281 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits 11 to 16 columns per combination in each season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
 
-The 41 other vertical sequences occur 492 times. All are present with their neighbors and retain their existing terrain rules. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
+Eight northern-edge profiles cover 178 placements where the map ends above the upper wall paint. Their contours use only the three visible rows, anchored to the existing wall and lower landing. See `outdoor.northEdges`. The clean sewer forest variant has its own review stop at the northern rim. Spirit’s Eve has a stop where those same diagonal frames appear away from the map edge.
+
+The 41 other vertical sequences occur 314 times. All are present with their neighbors and retain their existing terrain rules. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
 | Sheet family | Selectable frames |
 | --- | ---: |
@@ -35,7 +37,7 @@ The 41 other vertical sequences occur 492 times. All are present with their neig
 
 The Riverland shrine now includes both raised turf cap frames, 413 and 414, above the water. Secret Grove includes all nine placements of vine frames 697 and 729. The rock behind the vines meets the adjacent courses and uses the existing landings. Five added stops put both visible frames from each placement in reach during all four seasons.
 
-The audit rebuilds all 34 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in every season. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
+The audit rebuilds all 36 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in every season. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
 
 The desert road tile 65 and mine backdrop tiles 77, 78, 79 and 95 have no cliff relief. Slots 567, 644 and 645 on the second outdoor sheet are transparent. The `groups` entries distinguish referenced frames, unplaced art and palette differences. The 97 unplaced volcano candidates and the single unplaced candidates on each of the mine and compact cave sheets have no static layout example. The **palette only** lists are color matches that can include props, soil, water and vegetation. Live procedural combinations, map edits and mods need separate checks.
 

@@ -797,9 +797,12 @@ internal sealed partial class Capture
     public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null,ElevationEdits? edits=null)=>
         RecordMap(farm,live,warn).Finish(edits);
 
-    static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn,bool terrainOnly=false)
+    static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn,bool terrainOnly=false)=>
+        RecordWindow(farm,Window(farm,terrainOnly),live,warn,terrainOnly);
+
+    internal static Capture RecordWindow(GameLocation farm,MapWindow area,bool live,Action<string>? warn,bool terrainOnly)
     {
-        captureArea=Window(farm,terrainOnly);
+        captureArea=area;
         var file="StardewPBR-"+Guid.NewGuid().ToString("N");
         var quads=new List<Quad>();
         using var reader=new MemoryStream();

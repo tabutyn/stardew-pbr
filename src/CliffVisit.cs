@@ -11,7 +11,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
     internal string Asset=>"Maps/"+Source;
     internal string Region=>Source switch {
         "Island_N"=>"IslandNorth","Island_W"=>"IslandWest","Island_SE"=>"IslandSouthEast",
-        "Island_Secret"=>"IslandSecret","Forest-FlowerFestival"=>"Forest","Town-Christmas"=>"Town",_=>Source
+        "Island_Secret"=>"IslandSecret","Forest-FlowerFestival" or "Forest-SewerClean"=>"Forest","Town-Christmas" or "Town-Halloween"=>"Town",_=>Source
     };
     internal bool Dungeon=>Source.StartsWith("Mines/",StringComparison.Ordinal);
     internal bool Underground=>Dungeon || Source is "BugLand" or "Mine" or "FarmCave" or
