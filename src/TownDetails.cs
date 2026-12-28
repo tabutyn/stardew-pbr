@@ -4,7 +4,7 @@ namespace StardewPBR;
 
 internal static class TownDetails
 {
-    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownHallSteps;
+    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownBridgeRail;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
@@ -12,12 +12,24 @@ internal static class TownDetails
         Design.TownPicnicPot=>Design.TownPicnic,
         Design.TownFlowerCluster=>Design.MapMayorHouse,
         Design.TownHallSteps=>Design.MapCommunityHall,
+        Design.TownBridgeRail=>Design.TownBridge,
         _=>d
     };
     internal static bool Return(Design d)=>d is Design.TownLeft or Design.TownRight or Design.TownPost;
     internal static int Rise(Design d,int h)=>Math.Min(h-2,d==Design.TownPost?19:26);
     internal static bool BridgeTile(int x,int y,int index)=>(uint)x<8 && (uint)y<2 &&
         index==972+x+(x>=3?2:0)+32*y;
+    internal static bool BridgeRailTile(int x,int index)=>(uint)x<8 && index==940+x+(x>=3?2:0);
+
+    // The two mitred end cells mix actual stone, adjacent sand, and
+    // seasonal ground snow. Only the masonry connects the bridge rails.
+    internal static bool BridgeRailStone(uint color)=>(color&0xffffff) is
+        0x6c8eab or 0x444b5c or 0x5e6680 or 0x34454c or 0x72bde1 or 0x5e7ab4 or 0x7169a5 or
+        0x6a7fa3 or 0x413b53 or 0x5c5778 or 0x303442 or 0x71afda or 0x5c6bac or 0x6f5a9d or
+        0xb9ccdc or 0x595d66 or 0x858997 or 0x434d50 or 0xeaffff or 0xa4b3d3 or 0xa09cbd;
+
+    internal static bool BridgeCoping(uint color)=>(color&0xffffff) is 0x72bde1 or 0x71afda or 0xeaffff;
+
     // Spring outdoor tile 304 has solid turf between the blades.
     internal static bool Blade(int x,int y)=>y>=2 && y<=13 && x>=2 && x<=13 &&
         (Math.Abs(x-8)<=1 && y>=7 || y>=5 && Math.Abs(x-8)<=8-y/3 && Math.Abs(x-8) >= (11-y)/2);
@@ -286,6 +298,10 @@ internal sealed partial class Builder
                     Box(i,i+1,corner*.45f,12,gap,17);
                     Box(i,i+1,corner*.45f,8,17,20-corner*.2f);
                 }
+                break;
+            case Design.TownBridgeRail:
+                Box(0,128,0,7.5f,0,8.6f);
+                Box(.6f,127.4f,.15f,7.9f,8.6f,9.15f);
                 break;
             case Design.TownStump:
                 CutTownStump(new[]{32,32,32,31,30,30,31,32,32,32,31,30,29,32,32,32});

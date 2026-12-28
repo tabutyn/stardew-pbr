@@ -293,6 +293,17 @@ internal static class TownDetailChecks
         check(arch.Underside(32,8)==9 && arch.Underside(64,8)==0 &&
             arch.Hit(32,4,out _,out _) && !arch.Hit(32,23,out _,out _) && arch.Hit(64,31,out _,out _),
             "the native arch ends at the last painted row and leaves the center pile intact");
+        byte[] railPaint=new byte[128*16];
+        for(int y=1;y<16;y++)Array.Fill(railPaint,(byte)1,y*128+5,118);
+        var deckRail=Builder.FitBridgeRail(railPaint,(_,y)=>y==6?0xff72bde1u:0xff6c8eabu);
+        check(TownDetails.BridgeRailTile(0,940) && TownDetails.BridgeRailTile(3,945) &&
+            !TownDetails.BridgeRailTile(3,943) && !TownDetails.BridgeRailStone(0xff1fa8e8u) &&
+            TownDetails.BridgeRailStone(0xffb9ccdcu) &&
+            deckRail.Hit(50,2,out float farCoping,out var railNormal) &&
+            deckRail.Hit(50,5,out float nearCoping,out _) && railNormal.Z>.99f &&
+            farCoping==nearCoping && deckRail.Hit(50,15,out float deckToe,out _) &&
+            deckToe<1 && deckRail.WorldFaces.All(f=>f.CastsShadow),
+            "the native bridge rail has a level coping and a solid stone face down to the deck");
         var slide=Build(Design.MapTownSlide,80,80);
         var fitted=TownNative.Attach(slide,Design.MapTownSlide,(x,y)=>
             x==18 && y==52?0xff2233bbu:0xffbb7711u);

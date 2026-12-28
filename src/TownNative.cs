@@ -834,6 +834,33 @@ internal sealed partial class Builder
         }
     }
 
+    internal static Structure FitBridgeRail(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=128,h=16;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        var edge=new int[w];
+        for(int x=0;x<w;x++)
+        {
+            // White or golden coping marks the corner of the near
+            // face. Read the depth change through the end mitres too.
+            edge[x]=7;
+            for(int y=3;y<=8;y++)
+                if(Ink(x,y) && TownDetails.BridgeCoping(pixel(x,y)))edge[x]=y+1;
+        }
+        builder.AppendPaintedVolume(w,h,Ink,(x,y,_)=>
+        {
+            float cap=(edge[Math.Max(0,x-1)]+edge[Math.Min(w-1,x)])*.5f;
+            float top=Math.Clamp(h-Math.Max(y,cap)-.25f,0,h-y);
+            return (top,Math.Max(0,top-(y<cap?1.85f:3.35f)));
+        },compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var mesh=new Structure(faces.ToArray(),w,h,10,true,separateShadowParts:true);
+        mesh.UsePaintedContacts();
+        return mesh;
+    }
+
     internal void ArchStones(int[] foot,int[] cap)
     {
         // Connect the inside outline to a recessed underside. The light

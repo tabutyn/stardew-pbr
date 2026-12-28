@@ -305,6 +305,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.TownBridgeRail,Width:128,Height:16})
+            {
+                var rail=Builder.FitBridgeRail(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=rail,Depth=rail.RearDepth};
+                continue;
+            }
             if(art!=null && TownNative.Fitted(sprite.Design))
                 template=TownNative.Attach(template,sprite.Design,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
             bool groundPot=sprite is {Design:Design.TownPot,Width:16,Height:32};

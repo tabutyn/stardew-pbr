@@ -147,7 +147,7 @@ internal enum Design
     TownBird,
     TownRound, TownPicnicPot, CookoutFire,
     TownTrough, TownPlantedBox, TownCap, TownSeed, TownLeaves, TownRailStart, TownRailEnd,
-    TownRailFoot, TownParapet, TownFlowerCluster, TownHallSteps,
+    TownRailFoot, TownParapet, TownFlowerCluster, TownHallSteps, TownBridgeRail,
 }
 
 internal static class Designs

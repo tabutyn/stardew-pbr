@@ -132,6 +132,8 @@ internal sealed partial class MapBuildings
                     case 15: Rect(Design.TownTire,1,1);break;
                     case 1047: Rect(Design.TownPickup,4,7);break;
                     case 56: Rect(Design.TownPot,1,2);break;
+                    case 940 when Has(x+7,y,949) && Has(x,y+2,972) && Has(x+7,y+3,1013):
+                        Place(Design.TownBridgeRail,x,y,8,1,(u,v,k)=>v==0 && TownDetails.BridgeRailTile(u,k));break;
                     case 972 when Has(x+7,y+1,1013):
                         Place(Design.TownBridge,x,y,8,2,TownDetails.BridgeTile);break;
                     case 62 when Has(x+1,y+2,127) && Has(x-3,y,158):
