@@ -120,6 +120,7 @@ internal enum Design
     MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV,
     MapFarmStatue,
     MapTownLamp, MapTownFence, MapTownBin, MapTownSwings, MapTownSlide,
+    MapFarmStump,
     TownPlanter, TownBench, TownSideBench, TownSewer, TownGrave,
     TownGraveSide, TownKennel, TownTire, TownPickup, TownPot,
     TownBridge, TownStump, TownBoiler, TownParcel, TownPair,

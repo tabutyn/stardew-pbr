@@ -1038,6 +1038,7 @@ internal sealed partial class Capture
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
+        ReadGroundTiers(farm,Pixels);
         ReadCliffs(farm,Pixels);
         if(bed!=null || tileData.Any(t=>t.CalderaLava))ReadCoast(farm,Pixels);
         backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
@@ -1660,7 +1661,7 @@ internal sealed partial class Capture
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
-                Design.MapSummitGateRock or Design.MapFarmStatue=>Kind.Prop,
+                Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || TradesRoomArt.Model(siteModel.Design) || (GlassRoomArt.Model(siteModel.Design) || HutchHardware.Model(siteModel.Design)) || ScienceRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design) || WizardRoomArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
@@ -1811,13 +1812,14 @@ internal sealed partial class Capture
         if(farmFence is { } farmRail)
         {
             k=Kind.Fence;
-            int cx=tx*16+8,cy=farmRail.Row*16+28;
+            int cx=tx*16+8,cy=farmRail.Row*16+24;
             if(!world.Fences.TryGetValue((cx,cy),out var cell))
             {
                 placed=kinds.Count;
                 kinds.Add(k);
                 uint ink=tex.Art is { } railInk?railInk[(14*16+12)*tex.Width+9*16+3].PackedValue:0xff31527au;
-                world.Fence(new(placed,cx,cy,farmRail.Links,false,false,ink,NativeWood:true,MapWood:true));
+                world.Fence(new(placed,cx,cy,farmRail.Links,false,false,ink,NativeWood:true,MapWood:true,
+                    MapFrame:terrain.PostFrame(tx,farmRail.Row)));
             }
             else placed=cell.Owner;
         }
@@ -2946,7 +2948,7 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
             TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

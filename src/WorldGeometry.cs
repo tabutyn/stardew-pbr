@@ -156,10 +156,14 @@ internal sealed class ObjectSheets
 
 [Flags]
 internal enum Links { None=0, West=1, East=2, North=4, South=8 }
-internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false,bool MapWood=false)
+internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false,bool MapWood=false,int MapFrame=0)
 {
     // The footprint sits four pixels south of the centre of the rails.
-    public int SupportY=>Y+4;
+    // Preserve the regular 16px grid for finding neighbours. The painted
+    // end posts sit against opposite edges of their individual frames.
+    public int PostX=>X+(MapFrame switch {358=>-4,359 or 409=>-1,360=>4,_=>0});
+    public int PostY=>Y+(MapFrame switch {361 or 411=>1,386=>4,_=>0});
+    public int SupportY=>PostY+4;
 }
 internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0,bool Oval=false)
 {
@@ -239,7 +243,7 @@ internal sealed class FenceGeometry
         foreach(var cell in data.Fences.Values)
         {
             int x=cell.X,y=cell.Y;
-            float z=land?.Support(x,cell.SupportY)??0;
+            float z=land?.Support(cell.PostX,cell.SupportY)??0;
             void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0,bool oval=false)
             {
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);

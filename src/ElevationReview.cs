@@ -227,7 +227,7 @@ internal sealed partial class OrbitMenu
                 {
                     var nativeEdits=ElevationEdits.Empty with {
                         Surfaces=source.Frame.ElevationEdits?.Surfaces??desired.Surfaces};
-                    editorNative??=new Terrain(source.Frame with {ElevationEdits=nativeEdits,TerrainReview=true},tiles);
+                    editorNative??=new Terrain(source.Frame with {ElevationEdits=nativeEdits,TerrainReview=true,TurfHeights=null},tiles);
                     preview=editorNative.WithEdits(source.Frame with {ElevationEdits=desired});
                 }
                 var (art,gray,range)=TerrainOverlay.Build(source,preview,artCache);

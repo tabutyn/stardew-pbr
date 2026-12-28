@@ -60,6 +60,17 @@ internal static class GateChecks
         var farmPost=new GateBody(post with {NativeWood=true,MapWood=true,Links=Links.None},false,false).Parts.Single();
         check(farmPost.Oval && farmPost.Lo.Z==0 && farmPost.Hi.Z==24,
             "a farm fence post has a full shaft and one flat round cap");
+        Timber[] Rails(int frame)=>GateBody.Post(post with {NativeWood=true,MapWood=true,
+            MapFrame=frame,Links=Links.West|Links.East});
+        var first=Rails(358);
+        var last=Rails(360);
+        check(first[0].Lo.X==post.X-8 && last[0].Hi.X==post.X+8 &&
+            Rails(359)[0].Lo.X==post.X-5 && first[0].Lo.Y-first[0].Hi.Z==post.Y-21 &&
+            last[0].Hi.Y==post.Y+5 && first[3].Hi.X==post.X+8 && last[1].Lo.X==post.X-8,
+            "painted end posts follow opposite tile edges and rails meet at the grid seam");
+        farmFence.Register(409,1,4);
+        check(Rails(409)[0].Hi.Z==11 && farmFence.FarmFence(434,1,5)==farmFence.FarmFence(409,1,4) &&
+            farmFence.PostFrame(1,4)==409,"broken upper rail and lower shaft share one shortened post");
         var fenceWorld=new WorldGeometry();
         var nearPost=post with {Owner=1,NativeWood=true,MapWood=true,Links=Links.East};
         var nextPost=nearPost with {Owner=2,X=64,Links=Links.West};

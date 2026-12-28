@@ -152,6 +152,8 @@ Press **0** to inspect world-space normals from either view. Red encodes X, gree
 
 To check the detail in the object reviewer, start in RGB inside the Cabin. Move the light across the back wall and floorboards. Press **Q** once for the unlit artwork, then again for **Normal**. In orbit, **0** jumps to Normal and **9** returns to RGB. Compare the seams in the boards with the stonework outside and the red siding on the Big Barn. The mod derives these grooves from nearby pixels in the same sprite. They change how light falls across the surface. The solid mesh still determines cursor contact and cast shadows. Unpainted sides stay smooth.
 
+On the outdoor tilesheet, dirt is the local ground level. Light grass rises one source pixel above it and dark grass rises two. A narrow bevel follows the painted borders, including grass laid over another tile. The same borders stay in place through season and lighting changes. Rotate the preview near a path to check the transitions.
+
 Outside, compare grass, dirt and beach sand in **Normal**. The mod takes the pattern from the terrain sprites and adds fine, world-anchored grain to sparse surfaces. Tall grass follows the highlights on each blade, including mirrored patches. Wood and paving follow their painted joints. Move the light across the ground in RGB or rotate the preview to check the texture. **Original** keeps the game art unchanged.
 
 In orbit, turn the camera down to a low angle and sweep the pointer across the river. In Mesh, watch the crest rise above the water and the trough drop below it. In RGB, follow the reflection as the smaller return wave passes. Holding still produces expanding rings. Dry land breaks the stroke, and the wake fades when you move away.

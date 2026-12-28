@@ -1260,7 +1260,7 @@ internal sealed partial class Survey
                     (current.NativeStair!=null || current.NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile}) ||
                 land.IsRamp(i-w) &&
                     (above.NativeStair!=null || above.NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile});
-            if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
+            if(land.FarmBack(i) || land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
             {
                 var (_,b)=Edge(i-w,x,y-1,-.5f);
                 var (_,c)=Edge(i-w,x+1,y-1,.5f);
@@ -1278,7 +1278,7 @@ internal sealed partial class Survey
                 bool cave=caves && (land.CaveCourse(i) || land.CaveCourse(i-w));
                 bool fittedReturn=returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
                     land.CoversPaintedReturn(x,y,d.Z-b.Z) || land.CoversPaintedReturn(x,y,e.Z-c.Z));
-                bool retainingCut=land.StairShoulderBack(i);
+                bool retainingCut=land.StairShoulderBack(i) || land.FarmBack(i);
                 if(!retainingCut && (side || cavern || cave || fittedReturn || paintedSeam || shapedStair ||
                     land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.WaterfallCourse(i) || land.WaterfallCourse(i-w) ||
@@ -1305,8 +1305,8 @@ internal sealed partial class Survey
                 // side wall, where the projected edges meet at a point.
                 if(retainingCut)
                 {
-                    if(x>0 && !land.StairShoulderBack(i-1) && b!=f)Quad(b,f,d,d,-Vector3.UnitX);
-                    if(x+1<w && !land.StairShoulderBack(i+1) && c!=g)Quad(c,g,e,e,Vector3.UnitX);
+                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f)Quad(b,f,d,d,-Vector3.UnitX);
+                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g)Quad(c,g,e,e,Vector3.UnitX);
                 }
                 continue;
             }

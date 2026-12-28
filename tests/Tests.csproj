@@ -98,6 +98,7 @@
     <Compile Include="../src/BoulderRelief.cs" />
     <Compile Include="../src/MinePortal.cs" />
     <Compile Include="../src/ArchitecturalRelief.cs" />
+    <Compile Include="../src/GroundTiers.cs" />
     <Compile Include="../src/GroundRelief.cs" />
     <Compile Include="../src/Scene.cs" />
     <Compile Include="../src/Lighting.cs" />
