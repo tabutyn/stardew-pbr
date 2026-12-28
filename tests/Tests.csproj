@@ -28,6 +28,7 @@
     <Compile Include="../src/SoilPaint.cs" />
     <Compile Include="../src/Surface.cs" />
     <Compile Include="../src/SpriteProfiles.cs" />
+    <Compile Include="../src/SewerGrate.cs" />
     <Compile Include="../src/FieldWood.cs" />
     <Compile Include="../src/FieldStone.cs" />
     <Compile Include="../src/OreGeometry.cs" />

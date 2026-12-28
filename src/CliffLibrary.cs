@@ -32,6 +32,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     internal bool Known=>NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
         (365,315,340) or (370,320,345) or (442,392,417) or (540,490,515) or (541,491,516) or (542,447 or 492,517 or 448) or
         (543,493,518) or (544,494,519):Foot switch {
+        523=>(Cap,Crest,Upper,Lower)==(470,465,492,493),
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
         542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
         542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
@@ -62,7 +63,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
             var taper=new CliffArt(foot==545?above(3):-1,foot<=546?above(2):-1,foot<=547?above(1):-1,foot);
             return taper.Known?taper:null;
         }
-        int cap=foot switch {442=>342,540=>440,541=>441,544=>444,_=>-1};
+        int cap=foot switch {442=>342,523=>470,540=>440,541=>441,544=>444,_=>-1};
         var art=new CliffArt(above(3),above(2),above(1),foot,cap>=0 && above(4)==cap?cap:-1);
         if(art.Known)return art;
         if(northEdge)
@@ -736,7 +737,13 @@ internal sealed partial class Terrain
                 int x=first+u,col=x+editedArea.X;
                 int lip=bottom-64+slice.Lip-(profile.Art.Tall?64:0),toe=bottom-64+slice.Toe;
                 int mid=(lip+toe)/2;
-                if((uint)mid>=h || !Edited(mid*w+x) || (bandMask[mid*w+x]&Projected)==0)continue;
+                // Both columns of the sewer cheek can enter through the
+                // top of a crop. Check the visible contact, then fit the
+                // full authored band at its original midpoint.
+                bool sewerCheek=profile.Art.Foot==523 || profile.Art.Foot==544 &&
+                    j%columns>0 && tiles[j-1].Cliff?.Art.Foot==523;
+                int sample=sewerCheek && toe>0?Math.Max(0,mid):mid;
+                if((uint)sample>=h || !Edited(sample*w+x) || (bandMask[sample*w+x]&Projected)==0)continue;
                 foreach(var band in bands)
                 {
                     if(col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;

@@ -167,6 +167,8 @@ var northEdges=new Dictionary<CliffArt,Uses>();
 var paintedReturns=new Dictionary<(int Crest,int Upper,int Lower,int Foot,bool NorthEdge,bool Covered),Uses>();
 var caveMouths=new List<object>();
 var missingMouthStops=new List<string>();
+var sewerGrates=new List<object>();
+var missingGrateStops=new List<string>();
 var unknown=new Dictionary<string,Uses>();
 var elsewhere=new Dictionary<string,Uses>();
 var unresolved=new HashSet<string>();
@@ -214,6 +216,12 @@ foreach(var layer in map.Layers)
             var stop=routes.GetValueOrDefault(location)?.OrderBy(v=>Math.Max(Math.Abs(v.X-x-1),Math.Abs(v.Y-y))).FirstOrDefault();
             if(stop==null || Math.Abs(stop.X-x-1)>10 || Math.Abs(stop.Y-y)>7)missingMouthStops.Add($"{location} ({x+1},{y})");
             caveMouths.Add(new {map=location,x=x+1,y,review=stop?.Label,existingFarmMesh=location=="Maps/Farm"});
+        }
+        if(layer.Id=="Buildings" && foot==1394 && SewerGrate.Matches((u,v)=>At(x-1+u,y-2+v)))
+        {
+            var stop=routes.GetValueOrDefault(location)?.OrderBy(v=>Math.Max(Math.Abs(v.X-x),Math.Abs(v.Y-y))).FirstOrDefault();
+            if(stop==null || Math.Abs(stop.X-x)>10 || Math.Abs(stop.Y-y)>7)missingGrateStops.Add($"{location} ({x},{y})");
+            sewerGrates.Add(new {map=location,x,y,review=stop?.Label});
         }
         bool taper=CliffTaper.Foot(foot,x,y,At)!=0;
         if(match is { } stack)
@@ -322,6 +330,13 @@ float? ReturnWidth(Sheet sheet,int foot,bool clipped,bool covered)
     return PaintedCliffReturn.FindGrass(foot,clipped,Ink,CliffProfile.TurfPalette(Ink),covered);
 }
 
+var gratePaint=outdoor.Select((sheet,i)=>{
+    var grate=new SewerGrate(0,0,(id,x,y)=>OutdoorInk(sheet,id,x,y));
+    var cells=Enumerable.Range(0,SewerGrate.Size*SewerGrate.Size)
+        .Select(n=>grate.Offset(n%SewerGrate.Size,n/SewerGrate.Size)).ToArray();
+    return new {season=seasons[i],iron=cells.Count(z=>z==0),recess=cells.Count(z=>z<0)};
+}).ToArray();
+
 var profiles=courses.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.Upper)
     .ThenBy(p=>p.Key.Lower).ThenBy(p=>p.Key.Cap)
     .Select(p=>new { stack=Enumerable.Range(0,5).Reverse().Select(p.Key.At).Where(i=>i>=0).ToArray(),
@@ -385,6 +400,7 @@ var report=new {
         distinctFrames=stackFrames.Length,framesInReview=stackFrames.Length-absent.Length,
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
         missingReviewFrames=absent,profiles,vinePlacements,vineVisits,caveMouths,missingMouthStops,
+        sewerGrates,missingGrateStops,gratePaint,
         northEdges=northEdges.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Upper).ThenBy(p=>p.Key.Lower)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -409,6 +425,7 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
     missingMouthStops.Count==0 &&
+    sewerGrates.Count>0 && missingGrateStops.Count==0 && gratePaint.All(p=>p.iron>0 && p.recess>0) &&
     paintedReturns.All(p=>(p.Key.Covered || p.Value.Review!=null) &&
         outdoor.All(s=>ReturnWidth(s,p.Key.Foot,p.Key.NorthEdge,p.Key.Covered)>0)) &&
     northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&

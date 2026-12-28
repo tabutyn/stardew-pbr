@@ -11,7 +11,9 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
     internal string Asset=>"Maps/"+Source;
     internal string Region=>Source switch {
         "Island_N"=>"IslandNorth","Island_W"=>"IslandWest","Island_SE"=>"IslandSouthEast",
-        "Island_Secret"=>"IslandSecret","Forest-FlowerFestival" or "Forest-SewerClean"=>"Forest","Town-Christmas" or "Town-Halloween"=>"Town",_=>Source
+        "Island_Secret"=>"IslandSecret",
+        "Forest-FlowerFestival" or "Forest-SewerClean" or "Forest-IceFestival" or "Forest-IceFestival2"=>"Forest",
+        "Town-Christmas" or "Town-Halloween"=>"Town",_=>Source
     };
     internal bool Dungeon=>Source.StartsWith("Mines/",StringComparison.Ordinal);
     internal bool Underground=>Dungeon || Source is "BugLand" or "Mine" or "FarmCave" or
@@ -34,6 +36,8 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
 
     internal static bool Target(string source,string family,string layer,int x,int y,int id)
     {
+        if(source is "Forest-IceFestival" or "Forest-IceFestival2" &&
+            (x is <85 or >105 || y is <93 or >107))return false;
         switch(family)
         {
             case "outdoorsTileSheet":

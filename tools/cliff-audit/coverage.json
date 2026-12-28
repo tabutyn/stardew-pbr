@@ -232,6 +232,32 @@
         ]
       },
       {
+        "map": "Maps/Forest-IceFestival",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 83,
+        "stations": [
+          170,
+          170,
+          170,
+          170
+        ]
+      },
+      {
+        "map": "Maps/Forest-IceFestival2",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 83,
+        "stations": [
+          170,
+          170,
+          170,
+          170
+        ]
+      },
+      {
         "map": "Maps/Railroad",
         "phase": 0,
         "through": null,
@@ -1749,12 +1775,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 52,
-    "typesInReview": 52,
-    "distinctFrames": 83,
-    "framesInReview": 83,
-    "matchedColumns": 3283,
-    "matchedColumnsInReview": 3283,
+    "profileTypes": 53,
+    "typesInReview": 53,
+    "distinctFrames": 84,
+    "framesInReview": 84,
+    "matchedColumns": 3286,
+    "matchedColumnsInReview": 3286,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -2090,6 +2116,32 @@
           "Maps/Forest",
           "Maps/Forest-FlowerFestival",
           "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          470,
+          465,
+          492,
+          493,
+          523
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest (96,99) \u00B7 Sewer mouth",
+        "distance": 1,
+        "placements": 3,
+        "first": "Maps/Forest (96,99)",
+        "locations": [
+          "Maps/Forest",
           "Maps/Forest-IceFestival",
           "Maps/Forest-IceFestival2"
         ],
@@ -3568,6 +3620,55 @@
       }
     ],
     "missingMouthStops": [],
+    "sewerGrates": [
+      {
+        "map": "Maps/Forest",
+        "x": 94,
+        "y": 99,
+        "review": "Sewer mouth"
+      },
+      {
+        "map": "Maps/Forest-IceFestival",
+        "x": 94,
+        "y": 99,
+        "review": "Ice Festival sewer cliff"
+      },
+      {
+        "map": "Maps/Forest-IceFestival2",
+        "x": 94,
+        "y": 99,
+        "review": "Ice Festival alternate sewer cliff"
+      },
+      {
+        "map": "Maps/Forest-SewerClean",
+        "x": 11,
+        "y": 2,
+        "review": "Clean sewer north rim"
+      }
+    ],
+    "missingGrateStops": [],
+    "gratePaint": [
+      {
+        "season": "spring",
+        "iron": 820,
+        "recess": 902
+      },
+      {
+        "season": "summer",
+        "iron": 820,
+        "recess": 902
+      },
+      {
+        "season": "fall",
+        "iron": 820,
+        "recess": 902
+      },
+      {
+        "season": "winter",
+        "iron": 820,
+        "recess": 902
+      }
+    ],
     "northEdges": [
       {
         "stack": [
@@ -4576,19 +4677,6 @@
         "first": "Maps/Railroad (14,37)",
         "locations": [
           "Maps/Railroad"
-        ]
-      },
-      {
-        "stack": "465/492/493/523",
-        "context": "sewer opening and return",
-        "review": "Maps/Forest (96,99) \u00B7 Sewer mouth",
-        "distance": 1,
-        "placements": 3,
-        "first": "Maps/Forest (96,99)",
-        "locations": [
-          "Maps/Forest",
-          "Maps/Forest-IceFestival",
-          "Maps/Forest-IceFestival2"
         ]
       },
       {

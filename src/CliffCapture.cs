@@ -35,6 +35,21 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
+        int firstColumn=Math.Max(0,region.X/16),firstRow=Math.Max(2,region.Y/16);
+        int lastColumn=Math.Min(layer.LayerWidth-1,(region.X+w+15)/16);
+        int lastRow=Math.Min(layer.LayerHeight,(region.Y+h+15)/16+2);
+        for(int y=firstRow;y<lastRow;y++)
+        for(int x=Math.Max(1,firstColumn-1);x<Math.Min(layer.LayerWidth-1,lastColumn+1);x++)
+        {
+            if(layer.Tiles[x,y] is not xTile.Tiles.StaticTile {TileIndex:1394,TileSheet:{SheetWidth:25} native} ||
+                !ShoreCatalog.Family(native.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
+                !SewerGrate.Matches((u,v)=>layer.Tiles[x-1+u,y-2+v] is xTile.Tiles.StaticTile t &&
+                    t.TileSheet==native?t.TileIndex:-1))continue;
+            var atlas=Sheet(native);
+            if(atlas is not {Width:400,Height:>=896,Art:not null})continue;
+            profiles.SewerGrates.Add(new((x-1)*16-region.X,(y-2)*16-region.Y,
+                (id,u,v)=>atlas.Art[(id/25*16+v)*400+id%25*16+u].PackedValue));
+        }
         for(int i=0;i<tileData.Length;i++)
         {
             int foot=tileData[i].CliffFoot;
@@ -89,9 +104,10 @@ internal sealed partial class Capture
             bool hasFront=front!=null && x<front.LayerWidth && y<front.LayerHeight;
             CliffArt? Course(bool overlay)
             {
-                if(tile==null || tile.TileSheet.SheetWidth!=25 || !guided && tile.TileIndex!=foot)return null;
+                if(tile==null || tile.TileSheet.SheetWidth!=25 ||
+                    !guided && tile.TileIndex!=foot && (tile.TileIndex,foot)!=(523,543))return null;
                 int id=tile.TileIndex;
-                if(id is not (365 or 370 or 371 or 396 or 442 or 443 or >=539 and <=548 or
+                if(id is not (365 or 370 or 371 or 396 or 442 or 443 or 523 or >=539 and <=548 or
                     1708 or 1710 or >=1956 and <=1958))return null;
                 if(!ShoreCatalog.Family(tile.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))return null;
                 int Above(int n)
