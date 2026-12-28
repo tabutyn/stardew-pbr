@@ -819,16 +819,16 @@ internal sealed partial class Builder
     void TownTruck(bool delivery)
     {
         // The van windshield starts at row 73 and the pickup at 57.
-        // Both end 39 rows above the foot, with the mirrors on row -48.
+        // Both mirrors sit 48 source rows above the base.
         Box(8,56,7,delivery?82:75,5,14);
         Box(8,56,6,23,11,16);
         Across(12,52,16,(18,20),(23,20),(33,31),(46,31));
         Across(11,53,20,(27,30),(30,34),(48,34),(50,28));
-        foreach(int x in new[]{1,54})
-        {
-            Box(x,x+9,24,27,21,24);
-            Box(x+3,x+6,25,33,18,22);
-        }
+        Box(1.85f,10.5f,24,26.4f,21.3f,24);
+        Box(54.2f,64,24,26.4f,21.3f,24);
+        Box(1.05f,1.85f,24.45f,25.45f,21.8f,23.65f);
+        Box(6,8,25,33,18,22);
+        Box(56.5f,58.85f,25,33,18,22);
         // Highlight breaks run from x16 and x48 at the windshield to
         // x23 and x41 at the grille. Both shoulders slope down.
         float[] nose={7,23,41,57},glass={7,16,48,57};
@@ -844,21 +844,120 @@ internal sealed partial class Builder
             if(k==2)Quad(b,c,c with{Z=12},b with{Z=12},Vector3.UnitX);
         }
         foreach(int x in new[]{8,44})Box(x,x+12,6,13,9,16);
+        TownFender(true);
+        TownFender(false);
         if(delivery)
         {
-            Box(7,57,47,94,12,34);
-            Box(6,58,37,94,33,34);
-            Box(6,58,37,48,19,33);
+            Box(6.2f,58.85f,47,92.8f,12,33);
+            Extrude(37,94,0,1,new (float X,float Z)[]{
+                (6.15f,34),(7.55f,34),(8.1f,34),(56.6f,34),(58.9f,34)},
+                backAt:x=>x<7?92.7f:x<8?93.3f:x>58?92.7f:94);
+            Box(6.2f,58.85f,37,48,19,33);
         }
         else
         {
             Box(9,55,45,81,12,15);
-            Box(8,11,46,81,14,21);Box(53,56,46,81,14,21);
-            Box(10,54,78,81,15,21);
+            var bed=new (float Depth,float Left,float Right,float Top,float Sill)[]{
+                (46,6.1f,58.85f,21.1f,14),(55,6.35f,58.65f,21,14),
+                (58,7.1f,57.85f,21,14),(67,7.35f,57.65f,21,14),
+                (70,8.05f,56.9f,21,14),(78.9f,8.85f,55.95f,21,14),
+                (81,11,53.85f,21,14)
+            };
+            TownVehicleSide(true,bed,2.7f);
+            TownVehicleSide(false,bed,2.7f);
+            Extrude(78,81,15,0,new (float X,float Z)[]{
+                (10.5f,19.55f),(13.0f,21.28f),(28,21.1f),(32.8f,21.1f),(51.8f,21.25f),(54.5f,19.55f)});
+            Box(13,28,80.3f,81,21,22.1f);
+            Box(33,52,80.3f,81,21,22.1f);
         }
-        Box(10,54,5,8,2,9);
-        foreach(float x in new[]{8f,56f})
-        foreach(float y in new[]{18f,69f})
-            Turn(x,y,4,6,12,(0,.54f),(2,.89f),(6,1),(10,.84f),(12,.47f));
+        var pillars=new (float Depth,float Left,float Right,float Top,float Sill)[]{
+            (32.15f,6.2f,58.75f,23.75f,21),(40,6.2f,58.75f,25,21),
+            (45,6.35f,58.65f,26.5f,20.5f)
+        };
+        TownVehicleSide(true,pillars,3.2f);
+        TownVehicleSide(false,pillars,3.2f);
+
+        // Trace the bright bumper's separate bends around the two
+        // lamps and the lower number plate.
+        Extrude(4.85f,8.2f,0,0,new (float X,float Z)[]{
+            (8.2f,6.9f),(12.8f,8.5f),(13.25f,8.6f),(20.85f,9.65f),
+            (44.85f,9.65f),(51.75f,8.6f),(52.2f,8.5f),(55.6f,6.9f)},
+            underside:new (float X,float Z)[]{
+                (8.2f,2.2f),(12.8f,1.73f),(13.25f,1.16f),(20.85f,.65f),
+                (44.85f,.65f),(51.75f,1.16f),(52.2f,1.73f),(55.6f,2.2f)});
+        TownWheel(8,18);
+        TownWheel(57,18);
+        TownWheel(delivery?9.8f:10.35f,69);
+        TownWheel(delivery?55.05f:54.15f,69);
+    }
+
+    void TownFender(bool driver)
+    {
+        // Both native cabs widen at the lamps and taper back to
+        // their mirrors. The near wheel is visible under the arch.
+        var profile=new (float Depth,float Left,float Right,float Top,float Sill)[]{
+            (6.15f,8.5f,56.5f,15.8f,3.5f),
+            (7.15f,6.15f,58.75f,16.4f,3.25f),
+            (10.0f,5.4f,59.55f,17.6f,5.8f),
+            (14.6f,4.1f,60.65f,18.45f,10.35f),
+            (19.25f,5.3f,59.45f,18.65f,11.9f),
+            (24.35f,6.75f,58.5f,20.8f,6.65f),
+            (27.1f,7.75f,56.55f,22.35f,10.2f)
+        };
+        TownVehicleSide(driver,profile,3.8f);
+    }
+
+    void TownVehicleSide(bool driver,(float Depth,float Left,float Right,float Top,float Sill)[] profile,float width)
+    {
+        Vector3 Edge(int i,bool upper,bool inner)
+        {
+            var (d,l,r,z,bottom)=profile[i];
+            float x=driver?l+(inner?width:0):r-(inner?width:0);
+            return P(x,d,upper?z:bottom);
+        }
+        Vector3 outward=Vector3.UnitX*(driver?-1:1);
+        for(int i=1;i<profile.Length;i++)
+        {
+            var a=Edge(i-1,true,false);var b=Edge(i,true,false);
+            var c=Edge(i-1,false,false);var d=Edge(i,false,false);
+            var e=Edge(i-1,true,true);var f=Edge(i,true,true);
+            var g=Edge(i-1,false,true);var h=Edge(i,false,true);
+            Quad(a,b,f,e,Vector3.UnitZ);
+            Quad(c,g,h,d,-Vector3.UnitZ);
+            Quad(c,d,b,a,outward);
+            Quad(g,e,f,h,-outward);
+            if(i==1)Quad(c,a,e,g,Vector3.UnitY);
+            if(i+1==profile.Length)Quad(d,h,f,b,-Vector3.UnitY);
+        }
+    }
+
+    void TownWheel(float x,float depth)
+    {
+        // Turn the tire about its lateral axle. The outer shoulders
+        // round into the sidewalls and the tread reaches the ground.
+        const float radius=6.2f;
+        const int sides=24;
+        var rings=new (float Side,float Radius)[]{
+            (-3.65f,.8f),(-3.05f,.97f),(-2.45f,1),(2.45f,1),(3.05f,.97f),(3.65f,.8f)
+        };
+        Vector3 At(int i,int k)
+        {
+            var (side,scale)=rings[k];
+            float a=i*MathF.Tau/sides;
+            return P(x+side,depth+radius*scale*MathF.Cos(a),radius*(1+scale*MathF.Sin(a)));
+        }
+        for(int i=0;i<sides;i++)
+        {
+            var a=At(i,0);var b=At(i+1,0);
+            Tri(P(a.X,depth,radius),a,b,-Vector3.UnitX);
+            for(int k=1;k<rings.Length;k++)
+            {
+                var c=At(i,k);var d=At(i+1,k);
+                var midpoint=(a+b)*.5f;
+                Quad(a,c,d,b,midpoint-P(midpoint.X,depth,radius));
+                a=c;b=d;
+            }
+            Tri(P(a.X,depth,radius),a,b,Vector3.UnitX);
+        }
     }
 }

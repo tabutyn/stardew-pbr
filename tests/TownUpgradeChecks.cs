@@ -30,8 +30,10 @@ internal static class TownUpgradeChecks
             "the parcel van uses the native body tiles across all three layers and leaves road collision paint");
         var van=Builder.Make(Design.MapMarketVan,64,128,89);
         check(van.Column(32,van.Depth-66)>van.Column(32,van.Depth-14)+8 &&
-            van.Underside(32,van.Depth-51)>3 && van.Underside(7,van.Depth-21)<1,
-            "the square parcel box sits above a low hood with axle contact and space underneath");
+            van.Underside(32,van.Depth-51)>3 && van.Underside(7,van.Depth-18)<.3f &&
+            van.WorldFaces.Any(face=>face.Normal.X>.99f && MathF.Abs(face.A.X-11.65f)<.01f &&
+                MathF.Abs(face.C.Z-face.A.Z)>3),
+            "the parcel box and hood retain their clearance above wheels turned about the lateral axle");
         check(TownUpgradeArt.Tile(Design.MapDogHouse,1,1,2037) &&
             !TownUpgradeArt.Tile(Design.MapDogHouse,0,3,2007) &&
             TownUpgradeArt.Tile(Design.MapDogBowl,0,0,2007) &&

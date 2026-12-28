@@ -109,6 +109,11 @@ internal static class TownDetailChecks
             van.Hit(14,100,out _,out var driver) && driver.X<-.2f &&
             van.Hit(48,100,out _,out var passenger) && passenger.X>.2f,
             "the two hood creases flank a flat center below the tilted glass and level cargo roof");
+        var truck=Build(Design.TownPickup,64,112);
+        int bedDepth=truck.RearDepth-58;
+        check(truck.Column(32,bedDepth)==15 && truck.Column(7,bedDepth)>20 &&
+            !truck.BlocksColumn(32,bedDepth,16,21) && truck.BlocksColumn(7,bedDepth,16,20),
+            "the pickup bed keeps painted side rails around its open wooden cargo floor");
         var market=Build(Design.MapMarket,192,156);
         check(market.Hit(19,105,out _,out var left) && left.X<-.65f && left.Y>.65f &&
             market.Hit(48,107,out _,out var v) && v.X>.65f && v.Y>.65f &&
