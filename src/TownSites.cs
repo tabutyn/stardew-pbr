@@ -101,7 +101,10 @@ internal sealed partial class MapBuildings
                         // Flowers are on a raised masonry bed. Keep their own
                         // atlas and extend the local origin below the soil.
                         Place(Design.TownFlowerCluster,x,y,1,2,(_,v,k)=>v==0 && k==id);break;
-                    case 886:Rect(Design.TownLeaves,1,1);break;
+                    case 885 or 886:Rect(Design.TownLeaves,1,1);break;
+                    case 289:Rect(Design.TownYardPot,1,1);break;
+                    case 79 when Has(x,y,897) && Has(x,y+1,929):
+                        Rect(Design.TownDogSign,1,2);break;
                     case 905 when Has(x,y+1,905) && !Has(x,y-1,905) &&
                         (Has(x-1,y,970) || Has(x+1,y,970)):
                         Run(Design.TownParapet,k=>k==905);break;

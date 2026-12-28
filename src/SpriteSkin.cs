@@ -352,6 +352,14 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=rail,Depth=rail.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is ({Design:Design.TownDogSign,Width:16,Height:32} or
+                {Design:Design.TownYardPot,Width:16,Height:16}))
+            {
+                var model=sprite.Design==Design.TownDogSign?Builder.FitTownDogSign(mask):
+                    Builder.FitTownYardPot(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=model,Depth=model.RearDepth};
+                continue;
+            }
             if(art!=null && sprite is {Design:Design.TownTable or Design.TownKennel,Width:16,Height:32})
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);

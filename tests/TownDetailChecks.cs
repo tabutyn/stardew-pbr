@@ -394,6 +394,23 @@ internal static class TownDetailChecks
             !patio.Hit(7,12,out _,out _) && patio.Hit(7,26,out _,out _) &&
             !patio.Hit(7,29,out _,out _) && patio.Hit(2,30,out _,out _),
             "the patio chair has a rounded crown, slotted back and separate legs below the painted front rail");
+        byte[] signInk=new byte[16*32];
+        for(int y=10;y<=21;y++)Array.Fill(signInk,(byte)1,y*16+(y is 10 or 21?2:0),y is 10 or 21?12:16);
+        var dogSign=Builder.FitTownDogSign(signInk);
+        check(dogSign.Hit(8,11,out float topNote,out _) && dogSign.Hit(8,20,out float bottomNote,out _) &&
+            topNote-bottomNote>8.8f && !dogSign.Hit(0,10,out _,out _) &&
+            dogSign.WorldFaces.All(f=>new[]{f.A.Y,f.B.Y,f.C.Y}.All(y=>y is >=-1.71f and <=0)) &&
+            dogSign.WorldFaces.All(f=>f.CastsShadow),
+            "both original plaque halves seat against the pickets across one thin painted face");
+        byte[] yardPotInk=new byte[256];
+        for(int y=2;y<=11;y++)Array.Fill(yardPotInk,(byte)1,y*16+2,12);
+        for(int y=12;y<16;y++)Array.Fill(yardPotInk,(byte)1,y*16+5,6);
+        var yardPlant=Builder.FitTownYardPot(yardPotInk,(_,y)=>y<=9?0xff0a6338u:0xff344bb0u);
+        var yardSnow=Builder.FitTownYardPot(yardPotInk,(_,y)=>y<=9?0xfffbfbf9u:0xff1c1947u);
+        check(yardPlant.Hit(3,2,out float lowLeaf,out _) && yardSnow.Hit(3,2,out float snowDome,out _) &&
+            lowLeaf>snowDome+3 && yardPlant.Hit(8,15,out float clayBase,out _) && clayBase<.9f &&
+            !yardPlant.Hit(4,15,out _,out _),
+            "the yard planter keeps its individual leaves, blue snow dome and narrow seated terracotta base");
         var table=Build(Design.TownTable,16,32);
         check(table.Hit(7,8,out _,out _) && !table.Hit(7,6,out _,out _) &&
             table.Hit(3,19,out float top,out var tabletop) && top==7.5f && tabletop.Z>.99f &&

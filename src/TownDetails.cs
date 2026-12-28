@@ -4,7 +4,9 @@ namespace StardewPBR;
 
 internal static class TownDetails
 {
-    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFeedBowl;
+    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or
+        >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFeedBowl or
+        Design.TownDogSign or Design.TownYardPot;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
@@ -326,6 +328,13 @@ internal sealed partial class Builder
                 Box(3.1f,8.85f,4,9,0,25.6f);
                 Box(1,23.5f,4,9,17.2f,23);
                 TownRod(P(23.5f,6.9f,18.5f),P(42.7f,5.55f,2),2.25f,1.8f);
+                break;
+            case Design.TownDogSign:
+                Box(.65f,15.35f,.3f,1.8f,9.2f,21.1f);
+                break;
+            case Design.TownYardPot:
+                TurnRings(8,4.2f,4.1f,3.7f,20,true,(0,.64f),(2.15f,.77f),
+                    (4.9f,1),(5.25f,.8f),(3.15f,.68f));
                 break;
             case Design.TownClayPot:
                 TurnRings(8,5.55f,7.1f,4.3f,24,true,(0,.62f),(2.2f,.7f),
@@ -904,6 +913,61 @@ internal sealed partial class Builder
     // Native 1142. The separate amber top is at rows 15–24 and
     // the bottle runs up to row 8. Its green shoulders taper to a narrow
     // neck under a brown cap. Keep the native painted ground shade flat.
+    internal static Structure FitTownDogSign(byte[] mask)
+    {
+        const int w=16,h=32;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        // Both native stamps form a single rounded plaque. The back of
+        // the sign meets the original wooden picket faces.
+        builder.AppendPaintedVolume(w,h,Ink,(_,y,n)=>
+            (Math.Max(0,h-y-.035f-(4-n)*.025f),Math.Max(0,h-y-1.7f)),compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new Structure(faces.ToArray(),w,h,3,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    internal static Structure FitTownYardPot(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=16,h=16;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Ceramic(int x,int y)
+        {
+            if(!Ink(x,y) || y<6)return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return r>g+14 && r>b+20;
+        }
+        bool Snow(int x,int y)
+        {
+            if(!Ink(x,y) || y>10)return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return b>=g && b>r+25 || r>=200 && g>=204 && b>=204;
+        }
+        // Native brown vessel, firmly based under the two tapering
+        // sprays of leaves. The cold sprite replaces both with snow.
+        builder.AppendPaintedVolume(w,h,Ceramic,(x,y,_)=>
+        {
+            float radial=MathF.Sqrt(Math.Max(0,1-MathF.Pow((x-8)/5.1f,2)));
+            float z=Math.Clamp(h-y-2.85f+2.05f*radial,.07f,h-y+.08f);
+            return(z,Math.Max(0,z-2.6f));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,Snow,(x,y,n)=>
+        {
+            float loft=1.05f*MathF.Sqrt(Math.Max(0,1-MathF.Pow((x-8)/6.15f,2)));
+            float z=Math.Min(h-y,4.67f+loft+n*.13f);
+            return(z,Math.Max(0,z-1.25f));
+        },compact:true);
+        bool Leaf(int x,int y)=>Ink(x,y) && !Ceramic(x,y) && !Snow(x,y);
+        builder.AppendGrowth(w,h,(x,y)=>x<8 && Leaf(x,y),7.65f,12,3.4f);
+        builder.AppendGrowth(w,h,(x,y)=>x>=8 && Leaf(x,y),8.45f,12,3.4f);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new Structure(faces.ToArray(),w,h,12,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     internal static Structure FitPatioBottle(byte[] mask,Func<int,int,uint> pixel)
     {
         const int w=16,h=32;

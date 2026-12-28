@@ -126,6 +126,7 @@ internal sealed partial class Builder
         Design.MapWinterTree=>(64,36),
         var winterGift when TownFestivalArt.Gift(winterGift)=>(16,11),
         Design.TownBrokenFence=>(48,15), Design.TownClayPot=>(16,10), Design.TownFeedBowl=>(16,9),
+        Design.TownDogSign=>(16,3), Design.TownYardPot=>(16,12),
         Design.TownStump=>(16,14),
         Design.TownBoiler=>(96,21),
         Design.TownParcel=>(16,11),

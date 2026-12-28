@@ -11,6 +11,11 @@ internal static class TownStreetChecks
         check(TownStreet.Stops.Select(s=>s.Id).Distinct().Count()==TownStreet.Stops.Length &&
             TownStreet.Doors.All(d=>TownStreet.Stops.Any(s=>s.Id=="town:"+d.Model)),
             "each native Town shell has a distinct stop and approval key");
+        using var catalogStream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
+        var catalog=SpriteInventory.Read(catalogStream);
+        check(TownStreet.Stops.All(stop=>catalog.TryGetValue(stop.Id,out var sprite) &&
+            sprite.Category=="Pelican Town" && !string.IsNullOrEmpty(sprite.GeometryRevision)),
+            "every native Town route stop has a matching packaged model and current geometry revision");
         check(TownStreet.Gable(2,-2,281) && TownStreet.Gable(4,-1,315) && TownStreet.Gable(11,-1,351) &&
             !TownStreet.Gable(5,-2,284) && !TownStreet.Gable(4,0,315) && !TownStreet.Gable(5,-1,316),
             "both inset clinic roof rows and the store cap stop at the authored edges");

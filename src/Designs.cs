@@ -151,6 +151,7 @@ internal enum Design
     MapEggSaladBuffet, MapEggPunchBuffet, MapFairTent, MapFairCabinet,
     MapWinterFeastRoast, MapWinterFeastPudding, MapWinterTree,
     MapWinterGiftBlue, MapWinterGiftRed, MapWinterGiftGreen, MapWinterSweets,
+    TownDogSign, TownYardPot,
 }
 
 internal static class Designs
