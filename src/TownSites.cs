@@ -156,6 +156,15 @@ internal sealed partial class MapBuildings
             }
         }
         Read(town,street,false,false);
+        // The Community Center threshold belongs to Back, unlike the
+        // siding and door. Guard the two stair frames by their native
+        // upper doorway, so a reused stone tile cannot grow a stair.
+        var buildingsLayer=layers.FirstOrDefault(layer=>layer.Id=="Buildings");
+        if(back!=null && buildingsLayer!=null &&
+            Matches(back,town,1573,52,20) && Matches(back,town,1574,53,20) &&
+            Matches(buildingsLayer,town,1541,52,19) && Matches(buildingsLayer,town,1542,53,19))
+            RegisterPart(new(Design.TownHallSteps,52*16,20*16,54*16,21*16),
+                new[]{back},town,(x,y,index)=>y==0 && index==1573+x);
         foreach(var sheet in allSheets)
         {
             var family=ShoreCatalog.Family(sheet.ImageSource);

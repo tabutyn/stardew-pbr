@@ -101,6 +101,27 @@ internal static class TownNative
         }
         else
         {
+            if(d==Design.MapCommunityHall && w==192 && h==160)
+            {
+                // The two wings have shorter bases at their edges.
+                // Seat each solid section at the last opaque row of
+                // the native siding, without filling across the stair.
+                int ToeDepth(int x)
+                {
+                    if(x is >=68 and <124)return -1;
+                    for(int y=h-1;y>=h-9;y--)
+                        if(Ink(x,y))return h-y-1;
+                    return -1;
+                }
+                for(int x=3;x<w-2;)
+                {
+                    int front=ToeDepth(x);
+                    if(front<0){x++;continue;}
+                    int left=x++;
+                    while(x<w-2 && ToeDepth(x)==front)x++;
+                    added.TownHallPlinth(left,x,front);
+                }
+            }
             // Merge contiguous pixels along a row. A transparent gap
             // divides the actual geometry and the shadow-casting surface.
             float Depth(int x,int y)
@@ -164,6 +185,11 @@ internal static class TownNative
 
 internal sealed partial class Builder
 {
+    internal void TownHallPlinth(int left,int right,int front)
+    {
+        Box(left,right,front,12,0,9.2f);
+    }
+
     internal void PaintedStrip(int left,int right,float near,float far,int row)
     {
         if(far<=near || row<=near)return;

@@ -17,6 +17,16 @@ internal static class TownFormChecks
         var alex=Build(Design.MapAlexHouse,142,159);
         check(alex.Hit(55,3,out _,out _) && !alex.Hit(130,26,out _,out _) && alex.Hit(130,83,out _,out _),
             "Alex's right-hand wing sits below the main roof");
+        check(alex.Hit(30,158,out float houseFoot,out var houseWall) && houseFoot<1 && houseWall.Y>.99f &&
+            alex.Hit(139,158,out float eastFoot,out _) && eastFoot<1,
+            "George and Evelyn's siding reaches the same ground across the two roof sections");
+        var hall=Build(Design.MapCommunityHall,192,160);
+        var threshold=Build(Design.TownHallSteps,32,16);
+        check(!hall.Hit(96,155,out _,out _) && hall.Hit(71,159,out float column,out _) && column<1 &&
+            threshold.Hit(16,4,out float upper,out var upperFace) && upper==5 && upperFace.Z>.99f &&
+            threshold.Hit(16,10,out float lower,out var lowerFace) && lower==2.05f && lowerFace.Z>.99f &&
+            TownDetails.ReviewKey(Design.TownHallSteps)==Design.MapCommunityHall,
+            "the Community Center owns the two painted steps once, at their original heights and review stop");
         var mayor=Build(Design.MapMayorHouse,144,223);
         check(mayor.Column(23,65)>50 && mayor.Column(72,65)>50 &&
               mayor.Column(45,62)>45 && mayor.Column(4,80)==0,

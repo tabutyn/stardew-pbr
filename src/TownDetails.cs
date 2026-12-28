@@ -4,13 +4,14 @@ namespace StardewPBR;
 
 internal static class TownDetails
 {
-    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFlowerCluster;
+    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownHallSteps;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
         Design.TownRailStart or Design.TownRailEnd or Design.TownRailFoot or Design.TownPost=>Design.TownRail,
         Design.TownPicnicPot=>Design.TownPicnic,
         Design.TownFlowerCluster=>Design.MapMayorHouse,
+        Design.TownHallSteps=>Design.MapCommunityHall,
         _=>d
     };
     internal static bool Return(Design d)=>d is Design.TownLeft or Design.TownRight or Design.TownPost;
@@ -159,6 +160,12 @@ internal sealed partial class Builder
                 int z=d==Design.TownFlowerCluster?7:0;
                 // Blades and flowers are cut out from the captured tile below.
                 Turn(8,z==7?12:6,1.4f,1,8,(z,1),(z+6,.5f));break;
+            case Design.TownHallSteps:
+                // 1573/1574. The native top landing and nosing run
+                // across two tiles. The lower tread opens at the plaza.
+                Box(0,32,.4f,11,0,2.05f);
+                Box(0,32,5.1f,11,2.05f,5);
+                break;
             case Design.TownParapet:
                 Box(0,16,0,72,0,8);break;
             case Design.TownChair: PatioChair();break;

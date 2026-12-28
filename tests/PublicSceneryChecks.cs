@@ -21,6 +21,13 @@ internal static class PublicSceneryChecks
             fountain.Faces.Any(f=>f.A.X<10 && f.Normal.X<-.7f && f.A.Z>12) &&
             fountain.Faces.Any(f=>f.A.Z>31 && f.Normal.Z>.55f),
             "the fountain has an inset pool below its stone rim and high water jets");
+        var nativeBasin=Builder.Make(Design.MapTownFountain,76,87,61);
+        check(nativeBasin.Hit(38,86,out float toe,out var wall) && toe<1 && wall.Y>.9f &&
+            nativeBasin.Hit(38,69,out float rim,out var top) && rim>17 && top.Z>.99f &&
+            nativeBasin.Hit(20,50,out float water,out var pool) && water<rim && pool.Z>.99f &&
+            nativeBasin.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>30) &&
+            nativeBasin.WorldFaces.Any(f=>f.CastsShadow && f.A.Z>30),
+            "the round stone toe reaches the native base row, with a lower pool and jets that do not block light");
         check(PublicScenery.Ruins.Count(r=>r.Design==Design.MapWoodsColumn)==3 &&
             PublicScenery.Ruins[0].Match(1,2,1141) &&
             !PublicScenery.Ruins[0].Match(0,2,1141) &&

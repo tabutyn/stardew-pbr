@@ -56,41 +56,76 @@ internal static class PublicScenery
 
 internal sealed partial class Builder
 {
+    // Points on the outer toe and the back rim in the native 76×87
+    // fountain. Measured in source-game units, with matching quarters.
+    static readonly (float X,float Near,float Far)[] TownFountainOutline=
+    {
+        (0,16.25f,42.0f),(1.5f,13.25f,44.0f),(3.5f,11,47),
+        (5.5f,9,49),(8.5f,7,52),(12.5f,5,54.25f),
+        (16.5f,3,56.5f),(20.5f,1.1f,58.0f),(28.5f,.1f,60),
+        (38,0,61)
+    };
+
     void TownFountain()
     {
-        // The 76px basin has two straight side runs between circular
-        // segments. The rear and front curves meet the rim at rows 9/69.
-        const int sides=64;
+        // Follow both painted contours. The lower front wall extends
+        // to the actual toe, including the two short straight sides.
+        const int width=76;
+        const int count=2*(width+1);
+        (float X,float Depth) RimPoint(int i)
+        {
+            i%=count;
+            bool far=i>width;
+            int x=far?count-1-i:i;
+            float folded=Math.Min(x,width-x);
+            var a=TownFountainOutline[0];
+            for(int k=1;k<TownFountainOutline.Length;k++)
+            {
+                var b=TownFountainOutline[k];
+                if(folded<=b.X)
+                {
+                    float t=(folded-a.X)/(b.X-a.X);
+                    float start=far?a.Far:a.Near,end=far?b.Far:b.Near;
+                    return(x,start+t*(end-start));
+                }
+                a=b;
+            }
+            return(x,far?61:0);
+        }
         Vector3 Ring(int i,float radius,float z)
         {
-            float angle=i*MathF.Tau/sides;
-            // Clip the sides of the ellipse, retaining vertical tangents.
-            float x=Math.Clamp(42*MathF.Cos(angle),-38,38);
-            return P(38+radius*x,30.5f+radius*30.5f*MathF.Sin(angle),z);
+            var (x,d)=RimPoint(i);
+            return P(38+radius*(x-38),30.5f+radius*(d-30.5f),z);
         }
+        const float coping=17.4f,water=13.2f;
         var up=Vector3.UnitZ;
-        for(int i=0;i<sides;i++)
+        for(int i=0;i<count;i++)
         {
-            var a=Ring(i,.95f,0);var b=Ring(i+1,.95f,0);
-            var c=Ring(i+1,1,4);var d=Ring(i,1,4);
-            var e=Ring(i+1,1,17);var f=Ring(i,1,17);
-            var g=Ring(i+1,.89f,17);var h=Ring(i,.89f,17);
-            var j=Ring(i+1,.89f,13);var k=Ring(i,.89f,13);
-            var radial=(c+d)*.5f-P(38,30.5f,4);
+            var a=Ring(i,1,0);var b=Ring(i+1,1,0);
+            var c=Ring(i+1,1,3.75f);var d=Ring(i,1,3.75f);
+            var e=Ring(i+1,1,coping);var f=Ring(i,1,coping);
+            var g=Ring(i+1,.89f,coping);var h=Ring(i,.89f,coping);
+            var j=Ring(i+1,.89f,water);var k=Ring(i,.89f,water);
+            var radial=(c+d)*.5f-P(38,30.5f,3.75f);
             Quad(a,b,c,d,radial);Quad(d,c,e,f,radial);
             Quad(f,e,g,h,up);Quad(h,g,j,k,-radial);
-            Tri(P(38,30.5f,13),k,j,up);
+            Tri(P(38,30.5f,water),k,j,up);
             Tri(P(38,30.5f,0),b,a,-up);
         }
-        Turn(38,30,7.5f,7,24,(13,1),(17,1),(20,.74f),(24,.55f),(27,.84f),(29,.72f),
-            (34,.42f),(39,.6f),(42,.45f),(45,.77f),(49,.62f),(52,.37f),(54,.48f),(56,.18f));
+        Turn(38,30,7.5f,7,24,(water,1),(17,1),(20,.74f),(24,.55f),(27,.84f),(29,.72f),
+            (34,.42f),(39,.6f),(42,.45f),(45,.77f),(49,.62f),(52,.37f),(54,.42f),(55.7f,.18f));
         for(int axis=0;axis<4;axis++)
         {
             float dx=MathF.Cos(axis*MathF.PI/2),dy=MathF.Sin(axis*MathF.PI/2);
             var source=P(38+dx*4,30+dy*4,45);
             TownRod(source,source+new Vector3(dx*3,-dy*3,0),1.9f,1.2f);
-            Vector3 Jet(float t)=>source+new Vector3(13*dx*t,-13*dy*t,21*t*(1-t)-32*t*t);
+            Vector3 Jet(float t)=>source+new Vector3(13*dx*t,-13*dy*t,21*t*(1-t)-(45-water)*t*t);
+            int firstJet=faces.Count;
             for(int i=0;i<12;i++)TownRod(Jet(i/12f),Jet((i+1)/12f),.48f,.48f);
+            // Water jets are visible in orbit, while the stone pillar
+            // and metal nozzles provide the opaque casting surfaces.
+            transparentFaces??=new();
+            for(int i=firstJet;i<faces.Count;i++)transparentFaces.Add(i);
         }
     }
 

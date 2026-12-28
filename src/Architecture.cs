@@ -50,7 +50,7 @@ internal sealed partial class Builder
         Design.MapCommunityHall=>(192,68),
         Design.MapOasis=>(128,66),
         Design.MapSamHouse=>(128,72), Design.MapHaleyHouse=>(128,80),
-        Design.MapAlexHouse=>(144,71), Design.MapMayorHouse=>(144,103),
+        Design.MapAlexHouse=>(142,71), Design.MapMayorHouse=>(144,103),
         Design.MapMuseum=>(144,52), Design.MapBlacksmith=>(80,52),
         Design.MapTrailer=>(128,25), Design.MapBeachCabin=>(80,61),
         Design.MapWizardTower=>(64,44), Design.MapLeahCabin=>(80,41), Design.MapCarpenter=>(160,106),
@@ -98,6 +98,7 @@ internal sealed partial class Builder
         Design.TownCap or Design.TownSeed or Design.TownLeaves=>(16,12),
         Design.TownRailStart or Design.TownRailEnd or Design.TownRailFoot=>(16,7),
         Design.TownParapet=>(16,72),
+        Design.TownHallSteps=>(32,12),
         Design.TownFlowerCluster=>(16,22),
         Design.TownCoping=>(48,12),
         Design.TownSpade=>(16,12),
@@ -441,27 +442,27 @@ internal sealed partial class Builder
 
     void MapCommunityHall()
     {
-        // The wide side roofs meet the central gable at row 74. Both
-        // flanks have the same rise. The clock tower projects forward.
-        foreach(int x in new[]{4,121})
+        // The wings use the original uninterrupted shingles under the
+        // tower and keep the two inset banks of glass in the front wall.
+        foreach(int x in new[]{3,122})
         {
-            int l=x+28,r=l+17;
-            Box(x,x+66,21,53,0,77);
-            Box(x,l,7,21,0,77);Box(r,x+66,7,21,0,77);
+            int l=x+29,r=l+17;
+            Box(x,x+68,21,53,0,77);
+            Box(x,l,7,21,0,77);Box(r,x+68,7,21,0,77);
             Box(l,r,7,21,0,22);Box(l,r,7,21,50,77);
             Box(l+7,l+9,7,21,22,50);Box(l,r,7,21,34,36);
-            Box(x+9,x+58,2,11,0,9);
+            Box(x+10,x+58,2,11,9,10.25f);
         }
-        Eaves(7,52,3,(0,73),(10,79),(182,79),(192,73));
-        // Intersect the continuous roof with the tower without adding
-        // a raised step at the seam between the two painted sections.
-        Gable(7,53,0,1,6,53,3,(65,74),(95,107),(97,107),(127,74));
+        Eaves(2.3f,54,2.65f,(0,68),(9,78),(183,78),(192,68));
+        Gable(11,53,5,1,4,53,3,(63,74),(94,107),(100,107),(129,74));
         foreach(int x in new[]{69,112})
         {
             Box(x,x+11,0,10,0,75);
             Box(x-1,x+12,0,11,0,4);
         }
-        Box(80,112,0,9,0,4);Box(80,112,4,9,4,7);
+        // The actual steps use separate Back tiles. The tower stops
+        // at their upper landing instead of casting a second solid
+        // stair over the painted treads.
     }
 
     // The dry walls carry two recessed terraces, with a smaller octagon

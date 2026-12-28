@@ -46,11 +46,16 @@ internal sealed partial class Builder
 
     void MapAlexHouse()
     {
-        Gable(4,52,0,2,1,55,4,(0,49),(55,104),(60,104),(113,48));
-        Roof(4,52,0,(92,49),(128,48),(144,34));
-        Eaves(1,54,4,(92,52),(128,52),(144,38));
-        Box(6,19,37,47,43,82);Box(6,19,37,47,82,84);
-        Box(113,127,34,44,40,60);
+        // The main roof is one pitch on either side of its high ridge.
+        // The small east wing starts at row 52, then slopes to row 69.
+        Eaves(0,53.75f,3.75f,(0,52.25f),(54.5f,105.25f),(57.5f,105.25f),(60,104.25f),(80,85.5f),(112,52));
+        Roof(.35f,52,0,(2,51.75f),(54.5f,101.5f),(57.5f,101.5f),(112,50));
+        Eaves(0,53.5f,3.6f,(109,53.5f),(124,53.5f),(142,36.5f));
+        Roof(.35f,52,0,(109,50.5f),(124,50.5f),(139.9f,36.5f));
+        // The front sill is against the grass. Only the gray chimney
+        // projects out above the left roof slope.
+        Box(4.75f,18.75f,36.5f,47,43,82);
+        Box(4.5f,19.25f,36.5f,47,82,84.25f);
     }
 
     void MapMayorHouse()
