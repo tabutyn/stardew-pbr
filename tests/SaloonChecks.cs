@@ -37,6 +37,24 @@ internal static class SaloonChecks
         var stool=Builder.Make(Design.MapSaloonStool,16,32,16);
         check(stool.Column(8,8)==11 && stool.Column(0,0)==0 && stool.SeparateShadowParts,
             "padded round stools retain a low profile and keep separate legs");
+        var stoolInk=new byte[16*32];
+        for(int y=16;y<26;y++)
+        {
+            int margin=y==16?6:y<18?4:y>=24?3:2;
+            Array.Fill(stoolInk,(byte)1,y*16+margin,16-2*margin);
+        }
+        for(int y=26;y<32;y++)
+        {
+            Array.Fill(stoolInk,(byte)1,y*16+3,4);
+            Array.Fill(stoolInk,(byte)1,y*16+10,4);
+        }
+        var fittedStool=Builder.FitSaloonStool(stoolInk);
+        check(fittedStool.Hit(8,18,out float padded,out var seatNormal) && padded>8 && seatNormal.Z>.7f &&
+              fittedStool.Hit(4,31,out float foot,out _) && foot<.6f && !fittedStool.Hit(8,29,out _,out _) &&
+              fittedStool.BlocksColumn(4,fittedStool.RearDepth-6,0,2) &&
+              !fittedStool.BlocksColumn(8,fittedStool.RearDepth-1,1,4) &&
+              ReferenceEquals(fittedStool.Faces,fittedStool.WorldFaces),
+            "Saloon stool upholstery and the grounded native feet agree with the casting geometry and leave the low opening clear");
         var pool=Builder.Make(Design.MapSaloonPool,80,48,36);
         float tabletop=pool.Column(40,18);
         check(tabletop is >=11 and <=16 && pool.Column(4,5)==tabletop && pool.SeparateShadowParts &&

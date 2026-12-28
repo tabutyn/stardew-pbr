@@ -175,6 +175,62 @@ internal sealed partial class Builder
         Box(10,12,10,12,0,8);
     }
 
+    internal static Structure FitSaloonStool(byte[] mask)
+    {
+        const int w=16,h=32;
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        int first=h,last=0;
+        int left=w,right=0;
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            if(!Ink(x,y))continue;
+            first=Math.Min(first,y);
+            last=Math.Max(last,y+1);
+            if(y>=24)continue;
+            left=Math.Min(left,x);
+            right=Math.Max(right,x+1);
+        }
+        int apron=first+8;
+        float tip=h-last;
+        float seatHeight=last-apron+1.4f;
+        float center=(left+right)/2f,radius=(right-left)/2f;
+        var builder=new Builder();
+        builder.AppendPaintedVolume(w,h,(x,y)=>y<apron && Ink(x,y),(x,y,n)=>
+        {
+            // The native upper outline is the top of the red cushion.
+            // Its edges roll over into the dark seam above the wood.
+            float edge=Math.Clamp(MathF.Abs(x-center)/Math.Max(1,radius),0,1);
+            float lip=Math.Clamp((y-apron+2)/2f,0,1);
+            float z=Math.Clamp(seatHeight-1.15f*edge*edge-.7f*lip,0,h-y);
+            return(z,Math.Max(0,z-.62f-.34f*n));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>y>=apron && Ink(x,y),(x,y,n)=>
+        {
+            float z=Math.Max(0,h-y-tip-.36f);
+            return(z,Math.Max(0,z-.8f-.26f*n));
+        },compact:true);
+
+        // The width and spacing of the visible front feet determine the
+        // rear feet. Follow the painted cushion depth and tuck them in.
+        int row=Math.Min(last-1,apron+3);
+        float backDepth=Math.Max(tip+2.3f,h-first-seatHeight-.85f);
+        for(int x=0;x<w;)
+        {
+            int start=x++;
+            if(!Ink(start,row))continue;
+            while(x<w && Ink(x,row))x++;
+            float middle=(start+x)*.5f;
+            if(x-start<2)continue;
+            float top=Math.Min(seatHeight-1.06f,h-first-backDepth);
+            builder.Box(middle-.83f,middle+.83f,backDepth-1.15f,backDepth+.3f,0,top);
+        }
+
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,(int)MathF.Ceiling(backDepth+1f),true,separateShadowParts:true){NativeContacts=true};
+    }
+
     void MapSaloonBear()
     {
         Turn(16,12,15,11,16,(0,.80f),(2,1),(5,.84f));

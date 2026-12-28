@@ -109,6 +109,12 @@ internal static class SpriteSkin
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.MapSaloonStool,Width:16,Height:32})
+            {
+                var stool=Builder.FitSaloonStool(mask);
+                proxies[id]=proxy with {Mesh=stool,Depth=stool.RearDepth};
+                continue;
+            }
             if(art!=null && sprite.Design==Design.MapTownFountain && sprite.Width==76 && sprite.Height==87)
             {
                 var fountain=Builder.FitTownFountain(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
