@@ -23,7 +23,7 @@ Eight northern-edge profiles cover 178 placements where the map ends above the u
 
 The audit lists eleven paired three-tile cave mouths under `outdoor.caveMouths`. Each has a stop in its original layout. The shared fit follows the painted arch and neighboring landings, with a rounded recess and a light gap below its lintel. The Standard Farm entrance uses its existing authored cave geometry.
 
-The 41 other vertical sequences occur 314 times. All are present with their neighbors and retain their existing terrain rules. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
+The audit records 41 additional vertical sequences at 314 placements. It keeps the cave jamb variants in this list so their surrounding crest rows can be compared. All have stops in the native layouts. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
 | Sheet family | Selectable frames |
 | --- | ---: |
