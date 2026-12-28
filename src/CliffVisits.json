@@ -40,6 +40,7 @@
   {"Label":"Town steps","Source":"Town","X":85,"Y":20},
   {"Label":"Town north rim","Source":"Town","X":51,"Y":9},
   {"Label":"Town tree and stone return","Source":"Town","X":58,"Y":54},
+  {"Label":"Town waterfall and banks","Source":"Town","X":90,"Y":5},
   {"Label":"Town east rim","Source":"Town","X":98,"Y":6},
   {"Label":"Town east taper","Source":"Town","X":116,"Y":18},
   {"Label":"Winter festival taper","Source":"Town-Christmas","X":116,"Y":18},

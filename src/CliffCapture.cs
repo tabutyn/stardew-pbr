@@ -121,6 +121,18 @@ internal sealed partial class Capture
                     return ink[(id/25*16+y%16)*400+id%25*16+x].A;
                 }));
             }
+        if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.NorthLip) &&
+            front is {LayerWidth:>RiverlandRims.LipColumn,LayerHeight:>RiverlandRims.LipRow} &&
+            Outdoor(front,RiverlandRims.LipColumn,RiverlandRims.LipRow)==RiverlandRims.LipFrame &&
+            front.Tiles[RiverlandRims.LipColumn,RiverlandRims.LipRow] is { } lip &&
+            Sheet(lip.TileSheet) is {Width:400,Height:>=304,Art:{ } rock})
+        {
+            int left=RiverlandRims.LipColumn*16-region.X,top=RiverlandRims.LipRow*16-region.Y;
+            int u=RiverlandRims.LipFrame%25*16,v=RiverlandRims.LipFrame/25*16;
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+                if(rock[(v+y)*400+u+x].A>=200)profiles.RiverlandFace(left+x,top+y);
+        }
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
             for(int y=0;y<4;y++)
             for(int x=31;x<=37;x++)

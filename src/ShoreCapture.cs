@@ -9,7 +9,9 @@ internal sealed partial class Capture
     readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
     readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool OpenSea);
     readonly Dictionary<int,Coast> coast=new();
+    readonly Dictionary<(int X,int Y),Coast> coastBorder=new();
     Atlas? shoreGround;
+    bool[]? forestWater;
 
     // Take neighbours from the location, including outside the capture.
     // Never infer a new shore at the camera boundary or from moving foam.
@@ -18,16 +20,18 @@ internal sealed partial class Capture
         if(location.Map.GetLayer("Back") is not { } floor)return;
         var upper=location.Map.GetLayer("Buildings");
         var front=location.Map.GetLayer("Front");
+        var canopy=location.Map.GetLayer("AlwaysFront");
+        bool nativeForest=world.ForestBluffs && location.Name=="Forest";
         var art=new Dictionary<(TileSheet,int,bool),ShoreArt?>();
         var seaInk=new Dictionary<(TileSheet,int,bool),bool>();
-        int columns=(w+15)/16,ox=region.X/16,oy=region.Y/16;
+        int columns=(w+15)/16,rows=(h+15)/16,ox=region.X/16,oy=region.Y/16;
         Tile? Upper(int x,int y)=>upper!=null && (uint)x<upper.LayerWidth && (uint)y<upper.LayerHeight
             ?upper.Tiles[x,y]:null;
         bool DryAt(int x,int y)
         {
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight)return false;
             int tx=x-ox,ty=y-oy;
-            if((uint)tx<columns && (uint)ty<(h+15)/16)return !tileData[ty*columns+tx].Water;
+            if((uint)tx<columns && (uint)ty<rows)return !tileData[ty*columns+tx].Water;
             bool Pond(Tile? t)=>t!=null && DesertPond.Tile(t.TileSheet.ImageSource,t.TileIndex);
             return !location.isWaterTile(x,y) && !(location.Name=="Desert" &&
                 (Pond(floor.Tiles[x,y]) || Pond(Upper(x,y))));
@@ -69,26 +73,76 @@ internal sealed partial class Capture
             return seaInk[key]=true;
         }
 
-        for(int i=0;i<tileData.Length;i++)
+        for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
+        if(nativeForest)
         {
-            var t=tileData[i];
+            // The contact test reaches at most nine texels into the
+            // surrounding tiles. Keep these neighbours in the solve
+            // when the camera cuts through a native riverbank.
+            for(int x=-1;x<=columns;x++)
+            {
+                Border(x,-1);
+                Border(x,rows);
+            }
+            for(int y=0;y<rows;y++)
+            {
+                Border(-1,y);
+                Border(columns,y);
+            }
+        }
+        if(coast.Values.Concat(coastBorder.Values).Any(t=>t.Art?.Family is "outdoorstilesheet" or "outdoorstilesheet2"))
+        {
+            var ground=location.Map.TileSheets.FirstOrDefault(t=>t.SheetWidth==25 &&
+                ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase));
+            if(ground!=null)shoreGround=read(Game1.content.Load<Texture2D>(ground.ImageSource));
+        }
+
+        void Border(int tx,int ty)
+        {
+            int x=tx+ox,y=ty+oy;
+            if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight || DryAt(x,y))return;
+            var back=floor.Tiles[x,y];
+            var top=Upper(x,y);
+            bool Custom(Tile? t)=>t!=null && (t.Properties.ContainsKey("StardewPBR.Material") ||
+                t.Properties.ContainsKey("StardewPBR.Height") || t.Properties.ContainsKey("StardewPBR.WaterZ") ||
+                t.Properties.ContainsKey("StardewPBR.Deck"));
+            if(Custom(back) || Custom(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
+                ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
+                Terrain.BridgeTile(top.TileIndex))return;
+            Read(tx,ty,new(Water:true),false);
+        }
+
+        void Read(int tx,int ty,TileInfo t,bool inside)
+        {
             if(!t.Water || t.Deck || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
-                t.Material is not (null or Kind.Water))continue;
-            int x=i%columns+ox,y=i/columns+oy;
+                t.Material is not (null or Kind.Water))return;
+            int x=tx+ox,y=ty+oy;
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight ||
-                reviewBank!=null && y>=ReviewYard.WaterStart)continue;
+                reviewBank!=null && y>=ReviewYard.WaterStart)return;
             int level=t.WaterZ??Terrain.DefaultWater;
-            if(level is >=0 or < -10)continue;
+            if(level is >=0 or < -10)return;
             var edges=ShoreTile.Neighbours(x,y,DryAt);
+            var above=Upper(x,y);
+            var back=floor.Tiles[x,y];
+            bool Clear(xTile.Layers.Layer? layer)=>layer==null || x>=layer.LayerWidth ||
+                y>=layer.LayerHeight || layer.Tiles[x,y]==null;
+            if(nativeForest && edges==0 && above==null && Clear(front) && Clear(canopy) &&
+                back is {TileSheet:{SheetWidth:25} sheet} &&
+                ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
+                back.TileIndex is >=1227 and <=1324 && !ShoreFit.PondRock("outdoorstilesheet",back.TileIndex))
+            {
+                // The river interior carries a floor texture even when the
+                // seasonal water draw is clipped. It is still one plane.
+                if(inside)(forestWater??=new bool[tileData.Length])[ty*columns+tx]=true;
+                return;
+            }
             // The yard also shows isolated wetland plants. Their solid
             // pixels interrupt reflections even in the middle of a pool.
             var rock=Standard?Sprite(floor.Tiles[x,y],true):null;
-            bool belowCliff=profiles.WetCliffs.Any(cliff=>cliff.Contains(i%columns*16,i/columns*16));
-            if(edges==0 && rock==null && !belowCliff && (!shoreReview || Upper(x,y)==null))continue;
+            bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
+            if(edges==0 && rock==null && !belowCliff && (!shoreReview || Upper(x,y)==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
-            var above=Upper(x,y);
-            var back=floor.Tiles[x,y];
             var sprite=Sprite(above)??Sprite(back);
             // An entirely wet Back frame remains open even next to a
             // collision tile whose atlas cell contains no visible ink.
@@ -96,13 +150,9 @@ internal sealed partial class Capture
                 (above==null || SeaInk(above,true));
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
                 ?Sprite(front.Tiles[x,y]):null;
-            coast[i]=new(edges,level,sprite,cap,rock,openSea);
-        }
-        if(coast.Values.Any(t=>t.Art?.Family is "outdoorstilesheet" or "outdoorstilesheet2"))
-        {
-            var ground=location.Map.TileSheets.FirstOrDefault(t=>t.SheetWidth==25 &&
-                ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase));
-            if(ground!=null)shoreGround=read(Game1.content.Load<Texture2D>(ground.ImageSource));
+            var stamp=new Coast(edges,level,sprite,cap,rock,openSea);
+            if(inside)coast[ty*columns+tx]=stamp;
+            else coastBorder[(tx,ty)]=stamp;
         }
     }
 
@@ -115,7 +165,8 @@ internal sealed partial class Capture
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
         bool pond=coast.Values.Any(cell=>cell.Rock.HasValue);
-        bool native=shoreReview || pond || coast.Values.Any(cell=>cell.Art.HasValue || cell.OpenSea);
+        bool native=shoreReview || pond || coast.Values.Concat(coastBorder.Values)
+            .Any(cell=>cell.Art.HasValue || cell.OpenSea);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
         if(shoreGround is { Width:400,Height:>=448 } atlas && (atlas.Shore??atlas.Art) is { } soil)
@@ -160,6 +211,12 @@ internal sealed partial class Capture
                 fitted[i]=mesh;
                 continue;
             }
+            Add(x/16,y/16,cell);
+        }
+        foreach(var ((x,y),cell) in coastBorder)Add(x,y,cell);
+
+        void Add(int x,int y,Coast cell)
+        {
             var ink=cell.OpenSea?lake:Read(cell.Art);
             if(cell.Rock is { } rock && (rock.Source.Shore??rock.Source.Art) is { } pixels)
             {
@@ -176,12 +233,13 @@ internal sealed partial class Capture
             // A missing diagonal in a review assembly is explicitly
             // open water. Unknown game tiles retain a geometric fallback.
             if(shoreReview && cell.Art==null)ink=lake;
-            fit.Add(x/16,y/16,new(cell.OpenSea?0:cell.Edges,cell.Level,ink));
+            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink));
         }
         fit.Solve(shoreReview,pond);
         var sea=new Dictionary<int,ShoreTile>();
         foreach(var (x,y) in fit.Cells)
         {
+            if((uint)x>=columns || (uint)y>=(h+15)/16)continue;
             int i=y*columns+x;
             if(coast.TryGetValue(i,out var cell) && cell.OpenSea)
             {

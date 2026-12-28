@@ -16,11 +16,17 @@ internal sealed class SpriteProfiles
 
     readonly Dictionary<int,int> grassRim=new();
 
-    readonly HashSet<int> riverlandCrown=new();
+    readonly HashSet<int> riverlandCrown=new(),riverlandLip=new();
     internal IEnumerable<int> RiverlandCrown=>riverlandCrown;
+    internal IEnumerable<int> RiverlandLip=>riverlandLip;
+    internal bool RiverlandLipAt(int i)=>riverlandLip.Contains(i);
     internal void RiverlandCap(int x,int y)
     {
         if((uint)x<(uint)width && (uint)y<(uint)height)riverlandCrown.Add(y*width+x);
+    }
+    internal void RiverlandFace(int x,int y)
+    {
+        if((uint)x<(uint)width && (uint)y<(uint)height)riverlandLip.Add(y*width+x);
     }
     internal void GrassEdge(int x,int y)
     {

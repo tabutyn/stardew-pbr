@@ -16,6 +16,11 @@ internal static class CliffTests
         check(Terrain.CliffStack(542,345,320,295) && !Terrain.CliffStack(542,345,320,294) &&
             CliffArt.Match(542,riverTurn.At)==riverTurn,
             "the mixed Riverland return recognizes the complete native stone sequence");
+        check(RiverlandRims.Tile(37,4,false,true)==RiverlandRims.NorthLip &&
+            RiverlandRims.Tile(37,4,false,false)==0 && RiverlandRims.Tile(37,5,false,true)==0 &&
+            RiverlandRims.LipZ(64,54)==54 && RiverlandRims.LipZ(80,54)==44 &&
+            Enumerable.Range(64,16).All(y=>RiverlandRims.LipZ(y,54)-RiverlandRims.LipZ(y+1,54)<1),
+            "the Riverland cave return joins its upper turf and lower face without folding or owning adjacent water");
         foreach(string season in new[]{"spring","summer","fall","winter"})
         {
             var river=ElevationFiles.Seed(new("maps/farm_fishing"),season);

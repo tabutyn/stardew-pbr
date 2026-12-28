@@ -11,8 +11,9 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==126 &&
+        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==127 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==36 &&
+            CliffVisit.Stops.Any(v=>v is {Label:"Town waterfall and banks",Source:"Town",X:90,Y:5}) &&
             pages.Concat(native).Select(p=>p.Key).Distinct().Count()==44 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
@@ -337,6 +338,45 @@ internal static class CliffLibraryChecks
         check(Enumerable.Range(1824,128).All(col=>Enumerable.Range(224,128).All(line=>
             H(col,line)==detail.Height((line-224)*128+col-1824))) && H(1868,238)>54 && H(1868,277)==54,
             "the Town taper meets the same lower turf when its crest or upper landing is outside the camera");
+
+        int Weir(int x,int y)=>(x,y) switch
+        {
+            (87,1)=>469,(87,4)=>544,(91,3)=>516,(91,4)=>541,(92,1)=>467,(92,3)=>517,
+            (97,1)=>446,(97,3)=>517,(98,4)=>543,_=>-1
+        };
+        int Mixed(int x,int y)=>(x,y) switch
+        {
+            (93,1)=>448,(93,2)=>464,(94,2)=>465,(95,3)=>482,(96,3)=>483,(96,1)=>451,_=>-1
+        };
+        check(TownRiverCliff.Native(Weir,Mixed,(x,y)=>(x,y) is (93,1) or (95,3)) &&
+            !TownRiverCliff.Native(Weir,Mixed,(_,_)=>false),
+            "the Town river model needs the native rock shoulders, mixed stone and flowing atlas");
+        Terrain River(int top,int h)
+        {
+            const int w=160,x=1440;
+            var data=new TileInfo[w*h/256];
+            var owners=new int[w*h];
+            for(int y=0;y<h;y+=16)
+            for(int u=0;u<w;u+=16)
+                data[(y/16)*(w/16)+u/16]=new(u is >=48 and <112);
+            for(int y=0;y<h;y++)
+            for(int u=48;u<112;u++)
+                if(y+top<28 || y+top>=82)owners[y*w+u]=1;
+            var profile=new SpriteProfiles(w,h){TownRiverInk=new(208,96)};
+            var frame=new Frame(w,h,Array.Empty<byte>(),owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+                    new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:data,Area:new(x,top,w,h))
+                {Profiles=profile,Reconstruction=Reconstruction.Game};
+            return new Terrain(frame,data);
+        }
+        var wholeRiver=River(0,112);
+        var clippedRiver=River(32,80);
+        const int riverCol=80,riverWidth=160;
+        check(wholeRiver.Visible(8*riverWidth+riverCol) && wholeRiver.Height(8*riverWidth+riverCol)==46 &&
+            wholeRiver.Visible(90*riverWidth+riverCol) && wholeRiver.Height(90*riverWidth+riverCol)==-8 &&
+            Enumerable.Range(32,50).All(row=>wholeRiver.IsFace(row*riverWidth+riverCol) &&
+                !wholeRiver.Visible(row*riverWidth+riverCol) &&
+                wholeRiver.Height(row*riverWidth+riverCol)==clippedRiver.Height((row-32)*riverWidth+riverCol)),
+            "separate upper and lower pools meet the same native waterfall face across camera windows");
     }
 
     static void CheckFlowerCliffs(Action<bool,string> check)
