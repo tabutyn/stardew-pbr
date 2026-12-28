@@ -208,12 +208,13 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
 
     public void Rasterize(int id,int w,int h,byte[] heights,int[] owners,float support=0,
         Dictionary<int,(int Owner,float Bottom)>? overhangs=null,
-        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null)
+        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null,Terrain? terrain=null)
     {
         if(!Solid || Art.Width<=0 || Art.Height<=0)return;
+        var edited=Form is Form.Cliff or Form.Plateau && terrain?.HasElevationEdits==true?terrain:null;
         if(Mesh!=null)
         {
-            Mesh.Stamp(id,Art.X,(int)Front,Lift+support,w,h,heights,owners,overhangs,openings);
+            Mesh.Stamp(id,Art.X,(int)Front,Lift+support,w,h,heights,owners,overhangs,openings,edited);
             return;
         }
         for(int x=Math.Max(0,Art.X);x<Math.Min(w,Art.X+Art.Width);x++)
@@ -223,6 +224,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
             int end=Math.Min(h-1,(int)Ceiling(Front+support-a)-1);
             for(int y=start;y<=end;y++)
             {
+                if(edited?.ReplacesBlocker(x,y)==true)continue;
                 int i=y*w+x;
                 float z=support+Roof(x+.5f,Math.Clamp(Front+support-y-.5f,a,b));
                 if(z<=0)continue;

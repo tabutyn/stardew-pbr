@@ -1,0 +1,124 @@
+using xTile.Tiles;
+using MapLayer=xTile.Layers.Layer;
+
+namespace StardewPBR;
+
+internal sealed partial class MapBuildings
+{
+    // Work from native layer cells before queueing capture. A site owns only
+    // the stamps it actually matched, even if another layer crosses its bounds.
+    void TownDetailsAt(MapLayer[] layers,MapLayer? back,TileSheet town,IEnumerable<TileSheet> allSheets)
+    {
+        var street=back==null?layers:layers.Append(back).ToArray();
+        var known=new HashSet<(TileSheet,int,int,int)>();
+        void Read(TileSheet sheet,MapLayer[] source,bool outside,bool second)
+        {
+            int stride=sheet.SheetWidth;
+            bool Has(int x,int y,int id)=>source.Any(l=>Matches(l,sheet,id,x,y));
+            var taken=new HashSet<(int,int,int)>();
+            void Place(Design d,int x,int y,int w,int h,Func<int,int,int,bool> accept)
+            {
+                RegisterPart(new(d,x*16,y*16,(x+w)*16,(y+h)*16),source,sheet,accept);
+            }
+            foreach(var layer in source)
+            for(int y=0;y<layer.LayerHeight;y++)
+            for(int x=0;x<layer.LayerWidth;x++)
+            {
+                if(layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+                int id=tile.TileIndex;
+                if(!known.Add((sheet,x,y,id)))continue;
+                void Rect(Design d,int w,int h)
+                {
+                    if(!Has(x+w-1,y+h-1,id+w-1+(h-1)*stride))return;
+                    Place(d,x,y,w,h,(u,v,k)=>k==id+u+v*stride);
+                }
+                void Run(Design d,Func<int,bool> part)
+                {
+                    if(taken.Contains((x,y,id)))return;
+                    int Above(int row)
+                    {
+                        foreach(var l in source)
+                            if((uint)row<l.LayerHeight && (uint)x<l.LayerWidth && l.Tiles[x,row] is { } cell &&
+                                cell.TileSheet==sheet && part(cell.TileIndex))return cell.TileIndex;
+                        return -1;
+                    }
+                    int start=y;
+                    while(start>0 && Above(start-1)>=0 && !taken.Contains((x,start-1,Above(start-1))))start--;
+                    int end=start;
+                    while(end<start+30 && Above(end) is var k && k>=0 && taken.Add((x,end,k)))end++;
+                    if(end>start)Place(d,x,start,1,end-start,(_,_,index)=>part(index));
+                }
+                if(second)
+                {
+                    switch(id)
+                    {
+                        case 169: Rect(Design.TownTimber,4,4);break;
+                        case 215 or 216: Rect(Design.TownTimberPost,1,1);break;
+                        case 221: Rect(Design.TownTimberBox,3,2);break;
+                    }
+                    continue;
+                }
+                if(outside)
+                {
+                    switch(id)
+                    {
+                        case 358 or 359 or 360: Rect(Design.TownRail,1,2);break;
+                        case 386 or 411 or 436 or 361:
+                            Run(Design.TownPost,k=>k is 361 or 386 or 411 or 436);break;
+                        case 232: Rect(Design.TownPebble,1,1);break;
+                        case 125 or 307: Rect(Design.TownBloom,1,1);break;
+                        case 129 when Has(x,y-1,100):
+                            Place(Design.TownStump,x,y-1,1,2,(_,v,k)=>k==(v==0?100:129));break;
+                    }
+                    continue;
+                }
+                switch(id)
+                {
+                    case 789 when Has(x+3,y,791) && Has(x+2,y+2,855):
+                        Place(Design.TownPlanter,x,y,4,3,(_,_,k)=>k is 789 or 790 or 791 or 821 or 822 or 823 or 824 or 853 or 854 or 855 or 885 or 886 or 887);
+                        break;
+                    case 290:
+                        int n=1;
+                        while(n<8 && Has(x+n,y,295))n++;
+                        if(Has(x+n,y,291) && Has(x+n,y+1,323))
+                            Place(Design.TownBench,x,y,n+1,2,(u,v,k)=>k==32*v+(u==0?290:u==n?291:295));
+                        break;
+                    case 8: Rect(Design.TownSideBench,1,3);break;
+                    case 16: Rect(Design.TownSewer,2,2);break;
+                    case 288: Rect(Design.TownGrave,1,2);break;
+                    case 352: Rect(Design.TownGraveSide,1,2);break;
+                    case 13: Rect(Design.TownKennel,1,2);break;
+                    case 15: Rect(Design.TownTire,1,1);break;
+                    case 1047: Rect(Design.TownPickup,4,7);break;
+                    case 56: Rect(Design.TownPot,1,2);break;
+                    case 972 when Has(x+7,y+1,1013):
+                        Place(Design.TownBridge,x,y,8,2,TownDetails.BridgeTile);break;
+                    case 62 when Has(x+1,y+2,127) && Has(x-3,y,158):
+                        Place(Design.TownBoiler,x-3,y,5,3,(u,v,k)=>u<3?v==0 && k==158:k==62+u-3+32*v);break;
+                    case 1937: Rect(Design.TownPair,1,2);break;
+                    case 1961: Rect(Design.TownParcel,1,1);break;
+                    case 1938: Rect(Design.TownParcelBin,1,2);break;
+                    case 1959 when Has(x+1,y,1960) && Has(x,y-1,1927):
+                        Place(Design.TownJoin,x,y-1,2,2,(u,v,k)=>k==1927+u+32*v);break;
+                    case 1841 when Has(x+2,y+2,1907):
+                        Place(Design.TownBillboard,x,y,3,4,(u,v,k)=>v==3?u==2 && k==1936:k==1841+u+32*v);break;
+                    case 864: Run(Design.TownLeft,k=>k==864);break;
+                    case 740 or 772 or 866: Run(Design.TownRight,k=>k is 740 or 772 or 866);break;
+                    case 804: Rect(Design.TownPanel,1,2);break;
+                    case 868: Rect(Design.TownPanel,1,2);break;
+                    case 739 when Has(x,y+1,929):Place(Design.TownPanel,x,y,1,2,(_,v,k)=>k==(v==0?739:929));break;
+                    case 739 when Has(x,y+1,836):Place(Design.TownPanel,x,y,1,2,(_,v,k)=>k==(v==0?739:836));break;
+                }
+            }
+        }
+        Read(town,street,false,false);
+        foreach(var sheet in allSheets)
+        {
+            var family=ShoreCatalog.Family(sheet.ImageSource);
+            if(sheet.SheetWidth==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+                Read(sheet,layers,true,false);
+            if(sheet.SheetWidth==16 && family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
+                Read(sheet,layers,false,true);
+        }
+    }
+}

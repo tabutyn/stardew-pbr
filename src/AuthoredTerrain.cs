@@ -918,17 +918,9 @@ internal sealed partial class Terrain
         cliffGaps[i]=new(0,height-1);
     }
 
-    internal void ClearInferredBlockers(Scene scene)
-    {
-        if(!HasElevationEdits)return;
-        for(int y=0;y<h;y++)
-        for(int x=editedLeft;x<editedRight;x++)
-        {
-            int i=y*w+x,id=scene.BlockerOwner[i];
-            if(scene.Blockers[i]==0 || (uint)id>=scene.Proxies.Length ||
-                scene.Proxies[id].Form is not (Form.Cliff or Form.Plateau) || !EditedWorld(x+.5f,y+.5f))continue;
-            scene.Blockers[i]=0;
-            scene.BlockerOwner[i]=0;
-        }
-    }
+    // Exclude obsolete rock before merging shadow intervals. A taller
+    // tree can otherwise inherit the old shelf as its lower solid even
+    // though only the crown's owner survives in the combined column.
+    internal bool ReplacesBlocker(int x,int y)=>
+        x>=editedLeft && x<editedRight && EditedWorld(x+.5f,y+.5f);
 }

@@ -248,6 +248,27 @@ internal static class ElevationEditorChecks
         check(scene.Terrain!.HasElevationEdits && NoFaces(scene.Terrain) &&
             Enumerable.Range(0,W*H).Any(i=>scene.Terrain.Edited(i) && scene.Height[i]>12),
             "a pin rebuilds ground shading without synthesizing a cliff");
+        // The open underside of a crown must survive an inferred shelf
+        // in either draw order at a cell replaced by the terrain editor.
+        int px=17*C+1,py=18*C+1,shadeIndex=py*W+px;
+        foreach(bool first in new[]{true,false})
+        {
+            var shelf=Proxy.Fit(new Sprite(Kind.Ledge,px,py-32,1,1));
+            var tops=new byte[W*H];var owners=new int[W*H];
+            var air=new Dictionary<int,(int Owner,float Bottom)>();
+            var gaps=new Dictionary<int,(int Owner,ShadowGap Gap)>();
+            void StampShelf()=>shelf.Rasterize(1,W,H,tops,owners,0,air,gaps,scene.Terrain);
+            if(first)StampShelf();
+            Structure.StampColumn(shadeIndex,2,196,156,default,tops,owners,air,gaps);
+            if(!first)StampShelf();
+            check(scene.Terrain!.EditedWorld(px+.5f,py+.5f) && tops[shadeIndex]==196 &&
+                air.TryGetValue(shadeIndex,out var bottom) && bottom==(2,156) && !gaps.ContainsKey(shadeIndex),
+                $"an edited shelf leaves the air below the crown clear, shelf first = {first}");
+            shelf.Rasterize(1,W,H,tops,owners,0,air,gaps);
+            check(tops[shadeIndex]==196 && owners[shadeIndex]==2 && !air.ContainsKey(shadeIndex) &&
+                gaps.TryGetValue(shadeIndex,out var opening) && opening.Gap.Bottom==32,
+                $"an unedited shelf still casts under the same crown, shelf first = {first}");
+        }
         var pinEdges=new ElevationEdits(new[]{new HeightPin(20,19,18),new HeightPin(20,20,0)},cut);
         var hard=new Scene(frame with {ElevationEdits=pinEdges});
         int x=20*C+2;

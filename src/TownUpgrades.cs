@@ -133,18 +133,7 @@ internal sealed partial class Builder
         Turn(100,51,4,5,9,(56,1),(60,.63f));
     }
 
-    void MapMarketVan()
-    {
-        // The square cargo box sits behind the lower windscreen and hood.
-        // Leave daylight beneath the chassis and between its four tires.
-        LimousineSection(6,17,(0,9,55),(7,3,61),(79,3,61),(89,6,58));
-        LimousineSection(14,32,(7,9,55),(20,5,59),(33,5,59),(45,5,59));
-        Box(4,60,41,88,15,43);
-        Box(9,55,0,8,5,11);
-        foreach(float x in new[]{7f,57f})
-        foreach(float d in new[]{21f,71f})
-            Turn(x,d,5,6,12,(0,.54f),(2,.89f),(6,1),(10,.84f),(12,.47f));
-    }
+    void MapMarketVan()=>TownTruck(true);
 
     void MapMarketBin()
     {

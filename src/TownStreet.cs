@@ -28,7 +28,32 @@ internal static class TownStreet
             ("town:MapTownFence","Picket fence",52,58),
             ("town:MapTownBin","Town trash can",48,72),
             ("town:MapTownSwings","Playground swings",16,16),
-            ("town:MapTownSlide","Playground slide",20,16)
+            ("town:MapTownSlide","Playground slide",20,16),
+            ("town:TownPlanter","Town flower bed",17,63),
+            ("town:TownBench","Park bench",18,65),
+            ("town:TownSideBench","Side-facing bench",17,59),
+            ("town:TownSewer","Sewer cover",35,97),
+            ("town:TownGrave","Headstone",42,86),
+            ("town:TownGraveSide","Side-facing headstone",42,91),
+            ("town:TownKennel","Kennel",53,68),
+            ("town:TownTire","Loose tire",74,72),
+            ("town:TownPickup","Mayor’s truck",66,86),
+            ("town:TownPot","Potted flowers",66,91),
+            ("town:TownBridge","Stone bridge front",74,53),
+            ("town:TownStump","Cut tree stump",88,100),
+            ("town:TownBoiler","Forge boiler and duct",100,81),
+            ("town:TownParcel","Joja crate",108,52),
+            ("town:TownPair","Stacked Joja crates",107,51),
+            ("town:TownJoin","Joja recruitment board",98,53),
+            ("town:TownBillboard","Joja billboard",87,48),
+            ("town:TownPebble","Small stones",116,43),
+            ("town:TownBloom","Roadside flowers",117,43),
+            ("town:TownTimber","Timber enclosure",110,28),
+            ("town:TownTimberPost","Log bollard",107,28),
+            ("town:TownTimberBox","Wooden trough",114,28),
+            ("town:TownRail","Timber rails",94,104),
+            ("town:TownParcelBin","Blue parcel bin",110,49),
+            ("town:MapMarketVan","Joja delivery van",103,54)
         }).ToArray();
 
     internal static string? Target(Frame frame,int worldX,int worldY)
@@ -38,12 +63,14 @@ internal static class TownStreet
         int id=frame.Owner[x+y*frame.Width];
         if((uint)id>=frame.Sprites.Length)return null;
         var design=frame.Sprites[id].Design;
+        if(design==Design.MapMarketVan)return "town:MapMarketVan";
+        if(TownDetails.Model(design))return "town:"+TownDetails.ReviewKey(design);
         if(design==Design.MapTownFountain || Fixture(design) || Building(design))
             return "town:"+design;
         return frame.World.TownPlants?.GetValueOrDefault(id);
     }
 
-    internal static bool Fixture(Design model)=>model is Design.MapTownLamp or Design.MapTownFence or
+    internal static bool Fixture(Design model)=>TownDetails.Model(model) || model is Design.MapTownLamp or Design.MapTownFence or
         Design.MapTownBin or Design.MapTownSwings or Design.MapTownSlide;
 
     // Match both ends before adopting a repeated lamp, bin or picket

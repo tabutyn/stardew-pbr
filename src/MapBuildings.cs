@@ -7,7 +7,7 @@ namespace StardewPBR;
 
 // A map landmark is painted in multiple tile layers. The door identifies
 // the building; adjacent tiles with the same atlas offset give its shell.
-internal sealed class MapBuildings
+internal sealed partial class MapBuildings
 {
     internal readonly record struct Site(Design Design,int Left,int Top,int Right,int Bottom);
     readonly record struct Cell(Site Site,string Sheet,int Columns,int Index);
@@ -15,6 +15,7 @@ internal sealed class MapBuildings
     readonly Dictionary<(int X,int Y),Cell> details=new();
 
     readonly Dictionary<(int X,int Y),List<Cell>> parts=new();
+    readonly Dictionary<Site,List<((int X,int Y) Key,Cell cell)>> sitePaint=new();
     readonly Dictionary<(int X,int Y),Cell> waterPaint=new();
     readonly Dictionary<(int X,int Y),Cell> festivalGround=new();
 
@@ -371,6 +372,7 @@ internal sealed class MapBuildings
             {
                 RegisterTownUpgrades(walls,layers,upgradeSheet);
                 RegisterStreet(layers,upgradeSheet);
+                TownDetailsAt(layers,map.GetLayer("Back"),upgradeSheet,map.TileSheets);
             }
         }
         var claimed=new HashSet<(Design,int,int,string)>();
@@ -466,6 +468,10 @@ internal sealed class MapBuildings
                    point.Y*16>=site.Top+7*16)continue;
                 cells.TryAdd(point,new(site,sheet.ImageSource,columns,index));
             }
+            // The three treads are in Back, below the door action.
+            if(design==Design.MapSaloon && map.GetLayer("Back") is { } pavement &&
+                Matches(pavement,sheet,628,x,y+1))
+                cells.TryAdd((x,y+1),new(site,sheet.ImageSource,columns,628));
             if(design is Design.MapSpa or Design.MapCarpenter)
                 RegisterDetails(site,layers,sheet);
             if(siteName=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)
@@ -489,7 +495,7 @@ internal sealed class MapBuildings
             int row=1;
             while(row<rows && Present(x,y+row,first+32*row))row++;
             if(row==rows)
-                RegisterPart(new(model,x*16,y*16,(x+1)*16,(y+rows)*16),
+                RegisterPart(new(first switch {800 or 896=>Design.TownShort,802 or 898=>Design.TownEnd,897=>Design.TownPanel,_=>model},x*16,y*16,(x+1)*16,(y+rows)*16),
                     layers,sheet,(_,dy,index)=>index==first+dy*32);
         }
         // The two play structures share a sheet, but the swing chains
@@ -1469,7 +1475,10 @@ internal sealed class MapBuildings
                    !matches(x-left,y-top,tile.TileIndex))continue;
                 if(!parts.TryGetValue((x,y),out var list))parts.Add((x,y),list=new());
                 var cell=new Cell(site,sheet.ImageSource,sheet.SheetWidth,tile.TileIndex);
-                if(!list.Contains(cell))list.Add(cell);
+                if(list.Contains(cell))continue;
+                list.Add(cell);
+                if(!sitePaint.TryGetValue(site,out var paint))sitePaint.Add(site,paint=new());
+                paint.Add(((x,y),cell));
             }
         }
     }
@@ -1539,7 +1548,7 @@ internal sealed class MapBuildings
             MarketArt.IsBoat(site.Design) || site.Design==Design.MarketFloatLantern ||
             PublicScenery.IsModel(site.Design) ||
             site.Design is Design.MapLeahAnnex or Design.MapWreck or Design.MapIslandTent or Design.MapCalderaForge or Design.MapIslandTreehouse
-            ?parts.SelectMany(pair=>pair.Value.Select(cell=>(pair.Key,cell)))
+            ?sitePaint.GetValueOrDefault(site)?.AsEnumerable() ?? Enumerable.Empty<((int X,int Y),Cell)>()
             :cells.Concat(details).Select(pair=>(pair.Key,pair.Value));
         foreach(var (point,cell) in paint)
         {
@@ -1577,6 +1586,8 @@ internal sealed class MapBuildings
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
         Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>AnimalRoomArt.TroughInk(u,v),
+        Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),
+        Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)
