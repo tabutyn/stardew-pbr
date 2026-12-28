@@ -5,8 +5,27 @@ internal sealed partial class Terrain
     // The few texels along a return are the edge of the turf. When
     // turned, use the map's adjoining rock for the exposed stone wall.
     readonly HashSet<int> returnTiles=new();
-    readonly Dictionary<int,BankCell[]> returnDetail=new();
-    internal BankCell[]? ReturnDetail(int i)=>returnDetail.Count==0?null:returnDetail.GetValueOrDefault(i);
+    Dictionary<int,BankCell[]> returnDetail=new();
+    internal BankCell[]? ReturnDetail(int i)=>returnDetail.Count==0 || Edited(i)?null:returnDetail.GetValueOrDefault(i);
+
+    // The orbit mesh subdivides a sharp cheek within a single painted
+    // pixel. Its middle edge is the same ray the live height view uses.
+    static (float Top,float Bottom) Midline(BankCell[] parts)
+    {
+        var mid=parts[parts.Length/2];
+        return (parts.Length&1)==0?(mid.A,mid.D):(mid.Top,mid.Bottom);
+    }
+
+    float CourseHeight(int i)
+    {
+        if(ReturnDetail(i) is not { } parts)return Corners(i).Center;
+        if((parts.Length&1)!=0)return parts[parts.Length/2].Center;
+        var (top,bottom)=Midline(parts);
+        return (top+bottom)*.5f;
+    }
+
+    (float Top,float Bottom) CourseEdges(int i)=>ReturnDetail(i) is { } parts
+        ?Midline(parts):(Corners(i).Top,Corners(i).Bottom);
 
     internal bool CliffReturn(int x,int y)=>returnTiles.Count!=0 &&
         GradedCourse(y*w+x) && returnTiles.Contains(y/16*columns+x/16);

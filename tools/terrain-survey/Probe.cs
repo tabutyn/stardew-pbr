@@ -255,7 +255,7 @@ public sealed class Probe : Mod
                 return cell==null?null:new{cell.TileIndex,cell.TileSheet.ImageSource};
             }).ToArray()}).ToArray();
         var read=HarmonyLib.AccessTools.Method(T("MapTerrain"),"Read");
-        var terrain=read.Invoke(null,new object?[]{location,map.DisplayWidth/4,map.DisplayHeight/4,0,0,null,false});
+        var terrain=read.Invoke(null,new object?[]{location,map.DisplayWidth/4,map.DisplayHeight/4,0,0,null,false,false});
         return new{layers,terrain};
     }
 
