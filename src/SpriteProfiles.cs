@@ -62,9 +62,9 @@ internal sealed class SpriteProfiles
     internal int CliffCapToe(int i)=>cliffCaps.GetValueOrDefault(i,-1);
     internal void CliffCap(int i,int toe)=>cliffCaps[i]=toe;
 
-    readonly HashSet<int> vineWalls=new();
-    internal IReadOnlyCollection<int> VineWalls=>vineWalls;
-    internal void VineWall(int footCell)=>vineWalls.Add(footCell);
+    readonly Dictionary<int,CliffReliefField?> vineWalls=new();
+    internal IReadOnlyDictionary<int,CliffReliefField?> VineWalls=>vineWalls;
+    internal void VineWall(int footCell,CliffReliefField? relief=null)=>vineWalls[footCell]=relief;
 
     // Separate turf on the upper cap from the stone underneath it. Only
     // the source tile participates, before shadows and foliage are drawn.
@@ -128,6 +128,8 @@ internal sealed class SpriteProfiles
     internal readonly List<SewerGrate> SewerGrates=new();
     internal readonly List<WetCliff> WetCliffs=new();
     internal FlowerDanceCliffs.Cove? FlowerDanceCove;
+    internal CliffReliefField? GroveCliffRelief;
+    internal bool GroveEastReturn;
     internal readonly List<PaintedCliffReturn> PaintedCliffReturns=new();
 
     readonly Dictionary<(int Column,int Row),CliffProfile> courses=new();

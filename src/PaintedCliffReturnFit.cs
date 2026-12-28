@@ -18,7 +18,7 @@ internal sealed partial class Terrain
 
     // Both faces meet at the same edge. The grass side remains at its
     // landing, while the painted stone joins the adjoining front face.
-    void FitPaintedCliffReturns(SpriteProfiles art)
+    void FitPaintedCliffReturns(SpriteProfiles art,MapWindow area)
     {
         foreach(var profile in art.PaintedCliffReturns)
         {
@@ -104,6 +104,13 @@ internal sealed partial class Terrain
                 returnTiles.Add(y/16*columns+left/16);
                 for(int x=left;x<right;x++)
                 {
+                    // The local terrace contour includes its painted
+                    // edge, even when this side's foot leaves the crop.
+                    int col=x+area.X,row=y+area.Y;
+                    if(Tile(x,y).GroveTerrace && (SecretGrove.At(col+.5f,row+.5f)!=SecretGrove.Band.None ||
+                        art.GroveCliffRelief!=null &&
+                            SecretGrove.NearbyBand(col,row,art.GroveEastReturn)!=SecretGrove.Band.None))
+                        continue;
                     var cell=new BankCell(Edge(x,y),Edge(x+1,y),Edge(x+1,y+1),Edge(x,y+1));
                     int i=y*w+x;
                     SetRockCourseCell(i,cell);

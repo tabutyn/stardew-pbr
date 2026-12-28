@@ -166,6 +166,25 @@ internal static class CliffLibraryChecks
                 vineLand.Height(i)==bareLand.Height(i)) &&
             vineLand.Height(40*poolWidth+40)==capHeight && vineLand.Height(118*poolWidth+40)==0,
             "the vine face joins its neighboring shelves without raising the surrounding terrain");
+        var croppedVineTiles=vineTiles.Skip(6*4).ToArray();
+        var croppedVineArt=new SpriteProfiles(poolWidth,48);
+        croppedVineArt.VineWall(2);
+        var croppedVines=new Terrain(new Frame(poolWidth,48,new byte[poolWidth*48*3],new int[poolWidth*48],
+            vineFrame.Sprites,Array.Empty<Vector2>(),Tiles:croppedVineTiles,Area:new(0,96,poolWidth,48))
+            {Profiles=croppedVineArt,Reconstruction=Reconstruction.Game},croppedVineTiles);
+        check(croppedVines.IsFace(8*poolWidth+40) &&
+            croppedVines.Height(20*poolWidth+40)==0,
+            "cropping through the last vine tile keeps its visible face and lower shelf");
+        var sideVineTiles=new TileInfo[2*poolHeight/16];
+        sideVineTiles[13]=vineTiles[6*4+3];
+        var sideVineArt=new SpriteProfiles(32,poolHeight);
+        sideVineArt.VineWall(12);
+        var sideVines=new Terrain(new Frame(32,poolHeight,new byte[32*poolHeight*3],new int[32*poolHeight],
+            vineFrame.Sprites,Array.Empty<Vector2>(),Tiles:sideVineTiles,Area:new(32,0,32,poolHeight))
+            {Profiles=sideVineArt,Reconstruction=Reconstruction.Game},sideVineTiles);
+        check(sideVines.IsFace(88*32+8) && Math.Abs(sideVines.Height(88*32+8)-vineLand.Height(88*poolWidth+40))<.01f,
+            "a vine face still follows its surviving neighbor when a crop clips one side");
+        CheckGroveRelief(check);
         var quarry=new CliffProfile(art,Quarry);
         check(quarry.Columns[6]?.Toe==58 && quarry.Columns[9]?.Toe==58 &&
             quarry.Chip(9,59)==0 && quarry.Chip(9,62)>1 && quarry.Chip(9,64)==0 &&
@@ -183,6 +202,32 @@ internal static class CliffLibraryChecks
             "Standard Farm solid proxies use the same contacts without borrowing another course");
         FarmCourses(quarry,check);
         foreach(var page in pages)Assembly(page,check);
+    }
+
+    static void CheckGroveRelief(Action<bool,string> check)
+    {
+        const int x=656,y=603;
+        var relief=new CliffReliefField(SecretGrove.ArtWidth,SecretGrove.ArtHeight,(u,v)=>
+        {
+            bool bright=Math.Abs(u+SecretGrove.ArtLeft-x)<3 && Math.Abs(v+SecretGrove.ArtTop-y)<3;
+            return (bright?0xff40805c:0xff203030,bright);
+        },new());
+        const SecretGrove.Band band=SecretGrove.Band.Middle;
+        check(SecretGrove.SculptedHeight(band,x,y,relief)>SecretGrove.RockHeight(band,x,y)+1 &&
+            SecretGrove.SculptedHeight(band,x,570,relief)==SecretGrove.Middle &&
+            SecretGrove.SculptedHeight(band,x,640,relief)==SecretGrove.Rise,
+            "native atlas paint sculpts the vine face between level Grove landings");
+        check(SecretGrove.At(765.5f,582.5f)==SecretGrove.Band.None &&
+            SecretGrove.FittedBand(765,582,relief)==band &&
+            SecretGrove.FittedBand(765,582,null)==SecretGrove.Band.None,
+            "only the painted Grove overhang can carry the terrace beyond its measured contour");
+        var east=SecretGrove.FittedBand(765,623,relief,eastReturn:true);
+        var transparent=new CliffReliefField(1,1,(_,_)=>default,new());
+        check(east==SecretGrove.Band.MiddleReturn && SecretGrove.RockHeight(east,765.5f,623.5f)==66.5f &&
+            SecretGrove.RockHeight(east,765.5f,640)==SecretGrove.Rise &&
+            SecretGrove.FittedBand(765,623,transparent,eastReturn:true)==SecretGrove.Band.None &&
+            SecretGrove.Fringe(SecretGrove.NearbyBand(765,623,eastReturn:true),765,623)==SecretGrove.Rise,
+            "the authentic east return sits on the middle lawn even outside the lower bluff's view");
     }
 
     static void CheckFlowerCliffs(Action<bool,string> check)
