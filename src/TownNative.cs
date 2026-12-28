@@ -354,6 +354,29 @@ internal static class TownNative
         }
         else
         {
+            if(d==Design.TownTimber && w==64 && h==64)
+            {
+                // Spring, summer and fall paint two rooted tufts here.
+                // The winter tile uses the same wood without any blades.
+                foreach(var (left,right) in new[]{(10,24),(34,46)})
+                {
+                    bool Sprig(int x,int y)
+                    {
+                        if(x<left || x>=right || y is <16 or >24 || !Ink(x,y))return false;
+                        uint c=pixel(x,y);
+                        return (c&0xffffff) is
+                            0x443b36 or 0x3a5d0e or 0x308532 or
+                            0x224e4c or 0x347a50 or 0x02d08f or
+                            0x1c3070 or 0x3c59c4 or 0x2ca3f7 or 0x464a9e or 0x337de0;
+                    }
+                    int toe=25;
+                    while(toe>16 && !Enumerable.Range(left,right-left).Any(x=>Sprig(x,toe-1)))toe--;
+                    if(toe==16)continue;
+                    float root=(float)Enumerable.Range(left,right-left).Where(x=>Sprig(x,toe-1))
+                        .Average(x=>x+.5);
+                    rear=Math.Max(rear,added.AppendGrowth(w,h,Sprig,root,toe,0));
+                }
+            }
             if(d==Design.MapCommunityHall && w==192 && h==160)
             {
                 // The two wings have shorter bases at their edges.
@@ -454,11 +477,6 @@ internal static class TownNative
                         // green islands on the blue vertical panel.
                         return x is >=2 and <30 && y is >=34 and <79 &&
                             (r>g+15 || g>b+14 || r>70 && b>g+24)?1:-1;
-                    case Design.TownTimber:
-                        // Only the two tufts in front of the rear boards.
-                        return w==64 && h==64 && y is >=16 and <=24 &&
-                            (x is >=10 and <=23 or >=34 and <=45) &&
-                            (green || (r<<16|g<<8|b)==0x363b44)?39.1f:-1;
                     case Design.TownDesk:
                         // Match the green leaves and blue flowers on the
                         // right-hand counter. Their pot remains seated.

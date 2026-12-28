@@ -613,7 +613,7 @@ internal sealed partial class Builder
     {
         // Native edges: rear cap row 7, rear toe row 23, front
         // coping row 46, and the bottom plank course at row 63.
-        Box(.3f,63.9f,39.9f,43.1f,0,13.75f);
+        Box(.55f,63.9f,39.9f,43.1f,0,13.75f);
         Box(.1f,7.9f,3.1f,41.8f,0,14.1f);
         Box(56.15f,63.9f,3.1f,41.8f,0,14.1f);
         Box(.1f,63.9f,.75f,4.4f,0,13.3f);

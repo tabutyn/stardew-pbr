@@ -778,6 +778,16 @@ internal static class TownDetailChecks
             timber.Hit(32,47,out float coping,out var copingNormal) && coping>13 && copingNormal.Z>.99f &&
             timber.Hit(4,30,out _,out _),
             "the timber enclosure has a clear floor between two seated courses and continuous sides");
+        Structure TimberSprigs(uint blade)=>TownNative.Attach(timber,Design.TownTimber,(x,y)=>
+            y is >=20 and <=24 && (x is >=13 and <=17 or >=36 and <=41)?blade:0xff273c66u);
+        var summerTimber=TimberSprigs(0xff224e4cu);
+        var fallTimber=TimberSprigs(0xff1c3070u);
+        check(new[]{summerTimber,fallTimber}.All(mesh=>
+                mesh.Hit(14,24,out float leftRoot,out _) && leftRoot<1 &&
+                mesh.Hit(40,24,out float rightRoot,out _) && rightRoot<1 &&
+                !mesh.Hit(27,24,out _,out _) && ReferenceEquals(mesh.WorldFaces,mesh.Faces)) &&
+            !timber.Hit(14,24,out _,out _) && TimberSprigs(0xff273c66u).WorldFaces.SequenceEqual(timber.WorldFaces),
+            "seasonal timber blades fit both painted roots, share shadow geometry and leave the winter floor open");
         var trough=Build(Design.TownTimberBox,48,32);
         check(trough.Hit(23,5,out float troughLip,out var lipNormal) && lipNormal.Z>.99f &&
             trough.Hit(23,15,out float troughFloor,out var troughNormal) && troughNormal.Z>.99f &&

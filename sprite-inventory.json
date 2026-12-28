@@ -2773,7 +2773,7 @@
     "town:TownSpade": {"name":"Garden spade","category":"Pelican Town","asset":"Maps/spring_town","frame":1046,"geometryRevision":"6fdf4a6"},
     "town:TownStump": {"name":"Cut tree stump","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":129,"geometryRevision":"6fdf4a6"},
     "town:TownTable": {"name":"Patio table","category":"Pelican Town","asset":"Maps/spring_town","frame":1142,"geometryRevision":"8229128"},
-    "town:TownTimber": {"name":"Timber enclosure","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet2","frame":169,"geometryRevision":"town-timber-and-forge-1"},
+    "town:TownTimber": {"name":"Timber enclosure","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet2","frame":169,"geometryRevision":"town-timber-seasonal-roots-1"},
     "town:TownTimberBox": {"name":"Wooden trough","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet2","frame":221,"geometryRevision":"town-native-workshop-2"},
     "town:TownTimberPost": {"name":"Log bollard","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet2","frame":216,"geometryRevision":"town-timber-and-forge-1"},
     "town:TownTire": {"name":"Loose tire","category":"Pelican Town","asset":"Maps/spring_town","frame":15,"geometryRevision":"6fdf4a6"},
