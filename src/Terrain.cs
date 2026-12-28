@@ -826,6 +826,7 @@ internal sealed partial class Terrain
         next.crossGrades=new(crossGrades);
         next.gradedCourses=new(gradedCourses);
         next.cliffGaps=new(cliffGaps);
+        next.stairShoulderBacks=new(stairShoulderBacks);
         next.AuthoredWalls=new();
         next.ApplyElevationEdits(frame);
         next.FitPortal(frame);

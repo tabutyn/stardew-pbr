@@ -1131,7 +1131,7 @@ internal static class ElevationEditorChecks
             "the cabin sill stays flat inside the door under the raised lintel");
 
         var west=Heights(Sample(0,320,288,1056,drawing));
-        check(west(100,400)==step && west(96,479)==step && west(96,510) is >22 and <32 &&
+        check(west(100,400)==step && west(96,479) is >43 and <44 && west(96,510) is >19 and <28 &&
             west(96,544)==0 && west(20,800)==2*step && west(140,900)==step &&
             west(172,1040)==0 && west(20,1210)==0 && west(20,1368)==-2*step,
             "western steps, raised spur and lower stone shelf have flat connected landings");
@@ -1164,9 +1164,21 @@ internal static class ElevationEditorChecks
         check(heights(850,1580)==0 && heights(850,1614) is >-44 and <-12 && heights(850,1680)==-step &&
             heights(850,1744) is >-94 and <-66 && heights(850,1772)==-2*step,
             "the two southern river walls meet the intermediate shelf without a hole");
-        check(heights(1584,1512)==0 && heights(1584,1550) is >-44 and <-12 && heights(1584,1592)==-step &&
+        check(heights(1584,1512) is >-11 and <-10 && heights(1584,1550) is >-44 and <-12 && heights(1584,1592)==-step &&
             heights(1584,1640) is >-98 and <-60 && heights(1584,1680)==-2*step && heights(1870,1590)>-2*step,
             "the sewer flight descends to the apron above the second drop");
+        var stairWindow=Sample(1504,1424,192,192,drawing);
+        var stair=new Terrain(stairWindow,stairWindow.Tiles!);
+        int StairAt(int x,int y)=>(y-1424)*192+x-1504;
+        var landing=stair.Corners(StairAt(1582,1512));
+        int cheek=StairAt(1563,1512);
+        int rear=StairAt(1561,1488);
+        check(landing.C==landing.D && Math.Abs(landing.C+step*.2f)<.001f &&
+            landing.C==stair.Edges(StairAt(1582,1513)).Top &&
+            !stair.HasCorners(cheek) && stair.Height(cheek)==0 &&
+            stair.HasCorners(rear) && stair.Corners(rear).Bottom<0 && stair.StairShoulderBack(StairAt(1561,1489)) &&
+            stair.Height(StairAt(1582,1455))==0,
+            "the Forest approach dips to a level first board while its cheek and rear cut stay upright");
         var river=Sample(832,1536,96,256,connected);
         var floor=new Terrain(river with {ElevationEdits=ElevationEdits.Empty},river.Tiles!).WithEdits(river);
         check(Enumerable.Range(1536,256).All(y=>heights(850,y)==floor.Height((y-1536)*96+18)),

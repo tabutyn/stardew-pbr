@@ -1098,9 +1098,10 @@ internal sealed partial class Survey
                 // horizontal sliver in front of the exposed wall.
                 bool side=land.Edited(i) && land.Edited(i-w) &&
                     (land.FittedRockColumns>0 || scene.Frame.NativeFarmCourses || land.Tile(x,y).BackwoodsBand!=0);
-                if(side || cavern || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                bool retainingCut=land.StairShoulderBack(i);
+                if(!retainingCut && (side || cavern || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
-                    land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing)
+                    land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing))
                 {
                     // Cap the exposed joint on its shared projected row.
                     // A horizontal shelf here would cover upstream rock
@@ -1116,7 +1117,7 @@ internal sealed partial class Survey
                 // At the ends of a rear stair cut, the lower plane runs
                 // behind the shoulder. Close its triangle against the
                 // side wall, where the projected edges meet at a point.
-                if(land.StairShoulderBack(i))
+                if(retainingCut)
                 {
                     if(x>0 && !land.StairShoulderBack(i-1) && b!=f)Quad(b,f,d,d,-Vector3.UnitX);
                     if(x+1<w && !land.StairShoulderBack(i+1) && c!=g)Quad(c,g,e,e,Vector3.UnitX);
