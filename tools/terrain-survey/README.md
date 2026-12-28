@@ -20,6 +20,7 @@ Install the probe DLL and its manifest alongside Stardew PBR in the offline copy
 | `PBR_SURVEY_ASSETS` | Optional comma-separated asset keys such as `maps/farm,maps/mountain` |
 | `PBR_SURVEY_EXTRA_MAPS` | Optional file with a map asset and native location name separated by a tab |
 | `PBR_SURVEY_WINDOWS` | Optional window list with one map asset, source X, Y, width and height per line. Coordinates and dimensions are multiples of 16 source pixels. This is useful for comparing the same wall from overlapping crops. |
+| `PBR_SURVEY_CAVE_MOUTHS` | Set to `1` to report fitted cave mouths, floor clearance and overhead blockers in each opening. |
 | `PBR_SURVEY_WINDOW_LIMIT` | Maximum windows per launch, from 1 to 32. Defaults to 16. |
 | `PBR_SURVEY_SEASON` | Optional Spring, Summer, Fall, or Winter override for the disposable run. Use a separate output directory for each season. |
 | `PBR_SURVEY_MINES` | Optional comma-separated mine levels such as `12,55,90,125`. Replaces the default world catalog with native generated floors. |

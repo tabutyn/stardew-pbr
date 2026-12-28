@@ -11,9 +11,9 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==36 && native.Sum(p=>p.Visits.Length)==117 &&
-            native.Select(p=>p.Visit!.Source).Distinct().Count()==32 &&
-            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==40 &&
+        check(pages.Length==4 && native.Length==38 && native.Sum(p=>p.Visits.Length)==122 &&
+            native.Select(p=>p.Visit!.Source).Distinct().Count()==34 &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==42 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
             "native cliff pages keep stable, separate map and foam identities with walkable tour stops");
@@ -71,6 +71,8 @@ internal static class CliffLibraryChecks
             poolMesh.Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY && p.A.Y==36+capHeight &&
                 p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
             "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
+
+        CheckCaveMouth(check);
 
         check(CliffArt.VineCourse(467,697,729,542) && CliffArt.VineCourse(468,697,729,543) &&
             !CliffArt.VineCourse(468,697,729,542) && !CliffArt.VineCourse(467,729,697,542),
@@ -230,6 +232,42 @@ internal static class CliffLibraryChecks
             new CliffArt(-1,496,521,546).Known && !new CliffArt(-1,496,520,546).Known &&
             !new CliffArt(467,1907,1932,1957).Known,
             "Farm cave jambs, shrine, taper and Backwoods repairs require matching atlas sequences");
+    }
+
+    static void CheckCaveMouth(Action<bool,string> check)
+    {
+        const int width=80,height=160,left=16,foot=112,center=40,top=foot-64;
+        uint ArchInk(int tile,int x,int y)=>tile==1659 && y>6 && x is >=2 and <=13?0u:0xff787878;
+        var mouth=new CliffMouth(left,foot,ArchInk);
+        check(!mouth.Opening(CliffMouth.Width/2,20) && mouth.Opening(CliffMouth.Width/2,29) &&
+            mouth.Depth(CliffMouth.Width/2,20)==0 &&
+            mouth.Depth(CliffMouth.Width/2,35)==CliffMouth.Recess &&
+            mouth.Depth(CliffMouth.Width/2-8,35)==0,
+            "the native alpha defines the lintel, recessed center and solid jambs of the cave");
+
+        var tiles=new TileInfo[width*height/256];
+        tiles[6*5]=new(false,CliffFoot:542);
+        tiles[6*5+4]=new(false,CliffFoot:543);
+        var profiles=new SpriteProfiles(width,height);
+        profiles.CliffMouths.Add(mouth);
+        var f=new Frame(width,height,new byte[width*height*3],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:tiles)
+            {Profiles=profiles,Reconstruction=Reconstruction.Game};
+        var scene=new Scene(f);
+        var land=scene.Terrain!;
+        int rock=(top+35)*width+left+6;
+        int gap=(top+35)*width+center;
+        int faceBefore=rock+1;
+        check(land.CaveCourse(rock) && land.CaveCourse(gap) &&
+            land.Corners(rock).B==land.Corners(faceBefore).A &&
+            land.Height(rock)-land.Height(gap)>10 &&
+            land.Height(center)==land.Height(left-1) && land.Height(foot*width+center)==0,
+            "the joined cave face reaches both shelves while recessing the painted opening");
+        var columns=Enumerable.Range(foot-CliffMouth.Recess-4,CliffMouth.Recess+8).Select(y=>y*width+center).ToArray();
+        check(columns.Count(i=>land.UnderCliffLip(i,6) && !land.BlocksFloor(i,6) && !scene.Blocks(i,6,-1))>=8 &&
+            columns.Count(i=>land.UnderCliffLip(i,6) && land.BlocksFloor(i,40))>=8 &&
+            !columns.Any(i=>land.UnderCliffLip(i-18,6)),
+            "low rays enter the cave while stone above the opening and beside the jamb blocks higher rays");
     }
 
     // Deliberately uneven grass and broken stone with one floating fleck.

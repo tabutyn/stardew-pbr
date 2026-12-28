@@ -90,8 +90,9 @@ foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
             }
         foreach(var stop in tour)
         {
+            int border=copy.Water.GetLength(0)>4?2:1;
             if(map.GetLayer("Back").Tiles[stop.X,stop.Y]==null || map.GetLayer("Buildings").Tiles[stop.X,stop.Y]!=null ||
-               copy.Water[stop.X,stop.Y] || stop.X<2 || stop.X>=copy.Water.GetLength(0)-2)
+               copy.Water[stop.X,stop.Y] || stop.X<border || stop.X>=copy.Water.GetLength(0)-border)
                 failures.Add(stop.Label+" entrance");
             if(!copy.Stations.Keys.Any(k=>Math.Abs(k.X-stop.X)<=13 && Math.Abs(k.Y-stop.Y)<=10))
                 failures.Add(stop.Label+" empty");
@@ -163,6 +164,8 @@ foreach(var ((x,y),id) in p.Rock)
 var use=new Dictionary<(string family,int id),string>();
 var courses=new Dictionary<CliffArt,Uses>();
 var northEdges=new Dictionary<CliffArt,Uses>();
+var caveMouths=new List<object>();
+var missingMouthStops=new List<string>();
 var unknown=new Dictionary<string,Uses>();
 var elsewhere=new Dictionary<string,Uses>();
 var unresolved=new HashSet<string>();
@@ -199,6 +202,13 @@ foreach(var layer in map.Layers)
             front.Tiles[x,y-3] is StaticTile overlay && overlay.TileSheet==tile.TileSheet
                 ?overlay.TileIndex:-1;
         var match=CliffArt.Match(foot,Above,frontCrest);
+        if(layer.Id=="Buildings" && foot==1708 &&
+            CliffMouthMap.Match(layer,front,map.GetLayer("AlwaysFront"),x+1,y)!=null)
+        {
+            var stop=routes.GetValueOrDefault(location)?.OrderBy(v=>Math.Max(Math.Abs(v.X-x-1),Math.Abs(v.Y-y))).FirstOrDefault();
+            if(stop==null || Math.Abs(stop.X-x-1)>10 || Math.Abs(stop.Y-y)>7)missingMouthStops.Add($"{location} ({x+1},{y})");
+            caveMouths.Add(new {map=location,x=x+1,y,review=stop?.Label,existingFarmMesh=location=="Maps/Farm"});
+        }
         bool taper=CliffTaper.Foot(foot,x,y,At)!=0;
         if(match is { } stack)
         {
@@ -359,7 +369,7 @@ var report=new {
         seasons,profileTypes=profiles.Length,typesInReview=profiles.Count(p=>p.inAssembly),
         distinctFrames=stackFrames.Length,framesInReview=stackFrames.Length-absent.Length,
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
-        missingReviewFrames=absent,profiles,vinePlacements,vineVisits,
+        missingReviewFrames=absent,profiles,vinePlacements,vineVisits,caveMouths,missingMouthStops,
         northEdges=northEdges.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Upper).ThenBy(p=>p.Key.Lower)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -379,6 +389,7 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     outside.Values.All(ids=>ids.Length==0) && unknown.Values.All(v=>v.Review!=null) &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
+    missingMouthStops.Count==0 &&
     northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
     profiles.All(p=>p.inAssembly) &&
     profiles.All(p=>p.fittedColumns.All(n=>n>0))?0:1;

@@ -1023,6 +1023,7 @@ internal sealed partial class Survey
         bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
         var caps=scene.Frame.Profiles;
         bool raisedCliff=caps?.CliffCaps.Count>0;
+        bool caves=land.HasCaveCourses;
         bool CliffCap(int i)=>raisedCliff && caps!.CliffCapToe(i)>=0 && !land.Edited(i);
         bool LowerSide(int low,int high)=>!land.IsFace(low) && land.Bed(low)+8<land.Bed(high);
         // The fitted bank and the raised field can meet along a source
@@ -1110,7 +1111,8 @@ internal sealed partial class Survey
                     // Two diagonal strips already share a vertical line.
                     // Different row cuts on that line have no side area.
                     if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
-                        Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX);
+                        Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX,
+                            unpainted:caves && (land.CaveCourse(i) || land.CaveCourse(i-1)));
                 }
             }
             if(y>0 && raisedCliff && CliffCap(i)!=CliffCap(i-w) &&
@@ -1159,8 +1161,9 @@ internal sealed partial class Survey
                 // horizontal sliver in front of the exposed wall.
                 bool side=land.Edited(i) && land.Edited(i-w) &&
                     (land.FittedRockColumns>0 || scene.Frame.NativeFarmCourses || land.Tile(x,y).BackwoodsBand!=0);
+                bool cave=caves && (land.CaveCourse(i) || land.CaveCourse(i-w));
                 bool retainingCut=land.StairShoulderBack(i);
-                if(!retainingCut && (side || cavern || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                if(!retainingCut && (side || cavern || cave || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing))
                 {
@@ -1168,7 +1171,7 @@ internal sealed partial class Survey
                     // A horizontal shelf here would cover upstream rock
                     // and open water in the original view.
                     Vector3 n=Vector3.Normalize(new Vector3(0,1,-1));
-                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n);
+                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n,unpainted:cave);
                     continue;
                 }
                 var f=new Vector3(d.X,d.Y,b.Z);

@@ -124,6 +124,8 @@ internal sealed class SpriteProfiles
 
     // Standard Farm builds solid proxies from longer wall runs. Resolve
     // their contacts from the same atlas profiles as the height field.
+    internal readonly List<CliffMouth> CliffMouths=new();
+
     readonly Dictionary<(int Column,int Row),CliffProfile> courses=new();
     internal void RegisterCliff(int column,int row,CliffProfile profile)=>courses[(column,row)]=profile;
 

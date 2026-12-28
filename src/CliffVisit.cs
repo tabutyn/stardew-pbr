@@ -15,7 +15,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
     };
     internal bool Dungeon=>Source.StartsWith("Mines/",StringComparison.Ordinal);
     internal bool Underground=>Dungeon || Source is "BugLand" or "Mine" or "FarmCave" or
-        "IslandSouthEastCave" or "IslandNorthCave1" or "IslandWestCave1";
+        "Island_House_Cave" or "IslandSouthEastCave" or "IslandNorthCave1" or "IslandWestCave1";
 
     static T Read<T>(string name)
     {
