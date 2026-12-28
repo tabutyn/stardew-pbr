@@ -88,9 +88,16 @@ foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
                 if(!upper || !lower || !nearbyStop)failures.Add($"{visit.Asset} vine wall ({x},{y}) {season}");
                 else vineVisits[season]=vineVisits.GetValueOrDefault(season)+1;
             }
+        var walls=map.GetLayer("Buildings");
+        bool Clear(int x,int y)=>walls?.Tiles[x,y]==null;
+        if(copy.Landing(visit.X,visit.Y,(x,y)=>Clear(x,y) && (x,y)!=(visit.X,visit.Y)) is not { } alternate ||
+            !Clear(alternate.X,alternate.Y) || copy.Water[alternate.X,alternate.Y])
+            failures.Add(visit.Page+" lacks an alternate dry entrance");
         foreach(var stop in tour)
         {
             int border=copy.Water.GetLength(0)>4?2:1;
+            if(copy.Landing(stop.X,stop.Y,Clear)!=(stop.X,stop.Y))
+                failures.Add(stop.Label+" moved off its original entrance");
             if(map.GetLayer("Back").Tiles[stop.X,stop.Y]==null || map.GetLayer("Buildings").Tiles[stop.X,stop.Y]!=null ||
                copy.Water[stop.X,stop.Y] || stop.X<border || stop.X>=copy.Water.GetLength(0)-border)
                 failures.Add(stop.Label+" entrance");

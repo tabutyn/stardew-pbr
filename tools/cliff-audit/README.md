@@ -1,6 +1,6 @@
 # Cliff and base coverage
 
-In Object Review, **L** opens Cliffs, **[** and **]** change pages, and **J** and **Shift+J** step through the formations on the current map. Each review page reads a temporary copy of the installed layout. The copy keeps the original coordinates and neighboring tiles. It omits events, warps, actions and path markers. Only the chosen map loads when the page opens.
+Press **L** from a mapped location to visit its temporary Cliffs copy near your current tile. From Object Review, **L** opens the full tour. **[** and **]** change areas in walking view or model preview. **J** and **Shift+J** step through formations on the current map, and **F10** returns to your entry point. The copy keeps the real tile coordinates and neighboring terrain, with no live characters, pickups, gameplay warps or actions. The copy and the live map load the same saved terrain guides.
 
 ## Finding a frame
 

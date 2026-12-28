@@ -126,6 +126,14 @@ internal sealed class LiveLighting
         orbit=null;
         log.Log("Closed the geometry inspector.",LogLevel.Trace);
     }
+    internal bool CloseOrbitForReview()
+    {
+        if(orbit?.CanTravel==false)return false;
+        CloseOrbit();
+        mode=DisplayMode.Lit;
+        return true;
+    }
+
     Task? pending;
     LightWindow? work,ready;
     Texture2D? scale,emit;
