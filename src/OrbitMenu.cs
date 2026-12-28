@@ -52,6 +52,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     bool disposed,discard,returning;
     float returnTime;
     internal bool ReturningToPbr=>returning || Closed;
+    double lastPulse;
     internal bool ShowingPreview=>ElevationReview || visible!=null;
 
     public OrbitMenu(Scene scene,Cutout[] actors,View view,V3 focus,
@@ -394,6 +395,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         // One last frame clears a fading ring when the camera is idle.
         dirty|=rings.Active || ringsVisible;
+        double seconds=time.TotalGameTime.TotalSeconds;
+        if(lighting.Pulsing && target.Channel==DisplayMode.Lit && seconds-lastPulse>=.05)
+        {
+            lastPulse=seconds;
+            dirty=true;
+        }
         ringsVisible=rings.Active;
         if(!dirty && current==target && visible!=null)return;
         dirty=false;
@@ -411,7 +418,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             lighting=lighting.Refresh(source,default);
             lightScene=source;
         }
-        lighting=lighting.WithActors(snapshot);
+        lighting=lighting.WithActors(snapshot,(float)seconds);
         var light=lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }

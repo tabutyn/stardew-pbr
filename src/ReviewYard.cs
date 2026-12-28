@@ -133,6 +133,12 @@ internal sealed partial class ReviewYard
             return;
         }
         if(!Active || !Context.IsPlayerFree || live.Orbiting)return;
+        if(e.Button==SButton.MouseRight && !InRoom && !crossing &&
+            TryCampfire((e.Cursor.AbsolutePixels/4f).ToPoint()))
+        {
+            helper.Input.Suppress(e.Button);
+            return;
+        }
         if(e.Button==SButton.J && nativeCliff!=null && !crossing)
         {
             helper.Input.Suppress(e.Button);
@@ -437,9 +443,9 @@ internal sealed partial class ReviewYard
             var assemblies=Assemblies().Concat(CliffAssemblies()).ToLookup(Priority);
             foreach(var status in Enum.GetValues<SpriteReview>())
             {
-                foreach(var page in items[status].Chunk(ExhibitsPerSection))
-                    pages.Add(new($"{QueueKey}{++pageNumber}",SpriteInventory.Label(status),page.Select(item=>(item,true)).ToArray()));
-                pages.AddRange(assemblies[status]);
+                var aisles=items[status].Chunk(ExhibitsPerSection).Select(page=>
+                    new Section($"{QueueKey}{++pageNumber}",SpriteInventory.Label(status),page.Select(item=>(item,true)).ToArray()));
+                pages.AddRange(SpriteInventory.Pages(status,aisles,assemblies[status],page=>page.Key));
             }
             return pages;
         }
@@ -600,11 +606,32 @@ internal sealed partial class ReviewYard
 
     static Exhibit ObjectExhibit(string id,string name,string category,bool spawned=false)=>new(id,name,category,x=>{
         var tile=new Vector2(x,FrontRow-1);
-        var item=(StardewValley.Object)ItemRegistry.Create(id);
+        // ItemRegistry returns the inventory object. A placed campfire
+        // uses Stardew's Torch subclass to draw flames and change state.
+        var item=id is "(BC)146" or "(BC)278"?new StardewValley.Torch(id[4..],true):
+            (StardewValley.Object)ItemRegistry.Create(id);
+        if(LiveObjects.Campfire(item))item.isOn.Value=false;
         item.TileLocation=tile;
         item.IsSpawnedObject=spawned;
         return new(1,FrontRow*16,location=>location.objects[tile]=item);
     });
+
+    // Use the picked surface so the exhibit can be operated from
+    // across the water, even when its anchor is outside interaction range.
+    bool TryCampfire(Point pixel)
+    {
+        if(yard==null || live.ReviewPick(pixel) is not V3 hit || StationAt(hit) is not { } station ||
+            station.Exhibit.Id is not ("(BC)146" or "(BC)278") ||
+            !yard.objects.TryGetValue(new Vector2(station.Left,FrontRow-1),out var item) ||
+            item is not StardewValley.Torch fire || item.QualifiedItemId!=station.Exhibit.Id)return false;
+        // 278 normally opens the cooking menu. In this temporary yard
+        // only, let it demonstrate the fire state like the other hearth.
+        if(item.QualifiedItemId=="(BC)146")return fire.checkForAction(Game1.player,false);
+        fire.isOn.Value=!fire.isOn.Value;
+        if(fire.isOn.Value)fire.initializeLightSource(fire.TileLocation,false);
+        else fire.performRemoveAction();
+        return true;
+    }
 
     internal WorldNote? CreateNote(V3 hit)
     {
@@ -734,7 +761,7 @@ internal sealed partial class ReviewYard
             if(nativeCliff!=null)
             {
                 var visits=sections[section].Cliff!.Visits;
-                page=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}  ·  J {cliffStop+1}/{visits.Length}";
+                page=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}  ·  J {cliffStop+1}/{visits.Length}  ·  [ ] Pages";
             }
             page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
             page+=CliffPages?"  ·  L Queue":"  ·  L Cliffs";

@@ -1032,7 +1032,8 @@ internal sealed partial class Capture
         ReadCliffs(farm,Pixels);
         if(bed!=null)ReadCoast(farm,Pixels);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
-        lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93")
+        lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
+                LiveObjects.Campfire(p.Value) && p.Value.isOn.Value)
             .Select(p=>new V2(16*p.Key.X+8-region.X,16*p.Key.Y+12-region.Y))
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
         buildings=terrainOnly?Array.Empty<Building>():farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,

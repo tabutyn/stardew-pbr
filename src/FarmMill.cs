@@ -7,7 +7,7 @@ internal sealed partial class Builder
     // The hub is at (24,17) in the 64×128 native body frame.
     // The shaft reaches the blade plane one pixel ahead of the cap.
     const int MillHeight=128,MillHubRow=17,MillCapFront=7;
-    const float MillFootHeight=5,MillWallTop=46;
+    const float MillFootHeight=2.25f,MillWallTop=46;
     internal static int MillPlane(float hubY)=>(int)MathF.Round(hubY)+MillHeight-MillHubRow-MillCapFront+1;
     internal static bool MillSail(float u,float v,float width,float height)=>
         Math.Abs(width-32)<.02f && Math.Abs(height-32)<.02f &&
@@ -22,7 +22,8 @@ internal sealed partial class Builder
         Vector2[] foot={new(10,1),new(38,1),new(48,12),new(48,23),
             new(39,31),new(9,31),new(0,23),new(0,12)};
         MillCourses((foot,0),(foot,MillFootHeight));
-        // From the arch down to the pale foot these are continuous
+        // Wood ends at row 121. Front depth 3.75 + foot rise 2.25
+        // puts the first pale stone at 122. These are continuous
         // vertical boards. Only the actual doorway has a threshold.
         MillWall();
 

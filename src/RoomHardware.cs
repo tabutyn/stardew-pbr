@@ -14,6 +14,9 @@ internal static class ModelLights
     // point must not project its own tiny frame across the ground.
     // Other emitters and the sun still see the complete ironwork.
     internal static bool GlowingPost(Design d)=>d is Design.TimberLantern or Design.IronLantern;
+    // One red cycle per second. Keep a little light in the trough
+    // instead of switching every nearby shadow completely off.
+    internal static float PortalPower(float seconds)=>.65f+.35f*MathF.Cos(seconds*MathF.Tau);
     internal static bool Emits(Design d)=>d is Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
         GlowingPost(d) || PortableArcades.Model(d);
 
@@ -165,6 +168,12 @@ internal sealed partial class Builder
         }
         switch(s.Design,s.Height)
         {
+            case (Design.PottedBroadleaf,32):
+                // The crown fills both sides above the rim. Keep only
+                // the green overhang on the right below the soil.
+                b.RoundPot(4.6f,6,4.5f,6.8f);
+                b.LeafRuns(mask,16,32,21,5,3.7f);
+                b.LeafRuns(Hanging(21,29),16,32,29,2.3f,2.2f,21);break;
             case (Design.PottedSapling,32):
                 // Preserve the cut leaf edges in both placed and moving
                 // versions, with a short stem bridging the soil to row 21.

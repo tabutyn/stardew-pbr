@@ -292,19 +292,26 @@ internal sealed class OrbitLight
     readonly Sky sky;
     readonly Vector3 lamp;
     readonly Dictionary<(int,int),List<Vector3>> near;
-    readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post)>> nearbyFixtures;
+    readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse)>> nearbyFixtures;
+    internal bool Pulsing {get;private set;}
+    readonly float power=1;
     readonly ActorRays? rays;
     readonly Cutout[] moving;
     readonly Options options;
 
-    OrbitLight(OrbitLight source,Cutout[] actors)
+    OrbitLight(OrbitLight source,Cutout[] actors,float power)
     {
+        Pulsing=source.Pulsing;this.power=power;
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
         if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
-    public OrbitLight WithActors(Cutout[] actors)=>ReferenceEquals(actors,moving)?this:new(this,actors);
+    public OrbitLight WithActors(Cutout[] actors,float seconds=0)
+    {
+        float level=Pulsing?ModelLights.PortalPower(seconds):1;
+        return ReferenceEquals(actors,moving) && level==power?this:new(this,actors,level);
+    }
 
     public OrbitLight(Scene scene,Sky sky,Vector3 lamp,Cutout[]? actors=null)
         :this(scene,sky,lamp,actors,Options.Default) { }
@@ -340,6 +347,7 @@ internal sealed class OrbitLight
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var d=scene.Proxies[id].Art.Design;
+            Pulsing|=d==Design.PortalFigure;
             if(ModelLights.Emits(d))Index(id,ModelLights.Lamps(d),true);
         }
 
@@ -358,7 +366,7 @@ internal sealed class OrbitLight
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {
                     if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
-                    cell.Add((light,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue));
+                    cell.Add((light,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,proxy.Art.Design==Design.PortalFigure));
                 }
             }
         }
@@ -449,7 +457,7 @@ internal sealed class OrbitLight
             foreach(var light in lights)direct+=Point(p,n,owner,light,Lighting.TorchReach,torch:true);
         var exposure=ambient+new Vector3(1,.60f,.29f)*direct;
         if(nearbyFixtures.TryGetValue(cell,out var forms))
-            foreach(var (light,post) in forms)exposure+=light.Tint*Point(p,n,owner,light.Position,light.Reach,true,post);
+            foreach(var (light,post,pulse) in forms)exposure+=light.Tint*(pulse?power:1)*Point(p,n,owner,light.Position,light.Reach,true,post);
         return exposure;
     }
 }

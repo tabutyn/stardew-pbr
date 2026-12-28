@@ -16,10 +16,10 @@ internal static class MinePropArt
     internal static bool Model(Design shape)=>Shell(shape).Width>0;
 
     internal static (int Width,int Depth) Shell(Design shape)=>shape switch {
-        Design.MineCrate=>(16,12),Design.IceCrate=>(16,13),Design.SandCrate=>(16,11),
+        Design.MineCrate=>(16,12),Design.IceCrate=>(16,11),Design.SandCrate=>(16,11),
         Design.MineBarrel or Design.IceBarrel or Design.SandBarrel=>(16,12),
-        Design.CavernBarrel=>(16,13),
-        Design.UprightTimber=>(16,9),Design.SawnLog=>(16,12),Design.StoneHeap=>(16,11),
+        Design.CavernBarrel=>(16,11),
+        Design.UprightTimber=>(16,9),Design.SawnLog=>(16,14),Design.StoneHeap=>(16,11),
         _=>default
     };
 
@@ -61,9 +61,9 @@ internal sealed partial class Builder
                 break;
             case Design.IceCrate:
             case Design.SandCrate:
-                // The frost rolls over the light lip at row 22. The
-                // upright course starts at 23. Both variants end at 28.
-                float edge=shape==Design.IceCrate?6:8;
+                // The last white highlight is row 20. The dark border at
+                // 21 and the gray latch below it belong to the front.
+                const float edge=8;
                 Extrude(0,19-edge,0,0,new[]{(0f,edge),(1f,edge),(15f,edge),(16f,edge)},
                     x=>x is 0 or 16?1.5f:0,x=>19-edge-(x is 0 or 16?1.5f:0));
                 break;
@@ -79,9 +79,9 @@ internal sealed partial class Builder
                 SandTub();
                 break;
             case Design.CavernBarrel:
-                // The full width persists from row 8 through 22. Seat
-                // the staves at row 29 and the outer rim at rows 5..17.
-                RoundedStock(6.5f,12,true);
+                // Keep the shoulders and foot, trading two pixels of
+                // lid depth for two more rows of upright blue staves.
+                RoundedStock(5.5f,14,true);
                 break;
             case Design.UprightTimber:
                 // The native crop is 12 x 20. The bark is as wide as
@@ -96,10 +96,10 @@ internal sealed partial class Builder
     // A circular section loses the two shoulders of the cut grain.
     // A slightly squarer continuous arc matches the 8/10/12 log rows
     // and 8/12/14/16 barrel rows without adding false edge panels.
-    void RoundedStock(float radius,float top,bool barrel)
+    void RoundedStock(float radius,float top,bool barrel,float roundness=.70f)
     {
         const int sides=48;
-        float Bend(float t)=>CopySign(Pow(Abs(t),barrel?.79f:.70f),t);
+        float Bend(float t)=>CopySign(Pow(Abs(t),barrel ? .86f : roundness),t);
         Vector3 At(int i,float scale,float height)
         {
             var (s,c)=SinCos(i*Tau/sides);
@@ -115,7 +115,7 @@ internal sealed partial class Builder
                 Vector3 Foot(int k,float z)
                 {
                     var v=At(k,1,z);
-                    return v with {X=8+(v.X-8)*.93f,Y=-radius+(v.Y+radius)*.97f};
+                    return v with {X=8+(v.X-8)*.93f,Y=-radius+(v.Y+radius)*.956f};
                 }
                 a=Foot(i,0);b=Foot(i+1,0);
                 var p=Foot(i,2);var q=Foot(i+1,2);
@@ -208,23 +208,9 @@ internal sealed partial class Builder
 
     void Log()
     {
-        const int sides=20;
-        Vector3 Rim(int side,float depth,float radius)
-        {
-            float a=side*Tau/sides;
-            return P(8+7.5f*radius*Cos(a),depth,Max(0,4.65f+5.25f*radius*Sin(a)));
-        }
-        for(int i=0;i<sides;i++)
-        {
-            var a=Rim(i,.8f,.93f);var b=Rim(i+1,.8f,.93f);
-            var c=Rim(i+1,3.1f,1);var d=Rim(i,3.1f,1);
-            var e=Rim(i+1,10.8f,.88f);var f=Rim(i,10.8f,.88f);
-            var outward=new Vector3((a.X+b.X)*.5f-8,0,(a.Z+b.Z)*.5f-4.65f);
-            Quad(a,b,c,d,outward);
-            Quad(d,c,e,f,outward);
-            Tri(P(8,.8f,4.65f),a,b,Vector3.UnitY);
-            Tri(P(8,10.8f,4.65f),e,f,-Vector3.UnitY);
-        }
+        // The rings face up. The disk runs from rows 13 through 26,
+        // with four rows of bark below it and a six-pixel near toe.
+        RoundedStock(7,4,false,.966f);
     }
 
     void Stones()
