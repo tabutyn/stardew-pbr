@@ -353,13 +353,13 @@ internal sealed partial class Builder
     // signs, trim and brick joints without turning them into raised blocks.
     void MapSaloon()
     {
-        // Facade is flush across both signs. The recessed door is at
-        // the far right, above the three stair treads in the Back layer.
-        Eaves(1,58,4,(0,52),(46,86),(65,86),(112,50));
-        Roof(4,54,0,(4,50),(46,82),(65,82),(80,71));
-        Roof(17,54,0,(80,71),(97,58));
-        Roof(4,17,47,(80,71),(97,58));
-        Roof(4,54,0,(97,58),(110,48));
+        // The outer roof corners start around row 46. The flat ridge
+        // is painted between x46 and x65. Only the doorway is recessed.
+        Eaves(0,41.5f,3.75f,(0,56.5f),(46,102.5f),(65,102.5f),(112,55.75f));
+        Roof(.35f,40,0,(4,55),(46,98.75f),(65,98.75f),(80,83.7f));
+        Roof(17,40,0,(80,83.7f),(97,66.75f));
+        Roof(.35f,17,45,(80,83.7f),(97,66.75f));
+        Roof(.35f,40,0,(97,66.75f),(110,53.75f));
         Box(80,97,0,17,0,3);Box(80,97,5,17,3,6);Box(80,97,10,17,6,9);
     }
 

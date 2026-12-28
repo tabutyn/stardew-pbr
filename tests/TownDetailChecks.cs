@@ -160,7 +160,9 @@ internal static class TownDetailChecks
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&
-            saloon.Hit(86,116,out var door,out _) && door<near,
+            saloon.Hit(86,116,out var door,out _) && door<near &&
+            saloon.Hit(0,46,out _,out var westPitch) && westPitch.X<-.6f &&
+            !saloon.Hit(0,38,out _,out _) && saloon.Hit(50,143,out float foot,out _) && foot<1,
             "the Stardrop Saloon has a level stair at the inset door and a single front plane");
         check(TownStreet.Stops.Length>=45 &&
             Enum.GetValues<Design>().Where(TownDetails.Model).All(d=>

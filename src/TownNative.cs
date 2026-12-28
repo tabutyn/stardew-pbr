@@ -17,7 +17,7 @@ internal static class TownNative
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownPlantedBox or
         Design.TownFlowerCluster or Design.TownPots or Design.TownLeaves or Design.TownPicnicPot or
         Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom or Design.TownStump or
-        Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping;
+        Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon;
 
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
@@ -133,6 +133,10 @@ internal static class TownNative
                             x>=32 && y is >=30 and <=35 && r>g && g>100)
                             return x<27?6:y<26?16:4;
                         return -1;
+                    case Design.MapSaloon:
+                        // The end trim and ivy extend past the wall
+                        // at the left foot. Keep their painted edge.
+                        return h==144 && x<4 && y>=87?0:-1;
                     case Design.MapCommunityHall:
                         // Only the inset maroon panes, leaving the mullions,
                         // vertical posts, climbing ivy and lintel intact.

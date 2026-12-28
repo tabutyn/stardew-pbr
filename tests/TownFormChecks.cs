@@ -25,6 +25,19 @@ internal static class TownFormChecks
         check(blacksmith.Hit(38,9,out _,out _) && !blacksmith.Hit(77,28,out _,out _) &&
               blacksmith.Hit(33,116,out _,out _) && blacksmith.Hit(66,16,out _,out var flue) && flue.Z>.99f,
             "forge keeps its own five tile gable and the chimney cap, separate from the pipe");
+        var museum=Build(Design.MapMuseum,144,128);
+        check(museum.Hit(5,127,out float plinth,out var siding) && plinth<1 && siding.Y>.99f &&
+            museum.Hit(133,127,out float wing,out _) && wing<1 &&
+            museum.Hit(71,125,out float post,out _) && post<3 &&
+            museum.Hit(88,110,out _,out _) && !museum.Hit(88,119,out _,out _),
+            "museum foundations and log supports reach the grass around the open inset entrance");
+        check(museum.ForwardDepth==3 && museum.WorldFaces.Any(t=>t.A.Y>2.7f && t.A.Z>42) &&
+            museum.Column(88,museum.RearDepth+1)>42 && museum.Underside(88,museum.RearDepth+1)>41,
+            "the projecting log ends use the same solid above the unobstructed museum path");
+        check(blacksmith.Hit(0,38,out _,out var pitch) && pitch.X<-.6f && pitch.Z>.6f &&
+            blacksmith.Hit(40,0,out _,out var ridge) && ridge.Z>.99f &&
+            blacksmith.Hit(72,125,out float foundation,out var facade) && foundation<2 && facade.Y>.99f,
+            "the forge roof begins at the painted eave and its south wall ends at street level");
         var beach=Build(Design.MapBeachCabin,80,112);
         check(beach.Hit(39,7,out _,out _) && !beach.Hit(5,15,out _,out _) &&
               beach.Hit(39,107,out _,out _),

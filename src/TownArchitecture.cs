@@ -78,38 +78,54 @@ internal sealed partial class Builder
 
     void MapMuseum()
     {
-        // Front at d=12. Both side returns of the wide half-hexagonal
-        // opening are inside the log ends. Posts stand in the recess.
-        Eaves(7,39,4,(0,45),(70,89),(74,89),(144,45));
-        Roof(12,37,39,(4,45),(71,85),(74,85),(140,45));
-        Extrude(12,37,0,0,new (float,float)[]{(4,39),(51,39),(66,39),(112,39),(126,39),(140,39)},
-            x=>x is >=66 and <=112?27:12);
-        for(int x=55;x<127;x+=6)
-            TownRod(P(x,4,35),P(x,27,35),3,3);
-        foreach(int x in new[]{72,105})
+        // The north edge of the purple roof runs from global sprite row
+        // 36 at the left end to row zero at the ridge. The front lip
+        // runs 34 rows below it, plus the thickness of the fascia.
+        Eaves(-1.4f,32.5f,3.0f,(0,59.5f),(71.5f,95.5f),(73,95.5f),(144,60.75f));
+        Roof(.35f,32,45.5f,(4,59),(71.5f,92.5f),(73,92.5f),(140,59));
+        // The lower siding meets the grass on both sides. Only the
+        // doorway withdraws into the two angled returns at the center.
+        Extrude(.35f,32,0,0,new (float X,float Z)[]{
+            (4,46),(52,46),(64,46),(79,46),(97,46),(112,46),(126,46),(140,46)},
+            x=>x switch {64=>5.5f,79 or 97=>16,112=>5.5f,_=>.35f});
+        // The painted log ends are in front of the posts and leave a
+        // true opening below them. Their back ends meet the siding.
+        Box(51,126,6,17,42.5f,47);
+        for(int x=55;x<=121;x+=6)
+            TownRod(P(x,-2.75f,45.9f),P(x,9,45.9f),3,3);
+        foreach(float x in new[]{71.5f,103.5f})
         {
-            Turn(x,17,6,5,16,(0,1),(6,.82f),(29,.82f),(32,1));
-            Box(x-6,x+6,12,22,0,3);
+            Turn(x,5.75f,6.1f,5.2f,20,(0,1),(3.5f,1),(8,.82f),(41.25f,.82f),(43.5f,1));
+            Box(x-6.25f,x+6.25f,.25f,11,0,2.75f);
         }
-        Box(79,99,9,27,0,3);Box(79,99,15,27,3,6);
-        Roof(25,38,39,(16,48),(29,56));
-        Box(17,29,25,38,49,69);Box(16,30,24,39,69,71);
+        // The dark rectangle at x80–96 ends 16 rows above the feet.
+        // Keep its porch open below the painted sill.
+        Box(80,96,15.75f,20,0,2.75f);
+        Box(52,64,.5f,13,0,5.0f);
+        Box(76,80,.5f,16,0,4.25f);
+        Box(96,98,.45f,15.5f,0,4.25f);
+        Box(110,126,.5f,14,0,6.5f);
+        Roof(20,30,64,(16,67.5f),(29,74));
+        Box(17,29,20,30,64,79);
+        Box(16,30,20,30,79,80);
     }
 
     void MapBlacksmith()
     {
-        Eaves(4,41,4,(0,43),(38,86),(42,86),(80,44));
-        Roof(9,40,0,(4,44),(38,82),(42,82),(76,44));
-        // Native coal alcove. Angled stone reveals meet a darker rear
-        // wall behind the tools, immediately left of the door.
-        Extrude(1,10,0,0,new (float,float)[]{(7,27),(12,27),(33,27),(39,27)},
-            x=>x is >=12 and <=33?8:1);
-        Box(7,39,1,10,27,30);
-        Box(60,74,28,38,42,73);Box(59,75,28,38,73,75);
-        // The lintel turns inward to the recessed doorway.
-        Extrude(3,12,0,0,new (float,float)[]{(41,30),(46,30),(61,30),(67,30)},
-            x=>x is >=46 and <=61?9:3);
-        Box(41,67,3,12,30,34);
+        // The five-tile gable rises 38 rows above the painted eave.
+        // Roof overhang, siding and recessed bays use distinct planes.
+        Eaves(0,40,3.5f,(0,49),(39,87),(41,87),(80,48.5f));
+        Roof(.35f,39,32,(3,48),(39,83.4f),(41,83.4f),(77,47.5f));
+        Extrude(.35f,39,0,0,new (float X,float Z)[]{
+            (3,33),(8,33),(14,33),(32,33),(39,33),(42,33),(46,33),(60,33),(67,33),(74.85f,33)},
+            x=>x switch {14 or 32=>7,46 or 60=>8.75f,_=>.35f});
+        // The coal bay retains its outer sill and the doorway keeps a
+        // separate threshold. The front of the opposite wing is stone.
+        Box(8,39,.85f,10,0,2.25f);
+        Box(42,67,.5f,11,0,1.9f);
+        Box(76.25f,79.4f,.5f,38,36,46);
+        Box(60,73,27.5f,38.25f,48,77.5f);
+        Box(60,73.25f,27.25f,38.25f,77.5f,78.75f);
         Turn(24,5,6,4,14,(0,.8f),(11,1),(19,.9f),(21,1));
         Turn(16,3,4,3,12,(0,.8f),(5,1),(9,.84f));
         Turn(30,3,5,3,12,(0,.65f),(6,1),(11,.8f),(13,.51f),(14,.75f));

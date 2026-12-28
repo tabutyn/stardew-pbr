@@ -486,7 +486,7 @@ internal sealed partial class Builder
         if(shape==Design.Stable)StablePailWater(triangles,scale);
         int forwardDepth=shape switch {
             Design.MapGlassEdging=>BorderRise, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
-            Design.Pond=>1, Design.DeluxeCoop=>3, Design.MiniFridge when turn>0=>5, _=>0
+            Design.Pond=>1, Design.DeluxeCoop or Design.MapMuseum=>3, Design.MiniFridge when turn>0=>5, _=>0
         };
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape) || TownStreet.Fixture(shape) || TownStreet.Building(shape),
             forwardDepth:forwardDepth,separateShadowParts:TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
