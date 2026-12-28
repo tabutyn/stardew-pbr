@@ -70,7 +70,8 @@ internal static class TerrainReviewInput
 
     static bool Interact(ref bool __result)
     {
-        if(view?.TerrainEditorOpen!=true)return true;
+        if(view?.TerrainEditorOpen!=true &&
+            (Game1.currentLocation is not { } location || ReviewYard.CliffSource(location.Name)==null))return true;
         __result=false;
         return false;
     }

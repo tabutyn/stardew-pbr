@@ -10,6 +10,11 @@ internal static class CliffLibraryChecks
         var entries=SpriteInventory.Read(stream);
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
+        check(CliffVisit.ForAsset("maps/ToWN") is {Source:"Town",Phase:0,Through:null} &&
+            CliffVisit.ForAsset(@"Maps\Town-Christmas") is {Source:"Town-Christmas"} &&
+            CliffVisit.ForAsset("Maps/Forest") is {Source:"Forest",Through:null} &&
+            CliffVisit.ForAsset("Maps/FarmHouse")==null,
+            "walkthrough direct entry selects the exact live layout and skips cutaway and foam variants");
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
         check(pages.Length==4 && native.Length==43 && native.Sum(p=>p.Visits.Length)==133 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==39 &&

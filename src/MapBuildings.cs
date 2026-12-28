@@ -52,12 +52,23 @@ internal sealed class MapBuildings
         bool slime=location is SlimeHutch || reviewRoom=="SlimeHutch";
         bool greenhouse=location.Name=="Greenhouse" || reviewRoom=="Greenhouse";
         bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
-        if(!dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        bool standardFarm=location is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
+        if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(standardFarm)
+        {
+            if(map.GetLayer("Front") is { } farmFront && walls.LayerWidth>48 && walls.LayerHeight>6 &&
+                walls.Tiles[48,6] is {TileSheet:{SheetWidth:25} stone,TileIndex:835} &&
+                stone.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
+                Matches(farmFront,stone,810,48,5))
+                RegisterPart(new(Design.MapFarmStatue,48*16,5*16,49*16,7*16),layers,stone,
+                    (_,row,index)=>index==810+25*row);
+            return;
+        }
         if(slime)
         {
             if(walls.LayerWidth==18 && walls.LayerHeight==14 &&
@@ -346,7 +357,11 @@ internal sealed class MapBuildings
         if(siteName=="Town")
         {
             var upgradeSheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && TownUpgradeArt.Sheet(s.ImageSource));
-            if(upgradeSheet!=null)RegisterTownUpgrades(walls,layers,upgradeSheet);
+            if(upgradeSheet!=null)
+            {
+                RegisterTownUpgrades(walls,layers,upgradeSheet);
+                RegisterStreet(layers,upgradeSheet);
+            }
         }
         var claimed=new HashSet<(Design,int,int,string)>();
         for(int y=0;y<walls.LayerHeight;y++)
@@ -378,12 +393,15 @@ internal sealed class MapBuildings
                 }
                 continue;
             }
-            if(command.Length==0)continue;
+            if(command.Length==0 && (siteName!="Town" || entry.TileSheet.SheetWidth!=32))continue;
+            bool townSheet=siteName=="Town" && entry.TileSheet.SheetWidth==32 &&
+                TownUpgradeArt.Sheet(entry.TileSheet.ImageSource);
+            var design=command.Length!=0?Door(command):
+                townSheet?TownStreet.Door(x,y,entry.TileIndex):Design.None;
+            if(design==Design.None)continue;
             if(parts.TryGetValue((x,y),out var mapped) && mapped.Any(cell=>
                 TownUpgradeArt.Model(cell.Site.Design) && cell.Index==entry.TileIndex &&
                 cell.Sheet==entry.TileSheet.ImageSource))continue;
-            var design=Door(command);
-            if(design==Design.None)continue;
             var sheet=entry.TileSheet;
             int columns=sheet.SheetWidth;
             if(columns<1)continue;
@@ -409,6 +427,23 @@ internal sealed class MapBuildings
                 (found.Keys.Max(p=>p.X)+1)*16,(found.Keys.Max(p=>p.Y)+1)*16);
             if(Math.Abs(site.Right-site.Left-Builder.Shell(design).Width)>16 || site.Bottom-site.Top>224)
                 continue;
+            // The shared clinic/shop gable is stamped separately above
+            // the main facade from two other rows of the same sheet.
+            if(townSheet && design==Design.MapClinicShops)
+            {
+                int left=site.Left/16,top=site.Top/16;
+                foreach(var layer in layers)
+                for(int dy=-2;dy<0;dy++)
+                for(int dx=2;dx<=11;dx++)
+                {
+                    int col=left+dx,row=top+dy;
+                    if((uint)col>=layer.LayerWidth || (uint)row>=layer.LayerHeight ||
+                        layer.Tiles[col,row] is not { } cap || cap.TileSheet!=sheet ||
+                        !TownStreet.Gable(dx,dy,cap.TileIndex))continue;
+                    found[(col,row)]=cap.TileIndex;
+                    site=site with {Top=Math.Min(site.Top,row*16)};
+                }
+            }
             foreach(var (point,index) in found)
             {
                 // The two freestanding signs between the market columns
@@ -427,6 +462,34 @@ internal sealed class MapBuildings
                 RegisterPart(new(Design.MapLeahAnnex,site.Right,site.Top-16,site.Right+48,site.Bottom+16),
                     layers,sheet,LeahAnnexArt.Match);
         }
+    }
+
+    void RegisterStreet(MapLayer[] layers,TileSheet sheet)
+    {
+        bool Present(int x,int y,int frame)=>layers.Any(l=>Matches(l,sheet,frame,x,y));
+        var seen=new HashSet<(int,int,int)>();
+        foreach(var layer in layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+        {
+            if(layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+            int first=tile.TileIndex;
+            var (model,rows)=TownStreet.Column(first);
+            if(rows==0 || !seen.Add((x,y,first)))continue;
+            int row=1;
+            while(row<rows && Present(x,y+row,first+32*row))row++;
+            if(row==rows)
+                RegisterPart(new(model,x*16,y*16,(x+1)*16,(y+rows)*16),
+                    layers,sheet,(_,dy,index)=>index==first+dy*32);
+        }
+        // The two play structures share a sheet, but the swing chains
+        // must remain open and the slide needs its own sloping support.
+        if(Present(14,9,1127) && Present(18,13,1259))
+            RegisterPart(new(Design.MapTownSwings,14*16,9*16,19*16,14*16),
+                layers,sheet,TownStreet.Playground);
+        if(Present(19,9,1132) && Present(23,13,1264))
+            RegisterPart(new(Design.MapTownSlide,19*16,9*16,24*16,14*16),
+                layers,sheet,(x,y,index)=>TownStreet.Playground(x+5,y,index));
     }
 
     void RegisterMarket(MapLayer[] layers,TileSheet sheet)
@@ -1452,7 +1515,7 @@ internal sealed class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=TownStreet.Fixture(site.Design) || site.Design==Design.MapFarmStatue || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=WizardRoomArt.Boundary(site.Design);
         bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;

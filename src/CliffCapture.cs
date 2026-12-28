@@ -122,7 +122,8 @@ internal sealed partial class Capture
         }
         ReadCalderaCrown(layer,Sheet);
         ReadGroveCliffs(layer,front,Sheet);
-        ReadTownCliffs(layer,front,always,Sheet);
+        ReadTownCliffs(layer,front,always,Sheet,location.Name=="Town" ||
+            ReviewYard.CliffSource(location.Name)?.Region=="Town" || location.Name=="Temp");
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
         if(layer is {LayerWidth:65,LayerHeight:30} && region.Y<BusStopNorthCliff.Bottom &&

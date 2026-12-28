@@ -548,6 +548,26 @@ internal sealed class Scene
         ReadOnlySpan<int> neighbors=stackalloc int[]{-size,-1,1,size};
         stamp.Clear();
         bool followCap=WallTop(hit),followBed=BedTop(hit);
+        if(hit.Form==Form.Fence)
+        {
+            // A narrow rail can show both owners in the same projected
+            // ring, despite a depth jump where one post hides the other.
+            bool crosses=false;
+            for(int v=-4;v<=4;v++)
+            for(int u=-4;u<=4;u++)
+            {
+                int d=u*u+v*v;
+                if(d is <4 or >18 || (uint)(x+u)>=W || (uint)(y+v)>=H)continue;
+                var sample=Pick(x+u,y+v,actors);
+                if(sample.Form!=Form.Fence)continue;
+                bool adjacent=Fences.Linked(hit.Owner,sample.Owner);
+                if(!adjacent && sample.Owner!=hit.Owner)continue;
+                stamp[(v+half)*size+u+half]=(byte)(d is >=7 and <=12?2:1);
+                crosses|=adjacent;
+            }
+            if(crosses)return;
+            stamp.Clear();
+        }
         if(hit.Form is not (Form.Plane or Form.Water))
         {
             // Clip the footprint against the visible sprite. A curved face

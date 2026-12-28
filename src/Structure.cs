@@ -240,33 +240,65 @@ internal sealed class Structure
             int i=(y+y0)*w+left+x;
             float z=local+lift;
             if(z<=0)continue;
-            // A planter can sit under the projecting greenhouse header.
-            // Preserve the clear interval when the two solids are disjoint,
-            // in either draw order. Intersecting solids stay conservative.
-            ShadowGap between=default;
-            if(heights[i]!=0 && openings!=null)
-            {
-                if(underside?[column] is float bottomZ && float.IsFinite(bottomZ) && bottomZ+lift>heights[i])
-                    between=new(heights[i],bottomZ+lift);
-                else if(overhangs!=null && overhangs.TryGetValue(i,out var upper) && upper.Owner==owners[i] && upper.Bottom>z)
-                    between=new(z,upper.Bottom);
-            }
-            if(overhangs!=null)
-            {
-                if(heights[i]!=0)overhangs.Remove(i);
-                else if(underside?[column] is float bottom && float.IsFinite(bottom) && bottom>0)
-                    overhangs[i]=(id,bottom+lift);
-            }
-            if(openings!=null)
-            {
-                if(between.Exists)openings[i]=(z>heights[i]?id:owners[i],between);
-                else if(heights[i]!=0)openings.Remove(i);
-                else if(gaps?[column] is { Exists:true } gap)openings[i]=(id,gap.Lift(lift));
-            }
-            if(z<=heights[i])continue;
-            heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
-            owners[i]=id;
+            float baseZ=underside?[column] is float baseHeight && float.IsFinite(baseHeight) && baseHeight>0
+                ?baseHeight+lift:float.NegativeInfinity;
+            var gapsHere=gaps?[column]??default;
+            StampColumn(i,id,z,baseZ,gapsHere.Exists?gapsHere.Lift(lift):default,heights,owners,overhangs,openings);
         }
+    }
+
+    // Two overlapping crowns must not turn the shared footprint into a
+    // column reaching the ground. Intersect their open heights, keeping
+    // the clearance below the lowest solid and any gaps above it.
+    internal static void StampColumn(int i,int id,float top,float bottom,ShadowGap gap,byte[] heights,int[] owners,
+        Dictionary<int,(int Owner,float Bottom)>? overhangs,
+        Dictionary<int,(int Owner,ShadowGap Gap)>? openings)
+    {
+        byte previous=heights[i],next=(byte)Math.Clamp((int)Ceiling(top),1,255);
+        int owner=previous!=0 && next<=previous?owners[i]:id;
+        float lower=bottom;
+        if(previous!=0)
+        {
+            float oldBottom=overhangs!=null && overhangs.TryGetValue(i,out var old) && old.Owner==owners[i]
+                ?old.Bottom:float.NegativeInfinity;
+            lower=Min(lower,oldBottom);
+            var oldGap=openings!=null && openings.TryGetValue(i,out var inside) && inside.Owner==owners[i]
+                ?inside.Gap:default;
+            if(openings!=null && (oldGap.Exists || gap.Exists || oldBottom>top || bottom>previous))
+            {
+                // Below, above and between the two solids. Overlapping
+                // intervals always stay sorted, including compound meshes.
+                var combined=new List<ShadowGap>();
+                ShadowGap At(float low,float high,ShadowGap middle,int k)=>k==0
+                    ?new(float.NegativeInfinity,low):k<=middle.Count?middle.At(k-1):new(high,float.PositiveInfinity);
+                int a=0,b=0;
+                while(a<=oldGap.Count+1 && b<=gap.Count+1)
+                {
+                    var oldAir=At(oldBottom,previous,oldGap,a);
+                    var newAir=At(bottom,top,gap,b);
+                    float from=Max(oldAir.Bottom,newAir.Bottom),to=Min(oldAir.Top,newAir.Top);
+                    if(float.IsFinite(from) && float.IsFinite(to) && to>from)combined.Add(new(from,to));
+                    if(oldAir.Top<=newAir.Top)a++;
+                    if(newAir.Top<=oldAir.Top)b++;
+                }
+                gap=combined.Count==0?default:combined[0] with
+                    {Higher=combined.Count>1?combined.GetRange(1,combined.Count-1).ToArray():null};
+            }
+            else gap=default;
+        }
+        if(overhangs!=null)
+        {
+            if(float.IsFinite(lower))overhangs[i]=(owner,lower);
+            else if(previous!=0)overhangs.Remove(i);
+        }
+        if(openings!=null)
+        {
+            if(gap.Exists)openings[i]=(owner,gap);
+            else if(previous!=0)openings.Remove(i);
+        }
+        if(owner!=id)return;
+        heights[i]=Math.Max(previous,next);
+        owners[i]=id;
     }
 }
 

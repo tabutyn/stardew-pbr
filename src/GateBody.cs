@@ -36,7 +36,7 @@ internal sealed class GateBody
         var parts=new Timber[(wood?1:2)+2*BitOperations.PopCount((uint)cell.Links)];
         int i=0;
         if(wood)
-            parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,22),cell.Ink,Oval:true);
+            parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,cell.MapWood?24:22),cell.Ink,Oval:true);
         else
         {
             parts[i++]=new(cell.Owner,new(x-2,y-2,0),new(x+2,y+2,14),cell.Ink);
@@ -52,8 +52,9 @@ internal sealed class GateBody
             // The horizontal timbers occupy native rows 15–20 and 23–28
             // of the captured 40-row crop, with a two-row open gap.
             if(wood && dx!=0)y1++;
-            parts[i++]=new(cell.Owner,new(x0,y0,wood?11:8),new(x1,y1,wood?14:11),cell.Ink);
-            parts[i++]=new(cell.Owner,new(x0,y0,3),new(x1,y1,wood?6:5),cell.Ink);
+            float upper=cell.MapWood?15:wood?11:8,lower=cell.MapWood?7:3;
+            parts[i++]=new(cell.Owner,new(x0,y0,upper),new(x1,y1,upper+3),cell.Ink);
+            parts[i++]=new(cell.Owner,new(x0,y0,lower),new(x1,y1,lower+(wood?3:2)),cell.Ink);
         }
         Rail(Links.West,-1,0);Rail(Links.East,1,0);
         Rail(Links.North,0,-1);Rail(Links.South,0,1);

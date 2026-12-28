@@ -226,14 +226,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
                 int i=y*w+x;
                 float z=support+Roof(x+.5f,Math.Clamp(Front+support-y-.5f,a,b));
                 if(z<=0)continue;
-                if(heights[i]!=0)
-                {
-                    overhangs?.Remove(i);
-                    openings?.Remove(i);
-                }
-                if(z<=heights[i])continue;
-                heights[i]=(byte)Math.Clamp((int)Ceiling(z),1,255);
-                owners[i]=id;
+                Structure.StampColumn(i,id,z,float.NegativeInfinity,default,heights,owners,overhangs,openings);
             }
         }
     }

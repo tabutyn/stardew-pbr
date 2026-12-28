@@ -185,7 +185,7 @@ internal sealed class SpriteInventory
         IEnumerable<T> landscapes,Func<T,string> key)
     {
         if(status!=SpriteReview.ReadyToReview)return aisles.Concat(landscapes);
-        static bool Early(string k)=>k is "shoreline-banks-forest" or "shoreline-banks-farm" or
+        static bool Early(string k)=>k is TownStreet.Page or "shoreline-banks-forest" or "shoreline-banks-farm" or
             "cliffs-map-Farm_Mining" or "cliffs-map-Farm" or "cliffs-map-Backwoods" or "cliffs-map-Forest";
         var groups=landscapes.ToLookup(page=>Early(key(page)));
         var rows=aisles.ToArray();

@@ -22,6 +22,7 @@ internal sealed class WorldGeometry
     internal JunglePaint[]? Jungle;
     internal bool[]? CavernPaint;
     internal HashSet<int>? CavernPlants;
+    internal Dictionary<int,string>? TownPlants;
     internal byte[]? SummitPaint, SummitCollar;
     public RimApproaches? Rim;
     internal readonly List<(int Left,int Right,int Start,int Rise)> ShelfApproaches=new();
@@ -155,7 +156,7 @@ internal sealed class ObjectSheets
 
 [Flags]
 internal enum Links { None=0, West=1, East=2, North=4, South=8 }
-internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false)
+internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false,bool MapWood=false)
 {
     // The footprint sits four pixels south of the centre of the rails.
     public int SupportY=>Y+4;
@@ -227,6 +228,8 @@ internal sealed class FenceGeometry
     public readonly List<Timber> Parts=new();
     readonly Dictionary<int,List<int>> columns=new();
     readonly Dictionary<int,(GateBody Body,float Support)> wooden=new();
+    readonly Dictionary<int,HashSet<int>> links=new();
+    internal bool Linked(int first,int second)=>links.TryGetValue(first,out var adjacent) && adjacent.Contains(second);
     internal bool HasNativeWood=>wooden.Count!=0;
     internal bool UsesNativeWood(int owner)=>wooden.ContainsKey(owner);
     readonly int width;
@@ -277,6 +280,11 @@ internal sealed class FenceGeometry
                 if((cell.Links&dir)==0 ||
                     !data.Fences.TryGetValue((x+dx*16,y+dy*16),out var other) || other.Gate)return;
                 connected|=dir;
+                if(cell.NativeWood && other.NativeWood)
+                {
+                    if(!links.TryGetValue(cell.Owner,out var adjacent))links.Add(cell.Owner,adjacent=new());
+                    adjacent.Add(other.Owner);
+                }
             }
             Link(Links.West,-1,0);Link(Links.East,1,0);
             Link(Links.North,0,-1);Link(Links.South,0,1);

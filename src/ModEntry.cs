@@ -44,7 +44,7 @@ public sealed class ModEntry : Mod
         if(startup!=null)
         {
             config.StandardFarmTerrainReview=startup.Terrain;
-            config.ReviewYardStartQueue=!startup.Terrain;
+            config.ReviewYardStartQueue=startup.Objects;
             config.ReviewYardStartSection=null;
         }
         live=new LiveLighting(helper,Monitor,config);

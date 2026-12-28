@@ -46,6 +46,47 @@ internal static class GateChecks
             logs[0].LocalNormal(x,35)==Vector3.UnitZ) &&
             logs[0].LocalNormal(45,44).X<-.5f && logs[0].LocalNormal(50,44).X>.5f,
             "wooden end grain is flat above a continuous round shaft");
+        var farmFence=new MapGeometry(w,h);
+        farmFence.Register(361,2,2);
+        farmFence.Register(411,2,3);
+        farmFence.Register(436,2,4);
+        farmFence.Register(358,2,4);
+        farmFence.Register(383,2,5);
+        farmFence.Register(359,3,4);
+        check(farmFence.FarmFence(436,2,4)==(4,Links.North|Links.East) &&
+            farmFence.FarmFence(358,2,4)==farmFence.FarmFence(383,2,5) &&
+            farmFence.FarmFence(411,2,3)==(3,Links.North|Links.South),
+            "farm fence turns share one post across tile layers and keep both directions connected");
+        var farmPost=new GateBody(post with {NativeWood=true,MapWood=true,Links=Links.None},false,false).Parts.Single();
+        check(farmPost.Oval && farmPost.Lo.Z==0 && farmPost.Hi.Z==24,
+            "a farm fence post has a full shaft and one flat round cap");
+        var fenceWorld=new WorldGeometry();
+        var nearPost=post with {Owner=1,NativeWood=true,MapWood=true,Links=Links.East};
+        var nextPost=nearPost with {Owner=2,X=64,Links=Links.West};
+        fenceWorld.Fence(nearPost);
+        fenceWorld.Fence(nextPost);
+        var fenceOwners=new int[w*h];
+        foreach(var fixture in new[]{nearPost,nextPost})
+        {
+            var painted=Build(fixture);
+            foreach(var (begin,end,row) in painted.Rows())
+                Array.Fill(fenceOwners,fixture.Owner,(painted.Y-row-1)*w+begin,end-begin);
+        }
+        var farmScene=new Scene(scene.Frame with {Owner=fenceOwners,World=fenceWorld,
+            Sprites=WorldGeometry.Bounds(w,h,fenceOwners,new[]{Kind.Ground,Kind.Fence,Kind.Fence})});
+        const int radius=Scene.CursorStampSize/2;
+        Span<byte> stamp=stackalloc byte[Scene.CursorStampSize*Scene.CursorStampSize];
+        var joinedHit=farmScene.Pick(55,42);
+        farmScene.CursorStamp(joinedHit,null,stamp);
+        bool onNear=false,onNext=false;
+        for(int i=0;i<stamp.Length;i++)
+        {
+            if(stamp[i]==0)continue;
+            int x=55+i%Scene.CursorStampSize-radius,y=42+i/Scene.CursorStampSize-radius;
+            onNear|=fenceOwners[y*w+x]==1;
+            onNext|=fenceOwners[y*w+x]==2;
+        }
+        check(onNear && onNext,"the cursor ring clips onto both owners of a joined farm rail");
         var other=post with {X=80,Y=72};
         var copy=new FenceStamp(crossPost).Place(other,new GateBody(other,false,false));
         bool exact=true;

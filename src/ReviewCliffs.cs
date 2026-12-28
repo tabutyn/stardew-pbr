@@ -16,10 +16,39 @@ internal sealed partial class ReviewYard
     ReviewCliffMap? nativeCliff;
     int cliffStop;
 
+    static readonly CliffAssembly Streets=new(
+        TownStreet.Stops.Select(s=>new CliffVisit(s.Label,"Town",s.X,s.Y)).ToArray(),
+        TownStreet.Page,"Pelican Town",TownStreet.Stops.Select(s=>s.Id).ToArray());
+    static Section TownSection()=>new(Streets.Key,Streets.Label,Array.Empty<(Exhibit,bool)>(),Cliff:Streets);
+    bool InTown=>sections.Count!=0 && sections[section].Key==TownStreet.Page;
+
+    void OpenTown()
+    {
+        if(Active && !InRoom && InTown)
+        {
+            // Same-name warps need not raise Warped. Return to the first
+            // stop in place so input cannot get stuck waiting for arrival.
+            if(!crossing && !editor.Editing && StardewModdingAPI.Context.IsPlayerFree)MoveToStop(-cliffStop);
+            return;
+        }
+        Open(0,town:true);
+    }
+
+    void MoveToStop(int step)
+    {
+        var stops=sections[section].Cliff!.Visits;
+        cliffStop=(cliffStop+step+stops.Length)%stops.Length;
+        var target=stops[cliffStop];
+        var foot=CliffLanding(nativeCliff!,yard!,new(target.X,target.Y));
+        Game1.player.setTileLocation(new Vector2(foot.X,foot.Y));
+        Game1.forceSnapOnNextViewportUpdate=true;
+    }
+
     internal static CliffVisit? CliffSource(string name)
     {
         if(!IsCliffMap(name))return null;
-        return CliffVisit.Pages.GetValueOrDefault(SavedMapName(name)[MapPrefix.Length..]);
+        string key=SavedMapName(name)[MapPrefix.Length..];
+        return key==TownStreet.Page?Streets.Visit:CliffVisit.Pages.GetValueOrDefault(key);
     }
 
     ReviewCliffMap LoadCliff(CliffVisit visit)
@@ -52,7 +81,13 @@ internal sealed partial class ReviewYard
     List<Section> CliffSections()
     {
         Reload();
-        return CliffAssemblies().OrderBy(Priority).ToList();
+        return CliffAssemblies().ToList();
+    }
+
+    static Point CliffLanding(ReviewCliffMap map,GameLocation location,Point target)
+    {
+        return map.Landing(target.X,target.Y,(x,y)=>location.isTilePassable(new Vector2(x,y))) is { } foot
+            ?new(foot.X,foot.Y):target;
     }
 
     void PlaceCliffs(xTile.Map map,TileSheet outdoor,MapLayer back,MapLayer walls,CliffAssembly layout)

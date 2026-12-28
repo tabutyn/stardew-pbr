@@ -81,6 +81,9 @@ internal sealed partial class Builder
         Design.MarketFloatLantern=>(16,10),
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
+        Design.MapFarmStatue=>(16,12),
+        Design.MapTownLamp or Design.MapTownBin=>(16,14), Design.MapTownFence=>(16,4),
+        Design.MapTownSwings=>(80,12), Design.MapTownSlide=>(80,18),
         Design.MapTownFountain=>(80,52), Design.MapWoodsShrine=>(32,18),
         Design.MapWoodsColumn or Design.MapWoodsBrokenColumn=>(16,12), Design.MapWoodsFallenColumn=>(48,14),
         Design.MapTheater=>(TheaterArt.Width,TheaterArt.Depth),
@@ -333,15 +336,19 @@ internal sealed partial class Builder
 
     void MapClinicShops()
     {
-        // Two distinct ridges meet above a recessed gap in the facades.
-        Box(12,78,3,48,0,9);
-        Gable(10,59,6,1,8,64,5,(5,46),(47,95),(79,53));
-        Eaves(2,29,4,(13,32),(43,51),(77,31));
+        // The clinic ends one tile behind the store entrance. Its upper
+        // window and cross share a vertical wall, below the red ridge.
+        // With the detached cap restored, that ridge is at x=55, row 0
+        // of the 239 x 163 painted footprint, above a 16 px setback.
+        Gable(18,44,0,2,15,46,4,(1,57),(55,117),(80,92));
+        Box(34,78,15,19,61,65);
 
+        // The broad store ridge and right lean-to have different slopes.
+        // Keep the blue entrance and awning on the front of the shop.
         Box(81,237,0,60,0,9);
-        Gable(12,63,4,1,10,68,5,(81,66),(118,90),(181,90),(224,64));
-        Across(197,240,1,(4,40),(46,71),(62,75));
-        Box(191,204,40,53,57,106);
+        Gable(12,63,4,1,10,68,5,(81,66),(106,92),(176,92),(205,65));
+        Across(203,240,0,(10,62),(68,64));
+        Box(189,204,40,52,57,89);
     }
 
     void MapCommunityHall()
@@ -413,6 +420,31 @@ internal sealed partial class Builder
             case Design.MapResortCabana: ResortCabana(true);break;
             case Design.MapResortUmbrella: ResortUmbrella();break;
             case Design.MapResortSeat or Design.MapResortStool or Design.MapResortTable: ResortFurniture(shape);break;
+            case Design.MapTownLamp:
+                Box(0,16,0,14,0,7);
+                Turn(8,7,6,6,12,(5,1),(10,.5f),(35,.5f),(39,.7f),(42,.4f));
+                Turn(8,7,5,5,8,(41,.5f),(48,1),(51,1),(55,.2f));
+                break;
+            case Design.MapTownFence: Box(0,16,0,4,0,28);break;
+            case Design.MapTownBin:
+                Turn(8,7,8,7,16,(0,.78f),(14,.94f),(15,1),(17,1),(18,.6f));
+                break;
+            case Design.MapTownSwings:
+                Box(2,6,4,9,0,62);
+                Box(75,79,4,9,0,62);
+                Box(2,79,4,9,62,66);
+                foreach(int seat in new[]{17,54})
+                {
+                    Box(seat-7,seat+7,0,12,9,12);
+                    Box(seat-7,seat-6,6,7,11,64);
+                    Box(seat+6,seat+7,6,7,11,64);
+                }
+                break;
+            case Design.MapTownSlide:
+                Box(2,32,2,18,0,58);
+                Box(32,37,6,10,0,53);
+                Eaves(0,14,5,(30,48),(71,7),(79,7));
+                break;
             case Design.MapTownFountain: TownFountain();break;
             case Design.MapWoodsShrine or Design.MapWoodsColumn or Design.MapWoodsBrokenColumn or
                 Design.MapWoodsFallenColumn: WoodsRuins(shape);break;
@@ -566,6 +598,13 @@ internal sealed partial class Builder
             case Design.MapSummitGateRock: MapSummitGateRock();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
+            case Design.MapFarmStatue:
+                Box(2,14,0,12,0,3);
+                Turn(8,6,5,5,12,(3,1),(6,.85f),(16,.85f),(18,.65f));
+                Turn(8,6,5,4,12,(15,.8f),(18,1),(24,.85f),(26,.65f));
+                Turn(5,6,2,2,8,(22,1),(29,1),(31,.65f));
+                Turn(11,6,2,2,8,(22,1),(29,1),(31,.65f));
+                break;
             case Design.MapSummitBoulder: MapSummitBoulder();break;
             case Design.MapSummitLimbLeft: MapSummitLimb(true);break;
             case Design.MapSummitLimbRight: MapSummitLimb(false);break;

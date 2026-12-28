@@ -20,15 +20,17 @@ internal sealed class CliffAssembly
     internal readonly CliffVisit[] Visits=Array.Empty<CliffVisit>();
     internal CliffVisit? Visit=>Visits.FirstOrDefault();
 
-    internal CliffAssembly(CliffVisit[] visits)
+    internal CliffAssembly(CliffVisit[] visits,string key,string label,string[] models)
     {
         Visits=visits;
-        var first=visits[0];
-        Key=first.MapKey;
-        Label=first.Label;
-        Models=first.Models();
-        Entrance=(first.X,first.Y);
+        Key=key;
+        Label=label;
+        Models=models;
+        Entrance=(visits[0].X,visits[0].Y);
     }
+
+    internal CliffAssembly(CliffVisit[] visits)
+        : this(visits,visits[0].MapKey,visits[0].Label,visits[0].Models()) { }
 
     internal static IEnumerable<CliffAssembly> Native()=>CliffVisit.Stops.GroupBy(s=>s.MapKey)
         .Select(g=>new CliffAssembly(g.ToArray()));

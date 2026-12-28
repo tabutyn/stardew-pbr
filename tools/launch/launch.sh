@@ -50,19 +50,23 @@ repo=$(cd -- "${repo:?Set repo in $settings}" && pwd -P)
 game=${game:?Set game in $settings}
 profile=${profile:?Set profile in $settings}
 save=${save:-}
-edits="$repo/terrain-edits"
-if [[ $mode == terrain ]]; then
+startup=$mode
+edits=${terrain_edits:-"$repo/terrain-edits"}
+if [[ $mode == game && -n ${latest_save:-} ]]; then
+    profile=${latest_profile:-$profile}
+    save=$latest_save
+    startup=play
+elif [[ $mode == terrain ]]; then
     game=${terrain_game:-$game}
     profile=${terrain_profile:-$profile}
     save=${terrain_save:-$save}
-    edits=${terrain_edits:-$edits}
 fi
 game=$(cd -- "$game" && pwd -P)
 profile=$(cd -- "$profile" && pwd -P)
 saves="$profile/StardewValley/Saves"
 dotnet=${dotnet:-dotnet}
 [[ -x $game/StardewModdingAPI && -f $game/StardewModdingAPI.dll ]] || die "The offline SMAPI game is missing in $game."
-if [[ $mode != game ]]; then
+if [[ $startup != game ]]; then
     case "$save" in
         ''|.|..|*/*|*\\*) die "Set a local offline save folder name in $settings." ;;
     esac
@@ -77,6 +81,12 @@ trap 'exit 1' HUP INT TERM
 printf 'Checking the latest shared version...\n'
 git -C "$repo" fetch --no-tags origin main
 revision=$(git -C "$repo" rev-parse origin/main)
+# The mod archive is immutable, but the editor reads drafts in the
+# checkout. Bring tracked terrain forward while preserving local edits.
+if [[ $(git -C "$repo" symbolic-ref --quiet --short HEAD || true) == main ]] &&
+    ! git -C "$repo" merge --ff-only "$revision"; then
+    die "Shared main overlaps local work in $repo. Resolve the checkout before launching with the latest terrain."
+fi
 build="$cache/builds/$revision"
 mods="$build/Mods"
 mod="$mods/StardewPBR"
@@ -93,6 +103,6 @@ printf 'Stardew PBR %s ready (%s).\n' "$mode" "$revision"
 
 cd -- "$game"
 XDG_CONFIG_HOME="$profile" SMAPI_MODS_PATH="$mods" SMAPI_NO_TERMINAL=true \
-    PBR_LAUNCH_MODE="$mode" PBR_LAUNCH_SAVE="$save" PBR_LAUNCH_SAVES="$saves" \
+    PBR_LAUNCH_MODE="$startup" PBR_LAUNCH_SAVE="$save" PBR_LAUNCH_SAVES="$saves" \
     PBR_LAUNCH_NOTES="$repo/world-notes.json" PBR_LAUNCH_TERRAIN_EDITS="$edits" \
     ./StardewModdingAPI
