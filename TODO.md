@@ -110,6 +110,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- The combined Caldera and Meadowlands build passed 2,598 Release checks and all 117 terrain surveys. Twelve Fall terrain views across eleven native maps matched all 245,388 game-camera contacts. Both Meadowlands crops agree at all 673 bridge plank samples and 6,806 terrain-only water samples. Four bank samples differ by up to 0.695 source pixels at X686–687, Y256–258. The matching full views agree on the bridge and banks across both crop origins. Existing foreground overlaps remain at the sampled Mountain portal, Summit fixtures, Town fence and Island Southeast beach.
+
 - [Caldera carved north wall](https://github.com/tabutyn/stardew-pbr/commit/c9610b8) fits the actual glyph, sloped rock cap and short end returns as one face. The fit preserves 419,840 sampled texels on the original lava tiles and their cooling margins across four seasons. All 1,537,766 game-camera contacts matched in 40 native full and terrain views. All 100,424 paired new rock samples matched in depth and normals. The full Spring and Fall color controls retained all 1,790,976 pixels. Thirty-two new atlas frames are selectable at the native carved wall stop. The combined audit covers 697 cliff and base IDs across 43 pages.
 
 - Meadowlands’ western creek bridge and banks now share geometry across camera crops. All 464,128 overlapping Fall samples agree. One connected deck covers all three plank rows at Z0, and all 13,904 exposed creek samples stay at Z−8. Compared native art and twelve rotated views.
