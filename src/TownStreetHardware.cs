@@ -1,12 +1,20 @@
 namespace StardewPBR;
 
+internal static class TownBinArt
+{
+    internal static bool GroundShade(int u,int v,uint ink)=>
+        u/16+32*(v/16)==78 && v%16>=10 &&
+        (ink&0xffffff) is 0x0b0e13 or 0x08040d or 0x01040a;
+}
+
 internal sealed partial class Builder
 {
-    internal static Structure? TownHardware(Design design,int w,int h,byte[] mask)
+    internal static bool TownHardwareModel(Design d,int w,int h)=>
+        d==Design.MapTownLamp && w==16 && h==64 || d==Design.TownBillboard && w==64 && h==80;
+
+    internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
-        bool lamp=design==Design.MapTownLamp && w==16 && h==64;
-        bool sign=design==Design.TownBillboard && w==64 && h==80;
-        if(!lamp && !sign)return null;
+        bool lamp=design==Design.MapTownLamp;
         var builder=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         if(lamp)builder.FitTownLamp(Ink);
@@ -14,6 +22,54 @@ internal sealed partial class Builder
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,lamp?12:14,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    internal static Structure TownBin(byte[] mask,Func<int,int,uint> art)
+    {
+        const int w=16,h=32;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        var ridges=new float[w];
+        for(int x=0;x<w;x++)
+        {
+            uint color=art(x,24);
+            int light=(int)((color&255)+(color>>8&255)+(color>>16&255))/3;
+            ridges[x]=Math.Clamp((light-80)/90f,0,1);
+        }
+        // The visible flutes follow the alternating metal and grooves
+        // on the native body. The bottom is still grounded.
+        builder.AppendPaintedVolume(w,h,(x,y)=>y>=15 && Ink(x,y),(x,y,_)=>
+        {
+            float across=(x-7.28f)/7.26f;
+            float flute=(ridges[Math.Max(x-1,0)]+ridges[Math.Min(x,w-1)])*.12f;
+            float round=(4.24f+flute)*MathF.Sqrt(Math.Max(0,1-across*across));
+            float z=h-y-4.56f;
+            return (Math.Clamp(z+round,0,12.05f),Math.Clamp(z-round,0,12.05f));
+        },compact:true);
+
+        bool snow=(art(8,11)&0xffffff)==0xfbfbf9;
+        bool Lid(int x,int y)
+        {
+            if(y>=20 || !Ink(x,y))return false;
+            if(y<=14)return true;
+            uint c=art(x,y)&0xffffff;
+            if(snow && y>=18)return c is 0xffaa51 or 0xb35a31;
+            return y<19 && c is not
+                (0x222222 or 0x131313 or 0x1d1017 or 0x0e0108 or 0x111111 or 0x020202);
+        }
+        builder.AppendPaintedVolume(w,h,Lid,(x,y,neighbors)=>
+        {
+            float drift=snow ? .25f+.13f*neighbors : 0;
+            return (12.5f+drift,11.1f);
+        },compact:true);
+        // The dark four-pixel bar and its two supports form a handle
+        // above the lid. The light center remains open underneath.
+        builder.Box(5.25f,6.65f,4.25f,5.95f,12.3f,14.1f);
+        builder.Box(9.35f,10.75f,4.25f,5.95f,12.3f,14.1f);
+        builder.Box(6.0f,10.0f,4.25f,5.25f,13.65f,14.45f);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,14,true,separateShadowParts:true){NativeContacts=true};
     }
 
     void FitTownLamp(Func<int,int,bool> ink)

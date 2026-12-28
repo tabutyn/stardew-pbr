@@ -100,15 +100,17 @@ internal static class SpriteSkin
                 sprite.Height==(sprite.Design==Design.TownFlowerCluster?32:16);
             bool townFence=sprite.Width==16 && sprite.Height==32 &&
                 (TownFenceArt.Rail(sprite.Design) || TownFenceArt.Pickets(sprite.Design));
+            bool townHardware=Builder.TownHardwareModel(sprite.Design,sprite.Width,sprite.Height);
             if(ink==0)
             {
-                if(groundPlant || townFence || sprite.Design is Design.TownCap or Design.TownSeed)
+                if(groundPlant || townFence || townHardware || sprite.Design is Design.TownCap or Design.TownSeed)
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
-            if(Builder.TownHardware(sprite.Design,sprite.Width,sprite.Height,mask) is { } hardware)
+            if(art!=null && sprite.Design==Design.MapTownBin && sprite.Width==16 && sprite.Height==32)
             {
-                proxies[id]=proxy with {Mesh=hardware,Depth=hardware.RearDepth};
+                var bin=Builder.TownBin(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=bin,Depth=bin.RearDepth};
                 continue;
             }
             if(art!=null && sprite.Width==80 && sprite.Height==80 &&
@@ -125,12 +127,16 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=template,Depth=template.RearDepth};
                 continue;
             }
-            if(groundPlant || townFence)
+            if(groundPlant || townFence || townHardware)
             {
                 var fitKey=(template,Convert.ToBase64String(mask));
                 if(!cache.TryGetValue(fitKey,out var fittedMesh))
-                    cache[fitKey]=fittedMesh=townFence?Builder.TownFence(sprite.Design,mask):
+                {
+                    fittedMesh=townFence?Builder.TownFence(sprite.Design,mask):
+                        townHardware?Builder.TownHardware(sprite.Design,sprite.Width,sprite.Height,mask):
                         Builder.TownGroundPlant(sprite.Design,sprite.Width,sprite.Height,mask);
+                    cache[fitKey]=fittedMesh;
+                }
                 proxies[id]=proxy with {Mesh=fittedMesh,Depth=fittedMesh.RearDepth};
                 continue;
             }

@@ -159,6 +159,25 @@ internal static class TownDetailChecks
         check(Enumerable.Range(10,9).All(y=>can.Hit(8,y,out float h,out var n) && h==12.5f && n.Z>.99f)
             && !can.Hit(8,8,out _,out _) && can.Hit(8,21,out _,out var binWall) && binWall.Y>.9f,
             "the 46/78 can lid stays flat across its painted diameter and returns to vertical stripes");
+        var canInk=new byte[16*32];
+        for(int y=0;y<32;y++)
+        for(int x=0;x<16;x++)
+        {
+            float across=(x-7.5f)/7.8f,along=(y-14.5f)/4.7f;
+            if(across*across+along*along<=1 || y>=16 && x is >=1 and <=14)canInk[y*16+x]=1;
+        }
+        var nativeCan=Builder.TownBin(canInk,(x,y)=>x%2==0?0xffbcc9d4u:0xff433c3cu);
+        int canHandle=nativeCan.RearDepth-5;
+        check(!nativeCan.Hit(15,26,out _,out _) && nativeCan.Hit(8,16,out float lidTop,out var flatLid) &&
+            MathF.Abs(lidTop-12.5f)<.0001f && flatLid.Z>.99f &&
+            nativeCan.Column(8,canHandle)>14 &&
+            nativeCan.ColumnGap(8,canHandle).Contains(13) &&
+            nativeCan.WorldFaces.All(f=>f.CastsShadow) &&
+            TownBinArt.GroundShade(224,42,0xff0b0e13u) &&
+            TownBinArt.GroundShade(224,43,0xff01040au) &&
+            !TownBinArt.GroundShade(224,41,0xff0b0e13u) &&
+            !TownBinArt.GroundShade(224,43,0xff222222u),
+            "the native can has a fitted lid and open handle, and its painted shade stays on the ground");
         var wide=Build(Design.TownBench,64,32);
         check(wide.Column(2,7)==bench.Column(2,7) && wide.Column(4,7)==bench.Column(4,7) &&
             wide.Underside(32,7)==5.2f && wide.Column(32,7)==6.75f && wide.Underside(59,12)<1,
