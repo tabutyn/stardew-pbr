@@ -792,8 +792,8 @@ internal sealed partial class Capture
     {
         // The editor pans independently of the farmer. Include the southern
         // cliffs even when entering through the north warp. Play stays windowed.
-        if(terrainOnly && location.Name=="Forest" && location.Map.DisplayWidth==ForestLines.Size*4 &&
-            location.Map.DisplayHeight==ForestLines.Size*4)return new(0,0,ForestLines.Size,ForestLines.Size);
+        if(terrainOnly && MapWindow.ReviewExtent(location.Name,location.mapPath.Value,
+            location.Map.DisplayWidth/4,location.Map.DisplayHeight/4) is { } whole)return whole;
         var view=Game1.viewport;
         return MapWindow.Around(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
             (view.X+view.Width/2)/4,(view.Y+view.Height/2)/4);

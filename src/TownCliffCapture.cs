@@ -38,6 +38,7 @@ internal sealed partial class Capture
         if(townEast)Course(TownCliffCourses.EastBank);
         profiles.NativeTownTerrain=townMap && TownRailShelf.Native(Wall);
         if(profiles.NativeTownTerrain)Course(TownRailShelf.Band);
+        if(townEast && townMap && TownApproaches.SpurSite(Wall))Course(TownApproaches.NorthSpur);
         if(profiles.TownWestReturn)Course(TownApproaches.WestReturn);
         if(townMap && TownApproaches.BendSite(Wall))Course(TownApproaches.RiverBend);
         if(townMap && TownApproaches.RoadSite(Wall))Course(TownApproaches.Road);

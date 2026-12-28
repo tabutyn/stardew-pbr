@@ -44,10 +44,12 @@ internal sealed partial class Terrain
             {
                 int col=site.Left+tx*16;
                 var stacks=new List<(int Bottom,CliffProfile Model)>();
-                for(int ty=3;ty<height/16;ty++)
+                // Only the actual north map boundary may omit a crest.
+                // A cropped camera always gets the whole stack above it.
+                for(int ty=site.Top==0?2:3;ty<height/16;ty++)
                 {
                     int Above(int n)=>ty>=n?frames[(ty-n)*cols+tx]:-1;
-                    if(CliffArt.Match(Above(0),Above) is not { } art)continue;
+                    if(CliffArt.Match(Above(0),Above,northEdge:ty==2) is not { } art)continue;
                     if(!cache.TryGetValue(art,out var model))cache[art]=model=new(art,ink,turf);
                     stacks.Add(((ty+1)*16,model));
                 }
@@ -73,12 +75,19 @@ internal sealed partial class Terrain
                                 back[x]=site.Top+y+start;
                             Array.Fill(right,(float)high,y+start,height+1-y-start);
                         }
-                        if(id is 391 or 394 or 416 or 419 or 369)
+                        bool turn=site==TownApproaches.NorthSpur && id is 316 or 341 or 366;
+                        if(turn || id is 391 or 394 or 416 or 419 or 369)
                         {
                             if(!bevels.TryGetValue(id,out var shape))
                                 bevels[id]=shape=Side(id);
                             float edge=shape[u];
-                            Array.Fill(right,low+(high-low)*edge,y,17);
+                            if(turn)
+                            {
+                                // Join the neighbouring partial wall to the high
+                                // shelf across the 366 return, not through it.
+                                for(int j=y;j<=y+16;j++)right[j]=Math.Max(left[j],low+(high-low)*edge);
+                            }
+                            else Array.Fill(right,low+(high-low)*edge,y,17);
                         }
                     }
 
@@ -126,7 +135,7 @@ internal sealed partial class Terrain
             // a chip of outline from producing a deep crease along it.
             float[] Side(int id)
             {
-                bool reverse=id is 391 or 416;
+                bool reverse=id is 391 or 416 or 316 or 341 or 366;
                 int limit=0,inside=16;
                 for(int v=0;v<16;v++)
                 {

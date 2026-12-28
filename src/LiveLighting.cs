@@ -43,7 +43,8 @@ internal sealed class LiveLighting
     readonly bool standardFarmTerrainReview;
     bool TerrainReview(GameLocation location)=>standardFarmTerrainReview &&
         (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods" ||
-         location.Name=="Forest" && TerrainMapKey.From(location.mapPath.Value,location.Name).Value=="maps/forest");
+         MapWindow.ReviewExtent(location.Name,location.mapPath.Value,
+             location.Map.DisplayWidth/4,location.Map.DisplayHeight/4).HasValue);
     // The editor needs a bare map. In play the game draws every tree
     // and building again, so the lens and the lights need their owners too.
     internal bool LaunchBareMap { get; set; }
@@ -160,7 +161,7 @@ internal sealed class LiveLighting
 
     internal bool OpenLaunchTerrain(string? location)
     {
-        if(standardFarmTerrainReview && Renderer?.Scene.Frame.TerrainReview!=true)return false;
+        if(TerrainReview(Game1.currentLocation) && Renderer?.Scene.Frame.TerrainReview!=true)return false;
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
         if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),

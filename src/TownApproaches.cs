@@ -14,6 +14,15 @@ internal static class TownApproaches
     internal static readonly TownCliffCourses.Band WestReturn=new(64,80,240,432,TownTerraces.Terrace,15);
     internal static readonly TownCliffCourses.Band RiverBend=new(1328,1376,224,432,0,18);
 
+    // The north border cuts through an entire three-tile wall.
+    // Its toe rests on the plaza, one terrace above the river.
+    internal static readonly TownCliffCourses.Band NorthSpur=new(1616,1712,0,160,TownTerraces.Terrace,2);
+    internal static bool SpurSite(Func<int,int,int> wall)=>
+        (wall(101,0),wall(101,1),wall(101,2),wall(102,0),wall(102,1),wall(102,2))==
+        (491,516,541,492,517,542) &&
+        (wall(103,0),wall(103,1),wall(103,2),wall(104,2),wall(104,3),wall(104,8),wall(105,8),wall(106,9))==
+        (315,340,365,366,416,541,539,540);
+
     internal static bool BendSite(Func<int,int,int> wall)=>
         (wall(83,18),wall(83,19),wall(83,20),wall(83,26),wall(84,15),wall(84,18),wall(85,14),wall(85,18))==
         (369,369,419,419,295,543,444,544);
@@ -48,5 +57,5 @@ internal static class TownApproaches
 
     internal static bool Registered(TownCliffCourses.Band band)=>
         band==Road || band==West || band==Southeast || band==Steps || band==Passage ||
-        band==WestReturn || band==RiverBend;
+        band==WestReturn || band==RiverBend || band==NorthSpur;
 }
