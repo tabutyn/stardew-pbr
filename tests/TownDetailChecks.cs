@@ -863,6 +863,17 @@ internal static class TownDetailChecks
             rootedFlowers.Hit(11,4,out float topFlower,out _) && topFlower>7 &&
             missingFlowers.WorldFaces.Length==0 && !missingFlowers.Hit(8,8,out _,out _),
             "roadside flowers follow both native lobes and ground the stalk without creating a body for blank tiles");
+        byte[] kernelInk=new byte[16*16];
+        int[] seedWidths={1,3,5,5,5,3,1};
+        for(int y=0;y<seedWidths.Length;y++)
+            Array.Fill(kernelInk,(byte)1,(y+6)*16+6-seedWidths[y]/2,seedWidths[y]);
+        var kernel=Builder.TownGroundPlant(Design.TownSeed,16,16,kernelInk);
+        check(Enumerable.Range(0,256).All(i=>kernel.Hit(i%16,i/16,out _,out _)==(kernelInk[i]!=0)) &&
+            kernel.Hit(6,12,out float seedTip,out _) && seedTip<.6f &&
+            kernel.Hit(6,9,out float seedBelly,out _) && seedBelly>2 &&
+            kernel.Hit(4,9,out float seedEdge,out _) && seedBelly>seedEdge+.55f &&
+            ReferenceEquals(kernel.Faces,kernel.WorldFaces),
+            "the seed geometry follows the original rounded kernel and touches the dark pointed husk to the ground");
         var gardenFlowers=Builder.TownGroundPlant(Design.TownFlowerCluster,16,32,Flower(32));
         check(gardenFlowers.Hit(8,14,out float raisedRoot,out _) && raisedRoot>=7 &&
             gardenFlowers.WorldFaces.All(f=>f.A.Z>=7 && f.B.Z>=7 && f.C.Z>=7),

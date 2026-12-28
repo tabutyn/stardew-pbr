@@ -2780,7 +2780,7 @@
     "town:TownTrough": {"name":"Window box","category":"Pelican Town","asset":"Maps/spring_town","frame":24,"geometryRevision":"town-vessels-1"},
     "town:TownPlantedBox": {"name":"Planted window box","category":"Pelican Town","asset":"Maps/spring_town","frame":23,"geometryRevision":"town-planter-snow-shoulder-1"},
     "town:TownCap": {"name":"Brown mushroom","category":"Pelican Town","asset":"Maps/spring_town","frame":887,"geometryRevision":"town-native-plants-and-bins-1"},
-    "town:TownSeed": {"name":"Tree seed","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":110,"geometryRevision":"town-native-plants-and-bins-1"},
+    "town:TownSeed": {"name":"Tree seed","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":110,"geometryRevision":"town-seed-native-husk-1"},
     "town:TownLeaves": {"name":"Leaf rosette","category":"Pelican Town","asset":"Maps/spring_town","frame":886,"geometryRevision":"town-leaves-885"},
     "town:TownParapet": {"name":"Bridge side walls","category":"Pelican Town","asset":"Maps/spring_town","frame":905,"geometryRevision":"town-native-4"},
     "town:TownTuft": {"name":"Grass clump","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":304,"geometryRevision":"town-street-3"},

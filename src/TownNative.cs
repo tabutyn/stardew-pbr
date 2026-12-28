@@ -265,7 +265,7 @@ internal static class TownNative
         return 0;
     }
 
-    internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
+    internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster or Design.TownSeed;
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or
         Design.TownPots or Design.TownPicnicPot or
@@ -687,10 +687,30 @@ internal sealed partial class Builder
         while(right>left && !Ink(right-1,toe-1))right--;
         float root=(left+right)*.5f;
         float soil=d==Design.TownFlowerCluster?7:0;
-        int depth=builder.AppendGrowth(w,h,Ink,root,toe,soil);
+        int depth=d==Design.TownSeed?builder.AppendKernel(w,h,Ink,root,toe,Array.FindIndex(mask,p=>p!=0)/w):
+            builder.AppendGrowth(w,h,Ink,root,toe,soil);
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    int AppendKernel(int w,int h,Func<int,int,bool> ink,float root,int toe,int top)
+    {
+        float radius=.5f;
+        for(int y=top;y<toe;y++)
+        for(int x=0;x<w;x++)
+            if(ink(x,y))radius=Math.Max(radius,.5f+MathF.Abs(x+.5f-root));
+        return AppendPaintedVolume(w,h,ink,(x,y,_) =>
+        {
+            // The dark pixels at both ends belong to the husk. The
+            // lower point touches ground beneath the rounded kernel.
+            float u=(x-root)/radius;
+            float v=2f*(y-top)/(toe-top)-1;
+            float round=MathF.Sqrt(Math.Max(0,1-u*u-v*v));
+            float rise=toe-y;
+            float front=Math.Min(rise,.48f*rise+1.65f*round);
+            return(front,Math.Max(0,front-.28f-1.65f*round));
+        },compact:true);
     }
 
     internal int AppendGrowth(int w,int h,Func<int,int,bool> ink,float root,float toe,float soil)
