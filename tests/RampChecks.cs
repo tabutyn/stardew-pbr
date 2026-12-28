@@ -633,6 +633,14 @@ internal static class RampChecks
             IslandSouthSteps.Covers(270,0) && !IslandSouthSteps.Covers(269,0) &&
             IslandSouthSteps.Covers(324,56) && !IslandSouthSteps.Covers(325,56),
             "the native south entry stair joins the plateau and sand without changing the side walls or landing");
+        var island=IslandSouthSteps.Flight(Reconstruction.Game);
+        var guides=ElevationFiles.Seed(new("maps/island_s"),"fall").Stairs;
+        check(island.Shelf==60 && island.Z(0)==48 && island.Z(64)==0 &&
+            Enumerable.Range(0,64).All(y=>island.Z(y)>island.Z(y+1) &&
+                island.Z(y)-island.Z(y+1)<1) &&
+            guides.Contains(new StairGuide(true,270,0,322,0){Free=true}) &&
+            guides.Contains(new StairGuide(false,270,64,325,64){Free=true}),
+            "the calibrated Island South stair sits below the stone shelf and exposes both native landing guides");
     }
 
     static void FarmPassages(Action<bool,string> check)

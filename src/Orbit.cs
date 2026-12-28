@@ -1239,6 +1239,7 @@ internal sealed partial class Survey
                 bool retainingCut=land.StairShoulderBack(i);
                 if(!retainingCut && (side || cavern || cave || fittedReturn || paintedSeam || shapedStair ||
                     land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                    land.WaterfallCourse(i) || land.WaterfallCourse(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing))
                 {

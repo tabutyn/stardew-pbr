@@ -14,13 +14,14 @@ internal sealed partial class Terrain
     int editedLeft,editedRight;
     // One mask for the XY footprint and the projected cells. Neighboring
     // plan edits have their own side quads, a band boundary still needs a join.
-    const byte Plan=1,Projected=2,Passage=4,Shelf=8,Walkway=16,Sculpted=32;
+    const byte Plan=1,Projected=2,Passage=4,Shelf=8,Walkway=16,Sculpted=32,RiverCrossing=64;
     const int BaseStrip=16,PassWidth=64;
     byte[]? bandMask;
     internal bool HasElevationEdits=>editedGround!=null;
     internal bool Edited(int i)=>editedGround?[i]==true;
     bool BandAt(int x,int y)=>bandMask!=null && (uint)x<w && (uint)y<h && (bandMask[y*w+x]&Plan)!=0;
     internal bool PassageAt(int i)=>bandMask!=null && (bandMask[i]&Passage)!=0;
+    internal bool WaterfallCourse(int i)=>bandMask!=null && (bandMask[i]&RiverCrossing)!=0;
     internal bool SharedEdit(int a,int b)=>Edited(a) && Edited(b) &&
         (bandMask==null || ((bandMask[a]^bandMask[b])&(Math.Abs(a-b)==1?Projected|Passage:Projected))==0 &&
             (((bandMask[a]|bandMask[b])&Shelf)==0 || Height(a)==Height(b)));
@@ -374,7 +375,8 @@ internal sealed partial class Terrain
                 SetHilltopCell(x,y,cell,wall);
                 editedGround[y*w+x]=true;
                 int worldY=(int)Floor(y+.5f+cell.Center);
-                bandMask![y*w+x]=(byte)((bandMask[y*w+x]&~Shelf)|Projected);
+                bandMask![y*w+x]=(byte)((bandMask[y*w+x]&~(Shelf|RiverCrossing))|Projected|
+                    (crossing?RiverCrossing:0));
                 if((uint)worldY<h)bandMask[worldY*w+x]|=Plan;
             }
             if(band.GradeFoot)

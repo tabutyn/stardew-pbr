@@ -3,6 +3,7 @@ namespace StardewPBR;
 internal static class IslandSouthSteps
 {
     internal const int Left=17,Right=20,Rows=4;
+    internal const float StairHead=WalkLevels.Rise*.8f;
 
     // The end tiles mix the native sand treads and their stone
     // cheeks. The measured silhouette also places both editable edges.
@@ -22,6 +23,22 @@ internal static class IslandSouthSteps
     };
 
     internal static bool Covers(int x,int y)=>(uint)y<West.Length && x>=West[y] && x<East[y];
+
+    internal static GroundRamp Flight(Reconstruction camera)=>new(West[0],East[0],0,Rows*16,
+        WalkLevels.Rise,0,Rows*16,Rows*16)
+    {
+        High=StairHead,
+        Ease=GroundRamp.ApproachEase(Rows*16,StairHead,camera)
+    };
+
+    internal static ElevationEdits Guides(ElevationEdits survey)=>survey with
+    {
+        Stairs=survey.Stairs.Concat(new StairGuide[]
+        {
+            new(true,West[0],0,East[0],0){Free=true},
+            new(false,West[^1],Rows*16,East[^1],Rows*16){Free=true}
+        }).Distinct().ToArray()
+    };
 
     internal static bool Native(Func<int,int,int> sand,Func<int,int,int> stone)
     {
