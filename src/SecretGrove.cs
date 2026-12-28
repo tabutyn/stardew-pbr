@@ -3,6 +3,7 @@ namespace StardewPBR;
 internal static class SecretGrove
 {
     internal const int Rise=54, Middle=2*Rise, Summit=3*Rise;
+    internal const int ArtLeft=33*16,ArtTop=25*16,ArtWidth=18*16,ArtHeight=28*16;
     internal const int HighLeft=672,HighRight=704,HighTop=462,HighEnd=530;
     internal const int LowLeft=602,LowRight=642,LowTop=746,LowEnd=824;
 
@@ -14,6 +15,9 @@ internal static class SecretGrove
     internal static bool Covers(int x,int y)=>x is >=33 and <=50 && y is >=25 and <=52;
     internal static bool Sand(int x,int y,int tile)=>x is >=33 and <=50 && y is >=25 and <=31 &&
         tile is 39 or 67 or 72 or 96 or 97 or 99;
+    internal static bool EastReturn(Func<int,int,int> rock,Func<int,int,int> front)=>
+        (front(47,36),rock(47,37),rock(47,38),rock(47,39),rock(47,40),rock(47,43))==
+        (469,494,519,544,295,370);
 
     internal static ElevationEdits Guides(ElevationEdits survey)
     {
@@ -108,7 +112,7 @@ internal static class SecretGrove
         return x>=left && x<right;
     }
 
-    internal enum Band { None, Upper, Middle, Lower, UpperSteps, LowerSteps }
+    internal enum Band { None, Upper, Middle, Lower, UpperSteps, LowerSteps, MiddleReturn }
 
     internal static Band At(float x,float y)
     {
@@ -120,8 +124,47 @@ internal static class SecretGrove
         return Band.None;
     }
 
+    static bool OnEastReturn(float x,float y)=>x is >=47*16 and <48*16 && y is >=36*16 and <40*16;
+
+    internal static Band FittedBand(int x,int y,CliffReliefField? relief,bool eastReturn=false)
+    {
+        var band=At(x+.5f,y+.5f);
+        if(band!=Band.None || relief?.Painted(x-ArtLeft,y-ArtTop)!=true)return band;
+        // A 16px atlas edge can extend beyond the measured contour.
+        // Attach visible pixels to the closest continuous stone course
+        // so a clipped view cannot assign them to another terrace.
+        return NearbyBand(x,y,eastReturn);
+    }
+
+    internal static Band NearbyBand(int x,int y,bool eastReturn=false)
+    {
+        for(int step=1;step<=2;step++)
+        {
+            var fromWest=At(x+.5f-step,y+.5f);
+            if(fromWest is Band.Upper or Band.Middle or Band.Lower)return fromWest;
+            var fromEast=At(x+.5f+step,y+.5f);
+            if(fromEast is Band.Upper or Band.Middle or Band.Lower)return fromEast;
+            var fromNorth=At(x+.5f,y+.5f-step);
+            if(fromNorth is Band.Upper or Band.Middle or Band.Lower)return fromNorth;
+            var fromSouth=At(x+.5f,y+.5f+step);
+            if(fromSouth is Band.Upper or Band.Middle or Band.Lower)return fromSouth;
+        }
+        return eastReturn && OnEastReturn(x+.5f,y+.5f)?Band.MiddleReturn:Band.None;
+    }
+
+    static int Floor(Band band)=>band switch {Band.Upper=>Middle,Band.Middle or Band.MiddleReturn=>Rise,_=>0};
+
+    internal static int Fringe(Band band,int x,int y)
+    {
+        int low=Floor(band);
+        return RockHeight(band,x+.5f,y+.5f)>=low+Rise?low+Rise:low;
+    }
+
     internal static float RockHeight(Band band,float x,float row)
     {
+        // The 544 above the 295/370 return sits on the middle lawn.
+        // Its base stays there when the next cliff leaves the crop.
+        if(band==Band.MiddleReturn)return Math.Clamp(40*16-4+Rise-row,Rise,Middle);
         var (course,floor)=band switch {
             Band.Upper=>(UpperFace,Middle),
             Band.Middle=>(MiddleFace,Rise),
@@ -131,6 +174,18 @@ internal static class SecretGrove
         float top=floor+Rise;
         var plane=new CliffPlane((lip+top+foot+floor)*.5f,floor,top);
         return plane.Height(row);
+    }
+
+    internal static float SculptedHeight(Band band,int x,int row,CliffReliefField? relief)
+    {
+        float z=RockHeight(band,x,row);
+        if(relief==null)return z;
+        int low=Floor(band);
+        float edge=Math.Clamp(Math.Min(z-low,low+Rise-z)/6f,0,1);
+        bool Fits(float u,float v)=>band==Band.MiddleReturn?OnEastReturn(u,v):At(u,v)==band;
+        if(edge==0 || !Fits(x-.5f,row-.5f) || !Fits(x+.5f,row-.5f) ||
+            !Fits(x-.5f,row+.5f) || !Fits(x+.5f,row+.5f))return z;
+        return Math.Clamp(z+relief.Depth(x-ArtLeft,row-ArtTop)*edge,low,low+Rise);
     }
 
     internal static bool SouthLanding(float x,float y)=>
@@ -146,6 +201,8 @@ internal sealed partial class Terrain
     {
         if(!tiles.Any(t=>t.GroveTerrace))return;
         var area=frame.Area;
+        var relief=frame.Profiles?.GroveCliffRelief;
+        bool eastReturn=frame.Profiles?.GroveEastReturn==true;
         const int first=SecretGrove.HighTop-38;
         var upper=new StairBowl(SecretGrove.Summit,SecretGrove.Board(SecretGrove.Summit),26);
         var lower=new StairBowl(SecretGrove.Rise,SecretGrove.Board(SecretGrove.Rise),33);
@@ -166,7 +223,7 @@ internal sealed partial class Terrain
                 return upper.Height(col-(SecretGrove.HighLeft+SecretGrove.HighRight)*.5f,row-SecretGrove.HighTop);
             if(approach && band==SecretGrove.Band.Lower)
                 return lower.Height(col-(SecretGrove.LowLeft+SecretGrove.LowRight)*.5f,row-SecretGrove.LowTop);
-            return SecretGrove.RockHeight(band,col,row);
+            return SecretGrove.SculptedHeight(band,col,row,relief);
         }
 
         for(int row=Math.Max(0,400-area.Y);row<Math.Min(h,846-area.Y);row++)
@@ -175,11 +232,17 @@ internal sealed partial class Terrain
             int i=row*w+x,worldX=x+area.X,worldY=row+area.Y;
             var tile=Tile(x,row);
             if(!tile.GroveTerrace || !HilltopDry(tile) || Bank(i) || CoastAt(x,row)!=null)continue;
-            var band=SecretGrove.At(worldX+.5f,worldY+.5f);
+            var band=SecretGrove.FittedBand(worldX,worldY,relief,eastReturn);
             if(band==SecretGrove.Band.None)
             {
                 if(tile.GroveSand || SecretGrove.SouthLanding(worldX+.5f,worldY+.5f))
                     SetHilltopFlat(x,row,0);
+                else if(relief!=null && SecretGrove.NearbyBand(worldX,worldY,eastReturn) is not SecretGrove.Band.None and var neighbor)
+                {
+                    // A transparent pixel beside the rock belongs to
+                    // the landing exposed behind its painted outline.
+                    SetHilltopFlat(x,row,SecretGrove.Fringe(neighbor,worldX,worldY));
+                }
                 continue;
             }
             if(band is SecretGrove.Band.UpperSteps or SecretGrove.Band.LowerSteps)
@@ -194,7 +257,9 @@ internal sealed partial class Terrain
                 worldX is >=SecretGrove.LowLeft and <SecretGrove.LowRight;
             float Z(int dx,int dy)=>Height(band,worldX+dx,worldY+dy,approach);
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-            bool wall=!approach && cell.Top-cell.Bottom>.35f;
+            float Plane(int dy)=>(SecretGrove.RockHeight(band,worldX,worldY+dy)+
+                SecretGrove.RockHeight(band,worldX+1,worldY+dy))*.5f;
+            bool wall=!approach && Plane(0)-Plane(1)>.35f;
             SetHilltopCell(x,row,cell,wall);
         }
     }

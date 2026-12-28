@@ -89,6 +89,7 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
+        ReadGroveCliffs(layer,front,Sheet);
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
             for(int y=0;y<4;y++)
             for(int x=31;x<=37;x++)
@@ -195,7 +196,7 @@ internal sealed partial class Capture
             // new cliff foot to the map's walkable level graph.
             if(ReviewCliffMap.VineWall(layer,x,y))
             {
-                profiles.VineWall(i);
+                ReadVineRelief(layer,x,y,i,Sheet);
                 vinePaint[(i%cols,i/cols-2)]=697;
                 vinePaint[(i%cols,i/cols-1)]=729;
             }
@@ -281,6 +282,7 @@ internal sealed partial class Capture
 
     void FitCliffs()
     {
+        FitGroveCliffs();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;
