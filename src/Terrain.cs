@@ -990,7 +990,8 @@ internal sealed partial class Terrain
             int x=i%w,y=i/w;
             if(x<first || x>=end || !StairShoulderBack(i))continue;
             float bottom=Corners(i-w).Bottom;
-            for(int row=y+(int)MathF.Ceiling(bottom-.5f);row<Math.Min(h,y+shelf);row++)
+            int start=Math.Max(0,y+(int)MathF.Ceiling(bottom-.5f));
+            for(int row=start;row<Math.Min(h,y+shelf);row++)
                 floor[row*w+x]=(short)MathF.Floor(bottom);
         }
 

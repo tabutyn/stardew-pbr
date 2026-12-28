@@ -1209,6 +1209,13 @@ internal static class ElevationEditorChecks
             stair.HasCorners(rear) && stair.Corners(rear).Bottom<0 && stair.StairShoulderBack(StairAt(1561,1489)) &&
             stair.Height(StairAt(1582,1455))==0,
             "the Forest approach dips to a level first board while its cheek and rear cut stay upright");
+        var clippedStairs=Sample(1504,1488,192,192,drawing);
+        var clipped=new Terrain(clippedStairs,clippedStairs.Tiles!);
+        int clippedRear=1561-1504;
+        check(clipped.StairShoulderBack(clippedRear+192) &&
+            clipped.FloorAt(clippedRear)==stair.FloorAt(StairAt(1561,1488)) &&
+            clipped.FloorAt(clippedRear)<0,
+            "the rear stair shadow floor retains its signed depth when the bowl crosses the top of the capture");
         var river=Sample(832,1536,96,256,connected);
         var floor=new Terrain(river with {ElevationEdits=ElevationEdits.Empty},river.Tiles!).WithEdits(river);
         check(Enumerable.Range(1536,256).All(y=>heights(850,y)==floor.Height((y-1536)*96+18)),
