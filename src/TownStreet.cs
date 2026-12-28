@@ -98,6 +98,15 @@ internal static class TownStreet
     internal static bool Fixture(Design model)=>TownDetails.Model(model) || model is Design.MapTownLamp or Design.MapTownFence or
         Design.MapTownBin or Design.MapTownSwings or Design.MapTownSlide;
 
+    internal static bool QuestIndicator(float x,float y,float u,float v,float w,float h,float drawWidth,float drawHeight)
+    {
+        static bool Near(float actual,float expected)=>Math.Abs(actual-expected)<.02f;
+        bool Bubble(float left,float top,float sourceX,float sourceY,int width,int height)=>
+            Near(x,left) && Math.Abs(y-top)<=3 && Near(u,sourceX) && Near(v,sourceY) &&
+            Near(w,width) && Near(h,height) && Near(drawWidth,width) && Near(drawHeight,height);
+        return Bubble(654,868,141,465,20,24) || Bubble(658,872,175,425,12,12);
+    }
+
     // Match both ends before adopting a repeated lamp, bin or picket
     // column. A single matching tile can be a reused decoration.
     internal static (Design Model,int Rows) Column(int first)=>first switch

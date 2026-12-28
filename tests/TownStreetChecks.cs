@@ -4,6 +4,12 @@ internal static class TownStreetChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        check(TownStreet.QuestIndicator(654,868.23f,141.001f,465.001f,19.998f,23.998f,20,24) &&
+            TownStreet.QuestIndicator(658,871.2f,175.001f,425.001f,11.998f,11.998f,12,12) &&
+            !TownStreet.QuestIndicator(654,868,141,465,20,24,16,24) &&
+            !TownStreet.QuestIndicator(655,868,141,465,20,24,20,24) &&
+            !TownStreet.QuestIndicator(654,868,175,425,12,12,12,12),
+            "only the two exact anchored native quest overlay draws stay out of Town geometry");
         check(TownStreet.Doors.Length==11 && TownStreet.Doors.All(d=>
             TownStreet.Door(d.X,d.Y,d.Frame)==d.Model && TownStreet.Door(d.X+1,d.Y,d.Frame)==Design.None &&
             TownStreet.Door(d.X,d.Y,d.Frame+1)==Design.None),

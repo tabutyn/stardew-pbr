@@ -326,6 +326,7 @@ internal sealed partial class Capture
         var offset=recording==null?actorPass!.Area:captureArea;
         var clip=recording==null?default:new Rectangle(v.X/4-offset.X,v.Y/4-offset.Y,v.Width/4,v.Height/4);
         var size=new Vector2(tex.Width,tex.Height);
+        bool townCursors=recording!=null && tex==Game1.mouseCursors && Game1.currentLocation?.Name=="Town";
         for(int i=__0;i+3<__1;i+=4)
         {
             var a=____vertexArray[i]; var b=____vertexArray[i+1]; var d=____vertexArray[i+2];
@@ -341,7 +342,12 @@ internal sealed partial class Capture
                 mill && !Builder.MillSail(uv.X,uv.Y,span.X,span.Y) ||
                 shipping && (ShippingLid.Phase(uv.X,uv.Y,span.X,span.Y)<0 ||
                     Math.Abs(r.X/4-ShippingLid.FrameWidth)>.02f || Math.Abs(s.Y/4-ShippingLid.FrameHeight)>.02f))continue;
-            list.Add(new(tex,clip,new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4-new Vector2(offset.X,offset.Y),
+            var worldPosition=new Vector2(v.X+a.Position.X,v.Y+a.Position.Y)/4;
+            // The native bobbing quest prompt is drawn into the game
+            // image but the bulletin board owns the world surface here.
+            if(townCursors && TownStreet.QuestIndicator(worldPosition.X,worldPosition.Y,uv.X,uv.Y,
+                span.X,span.Y,r.X/4,s.Y/4))continue;
+            list.Add(new(tex,clip,worldPosition-new Vector2(offset.X,offset.Y),
                 new Vector2(r.X,r.Y)/4,new Vector2(s.X,s.Y)/4,uv,span,a.Color));
         }
     }
