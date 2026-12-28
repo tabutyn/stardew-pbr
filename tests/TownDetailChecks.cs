@@ -375,6 +375,28 @@ internal static class TownDetailChecks
             TownNative.PebbleStone(135,217,255) && TownNative.PebbleStone(97,79,73) &&
             !TownNative.PebbleStone(242,131,58) && !TownNative.PebbleStone(68,163,24),
             "the tiny rock has a rounded cap while fall leaves and summer grass belong to the ground");
+        byte[] SmallArt(int height,Func<int,int,bool> ink)=>
+            Enumerable.Range(0,16*height).Select(i=>ink(i%16,i/16)?(byte)1:(byte)0).ToArray();
+        var stumpArt=SmallArt(32,(x,y)=>y is >=8 and <28 && x is >=5 and <=12 ||
+            y is >=18 and <=24 && x is >=2 and <=4 ||
+            y is >=20 and <=25 && x is >=13 and <=14 ||
+            y is >=27 and <=29 && x is >=1 and <=14 ||
+            y>=30 && x is >=1 and <=3 or >=7 and <=9 or >=12 and <=14);
+        var nativeStump=Builder.TownHardware(Design.TownStump,16,32,stumpArt);
+        bool Exact(Structure mesh,byte[] paint)=>
+            mesh.NativeContacts && mesh.WorldFaces.All(f=>f.CastsShadow) &&
+            Enumerable.Range(0,paint.Length).All(i=>mesh.Hit(i%16,i/16,out _,out _)==(paint[i]!=0));
+        check(Exact(nativeStump,stumpArt) &&
+            nativeStump.Hit(8,9,out float sawCut,out var endGrain) && sawCut>16 && endGrain.Z>.99f &&
+            new[]{2,8,13}.All(x=>nativeStump.Hit(x,31,out float tip,out _) && tip<.5f),
+            "the measured stump's cut plane and separate ground toes are the same faces that cast");
+        var chipArt=SmallArt(16,(x,y)=>y is >=4 and <=8 && x is >=3 and <=11 ||
+            y==9 && x is 5 or 7 or 9 || y==10 && x is 5 or 9);
+        var nativePebble=Builder.TownHardware(Design.TownPebble,16,16,chipArt);
+        check(Exact(nativePebble,chipArt) &&
+            nativePebble.Hit(7,6,out float crownHeight,out var crownNormal) && crownHeight>3 && crownNormal.Z>.9f &&
+            nativePebble.Hit(9,10,out float chipHeight,out _) && chipHeight<crownHeight,
+            "the rounded low stone includes only the native chips and leaves the perforated edge open");
         var spade=Build(Design.TownSpade,16,48);
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),

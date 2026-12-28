@@ -14,7 +14,9 @@ internal sealed partial class Builder
         (d is Design.TownJoin or Design.TownSewer) && w==32 && h==32 ||
         (d is Design.TownGrave or Design.TownGraveSide) && w==16 && h==32 ||
         (d is Design.TownSideBench or Design.TownRightBench) && w==16 && h==48 ||
-        d==Design.TownBench && w>=32 && h==32;
+        d==Design.TownBench && w>=32 && h==32 ||
+        d==Design.TownStump && w==16 && h==32 ||
+        d==Design.TownPebble && w==16 && h==16;
 
     internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
@@ -30,6 +32,8 @@ internal sealed partial class Builder
                 builder.FitTownGrave(design==Design.TownGraveSide,Ink);depth=12;break;
             case Design.TownSewer: builder.FitTownSewer(Ink);depth=32;break;
             case Design.TownBench: builder.FitTownBench(w,Ink);depth=13;break;
+            case Design.TownStump: depth=builder.FitTownStump(Ink);break;
+            case Design.TownPebble: depth=builder.FitTownPebble(Ink);break;
             case Design.TownSideBench:
             case Design.TownRightBench:
                 builder.FitTownSideBench(design==Design.TownRightBench,Ink);depth=30;break;
@@ -86,6 +90,79 @@ internal sealed partial class Builder
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,14,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    int FitTownStump(Func<int,int,bool> ink)
+    {
+        const int w=16,h=32;
+        var outlines=new (int Left,int Right)[h+1];
+        int crown=h;
+        for(int y=0;y<=h;y++)
+        {
+            int left=w,right=0;
+            for(int x=0;x<w;x++)
+                if(ink(x,y) || ink(x,y-1))
+                {
+                    left=Math.Min(left,x);
+                    right=x+1;
+                }
+            outlines[y]=(left,right);
+            if(right>left)crown=Math.Min(crown,y);
+        }
+        // At row 15 only the stem remains. Its measured sides establish
+        // the center and curvature independently of flared root paint.
+        var stem=outlines[15];
+        float center=(stem.Right+stem.Left)*.5f;
+        float radius=Math.Max(1,(stem.Right-stem.Left)*.5f);
+        float cap=16.25f+Math.Clamp(8-crown,0,3)*.72f;
+        return AppendPaintedVolume(w,h,ink,(x,y,_)=>
+        {
+            float across=MathF.Abs(x-center)/radius;
+            float curve=MathF.Sqrt(Math.Max(0,1-across*across));
+            float frontDepth=2.1f+(1-curve)*2.55f;
+            float backDepth=7.1f+curve*3.3f;
+            float below=h-y;
+            float height=Math.Clamp(below-frontDepth,0,cap);
+            float bottom=Math.Clamp(below-backDepth,0,height);
+            if(y>=17)
+            {
+                // Each root fans out along its own painted outline.
+                // Its tip lands on the floor at that projected position.
+                var (left,right)=outlines[y];
+                float span=(x<center?center-left:right-center)-radius;
+                float root=Math.Clamp((across-1)*radius/Math.Max(.5f,span),0,1);
+                height*=1-root;
+                bottom=Math.Min(bottom,height)*(1-root);
+            }
+            return (height,bottom);
+        },compact:true);
+    }
+
+    int FitTownPebble(Func<int,int,bool> ink)
+    {
+        const int size=16;
+        int first=size,last=0;
+        float count=0,center=0;
+        for(int y=0;y<size;y++)
+        for(int x=0;x<size;x++)
+            if(ink(x,y))
+            {
+                first=Math.Min(first,y);
+                last=Math.Max(last,y+1);
+                count++;
+                center+=x+.5f;
+            }
+        if(count==0)return 1;
+        center/=count;
+        float crest=first+(last-first)*.4f;
+        return AppendPaintedVolume(size,size,ink,(x,y,neighbors)=>
+        {
+            // Broad facets meet the low silhouette of this painted chip
+            // cluster. The irregular bottom perforations remain open.
+            float dx=x-center,dy=y-crest;
+            float z=Math.Min(size-y,Math.Max(.18f,3.2f-.10f*dx*dx-.105f*dy*dy+.12f*neighbors));
+            return (z,0);
+        },compact:true);
     }
 
     void FitTownLamp(Func<int,int,bool> ink)

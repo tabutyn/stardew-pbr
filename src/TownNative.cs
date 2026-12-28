@@ -32,8 +32,8 @@ internal static class TownNative
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or
         Design.TownPots or Design.TownPicnicPot or
-        Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownStump or
-        Design.TownPebble or Design.TownRight or Design.TownCoping or Design.MapSaloon or
+        Design.TownBridge or Design.MapCommunityHall or Design.TownPot or
+        Design.TownRight or Design.TownCoping or Design.MapSaloon or
         Design.TownBird or Design.TownRound or Design.TownDesk or Design.TownTimber or Design.TownTimberPost or
         Design.MapClinicShops;
 
@@ -42,13 +42,11 @@ internal static class TownNative
         int w=shape.Width,h=shape.Height;
         if(d==Design.TownPots && w==48 && h==48)return Builder.TownSeasonalDisplay(shape,pixel);
         bool bridge=d==Design.TownBridge && w==128 && h==32;
-        bool stump=d==Design.TownStump && w==16 && h==32;
-        bool pebble=d==Design.TownPebble && w==16 && h==16;
         bool curb=d==Design.TownCoping && w==48 && h==16;
         bool rider=d==Design.TownBird && w==32 && h==32;
         bool litter=d==Design.TownRound && w==16 && h==16;
         bool post=d==Design.TownTimberPost && w==16 && h==16;
-        var faces=bridge || stump || pebble || curb || rider || litter || post
+        var faces=bridge || curb || rider || litter || post
             ?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
         int rear=shape.RearDepth;
@@ -101,27 +99,6 @@ internal static class TownNative
                 front[x]=(first,last);
             }
             added.SideFenceCap(front,h,shape.RearDepth);
-        }
-        else if(pebble)
-        {
-            var silhouette=new (int Top,int End)[w];
-            for(int x=0;x<w;x++)
-            {
-                int first=h,last=0;
-                for(int y=0;y<h;y++)
-                    if(Ink(x,y)){first=Math.Min(first,y);last=y+1;}
-                silhouette[x]=(first,last);
-            }
-            added.ShapedTownPebble(silhouette);
-        }
-        else if(stump)
-        {
-            var toes=new int[w];
-            for(int x=0;x<w;x++)
-                for(int y=h-1;y>=h-7;y--)
-                    if(Ink(x,y)){toes[x]=y+1;break;}
-            if(toes.Count(y=>y>0)<8)return shape;
-            added.CutTownStump(toes);
         }
         else if(bridge)
         {
