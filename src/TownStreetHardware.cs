@@ -99,6 +99,47 @@ internal sealed partial class Builder
         return new(faces.ToArray(),w,h,14,true,separateShadowParts:true){NativeContacts=true};
     }
 
+    internal static Structure FitTownPicnic(byte[] mask,bool snowy)
+    {
+        const int size=48;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<size && (uint)y<size && mask[y*size+x]!=0;
+        float snow=snowy?.35f:0;
+        // Native rear seat, four top boards and the low near seat. The
+        // dark joints between the boards are shallow cuts in the wood.
+        int rear=builder.AppendPaintedVolume(size,size,(x,y)=>y<17 && Ink(x,y),
+            (x,y,_)=>(5.5f+snow,4.15f),compact:true);
+        builder.AppendPaintedVolume(size,size,(x,y)=>y is >=17 and <=37 && Ink(x,y),(x,y,_)=>
+        {
+            float groove=!snowy && y is 21 or 26 or 31 or 36?.48f:0;
+            float height=8.75f+snow-groove;
+            return (height,Math.Min(height,7.05f));
+        },compact:true);
+        builder.AppendPaintedVolume(size,size,(x,y)=>y is 38 or 39 && Ink(x,y),
+            (x,y,_)=>(Math.Min(6.25f,size-y),4.4f),compact:true);
+        builder.AppendPaintedVolume(size,size,(x,y)=>y is >=40 and <=43 && Ink(x,y),(x,y,_)=>
+        {
+            float z=Math.Min(5.5f+snow,size-y-.35f);
+            return (z,Math.Min(3.8f,z));
+        },compact:true);
+        builder.AppendPaintedVolume(size,size,(x,y)=>y>=44 && Ink(x,y),(x,y,_)=>
+            (Math.Max(0,size-y-1.15f),0),compact:true);
+        // Each narrow end frame has the width of its painted foot.
+        // The middle stays free of crosswise geometry below the top.
+        for(int x=0;x<size;)
+        {
+            if(!Ink(x,46)){x++;continue;}
+            int start=x++;
+            while(x<size && Ink(x,46))x++;
+            builder.Box(start,x,1.75f,27.3f,2.55f,3.85f);
+            builder.LeaningSupport(start,x,4.1f,8.25f,6.3f,2.05f);
+            builder.LeaningSupport(start,x,24.25f,20.3f,6.3f,2.1f);
+        }
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),size,size,Math.Max(30,rear),true,separateShadowParts:true){NativeContacts=true};
+    }
+
     internal static Structure FitTownPlanter(byte[] mask,Func<int,int,uint> art)
     {
         const int w=64,h=48;

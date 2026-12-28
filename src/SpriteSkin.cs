@@ -113,6 +113,13 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=trailer,Depth=trailer.RearDepth};
                 continue;
             }
+            if(art!=null && sprite.Design==Design.TownPicnic && sprite.Width==48 && sprite.Height==48)
+            {
+                bool snowy=(art.Pixel(sprite.X+24,sprite.Y+24)&0xffffff)==0xfbfbf9;
+                var picnic=Builder.FitTownPicnic(mask,snowy);
+                proxies[id]=proxy with {Mesh=picnic,Depth=picnic.RearDepth};
+                continue;
+            }
             if(art!=null && sprite.Design==Design.TownPlanter && sprite.Width==64 && sprite.Height==48)
             {
                 var planter=Builder.FitTownPlanter(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
@@ -294,6 +301,15 @@ internal static class SpriteSkin
             }
             if(art!=null && TownNative.Fitted(sprite.Design))
                 template=TownNative.Attach(template,sprite.Design,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+            if(sprite.Design==Design.TownPicnicPot && sprite.Width==16 && sprite.Height==32 && art!=null)
+            {
+                // The pot art shares the table's datum. Keep the same
+                // shaped vessel and leaf contacts in orbit and shadows.
+                var pot=Shape(template,mask,false,minimumHeight:8.75f,stenciledShadowGaps:true,compactRuns:true);
+                pot.UsePaintedContacts();
+                proxies[id]=proxy with { Mesh=pot };
+                continue;
+            }
             if(sprite.Design==Design.MapCommunityHall && sprite.Width==192 && sprite.Height==160 && art!=null)
             {
                 var hall=TownDetails.HallLeaves(template,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));

@@ -234,6 +234,21 @@ internal static class TownDetailChecks
             picnic.Hit(24,40,out float seat,out var frontFlat) && seat==5.5f && frontFlat.Z>.99f &&
             pot.Underside(8,6)==picnic.Column(24,21) && picnic.Underside(24,21)>4,
             "picnic seats share a level below the flat top and the separate pot rests on the top");
+        byte[] picnicPaint=Enumerable.Range(0,48*48).Select(i=>
+        {
+            int x=i%48,y=i/48;
+            return y is >=14 and <44 && (y!=14 || x is >=3 and <45) ||
+                y is >=44 and <=46 && (x is >=3 and <=5 or >=42 and <=44)?(byte)1:(byte)0;
+        }).ToArray();
+        var boards=Builder.FitTownPicnic(picnicPaint,false);
+        var snowBoards=Builder.FitTownPicnic(picnicPaint,true);
+        check(boards.WorldFaces.All(f=>f.CastsShadow) &&
+            Enumerable.Range(0,picnicPaint.Length).All(i=>boards.Hit(i%48,i/48,out _,out _)==(picnicPaint[i]!=0)) &&
+            boards.Hit(24,23,out float timberTop,out _) && timberTop==8.75f &&
+            boards.Hit(24,26,out float seam,out _) && seam<timberTop &&
+            snowBoards.Hit(24,26,out float coveredSeam,out _) && coveredSeam>timberTop &&
+            !boards.BlocksColumn(24,boards.RearDepth-10,1,5),
+            "picnic boards retain their native seams, snow cover and open space below the table");
         var snowPot=TownNative.Attach(pot,Design.TownPicnicPot,(x,y)=>
             x is >=3 and <=12 && y is >=1 and <=6?0xfffbfbf9u:0);
         var vinePot=TownNative.Attach(pot,Design.TownPicnicPot,(x,y)=>
