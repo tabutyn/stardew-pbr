@@ -143,6 +143,120 @@ internal sealed partial class Builder
         Box(0,16,2,13,15,19);
     }
 
+    internal static Structure FitDogShelter(Design design,byte[] mask,Func<int,int,uint> pixel)
+    {
+        bool kennel=design==Design.MapDogHouse;
+        int w=kennel?48:80,h=kennel?48:96;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        if(kennel)builder.FitKennel(Ink,pixel);
+        else builder.FitDogPen(Ink);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var mesh=new Structure(faces.ToArray(),w,h,kennel?30:72,true,separateShadowParts:true);
+        mesh.UsePaintedContacts();
+        return mesh;
+    }
+
+    void FitDogPen(Func<int,int,bool> ink)
+    {
+        const int w=80,h=96;
+        // The native posts are eight pixels apart. The side caps run from
+        // the rear picket tops to the front tops and wrap the two corners.
+        bool Side(int x,int y)=>(x is >=5 and <=9 or >=71 and <76) && y<66;
+        AppendPaintedVolume(w,h,(x,y)=>Side(x,y) && ink(x,y),(x,y,_)=>
+        {
+            float crown=30.25f-(x is 5 or 8 or 72 or 75?.65f:0);
+            return (Math.Min(h-y,crown),Math.Min(h-y,crown-2.5f));
+        },compact:true);
+        // The two side courses are edge-on in the game. Turn the same
+        // eight-pixel picket pitch through 90 degrees between the corners.
+        // Keep the lower supports under the narrow strip already painted.
+        foreach(var (left,right) in new[]{(5.9f,8.4f),(72.2f,75.2f)})
+        {
+            Box(left,right,1.4f,64.5f,5.8f,8.1f);
+            Box(left,right,1.4f,64.5f,20.3f,22.6f);
+            for(float center=4.5f;center<63;center+=8)
+            {
+                float start=center-3.1f,end=center+3.1f;
+                Box(left,right,start,end,0,26.7f);
+                var a=P(left,start,26.7f);
+                var b=P(right,start,26.7f);
+                var c=P(right,end,26.7f);
+                var d=P(left,end,26.7f);
+                var crestLeft=P(left,center,28.5f);
+                var crestRight=P(right,center,28.5f);
+                Quad(a,b,crestRight,crestLeft,Vector3.UnitZ);
+                Quad(crestLeft,crestRight,c,d,Vector3.UnitZ);
+                Tri(a,crestLeft,d,-Vector3.UnitX);
+                Tri(b,c,crestRight,Vector3.UnitX);
+            }
+        }
+        // Both courses have transverse rails at the painted crosspieces.
+        // The slot between each pair of boards stays clear between rails.
+        for(int course=0;course<2;course++)
+        {
+            int row=course*64;
+            float depth=course==0?64.4f:.65f;
+            AppendPaintedVolume(w,h,(x,y)=>y>=row && y<row+32 && ink(x,y),(x,y,_)=>
+            {
+                int v=y-row;
+                bool rail=v is >=5 and <=10 or >=23 and <=27;
+                float front=Math.Max(0,h-y-depth+(rail?.55f:0));
+                return(front,Math.Max(0,front-(rail?2.2f:1.6f)));
+            },compact:true);
+        }
+    }
+
+    void FitKennel(Func<int,int,bool> ink,Func<int,int,uint> pixel)
+    {
+        const int size=48;
+        bool Ball(int x,int y)=>x>=41 && y is >=36 and <=42;
+        bool Vent(int x,int y)
+        {
+            if(x is <33 or >38 || y is <2 or >16 || !ink(x,y))return false;
+            uint c=pixel(x,y);
+            return (c&255)>(c>>8&255)+4;
+        }
+        float Slopes(int x)=>MathF.Max(16,31-MathF.Max(20-x,x-26)*.77f);
+        bool Roof(int x,int y)
+        {
+            if(x is <4 or >41 || y>=32 || !ink(x,y) || Vent(x,y))return false;
+            if(y<17)return true;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return g>r && g>b || r<20 && g<24 && b<27 && y<30 ||
+                b>160 && b>g+10 && g>r+10 || (c&0xffffff)==0xfbfbf9;
+        }
+        AppendPaintedVolume(size,size,Roof,(x,y,_)=>
+        {
+            float top=MathF.Min(size-y,Slopes(x));
+            return (top,top-1.85f);
+        },compact:true);
+        AppendPaintedVolume(size,size,Vent,(x,y,_)=>
+        {
+            float top=Math.Max(0,size-y-14.5f);
+            return(top,Math.Max(0,top-2.6f));
+        },compact:true);
+        AppendPaintedVolume(size,size,(x,y)=>ink(x,y) && Ball(x,y),(x,y,_)=>
+        {
+            float a=(x-44.5f)/3.75f,b=(y-39.5f)/4;
+            float top=.45f+MathF.Sqrt(Math.Max(0,1-a*a-b*b))*3.2f;
+            return(top,Math.Max(0,top-2.1f));
+        },compact:true);
+        // The dark timber under the scalloped hanging trim is the back
+        // of the chamber. Lead the floor out to the front toe instead of
+        // putting a solid wall across the kennel opening.
+        AppendPaintedVolume(size,size,(x,y)=>ink(x,y) && !Ball(x,y) && !Vent(x,y) && !Roof(x,y),
+            (x,y,_)=>
+        {
+            bool chamber=x is >=10 and <=35 && y is >=31 and <=45;
+            float depth=chamber?Math.Min(12.3f,Math.Max(.55f,(45-y)*.91f)):.75f;
+            float top=Math.Max(0,size-y-depth);
+            return(top,Math.Max(0,top-(chamber?3.55f:1.65f)));
+        },compact:true);
+    }
+
     void MapDogHouse()
     {
         Box(2,10,2,28,0,20);

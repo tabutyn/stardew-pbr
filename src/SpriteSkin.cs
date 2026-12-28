@@ -331,6 +331,13 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=furnishing,Depth=furnishing.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is ({Design:Design.MapDogHouse,Width:48,Height:48} or
+                {Design:Design.MapDogPen,Width:80,Height:96}))
+            {
+                var fitted=Builder.FitDogShelter(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=fitted,Depth=fitted.RearDepth};
+                continue;
+            }
             if(art!=null && TheaterArt.Fit(sprite))
             {
                 var pictureHouse=Shape(template,mask,true,.5f,stenciledShadowGaps:true,compactRuns:true,

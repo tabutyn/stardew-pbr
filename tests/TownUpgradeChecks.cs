@@ -49,5 +49,18 @@ internal static class TownUpgradeChecks
         check(kennel.Underside(24,22)>10 && kennel.Underside(5,22)==0 &&
             pen.Column(40,36)==0 && pen.Column(1,36)>15 && pen.Column(40,70)>15,
             "air passes through the kennel entry and the enclosure remains open in plan");
+        var fencePaint=new byte[80*96];
+        for(int y=0;y<96;y++)
+        for(int x=5;x<76;x++)
+            if(x<9 || x>=72 || (y<32 || y>=64) && (x%8<6 || (y&31) is 6 or 24))
+                fencePaint[y*80+x]=1;
+        var fittedPen=Builder.FitDogShelter(Design.MapDogPen,fencePaint,(_,_)=>0xff0b576au);
+        check(ReferenceEquals(fittedPen.WorldFaces,fittedPen.Faces) &&
+            fittedPen.WorldFaces.All(f=>f.CastsShadow) &&
+            !fittedPen.Hit(40,48,out _,out _) && !fittedPen.Hit(31,13,out _,out _) &&
+            fittedPen.Hit(30,6,out _,out _) && fittedPen.Hit(6,48,out float side,out _) && side>27 &&
+            fittedPen.BlocksColumn(7,fittedPen.RearDepth-36,0,1) &&
+            !fittedPen.BlocksColumn(40,fittedPen.RearDepth-36,0,20),
+            "the native dog pen projects its angled side, cross rails and separated pickets into the same cast geometry");
     }
 }
