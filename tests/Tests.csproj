@@ -234,6 +234,7 @@
     <Compile Include="../src/FarmWalkBasins.cs" />
     <Compile Include="../src/MeadowlandCliffs.cs" />
     <Compile Include="../src/RiverlandRims.cs" />
+    <Compile Include="../src/MountainTrailSteps.cs" />
     <Compile Include="../src/Shoreline.cs" />
     <Compile Include="../src/TreeRelief.cs" />
     <Compile Include="../src/TreeState.cs" />

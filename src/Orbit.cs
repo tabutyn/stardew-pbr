@@ -29,7 +29,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // cache and its single render worker. Reuse it for every camera pose.
 internal sealed class OrbitMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false);
     internal readonly List<Patch> Ground=new();
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
@@ -392,7 +392,7 @@ internal sealed partial class Survey
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
-                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted);
+                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide);
                 }
             }
         }
@@ -965,6 +965,7 @@ internal sealed partial class Survey
                     Quad(new(start,row,z),new(end,row,z),new(end,row+1,z),new(start,row+1,z),Vector3.UnitZ);
                 }
             }
+            if(land.HasRiverlandCrownWall)DrawRiverlandCrown(land,area);
             // A coastal jamb may occupy the foreground where the sea
             // mesh supplies the layer behind it.
             if(land.HasWetCliff && scene.Frame.Profiles is { } coastArt)
@@ -1041,6 +1042,41 @@ internal sealed partial class Survey
             int top=basin.North-area.Y,bottom=basin.South-area.Y;
             Quad(new(left,top,0),new(right,top,0),new(right,bottom,0),new(left,bottom,0),Vector3.UnitZ);
         }
+    }
+
+    // The exposed sides use broad stone faces beneath the cap. Leave
+    // the original camera's water and painted stone silhouettes intact.
+    void DrawRiverlandCrown(Terrain land,MapWindow area)
+    {
+        var outline=RiverlandRims.CrownWalls;
+        float z=land.RiverlandCrownLevel;
+        for(int i=1;i<outline.Length;i++)
+        {
+            var rear=outline[i-1];
+            var front=outline[i];
+            float start=Math.Max(rear.Row,area.Y),end=Math.Min(front.Row,area.Y+h);
+            if(start>=end)continue;
+            Side(rear.Left,front.Left,false);
+            Side(rear.Right,front.Right,true);
+
+            void Side(int from,int to,bool east)
+            {
+                if(Math.Max(from,to)<area.X || Math.Min(from,to)>area.X+w)return;
+                float dx=(to-from)/(float)(front.Row-rear.Row);
+                Vector3 At(float y)=>new(
+                    Math.Clamp(from+dx*(y-rear.Row)-area.X,0,w),y-area.Y+z,z);
+                var n=Vector3.Normalize(new Vector3(1,-dx,0));
+                Wall(At(start),At(end),east?n:-n);
+            }
+        }
+        if(area.Y==0)
+        {
+            int left=Math.Max(0,outline[0].Left-area.X),right=Math.Min(w,outline[0].Right-area.X);
+            if(left<right)Wall(new(left,z,z),new(right,z,z),-Vector3.UnitY);
+        }
+
+        void Wall(Vector3 a,Vector3 b,Vector3 n)=>
+            Quad(a with {Z=Terrain.DefaultWater},b with {Z=Terrain.DefaultWater},b,a,n,unpainted:true,rockSide:true);
     }
 
     // Side walls are edge-on in gameplay. Join the surface boundaries
@@ -1416,11 +1452,11 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false)
     {
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide));
             return;
         }
         if(unpainted && artAngle)return;
@@ -1462,9 +1498,9 @@ internal sealed partial class Survey
             return;
         }
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
-        uint ink=unpainted?OrbitArt.UnpaintedBuilding:0;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink);
+        uint ink=unpainted && !rockSide?OrbitArt.UnpaintedBuilding:0;
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -1528,7 +1564,7 @@ internal sealed partial class Survey
     }
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -1574,8 +1610,8 @@ internal sealed partial class Survey
         bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<0 &&
             (normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0 ||
              scene.Frame.FarmCliffs && normal.Y>.99f && Abs(normal.Z)<.01f);
-        bool sideRock=rock!=null && sheet==null && Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
-            (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null);
+        bool sideRock=rock!=null && sheet==null && (rockSide || Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
+            (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null));
         bool mesaBack=rock!=null && sheet==null && owner<0 && !artAngle && normal.Y<-.99f &&
             Abs(normal.Z)<.01f && scene.Terrain!=null;
         // The game's rope pass overlays the bank at the posts. Keep

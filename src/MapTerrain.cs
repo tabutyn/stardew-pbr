@@ -230,6 +230,7 @@ internal static class MapTerrain
         var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
             !location.isWaterTile(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
+        bool mountainTrail=siteName=="Mountain" && MountainTrailSteps.Native(BackTile,WallTile);
         bool forest=siteName=="Forest";
         bool flowerCliffs=FlowerDanceCliffs.Native(WallTile,FrontTile);
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
@@ -487,6 +488,8 @@ internal static class MapTerrain
                             break;
                         }
             }
+            if(mountainTrail && nativeCliff && walkable && MountainTrailSteps.Stair.CoversTile(x,y))
+                nativeStair=MountainTrailSteps.Stair;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
