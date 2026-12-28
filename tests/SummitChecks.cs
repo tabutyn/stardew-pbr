@@ -44,5 +44,25 @@ internal static class SummitChecks
               Enumerable.Range(11,11).All(x=>view.SurfaceAt(x,16) is { } p &&
                   Math.Abs(p.Z-scene.Pick(x,16).Point.Z)<.002f),
             "the summit matches game-angle rock contacts and gives the sky no surface");
+
+        const int cropWidth=16,padding=SummitArt.RimSearch,stride=cropWidth+2*padding;
+        var croppedPaint=new byte[cropWidth*height];
+        var collar=new byte[stride*(height+2*padding)];
+        for(int y=0;y<height;y++)
+        {
+            Array.Copy(source,y*width+16,croppedPaint,y*cropWidth,cropWidth);
+            Array.Copy(source,y*width,collar,(y+padding)*stride,width);
+        }
+        var cropped=new Scene(new Frame(cropWidth,height,new byte[cropWidth*height*3],new int[cropWidth*height],
+            new[]{new Sprite(Kind.Ground,0,0,cropWidth,height)},Array.Empty<System.Numerics.Vector2>(),
+            Tiles:new TileInfo[2]) {World=new WorldGeometry {SummitPaint=croppedPaint,SummitCollar=collar}});
+        check(Enumerable.Range(0,6).All(x=>Math.Abs(scene.Pick(x+16,16).Point.Z-cropped.Pick(x,16).Point.Z)<.002f &&
+            scene.Pick(x+16,16).Normal==cropped.Pick(x,16).Normal),
+            "a cropped summit rim keeps the grade and normals from its offscreen floor");
+        check(SummitArt.TerrainInk(59,Design.None,58,53,46,255)==SummitArt.Rim &&
+            SummitArt.TerrainInk(139,Design.None,58,53,46,255)==SummitArt.Floor &&
+            SummitArt.TerrainInk(139,Design.None,58,53,46,127)==SummitArt.Sky &&
+            SummitArt.TerrainInk(77,Design.MapSummitBoulder,58,53,46,255)==SummitArt.Sky,
+            "only opaque native terrain supplies the summit grade outside the view");
     }
 }

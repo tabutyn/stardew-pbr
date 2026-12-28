@@ -729,7 +729,7 @@ internal sealed partial class Terrain
             }
         }
         FitMineWalls(f);
-        FitSummitEdges();
+        FitSummitEdges(f.World.SummitCollar);
         FitTunnelWalls(f.Area);
         FitBusStopBluffs(f);
         BuildDesertCliffs(f);
