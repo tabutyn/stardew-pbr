@@ -31,6 +31,36 @@ internal static class TownNative
     internal static bool TireShade(uint ink)=>
         (ink&0xffffff) is 0x0b0e13 or 0x08040d or 0x01040a;
 
+    internal static bool FitFacade(Sprite sprite)=>sprite switch
+    {
+        {Design:Design.MapCommunityHall,Width:192,Height:160}=>true,
+        {Design:Design.MapMuseum,Width:144,Height:128}=>true,
+        {Design:Design.MapBlacksmith,Width:80,Height:127}=>true,
+        {Design:Design.MapSamHouse,Width:128,Height:164}=>true,
+        {Design:Design.MapAlexHouse,Width:142,Height:159}=>true,
+        _=>false
+    };
+
+    internal static float FacadeOffset(Design design,int x,int y,uint ink)=>design switch
+    {
+        Design.MapMuseum=>MuseumFacadeOffset(x,y,ink),
+        Design.MapBlacksmith=>BlacksmithInset(x,y,ink),
+        Design.MapSamHouse=>SamHouseInset(x,y,ink),
+        Design.MapAlexHouse=>AlexHouseOffset(x,y,ink),
+        _=>0
+    };
+
+    internal static float AlexHouseOffset(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(x is >=51 and <=61 && y is >=65 and <=79 && r>g+20 && g>b+8)return 1.30f;
+        if(x is >=76 and <=87 && y is >=120 and <=140 && r>g+19)return 1.65f;
+        if(x is >=49 and <=63 && y is >=129 and <=157)return -1.25f;
+        bool panes=x is >=47 and <=67 && y is >=85 and <=108 ||
+            (x is >=14 and <=34 or >=97 and <=115) && y is >=126 and <=151;
+        return panes && g>r+21 && b>g+8?-.9f:0;
+    }
+
     internal static float SamHouseInset(int x,int y,uint ink)
     {
         if(x is >=49 and <=63 && y is >=133 and <=160)return -1.65f;

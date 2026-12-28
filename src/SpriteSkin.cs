@@ -316,39 +316,21 @@ internal static class SpriteSkin
                 proxies[id]=proxy with { Mesh=pot };
                 continue;
             }
-            if(sprite.Design==Design.MapCommunityHall && sprite.Width==192 && sprite.Height==160 && art!=null)
-            {
-                var hall=TownDetails.HallLeaves(template,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
-                var paintedHall=Shape(hall,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true);
-                paintedHall.UsePaintedContacts();
-                proxies[id]=proxy with { Mesh=paintedHall };
-                continue;
-            }
-            if(sprite.Design==Design.MapMuseum && sprite.Width==144 && sprite.Height==128 && art!=null)
-            {
-                var museumPorch=Shape(template,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
-                    surfaceOffset:(x,y)=>TownNative.MuseumFacadeOffset(x,y,art.Pixel(sprite.X+x,sprite.Y+y)),
-                    keepForward:true);
-                museumPorch.UsePaintedContacts();
-                proxies[id]=proxy with { Mesh=museumPorch };
-                continue;
-            }
-            if(sprite.Design==Design.MapBlacksmith && sprite.Width==80 && sprite.Height==127 && art!=null)
+            if(art!=null && TownNative.FitFacade(sprite))
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
-                var shell=Builder.TownBlacksmithShell(Pixel);
-                var smith=Shape(shell,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
-                    surfaceOffset:(x,y)=>TownNative.BlacksmithInset(x,y,Pixel(x,y)),keepForward:true);
-                smith.UsePaintedContacts();
-                proxies[id]=proxy with {Mesh=smith,Depth=smith.RearDepth};
-                continue;
-            }
-            if(sprite.Design==Design.MapSamHouse && sprite.Width==128 && sprite.Height==164 && art!=null)
-            {
-                var house=Shape(template,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
-                    surfaceOffset:(x,y)=>TownNative.SamHouseInset(x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
-                house.UsePaintedContacts();
-                proxies[id]=proxy with { Mesh=house };
+                var hull=sprite.Design switch
+                {
+                    Design.MapCommunityHall=>TownDetails.HallLeaves(template,Pixel),
+                    Design.MapBlacksmith=>Builder.TownBlacksmithShell(Pixel),
+                    _=>template
+                };
+                int forward=sprite.Design==Design.MapAlexHouse?2:hull.ForwardDepth;
+                var shell=Shape(hull,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:sprite.Design==Design.MapCommunityHall?null:
+                        (x,y)=>TownNative.FacadeOffset(sprite.Design,x,y,Pixel(x,y)),forwardPaint:forward);
+                shell.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=shell,Depth=shell.RearDepth};
                 continue;
             }
             if(measured && ClosedDoor(sprite,mask))
@@ -410,7 +392,7 @@ internal static class SpriteSkin
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
         bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false,
-        Func<int,int,float>? surfaceOffset=null,bool keepForward=false)
+        Func<int,int,float>? surfaceOffset=null,int forwardPaint=0)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -462,7 +444,7 @@ internal static class SpriteSkin
                 low+=far[seed]+shift;
                 n++;
             }
-            float upper=h-y+(keepForward?template.ForwardDepth:0);
+            float upper=h-y+forwardPaint;
             float z=n==0?0:Math.Clamp(high/n,Math.Min(minimumHeight,h-y),upper);
             float rear=n==0?0:Math.Clamp(low/n,0,Math.Max(0,z-.28f));
             if(roots!=null)
@@ -562,7 +544,7 @@ internal static class SpriteSkin
             x+=run-1;
         }
         var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
-            forwardDepth:template.ForwardDepth,physicalFaces:preserveSolid?template.WorldFaces:null,
+            forwardDepth:Math.Max(template.ForwardDepth,forwardPaint),physicalFaces:preserveSolid?template.WorldFaces:null,
             separateShadowParts:(preserveSolid || stenciledShadowGaps) && template.SeparateShadowParts);
         if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight,roots);
         return fitted;

@@ -41,6 +41,16 @@ internal static class TownFormChecks
         check(alex.Hit(30,158,out float houseFoot,out var houseWall) && houseFoot<1 && houseWall.Y>.99f &&
             alex.Hit(139,158,out float eastFoot,out _) && eastFoot<1,
             "George and Evelyn's siding reaches the same ground across the two roof sections");
+        var alexPaint=Enumerable.Range(0,142*159).Select(i=>
+            alex.Hit(i%142,i/142,out _,out _)?(byte)1:(byte)0).ToArray();
+        var alexFacade=SpriteSkin.Shape(alex,alexPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+            surfaceOffset:(x,y)=>TownNative.AlexHouseOffset(x,y,0xff3b6fbeu),forwardPaint:2);
+        check(alexFacade.ForwardDepth==2 &&
+            alexFacade.WorldFaces.Any(f=>f.CastsShadow && f.A.X is >=76 and <=87 && f.A.Y>1) &&
+            alex.Hit(57,144,out float frontDoor,out _) && alexFacade.Hit(57,144,out float insetDoor,out _) &&
+            insetDoor<frontDoor-1 && TownNative.AlexHouseOffset(19,132,0xffe4d494u)<0 &&
+            ReferenceEquals(alexFacade.Faces,alexFacade.WorldFaces),
+            "the painted hanging pot and carved ornament project from the fitted house, with the door and windows inset");
         var hall=Build(Design.MapCommunityHall,192,160);
         var threshold=Build(Design.TownHallSteps,32,16);
         check(!hall.Hit(96,155,out _,out _) && hall.Hit(71,159,out float column,out _) && column<1 &&
@@ -87,7 +97,7 @@ internal static class TownFormChecks
         var forgePaint=Enumerable.Range(0,80*127).Select(i=>
             nativeForge.Hit(i%80,i/80,out _,out _)?(byte)1:(byte)0).ToArray();
         var forgeFit=SpriteSkin.Shape(nativeForge,forgePaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
-            surfaceOffset:(x,y)=>TownNative.BlacksmithInset(x,y,ForgePaint(x,y)),keepForward:true);
+            surfaceOffset:(x,y)=>TownNative.BlacksmithInset(x,y,ForgePaint(x,y)),forwardPaint:nativeForge.ForwardDepth);
         check(forgeFit.WorldFaces.Any(f=>f.CastsShadow && f.A.Y>.3f && f.A.X is >=59 and <=69) &&
             forgeFit.Hit(23,108,out float highBarrel,out _) && forgeFit.Hit(30,120,out float lowBucket,out _) &&
             highBarrel>lowBucket+5 && TownNative.BlacksmithInset(34,70,0xff0b0e13u)<0 &&
@@ -102,7 +112,7 @@ internal static class TownFormChecks
         var museumPaint=Enumerable.Range(0,144*128).Select(i=>
             museum.Hit(i%144,i/144,out _,out _)?(byte)1:(byte)0).ToArray();
         var museumPorch=SpriteSkin.Shape(museum,museumPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
-            surfaceOffset:(x,y)=>TownNative.MuseumFacadeOffset(x,y,0xffd3ffffu),keepForward:true);
+            surfaceOffset:(x,y)=>TownNative.MuseumFacadeOffset(x,y,0xffd3ffffu),forwardPaint:museum.ForwardDepth);
         check(!museumPorch.Hit(88,119,out _,out _) &&
             museumPorch.WorldFaces.Any(f=>f.CastsShadow && f.A.Y>2 && f.A.Z>42) &&
             TownNative.MuseumFacadeOffset(35,83,0xffd3ffffu)>.75f &&
