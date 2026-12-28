@@ -731,6 +731,7 @@ internal sealed partial class Survey
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
+            var wallRuns=new Dictionary<(int,int),int>();
             for(int y=0;y<h;y++)
             for(int x=0;x<w;)
             {
@@ -812,8 +813,28 @@ internal sealed partial class Survey
                             (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
                             land.ReturnDetail(y*w+x)==null && land.Corners(y*w+x)==cell)x++;
                     }
-                    Quad(new(first,y+cell.A,cell.A),new(x,y+topRight,topRight),
-                        new(x,y+1+bottomRight,bottomRight),new(first,y+1+cell.D,cell.D),cell.Normal);
+                    var a=new Vector3(first,y+cell.A,cell.A);
+                    var b=new Vector3(x,y+topRight,topRight);
+                    var c=new Vector3(x,y+1+bottomRight,bottomRight);
+                    var d=new Vector3(first,y+1+cell.D,cell.D);
+                    // Store the actual vertical panel once. A turn, ledge,
+                    // gap or relief sample terminates the solid at its seam.
+                    if(collecting && land.GradedCourse(i) && a.Y==d.Y && b.Y==c.Y &&
+                        cell.A-cell.D==1 && topRight-bottomRight==1)
+                    {
+                        var key=(first,x);
+                        if(wallRuns.TryGetValue(key,out int previous))
+                        {
+                            var panel=mesh!.Ground[previous];
+                            if(panel.D==a && panel.C==b && panel.N==cell.Normal)
+                            {
+                                mesh.Ground[previous]=panel with {C=c,D=d};
+                                continue;
+                            }
+                        }
+                        wallRuns[key]=mesh!.Ground.Count;
+                    }
+                    Quad(a,b,c,d,cell.Normal);
                     continue;
                 }
                 // Batch only identical stair spans. A rock can project
@@ -1284,18 +1305,34 @@ internal sealed partial class Survey
         Triangle(a,b,c,normal,height,underDeck);Triangle(a,c,d,normal,height,underDeck);
     }
 
+    // Keep each child inside its parent on BOTH axes. A weighted float
+    // lerp can move a grid-aligned edge by an ulp, reopening a cut just
+    // closed on the other axis. Order endpoints for identical shared seams.
+    internal static Vector3 WaterCut(Vector3 a,Vector3 b,bool across,float cut)
+    {
+        float first=across?a.X:a.Y,last=across?b.X:b.Y;
+        if(first>last){(a,b)=(b,a);(first,last)=(last,first);}
+        float u=across?a.Y:a.X,v=across?b.Y:b.X;
+        double t=((double)cut-first)/((double)last-first);
+        float along=Math.Clamp((float)(u+((double)v-u)*t),Math.Min(u,v),Math.Max(u,v));
+        return across?new(cut,along,a.Z):new(along,cut,a.Z);
+    }
+
     // Cut flat panels on the same world texel grid, including the
     // slanted triangles between bank knots. Clipping a triangle or
     // rectangle to an axis-aligned window gives at most eight corners.
-    void WaterPatch(Span<Vector3> points)
+    void WaterPatch(Span<Vector3> points,int depth=0)
     {
+        if(points.Length<3)return;
         var lo=points[0];var hi=lo;
         foreach(var p in points){lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);}
         if(!InView((lo+hi)*.5f,(hi-lo)*.5f+new Vector3(0,0,2)))return;
+        if(hi.X<=lo.X || hi.Y<=lo.Y)return;
         bool across=Ceiling(hi.X)-Floor(lo.X)>=Ceiling(hi.Y)-Floor(lo.Y);
         float start=across?lo.X:lo.Y,end=across?hi.X:hi.Y;
         float cut=Floor((Floor(start)+Ceiling(end))*.5f);
-        if(cut>start && cut<end && Rings.Reaches(lo,hi))
+        // Even a 65536 by 65536 panel reaches single texels in 32 bisections.
+        if(depth<32 && cut>start && cut<end && Rings.Reaches(lo,hi))
         {
             Span<Vector3> left=stackalloc Vector3[8],right=stackalloc Vector3[8];
             int l=0,r=0;
@@ -1305,19 +1342,15 @@ internal sealed partial class Survey
                 float a=across?prev.X:prev.Y,b=across?next.X:next.Y;
                 if(a<cut && b>cut || b<cut && a>cut)
                 {
-                    // Always intersect from the lower endpoint so the
-                    // panel on the opposite side gets bit-identical XY.
-                    var q=a<b?Vector3.Lerp(prev,next,(cut-a)/(b-a)):Vector3.Lerp(next,prev,(cut-b)/(a-b));
-                    if(across)q.X=cut;else q.Y=cut;
-                    q.Z=lo.Z;
+                    var q=WaterCut(prev,next,across,cut);
                     left[l++]=right[r++]=q;
                 }
                 if(b<=cut)left[l++]=next;
                 if(b>=cut)right[r++]=next;
                 prev=next;
             }
-            WaterPatch(left[..l]);
-            WaterPatch(right[..r]);
+            WaterPatch(left[..l],depth+1);
+            WaterPatch(right[..r],depth+1);
             return;
         }
         for(int i=0;i<points.Length;i++)points[i].Z+=Rings.At(scene,points[i]);

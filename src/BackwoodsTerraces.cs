@@ -109,7 +109,7 @@ internal sealed partial class Terrain
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
-        foreach(var (band,span) in courses)ApplyBand(band,null,regions,span);
+        foreach(var (band,span) in courses)ApplyBand(band,null,regions,span,solid:frame.Reconstruction.Calibrated);
         FitSouthFlight(network.Drawing,area,rise,frame.Reconstruction);
         FinishTerraces(frame,raw,courses);
         return true;

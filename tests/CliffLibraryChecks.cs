@@ -43,6 +43,30 @@ internal static class CliffLibraryChecks
             CliffArt.Match(442,new CliffArt(367,392,417,442).At)==null &&
             new CliffArt(367,392,417,442,342).Known && !new CliffArt(467,492,517,543).Known,
             "cliff matching requires the correct crest, wall, base and diagonal cap on one sheet");
+        int Tall(int n)=>n switch {7=>467,6=>492,1=>518,_=>-1};
+        var doubleRock=CliffArt.DoubleCourse(543,Tall);
+        check(doubleRock is {Tall:true,Known:true} && CliffArt.DoubleCourse(542,Tall)==null &&
+            CliffArt.DoubleCourse(543,n=>n==6?-1:Tall(n))==null,
+            "a double bluff accepts infill between matched cap and foot pairs only");
+        var tall=new CliffProfile(doubleRock!.Value,Ink);
+        const int width=64,height=208;
+        var stacks=new TileInfo[width*height/256];
+        for(int x=1;x<=2;x++)stacks[10*4+x]=new(false,Cliff:tall);
+        var face=new Frame(width,height,new byte[width*height*3],new int[width*height],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
+            Tiles:stacks,Area:new(448,1552,width,height))
+            {ElevationEdits=ElevationFiles.Seed(new("maps/forest"),"fall"),
+                World=new(){ForestBluffs=true},Reconstruction=Reconstruction.Game};
+        var terrain=new Terrain(face,stacks);
+        var plane=new CliffPlane(100,-108,0);
+        check(terrain.FittedRockColumns==32 && plane.Lip(20).Y==plane.Foot(20).Y &&
+            Enumerable.Range(80,48).All(row=>Math.Abs(terrain.Height(row*width+25)-
+                terrain.Height((row+1)*width+25)-1)<.001) &&
+            terrain.Height(40*width+25)==0 && terrain.Height(185*width+25)==-108,
+            "double Forest rock uses one solid upright body between the two landings");
+        var mesh=Survey.Prepare(new Scene(face));
+        check(mesh.Ground.Any(p=>p.A.Z-p.D.Z>=40 && p.A.Y==p.D.Y && p.B.Y==p.C.Y),
+            "the orbit mesh shares each uninterrupted plumb panel across its height");
         var profile=new CliffProfile(art,Ink);
         check(profile.Columns.Select((s,x)=>s is { } c && c.Lip==1+x%3 && c.Toe==59+x%3).All(b=>b),
             "cliff contours keep attached grass and ignore wall weeds and isolated chips under the base");
