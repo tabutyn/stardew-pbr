@@ -64,6 +64,21 @@ internal static class RailBluffChecks
             RailApproach.Band(62,33)==RailApproach.YardWall && RailApproach.Band(62,47)==0,
             "the north wall, timber flight, and rail-yard face use distinct terrain courses");
 
+        int WestStone(int x,int y)=>(x,y) switch {
+            (10,32)=>368,(13,31)=>467,(16,31)=>468,(17,32)=>492,(23,29)=>469,(23,30)=>494,_=>-1
+        };
+        var west=RailBluff.Terrace((_,_)=>true,upper:true);
+        check(RailApproach.NativeWest(WestStone) && !RailApproach.NativeWest((x,y)=>x==23?-1:WestStone(x,y)) &&
+            west.Contains((6,23)) && west.Contains((15,18)) && !west.Contains((3,24)) && !west.Contains((15,31)),
+            "the native west Railroad shelf fills behind its upper rock courses and stops above the yard");
+        check(RailApproach.WestBand(15,31)==RailApproach.WestWall && RailApproach.WestBand(15,40)==0 &&
+            RailApproach.WestBand(4,36)==RailApproach.WestWall && RailApproach.WestBand(3,36)==0 &&
+            RailApproach.WestBand(4,43)==0 && RailApproach.WestBand(24,32)==0 &&
+            RailApproach.WestBand(26,32)==RailBluff.Stair &&
+            RailApproach.West(230)==(497,607) && RailApproach.West(150).Lip>497 &&
+            RailApproach.West(150).Toe>607,
+            "the lower Railroad wall has one continuous crest and toe from the tunnel side to the steps");
+
         float Step(int row)=>RailApproach.WalkHeight(880,row);
         int turn=1076;
         check(Step(224)==120 && Step(320)==60 && Math.Abs(Step(272)-90)<.001f &&

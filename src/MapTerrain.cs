@@ -207,8 +207,9 @@ internal static class MapTerrain
         bool railBluff=siteName=="Railroad" && RailBluff.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
         bool railUpper=railBluff && RailBluff.NativeUpper(IslandStone);
         bool railEast=railUpper && RailApproach.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
+        bool railWest=railUpper && RailApproach.NativeWest(IslandStone);
         var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
-            !location.isWaterTile(x,y) && (railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
+            !location.isWaterTile(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
         bool forest=siteName=="Forest";
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
@@ -382,10 +383,13 @@ internal static class MapTerrain
             bool walkable=!water && !molten && floor!=null &&
                 location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
             byte railBand=railEast && nativeCliff?RailApproach.Band(x,y):(byte)0;
+            if(railBand==0 && railWest && nativeCliff)
+                railBand=RailApproach.WestBand(x,y);
             if(railBand==0 && railBluff && nativeCliff)
                 railBand=RailBluff.Band(x,y,RailroadArt(buildings,x,y),railTerrace?.Contains((x,y))==true,railUpper);
             if(railBand is RailBluff.Face or RailBluff.Upper or RailApproach.NorthWall or
-                RailApproach.YardWall or RailApproach.MixedStairCheek or RailApproach.EastWalk or RailApproach.EastReturn)foot=0;
+                RailApproach.YardWall or RailApproach.MixedStairCheek or RailApproach.EastWalk or RailApproach.EastReturn or
+                RailApproach.WestWall)foot=0;
             bool outdoor=top!=null && top.TileSheet.SheetWidth==25 &&
                 top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             byte taper=0;

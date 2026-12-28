@@ -477,8 +477,13 @@ public sealed class Probe : Mod
             water=matched[2],waterExpected=expected[2],ground=matched[3],groundExpected=expected[3]};
         File.WriteAllText(WindowPath(job)+".camera.json",JsonSerializer.Serialize(result));
         if(allCameraWindows)
+        {
             File.WriteAllText(WindowPath(job)+".camera-errors.json",JsonSerializer.Serialize(
                 mismatches.Select(p=>new {p.X,p.Y,p.Kind,p.Expected,p.Picked})));
+            if(Value(frame,"ElevationEdits") is { } edits)
+                File.WriteAllText(WindowPath(job)+".camera-guides.json",JsonSerializer.Serialize(
+                    new {Stencils=Value(edits,"Stencils"),Stairs=Value(edits,"Stairs")}));
+        }
     }
 
     void Capture(Job job)
