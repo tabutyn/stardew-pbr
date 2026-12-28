@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 internal static class RailApproach
 {
-    internal const byte NorthWall=5,EastWalk=6,YardWall=7,MixedStairCheek=8,EastReturn=9;
+    internal const byte NorthWall=5,EastWalk=6,YardWall=7,MixedStairCheek=8,EastReturn=9,WestWall=10;
     internal const int StairLeft=842,StairTop=224,StairBottom=320;
     const int NorthLeft=35*16,YardLeft=53*16,ReturnLeft=68*16;
 
@@ -21,6 +21,38 @@ internal static class RailApproach
         (996,548,670),(1012,565,684),(1028,581,704),(1044,596,722),
         (1060,613,737),(1076,628,752),(1092,642,755),(1120,670,763)
     };
+
+    // Between the west tunnel arch and the middle flight. Keep the
+    // ledge on a single level until the stone actually begins.
+    static readonly (int X,int Lip,int Foot)[] WestCourse=
+    {
+        (64,557,628),(80,574,637),(96,587,659),(116,571,669),(132,558,666),(148,535,638),
+        (164,522,614),(188,502,609),(196,497,607),(320,497,607),
+        (332,493,598),(344,485,585),(356,477,578),(368,469,575),
+        (381,456,568)
+    };
+
+    internal static bool NativeWest(Func<int,int,int> stone)=>
+        (stone(10,32),stone(13,31),stone(16,31),stone(17,32),stone(23,29),stone(23,30))==
+        (368,467,468,492,469,494);
+
+    internal static ElevationEdits WestGuides(ElevationEdits survey)
+    {
+        var lines=new TerrainLineBuilder(survey);
+        // The trail at the west end blends into the shelf. The actual
+        // stone guide begins east of it, where both contacts are visible.
+        var stone=WestCourse.Where(p=>p.X>=96).ToArray();
+        lines.SurveyWall(stone.Select(p=>(p.X,p.Lip)).ToArray(),
+            stone.Select(p=>(p.X,p.Foot)).ToArray());
+        return survey.AddSurvey(lines.Finish(survey:true));
+    }
+
+    internal static byte WestBand(int x,int y)
+    {
+        if(x==26 && y is >=28 and <=35)return RailBluff.Stair;
+        return x is >=4 and <=23 && y>=28 && y*16<=West(x*16).Toe+3?WestWall:(byte)0;
+    }
+    internal static (int Lip,int Toe) West(int x)=>At(WestCourse,x);
 
     internal static bool Native(Func<int,int,int> stone,Func<int,int,int> ground)
     {

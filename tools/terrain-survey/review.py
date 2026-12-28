@@ -40,7 +40,8 @@ def app():
     for path in sorted(args.capture.glob("*.bin")):
         key = path.name.rsplit(".", 3)[0]
         x, y, w, h, pixels = source(path)
-        strokes = guides(args.guides, key, args.season)
+        captured = path.with_name(f"{path.name}.camera-guides.json")
+        strokes = json.loads(captured.read_bytes()) if captured.is_file() else guides(args.guides, key, args.season)
         packed = pixels["art"]
         rgb = np.stack([packed & 255, (packed >> 8) & 255, (packed >> 16) & 255], -1)
         color = Image.fromarray(rgb.astype(np.uint8))
@@ -50,7 +51,7 @@ def app():
         relief = Image.fromarray(shade.astype(np.uint8)).convert("RGB")
         fit = ImageDraw.Draw(color)
         contour = ImageDraw.Draw(relief)
-        for line in strokes.get("Stencils", ()):
+        for line in strokes.get("Stencils") or ():
             points = (line["AX"] - x, line["AY"] - y, line["BX"] - x, line["BY"] - y)
             ink = INK[line["Line"]]
             fit.line(points, fill=ink, width=1)
@@ -60,7 +61,7 @@ def app():
             for sample in json.loads(mismatches.read_bytes()):
                 point = (sample["X"] - x, sample["Y"] - y)
                 contour.point(point, fill="#ff2857")
-        for stair in strokes.get("Stairs", ()):
+        for stair in strokes.get("Stairs") or ():
             points = (stair["AX"] - x, stair["AY"] - y, stair["BX"] - x, stair["BY"] - y)
             color_code = "#b7eb8c" if stair["Top"] else "#ff894e"
             fit.line(points, fill=color_code, width=2)

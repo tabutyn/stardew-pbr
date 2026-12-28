@@ -122,6 +122,7 @@ internal sealed partial class Terrain
         var upper=new (int Lip,int Toe)[w+1];
         var north=tiles.Any(tile=>tile.RailBluffBand is RailApproach.NorthWall or RailApproach.EastReturn)?new (int Lip,int Toe)[w+1]:null;
         var yard=tiles.Any(tile=>tile.RailBluffBand==RailApproach.YardWall)?new (int Lip,int Toe)[w+1]:null;
+        var west=tiles.Any(tile=>tile.RailBluffBand==RailApproach.WestWall)?new (int Lip,int Toe)[w+1]:null;
         for(int x=0;x<=w;x++)
         {
             int lip=RailBluff.Lip-area.Y,toe=RailBluff.Toe-area.Y;
@@ -142,6 +143,7 @@ internal sealed partial class Terrain
             upper[x]=(lip,toe);
             if(north!=null)north[x]=NativeCourse(x,RailApproach.North(x+area.X));
             if(yard!=null)yard[x]=NativeCourse(x,RailApproach.Yard(x+area.X));
+            if(west!=null)west[x]=NativeCourse(x,RailApproach.West(x+area.X));
         }
 
         (int Lip,int Toe) NativeCourse(int x,(int Lip,int Toe) measured)
@@ -158,6 +160,7 @@ internal sealed partial class Terrain
             byte band=Tile(x,y).RailBluffBand;
             if(band==0)continue;
             int i=y*w+x,worldRow=y+area.Y,worldColumn=x+area.X;
+            bool tread=worldColumn is >=RailBluff.StairLeft and <RailBluff.StairRight;
             if(band==RailApproach.EastWalk ||
                 band==RailApproach.MixedStairCheek && worldColumn>=RailApproach.StairLeft)
             {
@@ -167,12 +170,15 @@ internal sealed partial class Terrain
                 if(a!=b)SetIncline(i,a,b);
             }
             else if(band is RailBluff.Face or RailBluff.Upper or RailApproach.MixedStairCheek or
-                RailApproach.NorthWall or RailApproach.YardWall or RailApproach.EastReturn)
+                RailApproach.NorthWall or RailApproach.YardWall or RailApproach.EastReturn ||
+                band==RailApproach.WestWall && !tread ||
+                band==RailBluff.Stair && worldColumn>=RailBluff.StairRight)
             {
                 var course=band switch {
                     RailBluff.Upper or RailApproach.MixedStairCheek=>upper,
                     RailApproach.NorthWall or RailApproach.EastReturn=>north!,
                     RailApproach.YardWall=>yard!,
+                    RailApproach.WestWall=>west!,
                     _=>edge
                 };
                 float Z(int px,int row)
@@ -189,7 +195,7 @@ internal sealed partial class Terrain
                 }
                 SetRockCourseCell(i,new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)));
             }
-            else if(band==RailBluff.Stair && worldColumn is >=RailBluff.StairLeft and <RailBluff.StairRight)
+            else if(tread && band is (RailBluff.Stair or RailApproach.WestWall))
             {
                 face[i]=0;
                 crossGrades.Remove(i);
