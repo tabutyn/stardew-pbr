@@ -937,6 +937,21 @@ internal sealed partial class Survey
                 Quad(new(left,start,0),new(right,start,0),new(right,back,0),new(left,back,0),Vector3.UnitZ);
                 Quad(new(right,back,0),new(left,back,0),new(left,back,rise),new(right,back,rise),-Vector3.UnitY);
             }
+            // The stream passes through the opening under this rock.
+            // Keep its fitted bed and draw the native stone in front of it.
+            foreach(var course in land.WaterfallArchRock.GroupBy(i=>i/w))
+            {
+                int y=course.Key;
+                var columns=course.Select(i=>i%w).OrderBy(x=>x).ToArray();
+                for(int i=0;i<columns.Length;)
+                {
+                    int start=columns[i++],end=start+1;
+                    float z=land.Height(y*w+start);
+                    while(i<columns.Length && columns[i]==end && land.Height(y*w+end)==z){i++;end++;}
+                    float row=y+z+.5f;
+                    Quad(new(start,row,z-.5f),new(end,row,z-.5f),new(end,row,z+.5f),new(start,row,z+.5f),Vector3.UnitY);
+                }
+            }
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
@@ -1145,6 +1160,7 @@ internal sealed partial class Survey
             // A fitted stair can change width between two painted rows.
             // Its exposed join stays on that row instead of projecting
             // a flat cap over the adjoining treads or stone.
+            bool townEdge=land.Tile(x,y).TownTerrace || land.Tile(x,y-1).TownTerrace;
             bool shapedStair=land.IsRamp(i) && land.Tile(x,y).NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile} ||
                 land.IsRamp(i-w) && land.Tile(x,y-1).NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile};
             if(land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
@@ -1166,7 +1182,8 @@ internal sealed partial class Survey
                 bool fittedReturn=returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
                     land.CoversPaintedReturn(x,y,d.Z-b.Z) || land.CoversPaintedReturn(x,y,e.Z-c.Z));
                 bool retainingCut=land.StairShoulderBack(i);
-                if(!retainingCut && (side || cavern || cave || fittedReturn || shapedStair || land.OutletGrade(i) || land.OutletGrade(i-w) ||
+                if(!retainingCut && (side || cavern || cave || fittedReturn || townEdge || shapedStair ||
+                    land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing))
                 {
@@ -1215,7 +1232,7 @@ internal sealed partial class Survey
             // sand on this very row. A forward cap would extend over it.
             bool sandTurn=land.Tile(x,y).IslandSandCrossing &&
                 IslandSandCrossing.TurnRow(x+area.X,y+area.Y);
-            if(!sandTurn && !shapedStair && (land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
+            if(!townEdge && !sandTurn && !shapedStair && (land.Traced(i) || land.Traced(i-w) || land.IsRamp(i) || land.IsRamp(i-w) ||
                 land.CutGround(i) || land.CutGround(i-w)) && !land.CapCoversNativeFloor(x,y,low,high))
             {
                 var a=new Vector3(x,y+low,low);

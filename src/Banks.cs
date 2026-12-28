@@ -269,10 +269,19 @@ internal sealed partial class Terrain
             for(int u=0;u<16;u++)
             {
                 int i=(y+v)*w+x+u;
+                if(WaterfallRock(i))
+                {
+                    distance[i]=0;
+                    continue;
+                }
                 var cell=mesh.Sample(u,v);
                 distance[i]=cell.Center<0?byte.MaxValue:(byte)0;
                 elevation[i]=(short)MathF.Floor(cell.Center);
-                if(cell.Center==0 || cell.Center==mesh.Level)continue;
+                if(cell.Center==0 || cell.Center==mesh.Level)
+                {
+                    if(waterfallArchRock.Count!=0 && Tile(x+u,y+v).IslandOutlet)face[i]=0;
+                    continue;
+                }
                 face[i]=14;
                 banks[i]=cell;
             }

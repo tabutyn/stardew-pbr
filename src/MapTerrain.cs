@@ -93,6 +93,9 @@ internal static class MapTerrain
         bool wizardLoft=siteName=="WizardHouse" && WizardRoomArt.NativeStair(
             (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
         bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
+        bool townTerrace=siteName=="Town" && TownTerraces.Native(BackTile,WallTile);
+        bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(
+            (x,y)=>Cell(back,x,y) is { } tile && TownUpgradeArt.Sheet(tile.TileSheet.ImageSource)?tile.TileIndex:-1,WallTile);
         bool tunnel=siteName=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
         string? farmMap=location is Farm?location.mapPath.Value?.Replace((char)92,'/'):visit?.Asset;
         bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
@@ -469,6 +472,9 @@ internal static class MapTerrain
                 GroveSand:secretGrove && SecretGrove.Sand(x,y,IslandSand(x,y)),
                 HilltopCreek:hilltopCreek && x is >=10 and <=32 && y is >=28 and <=37,
                 GorgeSpur:gorgeSpur && x is >=87 and <=94 && y is >=27 and <=40,
+                TownTerrace:townTerrace && x<88 && y<54,
+                TownStoneStairs:townStoneStairs && (x is 20 or 21 && y is >=40 and <=49 ||
+                    x is 48 or 49 && y is >=41 and <=50),
                 DrainLip:forest && dry && x==94 && y is >=100 and <=103 && FirstStone(94,99)==1394 &&
                     FirstStone(94,100)==1345 && FirstStone(94,101)==1345 && FirstStone(94,102)==1345 &&
                     FirstStone(94,103)==1370,

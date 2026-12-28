@@ -28,6 +28,7 @@ Install the probe DLL and its manifest alongside Stardew PBR in the offline copy
 | `PBR_SURVEY_APPLY_GUIDES` | Set to 1 to capture heights from the bundled seasonal guide set. Use separate output folders to compare with the default native terrain capture. |
 | `PBR_SURVEY_VERIFY_FALLBACK` | Set to 1 to check the F6 unsurveyed-map preview on the first window of each selected layout. |
 | `PBR_SURVEY_VERIFY_CAMERA` | Set to 1 to compare terrain depth at the native angle and save a rotated view for the first window of each map. Set to `all` for every window, both rotations and the exact coordinates of depth mismatches. |
+| `PBR_SURVEY_GROUND_MESH` | Set to 1 with camera verification set to `all` to export ground panel coordinates in `*.ground-mesh.json`. Use small windows to localize unwanted surfaces. |
 | `PBR_SURVEY_CLOSEUPS` | Optional file used with camera verification. Each line gives the map asset, source X, projected Y and stored height, separated by spaces. The probe saves textured and clay views from three directions. |
 | `PBR_SURVEY_RESTORED_MAPS` | Set to 1 to apply the native restored stairs in Backwoods, sewer cleanup in the Forest, Mountain bridge and Island trader and resort overlays. Use a separate output folder. |
 | `PBR_SURVEY_COMPARE_MAPS` | Set to 1 with the restored-map option to record both versions of the native tile layers and terrain tags in `*.tiles.json`. |

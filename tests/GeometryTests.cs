@@ -357,9 +357,28 @@ internal static class GeometryTests
         }),"the connected Forest face has no folded corners and fits the game camera after scrolling");
     }
 
+    static void TownStairs(Action<bool,string> check)
+    {
+        const int w=112,h=160;
+        var area=new MapWindow(288,640,w,h);
+        var tiles=Enumerable.Repeat(new TileInfo(false,TownTerrace:true,TownStoneStairs:true),w*h/256).ToArray();
+        var terrain=new Terrain(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area)
+            {Reconstruction=Reconstruction.Game},tiles);
+        var ramp=terrain.Ramps.Single();
+        int Index(int x,int y)=>(y-area.Y)*w+x-area.X;
+        check(ramp.Top+area.Y==684 && ramp.Bottom+area.Y==756 &&
+            terrain.Height(Index(315,679))==54 && terrain.Height(Index(357,679))==54 &&
+            terrain.Corners(Index(336,683)).Bottom==ramp.High &&
+            terrain.Edges(Index(336,684)).Top==ramp.High &&
+            terrain.Edges(Index(336,755)).Bottom==0 && terrain.Height(Index(336,756))==0,
+            "the Town stone stair joins its lowered head to a level field and the lower paving");
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Architecture(check);
+        TownStairs(check);
         Gorge(check);
         Quarry(check);
         QuarryEastReturn(check);
