@@ -17,6 +17,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     // Along the southern bluff the four middle rows are infill, often
     // from the second outdoor sheet. Match the actual cap and toe pairs.
     internal bool Tall {get;init;}=false;
+    internal bool NorthEdge {get;init;}=false;
     internal static CliffArt? DoubleCourse(int foot,Func<int,int> above)
     {
         if(foot is not (542 or 543))return null;
@@ -28,7 +29,9 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
 
     // Many maps replace one piece with a cracked or grass-covered variant.
     // Only the full, same-sheet silhouette qualifies for a shared profile.
-    internal bool Known=>Foot switch {
+    internal bool Known=>NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
+        (442,392,417) or (540,490,515) or (541,491,516) or (542,447 or 492,517 or 448) or
+        (543,493,518) or (544,494,519):Foot switch {
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
         542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
         542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
@@ -50,7 +53,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         _=>false
     };
 
-    internal static CliffArt? Match(int foot,Func<int,int> above,int frontCrest=-1)
+    internal static CliffArt? Match(int foot,Func<int,int> above,int frontCrest=-1,bool northEdge=false)
     {
         if(foot==0)return null;
         if(foot is >=545 and <=548)
@@ -61,6 +64,11 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         int cap=foot switch {442=>342,540=>440,541=>441,544=>444,_=>-1};
         var art=new CliffArt(above(3),above(2),above(1),foot,cap>=0 && above(4)==cap?cap:-1);
         if(art.Known)return art;
+        if(northEdge)
+        {
+            var clipped=art with {NorthEdge=true};
+            if(clipped.Known)return clipped;
+        }
         // These stock map cells put collision or water trim on Buildings
         // and paint the actual crest on Front, at the same source row.
         if(art.Crest is not (16 or 259 or 413) ||
@@ -151,7 +159,7 @@ internal sealed class CliffProfile
             while(b<80 && mask.Sample(u,b)!=0)b++;
             // Only connected grass on the top surface can change the crest.
             int lip=mask.Lip(u,a,Math.Min(b,a+15),a);
-            if(b-lip<(taper?4:32) || Math.Abs(b-foot)>16)continue;
+            if(b-lip<(taper?4:art.NorthEdge?24:32) || Math.Abs(b-foot)>16)continue;
             Columns[u]=new Slice(lip-16,Math.Max(b-16,Contact[u]));
         }
         // Work out the common plane from this season's actual stone.
@@ -172,7 +180,7 @@ internal sealed class CliffProfile
         }
         if(valid>=8)
         {
-            Span=length/valid;
+            if(!art.NorthEdge)Span=length/valid;
             ToeOffset=offset/valid;
         }
         Sculpt(mask);
@@ -348,6 +356,15 @@ internal sealed partial class Terrain
                 return Math.Clamp(plane.Height(y)+detail,Low,High);
             }
             float relief=Profile.Relief(Column,y-Origin);
+            if(Profile.Art.NorthEdge)
+            {
+                // There is no crest in the source. Follow the existing
+                // wall above the visible toe, and taper the relief out
+                // at the map edge and at the soil contact.
+                float mask=Math.Min(1,Math.Max(0,Math.Min(y,Toe-y))/5f);
+                float pitch=Math.Min(1,Axis/Toe);
+                return Math.Clamp(Low+(Toe-y)*pitch+relief*mask,Low,High);
+            }
             if(y<=Lip)return High+relief;
             float t=(y-Lip)/(float)(Toe-Lip);
             float nominal=1-(Axis+Profile.ToeOffset-y)/Profile.Span;
@@ -655,6 +672,13 @@ internal sealed partial class Terrain
                 float axis=CliffArt.Edge(profile.Art.Foot,bottom,u+.5f);
                 int end=profile.Art.Foot is 371 or 396?(int)MathF.Floor(axis):(int)MathF.Round(axis);
                 int start=end-terraceRise;
+                // The north atlas row is wall paint. Its first texel
+                // cannot be used as the top of a new terrace.
+                if(profile.Art.NorthEdge)
+                {
+                    if(bottom!=48 || start>0)continue;
+                    lip=start;
+                }
                 int from=Math.Min(lip,start),to=Math.Max(end,toe);
                 if(to>=h)continue;
                 int low=Level(x,to);

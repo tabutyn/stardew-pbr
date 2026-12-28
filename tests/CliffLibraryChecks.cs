@@ -11,9 +11,9 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==34 && native.Sum(p=>p.Visits.Length)==115 &&
-            native.Select(p=>p.Visit!.Source).Distinct().Count()==30 &&
-            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==38 &&
+        check(pages.Length==4 && native.Length==36 && native.Sum(p=>p.Visits.Length)==117 &&
+            native.Select(p=>p.Visit!.Source).Distinct().Count()==32 &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==40 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
             "native cliff pages keep stable, separate map and foam identities with walkable tour stops");
@@ -79,6 +79,24 @@ internal static class CliffLibraryChecks
             new CliffArt(368,392,417,442).Known && new CliffArt(465,490,515,540).Known &&
             !new CliffArt(296,321,417,443).Known && !new CliffArt(290,490,514,539).Known,
             "native diagonal faces accept their measured crest and foot combinations");
+        int TownEdge(int above)=>above switch {2=>392,1=>417,_=>-1};
+        int BusStopEdge(int above)=>above switch {2=>490,1=>515,_=>-1};
+        check(CliffArt.Match(442,TownEdge,northEdge:true) is {NorthEdge:true,Known:true,Crest:-1} &&
+            CliffArt.Match(540,BusStopEdge,northEdge:true) is {NorthEdge:true,Known:true,Crest:-1} &&
+            CliffArt.Match(442,TownEdge)==null && CliffArt.Match(540,BusStopEdge)==null &&
+            CliffArt.Match(442,j=>j==1?418:TownEdge(j),northEdge:true)==null,
+            "only an exact native retaining course can continue above the north map boundary");
+        var clipped=new CliffProfile(CliffArt.Match(540,BusStopEdge,northEdge:true)!.Value,Ink);
+        var clippedTiles=new TileInfo[16];
+        clippedTiles[2*2]=new(false,CliffFoot:540,Cliff:clipped);
+        var clippedFrame=new Frame(32,128,new byte[32*128*3],new int[32*128],
+            new[]{new Sprite(Kind.Ground,0,0,32,128)},Array.Empty<Vector2>(),Tiles:clippedTiles)
+            {Profiles=new SpriteProfiles(32,128),Reconstruction=Reconstruction.Game};
+        var northRim=new Scene(clippedFrame).Terrain!;
+        check(northRim.GradedCourse(4) && northRim.Height(4)>30 &&
+            northRim.Height(4)<clippedFrame.Reconstruction.CliffRise &&
+            northRim.Height(52*32+4)==0 && northRim.Height(15*32+20)==0,
+            "clipped relief retains the north-edge rock and does not lift either neighboring ground or the toe landing");
         int Tall(int n)=>n switch {7=>467,6=>492,1=>518,_=>-1};
         var doubleRock=CliffArt.DoubleCourse(543,Tall);
         check(doubleRock is {Tall:true,Known:true} && CliffArt.DoubleCourse(542,Tall)==null &&

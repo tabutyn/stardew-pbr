@@ -15,7 +15,7 @@ public sealed class Probe : Mod
 {
     string saveSlot="";
     ulong saveId;
-    string assetsFile="";
+    string assetsFile="",windowsFile="";
     readonly Queue<Job> jobs=new();
     string output="";
     int stage;
@@ -54,6 +54,7 @@ public sealed class Probe : Mod
         restoredTerrain=Environment.GetEnvironmentVariable("PBR_SURVEY_RESTORED_MAPS")=="1";
         compareMaps=restoredTerrain && Environment.GetEnvironmentVariable("PBR_SURVEY_COMPARE_MAPS")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
+        windowsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_WINDOWS")??"";
         if(Environment.GetEnvironmentVariable("PBR_SURVEY_SEASON") is string requested &&
            Enum.TryParse<Season>(requested,true,out var parsed) && Enum.IsDefined(typeof(Season),parsed))
             season=parsed;
@@ -209,6 +210,15 @@ public sealed class Probe : Mod
                 int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
                 catalog.Add(new(loc.Name,key,w,h,loc.IsOutdoors));
                 if(!targets.Add(key))continue;
+                if(!string.IsNullOrWhiteSpace(windowsFile))
+                {
+                    foreach(var (x,y,cropWidth,cropHeight) in CustomWindows(key,w,h))
+                    {
+                        var job=new Job(loc,key,x,y,cropWidth,cropHeight,w,h,layout);
+                        if(!File.Exists(WindowPath(job)))jobs.Enqueue(job);
+                    }
+                    continue;
+                }
                 // Use the same window dimensions as terrain-only capture.
                 // The Forest editor captures its entire map in one frame.
                 var captureWindow=HarmonyLib.AccessTools.Method(T("Capture"),"Window").Invoke(null,new object[]{loc,true})!;
@@ -230,6 +240,24 @@ public sealed class Probe : Mod
         }
         File.WriteAllText(Path.Combine(output,"catalog.json"),JsonSerializer.Serialize(catalog,new JsonSerializerOptions{WriteIndented=true}));
         Monitor.Log($"Found {catalog.Count} native location maps, surveying {jobs.Count} windows.",LogLevel.Info);
+    }
+
+    IEnumerable<(int X,int Y,int W,int H)> CustomWindows(string key,int width,int height)
+    {
+        var origins=new HashSet<(int X,int Y)>();
+        foreach(string line in File.ReadLines(windowsFile))
+        {
+            if(string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))continue;
+            string[] parts=line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length!=5)throw new InvalidDataException("A survey window needs a map asset, X, Y, width and height.");
+            if(!parts[0].Equals(key,StringComparison.OrdinalIgnoreCase))continue;
+            var values=parts.Skip(1).Select(s=>int.Parse(s,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            int x=values[0],y=values[1],w=values[2],h=values[3];
+            if(values.Any(v=>v<0 || v%16!=0) || w<16 || h<16 || w>width || h>height ||
+                x>width-w || y>height-h || !origins.Add((x,y)))
+                throw new InvalidDataException($"Invalid or repeated aligned survey window for {key} at ({x},{y}).");
+            yield return (x,y,w,h);
+        }
     }
 
     static IEnumerable<int> Windows(int size,int width)
@@ -538,8 +566,16 @@ public sealed class Probe : Mod
             Game1.viewport.Y=4*(job.Y+job.H/2)-Game1.viewport.Height/2;
             loc.Map.LoadTileSheets(Game1.mapDisplayDevice);
             var warn=(Action<string>)(msg=>Monitor.Log(msg,LogLevel.Warn));
-            var record=HarmonyLib.AccessTools.Method(T("Capture"),"RecordMap")
-                .Invoke(null,new object?[]{loc,false,warn,true})!;
+            object record;
+            if(string.IsNullOrWhiteSpace(windowsFile))
+                record=HarmonyLib.AccessTools.Method(T("Capture"),"RecordMap")
+                    .Invoke(null,new object?[]{loc,false,warn,true})!;
+            else
+            {
+                var areaOverride=Activator.CreateInstance(T("MapWindow"),job.X,job.Y,job.W,job.H)!;
+                record=HarmonyLib.AccessTools.Method(T("Capture"),"RecordWindow")
+                    .Invoke(null,new object?[]{loc,areaOverride,false,warn,true})!;
+            }
             object? guides=null;
             if(applyGuides)
             {
