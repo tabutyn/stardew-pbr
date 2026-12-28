@@ -665,6 +665,27 @@ internal static class TownDetailChecks
             fir.BlocksColumn(32,13,0,9) && !fir.BlocksColumn(6,16,0,9) &&
             ReferenceEquals(fir.WorldFaces,fir.Faces),
             "the mixed-sheet native star and boughs cast from the same rooted tree with an open ground perimeter");
+        bool WinterNativeTile(int x,int y,int tile)=>
+            TownDetails.WinterDisplayTile(x-33,y-74,tile);
+        check(TownDetails.WinterDisplaySheet(@"Maps\winter_town") &&
+            !TownDetails.WinterDisplaySheet("Maps/spring_town") &&
+            TownDetails.WinterDisplay(33,74,WinterNativeTile) &&
+            !TownDetails.WinterDisplay(33,74,(x,y,tile)=>tile!=1016 && WinterNativeTile(x,y,tile)) &&
+            TownDetails.ReviewKey(Design.TownWinterDisplay)==Design.TownPots,
+            "the seasonal Town display uses a tree only with the winter atlas and the complete star-to-bough stack");
+        var streetTreeInk=new byte[48*80];
+        for(int y=0;y<79;y++)
+        {
+            int radius=y<9?3:y==78?1:Math.Min(22,4+y/4);
+            Array.Fill(streetTreeInk,(byte)1,y*48+23-radius,radius*2);
+        }
+        var streetTree=Builder.FitWinterTree(streetTreeInk,(_,_)=>0xff345900u,48,80);
+        check(streetTree.Hit(23,4,out float streetStar,out _) && streetStar>62 &&
+            streetTree.Hit(22,78,out float lowNeedle,out _) && lowNeedle<=2 &&
+            streetTree.BlocksColumn(22,streetTree.RearDepth-11,0,8) &&
+            !streetTree.BlocksColumn(0,streetTree.RearDepth-11,0,3) &&
+            ReferenceEquals(streetTree.Faces,streetTree.WorldFaces),
+            "the winter street tree keeps its native star and low needle tips with a centered grounded trunk");
         var sweetsInk=new byte[256];
         for(int y=2;y<13;y++)
         {

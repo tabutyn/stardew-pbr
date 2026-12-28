@@ -127,7 +127,7 @@ internal sealed partial class Builder
         Design.MapFairBanner=>(96,7), Design.MapFairPicnic=>(48,34),
         var display when FairDisplayArt.Display(display)=>(48,51),
         Design.MapWinterFeastRoast or Design.MapWinterFeastPudding=>(48,66),
-        Design.MapWinterTree=>(64,36),
+        Design.MapWinterTree or Design.TownWinterDisplay=>(64,36),
         var winterGift when TownFestivalArt.Gift(winterGift)=>(16,11),
         Design.TownBrokenFence=>(48,15), Design.TownClayPot=>(16,10), Design.TownFeedBowl=>(16,9),
         Design.TownDogSign=>(16,3), Design.TownYardPot=>(16,12), Design.TownParcelTier=>(16,40),

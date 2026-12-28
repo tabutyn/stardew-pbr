@@ -316,45 +316,46 @@ internal sealed partial class Builder
         Turn(32,14,30,12,12,(7,.97f),(24,1),(25,.65f),(49,.68f),(50,.33f),(71,.35f),(81,.025f));
     }
 
-    internal static Structure FitWinterTree(byte[] mask,Func<int,int,uint> pixel)
+    internal static Structure FitWinterTree(byte[] mask,Func<int,int,uint> pixel,int w=64,int h=96)
     {
-        const int w=64,h=96;
+        float scale=w/64f, axisDepth=14*scale;
         var builder=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         // All four bough courses use their own painted tips. The rear
         // canopy curls back around the trunk rather than following the
         // width of the lowest branches up to the star.
         var rows=new (float Center,float Radius)[h];
+        float root=w/2f;
         for(int y=0;y<h;y++)
         {
             int left=w,right=0;
             for(int x=0;x<w;x++)
-                if(Ink(x,y)){left=Math.Min(left,x);right=Math.Max(right,x);}
-            rows[y]=left<=right?((left+right)*.5f,Math.Max(1,(right-left)*.5f)):(32,1);
+                if(Ink(x,y)){left=Math.Min(left,x);right=Math.Max(right,x+1);}
+            rows[y]=left<right?((left+right-1)*.5f,Math.Max(1,(right-left-1)*.5f)):(w/2f,1);
+            if(w==48 && y>=h-6 && left<right)root=(left+right)*.5f;
         }
         float Bough(int x,int y,float sign)
         {
             var (center,radius)=rows[y];
             float u=Math.Clamp((x-center)/radius,-1,1);
-            float taper=Math.Min(12,radius*.37f);
-            float depth=14+sign*MathF.Sqrt(Math.Max(0,1-u*u))*taper;
+            float taper=Math.Min(12*scale,radius*.37f);
+            float depth=axisDepth+sign*MathF.Sqrt(Math.Max(0,1-u*u))*taper;
             // Sway with each actual tier and retain the low needle tips.
-            return Math.Clamp(h-y-depth+.8f,.26f,h-y);
+            return Math.Min(h-y,MathF.Max(.26f,h-y-depth+.8f));
         }
-        builder.Box(30.65f,33.4f,12.25f,15.1f,0,47);
+        builder.Box(root-1.35f*scale,root+1.4f*scale,12.25f*scale,15.1f*scale,0,47*(h/96f));
         builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=9,(x,y,_)=>
         {
-            float z=Bough(x,y,-1);
-            return(z,Math.Max(0,z-1.25f));
-        },compact:true);
-        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=9 && y<86,(x,y,_)=>
-        {
-            float z=Bough(x,y,1);
-            return(z,Math.Max(0,z-1f));
+            float near=Bough(x,y,-1),far=Bough(x,y,1);
+            // The near and rear arcs enclose the same needles. Keep a
+            // continuous crown and taper back to the individual low tips.
+            float crown=Math.Clamp((h-y-4)/12f,0,1);
+            float rear=near+(far-near)*crown;
+            return(near,Math.Max(0,rear-1.25f));
         },compact:true);
         builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y<9,(x,y,_)=>
         {
-            float z=h-y-13.1f;
+            float z=h-y-13.1f*scale;
             return(z,Math.Max(0,z-2.45f));
         },compact:true);
         // The native gold, red and violet paint marks individual ornaments.
@@ -375,7 +376,7 @@ internal sealed partial class Builder
         },compact:true);
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
-        var tree=new Structure(faces.ToArray(),w,h,36,true,separateShadowParts:true);
+        var tree=new Structure(faces.ToArray(),w,h,(int)(36*scale),true,separateShadowParts:true);
         tree.UsePaintedContacts();
         return tree;
     }

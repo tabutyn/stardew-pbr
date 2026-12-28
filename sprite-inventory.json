@@ -2764,7 +2764,7 @@
     "town:TownPicnic": {"name":"Picnic table","category":"Pelican Town","asset":"Maps/spring_town","frame":1051,"geometryRevision":"6fdf4a6"},
     "town:TownPlanter": {"name":"Town flower bed","category":"Pelican Town","asset":"Maps/spring_town","frame":789,"geometryRevision":"town-detail-1"},
     "town:TownPot": {"name":"Potted flowers","category":"Pelican Town","asset":"Maps/spring_town","frame":56,"geometryRevision":"6fdf4a6"},
-    "town:TownPots": {"name":"Seasonal Town display","category":"Pelican Town","asset":"Maps/spring_town","frame":951,"geometryRevision":"6fdf4a6"},
+    "town:TownPots": {"name":"Seasonal Town display","category":"Pelican Town","asset":"Maps/spring_town","frame":951,"geometryRevision":"native-seasonal-town-display"},
     "town:TownRail": {"name":"Timber rails","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":358,"geometryRevision":"town-native-rail-foot-2"},
     "town:TownRightBench": {"name":"East-facing bench","category":"Pelican Town","asset":"Maps/spring_town","frame":22,"geometryRevision":"town-street-shapes-1"},
     "town:TownRound": {"name":"Discarded metal and red scraps","category":"Pelican Town","asset":"Maps/spring_town","frame":47,"geometryRevision":"town-props-1"},

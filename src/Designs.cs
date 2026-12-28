@@ -153,7 +153,7 @@ internal enum Design
     MapWinterGiftBlue, MapWinterGiftRed, MapWinterGiftGreen, MapWinterSweets,
     TownDogSign, TownYardPot, TownParcelTier,
     MapFairPicnic, MapFairBanner, MapFairProduce, MapFairGrange, MapFairDairy, MapFairFish,
-    MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen,
+    MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
 }
 
 internal static class Designs

@@ -6,7 +6,7 @@ internal static class TownDetails
 {
     internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or
         >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFeedBowl or
-        Design.TownDogSign or Design.TownYardPot or Design.TownParcelTier;
+        Design.TownDogSign or Design.TownYardPot or Design.TownParcelTier or Design.TownWinterDisplay;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
@@ -19,8 +19,23 @@ internal static class TownDetails
         Design.TownClayPot=>Design.TownPot,
         Design.TownFeedBowl=>Design.TownKennel,
         Design.TownParcelTier=>Design.TownPair,
+        Design.TownWinterDisplay=>Design.TownPots,
         _=>d
     };
+    internal static bool WinterDisplaySheet(string sheet)=>
+        sheet.Replace((char)92,'/').Equals("Maps/winter_town",StringComparison.OrdinalIgnoreCase);
+
+    internal static bool WinterDisplayTile(int x,int y,int tile)=>(uint)x<3 && (uint)y<5 &&
+        (y!=0 || x!=0) && tile==887+x+32*y;
+
+    internal static bool WinterDisplay(int left,int top,Func<int,int,int,bool> has)
+    {
+        for(int row=0;row<5;row++)
+        for(int column=row==0?1:0;column<3;column++)
+            if(!has(left+column,top+row,887+column+32*row))return false;
+        return true;
+    }
+
     internal static bool Return(Design d)=>d is Design.TownLeft or Design.TownRight or Design.TownPost;
     internal static int Rise(Design d,int h)=>Math.Min(h-2,d==Design.TownPost?19:26);
     internal static bool BridgeTile(int x,int y,int index)=>(uint)x<8 && (uint)y<2 &&
@@ -303,6 +318,7 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.TownPickup: TownTruck(false);break;
+            case Design.TownWinterDisplay: WinterTree();break;
             case Design.TownPot:
                 TurnRings(8,4.65f,7.98f,4,24,true,(0,.82f),(1.25f,.83f),
                     (4,.94f),(5.85f,.96f),(6.6f,1),(6.8f,.94f),(6.8f,.76f),(5.55f,.72f));

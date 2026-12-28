@@ -321,9 +321,11 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=chair,Depth=chair.RearDepth};
                 continue;
             }
-            if(art!=null && sprite is {Design:Design.MapWinterTree,Width:64,Height:96})
+            if(art!=null && sprite is ({Design:Design.MapWinterTree,Width:64,Height:96} or
+                {Design:Design.TownWinterDisplay,Width:48,Height:80}))
             {
-                var tree=Builder.FitWinterTree(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                var tree=Builder.FitWinterTree(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y),
+                    sprite.Width,sprite.Height);
                 proxies[id]=proxy with {Mesh=tree,Depth=tree.RearDepth};
                 continue;
             }

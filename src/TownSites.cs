@@ -15,6 +15,8 @@ internal sealed partial class MapBuildings
         {
             int stride=sheet.SheetWidth;
             bool Has(int x,int y,int id)=>source.Any(l=>Matches(l,sheet,id,x,y));
+            bool WinterTree(int x,int y)=>TownDetails.WinterDisplaySheet(sheet.ImageSource) &&
+                TownDetails.WinterDisplay(x,y,Has);
             bool Tier(int x,int y)=>Has(x,y,1937) && Has(x,y,1961) &&
                 Has(x,y+1,1937) && Has(x,y+1,1969) && Has(x,y+2,1961);
             var taken=new HashSet<(int,int,int)>();
@@ -95,7 +97,10 @@ internal sealed partial class MapBuildings
                     case 9: Rect(Design.TownMail,1,2);break;
                     case 22: Rect(Design.TownRightBench,1,3);break;
                     case 321: Rect(Design.TownMarker,1,1);break;
-                    case 951: Rect(Design.TownPots,3,3);break;
+                    case 888 when WinterTree(x-1,y):
+                        Place(Design.TownWinterDisplay,x-1,y,3,5,TownDetails.WinterDisplayTile);
+                        break;
+                    case 951 when !WinterTree(x,y-2): Rect(Design.TownPots,3,3);break;
                     case 1141: Rect(Design.TownChair,1,2);break;
                     case 1142: Rect(Design.TownTable,1,2);break;
                     case 1051 when Has(x+1,y+1,1084):Rect(Design.TownPicnic,3,3);break;
