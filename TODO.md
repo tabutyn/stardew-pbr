@@ -110,6 +110,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- [Town east heights and connected terrain redraws](https://github.com/tabutyn/stardew-pbr/commit/b9eb758) flatten the rail field, restore the connected east shelf, and remove the extra river-bank rise. Windows replayed a copy of the user's saved Town guides in all four seasons, with 158,720 matching east terrain samples in the Fall gameplay and editor views. Redrawing a guide now follows connected corners and adjusts nearby vertices. The editor removes Height painting, Auto-fit and Hide. The combined Release build passed 2,637 checks.
+
 - [Note deletion and pixel-aligned Edge strokes](https://github.com/tabutyn/stardew-pbr/commit/d0c00ea3169d60fe622942a1c612c20907de7dbd) add Backspace repeat and platform word shortcuts to the shared comment editor. New drawn and snapped Edges use connected horizontal and vertical steps, including saved joins. Mac Release passed 2,633 checks.
 
 - [Pelican Town exteriors and plantings](https://github.com/tabutyn/stardew-pbr/commit/09b5150c01da097e8a98e512f00e587c2d350701) share placement between gameplay and Object Review. Press **T** from the yard to start at the clinic, then **J** or **Shift+J** to move between 20 stops. The Linux SMAPI check visited all 20, saved and reopened a location note, and found the 50 trees and 79 shrubs on the spring Town sheet. All 1,571,457 building and canopy depth comparisons across 12 overlapping gameplay and review views matched at the game angle. Release passed 2,624 checks. Upgraded and festival layouts still need separate review.
