@@ -576,16 +576,25 @@ internal static class TownDetailChecks
         check(kennel.ColumnGap(8,8).Contains(7) && kennel.Hit(8,6,out float kennelRoof,out var roofNormal) &&
             kennelRoof==14.5f && roofNormal.Z>.99f && kennel.Hit(1,30,out float toe,out _) && toe<1.2f,
             "the kennel keeps a hollow chamber beneath the painted roof and low grounded feet");
+        bool SilverSpring(int x,int y)=>y switch
+        {
+            24 or 25 or 27 or 28=>x is >=12 and <=20,
+            26 or 29=>x is >=13 and <=19,
+            30=>x is >=14 and <=18,
+            _=>false
+        };
         var rider=TownNative.Attach(Build(Design.TownBird,32,32),Design.TownBird,(x,y)=>
             x is >=5 and <=13 && y is >=5 and <=14 ||
             x is >=7 and <=23 && y is >=14 and <=23 ||
             x is >=24 and <=29 && y is >=9 and <=21 ||
             x is >=2 and <=8 && y is >=10 and <=14 ? 0xffb469adu :
-            x is >=12 and <=20 && y is >=24 and <=30?0xffdec9d0u:0);
+            SilverSpring(x,y)?0xffdec9d0u:0);
         check(rider.Hit(9,8,out _,out _) && rider.Hit(27,13,out _,out _) && !rider.Hit(18,10,out _,out _) &&
             rider.WorldFaces.All(f=>f.CastsShadow) && ReferenceEquals(rider.WorldFaces,rider.Faces) &&
             !rider.BlocksColumn(16,rider.RearDepth-2,2.5f,4.5f) &&
             rider.Hit(18,14,out _,out _) &&
+            Enumerable.Range(24*32,8*32).All(i=>i==26*32+20 ||
+                rider.Hit(i%32,i/32,out _,out _)==SilverSpring(i%32,i/32)) &&
             TownNative.RiderSand(34*16+12,194,120,64) && !TownNative.RiderSand(34*16+12,78,79,85) &&
             !TownNative.RiderSand(33*16+12,231,148,40) && TownNative.RiderSand(34*16+12,146,179,203) &&
             !TownNative.RiderSand(34*16+12,255,250,255),

@@ -614,17 +614,22 @@ internal sealed partial class Builder
             bottom=Math.Max(bottom,y+1);
         }
         if(right-left<2)return;
-        // Two repeated silver curves span the measured rows 24–30.
-        // Sweep a real spring around that axis and leave its center open.
-        float center=(left+right)*.5f,radius=(right-left)*.5f-.46f;
-        float lowest=Math.Max(.85f,size-bottom-1.65f);
-        float highest=Math.Max(lowest+.9f,size-top-1.75f);
+        // Fit the two painted silver turns and their dark foot in the
+        // native camera, preserving a continuous wire and a hollow axis.
+        float center=(left+right)*.5f-.024f,radius=(right-left)*.5f-.528f;
+        float lowest=Math.Max(.9f,size-bottom-.059f);
+        float highest=Math.Max(lowest+.9f,size-top-1.79f);
         Turn(center,2.1f,radius*.90f,1.24f,16,(0,.90f),(.64f,1),(1.15f,.88f));
-        Vector3 Coil(float t)=>P(center+radius*MathF.Cos(t*MathF.Tau*2),
-            2.15f+1.22f*MathF.Sin(t*MathF.Tau*2),lowest+(highest-lowest)*t);
+        Vector3 Coil(float t)
+        {
+            float angle=t*MathF.Tau*2-.085f;
+            float axial=t-.5f;
+            return P(center-.275f*axial+(radius+.05f*axial)*MathF.Cos(angle),
+                2.181f+1.339f*MathF.Sin(angle),lowest+(highest-lowest)*t);
+        }
         const int segments=40;
-        for(int j=0;j<segments;j++)TownRod(Coil(j/(float)segments),Coil((j+1f)/segments),.52f,.52f);
-        Turn(center,3.55f,radius*.81f,1.22f,16,(highest-.65f,.93f),(highest+.15f,.82f));
+        for(int j=0;j<segments;j++)TownRod(Coil(j/(float)segments),Coil((j+1f)/segments),.596f,.596f);
+        Turn(center,3.381f,radius*.81f,1.22f,16,(highest-.65f,.93f),(highest+.15f,.82f));
     }
 
     void RiderSection(Func<int,int,bool> belongs,float centerDepth,float thickness)

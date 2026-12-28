@@ -2739,7 +2739,7 @@
     "town:TownBarrel": {"name":"Forge barrel","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":1497,"geometryRevision":"town-native-workshop-2"},
     "town:TownBench": {"name":"Park bench","category":"Pelican Town","asset":"Maps/spring_town","frame":290,"geometryRevision":"6fdf4a6"},
     "town:TownBillboard": {"name":"Joja billboard","category":"Pelican Town","asset":"Maps/spring_town","frame":1840,"geometryRevision":"town-native-4"},
-    "town:TownBird": {"name":"Spring rider","category":"Pelican Town","asset":"Maps/spring_town","frame":1066,"geometryRevision":"6fdf4a6"},
+    "town:TownBird": {"name":"Spring rider","category":"Pelican Town","asset":"Maps/spring_town","frame":1066,"geometryRevision":"native-town-spring-profile"},
     "town:TownBloom": {"name":"Roadside flowers","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":125,"geometryRevision":"town-native-plants-and-bins-1"},
     "town:TownBoard": {"name":"Loose timber","category":"Pelican Town","asset":"Maps/spring_town","frame":1109,"geometryRevision":"town-native-workshop-2"},
     "town:TownBoiler": {"name":"Forge boiler and duct","category":"Pelican Town","asset":"Maps/spring_town","frame":62,"geometryRevision":"8229128"},
