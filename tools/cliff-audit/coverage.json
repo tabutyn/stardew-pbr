@@ -1775,12 +1775,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 59,
-    "typesInReview": 59,
+    "profileTypes": 60,
+    "typesInReview": 60,
     "distinctFrames": 84,
     "framesInReview": 84,
-    "matchedColumns": 3300,
-    "matchedColumnsInReview": 3300,
+    "matchedColumns": 3302,
+    "matchedColumnsInReview": 3302,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -2508,6 +2508,30 @@
         "first": "Maps/Backwoods (28,22)",
         "locations": [
           "Maps/Backwoods"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          295,
+          320,
+          345,
+          542
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Fishing (3,47) \u00B7 Riverland cave",
+        "distance": 37,
+        "placements": 2,
+        "first": "Maps/Farm_Fishing (3,47)",
+        "locations": [
+          "Maps/Farm_Fishing",
+          "Maps/Island_S"
         ],
         "fittedColumns": [
           16,
