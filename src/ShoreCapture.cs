@@ -115,6 +115,9 @@ internal sealed partial class Capture
         {
             int x=i%columns*16,y=i/columns*16;
             if(x+16>w || y+16>h)continue;
+            // Stationary shore profiles sit at water height. Keep the
+            // exact high cap mask where a mapped wall rises out of water.
+            if(cliffCaps.Any(cap=>cap.X==x && cap.Y==y))continue;
             // Older Farm drafts request a broad distance field around the
             // pond. Use that fallback only where no native painted shore
             // is available. A real brush override still wins in Terrain.

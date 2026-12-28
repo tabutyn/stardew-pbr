@@ -6,6 +6,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     readonly List<(int Cell,Atlas Sheet,CliffArt Art)> cliffArt=new();
+    readonly List<(int X,int Y,int Toe,Atlas Sheet,int Frame)> cliffCaps=new();
 
     bool farmCourses;
 
@@ -64,8 +65,40 @@ internal sealed partial class Capture
             if(!sheets.TryGetValue(tile.TileSheet,out var sheet))
                 sheets[tile.TileSheet]=sheet=read(Game1.content.Load<Texture2D>(tile.TileSheet.ImageSource));
             int last=Math.Max(Math.Max(art.Crest,art.Cap),Math.Max(Math.Max(art.Foot,art.Lower),art.Upper));
-            if(sheet is { Width:400,Height:>=352,Art:not null } && (last/25+1)*16<=sheet.Height)
-                cliffArt.Add((i,sheet,art));
+            if(sheet is not { Width:400,Height:>=352,Art:not null } || (last/25+1)*16>sheet.Height)continue;
+            cliffArt.Add((i,sheet,art));
+
+            // A completed course can carry a short raised platform over
+            // the printed water. Identify the upper rim and the matching
+            // Front crest on the same sheet before assigning any solid pixels.
+            if(!hasFront || y<5 ||
+                layer.Tiles[x,y-3] is not {TileIndex:259 or 413} trim || trim.TileSheet!=tile.TileSheet ||
+                front!.Tiles[x,y-3] is not xTile.Tiles.StaticTile crest ||
+                crest.TileSheet!=tile.TileSheet || crest.TileIndex!=art.Crest)continue;
+            int FrameAt(xTile.Tiles.Tile? cell)=>cell is xTile.Tiles.StaticTile && cell.TileSheet==tile.TileSheet
+                ?cell.TileIndex:-1;
+            int top=FrameAt(front.Tiles[x,y-5]);
+            if(top is not (413 or 414 or 438 or 439))top=FrameAt(layer.Tiles[x,y-5]);
+            if(top is not (413 or 414 or 416 or 419 or 438 or 439))continue;
+            bool WaterBehind(int above)=>i/cols>=above && tileData[i-above*cols].Water;
+            if(!WaterBehind(3) && !WaterBehind(4) && !WaterBehind(5))continue;
+            int toe=(i/cols+1)*16-4;
+            AddCap(5,top);
+            int middle=FrameAt(layer.Tiles[x,y-4]);
+            AddCap(4,middle is 441 or 444?middle:-1);
+            AddCap(3,art.Crest);
+            void AddCap(int above,int frame)
+            {
+                int row=i/cols-above;
+                if(row<0)return;
+                var data=tileData[row*cols+i%cols];
+                if(data.Deck || data.Molten || data.SurfaceZ.HasValue || data.Material.HasValue ||
+                    data.NativeWalk.HasValue || data.NativeGrade.HasValue || data.CliffOpening)return;
+                // The inner platform is solid when the native Back is
+                // dry. Over water, a cap requires explicit opaque art.
+                if(frame<0 && data.Water)return;
+                cliffCaps.Add((i%cols*16,row*16,toe,sheet,frame));
+            }
         }
     }
 
@@ -85,6 +118,14 @@ internal sealed partial class Capture
             }
             if(Standard)profiles.RegisterCliff(cell%cols,cell/cols,profile);
             tileData[cell]=tileData[cell] with {Cliff=profile};
+        }
+        foreach(var cap in cliffCaps)
+        {
+            int u=cap.Frame%25*16,v=cap.Frame/25*16;
+            for(int dy=0;dy<16 && cap.Y+dy<h;dy++)
+            for(int dx=0;dx<16 && cap.X+dx<w;dx++)
+                if(cap.Frame<0 || cap.Sheet.Art![(v+dy)*400+u+dx].A>=200)
+                    profiles.CliffCap((cap.Y+dy)*w+cap.X+dx,cap.Toe);
         }
     }
 }

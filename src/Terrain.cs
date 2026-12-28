@@ -553,7 +553,8 @@ internal sealed partial class Terrain
             {
                 int j=row*w+x;
                 var tile=Tile(x,row);
-                if(tile.Water || tile.WestGorgeLanding || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
+                if(tile.Water && f.Profiles?.CliffCapToe(j)!=bottom ||
+                    tile.WestGorgeLanding || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
                 if(tile.CliffOpening)
                 {
                     elevation[j]=(short)low;
@@ -698,7 +699,10 @@ internal sealed partial class Terrain
         }
         if(!f.FarmCliffs && f.Profiles!=null)
         {
-            if(tiles.Any(t=>t.Cliff!=null))FitCliffLibrary();
+            foreach(var (i,toe) in f.Profiles.CliffCaps)
+                if(!IsFace(i) && i/w<toe-terraceRise && !Tile(i%w,i/w).SurfaceZ.HasValue)
+                    elevation[i]=(short)(Level(i%w,toe)+terraceRise);
+            if(tiles.Any(t=>t.Cliff!=null))FitCliffLibrary(f.Profiles);
             TraceCliffs(f.Profiles);
             TrimOpenEnds(f.Profiles);
             foreach(var ramp in Ramps)

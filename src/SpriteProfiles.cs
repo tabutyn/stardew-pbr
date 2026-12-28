@@ -55,6 +55,13 @@ internal sealed class SpriteProfiles
     internal bool? Plank(int x,int y)=>deckTiles.Contains(y/16*((width+15)/16)+x/16)
         ?plankPixels.Contains(y*width+x):null;
 
+    // A projected cap may cover the water tile behind it. Link its
+    // opaque samples to the toe of the measured wall below.
+    readonly Dictionary<int,int> cliffCaps=new();
+    internal IReadOnlyDictionary<int,int> CliffCaps=>cliffCaps;
+    internal int CliffCapToe(int i)=>cliffCaps.GetValueOrDefault(i,-1);
+    internal void CliffCap(int i,int toe)=>cliffCaps[i]=toe;
+
     // Separate turf on the upper cap from the stone underneath it. Only
     // the source tile participates, before shadows and foliage are drawn.
     readonly HashSet<int> turf=new();

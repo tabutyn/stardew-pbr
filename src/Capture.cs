@@ -2664,6 +2664,7 @@ internal sealed partial class Capture
         foreach(var kind in new[]{Kind.Water,Kind.Paving,Kind.Ground,Kind.Wood,Kind.Ridge})
         {materials[kind]=kinds.Count;kinds.Add(kind);}
         int water=materials[Kind.Water];
+        bool hasCliffCaps=profiles.CliffCaps.Count>0;
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
@@ -2681,7 +2682,9 @@ internal sealed partial class Capture
             var tile=tiles[(y/16)*((w+15)/16)+x/16];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(world.Coast?[(y/16)*((w+15)/16)+x/16] is { } piece)
+                if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
+                    owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
+                else if(world.Coast?[(y/16)*((w+15)/16)+x/16] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
                 else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)
                 {
