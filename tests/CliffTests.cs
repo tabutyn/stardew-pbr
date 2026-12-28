@@ -39,6 +39,15 @@ internal static class CliffTests
                 $"both Woodland path edges connect to their crests and bases in {season}");
         }
 
+        check(WildernessPerimeter.TryRead(1240,560,out var lowerField) &&
+            lowerField.A==WildernessPerimeter.Lower && lowerField.Center==WildernessPerimeter.Lower &&
+            !WildernessPerimeter.TryRead(1072,736,out _),
+            "the Wilderness perimeter drops outside the farm and preserves the main field");
+        check(new[]{728,849,960,1056,1128,1170,1200,1264}.All(x=>
+            Enumerable.Range(WildernessPerimeter.Top,WildernessPerimeter.Bottom-WildernessPerimeter.Top)
+            .All(y=>!WildernessPerimeter.TryRead(x,y,out var face) || face.A-face.D<=.976f && face.B-face.C<=.976f)),
+            "the Wilderness cliff fit retains a forward projection all the way around the lower field");
+
         var mountainBoards=new int[,]{{338,339},{339,338},{338,339},{405,405},{276,278}};
         int TrailTile(int x,int y)=>mountainBoards[y,x-9];
         int TrailFoot(int x,int y)=>y==4?(x==8?544:541):-1;
