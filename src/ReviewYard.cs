@@ -198,14 +198,14 @@ internal sealed partial class ReviewYard
             Reload();
             var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
             var existing=markers.LastOrDefault(n=>TryScreen(n,out var point) && Vector2.DistanceSquared(point,mouse)<144);
-            if(existing!=null){editor.Open(existing,true);return;}
+            if(existing!=null){editor.Open(existing,true,live.ReviewScene);return;}
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
-            if(live.ReviewPick(pixel,InRoom || InTown || AssemblyHit(pixel.X,pixel.Y)) is not V3 contact)
+            if(live.ReviewPick(pixel,includeFloor:true) is not V3 contact)
             {
-                Hint("Point at a model and press Z once the scene loads.");
+                Hint("Point at the ground or a model and press Z once the scene loads.");
                 return;
             }
-            if(CreateNote(contact) is { } draft)editor.Open(draft,false);
+            if(CreateNote(contact) is { } draft)editor.Open(draft,false,live.ReviewScene);
         }
     }
 
@@ -684,6 +684,11 @@ internal sealed partial class ReviewYard
 
     internal WorldNote? CreateNote(V3 hit)
     {
+        // An aisle spans a whole column. Its bare floor must never
+        // open a review against the machine at the far end of it.
+        if(Active && !InRoom && GroundSprite.At(live.ReviewScene,hit.X,hit.Y,hit.Z) &&
+            !AssemblyHit((int)hit.X,(int)MathF.Floor(hit.Y-hit.Z)))
+            return new WorldNote {Map=SavedMapName(yard!.NameOrUniqueName),Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z};
         var station=StationAt(hit);
         if(station==null)
         {

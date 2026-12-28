@@ -25,6 +25,10 @@ internal static class FarmGroundChecks
             {Reconstruction=Reconstruction.Game,TurfHeights=field};
         var scene=new Scene(frame);
         var terrain=scene.Terrain!;
+        var offset=new Scene(frame with {Area=new(160,80,w,h)});
+        check(GroundSprite.At(offset,240.5f,100.5f+scene.Height[20*w+80],scene.Height[20*w+80]) &&
+            !GroundSprite.At(offset,240.5f,130.5f,30) && !GroundSprite.At(offset,140,101,1),
+            "ground notes respect the displayed window and reject an actor in front of the grass");
         int i=20*w;
         check(scene.Height[i+12]==0 && scene.Height[i+38]==1 && scene.Height[i+80]==2 &&
             terrain.FloorAt(i+80)==2 && scene.FootSupport(80,20)==2 &&

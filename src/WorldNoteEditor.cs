@@ -26,10 +26,45 @@ internal sealed class WorldNoteEditor
         this.enterSaves=enterSaves;
     }
 
-    internal void Open(WorldNote note,bool existing)
+    // Resolve only on opening a pin, on the game thread. No texture reads
+    // on pointer movement, and no map or graphics references in saved notes.
+    GroundSprite? ReadTile(WorldNote note)
+    {
+        var map=Game1.currentLocation.Map;
+        IEnumerable<GroundSprite> Layers(int x,int y)
+        {
+            foreach(var layer in map.Layers.Reverse())
+            {
+                if(layer.Id is not ("Back" or "Back2" or "Buildings" or "Buildings2" or "Front" or "AlwaysFront") ||
+                    x>=layer.LayerWidth || y>=layer.LayerHeight || layer.Tiles[x,y] is not { } t)continue;
+                yield return new(t.TileIndex,t.TileSheet.ImageSource,layer.Id);
+            }
+        }
+        bool Painted(GroundSprite sprite,int u,int v)
+        {
+            var sheet=Game1.content.Load<Texture2D>(sprite.Sheet);
+            int columns=sheet.Width/16;
+            if(columns==0 || sprite.Number>=columns*(sheet.Height/16))return false;
+            int sx=sprite.Number%columns*16+u,sy=sprite.Number/columns*16+v;
+            if(ShadowTextures.Art(sheet) is { } pixels)return pixels[sy*sheet.Width+sx].A>=128;
+            var pixel=new Color[1];
+            sheet.GetData(0,new Rectangle(sx,sy,1,1),pixel,0,1);
+            return pixel[0].A>=128;
+        }
+        try{return GroundSprite.Visible(note.X,note.Y,note.Z,Layers,Painted);}
+        catch(Exception ex)
+        {
+            log.Log($"Could not identify the ground tile for this note. {ex.Message}",LogLevel.Trace);
+            return null;
+        }
+    }
+
+    internal void Open(WorldNote note,bool existing,Scene? scene)
     {
         Close();
         editing=note.Copy();
+        if(editing.GroundSprite==null && editing.ModelId==null &&
+            GroundSprite.At(scene,note.X,note.Y,note.Z))editing.GroundSprite=ReadTile(note);
         this.existing=existing;
         input=new NoteText(note.Text);
         openingKeyHeld=Keyboard.GetState().IsKeyDown(Keys.Z);
@@ -194,9 +229,7 @@ internal sealed class WorldNoteEditor
         if(openingKeyHeld && Keyboard.GetState().IsKeyUp(Keys.Z))openingKeyHeld=false;
         var panel=Panel;var boxRect=InputRect;
         b.Draw(Game1.staminaRect,panel,new Color(24,29,35));
-        string status=editing.Resolved?"Fixed":"Open";
-        string label=editing.ModelName??"World note";
-        b.DrawString(Game1.smallFont,$"{label} · {status}  ({editing.ModelX??editing.X:F1}, {editing.ModelY??editing.Y:F1}, {editing.ModelZ??editing.Z:F1})",
+        b.DrawString(Game1.smallFont,editing.Header(panel.Width-40,MeasureNote),
             new Vector2(panel.X+20,panel.Y+10),Color.White);
         b.Draw(Game1.staminaRect,boxRect,new Color(12,16,21));
         var lines=NoteLines();
