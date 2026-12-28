@@ -28,6 +28,29 @@ internal static class PublicSceneryChecks
             nativeBasin.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>30) &&
             nativeBasin.WorldFaces.Any(f=>f.CastsShadow && f.A.Z>30),
             "the round stone toe reaches the native base row, with a lower pool and jets that do not block light");
+        var fountainPaint=Enumerable.Range(0,76*87).Select(i=>
+            nativeBasin.Hit(i%76,i/76,out _,out _)?(byte)1:(byte)0).ToArray();
+        const uint jet=0xffeba710,waterBlue=0xffc3790c,stone=0xff6c8eab;
+        uint Active(int x,int y)=>x is 37 or 38 && y is >=9 and <=42?jet:
+            fountainPaint[y*76+x]!=0?stone:0;
+        var running=Builder.FitTownFountain(fountainPaint,Active);
+        var frozen=Builder.FitTownFountain(fountainPaint,
+            (x,y)=>fountainPaint[y*76+x]!=0?stone:0);
+        check(running.NativeContacts && frozen.NativeContacts &&
+            ReferenceEquals(running.Faces,running.WorldFaces) &&
+            running.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>30) &&
+            !frozen.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z>30) &&
+            PublicScenery.FountainJet(0xffe99808u) && !PublicScenery.FountainJet(0xfffffffd) &&
+            frozen.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z==PublicScenery.FountainWater && f.Normal.Z>.99f) &&
+            frozen.WorldFaces.Any(f=>f.CastsShadow && f.A.Z>45),
+            "native cyan jets clear the shadow caster and disappear when the stock fountain is frozen");
+        var basinSprite=new Sprite(Kind.Prop,0,0,76,87,87,61,Design.MapTownFountain);
+        var basinArt=new Cutout(38,87,76,87);
+        basinArt.Paint(37,40,jet);
+        basinArt.Paint(38,40,waterBlue);
+        check(PublicScenery.FountainPoolPaint(basinArt,basinSprite,new(37.5f,40.5f))==new Vector2(38.5f,40.5f) &&
+            PublicScenery.FountainPoolPaint(basinArt,basinSprite,new(38.5f,40.5f))==new Vector2(38.5f,40.5f),
+            "the rotated pool draws the original water palette without painting a second jet on the surface");
         check(PublicScenery.Ruins.Count(r=>r.Design==Design.MapWoodsColumn)==3 &&
             PublicScenery.Ruins[0].Match(1,2,1141) &&
             !PublicScenery.Ruins[0].Match(0,2,1141) &&

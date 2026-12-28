@@ -692,12 +692,13 @@ internal sealed partial class Builder
 
     internal void AppendTown(List<Facet> target,bool casts)
     {
-        foreach(var (a,b,c,outside) in faces)
+        for(int i=0;i<faces.Count;i++)
         {
+            var (a,b,c,outside)=faces[i];
             var cross=Vector3.Cross(b-a,c-a);
             if(cross.LengthSquared()<1e-8f)continue;
             var n=Vector3.Normalize(cross);
-            target.Add(new(a,b,c,Vector3.Dot(n,outside)<0?-n:n,casts));
+            target.Add(new(a,b,c,Vector3.Dot(n,outside)<0?-n:n,casts && transparentFaces?.Contains(i)!=true));
         }
     }
 }

@@ -1660,8 +1660,11 @@ internal sealed partial class Survey
             (Abs(normal.X)>.48f || normal.Y<-.2f);
         bool islandThatch=paint && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandCabin &&
             normal.Z>.03f && normal.Y+normal.Z<.23f && height>foundation+53;
-        bool fountainWall=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapTownFountain &&
-            normal.Y+normal.Z<.08f && Abs(normal.Z)<.4f && height<foundation+scene.Proxies[owner].Art.Height*.29f;
+        bool fountain=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapTownFountain;
+        bool fountainWall=fountain && normal.Y+normal.Z<.08f &&
+            Abs(normal.Z)<.4f && height<foundation+scene.Proxies[owner].Art.Height*.29f;
+        bool fountainPool=fountain && normal.Z>.999f &&
+            Abs(height-foundation-PublicScenery.FountainWater)<.01f;
         bool transportWall=paint && owner>=0 && scene.Proxies[owner].Art.Kind==Kind.Transport &&
             normal.Y+normal.Z<.15f && normal.Z>-.4f;
         bool reviewGround=owner<0 && sheet==null && scene.Frame.World.ReviewBasin!=null;
@@ -1797,6 +1800,8 @@ internal sealed partial class Survey
                     if(ranch)uv=RanchArt.Wrap(scene.Proxies[owner],p,normal,foundation,uv);
                     if(treehouse)uv=IslandTreehouseArt.HiddenPaint(scene.Proxies[owner],p,foundation);
                     if(fountainWall)uv=PublicScenery.FountainWall(scene.Proxies[owner],p,foundation);
+                    if(fountainPool && scene.Frame.World.Paint.TryGetValue(owner,out var poolArt))
+                        uv=PublicScenery.FountainPoolPaint(poolArt,scene.Proxies[owner].Art,uv);
                     if(paint && !artAngle && owner>=0 &&
                        scene.Proxies[owner].Art.Design is (Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine))
                         uv=OrbitArt.TheaterPaint(scene.Proxies[owner],p,normal,foundation,uv);

@@ -43,6 +43,35 @@ internal static class PublicScenery
         };
     }
 
+    internal const float FountainWater=13.2f;
+
+    internal static bool FountainJet(uint c)=>(c&0xffffff) is 0xeba710 or 0xffd614 or
+        0xfffb57 or 0xffec8b or 0xe99808 or 0xeec70c or 0xefed50 or 0xf0df85 or 0xf1f3c2;
+
+    internal static Vector2 FountainPoolPaint(Cutout art,Sprite sprite,Vector2 uv)
+    {
+        bool Water(int x,int y)
+        {
+            if((uint)(x-sprite.X)>=sprite.Width || (uint)(y-sprite.Y)>=sprite.Height)return false;
+            uint c=art.Pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return c>>24>=128 && !FountainJet(c) && (b>r+40 && g>r+18 ||
+                (c&0xffffff) is 0xfffffd or 0xffffc7);
+        }
+        int x=(int)MathF.Floor(uv.X),y=(int)MathF.Floor(uv.Y);
+        if(Water(x,y))return uv;
+        // Vertical spray, the plinth color and the stone rim must not
+        // be baked into the horizontal surface in a rotated view.
+        for(int step=1;step<=18;step++)
+        {
+            if(Water(x-step,y))return new(x-step+.5f,y+.5f);
+            if(Water(x+step,y))return new(x+step+.5f,y+.5f);
+            if(Water(x,y+step))return new(x+.5f,y+step+.5f);
+            if(Water(x,y-step))return new(x+.5f,y-step+.5f);
+        }
+        return new(sprite.X+18.5f,sprite.Y+47.5f);
+    }
+
     internal static Vector2 FountainWall(Proxy proxy,Vector3 point,float level)
     {
         var sprite=proxy.Art;
@@ -66,59 +95,153 @@ internal sealed partial class Builder
         (38,0,61)
     };
 
-    void TownFountain()
+    static (float Near,float Far) FountainEdge(float x)
     {
-        // Follow both painted contours. The lower front wall extends
-        // to the actual toe, including the two short straight sides.
-        const int width=76;
-        const int count=2*(width+1);
-        (float X,float Depth) RimPoint(int i)
+        float folded=Math.Min(x,76-x);
+        var a=TownFountainOutline[0];
+        for(int k=1;k<TownFountainOutline.Length;k++)
         {
-            i%=count;
-            bool far=i>width;
-            int x=far?count-1-i:i;
-            float folded=Math.Min(x,width-x);
-            var a=TownFountainOutline[0];
-            for(int k=1;k<TownFountainOutline.Length;k++)
+            var b=TownFountainOutline[k];
+            if(folded<=b.X)
             {
-                var b=TownFountainOutline[k];
-                if(folded<=b.X)
-                {
-                    float t=(folded-a.X)/(b.X-a.X);
-                    float start=far?a.Far:a.Near,end=far?b.Far:b.Near;
-                    return(x,start+t*(end-start));
-                }
-                a=b;
+                float t=(folded-a.X)/(b.X-a.X);
+                return (a.Near+t*(b.Near-a.Near),a.Far+t*(b.Far-a.Far));
             }
-            return(x,far?61:0);
+            a=b;
         }
+        return (0,61);
+    }
+
+    internal static Structure FitTownFountain(byte[] paint,Func<int,int,uint> pixel)
+    {
+        const int w=76,h=87;
+        const float lip=17.4f;
+        var columns=new (float Near,float Far)[w];
+        bool Ink(int x,int y)=>paint[y*w+x]!=0;
+        for(int x=0;x<w;x++)
+        {
+            var (near,far)=FountainEdge(x+.5f);
+            for(int y=h-1;y>=60;y--)
+                if(Ink(x,y)){near=h-y-1;break;}
+            // Across the middle the sculpture and painted spray cover
+            // the back rim. Fit the exposed runs on both sides first.
+            if(x<34 || x>=43)
+            {
+                int top=(int)MathF.Round(h-far-lip);
+                for(int y=Math.Max(0,top-2);y<=top+3;y++)
+                {
+                    uint c=pixel(x,y);
+                    int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+                    if(Ink(x,y) && r>=b && r>=g-4)
+                    {
+                        far=h-y-lip;
+                        break;
+                    }
+                }
+            }
+            columns[x]=(near,far);
+        }
+        var outline=new Vector2[w+1];
+        for(int x=0;x<=w;x++)
+        {
+            var a=columns[Math.Max(x-1,0)];
+            var b=columns[Math.Min(x,w-1)];
+            outline[x]=new((a.Near+b.Near)*.5f,(a.Far+b.Far)*.5f);
+        }
+        Vector2 Sample(int x)=>new(columns[x].Near,columns[x].Far);
+        outline[0]=1.5f*Sample(0)-.5f*Sample(1);
+        outline[w]=1.5f*Sample(w-1)-.5f*Sample(w-2);
+        var courses=new List<(float Z,float Radius)>{(0,1),(3.75f,1)};
+        // The side-on groove has its own silhouette between the two
+        // stone bands. Infer its trimmed width at each painted row.
+        for(int y=65;y>=58;y--)
+        {
+            int left=0,right=w;
+            while(left<w && !Ink(left,y))left++;
+            while(right>left && !Ink(right-1,y))right--;
+            float radius=Math.Clamp((right-left)/(float)w,.88f,1);
+            float front=30.5f+radius*(outline[0].X-30.5f);
+            float z=h-y-.5f-front;
+            if(z>courses[^1].Z && z<lip)courses.Add((z,radius));
+        }
+        courses.Add((lip,1));
+        var builder=new Builder();
+        builder.TownFountain(outline,pixel,courses);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        int depth=(int)MathF.Ceiling(outline.Max(x=>x.Y));
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    void TownFountain(Vector2[]? outline=null,Func<int,int,uint>? ink=null,
+        IReadOnlyList<(float Z,float Radius)>? courses=null)
+    {
+        const int width=76;
+        var rim=new List<Vector2>(2*(width+1));
+        for(int x=0;x<=width;x++)rim.Add(new(x,outline?[x].X??FountainEdge(x).Near));
+        for(int x=width;x>=0;x--)rim.Add(new(x,outline?[x].Y??FountainEdge(x).Far));
+        // Every horizontal course uses this same outline. Skip points
+        // that lie along an existing straight stretch of the stone.
+        for(int i=rim.Count-1;i>=0;i--)
+        {
+            Vector2 a=rim[i]-rim[(i+rim.Count-1)%rim.Count];
+            Vector2 b=rim[(i+1)%rim.Count]-rim[i];
+            if(MathF.Abs(a.X*b.Y-a.Y*b.X)<.00005f && Vector2.Dot(a,b)>0)rim.RemoveAt(i);
+        }
+        int count=rim.Count;
         Vector3 Ring(int i,float radius,float z)
         {
-            var (x,d)=RimPoint(i);
-            return P(38+radius*(x-38),30.5f+radius*(d-30.5f),z);
+            Vector2 edge=rim[i%count];
+            return P(38+radius*(edge.X-38),30.5f+radius*(edge.Y-30.5f),z);
         }
-        const float coping=17.4f,water=13.2f;
+        const float coping=17.4f,water=PublicScenery.FountainWater;
         var up=Vector3.UnitZ;
+        courses??=new (float Z,float Radius)[]{(0,1),(3.75f,1),(coping,1)};
         for(int i=0;i<count;i++)
         {
             var a=Ring(i,1,0);var b=Ring(i+1,1,0);
-            var c=Ring(i+1,1,3.75f);var d=Ring(i,1,3.75f);
             var e=Ring(i+1,1,coping);var f=Ring(i,1,coping);
             var g=Ring(i+1,.89f,coping);var h=Ring(i,.89f,coping);
             var j=Ring(i+1,.89f,water);var k=Ring(i,.89f,water);
-            var radial=(c+d)*.5f-P(38,30.5f,3.75f);
-            Quad(a,b,c,d,radial);Quad(d,c,e,f,radial);
+            var radial=(a+b)*.5f-P(38,30.5f,0);
+            for(int course=1;course<courses.Count;course++)
+            {
+                var low=courses[course-1];var high=courses[course];
+                Quad(Ring(i,low.Radius,low.Z),Ring(i+1,low.Radius,low.Z),
+                    Ring(i+1,high.Radius,high.Z),Ring(i,high.Radius,high.Z),radial);
+            }
             Quad(f,e,g,h,up);Quad(h,g,j,k,-radial);
+            int pool=faces.Count;
             Tri(P(38,30.5f,water),k,j,up);
+            if(faces.Count>pool)(transparentFaces??=new()).Add(pool);
             Tri(P(38,30.5f,0),b,a,-up);
         }
-        Turn(38,30,7.5f,7,24,(water,1),(17,1),(20,.74f),(24,.55f),(27,.84f),(29,.72f),
-            (34,.42f),(39,.6f),(42,.45f),(45,.77f),(49,.62f),(52,.37f),(54,.42f),(55.7f,.18f));
+        var pedestal=new (float Z,float Scale)[]{(water,1),(17,1),(20,.74f),(24,.55f),(27,.84f),
+            (29,.72f),(34,.42f),(39,.6f),(42,.45f),(45,.77f),(49,.62f),(52,.37f)};
+        Turn(38,30,7.5f,7,24,ink==null?
+            pedestal.Concat(new[]{(54f,.42f),(55.7f,.18f)}).ToArray():pedestal);
+        if(ink!=null)
+        {
+            // The top urn has an uneven rim in the native atlas. The
+            // bronze glyphs remain part of the stone, not the spray.
+            bool Cap(int x,int y)
+            {
+                if(x is <32 or >45 || y>11)return false;
+                uint c=ink(x,y);
+                return c>>24>=128 && (c&255)>=(c>>16&255) && !PublicScenery.FountainJet(c);
+            }
+            AppendPaintedVolume(width,87,Cap,(x,y,_)=>
+            {
+                float near=29.6f+.17f*MathF.Abs(x-39.5f)+Math.Max(0,4-y)*.44f;
+                return (87-y-near,87-y-33.8f);
+            },compact:true);
+        }
         for(int axis=0;axis<4;axis++)
         {
             float dx=MathF.Cos(axis*MathF.PI/2),dy=MathF.Sin(axis*MathF.PI/2);
             var source=P(38+dx*4,30+dy*4,45);
             TownRod(source,source+new Vector3(dx*3,-dy*3,0),1.9f,1.2f);
+            if(ink!=null)continue;
             Vector3 Jet(float t)=>source+new Vector3(13*dx*t,-13*dy*t,21*t*(1-t)-(45-water)*t*t);
             int firstJet=faces.Count;
             for(int i=0;i<12;i++)TownRod(Jet(i/12f),Jet((i+1)/12f),.48f,.48f);
@@ -127,6 +250,65 @@ internal sealed partial class Builder
             transparentFaces??=new();
             for(int i=firstJet;i<faces.Count;i++)transparentFaces.Add(i);
         }
+        if(ink!=null)
+        {
+            FountainSpray(ink,17,36,27);
+            FountainSpray(ink,36,40,43);
+            FountainSpray(ink,40,59,27);
+        }
+    }
+
+    void FountainSpray(Func<int,int,uint> ink,int left,int right,int end)
+    {
+        const int h=87;
+        var stream=new List<(float X,float Y,float Radius)>();
+        int side=right<=36?-1:left>=40?1:0;
+        for(int y=7;y<=end;y++)
+        {
+            float sum=0,firstX=right,lastX=left;
+            int count=0;
+            for(int x=left;x<right;x++)
+            {
+                if(!PublicScenery.FountainJet(ink(x,y)))continue;
+                if(stream.Count>0 && y>12 && MathF.Abs(x+.5f-stream[^1].X)>3.5f)continue;
+                firstX=Math.Min(firstX,x+.5f);
+                lastX=x+.5f;
+                sum+=x+.5f;
+                count++;
+            }
+            if(count==0)continue;
+            float center=sum/count;
+            float radius=Math.Clamp(count*.25f,.34f,.65f);
+            if(side!=0 && y<=11)
+            {
+                // The top of each side arc travels along the first
+                // painted row before dropping. Trace that short stroke.
+                float outside=side<0?firstX:lastX;
+                if(stream.Count==0 && count>=3)
+                    stream.Add((side<0?lastX:firstX,y+.5f,radius));
+                center=.75f*outside+.25f*center;
+            }
+            stream.Add((center,y+.5f,radius));
+        }
+        // Winter contains ice instead of cyan spray. A few isolated
+        // droplets in the pool are not a connected stream.
+        if(stream.Count<8 || stream[0].Y>13)return;
+        float first=stream[0].Y,last=stream[^1].Y;
+        Vector3 At(int i)
+        {
+            var (x,y,_)=stream[i];
+            float t=(y-first)/(last-first);
+            float z=46.5f-(46.5f-PublicScenery.FountainWater)*t*t;
+            return ArtCamera.Surface(x,y-h,z);
+        }
+        int start=faces.Count;
+        for(int i=0;i+1<stream.Count;)
+        {
+            int j=Math.Min(stream.Count-1,i+(i<5?1:2));
+            TownRod(At(i),At(j),stream[i].Radius,stream[j].Radius);
+            i=j;
+        }
+        (transparentFaces??=new()).UnionWith(Enumerable.Range(start,faces.Count-start));
     }
 
     void WoodsRuins(Design design)
