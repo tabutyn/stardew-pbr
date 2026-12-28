@@ -455,8 +455,8 @@ internal sealed class Scene
         if(BeachPierArt.MarineSupport(p.Art.Design) || p.Art.Design==Design.CrabPot)
         {
             int row=p.Art.Design==Design.CrabPot?p.Art.Y+7:y-1;
-            var water=Terrain.Tile(Math.Clamp(x,0,W-1),Math.Clamp(row,0,H-1));
-            if(water.Water)return water.WaterZ??StardewPBR.Terrain.DefaultWater;
+            int u=Math.Clamp(x,0,W-1),v=Math.Clamp(row,0,H-1);
+            if(Terrain.Tile(u,v).Water)return Terrain.WaterLevel(u,v);
         }
         // MapGeometry supplies the foundation for each shelf and rock
         // course. A riverbed or sloped bank at its toe cannot carry it
@@ -473,8 +473,8 @@ internal sealed class Scene
     internal float ActorSupport(Cutout actor)
     {
         var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
-        if(actor.Prop?.Design==Design.CrabPot && Terrain?.Tile(x,y-1) is {Water:true} water)
-            return water.WaterZ??StardewPBR.Terrain.DefaultWater;
+        if(actor.Prop?.Design==Design.CrabPot && Terrain?.Tile(x,y-1) is {Water:true})
+            return Terrain.WaterLevel(x,y-1);
         return actor.IsFarmer || actor.IsHeldTool?FootSupport(x,y):Terrain?.Support(x,y)??0;
     }
 
