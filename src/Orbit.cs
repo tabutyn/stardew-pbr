@@ -1026,6 +1026,39 @@ internal sealed partial class Survey
         bool caves=land.HasCaveCourses;
         bool CliffCap(int i)=>raisedCliff && caps!.CliffCapToe(i)>=0 && !land.Edited(i);
         bool LowerSide(int low,int high)=>!land.IsFace(low) && land.Bed(low)+8<land.Bed(high);
+        // The fitted bank and the raised field can meet along a source
+        // row at different heights. Connect their actual world edges
+        // without spreading the bank over the painted grass.
+        if(scene.Frame.TerraceRise==WalkLevels.HilltopRise)
+        for(int y=Math.Max(0,448-area.Y);y<Math.Min(h,608-area.Y);y++)
+        for(int x=Math.Max(0,160-area.X);x<Math.Min(w,528-area.X);x++)
+        {
+            if(!land.Tile(x,y).HilltopCreek || backdrop && land.OrbitBackdropAt(x,y))continue;
+            int i=y*w+x;
+            if(x>0 && Fitted(x,y)!=Fitted(x-1,y))
+            {
+                var (a,b)=CreekEdge(i-1,x,y,.5f);
+                var (c,d)=CreekEdge(i,x,y,-.5f);
+                if(a!=c || b!=d)Quad(a,c,d,b,a.Z+b.Z>c.Z+d.Z?Vector3.UnitX:-Vector3.UnitX);
+            }
+            if(y==0 || Fitted(x,y)==Fitted(x,y-1))continue;
+            var (_,left)=CreekEdge(i-w,x,y-1,-.5f);
+            var (_,right)=CreekEdge(i-w,x+1,y-1,.5f);
+            var (nearLeft,_)=CreekEdge(i,x,y,-.5f);
+            var (nearRight,_)=CreekEdge(i,x+1,y,.5f);
+            if(left==nearLeft && right==nearRight)continue;
+            var normal=Vector3.Cross(nearRight-left,nearLeft-right);
+            if(normal.LengthSquared()>0)Quad(left,right,nearRight,nearLeft,Vector3.Normalize(normal.Z<0?-normal:normal));
+
+            (Vector3,Vector3) CreekEdge(int j,int edgeX,int row,float side)
+            {
+                int col=j%w;
+                if(land.CoastAt(col,row) is not { } shore)return Edge(j,edgeX,row,side);
+                var cell=shore.Sample(col%16,row%16);
+                float head=side<0?cell.A:cell.B,foot=side<0?cell.D:cell.C;
+                return (new(edgeX,row+head,head),new(edgeX,row+1+foot,foot));
+            }
+        }
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {

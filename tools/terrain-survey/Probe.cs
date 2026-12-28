@@ -522,6 +522,15 @@ public sealed class Probe : Mod
             if(Value(frame,"ElevationEdits") is { } edits)
                 File.WriteAllText(WindowPath(job)+".camera-guides.json",JsonSerializer.Serialize(
                     new {Stencils=Value(edits,"Stencils"),Stairs=Value(edits,"Stairs")}));
+            if(Value(land,"Ramps") is System.Collections.IEnumerable ramps)
+            {
+                var flights=ramps.Cast<object>().Select(ramp=>new {
+                    Left=I(ramp,"Left")+job.X,Right=I(ramp,"Right")+job.X,
+                    Top=I(ramp,"Top")+job.Y,Bottom=I(ramp,"Bottom")+job.Y,
+                    Shelf=I(ramp,"Shelf"),Low=I(ramp,"Low"),Board=Value(ramp,"High")
+                }).ToArray();
+                File.WriteAllText(WindowPath(job)+".stairs.json",JsonSerializer.Serialize(flights));
+            }
         }
 
         var settings=Environment.GetEnvironmentVariable("PBR_SURVEY_CLOSEUPS");

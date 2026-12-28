@@ -21,6 +21,84 @@ internal sealed partial class Terrain
     internal bool WestGorgeSurface(int i)=>westGorgeSurfaces.ContainsKey(i);
     internal bool WestGorgeFace(int i)=>westGorgeSurfaces.GetValueOrDefault(i);
 
+    // The long grass tongue beside the west landing is one continuous
+    // shelf. Its curved front finishes lower on the map than the short
+    // wall to the west, but the two walls share the same upper level.
+    readonly record struct Spur(int X,int Start,int Shelf,int Lip);
+    static readonly Spur[] SpurContacts={
+        new(1392,446,518,600),new(1408,450,530,607),new(1430,459,535,606),
+        new(1450,473,539,598),new(1474,491,544,587),new(1504,515,552,574),new(1518,526,553,569)
+    };
+
+    internal static bool NativeGorgeSpur(Func<int,int,int> wall,Func<int,int,int> floor)=>
+        wall(87,38)==467 && wall(90,37)==342 && wall(92,36)==342 &&
+        wall(94,34)==419 && floor(88,35)==375;
+
+    internal static ElevationEdits GorgeSpurGuides(ElevationEdits survey)
+    {
+        const int mapBottom=655,rise=WalkLevels.Rise;
+        var bounds=SpurContacts.Select(p=>(p.X,p.Lip)).ToArray();
+        var baseLine=new List<(int X,int Y)>();
+        for(int i=1;i<bounds.Length;i++)
+        {
+            var a=bounds[i-1];var b=bounds[i];
+            if(b.Lip+rise>mapBottom)continue;
+            if(baseLine.Count==0 && a.Lip+rise>mapBottom)
+            {
+                int x=(int)MathF.Ceiling(a.X+(b.X-a.X)*(mapBottom-rise-a.Lip)/(float)(b.Lip-a.Lip));
+                if(x<b.X)baseLine.Add((x,mapBottom));
+            }
+            baseLine.Add((b.X,b.Lip+rise));
+        }
+        var pen=new TerrainLineBuilder(survey);
+        pen.SurveyWall(bounds,baseLine.ToArray());
+
+        var fronts=survey.Fronts.ToDictionary(p=>p.Edge);
+        var native=survey.NativeGuides.ToHashSet();
+        var keep=Enumerable.Range(0,survey.Edges.Length).Where(i=>{
+            var edge=survey.Edges[i];
+            return !native.Contains(edge) || !fronts.TryGetValue(edge,out var front) ||
+                edge.X*ElevationEdits.Cell<bounds[0].X || edge.X*ElevationEdits.Cell>=bounds[^1].X ||
+                (front.CrestGuide??front.ToeGuide) is not (>=550 and <=623);
+        }).ToArray();
+        return survey.Keep(survey.Pins,keep).AddSurvey(pen.Finish(survey:true));
+    }
+
+    internal static float GorgeSpurHeight(int col,int row)
+    {
+        const float rise=WalkLevels.Rise;
+        for(int i=1;i<SpurContacts.Length;i++)
+        {
+            var a=SpurContacts[i-1];
+            var b=SpurContacts[i];
+            if(col>b.X && i+1<SpurContacts.Length)continue;
+            float t=Math.Clamp((col-a.X)/(float)(b.X-a.X),0,1);
+            float start=a.Start+(b.Start-a.Start)*t,head=a.Shelf+(b.Shelf-a.Shelf)*t;
+            float lip=a.Lip+(b.Lip-a.Lip)*t;
+            return row>=lip?new CliffPlane(lip+rise,0,rise).Height(row):
+                rise*Smooth((row-start)/(head-start));
+        }
+        return 0;
+    }
+
+    void FitGorgeSpur(MapWindow area)
+    {
+        if(!tiles.Any(tile=>tile.GorgeSpur))return;
+        for(int y=Math.Max(0,446-area.Y);y<Math.Min(h,656-area.Y);y++)
+        for(int x=Math.Max(0,SpurContacts[0].X-area.X);x<Math.Min(w,SpurContacts[^1].X-area.X);x++)
+        {
+            int i=y*w+x;
+            if(!Tile(x,y).GorgeSpur || !HilltopDry(Tile(x,y)) || CoastAt(x,y)!=null ||
+                Bank(i) || IsRamp(i))continue;
+            int col=x+area.X,row=y+area.Y;
+            float Z(int u,int v)=>GorgeSpurHeight(col+u,row+v);
+            var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
+            bool wall=cell.Top-cell.Bottom>.25f;
+            SetHilltopCell(x,y,cell,wall);
+            if(wall)westGorgeSurfaces[i]=true;
+        }
+    }
+
     void FitWestGorgeSlope(Frame f)
     {
         var area=f.Area;
