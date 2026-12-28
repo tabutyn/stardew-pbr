@@ -77,7 +77,7 @@ Press **L** in Object Review to open **Cliffs**, or enter `pbr_review cliffs` in
 
 The 110 stops cover 30 game layouts, with two extra views for alternate wave frames and two labeled cutaways. The Forest cutaway hides the foreground above Buildings. The Beach Farm cutaway exposes the second ground layer. The normal pages keep their original layer order. The [cliff and base audit](tools/cliff-audit/README.md) lists the formations and where to find individual frames.
 
-The four short demonstrations remain available. At Hillside steps, the first board reaches 80% of the rise and the full boards climb at about 45°. The shallow dip opens into the meadow north of the stairs. The grass at the sides of the stair opening, the yellow tip on tile 439 and the rock shoulders stay at full height. At either end of a demonstration cliff the lower meadow continues under the shelf and the ends stay open.
+The four short demonstrations remain available. At Hillside steps, the first board reaches 80% of the rise and the full boards climb at about 45°. Each tread is level across the stair opening. Both grass shoulders stay at full height, with sharp drops beside the stairs and at the back. The shallow dip opens into the meadow to the north. At either end of a demonstration cliff the lower meadow continues under the shelf and the ends stay open.
 
 In the review yard, right-click a Campfire to light it or put it out from across the channel. Press **Z** over it to leave a note. The cookout version keeps its cooking menu in regular gameplay.
 

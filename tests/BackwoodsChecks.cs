@@ -138,7 +138,7 @@ internal static class BackwoodsChecks
             seated.Proxies[1].Front==72 && seated.SheetSupport(new Cutout(48,72,16,16,8))==rise+8,
             "a surveyed shelf replaces the inferred tree seat exactly once without cancelling intentional actor lift");
         int head=BackwoodsTrail.Top*800+232;
-        check(Math.Abs(calibratedLand.Corners(head).A-.8f*rise)<.001f &&
+        check(Math.Abs(calibratedLand.Edges(head).Top-.8f*rise)<.001f &&
             Math.Abs(calibratedLand.Corners(head-800).Bottom-calibratedLand.Edges(head).Top)<.001f &&
             calibratedLand.Height(head-10*800)<calibratedLand.Height(head-10*800+16) &&
             Enumerable.Range(1,63).All(d=>calibratedLand.Height(head-d*800)<=calibratedLand.Height(head-(d+1)*800)) &&

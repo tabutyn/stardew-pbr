@@ -109,7 +109,7 @@ internal sealed partial class Terrain
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
-        foreach(var (band,span) in courses)ApplyBand(band,null,regions,span);
+        foreach(var (band,span) in courses)ApplyBand(band,null,regions,span,solid:frame.Reconstruction.Calibrated);
         FitSouthFlight(network.Drawing,area,rise,frame.Reconstruction);
         FinishTerraces(frame,raw,courses);
         return true;
@@ -166,6 +166,7 @@ internal sealed partial class Terrain
             for(int col=Math.Max(area.X,top.AX-20);col<Math.Min(area.X+w,top.BX+20);col++)
             for(int row=Math.Max(area.Y,(int)Floor(Row(top,col))-64);row<Math.Min(area.Y+h,Row(top,col+.5f));row++)
             {
+                if(row>=Row(top,col+.5f)-24 && (col<top.AX || col>=top.BX))continue;
                 int x=col-area.X,y=row-area.Y,i=y*w+x;
                 if(!Edited(i) || IsFace(i) || Height(i)!=rise || ProtectedSurface(x,y))continue;
                 SetHilltopCell(x,y,new(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1)),false);
@@ -222,9 +223,6 @@ internal sealed partial class Terrain
                 int row=j+first;
                 if(row+1<=start)continue;
                 if(row>=end)SetHilltopFlat(x,y,0);
-                else if(calibration.Calibrated && row<start+TreadBlend)
-                    SetBowlTread(i,row-start,Step(row),Step(row+1),
-                        bowl.Height(col-mid,0)-board,bowl.Height(col+1-mid,0)-board);
                 else SetIncline(i,Step(row),Step(row+1));
             }
         }

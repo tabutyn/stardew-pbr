@@ -1136,6 +1136,21 @@ internal static class ElevationEditorChecks
             west(172,1040)==0 && west(20,1210)==0 && west(20,1368)==-2*step,
             "western steps, raised spur and lower stone shelf have flat connected landings");
 
+        check(Terrain.BridgeLanding(585,-1,779) && Terrain.BridgeLanding(589,-1,779) &&
+            Terrain.BridgeLanding(178,782,-1) && Terrain.BridgeLanding(589,782,-1) &&
+            !Terrain.BridgeLanding(589,-1,-1) && !Terrain.BridgeLanding(1274,-1,779),
+            "both Forest bridges start and end on level dirt without claiming the river");
+        var apron=Sample(1472,1504,144,208,drawing);
+        for(int row=100;row<=103;row++)
+            apron.Tiles![(row-94)*9+2]=new(false,DrainLip:true);
+        var outlet=new Terrain(apron,apron.Tiles!);
+        int Channel(int u,int row)=>(row-1504)*144+32+u;
+        check(Enumerable.Range(1,14).All(u=>Enumerable.Range(1600,51).All(row=>
+            outlet.Height(Channel(u,row))==-step && outlet.FloorAt(Channel(u,row-step))==-step)) &&
+            outlet.Support(40,1648-1504)==-step && outlet.Height(Channel(8,1651))< -step &&
+            outlet.Height(Channel(8,1680))==-2*step && outlet.Height(Channel(18,1648))< -step,
+            "the standable Forest drain stays on the stair landing through the lip above the lower stream");
+
         // Retrace the continuous front across both forks of the river.
         // The upper course no longer has its own pair of side strokes.
         var connected=drawing with {Stencils=drawing.Stencils.Where(s=>!(s.Line==CliffLine.Single &&

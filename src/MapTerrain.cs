@@ -277,6 +277,12 @@ internal static class MapTerrain
                 };
                 if(material==null)Bad("StardewPBR.Material");
             }
+            // The path continues to the first and last boards. The Back
+            // tile is marked wet even where its surface is entirely dirt.
+            bool abutment=forest && m==null && top==null && floor!=null &&
+                Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
+                Property("StardewPBR.Deck")==null &&
+                Terrain.BridgeLanding(Stone(floor),FirstStone(x-1,y),FirstStone(x+1,y));
             bool beachPier=beach && material==null && BeachPierArt.Board(BeachBack(x,y));
             bool sewerChannel=sewer && material==null && SewerArt.Channel(SewerTile(back,x,y));
             bool coveredRanchFoot=ranchRoof && x==RanchArt.CliffFootX && y==RanchArt.CliffFootY && m==null &&
@@ -284,7 +290,7 @@ internal static class MapTerrain
                 Property("StardewPBR.Deck")==null;
             bool molten=volcano && floor is {TileSheet:{SheetWidth:VolcanoArt.Columns} sheet} &&
                 VolcanoArt.LavaFloor(sheet.ImageSource,floor.TileIndex);
-            bool water=beachPier || sewerChannel || !coveredRanchFoot && !molten && location.isWaterTile(x,y) ||
+            bool water=beachPier || sewerChannel || !coveredRanchFoot && !abutment && !molten && location.isWaterTile(x,y) ||
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
@@ -318,7 +324,7 @@ internal static class MapTerrain
             }
             bool road=material==null && !water && !deck && floor!=null &&
                 (busRoad && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
-            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck || road?0:null);
+            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck || road || abutment?0:null);
             if(road)foot=0;
             byte tunnelSide=tunnel && material==null && surfaceZ==null?
                 TunnelArt.Wall(y,Stone(top),FrontTile(x,y)):(byte)0;
@@ -446,6 +452,9 @@ internal static class MapTerrain
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,
+                DrainLip:forest && dry && x==94 && y is >=100 and <=103 && FirstStone(94,99)==1394 &&
+                    FirstStone(94,100)==1345 && FirstStone(94,101)==1345 && FirstStone(94,102)==1345 &&
+                    FirstStone(94,103)==1370,
                 QuarryShoulder:quarryShoulder && dry && QuarryShoulder.Covers(x,y),
                 ForestFarmRim:forestRim && dry && ForestFarmRim.Covers(x,y),
                 QuarryUpperToe:quarryUpper && dry && !walkable &&
