@@ -1789,7 +1789,10 @@ internal sealed partial class Survey
                         Abs(normal.Z)<.75f && scene.Terrain is { } cliff &&
                         (cliff.CliffReturn(sx,sy) || cliff.ReturnDetail(sample)!=null ||
                          cliff.Tile(sx,sy).IslandSoutheastCliff && cliff.IsFace(sample));
-                    bool exposedStone=sideRock || returnSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool groveSide=rock!=null && !artAngle && terrainSample && Abs(normal.Z)<.75f &&
+                        (Abs(normal.X)>.5f || normal.Y+normal.Z<.04f) &&
+                        scene.Terrain?.Tile(sx,sy).GroveTerrace==true;
+                    bool exposedStone=sideRock || returnSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     var coolingRock=scene.Frame.World.CalderaRock;
                     bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&

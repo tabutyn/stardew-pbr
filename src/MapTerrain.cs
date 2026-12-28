@@ -201,6 +201,18 @@ internal static class MapTerrain
             back.LayerWidth*16==IslandSoutheastCliffs.Width && back.LayerHeight*16==IslandSoutheastCliffs.Height &&
             IslandSoutheastCliffs.Native(IslandStone,(x,y)=>IslandEastTile(always,x,y));
         bool secretGrove=siteName=="IslandSecret" && SecretGrove.Native(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
+        bool groveEast=secretGrove && SecretGrove.EastSite(IslandStone,BackTile);
+        short[]? groveFloor=groveEast && back!=null?
+            FarmWalkBasins.Flood(back.LayerWidth,back.LayerHeight,(30,51),GroveFloor):null;
+        bool GroveFloor(int x,int y)
+        {
+            var soil=Cell(back,x,y);
+            var upper=Cell(buildings,x,y);
+            return soil!=null && !location.isWaterTile(x,y) && !AuthoredSurface(soil) &&
+                !AuthoredSurface(upper) && SecretGrove.ConnectedFloor(x,y) &&
+                Stone(soil) is not (312 or 313 or 322 or 338 or 339 or 347 or 397 or 736 or 737 or 752 or 753) &&
+                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+        }
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool islandSouthSteps=islandSouth && IslandSouthSteps.Native(IslandSand,IslandStone);
@@ -493,7 +505,7 @@ internal static class MapTerrain
                     ReviewYard.IsReviewMap(location.Name) &&
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
             int mapIndex=y*back.LayerWidth+x;
-            short? nativeWalk=farmBasin?[mapIndex] is >=0 and short datum?datum:null;
+            short? nativeWalk=(farmBasin??groveFloor)?[mapIndex] is >=0 and short datum?datum:null;
             WalkLevels.NativeStair? nativeStair=null;
             WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
             if(wizardLoft && dry)
@@ -538,7 +550,9 @@ internal static class MapTerrain
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
-                BeachPier:beachPier && deck,SewerChannel:sewerChannel,GroveTerrace:secretGrove && SecretGrove.Covers(x,y),
+                BeachPier:beachPier && deck,SewerChannel:sewerChannel,
+                GroveTerrace:secretGrove && SecretGrove.Covers(x,y) || groveEast && SecretGrove.CoversEast(x,y),
+                GroveEastShelf:groveEast && SecretGrove.CoversEast(x,y),
                 GroveSand:secretGrove && SecretGrove.Sand(x,y,IslandSand(x,y)),
                 HilltopCreek:hilltopCreek && x is >=10 and <=32 && y is >=28 and <=37,
                 GorgeSpur:gorgeSpur && x is >=87 and <=94 && y is >=27 and <=40,
@@ -578,7 +592,7 @@ internal static class MapTerrain
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
                 BeachEastReturn:beachEastReturn && nativeCliff && x==49 && y is >=9 and <12,
                 RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
-                NativeFlat:farmBasin!=null && nativeWalk==0,
+                NativeFlat:(farmBasin!=null || groveFloor!=null) && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),

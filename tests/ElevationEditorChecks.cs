@@ -1046,12 +1046,13 @@ internal static class ElevationEditorChecks
 
     static void GroveLandings(Action<bool,string> check)
     {
-        const int w=240,h=464,left=544,top=400;
+        const int w=624,h=464,left=544,top=400;
         var tiles=new TileInfo[w*h/256];
         for(int j=0;j<tiles.Length;j++)
         {
             int x=(left/16)+j%(w/16),y=(top/16)+j/(w/16);
-            tiles[j]=new(false,GroveTerrace:SecretGrove.Covers(x,y));
+            bool east=SecretGrove.CoversEast(x,y);
+            tiles[j]=new(false,GroveTerrace:SecretGrove.Covers(x,y) || east,GroveEastShelf:east);
         }
         var frame=new Frame(w,h,Array.Empty<byte>(),new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(left,top,w,h))
@@ -1068,9 +1069,15 @@ internal static class ElevationEditorChecks
             MathF.Abs(terrain.Corners(At(684,SecretGrove.HighTop-1)).Bottom-first.Top)<.001f &&
             Level(665,459,162) && Level(648,741,54) && Level(686,538,108) && Level(620,831,0),
             "both Secret Grove stair heads meet their bowls while the shoulders keep flat crowns");
+        var eastHead=terrain.Edges(At(1056,SecretGrove.EastTop));
+        check(MathF.Abs(eastHead.Top-97.2f)<.001f &&
+            MathF.Abs(terrain.Corners(At(1056,SecretGrove.EastTop-1)).Bottom-eastHead.Top)<.001f &&
+            Level(1039,620,108) && Level(1073,620,108) && Level(1056,706,54) &&
+            Level(912,590,108) && Level(912,720,54) && Level(912,820,0),
+            "the east Grove staircase seats below the two level cheeks and joins the lower terrace");
         var guides=ElevationFiles.Seed(new("maps/island_secret"),"spring");
-        check(guides.Stairs.Count(s=>s.Top)==2 && guides.Stairs.Count(s=>!s.Top)==2 &&
-            !guides.Authored().HasEdits,"the native grove survey labels both flights without activating terrain edits");
+        check(guides.Stairs.Count(s=>s.Top)==3 && guides.Stairs.Count(s=>!s.Top)==3 &&
+            !guides.Authored().HasEdits,"the native grove survey labels all three flights without activating terrain edits");
     }
 
     static void ForestDrawing(Action<bool,string> check)
