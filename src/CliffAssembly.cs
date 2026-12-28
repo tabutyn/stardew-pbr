@@ -17,6 +17,22 @@ internal sealed class CliffAssembly
     readonly int[] toe=new int[Width];
     readonly int stair,span;
     readonly Dictionary<(int X,int Y),int> stairBed=new();
+    internal readonly CliffVisit[] Visits=Array.Empty<CliffVisit>();
+    internal CliffVisit? Visit=>Visits.FirstOrDefault();
+
+    internal CliffAssembly(CliffVisit[] visits)
+    {
+        Visits=visits;
+        var first=visits[0];
+        Key=first.MapKey;
+        Label=first.Label;
+        Models=first.Models();
+        Entrance=(first.X,first.Y);
+    }
+
+    internal static IEnumerable<CliffAssembly> Native()=>CliffVisit.Stops.GroupBy(s=>s.MapKey)
+        .Select(g=>new CliffAssembly(g.ToArray()));
+
     internal bool Tiered=>Key==Prefix+"switchback";
 
     internal static IEnumerable<CliffAssembly> Build()

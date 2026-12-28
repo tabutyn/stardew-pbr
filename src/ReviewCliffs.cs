@@ -1,4 +1,6 @@
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
 using xTile.Tiles;
 using MapLayer=xTile.Layers.Layer;
 using TileSize=xTile.Dimensions.Size;
@@ -11,7 +13,40 @@ internal sealed partial class ReviewYard
     internal static bool IsHillside(string name)=>SavedMapName(name)==MapPrefix+CliffAssembly.Hillside;
     bool CliffPages=>sections.Count>0 && sections.All(page=>page.Cliff!=null);
 
-    IEnumerable<Section> CliffAssemblies()=>CliffAssembly.Build().Select(cliff=>
+    ReviewCliffMap? nativeCliff;
+    int cliffStop;
+
+    internal static CliffVisit? CliffSource(string name)
+    {
+        if(!IsCliffMap(name))return null;
+        return CliffVisit.Pages.GetValueOrDefault(SavedMapName(name)[MapPrefix.Length..]);
+    }
+
+    ReviewCliffMap LoadCliff(CliffVisit visit)
+    {
+        var map=helper.GameContent.Load<xTile.Map>(visit.Asset);
+        var art=new Dictionary<string,(int Width,Color[] Pixels)>();
+        byte Alpha(string asset,int id,int pixel)
+        {
+            if(!art.TryGetValue(asset,out var sheet))
+            {
+                var texture=helper.GameContent.Load<Texture2D>(asset);
+                Color[]? ink=ShadowTextures.Art(texture);
+                if(ink==null)
+                {
+                    ink=new Color[texture.Width*texture.Height];
+                    texture.GetData(ink);
+                }
+                art[asset]=sheet=(texture.Width,ink);
+            }
+            int cols=sheet.Width/16;
+            int i=(id/cols*16+pixel/16)*sheet.Width+id%cols*16+pixel%16;
+            return (uint)i<sheet.Pixels.Length?sheet.Pixels[i].A:(byte)0;
+        }
+        return new(visit,map,Game1.season.ToString().ToLowerInvariant(),Alpha);
+    }
+
+    IEnumerable<Section> CliffAssemblies()=>CliffAssembly.Build().Concat(CliffAssembly.Native()).Select(cliff=>
         new Section(cliff.Key,$"{CliffAssembly.Category} · {cliff.Label}",Array.Empty<(Exhibit,bool)>(),Cliff:cliff));
 
     List<Section> CliffSections()

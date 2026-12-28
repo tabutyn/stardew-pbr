@@ -43,14 +43,16 @@ internal sealed class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        bool dungeon=location is StardewValley.Locations.MineShaft;
+        var visit=ReviewYard.CliffSource(location.Name);
+        string siteName=visit?.Region??location.Name;
+        bool dungeon=location is StardewValley.Locations.MineShaft || visit?.Dungeon==true;
         string? reviewRoom=ReviewYard.IsInteriorMap(location.NameOrUniqueName)
             ?System.IO.Path.GetFileName(location.mapPath.Value.Replace((char)92,'/')):null;
         bool animalHouse=location is AnimalHouse || reviewRoom is "Barn" or "Barn2" or "Barn3" or "Coop" or "Coop2" or "Coop3";
         bool slime=location is SlimeHutch || reviewRoom=="SlimeHutch";
         bool greenhouse=location.Name=="Greenhouse" || reviewRoom=="Greenhouse";
         bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
-        if(!dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && location.Name is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        if(!dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -163,7 +165,7 @@ internal sealed class MapBuildings
                 RegisterFieldOffice(officeBack,walls,layers,office);
             return;
         }
-        if(location.Name=="Railroad" && map.GetLayer("Back") is { } railBack &&
+        if(siteName=="Railroad" && map.GetLayer("Back") is { } railBack &&
             map.GetLayer("AlwaysFront") is { } railRoof && map.TileSheets.FirstOrDefault(s=>
                 s.SheetWidth==25 && RailStationArt.Sheet(s.ImageSource,25)) is { } rail)
         {
@@ -178,7 +180,7 @@ internal sealed class MapBuildings
                     MuseumArt.Interior(s.ImageSource) && !MuseumArt.Sheet(s.ImageSource)));
             return;
         }
-        if(location.Name=="Railroad" && map.TileSheets.FirstOrDefault(s=>
+        if(siteName=="Railroad" && map.TileSheets.FirstOrDefault(s=>
             s.SheetWidth==16 && RailBluff.BoulderSheet(s.ImageSource)) is { } summitRock &&
             Matches(walls,summitRock,40,24,34) && Matches(walls,summitRock,41,25,34) &&
             Matches(walls,summitRock,56,24,35) && Matches(walls,summitRock,57,25,35))
@@ -186,13 +188,13 @@ internal sealed class MapBuildings
             var site=new Site(Design.MapSummitGateRock,24*16,34*16,26*16,36*16);
             RegisterPart(site,layers,summitRock,RailBluff.BoulderTile);
         }
-        if(location.Name=="AdventureGuild")
+        if(siteName=="AdventureGuild")
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==GuildArt.Columns && GuildArt.Sheet(s.ImageSource)) is { } guild)
                 RegisterGuild(walls,layers,guild);
             return;
         }
-        if(location.Name=="Summit")
+        if(siteName=="Summit")
         {
             if(map.GetLayer("Back") is { } summitFloor &&
                map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SummitArt.Columns && SummitArt.Sheet(s.ImageSource)) is { } summit)
@@ -205,14 +207,14 @@ internal sealed class MapBuildings
                 RegisterDungeon(walls,layers,sheet);
             return;
         }
-        if(location.Name=="Tunnel")
+        if(siteName=="Tunnel")
         {
             if(map.GetLayer("Back") is { } road && map.GetLayer("Front") is { } trim &&
                 map.TileSheets.FirstOrDefault(s=>s.SheetWidth==TunnelArt.Columns && TunnelArt.Sheet(s.ImageSource)) is { } tunnel)
                 RegisterTunnel(walls,road,trim,layers,tunnel);
             return;
         }
-        if(location.Name=="Mine")
+        if(siteName=="Mine")
         {
             if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && MineLobbyArt.Sheet(s.ImageSource)) is { } mine &&
                 Matches(walls,mine,112,17,3) && Matches(walls,mine,4,41,2) && Matches(walls,mine,130,68,4))
@@ -222,36 +224,36 @@ internal sealed class MapBuildings
             }
             return;
         }
-        if(location.Name=="Beach" && map.GetLayer("Back") is { } beachBack &&
+        if(siteName=="Beach" && map.GetLayer("Back") is { } beachBack &&
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==BeachPierArt.Columns && BeachPierArt.Sheet(s.ImageSource)) is { } beach)
             RegisterBeachPier(beachBack,walls,layers,beach);
-        if(location.Name=="WitchHut")
+        if(siteName=="WitchHut")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==8 && SwampArt.HutSheet(s.ImageSource));
             if(sheet!=null)RegisterWitchShrines(walls,layers,sheet);
             return;
         }
-        if(location.Name=="WitchSwamp")
+        if(siteName=="WitchSwamp")
         {
             RegisterSwamp(walls,layers,map.GetLayer("Back"),map.TileSheets);
             return;
         }
         // During normal festival entry the game switches to a temporary
         // location. Authenticate the layout from its layers and shop action.
-        if((festivalMap || location.Name is "Forest" or "Town") && map.GetLayer("Front") is { } festivalFront &&
+        if((festivalMap || siteName is "Forest" or "Town") && map.GetLayer("Front") is { } festivalFront &&
             map.GetLayer("AlwaysFront") is { } eventUpper && map.TileSheets.FirstOrDefault(s=>
                 s.SheetWidth==32 && FestivalArt.EventSheet(s.ImageSource)) is { } eventSheet)
         {
-            if(festivalMap || location.Name=="Forest")
+            if(festivalMap || siteName=="Forest")
             {
                 RegisterIceFestival(walls,festivalFront,eventUpper,layers,eventSheet);
                 RegisterFlowerFestival(walls,festivalFront,eventUpper,layers,eventSheet);
             }
-            if((festivalMap || location.Name=="Town") && map.GetLayer("Back") is { } mazeBack)
+            if((festivalMap || siteName=="Town") && map.GetLayer("Back") is { } mazeBack)
                 RegisterMaze(walls,festivalFront,eventUpper,mazeBack,layers,eventSheet);
         }
         if(festivalMap)return;
-        if(location.Name=="Desert")
+        if(siteName=="Desert")
         {
             RegisterDesert(walls,layers);
             var festival=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && FestivalArt.Sheet(s.ImageSource));
@@ -262,11 +264,11 @@ internal sealed class MapBuildings
                 if(map.GetLayer("Back2") is { } ground)ReadFestivalGround(ground,festival);
             }
         }
-        if(location.Name=="BeachNightMarket" &&
+        if(siteName=="BeachNightMarket" &&
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==MarketArt.TextureColumns &&
                 s.ImageSource.Equals(MarketArt.Atlas,StringComparison.OrdinalIgnoreCase)) is { } market)
             RegisterMarket(layers,market);
-        if(location.Name=="Town" && walls.LayerWidth>28 && walls.LayerHeight>28 &&
+        if(siteName=="Town" && walls.LayerWidth>28 && walls.LayerHeight>28 &&
             walls.Tiles[24,28] is {TileIndex:1168,TileSheet:{SheetWidth:32} town} &&
             town.ImageSource.EndsWith("_town",StringComparison.OrdinalIgnoreCase) &&
             Matches(walls,town,1172,28,28) && Matches(walls,town,1072,24,25))
@@ -277,7 +279,7 @@ internal sealed class MapBuildings
             var fountain=terrain==null?layers:new[]{terrain}.Concat(layers).ToArray();
             RegisterPart(new(Design.MapTownFountain,24*16,23*16,29*16,29*16),fountain,town,PublicScenery.FountainTile);
         }
-        if(location.Name=="Woods")
+        if(siteName=="Woods")
         {
             if(walls.LayerWidth>9 && walls.LayerHeight>13 &&
                 walls.Tiles[8,7] is {TileIndex:1140,TileSheet:{SheetWidth:25} woods} &&
@@ -291,7 +293,7 @@ internal sealed class MapBuildings
                 }
             return;
         }
-        if(location.Name=="Mountain" && map.GetLayer("Back") is { } back &&
+        if(siteName=="Mountain" && map.GetLayer("Back") is { } back &&
             map.GetLayer("Front") is { } front && back.LayerWidth>89 && back.LayerHeight>26 &&
             back.Tiles[89,26] is { } board &&
             board.TileSheet is {SheetWidth:25} gorgeSheet &&
@@ -308,12 +310,12 @@ internal sealed class MapBuildings
                         (x,y,tile)=>GorgeBridge.Part(x+span.Left/16,y+span.Top/16,tile));
             }
         }
-        if(location.Name is "Forest" or "Mountain")
+        if(siteName is "Forest" or "Mountain")
         {
             var woodland=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==16 && WoodlandArt.Sheet(s.ImageSource));
-            if(woodland!=null)RegisterWoodland(location.Name,walls,layers,woodland);
+            if(woodland!=null)RegisterWoodland(siteName,walls,layers,woodland);
         }
-        if(location.Name=="Caldera")
+        if(siteName=="Caldera")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==9 && CalderaArt.Sheet(s.ImageSource));
             if(sheet!=null && Matches(walls,sheet,144,19,20) && Matches(walls,sheet,151,26,20) &&
@@ -321,18 +323,18 @@ internal sealed class MapBuildings
                 RegisterPart(new(Design.MapCalderaForge,19*16,19*16,27*16,24*16),layers,sheet,CalderaArt.Tile);
             return;
         }
-        if(location.Name is "IslandWest" or "IslandNorth" or "IslandEast" or "IslandSouth")
+        if(siteName is "IslandWest" or "IslandNorth" or "IslandEast" or "IslandSouth")
         {
             var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && IslandArt.IsSheet(s.ImageSource));
             if(sheet==null)return;
-            if(location.Name=="IslandWest")RegisterIsland(layers,sheet);
-            else if(location.Name=="IslandEast")
+            if(siteName=="IslandWest")RegisterIsland(layers,sheet);
+            else if(siteName=="IslandEast")
             {
                 if(Matches(walls,sheet,782,19,6) && Matches(walls,sheet,844,17,8) &&
                     Matches(walls,sheet,1011,24,13))
                     RegisterPart(new(Design.MapIslandTreehouse,17*16,6*16,25*16,14*16),layers,sheet,IslandTreehouseArt.Tile);
             }
-            else if(location.Name=="IslandSouth")RegisterResort(layers,sheet);
+            else if(siteName=="IslandSouth")RegisterResort(layers,sheet);
             else if(Matches(walls,sheet,1136,45,42) &&
                 layers.Any(layer=>Matches(layer,sheet,1201,46,44)))
             {
@@ -341,7 +343,7 @@ internal sealed class MapBuildings
             }
             return;
         }
-        if(location.Name=="Town")
+        if(siteName=="Town")
         {
             var upgradeSheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && TownUpgradeArt.Sheet(s.ImageSource));
             if(upgradeSheet!=null)RegisterTownUpgrades(walls,layers,upgradeSheet);
@@ -353,7 +355,7 @@ internal sealed class MapBuildings
             if(walls.Tiles[x,y] is not { } entry)continue;
             string command=entry.Properties.TryGetValue("Action",out var action) ||
                 entry.TileIndexProperties.TryGetValue("Action",out action)?action.ToString():"";
-            if(location.Name=="Forest" && entry.TileIndex==149 && entry.TileSheet.SheetWidth==25)
+            if(siteName=="Forest" && entry.TileIndex==149 && entry.TileSheet.SheetWidth==25)
             {
                 var words=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
                 if(words.Length>=4 && (words[0] is "LockedDoorWarp" or "Warp") && words[3]=="AnimalShop")
@@ -362,7 +364,7 @@ internal sealed class MapBuildings
                     continue;
                 }
             }
-            if(location.Name=="Town" &&
+            if(siteName=="Town" &&
                 TheaterArt.Entrance(entry.TileSheet.ImageSource,entry.TileSheet.SheetWidth,entry.TileIndex,command))
             {
                 var theater=entry.TileSheet;
@@ -421,7 +423,7 @@ internal sealed class MapBuildings
             }
             if(design is Design.MapSpa or Design.MapCarpenter)
                 RegisterDetails(site,layers,sheet);
-            if(location.Name=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)
+            if(siteName=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)
                 RegisterPart(new(Design.MapLeahAnnex,site.Right,site.Top-16,site.Right+48,site.Bottom+16),
                     layers,sheet,LeahAnnexArt.Match);
         }

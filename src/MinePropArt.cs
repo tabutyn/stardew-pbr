@@ -16,8 +16,9 @@ internal static class MinePropArt
     internal static bool Model(Design shape)=>Shell(shape).Width>0;
 
     internal static (int Width,int Depth) Shell(Design shape)=>shape switch {
-        Design.MineCrate=>(16,10),Design.IceCrate=>(16,12),Design.SandCrate=>(16,11),
-        Design.MineBarrel or Design.IceBarrel or Design.SandBarrel or Design.CavernBarrel=>(16,12),
+        Design.MineCrate=>(16,12),Design.IceCrate=>(16,13),Design.SandCrate=>(16,11),
+        Design.MineBarrel or Design.IceBarrel or Design.SandBarrel=>(16,12),
+        Design.CavernBarrel=>(16,13),
         Design.UprightTimber=>(16,9),Design.SawnLog=>(16,12),Design.StoneHeap=>(16,11),
         _=>default
     };
@@ -41,6 +42,13 @@ internal sealed partial class Builder
                     Extrude(0,10,0,0,new[]{(0f,11f),(1f,11f),(15f,11f),(16f,11f)},
                         x=>x is 0 or 16?1.5f:0,x=>x is 0 or 16?8.5f:10);
                 }
+                else if(frameHeight==20)
+                {
+                    // The blue crate has three four-row lid boards.
+                    // Its first vertical rail is atlas row 21.
+                    Extrude(0,12,0,0,new[]{(0f,8f),(1f,8f),(15f,8f),(16f,8f)},
+                        x=>x is 0 or 16?1.5f:0,x=>x is 0 or 16?10.5f:12);
+                }
                 else Crate(frameHeight==19?9.1f:11.1f);
                 // The mossy crate has an eight-pixel half log running
                 // north to south. Its lower half is buried in the lid.
@@ -53,9 +61,9 @@ internal sealed partial class Builder
                 break;
             case Design.IceCrate:
             case Design.SandCrate:
-                // The ice lid includes the white line at row 21.
-                // The taller sand-colored lid ends one row earlier.
-                float edge=shape==Design.IceCrate?7:8;
+                // The frost rolls over the light lip at row 22. The
+                // upright course starts at 23. Both variants end at 28.
+                float edge=shape==Design.IceCrate?6:8;
                 Extrude(0,19-edge,0,0,new[]{(0f,edge),(1f,edge),(15f,edge),(16f,edge)},
                     x=>x is 0 or 16?1.5f:0,x=>19-edge-(x is 0 or 16?1.5f:0));
                 break;
@@ -70,13 +78,58 @@ internal sealed partial class Builder
                 // the six opaque pixels at the bottom of the frame.
                 SandTub();
                 break;
-            case Design.CavernBarrel:Barrel(15.9f,2.15f,1.18f);break;
+            case Design.CavernBarrel:
+                // The full width persists from row 8 through 22. Seat
+                // the staves at row 29 and the outer rim at rows 5..17.
+                RoundedStock(6.5f,12,true);
+                break;
             case Design.UprightTimber:
-                Turn(8,4.4f,7.45f,4.3f,18,(0,.93f),(1.1f,1.0f),(3.4f,.94f),
-                    (10.3f,.92f),(12.3f,.97f),(13.2f,.91f),(13.65f,.83f),(13.65f,.63f),(13.4f,.59f));
+                // The native crop is 12 x 20. The bark is as wide as
+                // the cut surface, including the two lower corners.
+                RoundedStock(4.5f,Max(1,frameHeight-9),false);
                 break;
             case Design.SawnLog:Log();break;
             case Design.StoneHeap:Stones();break;
+        }
+    }
+
+    // A circular section loses the two shoulders of the cut grain.
+    // A slightly squarer continuous arc matches the 8/10/12 log rows
+    // and 8/12/14/16 barrel rows without adding false edge panels.
+    void RoundedStock(float radius,float top,bool barrel)
+    {
+        const int sides=48;
+        float Bend(float t)=>CopySign(Pow(Abs(t),barrel?.79f:.70f),t);
+        Vector3 At(int i,float scale,float height)
+        {
+            var (s,c)=SinCos(i*Tau/sides);
+            return P(8+8*scale*Bend(c),radius*(1+scale*Bend(s)),height);
+        }
+        for(int i=0;i<sides;i++)
+        {
+            var direction=At(i,1,0)-P(8,radius,0);
+            var a=At(i,1,0);var b=At(i+1,1,0);
+            var c=At(i,1,top);var d=At(i+1,1,top);
+            if(barrel)
+            {
+                Vector3 Foot(int k,float z)
+                {
+                    var v=At(k,1,z);
+                    return v with {X=8+(v.X-8)*.93f,Y=-radius+(v.Y+radius)*.97f};
+                }
+                a=Foot(i,0);b=Foot(i+1,0);
+                var p=Foot(i,2);var q=Foot(i+1,2);
+                Quad(a,b,q,p,direction);
+                Quad(p,q,At(i+1,1,4),At(i,1,4),direction);
+                Quad(At(i,1,4),At(i+1,1,4),d,c,direction);
+                var e=At(i,.76f,top);var g=At(i+1,.76f,top);
+                Quad(c,d,g,e,Vector3.UnitZ);
+                c=At(i,.71f,top-1.3f);d=At(i+1,.71f,top-1.3f);
+                Quad(c,d,g,e,-direction);
+            }
+            else Quad(a,b,d,c,direction);
+            Tri(P(8,radius,c.Z),c,d,Vector3.UnitZ);
+            Tri(P(8,radius,0),a,b,-Vector3.UnitZ);
         }
     }
 

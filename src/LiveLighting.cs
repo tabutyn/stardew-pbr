@@ -63,7 +63,12 @@ internal sealed class LiveLighting
     internal ElevationEdits ElevationFor(GameLocation location,string? season=null)
     {
         string save=ElevationSave;
-        try {return elevationFiles.Read(TerrainMap(location,save),save,ReviewYard.SavedMapName(location.NameOrUniqueName),season??TerrainSeason);}
+        try
+        {
+            if(ReviewYard.CliffSource(location.Name) is { } visit)
+                return ElevationFiles.Seed(TerrainMapKey.From(visit.Asset,visit.Region),season??TerrainSeason);
+            return elevationFiles.Read(TerrainMap(location,save),save,ReviewYard.SavedMapName(location.NameOrUniqueName),season??TerrainSeason);
+        }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             log.LogOnce($"Terrain edits could not be read for {location.NameOrUniqueName}. {error.Message}",LogLevel.Warn);

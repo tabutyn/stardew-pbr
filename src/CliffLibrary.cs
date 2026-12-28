@@ -330,10 +330,9 @@ internal sealed partial class Terrain
         return t*t*(3-2*t);
     }
 
-    // The yellow outside stroke on 439 is three pixels in from the
-    // outer edge of the two-tile shoulder. At Hillside this puts the
-    // marked texel about 46 ground pixels from the first board's centre.
-    const int CrownReach=32-3;
+    // The two mirrored cap tiles leave a narrow opening for the stair.
+    // Their outside yellow tips are five pixels into the second tile.
+    const int CrownReach=32-5;
 
     // Evaluate a round Gaussian in ground coordinates. Subtract its
     // tangent at the cutoff so height AND slope meet the flat shelf.
@@ -397,17 +396,23 @@ internal sealed partial class Terrain
         }
         if(first>cap)return false;
 
-        int reach=CrownReach;
-        // On the outer flanks a nearby obstacle can shorten the clear
-        // landing. Keep the cutoff inside the available level turf.
-        const int apron=12;
-        for(int d=StairShoulder;d<reach;d++)
-        for(int y=top;y<top+apron;y++)
-            if(!Shelf(ramp.Left-1-d,y) || !Shelf(ramp.Right+d,y))reach=d;
-        float radius=mid-ramp.Left+reach;
+        float radius=mid-ramp.Left+CrownReach;
         if(first>0)radius=Math.Min(radius,top-first-(ramp.Shelf-ramp.High));
         var bowl=new StairBowl(ramp.Shelf,ramp.High,radius);
-        float Z(int x,int y)=>bowl.Height(x-mid,y-top);
+        float Z(int x,int y)
+        {
+            // 438/439 are the flat heads of the two retaining walls.
+            // Only the north meadow and the gap between them may sink.
+            // Ease the last few pixels of the path onto the shelf before
+            // the first painted row, keeping the inner bowl circular.
+            int inside=Math.Min(x-ramp.Left,ramp.Right-x);
+            float open=Smooth((inside+2)/8f);
+            float grass=Smooth((cap+5-y)/12f);
+            float weight=grass+(1-grass)*open;
+            if(weight<=0)return ramp.Shelf;
+            float z=bowl.Height(x-mid,y-top);
+            return weight>=1?z:ramp.Shelf+(z-ramp.Shelf)*weight;
+        }
         // Adjacent cells read the same solved vertex, including the
         // outside edge where the two stair cheeks attach.
         var north=new float[right-left+1];
@@ -424,13 +429,6 @@ internal sealed partial class Terrain
                     SetHilltopCell(x,y,cell,false);
             }
             (north,south)=(south,north);
-        }
-        for(int x=ramp.Left-reach;x<ramp.Right+reach;x++)
-        {
-            if(x>=ramp.Left-StairShoulder && x<ramp.Right+StairShoulder)continue;
-            float At(int u,int v)=>ramp.Shelf+(north[u-left]-ramp.Shelf)*Smooth(1-v/(float)apron);
-            for(int j=0;j<apron;j++)
-                SetHilltopCell(x,top+j,new(At(x,j),At(x+1,j),At(x+1,j+1),At(x,j+1)),false);
         }
         return true;
     }

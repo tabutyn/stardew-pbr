@@ -14,7 +14,7 @@ internal static class ArchitecturalRelief
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
         if(s.Kind==Kind.Grass)return Finish.Blades;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
-        if(s.Design is Design.GoldClock or Design.Silo or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat ||
+        if(s.Design is Design.GoldClock or Design.Silo or Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat ||
             GlassRoomArt.Frame(s.Design) || s.Kind is Kind.Glasshouse or Kind.Furniture)return Finish.Building;
         if(s.Kind is Kind.House or Kind.Barn or Kind.Shed or Kind.Stable or Kind.Windmill)
             return Finish.Building;

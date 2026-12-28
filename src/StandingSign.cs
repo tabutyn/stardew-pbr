@@ -32,9 +32,14 @@ internal sealed partial class Builder
                 Box(.85f,15.15f,.56f,3.72f,7.05f,8.55f);
                 break;
             case Design.StoneSign:
-                CornerBody(5.15f,9.85f,.10f,4.65f,0,27.3f,.65f,.55f,2,.97f);
-                CornerBody(.15f,15.85f,.9f,4.9f,7.2f,25.75f,.77f,.65f,2);
-                Box(.8f,15.2f,.58f,4.7f,24.35f,26.65f);
+                // The narrow post is visible only above and below
+                // the slab. Its top and the two bevels are three rows.
+                Box(5,10,1.5f,4.75f,1,24);
+                Box(5,10,.5f,4.75f,.5f,7);
+                Box(6,9,0,3,0,1);
+                Roof(2,5,23,(5,24),(6,25),(9,25),(10,24));
+                Extrude(.5f,3.5f,6.5f,0,new[]{(0f,22f),(1f,23.5f),(15f,23.5f),(16f,22f)},
+                    x=>x is 0 or 16?2:.5f);
                 break;
             case Design.TextSign:
                 Box(4.5f,9.50f,.45f,3.60f,0,18.25f);

@@ -14,6 +14,9 @@
     <Compile Include="../src/MenuRelief.cs" />
     <Compile Include="../src/TerrainStrokeBounds.cs" />
     <Compile Include="../src/SpriteInventory.cs" />
+    <EmbeddedResource Include="../src/CliffVisits.json" LogicalName="StardewPBR.CliffVisits.json" />
+    <EmbeddedResource Include="../src/CliffIndex.json" LogicalName="StardewPBR.CliffIndex.json" />
+    <Compile Include="../src/CliffVisit.cs" />
     <EmbeddedResource Include="../sprite-inventory.json" LogicalName="StardewPBR.SpriteInventory" />
     <EmbeddedResource Include="../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />
     <Compile Include="../src/NoteText.cs" />

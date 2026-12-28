@@ -908,21 +908,28 @@ internal sealed partial class Capture
         world.ForestBluffs=MapTerrain.ForestBluffs(farm);
         reviewChannel=ReviewYard.IsReviewMap(locationName) && !world.CliffYard;
         shoreReview=ReviewYard.IsShoreMap(locationName);
-        Standard=farm is Farm && Game1.whichFarm==0;
+        var visit=ReviewYard.CliffSource(locationName);
+        if(visit!=null)
+        {
+            locationName=visit.Region;
+            world.CliffYard=false; // Only the short demonstration strips need floor extensions.
+        }
+        string cliffPath=visit?.Asset??farm.mapPath.Value;
+        Standard=farm is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
         // Preserve native Hill-top joins when fitting calibrated courses.
-        Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName);
+        Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName) || visit?.Source=="Farm_Mining";
         outdoorsMap=farm.IsOutdoors;
         masteryCave=MasteryCaveArt.Native(farm.mapPath.Value) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==MasteryCaveArt.Width/16 && MasteryCaveArt.Sheet(s.ImageSource));
-        compactCave=DungeonArt.CompactCave(farm.mapPath.Value);
-        bugLair=DungeonArt.Lair(farm.mapPath.Value);
-        volcano=farm is StardewValley.Locations.VolcanoDungeon && farm.Map.TileSheets.Any(
+        compactCave=DungeonArt.CompactCave(cliffPath);
+        bugLair=DungeonArt.Lair(cliffPath);
+        volcano=(farm is StardewValley.Locations.VolcanoDungeon || visit?.Source=="Mines/VolcanoTemplate") && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==VolcanoArt.Columns && VolcanoArt.Sheet(s.ImageSource));
-        fixedCave=compactCave || bugLair || DungeonArt.FixedCave(farm.mapPath.Value);
+        fixedCave=compactCave || bugLair || DungeonArt.FixedCave(cliffPath);
         caveBackfill=fixedCave && farm.Name=="IslandFarmCave" && region.X==0 && region.Y==0 &&
             w*4==farm.Map.DisplayWidth && h*4==farm.Map.DisplayHeight;
         caveColumns=compactCave?DungeonArt.CompactColumns:bugLair?DungeonArt.LairColumns:DungeonArt.Columns;
-        dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave || volcano) && farm.Map.TileSheets.Any(
+        dungeonWalls=(farm is StardewValley.Locations.MineShaft || visit?.Dungeon==true || fixedCave || volcano) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==caveColumns && DungeonSheet(s.ImageSource));
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];

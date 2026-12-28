@@ -21,14 +21,17 @@ internal sealed partial class ReviewYard
 
     SpriteReview Priority(Section page)=>(page.Cliff?.Models??page.Coast!.Models).Min(Status);
 
-    bool AssemblyHit(int x,int y)=>sections[section].Coast?.TileAt(x,y)!=null || sections[section].Cliff?.ModelAt(x,y)!=null;
+    string? CliffHit(float x,float y)=>nativeCliff!=null?
+        nativeCliff.Hit((int)MathF.Floor(x),(int)MathF.Floor(y)):sections[section].Cliff?.ModelAt(x,y);
+
+    bool AssemblyHit(int x,int y)=>sections[section].Coast?.TileAt(x,y)!=null || CliffHit(x,y)!=null;
 
     Station? YardStation(float x,float y)
     {
-        if(sections[section].Cliff is { } cliff)
+        if(sections[section].Cliff!=null)
         {
-            if(cliff.ModelAt(x,y)==null)return null;
-            return stations.FirstOrDefault(s=>s.Left==(int)(x/16) && s.FootY==(int)(y/16)*16);
+            if(CliffHit(x,y) is not string id)return null;
+            return stations.FirstOrDefault(s=>s.Exhibit.Id==id && s.Left==(int)(x/16) && s.FootY==(int)(y/16)*16);
         }
         if(sections[section].Coast is not { } layout)
             return y<FrontRow*16?stations.FirstOrDefault(s=>s.Covers(x)):null;

@@ -9,12 +9,34 @@ internal static class CliffLibraryChecks
         using var stream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var entries=SpriteInventory.Read(stream);
         var pages=CliffAssembly.Build().ToArray();
-        var idSet=pages.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Select(p=>p.Key).Distinct().Count()==4 && idSet.Count>=70 &&
+        var native=CliffAssembly.Native().ToArray();
+        var idSet=native.SelectMany(p=>p.Models).ToHashSet();
+        check(pages.Length==4 && native.Length==34 && native.Sum(p=>p.Visits.Length)==110 &&
+            native.Select(p=>p.Visit!.Source).Distinct().Count()==30 &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==38 &&
+            native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
+                CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
+            "native cliff pages keep stable, separate map and foam identities with walkable tour stops");
+        check(idSet.Count>=640 && pages.SelectMany(p=>p.Models).All(idSet.Contains) &&
             idSet.SetEquals(entries.Where(kv=>kv.Value.Category==CliffAssembly.Category).Select(kv=>kv.Key)) &&
             idSet.All(id=>entries[id] is {GeometryRevision:not null,Frame:int frame,Asset:string path} &&
-                id==CliffAssembly.Id(frame) && id=="cliff:"+ShoreCatalog.Family(path)+":"+frame),
-            "the Cliffs inventory and all four review assemblies cover exactly the same seasonal frames");
+                id==CliffVisit.Id(ShoreCatalog.Family(path),frame)),
+            "the native cliff tours, seasonal sheets and approval inventory agree on every frame");
+        int[] missing={296,321,346,371,396,470,495,496,520,521,522,545,546,547,548,1633,1635,1658,
+            1660,1683,1685,1708,1710,1906,1907,1908,1931,1932,1933,1956,1957,1958};
+        check(missing.All(id=>idSet.Contains(CliffVisit.Id("outdoorsTileSheet",id))) &&
+            idSet.Contains("cliff:outdoorsTileSheet2:44") && !idSet.Contains("cliff:DesertTiles:65") &&
+            new[]{77,78,79,95}.All(id=>!idSet.Contains(CliffVisit.Id("mine",id))) &&
+            native.Where(p=>p.Visit!.Phase==1).All(page=>page.Models.Except(
+                native.Single(q=>q.Visit!.Source==page.Visit!.Source && q.Visit.Phase==0 && q.Visit.Through==null).Models).Any()),
+            "native diagonal, cave, shrine, summit and alternate wave frames are selectable without mine void or sand");
+
+        var exposed=native.Where(p=>p.Visit!.Through==null).SelectMany(p=>p.Models).ToHashSet();
+        check(idSet.Except(exposed).ToHashSet().SetEquals(
+                new[]{66,449,450,465,466,612,613,628}.Select(i=>CliffVisit.Id("outdoorsTileSheet2",i))
+                    .Append(CliffVisit.Id("outdoorsTileSheet",897))) &&
+            new[]{567,644,645}.All(i=>!idSet.Contains(CliffVisit.Id("outdoorsTileSheet2",i))),
+            "only nine fully covered stones need the extra layer views and empty cells never receive approvals");
 
         var art=new CliffArt(467,492,517,542);
         check(CliffArt.Match(542,art.At)==art && CliffArt.Match(542,j=>j==2?-1:art.At(j))==null &&
@@ -220,7 +242,7 @@ internal static class CliffLibraryChecks
             check(land.Height(edge)>18 && land.FaceNormal(edge).Y>.8f &&
                 scene.Blockers[209*w+140]>15 && scene.Blockers[209*w+144]==0,
                 "Recessed trail keeps the front of the corner rock and its shadow ends at the turn");
-            check(land.Height(28*w+288)<land.Height(28*w+266) && land.Height(28*w+266)<rise &&
+            check(land.Height(28*w+288)<land.Height(28*w+266) && land.Height(28*w+266)==rise &&
                 land.Height(31*w+241)==rise &&
                 land.Height(31*w+239)==rise,
                 "the ground dips behind the recessed stair and meets the level shelf at its outside corner");
@@ -300,9 +322,16 @@ internal static class CliffLibraryChecks
                 "both upper rocks wrap around the outline of the stair opening");
             // Tile 439, world (210.51,132.50,54) maps to the 78th row.
             check(land.Height(78*w+210)==rise && land.Height(78*w+301)==rise &&
-                land.Height(78*w+220)<rise && land.Height(78*w+256)<land.Height(78*w+246) &&
+                land.Height(78*w+220)==rise && land.Height(78*w+256)<land.Height(78*w+246) &&
                 land.Height(36*w+256)==rise && land.Height(12*w+256)==rise,
                 "the yellow stroke on 439 marks the full-height cutoff and the north meadow stays level");
+            // The marker positions on 438, 439 and 394 are on the
+            // flanking headlands, even inside the Gaussian radius.
+            check(Enumerable.Range(69,27).All(y=>Enumerable.Range(208,30).All(x=>
+                land.Height(w*y+x)==rise && land.Height(w*y+511-x)==rise)) &&
+                land.Height(64*w+213)==rise && land.Height(62*w+235)<rise &&
+                land.Height(75*w+256)<rise && land.Height(93*w+256)<rise,
+                "both grass shoulders stay at full height from the yellow tips down to the top tread");
             var radial=land.Corners(96*w+266);
             float radius=MathF.Sqrt(100+MathF.Pow(radial.A-.8f*rise,2));
             var rear=land.Corners(85*w+256);
@@ -319,7 +348,7 @@ internal static class CliffLibraryChecks
             var t=farm.Terrain!;
             check(t.Ramps.Single() is {Top:105,Bottom:176} &&
                 t.Corners(105*w+256).A==.8f*rise && t.Corners(104*w+246).Bottom==t.Edges(105*w+246).Top &&
-                t.Height(92*w+232)>t.Height(92*w+246) && t.Corners(92*w+279).B==t.Corners(92*w+232).A &&
+                t.Height(92*w+232)>t.Height(92*w+246) && t.Height(92*w+279)==rise && t.Height(92*w+232)==rise &&
                 t.Height(119*w+235)>48,
                 "the in-game Hill-top flight uses both fitted shoulders and its own landing height");
 

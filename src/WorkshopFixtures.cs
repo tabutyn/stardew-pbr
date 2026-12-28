@@ -62,14 +62,17 @@ internal sealed partial class Builder
     {
         // Flat two-board cabinet, with the red phone seated on it.
         // The handset spans columns 2..13 above the inset keypad.
-        Stand(1,15,.4f,8.5f,4.5f,2.5f);
-        Box(0,16,.25f,9,4,12);
-        Box(4,12,1.35f,7.9f,12,13);
-        Box(3,13,2.45f,7.45f,12.4f,16.7f);
-        Box(5,11,2.12f,3.1f,13,16.4f);
+        // The cabinet spans atlas rows 18..26. The four-row gap
+        // below it remains open between the two pairs of legs.
+        Stand(1,15,0,8.5f,4.5f,3);
+        Box(0,16,0,9,4,13);
+        Box(1,15,0,1,3,4);
+        Box(7,9,0,.4f,9,10);
+        CornerBody(3,12,1,8,13,14.5f,.6f,.55f,2);
+        Across(3,12,14,(1.25f,14.6f),(5.7f,16.4f),(7.25f,16.4f));
         foreach(int x in new[]{4,12})
-            Turn(x,5.6f,2,1.9f,16,(15.4f,.72f),(16.9f,1),(18,.92f),(18.7f,.62f));
-        CornerBody(4,12,4.5f,7.5f,17,18.5f,.8f,.7f,3);
+            Turn(x,5.8f,2,1.85f,16,(15.7f,.78f),(17.15f,1),(18.7f,.75f));
+        CornerBody(4,12,5,7.3f,17,18.7f,.8f,.7f,3);
     }
 
     void DrinkCabinet()
