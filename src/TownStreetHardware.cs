@@ -16,7 +16,9 @@ internal sealed partial class Builder
         (d is Design.TownSideBench or Design.TownRightBench) && w==16 && h==48 ||
         d==Design.TownBench && w>=32 && h==32 ||
         d==Design.TownStump && w==16 && h==32 ||
-        d==Design.TownPebble && w==16 && h==16;
+        d==Design.TownPebble && w==16 && h==16 ||
+        d==Design.TownPair && w==16 && h==32 ||
+        d==Design.TownParcel && w==16 && h==16;
 
     internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
@@ -34,6 +36,8 @@ internal sealed partial class Builder
             case Design.TownBench: builder.FitTownBench(w,Ink);depth=13;break;
             case Design.TownStump: depth=builder.FitTownStump(Ink);break;
             case Design.TownPebble: depth=builder.FitTownPebble(Ink);break;
+            case Design.TownPair:
+            case Design.TownParcel: depth=builder.FitTownCrate(h,Ink);break;
             case Design.TownSideBench:
             case Design.TownRightBench:
                 builder.FitTownSideBench(design==Design.TownRightBench,Ink);depth=30;break;
@@ -90,6 +94,35 @@ internal sealed partial class Builder
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,14,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    int FitTownCrate(int h,Func<int,int,bool> ink)
+    {
+        const int w=16;
+        bool pair=h==32;
+        int edge=h-8;
+        // The single stamp begins on row 0; the twin lids begin on row 8.
+        // Their brighter middle join sits below each lid's flat top.
+        int first=pair?8:0;
+        float lidHeight=pair?6.65f:5.7f;
+        if(pair && !ink(1,first))lidHeight+=.35f;
+        int lid=AppendPaintedVolume(w,h,(x,y)=>ink(x,y) && y<edge,(x,y,_)=>
+        {
+            float trim=x is <=1 or >=15 || y<=first+1 || y>=edge-1?.5f:0;
+            float seam=pair && x==8?.65f:0;
+            float top=lidHeight-trim-seam;
+            float backDepth=h-first-lidHeight+.8f;
+            return (top,Math.Clamp(h-y-backDepth,0,top));
+        },compact:true);
+        int front=AppendPaintedVolume(w,h,(x,y)=>ink(x,y) && y>=edge,(x,y,_)=>
+        {
+            // The middle rails and the rolled base do not share the
+            // deeper panel surface. Keep the printed marks on that face.
+            float baseDepth=y>=h-1?.0f:pair && x==8?.40f:.90f;
+            float z=Math.Max(0,h-y-baseDepth);
+            return (Math.Min(lidHeight,z),0);
+        },compact:true);
+        return Math.Max(lid,front);
     }
 
     int FitTownStump(Func<int,int,bool> ink)

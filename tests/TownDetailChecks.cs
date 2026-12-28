@@ -397,6 +397,16 @@ internal static class TownDetailChecks
             nativePebble.Hit(7,6,out float crownHeight,out var crownNormal) && crownHeight>3 && crownNormal.Z>.9f &&
             nativePebble.Hit(9,10,out float chipHeight,out _) && chipHeight<crownHeight,
             "the rounded low stone includes only the native chips and leaves the perforated edge open");
+        var pairPaint=SmallArt(32,(x,y)=>y>8 || y==8 && x is >=1 and <15);
+        var cratePaint=SmallArt(16,(x,y)=>y>0 || x is >=1 and <15);
+        var cratePair=Builder.TownHardware(Design.TownPair,16,32,pairPaint);
+        var singleCrate=Builder.TownHardware(Design.TownParcel,16,16,cratePaint);
+        check(Exact(cratePair,pairPaint) && Exact(singleCrate,cratePaint) &&
+            cratePair.Hit(4,16,out float leftLid,out var flatLidNormal) && flatLidNormal.Z>.99f &&
+            cratePair.Hit(12,16,out float rightLid,out _) && leftLid==rightLid &&
+            cratePair.Hit(7,16,out float lidJoin,out _) && lidJoin<leftLid-.2f &&
+            cratePair.RearDepth<20 && singleCrate.RearDepth<13,
+            "native crate lids retain the recessed middle join, flat panels and upright rear edge in shadow rays");
         var spade=Build(Design.TownSpade,16,48);
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),
