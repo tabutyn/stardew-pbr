@@ -140,9 +140,74 @@ internal sealed partial class Terrain
         }
     }
 
+    internal static ElevationEdits HilltopStairGuides(ElevationEdits survey)=>survey with {
+        Stairs=survey.Stairs.Concat(new StairGuide[]{
+            new(true,128,201,160,201),new(false,128,272,160,272),
+            new(true,496,345,528,345),new(false,496,416,528,416),
+            new(true,1008,345,1040,345),new(false,1008,416,1040,416),
+            new(true,992,713,1040,713),new(false,992,784,1040,784),
+            new(true,240,729,288,729),new(false,240,800,288,800)
+        }).Distinct().ToArray()
+    };
+
     internal static bool HilltopCreekSite(Func<int,int,int> back,Func<int,int,int> wall)=>
         back(21,33)==1299 && back(20,34)==175 && wall(20,34)==175 &&
         wall(20,36)==384 && back(26,36)==657 && wall(26,36)==384;
+
+    static readonly (int X,int Bank,int Grass)[] CreekShoulder={
+        (240,488,534),(256,496,534),(279,496,534),(304,514,548),(322,528,557),
+        (342,542,569),(366,544,574),(448,544,577),(470,546,590),(496,546,592),(512,550,592)
+    };
+
+    void FitHilltopCreek(MapWindow area)
+    {
+        if(!tiles.Any(tile=>tile.HilltopCreek))return;
+        const int left=240,right=512,top=480,bottom=592;
+        int firstX=Math.Max(0,left-area.X),lastX=Math.Min(w,right-area.X);
+        int firstY=Math.Max(0,top-area.Y),lastY=Math.Min(h,bottom-area.Y);
+        if(firstX>=lastX || firstY>=lastY)return;
+        int stride=lastX-firstX+1;
+        var corners=new float[stride*(lastY-firstY+1)];
+        int Point(int x,int y)=>(y-firstY)*stride+x-firstX;
+        for(int y=firstY;y<=lastY;y++)
+        for(int x=firstX;x<=lastX;x++)
+        {
+            int col=x+area.X,row=y+area.Y;
+            int xx=Math.Min(x,w-1),yy=Math.Min(y,h-1),j=yy*w+xx;
+            float prior=HasCorners(j)?Corners(j).A:Height(j);
+            float weight=Smooth(Math.Min(col-left,right-col)/24f);
+            float grade=CreekGrade(col,row);
+            if(col<256)grade=Math.Max(prior,grade);
+            corners[Point(x,y)]=prior+(grade-prior)*weight;
+        }
+
+        for(int y=firstY;y<lastY;y++)
+        for(int x=firstX;x<lastX;x++)
+        {
+            int i=y*w+x;
+            var tile=Tile(x,y);
+            if(!tile.HilltopCreek || !HilltopDry(tile) || IsFace(i) || IsRamp(i) || Bank(i) ||
+                CoastAt(x,y)!=null)continue;
+            int p=Point(x,y);
+            float lo=corners[p],hi=corners[p+1],above=corners[p+stride],below=corners[p+stride+1];
+            if(lo>above+1 || hi>below+1)continue;
+            SetHilltopCell(x,y,new(lo,hi,below,above),false);
+        }
+    }
+
+    static float CreekGrade(int x,int row)
+    {
+        for(int i=1;i<CreekShoulder.Length;i++)
+        {
+            var a=CreekShoulder[i-1];
+            var b=CreekShoulder[i];
+            if(x>b.X && i+1<CreekShoulder.Length)continue;
+            float u=(x-a.X)/(float)(b.X-a.X);
+            float low=a.Bank+(b.Bank-a.Bank)*u,high=a.Grass+(b.Grass-a.Grass)*u;
+            return WalkLevels.HilltopRise*Smooth((row-low)/(high-low));
+        }
+        return 0;
+    }
 
     void SetHilltopCell(int x,int y,BankCell cell,bool wall)
     {

@@ -181,6 +181,9 @@ internal static class GeometryTests
             var cell=land.Corners(i);
             return cell.C+1>=cell.B-.0001f && cell.D+1>=cell.A-.0001f;
         }),"the new headland face meets the incline without folding in the game projection");
+        check(Enumerable.Range(1400,105).All(x=>Terrain.GorgeSpurHeight(x,558)==WalkLevels.Rise) &&
+            Terrain.GorgeSpurHeight(1450,628)==30 && Terrain.GorgeSpurHeight(1504,640)==0,
+            "the contiguous southern Mountain shelf stays level above the fitted rock and returns to the gorge floor");
     }
 
     static void EastQuarryShoulder(Action<bool,string> check)

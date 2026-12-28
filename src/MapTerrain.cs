@@ -227,6 +227,7 @@ internal static class MapTerrain
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=mine && QuarryLanding.NativeWest(IslandStone)
             ?QuarryLanding.MeasureWest(GorgeWalkable):null;
+        bool gorgeSpur=westGorge!=null && Terrain.NativeGorgeSpur(IslandStone,BackTile);
         // Decide for the whole location, even when a small capture
         // contains only a regular cliff beside a measured landing.
         fixedTerraces=walkPlan!=null || wizardLoft || fourCornersPassages || islandNorth ||
@@ -467,6 +468,7 @@ internal static class MapTerrain
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,GroveTerrace:secretGrove && SecretGrove.Covers(x,y),
                 GroveSand:secretGrove && SecretGrove.Sand(x,y,IslandSand(x,y)),
                 HilltopCreek:hilltopCreek && x is >=10 and <=32 && y is >=28 and <=37,
+                GorgeSpur:gorgeSpur && x is >=87 and <=94 && y is >=27 and <=40,
                 DrainLip:forest && dry && x==94 && y is >=100 and <=103 && FirstStone(94,99)==1394 &&
                     FirstStone(94,100)==1345 && FirstStone(94,101)==1345 && FirstStone(94,102)==1345 &&
                     FirstStone(94,103)==1370,
