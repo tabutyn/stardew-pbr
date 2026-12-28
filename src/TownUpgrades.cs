@@ -33,6 +33,62 @@ internal static class TownUpgradeArt
         };
     }
 
+    internal static float[] RuinedMarketRelief(Func<int,int,uint> pixel)
+    {
+        const int w=192,h=160;
+        var relief=new float[w*h];
+
+        // Trace the outlines of the ten fallen pieces. The muted blue
+        // beside each outline is baked roof shade, outside the material.
+        (int Left,int Top,int Right,int Bottom,float Height)[] fragments={
+            (74,28,93,47,6.4f),(64,30,73,38,2.8f),(94,30,98,35,1.7f),
+            (96,37,102,44,3),(103,28,112,36,2.8f),(87,50,96,58,2.9f),
+            (162,49,166,54,1.65f),(164,56,170,63,3),(171,47,180,55,3.4f),
+            (9,57,19,65,3)
+        };
+        foreach(var (left,top,right,bottom,rise) in fragments)
+        for(int y=top;y<bottom;y++)
+        {
+            int a=right,b=left;
+            for(int x=left;x<right;x++)
+            {
+                if((pixel(x,y)&0xffffff)!=0x905121)continue;
+                a=Math.Min(a,x);
+                b=Math.Max(b,x);
+            }
+            for(int x=a;x<=b;x++)
+            {
+                float edge=Math.Min(x-a,b-x);
+                relief[y*w+x]=rise*(.4f+.6f*Math.Clamp(edge/2.4f,0,1));
+            }
+        }
+        // The angled vent follows the silver rows, with an inset under
+        // the repeated iron bars. The blue shadow beside it stays flat.
+        for(int y=34;y<54;y++)
+        for(int x=10;x<47;x++)
+        {
+            float row=y-(x-11)*.235f;
+            if(row is <33 or >47)continue;
+            uint c=pixel(x,y)&0xffffff;
+            if(c is 0xebdac7 or 0xa3978d or 0x7f5846)
+                relief[y*w+x]=2.2f;
+            else if(c==0x3d1d07)relief[y*w+x]=.4f;
+        }
+        for(int y=75;y<=143;y++)
+        for(int x=16;x<177;x++)
+        {
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            bool sign=x is >=68 and <=132 && y is >=75 and <=87;
+            bool notice=x is >=76 and <=115 && y is >=93 and <=106 && r>g+13 && b>g;
+            bool window=(x is >=19 and <=39 or >=46 and <=83 or >=137 and <=171) &&
+                y is >=89 and <=122 && b>r+45 && b>g+30;
+            if(sign || notice)relief[y*w+x]=sign?1.25f:.7f;
+            else if(window)relief[y*w+x]=-1.0f;
+        }
+        return relief;
+    }
+
     static bool MarketTile(int x,int y,int index)
     {
         if(x>=12 || y>=10)return false;
@@ -133,6 +189,76 @@ internal sealed partial class Builder
         Roof(41,53,56,(17,59),(34,63),(45,63),(49,58));
         Turn(83,45,11,9,9,(56,.84f),(60,1),(64,.74f));
         Turn(100,51,4,5,9,(56,1),(60,.63f));
+    }
+
+    internal static Structure FitRuinedMarket(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=192,h=160,depth=79;
+        var b=new Builder();
+        b.Box(14,77,17,77,0,59);
+        b.Box(115,178,17,77,0,59);
+        // Recess the middle bay behind the door frame. The wooden panels
+        // only close the opening in the native boarded-up state.
+        b.Box(77,115,30,77,0,59);
+        b.Box(77,115,17,30,34,59);
+        b.Box(77,79,16,20,0,34);
+        b.Box(113,115,16,20,0,34);
+        b.Box(78,114,17,30,0,.35f);
+        bool DoorWood(int x,int y)
+        {
+            if(x is <79 or >=113 || y is <112 or >=144)return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),blue=(int)(c>>16&255);
+            return c>>24>=128 && r>g+22 && r>blue+18;
+        }
+        // The broken right panel has a jagged hole in the native open
+        // state. Trace the remaining boards instead of capping its dark
+        // pixels with a full rectangle. The paint there sees the recess.
+        b.AppendPaintedVolume(w,h,DoorWood,(x,y,_)=>
+        {
+            float z=Math.Max(0,h-y-17.15f+(y is >=125 and <=128?.45f:0));
+            return (z,Math.Max(0,z-2.25f));
+        },compact:true);
+
+        b.Box(2,190,18,79,55,61);
+        // Top of the rear wall follows the two wide missing coping
+        // sections and the chip at the near-left break.
+        b.Eaves(74,79,7,(1,67),(15,67),(24,76),(79,76),(81,68),(96,68),
+            (97,76),(131,76),(144,68),(145,76),(189,76));
+        b.Eaves(12,22,6,(0,68),(16,68),(33,62),(48,68),(144,68),
+            (151,65),(156,68),(192,68));
+        b.Box(1,7,21,76,61,69);
+        b.Box(186,191,21,76,61,69);
+        foreach(float x in new[]{7.7f,183.7f})
+        {
+            b.Box(x-7,x+7,1,11,0,2.45f);
+            b.Turn(x,6.3f,5.05f,4.4f,16,(2.2f,.87f),(4,1),(69,.96f));
+        }
+        var faces=new List<Facet>();
+        b.AppendTown(faces,true);
+        var body=new Structure(faces.ToArray(),w,h,depth,true,separateShadowParts:true);
+        var relief=TownUpgradeArt.RuinedMarketRelief(pixel);
+        var model=SpriteSkin.Shape(body,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+            surfaceOffset:(x,y)=>relief[y*w+x]);
+        model.UsePaintedContacts();
+        return model;
+    }
+
+    internal static Structure FitMarketBin(byte[] mask)
+    {
+        var b=new Builder();
+        // The blue rectangle is the outer lip. The bright top rail
+        // wraps the inside opening and does not cap the dark bin floor.
+        b.OpenTray(TrayRing(2,14,1.05f,7.3f,.75f,0),
+            TrayRing(1,15,1.4f,8.15f,.8f,10),
+            TrayRing(3.1f,12.9f,2.65f,6.9f,.45f,10),
+            TrayRing(3.9f,12.1f,3.1f,6.5f,.32f,3.25f));
+        var faces=new List<Facet>();
+        b.AppendTown(faces,true);
+        var body=new Structure(faces.ToArray(),16,32,13,true,separateShadowParts:true);
+        var model=SpriteSkin.Shape(body,mask,false,.31f,stenciledShadowGaps:true,compactRuns:true);
+        model.UsePaintedContacts();
+        return model;
     }
 
     void MapMarketVan()=>TownTruck(true);

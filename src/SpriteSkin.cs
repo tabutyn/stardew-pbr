@@ -338,6 +338,18 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fitted,Depth=fitted.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.MapRuinedMarket,Width:192,Height:160})
+            {
+                var ruin=Builder.FitRuinedMarket(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=ruin,Depth=ruin.RearDepth};
+                continue;
+            }
+            if(art!=null && sprite is {Design:Design.MapMarketBin,Width:16,Height:32})
+            {
+                var bin=Builder.FitMarketBin(mask);
+                proxies[id]=proxy with {Mesh=bin,Depth=bin.RearDepth};
+                continue;
+            }
             if(art!=null && TheaterArt.Fit(sprite))
             {
                 var pictureHouse=Shape(template,mask,true,.5f,stenciledShadowGaps:true,compactRuns:true,

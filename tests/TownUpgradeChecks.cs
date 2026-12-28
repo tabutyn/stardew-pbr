@@ -29,6 +29,24 @@ internal static class TownUpgradeChecks
         check(market.Column(83,34)>market.Column(121,34)+2 &&
             market.Column(96,63)>10 && market.Underside(96,58)>20,
             "ruined market debris seats on the roof past a separate recessed storefront opening");
+        var fragments=TownUpgradeArt.RuinedMarketRelief((x,y)=>y==35 && x is 75 or 91?0xff905121u:0xffce9973u);
+        check(fragments[35*192+83]>5 && fragments[35*192+72]==0 && fragments[36*192+83]==0,
+            "the fallen roof stone follows its native outlined rows and leaves the painted shadow flat");
+        const int marketWidth=192,marketHeight=160;
+        byte[] boardedInk=new byte[marketWidth*marketHeight];
+        for(int y=112;y<144;y++)Array.Fill(boardedInk,(byte)1,y*marketWidth+79,34);
+        var closed=Builder.FitRuinedMarket(boardedInk,(_,_)=>0xff1a3e99);
+        var splintered=Builder.FitRuinedMarket(boardedInk,(x,y)=>x>=96 && y>=121?0xff0c0301u:0xff1a3e99u);
+        check(closed.Hit(103,133,out float panel,out _) && splintered.Hit(103,133,out float passage,out _) &&
+            panel>passage+6 && splintered.Hit(90,133,out float leftPanel,out _) && leftPanel>passage+6,
+            "the broken native door recedes into the entrance while the neighboring intact panel retains its height");
+        byte[] binInk=new byte[16*32];
+        for(int y=14;y<31;y++)Array.Fill(binInk,(byte)1,y*16+1,14);
+        var recycle=Builder.FitMarketBin(binInk);
+        check(ReferenceEquals(recycle.WorldFaces,recycle.Faces) &&
+            recycle.Hit(8,16,out float upperRim,out _) && recycle.Hit(8,24,out float binFloor,out _) &&
+            upperRim>binFloor+2 && recycle.WorldFaces.All(f=>f.CastsShadow),
+            "the blue native container keeps a higher rim and a recessed floor in the same mesh used for shadows");
         check(TownUpgradeArt.Tile(Design.MapMarketVan,0,0,1740) &&
             TownUpgradeArt.Tile(Design.MapMarketVan,3,2,1807) &&
             !TownUpgradeArt.Tile(Design.MapMarketVan,0,1,929),
