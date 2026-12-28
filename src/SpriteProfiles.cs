@@ -139,6 +139,7 @@ internal sealed class SpriteProfiles
     internal CliffReliefField? GroveCliffRelief;
     internal bool GroveEastReturn;
     internal readonly List<(TownCliffCourses.Band Band,CliffReliefField Relief,int[] Feet)> TownCliffs=new();
+    internal readonly List<StairCliffBank> MountainTrailCliffs=new();
     internal readonly List<PaintedCliffReturn> PaintedCliffReturns=new();
 
     readonly Dictionary<(int Column,int Row),CliffProfile> courses=new();

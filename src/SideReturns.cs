@@ -41,7 +41,9 @@ internal sealed partial class Terrain
         foreach(var (i,parts) in returnDetail)
         {
             int n=parts.Length;
-            bool top=ReturnDetail(i-w)?.Length!=n,bottom=ReturnDetail(i+w)?.Length!=n;
+            // A crop boundary has no adjoining quad to flatten against.
+            bool top=i>=w && ReturnDetail(i-w)?.Length!=n;
+            bool bottom=i+w<face.Length && ReturnDetail(i+w)?.Length!=n;
             if(!top && !bottom)continue;
             var cell=Corners(i);
             for(int j=1;j<n;j++)

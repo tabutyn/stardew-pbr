@@ -5,6 +5,16 @@ namespace StardewPBR;
 
 internal sealed partial class Capture
 {
+    readonly record struct CliffDraw(Atlas? Sheet,int Frame,bool Vine)
+    {
+        internal (uint Ink,bool Vine) Ink(int x,int y)
+        {
+            if(Sheet?.Art is not { } ink)return default;
+            int cols=Sheet.Width/16,u=Frame%cols*16+x,v=Frame/cols*16+y;
+            return (ink[v*Sheet.Width+u].PackedValue,Vine);
+        }
+    }
+
     readonly List<(int Cell,Atlas Sheet,CliffArt Art)> cliffArt=new();
     readonly List<(int X,int Y,int Toe,Atlas Sheet,int Frame)> cliffCaps=new();
 
@@ -91,6 +101,7 @@ internal sealed partial class Capture
         }
         ReadGroveCliffs(layer,front,Sheet);
         ReadTownCliffs(layer,front,always,Sheet);
+        ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
         if(region.Y<WoodlandCliffEnd.Bottom && region.Y+h>48 &&
             string.Equals(location.mapPath.Value?.Replace('\\','/'),"Maps/Farm_Foraging",StringComparison.OrdinalIgnoreCase) &&
             WoodlandCliffEnd.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>Outdoor(location.Map.GetLayer("Back"),x,y)))
@@ -303,6 +314,7 @@ internal sealed partial class Capture
     {
         FitGroveCliffs();
         FitTownCliffArt();
+        FitMountainTrailCliffArt();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;
