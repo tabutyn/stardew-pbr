@@ -313,6 +313,20 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=table,Depth=table.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.MapFairTent,Width:96,Height:80})
+            {
+                var fairTent=Builder.FitTownFairTent(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=fairTent,Depth=fairTent.RearDepth};
+                continue;
+            }
+            if(art!=null && sprite is {Design:Design.MapFairCabinet,Width:32,Height:48})
+            {
+                var fairCabinet=Shape(template,mask,false,.45f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownFestivalArt.CabinetSurface(x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
+                fairCabinet.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=fairCabinet,Depth=fairCabinet.RearDepth};
+                continue;
+            }
             if(art!=null && looseTown)
             {
                 var looseModel=Builder.FitLooseTownFixtures(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));

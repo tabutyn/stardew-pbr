@@ -1689,7 +1689,7 @@ internal sealed partial class Capture
                 _ when PublicScenery.IsModel(siteModel.Design) || TownStreet.Fixture(siteModel.Design)=>Kind.Prop,
                 Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
                 Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
-                _ when IceFestivalArt.Model(siteModel.Design) || FlowerFestivalArt.Model(siteModel.Design) || TownFestivalArt.Buffet(siteModel.Design)=>Kind.Prop,
+                _ when IceFestivalArt.Model(siteModel.Design) || FlowerFestivalArt.Model(siteModel.Design) || TownFestivalArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when MazeArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapFestivalWagon=>Kind.Transport,
                 Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront=>Kind.Prop,

@@ -5,6 +5,46 @@ namespace StardewPBR;
 internal static class TownFestivalArt
 {
     internal static bool Buffet(Design model)=>model is Design.MapEggSaladBuffet or Design.MapEggPunchBuffet;
+    internal static bool Model(Design model)=>Buffet(model) ||
+        model is Design.MapFairTent or Design.MapFairCabinet;
+
+    internal static bool TentTile(int x,int y,int tile)
+    {
+        if((uint)x>=6 || (uint)y>=5)return false;
+        if(tile==113+32*y+x)return true;
+        if(y<2)return false;
+        if(x is >=1 and <=4 && tile==21+(y-2)*32+x)return true;
+        if(x is not (2 or 3))return false;
+        // Different shops and games replace only the center pair. The
+        // red and white tent shell keeps its own complete native course.
+        return y switch
+        {
+            2=>tile is >=432 and <=447,
+            3=>tile is >=464 and <=479,
+            4=>tile is >=492 and <=511,
+            _=>false
+        };
+    }
+
+    internal static bool CabinetTile(int x,int y,int tile)=>(uint)x<2 && (uint)y<3 && tile==111+32*y+x;
+
+    internal static bool Canvas(uint ink)=>(ink&0xffffff) is
+        0xcdcdf2 or 0x2b2ed3 or 0xfcfcfc or 0x383bff or 0x3324a0 or 0x371b7a or 0x9a9dff;
+
+    internal static float CabinetSurface(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(x is >=9 and <=22 && y is >=5 and <=13 && r<95 && g<78)return -.95f;
+        // Vent slots and the backs of the two display shelves sit below
+        // the face. Raised fruit and the shelf lip follow their own ink.
+        if(x is >=3 and <=28 && y is >=17 and <=34)
+        {
+            if(r<85 && g<70 && b<74)return -1.35f;
+            if(r>g+27 && g>b+6)return .75f;
+        }
+        return 0;
+    }
+
 
     internal static bool BuffetTile(Design model,int x,int y,int tile)
     {
@@ -70,6 +110,75 @@ internal sealed partial class Builder
         var table=new Structure(faces.ToArray(),BuffetWidth,BuffetHeight,66,true,separateShadowParts:true);
         table.UsePaintedContacts();
         return table;
+    }
+
+    void TownFairTent()
+    {
+        // The cloth opens onto an inset counter and the two real feet.
+        Eaves(2,32,1.4f,(2,8),(17,40),(46,51),(50,51),(80,40),(94,8));
+        Box(8,12,3,10,0,18);
+        Box(84,88,3,10,0,18);
+        Box(31,64,4,17,0,16);
+    }
+
+    void TownFairCabinet()
+    {
+        Box(3,7,3.2f,10.2f,0,9);
+        Box(25,29,3.2f,10.2f,0,9);
+        Box(.6f,31.4f,2,14.3f,5.7f,10);
+        Box(2,30,4.6f,14.3f,10,30.4f);
+        Box(1,3.35f,2.3f,14,10,31.1f);
+        Box(28.65f,31,2.3f,14,10,31.1f);
+        Box(2.8f,29.2f,1.9f,8.6f,13.3f,14.6f);
+        Box(2.8f,29.2f,1.9f,8.6f,21.2f,22.55f);
+        Box(.35f,31.65f,1.4f,14.5f,29.4f,32.6f);
+    }
+
+    internal static Structure FitTownFairTent(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=96,h=80;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Portal(int x,int y)=>x is >=30 and <68 && y is >=38 and <80 && !TownFestivalArt.Canvas(pixel(x,y));
+        float Curtain(int x,int y)
+        {
+            // The apex is at x48. Follow the four native folds outward
+            // to the stakes. Near and far cloth skins leave air between.
+            float radius=(x-48)/46.5f;
+            float centered=MathF.Sqrt(Math.Max(0,1-radius*radius));
+            float front=2.3f+(1-centered)*5.3f;
+            // Preserve the taper with a shared roof pitch, so long
+            // strips on a single fold can be submitted together.
+            float d=front+Math.Max(0,25.85f-y*(25.85f/39));
+            return Math.Clamp(h-y-d,0,h-y);
+        }
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Portal(x,y),(x,y,_)=>
+        {
+            float z=Curtain(x,y);
+            return(z,Math.Max(0,z-1.1f));
+        },compact:true);
+        bool FarCanvas(int x,int y)=>Ink(x,y) && !Portal(x,y) && TownFestivalArt.Canvas(pixel(x,y));
+        builder.AppendPaintedVolume(w,h,FarCanvas,(x,y,_)=>
+        {
+            float lateral=Math.Clamp((x-48)/47f,-1,1);
+            float width=MathF.Sqrt(1-lateral*lateral);
+            float separation=Math.Min(width*20,Math.Clamp(y*.61f,1.3f,20));
+            float rear=Math.Max(0,Curtain(x,y)-separation);
+            return(rear,Math.Max(0,rear-.8f));
+        },compact:true);
+        // The original painted vendor and packing are behind the canvas
+        // opening. The wood counter moves forward at the lower ledge.
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && Portal(x,y),(x,y,_)=>
+        {
+            float d=y<60?11.9f:3.3f;
+            float z=Math.Max(0,h-y-d);
+            return(z,Math.Max(0,z-(y<60?1.65f:3.5f)));
+        },compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var tent=new Structure(faces.ToArray(),w,h,42,true,separateShadowParts:true);
+        tent.UsePaintedContacts();
+        return tent;
     }
 
     void BuffetDish(BuffetPiece dish,Func<int,int,bool> ink,Func<int,int,uint> pixel)

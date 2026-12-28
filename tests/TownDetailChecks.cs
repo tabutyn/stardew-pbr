@@ -579,6 +579,15 @@ internal static class TownDetailChecks
             salad>feastTop+1 && topNormal.Z>.99f && feast.BlocksColumn(16,40,12,18) &&
             !feast.BlocksColumn(16,40,0,10) && ReferenceEquals(feast.WorldFaces,feast.Faces),
             "the Egg Festival bowl rises from its own outline on a horizontal table with open space below");
+        byte[] fairInk=new byte[96*80];
+        for(int y=2;y<79;y++)Array.Fill(fairInk,(byte)1,y*96+3,90);
+        var fairTent=Builder.FitTownFairTent(fairInk,(x,y)=>x is >=30 and <68 && y>=38?0xff101438u:0xffcdcdf2u);
+        check(TownFestivalArt.TentTile(1,0,114) && TownFestivalArt.TentTile(2,2,446) &&
+            !TownFestivalArt.TentTile(2,1,446) && TownFestivalArt.CabinetTile(1,2,176) &&
+            fairTent.Hit(48,22,out float roofHeight,out _) && fairTent.Hit(48,47,out float window,out _) &&
+            roofHeight>window+15 && fairTent.WorldFaces.All(f=>f.CastsShadow) &&
+            TownFestivalArt.CabinetSurface(15,9,0xff2a2321)<0,
+            "the fair canvas, its recessed stall opening, and cabinet vents follow their separate native surfaces");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

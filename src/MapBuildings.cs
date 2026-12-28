@@ -282,7 +282,12 @@ internal sealed partial class MapBuildings
             if((festivalMap || siteName=="Town") && map.GetLayer("Back") is { } mazeBack)
                 RegisterMaze(walls,festivalFront,eventUpper,mazeBack,layers,eventSheet);
             if(festivalMap || siteName=="Town")
+            {
                 RegisterEggBuffets(walls,festivalFront,layers,eventSheet);
+                var fairLayers=map.GetLayer("AlwaysFront2") is { } highest
+                    ? layers.Append(highest).ToArray():layers;
+                RegisterTownFair(walls,festivalFront,fairLayers,eventSheet);
+            }
         }
         if(festivalMap)return;
         if(siteName=="Desert")
@@ -742,6 +747,23 @@ internal sealed partial class MapBuildings
                 !Matches(walls,sheet,128,x,y+4) || !Matches(walls,sheet,129,x+1,y+4))continue;
             RegisterPart(new(design,x*16,y*16,(x+2)*16,(y+5)*16),layers,sheet,
                 (u,v,id)=>TownFestivalArt.BuffetTile(design,u,v,id));
+        }
+    }
+
+    void RegisterTownFair(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            bool Has(int tile,int tx,int ty)=>layers.Any(layer=>Matches(layer,sheet,tile,tx,ty));
+            if(Matches(walls,sheet,241,x,y) && Matches(walls,sheet,246,x+5,y) &&
+                Has(114,x+1,y-4) && Has(115,x+2,y-4))
+                RegisterPart(new(Design.MapFairTent,x*16,(y-4)*16,(x+6)*16,(y+1)*16),
+                    layers,sheet,TownFestivalArt.TentTile);
+            if(Matches(walls,sheet,143,x,y) && Matches(walls,sheet,144,x+1,y) &&
+                Matches(walls,sheet,176,x+1,y+1) && Matches(front,sheet,111,x,y-1))
+                RegisterPart(new(Design.MapFairCabinet,x*16,(y-1)*16,(x+2)*16,(y+2)*16),
+                    layers,sheet,TownFestivalArt.CabinetTile);
         }
     }
 
