@@ -106,6 +106,19 @@ internal static class GlassRoomArt
         return sample==0?0xff284c82u:sample;
     }
 
+    // The pane inclines by one source row per column at the chamfers.
+    // Keep the rotated rail on its own orange strip, clear of the matte.
+    internal static int CapRow(Sprite art,int x,int y)
+    {
+        int u=Math.Clamp(x-art.X,0,art.Width-1);
+        int first=art.Y+6+(art.Design switch {
+            Design.MapGlassLeft=>art.Width-1-u,
+            Design.MapGlassRight=>u,
+            _=>0
+        });
+        return Math.Clamp(y,first+2,first+9);
+    }
+
     internal static bool Frame(Design shape)=>shape is Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight;
     internal static bool Model(Design shape)=>Frame(shape) || shape is Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose
         or Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout or Design.MapGlassEdging;

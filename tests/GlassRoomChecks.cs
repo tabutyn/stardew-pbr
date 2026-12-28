@@ -84,6 +84,10 @@ internal static class GlassRoomChecks
             pane.Gap.Contains(20) && pane.Gap.Contains(75) && !pane.Gap.Contains(95),
             "the mullion blocks lighting while the glazed bay passes light between the sill and roof rail");
         var wallSprite=new Sprite(Kind.Prop,0,0,256,112,Design:Design.MapGlassRear);
+        check(GlassRoomArt.CapRow(wallSprite,72,0)==8 &&
+            GlassRoomArt.CapRow(wallSprite with {Design=Design.MapGlassLeft,Width=16},0,0)==23 &&
+            GlassRoomArt.CapRow(wallSprite with {Design=Design.MapGlassRight,Width=16},15,0)==23,
+            "the Greenhouse top rail follows both mitred corners without picking up the dark backdrop");
         var wallArt=new Cutout(128,112,256,112);
         var wallPaint=new byte[256*112];
         Array.Fill(wallPaint,(byte)1);

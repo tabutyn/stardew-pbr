@@ -44,6 +44,7 @@ internal sealed class Cutout
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
+    internal bool TerrainRoot {get;set;}
     internal bool OrchardFruit;
     internal WildTreeProfile WildTree;
     internal OrchardStyle Orchard;
@@ -439,9 +440,14 @@ internal sealed class Scene
 
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
 
+    // MapGeometry infers a lift from the painted shelf before the
+    // surveyed terrain exists. A surveyed root replaces that estimate.
+    bool Surveyed(Cutout panel)=>panel.TerrainRoot && Terrain!=null &&
+        Terrain.Edited(Math.Clamp(panel.AnchorY-1,0,H-1)*W+Math.Clamp(panel.AnchorX,0,W-1));
+
     internal float SheetSupport(Cutout panel)=>
         panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
-            ?root+.5f:panel.Lift+ActorSupport(panel);
+            ?root+.5f:(Surveyed(panel)?0:panel.Lift)+ActorSupport(panel);
 
     internal float TerrainSupport(Proxy p)
     {
@@ -743,6 +749,24 @@ internal sealed class Scene
                 int lift=IndoorWall.MountLift(wall,(int)p.Front,frame.Area.Y,mesh.RearDepth);
                 var foot=((wall.Left+wall.Right)/2-frame.Area.X,wall.Bottom-frame.Area.Y);
                 Proxies[id]=p with {Art=p.Art with {Level=lift,FurnitureFoot=foot}};
+            }
+        }
+        if(Terrain!=null)
+        {
+            // Re-evaluate on each preview. The previous scene may have had
+            // a different cliff under the same unchanged sprite.
+            foreach(var panel in (frame.Trees??Array.Empty<Cutout>()).Concat(frame.Railings))
+            {
+                int id=panel.ProxyOwner;
+                if(!panel.TerrainRoot || (uint)id>=Proxies.Length)continue;
+                var p=Proxies[id];
+                bool surveyed=Surveyed(panel);
+                Proxies[id]=p with {
+                    Front=p.Mesh!=null?p.Front:panel.AnchorY+(surveyed?0:panel.Lift),
+                    Art=p.Art with {Level=surveyed?0:frame.Sprites[id].Level,
+                        // A partial crown can have a very different center
+                        // from the tree tile, even on the low side of a cliff.
+                        FurnitureFoot=(panel.AnchorX,panel.AnchorY)}};
             }
         }
         porches=Proxies.Where(p=>p.Mesh!=null &&

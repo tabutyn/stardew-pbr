@@ -188,7 +188,9 @@ internal sealed partial class CliffRegions
                 while(end<right && Landing(end)==ledge)end++;
                 var part=span[start..end];
                 int floor=ledge?-step:low;
-                if(Fit(part,start,openings,Math.Min(40,(high-floor)*2/3)) is { } band)
+                // The short west spur has only 27 painted rows even at full rise.
+                int minimum=right<=128 && lip is >=800 and <1100?16:Math.Min(40,(high-floor)*2/3);
+                if(Fit(part,start,openings,minimum) is { } band)
                 {
                     band.Floor=floor;
                     band.SetRise(high-floor);
@@ -216,7 +218,7 @@ internal sealed partial class Terrain
         var regions=new CliffRegions(net,ForestLines.Size,ForestLines.Size,CliffRegions.ForestSeams(net));
         // A tall southern bluff spans two levels. The intermediate
         // river shelf and the short west face each span just one.
-        int step=(frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise)/2;
+        int step=frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise;
         var courses=regions.ForestCourses(net,step);
         // A small independent drawing without a Forest survey still
         // uses the ordinary local stroke solver.

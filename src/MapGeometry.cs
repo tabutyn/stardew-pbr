@@ -10,6 +10,8 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         if(tile<0 || tile is 16 or 21)return null;
         if((r<4 && c<6) || (r is 4 or 5 && c is 1 or 4))
             return new(x-c%3,y-r,3,6,c-c%3,0);
+        if(r<4 && c is >=10 and <=12 || r is 4 or 5 && c==11)
+            return new(x-c+10,y-r,3,6,10,0);
         if(r<=2 && c is >=13 and <=15)return new(x-c+13,y-r,3,3,13,0);
         if(r is 3 or 4 && c is 13 or 14)return new(x-c+13,y-r+3,2,2,13,3);
         if(r<4 && c is >=16 and <=21 || r is >=4 and <=6 && c is 18 or 19)
@@ -326,6 +328,7 @@ internal sealed partial class MapGeometry
     public void Seat(Cutout tree,RimApproaches? approaches=null)
     {
         int y=tree.Y-1,x=tree.X;
+        tree.TerrainRoot=true;
         tree.Lift=(uint)x<w && (uint)y<h && approaches?.Landings.Contains(y*w+x)==true?0:Base(x,tree.Y);
     }
     public int Base(int x,int y)

@@ -1086,7 +1086,7 @@ internal static class ElevationEditorChecks
         var unmarked=new Terrain(frame with {ElevationEdits=ElevationEdits.Empty},frame.Tiles!);
         var preview=unmarked.WithEdits(frame);
         float Read(int y)=>whole.Height((y-1488)*64+32);
-        check(Read(1601)==0 && Read(1660) is >-35 and <-25 && Read(1725)==-60 &&
+        check(Read(1601)==0 && Read(1660) is >-70 and <-50 && Read(1725)==-120 &&
             Enumerable.Range(1602,121).All(y=>Read(y-1)>=Read(y) && Read(y-1)-Read(y)<=1) &&
             whole.Height((1650-1488)*64+50)==unmarked.Height((1650-1488)*64+50),
             "a missing Forest rock stack descends from the measured lip to its base without covering water");
@@ -1098,7 +1098,7 @@ internal static class ElevationEditorChecks
             !ElevationFiles.Seed(new("maps/forest-icefestival"),"fall").Stairs.Any(),
             "Forest bluffs agree across camera crops and live previews and stay out of other layouts");
 
-        const int step=27;
+        const int step=54;
         Frame Sample(int x,int y,int width,int height,ElevationEdits e)
         {
             var cells=new TileInfo[width*height/256];
@@ -1120,7 +1120,7 @@ internal static class ElevationEditorChecks
             "Forest paths, island and both approaches to the south rim stay at level three without hidden grades");
         var north=Heights(Sample(1152,0,768,368,drawing));
         check(Enumerable.Range(1184,736).All(x=>north(x,8)==step) && north(1500,128)==0 &&
-            north(1800,204) is >9 and <18 && north(1900,308) is >12 and <23,
+            north(1800,204) is >18 and <36 && north(1900,308) is >24 and <46,
             "the five ranch turns share one north shelf right through their returns");
         var east=Heights(Sample(1488,896,432,608,drawing));
         check(east(1560,1000)==step && east(1896,960)==2*step && east(1760,1110)==step &&
@@ -1131,7 +1131,7 @@ internal static class ElevationEditorChecks
             "the cabin sill stays flat inside the door under the raised lintel");
 
         var west=Heights(Sample(0,320,288,1056,drawing));
-        check(west(100,400)==step && west(96,479)==step && west(96,510) is >11 and <16 &&
+        check(west(100,400)==step && west(96,479)==step && west(96,510) is >22 and <32 &&
             west(96,544)==0 && west(20,800)==2*step && west(140,900)==step &&
             west(172,1040)==0 && west(20,1210)==0 && west(20,1368)==-2*step,
             "western steps, raised spur and lower stone shelf have flat connected landings");
@@ -1143,14 +1143,14 @@ internal static class ElevationEditorChecks
         check(connected.Stencils.Length<drawing.Stencils.Length,"the Forest replay really removes the shared river sides");
         var south=Sample(112,1424,1808,384,connected);
         var heights=Heights(south);
-        check(heights(480,1599)==0 && heights(480,1662) is >-32 and <-22 && heights(480,1725)==-2*step &&
-            heights(1280,1598)==0 && heights(1280,1660) is >-32 and <-22 && heights(1280,1725)==-2*step,
+        check(heights(480,1599)==0 && heights(480,1662) is >-64 and <-44 && heights(480,1725)==-2*step &&
+            heights(1280,1598)==0 && heights(1280,1660) is >-64 and <-44 && heights(1280,1725)==-2*step,
             "both long southern bluffs descend from level three to one across the full front after a redraw");
-        check(heights(850,1580)==0 && heights(850,1614) is >-22 and <-6 && heights(850,1680)==-step &&
-            heights(850,1744) is >-47 and <-33 && heights(850,1772)==-2*step,
+        check(heights(850,1580)==0 && heights(850,1614) is >-44 and <-12 && heights(850,1680)==-step &&
+            heights(850,1744) is >-94 and <-66 && heights(850,1772)==-2*step,
             "the two southern river walls meet the intermediate shelf without a hole");
-        check(heights(1584,1512)==0 && heights(1584,1550) is >-22 and <-6 && heights(1584,1592)==-step &&
-            heights(1584,1640) is >-49 and <-30 && heights(1584,1680)==-2*step && heights(1870,1590)>-2*step,
+        check(heights(1584,1512)==0 && heights(1584,1550) is >-44 and <-12 && heights(1584,1592)==-step &&
+            heights(1584,1640) is >-98 and <-60 && heights(1584,1680)==-2*step && heights(1870,1590)>-2*step,
             "the sewer flight descends to the apron above the second drop");
         var river=Sample(832,1536,96,256,connected);
         var floor=new Terrain(river with {ElevationEdits=ElevationEdits.Empty},river.Tiles!).WithEdits(river);
@@ -1165,10 +1165,11 @@ internal static class ElevationEditorChecks
             crossing.Visible(Pixel(1680)) && crossing.Height(Pixel(1680))==-step-8 &&
             crossing.Height(Pixel(1550))==-8 && crossing.Height(Pixel(1780))==-2*step-8,
             "each Forest rock crossing masks its submerged tile only inside the wall");
-        check(crossing.FloorAt(Pixel(1602)) is >-step and <0 &&
+        check(crossing.FloorAt(Pixel(1585))==-8 &&
+            crossing.FloorAt(Pixel(1587)) is >-step and <0 &&
             crossing.FloorAt(Pixel(1680-step-8))==-step-8 &&
-            Enumerable.Range(1679,8).All(y=>crossing.FloorAt(Pixel(y))==-step-8) &&
-            crossing.FloorAt(Pixel(1700)) is >-2*step and <-step &&
+            Enumerable.Range(1714-step-8,8).All(y=>crossing.FloorAt(Pixel(y))==-step-8) &&
+            crossing.FloorAt(Pixel(1661)) is >-2*step and <-step &&
             crossing.FloorAt(Pixel(1780-2*step-8))==-2*step-8,
             "the signed shadow floor follows both submerged crossings and the lower water planes");
 
@@ -1186,7 +1187,7 @@ internal static class ElevationEditorChecks
             Math.Min(s.AX,s.BX)<34 && s.AY is >=536 and <=544)).ToArray()};
         var ledge=Heights(Sample(0,368,160,208,gap));
         check(gap.Stencils.Length<drawing.Stencils.Length && ledge(48,436)==step &&
-            ledge(48,510) is >5 and <23 && ledge(48,548)==0,
+            ledge(48,510) is >10 and <46 && ledge(48,548)==0,
             "a short Base ending beside the western stair return keeps the shelf sealed");
     }
 

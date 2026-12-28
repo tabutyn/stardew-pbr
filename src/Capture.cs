@@ -857,7 +857,7 @@ internal sealed partial class Capture
     readonly Rectangle[] ponds;
     readonly V2[] lights;
     readonly TileInfo[] tileData;
-    readonly bool railBluff;
+    readonly bool railBluff,backwoods;
     readonly string locationName;
     readonly bool reviewChannel,shoreReview;
     readonly (int Width,Atlas Source)? reviewBank;
@@ -1031,6 +1031,7 @@ internal sealed partial class Capture
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
         ReadCliffs(farm,Pixels);
         if(bed!=null)ReadCoast(farm,Pixels);
+        backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
                 LiveObjects.Campfire(p.Value) && p.Value.isOn.Value)
@@ -1180,12 +1181,12 @@ internal sealed partial class Capture
     {
         // A diagonal can cross screenshot chunks. Resolve the complete run
         // before trees on the upper shelf ask for their root elevation.
-        if((Standard || railBluff) && q.Right.X==16 && q.Down.Y==16 &&
+        if((Standard || railBluff || backwoods) && q.Right.X==16 && q.Down.Y==16 &&
             q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
         {
             var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
             int tile=(int)MathF.Round(uv.X/16)+25*(int)MathF.Round(uv.Y/16);
-            if(Standard || RailBluff.FenceTile(tile))
+            if(Standard || RailBluff.FenceTile(tile) || backwoods && tile is 411 or 436)
                 terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
             return;
         }
@@ -1666,12 +1667,19 @@ internal sealed partial class Capture
         bool outdoors=Standard && outdoorSheet;
         bool islandSide=outdoorSheet && tex.Width==400 && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             (uint)tx<tileColumns && (uint)ty<(h+15)/16;
+        if(backwoods && islandSide && tex.Art!=null &&
+            BackwoodsPortal.Keystone((int)cellTile.X,(int)cellTile.Y,tile))
+        {
+            world.PortalStone=new uint[256];
+            for(int j=0;j<256;j++)
+                world.PortalStone[j]=tex.Art[(66*16+j/16)*400+2*16+j%16].PackedValue;
+        }
         var sideTile=islandSide?tileData[ty*tileColumns+tx]:default;
         bool trailStone=sideTile.IslandTrailReturn && tile is 394 or 419 or 444 ||
             sideTile.IslandEastReturn && IslandNortheast.GrassReturn((int)cellTile.X,(int)cellTile.Y,tile);
         if(terrainOnly && (k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
             outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
-        if(!terrainOnly && outdoors && terrain.FenceReturn(tile,tx,ty) is { } turn)
+        if(!terrainOnly && (outdoors || backwoods && outdoorSheet) && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
             int cx=tx*16+8,cy=turn.Start*16+30;
@@ -1690,10 +1698,10 @@ internal sealed partial class Capture
             }
             else placed=cell.Owner;
         }
-        else if(!terrainOnly && outdoorSheet && (Standard || railBluff))
+        else if(!terrainOnly && outdoorSheet && (Standard || railBluff || backwoods))
         {
             int? pair=terrain.FenceFoot(tile,tx,ty);
-            if(pair.HasValue || railBluff && RailBluff.FenceTile(tile))
+            if(pair.HasValue || (railBluff || backwoods) && RailBluff.FenceTile(tile))
             {
                 // A complete rail shares a foot across both painted rows.
                 // At a cut end the one visible row still retains its holes.
@@ -1951,7 +1959,7 @@ internal sealed partial class Capture
                 if(PlanterArt.Model(model) || DisplayArt.Sloth(model) || NativeUtilityFixtures.Model(model) || CurioFigures.Model(model) || model==Design.Bonfire || basket)silhouettes[id]=bounds;
             }
         }
-        if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree)shape.ProxyOwner=id;
+        if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Railing)shape.ProxyOwner=id;
         if(wallSpan.HasValue)shape=world.Paint[id];
         if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);
         if(furnishing is {Design:not Design.None} decorated)

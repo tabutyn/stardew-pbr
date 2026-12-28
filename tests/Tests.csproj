@@ -272,6 +272,7 @@
     <Compile Include="../src/ShoreLayout.cs" />
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/BackwoodsTrail.cs" />
+    <Compile Include="../src/BackwoodsPortal.cs" />
     <Compile Include="../src/RailBluff.cs" />
     <Compile Include="../src/RailApproach.cs" />
     <Compile Include="../src/RearApproaches.cs" />

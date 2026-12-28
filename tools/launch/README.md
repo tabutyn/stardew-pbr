@@ -4,7 +4,7 @@ The three shortcuts build the current shared `main` and reuse that build until i
 
 ## Terrain Review start view
 
-To pick a starting view for one offline profile, put a file named `start-view.txt` in the folder configured for terrain edits. Put one word on its first line. Use `forest` to open the full Cindersap Forest over the saved season’s art, or `forest-height` to open Height Map. The matching choices for the north trail are `backwoods` and `backwoods-height`. Removing this preference restores the Standard Farm north cliff. A one-run `PBR_TERRAIN_VIEW` setting takes priority. The preference never changes the save, the map drawings, normal play or Object Review.
+To pick a starting view for one offline profile, put a file named `start-view.txt` in the folder configured for terrain edits. Put one word on its first line. Use `forest` to open the full Cindersap Forest over the saved season’s art, `forest-height` to open Height Map, or `forest-orbit` for a lit orbit beside the ranch. The matching choices for the north trail are `backwoods` and `backwoods-height`. Removing this preference restores the Standard Farm north cliff. A one-run `PBR_TERRAIN_VIEW` setting takes priority. The preference never changes the save, the map drawings, normal play or Object Review.
 
 To verify a refresh, check the SMAPI log for `Loaded Stardew PBR build` followed by the first 12 characters of the commit. When Terrain Review opens on the Standard Farm, `Terrain Review fitted` reports the count of rock columns used for the current drawing.
 
