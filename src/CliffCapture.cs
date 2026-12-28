@@ -5,6 +5,16 @@ namespace StardewPBR;
 
 internal sealed partial class Capture
 {
+    readonly record struct CliffDraw(Atlas? Sheet,int Frame,bool Vine)
+    {
+        internal (uint Ink,bool Vine) Ink(int x,int y)
+        {
+            if(Sheet?.Art is not { } ink)return default;
+            int cols=Sheet.Width/16,u=Frame%cols*16+x,v=Frame/cols*16+y;
+            return (ink[v*Sheet.Width+u].PackedValue,Vine);
+        }
+    }
+
     readonly List<(int Cell,Atlas Sheet,CliffArt Art)> cliffArt=new();
     readonly List<(int X,int Y,int Toe,Atlas Sheet,int Frame)> cliffCaps=new();
 
@@ -91,6 +101,7 @@ internal sealed partial class Capture
         }
         ReadGroveCliffs(layer,front,Sheet);
         ReadTownCliffs(layer,front,always,Sheet);
+        ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
             for(int y=0;y<4;y++)
             for(int x=31;x<=37;x++)
@@ -290,6 +301,7 @@ internal sealed partial class Capture
     {
         FitGroveCliffs();
         FitTownCliffArt();
+        FitMountainTrailCliffArt();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;

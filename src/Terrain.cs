@@ -825,6 +825,7 @@ internal sealed partial class Terrain
         FitWildernessRim(f.Area);
         FitMeadowlandCliffs(f);
         FitNativeStairApproaches(f);
+        FitMountainTrailCliffs(f);
         FitBeachFarmEastReturn(f.Area);
         FitRiverlandRims(f);
         FitFlowerDanceCove(f);

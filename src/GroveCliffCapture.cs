@@ -5,22 +5,12 @@ namespace StardewPBR;
 
 internal sealed partial class Capture
 {
-    readonly record struct GroveDraw(Atlas? Sheet,int Frame,bool Vine)
-    {
-        internal (uint Ink,bool Vine) Ink(int x,int y)
-        {
-            if(Sheet?.Art is not { } ink)return default;
-            int cols=Sheet.Width/16,u=Frame%cols*16+x,v=Frame/cols*16+y;
-            return (ink[v*Sheet.Width+u].PackedValue,Vine);
-        }
-    }
-
-    (GroveDraw[] Rock,GroveDraw[] Front,Atlas Palette)? groveDraws;
-    readonly List<(int Foot,GroveDraw[] Layers)> vineDraws=new();
+    (CliffDraw[] Rock,CliffDraw[] Front,Atlas Palette)? groveDraws;
+    readonly List<(int Foot,CliffDraw[] Layers)> vineDraws=new();
 
     void ReadVineRelief(MapLayer rock,int x,int y,int foot,Func<TileSheet,Atlas> read)
     {
-        var layers=new GroveDraw[4];
+        var layers=new CliffDraw[4];
         for(int row=0;row<layers.Length;row++)
         {
             var tile=rock.Tiles[x,y-3+row]!;
@@ -45,9 +35,9 @@ internal sealed partial class Capture
         var palette=read(toe.TileSheet);
         if(palette is not {Width:400,Height:>=336,Art:not null})return;
         const int width=SecretGrove.ArtWidth/16,height=SecretGrove.ArtHeight/16;
-        var backs=new GroveDraw[width*height];
-        var caps=new GroveDraw[width*height];
-        GroveDraw Art(MapLayer? layer,int x,int y)
+        var backs=new CliffDraw[width*height];
+        var caps=new CliffDraw[width*height];
+        CliffDraw Art(MapLayer? layer,int x,int y)
         {
             if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
                 layer.Tiles[x,y] is not StaticTile tile)return default;
@@ -82,7 +72,7 @@ internal sealed partial class Capture
     {
         foreach(var (foot,layers) in vineDraws)
         {
-            uint TurfInk(int id,int x,int y)=>new GroveDraw(layers[0].Sheet,id,false).Ink(x,y).Ink;
+            uint TurfInk(int id,int x,int y)=>new CliffDraw(layers[0].Sheet,id,false).Ink(x,y).Ink;
             profiles.VineWall(foot,new(16,64,(x,y)=>layers[y/16].Ink(x,y%16),CliffProfile.TurfPalette(TurfInk)));
         }
         if(groveDraws is not { } stamp)return;

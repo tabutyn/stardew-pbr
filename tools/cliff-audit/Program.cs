@@ -68,7 +68,7 @@ foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
             }
         }
         if(season=="spring" && visit.Phase==0 && visit.Through==null)
-        foreach(string name in new[]{"Buildings","Front"})
+        foreach(string name in new[]{"Buildings","Front","AlwaysFront"})
         {
             if(map.GetLayer(name) is not { } layer)continue;
             for(int y=0;y<layer.LayerHeight;y++)
@@ -371,6 +371,43 @@ var gratePaint=outdoor.Select((sheet,i)=>{
     return new {season=seasons[i],iron=cells.Count(z=>z==0),recess=cells.Count(z=>z<0)};
 }).ToArray();
 
+var mountain=maps["Maps/Mountain"];
+var trailRock=mountain.GetLayer("Buildings");
+var trailBoards=mountain.GetLayer("Back");
+int TrailTile(xTile.Layers.Layer layer,int x,int y)=>layer.Tiles[x,y] is StaticTile t &&
+    Family(t.TileSheet.ImageSource)==Main?t.TileIndex:-1;
+bool nativeStair=MountainTrailSteps.Native((x,y)=>TrailTile(trailBoards,x,y),(x,y)=>TrailTile(trailRock,x,y));
+var trailStop=CliffVisit.Stops.Single(s=>s.Source=="Mountain" && s.Label=="Mountain trail");
+var trailBanks=new[]{MountainTrailSteps.Left-StairCliffBank.Width,MountainTrailSteps.Right}.Select(left=>{
+    bool west=left<MountainTrailSteps.Left;
+    const int cols=StairCliffBank.Width/16,rows=StairCliffBank.Height/16;
+    var atlasCells=Enumerable.Range(0,cols*rows).Select(i=>{
+        var cell=(StaticTile)trailRock.Tiles[left/16+i%cols,i/cols];
+        return (Family(cell.TileSheet.ImageSource),cell.TileIndex);
+    }).ToArray();
+    var frames=atlasCells.Select(tile=>CliffVisit.Id(tile.Item1,tile.TileIndex)).Distinct().Order(StringComparer.Ordinal).ToArray();
+    var ramp=MountainTrailSteps.Stair.Ramp;
+    var fits=seasons.Select((season,i)=>{
+        uint Ink(int x,int y)
+        {
+            var (family,id)=atlasCells[y/16*cols+x/16];
+            var sheet=sheets["Maps/"+season+"_"+family];
+            int stride=sheet.Width/16;
+            return BitConverter.ToUInt32(sheet.Bytes,4*((id/stride*16+y%16)*sheet.Width+id%stride*16+x%16));
+        }
+        var relief=new CliffReliefField(StairCliffBank.Width,StairCliffBank.Height,(x,y)=>(Ink(x,y),false),
+            CliffProfile.TurfPalette((id,x,y)=>OutdoorInk(outdoor[i],id,x,y)));
+        var bank=new StairCliffBank(left,west,relief);
+        float edge=west?StairCliffBank.Width:0;
+        int solid=Enumerable.Range(0,StairCliffBank.Width).Count(x=>bank.At(x+.5f,32,ramp)>ramp.Z(32)+2);
+        bool clear=Enumerable.Range(0,StairCliffBank.Height+1).All(y=>bank.At(edge,y,ramp)==ramp.Z(y));
+        return new {season,solid,clear};
+    }).ToArray();
+    if(frames.Any(id=>!review.Contains(id)) || fits.Any(f=>f.solid<32 || !f.clear))
+        failures.Add($"Mountain stair cliff {left}");
+    return new {left,west,frames,fits,review=trailStop.Label};
+}).ToArray();
+
 var profiles=courses.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.Upper)
     .ThenBy(p=>p.Key.Lower).ThenBy(p=>p.Key.Cap)
     .Select(p=>new { stack=Enumerable.Range(0,5).Reverse().Select(p.Key.At).Where(i=>i>=0).ToArray(),
@@ -439,6 +476,7 @@ var report=new {
             .Select(p=>new {cover=p.Key.Cover,stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},
                 review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
                 fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
+        mountainStairCliffs=trailBanks,
         shortCourses=shortCourses.OrderBy(p=>p.Key.Foot)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -462,7 +500,7 @@ var report=new {
     groups
 };
 Console.WriteLine(JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
-return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 && missingPaint.Length==0 && failures.Count==0 && absent.Length==0 &&
+return nativeStair && gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 && missingPaint.Length==0 && failures.Count==0 && absent.Length==0 &&
     outside.Values.All(ids=>ids.Length==0) && unknown.Values.All(v=>v.Review!=null) &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&

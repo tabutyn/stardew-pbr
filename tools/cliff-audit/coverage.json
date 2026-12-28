@@ -3893,6 +3893,87 @@
         ]
       }
     ],
+    "mountainStairCliffs": [
+      {
+        "left": 96,
+        "west": true,
+        "frames": [
+          "cliff:outdoorsTileSheet:492",
+          "cliff:outdoorsTileSheet:493",
+          "cliff:outdoorsTileSheet:494",
+          "cliff:outdoorsTileSheet:498",
+          "cliff:outdoorsTileSheet:518",
+          "cliff:outdoorsTileSheet:519",
+          "cliff:outdoorsTileSheet:523",
+          "cliff:outdoorsTileSheet:543",
+          "cliff:outdoorsTileSheet:544"
+        ],
+        "fits": [
+          {
+            "season": "spring",
+            "solid": 46,
+            "clear": true
+          },
+          {
+            "season": "summer",
+            "solid": 46,
+            "clear": true
+          },
+          {
+            "season": "fall",
+            "solid": 46,
+            "clear": true
+          },
+          {
+            "season": "winter",
+            "solid": 46,
+            "clear": true
+          }
+        ],
+        "review": "Mountain trail"
+      },
+      {
+        "left": 176,
+        "west": false,
+        "frames": [
+          "cliff:outdoorsTileSheet2:23",
+          "cliff:outdoorsTileSheet2:54",
+          "cliff:outdoorsTileSheet2:6",
+          "cliff:outdoorsTileSheet:448",
+          "cliff:outdoorsTileSheet:491",
+          "cliff:outdoorsTileSheet:492",
+          "cliff:outdoorsTileSheet:493",
+          "cliff:outdoorsTileSheet:516",
+          "cliff:outdoorsTileSheet:518",
+          "cliff:outdoorsTileSheet:523",
+          "cliff:outdoorsTileSheet:541",
+          "cliff:outdoorsTileSheet:542"
+        ],
+        "fits": [
+          {
+            "season": "spring",
+            "solid": 47,
+            "clear": true
+          },
+          {
+            "season": "summer",
+            "solid": 47,
+            "clear": true
+          },
+          {
+            "season": "fall",
+            "solid": 47,
+            "clear": true
+          },
+          {
+            "season": "winter",
+            "solid": 47,
+            "clear": true
+          }
+        ],
+        "review": "Mountain trail"
+      }
+    ],
     "shortCourses": [
       {
         "stack": [
