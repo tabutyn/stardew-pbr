@@ -1140,8 +1140,12 @@ internal sealed partial class Survey
                 }
                 var f=new Vector3(d.X,d.Y,b.Z);
                 var g=new Vector3(e.X,e.Y,c.Z);
-                Quad(b,c,g,f,Vector3.UnitZ);
-                Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY);
+                // The backing at the turn of a vine face has no
+                // visible game texels. Keep its join behind the painted
+                // crest when the native camera looks down the same ray.
+                bool hiddenVineTurn=land.VineFace(i) || land.VineFace(i-w);
+                Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn);
+                Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY,unpainted:hiddenVineTurn);
                 // At the ends of a rear stair cut, the lower plane runs
                 // behind the shoulder. Close its triangle against the
                 // side wall, where the projected edges meet at a point.

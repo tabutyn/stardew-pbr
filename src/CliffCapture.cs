@@ -8,6 +8,7 @@ internal sealed partial class Capture
     readonly List<(int Cell,Atlas Sheet,CliffArt Art)> cliffArt=new();
     readonly List<(int X,int Y,int Toe,Atlas Sheet,int Frame)> cliffCaps=new();
 
+    readonly Dictionary<(int X,int Y),int> vinePaint=new();
     bool farmCourses;
 
     // Resolve IDs on the game thread, even when the crown is just outside
@@ -29,13 +30,21 @@ internal sealed partial class Capture
         for(int i=0;i<tileData.Length;i++)
         {
             int foot=tileData[i].CliffFoot;
-            if(foot==0 && !guided)continue;
             int x=region.X/16+i%cols,y=region.Y/16+i/cols;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
+            var tile=layer.Tiles[x,y];
+            // Recognize the complete mixed-sheet stamp without adding a
+            // new cliff foot to the map's walkable level graph.
+            if(ReviewCliffMap.VineWall(layer,x,y))
+            {
+                profiles.VineWall(i);
+                vinePaint[(i%cols,i/cols-2)]=697;
+                vinePaint[(i%cols,i/cols-1)]=729;
+            }
+            if(foot==0 && !guided)continue;
             // Look past an overlay only if the whole same-atlas course
             // matches. Resolve these against the map, even across crops.
             bool hasFront=front!=null && x<front.LayerWidth && y<front.LayerHeight;
-            var tile=layer.Tiles[x,y];
             CliffArt? Course(bool overlay)
             {
                 if(tile==null || tile.TileSheet.SheetWidth!=25 || !guided && tile.TileIndex!=foot)return null;
@@ -101,6 +110,10 @@ internal sealed partial class Capture
             }
         }
     }
+
+    bool VineWallPaint(int x,int y,Atlas tex,float u,float v)=>
+        tex.Width==512 && IslandArt.IsSheet(tex.Name) &&
+        vinePaint.TryGetValue((x,y),out int id) && u==id%32*16 && v==id/32*16;
 
     void FitCliffs()
     {

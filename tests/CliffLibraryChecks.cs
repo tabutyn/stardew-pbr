@@ -11,7 +11,7 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==34 && native.Sum(p=>p.Visits.Length)==110 &&
+        check(pages.Length==4 && native.Length==34 && native.Sum(p=>p.Visits.Length)==115 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==30 &&
             pages.Concat(native).Select(p=>p.Key).Distinct().Count()==38 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
@@ -72,6 +72,13 @@ internal static class CliffLibraryChecks
                 p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
             "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
 
+        check(CliffArt.VineCourse(467,697,729,542) && CliffArt.VineCourse(468,697,729,543) &&
+            !CliffArt.VineCourse(468,697,729,542) && !CliffArt.VineCourse(467,729,697,542),
+            "vine walls require the paint rows and the corresponding crest and base");
+        check(new CliffArt(296,321,346,443).Known && new CliffArt(290,489,514,539).Known &&
+            new CliffArt(368,392,417,442).Known && new CliffArt(465,490,515,540).Known &&
+            !new CliffArt(296,321,417,443).Known && !new CliffArt(290,490,514,539).Known,
+            "native diagonal faces accept their measured crest and foot combinations");
         int Tall(int n)=>n switch {7=>467,6=>492,1=>518,_=>-1};
         var doubleRock=CliffArt.DoubleCourse(543,Tall);
         check(doubleRock is {Tall:true,Known:true} && CliffArt.DoubleCourse(542,Tall)==null &&
@@ -102,6 +109,20 @@ internal static class CliffLibraryChecks
         check(profile.Relief(7,28)>2f && profile.Relief(2,28)<-.2f &&
             profile.Relief(7,1)>0 && profile.Relief(7,2)==0 && profile.Relief(7,60)==0,
             "painted boulders project beyond dark joints and raised blades stop at the lip");
+        var vineTiles=new TileInfo[poolWidth*poolHeight/256];
+        foreach(int col in new[]{1,3})vineTiles[6*4+col]=new(false,CliffFoot:542,Cliff:profile);
+        var vineArt=new SpriteProfiles(poolWidth,poolHeight);
+        vineArt.VineWall(6*4+2);
+        var vineFrame=poolFrame with {
+            Owner=new int[poolOwners.Length],Tiles=vineTiles,Profiles=vineArt
+        };
+        var vineLand=new Terrain(vineFrame,vineTiles);
+        var bareLand=new Terrain(vineFrame with {Profiles=new SpriteProfiles(poolWidth,poolHeight)},vineTiles);
+        check(Enumerable.Range(80,24).All(row=>Enumerable.Range(32,16).All(x=>vineLand.IsFace(row*poolWidth+x))) &&
+            Enumerable.Range(0,poolOwners.Length).All(i=>i%poolWidth is >=32 and <48 ||
+                vineLand.Height(i)==bareLand.Height(i)) &&
+            vineLand.Height(40*poolWidth+40)==capHeight && vineLand.Height(118*poolWidth+40)==0,
+            "the vine face joins its neighboring shelves without raising the surrounding terrain");
         var quarry=new CliffProfile(art,Quarry);
         check(quarry.Columns[6]?.Toe==58 && quarry.Columns[9]?.Toe==58 &&
             quarry.Chip(9,59)==0 && quarry.Chip(9,62)>1 && quarry.Chip(9,64)==0 &&

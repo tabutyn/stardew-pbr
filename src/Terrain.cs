@@ -798,6 +798,7 @@ internal sealed partial class Terrain
                     JoinStairCheek(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
                 }
         }
+        if(f.Profiles!=null)FitVineWalls(f.Profiles);
         ApplyElevationEdits(f);
         MatchReturnEdges();
         FitPortal(f);

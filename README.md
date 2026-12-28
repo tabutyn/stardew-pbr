@@ -75,7 +75,7 @@ Press **K** in the yard to switch between **Shoreline** and the full queue, or e
 
 Press **L** in Object Review to open **Cliffs**, or enter `pbr_review cliffs` in the SMAPI console. **[** and **]** change pages. On a map page press **J** to jump to the next formation or **Shift+J** to go back. The header shows the stop name and number. Drag to inspect the wall from the side and cycle **Q** to **Original** to compare the same formation with its painted layout. **Z** leaves a note on this join. **P** approves the selected sprite revision across its other uses.
 
-The 110 stops cover 30 game layouts, with two extra views for alternate wave frames and two labeled cutaways. The Forest cutaway hides the foreground above Buildings. The Beach Farm cutaway exposes the second ground layer. The normal pages keep their original layer order. The [cliff and base audit](tools/cliff-audit/README.md) lists the formations and where to find individual frames.
+The 115 stops cover 30 game layouts, with two extra views for alternate wave frames and two labeled cutaways. The Forest cutaway hides the foreground above Buildings. The Beach Farm cutaway exposes the second ground layer. The normal pages keep their original layer order. The [cliff and base audit](tools/cliff-audit/README.md) lists the formations and where to find individual frames.
 
 In the native Hill-top stair arrangement, the first board reaches 80% of the rise and the full boards climb at about 45°. Each tread is level across the stair opening. Both grass shoulders stay at full height, with sharp drops beside the stairs and at the back. The shallow dip opens into the meadow to the north. At either end of a demonstration cliff the lower meadow continues under the shelf and the ends stay open.
 
