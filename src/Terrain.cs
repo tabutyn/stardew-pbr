@@ -848,6 +848,7 @@ internal sealed partial class Terrain
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
         FitTownRiverCliff(f);
+        FitTownMeshes(f);
         ApplyElevationEdits(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);

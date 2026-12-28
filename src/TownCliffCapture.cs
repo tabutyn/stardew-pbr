@@ -38,6 +38,12 @@ internal sealed partial class Capture
         if(townEast)Course(TownCliffCourses.EastBank);
         profiles.NativeTownTerrain=townMap && TownRailShelf.Native(Wall);
         if(profiles.NativeTownTerrain)Course(TownRailShelf.Band);
+        if(profiles.TownWestReturn)Course(TownApproaches.WestReturn);
+        if(townMap && TownApproaches.BendSite(Wall))Course(TownApproaches.RiverBend);
+        if(townMap && TownApproaches.RoadSite(Wall))Course(TownApproaches.Road);
+        if(townMap && TownApproaches.WestSite(Wall))Course(TownApproaches.West);
+        if(townMap && TownApproaches.SoutheastSite(Wall,(x,y)=>Rock(front,x,y)))Course(TownApproaches.Southeast);
+        if(townMap && TownApproaches.StepSite(Wall))Course(TownApproaches.Steps);
         if(region.X<TownRiverCliff.Right && region.X+w>TownRiverCliff.Left &&
             region.Y<TownRiverCliff.Bottom &&
             TownRiverCliff.Native(Wall,
@@ -46,6 +52,7 @@ internal sealed partial class Capture
                 (x,y)=>At(always,x,y) is { } tile && FlowSheet(tile.TileSheet.ImageSource) && tile.TileSheet.SheetWidth==36))
         {
             townRiverCliff=true;
+            Course(TownApproaches.Passage);
             foreach(var layer in new[]{walls,front,always})
             {
                 if(layer==null)continue;
@@ -72,6 +79,7 @@ internal sealed partial class Capture
             bool east=band==TownCliffCourses.EastBank;
             if(region.X>=band.Right || region.X+w<=band.Left || region.Y>=band.Bottom || region.Y+h<=band.Top ||
                 (east?At(walls,115,13):band==TownRailShelf.Band?At(walls,126,83):
+                    band==TownApproaches.Southeast?At(front,124,97):
                     band==TownCliffCourses.Ridge?At(walls,5,14):At(walls,band.Left/16,band.Foot)) is not StaticTile foot ||
                 read(foot.TileSheet) is not {Width:400,Height:>=352,Art:not null} atlas)return;
             int left=band.Left/16,top=band.Top/16,columns=(band.Right-band.Left)/16;
@@ -84,7 +92,12 @@ internal sealed partial class Capture
                 int id=Wall(col,row);
                 if(row==band.Foot-3 && band==TownCliffCourses.Maze && Rock(always,col,row) is var crest && crest>=0)
                     id=crest;
-                frames[y*columns+x]=id>=0 && SpriteProfiles.RockTile(id)?id:-1;
+                if(band==TownApproaches.Southeast && Rock(front,col,row) is 439 or 413)
+                    id=Rock(front,col,row);
+                // Keep the back lip and both ends of a corner. These frames
+                // are not full front-facing rock tiles on their own.
+                frames[y*columns+x]=id>=0 && (SpriteProfiles.RockTile(id) ||
+                    TownApproaches.Registered(band) && id is >=412 and <=415)?id:-1;
             }
             var feet=Enumerable.Range(left,columns).Select(col=>Wall(col,band.Foot)).ToArray();
             if(band==TownCliffCourses.Ridge)
@@ -172,6 +185,11 @@ internal sealed partial class Capture
                 return (id>=0?Ink(id,x%16,y%16):0,false);
             }
             var turf=CliffProfile.TurfPalette(Ink);
+            if(TownApproaches.Registered(band))
+            {
+                profiles.TownMeshes.Add(new(band,frames,Ink,turf));
+                continue;
+            }
             var field=new CliffReliefField(width,band.Bottom-band.Top,Pixel,turf);
             if(band==TownCliffCourses.Ridge)
             {
