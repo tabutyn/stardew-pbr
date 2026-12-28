@@ -967,7 +967,7 @@ internal sealed partial class Survey
             }
             if(land.HasRiverlandCrownWall)DrawRiverlandCrown(land,area);
             DrawIslandOutletShell(land,area);
-            foreach(var seam in land.MeadowSeams)
+            foreach(var seam in land.ShoreSeams)
                 Quad(seam.A,seam.B,seam.C,seam.D,seam.Normal,unpainted:true,rockSide:true);
             // A coastal jamb may occupy the foreground where the sea
             // mesh supplies the layer behind it.
@@ -1110,15 +1110,15 @@ internal sealed partial class Survey
             int i=y*w+x;
             if(x>0 && Fitted(x,y)!=Fitted(x-1,y))
             {
-                var (a,b)=land.CreekEdge(i-1,x,y,.5f);
-                var (c,d)=land.CreekEdge(i,x,y,-.5f);
+                var (a,b)=land.ShoreEdge(i-1,x,y,.5f);
+                var (c,d)=land.ShoreEdge(i,x,y,-.5f);
                 if(a!=c || b!=d)Quad(a,c,d,b,a.Z+b.Z>c.Z+d.Z?Vector3.UnitX:-Vector3.UnitX);
             }
             if(y==0 || Fitted(x,y)==Fitted(x,y-1))continue;
-            var (_,left)=land.CreekEdge(i-w,x,y-1,-.5f);
-            var (_,right)=land.CreekEdge(i-w,x+1,y-1,.5f);
-            var (nearLeft,_)=land.CreekEdge(i,x,y,-.5f);
-            var (nearRight,_)=land.CreekEdge(i,x+1,y,.5f);
+            var (_,left)=land.ShoreEdge(i-w,x,y-1,-.5f);
+            var (_,right)=land.ShoreEdge(i-w,x+1,y-1,.5f);
+            var (nearLeft,_)=land.ShoreEdge(i,x,y,-.5f);
+            var (nearRight,_)=land.ShoreEdge(i,x+1,y,.5f);
             if(left==nearLeft && right==nearRight)continue;
             var normal=Vector3.Cross(nearRight-left,nearLeft-right);
             if(normal.LengthSquared()>0)Quad(left,right,nearRight,nearLeft,Vector3.Normalize(normal.Z<0?-normal:normal));
@@ -1793,8 +1793,9 @@ internal sealed partial class Survey
                         // The fitted channel is a single-valued surface in
                         // sprite space. Every rotation has the same painted
                         // UV, including the two different rock courses.
+                        bool pasturePond=terrainSample && !artAngle && scene.Terrain?.Tile(sx,sy).FourCornersPond==true;
                         uint shoreInk=terrainSample && paint && scene.Frame.World.ReviewBasin==null &&
-                            scene.Terrain?.CoastAt(sx,sy)==null
+                            (scene.Terrain?.CoastAt(sx,sy)==null || pasturePond)
                             ?OrbitArt.Shore(scene,sample,normal,artAngle):0;
                         uint obeliskInk=obelisk?OrbitArt.ObeliskBack(scene,owner,p,normal,foundation):0;
                         uint bowlInk=0;

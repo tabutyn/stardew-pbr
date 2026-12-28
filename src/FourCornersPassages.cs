@@ -20,11 +20,15 @@ internal static class FourCornersPassages
         return (ramp.Z(row),ramp.Z(row+1));
     }
 
-    internal static bool UpperPond(Func<int,int,int> floor,Func<int,int,int> wall)=>
-        (floor(72,31),floor(75,31),floor(73,32),floor(74,32),wall(72,31),wall(75,31))==
-        (1243,1244,1269,1269,183,185);
+    internal static readonly Pond EastPond=new(72,31),WestPond=new(25,28);
+    internal readonly record struct Pond(int Left,int Top)
+    {
+        internal bool Native(Func<int,int,int> floor,Func<int,int,int> wall)=>
+            (floor(Left,Top),floor(Left+3,Top),floor(Left+1,Top+1),floor(Left+2,Top+1),
+                wall(Left,Top),wall(Left+3,Top))==(1243,1244,1269,1269,183,185);
 
-    internal static bool PondTile(int x,int y)=>x is >=71 and <=76 && y is >=30 and <=34;
+        internal bool Covers(int x,int y)=>x>=Left-1 && x<Left+5 && y>=Top-1 && y<Top+4;
+    }
 
     // The two farm paths use a dirt cap and repeated treads instead of
     // the board sprites used by the separate flight in the center.

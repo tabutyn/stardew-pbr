@@ -665,10 +665,19 @@ internal static class RampChecks
             "the rear stairs meet one lower floor and a seated approach, and return to ground without a fold");
         int PondBack(int x,int y)=>(x,y) switch {(72,31)=>1243,(75,31)=>1244,(73,32) or (74,32)=>1269,_=>-1};
         int PondWall(int x,int y)=>(x,y) switch {(72,31)=>183,(75,31)=>185,_=>-1};
-        check(FourCornersPassages.UpperPond(PondBack,PondWall) &&
-            !FourCornersPassages.UpperPond((x,y)=>y==31?PondBack(x,y):-1,PondWall) &&
-            FourCornersPassages.PondTile(73,32) && !FourCornersPassages.PondTile(74,61),
-            "the Four Corners east pasture pond and the separate south pool retain their own shelf datums");
+        check(FourCornersPassages.EastPond.Native(PondBack,PondWall) &&
+            !FourCornersPassages.EastPond.Native((x,y)=>y==31?PondBack(x,y):-1,PondWall) &&
+            FourCornersPassages.EastPond.Covers(73,32) && !FourCornersPassages.EastPond.Covers(74,61),
+            "the Four Corners upper pasture ponds and the separate south pool retain their own shelf datums");
+        check(FourCornersWestTerrace.Height(420,64)==120 &&
+            FourCornersWestTerrace.Height(420,126)==60 &&
+            FourCornersWestTerrace.Height(575,300)==60 &&
+            FourCornersWestTerrace.Height(528,460)==60 &&
+            FourCornersWestTerrace.Height(576,460)==0 &&
+            FourCornersWestTerrace.Height(560,560)==0 &&
+            Enumerable.Range(352,208).All(y=>y+FourCornersWestTerrace.Height(575,y)<
+                y+1+FourCornersWestTerrace.Height(575,y+1)),
+            "the Four Corners west pasture traces a continuous upper shelf and slopes into the lower junction");
 
         Terrain RaisedPond(int height)
         {
