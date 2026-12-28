@@ -556,6 +556,7 @@ internal static class MapTerrain
                 NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
+                MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,

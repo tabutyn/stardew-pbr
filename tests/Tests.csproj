@@ -232,6 +232,7 @@
     <Compile Include="../src/FourCornersPassages.cs" />
     <Compile Include="../src/FourCornersCenter.cs" />
     <Compile Include="../src/BusStopBluffs.cs" />
+    <Compile Include="../src/MeadowCreekBanks.cs" />
     <Compile Include="../src/BeachFarmWalk.cs" />
     <Compile Include="../src/FarmWalkBasins.cs" />
     <Compile Include="../src/MeadowlandCliffs.cs" />
