@@ -8,6 +8,9 @@ internal sealed partial class Capture
     readonly List<(TownCliffCourses.Band Band,Atlas Atlas,int[] Frames,int[] Feet)> townCourses=new();
     readonly Dictionary<(int X,int Y,int Frame),(MapTree Tree,Cutout Paint)> townCanopies=new();
     bool townSouth,townMaze,townEast;
+    bool townRiverCliff;
+    readonly Dictionary<(int X,int Y),HashSet<int>> townFlow=new();
+    readonly List<(int X,int Y,CliffDraw Draw)> townRiverPaint=new();
 
     void ReadTownCliffs(MapLayer walls,MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read)
     {
@@ -39,6 +42,34 @@ internal sealed partial class Capture
         if(townMaze)Course(TownCliffCourses.Maze);
         townEast=TownCliffCourses.EastSite(Wall);
         if(townEast)Course(TownCliffCourses.EastBank);
+        if(region.X<TownRiverCliff.Right && region.X+w>TownRiverCliff.Left &&
+            region.Y<TownRiverCliff.Bottom &&
+            TownRiverCliff.Native(Wall,
+                (x,y)=>At(walls,x,y) is StaticTile rock && Sheet(rock.TileSheet,16,"outdoorsTileSheet2")
+                    ?rock.TileIndex:-1,
+                (x,y)=>At(always,x,y) is { } tile && FlowSheet(tile.TileSheet.ImageSource) && tile.TileSheet.SheetWidth==36))
+        {
+            townRiverCliff=true;
+            foreach(var layer in new[]{walls,front,always})
+            {
+                if(layer==null)continue;
+                for(int y=0;y<TownRiverCliff.Bottom/16;y++)
+                for(int x=TownRiverCliff.Left/16;x<TownRiverCliff.Right/16;x++)
+                {
+                    if(At(layer,x,y) is not { } tile)continue;
+                    if(FlowSheet(tile.TileSheet.ImageSource) && tile.TileSheet.SheetWidth==36)
+                    {
+                        if(!townFlow.TryGetValue((x,y),out var frames))townFlow[(x,y)]=frames=new();
+                        if(tile is AnimatedTile animated)
+                            foreach(var frame in animated.TileFrames)frames.Add(frame.TileIndex);
+                        else frames.Add(tile.TileIndex);
+                    }
+                    else if(layer==walls && tile is StaticTile rock &&
+                        MapCliffDraw("Town",layer.Id,x,y,rock,read) is { } draw)
+                        townRiverPaint.Add((x*16-TownRiverCliff.Left,y*16,draw));
+                }
+            }
+        }
 
         void Course(TownCliffCourses.Band band)
         {
@@ -92,8 +123,14 @@ internal sealed partial class Capture
         townCanopies.Count!=0 && atlas.Width==512 && ShoreCatalog.Family(atlas.Name)=="town" &&
         townCanopies.TryGetValue((x,y,(int)v/16*32+(int)u/16),out var tree)?tree:null;
 
+    static bool FlowSheet(string name)=>ShoreCatalog.Family(name).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase);
+
+    bool TownFlowPaint(string asset,int x,int y,int u,int v)=>townRiverCliff && FlowSheet(asset) &&
+        townFlow.TryGetValue((x,y),out var frames) && frames.Contains(v/16*36+u/16);
+
     void FitTownCliffArt()
     {
+        profiles.TownRiverInk=FitCliffInk(townRiverPaint,TownRiverCliff.Right-TownRiverCliff.Left,TownRiverCliff.Bottom);
         foreach(var (band,atlas,frames,feet) in townCourses)
         {
             uint Ink(int frame,int x,int y)=>atlas.Art![(frame/25*16+y)*400+frame%25*16+x].PackedValue;

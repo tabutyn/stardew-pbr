@@ -242,6 +242,7 @@
     <Compile Include="../src/MountainTrailSteps.cs" />
     <Compile Include="../src/WoodlandCliffEnd.cs" />
     <Compile Include="../src/MountainTrailCliffs.cs" />
+    <Compile Include="../src/MountainEastCliff.cs" />
     <Compile Include="../src/NativeCliffTurn.cs" />
     <Compile Include="../src/WildernessPerimeter.cs" />
     <Compile Include="../src/IslandOutletShell.cs" />
@@ -263,6 +264,7 @@
     <Compile Include="../src/SecretGrove.cs" />
     <Compile Include="../src/CliffReliefField.cs" />
     <Compile Include="../src/TownCliffCourses.cs" />
+    <Compile Include="../src/TownRiverCliff.cs" />
     <Compile Include="../src/BackwoodsTerraces.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />

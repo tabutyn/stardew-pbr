@@ -11,8 +11,9 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==126 &&
+        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==127 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==36 &&
+            CliffVisit.Stops.Any(v=>v is {Label:"Town waterfall and banks",Source:"Town",X:90,Y:5}) &&
             pages.Concat(native).Select(p=>p.Key).Distinct().Count()==44 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
@@ -84,6 +85,7 @@ internal static class CliffLibraryChecks
                 p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
             "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
 
+        CheckMountainEastCliff(check);
         CheckCaveMouth(check);
         CheckPaintedReturn(check);
         CheckCliffCrop(check);
@@ -232,6 +234,53 @@ internal static class CliffLibraryChecks
             "the authentic east return sits on the middle lawn even outside the lower bluff's view");
     }
 
+    static void CheckMountainEastCliff(Action<bool,string> check)
+    {
+        var wall=new Dictionary<(int,int),int>
+        {
+            [(14,3)]=518,[(14,4)]=543,[(18,3)]=518,[(22,4)]=543,[(27,3)]=519,
+            [(28,1)]=518,[(28,2)]=543,[(33,3)]=516,[(33,4)]=541,[(37,6)]=295,
+            [(37,9)]=543,[(40,9)]=544,[(41,5)]=396
+        };
+        int Rock(int x,int y)=>wall.GetValueOrDefault((x,y),-1);
+        int Mixed(int x,int y)=>(x,y) switch {(17,6)=>196,(19,0) or (21,1)=>7,_=>-1};
+        check(MountainEastCliff.Native(Rock,Mixed) &&
+            !MountainEastCliff.Native(Rock,(x,y)=>x==21?8:Mixed(x,y)),
+            "the Mountain east course requires its native campsite rock and both atlas families");
+
+        const int left=MountainEastCliff.Left,width=MountainEastCliff.Right-left;
+        const int bottom=MountainEastCliff.Bottom;
+        var ink=new CliffReliefField(width,bottom,(x,y)=>
+            (y%7<3?0xFF776644u:0xFF332244u,false),new());
+        var course=new MountainEastCliff(ink);
+        check(course.Height(300,0)==60 && course.Height(620,0)==120 &&
+            course.Height(620,82)==60 && course.Height(620,159)==0 &&
+            course.Height(475,55)==0 && course.Height(424,55)>13 &&
+            course.Join(left,30,37)==37 && course.Join(left+10,30,37)==course.Height(left+10,30),
+            "both east Mountain shelves are level and both ends of the tent course join their native approaches");
+        check(Enumerable.Range(left,width+1).All(x=>Enumerable.Range(1,bottom).All(y=>
+            course.Height(x,y-1)-course.Height(x,y)<=1.00001f)),
+            "the east Mountain stone relief retains its forward projection above both toes");
+
+        Terrain Window(int x,int y)
+        {
+            const int w=96,h=96;
+            var profile=new SpriteProfiles(w,h){MountainEastCourse=course};
+            var tile=new TileInfo[w*h/256];
+            var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tile)
+                {Area=new(x,y,w,h),Profiles=profile,Reconstruction=Reconstruction.Game};
+            return new Scene(frame).Terrain!;
+        }
+        var wide=Window(576,48);
+        var crop=Window(608,96);
+        check(Enumerable.Range(96,48).All(y=>Enumerable.Range(608,48).All(x=>
+        {
+            int a=(y-48)*96+x-576,b=(y-96)*96+x-608;
+            return wide.IsFace(a)==crop.IsFace(b) && MathF.Abs(wide.Height(a)-crop.Height(b))<.001f;
+        })), "the lower east Mountain shelf and its toe share depth across cropped views");
+    }
+
     static void CheckNativeCliffTurns(Action<bool,string> check)
     {
         ElevationEdits survey=ElevationFiles.Seed(new("maps/backwoods"),"fall");
@@ -337,6 +386,45 @@ internal static class CliffLibraryChecks
         check(Enumerable.Range(1824,128).All(col=>Enumerable.Range(224,128).All(line=>
             H(col,line)==detail.Height((line-224)*128+col-1824))) && H(1868,238)>54 && H(1868,277)==54,
             "the Town taper meets the same lower turf when its crest or upper landing is outside the camera");
+
+        int Weir(int x,int y)=>(x,y) switch
+        {
+            (87,1)=>469,(87,4)=>544,(91,3)=>516,(91,4)=>541,(92,1)=>467,(92,3)=>517,
+            (97,1)=>446,(97,3)=>517,(98,4)=>543,_=>-1
+        };
+        int Mixed(int x,int y)=>(x,y) switch
+        {
+            (93,1)=>448,(93,2)=>464,(94,2)=>465,(95,3)=>482,(96,3)=>483,(96,1)=>451,_=>-1
+        };
+        check(TownRiverCliff.Native(Weir,Mixed,(x,y)=>(x,y) is (93,1) or (95,3)) &&
+            !TownRiverCliff.Native(Weir,Mixed,(_,_)=>false),
+            "the Town river model needs the native rock shoulders, mixed stone and flowing atlas");
+        Terrain River(int top,int h)
+        {
+            const int w=160,x=1440;
+            var data=new TileInfo[w*h/256];
+            var owners=new int[w*h];
+            for(int y=0;y<h;y+=16)
+            for(int u=0;u<w;u+=16)
+                data[(y/16)*(w/16)+u/16]=new(u is >=48 and <112);
+            for(int y=0;y<h;y++)
+            for(int u=48;u<112;u++)
+                if(y+top<28 || y+top>=82)owners[y*w+u]=1;
+            var profile=new SpriteProfiles(w,h){TownRiverInk=new(208,96)};
+            var frame=new Frame(w,h,Array.Empty<byte>(),owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+                    new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:data,Area:new(x,top,w,h))
+                {Profiles=profile,Reconstruction=Reconstruction.Game};
+            return new Terrain(frame,data);
+        }
+        var wholeRiver=River(0,112);
+        var clippedRiver=River(32,80);
+        const int riverCol=80,riverWidth=160;
+        check(wholeRiver.Visible(8*riverWidth+riverCol) && wholeRiver.Height(8*riverWidth+riverCol)==46 &&
+            wholeRiver.Visible(90*riverWidth+riverCol) && wholeRiver.Height(90*riverWidth+riverCol)==-8 &&
+            Enumerable.Range(32,50).All(row=>wholeRiver.IsFace(row*riverWidth+riverCol) &&
+                !wholeRiver.Visible(row*riverWidth+riverCol) &&
+                wholeRiver.Height(row*riverWidth+riverCol)==clippedRiver.Height((row-32)*riverWidth+riverCol)),
+            "separate upper and lower pools meet the same native waterfall face across camera windows");
     }
 
     static void CheckFlowerCliffs(Action<bool,string> check)

@@ -92,7 +92,7 @@
         "map": "Maps/Town",
         "phase": 0,
         "through": null,
-        "stops": 5,
+        "stops": 6,
         "frames": 96,
         "stations": [
           1077,
@@ -2365,8 +2365,8 @@
         ],
         "inAssembly": true,
         "demo": true,
-        "review": "Maps/Farm_Island (42,16) \u00B7 Beach Farm ridge",
-        "distance": 2,
+        "review": "Maps/Town (91,4) \u00B7 Town waterfall and banks",
+        "distance": 1,
         "placements": 97,
         "first": "Maps/Farm_Island (42,16)",
         "locations": [

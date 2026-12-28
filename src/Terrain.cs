@@ -836,12 +836,14 @@ internal sealed partial class Terrain
         FitFourCornersPond();
         FitIslandTreehouseApproaches(f);
         FitMountainTrailCliffs(f);
+        FitMountainEastCliff(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitBeachFarmEastReturn(f.Area);
         FitRiverlandRims(f);
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
+        FitTownRiverCliff(f);
         ApplyElevationEdits(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
@@ -1656,6 +1658,18 @@ internal sealed partial class Terrain
             if((uint)col<SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft &&
                 (uint)row<SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop)
                 return apron.Turf(col,row)?normal:apron.RockNormal(col,row,normal,side);
+        }
+        if(frame.Profiles?.MountainEastInk is { } mountain)
+        {
+            int col=x+frame.Area.X-MountainEastCliff.Left,row=y+frame.Area.Y;
+            if((uint)col<MountainEastCliff.Right-MountainEastCliff.Left && (uint)row<MountainEastCliff.Bottom)
+                return mountain.Turf(col,row)?normal:mountain.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
+        }
+        if(frame.Profiles?.TownRiverInk is { } river)
+        {
+            int col=x+frame.Area.X-TownRiverCliff.Left,row=y+frame.Area.Y;
+            if((uint)col<TownRiverCliff.Right-TownRiverCliff.Left && (uint)row<TownRiverCliff.Bottom)
+                return river.Turf(col,row)?normal:river.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
         }
         if(frame.Profiles?.TownEastInk is { } town)
         {

@@ -234,7 +234,9 @@ internal sealed partial class Capture
             var bank=TownCliffCourses.EastBank;
             // The complete Town course already owns these side tiles.
             // A second fit from a clipped stamp would change its depth.
-            bool townBank=townEast && x*16>=bank.Left && x*16<bank.Right && y*16<bank.Bottom;
+            bool townBank=(townEast && x*16>=bank.Left && x*16<bank.Right && y*16<bank.Bottom) ||
+                (townRiverCliff && x*16>=TownRiverCliff.Left && x*16<TownRiverCliff.Right &&
+                    y*16<(x*16<TownRiverCliff.PathLeft?TownRiverCliff.Bottom:TownRiverCliff.WeirBottom));
             if(!outside && !farmCourses && !townBank && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
                 TileSheet:{SheetWidth:25} stripSheet} &&
                 ShoreCatalog.Family(stripSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
