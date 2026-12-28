@@ -414,30 +414,52 @@ internal sealed partial class Builder
 
     void MapClinicShops()
     {
-        // Local y=163-depth-height. The painted apron is shared with
-        // the pavement below the clinic. The shop extends to row 162.
-        Gable(16,46,0,2,13,44,4,(0,36),(36,73),(78,73),(82,70));
-        // Short horizontal eave over the west window (rows 55..67).
-        Box(0,34,31,45,61,65);
+        // The small clinic roof climbs behind the short west eave.
+        // Its front pitch stays above the window and the back joins
+        // the taller dormer on the original sloping course.
+        float ClinicRise(float x)=>x<=10.7f?14.5f+x*(2.6f/10.7f):
+            x<=35.5f?17.1f-(x-10.7f)*(.2f/24.8f):
+            Math.Max(0,16.9f-(x-35.5f)*(.4f));
+        Extrude(13,44,0,4,new (float X,float Z)[]{
+            (0,36),(10.7f,47),(35.5f,72.6f),(78,73),(82,70)},rearRise:ClinicRise);
+        Extrude(16,44,0,0,new (float X,float Z)[]{
+            (3.02f,35),(10.7f,43),(35.5f,68.6f),(78,69),(80,67)},rearRise:ClinicRise);
+        Extrude(30.2f,44,0,3.55f,new (float X,float Z)[]{
+            (0,62.55f),(1.15f,63.65f),(34.9f,63.65f)});
         // Windowed dormer, ridge at x55. The orange strip below its
         // window is a level roof, not a high vertical continuation.
-        Gable(21,47,72,1,19,43,3,(35,98),(54,119),(57,119),(76,98));
-        Box(35,78,21,45,79,96);
+        Gable(21,46,72,1,19,43,3,(35.42f,100.65f),(54.73f,119.9f),(56.95f,119.9f),(76,100.65f));
+        Box(35,76,21,45,79,96);
         Box(35,79,10,25,71,74);
         Box(36,78,16,45,0,72);
         // Pierre's ridge is continuous between x106 and x175, and
         // the smaller right roof projects to rows 32 through 91.
-        Eaves(1,61,3,(78,73),(106,101),(175,101),(204,72));
-        Roof(1,55,0,(81,72),(106,98),(135,98));Box(135,180,1,55,0,51);
-        Box(135,180,12,55,51,98);Roof(1,55,0,(180,93),(204,69));
-        Box(203,237,1,57,0,70);
-        Box(203,239,1,60,70,72);
-        Box(188,203,18,30,59,109);Box(187,204,18,30,109,112);
-        // Set the upstairs wall back so the balcony can extend from it.
-        // The rails project above the platform. Its front edge is level.
-        Box(135,180,0,12,51,54);
-        foreach(int x in new[]{135,152,169,177})Box(x,x+2,0,3,54,64);
-        Box(135,180,0,3,63,65);
+        Eaves(1,61,3,(76.1f,71.75f),(78.6f,71.75f),(105.9f,99.3f),
+            (177.3f,99.3f),(204.5f,71.3f));
+        Roof(.35f,55,0,(80.2f,71.8f),(106,98),(135,98));
+        Box(135,180,.35f,55,0,51);
+        Box(135,180,12,55,51,98);
+        Roof(.35f,55,0,(180,93),(204,68.8f));
+        Box(203,237,.35f,57,0,70);
+        Eaves(1,60,2,(203,72),(238.6f,72),(239.9f,71.2f));
+        Box(188,204.8f,18,30,59,109);
+        Box(187.6f,204.8f,18,30,109,112);
+        // The door opens onto a recessed balcony. The native five
+        // pale panes sit between separate posts and between two rails.
+        Box(135.5f,181.5f,.35f,12,50.35f,53.55f);
+        Box(137.9f,179,7.6f,12.3f,53.55f,57.5f);
+        Box(135.9f,138.5f,.55f,2.8f,53.55f,76);
+        Box(179,181.8f,.55f,2.8f,53.55f,76);
+        foreach(var (left,right) in new (float,float)[]{
+            (143.6f,146.5f),(152.6f,155.5f),(160.7f,163.6f),(169.7f,172.7f)})
+            Box(left,right,.55f,2.15f,53.55f,62.3f);
+        Box(136,181.6f,.55f,2.45f,62.25f,64.35f);
+        int panes=faces.Count;
+        foreach(var (left,right) in new (float,float)[]{
+            (138.5f,143.6f),(146.5f,152.6f),(155.5f,160.7f),(163.6f,169.7f),(172.7f,179)})
+            Quad(P(left,1.18f,53.55f),P(right,1.18f,53.55f),
+                P(right,1.18f,62.25f),P(left,1.18f,62.25f),System.Numerics.Vector3.UnitY);
+        (transparentFaces??=new()).UnionWith(Enumerable.Range(panes,faces.Count-panes));
     }
 
     void MapCommunityHall()

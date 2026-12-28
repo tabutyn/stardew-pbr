@@ -141,6 +141,15 @@ internal static class TownDetailChecks
             clinic.Hit(196,60,out _,out var flue) && flue.Y>.99f &&
             clinic.Hit(47,73,out float west,out _) && clinic.Hit(75,77,out float east,out _) && west==east,
             "clinic return continues the pitch, dormer shelf stays level and chimney stands clear");
+        var panes=clinic.WorldFaces.Where(f=>!f.CastsShadow).ToArray();
+        var clinicPlant=TownNative.Attach(clinic,Design.MapClinicShops,(x,y)=>(x,y) switch {
+            (170,93)=>0xff12b971u,(175,101)=>0xff383193u,_=>0xffb78155u
+        });
+        check(panes.Length==10 && panes.All(f=>f.Normal.Y>.99f) &&
+            clinicPlant.Hit(170,93,out float leaf,out _) && leaf>64 &&
+            clinicPlant.WorldFaces.Length>clinic.WorldFaces.Length &&
+            clinicPlant.WorldFaces.Count(f=>!f.CastsShadow)==10,
+            "the five glazed balcony panels admit light and the painted leaves share the railing's mesh");
         var manor=Build(Design.MapMayorHouse,144,223);
         check(manor.Hit(36,94,out _,out var joint) && joint.Z>.6f &&
             manor.Hit(48,185,out _,out var entry) && entry.Y>.99f &&

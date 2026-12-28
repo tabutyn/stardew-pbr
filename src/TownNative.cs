@@ -34,7 +34,8 @@ internal static class TownNative
         Design.TownPots or Design.TownPicnicPot or
         Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownStump or
         Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon or
-        Design.TownBird or Design.TownRound or Design.TownDesk or Design.TownTimber or Design.TownTimberPost;
+        Design.TownBird or Design.TownRound or Design.TownDesk or Design.TownTimber or Design.TownTimberPost or
+        Design.MapClinicShops;
 
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
@@ -63,6 +64,10 @@ internal static class TownNative
             while(right>left && !Ink(right-1,6))right--;
             if(right-left!=13)return shape;
             added.TimberPost((left+right)*.5f);
+        }
+        else if(d==Design.MapClinicShops && w==239 && h==163)
+        {
+            added.ClinicBalconyPlant(pixel);
         }
         else if(rider)
         {
@@ -282,6 +287,37 @@ internal static class TownNative
 
 internal sealed partial class Builder
 {
+    internal void ClinicBalconyPlant(Func<int,int,uint> pixel)
+    {
+        const int w=239,h=163,first=91,last=106;
+        bool Leaf(int x,int y)
+        {
+            if(x is <166 or >=178 || y>=7)return false;
+            uint c=pixel(x,y+first);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return c>>24>=128 && g>=r+16 && g>=b+8;
+        }
+        bool Pot(int x,int y)
+        {
+            if(x is <169 or >=178 || y<2)return false;
+            uint c=pixel(x,y+first);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return c>>24>=128 && r>=g+20 && r>=b+18;
+        }
+        AppendPaintedVolume(w,last-first,Leaf,(x,y,neighbors)=>
+        {
+            float z=61.1f+(7-y)*.78f+(neighbors-1)*.12f;
+            return (z,z-.42f);
+        },compact:true,origin:last-h);
+        AppendPaintedVolume(w,last-first,Pot,(x,y,_)=>
+        {
+            float span=(x-173.5f)/4.5f;
+            float round=1.7f*MathF.Sqrt(Math.Max(0,1-span*span));
+            float z=h-first-y-5.4f;
+            return (Math.Max(53.55f,z+round),Math.Max(53.55f,z-round));
+        },compact:true,origin:last-h);
+    }
+
     internal void TownHallPlinth(int left,int right,int front)
     {
         Box(left,right,front,12,0,9.2f);
