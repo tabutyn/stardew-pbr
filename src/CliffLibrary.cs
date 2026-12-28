@@ -18,6 +18,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     // from the second outdoor sheet. Match the actual cap and toe pairs.
     internal bool Tall {get;init;}=false;
     internal bool NorthEdge {get;init;}=false;
+    internal int Cover {get;init;}=-1;
     internal static CliffArt? DoubleCourse(int foot,Func<int,int> above)
     {
         if(foot is not (542 or 543))return null;
@@ -29,15 +30,18 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
 
     // Many maps replace one piece with a cracked or grass-covered variant.
     // Only the full, same-sheet silhouette qualifies for a shared profile.
-    internal bool Known=>NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
+    internal bool Known=>Cover>=0?Crest<0 && Cap<0 && (Foot,Upper,Lower,Cover) is
+        (542,492,448,23) or (542,492,517,7):
+        NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
         (365,315,340) or (370,320,345) or (442,392,417) or (540,490,515) or (541,491,516) or (542,447 or 492,517 or 448) or
         (543,493,518) or (544,494,519):Foot switch {
         523=>(Cap,Crest,Upper,Lower)==(470,465,492,493),
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
         542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
         542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
-            (Crest,Upper,Lower) is (467,492,518) or (294,319,344),
-        543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518,
+            (Crest,Upper,Lower) is (467,492,518) or (294,319,344) or (493,492 or 447,517),
+        543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518 ||
+            (Crest,Upper,Lower)==(492,493,518),
         544=>(Crest,Upper,Lower) is (469,494,519) or (446,492,346),
         >=545 and <=548=>Crest==(Foot==545?470:-1) && Upper==(Foot<=546?Foot-50:-1) &&
             Lower==(Foot<=547?Foot-25:-1),
@@ -54,6 +58,13 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         370=>Crest==295 && Upper==320 && Lower==345,
         _=>false
     };
+
+    internal static CliffArt? UnderCover(int foot,int upper,int lower,int cover)
+    {
+        if(cover<0)return null;
+        var art=new CliffArt(-1,upper,lower,foot){Cover=cover};
+        return art.Known?art:null;
+    }
 
     internal static CliffArt? Match(int foot,Func<int,int> above,int frontCrest=-1,bool northEdge=false)
     {
@@ -160,7 +171,9 @@ internal sealed class CliffProfile
             while(a>0 && mask.Sample(u,a-1)!=0)a--;
             while(b<80 && mask.Sample(u,b)!=0)b++;
             // Only connected grass on the top surface can change the crest.
-            int lip=mask.Lip(u,a,Math.Min(b,a+15),a);
+            // A foreground tile replaces the crown on Buildings. Keep
+            // the wall up to that row without extrapolating its relief.
+            int lip=art.Cover>=0?16:mask.Lip(u,a,Math.Min(b,a+15),a);
             if(b-lip<(taper?4:art.NorthEdge?24:32) || Math.Abs(b-foot)>16)continue;
             Columns[u]=new Slice(lip-16,Math.Max(b-16,Contact[u]));
         }

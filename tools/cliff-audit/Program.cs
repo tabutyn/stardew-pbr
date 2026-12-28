@@ -163,6 +163,7 @@ foreach(var ((x,y),id) in p.Rock)
 }
 var use=new Dictionary<(string family,int id),string>();
 var courses=new Dictionary<CliffArt,Uses>();
+var coveredCourses=new Dictionary<CliffArt,Uses>();
 var northEdges=new Dictionary<CliffArt,Uses>();
 var paintedReturns=new Dictionary<(int Crest,int Upper,int Lower,int Foot,bool NorthEdge,bool Covered),Uses>();
 var caveMouths=new List<object>();
@@ -242,6 +243,10 @@ foreach(var layer in map.Layers)
                 Record(courses,stack,location,x,y,stack.Cap<0?4:5,stack.Crest==Above(3)?-1:frontCrest);
             else Record(elsewhere,layer.Id+" "+string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);
         }
+        else if(layer.Id=="Buildings" && y>=3 && layer.Tiles[x,y-3] is StaticTile
+            {TileSheet:{SheetWidth:16} other} cover && Family(other.ImageSource)==Second &&
+            CliffArt.UnderCover(foot,Above(2),Above(1),cover.TileIndex) is { } covered)
+            Record(coveredCourses,covered,location,x,y,3);
         else if(layer.Id=="Buildings" && y==2 && CliffArt.Match(foot,Above,northEdge:true) is {NorthEdge:true} clipped)
             Record(northEdges,clipped,location,x,y,3);
         else if(layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
@@ -413,6 +418,10 @@ var report=new {
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
         missingReviewFrames=absent,profiles,vinePlacements,vineVisits,caveMouths,missingMouthStops,
         sewerGrates,missingGrateStops,gratePaint,wetCliffs,missingWetCliffStops,
+        coveredCourses=coveredCourses.OrderBy(p=>p.Key.Cover)
+            .Select(p=>new {cover=p.Key.Cover,stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},
+                review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
+                fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
         northEdges=northEdges.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Upper).ThenBy(p=>p.Key.Lower)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -439,6 +448,7 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     missingMouthStops.Count==0 &&
     sewerGrates.Count>0 && missingGrateStops.Count==0 && gratePaint.All(p=>p.iron>0 && p.recess>0) &&
     wetCliffs.Count>0 && missingWetCliffStops.Count==0 &&
+    coveredCourses.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
     paintedReturns.All(p=>(p.Key.Covered || p.Value.Review!=null) &&
         outdoor.All(s=>ReturnWidth(s,p.Key.Foot,p.Key.NorthEdge,p.Key.Covered)>0)) &&
     northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&

@@ -610,6 +610,20 @@ internal static class ProfileChecks
             new Scene(frame with {Sprites=new[]{sprites[0],outside}, Owner=edgeOwner, Profiles=over})
                 .Pick(35,95).Point.Z>16,
             "the last captured tree row uses the true root beyond the viewport");
+
+        var complete=new Cutout(0,112,20,120){ProxyOwner=1,CompleteArt=true};
+        for(int y=-8;y<112;y++)
+        for(int x=-2;x<=1;x++)complete.Paint(x,y,0xff525341);
+        var corner=new Sprite(Kind.Canopy,-10,-8,20,120);
+        var cornerOwner=new int[w*h];
+        cornerOwner[95*w]=1;
+        var native=new SpriteProfiles(w,h);
+        check(native.CaptureTree(1,ref corner,complete,cornerOwner) &&
+            new Scene(frame with {Sprites=new[]{sprites[0],corner}, Owner=cornerOwner, Profiles=native})
+                .Proxies[1].Mesh is { } completeMesh &&
+            completeMesh.Hit(8,0,out _,out _) && completeMesh.Hit(10,119,out _,out _) &&
+            !completeMesh.Hit(7,0,out _,out _),
+            "a complete native canopy retains the same fitted mask beyond the top and side of the capture");
     }
 
     static void NativeWildTreeProfiles(Action<bool,string> check)
