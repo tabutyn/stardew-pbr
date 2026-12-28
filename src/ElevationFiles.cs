@@ -52,7 +52,7 @@ internal sealed class ElevationFiles
     internal static ElevationEdits Seed(TerrainMapKey map,string? season=null)
     {
         if(string.IsNullOrEmpty(map.Value))return ElevationEdits.Empty;
-        string standard=SeedResourcePrefix+map.FileName;
+        string standard=SeedResourcePrefix+map.FileName+".gz";
         string? seasonal=season is "spring" or "summer" or "fall" or "winter"?
             SeedResourcePrefix+season+"-"+map.FileName+".gz":null;
         bool fitted=seasonal!=null && SeedResources.Contains(seasonal);
@@ -61,8 +61,8 @@ internal sealed class ElevationFiles
         return Seeds.GetOrAdd(name,resource=>
         {
             using var stream=Assembly.GetManifestResourceStream(resource)!;
-            using var expanded=fitted?new GZipStream(stream,CompressionMode.Decompress,leaveOpen:true):null;
-            var survey=Decode(JsonSerializer.Deserialize<MapFile>(expanded is { } gzip?gzip:stream),map);
+            using var expanded=new GZipStream(stream,CompressionMode.Decompress);
+            var survey=Decode(JsonSerializer.Deserialize<MapFile>(expanded),map);
             return map.Value switch
             {
                 "maps/backwoods"=>Normalize(BackwoodsLines.Connect(survey)),
