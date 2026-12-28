@@ -74,6 +74,7 @@ internal static class CliffLibraryChecks
 
         CheckCaveMouth(check);
         CheckPaintedReturn(check);
+        CheckCliffCrop(check);
 
         check(CliffArt.VineCourse(467,697,729,542) && CliffArt.VineCourse(468,697,729,543) &&
             !CliffArt.VineCourse(468,697,729,542) && !CliffArt.VineCourse(467,729,697,542),
@@ -240,6 +241,28 @@ internal static class CliffLibraryChecks
             new CliffArt(-1,496,521,546).Known && !new CliffArt(-1,496,520,546).Known &&
             !new CliffArt(467,1907,1932,1957).Known,
             "Farm cave jambs, shrine, taper and Backwoods repairs require matching atlas sequences");
+    }
+
+    static void CheckCliffCrop(Action<bool,string> check)
+    {
+        const int w=32,h=112,bottom=64;
+        var profile=new CliffProfile(new CliffArt(466,491,516,541,441),Ink);
+        Terrain Fit(int origin)
+        {
+            var tiles=new TileInfo[w*h/256];
+            tiles[((bottom-origin)/16-1)*2]=new(false,CliffFoot:541,Cliff:profile);
+            var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+                Tiles:tiles,Area:new MapWindow(0,origin,w,h))
+                {Profiles=new SpriteProfiles(w,h),TerraceRise=54,Reconstruction=Reconstruction.Game};
+            return new Scene(frame).Terrain!;
+        }
+        var throughCap=Fit(0);
+        var throughRock=Fit(16);
+        check(throughCap.GradedCourse(20*w+4) && throughRock.GradedCourse(4*w+4) &&
+            Enumerable.Range(16,48).All(y=>Enumerable.Range(0,16).All(x=>
+                throughCap.Height(y*w+x)==throughRock.Height((y-16)*w+x))),
+            "cropping through a painted cap or its rock keeps the same wall depth in the overlap");
     }
 
     static void CheckPaintedReturn(Action<bool,string> check)

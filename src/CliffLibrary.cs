@@ -686,11 +686,16 @@ internal sealed partial class Terrain
                 int high;
                 if(from<1)
                 {
-                    // This complete stack reaches beyond the north edge.
-                    // Fit its visible stone only if the existing cliff
-                    // at row zero agrees with the measured foot below.
-                    if(start>0 || end<=0 || !IsFace(x) || Level(x,0)!=low+end-1)continue;
+                    // The capture can cut through the rock or just
+                    // through its cap. Those are two views of the same
+                    // course if the first row agrees with its landing.
                     high=low+terraceRise;
+                    if(end<=0)continue;
+                    if(start>0)
+                    {
+                        if(IsFace(x) || Level(x,0)!=high)continue;
+                    }
+                    else if(!IsFace(x) || Level(x,0)!=low+end-1)continue;
                     from=0;
                 }
                 else high=Level(x,from-1);
