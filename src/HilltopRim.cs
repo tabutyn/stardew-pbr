@@ -140,6 +140,10 @@ internal sealed partial class Terrain
         }
     }
 
+    internal static bool HilltopCreekSite(Func<int,int,int> back,Func<int,int,int> wall)=>
+        back(21,33)==1299 && back(20,34)==175 && wall(20,34)==175 &&
+        wall(20,36)==384 && back(26,36)==657 && wall(26,36)==384;
+
     void SetHilltopCell(int x,int y,BankCell cell,bool wall)
     {
         int i=y*w+x;
