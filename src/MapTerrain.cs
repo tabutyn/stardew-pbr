@@ -109,6 +109,7 @@ internal static class MapTerrain
         short[]? farmBasin=null;
         bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
         bool beachFarm=string.Equals(farmMap,"Maps/Farm_Island",StringComparison.OrdinalIgnoreCase);
+        bool wildernessPerimeter=wilderness && WildernessPerimeter.Native(WallTile);
         bool riverland=string.Equals(farmMap,"Maps/Farm_Fishing",StringComparison.OrdinalIgnoreCase);
         bool riverlandWest=riverland && RiverlandRims.WestSite(WallTile);
         bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
@@ -533,6 +534,7 @@ internal static class MapTerrain
                 RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
                 NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
+                WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,

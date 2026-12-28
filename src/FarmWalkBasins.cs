@@ -18,22 +18,6 @@ internal static class FarmWalkBasins
         (1232,311,369),(1240,306,364),(1248,304,360),(1264,304,364),(1280,306,365)
     };
 
-    internal static ElevationEdits WildernessGuides(ElevationEdits survey)
-    {
-        var pen=new TerrainLineBuilder(survey);
-        pen.SurveyWall(EastRim.Select(p=>(p.Col,p.Lip)).ToArray(),
-            EastRim.Select(p=>(p.Col,p.Toe)).ToArray());
-        var fronts=survey.Fronts.ToDictionary(front=>front.Edge);
-        var native=survey.NativeGuides.ToHashSet();
-        var keep=Enumerable.Range(0,survey.Edges.Length).Where(i=>{
-            var edge=survey.Edges[i];
-            return edge.X*ElevationEdits.Cell<1184 || !native.Contains(edge) ||
-                !fronts.TryGetValue(edge,out var front) ||
-                (front.CrestGuide??front.ToeGuide) is not (>=288 and <400);
-        }).ToArray();
-        return survey.Keep(survey.Pins,keep).AddSurvey(pen.Finish(survey:true));
-    }
-
     internal static float EastHeight(float x,float row,int rise)
     {
         for(int j=1;j<EastRim.Length;j++)
