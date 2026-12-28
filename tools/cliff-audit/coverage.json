@@ -3669,6 +3669,15 @@
         "recess": 902
       }
     ],
+    "wetCliffs": [
+      {
+        "map": "Maps/Island_W",
+        "x": 13,
+        "y": 3,
+        "review": "Western island"
+      }
+    ],
+    "missingWetCliffStops": [],
     "northEdges": [
       {
         "stack": [

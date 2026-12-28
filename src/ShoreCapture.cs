@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal sealed partial class Capture
 {
     readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
-    readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock);
+    readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool BelowCliff);
     readonly Dictionary<int,Coast> coast=new();
     Atlas? shoreGround;
 
@@ -61,13 +61,14 @@ internal sealed partial class Capture
             // The yard also shows isolated wetland plants. Their solid
             // pixels interrupt reflections even in the middle of a pool.
             var rock=Standard?Sprite(floor.Tiles[x,y],true):null;
-            if(edges==0 && rock==null && (!shoreReview || Upper(x,y)==null))continue;
+            bool belowCliff=profiles.WetCliffs.Any(cliff=>cliff.Contains(i%columns*16,i/columns*16));
+            if(edges==0 && rock==null && !belowCliff && (!shoreReview || Upper(x,y)==null))continue;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=Sprite(Upper(x,y))??Sprite(floor.Tiles[x,y]);
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
                 ?Sprite(front.Tiles[x,y]):null;
-            coast[i]=new(edges,level,sprite,cap,rock);
+            coast[i]=new(edges,level,sprite,cap,rock,belowCliff);
         }
         if(coast.Values.Any(t=>t.Art?.Family is "outdoorstilesheet" or "outdoorstilesheet2"))
         {
@@ -86,7 +87,7 @@ internal sealed partial class Capture
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
         bool pond=coast.Values.Any(cell=>cell.Rock.HasValue);
-        bool native=shoreReview || pond || coast.Values.Any(cell=>cell.Art.HasValue);
+        bool native=shoreReview || pond || coast.Values.Any(cell=>cell.Art.HasValue || cell.BelowCliff);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
         if(shoreGround is { Width:400,Height:>=448 } atlas && (atlas.Shore??atlas.Art) is { } soil)
@@ -131,7 +132,7 @@ internal sealed partial class Capture
                 fitted[i]=mesh;
                 continue;
             }
-            var ink=Read(cell.Art);
+            var ink=cell.BelowCliff?lake:Read(cell.Art);
             if(cell.Rock is { } rock && (rock.Source.Shore??rock.Source.Art) is { } pixels)
             {
                 int u=rock.Id%rock.Columns*16,v=rock.Id/rock.Columns*16;
@@ -147,9 +148,27 @@ internal sealed partial class Capture
             // A missing diagonal in a review assembly is explicitly
             // open water. Unknown game tiles retain a geometric fallback.
             if(shoreReview && cell.Art==null)ink=lake;
-            fit.Add(x/16,y/16,new(cell.Edges,cell.Level,ink));
+            fit.Add(x/16,y/16,new(cell.BelowCliff?0:cell.Edges,cell.Level,ink));
         }
         fit.Solve(shoreReview,pond);
-        foreach(var (x,y) in fit.Cells)fitted[y*columns+x]=fit.Mesh(x,y);
+        var sea=new Dictionary<int,ShoreTile>();
+        foreach(var (x,y) in fit.Cells)
+        {
+            int i=y*columns+x;
+            if(coast.TryGetValue(i,out var cell) && cell.BelowCliff)
+            {
+                // The actual floor here is open ocean. A bevel to the
+                // dry tile above the rock would climb behind the painted
+                // cliff, exposing a second tier when viewed from the side.
+                if(!sea.TryGetValue(cell.Level,out var plane))
+                {
+                    var flat=new float[18*18];
+                    Array.Fill(flat,cell.Level);
+                    sea[cell.Level]=plane=new ShoreTile(cell.Level,flat);
+                }
+                fitted[i]=plane;
+            }
+            else fitted[i]=fit.Mesh(x,y);
+        }
     }
 }

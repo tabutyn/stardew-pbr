@@ -37,18 +37,26 @@ internal sealed partial class Capture
         }
         int firstColumn=Math.Max(0,region.X/16),firstRow=Math.Max(2,region.Y/16);
         int lastColumn=Math.Min(layer.LayerWidth-1,(region.X+w+15)/16);
-        int lastRow=Math.Min(layer.LayerHeight,(region.Y+h+15)/16+2);
+        int lastRow=Math.Min(layer.LayerHeight,(region.Y+h+15)/16+3);
         for(int y=firstRow;y<lastRow;y++)
         for(int x=Math.Max(1,firstColumn-1);x<Math.Min(layer.LayerWidth-1,lastColumn+1);x++)
         {
-            if(layer.Tiles[x,y] is not xTile.Tiles.StaticTile {TileIndex:1394,TileSheet:{SheetWidth:25} native} ||
-                !ShoreCatalog.Family(native.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
-                !SewerGrate.Matches((u,v)=>layer.Tiles[x-1+u,y-2+v] is xTile.Tiles.StaticTile t &&
-                    t.TileSheet==native?t.TileIndex:-1))continue;
-            var atlas=Sheet(native);
-            if(atlas is not {Width:400,Height:>=896,Art:not null})continue;
-            profiles.SewerGrates.Add(new((x-1)*16-region.X,(y-2)*16-region.Y,
-                (id,u,v)=>atlas.Art[(id/25*16+v)*400+id%25*16+u].PackedValue));
+            if(layer.Tiles[x,y] is not xTile.Tiles.StaticTile {TileIndex:1394 or 541,TileSheet:{SheetWidth:25} native} foot ||
+                !ShoreCatalog.Family(native.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
+            int TileAt(int col,int row)=>layer.Tiles[col,row] is xTile.Tiles.StaticTile t &&
+                t.TileSheet==native?t.TileIndex:-1;
+            if(foot.TileIndex==1394)
+            {
+                if(SewerGrate.Matches((u,v)=>TileAt(x-1+u,y-2+v)) &&
+                    Sheet(native) is {Width:400,Height:>=896,Art:not null} grate)
+                    profiles.SewerGrates.Add(new((x-1)*16-region.X,(y-2)*16-region.Y,
+                        (id,u,v)=>grate.Art[(id/25*16+v)*400+id%25*16+u].PackedValue));
+            }
+            else if(y>=3 && x+2<layer.LayerWidth && (x+2)*16<region.X+w &&
+                WetCliff.Matches((u,v)=>TileAt(x+u,y-3+v),(u,v)=>location.isWaterTile(x+u,y-3+v)) &&
+                Sheet(native) is {Width:400,Height:>=352,Art:not null} coast)
+                profiles.WetCliffs.Add(new(x*16-region.X,(y-3)*16-region.Y,
+                    (id,u,v)=>coast.Art[(id/25*16+v)*400+id%25*16+u].PackedValue));
         }
         for(int i=0;i<tileData.Length;i++)
         {

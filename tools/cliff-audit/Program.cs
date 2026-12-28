@@ -169,6 +169,8 @@ var caveMouths=new List<object>();
 var missingMouthStops=new List<string>();
 var sewerGrates=new List<object>();
 var missingGrateStops=new List<string>();
+var wetCliffs=new List<object>();
+var missingWetCliffStops=new List<string>();
 var unknown=new Dictionary<string,Uses>();
 var elsewhere=new Dictionary<string,Uses>();
 var unresolved=new HashSet<string>();
@@ -222,6 +224,16 @@ foreach(var layer in map.Layers)
             var stop=routes.GetValueOrDefault(location)?.OrderBy(v=>Math.Max(Math.Abs(v.X-x),Math.Abs(v.Y-y))).FirstOrDefault();
             if(stop==null || Math.Abs(stop.X-x)>10 || Math.Abs(stop.Y-y)>7)missingGrateStops.Add($"{location} ({x},{y})");
             sewerGrates.Add(new {map=location,x,y,review=stop?.Label});
+        }
+        if(layer.Id=="Buildings" && foot==541 && map.GetLayer("Back") is { } coast &&
+            WetCliff.Matches((u,v)=>At(x+u,y-3+v),(u,v)=>
+                (uint)(x+u)<coast.LayerWidth && (uint)(y-3+v)<coast.LayerHeight &&
+                coast.Tiles[x+u,y-3+v] is { } baseTile &&
+                (baseTile.Properties.ContainsKey("Water") || baseTile.TileIndexProperties.ContainsKey("Water"))))
+        {
+            var stop=routes.GetValueOrDefault(location)?.OrderBy(v=>Math.Max(Math.Abs(v.X-x),Math.Abs(v.Y-y))).FirstOrDefault();
+            if(stop==null || Math.Abs(stop.X-x)>10 || Math.Abs(stop.Y-y)>7)missingWetCliffStops.Add($"{location} ({x},{y})");
+            wetCliffs.Add(new {map=location,x,y,review=stop?.Label});
         }
         bool taper=CliffTaper.Foot(foot,x,y,At)!=0;
         if(match is { } stack)
@@ -400,7 +412,7 @@ var report=new {
         distinctFrames=stackFrames.Length,framesInReview=stackFrames.Length-absent.Length,
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
         missingReviewFrames=absent,profiles,vinePlacements,vineVisits,caveMouths,missingMouthStops,
-        sewerGrates,missingGrateStops,gratePaint,
+        sewerGrates,missingGrateStops,gratePaint,wetCliffs,missingWetCliffStops,
         northEdges=northEdges.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Upper).ThenBy(p=>p.Key.Lower)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -426,6 +438,7 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
     missingMouthStops.Count==0 &&
     sewerGrates.Count>0 && missingGrateStops.Count==0 && gratePaint.All(p=>p.iron>0 && p.recess>0) &&
+    wetCliffs.Count>0 && missingWetCliffStops.Count==0 &&
     paintedReturns.All(p=>(p.Key.Covered || p.Value.Review!=null) &&
         outdoor.All(s=>ReturnWidth(s,p.Key.Foot,p.Key.NorthEdge,p.Key.Covered)>0)) &&
     northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
