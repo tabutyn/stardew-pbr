@@ -95,8 +95,11 @@ internal static class GroundTiers
 internal sealed partial class Terrain
 {
     bool hasTurf;
-    internal bool CapJoint(int i,int j)=>hasTurf && IsFace(i)!=IsFace(j) &&
-        rockCaps.ContainsKey(i) && rockCaps.ContainsKey(j);
+    // An edited rock cap and its bevel may have different heights on
+    // their common ray. Keep that join even inside a single survey band.
+    internal bool CapJoint(int i,int j)=>hasTurf &&
+        (rockCaps.ContainsKey(i) || rockCaps.ContainsKey(j)) &&
+        Math.Abs(Height(i)-Height(j))<8;
     void FitGroundTiers(Frame f)
     {
         if(f.Indoors || f.TurfHeights is not { } field)return;

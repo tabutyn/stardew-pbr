@@ -121,6 +121,10 @@ internal static class FarmGroundChecks
             sideRun.Panels.Where(p=>p.Normal.Z<.99f).All(p=>p.A.Y==p.B.Y && p.C.Y==p.D.Y) &&
             sideRun.Height(3,3)<0 && sideRun.Height(3,12)==0 && sideRun.Height(7,12)==-56,
             "a variable edge falls at fixed world Y and meets the second tile on the same contour");
+        var hiddenWall=sideRun.Panels.Skip(sideRun.VisiblePanels).Where(p=>p.Normal.Z<.99f).ToArray();
+        check(hiddenWall.Length==56 && hiddenWall.All(p=>p.B.Z==-56 && p.C.Z==-56 &&
+                p.A.Y-p.A.Z==sideRun.Length && p.D.Y-p.D.Z==sideRun.Length),
+            "the clipped end of the side course reaches the toe behind the last painted row");
         var flowers=Builder.Make(Design.MapFarmFlowers,16,16,9);
         check(flowers.WorldFaces.Length>120 && new[]{(10,2),(4,8),(13,10)}.All(p=>
             flowers.Hit(p.Item1,p.Item2,out _,out _)),
