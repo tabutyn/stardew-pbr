@@ -32,6 +32,10 @@ internal static class CliffTests
               !Terrain.SewerStack(1393,1366,1343,492,446) &&
               !Terrain.SewerStack(1393,1368,1343,492,468),
             "the three authored entrance columns form one wall without lifting isolated grate tiles");
+        check(CliffArt.Match(523,n=>new[]{523,493,492,465,470}[n]) is {Cap:470} &&
+              CliffArt.Match(523,n=>new[]{523,493,492,465,469}[n])==null,
+            "the rock return at the sewer uses the full native stack, including its separate turf cap");
+        SewerGrateFit(check);
         check(Terrain.OverlaidStairCheek(562,491,445,441,439) &&
               !Terrain.OverlaidStairCheek(562,491,446,441,439) &&
               SpriteProfiles.RockTile(1369) && !SpriteProfiles.RockTile(1345),
@@ -249,6 +253,53 @@ internal static class CliffTests
         var straight=Proxy.Fit(new(Kind.Ridge,0,0,16,64));
         check(straight.Roof(8,straight.Depth)==MapGeometry.Lift,
             "four-tile straight wall meets the 32-unit diagonal shelf");
+    }
+
+    static void SewerGrateFit(Action<bool,string> check)
+    {
+        const int w=96,h=144,left=16,top=64;
+        int[] frames={1341,1344,1343,1366,1369,1368,1391,1394,1393};
+        check(SewerGrate.Matches((u,v)=>frames[v*3+u]) &&
+              !SewerGrate.Matches((u,v)=>u==2 && v==1?1367:frames[v*3+u]),
+            "a grate needs all nine native atlas cells, including both rock jambs");
+        uint Ink(int tile,int x,int y)
+        {
+            int i=Array.IndexOf(frames,tile);
+            int u=i%3*16+x,v=i/3*16+y;
+            return (u,v) switch
+            {
+                (28,2)=>0xff100020,(22,1)=>0xff100030,(18,6)=>0xff100040,
+                (20,1)=>0xff100050,(18,8)=>0xff100060,
+                (24,0)=>0xff393939,(18,0)=>0xff222222,(16,1)=>0xff444444,
+                _ when u<10 || u>38 || v is 0 or 47=>0xff264857,
+                _ when u is 10 or 20 or 24 or 30 or 38 || v<9=>0xff100020,
+                _=>0xff222222
+            };
+        }
+        var grate=new SewerGrate(left,top,Ink);
+        check(grate.Offset(24,18)==0 && grate.Offset(25,18)==-4 && !grate.Offset(9,18).HasValue &&
+              !grate.Offset(24,47).HasValue,"iron, recessed openings and surrounding rock have separate ownership");
+        var art=new SpriteProfiles(w,h);
+        art.SewerGrates.Add(grate);
+        var tiles=new TileInfo[w*h/256];
+        for(int col=1;col<=3;col++)tiles[6*w/16+col]=new(false,CliffFoot:543);
+        var f=new Frame(w,h,new byte[3*w*h],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles);
+        var scene=new Scene(f with {Profiles=art});
+        var original=new Scene(f);
+        int x=left+24,y=top+18;
+        var iron=scene.Pick(x,y).Point;
+        var gap=scene.Pick(x+1,y).Point;
+        check(iron.Y==scene.Pick(x,y+10).Point.Y && iron.Y-gap.Y>=2 &&
+              scene.Pick(left+5,y).Point==original.Pick(left+5,y).Point &&
+              scene.Pick(x,113).Point==original.Pick(x,113).Point,
+            "the grate stands upright over a recess without raising the aperture landing or neighboring rock");
+        var lens=OrbitLens.FromGame(w,h,Vector2.Zero,iron);
+        var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(scene));
+        view.Draw(scene);
+        check(view.SurfaceAt(x,y) is Vector3 a && view.SurfaceAt(x+1,y) is Vector3 b &&
+              Vector3.Distance(iron,a)<.002f && Vector3.Distance(gap,b)<.002f,
+            "the model and original camera pick the same iron bar and recessed backing");
     }
     static void CliffLighting(Action<bool,string> check)
     {

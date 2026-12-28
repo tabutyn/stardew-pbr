@@ -63,6 +63,8 @@
   {"Label":"Flower Dance terraces","Source":"Forest-FlowerFestival","X":51,"Y":21},
   {"Label":"Flower Dance return","Source":"Forest-FlowerFestival","X":55,"Y":30},
   {"Label":"Clean sewer north rim","Source":"Forest-SewerClean","X":13,"Y":4},
+  {"Label":"Ice Festival sewer cliff","Source":"Forest-IceFestival","X":95,"Y":100},
+  {"Label":"Ice Festival alternate sewer cliff","Source":"Forest-IceFestival2","X":95,"Y":100},
   {"Label":"High rail cut","Source":"Railroad","X":61,"Y":10},
   {"Label":"Tunnel jambs","Source":"Railroad","X":54,"Y":37},
   {"Label":"Rail slope","Source":"Railroad","X":15,"Y":39},

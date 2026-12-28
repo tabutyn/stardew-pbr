@@ -810,6 +810,7 @@ internal sealed partial class Terrain
             }
         }
         ApplyElevationEdits(f);
+        if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(sewer);
         MatchReturnEdges();
         FitPortal(f);
         RespectCoastEdits();
@@ -832,7 +833,7 @@ internal sealed partial class Terrain
     internal Terrain WithEdits(Frame frame)
     {
         // Do not overlay a new drawing on already fitted terrain.
-        if(HasElevationEdits)return new Terrain(frame,tiles);
+        if(HasElevationEdits || HasSewerGrates)return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();
