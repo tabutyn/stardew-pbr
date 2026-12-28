@@ -348,6 +348,8 @@ string? Rule(string family,int id)
     if(family==Second && SummitArt.Edge(id))return "summit";
     if(family=="DesertTiles" && (DesertCliff.WestRock(id)||DesertCliff.SouthRock(id)||DesertCliff.MesaRock(id)))return "desert";
     if(family=="island_tilesheet_1" && IslandCavern.Stone(id))return "island cavern";
+    if(family=="mine" && DungeonArt.EntryWall(id) && review.Contains(CliffVisit.Id(family,id)))
+        return "Skull Cavern door and shrine";
     if(family=="mine" && DungeonArt.Surface(id)==Kind.Ridge)return "mine";
     if(family=="Mines/volcano_dungeon" && VolcanoArt.Wall(id))return "volcano";
     if(family=="bugLandTiles" && DungeonArt.LairSurface(id)==Kind.Ridge)return "bug lair";

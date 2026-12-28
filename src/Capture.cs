@@ -1026,6 +1026,7 @@ internal sealed partial class Capture
         }
         furniture=new(farm,region,Pixels,wallpaper,detached?.Furniture);
         profiles=new(w,h);
+        if(dungeonWalls && fixedCave)ReadCaveEntry(farm,cliffPath,Pixels);
         spans=farm is StardewValley.Locations.IslandNorth island
             ?island.suspensionBridges.Select(b=>b.bridgeBounds).Where(b=>b.Width==384 && b.Height==64)
                 .Select(b=>new SuspensionSpan(b.X/4-region.X,b.Y/4-region.Y,b.Width/4,b.Height/4)).ToArray()
@@ -1133,6 +1134,57 @@ internal sealed partial class Capture
             }
             world.ShoreToes[i]=toes;
         }
+    }
+
+    // The two compact entry rooms fit within a small native map. Read
+    // their stone and floor paint in map coordinates so the wall foot
+    // stays fixed when adjoining rows scroll outside the capture.
+    void ReadCaveEntry(GameLocation location,string path,Func<Texture2D,Atlas> read)
+    {
+        bool skull=DungeonArt.SkullEntry(path);
+        if(!skull && !DungeonArt.WitchEntry(path))return;
+        var map=location.Map;
+        var walls=map.GetLayer("Buildings");
+        if(walls==null || !DungeonArt.EntryRoom(skull,walls.LayerWidth,walls.LayerHeight,
+            (x,y)=>walls.Tiles[x,y]?.TileIndex??-1))return;
+        var sheet=walls.Tiles[skull?6:1,skull?0:1].TileSheet;
+        if(read(Game1.content.Load<Texture2D>(sheet.ImageSource)) is not {Art:{ } ink,Width:256} atlas ||
+            !DungeonArt.TerrainSheet(atlas.Name))return;
+
+        int width=walls.LayerWidth*16,height=walls.LayerHeight*16;
+        var paint=new byte[width*height];
+        var tones=new byte[paint.Length];
+        Array.Fill(paint,MineLobbyArt.Void);
+        var darkness=DungeonArt.Backdrop(atlas.Name);
+        foreach(string name in new[]{"Back","Buildings","Front","AlwaysFront"})
+        {
+            if(map.GetLayer(name) is not { } layer)continue;
+            bool floor=name=="Back";
+            for(int y=0;y<Math.Min(walls.LayerHeight,layer.LayerHeight);y++)
+            for(int x=0;x<Math.Min(walls.LayerWidth,layer.LayerWidth);x++)
+            {
+                if(layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet || tile.TileIndex<0)continue;
+                int id=tile.TileIndex,u=id%16*16,v=id/16*16;
+                if(v+16>atlas.Height || !floor && DungeonArt.Surface(id)!=Kind.Ridge &&
+                    !(skull && DungeonArt.EntryWall(id)))continue;
+                for(int row=0;row<16;row++)
+                for(int col=0;col<16;col++)
+                {
+                    var art=ink[(v+row)*atlas.Width+u+col];
+                    if(art.A<128)continue;
+                    int at=(y*16+row)*width+x*16+col;
+                    paint[at]=DungeonArt.Matte(darkness,art.R,art.G,art.B)?MineLobbyArt.Void:
+                        floor?MineLobbyArt.Floor:MineLobbyArt.Rock;
+                    tones[at]=(byte)Math.Max(1,(art.R+2*art.G+art.B)/4);
+                }
+            }
+        }
+        DungeonArt.CutDetachedStone(paint,width,height);
+        var stone=new SpriteProfiles(width,height);
+        for(int i=0;i<paint.Length;i++)
+            if(paint[i]==MineLobbyArt.Rock)stone.Stone(i%width,i/width,tones[i]);
+        profiles.CaveEntryInk=stone;
+        world.EntryRoom=(width,height,paint,skull);
     }
 
     // The rim's slope depends on flat terrain up to one tile away.
@@ -1255,7 +1307,8 @@ internal sealed partial class Capture
             int index=u/16+caveColumns*(v/16);
             var surface=volcano?(VolcanoArt.Wall(index)?Kind.Ridge:Kind.Ground):
                 compactCave?DungeonArt.CompactSurface(index):
-                bugLair?DungeonArt.LairSurface(index):DungeonArt.Surface(index);
+                bugLair?DungeonArt.LairSurface(index):
+                world.EntryRoom is { Skull:true } && DungeonArt.EntryWall(index)?Kind.Ridge:DungeonArt.Surface(index);
             if(!fixedCave || surface!=Kind.Ground)return surface;
         }
         if(mapBuildings.Tunnel && TunnelArt.Sheet(name))
@@ -2805,7 +2858,14 @@ internal sealed partial class Capture
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground],world.Coast);
         if(masteryCave && w==MasteryCaveArt.Width && h==MasteryCaveArt.Height &&
             region.X==0 && region.Y==0 && world.MineWallPaint is { } chamber)
-            MasteryCaveArt.CutDetached(chamber,w,h);
+            DungeonArt.CutDetachedStone(chamber,w,h);
+        if(world.EntryRoom is { } entry && world.MineWallPaint is { } entryPaint)
+        {
+            int left=Math.Max(0,-region.X),right=Math.Min(w,entry.Width-region.X);
+            if(right>left)
+                for(int y=Math.Max(0,-region.Y);y<Math.Min(h,entry.Height-region.Y);y++)
+                    Array.Copy(entry.Paint,(y+region.Y)*entry.Width+left+region.X,entryPaint,y*w+left,right-left);
+        }
         if(caveBackfill && world.MineWallPaint is { } cave)
             DungeonArt.CutDetachedBorderFloor(cave,w,h,i=>kinds[owner[i]]==Kind.Water);
         if(edits?.Surfaces is { } corrections)

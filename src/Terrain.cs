@@ -1651,6 +1651,8 @@ internal sealed partial class Terrain
 
     Vector3 RockMaterialNormal(Frame frame,int x,int y,Vector3 normal,bool side=false)
     {
+        if(frame.Profiles?.CaveEntryInk is { } cave)
+            return cave.RockNormal(x+frame.Area.X,y+frame.Area.Y,normal,side);
         if(Tile(x,y).RailBluffBand!=0 && frame.Profiles?.RailroadCliffs is { } ink)
             return ink.RockNormal(x+1,y+frame.Area.Y,normal);
         if(frame.Profiles is {SewerCliff:{ } cliff,SewerApron:{ } apron})

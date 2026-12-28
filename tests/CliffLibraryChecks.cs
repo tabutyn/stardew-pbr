@@ -11,12 +11,14 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==129 &&
-            native.Select(p=>p.Visit!.Source).Distinct().Count()==36 &&
+        check(pages.Length==4 && native.Length==42 && native.Sum(p=>p.Visits.Length)==132 &&
+            native.Select(p=>p.Visit!.Source).Distinct().Count()==38 &&
             CliffVisit.Stops.Any(v=>v is {Label:"Town waterfall and banks",Source:"Town",X:90,Y:5}) &&
             CliffVisit.Stops.Any(v=>v is {Label:"Southeast sea arch",Source:"Island_SE",X:37,Y:23}) &&
             CliffVisit.Stops.Any(v=>v is {Label:"Bus Stop north shelf",Source:"BusStop",X:43,Y:6}) &&
-            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==44 &&
+            CliffVisit.Stops.Any(v=>v is {Source:"SkullCave",X:12,Y:5,Underground:true}) &&
+            CliffVisit.Stops.Any(v=>v is {Source:"WitchWarpCave",X:4,Y:5,Underground:true}) &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==46 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
             "native cliff pages keep stable, separate map and foam identities with walkable tour stops");
