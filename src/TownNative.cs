@@ -212,6 +212,35 @@ internal static class TownNative
         return y is >=16 and <=55 && b>=236 && g>=158 && b>=r && r>=65?1.35f:0;
     }
 
+    internal static bool FitHardware(Sprite sprite)=>sprite is
+        {Design:Design.TownBoiler,Width:80 or 96,Height:48} or
+        {Design:Design.TownPickup,Width:64,Height:112} or
+        {Design:Design.MapMarketVan,Width:64,Height:128};
+
+    internal static float HardwareInset(Design design,int width,int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(design==Design.TownBoiler)
+        {
+            x-=width-32;
+            // Leave the riveted 158 ducts on their existing circular
+            // collars. Depth here belongs only to the case and louvers.
+            if(x is >=10 and <=21 && y is >=23 and <=34 && (ink&0xffffff)==0x1a202c)return -1.5f;
+            if(x is >=15 and <=27 && y is >=4 and <=12 && r<102 && g<94 && b<78)return -.95f;
+            if(x is >=3 and <=29 && y>=35 && g>r+18 && g>b+3)return .55f;
+            return 0;
+        }
+        bool van=design==Design.MapMarketVan;
+        int glass=van?73:57;
+        if(y>=glass-3 && y<=glass+14 && x is >=9 and <=55 && g>r+23 && b>=g-12)return -1.4f;
+        if(y>=glass+38 && y<=glass+46 && x is (>=8 and <=21 or >=43 and <=55) &&
+            g>r+24 && b>r+35)return .75f;
+        if(y>=glass+44 && y<=glass+49 && x is >=22 and <=42 && r<108 && g<123 && b<128)return -.65f;
+        if(!van && x is >=12 and <=52 && y is >=20 and <=42 &&
+            (ink&0xffffff) is 0x223872 or 0x4160ad)return -.52f;
+        return 0;
+    }
+
     internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or

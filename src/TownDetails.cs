@@ -904,6 +904,82 @@ internal sealed partial class Builder
     // Native 1142. The separate amber top is at rows 15–24 and
     // the bottle runs up to row 8. Its green shoulders taper to a narrow
     // neck under a brown cap. Keep the native painted ground shade flat.
+    internal static Structure FitPatioBottle(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=16,h=32;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Bottle(int x,int y)
+        {
+            if(!Ink(x,y) || y is <8 or >21 || x is <4 or >11)return false;
+            if(y<=12)return true;
+            uint c=pixel(x,y)&0xffffff;
+            return c is 0x164c0d or 0x45d831 or 0x51ff65 or 0x2d9e1c or 0x4c0d4c or
+                0xd831d3 or 0xff51d1 or 0x9e1c9c or 0xffffff;
+        }
+        bool Snow(int x,int y)
+        {
+            if(!Ink(x,y) || y is <14 or >23)return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return b>=225 && g>=136 && b>=r && (g>r+30 || r>=233 && g>=238);
+        }
+        // The inner bottle contour is green below the tiny amber collar.
+        // The tabletop and the winter snow cap keep separate elevations.
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y is >=14 and <=24 && !Bottle(x,y),
+            (x,y,_)=>(Math.Min(Snow(x,y)?8.65f:7.5f,31.65f-y),
+                Math.Max(0,Math.Min(5.9f,30.05f-y))),compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=25,
+            (_,y,_)=>(Math.Max(.23f,30.7f-y),Math.Max(0,29.05f-y)),compact:true);
+        foreach(int x in new[]{2,11})builder.Box(x,x+2.8f,7.3f,9.05f,0,6.2f);
+        builder.AppendPaintedVolume(w,h,Bottle,(x,y,_)=>
+        {
+            float lateral=(x-7.5f)/(y<=12?1.62f:3.65f);
+            float round=.9f*MathF.Sqrt(Math.Max(0,1-lateral*lateral));
+            float front=Math.Clamp(h-y-4.65f+round,7.65f,h-y);
+            return(front,Math.Max(7.3f,front-(y<=12?1.3f:2.75f)));
+        },compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var table=new Structure(faces.ToArray(),w,h,13,true,separateShadowParts:true);
+        table.UsePaintedContacts();
+        return table;
+    }
+
+    internal static Structure FitTownKennel(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=16,h=32;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Inside(int x,int y)=>x is >=3 and <=12 && y is >=17 and <=28 &&
+            (pixel(x,y)&0xffffff) is 0x161c34 or 0x17243c or 0x1b3148;
+        // The colored roof has three painted bands before the eave.
+        // Set the dark doorway at the rear and allow real space below
+        // all three roof bands between the jambs.
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y<=16,(x,y,_)=>
+        {
+            float z=y<=9?14.5f:Math.Max(11.8f,14.5f-(y-9)*.35f);
+            if(x is 0 or 15)z-=.35f;
+            return(z,Math.Max(0,z-1.45f));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>16 && !Inside(x,y),(x,y,_)=>
+        {
+            float z=Math.Max(.2f,h-y-(y>=29?.65f:2.95f));
+            return(z,Math.Max(0,z-1.8f));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && Inside(x,y),(_,y,_)=>
+        {
+            float z=Math.Max(.18f,h-y-8.5f);
+            return(z,Math.Max(0,z-1.05f));
+        },compact:true);
+        builder.Box(2.6f,13.3f,3.1f,11.9f,0,.78f);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var kennel=new Structure(faces.ToArray(),w,h,16,true,separateShadowParts:true);
+        kennel.UsePaintedContacts();
+        return kennel;
+    }
+
     void PatioTable()
     {
         Box(1,15,1,9.5f,6,7.5f);

@@ -352,6 +352,22 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=rail,Depth=rail.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.TownTable or Design.TownKennel,Width:16,Height:32})
+            {
+                uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
+                var fitting=sprite.Design==Design.TownTable?Builder.FitPatioBottle(mask,Pixel):Builder.FitTownKennel(mask,Pixel);
+                proxies[id]=proxy with {Mesh=fitting,Depth=fitting.RearDepth};
+                continue;
+            }
+            if(art!=null && TownNative.FitHardware(sprite))
+            {
+                bool vehicle=sprite.Design!=Design.TownBoiler;
+                var pieces=Shape(template,mask,vehicle,.35f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownNative.HardwareInset(sprite.Design,sprite.Width,x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
+                pieces.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=pieces,Depth=pieces.RearDepth};
+                continue;
+            }
             if(art!=null && TownNative.Fitted(sprite.Design))
                 template=TownNative.Attach(template,sprite.Design,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
             bool groundPot=sprite is {Design:Design.TownPot,Width:16,Height:32};

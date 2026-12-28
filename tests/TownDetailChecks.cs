@@ -399,6 +399,41 @@ internal static class TownDetailChecks
             table.Hit(3,19,out float top,out var tabletop) && top==7.5f && tabletop.Z>.99f &&
             table.Hit(3,30,out _,out _) && !table.Hit(7,27,out _,out _),
             "the bottle rises from the amber tabletop and the opening between its legs stays clear");
+        var tableBottleInk=new byte[16*32];
+        for(int y=8;y<15;y++)tableBottleInk[y*16+7]=1;
+        for(int y=15;y<=24;y++)Array.Fill(tableBottleInk,(byte)1,y*16+1,14);
+        for(int y=25;y<31;y++)
+        {
+            Array.Fill(tableBottleInk,(byte)1,y*16+2,3);
+            Array.Fill(tableBottleInk,(byte)1,y*16+11,3);
+        }
+        var paintedBottle=Builder.FitPatioBottle(tableBottleInk,(x,y)=>
+            x is >=6 and <=9 && y>=13 && y<=21?0xff45d831:0xff61aee3);
+        check(paintedBottle.Hit(7,8,out float bottleTop,out _) &&
+            paintedBottle.Hit(2,18,out float bareTable,out var patioTop) &&
+            bottleTop>bareTable+9 && patioTop.Z>.99f &&
+            !paintedBottle.Hit(6,12,out _,out _) && !paintedBottle.BlocksColumn(8,4,0,5) &&
+            ReferenceEquals(paintedBottle.WorldFaces,paintedBottle.Faces),
+            "the photographed bottle neck, amber tabletop and separated metal legs cast from their own surfaces");
+        var snowyTableInk=(byte[])tableBottleInk.Clone();
+        Array.Clear(snowyTableInk,0,16*14);
+        Array.Fill(snowyTableInk,(byte)1,16*14+3,10);
+        var snowyTable=Builder.FitPatioBottle(snowyTableInk,(_,y)=>y<=23?0xffffbd65u:0xff504326u);
+        check(snowyTable.Hit(7,14,out float snowEdge,out _) && snowEdge>8.5f &&
+            !snowyTable.Hit(7,8,out _,out _),"the native winter table has its blue snow edge with no green bottle shadow");
+        var kennelInk=new byte[16*32];
+        for(int y=5;y<31;y++)Array.Fill(kennelInk,(byte)1,y*16+1,14);
+        var kennelFit=Builder.FitTownKennel(kennelInk,(x,y)=>
+            x is >=4 and <=11 && y is >=17 and <=28?0xff161c34:0xff2656b7);
+        check(kennelFit.Hit(8,21,out float depthInside,out _) &&
+            kennelFit.Hit(2,21,out float depthPost,out _) && depthInside<depthPost-4 &&
+            !kennelFit.BlocksColumn(8,10,3,6) &&
+            TownNative.HardwareInset(Design.TownBoiler,96,79,26,0xff1a202c)<-1 &&
+            TownNative.HardwareInset(Design.TownBoiler,96,35,26,0xff1a202c)==0 &&
+            TownNative.HardwareInset(Design.MapMarketVan,64,32,81,0xfffbdd48)<-1 &&
+            TownNative.HardwareInset(Design.TownPickup,64,32,28,0xff223872)<0 &&
+            TownNative.HardwareInset(Design.TownPickup,64,40,15,0xff223872)==0,
+            "the kennel doorway, boiler vents and native glass and cargo grain recess without altering unrelated parts");
         var stump=Build(Design.TownStump,16,32);
         check(stump.Hit(8,9,out float cut,out var cutNormal) && cut>15 && cutNormal.Z>.99f &&
             new[]{1,8,14}.All(x=>stump.Hit(x,31,out float toe,out _) && toe<.8f),
