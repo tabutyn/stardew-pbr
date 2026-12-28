@@ -11,6 +11,14 @@ internal static class FestivalArt
 
     internal static bool Temporary(string location,bool festival)=>festival && location=="Temp";
 
+    internal static bool TownLayout(string location,bool festival,string? map)
+    {
+        if(!Temporary(location,festival) || string.IsNullOrWhiteSpace(map))return false;
+        return Terrain.MapAsset(map).ToUpperInvariant() is
+            "TOWN-EGGFESTIVAL" or "TOWN-EGGFESTIVAL2" or "TOWN-FAIR" or "TOWN-FAIR2" or
+            "TOWN-HALLOWEEN" or "TOWN-HALLOWEEN2" or "TOWN-CHRISTMAS" or "TOWN-CHRISTMAS2";
+    }
+
     internal static bool EventSheet(string name)=>
         name.Replace((char)92,'/').Equals("Maps/Festivals",StringComparison.OrdinalIgnoreCase);
 

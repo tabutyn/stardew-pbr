@@ -105,7 +105,7 @@ internal static class SpriteSkin
                 {Design:Design.TownClayPot or Design.TownFeedBowl,Width:16,Height:16};
             if(ink==0)
             {
-                if(looseTown || groundPlant || townFence || townHardware || sprite.Design is Design.TownCap or Design.TownSeed)
+                if(looseTown || groundPlant || townFence || townHardware || maze || sprite.Design is Design.TownCap or Design.TownSeed)
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
@@ -324,6 +324,26 @@ internal static class SpriteSkin
             {
                 var gift=Builder.FitWinterGift(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
                 proxies[id]=proxy with {Mesh=gift,Depth=gift.RearDepth};
+                continue;
+            }
+            if(art!=null && sprite.Design is Design.MapMazeAcross or Design.MapMazeAlong)
+            {
+                var fitKey=(template,Convert.ToBase64String(mask));
+                if(!cache.TryGetValue(fitKey,out var hedge))
+                {
+                    hedge=Builder.FitMazeHedge(sprite.Design,sprite.Width,sprite.Height,mask);
+                    cache[fitKey]=hedge;
+                }
+                proxies[id]=proxy with {Mesh=hedge,Depth=hedge.RearDepth};
+                continue;
+            }
+            if(art!=null && sprite is ({Design:Design.MapMazeSpider,Width:32,Height:32} or
+                {Design:Design.MapMazeWitchHut,Width:64,Height:128}))
+            {
+                uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
+                var mazeFitting=sprite.Design==Design.MapMazeSpider?Builder.FitMazeSpider(mask,Pixel):
+                    Builder.FitMazeWitchHut(mask,Pixel);
+                proxies[id]=proxy with {Mesh=mazeFitting,Depth=mazeFitting.RearDepth};
                 continue;
             }
             if(art!=null && FairDisplayArt.Dimensions(sprite))

@@ -52,7 +52,9 @@ internal sealed partial class MapBuildings
         bool animalHouse=location is AnimalHouse || reviewRoom is "Barn" or "Barn2" or "Barn3" or "Coop" or "Coop2" or "Coop3";
         bool slime=location is SlimeHutch || reviewRoom=="SlimeHutch";
         bool greenhouse=location.Name=="Greenhouse" || reviewRoom=="Greenhouse";
-        bool festivalMap=FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true);
+        bool inFestival=Game1.CurrentEvent?.isFestival==true;
+        bool festivalMap=FestivalArt.Temporary(location.Name,inFestival);
+        if(FestivalArt.TownLayout(location.Name,inFestival,location.mapPath.Value))siteName="Town";
         bool standardFarm=location is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
         if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
@@ -290,7 +292,9 @@ internal sealed partial class MapBuildings
                 RegisterWinterStar(walls,festivalFront,eventUpper,layers,eventSheet,map.TileSheets);
             }
         }
-        if(festivalMap)return;
+        // The native Town variants still draw the same street and
+        // storefront sheets behind their festival-specific fixtures.
+        if(festivalMap && siteName!="Town")return;
         if(siteName=="Desert")
         {
             RegisterDesert(walls,layers);
@@ -929,12 +933,12 @@ internal sealed partial class MapBuildings
             for(int row=0;row<span.Height;row++)
                 Array.Fill(modeled,true,(span.Y+row)*walls.LayerWidth+span.X,span.Width);
         }
-        Fit(Design.MapMazeTower,tower.Item1,tower.Item2,4,8);
+        Fit(Design.MapMazeWitchHut,tower.Item1,tower.Item2,4,8);
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if((Solid(x,y)==528 || Upper(x,y)==528) && layers.Any(layer=>Matches(layer,sheet,561,x+1,y+1)))
-                Fit(Design.MapMazeHands,x,y,2,2);
+                Fit(Design.MapMazeSpider,x,y,2,2);
             if(modeled[y*walls.LayerWidth+x] || !MazeArt.Leaf(Tile(back,x,y)))continue;
             int overlay=MazeArt.Leaf(Upper(x,y))?Upper(x,y):Front(x,y);
             if(MazeArt.Leaf(overlay))festivalGround[(x,y)]=new(default,sheet.ImageSource,sheet.SheetWidth,overlay);

@@ -4,6 +4,13 @@ internal static class MazeChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        check(new[]{"Town-EggFestival","Town-EggFestival2","Town-Fair","Town-Fair2","Town-Halloween",
+            "Town-Halloween2","Town-Christmas","Town-Christmas2"}.All(map=>FestivalArt.TownLayout("Temp",true,@"Maps\"+map)) &&
+            !FestivalArt.TownLayout("Temp",false,"Maps/Town-Fair") &&
+            !FestivalArt.TownLayout("Temp",true,"Maps/Forest-IceFestival") &&
+            !FestivalArt.TownLayout("Temp",true,"Maps/Town-FairBackup") &&
+            !FestivalArt.TownLayout("Town",true,"Maps/Town-Fair"),
+            "only the eight stock Town festival maps retain the ordinary native street and facade fits in Temp");
         int Solid(int x,int y)=>(x,y) switch
         {
             (1,1)=>659,(2,1)=>660,(4,1)=>597,(4,2)=>596,(4,3)=>661,_=>-1
@@ -23,30 +30,80 @@ internal static class MazeChecks
             along.Column(7,12)==along.Column(7,48) &&
             along.Column(7,12)>along.Column(0,12),
             "maze hedge crown has continuous height and a tapered cross-section");
-        check(MazeArt.Tile(Design.MapMazeTower,3,7,849) &&
-            !MazeArt.Tile(Design.MapMazeTower,3,7,848) &&
-            MazeArt.Tile(Design.MapMazeHands,1,1,561),
-            "tower and hands bind only to the corresponding authored atlas cells");
-        const int width=80,height=80,x=35,y=47;
+        check(MazeArt.Tile(Design.MapMazeWitchHut,3,7,849) &&
+            !MazeArt.Tile(Design.MapMazeWitchHut,3,7,848) &&
+            MazeArt.Tile(Design.MapMazeSpider,1,1,561),
+            "the witch hut and spider bind only to their corresponding authored atlas cells");
+        byte[] crossInk=new byte[48*32];
+        for(int y=3;y<31;y++)
+        {
+            Array.Fill(crossInk,(byte)1,y*48+1,20);
+            Array.Fill(crossInk,(byte)1,y*48+27,20);
+        }
+        var crossHedge=Builder.FitMazeHedge(Design.MapMazeAcross,48,32,crossInk);
+        check(crossHedge.Hit(17,5,out float hedgeCap,out _) && hedgeCap>16 &&
+            !crossHedge.Hit(24,15,out _,out _) &&
+            !crossHedge.BlocksColumn(24,crossHedge.RearDepth-10,3,13) &&
+            crossHedge.BlocksColumn(17,crossHedge.RearDepth-7,3,13) &&
+            ReferenceEquals(crossHedge.WorldFaces,crossHedge.Faces),
+            "the painted hedge crown casts from the same mesh and leaves the full gap through the run");
+        byte[] spiderInk=new byte[32*32];
+        for(int y=5;y<23;y++)Array.Fill(spiderInk,(byte)1,y*32+12,10);
+        spiderInk[8*32+3]=1;
+        spiderInk[16*32+1]=1;
+        spiderInk[24*32+28]=1;
+        var spider=Builder.FitMazeSpider(spiderInk,(_,_)=>0xff6a8f5du);
+        check(spider.Hit(16,10,out float abdomen,out _) && abdomen>13 &&
+            spider.Hit(1,16,out float toe,out _) && toe<2.3f &&
+            spider.Hit(28,24,out _,out _) && !spider.Hit(8,16,out _,out _) &&
+            ReferenceEquals(spider.WorldFaces,spider.Faces),
+            "the native spider raises its abdomen and places individual hinged legs without closing the gaps");
+        byte[] hutInk=new byte[64*128];
+        for(int y=3;y<110;y++)
+        {
+            int trim=y<32?32-y:3;
+            Array.Fill(hutInk,(byte)1,y*64+trim,64-2*trim);
+        }
+        for(int y=110;y<127;y++)
+        {
+            Array.Fill(hutInk,(byte)1,y*64+14,4);
+            Array.Fill(hutInk,(byte)1,y*64+45,4);
+        }
+        var hut=Builder.FitMazeWitchHut(hutInk,(_,_)=>0xff2957c1u);
+        check(hut.Hit(32,5,out float ridge,out _) && ridge>74 &&
+            hut.Hit(15,119,out _,out _) && hut.Hit(46,119,out _,out _) &&
+            !hut.Hit(32,120,out _,out _) && !hut.BlocksColumn(32,hut.RearDepth-12,0,8) &&
+            ReferenceEquals(hut.WorldFaces,hut.Faces),
+            "the witch hut roof has one high ridge and the two painted claw supports leave air underneath");
+        const int width=80,height=80;
         var owners=new int[width*height];
-        owners[y*width+x]=2;
+        for(int row=36;row<68;row++)Array.Fill(owners,2,row*width+18,48);
         var world=new WorldGeometry();
         var frame=new Frame(width,height,new byte[width*height*3],owners,new[]
         {
             new Sprite(Kind.Ground,0,0,width,height),
-            new Sprite(Kind.Prop,16,16,64,64,Design:Design.MapMazeTower),
+            new Sprite(Kind.Prop,16,30,64,64,Design:Design.MapMazeWitchHut),
             new Sprite(Kind.Prop,18,36,48,32,Design:Design.MapMazeAcross)
         },Array.Empty<System.Numerics.Vector2>()){World=world};
         var scene=new Scene(frame);
         var lens=OrbitLens.FromGame(width,height,default,default);
         var camera=new Survey(width,height,new Orbit(0,45),false,new uint[width*height],null,lens);
         camera.Draw(scene);
-        var physical=camera.SurfaceAt(x,y);
+        var physical=new System.Numerics.Vector3?[width*height];
+        for(int row=37;row<64;row++)
+        for(int col=19;col<64;col++)physical[row*width+col]=camera.SurfaceAt(col,row);
         world.Maze=true;
         camera.Draw(scene);
-        check(physical is { } before && camera.SurfaceAt(x,y) is { } after &&
-            System.Numerics.Vector3.Distance(before,after)>.1f &&
-            System.Numerics.Vector3.Distance(after,scene.Pick(x,y).Point)<.004f,
+        int matched=0,changed=0;
+        for(int row=37;row<64;row++)
+        for(int col=19;col<64;col++)
+        {
+            if(physical[row*width+col] is not { } before || camera.SurfaceAt(col,row) is not { } after ||
+                System.Numerics.Vector3.Distance(before,after)<.1f)continue;
+            changed++;
+            if(System.Numerics.Vector3.Distance(after,scene.Pick(col,row).Point)<.004f)matched++;
+        }
+        check(changed>0 && matched==changed,
             "native hedge paint wins across overlapping rows at 45 degrees");
     }
 }

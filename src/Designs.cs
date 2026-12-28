@@ -66,7 +66,7 @@ internal enum Design
     MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack,
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
-    MapMazeAcross, MapMazeAlong, MapMazeTower, MapMazeHands,
+    MapMazeAcross, MapMazeAlong, MapMazeWitchHut, MapMazeSpider,
     RoomWall, StoneCabin, DesertObelisk, EarthObelisk, GoldClock, ShippingBin, Heater, Incubator,
     QualitySprinkler, IridiumSprinkler, FarmScarecrow, StoneFireplace,
     StandardFurnace, PreservesJar, MayonnaiseMachine, OilMaker, FarmTapper, SeedMaker, RecyclingMachine, Dehydrator, Cask, CrabPot, BigChest,
