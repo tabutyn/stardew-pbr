@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -220,7 +220,7 @@ internal sealed partial class Terrain
     // Require the entire four-cell run for diagonals with mixed stone courses.
     internal static bool CliffStack(int foot,int lower,int upper,int crown=-1)=>
         (crown==296 && upper==321 && lower==346 && foot is 371 or 396 or 443) ||
-        (foot,lower,upper,crown) is (539,518,493,464) or (443,448,393,368) ||
+        (foot,lower,upper,crown) is (539,518,493,464) or (443,448,393,368) or (542,345,320,295) ||
         (foot is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544) &&
         (lower==foot-25 || lower==448 && foot==542) &&
         (upper==foot-50 || upper==447 && foot is 542 or 543);
@@ -825,6 +825,7 @@ internal sealed partial class Terrain
         FitMeadowlandCliffs(f);
         FitNativeStairApproaches(f);
         FitBeachFarmEastReturn(f.Area);
+        FitRiverlandRims(f);
         FitFlowerDanceCove(f);
         ApplyElevationEdits(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
@@ -1003,6 +1004,7 @@ internal sealed partial class Terrain
         if(f.World.ForestBluffs && HasElevationEdits)
             FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
         WriteWetCliffFloor(first,end);
+        WriteRiverlandCapFloor(first,end);
         OpenPortal(f,first,end);
         OpenCliffMouths(first,end);
         void WriteGrade(int x,int y,float a,float b)

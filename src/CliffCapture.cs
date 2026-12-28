@@ -90,6 +90,25 @@ internal sealed partial class Capture
             return sheet;
         }
         ReadGroveCliffs(layer,front,Sheet);
+        if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.North))
+            for(int y=0;y<4;y++)
+            for(int x=31;x<=37;x++)
+            {
+                int localX=x*16-region.X,localY=y*16-region.Y;
+                if(localX<0 || localX>=w || localY<0 || localY>=h)continue;
+                AddCap(layer.Tiles[x,y]);
+                AddCap(front?.Tiles[x,y]);
+
+                void AddCap(xTile.Tiles.Tile? t)
+                {
+                    if(t is not xTile.Tiles.StaticTile {TileSheet:{SheetWidth:25} tileSheet} ||
+                        !RiverlandRims.CrownTile(t.TileIndex) || Sheet(tileSheet) is not {Width:400,Art:{ } ink})return;
+                    int u=t.TileIndex%25*16,v=t.TileIndex/25*16;
+                    for(int row=0;row<16;row++)
+                    for(int col=0;col<16;col++)
+                        if(ink[(v+row)*400+u+col].A>=200)profiles.RiverlandCap(localX+col,localY+row);
+                }
+            }
         if(flower && region.X<FlowerDanceCliffs.CoveRight && region.X+w>FlowerDanceCliffs.CoveLeft &&
             region.Y<FlowerDanceCliffs.CoveBottom && region.Y+h>FlowerDanceCliffs.CoveApproach &&
             layer.Tiles[55,29] is { } coveFoot &&

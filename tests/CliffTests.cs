@@ -12,6 +12,21 @@ internal static class CliffTests
         check(!Terrain.CliffStack(396,346,321) && !Terrain.CliffStack(371,346,320,296) &&
               !Terrain.CliffStack(443,346,321,295),"isolated trim and mismatched cliff columns stay flat");
 
+        var riverTurn=new CliffArt(295,320,345,542);
+        check(Terrain.CliffStack(542,345,320,295) && !Terrain.CliffStack(542,345,320,294) &&
+            CliffArt.Match(542,riverTurn.At)==riverTurn,
+            "the mixed Riverland return recognizes the complete native stone sequence");
+        foreach(string season in new[]{"spring","summer","fall","winter"})
+        {
+            var river=ElevationFiles.Seed(new("maps/farm_fishing"),season);
+            var front=river.Stencils.Where(p=>p.AX>=0 && p.BX<=104 &&
+                Math.Min(p.AY,p.BY)>=673 && Math.Max(p.AY,p.BY)<=784).ToArray();
+            check(new[]{CliffLine.Crest,CliffLine.Toe}.All(role=>front.Where(p=>p.Line==role && p.AX<p.BX)
+                    .OrderBy(p=>p.AX).Select(p=>p.AX).SequenceEqual(Enumerable.Range(0,104))) &&
+                river.Stencils.Any(p=>p.Line==CliffLine.Single && p.AX==104 && p.AY==673) &&
+                river.Stencils.Any(p=>p.Line==CliffLine.Single && p.BX==104 && p.BY==749),
+                $"the Riverland west cliff has one connected crest and base with a joined end in {season}");
+        }
         check(Terrain.CliffStack(539,518,493,464) && Terrain.CliffStack(443,448,393,368) &&
               !Terrain.CliffStack(539,518,493,465) && !Terrain.CliffStack(443,448,393,369),
             "only complete west Forest transition courses restore the missing diagonal columns");

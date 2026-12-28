@@ -952,6 +952,19 @@ internal sealed partial class Survey
                     Quad(new(start,row,z-.5f),new(end,row,z-.5f),new(end,row,z+.5f),new(start,row,z+.5f),Vector3.UnitY);
                 }
             }
+            foreach(var course in land.RiverlandCapOverWater.GroupBy(i=>i/w))
+            {
+                int y=course.Key;
+                var columns=course.Select(i=>i%w).OrderBy(x=>x).ToArray();
+                for(int i=0;i<columns.Length;)
+                {
+                    int start=columns[i++],end=start+1;
+                    float z=land.Height(y*w+start);
+                    while(i<columns.Length && columns[i]==end && land.Height(y*w+end)==z){i++;end++;}
+                    float row=y+z;
+                    Quad(new(start,row,z),new(end,row,z),new(end,row+1,z),new(start,row+1,z),Vector3.UnitZ);
+                }
+            }
             // A coastal jamb may occupy the foreground where the sea
             // mesh supplies the layer behind it.
             if(land.HasWetCliff && scene.Frame.Profiles is { } coastArt)

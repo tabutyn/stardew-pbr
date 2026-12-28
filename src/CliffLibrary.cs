@@ -42,7 +42,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
         542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
         542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
-            (Crest,Upper,Lower) is (467,492,518) or (294,319,344) or (493,492 or 447,517) ||
+            (Crest,Upper,Lower) is (467,492,518) or (294,319,344) or (295,320,345) or (493,492 or 447,517) ||
             (Cap,Crest,Upper,Lower)==(470,495,492,517),
         543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518 ||
             (Crest,Upper,Lower) is (492,493,518) or (496,521,518) ||
