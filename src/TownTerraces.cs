@@ -3,6 +3,7 @@ namespace StardewPBR;
 internal static class TownTerraces
 {
     internal const int Terrace=54;
+    internal const int EastStairLeft=1696,EastStairRight=1728,EastStairTop=569,EastStairBottom=640;
     internal static readonly GroundRamp[] StoneFlights={
         new(320,352,684,756,Terrace,0,0,0),new(768,800,700,772,Terrace,0,0,0)
     };
@@ -30,7 +31,8 @@ internal static class TownTerraces
         return guides with {
             Stairs=guides.Stairs.Concat(new StairGuide[]{
                 new(true,1184,489,1216,489),new(false,1184,560,1216,560),
-                new(true,1696,569,1728,569),new(false,1696,640,1728,640)
+                new(true,EastStairLeft,EastStairTop,EastStairRight,EastStairTop),
+                new(false,EastStairLeft,EastStairBottom,EastStairRight,EastStairBottom)
             }).Concat(StoneFlights.SelectMany(ramp=>new StairGuide[]{
                 new(true,ramp.Left,ramp.Top,ramp.Right,ramp.Top),
                 new(false,ramp.Left,ramp.Bottom,ramp.Right,ramp.Bottom)

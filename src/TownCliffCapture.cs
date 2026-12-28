@@ -7,7 +7,7 @@ internal sealed partial class Capture
 {
     readonly List<(TownCliffCourses.Band Band,Atlas Atlas,int[] Frames,int[] Feet)> townCourses=new();
     readonly Dictionary<(int X,int Y,int Frame),(MapTree Tree,Cutout Paint)> townCanopies=new();
-    bool townSouth,townMaze;
+    bool townSouth,townMaze,townEast;
 
     void ReadTownCliffs(MapLayer walls,MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read)
     {
@@ -37,11 +37,14 @@ internal sealed partial class Capture
             Tree(56,48,4,5,846);
         }
         if(townMaze)Course(TownCliffCourses.Maze);
+        townEast=TownCliffCourses.EastSite(Wall);
+        if(townEast)Course(TownCliffCourses.EastBank);
 
         void Course(TownCliffCourses.Band band)
         {
+            bool east=band==TownCliffCourses.EastBank;
             if(region.X>=band.Right || region.X+w<=band.Left || region.Y>=band.Bottom || region.Y+h<=band.Top ||
-                At(walls,band.Left/16,band.Foot) is not StaticTile foot ||
+                (east?At(walls,115,13):At(walls,band.Left/16,band.Foot)) is not StaticTile foot ||
                 read(foot.TileSheet) is not {Width:400,Height:>=352,Art:not null} atlas)return;
             int left=band.Left/16,top=band.Top/16,columns=(band.Right-band.Left)/16;
             int rows=(band.Bottom+15)/16-top;
@@ -104,6 +107,15 @@ internal sealed partial class Capture
             }
             var field=new CliffReliefField(width,band.Bottom-band.Top,Pixel,CliffProfile.TurfPalette(Ink));
             profiles.TownCliffs.Add((band,field,feet));
+            if(band==TownCliffCourses.EastBank)
+            {
+                var paint=new List<(int X,int Y,CliffDraw Draw)>();
+                for(int y=0;y<frames.Length/columns;y++)
+                for(int x=0;x<columns;x++)
+                    if(frames[y*columns+x]>=0)
+                        paint.Add((16*x,16*y-offset,new(atlas,frames[y*columns+x],false)));
+                profiles.TownEastInk=FitCliffInk(paint,width,band.Bottom-band.Top);
+            }
         }
     }
 }

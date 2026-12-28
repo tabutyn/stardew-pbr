@@ -299,6 +299,44 @@ internal static class CliffLibraryChecks
             wide.Level(x,56)==54 && wide.Level(x,76)==54 && wide.Level(x,148)==0 &&
             wide.Corners(102*width+x).B==wide.Corners(102*width+x+1).A,
             "both Town walls remain joined and the lane stays at Z54 when the crest leaves the crop");
+
+        int EastRock(int x,int y)=>(x,y) switch
+        {
+            (104,5)=>466,(104,8)=>541,(106,9)=>540,(107,9)=>366,(107,13)=>445,(107,16)=>541,
+            (111,14)=>447,(111,15)=>448,(114,16)=>542,(101,23)=>541,(101,36)=>464,(105,40)=>544,(108,40)=>541,
+            (117,15)=>470,
+            _ when y is >=13 and <=16 && x>=115 && x-115<=y-13=>470+25*(y-13)+x-115,
+            _=>-1
+        };
+        check(TownCliffCourses.EastSite(EastRock) &&
+            !TownCliffCourses.EastSite((x,y)=>(x,y)==(117,15)?522:EastRock(x,y)) &&
+            !TownCliffCourses.EastSite((x,y)=>(x,y)==(108,40)?-1:EastRock(x,y)),
+            "Town's east bank requires the native taper substitution and lower wall");
+
+        var bank=TownCliffCourses.EastBank;
+        var field=new CliffReliefField(bank.Right-bank.Left,bank.Bottom-bank.Top,(_,_)=>default,new());
+        Terrain East(int x,int y,int w,int h)
+        {
+            var art=new SpriteProfiles(w,h);
+            art.TownCliffs.Add((bank,field,Array.Empty<int>()));
+            var tiles=new TileInfo[w*h/256];
+            var frame=new Frame(w,h,Array.Empty<byte>(),new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){Profiles=art,Reconstruction=Reconstruction.Game};
+            return new Terrain(frame,tiles);
+        }
+        var east=East(1568,48,464,624);
+        const int eastWidth=464;
+        float H(int col,int line)=>east.Height((line-48)*eastWidth+col-1568);
+        var detail=East(1824,224,128,128);
+        check(H(1572,224)==0 && H(1768,288)==54 && H(1768,168)==108 && H(1776,168)==108 &&
+            H(1908,184)==54 && H(1808,661)==0 && H(1808,608) is >40 and <45,
+            "the connected Town hillside retains the river path, the lower pasture and the higher ridge");
+        check(Enumerable.Range(TownTerraces.EastStairLeft,TownTerraces.EastStairRight-TownTerraces.EastStairLeft)
+                .All(col=>east.Height((641-48)*eastWidth+col-1568)==0) && H(1768,641)>0,
+            "the east stone shoulders stop clear of the lower staircase landing");
+        check(Enumerable.Range(1824,128).All(col=>Enumerable.Range(224,128).All(line=>
+            H(col,line)==detail.Height((line-224)*128+col-1824))) && H(1868,238)>54 && H(1868,277)==54,
+            "the Town taper meets the same lower turf when its crest or upper landing is outside the camera");
     }
 
     static void CheckFlowerCliffs(Action<bool,string> check)
