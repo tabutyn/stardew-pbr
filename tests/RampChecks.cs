@@ -671,5 +671,59 @@ internal static class RampChecks
         check(BeachFarmWalk.Measure(width,height,Board,Dirt,Sand,(x,y)=>-1,Dry)==null &&
             BeachFarmWalk.Measure(width,height,Board,Dirt,Sand,Rock,(x,y)=>Dry(x,y) || x==0)==null,
             "missing rock cheeks or a walkable flat bypass reject an artificial Beach Farm terrace");
+
+        var site=plan?.Stairs?.SingleOrDefault();
+        check(site is {Ramp:{Left:640,Right:672,Top:185,Bottom:256,Shelf:60,High:48,Low:0}} &&
+            site.CoversTile(40,10) && !site.CoversTile(39,10),
+            "the Beach Farm stair site uses the first painted board and includes its upper dirt approach");
+        if(plan==null || site==null)return;
+        Terrain Capture(MapWindow area)
+        {
+            int columns=area.Width/16;
+            var tiles=new TileInfo[columns*(area.Height/16)];
+            for(int i=0;i<tiles.Length;i++)
+            {
+                int x=area.X/16+i%columns,y=area.Y/16+i/columns;
+                int global=y*width+x;
+                tiles[i]=new(false,Walkable:Dry(x,y),
+                    NativeWalk:plan.Levels[global]<0?null:plan.Levels[global],
+                    NativeGrade:plan.Grades.TryGetValue(global,out var grade)?grade:null,
+                    NativeStair:site.CoversTile(x,y)?site:null);
+            }
+            int size=area.Width*area.Height;
+            var frame=new Frame(area.Width,area.Height,new byte[size*3],new int[size],
+                new[]{new Sprite(Kind.Ground,0,0,area.Width,area.Height)},Array.Empty<Vector2>(),Tiles:tiles,Area:area)
+                {Reconstruction=Reconstruction.Game,FixedTerraces=true};
+            return new Terrain(frame,tiles);
+        }
+
+        var wide=new MapWindow(608,128,96,160);
+        var close=new MapWindow(624,160,64,128);
+        var open=Capture(wide);
+        var crop=Capture(close);
+        int Pixel(MapWindow area,int x,int y)=>(y-area.Y)*area.Width+x-area.X;
+        check(Near(open.Height(Pixel(wide,632,172)),60) &&
+            open.Height(Pixel(wide,655,178)) is >48 and <60 &&
+            Near(open.Edges(Pixel(wide,655,185)).Top,48) && Near(open.Height(Pixel(wide,655,256)),0) &&
+            Enumerable.Range(160,98).All(y=>Near(open.Height(Pixel(wide,655,y)),crop.Height(Pixel(close,655,y)))),
+            "the measured timber approach dips to its first board, retains the outer shelf and meets the same low floor in a crop");
+
+        Terrain Return(int origin)
+        {
+            const int viewWidth=48,viewHeight=64;
+            var tiles=new TileInfo[12];
+            for(int y=0;y<4;y++)tiles[y*3+1]=new(false,BeachEastReturn:origin+y*16<192);
+            var frame=new Frame(viewWidth,viewHeight,new byte[viewWidth*viewHeight*3],new int[viewWidth*viewHeight],
+                new[]{new Sprite(Kind.Ground,0,0,viewWidth,viewHeight)},Array.Empty<Vector2>(),Tiles:tiles,
+                Area:new(768,origin,viewWidth,viewHeight)){Reconstruction=Reconstruction.Game,FixedTerraces=true};
+            return new Terrain(frame,tiles);
+        }
+        var fullReturn=Return(144);
+        var clippedReturn=Return(160);
+        int covered=26;
+        check(fullReturn.IsFace(16*48+covered) && clippedReturn.IsFace(covered) &&
+            Near(fullReturn.Height(16*48+covered),clippedReturn.Height(covered)) &&
+            Near(clippedReturn.Height(covered),57.77778f) && Near(clippedReturn.Height(20),60),
+            "the Beach Farm approach return keeps its bevel and shelf height when the previous crest is outside the camera");
     }
 }

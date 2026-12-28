@@ -7,6 +7,9 @@ internal static class IslandTimber
     const int Length=4;
     static bool Tread(int tile)=>tile is 312 or 338 or 339;
 
+    internal static ElevationEdits Guides(ElevationEdits survey)=>
+        WalkLevels.MarkStairs(survey,(592,640,528,592),(1360,1408,480,544));
+
     internal static WalkLevels.Plan? Measure(int width,int height,Func<int,int,int> back,Func<int,int,int> rock,
         Func<int,int,bool> dry,Func<int,int,int>? cliffFoot=null)
     {
@@ -35,11 +38,13 @@ internal static class IslandTimber
         var levels=WalkLevels.Resolve(regions,width,links,WalkLevels.Rise);
         if(cliffFoot!=null)FitShelves(levels,regions,width,height,cliffFoot);
         var grades=new Dictionary<int,WalkLevels.Grade>();
+        var stairs=new List<WalkLevels.NativeStair>();
         foreach(var flight in flights)
+        {
+            int lower=flight.Bottom*width,upper=(flight.Top-1)*width;
             for(int x=flight.Left;x<flight.Right;x++)
             {
-                int low=levels[flight.Bottom*width+x];
-                int high=levels[(flight.Top-1)*width+x];
+                int low=levels[lower+x],high=levels[upper+x];
                 if(low<0 || high-low!=WalkLevels.Rise)continue;
                 for(int y=flight.Top;y<flight.Bottom;y++)
                 {
@@ -47,7 +52,15 @@ internal static class IslandTimber
                     grades[y*width+x]=new((short)from,(short)(from-WalkLevels.Rise/Length));
                 }
             }
-        return grades.Count==0?null:new(levels,grades);
+            int foot=levels[lower+flight.Left],shelf=levels[upper+flight.Left];
+            if(foot<0 || shelf-foot!=WalkLevels.Rise ||
+                Enumerable.Range(flight.Left,flight.Right-flight.Left).Any(x=>levels[lower+x]!=foot || levels[upper+x]!=shelf))
+                continue;
+            var ramp=new GroundRamp(flight.Left*16,flight.Right*16,flight.Top*16,flight.Bottom*16,shelf,foot,0,0)
+                {High=foot+.8f*(shelf-foot)};
+            stairs.Add(new(ramp,31));
+        }
+        return grades.Count==0?null:new(levels,grades,stairs.ToArray());
 
         bool Column(int x,int y)
         {
@@ -106,6 +119,47 @@ internal static class IslandTimber
 
 internal sealed partial class Terrain
 {
+    void FitNativeStairApproaches(Frame frame)
+    {
+        if(!frame.Reconstruction.Calibrated || !tiles.Any(tile=>tile.NativeStair!=null))return;
+        var area=frame.Area;
+        foreach(var site in tiles.Select(tile=>tile.NativeStair).OfType<WalkLevels.NativeStair>().Distinct())
+        {
+            var stair=site.Ramp;
+            var ramp=stair with {
+                Left=stair.Left-area.X,Right=stair.Right-area.X,
+                Top=stair.Top-area.Y,Bottom=stair.Bottom-area.Y,
+                Ease=GroundRamp.ApproachEase(stair.Bottom-stair.Top,stair.High-stair.Low,frame.Reconstruction)
+            };
+            var bowl=new StairBowl(ramp.Shelf,ramp.High,site.Radius);
+            float middle=(ramp.Left+ramp.Right)*.5f;
+            int first=Math.Max(0,ramp.Top-site.Radius-(int)MathF.Ceiling(ramp.Shelf-ramp.High));
+            for(int y=first;y<Math.Min(h,ramp.Bottom);y++)
+            for(int x=Math.Max(0,ramp.Left);x<Math.Min(w,ramp.Right);x++)
+            {
+                int i=y*w+x;
+                var tile=Tile(x,y);
+                if(tile.NativeStair!=site || !HilltopDry(tile) || Bank(i) || CoastAt(x,y)!=null)continue;
+                if(y>=ramp.Top)
+                {
+                    ClearHilltopJoin(i);
+                    traced.Remove(i);
+                    SetIncline(i,ramp.Z(y),ramp.Z(y+1));
+                }
+                else if(!IsFace(i) && (tile.NativeWalk==ramp.Shelf || tile.NativeGrade.HasValue))
+                {
+                    float Z(int u,int v)=>bowl.Height(x+u-middle,y+v-ramp.Top);
+                    SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                }
+            }
+            if(ramp.Left<0 || ramp.Right>w || ramp.Top<0 || ramp.Bottom>=h)continue;
+            int existing=Ramps.FindIndex(other=>other.Left==ramp.Left && other.Right==ramp.Right &&
+                Math.Abs(other.Top-ramp.Top)<=16 && other.Bottom==ramp.Bottom);
+            if(existing<0)Ramps.Add(ramp);
+            else Ramps[existing]=ramp;
+        }
+    }
+
     // The complete map supplies both landings, even when only part of
     // the treads or a grass shelf fits in the current capture.
     void FitNativeWalk(MapWindow area)
