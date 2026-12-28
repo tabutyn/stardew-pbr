@@ -967,6 +967,7 @@ internal sealed partial class Survey
             }
             if(land.HasRiverlandCrownWall)DrawRiverlandCrown(land,area);
             DrawIslandOutletShell(land,area);
+            DrawMountainMineArch(scene,land,area);
             foreach(var seam in land.ShoreSeams)
                 Quad(seam.A,seam.B,seam.C,seam.D,seam.Normal,unpainted:true,rockSide:true);
             // A coastal jamb may occupy the foreground where the sea
@@ -1106,7 +1107,10 @@ internal sealed partial class Survey
         bool caves=land.HasCaveCourses;
         bool returns=land.HasPaintedReturns;
         bool wetCliffs=land.HasWetCliff;
-        bool CoastalCut(int a,int b)=>wetCliffs && (land.WetCliffRock(a) || land.WetCliffRock(b));
+        var mine=caps?.MountainMineCourse;
+        bool MineStone(int i)=>!land.Edited(i) && mine!.ArchRock(i%w+area.X,i/w+area.Y);
+        bool CoastalCut(int a,int b)=>wetCliffs && (land.WetCliffRock(a) || land.WetCliffRock(b)) ||
+            mine!=null && MineStone(a)!=MineStone(b);
         bool CliffCap(int i)=>raisedCliff && caps!.CliffCapToe(i)>=0 && !land.Edited(i);
         bool LowerSide(int low,int high)=>!land.IsFace(low) && land.Bed(low)+8<land.Bed(high);
         // The fitted bank and the raised field can meet along a source
