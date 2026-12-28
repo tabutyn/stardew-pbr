@@ -56,7 +56,7 @@ internal static class TownStreet
             ("town:TownMail","Mailbox",8,89),
             ("town:TownRightBench","East-facing bench",46,80),
             ("town:TownMarker","Short headstone",51,87),
-            ("town:TownPots","Three potted flowers",34,79),
+            ("town:TownPots","Seasonal Town display",34,79),
             ("town:TownChair","Patio chair",75,70),
             ("town:TownTable","Patio table and green bottle",74,70),
             ("town:TownPicnic","Picnic table",34,39),

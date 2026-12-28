@@ -132,17 +132,7 @@ internal sealed partial class Builder
                 Box(2,14,0,8,18,23);Roof(0,8,22,(2,22),(4,24),(12,24),(14,22));break;
             case Design.TownMarker:
                 Roof(1,6,0,(2,8),(3,9),(13,9),(14,8));break;
-            case Design.TownPots:
-                // Three separate rims. The tallest plant is in the wide pot,
-                // two others overlap in projection on the right.
-                // Rim centers in sheet 951 are (14,25), (35,23), (37,37).
-                Turn(14,8,12,7,24,(0,.62f),(4,.82f),(12,.95f),(13,1),(15,1));
-                Turn(35,17,8,5,20,(0,.64f),(6,1),(8,1));
-                Turn(37,6,9,5,20,(0,.57f),(4,.96f),(5,1));
-                TownRod(P(14,8,15),P(13,6,23),1.2f,.8f);
-                TownRod(P(35,17,8),P(36,16,13),.8f,.6f);
-                TownRod(P(37,6,5),P(37,4,11),.7f,.5f);
-                break;
+            case Design.TownPots: TownSpringPots();break;
             case Design.TownTrough:
             case Design.TownPlantedBox:
                 OpenTray(TrayRing(1.7f,14.3f,4.1f,9.4f,.76f,0),

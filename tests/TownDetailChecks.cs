@@ -150,9 +150,35 @@ internal static class TownDetailChecks
             "colored climbing grip stands proud of the blue panel and shares its shadow policy");
         var pots=Build(Design.TownPots,48,48);
         var plant=TownNative.Attach(pots,Design.TownPots,(x,y)=>x==10 && y==13?0xff118822u:0);
-        check(pots.Column(9,19)==15 && pots.Column(32,10)==8 && pots.Column(40,21)==5 &&
-              !pots.Hit(10,13,out _,out _) && plant.Hit(10,13,out _,out _),
-            "pot assembly 951 has three independently seated rims and painted leaf tips");
+        check(MathF.Abs(pots.Column(14,20)-10.85f)<.001f &&
+            MathF.Abs(pots.Column(34,12)-5.7f)<.001f && MathF.Abs(pots.Column(36,22)-5.6f)<.001f &&
+            !pots.Hit(10,13,out _,out _) && plant.Hit(10,13,out _,out _),
+            "the spring display has three separate open vessels and growth at the painted leaf tip");
+        uint SummerDisplay(int x,int y)=>(x,y) switch {
+            (22,0)=>0xff213d8eu,(6,0)=>0xff263a25u,
+            _ when y<=35 && x is (>=6 and <=10) or (>=21 and <=25) or (>=37 and <=41)=>0xff225db7u,
+            _=>0
+        };
+        var palms=TownNative.Attach(pots,Design.TownPots,SummerDisplay);
+        check(palms.Hit(8,8,out float westPalm,out _) && westPalm>27 &&
+            palms.Hit(24,10,out float centerPalm,out _) && centerPalm>26 &&
+            !palms.Hit(16,20,out _,out _) && palms.Hit(39,10,out _,out _),
+            "the summer atlas fits three tall palm trunks with air between them");
+        var harvest=TownNative.Attach(pots,Design.TownPots,(x,y)=>(x,y) switch {
+            (29,15)=>0xff41bdedu,(12,17)=>0xff63f3fau,_=>0
+        });
+        check(harvest.Hit(10,14,out float rearBale,out var hayTop) && rearBale>8 && hayTop.Z>.99f &&
+            harvest.Hit(31,27,out _,out var frontBale) && frontBale.Z>.99f &&
+            harvest.Column(24,15)==0 && harvest.Hit(8,36,out _,out _) && harvest.Hit(42,18,out _,out _),
+            "the fall display seats two offset hay bales and two round pumpkins separately");
+        var winterTree=TownNative.Attach(pots,Design.TownPots,(x,y)=>(x,y) switch {
+            (22,0)=>0xff027dffu,(29,15)=>0xff3d4f00u,
+            _ when x is >=5 and <=42 && y<46=>0xff394f00u,_=>0
+        });
+        check(winterTree.Hit(24,12,out _,out _) && !winterTree.Hit(2,18,out _,out _) &&
+            winterTree.RearDepth>20 && winterTree.WorldFaces.Any(f=>f.A.Z==0 && f.A.X>21 && f.A.X<24) &&
+            winterTree.WorldFaces.Any(f=>f.A.Y< -18 && f.CastsShadow),
+            "the decorated winter tree anchors one trunk and gives its painted canopy real shadow depth");
         var capTile=GroundTiers.Pave(48,16,null,new(){(6,838,false),(8,838,false)},
             (_,_,_,_)=>0xff5c7a92u,new(){6});
         check(capTile[8*49+8]==76 && capTile[8*49+40]==12,

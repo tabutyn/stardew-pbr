@@ -37,6 +37,7 @@ internal static class TownNative
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
         int w=shape.Width,h=shape.Height;
+        if(d==Design.TownPots && w==48 && h==48)return Builder.TownSeasonalDisplay(shape,pixel);
         bool bridge=d==Design.TownBridge && w==128 && h==32;
         bool stump=d==Design.TownStump && w==16 && h==32;
         bool pebble=d==Design.TownPebble && w==16 && h==16;
@@ -238,11 +239,6 @@ internal static class TownNative
                         // green islands on the blue vertical panel.
                         return x is >=2 and <30 && y is >=34 and <79 &&
                             (r>g+15 || g>b+14 || r>70 && b>g+24)?1:-1;
-                    case Design.TownPots:
-                        if(y<22 || green || b>r+15 && b>g ||
-                            x>=32 && y is >=30 and <=35 && r>g && g>100)
-                            return x<27?6:y<26?16:4;
-                        return -1;
                     case Design.TownTimber:
                         // Only the two tufts in front of the rear boards.
                         return w==64 && h==64 && y is >=16 and <=24 &&
@@ -384,14 +380,10 @@ internal sealed partial class Builder
 
     internal int AppendGrowth(int w,int h,Func<int,int,bool> ink,float root,float toe,float soil)
     {
-        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && ink(x,y);
-        int depth=1;
-        var leaf=new (Vector3 Top,Vector3 Back)[(w+1)*(h+1)];
-        for(int y=0;y<=h;y++)
-        for(int x=0;x<=w;x++)
+        return AppendPaintedVolume(w,h,ink,Profile);
+
+        (float Front,float Rear) Profile(int x,int y,int neighbors)
         {
-            int neighbors=(Ink(x-1,y-1)?1:0)+(Ink(x,y-1)?1:0)+(Ink(x-1,y)?1:0)+(Ink(x,y)?1:0);
-            if(neighbors==0)continue;
             float rise=toe-y;
             float taper=Math.Clamp(rise*.5f,0,1);
             float spread=Math.Clamp(MathF.Abs(x-root)/8f,0,1);
@@ -399,25 +391,44 @@ internal sealed partial class Builder
             // areas have more body than a one-pixel blade or petal edge.
             float rootZ=Math.Min(soil,h-y), floor=rise>=0?rootZ:0;
             float z=Math.Clamp(rootZ+rise*(.88f-.23f*spread)+Math.Max(neighbors-1,0)*.19f*taper,floor,h-y);
-            float baseZ=Math.Max(floor,z-(.23f+.10f*neighbors)*Math.Max(.33f,taper));
-            var upper=ArtCamera.Surface(x,y-h,z);
-            var lower=ArtCamera.Surface(x,y-h,baseZ);
-            leaf[y*(w+1)+x]=(upper,lower);
-            depth=Math.Max(depth,(int)MathF.Ceiling(-lower.Y));
+            return (z,Math.Max(floor,z-(.23f+.10f*neighbors)*Math.Max(.33f,taper)));
         }
+    }
+
+    int AppendPaintedVolume(int w,int h,Func<int,int,bool> ink,
+        Func<int,int,int,(float Front,float Rear)> profile)
+    {
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && ink(x,y);
+        int depth=1;
+        int stride=w+1;
+        var frontDepth=new float[stride*(h+1)];
+        var rearDepth=new float[frontDepth.Length];
+        for(int y=0;y<=h;y++)
+        for(int x=0;x<=w;x++)
+        {
+            int neighbors=(Ink(x-1,y-1)?1:0)+(Ink(x,y-1)?1:0)+(Ink(x-1,y)?1:0)+(Ink(x,y)?1:0);
+            if(neighbors==0)continue;
+            var (z,baseZ)=profile(x,y,neighbors);
+            int i=y*stride+x;
+            frontDepth[i]=z;
+            rearDepth[i]=baseZ;
+            depth=Math.Max(depth,(int)MathF.Ceiling(h-y-baseZ));
+        }
+        Vector3 At(int x,int y,float[] profileZ)=>ArtCamera.Surface(x,y-h,profileZ[y*stride+x]);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
             if(!Ink(x,y))continue;
-            int k=y*(w+1)+x;
-            var a=leaf[k];var b=leaf[k+1];
-            var c=leaf[k+w+2];var e=leaf[k+w+1];
-            Quad(a.Top,b.Top,c.Top,e.Top,Vector3.UnitY+Vector3.UnitZ);
-            Quad(a.Back,e.Back,c.Back,b.Back,-Vector3.UnitY-Vector3.UnitZ);
-            if(!Ink(x,y-1))Quad(a.Back,b.Back,b.Top,a.Top,-Vector3.UnitY);
-            if(!Ink(x+1,y))Quad(b.Back,c.Back,c.Top,b.Top,Vector3.UnitX);
-            if(!Ink(x,y+1))Quad(c.Back,e.Back,e.Top,c.Top,Vector3.UnitY);
-            if(!Ink(x-1,y))Quad(e.Back,a.Back,a.Top,e.Top,-Vector3.UnitX);
+            var a=At(x,y,frontDepth);var b=At(x+1,y,frontDepth);
+            var c=At(x+1,y+1,frontDepth);var e=At(x,y+1,frontDepth);
+            var ar=At(x,y,rearDepth);var br=At(x+1,y,rearDepth);
+            var cr=At(x+1,y+1,rearDepth);var er=At(x,y+1,rearDepth);
+            Quad(a,b,c,e,Vector3.UnitY+Vector3.UnitZ);
+            Quad(ar,er,cr,br,-Vector3.UnitY-Vector3.UnitZ);
+            if(!Ink(x,y-1))Quad(ar,br,b,a,-Vector3.UnitY);
+            if(!Ink(x+1,y))Quad(br,cr,c,b,Vector3.UnitX);
+            if(!Ink(x,y+1))Quad(cr,er,e,c,Vector3.UnitY);
+            if(!Ink(x-1,y))Quad(er,ar,a,e,-Vector3.UnitX);
         }
         return depth;
     }
