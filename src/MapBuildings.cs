@@ -184,7 +184,8 @@ internal sealed partial class MapBuildings
         }
         if(location.Name=="ManorHouse" && map.GetLayer("Front") is { } manorFront &&
             map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } manor)
-            RegisterManorDining(walls,manorFront,layers,manor);
+            RegisterManorRoom(walls,manorFront,layers,manor,map.TileSheets.FirstOrDefault(s=>
+                s.SheetWidth==32 && ShopRoomArt.Secondary(s.ImageSource)));
         if(location.Name=="Saloon")
         {
             if(map.GetLayer("Front") is { } saloonFront && map.TileSheets.FirstOrDefault(t=>
@@ -1068,7 +1069,7 @@ internal sealed partial class MapBuildings
             Model(Design.MapLeoTreehouse,13,1,7);
     }
 
-    void RegisterManorDining(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    void RegisterManorRoom(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? extra)
     {
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
             layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
@@ -1089,6 +1090,25 @@ internal sealed partial class MapBuildings
         }
         Seat(Design.MapManorSeatNorth,11,4,489,521);
         Seat(Design.MapManorSeatSouth,12,9,-1,553);
+
+        void Office(Design design,TileSheet atlas,int x,int y,int w,int h)=>
+            RegisterPart(new(design,x*16,y*16,(x+w)*16,(y+h)*16),layers,atlas,
+                (u,v,id)=>ManorRoomArt.OfficeTile(design,u,v,id));
+        // The upper notice is mounted above the ledger and shares its
+        // wall depth. Its lower, transparent row sets that wall anchor.
+        if(Tile(walls,2,3)==720 && Tile(walls,3,3)==721 && Tile(walls,2,5)==514 &&
+            Tile(walls,3,5)==515 && Tile(front,2,4)==414 && Tile(front,3,4)==759)
+        {
+            Office(Design.MapManorNotice,sheet,2,3,2,2);
+            Office(Design.MapManorLedger,sheet,2,4,2,2);
+        }
+        if(extra!=null)
+        {
+            if(Matches(front,extra,52,1,3) && Matches(walls,extra,84,1,4) &&
+                Matches(walls,extra,111,1,5))Office(Design.MapManorPrize,extra,1,3,1,3);
+            if(Matches(front,extra,110,4,3) && Matches(front,extra,77,4,4) &&
+                Matches(walls,extra,109,4,5))Office(Design.MapManorLost,extra,4,3,1,3);
+        }
     }
 
     void RegisterSaloon(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? panel)

@@ -221,6 +221,8 @@ internal sealed partial class Builder
         Design.MapSaloonHearth=>(32,26), Design.MapSaloonCooler or Design.MapSaloonVendor or Design.MapSaloonJukebox=>(32,18),
         Design.MapSaloonArcade=>(16,14), Design.MapSaloonPool=>(80,36),
         Design.MapSaloonStool=>(16,16), Design.MapSaloonBear=>(32,24), Design.MapManorDining=>(48,43),
+        Design.MapManorLedger=>(32,23), Design.MapManorNotice=>(32,4),
+        Design.MapManorPrize or Design.MapManorLost=>(16,16),
         var manorSeat when ManorRoomArt.Model(manorSeat)=>(16,12),
         Design.MapFieldTable=>(48,23), Design.MapFieldDesk=>(48,26), Design.MapFieldCabinet=>(16,35),
         Design.MapFieldPot=>(16,16), Design.MapFieldFoliage=>(32,20), Design.MapFieldSurvey or Design.MapFieldPlaque=>(32,6),
@@ -762,7 +764,7 @@ internal sealed partial class Builder
             case Design.MapSaloonPool: MapSaloonPool();break;
             case Design.MapSaloonStool: MapSaloonStool();break;
             case Design.MapSaloonBear: MapSaloonBear();break;
-            case var manor when ManorRoomArt.Model(manor): ManorDiningTemplate(manor);break;
+            case var manor when ManorRoomArt.Model(manor): ManorFixtureTemplate(manor);break;
             case Design.MapFieldTable: MapFieldTable();break;
             case Design.MapFieldDesk: MapFieldDesk();break;
             case Design.MapFieldCabinet: MapFieldCabinet();break;

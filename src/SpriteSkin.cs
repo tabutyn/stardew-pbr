@@ -235,7 +235,7 @@ internal static class SpriteSkin
                 continue;
             }
             if(art!=null && ManorRoomArt.Model(sprite.Design) &&
-                Builder.FitManorDining(sprite,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y)) is { } manorFitting)
+                Builder.FitManorFixture(sprite,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y)) is { } manorFitting)
             {
                 proxies[id]=proxy with {Mesh=manorFitting,Depth=manorFitting.RearDepth};
                 continue;

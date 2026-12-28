@@ -21,7 +21,7 @@ internal static class ManorRoomChecks
             Array.Fill(mask,(byte)1,y*48+43,4);
         }
         var art=new Sprite(Kind.Prop,0,0,48,64,Design:Design.MapManorDining);
-        var table=Builder.FitManorDining(art,mask,(x,y)=>
+        var table=Builder.FitManorFixture(art,mask,(x,y)=>
             x is >=18 and <=27 && y is >=21 and <=25?0xff9ab9d6u:0xff9bb89bu)!;
         check(table.Hit(20,23,out float bowl,out _) && bowl>12.5f &&
             table.Hit(7,23,out float cloth,out var normal) && cloth==10 && normal.Z>.99f &&
@@ -41,7 +41,7 @@ internal static class ManorRoomChecks
                 Array.Fill(seat,(byte)1,y*16+2,3);
                 Array.Fill(seat,(byte)1,y*16+11,3);
             }
-            return Builder.FitManorDining(new(Kind.Prop,0,0,16,32,Design:reverse?Design.MapManorSeatRight:Design.MapManorSeatLeft),
+            return Builder.FitManorFixture(new(Kind.Prop,0,0,16,32,Design:reverse?Design.MapManorSeatRight:Design.MapManorSeatLeft),
                 seat,(_,y)=>y is >=14 and <=23?0xff62a268u:0xff19458au)!;
         }
         var left=Seat(false);
@@ -50,5 +50,28 @@ internal static class ManorRoomChecks
               !right.Hit(2,6,out _,out _) && right.Hit(13,6,out _,out _) &&
               left.Hit(9,20,out float cushion,out _) && cushion>7 && !left.Hit(8,29,out _,out _),
             "each mirrored dining chair keeps its own side back and open foot space");
+        check(ManorRoomArt.OfficeTile(Design.MapManorLedger,1,0,759) &&
+            ManorRoomArt.OfficeTile(Design.MapManorPrize,0,2,111) &&
+            ManorRoomArt.OfficeTile(Design.MapManorLost,0,1,77) &&
+            !ManorRoomArt.OfficeTile(Design.MapManorPrize,0,1,77) &&
+            !ManorRoomArt.OfficeTile(Design.MapManorNotice,1,1,721),
+            "each civic fixture matches only its own native layer stamps and the notice anchors above the floor");
+        var officeInk=new byte[16*48];
+        for(int y=1;y<15;y++)Array.Fill(officeInk,(byte)1,y*16+3,10);
+        for(int y=17;y<48;y++)Array.Fill(officeInk,(byte)1,y*16+1,14);
+        var cabinet=Builder.FitManorFixture(new(Kind.Prop,0,0,16,48,Design:Design.MapManorLost),
+            officeInk,(x,y)=>x is >=3 and <=12 && y is >=19 and <=28?0xff332a60u:0xff2a7ec3u)!;
+        check(cabinet.Hit(8,9,out float plaque,out _) && plaque>20 && !cabinet.Hit(8,15,out _,out _) &&
+            cabinet.Hit(8,23,out float niche,out _) && cabinet.Hit(2,23,out float frame,out _) &&
+            frame>niche+2 && cabinet.Hit(3,47,out float baseFoot,out _) && baseFoot<.5f &&
+            ReferenceEquals(cabinet.Faces,cabinet.WorldFaces),
+            "the wall plaque stays detached from the recessed cabinet and the case reaches its painted floor");
+        var ledgerInk=new byte[32*32];
+        for(int y=6;y<29;y++)Array.Fill(ledgerInk,(byte)1,y*32,32);
+        var ledger=Builder.FitManorFixture(new(Kind.Prop,0,0,32,32,Design:Design.MapManorLedger),ledgerInk,(x,y)=>
+            x is >=3 and <=12 && y is >=7 and <=13?0xff8cc7e2u:0xff6acbffu)!;
+        check(ledger.Hit(6,10,out float book,out _) && ledger.Hit(16,10,out float counter,out _) &&
+            book>counter+1.5f && counter>9,
+            "the exact ledger page color is raised above the bright wooden worktop");
     }
 }
