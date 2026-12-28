@@ -2701,14 +2701,15 @@ internal sealed partial class Capture
                 c=background!=0?new Color{PackedValue=background}:new Color(140,120,100);
             }
             rgb[3*i]=c.R; rgb[3*i+1]=c.G; rgb[3*i+2]=c.B;
-            var tile=tiles[(y/16)*((w+15)/16)+x/16];
+            int cell=(y/16)*((w+15)/16)+x/16;
+            var tile=tiles[cell];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
+                if(profiles.RiverlandLipAt(i) || hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
-                else if(world.Coast?[(y/16)*((w+15)/16)+x/16] is { } piece)
+                else if(world.Coast?[cell] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
                 else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)
                 {
@@ -2729,7 +2730,8 @@ internal sealed partial class Capture
                     if(profiles.SewerWetAt(x,y) && kinds[owner[i]]!=Kind.Ridge)owner[i]=water;
                     else if(kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
                 }
-                else if(tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))owner[i]=water;
+                else if(forestWater?[cell]==true || tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))
+                    owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }
         }

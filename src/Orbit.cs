@@ -1072,6 +1072,16 @@ internal sealed partial class Survey
                 Wall(At(start),At(end),east?n:-n);
             }
         }
+        var lip=outline[^1];
+        int next=(RiverlandRims.LipColumn+1)*16;
+        if(lip.Right<area.X+w && next>area.X && lip.Row<area.Y+h && RiverlandRims.LipEnd>area.Y)
+        {
+            float endZ=RiverlandRims.LipZ(RiverlandRims.LipEnd,(int)z);
+            var a=new Vector3(lip.Right-area.X,lip.Row+z-area.Y,z);
+            var b=new Vector3(next-area.X,RiverlandRims.LipEnd+endZ-area.Y,endZ);
+            var normal=Vector3.Normalize(new Vector3(b.Y-a.Y,a.X-b.X,0));
+            Wall(a,b,normal);
+        }
         if(area.Y==0)
         {
             int left=Math.Max(0,outline[0].Left-area.X),right=Math.Min(w,outline[0].Right-area.X);
@@ -1853,7 +1863,8 @@ internal sealed partial class Survey
                         uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
-                            shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
+                            rockSide && exposedStone?rockInk:shoreInk!=0?shoreInk:
+                            obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&

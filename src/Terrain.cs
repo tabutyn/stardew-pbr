@@ -470,7 +470,11 @@ internal sealed partial class Terrain
         elevation=new short[n];floor=new short[n];
         face=new byte[n];
         distance=new byte[n];
-        var walk=f.FarmCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
+        // The native Forest survey solves the complete connected fields
+        // and stairs. A cropped walk solve can lift a bank before the
+        // survey later returns its field to the correct datum.
+        bool forestSurvey=f.World.ForestBluffs && f.ElevationEdits is {NativeGuides.Length:>0};
+        var walk=f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);

@@ -2,7 +2,12 @@ namespace StardewPBR;
 
 internal static class RiverlandRims
 {
-    internal const byte West=1,North=2;
+    internal const byte West=1,North=2,NorthLip=3;
+    internal const int LipColumn=37,LipRow=4,LipFrame=469,LipEnd=(LipRow+1)*16;
+
+    // The painted turn spans 16 projected rows. The lower front starts
+    // ten height units below the turf and six world pixels farther out.
+    internal static float LipZ(float row,int shelf)=>shelf-(row-LipRow*16)*(10f/16);
     internal static bool WestSite(Func<int,int,int> wall)=>
         (wall(3,44),wall(3,45),wall(3,46),wall(3,47),wall(2,48),wall(4,47))==(295,320,345,542,442,442);
     internal static bool NorthSite(Func<int,int,int> wall)=>
@@ -50,7 +55,8 @@ internal static class RiverlandRims
 
     internal static byte Tile(int x,int y,bool west,bool north)=>
         west && x is >=0 and <7 && y is >=34 and <44?West:
-        north && x is >=31 and <38 && y is >=0 and <4?North:(byte)0;
+        north && x is >=31 and <38 && y is >=0 and <4?North:
+        north && x==LipColumn && y==LipRow?NorthLip:(byte)0;
 
     internal static bool CrownTile(int id)=>id is 391 or 394 or 412 or 415 or 419 or 437 or 438 or 439 or 441 or 444;
 
@@ -86,7 +92,8 @@ internal sealed partial class Terrain
 {
     readonly HashSet<int> riverlandCapOverWater=new();
     internal IEnumerable<int> RiverlandCapOverWater=>riverlandCapOverWater.Where(i=>!Edited(i));
-    internal bool HasRiverlandCrownWall=>riverlandCapOverWater.Count!=0 && !riverlandCapOverWater.Any(Edited);
+    internal bool HasRiverlandCrownWall=>riverlandCapOverWater.Count!=0?!riverlandCapOverWater.Any(Edited):
+        wetCliffRock.Any(i=>Tile(i%w,i/w).RiverlandRim==RiverlandRims.NorthLip && !Edited(i));
     internal int RiverlandCrownLevel=>terraceRise;
 
     void FitRiverlandRims(Frame frame)
@@ -95,7 +102,7 @@ internal sealed partial class Terrain
         for(int j=0;j<tiles.Length;j++)
         {
             var tile=tiles[j];
-            if(tile.RiverlandRim==0 || !HilltopDry(tile))continue;
+            if(tile.RiverlandRim is not (RiverlandRims.West or RiverlandRims.North) || !HilltopDry(tile))continue;
             int left=j%columns*16,top=j/columns*16;
             for(int y=top;y<Math.Min(h,top+16);y++)
             for(int x=left;x<Math.Min(w,left+16);x++)
@@ -117,6 +124,17 @@ internal sealed partial class Terrain
             SetHilltopFlat(x,y,terraceRise);
             distance[i]=0;
             if(CoastAt(x,y)!=null)riverlandCapOverWater.Add(i);
+        }
+        foreach(int i in frame.Profiles.RiverlandLip)
+        {
+            int x=i%w,y=i/w;
+            if(Tile(x,y) is not {RiverlandRim:RiverlandRims.NorthLip,Deck:false,SurfaceZ:null,Material:null})continue;
+            int row=area.Y+y;
+            float a=RiverlandRims.LipZ(row,terraceRise),b=RiverlandRims.LipZ(row+1,terraceRise);
+            banks.Remove(i);
+            SetHilltopCell(x,y,new(a,a,b,b),true);
+            distance[i]=0;
+            wetCliffRock.Add(i);
         }
     }
 
