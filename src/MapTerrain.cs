@@ -83,7 +83,11 @@ internal static class MapTerrain
     }
 
     // Read map metadata once on the game thread. Hints only affect drawing.
-    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn,out bool fixedTerraces,bool gorge=false)
+    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn,out bool fixedTerraces,bool gorge=false)=>
+        ReadSprites(location,width,height,originX,originY,warn,out fixedTerraces,gorge,null);
+
+    internal static TileInfo[] ReadSprites(GameLocation location,int width,int height,int originX,int originY,
+        Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
     {
         int columns=(width+15)/16,rows=(height+15)/16;
         var tiles=new TileInfo[columns*rows];
@@ -92,9 +96,9 @@ internal static class MapTerrain
         var buildings=map.GetLayer("Buildings");
         var front=map.GetLayer("Front");
         var always=map.GetLayer("AlwaysFront");
-        int BackTile(int x,int y)=>Stone(Cell(back,x,y));
-        int WallTile(int x,int y)=>Stone(Cell(buildings,x,y));
-        int FrontTile(int x,int y)=>Stone(Cell(front,x,y));
+        int BackTile(int x,int y)=>sprites?.Tile(x,y,"Back")??Stone(Cell(back,x,y));
+        int WallTile(int x,int y)=>sprites?.Tile(x,y,"Buildings")??Stone(Cell(buildings,x,y));
+        int FrontTile(int x,int y)=>sprites?.Tile(x,y,"Front")??Stone(Cell(front,x,y));
         int WizardTile(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is
             {TileSheet:{SheetWidth:GuildArt.Columns} sheet} cell && GuildArt.Sheet(sheet.ImageSource)
             ?cell.TileIndex:-1;
@@ -377,7 +381,8 @@ internal static class MapTerrain
                 top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase))
             {
                 int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
-                if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
+                if(sprites?.OutdoorFoot(x,y) is int measured && measured>0)foot=measured;
+                else if(sprites==null && Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
                     y>=3 && (top.TileIndex is 371 or 396 or 443 or 539 or 542)?Above(3):-1))foot=top.TileIndex;
                 else if(y>=3 && top.TileIndex is >=1956 and <=1958 && top.TileSheet.SheetWidth==25 &&
                     ShoreCatalog.Family(top.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))

@@ -67,7 +67,7 @@ internal sealed partial class OrbitMenu
     bool detachEdge;
     bool strokeSnap;
     Texture2D? elevationTexture,elevationGray,farmerTexture;
-    bool showGrayElevation=true,farmerGray;
+    bool showGrayElevation=true,showTerrainSprites=true,farmerGray;
     Cutout? farmerDrawn;
     readonly uint[] farmerPixels=new uint[FarmerWidth*FarmerHeight];
 
@@ -83,6 +83,12 @@ internal sealed partial class OrbitMenu
             bool west=location=="west";
             mapZoom=Math.Min(view.Width/240f,view.Height/(west?380f:225f));
             mapCenter=new((view.Width*.5f-36)/mapZoom,west?485:(view.Height*.5f-56)/mapZoom);
+        }
+        if(location=="town-river-height")
+        {
+            var view=Game1.uiViewport;
+            mapZoom=Math.Min(view.Width/240f,Math.Max(1,view.Height-98)/328f);
+            mapCenter=new(1370,view.Height*.5f/mapZoom-54/mapZoom);
         }
         if(location=="town-west-height")
         {
@@ -226,6 +232,7 @@ internal sealed partial class OrbitMenu
                 editorNative=null;
             }
             var artCache=elevationImage is ElevationImage lastImage && lastImage.Scene==source?lastImage.Art:null;
+            bool tint=showTerrainSprites;
             elevationWork=Task.Run(()=>
             {
                 var preview=source.Terrain;
@@ -236,7 +243,7 @@ internal sealed partial class OrbitMenu
                     editorNative??=new Terrain(source.Frame with {ElevationEdits=nativeEdits,TerrainReview=true,TurfHeights=null},tiles);
                     preview=editorNative.WithEdits(source.Frame with {ElevationEdits=desired});
                 }
-                var (art,gray,range)=TerrainOverlay.Build(source,preview,artCache);
+                var (art,gray,range)=TerrainOverlay.Build(source,preview,artCache,tint);
                 return new ElevationImage(source,preview,desired,art,gray,range);
             });
         }
@@ -574,6 +581,11 @@ internal sealed partial class OrbitMenu
                 }
                 break;
             case Keys.V:showGrayElevation=!showGrayElevation;break;
+            case Keys.M:
+                showTerrainSprites=!showGrayElevation || !showTerrainSprites;
+                showGrayElevation=true;
+                elevationRequested=null;
+                break;
             case Keys.R:
             case Keys.Home:mapZoom=DefaultMapZoom;mapCenter=FarmerArt();panStart=null;break;
             default:return false;
@@ -626,7 +638,7 @@ internal sealed partial class OrbitMenu
 
     static readonly (Keys Key,string Text)[] TerrainButtons={
         (Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.D4,"4 Stairs"),(Keys.OemOpenBrackets,"−"),
-        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View")
+        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View"),(Keys.M,"M Sprites")
     };
 
     static readonly (Keys Key,string Text)[] StairButtons={
@@ -761,6 +773,11 @@ internal sealed partial class OrbitMenu
         _=>new(255,201,94)
     };
 
+    static readonly (string Label,Color Ink)[] SpriteLegend={
+        ("Ground",new(196,196,196)),("Base",new(63,223,255)),
+        ("Wall / edge",new(205,119,255)),("Crest",new(255,215,65))
+    };
+
     void DrawTerrainTools(SpriteBatch batch)
     {
         var bounds=ToolBounds();
@@ -776,7 +793,8 @@ internal sealed partial class OrbitMenu
                 int width=ButtonWidth(i,cliff);
                 var selected=StairEditing?(stairTop?Keys.T:Keys.B):cliffLine switch {CliffLine.Toe=>Keys.B,CliffLine.Single=>Keys.E,
                     _=>Keys.T};
-                if(cliff?GuideButtons[i].Key==selected:i==(int)terrainTool)
+                if(cliff?GuideButtons[i].Key==selected:i==(int)terrainTool ||
+                    TerrainButtons[i].Key==Keys.M && showGrayElevation && showTerrainSprites)
                     batch.Draw(Game1.staminaRect,new Rectangle(x,bar.Y+2,width,bar.Height-4),showGrayElevation?new Color(74,74,74):new Color(53,82,88));
                 Color color=!cliff?Color.White:StairEditing?(GuideButtons[i].Key==Keys.T?TopColor:BaseColor):
                     GuideColor(GuideButtons[i].Key switch {
@@ -793,6 +811,9 @@ internal sealed partial class OrbitMenu
         {
             float z=hit.Z*map.Scene.Frame.Reconstruction.ZScale;
             status=status.Length==0?$"Z {HeightLabel(z)}":$"Z {HeightLabel(z)}  ·  {status}";
+            if(showGrayElevation && showTerrainSprites && !mapRebuilding &&
+                map.Scene.Frame.TerrainSprites?.At((int)mouse.X,(int)mouse.Y,out _) is { } stamp)
+                Append($"{stamp.Label} #{stamp.Id}  ·  {stamp.Family}  {stamp.Layer}");
         }
 
         if(elevationImage is ElevationImage shown)
@@ -815,6 +836,19 @@ internal sealed partial class OrbitMenu
         int y=Game1.uiViewport.Height-(int)size.Y-14;
         batch.Draw(Game1.staminaRect,new Rectangle(8,y,(int)MathF.Ceiling(size.X)+14,(int)size.Y+6),shade);
         batch.DrawString(Game1.smallFont,status,new Vector2(15,y+2),Color.White);
+        if(showGrayElevation && showTerrainSprites && elevationImage?.Scene.Frame.TerrainSprites!=null)
+        {
+            int width=8;
+            foreach(var item in SpriteLegend)width+=(int)Game1.smallFont.MeasureString(item.Label).X+14;
+            int left=Game1.uiViewport.Width-width-8;
+            int top=left>size.X+30?y:y-(int)size.Y-9;
+            batch.Draw(Game1.staminaRect,new Rectangle(left,top,width,(int)size.Y+6),shade);
+            foreach(var item in SpriteLegend)
+            {
+                batch.DrawString(Game1.smallFont,item.Label,new Vector2(left+10,top+2),item.Ink);
+                left+=(int)Game1.smallFont.MeasureString(item.Label).X+14;
+            }
+        }
     }
 
     void DrawLiveFarmer(SpriteBatch batch,Vector2 at)

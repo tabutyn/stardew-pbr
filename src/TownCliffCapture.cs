@@ -18,9 +18,8 @@ internal sealed partial class Capture
             (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
         bool Sheet(TileSheet sheet,int columns,string family)=>sheet.SheetWidth==columns &&
             ShoreCatalog.Family(sheet.ImageSource).Equals(family,StringComparison.OrdinalIgnoreCase);
-        int Rock(MapLayer? layer,int x,int y)=>At(layer,x,y) is StaticTile tile &&
-            Sheet(tile.TileSheet,25,"outdoorsTileSheet")?tile.TileIndex:-1;
-        int Wall(int x,int y)=>Rock(walls,x,y);
+        int Rock(MapLayer? layer,int x,int y)=>layer==null?-1:terrainSprites.Tile(x,y,layer.Id,staticOnly:true);
+        int Wall(int x,int y)=>terrainSprites.Wall(x,y);
         bool north=TownCliffCourses.NorthSite(Wall);
         profiles.TownWestReturn=townMap && north && TownCliffCourses.RidgeSite(Wall) && TownTerraces.WestSite(Wall);
         townSouth=TownCliffCourses.SouthSite(Wall);
@@ -40,7 +39,8 @@ internal sealed partial class Capture
         if(profiles.NativeTownTerrain)Course(TownRailShelf.Band);
         if(townEast && townMap && TownApproaches.SpurSite(Wall))Course(TownApproaches.NorthSpur);
         if(profiles.TownWestReturn)Course(TownApproaches.WestReturn);
-        if(townMap && TownApproaches.BendSite(Wall))Course(TownApproaches.RiverBend);
+        if(townMap && TownApproaches.RiverSite(Wall))Course(TownApproaches.RiverRun);
+        else if(townMap && TownApproaches.BendSite(Wall))Course(TownApproaches.RiverBend);
         if(townMap && TownApproaches.RoadSite(Wall))Course(TownApproaches.Road);
         if(townMap && TownApproaches.WestSite(Wall))Course(TownApproaches.West);
         if(townMap && TownApproaches.SoutheastSite(Wall,(x,y)=>Rock(front,x,y)))Course(TownApproaches.Southeast);

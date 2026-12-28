@@ -1,0 +1,235 @@
+namespace StardewPBR;
+
+// Coordinates are absolute map tiles. The packed colours are detached copies
+// of 16 x 16 source frames. A preview can share this object with play, even
+// after a map reload, a guide edit or a change of animation phase.
+internal enum TerrainRole : byte { Ground,Base,Wall,Crest }
+
+internal readonly record struct TerrainSprite(string Family,string Layer,int Id,TerrainRole Role)
+{
+    internal string Label=>Role==TerrainRole.Wall?"Wall / edge":Role.ToString();
+
+    internal static TerrainRole Room(int row,int top,int bottom)=>
+        row*16<=top?TerrainRole.Crest:(row+1)*16>=bottom?TerrainRole.Base:TerrainRole.Wall;
+
+    internal static TerrainRole Classify(string source,string family,int columns,string layer,int x,int y,int id)
+    {
+        const TerrainRole ground=TerrainRole.Ground,wall=TerrainRole.Wall,crest=TerrainRole.Crest,foot=TerrainRole.Base;
+        bool back=layer.StartsWith("Back",StringComparison.Ordinal);
+        if(family=="outdoorsTileSheet")
+        {
+            if(columns!=25)return ground;
+            if(back)return CliffVisit.Target(source,family,layer,x,y,id)?wall:ground;
+            return id switch {
+                290 or 291 or 294 or 295 or 296 or 342 or 367 or 368 or >=412 and <=415 or
+                    440 or 445 or 446 or >=464 and <=470 or >=1633 and <=1635=>crest,
+                365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or
+                    >=539 and <=548 or >=1708 and <=1710 or >=1956 and <=1958=>foot,
+                315 or 316 or 319 or 320 or 321 or >=340 and <=341 or >=344 and <=346 or
+                    391 or 392 or 393 or 394 or >=416 and <=419 or 438 or 439 or 441 or 444 or
+                    447 or 448 or >=489 and <=496 or >=514 and <=522 or >=1658 and <=1660 or
+                    >=1683 and <=1685 or >=1906 and <=1908 or >=1931 and <=1933=>wall,
+                _=>CliffVisit.Target(source,family,layer,x,y,id)?wall:ground
+            };
+        }
+        if(family=="outdoorsTileSheet2" && (columns!=16 || id is 612 or 613 or 628 or 736 or 737 or 752 or 753 or 768 or 769))
+            return ground;
+        if(!CliffVisit.Target(source,family,layer,x,y,id))return ground;
+        return family switch {
+            "DesertTiles" when id is >=119 and <=122=>crest,
+            "DesertTiles" when id is 41 or >=167 and <=170=>foot,
+            "outdoorsTileSheet2" when source=="Summit" || id is 449 or 450 or 465 or 466=>crest,
+            _=>wall
+        };
+    }
+}
+
+internal sealed class TerrainSpriteMap
+{
+    internal readonly int Width,Height;
+    readonly int[] heads;
+    readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible);
+    readonly Node[] entries;
+
+    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries)
+    {
+        Width=width;Height=height;
+        this.heads=heads;
+        this.entries=entries;
+        ResolveCourses();
+    }
+
+    internal sealed class Builder
+    {
+        readonly int width,height;
+        readonly int[] heads;
+        readonly List<Node> entries=new();
+        readonly Dictionary<(int Sheet,int Frame),uint[]> frames=new();
+
+        internal Builder(int width,int height)
+        {
+            this.width=width;this.height=height;
+            heads=new int[checked(width*height)];
+        }
+
+        internal void Add(int x,int y,TerrainSprite sprite,int sheet=0,bool animated=false,
+            Func<int,int,uint>? sample=null)
+        {
+            if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
+            uint[]? pixels=null;
+            if(sample!=null && !frames.TryGetValue((sheet,sprite.Id),out pixels))
+            {
+                pixels=new uint[256];
+                for(int i=0;i<256;i++)pixels[i]=sample(i%16,i/16);
+                frames[(sheet,sprite.Id)]=pixels;
+            }
+            int index=y*width+x;
+            bool visible=sprite.Role!=TerrainRole.Ground || sprite.Layer.StartsWith("Back",StringComparison.Ordinal);
+            entries.Add(new(sprite,sheet,heads[index],pixels,animated,visible));
+            heads[index]=entries.Count;
+        }
+
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray());
+    }
+
+    int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;
+
+    internal int Tile(int x,int y,string layer,string family="outdoorsTileSheet",bool staticOnly=false)
+    {
+        for(int k=Head(x,y);k!=0;)
+        {
+            ref readonly var node=ref entries[k-1];
+            if(node.Sprite.Layer==layer && node.Sprite.Family==family && !(staticOnly && node.Animated))
+                return node.Sprite.Id;
+            k=node.Below;
+        }
+        return -1;
+    }
+
+    internal int Wall(int x,int y)=>Tile(x,y,"Buildings",staticOnly:true);
+
+    int Find(int x,int y,string layer,int sheet)
+    {
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            ref readonly var node=ref entries[k-1];
+            if(node.Sprite.Layer==layer && node.Sheet==sheet)return k;
+        }
+        return 0;
+    }
+
+    // One sheet identity per stack. Cross-layer trim must be explicitly
+    // requested. A frame number from a different sheet is never a match.
+    internal readonly record struct Course(TerrainSpriteMap Map,int X,int Y,int Sheet,bool Overlay)
+    {
+        internal int Frame(int n,string layer,bool fixedOnly=false)
+        {
+            int k=Map.Find(X,Y-n,layer,Sheet);
+            if(k==0)return -1;
+            ref readonly var node=ref Map.entries[k-1];
+            return fixedOnly && node.Animated?-1:node.Sprite.Id;
+        }
+
+        internal int Above(int n)
+        {
+            int front=Overlay?Frame(n,"Front"):-1;
+            return front>=0?front:Frame(n,"Buildings");
+        }
+        internal int FrontCrest=>Frame(3,"Front",true);
+    }
+
+    internal Course? Outdoor(int x,int y,bool overlay=false)
+    {
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            ref readonly var node=ref entries[k-1];
+            if(node.Sprite.Layer==(overlay?"Front":"Buildings") && node.Sprite.Family=="outdoorsTileSheet")
+                return new(this,x,y,node.Sheet,overlay);
+        }
+        return null;
+    }
+
+    // Resolve the role before publishing the snapshot. Some outdoor
+    // frames are infill on one course and its crest on another. Galleries
+    // cut from continuous stone have no special cap sprite, so only mark
+    // the ends of an unbroken face with at least one intervening wall.
+    void ResolveCourses()
+    {
+        for(int y=0;y<Height;y++)
+        for(int x=0;x<Width;x++)
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            ref readonly var node=ref entries[k-1];
+            var stamp=node.Sprite;
+            if(stamp.Family=="outdoorsTileSheet" && stamp.Layer=="Buildings" && stamp.Role==TerrainRole.Base)
+            {
+                var stack=new Course(this,x,y,node.Sheet,false);
+                if(CliffArt.Match(stamp.Id,stack.Above,stack.FrontCrest,northEdge:y==2) is not { } art)continue;
+                for(int n=1;n<=4;n++)
+                {
+                    int id=art.At(n);
+                    if(id<0)continue;
+                    string layer=stack.Above(n)==id?"Buildings":"Front";
+                    int index=Find(x,y-n,layer,node.Sheet);
+                    if(index!=0 && entries[index-1].Sprite.Id==id)
+                        Set(index,n>=3?TerrainRole.Crest:TerrainRole.Wall);
+                }
+            }
+            else if(stamp.Role==TerrainRole.Wall &&
+                stamp.Family is "mine" or "cave" or "bugLandTiles" or "Mines/volcano_dungeon" or "Mines/volcano_caldera")
+            {
+                int sheet=node.Sheet;
+                int Rock(int row)
+                {
+                    int at=Find(x,row,stamp.Layer,sheet);
+                    return at!=0 && entries[at-1].Sprite.Role!=TerrainRole.Ground?at:0;
+                }
+                if(Rock(y-1)!=0 || Rock(y+1)==0 || Rock(y+2)==0)continue;
+                int end=y+2;
+                while(Rock(end+1)!=0)end++;
+                Set(k,TerrainRole.Crest);
+                Set(Rock(end),TerrainRole.Base);
+            }
+        }
+
+        void Set(int k,TerrainRole role)
+        {
+            ref var node=ref entries[k-1];
+            node=node with { Sprite=node.Sprite with {Role=role},Visible=true };
+        }
+    }
+
+    internal int? OutdoorFoot(int x,int y)
+    {
+        if(Outdoor(x,y) is not { } stack)return null;
+        int id=stack.Above(0);
+        if(entries[Find(x,y,"Buildings",stack.Sheet)-1].Sprite.Role!=TerrainRole.Base)return 0;
+        return Terrain.CliffStack(id,stack.Above(1),stack.Above(2),
+            id is 371 or 396 or 443 or 539 or 542?stack.Above(3):-1)?id:0;
+    }
+
+    // Honor holes down to the next terrain sprite. Furniture and trees
+    // never replace the stone below them. Unknown sheets retain their
+    // ground identity but cannot create a cliff from a coincident number.
+    internal TerrainSprite? At(int x,int y,out uint ink)
+    {
+        ink=0;
+        if(x<0 || y<0)return null;
+        int pixel=(y&15)*16+(x&15);
+        for(int k=Head(x/16,y/16);k!=0;)
+        {
+            ref readonly var node=ref entries[k-1];
+            k=node.Below;
+            var sprite=node.Sprite;
+            if(!node.Visible)continue;
+            if(node.Ink!=null)
+            {
+                uint value=node.Ink[pixel];
+                if(value>>24<128)continue;
+                ink=value;
+            }
+            return sprite;
+        }
+        return null;
+    }
+}

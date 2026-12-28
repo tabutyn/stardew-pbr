@@ -441,10 +441,10 @@ internal sealed partial class Capture
             {
                 if(tile==null || tile.TileSheet.SheetWidth!=25 ||
                     !guided && tile.TileIndex!=foot && (tile.TileIndex,foot)!=(523,543))return null;
-                int id=tile.TileIndex;
+                if(terrainSprites.Outdoor(x,y,overlay) is not { } stack)return null;
+                int id=stack.Above(0);
                 if(id is not (365 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548 or
                     1708 or 1710 or >=1956 and <=1958))return null;
-                if(!ShoreCatalog.Family(tile.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))return null;
                 int Above(int n)
                 {
                     if(y<n)
@@ -453,13 +453,9 @@ internal sealed partial class Capture
                         int cap=overlay?SewerForestCell(forestFront,worldX,worldY):-1;
                         return cap>=0?cap:SewerForestCell(forestWalls,worldX,worldY);
                     }
-                    if(overlay && front!.Tiles[x,y-n] is { } f && f.TileSheet==tile.TileSheet)return f.TileIndex;
-                    return layer.Tiles[x,y-n] is { } t && t.TileSheet==tile.TileSheet?t.TileIndex:-1;
+                    return stack.Above(n);
                 }
-                int frontCrest=hasFront && y>=3 &&
-                    front!.Tiles[x,y-3] is xTile.Tiles.StaticTile crown && crown.TileSheet==tile.TileSheet
-                        ?crown.TileIndex:-1;
-                var match=CliffArt.Match(id,Above,frontCrest,northEdge:y==2);
+                var match=CliffArt.Match(id,Above,stack.FrontCrest,northEdge:y==2);
                 if(match.HasValue)return match;
                 if(townSouth && TownCliffCourses.SouthShort(x,y) && Above(3)<0)
                     return CliffArt.ShortCourse(id,Above(2),Above(1));

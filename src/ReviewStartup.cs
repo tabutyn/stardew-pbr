@@ -60,6 +60,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         var (cliff,place)=view switch
         {
             "town-west-height"=>(new Vector2(10,54),"west Town entrance"),
+            "town-river-height"=>(new Vector2(88,8),"north Town river cliffs"),
             "town-east-orbit"=>(new Vector2(120,70),"east Town cliff"),
             "forest-steps-orbit"=>(new Vector2(98,99),"southern Forest steps"),
             "forest-orbit"=>(new Vector2(76,8),"Cindersap Forest"),
@@ -75,7 +76,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         bool lit=orbit || view=="walkway";
         string destination=view switch
         {
-            "town-east-orbit" or "town-west-height"=>"Town",
+            "town-east-orbit" or "town-west-height" or "town-river-height"=>"Town",
             "forest" or "forest-height" or "forest-orbit" or "forest-steps-orbit"=>"Forest",
             "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
             _=>"Farm"
