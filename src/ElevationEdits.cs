@@ -289,6 +289,22 @@ internal sealed record ElevationEdits(HeightPin[] Pins,CliffEdge[] Edges)
         return this with {Stencils=Stencils.Where(piece=>!parts.Contains(piece.Part)).Concat(added).ToArray()};
     }
 
+    internal ElevationEdits StepNewEdges(ElevationEdits before,Func<int,int,bool>? rock=null)
+    {
+        var old=before.Stencils.ToHashSet();
+        var crests=CrestEdges.ToHashSet();
+        bool DiagonalEdge(GuideStencil piece)=>piece.Line==CliffLine.Single &&
+            piece.AX!=piece.BX && piece.AY!=piece.BY && !crests.Contains(piece.Edge) && !old.Contains(piece);
+        if(!Stencils.Any(DiagonalEdge))return this;
+        var stepped=new List<GuideStencil>(Stencils.Length);
+        foreach(var piece in Stencils)
+        {
+            if(DiagonalEdge(piece))stepped.AddRange(piece.PixelSteps(rock));
+            else stepped.Add(piece);
+        }
+        return this with {Stencils=stepped.ToArray()};
+    }
+
     internal ElevationEdits RetargetCrests(IReadOnlySet<CliffEdge> selected,float height)=>this with {
         Fronts=Fronts.Select(front=>selected.Contains(front.Edge) && front.CrestDrawn
             ?front with {TargetHeight=height}:front).ToArray(),

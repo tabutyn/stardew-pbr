@@ -351,6 +351,7 @@ internal sealed partial class ReviewYard
             if(!Active)Open(start.Section,rebuildQueue:start.Queue);
         }
         if(!Active)return;
+        editor.Update();
         // Leave plenty of time for reviewing without advancing the day.
         Game1.gameTimeInterval=0;
         if(crossing || editor.Editing || !Context.IsPlayerFree || live.Orbiting)return;

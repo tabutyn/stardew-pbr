@@ -50,6 +50,7 @@ internal static class ElevationEditorChecks
         ReturnStrokes(check);
         StraightStrokes(check);
         BentStrokes(check);
+        PixelEdgeStrokes(check);
         PaintedBaseGuides(check);
         CliffToolRole(check);
         SurveySeeds(check);
@@ -1931,6 +1932,56 @@ internal static class ElevationEditorChecks
             (new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
         static ElevationEdits Draw(ElevationEdits d,IReadOnlyList<Vector2> line)=>
             CrestSketch.DrawStencil(d,line,0,Ink(d),d.Edges.ToHashSet(),CliffLine.Crest);
+    }
+
+    static void PixelEdgeStrokes(Action<bool,string> check)
+    {
+        var blank=ElevationEdits.Empty;
+        var ink=new TerrainGuideInk(CliffLayout.Fit(blank),(e,z)=>
+            (new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
+        Vector2[] drag={new(24,24),new(34,30),new(34,36)};
+        static bool Rock(int x,int y)=>x>=34 || y>=24+(x-24)*6/10;
+        var fitted=CliffContours.FitStroke(drag,Rock,CliffLine.Single,new(new(0,0),new(72,72)));
+        foreach(bool snap in new[]{false,true})
+        {
+            var outline=CrestSketch.DrawStencil(blank,snap?fitted:drag,0,ink,new HashSet<CliffEdge>(),
+                CliffLine.Single,snap?Rock:null);
+            var visible=outline.Stencils.Where(s=>s.A!=s.B).ToArray();
+            check(visible.Length>3 && visible.All(Axis) &&
+                visible.Zip(visible.Skip(1)).All(pair=>pair.First.B==pair.Second.A),
+                "new manual and snapped Edge strokes form one connected line of horizontal and vertical pixels");
+        }
+
+        var key=new CliffEdge(10,10,true);
+        var corner=new GuideStencil(key,CliffLine.Single,40,40,41,41);
+        static bool RockCorner(int x,int y)=>x==39 && y==40 || x==40 && y==41;
+        var steps=corner.PixelSteps(RockCorner).ToArray();
+        var reverse=(corner with {AX=41,AY=41,BX=40,BY=40}).PixelSteps(RockCorner).ToArray();
+        check(steps[0].B==new Vector2(40,41) &&
+            steps.Select(s=>s.A).Append(corner.B).SequenceEqual(reverse.Select(s=>s.B).Prepend(corner.B).Reverse()),
+            "either stroke direction takes the pixel corner along the painted rock boundary");
+
+        var crest=Cut(11,CliffLine.Crest);
+        var toe=Cut(13,CliffLine.Toe);
+        var previous=blank.WithStencil(new[]{corner,crest,toe});
+        var painted=Cut(12,CliffLine.Single);
+        var changed=previous.WithStencil(new[]{painted}).StepNewEdges(previous);
+        check(changed.Stencils.Contains(corner) && changed.Stencils.Contains(crest) && changed.Stencils.Contains(toe) &&
+            changed.Stencils.Where(s=>s.Edge==painted.Edge).All(Axis),
+            "editing an Edge leaves older diagonal guides and Crest and Base guides intact");
+
+        var east=new CliffEdge(11,12,true);
+        var west=new CliffEdge(10,12,true);
+        var start=blank.JoinCrest(new Dictionary<CliffEdge,float>{{west,0}},crest:false)
+            .WithStencil(new[]{new GuideStencil(west,CliffLine.Single,40,50,44,50)});
+        var end=start.JoinCrest(new Dictionary<CliffEdge,float>{{east,0}},crest:false)
+            .WithStencil(new[]{new GuideStencil(east,CliffLine.Single,45,51,49,51)});
+        var joined=CliffNetwork.CommitLinks(start,end).StepNewEdges(start);
+        check(joined.Stencils.Length==4 && joined.Stencils.All(Axis) && new CliffNetwork(joined).Links.Count==0,
+            "a saved automatic Edge join stays connected without a diagonal bridge");
+
+        static GuideStencil Cut(int x,CliffLine role)=>new(new(x,10,true),role,x*4,40,x*4+4,42);
+        static bool Axis(GuideStencil s)=>s.AX==s.BX || s.AY==s.BY;
     }
 
     static void ReturnStrokes(Action<bool,string> check)

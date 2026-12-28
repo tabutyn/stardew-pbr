@@ -33,9 +33,24 @@ internal sealed class NoteText
         Text=Text[..a]+value+Text[b..];
         Caret=anchor=a+value.Length;
     }
-    public void Backspace()
+    public void Backspace(bool word=false)
     {
-        if(Start==End && Caret>0)anchor=Caret-1;
+        if(Start==End)
+        {
+            if(Caret==0)return;
+            var starts=System.Globalization.StringInfo.ParseCombiningCharacters(Text[..Caret]);
+            int span=starts.Length-1;
+            if(word)
+            {
+                // Skip the separator before the caret, then remove one word.
+                while(span>=0 && !Word(span))span--;
+                while(span>=0 && Word(span))span--;
+                span++;
+            }
+            anchor=starts[span];
+
+            bool Word(int i)=>char.IsLetterOrDigit(Text,starts[i]) || Text[starts[i]]=='_';
+        }
         Insert("");
     }
     public void Delete()
@@ -75,5 +90,25 @@ internal sealed class NoteText
         for(int i=line.Start;i<line.End;i++)
             if(x<(measure(Text[line.Start..i])+measure(Text[line.Start..(i+1)]))*.5f)return i;
         return line.End;
+    }
+}
+
+// SMAPI reports a press, while the physical keyboard state supplies the hold.
+internal struct NoteBackspaceRepeat
+{
+    const long Delay=350,Interval=45;
+    long? next;
+    internal bool Press(long now)
+    {
+        if(next.HasValue)return false;
+        next=now+Delay;
+        return true;
+    }
+    internal bool Update(bool held,long now)
+    {
+        if(!held)next=null;
+        if(next is not long due || now<due)return false;
+        next=now+Interval;
+        return true;
     }
 }

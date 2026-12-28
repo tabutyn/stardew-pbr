@@ -109,9 +109,10 @@ internal static class CrestSketch
     }
 
     internal static ElevationEdits DrawStencil(ElevationEdits draft,IReadOnlyList<Vector2> points,float height,
-        TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing,CliffLine role)
+        TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing,CliffLine role,Func<int,int,bool>? rock=null)
     {
         if(points.Count<2)return draft;
+        var original=draft;
         var axis=CliffContours.RunAxis(points);
         var nearby=guides.Segments.Where(path=>path.A!=path.B && TerrainGuideInk.SameLine(role,path.Part.Line))
             .ToLookup(path=>Bucket((path.A+path.B)*.5f));
@@ -248,7 +249,8 @@ internal static class CrestSketch
                     front with {Crest=row,CrestDrawn=true,CrestSnap=false,CrestNudge=0}:front;
             }
         }
-        return AddJunctions(edited,guides,firstJoint,lastJoint);
+        var joined=AddJunctions(edited,guides,firstJoint,lastJoint);
+        return role==CliffLine.Single?joined.StepNewEdges(original,rock):joined;
 
         bool AtJunction(TerrainGuideSegment path)=>firstJoint?.Guide.Part==path.Part || lastJoint?.Guide.Part==path.Part;
 
