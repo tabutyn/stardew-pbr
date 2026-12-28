@@ -34,8 +34,25 @@ internal static class RailBluff
 
     internal static int UpperRow(int column)=>UpperCourse[Math.Clamp(column-UpperStart,0,UpperCourse.Length-1)].Row;
 
+    static readonly (int X,int Toe)[] NorthBend={
+        (408,223),(416,226),(424,231),(430,249),(437,260),(444,266),(455,271)
+    };
+
+    internal static bool HasNorthBend(int x)=>x>=NorthBend[0].X && x<=NorthBend[^1].X;
+
     internal static int UpperToe(int worldX)
     {
+        // This turn can put the top rock tiles outside a close capture.
+        // Its connected toe curve is measured in the full native map.
+        if(HasNorthBend(worldX))
+            for(int i=1;i<NorthBend.Length;i++)
+            {
+                var a=NorthBend[i-1];
+                var b=NorthBend[i];
+                if(worldX>b.X)continue;
+                return a.Toe+(b.Toe-a.Toe)*(worldX-a.X)/(b.X-a.X);
+            }
+
         // Interpolate between tile centers to retain the rounded turns
         // of the authored courses on both sides of the trail.
         int column=(int)MathF.Floor((worldX-8)/16f);
@@ -143,7 +160,8 @@ internal sealed partial class Terrain
             edge[x]=(lip,toe);
             toe=RailBluff.UpperToe(x+area.X)-area.Y;
             lip=toe-104;
-            if(frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int upperCrest,out int upperEnd)==true)
+            if(!RailBluff.HasNorthBend(x+area.X) &&
+                frame.Profiles?.Trace(Math.Clamp(x,0,w-1),lip,toe,out int upperCrest,out int upperEnd)==true)
             {
                 lip=Math.Clamp(upperCrest,lip-7,lip+7);
                 toe=Math.Clamp(upperEnd,toe-8,toe+1);
