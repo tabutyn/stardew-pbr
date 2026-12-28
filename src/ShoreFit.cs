@@ -36,6 +36,7 @@ internal sealed class ShoreFit
         uint rgb=((ink&255)<<16) | (ink&0xff00) | ((ink>>16)&255);
         return family switch
         {
+            "volcano_caldera"=>CalderaArt.LavaInk(ink)?Contact.Water:Contact.Bank,
             "witchswamptiles"=>rgb is 0x315a8e or 0x3a477e or 0x303368 or 0x68aac4 or 0xbadcd8
                 ?Contact.Water:Contact.Bank,
             "buglandtiles"=>rgb is 0x00aa77 or 0x128e84 or 0x106f78 or 0x74df88 or 0xaeeaab

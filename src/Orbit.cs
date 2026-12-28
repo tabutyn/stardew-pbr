@@ -1204,7 +1204,14 @@ internal sealed partial class Survey
                 var (topRight,bottomRight)=north?Edge(i-w,x+1,y-1,.5f):Edge(i,x+1,y,.5f);
                 var a=north?bottomLeft:topLeft;
                 var b=north?bottomRight:topRight;
-                float foot=land.Bed(north?i:i-w);
+                int lower=north?i:i-w;
+                int lowerRow=lower/w;
+                float foot=land.Bed(lower);
+                // A shallow bank sample can sit above the lake. Keep the
+                // continuation beneath the raised cap on the liquid plane
+                // so it cannot cover the exposed water on the same ray.
+                if(foot<0 && land.Tile(x,lowerRow).Water)
+                    foot=Math.Min(foot,land.WaterLevel(x,lowerRow));
                 Quad(a with {Z=foot},b with {Z=foot},b,a,north?Vector3.UnitY:-Vector3.UnitY,unpainted:true);
                 // The water or low shelf extends beneath the projected
                 // crest until it meets the foot of this vertical return.
@@ -1787,8 +1794,14 @@ internal sealed partial class Survey
                          cliff.Tile(sx,sy).IslandSoutheastCliff && cliff.IsFace(sample));
                     bool exposedStone=sideRock || returnSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
+                    var coolingRock=scene.Frame.World.CalderaRock;
+                    bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&
+                        p.Z is >=Terrain.DefaultWater and <=0 && Abs(normal.Z)<.94f &&
+                        scene.Terrain?.Tile(sx,sy).CalderaLava==true &&
+                        (normal.Y+normal.Z<=.03f || CalderaArt.LavaInk(OrbitArt.Rgb(scene.Frame,sample)));
                     uint rockInk=0;
-                    if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
+                    if(hiddenCooling)(rockInk,lightNormal)=OrbitArt.RockSide(coolingRock!,p,normal);
+                    else if(exposedStone)(rockInk,lightNormal)=OrbitArt.RockSide(rock!,p,normal,stonePaint);
                     if(normals)
                     {
                         if(detailed && (!buildingPaint || OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)))
@@ -1882,7 +1895,7 @@ internal sealed partial class Survey
                                 ?OrbitArt.Rgb(scene.Frame,sy*w+sx):timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             belowWetCliff?OrbitArt.River(scene,sx,sy,scene.Terrain!.WaterLevel(sx,sy)):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
-                            exposedStone?rockInk:
+                            exposedStone || hiddenCooling?rockInk:
                             shoreRock && (!terrainSample || scene.Terrain?.NativeRiser(sample)!=true)?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             machine!=null?machine.Sample(p-machineOrigin,normal,out metal):
                             sheet?.Prop?.LidPaint is { } lidPaint?lidPaint.Sample(p-machineOrigin,normal):
