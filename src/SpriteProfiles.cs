@@ -233,7 +233,8 @@ internal sealed class SpriteProfiles
         int right=sprite.X+sprite.Width;
         if(sprite.Width is <2 or >128 || rows is <2 or >128 ||
            right<=0 || bottom<=0 || sprite.X>=width || sprite.Y>=height ||
-           !tree.WildTree.Authored && !tree.Orchard.Authored && (sprite.X<0 || sprite.Y<0 || right>width))
+           !tree.CompleteArt && !tree.WildTree.Authored && !tree.Orchard.Authored &&
+                (sprite.X<0 || sprite.Y<0 || right>width))
             return false;
         for(int y=Math.Max(0,sprite.Y);y<Math.Min(bottom,height);y++)
         for(int x=Math.Max(0,sprite.X);x<Math.Min(right,width);x++)

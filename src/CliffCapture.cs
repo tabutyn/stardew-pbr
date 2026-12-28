@@ -9,13 +9,59 @@ internal sealed partial class Capture
     readonly List<(int X,int Y,int Toe,Atlas Sheet,int Frame)> cliffCaps=new();
 
     readonly Dictionary<(int X,int Y),int> vinePaint=new();
+    (MapTree Tree,Atlas Sheet,Cutout Paint,HashSet<(int X,int Y)> Cells)? mountainCanopy;
     bool farmCourses;
+
+    void ReadMountainCanopy(GameLocation location,Func<Texture2D,Atlas> read)
+    {
+        const int left=13,top=1,width=7,rows=7,first=112;
+        if(locationName!="Mountain" || region.X>=(left+width)*16 || region.X+w<=left*16 ||
+            region.Y>=(top+rows)*16 || region.Y+h<=top*16 ||
+            location.Map.GetLayer("AlwaysFront") is not {LayerWidth:>=20,LayerHeight:>=8} crown ||
+            location.Map.GetLayer("Buildings") is not {LayerWidth:>=20,LayerHeight:>=8} roots ||
+            location.Map.GetLayer("Front") is not {LayerWidth:>=20,LayerHeight:>=8} branches ||
+            crown.Tiles[left,top] is not xTile.Tiles.StaticTile {TileIndex:first,TileSheet:{SheetWidth:16} native} ||
+            !ShoreCatalog.Family(native.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
+            return;
+        bool Match(xTile.Tiles.Tile? t,int id)=>t is xTile.Tiles.StaticTile && t.TileSheet==native && t.TileIndex==id;
+        if(!Match(crown.Tiles[19,4],166) || !Match(branches.Tiles[14,6],193) ||
+            !Match(roots.Tiles[16,7],211))return;
+        var sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
+        if(sheet is not {Width:256,Height:>=224,Art:{ } art})return;
+        var tree=new MapTree(left-region.X/16,top-region.Y/16,width,rows,0,7);
+        var paint=new Cutout(tree.X*16+width*8,(tree.Y+rows)*16,width*16,rows*16){CompleteArt=true};
+        var cells=new HashSet<(int X,int Y)>();
+        for(int y=0;y<rows;y++)
+        for(int x=0;x<width;x++)
+        {
+            int col=left+x,row=top+y,id=first+y*16+x;
+            if(!Match(crown.Tiles[col,row],id) && !Match(branches.Tiles[col,row],id) &&
+                !Match(roots.Tiles[col,row],id))continue;
+            cells.Add((col,row));
+            if(terrainOnly)continue;
+            for(int v=0;v<16;v++)
+            for(int u=0;u<16;u++)
+            {
+                var pixel=art[(id/16*16+v)*sheet.Width+x*16+u];
+                if(pixel.A>=128)paint.Paint(tree.X*16+x*16+u,tree.Y*16+y*16+v,pixel.PackedValue);
+            }
+        }
+        mountainCanopy=(tree,sheet,paint,cells);
+    }
+
+    MapTree? MountainCanopy(Atlas tex,int x,int y,float u,float v)
+    {
+        if(mountainCanopy is not { } canopy || tex.Name!=canopy.Sheet.Name ||
+            !canopy.Cells.Contains((x,y)))return null;
+        return MathF.Abs(u-(x-13)*16)<.01f && MathF.Abs(v-(y+6)*16)<.01f?canopy.Tree:null;
+    }
 
     // Resolve IDs on the game thread, even when the crown is just outside
     // the capture. Refuse a mixed-sheet column or a different atlas grid.
     void ReadCliffs(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location.Map.GetLayer("Buildings") is not { } layer)return;
+        ReadMountainCanopy(location,read);
         // Identify the stock layout on the whole map. A small capture
         // of upper grass may not contain any of its supporting walls.
         farmCourses=Standard && layer.LayerWidth*16==StandardFarmLines.Width &&
@@ -127,8 +173,13 @@ internal sealed partial class Capture
                 int frontCrest=hasFront && y>=3 &&
                     front!.Tiles[x,y-3] is xTile.Tiles.StaticTile crown && crown.TileSheet==tile.TileSheet
                         ?crown.TileIndex:-1;
-                return CliffArt.Match(id,Above,frontCrest,northEdge:y==2) ??
-                    (world.ForestBluffs && y>=96?CliffArt.DoubleCourse(id,Above):null);
+                var match=CliffArt.Match(id,Above,frontCrest,northEdge:y==2);
+                if(match.HasValue)return match;
+                if(id==542 && y>=3 && layer.Tiles[x,y-3] is xTile.Tiles.StaticTile
+                    {TileSheet:{SheetWidth:16} other} cover &&
+                    ShoreCatalog.Family(other.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
+                    return CliffArt.UnderCover(id,Above(2),Above(1),cover.TileIndex);
+                return world.ForestBluffs && y>=96?CliffArt.DoubleCourse(id,Above):null;
             }
             var match=Course(false);
             if(!match.HasValue && guided && hasFront && front!.Tiles[x,y] is { } overlay)

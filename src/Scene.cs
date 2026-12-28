@@ -45,6 +45,7 @@ internal sealed class Cutout
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
     internal bool TerrainRoot {get;set;}
+    internal bool CompleteArt {get;init;}
     internal bool OrchardFruit;
     internal WildTreeProfile WildTree;
     internal OrchardStyle Orchard;

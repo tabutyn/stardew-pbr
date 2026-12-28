@@ -1775,12 +1775,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 53,
-    "typesInReview": 53,
+    "profileTypes": 56,
+    "typesInReview": 56,
     "distinctFrames": 84,
     "framesInReview": 84,
-    "matchedColumns": 3286,
-    "matchedColumnsInReview": 3286,
+    "matchedColumns": 3294,
+    "matchedColumnsInReview": 3294,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -2876,6 +2876,52 @@
       },
       {
         "stack": [
+          493,
+          447,
+          517,
+          542
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Mountain (19,4) \u00B7 Mountain trail",
+        "distance": 8,
+        "placements": 1,
+        "first": "Maps/Mountain (19,4)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          493,
+          492,
+          517,
+          542
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Mountain (15,4) \u00B7 Mountain trail",
+        "distance": 4,
+        "placements": 2,
+        "first": "Maps/Mountain (15,4)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
           290,
           493,
           518,
@@ -3144,6 +3190,29 @@
           "Maps/Town-Fair2",
           "Maps/Town-Halloween",
           "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          492,
+          493,
+          518,
+          543
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Mountain (14,4) \u00B7 Mountain trail",
+        "distance": 3,
+        "placements": 5,
+        "first": "Maps/Mountain (6,4)",
+        "locations": [
+          "Maps/Mountain"
         ],
         "fittedColumns": [
           16,
@@ -3678,6 +3747,48 @@
       }
     ],
     "missingWetCliffStops": [],
+    "coveredCourses": [
+      {
+        "cover": 7,
+        "stack": [
+          492,
+          517,
+          542
+        ],
+        "review": "Maps/Mountain (21,4) \u00B7 Mountain trail",
+        "placements": 1,
+        "first": "Maps/Mountain (21,4)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "cover": 23,
+        "stack": [
+          492,
+          448,
+          542
+        ],
+        "review": "Maps/Mountain (13,4) \u00B7 Mountain trail",
+        "placements": 1,
+        "first": "Maps/Mountain (13,4)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      }
+    ],
     "northEdges": [
       {
         "stack": [
@@ -4433,13 +4544,12 @@
       {
         "stack": "-1/492/448/542",
         "context": "crest outside the run",
-        "review": "Maps/Mountain (13,4) \u00B7 Mountain trail",
-        "distance": 2,
-        "placements": 12,
+        "review": "Maps/Town-Halloween (31,9) \u00B7 Spirit\u2019s Eve west return",
+        "distance": 4,
+        "placements": 11,
         "first": "Maps/Island_N (25,53)",
         "locations": [
           "Maps/Island_N",
-          "Maps/Mountain",
           "Maps/Town",
           "Maps/Town-Christmas",
           "Maps/Town-Christmas2",
@@ -4456,10 +4566,9 @@
         "context": "crest outside the run",
         "review": "Maps/Town-Halloween (29,9) \u00B7 Spirit\u2019s Eve west return",
         "distance": 4,
-        "placements": 2,
-        "first": "Maps/Mountain (21,4)",
+        "placements": 1,
+        "first": "Maps/Town-Halloween (29,9)",
         "locations": [
-          "Maps/Mountain",
           "Maps/Town-Halloween"
         ]
       },
@@ -4749,17 +4858,6 @@
         ]
       },
       {
-        "stack": "492/493/518/543",
-        "context": "overlapping courses",
-        "review": "Maps/Mountain (14,4) \u00B7 Mountain trail",
-        "distance": 3,
-        "placements": 5,
-        "first": "Maps/Mountain (6,4)",
-        "locations": [
-          "Maps/Mountain"
-        ]
-      },
-      {
         "stack": "493/1344/1369/1394",
         "context": "sewer opening and return",
         "review": "Maps/Forest (94,99) \u00B7 Sewer mouth",
@@ -4770,28 +4868,6 @@
           "Maps/Forest",
           "Maps/Forest-IceFestival",
           "Maps/Forest-IceFestival2"
-        ]
-      },
-      {
-        "stack": "493/447/517/542",
-        "context": "overlapping courses",
-        "review": "Maps/Mountain (19,4) \u00B7 Mountain trail",
-        "distance": 8,
-        "placements": 1,
-        "first": "Maps/Mountain (19,4)",
-        "locations": [
-          "Maps/Mountain"
-        ]
-      },
-      {
-        "stack": "493/492/517/542",
-        "context": "overlapping courses",
-        "review": "Maps/Mountain (15,4) \u00B7 Mountain trail",
-        "distance": 4,
-        "placements": 2,
-        "first": "Maps/Mountain (15,4)",
-        "locations": [
-          "Maps/Mountain"
         ]
       },
       {

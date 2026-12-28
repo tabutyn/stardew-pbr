@@ -43,6 +43,18 @@ internal static class CliffLibraryChecks
             CliffArt.Match(442,new CliffArt(367,392,417,442).At)==null &&
             new CliffArt(367,392,417,442,342).Known && !new CliffArt(467,492,517,543).Known,
             "cliff matching requires the correct crest, wall, base and diagonal cap on one sheet");
+        var mountainCourses=new[]{
+            new CliffArt(493,492,517,542),new CliffArt(493,447,517,542),new CliffArt(492,493,518,543)};
+        check(mountainCourses.All(course=>CliffArt.Match(course.Foot,course.At)==course) &&
+            CliffArt.Match(543,new CliffArt(493,493,518,543).At)==null &&
+            CliffArt.Match(542,new CliffArt(493,447,518,542).At)==null,
+            "the Mountain trail's bare rock courses keep their matching lower face and foot");
+        var coveredMountain=CliffArt.UnderCover(542,492,448,23);
+        check(coveredMountain is {Crest:-1,Cover:23} &&
+            new CliffProfile(coveredMountain.Value,Ink).Columns.Any(s=>s is {Lip:0}) &&
+            CliffArt.UnderCover(542,492,517,7)!=null &&
+            CliffArt.UnderCover(542,492,448,7)==null,
+            "only the authored secondary-sheet cover can mask a Mountain crest without removing its rock toe");
         // A projected land plate shares a source tile with water. Its
         // opaque cap must carry a high foot and a vertical hidden return.
         const int poolWidth=64,poolHeight=144,poolToe=108;
