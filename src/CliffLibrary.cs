@@ -19,6 +19,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     internal bool Tall {get;init;}=false;
     internal bool NorthEdge {get;init;}=false;
     internal int Cover {get;init;}=-1;
+    internal bool Short {get;init;}=false;
     internal static CliffArt? DoubleCourse(int foot,Func<int,int> above)
     {
         if(foot is not (542 or 543))return null;
@@ -30,7 +31,9 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
 
     // Many maps replace one piece with a cracked or grass-covered variant.
     // Only the full, same-sheet silhouette qualifies for a shared profile.
-    internal bool Known=>Cover>=0?Crest<0 && Cap<0 && (Foot,Upper,Lower,Cover) is
+    internal bool Known=>Short?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
+        (542,467,490) or (543,468,518):
+        Cover>=0?Crest<0 && Cap<0 && (Foot,Upper,Lower,Cover) is
         (542,492,448,23) or (542,492,517,7):
         NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
         (365,315,340) or (370,320,345) or (442,392,417) or (540,490,515) or (541,491,516) or (542,447 or 492,517 or 448) or
@@ -39,9 +42,11 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
         542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
         542=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 492 or 447 && Lower is 517 or 448 ||
-            (Crest,Upper,Lower) is (467,492,518) or (294,319,344) or (493,492 or 447,517),
+            (Crest,Upper,Lower) is (467,492,518) or (294,319,344) or (493,492 or 447,517) ||
+            (Cap,Crest,Upper,Lower)==(470,495,492,517),
         543=>Crest is 467 or 468 or 446 or 290 or 295 && Upper is 493 or 447 && Lower==518 ||
-            (Crest,Upper,Lower)==(492,493,518),
+            (Crest,Upper,Lower) is (492,493,518) or (496,521,518) ||
+            (Cap,Crest,Upper,Lower)==(295,320,493,518),
         544=>(Crest,Upper,Lower) is (469,494,519) or (446,492,346),
         >=545 and <=548=>Crest==(Foot==545?470:-1) && Upper==(Foot<=546?Foot-50:-1) &&
             Lower==(Foot<=547?Foot-25:-1),
@@ -74,8 +79,12 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
             var taper=new CliffArt(foot==545?above(3):-1,foot<=546?above(2):-1,foot<=547?above(1):-1,foot);
             return taper.Known?taper:null;
         }
-        int cap=foot switch {442=>342,523=>470,540=>440,541=>441,544=>444,_=>-1};
-        var art=new CliffArt(above(3),above(2),above(1),foot,cap>=0 && above(4)==cap?cap:-1);
+        int crest=above(3);
+        int cap=foot switch {
+            442=>342,523=>470,540=>440,541=>441,542 when crest==495=>470,
+            543 when crest==320=>295,544=>444,_=>-1
+        };
+        var art=new CliffArt(crest,above(2),above(1),foot,cap>=0 && above(4)==cap?cap:-1);
         if(art.Known)return art;
         if(northEdge)
         {
@@ -88,6 +97,12 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
             foot is not (541 or 544 or 1956 or 1957 or 1958))return null;
         var layered=art with {Crest=frontCrest};
         return layered.Known?layered:null;
+    }
+
+    internal static CliffArt? ShortCourse(int foot,int upper,int lower)
+    {
+        var art=new CliffArt(-1,upper,lower,foot){Short=true};
+        return art.Known?art:null;
     }
 
     // The island foliage atlas replaces the middle of these rock

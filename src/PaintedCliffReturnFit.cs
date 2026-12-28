@@ -24,12 +24,13 @@ internal sealed partial class Terrain
         {
             int left=profile.X,right=left+PaintedCliffReturn.Width,foot=profile.Bottom;
             int start=Math.Max(0,foot-PaintedCliffReturn.Length+(profile.Covered?16:0));
-            if(left<1 || right>=w || foot>=h || foot<=start)continue;
+            int end=Math.Max(foot,profile.JoinBottom);
+            if(left<1 || right>=w || end>=h || foot<=start)continue;
             int turf=profile.GrassEast?right:left-1;
             int rock=profile.GrassEast?left-1:right;
             int middle=foot-28;
             if(middle<0 || !IsFace(middle*w+rock) || IsFace(middle*w+turf))continue;
-            int landing=Math.Min(h-1,foot+(profile.Covered?16:0));
+            int landing=Math.Min(h-1,end+(profile.Covered?16:0));
             int high=Level(turf,middle),low=Level(rock,landing);
             if(Level(turf,foot)!=high || !DryReturn(turf,middle) || !DryReturn(rock,landing))continue;
             if(profile.Covered)
@@ -74,7 +75,7 @@ internal sealed partial class Terrain
                 return y==0?End(i,false):(End(i-w,true)+End(i,false))*.5f;
             }
 
-            int end=foot,side=profile.GrassEast?1:-1;
+            int side=profile.GrassEast?1:-1;
             while(!profile.Covered && end+16<h && end-foot<48 && Tile(left,end).Side==side &&
                 DryReturn(rock,end+8) && Level(rock,end+8)==low &&
                 DryReturn(turf,end+8) && Level(turf,end+8)==high)end+=16;

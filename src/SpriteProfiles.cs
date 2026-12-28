@@ -127,6 +127,7 @@ internal sealed class SpriteProfiles
     internal readonly List<CliffMouth> CliffMouths=new();
     internal readonly List<SewerGrate> SewerGrates=new();
     internal readonly List<WetCliff> WetCliffs=new();
+    internal FlowerDanceCliffs.Cove? FlowerDanceCove;
     internal readonly List<PaintedCliffReturn> PaintedCliffReturns=new();
 
     readonly Dictionary<(int Column,int Row),CliffProfile> courses=new();

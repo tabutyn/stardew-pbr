@@ -823,6 +823,7 @@ internal sealed partial class Terrain
         FitTownStoneSteps(f);
         FitWildernessRim(f.Area);
         FitMeadowlandCliffs(f);
+        FitFlowerDanceCove(f);
         ApplyElevationEdits(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(sewer);

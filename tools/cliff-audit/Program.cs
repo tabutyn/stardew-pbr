@@ -164,6 +164,7 @@ foreach(var ((x,y),id) in p.Rock)
 var use=new Dictionary<(string family,int id),string>();
 var courses=new Dictionary<CliffArt,Uses>();
 var coveredCourses=new Dictionary<CliffArt,Uses>();
+var shortCourses=new Dictionary<CliffArt,Uses>();
 var northEdges=new Dictionary<CliffArt,Uses>();
 var paintedReturns=new Dictionary<(int Crest,int Upper,int Lower,int Foot,bool NorthEdge,bool Covered),Uses>();
 var caveMouths=new List<object>();
@@ -208,6 +209,12 @@ foreach(var layer in map.Layers)
             front.Tiles[x,y-3] is StaticTile overlay && overlay.TileSheet==tile.TileSheet
                 ?overlay.TileIndex:-1;
         var match=CliffArt.Match(foot,Above,frontCrest);
+        if(layer.Id=="Buildings" && y==FlowerDanceCliffs.NorthFoot &&
+            FlowerDanceCliffs.NorthCourse(x,y,foot,Above) is {Short:true} shortCourse &&
+            FlowerDanceCliffs.Native(At,(u,v)=>front!=null &&
+                (uint)u<front.LayerWidth && (uint)v<front.LayerHeight &&
+                front.Tiles[u,v] is { } overlay && overlay.TileSheet==tile.TileSheet?overlay.TileIndex:-1))
+            Record(shortCourses,shortCourse,location,x,y,3);
         if(layer.Id=="Buildings" && PaintedCliffReturn.Matches(foot,Above(2),Above(1)))
             Record(paintedReturns,(Above(3),Above(2),Above(1),foot,y==2,false),location,x,y,y==2?3:4);
         if(layer.Id=="Buildings" && y>=2 && y+1<layer.LayerHeight && layer.Tiles[x,y+1]==null &&
@@ -422,6 +429,10 @@ var report=new {
             .Select(p=>new {cover=p.Key.Cover,stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},
                 review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
                 fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
+        shortCourses=shortCourses.OrderBy(p=>p.Key.Foot)
+            .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
+                placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
+                fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
         northEdges=northEdges.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Upper).ThenBy(p=>p.Key.Lower)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -449,6 +460,7 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     sewerGrates.Count>0 && missingGrateStops.Count==0 && gratePaint.All(p=>p.iron>0 && p.recess>0) &&
     wetCliffs.Count>0 && missingWetCliffStops.Count==0 &&
     coveredCourses.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
+    shortCourses.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
     paintedReturns.All(p=>(p.Key.Covered || p.Value.Review!=null) &&
         outdoor.All(s=>ReturnWidth(s,p.Key.Foot,p.Key.NorthEdge,p.Key.Covered)>0)) &&
     northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&

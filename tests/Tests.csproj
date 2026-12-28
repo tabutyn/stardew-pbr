@@ -284,6 +284,7 @@
     <Compile Include="../src/HilltopRim.cs" />
     <Compile Include="../src/CliffTaper.cs" />
     <Compile Include="../src/CliffLibrary.cs" />
+    <Compile Include="../src/FlowerDanceCliffs.cs" />
     <Compile Include="../src/CliffMouth.cs" />
     <Compile Include="../src/CliffMouthFit.cs" />
     <Compile Include="../src/VineWalls.cs" />
