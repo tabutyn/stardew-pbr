@@ -891,6 +891,28 @@ internal sealed partial class Builder
 
     // The orange board continues across 1109 and the bottom of 1110.
     // Both ends sit on the ground, with the grain slanting by three rows.
+    internal static Structure FitTownBoard(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=16,h=16;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        builder.AppendPaintedVolume(w,h,Ink,(x,y,n)=>
+        {
+            uint c=pixel(Math.Min(x,w-1),Math.Min(y,h-1));
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            bool snow=b>=185 && g>=140 && b>=r && (g>r+20 || r>=200);
+            float z=(snow?1.92f:1.38f)+(n>=3?.18f:0);
+            // The edge stair-steps are the ends of the same diagonal
+            // strip. Dark notches on the long sides sit below its face.
+            if(n<=2)z-=.3f;
+            if(!snow && r<=101 && g<=63 && b<=72)z-=.2f;
+            return(Math.Min(z,h-y),0);
+        },compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new Structure(faces.ToArray(),w,h,13,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     void TownLooseBoard(bool continuation)
     {
         float Near(float x)=>continuation?1.95f-x*.106f:3.2f-x*.078f;

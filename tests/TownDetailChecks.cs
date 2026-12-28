@@ -696,6 +696,20 @@ internal static class TownDetailChecks
             dairy.Hit(20,37,out float cheese,out _) && cheese>displayFloor+2 &&
             ReferenceEquals(dairy.WorldFaces,dairy.Faces),
             "the Fair display keeps a recessed empty tray and raises the measured dairy pieces separately");
+        var narrowPlankInk=new byte[16*16];
+        for(int x=0;x<16;x++)
+        for(int y=8+x/4;y<=10+x/4;y++)narrowPlankInk[y*16+x]=1;
+        var woodPlank=Builder.FitTownBoard(narrowPlankInk,(_,_)=>0xff21499du);
+        var snowPlank=Builder.FitTownBoard(narrowPlankInk,(_,_)=>0xffffffc3u);
+        check(woodPlank.Hit(2,9,out float slopedBoard,out _) && woodPlank.Hit(13,12,out _,out _) &&
+            !woodPlank.Hit(13,8,out _,out _) && snowPlank.Hit(2,9,out float paintedSnow,out _) &&
+            paintedSnow>slopedBoard+.45f && ReferenceEquals(woodPlank.WorldFaces,woodPlank.Faces),
+            "the loose plank follows the painted diagonal ends, with a shallow seasonal snow cap");
+        check(TownNative.WorkshopDepth(Design.TownBarrel,8,5,0xffffffc3u)>0 &&
+            TownNative.WorkshopDepth(Design.TownCart,8,12,0xff382c28u)<0 &&
+            TownNative.WorkshopDepth(Design.TownCart,1,12,0xff382c28u)==0 &&
+            TownNative.WorkshopDepth(Design.TownTimberBox,20,15,0xff382c28u)<0,
+            "workshop relief follows the barrel snow and the specific tray centers rather than the rims");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

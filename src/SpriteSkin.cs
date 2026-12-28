@@ -382,6 +382,21 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fitting,Depth=fitting.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.TownBoard,Width:16,Height:16})
+            {
+                var board=Builder.FitTownBoard(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=board,Depth=board.RearDepth};
+                continue;
+            }
+            if(art!=null && TownNative.FitWorkshop(sprite))
+            {
+                var fitting=Shape(template,mask,sprite.Design==Design.TownTimberBox,.3f,
+                    stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownNative.WorkshopDepth(sprite.Design,x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
+                fitting.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=fitting,Depth=fitting.RearDepth};
+                continue;
+            }
             if(art!=null && TownNative.FitHardware(sprite))
             {
                 bool vehicle=sprite.Design!=Design.TownBoiler;

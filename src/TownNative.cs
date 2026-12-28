@@ -212,6 +212,30 @@ internal static class TownNative
         return y is >=16 and <=55 && b>=236 && g>=158 && b>=r && r>=65?1.35f:0;
     }
 
+    internal static bool FitWorkshop(Sprite sprite)=>sprite is
+        {Design:Design.TownBarrel or Design.TownCart or Design.TownChest,Width:16,Height:32} or
+        {Design:Design.TownTimberBox,Width:48,Height:32};
+
+    internal static float WorkshopDepth(Design design,int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(design==Design.TownBarrel)
+        {
+            if(y<=12 && b>=220 && g>=160 && b>=r && (r>=190 || g>r+30))return 1.0f;
+            if(y is (>=12 and <=15 or >=23 and <=27) && r<86 && g<77)
+                return r<=37 && b<=52?-.38f:.42f;
+            return 0;
+        }
+        bool dark=r<112 && g<76 && b<66;
+        return design switch
+        {
+            Design.TownCart when x is >=4 and <=11 && y is >=8 and <=20 && dark=>-.71f,
+            Design.TownChest when x is >=3 and <=12 && y is >=8 and <=18 && dark=>-.62f,
+            Design.TownTimberBox when x is >=8 and <=39 && y is >=8 and <=21 && dark=>-.80f,
+            _=>0
+        };
+    }
+
     internal static bool FitHardware(Sprite sprite)=>sprite is
         {Design:Design.TownBoiler,Width:80 or 96,Height:48} or
         {Design:Design.TownPickup,Width:64,Height:112} or
