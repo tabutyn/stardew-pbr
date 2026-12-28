@@ -81,6 +81,7 @@ internal sealed partial class Builder
         Design.MarketFloatLantern=>(16,10),
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
+        Design.MapFarmStatue=>(16,12),
         Design.MapTownFountain=>(80,52), Design.MapWoodsShrine=>(32,18),
         Design.MapWoodsColumn or Design.MapWoodsBrokenColumn=>(16,12), Design.MapWoodsFallenColumn=>(48,14),
         Design.MapTheater=>(TheaterArt.Width,TheaterArt.Depth),
@@ -566,6 +567,13 @@ internal sealed partial class Builder
             case Design.MapSummitGateRock: MapSummitGateRock();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
+            case Design.MapFarmStatue:
+                Box(2,14,0,12,0,3);
+                Turn(8,6,5,5,12,(3,1),(6,.85f),(16,.85f),(18,.65f));
+                Turn(8,6,5,4,12,(15,.8f),(18,1),(24,.85f),(26,.65f));
+                Turn(5,6,2,2,8,(22,1),(29,1),(31,.65f));
+                Turn(11,6,2,2,8,(22,1),(29,1),(31,.65f));
+                break;
             case Design.MapSummitBoulder: MapSummitBoulder();break;
             case Design.MapSummitLimbLeft: MapSummitLimb(true);break;
             case Design.MapSummitLimbRight: MapSummitLimb(false);break;

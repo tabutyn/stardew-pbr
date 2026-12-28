@@ -50,6 +50,8 @@ internal sealed class LiveLighting
 
     static TerrainMapKey TerrainMap(GameLocation location,string save)
     {
+        if(ReviewYard.CliffSource(location.Name) is { } visit)
+            return TerrainMapKey.From(visit.Asset,visit.Region);
         string name=location.NameOrUniqueName;
         string? instance=name==location.Name?null:name;
         if(location is StardewValley.Locations.MineShaft)instance=save+"/"+name;
@@ -65,8 +67,6 @@ internal sealed class LiveLighting
         string save=ElevationSave;
         try
         {
-            if(ReviewYard.CliffSource(location.Name) is { } visit)
-                return ElevationFiles.Seed(TerrainMapKey.From(visit.Asset,visit.Region),season??TerrainSeason);
             return elevationFiles.Read(TerrainMap(location,save),save,ReviewYard.SavedMapName(location.NameOrUniqueName),season??TerrainSeason);
         }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
@@ -722,7 +722,9 @@ internal sealed class LiveLighting
                 // response and smoothing move its projected position.
                 bool hover=v.Mode==DisplayMode.Lit && !fishing && CursorReady() && !EditingNote &&
                     Game1.game1.IsActive && !Game1.dialogueUp && contact.Owner>=0;
-                var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock)??default;
+                var mouse=Microsoft.Xna.Framework.Input.Mouse.GetState();
+                var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,
+                    new(mouse.X,mouse.Y))??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {

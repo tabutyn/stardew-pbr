@@ -8,9 +8,12 @@ namespace StardewPBR;
 
 // The shortcuts opt into a single startup action on a named offline save.
 // The normal mod runs without a startup action.
-internal sealed record ReviewStartup(bool Terrain,string Slot)
+internal sealed record ReviewStartup(string Mode,string Slot)
 {
-    readonly string? view=Terrain?StartView():null;
+    internal bool Terrain=>Mode=="terrain";
+    internal bool Objects=>Mode=="objects";
+    bool Play=>Mode=="play";
+    readonly string? view=Mode=="terrain"?StartView():null;
 
     // Keep a preferred editor view alongside this profile's drafts. An
     // explicit single-launch selection always takes precedence.
@@ -30,7 +33,7 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
     {
         string? mode=Environment.GetEnvironmentVariable("PBR_LAUNCH_MODE");
         if(mode is null or "" or "game")return null;
-        if(mode is not ("terrain" or "objects"))
+        if(mode is not ("terrain" or "objects" or "play"))
         {
             log.Log($"Unknown Stardew PBR launch mode '{mode}'.",LogLevel.Error);
             return null;
@@ -45,10 +48,10 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                Path.TrimEndingDirectorySeparator(Path.GetFullPath(Constants.SavesPath)),comparison) ||
            !File.Exists(Path.Combine(saves,slot,slot)))
         {
-            log.Log("Review startup could not find the specified save in the offline profile.",LogLevel.Error);
+            log.Log("Startup could not find the specified save in the offline profile.",LogLevel.Error);
             return null;
         }
-        return new(mode=="terrain",slot);
+        return new(mode,slot);
     }
 
     internal void Open(IModHelper helper,IMonitor log,LiveLighting live,ReviewYard review)
@@ -91,7 +94,7 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
             try
             {
                 if(DateTime.UtcNow>deadline)
-                    throw new InvalidOperationException("The review scene did not finish opening.");
+                    throw new InvalidOperationException("The startup scene did not finish opening.");
                 if(!loading)
                 {
                     if(tick.Ticks<70 || Game1.activeClickableMenu is not TitleMenu)return;
@@ -101,6 +104,25 @@ internal sealed record ReviewStartup(bool Terrain,string Slot)
                     return;
                 }
                 if(!Context.IsWorldReady)return;
+                if(Play)
+                {
+                    if(!Context.IsPlayerFree)return;
+                    if(Game1.whichFarm!=0)
+                        throw new InvalidOperationException("Latest needs a Standard Farm save.");
+                    if(Game1.currentLocation is not Farm)
+                    {
+                        if(!warping)
+                        {
+                            warping=true;
+                            var entry=Game1.getFarm().GetMainFarmHouseEntry();
+                            Game1.warpFarmer("Farm",entry.X,entry.Y,2);
+                        }
+                        return;
+                    }
+                    log.Log("Latest ready on the Standard Farm.",LogLevel.Info);
+                    Finish();
+                    return;
+                }
                 if(!previousPause.HasValue)
                 {
                     previousPause=Game1.options.pauseWhenOutOfFocus;

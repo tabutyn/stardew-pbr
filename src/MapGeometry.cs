@@ -135,6 +135,34 @@ internal sealed partial class MapGeometry
         return null;
     }
 
+    bool CrossRail(int x,int y)=>fenceTiles.GetValueOrDefault((x,y)) is >=358 and <=360 or 409;
+    bool SideRail(int x,int y)=>returnTiles.GetValueOrDefault((x,y)) is 361 or 386 or 411;
+    bool FarmPost(int x,int y)=>CrossRail(x,y) || SideRail(x,y);
+
+    // The 436 tile is just the foot of the side rail. At a turn its paint
+    // overlaps the first post of the cross rail and belongs to that post.
+    internal (int Row,Links Links)? FarmFence(int tile,int x,int y)
+    {
+        int row=tile switch
+        {
+            >=358 and <=360 or 409 when CrossRail(x,y)=>y,
+            >=383 and <=385 when CrossRail(x,y-1)=>y-1,
+            361 or 386 or 411 when SideRail(x,y)=>y,
+            436 when CrossRail(x,y) && SideRail(x,y-1)=>y,
+            436 when SideRail(x,y-1)=>y-1,
+            _=>int.MinValue
+        };
+        if(row==int.MinValue)return null;
+        bool across=CrossRail(x,row),side=SideRail(x,row);
+        Links links=Links.None;
+        if(FarmPost(x-1,row) && (across || CrossRail(x-1,row)))links|=Links.West;
+        if(FarmPost(x+1,row) && (across || CrossRail(x+1,row)))links|=Links.East;
+        if(SideRail(x,row-1) && (side || returnTiles.GetValueOrDefault((x,row))==436))links|=Links.North;
+        if(side && (SideRail(x,row+1) ||
+            CrossRail(x,row+1) && returnTiles.GetValueOrDefault((x,row+1))==436))links|=Links.South;
+        return (row,links);
+    }
+
     public static bool IsCliff(int tile)=>tile is >=466 and <=469 or >=491 and <=494
         or >=516 and <=519 or >=541 and <=544 or >=446 and <=448
         or >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958

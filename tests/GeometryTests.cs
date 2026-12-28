@@ -3,6 +3,29 @@ using StardewPBR;
 
 internal static class GeometryTests
 {
+    static void OverlappingShadows(Action<bool,string> check)
+    {
+        foreach(bool reversed in new[]{false,true})
+        {
+            var top=new byte[1];
+            var owner=new int[1];
+            var air=new Dictionary<int,(int Owner,float Bottom)>();
+            var slots=new Dictionary<int,(int Owner,ShadowGap Gap)>();
+            void Stamp(int id,float low,float high,ShadowGap gap=default)=>
+                Structure.StampColumn(0,id,high,low,gap,top,owner,air,slots);
+            if(reversed){Stamp(2,28,40);Stamp(1,20,35);}
+            else {Stamp(1,20,35);Stamp(2,28,40);}
+            check(top[0]==40 && air[0]==(2,20) && !slots.ContainsKey(0),
+                "overlapping raised crowns leave the air below both crowns clear");
+            Stamp(3,float.NegativeInfinity,12);
+            check(!air.ContainsKey(0) && slots[0].Owner==2 && slots[0].Gap==new ShadowGap(12,20),
+                "a low rock still casts its shadow below an overlapping canopy with an open gap above");
+            Stamp(4,14,17);
+            check(slots[0].Gap.Count==2 && slots[0].Gap.Contains(13) && slots[0].Gap.Contains(19) &&
+                !slots[0].Gap.Contains(15),"disjoint foliage and scenery retain each remaining opening");
+        }
+    }
+
     static void Gorge(Action<bool,string> check)
     {
         int Back(int x,int y)=>x is 95 or 96?1648:
@@ -380,6 +403,7 @@ internal static class GeometryTests
         Architecture(check);
         TownStairs(check);
         Gorge(check);
+        OverlappingShadows(check);
         Quarry(check);
         QuarryEastReturn(check);
         WestGorge(check);

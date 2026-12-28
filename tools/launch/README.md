@@ -47,7 +47,12 @@ dotnet='/absolute/path/to/dotnet'
 # terrain_profile='/absolute/path/to/terrain/profile/.config'
 # terrain_save='MyTerrainFarm_987654321'
 # terrain_edits='/absolute/path/to/existing/terrain-edits'
+# Optional Standard Farm save to open directly from Latest.
+# latest_profile="$terrain_profile"
+# latest_save="$terrain_save"
 ```
+
+With `latest_save` set, Latest opens that Standard Farm for ordinary play and reads the same terrain drafts as Terrain Review. The launcher fast-forwards the checkout when on `main`. Git preserves compatible local edits and the launcher reports a conflict if an incoming change overlaps them.
 
 ```bash
 bash tools/launch/launch.sh install

@@ -615,7 +615,7 @@ internal sealed class SpriteProfiles
             if(At(x-1,y)==0)Edge(d,a);
         }
         return tree
-            ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit)
+            ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit,separateShadowParts:shape==Kind.Canopy)
             : new Structure(faces.ToArray(),w,h,h,brush || crop || trellis || grass);
     }
 

@@ -323,8 +323,17 @@ static class ShoreTileChecks
             $"a crest and trailing trough spread across the picked water plane at {hit.Z}");
         var moved=trail.Update(scene,hit+6*Vector3.UnitX,1.24);
         var hover=trail.Update(scene,hit+6*Vector3.UnitX,1.92);
-        check(moved.Drops?.Length==2 && hover.Drops?.Length==3 && !trail.Update(scene,null,3.1).Active &&
-            wake.Wave(scene,crest)>.7f,"moving leaves a wake, hovering repeats and expired drops leave worker snapshots intact");
+        check(moved.Drops?.Length==2 && ReferenceEquals(moved.Drops,hover.Drops) &&
+            !trail.Update(scene,hit+6*Vector3.UnitX,3.1).Active &&
+            !trail.Update(scene,hit+6*Vector3.UnitX,6).Active &&
+            wake.Wave(scene,crest)>.7f,"the last wake fades under a stationary cursor without restarting");
+        var mouse=new CursorRipples();
+        var pointer=new Vector2(80,50);
+        check(!mouse.Update(scene,hit,1,pointer).Active &&
+            !mouse.Update(scene,hit+Vector3.UnitX,2,pointer).Active &&
+            mouse.Update(scene,hit+2*Vector3.UnitX,2.1,pointer+Vector2.UnitX).Active &&
+            !mouse.Update(scene,hit+3*Vector3.UnitX,4,pointer+Vector2.UnitX).Active,
+            "camera movement beneath a stationary mouse cannot start a wake in either view");
 
         var left=scene.Pick(30,31).Point;
         var right=scene.Pick(34,31).Point;

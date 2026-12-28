@@ -1641,7 +1641,7 @@ internal sealed partial class Capture
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
         var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) ||
-            (mapBuildings.Sewer || mapBuildings.Tunnel || dungeonWalls) && k==Kind.Ridge) &&
+            (Standard || mapBuildings.Sewer || mapBuildings.Tunnel || dungeonWalls) && k==Kind.Ridge) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
@@ -1660,7 +1660,7 @@ internal sealed partial class Capture
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
-                Design.MapSummitGateRock=>Kind.Prop,
+                Design.MapSummitGateRock or Design.MapFarmStatue=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || TradesRoomArt.Model(siteModel.Design) || (GlassRoomArt.Model(siteModel.Design) || HutchHardware.Model(siteModel.Design)) || ScienceRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design) || WizardRoomArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
@@ -1805,9 +1805,23 @@ internal sealed partial class Capture
         var townTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
             ?TownCanopy(tex,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
         if(mountainTree.HasValue || townTree.HasValue)k=Kind.Canopy;
-        if(terrainOnly && (k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
+        var farmFence=outdoors?terrain.FarmFence(tile,tx,ty):null;
+        if(terrainOnly && (farmFence.HasValue || k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
             outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
-        if(!terrainOnly && (outdoors || backwoods && outdoorSheet) && terrain.FenceReturn(tile,tx,ty) is { } turn)
+        if(farmFence is { } farmRail)
+        {
+            k=Kind.Fence;
+            int cx=tx*16+8,cy=farmRail.Row*16+28;
+            if(!world.Fences.TryGetValue((cx,cy),out var cell))
+            {
+                placed=kinds.Count;
+                kinds.Add(k);
+                uint ink=tex.Art is { } railInk?railInk[(14*16+12)*tex.Width+9*16+3].PackedValue:0xff31527au;
+                world.Fence(new(placed,cx,cy,farmRail.Links,false,false,ink,NativeWood:true,MapWood:true));
+            }
+            else placed=cell.Owner;
+        }
+        else if(!terrainOnly && backwoods && outdoorSheet && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
             int cx=tx*16+8,cy=turn.Start*16+30;
@@ -1826,7 +1840,7 @@ internal sealed partial class Capture
             }
             else placed=cell.Owner;
         }
-        else if(!terrainOnly && outdoorSheet && (Standard || railBluff || backwoods))
+        else if(!terrainOnly && outdoorSheet && (railBluff || backwoods))
         {
             int? pair=terrain.FenceFoot(tile,tx,ty);
             if(pair.HasValue || (railBluff || backwoods) && RailBluff.FenceTile(tile))
@@ -2328,6 +2342,7 @@ internal sealed partial class Capture
                 !MapBuildings.SolidInk(built,y+region.Y,rawInk):
                 CapsuleArt.Model(model)?!CapsuleArt.Solid(rawInk.PackedValue):
                 mineProp?!MinePropArt.Solid(rawInk.A):
+                farmFence.HasValue?rawInk.A!=255:
                 Builder.OpaqueCraftable(model)?rawInk.A!=255:
                 stamp is {Shrub.NativeGround:true}?!stamp.Shrub.Solid(rawInk.PackedValue):
                 !ForageArt.Solid(stamp?.Forage??ForageForm.None,rawInk.A));

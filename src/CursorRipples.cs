@@ -15,9 +15,15 @@ internal sealed class CursorRipples
         float InverseLengthSquared,int Stroke);
     Field current;
     double? lastWet;
+    Vector3? wetPoint;
+    Vector2? lastPointer;
 
-    internal Field Update(Scene scene,Vector3? hit,double now)
+    internal Field Update(Scene scene,Vector3? hit,double now,Vector2? pointer=null)
     {
+        // World-space picks can move when the camera eases or the water
+        // surface settles. Neither should create another pressure source.
+        bool moved=pointer==null || lastPointer is { } recent && recent!=pointer;
+        lastPointer=pointer;
         var drops=current.Drops??Array.Empty<Drop>();
         if(drops.Length>0 && (now<drops[^1].Start || now-drops[^1].Start>=Lifetime))
         {
@@ -30,10 +36,11 @@ internal sealed class CursorRipples
             var delta=p-previous.Point;
             double elapsed=now-previous.Start;
             float distance2=delta.LengthSquared();
-            bool moving=distance2>=.25f;
-            if(lastWet==null || (moving ? elapsed>=.025 || distance2>=4 : elapsed>=.65))
+            bool changed=wetPoint is not { } last || last!=p;
+            if(moved && changed && (drops.Length==0 || lastWet==null ||
+                distance2>=.25f && (elapsed>=.025 || distance2>=4)))
             {
-                bool sweep=moving && lastWet.HasValue && now-lastWet.Value is >=0 and <=.25 &&
+                bool sweep=drops.Length!=0 && distance2>=.25f && lastWet.HasValue && now-lastWet.Value is >=0 and <=.25 &&
                     distance2<=96*96 && MathF.Abs(delta.Z)<.01f && Connected(scene,previous.Point,p);
                 // Start a new push after hovering. The old expanding ring
                 // must keep travelling independently of the new stroke.
@@ -47,9 +54,14 @@ internal sealed class CursorRipples
                     join?previous.Stroke:previous.Stroke+1);
                 drops=next;
             }
+            wetPoint=p;
             lastWet=now;
         }
-        else lastWet=null;
+        else
+        {
+            wetPoint=null;
+            lastWet=null;
+        }
         if(drops.Length==0)return current=default;
         if(current.Drops==drops)return current with {Now=now};
         return current=Index(drops,now);
