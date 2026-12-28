@@ -243,6 +243,7 @@
     <Compile Include="../src/BackwoodsLines.cs" />
     <Compile Include="../src/ForestLines.cs" />
     <Compile Include="../src/ForestTerraces.cs" />
+    <Compile Include="../src/SecretGrove.cs" />
     <Compile Include="../src/BackwoodsTerraces.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />

@@ -157,6 +157,7 @@ internal static class MapTerrain
         bool south=desert && DesertCliff.SouthSite(DesertTile);
         bool mesa=desert && DesertCliff.MesaSite(DesertTile);
         int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
+        bool secretGrove=siteName=="IslandSecret" && SecretGrove.Native(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool islandSouthSteps=islandSouth && IslandSouthSteps.Native(IslandSand,IslandStone);
@@ -462,7 +463,8 @@ internal static class MapTerrain
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
-                BeachPier:beachPier && deck,SewerChannel:sewerChannel,
+                BeachPier:beachPier && deck,SewerChannel:sewerChannel,GroveTerrace:secretGrove && SecretGrove.Covers(x,y),
+                GroveSand:secretGrove && SecretGrove.Sand(x,y,Stone(floor)),
                 DrainLip:forest && dry && x==94 && y is >=100 and <=103 && FirstStone(94,99)==1394 &&
                     FirstStone(94,100)==1345 && FirstStone(94,101)==1345 && FirstStone(94,102)==1345 &&
                     FirstStone(94,103)==1370,

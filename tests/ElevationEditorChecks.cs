@@ -36,6 +36,7 @@ internal static class ElevationEditorChecks
         StandardFarmDrawing(check);
         BackwoodsDrawing(check);
         ForestDrawing(check);
+        GroveLandings(check);
         BaseJunctions(check);
         ProjectedGuides(check);
         ContourCourses(check);
@@ -1041,6 +1042,35 @@ internal static class ElevationEditorChecks
             sideOnly.SingleEdges.All(e=>!e.AlongX && e.X==10) &&
             CliffLayout.Fit(sideOnly).Edits.SingleEdges.Length==7 && !sideOnly.Authored().HasEdits,
             "a standalone native side course stays editable when its crest and base are outside the capture");
+    }
+
+    static void GroveLandings(Action<bool,string> check)
+    {
+        const int w=240,h=464,left=544,top=400;
+        var tiles=new TileInfo[w*h/256];
+        for(int j=0;j<tiles.Length;j++)
+        {
+            int x=(left/16)+j%(w/16),y=(top/16)+j/(w/16);
+            tiles[j]=new(false,GroveTerrace:SecretGrove.Covers(x,y));
+        }
+        var frame=new Frame(w,h,Array.Empty<byte>(),new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(left,top,w,h))
+            {Reconstruction=Reconstruction.Game};
+        var terrain=new Terrain(frame,tiles);
+        int At(int x,int y)=>(y-top)*w+x-left;
+        bool Level(int x,int y,int z)=>terrain.Height(At(x,y))==z;
+        check(Enumerable.Range(610,129).All(x=>Level(x,542,108) && Level(x,673,54)) &&
+            Level(650,445,162) && Level(680,848,0),
+            "Secret Grove's upper court and both grass landings each have a single level");
+        var first=terrain.Edges(At(684,SecretGrove.HighTop));
+        var last=terrain.Edges(At(619,SecretGrove.LowTop));
+        check(MathF.Abs(first.Top-151.2f)<.001f && MathF.Abs(last.Top-43.2f)<.001f &&
+            MathF.Abs(terrain.Corners(At(684,SecretGrove.HighTop-1)).Bottom-first.Top)<.001f &&
+            Level(665,459,162) && Level(648,741,54) && Level(686,538,108) && Level(620,831,0),
+            "both Secret Grove stair heads meet their bowls while the shoulders keep flat crowns");
+        var guides=ElevationFiles.Seed(new("maps/island_secret"),"spring");
+        check(guides.Stairs.Count(s=>s.Top)==2 && guides.Stairs.Count(s=>!s.Top)==2 &&
+            !guides.Authored().HasEdits,"the native grove survey labels both flights without activating terrain edits");
     }
 
     static void ForestDrawing(Action<bool,string> check)
