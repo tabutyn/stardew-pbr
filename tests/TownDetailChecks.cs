@@ -511,13 +511,19 @@ internal static class TownDetailChecks
             "the native silver part retains its slot and the red scrap lies closer to the path");
         var display=Build(Design.TownDesk,64,64);
         check(display.Hit(12,18,out float boardTop,out var boardNormal) && boardTop==9.5f && boardNormal.Z>.99f &&
-            !display.Hit(40,30,out _,out _) && display.Column(35,31)==0 && display.Column(32,31)==4.5f,
+            !display.Hit(40,30,out _,out _) && display.Column(35,31)==.75f && display.Column(32,31)==4.5f,
             "both display boards stay low around four hollow paving blocks");
         var stockedDisplay=TownNative.Attach(display,Design.TownDesk,(x,y)=>x==54 && y==32?0xff197918u:0);
         var snowyDisplay=TownNative.Attach(display,Design.TownDesk,(x,y)=>x==54 && y==32?0xffffdcaau:0);
         check(stockedDisplay.Hit(54,40,out float potSide,out _) && potSide>boardTop &&
             snowyDisplay.Hit(54,40,out float bareTop,out _) && bareTop==boardTop,
             "the painted plant seats on the tabletop and winter snow adds no phantom pot");
+        check(TownNative.FurnishingOffset(Design.TownDesk,34,54,0xff484848)<0 &&
+            TownNative.FurnishingOffset(Design.TownDesk,34,54,0xffffaa51)>0 &&
+            TownNative.FurnishingOffset(Design.TownDesk,12,18,0xff3d638e)==0 &&
+            TownNative.FurnishingOffset(Design.TownChair,5,12,0xff363636)<0 &&
+            TownNative.FurnishingOffset(Design.TownChair,6,12,0xff999999)==0,
+            "native pale slats, block cores and cyan snow have distinct depths");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

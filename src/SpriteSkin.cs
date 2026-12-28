@@ -321,6 +321,16 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=pot,Depth=pot.RearDepth};
                 continue;
             }
+            bool shopDisplay=sprite is {Design:Design.TownDesk,Width:64,Height:64};
+            bool patioChair=sprite is {Design:Design.TownChair,Width:16,Height:32};
+            if(art!=null && (shopDisplay || patioChair))
+            {
+                var furnishing=Shape(template,mask,shopDisplay,.3f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownNative.FurnishingOffset(sprite.Design,x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
+                furnishing.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=furnishing,Depth=furnishing.RearDepth};
+                continue;
+            }
             if(art!=null && TownNative.FitFacade(sprite))
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);

@@ -115,6 +115,26 @@ internal static class TownNative
         return 0;
     }
 
+    internal static float FurnishingOffset(Design design,int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(design==Design.TownChair)
+        {
+            // The gray pixels in the slat channels are set behind
+            // the white bowed back and the seat's leading edge.
+            if(x is >=5 and <=9 && (x&1)==1 && y is >=10 and <=16 && r<90)return -1.4f;
+            if(x is >=5 and <=9 && (x&1)==1 && y is >=20 and <=24 && r<90)return -.75f;
+            return 0;
+        }
+        if(design!=Design.TownDesk)return 0;
+        // The paving blocks' dark cores remain below their upper rims,
+        // including where the winter boards overhang them.
+        if(x is >=33 and <47 && y is >=43 and <=55 && r<=112 && g<=r+6 && b<=r+9)
+            return -.75f;
+        // Native cyan and white cap on the winter tabletop and blocks.
+        return y is >=16 and <=55 && b>=236 && g>=158 && b>=r && r>=65?1.35f:0;
+    }
+
     internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or

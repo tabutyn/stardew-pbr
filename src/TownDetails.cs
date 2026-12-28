@@ -792,6 +792,9 @@ internal sealed partial class Builder
     {
         float right=left+7.8f;
         const float wall=1.35f,h=4.5f;
+        // The cores are recessed below the rim. The small floor belongs
+        // to the paving block and is visible from the game's raised view.
+        Box(left,right,front,back,0,.75f);
         Box(left,right,front,front+wall,0,h);
         Box(left,right,back-wall,back,0,h);
         Box(left,left+1.4f,front+wall,back-wall,0,h);
