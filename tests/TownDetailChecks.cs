@@ -569,6 +569,16 @@ internal static class TownDetailChecks
         check(glazed.Hit(8,17,out _,out _) && ReferenceEquals(glazed.Faces,glazed.WorldFaces) &&
             glazed.WorldFaces.Any(f=>!f.CastsShadow) && glazed.WorldFaces.Any(f=>f.CastsShadow),
             "a fitted transparent panel remains visible while only its solid frame casts the shadow");
+        byte[] buffetInk=new byte[32*80];
+        for(int y=0;y<64;y++)Array.Fill(buffetInk,(byte)1,y*32,32);
+        var feast=Builder.FitTownBuffet(Design.MapEggSaladBuffet,buffetInk,(x,y)=>
+            x is >=14 and <=22 && y is >=9 and <=16?0xff948299u:0xffd1ebbau);
+        check(TownFestivalArt.BuffetTile(Design.MapEggSaladBuffet,1,4,129) &&
+            !TownFestivalArt.BuffetTile(Design.MapEggSaladBuffet,0,4,200) &&
+            feast.Hit(18,12,out float salad,out _) && feast.Hit(4,12,out float feastTop,out var topNormal) &&
+            salad>feastTop+1 && topNormal.Z>.99f && feast.BlocksColumn(16,40,12,18) &&
+            !feast.BlocksColumn(16,40,0,10) && ReferenceEquals(feast.WorldFaces,feast.Faces),
+            "the Egg Festival bowl rises from its own outline on a horizontal table with open space below");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

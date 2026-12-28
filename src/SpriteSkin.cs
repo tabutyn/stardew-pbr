@@ -307,6 +307,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
                 continue;
             }
+            if(art!=null && TownFestivalArt.Buffet(sprite.Design) && sprite.Width==32 && sprite.Height==80)
+            {
+                var table=Builder.FitTownBuffet(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=table,Depth=table.RearDepth};
+                continue;
+            }
             if(art!=null && looseTown)
             {
                 var looseModel=Builder.FitLooseTownFixtures(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));

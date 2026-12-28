@@ -281,6 +281,8 @@ internal sealed partial class MapBuildings
             }
             if((festivalMap || siteName=="Town") && map.GetLayer("Back") is { } mazeBack)
                 RegisterMaze(walls,festivalFront,eventUpper,mazeBack,layers,eventSheet);
+            if(festivalMap || siteName=="Town")
+                RegisterEggBuffets(walls,festivalFront,layers,eventSheet);
         }
         if(festivalMap)return;
         if(siteName=="Desert")
@@ -727,6 +729,21 @@ internal sealed partial class MapBuildings
     internal bool FestivalGround(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)=>
         festivalGround.TryGetValue((tileX,tileY),out var cell) &&
         Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
+
+    void RegisterEggBuffets(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        for(int y=0;y<front.LayerHeight;y++)
+        for(int x=0;x<front.LayerWidth;x++)
+        {
+            if(front.Tiles[x,y] is not {TileIndex:0 or 72} top || top.TileSheet!=sheet)continue;
+            var design=top.TileIndex==72?Design.MapEggSaladBuffet:Design.MapEggPunchBuffet;
+            if(!Matches(front,sheet,top.TileIndex+1,x+1,y) ||
+                !Matches(walls,sheet,top.TileIndex+64,x,y+2) ||
+                !Matches(walls,sheet,128,x,y+4) || !Matches(walls,sheet,129,x+1,y+4))continue;
+            RegisterPart(new(design,x*16,y*16,(x+2)*16,(y+5)*16),layers,sheet,
+                (u,v,id)=>TownFestivalArt.BuffetTile(design,u,v,id));
+        }
+    }
 
     void RegisterIceFestival(MapLayer walls,MapLayer front,MapLayer upper,MapLayer[] layers,TileSheet sheet)
     {

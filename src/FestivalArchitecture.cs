@@ -15,7 +15,7 @@ internal static class FestivalArt
         name.Replace((char)92,'/').Equals("Maps/Festivals",StringComparison.OrdinalIgnoreCase);
 
     internal static bool Model(Design design)=>design is
-        Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen || FestivalStreetArt.Model(design) || IceFestivalArt.Model(design) || FlowerFestivalArt.Model(design);
+        Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen || FestivalStreetArt.Model(design) || IceFestivalArt.Model(design) || FlowerFestivalArt.Model(design) || TownFestivalArt.Buffet(design);
 
     internal static bool Tile(Design design,int x,int y,int index)
     {

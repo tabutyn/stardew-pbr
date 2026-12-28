@@ -148,6 +148,7 @@ internal enum Design
     TownRound, TownPicnicPot, CookoutFire,
     TownTrough, TownPlantedBox, TownCap, TownSeed, TownLeaves, TownRailStart, TownRailEnd,
     TownRailFoot, TownParapet, TownFlowerCluster, TownHallSteps, TownBridgeRail, TownBrokenFence, TownClayPot, TownFeedBowl,
+    MapEggSaladBuffet, MapEggPunchBuffet,
 }
 
 internal static class Designs
