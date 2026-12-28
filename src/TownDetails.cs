@@ -277,30 +277,7 @@ internal sealed partial class Builder
             case Design.TownStump:
                 CutTownStump(new[]{32,32,32,31,30,30,31,32,32,32,31,30,29,32,32,32});
                 break;
-            case Design.TownBoiler:
-                Turn(80,11,15,10,20,(0,.8f),(5,1),(29,1),(32,.92f),(34,.7f));
-                Turn(80,11,15.5f,10,20,(24,1),(26,1));
-                // Horizontal round flue from the shop to the boiler.
-                for(int i=0;i<16;i++)
-                {
-                    Vector3 Tube(int j,float radius)=>P(0,8+radius*MathF.Cos(j*MathF.PI/8),
-                        31+radius*MathF.Sin(j*MathF.PI/8));
-                    var normal=Tube(i,1)-Tube(i,0);
-                    var a=Tube(i,5);var b=Tube(i+1,5);
-                    var end=Vector3.UnitX*70;
-                    Quad(a,b,b+end,a+end,normal);
-                    foreach(int x in new[]{0,16,32,48,64})
-                    {
-                        var offset=Vector3.UnitX*x;
-                        var c=Tube(i,6)+offset;var e=Tube(i+1,6)+offset;
-                        Quad(c,e,e+Vector3.UnitX*2,c+Vector3.UnitX*2,normal);
-                        Quad(c,e,b+offset,a+offset,-Vector3.UnitX);
-                        offset+=Vector3.UnitX*2;
-                        Quad(c+Vector3.UnitX*2,e+Vector3.UnitX*2,b+offset,a+offset,Vector3.UnitX);
-                    }
-                }
-                Turn(69,9,5,4,14,(23,1),(31,1),(35,.85f));
-                break;
+            case Design.TownBoiler: TownForge(streetWidth is 80 or 96?streetWidth:96);break;
             case Design.TownParcel: Box(0,16,0,11,0,5);break;
             case Design.TownPair:
                 Box(0,16,1,21,0,6);
@@ -522,6 +499,111 @@ internal sealed partial class Builder
         // The darker end grain ends above the cast shade at the foot.
         Turn(center,4.75f,6.49f,2.8f,20,(0,.91f),(1.65f,1),(6.9f,1),
             (8.5f,.9f),(8.85f,.73f));
+    }
+
+    void TownForge(int width)
+    {
+        int joint=width-32;
+        var sections=new List<(Vector3 Center,float Radius)>();
+        void Tube(float x,float radius)=>sections.Add((P(x,8.75f,30.25f),radius));
+        const float collar=4.95f,pipe=4.24f;
+        Tube(0,collar);
+        // Atlas 158 repeats three raised columns and a recessed seam.
+        for(int x=0;x<joint;x+=4)
+        {
+            Tube(x+2.82f,collar);
+            Tube(x+3.16f,pipe);
+            Tube(x+3.84f,pipe);
+            Tube(x+4,collar);
+        }
+        sections.Add((P(joint+1.9f,8.7f,29.91f),4.8f));
+        sections.Add((P(joint+3.2f,8.45f,28.75f),4.64f));
+        sections.Add((P(joint+4.7f,8.15f,27.95f),4.45f));
+        const int sides=20;
+        var rings=new Vector3[sections.Count][];
+        for(int j=0;j<sections.Count;j++)
+        {
+            var (center,radius)=sections[j];
+            var axis=Vector3.Normalize(sections[Math.Min(j+1,sections.Count-1)].Center-
+                sections[Math.Max(j-1,0)].Center);
+            var belt=Vector3.Normalize(Vector3.Cross(Vector3.UnitZ,axis));
+            var up=Vector3.Cross(axis,belt);
+            rings[j]=new Vector3[sides];
+            for(int i=0;i<sides;i++)
+            {
+                float angle=i*MathF.Tau/sides;
+                rings[j][i]=center+radius*(belt*MathF.Cos(angle)+up*MathF.Sin(angle));
+            }
+        }
+        int end=sections.Count-1;
+        for(int i=0;i<sides;i++)
+        {
+            int next=(i+1)%sides;
+            for(int j=1;j<sections.Count;j++)
+            {
+                var a=rings[j-1][i];var b=rings[j-1][next];
+                Quad(a,b,rings[j][next],rings[j][i],(a+b)*.5f-sections[j-1].Center);
+            }
+            Tri(sections[0].Center,rings[0][i],rings[0][next],-Vector3.UnitX);
+            Tri(sections[end].Center,rings[end][i],rings[end][next],Vector3.UnitX);
+        }
+
+        // The casing is a rounded rectangular shell with its own base,
+        // stepped shoulders, and a short turn over the painted top.
+        var shell=new[]{
+            TrayRing(joint+4.2f,joint+28.05f,2.55f,14.55f,4.4f,.9f),
+            TrayRing(joint+4.1f,joint+28.55f,3.2f,14.8f,1.8f,3.6f),
+            TrayRing(joint+3.1f,joint+29.4f,3.9f,16.2f,2.05f,7.15f),
+            TrayRing(joint+2.1f,joint+30.95f,4.15f,17.25f,2.55f,11.35f),
+            TrayRing(joint+2.1f,joint+30.95f,4.15f,17.25f,2.55f,26.5f),
+            TrayRing(joint+3.55f,joint+30.1f,4.9f,17.5f,2.6f,28.8f),
+            TrayRing(joint+6.85f,joint+25.45f,5.75f,17.5f,2.65f,29.55f)
+        };
+        Vector3 centerLine=P(joint+16.25f,10.1f,0);
+        for(int i=0;i<8;i++)
+        {
+            int next=(i+1)%8;
+            for(int j=1;j<shell.Length;j++)
+            {
+                var a=shell[j-1][i];var b=shell[j-1][next];
+                var outward=(a+b)*.5f-centerLine;outward.Z=0;
+                Quad(a,b,shell[j][next],shell[j][i],outward);
+            }
+            Tri(centerLine with {Z=.9f},shell[0][i],shell[0][next],-Vector3.UnitZ);
+            Tri(centerLine with {Z=29.55f},shell[^1][i],shell[^1][next],Vector3.UnitZ);
+        }
+
+        // The two flared rear feet stop above the central toe in the
+        // original view. The gap between them stays open to light.
+        foreach(int side in new[]{-1,1})
+        {
+            float toe=joint+16.25f+side*13.72f;
+            Box(toe-1.6f,toe+1.6f,2.15f,5.55f,0,1.2f);
+            TownRod(P(toe,3.85f,1.1f),P(toe-side*2.3f,5.6f,7.6f),1.15f,1.4f);
+        }
+        Roof(3.9f,5.35f,5.4f,(joint+1.15f,6.05f),(joint+4.1f,7.15f));
+        Roof(3.85f,5.4f,5.35f,(joint+28.25f,7.15f),(joint+31.65f,6.0f));
+        Box(joint+15.1f,joint+17.9f,.12f,3.85f,0,1.35f);
+        TownRod(P(joint+16.5f,2.05f,1.2f),P(joint+16.35f,4.5f,6.35f),1.2f,1.45f);
+
+        // The rectangular door has a lip and five horizontal vents.
+        // Light can reach the back of the slots without passing through the tank.
+        float l=joint+7.55f,r=joint+23f;
+        Box(l,r,2.65f,4.3f,7.15f,8.55f);
+        Box(l,r,2.65f,4.3f,21.2f,22.35f);
+        Box(l,l+1.28f,2.65f,4.3f,8.55f,21.2f);
+        Box(r-1.28f,r,2.65f,4.3f,8.55f,21.2f);
+        Box(l+1.28f,joint+10.5f,3.05f,4.3f,8.55f,21.2f);
+        Box(joint+18.5f,r-1.28f,3.05f,4.3f,8.55f,21.2f);
+        for(float z=8.55f;z<21.2f;z+=2)
+            Box(joint+10.5f,joint+18.5f,3.05f,4.3f,z,Math.Min(z+1.05f,21.2f));
+        TownRod(P(joint+11.9f,4.55f,28.65f),P(joint+11.9f,3.52f,28.65f),1.85f,1.65f);
+        TownRod(P(joint+19.5f,4.55f,27.2f),P(joint+19.5f,3.54f,27.2f),1.48f,1.3f);
+        var u=P(joint+14.1f,10.2f,29.86f);var v=P(joint+26.5f,7.75f,29.86f);
+        var w=P(joint+26.5f,11.15f,29.86f);var y=P(joint+14.1f,13.65f,29.86f);
+        Quad(u,v,w,y,Vector3.UnitZ);
+        foreach(var (a,b) in new[]{(u,v),(v,w),(w,y),(y,u)})
+            Quad(a,b,b-Vector3.UnitZ*.45f,a-Vector3.UnitZ*.45f,(a+b)*.5f-(u+w)*.5f);
     }
 
     void TownTrashCan()

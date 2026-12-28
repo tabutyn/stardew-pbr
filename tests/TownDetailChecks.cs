@@ -36,9 +36,18 @@ internal static class TownDetailChecks
             span.Underside(96,8)==9 && span.Underside(64,8)==0,
             "both bridge fronts share open spans and a solid central foot");
         var duct=Build(Design.TownBoiler,80,48);
+        var longDuct=Build(Design.TownBoiler,96,48);
         check(duct.Underside(28,13)>20 && duct.Column(28,13)>30 &&
-            duct.Faces.Any(f=>f.Normal.Z>.4f && f.Normal.Y>.4f && f.A.X<40),
-            "the smith's duct is round and passes light below its collars");
+            duct.Faces.Any(f=>f.Normal.Z>.4f && f.Normal.Y>.4f && f.A.X<40) &&
+            duct.Hit(2,2,out _,out _) && !duct.Hit(3,2,out _,out _) &&
+            duct.Hit(2,15,out _,out _) && !duct.Hit(3,15,out _,out _),
+            "the smith's round duct has clearance underneath and follows the native three-column seams");
+        check(longDuct.Hit(80,47,out float longFoot,out _) && longFoot<.8f &&
+            duct.Hit(64,47,out float shortFoot,out _) && MathF.Abs(longFoot-shortFoot)<.001f &&
+            !longDuct.Hit(73,46,out _,out _) && !duct.Hit(57,46,out _,out _) &&
+            longDuct.Hit(80,25,out float raisedVent,out _) && longDuct.Hit(80,26,out float recessedVent,out _) &&
+            raisedVent-recessedVent>1.5f,
+            "both stock duct lengths share a grounded boiler, clear feet, and physically recessed vents");
         var van=Build(Design.MapMarketVan,64,128);
         check(van.Hit(9,80,out _,out _) && van.Hit(55,80,out _,out _) &&
             van.Hit(28,98,out float hood,out var flat) && hood==21 && flat.Z>.99f &&

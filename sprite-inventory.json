@@ -2742,7 +2742,7 @@
     "town:TownBird": {"name":"Spring rider","category":"Pelican Town","asset":"Maps/spring_town","frame":1066,"geometryRevision":"town-props-1"},
     "town:TownBloom": {"name":"Roadside flowers","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":125,"geometryRevision":"town-native-plants-and-bins-1"},
     "town:TownBoard": {"name":"Loose timber","category":"Pelican Town","asset":"Maps/spring_town","frame":1109,"geometryRevision":"town-ground-1"},
-    "town:TownBoiler": {"name":"Forge boiler and duct","category":"Pelican Town","asset":"Maps/spring_town","frame":62,"geometryRevision":"town-street-3"},
+    "town:TownBoiler": {"name":"Forge boiler and duct","category":"Pelican Town","asset":"Maps/spring_town","frame":62,"geometryRevision":"town-forge-1"},
     "town:TownBridge": {"name":"Stone bridge front","category":"Pelican Town","asset":"Maps/spring_town","frame":972,"geometryRevision":"town-native-4"},
     "town:TownCart": {"name":"Ore cart","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":933,"geometryRevision":"town-timber-and-forge-1"},
     "town:TownChair": {"name":"Patio chair","category":"Pelican Town","asset":"Maps/spring_town","frame":1141,"geometryRevision":"town-patio-1"},

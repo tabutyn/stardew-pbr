@@ -449,7 +449,8 @@ internal sealed partial class Builder
         // Find the largest vertical scale for which every projected vertex
         // is within the sprite. Keep depth fixed while fitting the height.
         float zScale=float.PositiveInfinity;
-        float dx=shape==Design.TownBench && width>=32?1:AnimalRoomArt.Trough(shape)?width/(float)feedWidth:width/(shell.Width>0?(float)shell.Width:100f);
+        bool nativeWidth=shape==Design.TownBench && width>=32 || shape==Design.TownBoiler && width is 80 or 96;
+        float dx=nativeWidth?1:AnimalRoomArt.Trough(shape)?width/(float)feedWidth:width/(shell.Width>0?(float)shell.Width:100f);
         float dy=depth/(shell.Depth>0?(float)shell.Depth:100f);
         foreach(var (a,c,d,_) in b.faces){Fit(a);Fit(c);Fit(d);}
         void Fit(Vector3 p)
