@@ -524,13 +524,18 @@ public sealed class Probe : Mod
         {
             var rgb=(byte[])Value(frame,"Rgb")!;
             var sourceOwner=(int[])Value(frame,"Owner")!;
+            var terrainFaces=(byte[])Value(land,"face")!;
+            var sourceTiles=(Array)Value(land,"tiles")!;
+            var level=Method(land,"Level").CreateDelegate<Func<int,int,int>>(land);
+            int columns=(width+15)/16;
             File.WriteAllText(WindowPath(job)+".camera-errors.json",JsonSerializer.Serialize(
                 mismatches.Select(p=>{
-                    int i=(p.Y-job.Y)*width+p.X-job.X;
-                    int ink=i*3;
+                    int x=p.X-job.X,y=p.Y-job.Y,i=y*width+x,ink=i*3;
+                    object tile=sourceTiles.GetValue(y/16*columns+x/16)!;
                     return new {p.X,p.Y,p.Kind,p.Expected,p.Picked,
                         SourceRgb=rgb[ink]<<16 | rgb[ink+1]<<8 | rgb[ink+2],
-                        SourceOwner=sourceOwner[i],Jungle=jungle?.GetValue(i)?.ToString()};
+                        SourceOwner=sourceOwner[i],Jungle=jungle?.GetValue(i)?.ToString(),
+                        Face=terrainFaces[i],Level=level(x,y),NativeWalk=Value(tile,"NativeWalk")};
                 })));
             if(Value(frame,"ElevationEdits") is { } edits)
                 File.WriteAllText(WindowPath(job)+".camera-guides.json",JsonSerializer.Serialize(
