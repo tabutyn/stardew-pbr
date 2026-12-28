@@ -272,12 +272,12 @@ internal static class CliffTests
                 (20,1)=>0xff100050,(18,8)=>0xff100060,
                 (24,0)=>0xff393939,(18,0)=>0xff222222,(16,1)=>0xff444444,
                 _ when u<10 || u>38 || v is 0 or 47=>0xff264857,
-                _ when u is 10 or 20 or 24 or 30 or 38 || v<9=>0xff100020,
+                _ when u is 10 or 20 or 24 or 25 or 30 or 38 || v<9=>0xff100020,
                 _=>0xff222222
             };
         }
         var grate=new SewerGrate(left,top,Ink);
-        check(grate.Offset(24,18)==0 && grate.Offset(25,18)==-4 && !grate.Offset(9,18).HasValue &&
+        check(grate.Offset(24,18)==0 && grate.Offset(26,18)==-4 && !grate.Offset(9,18).HasValue &&
               !grate.Offset(24,47).HasValue,"iron, recessed openings and surrounding rock have separate ownership");
         var art=new SpriteProfiles(w,h);
         art.SewerGrates.Add(grate);
@@ -289,7 +289,7 @@ internal static class CliffTests
         var original=new Scene(f);
         int x=left+24,y=top+18;
         var iron=scene.Pick(x,y).Point;
-        var gap=scene.Pick(x+1,y).Point;
+        var gap=scene.Pick(x+2,y).Point;
         check(iron.Y==scene.Pick(x,y+10).Point.Y && iron.Y-gap.Y>=2 &&
               scene.Pick(left+5,y).Point==original.Pick(left+5,y).Point &&
               scene.Pick(x,113).Point==original.Pick(x,113).Point,
@@ -297,7 +297,7 @@ internal static class CliffTests
         var lens=OrbitLens.FromGame(w,h,Vector2.Zero,iron);
         var view=new Survey(w,h,new(0,45),false,new uint[w*h],null,lens,Survey.Prepare(scene));
         view.Draw(scene);
-        check(view.SurfaceAt(x,y) is Vector3 a && view.SurfaceAt(x+1,y) is Vector3 b &&
+        check(view.SurfaceAt(x,y) is Vector3 a && view.SurfaceAt(x+2,y) is Vector3 b &&
               Vector3.Distance(iron,a)<.002f && Vector3.Distance(gap,b)<.002f,
             "the model and original camera pick the same iron bar and recessed backing");
     }

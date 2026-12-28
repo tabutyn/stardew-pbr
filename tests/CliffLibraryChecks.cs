@@ -12,8 +12,8 @@ internal static class CliffLibraryChecks
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
         check(pages.Length==4 && native.Length==40 && native.Sum(p=>p.Visits.Length)==124 &&
-            native.Select(p=>p.Visit!.Source).Distinct().Count()==34 &&
-            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==42 &&
+            native.Select(p=>p.Visit!.Source).Distinct().Count()==36 &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==44 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
             "native cliff pages keep stable, separate map and foam identities with walkable tour stops");

@@ -109,7 +109,8 @@ internal sealed partial class Terrain
             for(int y=top;y<bottom;y++)
             for(int x=first;x<last;x++)
             {
-                if(ProtectedSurface(x,y) || PassageAt(y*w+x))continue;
+                if(ProtectedSurface(x,y) || PassageAt(y*w+x) ||
+                    Tile(x,y) is not {Material:null,NativeGrade:null,CliffOpening:false})continue;
                 int i=y*w+x;
                 int j=(y-top)*stride+x-first;
                 var a=fit[j];var b=fit[j+1];var c=fit[j+stride+1];var d=fit[j+stride];
