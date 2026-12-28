@@ -229,6 +229,7 @@
     <Compile Include="../src/IslandWestLanding.cs" />
     <Compile Include="../src/IslandTimber.cs" />
     <Compile Include="../src/IslandSouthSteps.cs" />
+    <Compile Include="../src/IslandSoutheastCliffs.cs" />
     <Compile Include="../src/FourCornersPassages.cs" />
     <Compile Include="../src/FourCornersCenter.cs" />
     <Compile Include="../src/FourCornersWestTerrace.cs" />

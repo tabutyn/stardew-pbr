@@ -65,6 +65,8 @@ internal sealed partial class Terrain
         // A capture can contain the path or just the floor in front
         // of a wall whose painted face is outside the frame.
         var native=raw.NativeGuides.ToHashSet();
+        var targets=raw.Fronts.Where(front=>front.TargetHeight.HasValue).ToLookup(front=>front.Edge);
+        bool cove=tiles.Any(tile=>tile.IslandSoutheastCliff);
         if(raw.Stencils.Length!=0)
         {
             var network=new CliffNetwork(raw);
@@ -106,6 +108,18 @@ internal sealed partial class Terrain
                 if(levels.Count==0)continue;
                 levels.Sort();
                 band.Floor=levels[levels.Count/2];
+                if(cove && band.Left==0 && band.Right==IslandSoutheastCliffs.Width &&
+                    band.South<=IslandSoutheastCliffs.End)
+                {
+                    band.Floor=0;
+                    band.FitCourse(terraceRise);
+                    foreach(var owner in face.Owners.OrderBy(edge=>edge.X))
+                    foreach(var target in targets[owner])
+                    {
+                        int x=owner.X*ElevationEdits.Cell;
+                        band.Retarget(x,x+ElevationEdits.Cell,target.TargetHeight!.Value/frame.Reconstruction.ZScale);
+                    }
+                }
                 bands.Add(band);
             }
             if(frame.FarmCliffs && bands.Count>0)

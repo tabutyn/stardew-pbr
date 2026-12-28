@@ -2705,7 +2705,8 @@ internal sealed partial class Capture
             var tile=tiles[cell];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                if(profiles.RiverlandLipAt(i) || hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
+                if(profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
+                    hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];

@@ -80,6 +80,7 @@ internal sealed class ElevationFiles
                 "maps/farm_fourcorners"=>Normalize(FourCornersWestTerrace.Guides(FourCornersCenter.Guides(survey))),
                 "maps/island_w"=>Normalize(IslandTimber.Guides(survey)),
                 "maps/island_s"=>Normalize(IslandSouthSteps.Guides(survey)),
+                "maps/island_se"=>Normalize(IslandSoutheastCliffs.Guides(survey)),
                 "maps/railroad"=>Normalize(RailApproach.WestGuides(survey)),
                 "maps/island_secret"=>Normalize(SecretGrove.Guides(survey)),
                 "maps/mountain"=>Normalize(MountainTrailSteps.Guides(Terrain.GorgeSpurGuides(survey))),

@@ -121,6 +121,21 @@ internal sealed partial class Capture
                     return ink[(id/25*16+y%16)*400+id%25*16+x].A;
                 }));
             }
+        if(tileData.Any(tile=>tile.IslandSoutheastCliff))
+            for(int y=25;y<28;y++)
+            for(int x=34;x<43;x++)
+            {
+                int left=x*16-region.X,top=y*16-region.Y;
+                if((uint)left>=w || (uint)top>=h || !tileData[top/16*cols+left/16].Water ||
+                    layer.Tiles[x,y] is not { } tile ||
+                    !IslandSoutheastCliffs.CoastalStone(x,y,Outdoor(layer,x,y)) ||
+                    Sheet(tile.TileSheet) is not {Width:400,Art:{ } coastalInk})continue;
+                int u=tile.TileIndex%25*16,v=tile.TileIndex/25*16;
+                if((v+16)*400>coastalInk.Length)continue;
+                for(int row=0;row<16;row++)
+                for(int col=0;col<16;col++)
+                    if(coastalInk[(v+row)*400+u+col].A>=200)profiles.IslandSoutheastStone(left+col,top+row);
+            }
         if(tileData.Any(tile=>tile.RiverlandRim==RiverlandRims.NorthLip) &&
             front is {LayerWidth:>RiverlandRims.LipColumn,LayerHeight:>RiverlandRims.LipRow} &&
             Outdoor(front,RiverlandRims.LipColumn,RiverlandRims.LipRow)==RiverlandRims.LipFrame &&

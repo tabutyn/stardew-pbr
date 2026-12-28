@@ -1223,7 +1223,9 @@ internal sealed partial class Survey
             bool paintedSeam=current.TownTerrace || above.TownTerrace ||
                 current.GroveTerrace || above.GroveTerrace ||
                 current.WildernessRim || above.WildernessRim || current.MeadowCliff || above.MeadowCliff ||
-                current.BeachEastReturn || above.BeachEastReturn;
+                current.BeachEastReturn || above.BeachEastReturn ||
+                current.ForestFarmRim || above.ForestFarmRim ||
+                current.IslandSoutheastCliff || above.IslandSoutheastCliff;
             bool shapedStair=land.IsRamp(i) &&
                     (current.NativeStair!=null || current.NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile}) ||
                 land.IsRamp(i-w) &&
@@ -1774,7 +1776,8 @@ internal sealed partial class Survey
                         (islandTrail && normal.X>.42f || eastReturn && normal.X<-.42f);
                     bool returnSide=rock!=null && !artAngle && terrainSample && Abs(normal.X)>.48f &&
                         Abs(normal.Z)<.75f && scene.Terrain is { } cliff &&
-                        (cliff.CliffReturn(sx,sy) || cliff.ReturnDetail(sample)!=null);
+                        (cliff.CliffReturn(sx,sy) || cliff.ReturnDetail(sample)!=null ||
+                         cliff.Tile(sx,sy).IslandSoutheastCliff && cliff.IsFace(sample));
                     bool exposedStone=sideRock || returnSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     uint rockInk=0;

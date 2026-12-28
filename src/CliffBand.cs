@@ -31,8 +31,27 @@ internal sealed class CliffBand
     internal bool GradeFoot {get;set;}
     internal float Top(int x)=>At(crest,x);
     internal float Bottom(int x)=>At(ground,x);
-    internal float Rise(int x)=>shelfRise??At(rise,x);
+    internal float Rise(int x)
+    {
+        float native=shelfRise??At(rise,x);
+        if(crestTargets==null || !crestTargets.TryGetValue(x,out var target))return native;
+        return native+(Max(0,target.Height-Floor)-native)*target.Weight;
+    }
     float? shelfRise;
+    Dictionary<int,(float Height,float Weight)>? crestTargets;
+
+    internal void Retarget(int start,int end,float height)
+    {
+        crestTargets??=new();
+        const int ease=8;
+        for(int x=Math.Max(Left,start-ease);x<=Math.Min(Right,end+ease);x++)
+        {
+            float t=1-Max(Max(start-x,x-end),0)/ease;
+            float weight=t*t*(3-2*t);
+            if(!crestTargets.TryGetValue(x,out var old) || weight>old.Weight)
+                crestTargets[x]=(height,weight);
+        }
+    }
     internal void SetRise(float value)=>shelfRise=value;
     // A painted course has one physical height. Only the short return
     // where both lines actually meet should taper to zero.
@@ -167,7 +186,7 @@ internal sealed class CliffBand
         if(y<=top)return Floor+level;
         // A measured flat top uses one fixed pair per column. Switching
         // endpoint heights on a wavy side would reverse the slope.
-        if(shelfRise.HasValue)return FaceHeight(x,y,top,bottom,level);
+        if(shelfRise.HasValue || crestTargets!=null)return FaceHeight(x,y,top,bottom,level);
         // An Edge is the end of the wall. Even if the rock outline
         // wiggles left and right, its descent must remain monotonic.
         int row=Math.Clamp(y-North,0,west.Length-1);

@@ -397,7 +397,7 @@ public sealed class Probe : Mod
             if(pinned==0)continue;
 
             var files=Activator.CreateInstance(T("ElevationFiles"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
-                null,new object?[]{Path.Combine(output,"terrain-proof"),null},null)!;
+                null,new object?[]{Path.Combine(output,"terrain-proof"),null,false},null)!;
             var baseline=fromCapture?HarmonyLib.AccessTools.Field(T("ElevationEdits"),"Empty").GetValue(null)!:seed;
             if(fromCapture)
             {
