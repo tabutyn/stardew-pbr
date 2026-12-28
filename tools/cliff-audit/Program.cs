@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Content;
 using StardewPBR;
 using xTile.Tiles;
 
-if(args.Length!=1 || !Directory.Exists(Path.Combine(args[0],"Maps")))
+if(args.Length is <1 or >2 || !Directory.Exists(Path.Combine(args[0],"Maps")))
 {
     Console.Error.WriteLine("Pass the game's Content directory to the cliff audit.");
     return 2;
@@ -21,6 +21,105 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     else maps.Add(name,content.Load<xTile.Map>(name));
 }
 
+var seasons=new[]{"spring","summer","fall","winter"};
+var visitIndex=new SortedDictionary<string,SortedDictionary<string,int[]>>(StringComparer.Ordinal);
+var nearby=seasons.ToDictionary(season=>season,_=>new HashSet<string>());
+var sampled=new HashSet<string>();
+var closest=new Dictionary<string,(CliffVisit Stop,int Distance)>();
+var candidates=new HashSet<string>();
+var seenTiles=new Dictionary<(string Asset,string Layer,int X,int Y),int>();
+var routes=CliffVisit.Stops.Where(v=>v.Through==null && v.Phase==0).GroupBy(v=>v.Asset).ToDictionary(g=>g.Key,g=>g.ToArray());
+var checks=new List<object>();
+var failures=new SortedSet<string>(StringComparer.Ordinal);
+foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
+{
+    var visit=tour.First();
+    var original=maps[visit.Asset];
+    var models=new HashSet<string>();
+    var counts=new List<int>();
+    foreach(string season in seasons)
+    {
+        byte Alpha(string name,int id,int offset)
+        {
+            var s=sheets[name];
+            int cols=s.Width/16;
+            if(id<0 || id>=cols*(s.Height/16))throw new InvalidDataException($"{name} {id}");
+            return s.Bytes[4*((id/cols*16+offset/16)*s.Width+id%cols*16+offset%16)+3];
+        }
+        var copy=new ReviewCliffMap(visit,original,season,Alpha);
+        var map=copy.Map;
+        if(map.GetLayer("Paths")!=null || map.Properties.ContainsKey("Warp"))failures.Add(visit.Source+" unsafe layer");
+        foreach(var sheet in map.TileSheets)
+            if(!sheets.ContainsKey(sheet.ImageSource))failures.Add(visit.Source+" missing sheet "+sheet.ImageSource);
+        foreach(var layer in map.Layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+        {
+            if(layer.Tiles[x,y] is not { } tile)continue;
+            if(tile.Properties.ContainsKey("Action") || tile.Properties.ContainsKey("TouchAction"))
+                failures.Add(tour.Key+" interactive tile");
+            if(tile is StaticTile)
+            {
+                var family=ShoreCatalog.Family(tile.TileSheet.ImageSource);
+                if(CliffVisit.Target(visit.Source,family,layer.Id,x,y,tile.TileIndex))
+                    candidates.Add(CliffVisit.Id(family,tile.TileIndex));
+            }
+        }
+        if(season=="spring" && visit.Phase==0 && visit.Through==null)
+        foreach(string name in new[]{"Buildings","Front"})
+        {
+            if(map.GetLayer(name) is not { } layer)continue;
+            for(int y=0;y<layer.LayerHeight;y++)
+            for(int x=0;x<layer.LayerWidth;x++)
+                if(layer.Tiles[x,y] is StaticTile t && ShoreCatalog.Family(t.TileSheet.ImageSource)=="outdoorsTileSheet")
+                    seenTiles[(visit.Asset,name,x,y)]=t.TileIndex;
+        }
+        foreach(var stop in tour)
+        {
+            if(map.GetLayer("Back").Tiles[stop.X,stop.Y]==null || map.GetLayer("Buildings").Tiles[stop.X,stop.Y]!=null ||
+               copy.Water[stop.X,stop.Y] || stop.X<2 || stop.X>=copy.Water.GetLength(0)-2)
+                failures.Add(stop.Label+" entrance");
+            if(!copy.Stations.Keys.Any(k=>Math.Abs(k.X-stop.X)<=13 && Math.Abs(k.Y-stop.Y)<=10))
+                failures.Add(stop.Label+" empty");
+        }
+        foreach(var ((x,y),ids) in copy.Stations)
+        {
+            if(ids.Any(id=>!Enumerable.Range(0,256).Any(i=>copy.Hit(x*16+i%16,y*16+i/16)==id)))
+                failures.Add(tour.Key+" unreachable station");
+            models.UnionWith(ids);
+            foreach(var stop in tour)
+            {
+                int dx=Math.Abs(stop.X-x),dy=Math.Abs(stop.Y-y);
+                if(dx>10 || dy>7)continue;
+                nearby[season].UnionWith(ids);
+                if(season!="spring")continue;
+                int d=dx*dx+dy*dy;
+                foreach(string id in ids)
+                    if(!closest.TryGetValue(id,out var previous) || d<previous.Distance)
+                        closest[id]=(stop,d);
+            }
+        }
+        counts.Add(copy.Stations.Count);
+    }
+    sampled.UnionWith(models);
+    var assets=visitIndex[tour.Key]=new(StringComparer.Ordinal);
+    foreach(var family in models.Select(id=>id.Split(':')).GroupBy(p=>p[1]))
+        assets[family.Key]=family.Select(p=>int.Parse(p[2])).Order().ToArray();
+
+    checks.Add(new {map=visit.Asset,phase=visit.Phase,through=visit.Through,stops=tour.Count(),frames=models.Count,stations=counts});
+}
+if(args.Length==2)
+{
+    if(failures.Count>0 || Path.GetFileName(args[1])!="CliffIndex.json")
+    {
+        foreach(var failure in failures)Console.Error.WriteLine(failure);
+        return 1;
+    }
+    File.WriteAllText(args[1],"{\n"+string.Join(",\n",visitIndex.Select(p=>
+        "  "+JsonSerializer.Serialize(p.Key)+":"+JsonSerializer.Serialize(p.Value)))+"\n}\n");
+    return 0;
+}
+
 // Count original frames once per sheet family, retaining the different
 // painted seasons. The mine palettes can also be swapped at runtime.
 const string Main="outdoorsTileSheet",Second="outdoorsTileSheet2";
@@ -28,7 +127,18 @@ string Family(string name)=>ShoreCatalog.Family(name);
 var families=sheets.Keys.GroupBy(Family,StringComparer.OrdinalIgnoreCase)
     .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);
 var pages=CliffAssembly.Build().ToArray();
-var review=pages.SelectMany(p=>p.Stations.Values).ToHashSet(StringComparer.Ordinal);
+var demos=pages.SelectMany(p=>p.Stations.Values).ToHashSet(StringComparer.Ordinal);
+var review=CliffAssembly.Native().SelectMany(p=>p.Models).ToHashSet(StringComparer.Ordinal);
+foreach(var page in CliffAssembly.Native())
+{
+    var index=visitIndex[page.Visit!.Page];
+    if(!page.Models.ToHashSet().SetEquals(index.SelectMany(p=>p.Value.Select(id=>CliffVisit.Id(p.Key,id)))))
+        failures.Add(page.Key+" stale frame index");
+}
+using var fileStream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
+var inventory=SpriteInventory.Read(fileStream);
+if(!review.SetEquals(inventory.Where(p=>p.Value.Category==CliffAssembly.Category).Select(p=>p.Key)) ||
+    !demos.IsSubsetOf(review))failures.Add("Cliffs inventory mismatch");
 var yard=new HashSet<CliffArt>();
 foreach(var p in pages)
 foreach(var ((x,y),id) in p.Rock)
@@ -74,13 +184,36 @@ foreach(var layer in map.Layers)
         if(match is { } stack)
         {
             if(layer.Id=="Buildings" && (foot is <545 or >548 || taper))
-                Record(courses,stack,location,x,y);
+                Record(courses,stack,location,x,y,stack.Cap<0?4:5);
             else Record(elsewhere,layer.Id+" "+string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);
         }
         else if(layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
             Terrain.SewerStack(foot,Above(1),Above(2),Above(3),Above(4)) ||
             taper || foot is 1708 or 1710 or >=1956 and <=1958))
             Record(unknown,string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);
+    }
+
+    // Match the complete column on the copy, including any blank
+    // upper cells. A frame elsewhere on the map is insufficient.
+    void Record<T>(Dictionary<T,Uses> groups,T key,string asset,int u,int v,int depth=4) where T:notnull
+    {
+        if(!groups.TryGetValue(key,out var group))groups[key]=group=new($"{asset} ({u},{v})");
+        group.Count++;
+        group.Maps.Add(asset);
+        if(!routes.TryGetValue(asset,out var stops) || layer.Id=="Paths")return;
+        for(int j=0;j<depth;j++)
+        {
+            int original=(uint)(v-j)<layer.LayerHeight && layer.Tiles[u,v-j] is StaticTile t &&
+                Family(t.TileSheet.ImageSource)==Main?t.TileIndex:-1;
+            if(original!=seenTiles.GetValueOrDefault((asset,layer.Id,u,v-j),-1))return;
+        }
+        foreach(var stop in stops)
+        {
+            int distance=Math.Max(Math.Abs(u-stop.X),Math.Abs(v-stop.Y));
+            if(distance>=group.Distance)continue;
+            group.Distance=distance;
+            group.Review=$"{asset} ({u},{v}) · {stop.Label}";
+        }
     }
 }
 
@@ -118,7 +251,7 @@ foreach(var (asset,sheet) in sheets)
 }
 string? Rule(string family,int id)
 {
-    if(review.Contains($"cliff:{family}:{id}"))return "assembly";
+    if(demos.Contains(CliffVisit.Id(family,id)))return "assembly";
     if(family==Main && SpriteProfiles.RockTile(id))return "outdoor rock mask";
     if(family==Second && SummitArt.Edge(id))return "summit";
     if(family=="DesertTiles" && (DesertCliff.WestRock(id)||DesertCliff.SouthRock(id)||DesertCliff.MesaRock(id)))return "desert";
@@ -127,11 +260,12 @@ string? Rule(string family,int id)
     if(family=="Mines/volcano_dungeon" && VolcanoArt.Wall(id))return "volcano";
     if(family=="bugLandTiles" && DungeonArt.LairSurface(id)==Kind.Ridge)return "bug lair";
     if(family=="cave" && DungeonArt.CompactSurface(id)==Kind.Ridge)return "island cave";
+    if(review.Contains(CliffVisit.Id(family,id)))return "native return or landing";
     return null;
 }
 // Keep matched stacks distinct from unconfirmed rock-mask hits. A
 // wildcard on the layer above the crest must not create a new variant.
-var seasons=new[]{"spring","summer","fall","winter"};
+
 var outdoor=seasons.Select(s=>sheets["Maps/"+s+"_"+Main]).ToArray();
 int Fit(CliffArt art,Sheet sheet)
 {
@@ -144,7 +278,7 @@ int Fit(CliffArt art,Sheet sheet)
 var profiles=courses.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.Upper)
     .ThenBy(p=>p.Key.Lower).ThenBy(p=>p.Key.Cap)
     .Select(p=>new { stack=Enumerable.Range(0,5).Reverse().Select(p.Key.At).Where(i=>i>=0).ToArray(),
-        inAssembly=yard.Contains(p.Key), placements=p.Value.Count,first=p.Value.First,
+        inAssembly=p.Value.Review!=null, demo=yard.Contains(p.Key), review=p.Value.Review, distance=p.Value.Distance, placements=p.Value.Count,first=p.Value.First,
         locations=p.Value.Maps,fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray() }).ToArray();
 var stackFrames=profiles.SelectMany(p=>p.stack).Distinct().Order().ToArray();
 var absent=stackFrames.Where(id=>!review.Contains($"cliff:{Main}:{id}")).ToArray();
@@ -154,6 +288,7 @@ var entries=painted.Keys.Select(k=>new {k.family,k.id,rule=Rule(k.family,k.id)??
     .OrderBy(r=>r.family,StringComparer.Ordinal).ThenBy(r=>r.id).ToArray();
 var groups=entries.GroupBy(e=>(e.family,e.rule)).Select(g=>new {
     g.Key.family, g.Key.rule,
+    inReview=g.Where(k=>review.Contains(CliffVisit.Id(k.family,k.id))).Select(k=>k.id),
     referenced=g.Where(k=>use.ContainsKey((k.family,k.id))).ToDictionary(k=>k.id,k=>use[(k.family,k.id)]),
     noPlacement=g.Where(k=>!use.ContainsKey((k.family,k.id))).Select(k=>k.id),
     variantGaps=g.Where(k=>families[k.family].Length!=painted[(k.family,k.id)].Count)
@@ -162,26 +297,62 @@ var groups=entries.GroupBy(e=>(e.family,e.rule)).Select(g=>new {
 var missingPaint=review.Order(StringComparer.Ordinal).Where(key=>{
     var parts=key.Split(':');
     var assets=painted.GetValueOrDefault((parts[1],int.Parse(parts[2])));
-    return assets==null || !seasons.All(s=>assets.Contains("Maps/"+s+"_"+parts[1]));
+    return assets==null || (parts[1] is Main or Second) && !seasons.All(s=>assets.Contains("Maps/"+s+"_"+parts[1]));
 }).ToArray();
+// These are contextual uses, not interchangeable four-tile profiles.
+static string Context(string key)
+{
+    int[] ids=key.Split('/').Select(int.Parse).ToArray();
+    return ids[^1] switch {
+        >=1391 and <=1394 or 523=>"sewer opening and return",
+        1708 or 1710=>"cave jamb",
+        >=1956 and <=1958=>"shrine",
+        365 or 366 or 369 or 370=>"side return",
+        442 or 443 or 539 or 540=>"diagonal join",
+        _ when ids[0]<0=>"crest outside the run",
+        _ when ids[0] is 16 or 259 or 413=>"alternate cap",
+        _=>"overlapping courses"
+    };
+}
+var outside=nearby.ToDictionary(p=>p.Key,p=>sampled.Except(p.Value).Order(StringComparer.Ordinal).ToArray());
+// A stock surface rule is a candidate until a placed tile is exposed.
+// The dark mine matte and the flat desert road have neither rock nor a lip.
+var exclusions=new Dictionary<string,string>{
+    [CliffVisit.Id("DesertTiles",65)]="flat sand"
+};
+foreach(int id in new[]{77,78,79,95})exclusions[CliffVisit.Id("mine",id)]="opaque cave backdrop";
+var gaps=entries.Where(e=>e.rule!="palette only" && use.ContainsKey((e.family,e.id)))
+    .Select(e=>CliffVisit.Id(e.family,e.id)).Except(review).Except(exclusions.Keys).Order(StringComparer.Ordinal).ToArray();
 var report=new {
     scope="Stock Maps XNBs. Frames are sheet-relative candidates. A placement is a static Buildings column before live map edits or visibility checks.",
     layouts=maps.Count,textures=sheets.Count,localizedSkipped=localized,layers,frameReferences=frames,
     unresolved=unresolved.Order(StringComparer.Ordinal),reviewIds=review.Count,missingReviewPaint=missingPaint,
+    nativeReview=new {pages=checks,failures,outsideStops=outside,
+        coveredByOtherArt=candidates.Except(sampled).Order(StringComparer.Ordinal),exclusions,gaps,
+        springGuide=closest.GroupBy(kv=>kv.Value.Stop).OrderBy(g=>g.Key.Page,StringComparer.Ordinal)
+            .ThenBy(g=>g.Key.Label,StringComparer.Ordinal).Select(g=>new {
+                page=g.Key.Page,stop=g.Key.Label,frames=g.Select(kv=>kv.Key).Order(StringComparer.Ordinal)
+            })},
     outdoor=new {
         seasons,profileTypes=profiles.Length,typesInReview=profiles.Count(p=>p.inAssembly),
         distinctFrames=stackFrames.Length,framesInReview=stackFrames.Length-absent.Length,
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
         missingReviewFrames=absent,profiles,
         otherLayersOrPartialTapers=elsewhere.OrderBy(p=>p.Key,StringComparer.Ordinal)
-            .Select(p=>new {stack=p.Key,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps}),
+            .Select(p=>new {stack=p.Key,context=p.Key.Split(' ')[0] switch {
+                "Paths"=>"non-rendered path", "Front"=>"foreground return", _=>"partial taper"},
+                review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps}),
         otherStacks=unknown.OrderBy(p=>p.Key,StringComparer.Ordinal)
-            .Select(p=>new {stack=p.Key,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps})
+            .Select(p=>new {stack=p.Key,context=Context(p.Key),review=p.Value.Review,distance=p.Value.Distance,
+                placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps})
     },
     groups
 };
 Console.WriteLine(JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
-return unresolved.Count==0 && missingPaint.Length==0 &&
+return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 && missingPaint.Length==0 && failures.Count==0 && absent.Length==0 &&
+    outside.Values.All(ids=>ids.Length==0) && unknown.Values.All(v=>v.Review!=null) &&
+    elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
+    profiles.All(p=>p.inAssembly) &&
     profiles.All(p=>p.fittedColumns.All(n=>n>0))?0:1;
 
 static IEnumerable<uint> Pixels(Sheet sheet,int id)
@@ -192,16 +363,11 @@ static IEnumerable<uint> Pixels(Sheet sheet,int id)
     for(int x=0;x<16;x++)yield return BitConverter.ToUInt32(sheet.Bytes,4*(start+y*sheet.Width+x));
 }
 
-static void Record<T>(Dictionary<T,Uses> groups,T key,string name,int x,int y) where T:notnull
-{
-    if(!groups.TryGetValue(key,out var group))groups[key]=group=new($"{name} ({x},{y})");
-    group.Count++;
-    group.Maps.Add(name);
-}
-
 sealed record Uses(string First)
 {
     internal int Count;
+    internal int Distance=int.MaxValue;
+    internal string? Review;
     internal readonly SortedSet<string> Maps=new(StringComparer.Ordinal);
 }
 sealed class Services:IServiceProvider{public object? GetService(Type t)=>null;}

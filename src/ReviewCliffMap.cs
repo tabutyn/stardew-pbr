@@ -51,11 +51,16 @@ internal sealed class ReviewCliffMap
             families[sheet]=ShoreCatalog.Family(asset);
             Map.AddTileSheet(sheet);
         }
+        bool aboveCut=false;
         foreach(var old in original.Layers)
         {
-            if(!new[]{"Back","Buildings","Front","AlwaysFront"}.Any(n=>old.Id.StartsWith(n,StringComparison.Ordinal)))continue;
+            if(!visualLayers.Any(n=>old.Id.StartsWith(n,StringComparison.Ordinal)))continue;
             var layer=new MapLayer(old.Id,Map,new Size(width,height),new Size(64,64));
             Map.AddLayer(layer);
+            // Keep the layer objects required by the game even when the
+            // dedicated cutaway stops before an opaque foreground.
+            if(aboveCut)continue;
+            aboveCut=old.Id==visit.Through;
             StaticTile Copy(StaticTile cell)=>new(layer,sheets[cell.TileSheet],cell.BlendMode,cell.TileIndex);
             for(int y=0;y<Math.Min(height,old.LayerHeight);y++)
             for(int x=0;x<Math.Min(width,old.LayerWidth);x++)
@@ -64,7 +69,8 @@ internal sealed class ReviewCliffMap
                 // Freeze only the paired cliff stamps. Otherwise a note
                 // can switch to a different model between hit and save.
                 if(tile is AnimatedTile wave && wave.TileFrames.Length==2 &&
-                    wave.TileFrames.All(t=>CliffVisit.Target(visit.Source,families[sheets[t.TileSheet]],old.Id,x,y,t.TileIndex)))tile=wave.TileFrames[visit.Phase];
+                    wave.TileFrames.All(t=>CliffVisit.Target(visit.Source,families[sheets[t.TileSheet]],old.Id,x,y,t.TileIndex)))
+                    tile=wave.TileFrames[visit.Phase];
                 var clone=layer.Tiles[x,y]=tile is AnimatedTile animated?
                     new AnimatedTile(layer,animated.TileFrames.Select(Copy).ToArray(),animated.FrameInterval):
                     Copy((StaticTile)tile);
@@ -75,6 +81,8 @@ internal sealed class ReviewCliffMap
                 if(IsTarget(layer.Id,clone,x,y))candidates.Add((x,y));
             }
         }
+        if(visit.Through!=null && !aboveCut)
+            throw new InvalidDataException(visit.Asset+" lacks layer "+visit.Through);
         bool IsTarget(string layer,Tile t,int x,int y)=>
             t is StaticTile && CliffVisit.Target(visit.Source,families[t.TileSheet],layer,x,y,t.TileIndex);
 
@@ -104,5 +112,6 @@ internal sealed class ReviewCliffMap
         }
     }
 
+    static readonly string[] visualLayers={"Back","Buildings","Front","AlwaysFront"};
     static readonly string[] properties={"Water","Passable","Type","NPCBarrier","NoFurniture","NoSpawn"};
 }

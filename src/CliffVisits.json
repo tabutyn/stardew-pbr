@@ -102,5 +102,11 @@
   {"Label":"Beach Farm west cliffs \u00b7 foam","Source":"Farm_Island","X":11,"Y":12,"Phase":1},
   {"Label":"Beach Farm south cliffs \u00b7 foam","Source":"Farm_Island","X":23,"Y":96,"Phase":1},
   {"Label":"Beach Farm east cliffs \u00b7 foam","Source":"Farm_Island","X":91,"Y":32,"Phase":1},
-  {"Label":"Western island coast \u00b7 foam","Source":"Island_W","X":88,"Y":94,"Phase":1}
+  {"Label":"Western island coast \u00b7 foam","Source":"Island_W","X":88,"Y":94,"Phase":1},
+  {"Label":"Falls · cutaway","Source":"Forest","X":51,"Y":97,"Through":"Buildings"},
+  {"Label":"South bank · cutaway","Source":"Forest","X":19,"Y":97,"Through":"Buildings"},
+  {"Label":"Sewer lip · cutaway","Source":"Forest","X":95,"Y":100,"Through":"Buildings"},
+  {"Label":"Beach west · cutaway","Source":"Farm_Island","X":6,"Y":8,"Through":"Back2"},
+  {"Label":"Beach bend · cutaway","Source":"Farm_Island","X":22,"Y":77,"Through":"Back2"},
+  {"Label":"Beach south · cutaway","Source":"Farm_Island","X":23,"Y":97,"Through":"Back2"}
 ]

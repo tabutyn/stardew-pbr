@@ -1,7 +1,7 @@
-using Microsoft.Xna.Framework.Graphics;
-using xTile.Tiles;
-using StardewValley;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using xTile.Tiles;
 using MapLayer=xTile.Layers.Layer;
 using TileSize=xTile.Dimensions.Size;
 

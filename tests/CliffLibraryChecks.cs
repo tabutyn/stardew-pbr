@@ -11,13 +11,13 @@ internal static class CliffLibraryChecks
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==32 && native.Sum(p=>p.Visits.Length)==104 &&
+        check(pages.Length==4 && native.Length==34 && native.Sum(p=>p.Visits.Length)==110 &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==30 &&
-            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==36 &&
+            pages.Concat(native).Select(p=>p.Key).Distinct().Count()==38 &&
             native.All(p=>p.Models.Length>0 && p.Visits.All(v=>v.MapKey==p.Key) &&
                 CliffVisit.Pages[p.Key]==p.Visit && p.Entrance==(p.Visit!.X,p.Visit.Y)),
             "native cliff pages keep stable, separate map and foam identities with walkable tour stops");
-        check(idSet.Count>=631 && pages.SelectMany(p=>p.Models).All(idSet.Contains) &&
+        check(idSet.Count>=640 && pages.SelectMany(p=>p.Models).All(idSet.Contains) &&
             idSet.SetEquals(entries.Where(kv=>kv.Value.Category==CliffAssembly.Category).Select(kv=>kv.Key)) &&
             idSet.All(id=>entries[id] is {GeometryRevision:not null,Frame:int frame,Asset:string path} &&
                 id==CliffVisit.Id(ShoreCatalog.Family(path),frame)),
@@ -28,8 +28,15 @@ internal static class CliffLibraryChecks
             idSet.Contains("cliff:outdoorsTileSheet2:44") && !idSet.Contains("cliff:DesertTiles:65") &&
             new[]{77,78,79,95}.All(id=>!idSet.Contains(CliffVisit.Id("mine",id))) &&
             native.Where(p=>p.Visit!.Phase==1).All(page=>page.Models.Except(
-                native.Single(q=>q.Visit!.Source==page.Visit!.Source && q.Visit.Phase==0).Models).Any()),
+                native.Single(q=>q.Visit!.Source==page.Visit!.Source && q.Visit.Phase==0 && q.Visit.Through==null).Models).Any()),
             "native diagonal, cave, shrine, summit and alternate wave frames are selectable without mine void or sand");
+
+        var exposed=native.Where(p=>p.Visit!.Through==null).SelectMany(p=>p.Models).ToHashSet();
+        check(idSet.Except(exposed).ToHashSet().SetEquals(
+                new[]{66,449,450,465,466,612,613,628}.Select(i=>CliffVisit.Id("outdoorsTileSheet2",i))
+                    .Append(CliffVisit.Id("outdoorsTileSheet",897))) &&
+            new[]{567,644,645}.All(i=>!idSet.Contains(CliffVisit.Id("outdoorsTileSheet2",i))),
+            "only nine fully covered stones need the extra layer views and empty cells never receive approvals");
 
         var art=new CliffArt(467,492,517,542);
         check(CliffArt.Match(542,art.At)==art && CliffArt.Match(542,j=>j==2?-1:art.At(j))==null &&

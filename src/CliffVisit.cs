@@ -4,9 +4,9 @@ namespace StardewPBR;
 
 // Stops are map coordinates. All stops on a map share one walkable
 // assembly and one note space, even if the queue changes its order.
-internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Phase=0)
+internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Phase=0,string? Through=null)
 {
-    internal string Page=>Source+(Phase==0?"":"-foam");
+    internal string Page=>Source+(Through!=null?"-through-"+Through:Phase==0?"":"-foam");
     internal string MapKey=>CliffAssembly.Prefix+"map-"+Page.Replace('/','-');
     internal string Asset=>"Maps/"+Source;
     internal string Region=>Source switch {
@@ -47,7 +47,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
                     897 or 922 || source=="Mountain" && id is 483 or 484 or 485 or 508 or 510 or 533 or 535;
             case "outdoorsTileSheet2":
                 if(source=="Summit")return SummitArt.Edge(id);
-                if(source=="Forest" && id is 449 or 450 or 465 or 466)return true;
+                if(id is 567 or 644 or 645)return false; // Empty animation spacers.
                 if(id is 736 or 737 or 752 or 753 or 768 or 769)return layer=="Back";
                 // Upper-left rock courses, grass caps, diagonal returns
                 // and the sea-facing variants. Skip prop and tree columns.

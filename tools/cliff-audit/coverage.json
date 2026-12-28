@@ -6,8 +6,1664 @@
   "layers": 1196,
   "frameReferences": 919629,
   "unresolved": [],
-  "reviewIds": 70,
+  "reviewIds": 640,
   "missingReviewPaint": [],
+  "nativeReview": {
+    "pages": [
+      {
+        "map": "Maps/Farm",
+        "phase": 0,
+        "through": null,
+        "stops": 4,
+        "frames": 70,
+        "stations": [
+          323,
+          323,
+          323,
+          326
+        ]
+      },
+      {
+        "map": "Maps/Backwoods",
+        "phase": 0,
+        "through": null,
+        "stops": 2,
+        "frames": 56,
+        "stations": [
+          384,
+          384,
+          384,
+          387
+        ]
+      },
+      {
+        "map": "Maps/Farm_Mining",
+        "phase": 0,
+        "through": null,
+        "stops": 6,
+        "frames": 98,
+        "stations": [
+          1091,
+          1091,
+          1091,
+          1091
+        ]
+      },
+      {
+        "map": "Maps/Farm_FourCorners",
+        "phase": 0,
+        "through": null,
+        "stops": 3,
+        "frames": 73,
+        "stations": [
+          813,
+          813,
+          813,
+          815
+        ]
+      },
+      {
+        "map": "Maps/Farm_Island",
+        "phase": 0,
+        "through": null,
+        "stops": 6,
+        "frames": 115,
+        "stations": [
+          744,
+          744,
+          744,
+          744
+        ]
+      },
+      {
+        "map": "Maps/Forest",
+        "phase": 0,
+        "through": null,
+        "stops": 13,
+        "frames": 151,
+        "stations": [
+          1511,
+          1511,
+          1512,
+          1518
+        ]
+      },
+      {
+        "map": "Maps/Town",
+        "phase": 0,
+        "through": null,
+        "stops": 4,
+        "frames": 96,
+        "stations": [
+          1077,
+          1077,
+          1077,
+          1085
+        ]
+      },
+      {
+        "map": "Maps/Town-Christmas",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 96,
+        "stations": [
+          1084,
+          1084,
+          1084,
+          1084
+        ]
+      },
+      {
+        "map": "Maps/Island_SE",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 73,
+        "stations": [
+          199,
+          199,
+          199,
+          199
+        ]
+      },
+      {
+        "map": "Maps/BusStop",
+        "phase": 0,
+        "through": null,
+        "stops": 3,
+        "frames": 96,
+        "stations": [
+          288,
+          288,
+          289,
+          288
+        ]
+      },
+      {
+        "map": "Maps/Mountain",
+        "phase": 0,
+        "through": null,
+        "stops": 8,
+        "frames": 149,
+        "stations": [
+          1139,
+          1139,
+          1140,
+          1142
+        ]
+      },
+      {
+        "map": "Maps/Farm_Fishing",
+        "phase": 0,
+        "through": null,
+        "stops": 2,
+        "frames": 57,
+        "stations": [
+          107,
+          107,
+          107,
+          107
+        ]
+      },
+      {
+        "map": "Maps/Farm_Ranching",
+        "phase": 0,
+        "through": null,
+        "stops": 3,
+        "frames": 115,
+        "stations": [
+          618,
+          618,
+          620,
+          626
+        ]
+      },
+      {
+        "map": "Maps/Forest-FlowerFestival",
+        "phase": 0,
+        "through": null,
+        "stops": 2,
+        "frames": 118,
+        "stations": [
+          766,
+          766,
+          767,
+          767
+        ]
+      },
+      {
+        "map": "Maps/Railroad",
+        "phase": 0,
+        "through": null,
+        "stops": 8,
+        "frames": 121,
+        "stations": [
+          1225,
+          1225,
+          1225,
+          1230
+        ]
+      },
+      {
+        "map": "Maps/Island_N",
+        "phase": 0,
+        "through": null,
+        "stops": 7,
+        "frames": 173,
+        "stations": [
+          1069,
+          1069,
+          1069,
+          1069
+        ]
+      },
+      {
+        "map": "Maps/Island_Secret",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 61,
+        "stations": [
+          526,
+          526,
+          526,
+          526
+        ]
+      },
+      {
+        "map": "Maps/Island_W",
+        "phase": 0,
+        "through": null,
+        "stops": 2,
+        "frames": 91,
+        "stations": [
+          1015,
+          1015,
+          1015,
+          1015
+        ]
+      },
+      {
+        "map": "Maps/Desert",
+        "phase": 0,
+        "through": null,
+        "stops": 7,
+        "frames": 59,
+        "stations": [
+          586,
+          586,
+          586,
+          586
+        ]
+      },
+      {
+        "map": "Maps/Summit",
+        "phase": 0,
+        "through": null,
+        "stops": 2,
+        "frames": 12,
+        "stations": [
+          34,
+          34,
+          34,
+          34
+        ]
+      },
+      {
+        "map": "Maps/Mine",
+        "phase": 0,
+        "through": null,
+        "stops": 4,
+        "frames": 117,
+        "stations": [
+          478,
+          478,
+          478,
+          478
+        ]
+      },
+      {
+        "map": "Maps/FarmCave",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 65,
+        "stations": [
+          74,
+          74,
+          74,
+          74
+        ]
+      },
+      {
+        "map": "Maps/IslandSouthEastCave",
+        "phase": 0,
+        "through": null,
+        "stops": 3,
+        "frames": 90,
+        "stations": [
+          335,
+          335,
+          335,
+          335
+        ]
+      },
+      {
+        "map": "Maps/IslandNorthCave1",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 21,
+        "stations": [
+          91,
+          91,
+          91,
+          91
+        ]
+      },
+      {
+        "map": "Maps/IslandWestCave1",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 17,
+        "stations": [
+          72,
+          72,
+          72,
+          72
+        ]
+      },
+      {
+        "map": "Maps/BugLand",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 6,
+        "stations": [
+          66,
+          66,
+          66,
+          66
+        ]
+      },
+      {
+        "map": "Maps/Mines/1",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 79,
+        "stations": [
+          152,
+          152,
+          152,
+          152
+        ]
+      },
+      {
+        "map": "Maps/Mines/10",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 67,
+        "stations": [
+          88,
+          88,
+          88,
+          88
+        ]
+      },
+      {
+        "map": "Maps/Mines/11",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 106,
+        "stations": [
+          450,
+          450,
+          450,
+          450
+        ]
+      },
+      {
+        "map": "Maps/Mines/VolcanoTemplate",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 8,
+        "stations": [
+          26,
+          26,
+          26,
+          26
+        ]
+      },
+      {
+        "map": "Maps/Farm_Island",
+        "phase": 1,
+        "through": null,
+        "stops": 3,
+        "frames": 115,
+        "stations": [
+          744,
+          744,
+          744,
+          744
+        ]
+      },
+      {
+        "map": "Maps/Island_W",
+        "phase": 1,
+        "through": null,
+        "stops": 1,
+        "frames": 91,
+        "stations": [
+          1015,
+          1015,
+          1015,
+          1015
+        ]
+      },
+      {
+        "map": "Maps/Forest",
+        "phase": 0,
+        "through": "Buildings",
+        "stops": 3,
+        "frames": 152,
+        "stations": [
+          1557,
+          1557,
+          1557,
+          1557
+        ]
+      },
+      {
+        "map": "Maps/Farm_Island",
+        "phase": 0,
+        "through": "Back2",
+        "stops": 3,
+        "frames": 23,
+        "stations": [
+          140,
+          140,
+          140,
+          140
+        ]
+      }
+    ],
+    "failures": [],
+    "outsideStops": {
+      "spring": [],
+      "summer": [],
+      "fall": [],
+      "winter": []
+    },
+    "coveredByOtherArt": [],
+    "exclusions": {
+      "cliff:DesertTiles:65": "flat sand",
+      "cliff:mine:77": "opaque cave backdrop",
+      "cliff:mine:78": "opaque cave backdrop",
+      "cliff:mine:79": "opaque cave backdrop",
+      "cliff:mine:95": "opaque cave backdrop"
+    },
+    "gaps": [],
+    "springGuide": [
+      {
+        "page": "Backwoods",
+        "stop": "Trail bend",
+        "frames": [
+          "cliff:outdoorsTileSheet:370"
+        ]
+      },
+      {
+        "page": "BugLand",
+        "stop": "Mutant Bug Lair",
+        "frames": [
+          "cliff:bugLandTiles:41",
+          "cliff:bugLandTiles:42",
+          "cliff:bugLandTiles:43",
+          "cliff:bugLandTiles:49",
+          "cliff:bugLandTiles:50",
+          "cliff:bugLandTiles:51"
+        ]
+      },
+      {
+        "page": "BusStop",
+        "stop": "Low road bank",
+        "frames": [
+          "cliff:outdoorsTileSheet2:377",
+          "cliff:outdoorsTileSheet2:471",
+          "cliff:outdoorsTileSheet2:486",
+          "cliff:outdoorsTileSheet2:487",
+          "cliff:outdoorsTileSheet2:502",
+          "cliff:outdoorsTileSheet2:503",
+          "cliff:outdoorsTileSheet2:518",
+          "cliff:outdoorsTileSheet2:519"
+        ]
+      },
+      {
+        "page": "Desert",
+        "stop": "Carved mesa",
+        "frames": [
+          "cliff:DesertTiles:104",
+          "cliff:DesertTiles:105",
+          "cliff:DesertTiles:117",
+          "cliff:DesertTiles:118",
+          "cliff:DesertTiles:133",
+          "cliff:DesertTiles:134",
+          "cliff:DesertTiles:149",
+          "cliff:DesertTiles:168",
+          "cliff:DesertTiles:6",
+          "cliff:DesertTiles:7",
+          "cliff:DesertTiles:88",
+          "cliff:DesertTiles:89"
+        ]
+      },
+      {
+        "page": "Desert",
+        "stop": "Desert east slope",
+        "frames": [
+          "cliff:DesertTiles:119",
+          "cliff:DesertTiles:135",
+          "cliff:DesertTiles:150",
+          "cliff:DesertTiles:151",
+          "cliff:DesertTiles:165",
+          "cliff:DesertTiles:166",
+          "cliff:DesertTiles:167",
+          "cliff:DesertTiles:22",
+          "cliff:DesertTiles:23",
+          "cliff:DesertTiles:38",
+          "cliff:DesertTiles:39",
+          "cliff:DesertTiles:54",
+          "cliff:DesertTiles:55"
+        ]
+      },
+      {
+        "page": "Desert",
+        "stop": "Desert mesa return",
+        "frames": [
+          "cliff:DesertTiles:103",
+          "cliff:DesertTiles:67",
+          "cliff:DesertTiles:68",
+          "cliff:DesertTiles:71",
+          "cliff:DesertTiles:87"
+        ]
+      },
+      {
+        "page": "Desert",
+        "stop": "Desert pond",
+        "frames": [
+          "cliff:DesertTiles:10",
+          "cliff:DesertTiles:106",
+          "cliff:DesertTiles:11",
+          "cliff:DesertTiles:120",
+          "cliff:DesertTiles:121",
+          "cliff:DesertTiles:122",
+          "cliff:DesertTiles:137",
+          "cliff:DesertTiles:26",
+          "cliff:DesertTiles:27",
+          "cliff:DesertTiles:40",
+          "cliff:DesertTiles:42",
+          "cliff:DesertTiles:56",
+          "cliff:DesertTiles:57",
+          "cliff:DesertTiles:58",
+          "cliff:DesertTiles:72",
+          "cliff:DesertTiles:73"
+        ]
+      },
+      {
+        "page": "Desert",
+        "stop": "Fossil return",
+        "frames": [
+          "cliff:DesertTiles:100",
+          "cliff:DesertTiles:74",
+          "cliff:DesertTiles:90"
+        ]
+      },
+      {
+        "page": "Desert",
+        "stop": "Fossil ridge",
+        "frames": [
+          "cliff:DesertTiles:136",
+          "cliff:DesertTiles:138",
+          "cliff:DesertTiles:152",
+          "cliff:DesertTiles:153",
+          "cliff:DesertTiles:154",
+          "cliff:DesertTiles:169",
+          "cliff:DesertTiles:170",
+          "cliff:DesertTiles:41",
+          "cliff:DesertTiles:43",
+          "cliff:DesertTiles:59"
+        ]
+      },
+      {
+        "page": "Farm",
+        "stop": "Grandpa\u0027s shrine",
+        "frames": [
+          "cliff:outdoorsTileSheet:1906",
+          "cliff:outdoorsTileSheet:1907",
+          "cliff:outdoorsTileSheet:1908",
+          "cliff:outdoorsTileSheet:1931",
+          "cliff:outdoorsTileSheet:1932",
+          "cliff:outdoorsTileSheet:1933",
+          "cliff:outdoorsTileSheet:1956",
+          "cliff:outdoorsTileSheet:1957",
+          "cliff:outdoorsTileSheet:1958"
+        ]
+      },
+      {
+        "page": "Farm",
+        "stop": "North bend and taper",
+        "frames": [
+          "cliff:outdoorsTileSheet:346",
+          "cliff:outdoorsTileSheet:522"
+        ]
+      },
+      {
+        "page": "Farm",
+        "stop": "Southeast ledge",
+        "frames": [
+          "cliff:outdoorsTileSheet:439"
+        ]
+      },
+      {
+        "page": "FarmCave",
+        "stop": "Farm cave",
+        "frames": [
+          "cliff:mine:214",
+          "cliff:mine:215",
+          "cliff:mine:220",
+          "cliff:mine:221"
+        ]
+      },
+      {
+        "page": "Farm_Island",
+        "stop": "Beach Farm descent",
+        "frames": [
+          "cliff:outdoorsTileSheet:372",
+          "cliff:outdoorsTileSheet:442"
+        ]
+      },
+      {
+        "page": "Farm_Island",
+        "stop": "Beach Farm east cliffs",
+        "frames": [
+          "cliff:outdoorsTileSheet2:608",
+          "cliff:outdoorsTileSheet2:609",
+          "cliff:outdoorsTileSheet2:624",
+          "cliff:outdoorsTileSheet2:625"
+        ]
+      },
+      {
+        "page": "Farm_Island",
+        "stop": "Beach Farm north bend",
+        "frames": [
+          "cliff:outdoorsTileSheet:540"
+        ]
+      },
+      {
+        "page": "Farm_Island",
+        "stop": "Beach Farm ridge",
+        "frames": [
+          "cliff:outdoorsTileSheet2:768",
+          "cliff:outdoorsTileSheet:494",
+          "cliff:outdoorsTileSheet:519",
+          "cliff:outdoorsTileSheet:544"
+        ]
+      },
+      {
+        "page": "Farm_Island",
+        "stop": "Beach Farm south cliffs",
+        "frames": [
+          "cliff:outdoorsTileSheet2:497",
+          "cliff:outdoorsTileSheet2:498",
+          "cliff:outdoorsTileSheet2:545",
+          "cliff:outdoorsTileSheet2:546",
+          "cliff:outdoorsTileSheet:1633",
+          "cliff:outdoorsTileSheet:1634",
+          "cliff:outdoorsTileSheet:1635",
+          "cliff:outdoorsTileSheet:1658",
+          "cliff:outdoorsTileSheet:1659",
+          "cliff:outdoorsTileSheet:1660",
+          "cliff:outdoorsTileSheet:1683",
+          "cliff:outdoorsTileSheet:1685",
+          "cliff:outdoorsTileSheet:493",
+          "cliff:outdoorsTileSheet:514"
+        ]
+      },
+      {
+        "page": "Farm_Island",
+        "stop": "Beach Farm west cliffs",
+        "frames": [
+          "cliff:outdoorsTileSheet2:550",
+          "cliff:outdoorsTileSheet2:565",
+          "cliff:outdoorsTileSheet2:566"
+        ]
+      },
+      {
+        "page": "Farm_Island-foam",
+        "stop": "Beach Farm east cliffs \u00B7 foam",
+        "frames": [
+          "cliff:outdoorsTileSheet2:626",
+          "cliff:outdoorsTileSheet2:627"
+        ]
+      },
+      {
+        "page": "Farm_Island-foam",
+        "stop": "Beach Farm south cliffs \u00B7 foam",
+        "frames": [
+          "cliff:outdoorsTileSheet2:577",
+          "cliff:outdoorsTileSheet2:578"
+        ]
+      },
+      {
+        "page": "Farm_Island-foam",
+        "stop": "Beach Farm west cliffs \u00B7 foam",
+        "frames": [
+          "cliff:outdoorsTileSheet2:582",
+          "cliff:outdoorsTileSheet2:597",
+          "cliff:outdoorsTileSheet2:598"
+        ]
+      },
+      {
+        "page": "Farm_Island-through-Back2",
+        "stop": "Beach bend \u00B7 cutaway",
+        "frames": [
+          "cliff:outdoorsTileSheet2:628"
+        ]
+      },
+      {
+        "page": "Farm_Island-through-Back2",
+        "stop": "Beach south \u00B7 cutaway",
+        "frames": [
+          "cliff:outdoorsTileSheet2:611",
+          "cliff:outdoorsTileSheet2:612",
+          "cliff:outdoorsTileSheet2:641",
+          "cliff:outdoorsTileSheet2:642",
+          "cliff:outdoorsTileSheet2:657",
+          "cliff:outdoorsTileSheet2:658"
+        ]
+      },
+      {
+        "page": "Farm_Island-through-Back2",
+        "stop": "Beach west \u00B7 cutaway",
+        "frames": [
+          "cliff:outdoorsTileSheet2:613",
+          "cliff:outdoorsTileSheet2:646",
+          "cliff:outdoorsTileSheet2:661",
+          "cliff:outdoorsTileSheet2:662",
+          "cliff:outdoorsTileSheet2:663"
+        ]
+      },
+      {
+        "page": "Farm_Mining",
+        "stop": "Hill-top diagonal",
+        "frames": [
+          "cliff:outdoorsTileSheet2:736",
+          "cliff:outdoorsTileSheet2:737",
+          "cliff:outdoorsTileSheet:438"
+        ]
+      },
+      {
+        "page": "Farm_Mining",
+        "stop": "Hill-top east stairs",
+        "frames": [
+          "cliff:outdoorsTileSheet2:769",
+          "cliff:outdoorsTileSheet:322",
+          "cliff:outdoorsTileSheet:347",
+          "cliff:outdoorsTileSheet:397"
+        ]
+      },
+      {
+        "page": "Farm_Mining",
+        "stop": "Hill-top lower wall",
+        "frames": [
+          "cliff:outdoorsTileSheet2:752"
+        ]
+      },
+      {
+        "page": "Farm_Mining",
+        "stop": "Hill-top path",
+        "frames": [
+          "cliff:outdoorsTileSheet:366",
+          "cliff:outdoorsTileSheet:445"
+        ]
+      },
+      {
+        "page": "Farm_Mining",
+        "stop": "Hill-top shelf",
+        "frames": [
+          "cliff:outdoorsTileSheet:518",
+          "cliff:outdoorsTileSheet:543"
+        ]
+      },
+      {
+        "page": "Farm_Ranching",
+        "stop": "Meadowlands cave",
+        "frames": [
+          "cliff:outdoorsTileSheet2:372",
+          "cliff:outdoorsTileSheet2:389"
+        ]
+      },
+      {
+        "page": "Farm_Ranching",
+        "stop": "Meadowlands north rim",
+        "frames": [
+          "cliff:outdoorsTileSheet2:368",
+          "cliff:outdoorsTileSheet2:371",
+          "cliff:outdoorsTileSheet2:374",
+          "cliff:outdoorsTileSheet2:375",
+          "cliff:outdoorsTileSheet2:376",
+          "cliff:outdoorsTileSheet2:380",
+          "cliff:outdoorsTileSheet2:381",
+          "cliff:outdoorsTileSheet2:384",
+          "cliff:outdoorsTileSheet2:386",
+          "cliff:outdoorsTileSheet2:387",
+          "cliff:outdoorsTileSheet2:391",
+          "cliff:outdoorsTileSheet2:401",
+          "cliff:outdoorsTileSheet2:402",
+          "cliff:outdoorsTileSheet2:403",
+          "cliff:outdoorsTileSheet2:438",
+          "cliff:outdoorsTileSheet2:454",
+          "cliff:outdoorsTileSheet2:455",
+          "cliff:outdoorsTileSheet2:501",
+          "cliff:outdoorsTileSheet2:516",
+          "cliff:outdoorsTileSheet2:517"
+        ]
+      },
+      {
+        "page": "Farm_Ranching",
+        "stop": "Meadowlands ridge",
+        "frames": [
+          "cliff:outdoorsTileSheet2:404",
+          "cliff:outdoorsTileSheet2:420",
+          "cliff:outdoorsTileSheet2:421",
+          "cliff:outdoorsTileSheet2:436",
+          "cliff:outdoorsTileSheet2:437",
+          "cliff:outdoorsTileSheet2:452",
+          "cliff:outdoorsTileSheet2:453"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Falls and wet ledge",
+        "frames": [
+          "cliff:outdoorsTileSheet2:448",
+          "cliff:outdoorsTileSheet:342",
+          "cliff:outdoorsTileSheet:368",
+          "cliff:outdoorsTileSheet:393"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Forest east wall",
+        "frames": [
+          "cliff:outdoorsTileSheet:367",
+          "cliff:outdoorsTileSheet:392",
+          "cliff:outdoorsTileSheet:450",
+          "cliff:outdoorsTileSheet:498"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Forest entrance",
+        "frames": [
+          "cliff:outdoorsTileSheet:343"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Forest outer corner",
+        "frames": [
+          "cliff:outdoorsTileSheet2:16",
+          "cliff:outdoorsTileSheet2:22",
+          "cliff:outdoorsTileSheet2:39",
+          "cliff:outdoorsTileSheet2:55",
+          "cliff:outdoorsTileSheet2:69",
+          "cliff:outdoorsTileSheet2:80",
+          "cliff:outdoorsTileSheet:391",
+          "cliff:outdoorsTileSheet:416",
+          "cliff:outdoorsTileSheet:515",
+          "cliff:outdoorsTileSheet:922"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Forest south ridge",
+        "frames": [
+          "cliff:outdoorsTileSheet2:451",
+          "cliff:outdoorsTileSheet2:464",
+          "cliff:outdoorsTileSheet2:467",
+          "cliff:outdoorsTileSheet2:480",
+          "cliff:outdoorsTileSheet2:481",
+          "cliff:outdoorsTileSheet2:482",
+          "cliff:outdoorsTileSheet2:483",
+          "cliff:outdoorsTileSheet2:496",
+          "cliff:outdoorsTileSheet:440",
+          "cliff:outdoorsTileSheet:446",
+          "cliff:outdoorsTileSheet:464",
+          "cliff:outdoorsTileSheet:489"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Forest wave cut",
+        "frames": [
+          "cliff:outdoorsTileSheet2:390",
+          "cliff:outdoorsTileSheet:394"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Ranch upper rim",
+        "frames": [
+          "cliff:outdoorsTileSheet:269",
+          "cliff:outdoorsTileSheet:270"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Sewer mouth",
+        "frames": [
+          "cliff:outdoorsTileSheet2:17",
+          "cliff:outdoorsTileSheet2:32",
+          "cliff:outdoorsTileSheet2:49",
+          "cliff:outdoorsTileSheet2:51",
+          "cliff:outdoorsTileSheet2:52",
+          "cliff:outdoorsTileSheet2:53",
+          "cliff:outdoorsTileSheet2:64",
+          "cliff:outdoorsTileSheet2:67",
+          "cliff:outdoorsTileSheet2:70",
+          "cliff:outdoorsTileSheet2:753",
+          "cliff:outdoorsTileSheet2:82",
+          "cliff:outdoorsTileSheet2:96",
+          "cliff:outdoorsTileSheet2:98",
+          "cliff:outdoorsTileSheet:1341",
+          "cliff:outdoorsTileSheet:1343",
+          "cliff:outdoorsTileSheet:1344",
+          "cliff:outdoorsTileSheet:1366",
+          "cliff:outdoorsTileSheet:1368",
+          "cliff:outdoorsTileSheet:1369",
+          "cliff:outdoorsTileSheet:1391",
+          "cliff:outdoorsTileSheet:1393",
+          "cliff:outdoorsTileSheet:1394",
+          "cliff:outdoorsTileSheet:296",
+          "cliff:outdoorsTileSheet:321",
+          "cliff:outdoorsTileSheet:523"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Southern cliff seam",
+        "frames": [
+          "cliff:outdoorsTileSheet2:23",
+          "cliff:outdoorsTileSheet2:38",
+          "cliff:outdoorsTileSheet2:6",
+          "cliff:outdoorsTileSheet2:7",
+          "cliff:outdoorsTileSheet2:71",
+          "cliff:outdoorsTileSheet:465",
+          "cliff:outdoorsTileSheet:467",
+          "cliff:outdoorsTileSheet:468",
+          "cliff:outdoorsTileSheet:497"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Western rock shelf",
+        "frames": [
+          "cliff:outdoorsTileSheet2:34",
+          "cliff:outdoorsTileSheet:371",
+          "cliff:outdoorsTileSheet:417",
+          "cliff:outdoorsTileSheet:418",
+          "cliff:outdoorsTileSheet:443",
+          "cliff:outdoorsTileSheet:447",
+          "cliff:outdoorsTileSheet:492"
+        ]
+      },
+      {
+        "page": "Forest",
+        "stop": "Western steps",
+        "frames": [
+          "cliff:outdoorsTileSheet:365"
+        ]
+      },
+      {
+        "page": "Forest-FlowerFestival",
+        "stop": "Flower Dance return",
+        "frames": [
+          "cliff:outdoorsTileSheet:396",
+          "cliff:outdoorsTileSheet:490",
+          "cliff:outdoorsTileSheet:525",
+          "cliff:outdoorsTileSheet:550",
+          "cliff:outdoorsTileSheet:575",
+          "cliff:outdoorsTileSheet:600"
+        ]
+      },
+      {
+        "page": "Forest-FlowerFestival",
+        "stop": "Flower Dance terraces",
+        "frames": [
+          "cliff:outdoorsTileSheet:294",
+          "cliff:outdoorsTileSheet:475"
+        ]
+      },
+      {
+        "page": "Forest-through-Buildings",
+        "stop": "Falls \u00B7 cutaway",
+        "frames": [
+          "cliff:outdoorsTileSheet2:449",
+          "cliff:outdoorsTileSheet2:450",
+          "cliff:outdoorsTileSheet2:465",
+          "cliff:outdoorsTileSheet2:466"
+        ]
+      },
+      {
+        "page": "Forest-through-Buildings",
+        "stop": "Sewer lip \u00B7 cutaway",
+        "frames": [
+          "cliff:outdoorsTileSheet2:66"
+        ]
+      },
+      {
+        "page": "Forest-through-Buildings",
+        "stop": "South bank \u00B7 cutaway",
+        "frames": [
+          "cliff:outdoorsTileSheet:822",
+          "cliff:outdoorsTileSheet:897"
+        ]
+      },
+      {
+        "page": "IslandNorthCave1",
+        "stop": "Island north cave",
+        "frames": [
+          "cliff:cave:0",
+          "cliff:cave:1",
+          "cliff:cave:10",
+          "cliff:cave:11",
+          "cliff:cave:12",
+          "cliff:cave:17",
+          "cliff:cave:18",
+          "cliff:cave:24",
+          "cliff:cave:25",
+          "cliff:cave:26",
+          "cliff:cave:27",
+          "cliff:cave:28",
+          "cliff:cave:29",
+          "cliff:cave:3",
+          "cliff:cave:35",
+          "cliff:cave:4",
+          "cliff:cave:41",
+          "cliff:cave:6",
+          "cliff:cave:7",
+          "cliff:cave:9"
+        ]
+      },
+      {
+        "page": "IslandSouthEastCave",
+        "stop": "Pirate cave rim",
+        "frames": [
+          "cliff:mine:104",
+          "cliff:mine:140",
+          "cliff:mine:197",
+          "cliff:mine:205",
+          "cliff:mine:213",
+          "cliff:mine:236",
+          "cliff:mine:72",
+          "cliff:mine:88"
+        ]
+      },
+      {
+        "page": "IslandSouthEastCave",
+        "stop": "Pirate cave roof",
+        "frames": [
+          "cliff:mine:102",
+          "cliff:mine:105",
+          "cliff:mine:118",
+          "cliff:mine:134",
+          "cliff:mine:28",
+          "cliff:mine:7",
+          "cliff:mine:73",
+          "cliff:mine:86",
+          "cliff:mine:89"
+        ]
+      },
+      {
+        "page": "IslandSouthEastCave",
+        "stop": "Pirate cove",
+        "frames": [
+          "cliff:mine:100",
+          "cliff:mine:103",
+          "cliff:mine:119",
+          "cliff:mine:120",
+          "cliff:mine:68",
+          "cliff:mine:70",
+          "cliff:mine:84",
+          "cliff:mine:97"
+        ]
+      },
+      {
+        "page": "IslandWestCave1",
+        "stop": "Island west cave",
+        "frames": [
+          "cliff:cave:2",
+          "cliff:cave:23"
+        ]
+      },
+      {
+        "page": "Island_N",
+        "stop": "Eastern cavern wall",
+        "frames": [
+          "cliff:island_tilesheet_1:412",
+          "cliff:island_tilesheet_1:413",
+          "cliff:island_tilesheet_1:414",
+          "cliff:island_tilesheet_1:415",
+          "cliff:island_tilesheet_1:443",
+          "cliff:island_tilesheet_1:445",
+          "cliff:island_tilesheet_1:446",
+          "cliff:island_tilesheet_1:447",
+          "cliff:island_tilesheet_1:475",
+          "cliff:island_tilesheet_1:477",
+          "cliff:island_tilesheet_1:478",
+          "cliff:island_tilesheet_1:479",
+          "cliff:island_tilesheet_1:510",
+          "cliff:island_tilesheet_1:511",
+          "cliff:island_tilesheet_1:542",
+          "cliff:island_tilesheet_1:543",
+          "cliff:island_tilesheet_1:575",
+          "cliff:island_tilesheet_1:604",
+          "cliff:island_tilesheet_1:605",
+          "cliff:island_tilesheet_1:606",
+          "cliff:island_tilesheet_1:607",
+          "cliff:island_tilesheet_1:631",
+          "cliff:island_tilesheet_1:637",
+          "cliff:island_tilesheet_1:638",
+          "cliff:island_tilesheet_1:669",
+          "cliff:island_tilesheet_1:697",
+          "cliff:island_tilesheet_1:700",
+          "cliff:island_tilesheet_1:701",
+          "cliff:island_tilesheet_1:729",
+          "cliff:island_tilesheet_1:732",
+          "cliff:island_tilesheet_1:733",
+          "cliff:island_tilesheet_1:764",
+          "cliff:island_tilesheet_1:765"
+        ]
+      },
+      {
+        "page": "Island_N",
+        "stop": "Island tunnel",
+        "frames": [
+          "cliff:outdoorsTileSheet:1708",
+          "cliff:outdoorsTileSheet:1710",
+          "cliff:outdoorsTileSheet:340"
+        ]
+      },
+      {
+        "page": "Island_N",
+        "stop": "Volcano mouth",
+        "frames": [
+          "cliff:island_tilesheet_1:1043",
+          "cliff:island_tilesheet_1:1044",
+          "cliff:island_tilesheet_1:1045",
+          "cliff:island_tilesheet_1:1046",
+          "cliff:island_tilesheet_1:1050",
+          "cliff:island_tilesheet_1:1055",
+          "cliff:island_tilesheet_1:1075",
+          "cliff:island_tilesheet_1:1076",
+          "cliff:island_tilesheet_1:1077",
+          "cliff:island_tilesheet_1:1078",
+          "cliff:island_tilesheet_1:1082",
+          "cliff:island_tilesheet_1:1087",
+          "cliff:island_tilesheet_1:442",
+          "cliff:island_tilesheet_1:444",
+          "cliff:island_tilesheet_1:474",
+          "cliff:island_tilesheet_1:476",
+          "cliff:island_tilesheet_1:506",
+          "cliff:island_tilesheet_1:509",
+          "cliff:island_tilesheet_1:538",
+          "cliff:island_tilesheet_1:541",
+          "cliff:island_tilesheet_1:570",
+          "cliff:island_tilesheet_1:572",
+          "cliff:island_tilesheet_1:573",
+          "cliff:island_tilesheet_1:574",
+          "cliff:island_tilesheet_1:663",
+          "cliff:island_tilesheet_1:664",
+          "cliff:island_tilesheet_1:694",
+          "cliff:island_tilesheet_1:695",
+          "cliff:island_tilesheet_1:696",
+          "cliff:island_tilesheet_1:767"
+        ]
+      },
+      {
+        "page": "Island_N",
+        "stop": "Volcano west flank",
+        "frames": [
+          "cliff:island_tilesheet_1:602",
+          "cliff:island_tilesheet_1:603",
+          "cliff:island_tilesheet_1:665",
+          "cliff:island_tilesheet_1:668"
+        ]
+      },
+      {
+        "page": "Island_N",
+        "stop": "Waterfall arch",
+        "frames": [
+          "cliff:outdoorsTileSheet:1742",
+          "cliff:outdoorsTileSheet:1743",
+          "cliff:outdoorsTileSheet:1744",
+          "cliff:outdoorsTileSheet:1745",
+          "cliff:outdoorsTileSheet:1767",
+          "cliff:outdoorsTileSheet:1768",
+          "cliff:outdoorsTileSheet:1769",
+          "cliff:outdoorsTileSheet:1770",
+          "cliff:outdoorsTileSheet:1792",
+          "cliff:outdoorsTileSheet:1793",
+          "cliff:outdoorsTileSheet:1794",
+          "cliff:outdoorsTileSheet:1795",
+          "cliff:outdoorsTileSheet:1817",
+          "cliff:outdoorsTileSheet:1820"
+        ]
+      },
+      {
+        "page": "Island_N",
+        "stop": "Western cavern wall",
+        "frames": [
+          "cliff:island_tilesheet_1:410",
+          "cliff:island_tilesheet_1:634",
+          "cliff:island_tilesheet_1:635",
+          "cliff:island_tilesheet_1:636",
+          "cliff:island_tilesheet_1:662",
+          "cliff:island_tilesheet_1:666",
+          "cliff:island_tilesheet_1:667",
+          "cliff:island_tilesheet_1:698",
+          "cliff:island_tilesheet_1:699",
+          "cliff:island_tilesheet_1:726",
+          "cliff:island_tilesheet_1:727",
+          "cliff:island_tilesheet_1:728",
+          "cliff:island_tilesheet_1:730",
+          "cliff:island_tilesheet_1:731",
+          "cliff:island_tilesheet_1:758",
+          "cliff:island_tilesheet_1:759",
+          "cliff:island_tilesheet_1:760",
+          "cliff:island_tilesheet_1:761",
+          "cliff:island_tilesheet_1:762",
+          "cliff:island_tilesheet_1:763",
+          "cliff:island_tilesheet_1:766"
+        ]
+      },
+      {
+        "page": "Island_SE",
+        "stop": "Southeast island",
+        "frames": [
+          "cliff:outdoorsTileSheet:345"
+        ]
+      },
+      {
+        "page": "Island_Secret",
+        "stop": "Secret grove",
+        "frames": [
+          "cliff:outdoorsTileSheet:312",
+          "cliff:outdoorsTileSheet:338"
+        ]
+      },
+      {
+        "page": "Island_W",
+        "stop": "Western island coast",
+        "frames": [
+          "cliff:outdoorsTileSheet2:544",
+          "cliff:outdoorsTileSheet2:547",
+          "cliff:outdoorsTileSheet2:551",
+          "cliff:outdoorsTileSheet2:563",
+          "cliff:outdoorsTileSheet2:564",
+          "cliff:outdoorsTileSheet2:640",
+          "cliff:outdoorsTileSheet2:643",
+          "cliff:outdoorsTileSheet2:647",
+          "cliff:outdoorsTileSheet2:656",
+          "cliff:outdoorsTileSheet2:659",
+          "cliff:outdoorsTileSheet2:660",
+          "cliff:outdoorsTileSheet:441"
+        ]
+      },
+      {
+        "page": "Island_W-foam",
+        "stop": "Western island coast \u00B7 foam",
+        "frames": [
+          "cliff:outdoorsTileSheet2:576",
+          "cliff:outdoorsTileSheet2:579",
+          "cliff:outdoorsTileSheet2:583",
+          "cliff:outdoorsTileSheet2:595",
+          "cliff:outdoorsTileSheet2:596"
+        ]
+      },
+      {
+        "page": "Mine",
+        "stop": "Eastern rock face",
+        "frames": [
+          "cliff:mine:10",
+          "cliff:mine:109",
+          "cliff:mine:11",
+          "cliff:mine:110",
+          "cliff:mine:111",
+          "cliff:mine:125",
+          "cliff:mine:126",
+          "cliff:mine:127",
+          "cliff:mine:141",
+          "cliff:mine:142",
+          "cliff:mine:143",
+          "cliff:mine:15",
+          "cliff:mine:157",
+          "cliff:mine:158",
+          "cliff:mine:159",
+          "cliff:mine:175",
+          "cliff:mine:191",
+          "cliff:mine:206",
+          "cliff:mine:207",
+          "cliff:mine:223",
+          "cliff:mine:27",
+          "cliff:mine:31",
+          "cliff:mine:41",
+          "cliff:mine:43",
+          "cliff:mine:44",
+          "cliff:mine:59",
+          "cliff:mine:60",
+          "cliff:mine:61",
+          "cliff:mine:63",
+          "cliff:mine:9",
+          "cliff:mine:93"
+        ]
+      },
+      {
+        "page": "Mine",
+        "stop": "Mine east chamber",
+        "frames": [
+          "cliff:mine:106",
+          "cliff:mine:114",
+          "cliff:mine:116",
+          "cliff:mine:12",
+          "cliff:mine:13",
+          "cliff:mine:132",
+          "cliff:mine:133",
+          "cliff:mine:14",
+          "cliff:mine:148",
+          "cliff:mine:164",
+          "cliff:mine:180",
+          "cliff:mine:196",
+          "cliff:mine:216",
+          "cliff:mine:232",
+          "cliff:mine:25",
+          "cliff:mine:26",
+          "cliff:mine:29",
+          "cliff:mine:30",
+          "cliff:mine:42",
+          "cliff:mine:45",
+          "cliff:mine:46",
+          "cliff:mine:47",
+          "cliff:mine:57",
+          "cliff:mine:58",
+          "cliff:mine:62",
+          "cliff:mine:98"
+        ]
+      },
+      {
+        "page": "Mine",
+        "stop": "Mine entrance",
+        "frames": [
+          "cliff:mine:230",
+          "cliff:mine:231",
+          "cliff:mine:71",
+          "cliff:mine:75",
+          "cliff:mine:87",
+          "cliff:mine:90"
+        ]
+      },
+      {
+        "page": "Mine",
+        "stop": "Mine tunnel",
+        "frames": [
+          "cliff:mine:222"
+        ]
+      },
+      {
+        "page": "Mines/1",
+        "stop": "Mine stairwell",
+        "frames": [
+          "cliff:mine:115",
+          "cliff:mine:122",
+          "cliff:mine:188",
+          "cliff:mine:65",
+          "cliff:mine:66",
+          "cliff:mine:67",
+          "cliff:mine:69",
+          "cliff:mine:81",
+          "cliff:mine:82",
+          "cliff:mine:83",
+          "cliff:mine:99"
+        ]
+      },
+      {
+        "page": "Mines/10",
+        "stop": "Mine passage",
+        "frames": [
+          "cliff:mine:107",
+          "cliff:mine:108",
+          "cliff:mine:112",
+          "cliff:mine:113",
+          "cliff:mine:121",
+          "cliff:mine:123",
+          "cliff:mine:124",
+          "cliff:mine:74",
+          "cliff:mine:76",
+          "cliff:mine:80",
+          "cliff:mine:91",
+          "cliff:mine:92",
+          "cliff:mine:94",
+          "cliff:mine:96"
+        ]
+      },
+      {
+        "page": "Mines/11",
+        "stop": "Mine rock seam",
+        "frames": [
+          "cliff:mine:101",
+          "cliff:mine:117",
+          "cliff:mine:23",
+          "cliff:mine:24",
+          "cliff:mine:39",
+          "cliff:mine:40",
+          "cliff:mine:55",
+          "cliff:mine:56",
+          "cliff:mine:8",
+          "cliff:mine:85"
+        ]
+      },
+      {
+        "page": "Mines/VolcanoTemplate",
+        "stop": "Basalt gate",
+        "frames": [
+          "cliff:Mines/volcano_dungeon:107",
+          "cliff:Mines/volcano_dungeon:108",
+          "cliff:Mines/volcano_dungeon:109",
+          "cliff:Mines/volcano_dungeon:123",
+          "cliff:Mines/volcano_dungeon:75",
+          "cliff:Mines/volcano_dungeon:91",
+          "cliff:Mines/volcano_dungeon:92",
+          "cliff:Mines/volcano_dungeon:93"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "Mine rock portal",
+        "frames": [
+          "cliff:outdoorsTileSheet:483",
+          "cliff:outdoorsTileSheet:484",
+          "cliff:outdoorsTileSheet:485",
+          "cliff:outdoorsTileSheet:508",
+          "cliff:outdoorsTileSheet:510",
+          "cliff:outdoorsTileSheet:533",
+          "cliff:outdoorsTileSheet:535"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "Mountain ridge",
+        "frames": [
+          "cliff:outdoorsTileSheet:265",
+          "cliff:outdoorsTileSheet:266"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "Quarry approach",
+        "frames": [
+          "cliff:outdoorsTileSheet:319",
+          "cliff:outdoorsTileSheet:344",
+          "cliff:outdoorsTileSheet:369"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "Quarry east face",
+        "frames": [
+          "cliff:outdoorsTileSheet:605"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "Quarry mouth",
+        "frames": [
+          "cliff:outdoorsTileSheet2:0",
+          "cliff:outdoorsTileSheet2:68",
+          "cliff:outdoorsTileSheet:290",
+          "cliff:outdoorsTileSheet:315"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "Quarry waterfall",
+        "frames": [
+          "cliff:outdoorsTileSheet2:373",
+          "cliff:outdoorsTileSheet2:385",
+          "cliff:outdoorsTileSheet2:388",
+          "cliff:outdoorsTileSheet2:400",
+          "cliff:outdoorsTileSheet2:417",
+          "cliff:outdoorsTileSheet2:418",
+          "cliff:outdoorsTileSheet2:433",
+          "cliff:outdoorsTileSheet2:434"
+        ]
+      },
+      {
+        "page": "Mountain",
+        "stop": "South pass",
+        "frames": [
+          "cliff:outdoorsTileSheet:295",
+          "cliff:outdoorsTileSheet:320",
+          "cliff:outdoorsTileSheet:444",
+          "cliff:outdoorsTileSheet:469"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "East rail tunnel",
+        "frames": [
+          "cliff:outdoorsTileSheet:398",
+          "cliff:outdoorsTileSheet:646",
+          "cliff:outdoorsTileSheet:649",
+          "cliff:outdoorsTileSheet:772",
+          "cliff:outdoorsTileSheet:797",
+          "cliff:outdoorsTileSheet:799",
+          "cliff:outdoorsTileSheet:847",
+          "cliff:outdoorsTileSheet:872"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "High rail cut",
+        "frames": [
+          "cliff:outdoorsTileSheet2:48",
+          "cliff:outdoorsTileSheet2:54",
+          "cliff:outdoorsTileSheet:349",
+          "cliff:outdoorsTileSheet:373",
+          "cliff:outdoorsTileSheet:541",
+          "cliff:outdoorsTileSheet:823"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "Rail slope",
+        "frames": [
+          "cliff:outdoorsTileSheet2:33",
+          "cliff:outdoorsTileSheet2:50"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "Station return",
+        "frames": [
+          "cliff:outdoorsTileSheet:539"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "Station stairs",
+        "frames": [
+          "cliff:outdoorsTileSheet2:1",
+          "cliff:outdoorsTileSheet2:2",
+          "cliff:outdoorsTileSheet2:40",
+          "cliff:outdoorsTileSheet2:41",
+          "cliff:outdoorsTileSheet2:57",
+          "cliff:outdoorsTileSheet2:8",
+          "cliff:outdoorsTileSheet:339",
+          "cliff:outdoorsTileSheet:520"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "Tunnel jambs",
+        "frames": [
+          "cliff:outdoorsTileSheet:399"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "Upper rail return",
+        "frames": [
+          "cliff:outdoorsTileSheet:419",
+          "cliff:outdoorsTileSheet:602"
+        ]
+      },
+      {
+        "page": "Railroad",
+        "stop": "West rail tunnel",
+        "frames": [
+          "cliff:outdoorsTileSheet:426",
+          "cliff:outdoorsTileSheet:429",
+          "cliff:outdoorsTileSheet:448",
+          "cliff:outdoorsTileSheet:500",
+          "cliff:outdoorsTileSheet:576"
+        ]
+      },
+      {
+        "page": "Summit",
+        "stop": "Summit rim",
+        "frames": [
+          "cliff:outdoorsTileSheet2:44",
+          "cliff:outdoorsTileSheet2:45",
+          "cliff:outdoorsTileSheet2:46",
+          "cliff:outdoorsTileSheet2:47",
+          "cliff:outdoorsTileSheet2:61",
+          "cliff:outdoorsTileSheet2:62",
+          "cliff:outdoorsTileSheet2:79",
+          "cliff:outdoorsTileSheet2:90",
+          "cliff:outdoorsTileSheet2:95"
+        ]
+      },
+      {
+        "page": "Summit",
+        "stop": "Summit west rim",
+        "frames": [
+          "cliff:outdoorsTileSheet2:59",
+          "cliff:outdoorsTileSheet2:60",
+          "cliff:outdoorsTileSheet2:74"
+        ]
+      },
+      {
+        "page": "Town",
+        "stop": "Town east rim",
+        "frames": [
+          "cliff:outdoorsTileSheet2:499",
+          "cliff:outdoorsTileSheet:291",
+          "cliff:outdoorsTileSheet:316",
+          "cliff:outdoorsTileSheet:341",
+          "cliff:outdoorsTileSheet:466",
+          "cliff:outdoorsTileSheet:491",
+          "cliff:outdoorsTileSheet:516"
+        ]
+      },
+      {
+        "page": "Town",
+        "stop": "Town east taper",
+        "frames": [
+          "cliff:outdoorsTileSheet:470",
+          "cliff:outdoorsTileSheet:495",
+          "cliff:outdoorsTileSheet:496",
+          "cliff:outdoorsTileSheet:521",
+          "cliff:outdoorsTileSheet:545",
+          "cliff:outdoorsTileSheet:546",
+          "cliff:outdoorsTileSheet:547",
+          "cliff:outdoorsTileSheet:548"
+        ]
+      },
+      {
+        "page": "Town",
+        "stop": "Town north rim",
+        "frames": [
+          "cliff:outdoorsTileSheet:517",
+          "cliff:outdoorsTileSheet:542"
+        ]
+      }
+    ]
+  },
   "outdoor": {
     "seasons": [
       "spring",
@@ -16,45 +1672,12 @@
       "winter"
     ],
     "profileTypes": 46,
-    "typesInReview": 15,
+    "typesInReview": 46,
     "distinctFrames": 83,
-    "framesInReview": 51,
+    "framesInReview": 83,
     "matchedColumns": 3261,
-    "matchedColumnsInReview": 2971,
-    "missingReviewFrames": [
-      296,
-      321,
-      346,
-      371,
-      396,
-      470,
-      495,
-      496,
-      520,
-      521,
-      522,
-      545,
-      546,
-      547,
-      548,
-      1633,
-      1635,
-      1658,
-      1660,
-      1683,
-      1685,
-      1708,
-      1710,
-      1906,
-      1907,
-      1908,
-      1931,
-      1932,
-      1933,
-      1956,
-      1957,
-      1958
-    ],
+    "matchedColumnsInReview": 3261,
+    "missingReviewFrames": [],
     "profiles": [
       {
         "stack": [
@@ -64,6 +1687,9 @@
           365
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Forest (11,34) \u00B7 Western steps",
+        "distance": 2,
         "placements": 44,
         "first": "Maps/Farm_FourCorners (58,6)",
         "locations": [
@@ -95,6 +1721,9 @@
           370
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Backwoods (24,26) \u00B7 Trail bend",
+        "distance": 2,
         "placements": 49,
         "first": "Maps/Backwoods (29,22)",
         "locations": [
@@ -133,7 +1762,10 @@
           346,
           371
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (46,6) \u00B7 North bend and taper",
+        "distance": 3,
         "placements": 19,
         "first": "Maps/Farm (46,6)",
         "locations": [
@@ -165,7 +1797,10 @@
           346,
           396
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (47,5) \u00B7 North bend and taper",
+        "distance": 4,
         "placements": 27,
         "first": "Maps/Farm (47,5)",
         "locations": [
@@ -200,6 +1835,9 @@
           442
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Mining (4,8) \u00B7 Hill-top diagonal",
+        "distance": 2,
         "placements": 208,
         "first": "Maps/Backwoods (21,8)",
         "locations": [
@@ -246,6 +1884,9 @@
           443
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Mining (68,25) \u00B7 Hill-top east turn",
+        "distance": 2,
         "placements": 159,
         "first": "Maps/Backwoods (22,7)",
         "locations": [
@@ -292,7 +1933,10 @@
           448,
           443
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest (9,63) \u00B7 Forest diagonal",
+        "distance": 2,
         "placements": 5,
         "first": "Maps/Forest (9,63)",
         "locations": [
@@ -317,6 +1961,9 @@
           539
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Forest (114,88) \u00B7 Forest east bank",
+        "distance": 3,
         "placements": 123,
         "first": "Maps/Backwoods (27,7)",
         "locations": [
@@ -360,7 +2007,10 @@
           518,
           539
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest (9,33) \u00B7 Western steps",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Forest (9,33)",
         "locations": [
@@ -382,6 +2032,9 @@
           540
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Mining (58,49) \u00B7 Hill-top lower wall",
+        "distance": 2,
         "placements": 162,
         "first": "Maps/Backwoods (28,8)",
         "locations": [
@@ -427,7 +2080,10 @@
           516,
           541
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Mining (58,3) \u00B7 Hill-top shelf",
+        "distance": 7,
         "placements": 1,
         "first": "Maps/Farm_Mining (58,3)",
         "locations": [
@@ -449,6 +2105,9 @@
           541
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Island (42,16) \u00B7 Beach Farm ridge",
+        "distance": 2,
         "placements": 97,
         "first": "Maps/Farm_Island (42,16)",
         "locations": [
@@ -489,7 +2148,10 @@
           516,
           541
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Island_W (13,3) \u00B7 Western island",
+        "distance": 4,
         "placements": 6,
         "first": "Maps/Farm_Fishing (31,7)",
         "locations": [
@@ -514,6 +2176,9 @@
           541
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm (42,7) \u00B7 North bend and taper",
+        "distance": 2,
         "placements": 131,
         "first": "Maps/Backwoods_Staircase (40,22)",
         "locations": [
@@ -559,7 +2224,10 @@
           517,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Mining (20,20) \u00B7 Hill-top path",
+        "distance": 2,
         "placements": 10,
         "first": "Maps/Farm_FourCorners (35,50)",
         "locations": [
@@ -584,7 +2252,10 @@
           344,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Backwoods (28,22) \u00B7 Trail bend",
+        "distance": 6,
         "placements": 1,
         "first": "Maps/Backwoods (28,22)",
         "locations": [
@@ -604,7 +2275,10 @@
           517,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Backwoods (16,9) \u00B7 Northern trail",
+        "distance": 4,
         "placements": 4,
         "first": "Maps/Backwoods (16,9)",
         "locations": [
@@ -628,6 +2302,9 @@
           542
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/BusStop (10,20) \u00B7 Low road bank",
+        "distance": 2,
         "placements": 28,
         "first": "Maps/Backwoods (32,22)",
         "locations": [
@@ -664,6 +2341,9 @@
           542
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Mining (61,9) \u00B7 Hill-top shelf",
+        "distance": 1,
         "placements": 185,
         "first": "Maps/Backwoods (23,7)",
         "locations": [
@@ -711,7 +2391,10 @@
           448,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_FourCorners (5,7) \u00B7 Four Corners west",
+        "distance": 4,
         "placements": 2,
         "first": "Maps/Farm_Combat (5,7)",
         "locations": [
@@ -732,7 +2415,10 @@
           517,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Town (50,8) \u00B7 Town north rim",
+        "distance": 1,
         "placements": 54,
         "first": "Maps/Farm_FourCorners (40,28)",
         "locations": [
@@ -768,6 +2454,9 @@
           542
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_FourCorners (37,28) \u00B7 Four Corners center",
+        "distance": 2,
         "placements": 123,
         "first": "Maps/Backwoods (25,7)",
         "locations": [
@@ -812,6 +2501,9 @@
           542
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Mining (59,9) \u00B7 Hill-top shelf",
+        "distance": 1,
         "placements": 552,
         "first": "Maps/Backwoods (31,8)",
         "locations": [
@@ -861,7 +2553,10 @@
           518,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Backwoods (25,26) \u00B7 Trail bend",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Backwoods (25,26)",
         "locations": [
@@ -881,7 +2576,10 @@
           448,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Backwoods (18,9) \u00B7 Northern trail",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Backwoods (18,9)",
         "locations": [
@@ -901,7 +2599,10 @@
           517,
           542
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Island (38,16) \u00B7 Beach Farm ridge",
+        "distance": 2,
         "placements": 12,
         "first": "Maps/Farm_Island (38,16)",
         "locations": [
@@ -932,7 +2633,10 @@
           518,
           543
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Island (36,69) \u00B7 Beach Farm descent",
+        "distance": 4,
         "placements": 3,
         "first": "Maps/Farm (78,62)",
         "locations": [
@@ -954,7 +2658,10 @@
           518,
           543
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Town (84,18) \u00B7 Town steps",
+        "distance": 2,
         "placements": 9,
         "first": "Maps/Town (84,18)",
         "locations": [
@@ -982,7 +2689,10 @@
           518,
           543
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest (7,64) \u00B7 Forest diagonal",
+        "distance": 3,
         "placements": 14,
         "first": "Maps/Farm (74,62)",
         "locations": [
@@ -1010,7 +2720,10 @@
           518,
           543
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_FourCorners (38,28) \u00B7 Four Corners center",
+        "distance": 2,
         "placements": 43,
         "first": "Maps/Farm_FourCorners (38,28)",
         "locations": [
@@ -1044,7 +2757,10 @@
           518,
           543
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Island_SE (20,11) \u00B7 Southeast island",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Island_SE (20,11)",
         "locations": [
@@ -1064,7 +2780,10 @@
           518,
           543
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Mining (60,49) \u00B7 Hill-top lower wall",
+        "distance": 2,
         "placements": 10,
         "first": "Maps/Backwoods (17,9)",
         "locations": [
@@ -1091,6 +2810,9 @@
           543
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/BusStop (11,20) \u00B7 Low road bank",
+        "distance": 2,
         "placements": 92,
         "first": "Maps/Backwoods (24,7)",
         "locations": [
@@ -1137,6 +2859,9 @@
           543
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Mining (60,9) \u00B7 Hill-top shelf",
+        "distance": 1,
         "placements": 780,
         "first": "Maps/Backwoods (26,7)",
         "locations": [
@@ -1186,7 +2911,10 @@
           346,
           544
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (45,7) \u00B7 North bend and taper",
+        "distance": 2,
         "placements": 2,
         "first": "Maps/Farm (45,7)",
         "locations": [
@@ -1207,7 +2935,10 @@
           519,
           544
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Backwoods (28,26) \u00B7 Trail bend",
+        "distance": 2,
         "placements": 9,
         "first": "Maps/Backwoods (28,26)",
         "locations": [
@@ -1235,6 +2966,9 @@
           544
         ],
         "inAssembly": true,
+        "demo": true,
+        "review": "Maps/Farm_Island (39,16) \u00B7 Beach Farm ridge",
+        "distance": 1,
         "placements": 238,
         "first": "Maps/Backwoods (15,14)",
         "locations": [
@@ -1284,7 +3018,10 @@
           520,
           545
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (49,5) \u00B7 North bend and taper",
+        "distance": 5,
         "placements": 4,
         "first": "Maps/BusStop (9,5)",
         "locations": [
@@ -1306,7 +3043,10 @@
           521,
           546
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (50,5) \u00B7 North bend and taper",
+        "distance": 6,
         "placements": 4,
         "first": "Maps/BusStop (10,5)",
         "locations": [
@@ -1327,7 +3067,10 @@
           522,
           547
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (51,5) \u00B7 North bend and taper",
+        "distance": 7,
         "placements": 4,
         "first": "Maps/BusStop (11,5)",
         "locations": [
@@ -1347,7 +3090,10 @@
         "stack": [
           548
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (52,5) \u00B7 North bend and taper",
+        "distance": 8,
         "placements": 4,
         "first": "Maps/BusStop (12,5)",
         "locations": [
@@ -1370,7 +3116,10 @@
           1683,
           1708
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (33,7) \u00B7 Cave entrance",
+        "distance": 3,
         "placements": 9,
         "first": "Maps/Farm (33,7)",
         "locations": [
@@ -1398,7 +3147,10 @@
           1685,
           1710
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (35,7) \u00B7 Cave entrance",
+        "distance": 3,
         "placements": 10,
         "first": "Maps/Farm (35,7)",
         "locations": [
@@ -1427,7 +3179,10 @@
           1931,
           1956
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (7,7) \u00B7 Grandpa\u0027s shrine",
+        "distance": 3,
         "placements": 7,
         "first": "Maps/Farm (7,7)",
         "locations": [
@@ -1453,7 +3208,10 @@
           1932,
           1957
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (8,7) \u00B7 Grandpa\u0027s shrine",
+        "distance": 3,
         "placements": 7,
         "first": "Maps/Farm (8,7)",
         "locations": [
@@ -1479,7 +3237,10 @@
           1933,
           1958
         ],
-        "inAssembly": false,
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm (9,7) \u00B7 Grandpa\u0027s shrine",
+        "distance": 3,
         "placements": 6,
         "first": "Maps/Farm (9,7)",
         "locations": [
@@ -1501,6 +3262,8 @@
     "otherLayersOrPartialTapers": [
       {
         "stack": "Buildings 102/102/232/548",
+        "context": "partial taper",
+        "review": "Maps/Town-Christmas (118,16) \u00B7 Winter festival taper",
         "placements": 8,
         "first": "Maps/Town-Christmas (118,16)",
         "locations": [
@@ -1516,6 +3279,8 @@
       },
       {
         "stack": "Buildings 102/496/521/546",
+        "context": "partial taper",
+        "review": "Maps/Town-Christmas (116,16) \u00B7 Winter festival taper",
         "placements": 8,
         "first": "Maps/Town-Christmas (116,16)",
         "locations": [
@@ -1531,6 +3296,8 @@
       },
       {
         "stack": "Buildings 175/496/521/546",
+        "context": "partial taper",
+        "review": "Maps/Town (116,16) \u00B7 Town east taper",
         "placements": 10,
         "first": "Maps/Town (116,16)",
         "locations": [
@@ -1547,6 +3314,8 @@
       },
       {
         "stack": "Buildings 375/175/522/547",
+        "context": "partial taper",
+        "review": "Maps/Town (129,83) \u00B7 Town steps",
         "placements": 9,
         "first": "Maps/Town (129,83)",
         "locations": [
@@ -1563,6 +3332,8 @@
       },
       {
         "stack": "Buildings 401/175/232/548",
+        "context": "partial taper",
+        "review": "Maps/Town (118,16) \u00B7 Town east taper",
         "placements": 1,
         "first": "Maps/Town (118,16)",
         "locations": [
@@ -1571,6 +3342,8 @@
       },
       {
         "stack": "Buildings 470/495/520/545",
+        "context": "partial taper",
+        "review": "Maps/Town (115,16) \u00B7 Town east taper",
         "placements": 18,
         "first": "Maps/Town (115,16)",
         "locations": [
@@ -1587,6 +3360,8 @@
       },
       {
         "stack": "Front 469/494/519/544",
+        "context": "foreground return",
+        "review": "Maps/Mountain (21,40) \u00B7 South pass",
         "placements": 1,
         "first": "Maps/Mountain (21,40)",
         "locations": [
@@ -1595,6 +3370,8 @@
       },
       {
         "stack": "Paths 467/492/517/542",
+        "context": "non-rendered path",
+        "review": null,
         "placements": 1,
         "first": "Maps/Mountain (0,38)",
         "locations": [
@@ -1603,6 +3380,8 @@
       },
       {
         "stack": "Paths 468/493/518/543",
+        "context": "non-rendered path",
+        "review": null,
         "placements": 1,
         "first": "Maps/Mountain (1,38)",
         "locations": [
@@ -1611,6 +3390,8 @@
       },
       {
         "stack": "Paths 469/494/519/544",
+        "context": "non-rendered path",
+        "review": null,
         "placements": 1,
         "first": "Maps/Mountain (2,38)",
         "locations": [
@@ -1621,6 +3402,9 @@
     "otherStacks": [
       {
         "stack": "-1/1658/1683/1708",
+        "context": "cave jamb",
+        "review": "Maps/Mountain (102,17) \u00B7 Quarry mouth",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Mountain (102,17)",
         "locations": [
@@ -1629,6 +3413,9 @@
       },
       {
         "stack": "-1/1660/1685/1710",
+        "context": "cave jamb",
+        "review": "Maps/Mountain (104,17) \u00B7 Quarry mouth",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Mountain (104,17)",
         "locations": [
@@ -1637,6 +3424,9 @@
       },
       {
         "stack": "-1/315/340/365",
+        "context": "side return",
+        "review": "Maps/Island_W (20,2) \u00B7 Western island",
+        "distance": 4,
         "placements": 10,
         "first": "Maps/Island_W (20,2)",
         "locations": [
@@ -1654,6 +3444,9 @@
       },
       {
         "stack": "-1/316/341/366",
+        "context": "side return",
+        "review": "Maps/Island_W (21,2) \u00B7 Western island",
+        "distance": 4,
         "placements": 11,
         "first": "Maps/Island_W (21,2)",
         "locations": [
@@ -1672,6 +3465,9 @@
       },
       {
         "stack": "-1/319/344/369",
+        "context": "side return",
+        "review": "Maps/Mountain (18,40) \u00B7 South pass",
+        "distance": 5,
         "placements": 1,
         "first": "Maps/Mountain (18,40)",
         "locations": [
@@ -1680,6 +3476,9 @@
       },
       {
         "stack": "-1/320/345/370",
+        "context": "side return",
+        "review": "Maps/Mountain (30,2) \u00B7 Mountain ridge",
+        "distance": 4,
         "placements": 2,
         "first": "Maps/Mountain (30,2)",
         "locations": [
@@ -1688,6 +3487,9 @@
       },
       {
         "stack": "-1/392/417/442",
+        "context": "diagonal join",
+        "review": "Maps/Town (57,2) \u00B7 Town north rim",
+        "distance": 7,
         "placements": 10,
         "first": "Maps/Town (57,2)",
         "locations": [
@@ -1704,6 +3506,9 @@
       },
       {
         "stack": "-1/447/517/542",
+        "context": "crest outside the run",
+        "review": "Maps/Town (49,2) \u00B7 Town north rim",
+        "distance": 7,
         "placements": 20,
         "first": "Maps/Railroad (48,8)",
         "locations": [
@@ -1721,6 +3526,9 @@
       },
       {
         "stack": "-1/490/515/540",
+        "context": "diagonal join",
+        "review": "Maps/BusStop (30,2) \u00B7 Bus Stop rim",
+        "distance": 3,
         "placements": 2,
         "first": "Maps/BusStop (30,2)",
         "locations": [
@@ -1730,6 +3538,9 @@
       },
       {
         "stack": "-1/491/516/541",
+        "context": "crest outside the run",
+        "review": "Maps/Mountain (106,19) \u00B7 Quarry mouth",
+        "distance": 2,
         "placements": 21,
         "first": "Maps/Farm_Island (42,2)",
         "locations": [
@@ -1749,6 +3560,9 @@
       },
       {
         "stack": "-1/492/448/542",
+        "context": "crest outside the run",
+        "review": "Maps/Mountain (13,4) \u00B7 Mountain trail",
+        "distance": 2,
         "placements": 23,
         "first": "Maps/Island_N (25,53)",
         "locations": [
@@ -1767,6 +3581,9 @@
       },
       {
         "stack": "-1/492/517/542",
+        "context": "crest outside the run",
+        "review": "Maps/Town (102,2) \u00B7 Town east rim",
+        "distance": 4,
         "placements": 56,
         "first": "Maps/Mountain (21,4)",
         "locations": [
@@ -1784,6 +3601,9 @@
       },
       {
         "stack": "-1/493/518/543",
+        "context": "crest outside the run",
+        "review": "Maps/Mountain (28,2) \u00B7 Mountain ridge",
+        "distance": 4,
         "placements": 74,
         "first": "Maps/Mountain (28,2)",
         "locations": [
@@ -1801,6 +3621,9 @@
       },
       {
         "stack": "-1/494/519/544",
+        "context": "crest outside the run",
+        "review": "Maps/Farm_Fishing (37,7) \u00B7 Riverland cave",
+        "distance": 3,
         "placements": 2,
         "first": "Maps/Farm_Fishing (37,7)",
         "locations": [
@@ -1810,6 +3633,9 @@
       },
       {
         "stack": "16/491/516/541",
+        "context": "alternate cap",
+        "review": "Maps/Farm_FourCorners (36,28) \u00B7 Four Corners center",
+        "distance": 3,
         "placements": 4,
         "first": "Maps/Farm_FourCorners (36,28)",
         "locations": [
@@ -1818,6 +3644,9 @@
       },
       {
         "stack": "259/1906/1931/1956",
+        "context": "shrine",
+        "review": "Maps/Farm_Fishing (7,7) \u00B7 Riverland shrine",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Fishing (7,7)",
         "locations": [
@@ -1826,6 +3655,9 @@
       },
       {
         "stack": "259/1907/1932/1957",
+        "context": "shrine",
+        "review": "Maps/Farm_Fishing (8,7) \u00B7 Riverland shrine",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Fishing (8,7)",
         "locations": [
@@ -1834,6 +3666,9 @@
       },
       {
         "stack": "259/1908/1933/1958",
+        "context": "shrine",
+        "review": "Maps/Farm_Fishing (9,7) \u00B7 Riverland shrine",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Fishing (9,7)",
         "locations": [
@@ -1842,6 +3677,9 @@
       },
       {
         "stack": "259/491/516/541",
+        "context": "alternate cap",
+        "review": "Maps/Farm_Fishing (6,7) \u00B7 Riverland shrine",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Fishing (6,7)",
         "locations": [
@@ -1850,6 +3688,9 @@
       },
       {
         "stack": "259/494/519/544",
+        "context": "alternate cap",
+        "review": "Maps/Farm_Fishing (10,7) \u00B7 Riverland shrine",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Fishing (10,7)",
         "locations": [
@@ -1858,6 +3699,9 @@
       },
       {
         "stack": "290/489/514/539",
+        "context": "diagonal join",
+        "review": "Maps/Forest (116,89) \u00B7 Forest east bank",
+        "distance": 3,
         "placements": 3,
         "first": "Maps/Forest (116,89)",
         "locations": [
@@ -1868,6 +3712,9 @@
       },
       {
         "stack": "291/316/341/366",
+        "context": "side return",
+        "review": "Maps/Farm_Mining (21,20) \u00B7 Hill-top path",
+        "distance": 2,
         "placements": 94,
         "first": "Maps/Farm_FourCorners (36,50)",
         "locations": [
@@ -1900,6 +3747,9 @@
       },
       {
         "stack": "294/319/344/369",
+        "context": "side return",
+        "review": "Maps/Town (83,18) \u00B7 Town steps",
+        "distance": 2,
         "placements": 118,
         "first": "Maps/Backwoods (15,9)",
         "locations": [
@@ -1934,6 +3784,9 @@
       },
       {
         "stack": "296/321/346/443",
+        "context": "diagonal join",
+        "review": "Maps/Farm_Mining (3,8) \u00B7 Hill-top diagonal",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Farm_Mining (3,8)",
         "locations": [
@@ -1942,6 +3795,9 @@
       },
       {
         "stack": "320/493/518/543",
+        "context": "overlapping courses",
+        "review": "Maps/Forest-FlowerFestival (49,17) \u00B7 Flower Dance terraces",
+        "distance": 4,
         "placements": 2,
         "first": "Maps/Forest-FlowerFestival (49,17)",
         "locations": [
@@ -1951,6 +3807,9 @@
       },
       {
         "stack": "341/316/341/366",
+        "context": "side return",
+        "review": "Maps/Railroad (69,46) \u00B7 Station return",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Railroad (69,46)",
         "locations": [
@@ -1959,6 +3818,9 @@
       },
       {
         "stack": "344/319/344/369",
+        "context": "side return",
+        "review": "Maps/Railroad (0,46) \u00B7 West rail tunnel",
+        "distance": 5,
         "placements": 4,
         "first": "Maps/Mountain (3,4)",
         "locations": [
@@ -1968,6 +3830,9 @@
       },
       {
         "stack": "345/1658/1683/1708",
+        "context": "cave jamb",
+        "review": "Maps/Railroad (53,35) \u00B7 Tunnel jambs",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Railroad (53,35)",
         "locations": [
@@ -1976,6 +3841,9 @@
       },
       {
         "stack": "368/392/417/442",
+        "context": "diagonal join",
+        "review": "Maps/Farm_Island (40,69) \u00B7 Beach Farm descent",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Farm_Island (40,69)",
         "locations": [
@@ -1984,6 +3852,9 @@
       },
       {
         "stack": "370/491/516/541",
+        "context": "overlapping courses",
+        "review": "Maps/Farm_FourCorners (59,9) \u00B7 Four Corners return",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_FourCorners (59,9)",
         "locations": [
@@ -1992,6 +3863,9 @@
       },
       {
         "stack": "370/494/519/544",
+        "context": "overlapping courses",
+        "review": "Maps/Island_N (24,76) \u00B7 Island low ridge",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Island_N (24,76)",
         "locations": [
@@ -2000,6 +3874,9 @@
       },
       {
         "stack": "373/492/517/542",
+        "context": "overlapping courses",
+        "review": "Maps/Railroad (63,10) \u00B7 High rail cut",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Railroad (63,10)",
         "locations": [
@@ -2008,6 +3885,9 @@
       },
       {
         "stack": "413/491/516/541",
+        "context": "alternate cap",
+        "review": "Maps/Island_Secret (39,32) \u00B7 Secret grove",
+        "distance": 3,
         "placements": 2,
         "first": "Maps/Island_Secret (39,32)",
         "locations": [
@@ -2016,6 +3896,9 @@
       },
       {
         "stack": "413/494/519/544",
+        "context": "alternate cap",
+        "review": "Maps/Island_Secret (45,32) \u00B7 Secret grove",
+        "distance": 3,
         "placements": 2,
         "first": "Maps/Island_Secret (45,32)",
         "locations": [
@@ -2024,6 +3907,9 @@
       },
       {
         "stack": "419/319/344/369",
+        "context": "side return",
+        "review": "Maps/Mountain (89,22) \u00B7 Quarry approach",
+        "distance": 1,
         "placements": 1,
         "first": "Maps/Mountain (89,22)",
         "locations": [
@@ -2032,6 +3918,9 @@
       },
       {
         "stack": "446/1658/1683/1708",
+        "context": "cave jamb",
+        "review": "Maps/Farm_Ranching (87,55) \u00B7 Meadowlands cave",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Ranching (87,55)",
         "locations": [
@@ -2040,6 +3929,9 @@
       },
       {
         "stack": "446/1908/1933/1958",
+        "context": "shrine",
+        "review": "Maps/Farm_Ranching (15,9) \u00B7 Meadowlands ridge",
+        "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Ranching (15,9)",
         "locations": [
@@ -2048,6 +3940,9 @@
       },
       {
         "stack": "447/492/517/542",
+        "context": "overlapping courses",
+        "review": "Maps/Mountain (5,4) \u00B7 Mountain trail",
+        "distance": 6,
         "placements": 1,
         "first": "Maps/Mountain (5,4)",
         "locations": [
@@ -2056,6 +3951,9 @@
       },
       {
         "stack": "447/493/518/543",
+        "context": "overlapping courses",
+        "review": "Maps/Railroad (14,37) \u00B7 Rail slope",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Railroad (14,37)",
         "locations": [
@@ -2064,6 +3962,9 @@
       },
       {
         "stack": "465/490/515/540",
+        "context": "diagonal join",
+        "review": "Maps/Farm_Island (43,3) \u00B7 Beach Farm north bend",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Farm_Island (43,3)",
         "locations": [
@@ -2072,6 +3973,9 @@
       },
       {
         "stack": "465/492/493/523",
+        "context": "sewer opening and return",
+        "review": "Maps/Forest (96,99) \u00B7 Sewer mouth",
+        "distance": 1,
         "placements": 3,
         "first": "Maps/Forest (96,99)",
         "locations": [
@@ -2082,6 +3986,9 @@
       },
       {
         "stack": "467/315/340/365",
+        "context": "side return",
+        "review": "Maps/Island_W (14,3) \u00B7 Western island",
+        "distance": 3,
         "placements": 2,
         "first": "Maps/Island_W (14,3)",
         "locations": [
@@ -2090,6 +3997,9 @@
       },
       {
         "stack": "468/1658/1683/1708",
+        "context": "cave jamb",
+        "review": "Maps/Island_N (11,31) \u00B7 Island tunnel",
+        "distance": 1,
         "placements": 1,
         "first": "Maps/Island_N (11,31)",
         "locations": [
@@ -2098,6 +4008,9 @@
       },
       {
         "stack": "468/1660/1685/1710",
+        "context": "cave jamb",
+        "review": "Maps/Island_N (13,31) \u00B7 Island tunnel",
+        "distance": 1,
         "placements": 1,
         "first": "Maps/Island_N (13,31)",
         "locations": [
@@ -2106,6 +4019,9 @@
       },
       {
         "stack": "490/492/517/542",
+        "context": "overlapping courses",
+        "review": "Maps/Forest-FlowerFestival (55,29) \u00B7 Flower Dance return",
+        "distance": 1,
         "placements": 2,
         "first": "Maps/Forest-FlowerFestival (55,29)",
         "locations": [
@@ -2115,6 +4031,9 @@
       },
       {
         "stack": "492/1341/1366/1391",
+        "context": "sewer opening and return",
+        "review": "Maps/Forest (93,99) \u00B7 Sewer mouth",
+        "distance": 2,
         "placements": 3,
         "first": "Maps/Forest (93,99)",
         "locations": [
@@ -2125,6 +4044,9 @@
       },
       {
         "stack": "492/1343/1368/1393",
+        "context": "sewer opening and return",
+        "review": "Maps/Forest (95,99) \u00B7 Sewer mouth",
+        "distance": 1,
         "placements": 3,
         "first": "Maps/Forest (95,99)",
         "locations": [
@@ -2135,6 +4057,9 @@
       },
       {
         "stack": "492/493/518/543",
+        "context": "overlapping courses",
+        "review": "Maps/Mountain (14,4) \u00B7 Mountain trail",
+        "distance": 3,
         "placements": 5,
         "first": "Maps/Mountain (6,4)",
         "locations": [
@@ -2143,6 +4068,9 @@
       },
       {
         "stack": "493/1344/1369/1394",
+        "context": "sewer opening and return",
+        "review": "Maps/Forest (94,99) \u00B7 Sewer mouth",
+        "distance": 1,
         "placements": 3,
         "first": "Maps/Forest (94,99)",
         "locations": [
@@ -2153,6 +4081,9 @@
       },
       {
         "stack": "493/447/517/542",
+        "context": "overlapping courses",
+        "review": "Maps/Mountain (19,4) \u00B7 Mountain trail",
+        "distance": 8,
         "placements": 1,
         "first": "Maps/Mountain (19,4)",
         "locations": [
@@ -2161,6 +4092,9 @@
       },
       {
         "stack": "493/492/517/542",
+        "context": "overlapping courses",
+        "review": "Maps/Mountain (15,4) \u00B7 Mountain trail",
+        "distance": 4,
         "placements": 2,
         "first": "Maps/Mountain (15,4)",
         "locations": [
@@ -2169,6 +4103,9 @@
       },
       {
         "stack": "495/492/517/542",
+        "context": "overlapping courses",
+        "review": "Maps/Forest-FlowerFestival (50,17) \u00B7 Flower Dance terraces",
+        "distance": 4,
         "placements": 2,
         "first": "Maps/Forest-FlowerFestival (50,17)",
         "locations": [
@@ -2178,6 +4115,9 @@
       },
       {
         "stack": "518/1660/1685/1710",
+        "context": "cave jamb",
+        "review": "Maps/Railroad (55,35) \u00B7 Tunnel jambs",
+        "distance": 2,
         "placements": 1,
         "first": "Maps/Railroad (55,35)",
         "locations": [
@@ -2186,6 +4126,9 @@
       },
       {
         "stack": "518/493/518/543",
+        "context": "overlapping courses",
+        "review": "Maps/Forest-FlowerFestival (56,29) \u00B7 Flower Dance return",
+        "distance": 1,
         "placements": 2,
         "first": "Maps/Forest-FlowerFestival (56,29)",
         "locations": [
@@ -2199,6 +4142,67 @@
     {
       "family": "DesertTiles",
       "rule": "desert",
+      "inReview": [
+        6,
+        7,
+        10,
+        11,
+        22,
+        23,
+        26,
+        27,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        67,
+        68,
+        71,
+        72,
+        73,
+        74,
+        87,
+        88,
+        89,
+        90,
+        100,
+        103,
+        104,
+        105,
+        106,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170
+      ],
       "referenced": {
         "6": "Maps/Desert Buildings (46,4)",
         "7": "Maps/Desert Buildings (47,4)",
@@ -2267,6 +4271,7 @@
     {
       "family": "Mines/volcano_caldera",
       "rule": "palette only",
+      "inReview": [],
       "referenced": {
         "13": "Maps/Caldera Buildings (18,13)",
         "16": "Maps/Caldera Buildings (15,17)",
@@ -2322,6 +4327,16 @@
     {
       "family": "Mines/volcano_dungeon",
       "rule": "volcano",
+      "inReview": [
+        75,
+        91,
+        92,
+        93,
+        107,
+        108,
+        109,
+        123
+      ],
       "referenced": {
         "75": "Maps/Mines/VolcanoTemplate Buildings (10,6)",
         "91": "Maps/Mines/VolcanoTemplate Buildings (10,7)",
@@ -2436,6 +4451,14 @@
     {
       "family": "bugLandTiles",
       "rule": "bug lair",
+      "inReview": [
+        41,
+        42,
+        43,
+        49,
+        50,
+        51
+      ],
       "referenced": {
         "41": "Maps/BugLand Front (41,10)",
         "42": "Maps/BugLand Front (42,10)",
@@ -2450,6 +4473,30 @@
     {
       "family": "cave",
       "rule": "island cave",
+      "inReview": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        17,
+        18,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        35,
+        41
+      ],
       "referenced": {
         "0": "Maps/IslandNorthCave1 Buildings (0,0)",
         "1": "Maps/IslandNorthCave1 Buildings (2,1)",
@@ -2482,6 +4529,96 @@
     {
       "family": "island_tilesheet_1",
       "rule": "island cavern",
+      "inReview": [
+        410,
+        412,
+        413,
+        414,
+        415,
+        442,
+        443,
+        444,
+        445,
+        446,
+        447,
+        474,
+        475,
+        476,
+        477,
+        478,
+        479,
+        506,
+        509,
+        510,
+        511,
+        538,
+        541,
+        542,
+        543,
+        570,
+        572,
+        573,
+        574,
+        575,
+        602,
+        603,
+        604,
+        605,
+        606,
+        607,
+        631,
+        634,
+        635,
+        636,
+        637,
+        638,
+        662,
+        663,
+        664,
+        665,
+        666,
+        667,
+        668,
+        669,
+        694,
+        695,
+        696,
+        697,
+        698,
+        699,
+        700,
+        701,
+        726,
+        727,
+        728,
+        729,
+        730,
+        731,
+        732,
+        733,
+        758,
+        759,
+        760,
+        761,
+        762,
+        763,
+        764,
+        765,
+        766,
+        767,
+        1043,
+        1044,
+        1045,
+        1046,
+        1050,
+        1055,
+        1075,
+        1076,
+        1077,
+        1078,
+        1082,
+        1087
+      ],
       "referenced": {
         "410": "Maps/Island_N Front (37,0)",
         "412": "Maps/Island_N Buildings (56,11)",
@@ -2578,6 +4715,7 @@
     {
       "family": "island_tilesheet_1",
       "rule": "palette only",
+      "inReview": [],
       "referenced": {
         "1048": "Maps/Island_N Buildings (8,43)",
         "1049": "Maps/Island_N Buildings (4,45)",
@@ -2737,6 +4875,7 @@
     {
       "family": "island_tilesheet_2",
       "rule": "palette only",
+      "inReview": [],
       "referenced": {},
       "noPlacement": [
         19,
@@ -2748,6 +4887,136 @@
     {
       "family": "mine",
       "rule": "mine",
+      "inReview": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        132,
+        133,
+        134,
+        140,
+        141,
+        142,
+        143,
+        148,
+        157,
+        158,
+        159,
+        164,
+        175,
+        180,
+        188,
+        191,
+        196,
+        197,
+        205,
+        206,
+        207,
+        213,
+        214,
+        215,
+        216,
+        220,
+        221,
+        222,
+        223,
+        230,
+        231,
+        232,
+        236
+      ],
       "referenced": {
         "7": "Maps/IslandSouthEastCave Buildings (4,1)",
         "8": "Maps/IslandSouthEastCave Buildings (5,1)",
@@ -2929,6 +5198,7 @@
     {
       "family": "monsterGraveTiles",
       "rule": "palette only",
+      "inReview": [],
       "referenced": {
         "1": "Maps/Backwoods_GraveSite Buildings (34,4)",
         "3": "Maps/Backwoods_GraveSite Buildings (33,5)",
@@ -2945,55 +5215,22 @@
     {
       "family": "outdoorsTileSheet",
       "rule": "palette only",
+      "inReview": [],
       "referenced": {
         "217": "Maps/Farm Back (33,5)",
         "324": "Maps/Forest Back (93,103)",
-        "349": "Maps/Forest-FlowerFestival Buildings (27,18)",
-        "372": "Maps/Farm_Island Buildings (38,68)",
-        "373": "Maps/Railroad Buildings (21,4)",
-        "398": "Maps/Railroad Buildings (67,11)",
-        "399": "Maps/Forest Buildings (0,74)",
-        "426": "Maps/Railroad AlwaysFront (3,39)",
-        "429": "Maps/Railroad Buildings (6,39)",
-        "450": "Maps/Forest Buildings (119,93)",
-        "475": "Maps/Forest Buildings (119,94)",
-        "497": "Maps/Farm_Island Buildings (19,96)",
-        "498": "Maps/Forest Front (1,79)",
-        "500": "Maps/Forest Buildings (109,102)",
-        "508": "Maps/Mountain Buildings (53,4)",
         "509": "Maps/Farm Back (34,6)",
-        "523": "Maps/Farm_Mining Buildings (11,17)",
-        "525": "Maps/Forest-FlowerFestival Buildings (54,24)",
-        "533": "Maps/Mountain Buildings (53,5)",
-        "535": "Maps/Mountain Buildings (55,5)",
-        "550": "Maps/Forest-FlowerFestival Buildings (54,25)",
-        "575": "Maps/Forest Buildings (36,104)",
-        "576": "Maps/Railroad Buildings (3,45)",
-        "600": "Maps/Forest Buildings (118,100)",
-        "602": "Maps/Railroad Buildings (10,7)",
-        "605": "Maps/Mountain Buildings (124,8)",
-        "646": "Maps/Railroad Buildings (63,39)",
-        "649": "Maps/Railroad AlwaysFront (66,39)",
         "668": "Maps/Railroad Buildings (3,46)",
         "669": "Maps/Railroad Buildings (4,46)",
         "693": "Maps/Railroad Buildings (3,47)",
         "694": "Maps/Railroad Buildings (4,47)",
         "695": "Maps/Farm_Mining Buildings (13,16)",
-        "772": "Maps/Railroad AlwaysFront (67,40)",
-        "797": "Maps/Railroad Buildings (65,8)",
-        "799": "Maps/Railroad Buildings (66,45)",
-        "822": "Maps/Forest Buildings (17,99)",
-        "823": "Maps/Railroad Buildings (66,9)",
-        "847": "Maps/Forest Buildings (4,80)",
         "848": "Maps/Forest-FlowerFestival Front (45,28)",
         "849": "Maps/Forest-FlowerFestival Front (46,28)",
-        "872": "Maps/Railroad Front (67,44)",
         "873": "Maps/Forest-FlowerFestival Buildings (45,29)",
         "874": "Maps/Forest-FlowerFestival Buildings (46,29)",
-        "897": "Maps/Forest Buildings (17,102)",
         "898": "Maps/Forest-FlowerFestival Front (49,17)",
         "899": "Maps/Forest-FlowerFestival Front (50,17)",
-        "922": "Maps/Forest Buildings (5,84)",
         "923": "Maps/Forest-FlowerFestival Buildings (49,18)",
         "924": "Maps/Forest-FlowerFestival Buildings (50,18)",
         "1243": "Maps/Farm Back (70,28)",
@@ -3026,6 +5263,70 @@
     {
       "family": "outdoorsTileSheet",
       "rule": "outdoor rock mask",
+      "inReview": [
+        265,
+        266,
+        269,
+        270,
+        296,
+        321,
+        343,
+        346,
+        371,
+        396,
+        470,
+        495,
+        496,
+        520,
+        521,
+        522,
+        545,
+        546,
+        547,
+        548,
+        1341,
+        1343,
+        1344,
+        1366,
+        1368,
+        1369,
+        1391,
+        1393,
+        1394,
+        1633,
+        1634,
+        1635,
+        1658,
+        1659,
+        1660,
+        1683,
+        1685,
+        1708,
+        1710,
+        1742,
+        1743,
+        1744,
+        1745,
+        1767,
+        1768,
+        1769,
+        1770,
+        1792,
+        1793,
+        1794,
+        1795,
+        1817,
+        1820,
+        1906,
+        1907,
+        1908,
+        1931,
+        1932,
+        1933,
+        1956,
+        1957,
+        1958
+      ],
       "referenced": {
         "265": "Maps/Mountain Back (29,7)",
         "266": "Maps/Mountain Buildings (30,7)",
@@ -3096,6 +5397,72 @@
     {
       "family": "outdoorsTileSheet",
       "rule": "assembly",
+      "inReview": [
+        290,
+        291,
+        294,
+        295,
+        315,
+        316,
+        319,
+        320,
+        338,
+        339,
+        340,
+        341,
+        342,
+        344,
+        345,
+        365,
+        366,
+        367,
+        368,
+        369,
+        370,
+        391,
+        392,
+        393,
+        394,
+        416,
+        417,
+        418,
+        419,
+        438,
+        439,
+        440,
+        441,
+        442,
+        443,
+        444,
+        445,
+        446,
+        447,
+        448,
+        464,
+        465,
+        466,
+        467,
+        468,
+        469,
+        489,
+        490,
+        491,
+        492,
+        493,
+        494,
+        514,
+        515,
+        516,
+        517,
+        518,
+        519,
+        539,
+        540,
+        541,
+        542,
+        543,
+        544
+      ],
       "referenced": {
         "290": "Maps/BusStop Buildings (32,0)",
         "291": "Maps/BusStop Buildings (33,0)",
@@ -3166,14 +5533,251 @@
       "variantGaps": {}
     },
     {
+      "family": "outdoorsTileSheet",
+      "rule": "native return or landing",
+      "inReview": [
+        312,
+        322,
+        347,
+        349,
+        372,
+        373,
+        397,
+        398,
+        399,
+        426,
+        429,
+        450,
+        475,
+        483,
+        484,
+        485,
+        497,
+        498,
+        500,
+        508,
+        510,
+        523,
+        525,
+        533,
+        535,
+        550,
+        575,
+        576,
+        600,
+        602,
+        605,
+        646,
+        649,
+        772,
+        797,
+        799,
+        822,
+        823,
+        847,
+        872,
+        897,
+        922
+      ],
+      "referenced": {
+        "312": "Maps/Backwoods_Staircase Back (37,19)",
+        "322": "Maps/Farm_FourCorners Back (39,46)",
+        "347": "Maps/Farm_FourCorners Back (39,47)",
+        "349": "Maps/Forest-FlowerFestival Buildings (27,18)",
+        "372": "Maps/Farm_Island Buildings (38,68)",
+        "373": "Maps/Railroad Buildings (21,4)",
+        "397": "Maps/Farm_FourCorners Back (40,49)",
+        "398": "Maps/Railroad Buildings (67,11)",
+        "399": "Maps/Forest Buildings (0,74)",
+        "426": "Maps/Railroad AlwaysFront (3,39)",
+        "429": "Maps/Railroad Buildings (6,39)",
+        "450": "Maps/Forest Buildings (119,93)",
+        "475": "Maps/Forest Buildings (119,94)",
+        "483": "Maps/Mountain Buildings (53,3)",
+        "484": "Maps/Mountain Front (54,3)",
+        "485": "Maps/Mountain Buildings (55,3)",
+        "497": "Maps/Farm_Island Buildings (19,96)",
+        "498": "Maps/Forest Front (1,79)",
+        "500": "Maps/Forest Buildings (109,102)",
+        "508": "Maps/Mountain Buildings (53,4)",
+        "510": "Maps/Mountain Buildings (55,4)",
+        "523": "Maps/Farm_Mining Buildings (11,17)",
+        "525": "Maps/Forest-FlowerFestival Buildings (54,24)",
+        "533": "Maps/Mountain Buildings (53,5)",
+        "535": "Maps/Mountain Buildings (55,5)",
+        "550": "Maps/Forest-FlowerFestival Buildings (54,25)",
+        "575": "Maps/Forest Buildings (36,104)",
+        "576": "Maps/Railroad Buildings (3,45)",
+        "600": "Maps/Forest Buildings (118,100)",
+        "602": "Maps/Railroad Buildings (10,7)",
+        "605": "Maps/Mountain Buildings (124,8)",
+        "646": "Maps/Railroad Buildings (63,39)",
+        "649": "Maps/Railroad AlwaysFront (66,39)",
+        "772": "Maps/Railroad AlwaysFront (67,40)",
+        "797": "Maps/Railroad Buildings (65,8)",
+        "799": "Maps/Railroad Buildings (66,45)",
+        "822": "Maps/Forest Buildings (17,99)",
+        "823": "Maps/Railroad Buildings (66,9)",
+        "847": "Maps/Forest Buildings (4,80)",
+        "872": "Maps/Railroad Front (67,44)",
+        "897": "Maps/Forest Buildings (17,102)",
+        "922": "Maps/Forest Buildings (5,84)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
       "family": "outdoorsTileSheet2",
-      "rule": "palette only",
+      "rule": "native return or landing",
+      "inReview": [
+        0,
+        1,
+        2,
+        6,
+        7,
+        8,
+        16,
+        17,
+        22,
+        23,
+        32,
+        33,
+        34,
+        38,
+        39,
+        40,
+        41,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        57,
+        64,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        80,
+        82,
+        96,
+        98,
+        368,
+        371,
+        372,
+        373,
+        374,
+        375,
+        376,
+        377,
+        380,
+        381,
+        384,
+        385,
+        386,
+        387,
+        388,
+        389,
+        390,
+        391,
+        400,
+        401,
+        402,
+        403,
+        404,
+        417,
+        418,
+        420,
+        421,
+        433,
+        434,
+        436,
+        437,
+        438,
+        448,
+        449,
+        450,
+        451,
+        452,
+        453,
+        454,
+        455,
+        464,
+        465,
+        466,
+        467,
+        471,
+        480,
+        481,
+        482,
+        483,
+        486,
+        487,
+        496,
+        497,
+        498,
+        499,
+        501,
+        502,
+        503,
+        516,
+        517,
+        518,
+        519,
+        544,
+        545,
+        546,
+        547,
+        550,
+        551,
+        563,
+        564,
+        565,
+        566,
+        576,
+        577,
+        578,
+        579,
+        582,
+        583,
+        595,
+        596,
+        597,
+        598,
+        608,
+        609,
+        611,
+        612,
+        613,
+        624,
+        625,
+        626,
+        627,
+        628,
+        640,
+        641,
+        642,
+        643,
+        646,
+        647,
+        656,
+        657,
+        658,
+        659,
+        660,
+        661,
+        662,
+        663
+      ],
       "referenced": {
         "0": "Maps/Forest Buildings (89,101)",
         "1": "Maps/Forest Back (47,107)",
         "2": "Maps/Forest Buildings (2,82)",
-        "3": "Maps/Backwoods Front (21,6)",
-        "4": "Maps/Backwoods Front (36,5)",
         "6": "Maps/Forest Back2 (71,104)",
         "7": "Maps/Forest Buildings (4,77)",
         "8": "Maps/Railroad Back (27,35)",
@@ -3208,43 +5812,38 @@
         "82": "Maps/Forest Buildings (95,103)",
         "96": "Maps/Forest Front (93,104)",
         "98": "Maps/Forest Front (95,104)",
-        "173": "Maps/Forest Buildings (100,70)",
-        "175": "Maps/Forest Buildings (102,70)",
-        "189": "Maps/Forest Buildings (100,71)",
-        "191": "Maps/Forest Buildings (102,71)",
-        "205": "Maps/Forest Buildings (100,72)",
-        "207": "Maps/Forest Buildings (102,72)",
+        "368": "Maps/BusStop Buildings (61,11)",
+        "371": "Maps/BusStop Front (6,15)",
         "372": "Maps/BusStop Buildings (56,4)",
+        "373": "Maps/BusStop Buildings (63,12)",
+        "374": "Maps/BusStop Buildings (6,14)",
         "375": "Maps/Farm_Ranching Buildings (53,0)",
         "376": "Maps/BusStop Buildings (57,0)",
+        "377": "Maps/BusStop Buildings (58,0)",
+        "380": "Maps/BusStop Buildings (61,0)",
         "381": "Maps/BusStop Buildings (62,0)",
         "384": "Maps/BusStop Buildings (63,0)",
         "385": "Maps/BusStop Buildings (55,0)",
         "386": "Maps/BusStop Buildings (54,0)",
         "387": "Maps/BusStop Buildings (6,16)",
         "388": "Maps/BusStop Buildings (56,5)",
+        "389": "Maps/BusStop Buildings (63,13)",
+        "390": "Maps/Farm_Ranching Buildings (6,65)",
         "391": "Maps/Farm_Ranching Buildings (35,0)",
-        "392": "Maps/BusStop Buildings (57,1)",
-        "393": "Maps/BusStop Buildings (58,1)",
-        "394": "Maps/BusStop Buildings (59,1)",
-        "395": "Maps/BusStop Buildings (60,1)",
-        "396": "Maps/BusStop Buildings (61,1)",
-        "397": "Maps/BusStop Buildings (62,1)",
         "400": "Maps/BusStop Buildings (49,0)",
         "401": "Maps/BusStop Buildings (53,1)",
         "402": "Maps/BusStop Buildings (50,0)",
         "403": "Maps/BusStop Buildings (51,0)",
-        "409": "Maps/BusStop Buildings (58,2)",
-        "410": "Maps/BusStop Buildings (59,2)",
-        "411": "Maps/BusStop Buildings (60,2)",
-        "412": "Maps/BusStop Buildings (61,2)",
+        "404": "Maps/BusStop Buildings (50,1)",
         "417": "Maps/Farm_Ranching Buildings (45,3)",
         "418": "Maps/Farm_Ranching Buildings (46,3)",
         "420": "Maps/BusStop Buildings (50,2)",
+        "421": "Maps/BusStop Buildings (51,2)",
         "433": "Maps/Farm_Ranching Buildings2 (45,4)",
         "434": "Maps/Farm_Ranching Buildings2 (44,4)",
         "436": "Maps/BusStop Buildings (50,3)",
         "437": "Maps/BusStop Buildings (51,3)",
+        "438": "Maps/BusStop Buildings (7,14)",
         "448": "Maps/Farm_Ranching Buildings (8,5)",
         "449": "Maps/Forest Buildings (54,99)",
         "450": "Maps/Forest Buildings (55,99)",
@@ -3252,21 +5851,26 @@
         "452": "Maps/BusStop Buildings (50,4)",
         "453": "Maps/BusStop Buildings (51,4)",
         "454": "Maps/BusStop Buildings (7,15)",
+        "455": "Maps/BusStop Buildings (8,15)",
         "464": "Maps/Farm_Ranching Buildings (8,6)",
         "465": "Maps/Forest Buildings (54,100)",
         "466": "Maps/Forest Buildings (55,100)",
         "467": "Maps/Farm_Ranching Buildings (9,6)",
+        "471": "Maps/BusStop Buildings (9,17)",
         "480": "Maps/Farm_Ranching Buildings (8,7)",
         "481": "Maps/Forest Buildings (61,99)",
         "482": "Maps/Forest Buildings (64,99)",
         "483": "Maps/Farm_Ranching Buildings (9,7)",
+        "486": "Maps/BusStop Buildings (8,18)",
         "487": "Maps/BusStop Buildings (9,18)",
         "496": "Maps/Farm_Ranching Buildings2 (8,8)",
         "497": "Maps/Farm_Island Buildings2 (24,97)",
         "498": "Maps/Farm_Island Buildings2 (22,97)",
         "499": "Maps/Forest Back2 (65,100)",
+        "501": "Maps/Farm_Ranching Buildings (73,11)",
         "502": "Maps/BusStop Buildings (8,19)",
         "503": "Maps/BusStop Buildings (9,19)",
+        "516": "Maps/Farm_Ranching Buildings (72,12)",
         "517": "Maps/Farm_Ranching Buildings (73,12)",
         "518": "Maps/BusStop Buildings (8,20)",
         "519": "Maps/BusStop Buildings (9,20)",
@@ -3276,23 +5880,30 @@
         "547": "Maps/Farm_Island Buildings (101,28)",
         "550": "Maps/Farm_Island Buildings (12,5)",
         "551": "Maps/Farm_Island Buildings (13,5)",
+        "563": "Maps/Farm_Island Buildings (101,29)",
         "564": "Maps/Farm_Island Buildings (102,29)",
         "565": "Maps/Farm_Island Buildings (11,6)",
+        "566": "Maps/Farm_Island Buildings (12,6)",
         "576": "Maps/Farm_Island Buildings (106,35)",
         "577": "Maps/Farm_Island Buildings (0,8)",
         "578": "Maps/Farm_Island Buildings (1,8)",
         "579": "Maps/Farm_Island Buildings (101,28)",
         "582": "Maps/Farm_Island Buildings (12,5)",
         "583": "Maps/Farm_Island Buildings (13,5)",
+        "595": "Maps/Farm_Island Buildings (101,29)",
         "596": "Maps/Farm_Island Buildings (102,29)",
         "597": "Maps/Farm_Island Buildings (11,6)",
+        "598": "Maps/Farm_Island Buildings (12,6)",
         "608": "Maps/Farm_Island Buildings (91,28)",
         "609": "Maps/Farm_Island Buildings (92,28)",
         "611": "Maps/Farm_Island Back2 (25,96)",
         "612": "Maps/Farm_Island Back2 (26,96)",
         "613": "Maps/Farm_Island Back2 (3,6)",
         "624": "Maps/Farm_Island Buildings2 (91,29)",
+        "625": "Maps/Farm_Island Buildings (92,29)",
         "626": "Maps/Farm_Island Buildings2 (91,29)",
+        "627": "Maps/Farm_Island Buildings (92,29)",
+        "628": "Maps/Farm_Island Back2 (16,83)",
         "640": "Maps/Farm_Island Back2 (106,35)",
         "641": "Maps/Farm_Island Back2 (4,6)",
         "642": "Maps/Farm_Island Back2 (1,8)",
@@ -3306,7 +5917,34 @@
         "660": "Maps/Farm_Island Back2 (102,29)",
         "661": "Maps/Farm_Island Back2 (11,6)",
         "662": "Maps/Farm_Island Back2 (12,6)",
-        "663": "Maps/Farm_Island Back2 (13,6)",
+        "663": "Maps/Farm_Island Back2 (13,6)"
+      },
+      "noPlacement": [],
+      "variantGaps": {}
+    },
+    {
+      "family": "outdoorsTileSheet2",
+      "rule": "palette only",
+      "inReview": [],
+      "referenced": {
+        "3": "Maps/Backwoods Front (21,6)",
+        "4": "Maps/Backwoods Front (36,5)",
+        "173": "Maps/Forest Buildings (100,70)",
+        "175": "Maps/Forest Buildings (102,70)",
+        "189": "Maps/Forest Buildings (100,71)",
+        "191": "Maps/Forest Buildings (102,71)",
+        "205": "Maps/Forest Buildings (100,72)",
+        "207": "Maps/Forest Buildings (102,72)",
+        "392": "Maps/BusStop Buildings (57,1)",
+        "393": "Maps/BusStop Buildings (58,1)",
+        "394": "Maps/BusStop Buildings (59,1)",
+        "395": "Maps/BusStop Buildings (60,1)",
+        "396": "Maps/BusStop Buildings (61,1)",
+        "397": "Maps/BusStop Buildings (62,1)",
+        "409": "Maps/BusStop Buildings (58,2)",
+        "410": "Maps/BusStop Buildings (59,2)",
+        "411": "Maps/BusStop Buildings (60,2)",
+        "412": "Maps/BusStop Buildings (61,2)",
         "676": "Maps/Farm_Island Back2 (102,30)",
         "677": "Maps/Farm_Island Back2 (11,7)",
         "820": "Maps/Farm Back (34,51)",
@@ -3345,6 +5983,20 @@
     {
       "family": "outdoorsTileSheet2",
       "rule": "summit",
+      "inReview": [
+        44,
+        45,
+        46,
+        47,
+        59,
+        60,
+        61,
+        62,
+        74,
+        79,
+        90,
+        95
+      ],
       "referenced": {
         "44": "Maps/Summit Buildings (10,11)",
         "45": "Maps/Summit Buildings (11,11)",
@@ -3365,6 +6017,14 @@
     {
       "family": "outdoorsTileSheet2",
       "rule": "assembly",
+      "inReview": [
+        736,
+        737,
+        752,
+        753,
+        768,
+        769
+      ],
       "referenced": {
         "736": "Maps/Backwoods Back (13,31)",
         "737": "Maps/Backwoods Back (15,31)",

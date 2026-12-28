@@ -1,26 +1,41 @@
 # Cliff and base coverage
 
-[coverage.json](coverage.json) compares the installed map layouts and tilesheets with the shared cliff profiles and the four Cliffs assemblies in Object Review. The scan stores tile numbers, map names, sample positions and fit counts. No game art is included.
+In Object Review, **L** opens Cliffs, **[** and **]** change pages, and **J** and **Shift+J** step through the formations on the current map. Each review page reads a temporary copy of the installed layout. The copy keeps the original coordinates and neighboring tiles. It omits events, warps, actions and path markers. Only the chosen map loads when the page opens.
+
+## Finding a frame
+
+Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. The queue sorts pages by review priority. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
+
+The 110 stops span 30 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The four compact stair and cliff demonstrations remain in the queue.
 
 ## What the scan found
 
-The Stardew Valley 1.6.15 scan read 259 base layouts, including festival variants, and 116 textures under `Content/Maps`. All tile references resolved. The scan skipped 188 localized copies. Dynamic map changes, mods and procedural arrangements require separate live checks.
+The Stardew Valley 1.6.15 scan read 259 base layouts, including festival variants, and 116 textures under `Content/Maps`. All 919,629 frame references resolved. It skipped 188 localized copies. The scan stores IDs, map names, sample positions and counts. It ships no game artwork.
 
-| Outdoor library on the Buildings layer | Found | Shown in Cliffs |
+| Outdoor Buildings combinations | Four demonstrations | Stock layout tour |
 | --- | ---: | ---: |
-| Distinct vertical combinations from crest to base, including optional caps | 46 | 15 |
-| Distinct tiles in those combinations | 83 | 51 |
-| Placements of those combinations before live map edits | 3,261 | 2,971 |
+| Distinct combinations from crest to base | 15 | 46 of 46 |
+| Different frames in those combinations | 51 | 83 of 83 |
 
-The Cliffs queue has 70 IDs in total, including stairs and other pieces outside those wall combinations. All 70 have paint in all four seasons. Each of the 46 combinations generated a profile in spring, summer, fall and winter. Each profile fitted 11 to 16 columns out of 16. The profile test checks for a usable shape. It cannot verify joins, visibility, regional coverage or human approval.
+The 46 combinations occur 3,261 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits 11 to 16 columns per combination in each season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
 
-## Finding gaps
+The 54 other vertical sequences occur 512 times. All are present with their neighbors. They include 12 overlapping courses, 10 side returns, seven cave jambs, six diagonal joins, six runs with a missing upper tile, five alternate caps, four shrine sections and four sewer sections. These retain their existing terrain rules. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
-- In `outdoor.profiles`, filter on `inAssembly == false`. Each `stack` runs from top to base. `first` gives the map and zero-based tile coordinates of the foot. `locations` lists every matching map. `fittedColumns` follows the listed season order. Start with Four Corners at (40, 28) and (38, 28) for two common variants, then Farm at (47, 5) and (46, 6) for diagonal joins.
-- `outdoor.missingReviewFrames` lists the 32 individual tile IDs absent from the queue. A new combination may reuse pieces already on display. Review status and approval stay in [sprite-inventory.json](../../sprite-inventory.json).
-- `outdoor.otherStacks` lists 54 additional sequences detected by the terrain rules that lack a full library match. These include side returns, missing caps and entrances. A value of -1 means the same sheet had no tile at that position. `otherLayersOrPartialTapers` separates other layers and incomplete bends. Inspect the surroundings before promoting these to wall geometry.
-- `groups` indexes 16-pixel frames by sheet family and recognition rule, including regional cave, mine, island, desert, summit and volcano candidates. `referenced` maps each ID to its first use across all layers and animation frames. `noPlacement` lists painted frames with no static reference. `variantGaps` lists variants without that frame's paint. Some maps deliberately change the sheet at runtime.
-- The **palette only** group flags unclassified tiles with at least 48 matching pixels covering two thirds or more of their opaque area. It samples seasonal rock colors and removes shared grass colors. This can include unrelated scenery and miss cliffs with different palettes. The list is a starting point for visual inspection.
+| Sheet family | Selectable frames |
+| --- | ---: |
+| Seasonal outdoor | 168 |
+| Second outdoor, including the Summit | 161 |
+| Mines | 128 |
+| Island cavern | 88 |
+| Desert | 59 |
+| Compact caves | 22 |
+| Volcano | 8 |
+| Bug lair | 6 |
+| **Total** | **640** |
+
+The audit rebuilds all 34 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in every season. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
+
+The desert road tile 65 and mine backdrop tiles 77, 78, 79 and 95 have no cliff relief. Slots 567, 644 and 645 on the second outdoor sheet are transparent. The `groups` entries distinguish referenced frames, unplaced art and palette differences. The 97 unplaced volcano candidates and the single unplaced candidates on each of the mine and compact cave sheets have no static layout example. The **palette only** lists are color matches that can include props, soil, water and vegetation. Live procedural combinations, map edits and mods need separate checks.
 
 ## Reproduce
 
@@ -32,4 +47,4 @@ dotnet tools/cliff-audit/bin/Release/net8.0/CliffAudit.dll "$content" > /tmp/cli
 diff -u tools/cliff-audit/coverage.json /tmp/cliff-coverage.json
 ```
 
-The tool exits with an error for unresolved sheet references, missing seasonal paint on a review tile, or a matched profile with no fitted columns. Review gaps stay visible in the report even when those checks pass.
+The tool fails on missing or stale review IDs, unresolved sheets, invalid jumps, unsafe properties, missing paint, inaccessible frames, incomplete coverage of the matched and contextual courses, or a profile without a fitted column. After changing the route or frame rules, pass `src/CliffIndex.json` as a second argument to regenerate the compact page index, update the inventory, rebuild and repeat the audit.
