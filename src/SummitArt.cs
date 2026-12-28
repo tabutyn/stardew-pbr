@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 internal static class SummitArt
 {
-    internal const int Columns=16;
+    internal const int Columns=16, RimSearch=16;
     internal const byte Sky=0, Floor=1, Rim=2;
     internal static bool Sheet(string name)=>name.Replace((char)92,'/').EndsWith("_outdoorstilesheet2",
         StringComparison.OrdinalIgnoreCase);
@@ -18,6 +18,9 @@ internal static class SummitArt
 
     internal static bool Edge(int tile)=>tile is 44 or 45 or 46 or 47 or 59 or 60 or 61 or 62 or
         74 or 79 or 90 or 95;
+
+    internal static byte TerrainInk(int tile,Design prop,byte r,byte g,byte b,byte alpha)=>
+        alpha<128 || Model(prop) && Ink(prop,r,g,b)?Sky:Edge(tile)?Rim:Floor;
 
     internal static Design Prop(int tile)=>tile switch
     {

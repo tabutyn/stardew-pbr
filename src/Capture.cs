@@ -1013,7 +1013,11 @@ internal sealed partial class Capture
                 Array.Fill(world.OrbitMatte,true);
             }
         }
-        if(mapBuildings.Summit)world.SummitPaint=new byte[w*h];
+        if(mapBuildings.Summit)
+        {
+            world.SummitPaint=new byte[w*h];
+            ReadSummitCollar(farm,Pixels);
+        }
         if(mapBuildings.Gorge)
         {
             world.GorgeSpans=Array.ConvertAll(GorgeBridge.Spans,span=>span.Local(region));
@@ -1129,6 +1133,42 @@ internal sealed partial class Capture
             }
             world.ShoreToes[i]=toes;
         }
+    }
+
+    // The rim's slope depends on flat terrain up to one tile away.
+    // Snapshot the actual map paint outside the viewport for that search.
+    void ReadSummitCollar(GameLocation location,Func<Texture2D,Atlas> read)
+    {
+        int padding=SummitArt.RimSearch;
+        var map=location.Map;
+        var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==SummitArt.Columns && SummitArt.Sheet(s.ImageSource));
+        if(sheet==null || read(Game1.content.Load<Texture2D>(sheet.ImageSource)) is not {Art:{ } ink,Width:256} atlas)return;
+        var visible=new Rectangle(region.X,region.Y,w,h);
+        var area=visible;
+        area.Inflate(padding,padding);
+        var paint=new byte[area.Width*area.Height];
+        foreach(string name in new[]{"Back","Buildings","Buildings2","Front","AlwaysFront"})
+        {
+            if(map.GetLayer(name) is not { } layer)continue;
+            for(int y=Math.Max(0,area.Top/16);y<Math.Min(layer.LayerHeight,(area.Bottom+15)/16);y++)
+            for(int x=Math.Max(0,area.Left/16);x<Math.Min(layer.LayerWidth,(area.Right+15)/16);x++)
+            {
+                int left=x*16,top=y*16;
+                if(visible.Contains(left,top) && visible.Contains(left+15,top+15))continue;
+                if(layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet || tile.TileIndex<0)continue;
+                int id=tile.TileIndex,u=id%SummitArt.Columns*16,v=id/SummitArt.Columns*16;
+                if(v+16>atlas.Height)continue;
+                var prop=mapBuildings.Match(atlas.Name,x,y,left-region.X,top-region.Y,u,v,16,16)?.Design??Design.None;
+                for(int row=Math.Max(area.Top,top);row<Math.Min(area.Bottom,top+16);row++)
+                for(int col=Math.Max(area.Left,left);col<Math.Min(area.Right,left+16);col++)
+                {
+                    var art=ink[(v+row-top)*atlas.Width+u+col-left];
+                    byte surface=SummitArt.TerrainInk(id,prop,art.R,art.G,art.B,art.A);
+                    if(surface!=SummitArt.Sky)paint[(row-area.Top)*area.Width+col-area.Left]=surface;
+                }
+            }
+        }
+        world.SummitCollar=paint;
     }
 
     static (int Width,Atlas Source)? ReadReviewBank(GameLocation location,Func<Texture2D,Atlas> read)
@@ -2289,18 +2329,21 @@ internal sealed partial class Capture
                 bool inside=x>=left && x<right && y>=top && y<bottom;
                 int index=y*w+x;
                 if(!summitTile && (!inside || summit[index]==SummitArt.Sky))continue;
-                if(inside && summitTile && sample is Color edgeInk && (summitProp==Design.None ||
-                    !SummitArt.Ink(summitProp,edgeInk.R,edgeInk.G,edgeInk.B)))
+                if(inside && summitTile && sample is Color edgeInk)
                 {
                     int tileIndex=px/16+SummitArt.Columns*(py/16);
-                    summit[index]=SummitArt.Edge(tileIndex)?SummitArt.Rim:SummitArt.Floor;
-                    if(summitProp!=Design.None)
+                    byte terrainInk=SummitArt.TerrainInk(tileIndex,summitProp,edgeInk.R,edgeInk.G,edgeInk.B,edgeInk.A);
+                    if(terrainInk!=SummitArt.Sky)
                     {
-                        var tint=q.Tint;
-                        underlay[index]=new Color(edgeInk.R*tint.R/255,edgeInk.G*tint.G/255,edgeInk.B*tint.B/255).PackedValue;
-                        owner[index]=0;
-                        if(actors!=null)actors[index]=false;
-                        continue;
+                        summit[index]=terrainInk;
+                        if(summitProp!=Design.None)
+                        {
+                            var tint=q.Tint;
+                            underlay[index]=new Color(edgeInk.R*tint.R/255,edgeInk.G*tint.G/255,edgeInk.B*tint.B/255).PackedValue;
+                            owner[index]=0;
+                            if(actors!=null)actors[index]=false;
+                            continue;
+                        }
                     }
                 }
             }

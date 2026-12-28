@@ -21,7 +21,7 @@ internal sealed class WorldGeometry
     internal JunglePaint[]? Jungle;
     internal bool[]? CavernPaint;
     internal HashSet<int>? CavernPlants;
-    internal byte[]? SummitPaint;
+    internal byte[]? SummitPaint, SummitCollar;
     public RimApproaches? Rim;
     internal readonly List<(int Left,int Right,int Start,int Rise)> ShelfApproaches=new();
     internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();

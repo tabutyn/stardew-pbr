@@ -730,7 +730,7 @@ internal sealed partial class Terrain
             }
         }
         FitMineWalls(f);
-        FitSummitEdges();
+        FitSummitEdges(f.World.SummitCollar);
         FitTunnelWalls(f.Area);
         FitBusStopBluffs(f);
         BuildDesertCliffs(f);
@@ -839,6 +839,7 @@ internal sealed partial class Terrain
         FitMountainTrailCliffs(f);
         FitMountainEastCliff(f);
         FitMountainMineCliff(f);
+        FitBusStopNorthCliff(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitBeachFarmEastReturn(f.Area);
@@ -1660,6 +1661,12 @@ internal sealed partial class Terrain
             if((uint)col<SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft &&
                 (uint)row<SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop)
                 return apron.Turf(col,row)?normal:apron.RockNormal(col,row,normal,side);
+        }
+        if(frame.Profiles?.BusStopNorthInk is { } north)
+        {
+            int col=x+frame.Area.X-BusStopNorthCliff.Left,row=y+frame.Area.Y;
+            if((uint)col<BusStopNorthCliff.Right-BusStopNorthCliff.Left && (uint)row<BusStopNorthCliff.Bottom)
+                return north.Turf(col,row)?normal:north.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
         }
         if(frame.Profiles?.IslandSoutheastInk is { } cove)
         {
