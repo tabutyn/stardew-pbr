@@ -449,6 +449,30 @@ internal static class TownDetailChecks
             nativeBed.Hit(23,8,out float flower,out _) && snowBed.Hit(23,8,out float frost,out _) && flower>frost+2 &&
             !nativeBed.Hit(60,39,out _,out _),
             "the stepped wood planter keeps both toes, recessed soil and separate rooted native leaves");
+        var capArt=SmallArt(16,(x,y)=>y is >=2 and <=8 && Math.Abs(x-8)<=Math.Min(5,y-1) ||
+            x is >=6 and <=9 && y is >=9 and <=13);
+        var fungus=Builder.TownHardware(Design.TownCap,16,16,capArt);
+        check(Exact(fungus,capArt) &&
+            fungus.Hit(8,3,out float capCrown,out _) && capCrown>9 &&
+            fungus.Hit(8,13,out float bulb,out _) && bulb<.85f,
+            "the native mushroom crown rolls onto its own grounded stem");
+        var markerArt=SmallArt(16,(x,y)=>y<14 && (y<3?x>=4-y && x<12+y:x is >=2 and <=12));
+        var marker=Builder.TownHardware(Design.TownMarker,16,16,markerArt);
+        check(Exact(marker,markerArt) && marker.Hit(8,0,out float topStone,out _) && topStone>10 &&
+            TownNative.MarkerGround(11,0xff12b971u) && TownNative.MarkerGround(11,0xff2ca3f7u) &&
+            TownNative.MarkerGround(13,0xff01040au) && !TownNative.MarkerGround(11,0xff8b7e85u),
+            "the native marker has a bevelled cap and its seasonal grass and shade stay on the ground");
+        var toolArt=SmallArt(48,(x,y)=>y is >=12 and <=14 && x is >=5 and <=11 ||
+            y is >=15 and <=31 && x is >=7 and <=9 ||
+            y is >=32 and <=40 && x is >=4 and <=12 ||
+            y>=41 && x is >=1 and <=14);
+        var fittedSpade=Builder.TownHardware(Design.TownSpade,16,48,toolArt);
+        check(Exact(fittedSpade,toolArt) &&
+            fittedSpade.Hit(8,13,out float grip,out _) && grip>23 &&
+            fittedSpade.Hit(8,36,out float scoop,out _) && scoop is >4 and <7 &&
+            fittedSpade.Hit(8,44,out float boardRise,out var boardSurface) && boardRise<=1.45f &&
+            boardSurface.Z>.99f,
+            "the painted spade handle, blade and horizontal board keep independent depths and normals");
         var spade=Build(Design.TownSpade,16,48);
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),

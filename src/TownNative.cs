@@ -31,6 +31,10 @@ internal static class TownNative
     internal static bool TireShade(uint ink)=>
         (ink&0xffffff) is 0x0b0e13 or 0x08040d or 0x01040a;
 
+    internal static bool MarkerGround(int row,uint ink)=>row>=9 &&
+        (ink&0xffffff) is 0x064118 or 0x0f9359 or 0x12b971 or 0x0b0e13 or 0x090c11 or
+            0x464a9e or 0x416bd0 or 0x2ca3f7 or 0x08040d or 0x07030b or 0x01040a or 0x010408;
+
     internal static bool FitFacade(Sprite sprite)=>sprite switch
     {
         {Design:Design.MapCommunityHall,Width:192,Height:160}=>true,

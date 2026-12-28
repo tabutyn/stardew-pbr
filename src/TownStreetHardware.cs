@@ -18,8 +18,8 @@ internal sealed partial class Builder
         d==Design.TownStump && w==16 && h==32 ||
         d==Design.TownPebble && w==16 && h==16 ||
         d==Design.TownPair && w==16 && h==32 ||
-        (d is Design.TownParcel or Design.TownTire) && w==16 && h==16 ||
-        d==Design.TownMail && w==16 && h==32;
+        (d is Design.TownParcel or Design.TownTire or Design.TownCap or Design.TownMarker) && w==16 && h==16 ||
+        d==Design.TownMail && w==16 && h==32 || d==Design.TownSpade && w==16 && h==48;
 
     internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
@@ -41,6 +41,9 @@ internal sealed partial class Builder
             case Design.TownParcel: depth=builder.FitTownCrate(h,Ink);break;
             case Design.TownTire: depth=builder.FitTownTire(Ink);break;
             case Design.TownMail: depth=builder.FitTownMail(Ink);break;
+            case Design.TownCap: depth=builder.FitTownCap(Ink);break;
+            case Design.TownMarker: depth=builder.FitTownMarker(Ink);break;
+            case Design.TownSpade: depth=builder.FitTownSpade(Ink);break;
             case Design.TownSideBench:
             case Design.TownRightBench:
                 builder.FitTownSideBench(design==Design.TownRightBench,Ink);depth=30;break;
@@ -199,6 +202,60 @@ internal sealed partial class Builder
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    int FitTownCap(Func<int,int,bool> ink)
+    {
+        const int size=16;
+        int end=size;
+        while(end>0 && !Enumerable.Range(0,size).Any(x=>ink(x,end-1)))end--;
+        float toe=size-end;
+        int stem=AppendPaintedVolume(size,size,(x,y)=>y>=9 && ink(x,y),(x,y,_)=>
+        {
+            float z=Math.Max(0,size-y-toe-.68f);
+            return (z,Math.Max(0,z-2.45f));
+        },compact:true);
+        int cap=AppendPaintedVolume(size,size,(x,y)=>y<9 && ink(x,y),(x,y,_)=>
+        {
+            float across=Math.Clamp(MathF.Abs(x-8)/5.3f,0,1);
+            float round=MathF.Sqrt(1-across*across);
+            float z=Math.Clamp(size-y-toe-.7f-1.3f*(1-round),0,8.7f+2.1f*round);
+            return (z,Math.Clamp(size-y-toe-6.6f+1.2f*(1-round),0,z));
+        },compact:true);
+        return Math.Max(stem,cap);
+    }
+
+    int FitTownMarker(Func<int,int,bool> ink)
+    {
+        const int size=16;
+        return AppendPaintedVolume(size,size,ink,(x,y,_)=>
+        {
+            // The narrow bevel rolls across the two upper corners.
+            // The whole face sits on the stone's distinct lower toe.
+            float bevel=Math.Clamp((MathF.Abs(x-8)-4.35f)/2.4f,0,1);
+            float z=Math.Clamp(size-y-1.45f-.75f*bevel,0,10.9f-2.1f*bevel*bevel);
+            return (z,Math.Clamp(size-y-6.85f+.8f*bevel,0,z));
+        },compact:true);
+    }
+
+    int FitTownSpade(Func<int,int,bool> ink)
+    {
+        const int w=16,h=48;
+        bool Blade(int x,int y)=>y<41 && (y>=32 || y>=30 && (x<7 || x>9));
+        int handle=AppendPaintedVolume(w,h,(x,y)=>y<32 && !Blade(x,y) && ink(x,y),(x,y,_)=>
+        {
+            float z=h-y-10.9f+.23f*(y-12);
+            return (z,z-1.15f);
+        },compact:true);
+        int blade=AppendPaintedVolume(w,h,(x,y)=>Blade(x,y) && ink(x,y),(x,y,_)=>
+        {
+            float rim=Math.Clamp(MathF.Abs(x-8.15f)/4.65f,0,1);
+            float z=Math.Max(.18f,h-y-6.15f-.8f*rim*rim);
+            return (z,Math.Max(0,z-.85f));
+        },compact:true);
+        int board=AppendPaintedVolume(w,h,(x,y)=>y>=41 && ink(x,y),(x,y,_)=>
+            (Math.Min(h-y,1.45f),0),compact:true);
+        return Math.Max(handle,Math.Max(blade,board));
     }
 
     int FitTownMail(Func<int,int,bool> ink)

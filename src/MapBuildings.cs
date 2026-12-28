@@ -1632,6 +1632,7 @@ internal sealed partial class MapBuildings
         Design.MapTownSwings or Design.MapTownSlide=>!TownNative.PlaygroundSand(ink.R,ink.G,ink.B,v/16),
         Design.MapTownBin=>!TownBinArt.GroundShade(u,v,ink.PackedValue),
         Design.TownTire=>!TownNative.TireShade(ink.PackedValue),
+        Design.TownMarker=>!TownNative.MarkerGround(v%16,ink.PackedValue),
         Design.TownGrave or Design.TownGraveSide=>!TownMarkerArt.GroundShade(u,v,ink.PackedValue),
         Design.TownTuft=>TownDetails.Blade(u%16,v%16),
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
