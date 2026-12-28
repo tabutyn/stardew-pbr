@@ -438,7 +438,7 @@ internal static class GeometryTests
         var crate=Builder.Make(Designs.Craft(119,"Crate"),16,21,10);
         var barrel=Builder.Make(Designs.Craft(118,"Barrel"),16,27,12);
         var upright=Builder.Make(Designs.Craft(35,"Basic Log"),16,21,9);
-        var sawn=Builder.Make(Designs.Craft(46,"Log Section"),16,20,12);
+        var sawn=Builder.Make(Designs.Craft(46,"Log Section"),16,18,14);
         check(Designs.Craft(121,"Crate")==Design.IceCrate && Designs.Craft(125,"Crate")==Design.SandCrate &&
               Designs.Craft(262,"Barrel")==Design.CavernBarrel && Designs.Craft(78)==Design.StoneHeap &&
               MinePropArt.Solid(253) && !MinePropArt.Solid(171),
@@ -447,9 +447,9 @@ internal static class GeometryTests
               barrel.Column(7,5)<barrel.Column(14,5) && barrel.Column(7,5)>10,
             "crate lids and barrel caps sit below their actual surrounding rims");
         check(upright.WorldFaces.Max(f=>f.A.Z)>sawn.WorldFaces.Max(f=>f.A.Z)+2 &&
-              sawn.WorldFaces.Any(f=>f.Normal==Vector3.UnitY && f.A.Y>-.9f) &&
+              sawn.WorldFaces.Any(f=>f.Normal==Vector3.UnitZ && f.A.Z==4) &&
               sawn.WorldFaces.Any(f=>f.A.Z==0),
-            "the upright timber sits on its foot and the low log has an end grain face");
+            "the upright timber sits on its foot and the short log has an upward end grain face");
         const int drum=463,flute=464;
         var stoneBlock=Builder.Make(Designs.Small("Drum Block"),16,15,9);
         var timberBlock=Builder.Make(Designs.Small("Flute Block"),16,15,9);
@@ -1021,7 +1021,7 @@ internal static class GeometryTests
                 new Sprite(Kind.Windmill,12,16,64,128,front,32,Design.Mill)},Array.Empty<Vector2>());
         var farm=new Scene(frame);
         var row=Enumerable.Range(22,28).ToArray();
-        check(row.All(x=>farm.Blockers[(front-2)*width+x]>=4 &&
+        check(row.All(x=>farm.Blockers[(front-2)*width+x] is 2 or 3 &&
             farm.BlockerOwner[(front-2)*width+x]==1 && farm.Blockers[(front-1)*width+x]==0),
             "mill stone footing spans the flat front and ends at the visible ground line");
         var sun=new Sky(Vector3.Normalize(new Vector3(0,-1,1)),Vector3.One,Vector3.One,Vector3.Zero,0);

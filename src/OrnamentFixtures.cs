@@ -12,7 +12,7 @@ internal sealed partial class Builder
 {
     static (int Width,int Depth) OrnamentShell(Design shape)=>shape switch
     {
-        Design.VesselEmblem or Design.TeddyTimer or Design.DecorativeSpears=>(16,9),
+        Design.HayBale or Design.VesselEmblem or Design.TeddyTimer or Design.DecorativeSpears=>(16,9),
         Design.DeadTreeOrnament or Design.PlushBunny or Design.Pedestal=>(16,11),
         _=>(16,12)
     };
@@ -46,17 +46,16 @@ internal sealed partial class Builder
     {
         // The bindings cross three compressed handfuls of straw. Each
         // handful has a rounded end and a different uneven top.
-        float[] tips={14.4f,15.4f,14.75f};
-        for(int i=0;i<tips.Length;i++)
+        // Rise 13 plus nine pixels of depth matches the 22-row
+        // silhouette. The three raised ends span 2..4, 6..8, 11..13.
+        foreach(var (left,right,tip) in new[]{(0f,5f,2f),(5f,10f,6f),(10f,16f,11f)})
         {
-            float x=2.7f+i*5.3f,z=tips[i];
-            CornerBody(x-2.59f,x+2.59f,.55f,11.55f,0,3.5f,.81f,.95f,3);
-            CornerBody(x-2.63f,x+2.63f,.42f,11.68f,2.75f,z,.91f,1.16f,3,.87f);
-            DisplayRod(P(x-.48f,3.3f,z-.74f),P(x-.97f,3.03f,z+1.16f),.64f,.21f,7);
-            DisplayRod(P(x+.73f,6.25f,z-.49f),P(x+1.18f,6.84f,z+.76f),.56f,.22f,7);
+            CornerBody(left,right,.05f,8,0,12,.65f,.75f,3);
+            Box(tip,tip+3,2,9,10,13);
+            Box(tip==2?1:tip,tip==2?5:tip+4,2,9,10,12);
         }
-        CornerBody(.16f,15.84f,.19f,11.8f,3.1f,4.25f,1.42f,1.57f,3);
-        CornerBody(.18f,15.82f,.25f,11.76f,5.35f,6.1f,1.4f,1.52f,3);
+        CornerBody(0,16,0,8.6f,3,4,1,.75f,3);
+        CornerBody(0,16,0,8.6f,5,6,1,.75f,3);
     }
 
     void BearClock()

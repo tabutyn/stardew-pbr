@@ -24,7 +24,6 @@
     <EmbeddedResource Include="CliffIndex.json" LogicalName="StardewPBR.CliffIndex.json" />
     <EmbeddedResource Include="../sprite-inventory.json" LogicalName="StardewPBR.SpriteInventory" />
     <EmbeddedResource Include="../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />
-    <EmbeddedResource Include="TerrainSeeds/map-*.json" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="TerrainSeeds/*-map-*.json.gz" LogicalName="StardewPBR.TerrainSeeds.%(Filename)%(Extension)" />
   </ItemGroup>
+  <Import Project="TerrainSeeds.targets" />
 </Project>
