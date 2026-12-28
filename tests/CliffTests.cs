@@ -61,6 +61,13 @@ internal static class CliffTests
             "the Mountain border stair seats below the full cliff and retains forward run");
         MountainTrailCheeks(check);
 
+        check(Math.Abs(IslandTreehouseArt.SeatedHeight(240)-59.4f)<.001f &&
+            IslandTreehouseArt.SeatedHeight(288)==45 && IslandTreehouseArt.SeatedHeight(349)==36 &&
+            IslandTreehouseArt.SeatedHeight(464)==0 &&
+            Enumerable.Range(240,48).Concat(Enumerable.Range(349,115)).All(y=>
+                y+IslandTreehouseArt.SeatedHeight(y)<y+1+IslandTreehouseArt.SeatedHeight(y+1)),
+            "the Island East flights seat beneath their landings and retain the native toes and forward run");
+
         check(Terrain.CliffStack(539,518,493,464) && Terrain.CliffStack(443,448,393,368) &&
               !Terrain.CliffStack(539,518,493,465) && !Terrain.CliffStack(443,448,393,369),
             "only complete west Forest transition courses restore the missing diagonal columns");
