@@ -165,9 +165,12 @@ internal sealed partial class Terrain
             }
             if(!TownTerraces.Interior(col+.5f,row+.5f))continue;
             var (lip,toe)=TownTerraces.Course(col+.5f);
-            if(row+.5f<lip)
+            // A diagonal bend can put the first stone below the fitted
+            // lip. Turf between the two still belongs to the upper floor.
+            bool bare=frame.Profiles?.Sample(x,y)==0;
+            if(row+.5f<lip || bare && !IsFace(i) && row+.5f<(lip+toe)*.5f)
             {
-                if(!IsFace(i) || frame.Profiles?.Sample(x,y)==0)SetHilltopFlat(x,y,TownTerraces.Terrace);
+                if(!IsFace(i) || bare)SetHilltopFlat(x,y,TownTerraces.Terrace);
                 continue;
             }
             if(row+.5f>=toe || frame.Profiles?.Sample(x,y) is not >0)continue;

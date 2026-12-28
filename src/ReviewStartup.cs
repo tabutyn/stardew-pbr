@@ -153,7 +153,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                     if(lit)
                     {
                         if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;
-                        if(orbit && !live.OpenLaunchOrbit(view=="town-east-orbit"?new Point(2023,1224):null))return;
+                        if(orbit && !live.OpenLaunchOrbit(view=="town-east-orbit"?new Point(2023,1294):null))return;
                         log.Log($"Terrain Review ready at the {place} in lit{(orbit?" orbit":"")} view.",LogLevel.Info);
                         Finish();
                         return;

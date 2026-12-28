@@ -257,9 +257,17 @@ internal sealed partial class Terrain
         // cross sections can run sideways, with no floor under the toe.
         float? TownLanding(int col,int x,float lip,float toe)
         {
-            foreach(var (site,relief,_) in art.TownCliffs)
+            foreach(var (site,relief,feet) in art.TownCliffs)
             {
                 if(col<site.Left || col>=site.Right || lip>=site.Bottom || toe<=site.Top)continue;
+                if(site==TownCliffCourses.Ridge)
+                {
+                    // FitTownRidge owns the entire cap back to the map
+                    // border. A guide can swing above the last visible
+                    // stone where the second atlas obscures the turn.
+                    int bottom=(feet[(col-site.Left)/16]+1)*16;
+                    if(lip<=bottom+24 || band.ReturnTouches(col,site.Top,bottom))return site.Base;
+                }
                 // The course rectangle also contains ordinary dry land.
                 // Require contact with the rock, including a clipped stamp.
                 int from=Math.Max(site.Top,(int)lip-24),to=Math.Min(site.Bottom,(int)toe+24);

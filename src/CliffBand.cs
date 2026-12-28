@@ -80,6 +80,16 @@ internal sealed class CliffBand
         return (int)Ceiling((rim[row]+rim[row+1]-1)*.5f);
     }
     internal bool Inside(int x,int y)=>y>=(Back(x)??North) && y<South && x>=Start(y) && x<End(y);
+    // Beyond the front run, Top/Bottom repeat the last sample. Only
+    // the actual side contour tells us which rows the guide touches.
+    internal bool ReturnTouches(int col,int top,int bottom)
+    {
+        if(col>=first && col<first+crest.Length-1)return false;
+        int end=Math.Min(South,bottom);
+        for(int y=Math.Max(North,top);y<end;y++)
+            if(Inside(col,y))return true;
+        return false;
+    }
     internal int BaseRow(int x)=>(int)Ceiling((Bottom(x)+Bottom(x+1)-1)*.5f);
 
     // Subdivide both rims together at sustained changes of direction.

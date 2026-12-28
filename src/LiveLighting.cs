@@ -152,7 +152,9 @@ internal sealed class LiveLighting
     {
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
-        return BeginOrbit(new(default,cursor.X+100,cursor.Y+40),focus??new(feet.Center.X/4,feet.Bottom/4),cursor.X,cursor.Y);
+        int offset=focus.HasValue?-100:100;
+        return BeginOrbit(new(default,cursor.X+offset,cursor.Y+40),focus??new(feet.Center.X/4,feet.Bottom/4),
+            cursor.X,cursor.Y,spotlight:focus.HasValue);
     }
 
     internal bool OpenLaunchTerrain(string? location)
@@ -181,7 +183,8 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false)
+    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false,
+        bool spotlight=false)
     {
         if(!CanStartOrbit || shown is not View view || Renderer is not { } renderer)return false;
         try
@@ -210,9 +213,10 @@ internal sealed class LiveLighting
                     var saved=elevationFiles.Update(map,save,name,before,after,season);
                     if(farm==location && !saved.SameGeometry(before))delay=1;
                     return saved;
-                },lanternPosition,elevation,ReviewNote,dragging,
+                },spotlight?picked.Light:lanternPosition,elevation,ReviewNote,dragging,
                 ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,
                 ReviewYard.IsObjectReviewMap(name)?ReviewApprove:null);
+            if(spotlight)orbit.FrameLaunchSubject();
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }

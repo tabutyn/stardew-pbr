@@ -460,13 +460,13 @@ internal static class CliffLibraryChecks
         int spanWidth=ridge.Right-ridge.Left;
         var model=new CliffProfile(new CliffArt(467,492,517,542),Quarry);
         var relief=new CliffReliefField(spanWidth,ridge.Bottom,(_,_)=>default,new());
-        Terrain Ridge(int start,int h)
+        Terrain Ridge(int start,int h,ElevationEdits? guides=null)
         {
             var art=new SpriteProfiles(width,h){TownRidge=Enumerable.Repeat(model,spanWidth/16).ToArray()};
             art.TownCliffs.Add((ridge,relief,Enumerable.Repeat(8,spanWidth/16).ToArray()));
             var cells=new TileInfo[width*h/256];
             var frame=new Frame(width,h,Array.Empty<byte>(),new int[width*h],new[]{new Sprite(Kind.Ground,0,0,width,h)},
-                Array.Empty<Vector2>(),Tiles:cells,Area:new(left,start,width,h)){Profiles=art,Reconstruction=Reconstruction.Game};
+                Array.Empty<Vector2>(),Tiles:cells,Area:new(left,start,width,h)){Profiles=art,Reconstruction=Reconstruction.Game,ElevationEdits=guides};
             return new Terrain(frame,cells);
         }
         var ridgeWide=Ridge(0,208);
@@ -475,6 +475,23 @@ internal static class CliffLibraryChecks
             ridgeWide.Height(142*width+25)>54 && ridgeWide.Height(142*width+22)==54 &&
             Enumerable.Range(0,64*width).All(i=>ridgeWide.Height(64*width+i)==ridgeCut.Height(i)),
             "Town's northern stones sit on the plaza even when the crop contains neither landing");
+        var cap=new TerrainLineBuilder();
+        cap.Wall(new[]{(left,2),(left+32,2)},new[]{(left,31),(left+32,31)});
+        cap.Edge((left,2),(left,31));
+        cap.Edge((left+32,2),(left+32,31));
+        var outline=cap.Finish();
+        var covered=Ridge(0,208,outline);
+        check(new CliffNetwork(outline).Faces().Any() && !covered.HasElevationEdits &&
+            Enumerable.Range(0,208*width).All(i=>ridgeWide.Height(i)==covered.Height(i) && ridgeWide.IsFace(i)==covered.IsFace(i)),
+            "a guide on the masked northern turn leaves the solid cap intact to the map border");
+        var bend=CliffBand.Measure(new CliffNetwork.Face(
+            new Vector2[]{new(75,112),new(1024,112)},new Vector2[]{new(75,183),new(1024,183)},
+            new Vector2[]{new(75,112),new(75,183)},new Vector2[]{new(1024,112),new(1024,183)},
+            new Vector2[]{new(75,112),new(75,2)},new Vector2[]{new(1024,112),new(1024,32),new(1042,14),new(1042,2)},
+            new(),Array.Empty<Vector2[]>()));
+        check(bend!=null && bend.Top(1030)==112 && bend.ReturnTouches(1030,0,80) &&
+            !bend.ReturnTouches(1030,50,80) && !bend.ReturnTouches(950,0,80),
+            "Town's bent return uses the enclosed shelf instead of projecting the last wall past its end");
         int Turn(int x,int y)=>x==5 && y==0?370:x!=4?-1:y switch {
             0=>369,1=>419,2=>394,3=>444,4=>469,5=>494,6=>519,7=>544,_=>-1
         };
