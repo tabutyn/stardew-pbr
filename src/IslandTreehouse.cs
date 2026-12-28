@@ -20,7 +20,8 @@ internal static class IslandTreehouseArt
 
     internal const int LowerRise=63;
     internal const int LowerTop=240,LowerBottom=464;
-    const int LandingTop=288,LandingLip=349,LandingBottom=352,LandingZ=45;
+    internal const int UpperLanding=224,LowerLanding=288,LowerLip=349,LandingZ=45;
+    const int LandingBottom=352;
 
     internal static bool LongSite(Func<int,int,int> floor,Func<int,int,int> walls)=>
         floor(21,15)==221 && floor(22,15)==222 && floor(21,18)==157 && floor(22,18)==158 &&
@@ -65,9 +66,9 @@ internal static class IslandTreehouseArt
     {
         if(row<=LowerTop)return LowerRise+Height(row);
         if(row>=LandingBottom)return Flight(Math.Max(0,LowerBottom-row));
-        if(row>=LandingLip)return LandingZ-(row-LandingLip);
-        if(row>=LandingTop)return LandingZ;
-        return LandingZ+Flight(LandingTop-row);
+        if(row>=LowerLip)return LandingZ-(row-LowerLip);
+        if(row>=LowerLanding)return LandingZ;
+        return LandingZ+Flight(LowerLanding-row);
 
         static float Flight(float rise)
         {
@@ -75,6 +76,9 @@ internal static class IslandTreehouseArt
             return steps*3+Math.Min(rise-steps*8,3);
         }
     }
+
+    internal static float SeatedHeight(float row)=>
+        row>=LowerLip ? .8f*ConnectedHeight(row) : LandingZ+.8f*(ConnectedHeight(row)-LandingZ);
 
     // Only the front of the trunk has a window and entrance. Map bark
     // and leafy parts from their own swatches onto the hidden surfaces.
@@ -95,6 +99,42 @@ internal static class IslandTreehouseArt
             v=65+MathF.Abs((.56f-z)*72)%37;
         }
         return new(art.X+u*art.Width/128,art.Y+v*art.Height/128);
+    }
+}
+
+internal sealed partial class Terrain
+{
+    void FitIslandTreehouseApproaches(Frame frame)
+    {
+        if(!frame.Reconstruction.Calibrated || !tiles.Any(t=>t.TreehouseLong))return;
+        const int left=21*16,right=23*16;
+        const int upperLanding=IslandTreehouseArt.UpperLanding,upperLip=IslandTreehouseArt.LowerTop;
+        const int lowerLanding=IslandTreehouseArt.LowerLanding,lowerLip=IslandTreehouseArt.LowerLip;
+        const int lowerToe=IslandTreehouseArt.LowerBottom;
+        float upperShelf=IslandTreehouseArt.LowerRise,lowerShelf=IslandTreehouseArt.LandingZ;
+        float upperBoard=IslandTreehouseArt.SeatedHeight(upperLip);
+        float lowerBoard=IslandTreehouseArt.SeatedHeight(lowerLip);
+        var upper=new StairBowl(upperShelf,upperBoard,upperLip-upperLanding-(upperShelf-upperBoard));
+        var lower=new StairBowl(lowerShelf,lowerBoard,28);
+        var area=frame.Area;
+        for(int y=Math.Max(0,upperLanding-area.Y);y<Math.Min(h,lowerToe-area.Y);y++)
+        for(int x=Math.Max(0,left-area.X);x<Math.Min(w,right-area.X);x++)
+        {
+            if(!Tile(x,y).TreehouseLong || Tile(x,y).TreehouseWall)continue;
+            int row=y+area.Y;
+            if(row is >=upperLip and <lowerLanding || row>=lowerLip)
+            {
+                SetIncline(y*w+x,IslandTreehouseArt.SeatedHeight(row),IslandTreehouseArt.SeatedHeight(row+1));
+                continue;
+            }
+
+            var bowl=row<upperLip?upper:lower;
+            int lip=row<upperLip?upperLip:lowerLip;
+            float center=(left+right)*.5f;
+            if(row+1<=lip-bowl.Radius-(bowl.Shelf-bowl.Board))continue;
+            float Z(int u,int v)=>bowl.Height(area.X+x+u-center,row+v-lip);
+            SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+        }
     }
 }
 

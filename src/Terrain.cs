@@ -826,6 +826,7 @@ internal sealed partial class Terrain
         FitWildernessPerimeter(f.Area);
         FitMeadowlandCliffs(f);
         FitNativeStairApproaches(f);
+        FitIslandTreehouseApproaches(f);
         FitMountainTrailCliffs(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitBeachFarmEastReturn(f.Area);
