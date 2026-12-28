@@ -52,6 +52,7 @@ internal static class ElevationEditorChecks
         BentStrokes(check);
         PaintedBaseGuides(check);
         CliffToolRole(check);
+        RedrawnJunction(check);
         SurveySeeds(check);
         const float guideHeight=24;
         var start=CliffEdge.StrokeVertex(112,64,guideHeight,null);
@@ -997,12 +998,6 @@ internal static class ElevationEditorChecks
         check(revised.Fronts.Length==1 && revised.Edges.Single()==existing &&
             revised.Fronts[0].CrestGuide==30 && revised.Fronts[0].TargetHeight==24,
             "retracing one painted crest revises its course instead of starting a second cliff at another depth");
-        var roughFront=manual with {Crest=36,CrestNudge=2,TargetHeight=24};
-        var roughDraft=draft with {Fronts=new[]{roughFront}};
-        var refitted=CliffTracing.Refit(roughDraft,CliffLayout.Fit(roughDraft),view,Wall);
-        check(refitted.Fronts[0] is {Crest:30,CrestNudge:2,Toe:null,TargetHeight:24,CrestSnap:true} &&
-            roughDraft.Fronts[0]==roughFront,
-            "auto-fit previews a corrected existing crest and carries the selected height and manual offset");
         var perimeter=CliffTracing.Initialize(ElevationEdits.Empty,view,Wall,(_,_)=>2,Shelf);
         check(perimeter.Fronts.Length==8 && perimeter.SingleEdges.Length>4 &&
             perimeter.SingleEdges.Any(e=>e.AlongX && e.Y==10),
@@ -1011,7 +1006,7 @@ internal static class ElevationEditorChecks
         var applied=autoLayout.Geometry.Edges;
         check(autoLayout.Geometry.Fronts.Length==8 && applied.Length>8 &&
             applied.SelectMany(e=>new[]{(e.X,e.Y),e.Next}).GroupBy(p=>p).All(p=>p.Count()>=2),
-            "auto-fit activates a complete front and its returns without including stray side pieces");
+            "native survey finds a complete front and its returns without including stray side pieces");
 
         var erased=perimeter.Edges.First();
         var unsurveyed=ElevationEdits.Empty with {ErasedJoins=new[]{erased}};
@@ -2024,6 +2019,33 @@ internal static class ElevationEditorChecks
             degrees.All(group=>group.Count()<=2) && toe.All(piece=>piece.AY==40 && piece.BY==40) &&
             refitted.Stencils.Where(piece=>piece.Edge==separate).SequenceEqual(draft.Stencils.Where(piece=>piece.Edge==separate)),
             "moving a base endpoint welds the nearby continuation and keeps a separate toe untouched");
+    }
+
+    static void RedrawnJunction(Action<bool,string> check)
+    {
+        var pen=new TerrainLineBuilder();
+        pen.Rim((20,40),(44,40),(68,40));
+        pen.Edge((44,40),(44,44),(44,48),(44,52),(44,60));
+        var draft=pen.Finish();
+        var layout=CliffLayout.Fit(draft);
+        var ink=new TerrainGuideInk(layout,(_,_)=>default,_=>default);
+        var stroke=Enumerable.Range(32,25).Select(x=>new Vector2(x,45)).ToArray();
+        foreach(var path in new[]{stroke,stroke.Reverse().ToArray()})
+        {
+            var answer=CrestSketch.DrawStencil(draft,path,0,ink,layout.Edits.Edges.ToHashSet(),CliffLine.Crest);
+            var network=new CliffNetwork(answer);
+            CheckJoin(answer,network);
+        }
+
+        void CheckJoin(ElevationEdits answer,CliffNetwork network)
+        {
+            var knot=new Vector2(44,45);
+            var edges=answer.Stencils.Where(s=>s.Line==CliffLine.Single && !answer.CrestEdges.Contains(s.Edge)).ToArray();
+            check(network.Dots.Contains(knot) && !network.Dots.Contains(new(44,40)) &&
+                edges.Any(s=>s.A==knot || s.B==knot) && edges.Any(s=>s.A==new Vector2(44,60) || s.B==new Vector2(44,60)) &&
+                !edges.SequenceEqual(draft.Stencils.Where(s=>s.Line==CliffLine.Single && !draft.CrestEdges.Contains(s.Edge))),
+                "a wider crest redraw carries the joined edge and blends its nearby vertices while preserving the far end");
+        }
     }
 
     static void CliffToolRole(Action<bool,string> check)

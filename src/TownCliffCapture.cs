@@ -42,6 +42,7 @@ internal sealed partial class Capture
         if(townMaze)Course(TownCliffCourses.Maze);
         townEast=TownCliffCourses.EastSite(Wall);
         if(townEast)Course(TownCliffCourses.EastBank);
+        if(townEast && TownRailShelf.Native(Wall))Course(TownRailShelf.Band);
         if(region.X<TownRiverCliff.Right && region.X+w>TownRiverCliff.Left &&
             region.Y<TownRiverCliff.Bottom &&
             TownRiverCliff.Native(Wall,
@@ -75,7 +76,7 @@ internal sealed partial class Capture
         {
             bool east=band==TownCliffCourses.EastBank;
             if(region.X>=band.Right || region.X+w<=band.Left || region.Y>=band.Bottom || region.Y+h<=band.Top ||
-                (east?At(walls,115,13):At(walls,band.Left/16,band.Foot)) is not StaticTile foot ||
+                (east?At(walls,115,13):band==TownRailShelf.Band?At(walls,126,83):At(walls,band.Left/16,band.Foot)) is not StaticTile foot ||
                 read(foot.TileSheet) is not {Width:400,Height:>=352,Art:not null} atlas)return;
             int left=band.Left/16,top=band.Top/16,columns=(band.Right-band.Left)/16;
             int rows=(band.Bottom+15)/16-top;

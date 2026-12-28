@@ -132,6 +132,11 @@ internal sealed partial class Terrain
             int left=Math.Max(band.Left,area.X),right=Math.Min(band.Right,area.X+w);
             int top=Math.Max(band.Top,area.Y),bottom=Math.Min(band.Bottom,area.Y+h);
             if(left>=right || top>=bottom)continue;
+            if(band==TownRailShelf.Band)
+            {
+                FitTownRailShelf(frame,relief,left,right,top,bottom);
+                continue;
+            }
             if(band==TownCliffCourses.EastBank)
             {
                 FitTownEastBank(area,band,relief,left,right,top,bottom);
