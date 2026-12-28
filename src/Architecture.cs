@@ -121,6 +121,8 @@ internal sealed partial class Builder
         Design.TownBridge=>(128,12),
         Design.TownBridgeRail=>(128,10),
         Design.MapEggSaladBuffet or Design.MapEggPunchBuffet=>(32,66),
+        Design.MapSpiritFeastCarved or Design.MapSpiritFeastHarvest=>(64,52),
+        Design.MapFestivalChairLeft or Design.MapFestivalChairRight=>(16,15),
         Design.MapFairTent=>(96,42), Design.MapFairCabinet=>(32,16),
         Design.MapFairBanner=>(96,7), Design.MapFairPicnic=>(48,34),
         var display when FairDisplayArt.Display(display)=>(48,51),
@@ -653,6 +655,9 @@ internal sealed partial class Builder
             case Design.MapIslandTreehouse: MapIslandTreehouse();break;
             case Design.MapEggSaladBuffet or Design.MapEggPunchBuffet: PlainBuffet(32);break;
             case Design.MapWinterFeastRoast or Design.MapWinterFeastPudding: PlainBuffet(48);break;
+            case Design.MapSpiritFeastCarved or Design.MapSpiritFeastHarvest: PlainBuffet(64);break;
+            case Design.MapFestivalChairLeft or Design.MapFestivalChairRight:
+                PlainFestivalChair(shape==Design.MapFestivalChairRight);break;
             case Design.MapWinterTree: WinterTree();break;
             case var gift when TownFestivalArt.Gift(gift): WinterGift(gift);break;
             case Design.MapFairTent: TownFairTent();break;

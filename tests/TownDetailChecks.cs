@@ -710,6 +710,35 @@ internal static class TownDetailChecks
             TownNative.WorkshopDepth(Design.TownCart,1,12,0xff382c28u)==0 &&
             TownNative.WorkshopDepth(Design.TownTimberBox,20,15,0xff382c28u)<0,
             "workshop relief follows the barrel snow and the specific tray centers rather than the rims");
+        byte[] spiritInk=new byte[64*64];
+        for(int y=0;y<59;y++)Array.Fill(spiritInk,(byte)1,y*64,64);
+        uint Pumpkin(int x,int y)=>x is >=24 and <=39 && y is >=17 and <=31
+            ? x is >=28 and <=34 && y is >=22 and <=26?0xff46274eu:0xff2983dfu:0xff007bffu;
+        var jack=Builder.FitTownBuffet(Design.MapSpiritFeastCarved,spiritInk,Pumpkin);
+        var harvestFeast=Builder.FitTownBuffet(Design.MapSpiritFeastHarvest,spiritInk,Pumpkin);
+        check(TownFestivalArt.BuffetTile(Design.MapSpiritFeastCarved,3,0,579) &&
+            TownFestivalArt.BuffetTile(Design.MapSpiritFeastHarvest,3,3,675) &&
+            !TownFestivalArt.BuffetTile(Design.MapSpiritFeastHarvest,3,4,675) &&
+            jack.Hit(32,24,out float faceCut,out _) && harvestFeast.Hit(32,24,out float ribbed,out _) &&
+            ribbed>faceCut+1.6f && !jack.BlocksColumn(32,12,0,10),
+            "the two Spirit’s Eve tables keep the native carved and uncut pumpkins distinct with air below");
+        var chairInk=new byte[16*32];
+        for(int y=6;y<16;y++)Array.Fill(chairInk,(byte)1,y*16+4,3);
+        for(int y=16;y<26;y++)Array.Fill(chairInk,(byte)1,y*16+4,10);
+        for(int y=26;y<32;y++)
+        {
+            Array.Fill(chairInk,(byte)1,y*16+2,3);
+            Array.Fill(chairInk,(byte)1,y*16+12,3);
+        }
+        var feastChair=Builder.FitFestivalChair(Design.MapFestivalChairLeft,chairInk,(x,y)=>
+            y is >=17 and <=22?0xff99e09fu:0xff274d87u);
+        check(TownFestivalArt.ChairTile(Design.MapFestivalChairLeft,1,40) &&
+            TownFestivalArt.ChairTile(Design.MapFestivalChairRight,1,42) &&
+            !TownFestivalArt.ChairTile(Design.MapFestivalChairRight,1,40) &&
+            feastChair.Hit(5,7,out float chairBack,out _) && feastChair.Hit(8,21,out float cushion,out _) &&
+            chairBack>cushion+6 && !feastChair.Hit(8,29,out _,out _) &&
+            ReferenceEquals(feastChair.WorldFaces,feastChair.Faces),
+            "native festival chairs retain the tall side back, separate cushion and visible leg gap");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

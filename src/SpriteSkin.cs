@@ -308,10 +308,17 @@ internal static class SpriteSkin
                 continue;
             }
             if(art!=null && TownFestivalArt.Buffet(sprite.Design) &&
-                sprite.Width==TownFestivalArt.BuffetWidth(sprite.Design) && sprite.Height==80)
+                sprite.Width==TownFestivalArt.BuffetWidth(sprite.Design) &&
+                sprite.Height==TownFestivalArt.BuffetHeight(sprite.Design))
             {
                 var table=Builder.FitTownBuffet(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
                 proxies[id]=proxy with {Mesh=table,Depth=table.RearDepth};
+                continue;
+            }
+            if(art!=null && sprite is {Design:Design.MapFestivalChairLeft or Design.MapFestivalChairRight,Width:16,Height:32})
+            {
+                var chair=Builder.FitFestivalChair(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=chair,Depth=chair.RearDepth};
                 continue;
             }
             if(art!=null && sprite is {Design:Design.MapWinterTree,Width:64,Height:96})

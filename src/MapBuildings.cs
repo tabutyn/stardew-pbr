@@ -290,6 +290,8 @@ internal sealed partial class MapBuildings
                     ? layers.Append(highest).ToArray():layers;
                 RegisterTownFair(walls,festivalFront,fairLayers,eventSheet);
                 RegisterWinterStar(walls,festivalFront,eventUpper,layers,eventSheet,map.TileSheets);
+                RegisterSpiritFeasts(walls,festivalFront,layers,eventSheet);
+                RegisterFestivalChairs(walls,festivalFront,layers,eventSheet);
             }
         }
         // The native Town variants still draw the same street and
@@ -752,6 +754,34 @@ internal sealed partial class MapBuildings
                 !Matches(walls,sheet,128,x,y+4) || !Matches(walls,sheet,129,x+1,y+4))continue;
             RegisterPart(new(design,x*16,y*16,(x+2)*16,(y+5)*16),layers,sheet,
                 (u,v,id)=>TownFestivalArt.BuffetTile(design,u,v,id));
+        }
+    }
+
+    void RegisterFestivalChairs(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        for(int y=0;y<front.LayerHeight;y++)
+        for(int x=0;x<front.LayerWidth;x++)
+        {
+            if(front.Tiles[x,y] is not {TileIndex:8 or 10} top || top.TileSheet!=sheet ||
+                !Matches(walls,sheet,top.TileIndex+32,x,y+1))continue;
+            var chair=top.TileIndex==8?Design.MapFestivalChairLeft:Design.MapFestivalChairRight;
+            RegisterPart(new(chair,x*16,y*16,(x+1)*16,(y+2)*16),layers,sheet,
+                (_,v,tile)=>TownFestivalArt.ChairTile(chair,v,tile));
+        }
+    }
+
+    void RegisterSpiritFeasts(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        for(int y=0;y<front.LayerHeight;y++)
+        for(int x=0;x<front.LayerWidth;x++)
+        {
+            if(front.Tiles[x,y] is not {TileIndex:576 or 580} table || table.TileSheet!=sheet ||
+                !Matches(front,sheet,table.TileIndex+3,x+3,y) ||
+                !Matches(walls,sheet,table.TileIndex+32,x,y+1) ||
+                !Matches(walls,sheet,672,x,y+3) || !Matches(walls,sheet,675,x+3,y+3))continue;
+            var design=table.TileIndex==576?Design.MapSpiritFeastCarved:Design.MapSpiritFeastHarvest;
+            RegisterPart(new(design,x*16,y*16,(x+4)*16,(y+4)*16),layers,sheet,
+                (u,v,index)=>TownFestivalArt.BuffetTile(design,u,v,index));
         }
     }
 
