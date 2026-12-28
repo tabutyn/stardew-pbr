@@ -71,6 +71,10 @@ internal sealed class ElevationFiles
                 "maps/railroad"=>Normalize(RailApproach.WestGuides(survey)),
                 "maps/island_secret"=>Normalize(SecretGrove.Guides(survey)),
                 "maps/mountain"=>Normalize(Terrain.GorgeSpurGuides(survey)),
+                "maps/town"=>Normalize(TownTerraces.Guides(survey)),
+                "maps/island_n"=>Normalize(survey with {Stairs=survey.Stairs.Concat(new StairGuide[]{
+                    new(true,288,672,320,672),new(false,288,736,320,736)
+                }).ToArray()}),
                 _=>survey
             };
         });

@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -43,6 +43,9 @@ internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom
 internal sealed partial class Terrain
 {
     internal const int ShadowOwner=-100000;
+    readonly HashSet<int> waterfallArchRock=new();
+    internal IEnumerable<int> WaterfallArchRock=>waterfallArchRock.Where(i=>!Edited(i));
+    internal bool WaterfallRock(int i)=>waterfallArchRock.Contains(i) && !Edited(i);
     readonly int w,h,columns,terraceRise;
     readonly TileInfo[] tiles;
     readonly bool nativeLandings;
@@ -591,9 +594,16 @@ internal sealed partial class Terrain
             for(int y=lip;y<toe;y++)
             {
                 int i=y*w+x;
-                if(!Dry(i) || f.Profiles?.Sample(x,y)==0)continue;
+                var tile=Tile(x,y);
+                if(tile.Deck || tile.SurfaceZ.HasValue || tile.Material.HasValue ||
+                    f.Profiles?.Sample(x,y) is not >0)continue;
+                var shore=f.World.Coast?[(y/16)*columns+x/16];
+                bool overBank=shore!=null && f.Underlay is { } ink &&
+                    ink[i]!=0 && !WaterSurface.PaintedWater(ink[i]);
+                if(!Dry(i) && !overBank)continue;
                 elevation[i]=(short)(low+toe-y-1);
                 face[i]=1;
+                if(overBank)waterfallArchRock.Add(i);
             }
             // Carry the arch's shelf to the next authored course.
             // Its foot will use this landing when it is solved farther up.
@@ -775,6 +785,7 @@ internal sealed partial class Terrain
         }
         if(hilltop)FitHilltopCreek(f.Area);
         FitSecretGrove(f);
+        FitTownTerraces(f);
         if(tiles.Any(t=>t.IslandOutlet))FitIslandOutlet(f.Area);
         if(tiles.Any(t=>t.IslandTrailReturn))FitIslandTrailReturn(f);
         FitIslandCavern(f);
@@ -805,6 +816,7 @@ internal sealed partial class Terrain
             FitVineWalls(f.Profiles);
             if(!f.FarmCliffs)FitCliffMouths(f.Profiles);
         }
+        FitTownStoneSteps(f);
         ApplyElevationEdits(f);
         MatchReturnEdges();
         FitPortal(f);

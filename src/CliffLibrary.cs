@@ -447,7 +447,7 @@ internal sealed partial class Terrain
             if(x!=right)break;
             first--;
         }
-        if(first>cap)return false;
+        if(first>cap)return FitShortLanding(ramp);
 
         float radius=mid-ramp.Left+CrownReach;
         if(first>0)radius=Math.Min(radius,top-first-(ramp.Shelf-ramp.High));
@@ -488,9 +488,10 @@ internal sealed partial class Terrain
     const int StairShoulder=10;
     bool FitShortLanding(GroundRamp ramp)
     {
-        int top=ramp.Top,first=top-32;
+        const int reach=32;
+        int top=ramp.Top,first=Math.Max(0,top-reach);
         int left=ramp.Left-StairShoulder,right=ramp.Right+StairShoulder;
-        if(first<1 || left<1 || right>=w || ramp.Bottom-top is not (64 or 71) ||
+        if(top<1 || left<1 || right>=w || ramp.Bottom-top is not (64 or 71) ||
             ramp.LeftFoot<=0 || ramp.RightFoot<=0)return false;
         // The east Forest foot spans Buildings and Front. MapTerrain
         // verifies both layers there, so keep its longer wall intact.
@@ -498,7 +499,7 @@ internal sealed partial class Terrain
         bool layered=ramp.RightFoot==ramp.Bottom+28 && east.CliffFoot==541 && Tile(right,top).StairCrown;
         if(Tile(left,ramp.LeftFoot).Cliff?.Art.Cap!=444 || east.Cliff?.Art.Cap!=441 && !layered)return false;
         for(int x=left-1;x<=right;x++)
-        for(int y=first-1;y<top;y++)
+        for(int y=Math.Max(0,first-1);y<top;y++)
         {
             int i=y*w+x;
             var tile=Tile(x,y);
@@ -506,7 +507,7 @@ internal sealed partial class Terrain
                 (face[i]==0?Level(x,y)!=ramp.Shelf:y<first || !CrossGrade(i) && !GradedCourse(i)))return false;
         }
         int mid=(ramp.Left+ramp.Right)/2;
-        var bowl=new StairBowl(ramp.Shelf,ramp.High,Math.Min(mid-left,top-first-(ramp.Shelf-ramp.High)));
+        var bowl=new StairBowl(ramp.Shelf,ramp.High,Math.Min(mid-left,reach-(ramp.Shelf-ramp.High)));
         float Z(int x,int y,bool path,bool west)
         {
             if(path)return bowl.Height(x-mid,y-top);

@@ -743,6 +743,26 @@ internal static class CliffTests
         check(Enumerable.Range(44,61).All(x=>Enumerable.Range(81,62).All(y=>
             camera.SurfaceAt(x,y) is Vector3 p && Vector3.Distance(p,scene.Pick(x,y).Point)<.005f)),
             "the waterfall arch projects to the same cliff and water contacts in orbit and gameplay");
+
+        const int stoneX=65,stoneY=130;
+        int face=stoneY*w+stoneX,liquid=136*w+72;
+        paint.Stone(stoneX,stoneY,120);
+        var ink=Enumerable.Repeat(0xffde9f38u,w*h).ToArray();
+        ink[face]=0xff2f6290;
+        owners[face]=0;
+        var coast=new ShoreTile?[tiles.Length];
+        var pool=new ShoreTile(Terrain.DefaultWater,Enumerable.Repeat((float)Terrain.DefaultWater,18*18).ToArray());
+        coast[Tile(4,8)]=pool;
+        coast[Tile(5,8)]=pool;
+        var fittedFrame=frame with {Underlay=ink,World=new(){Coast=coast}};
+        var fitted=new Scene(fittedFrame);
+        var mesh=new Survey(w,h,new(0,45),false,new uint[w*h],null,
+            OrbitLens.FromGame(w,h,Vector2.Zero,new(72,120,0)),Survey.Prepare(fitted));
+        mesh.Draw(fitted);
+        check(fitted.Terrain!.WaterfallRock(face) && fitted.Height[face]>0 &&
+            mesh.SurfaceAt(stoneX,stoneY) is Vector3 crest && Math.Abs(crest.Z-fitted.Height[face])<.005f &&
+            fitted.Height[liquid]==Terrain.DefaultWater && !fitted.Terrain.WaterfallRock(liquid),
+            "a fitted water tile preserves the stone courses overhead and keeps the visible opening level");
     }
 
     static void IslandTentCliff(Action<bool,string> check)

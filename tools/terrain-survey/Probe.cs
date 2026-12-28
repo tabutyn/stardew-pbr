@@ -487,14 +487,18 @@ public sealed class Probe : Mod
         var water=Method(land,"Visible").CreateDelegate<Func<int,bool>>(land);
         var ground=(bool[])Value(scene,"Ground")!;
         var heights=(float[])Value(scene,"Height")!;
-        var expected=new int[4];var matched=new int[4];
+        var jungle=Value(Value(frame,"World")!,"Jungle") as Array;
+        // The terrain backdrop can sit behind a real AlwaysFront crown.
+        // Its own visible depth must match the modeled canopy.
+        var crownMask=jungle?.Cast<object>().Select(p=>p.ToString()=="Crown").ToArray();
+        var expected=new int[5];var matched=new int[5];
         var wallMisses=new Dictionary<(int X,int Y),int>();
         var mismatches=new List<(int X,int Y,int Kind,float Expected,float? Picked)>();
         for(int y=1;y<height;y+=2)
         for(int x=1;x<width;x+=2)
         {
             int i=y*width+x;
-            int kind=matte(x,y)?0:face(i)?1:water(i)?2:ground[i]?3:-1;
+            int kind=crownMask?[i]==true?4:matte(x,y)?0:face(i)?1:water(i)?2:ground[i]?3:-1;
             if(kind<0)continue;
             expected[kind]++;
             var hit=pick(x,y);
@@ -512,22 +516,53 @@ public sealed class Probe : Mod
         var result=new {Map=job.Key,job.X,job.Y,Width=width,Height=height,
             matte=matched[0],matteExpected=expected[0],wall=matched[1],wallExpected=expected[1],
             water=matched[2],waterExpected=expected[2],ground=matched[3],groundExpected=expected[3],
+            crown=matched[4],crownExpected=expected[4],
             wallMisses=wallMisses.OrderByDescending(p=>p.Value)
                 .Select(p=>new {p.Key.X,p.Key.Y,Count=p.Value})};
         File.WriteAllText(WindowPath(job)+".camera.json",JsonSerializer.Serialize(result));
         if(allCameraWindows)
         {
+            var rgb=(byte[])Value(frame,"Rgb")!;
+            var sourceOwner=(int[])Value(frame,"Owner")!;
             File.WriteAllText(WindowPath(job)+".camera-errors.json",JsonSerializer.Serialize(
-                mismatches.Select(p=>new {p.X,p.Y,p.Kind,p.Expected,p.Picked})));
+                mismatches.Select(p=>{
+                    int i=(p.Y-job.Y)*width+p.X-job.X;
+                    int ink=i*3;
+                    return new {p.X,p.Y,p.Kind,p.Expected,p.Picked,
+                        SourceRgb=rgb[ink]<<16 | rgb[ink+1]<<8 | rgb[ink+2],
+                        SourceOwner=sourceOwner[i],Jungle=jungle?.GetValue(i)?.ToString()};
+                })));
             if(Value(frame,"ElevationEdits") is { } edits)
                 File.WriteAllText(WindowPath(job)+".camera-guides.json",JsonSerializer.Serialize(
                     new {Stencils=Value(edits,"Stencils"),Stairs=Value(edits,"Stairs")}));
+            if(Environment.GetEnvironmentVariable("PBR_SURVEY_GROUND_MESH")=="1" &&
+                mesh!=null && Value(mesh,"Ground") is System.Collections.IEnumerable patches)
+            {
+                float[] Point(object patch,string name)
+                {
+                    var p=(V3)Value(patch,name)!;
+                    return new[]{p.X+job.X,p.Y+job.Y,p.Z};
+                }
+                var panels=patches.Cast<object>().Select(p=>new[]{
+                    Point(p,"A"),Point(p,"B"),Point(p,"C"),Point(p,"D")});
+                File.WriteAllText(WindowPath(job)+".ground-mesh.json",JsonSerializer.Serialize(panels));
+                if(Value(scene,"Proxies") is Array proxies)
+                {
+                    var outside=proxies.Cast<object>().Select(p=>{
+                        var art=Value(p,"Art")!;
+                        return new {X=I(art,"X")+job.X,Y=I(art,"Y")+job.Y,W=I(art,"Width"),H=I(art,"Height"),
+                            Design=Value(art,"Design")?.ToString(),Form=Value(p,"Form")?.ToString()};
+                    });
+                    File.WriteAllText(WindowPath(job)+".proxies.json",JsonSerializer.Serialize(outside));
+                }
+            }
             if(Value(land,"Ramps") is System.Collections.IEnumerable ramps)
             {
                 var flights=ramps.Cast<object>().Select(ramp=>new {
                     Left=I(ramp,"Left")+job.X,Right=I(ramp,"Right")+job.X,
                     Top=I(ramp,"Top")+job.Y,Bottom=I(ramp,"Bottom")+job.Y,
-                    Shelf=I(ramp,"Shelf"),Low=I(ramp,"Low"),Board=Value(ramp,"High")
+                    Shelf=I(ramp,"Shelf"),Low=I(ramp,"Low"),Board=Value(ramp,"High"),
+                    LeftFoot=I(ramp,"LeftFoot")+job.Y,RightFoot=I(ramp,"RightFoot")+job.Y
                 }).ToArray();
                 File.WriteAllText(WindowPath(job)+".stairs.json",JsonSerializer.Serialize(flights));
             }
