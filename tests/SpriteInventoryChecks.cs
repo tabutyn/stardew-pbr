@@ -29,11 +29,11 @@ internal static class SpriteInventoryChecks
         var refresh=SpriteInventory.Queue(pool,id=>id,backlog,comments).ToArray();
         check(refresh[0]=="(O)100" && refresh[1]=="(O)294" && refresh[^1]=="grass:1",
             "revision and approval status outrank first-look priority when the queue refreshes");
-        string[] aisles={"a","b","c","d"},world={"shoreline-banks-forest","other","cliffs-map-Farm"};
+        string[] aisles={"a","b","c","d"},world={"shoreline-banks-forest","other","cliffs-map-Farm","cliffs-map-Farm_Mining"};
         check(SpriteInventory.Pages(SpriteReview.ReadyToReview,aisles,world,k=>k)
-            .SequenceEqual(new[]{"a","b","c",world[0],world[2],"d","other"}) &&
+            .SequenceEqual(new[]{"a","b","c",world[0],world[2],world[3],"d","other"}) &&
             SpriteInventory.Pages(SpriteReview.ReadyToReview,aisles.Take(1),world,k=>k)
-            .SequenceEqual(new[]{"a",world[0],world[2],"other"}),
+            .SequenceEqual(new[]{"a",world[0],world[2],world[3],"other"}),
             "early river and cliff assemblies move once and stay whole even with a short backlog");
         check(SpriteInventory.Pages(SpriteReview.Approved,aisles,world,k=>k).SequenceEqual(aisles.Concat(world)),
             "the last approved page stays reachable by wrapping left");
