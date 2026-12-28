@@ -56,7 +56,7 @@ internal sealed partial class MapBuildings
         bool festivalMap=FestivalArt.Temporary(location.Name,inFestival);
         if(FestivalArt.TownLayout(location.Name,inFestival,location.mapPath.Value))siteName="Town";
         bool standardFarm=location is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
-        if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -182,6 +182,9 @@ internal sealed partial class MapBuildings
                 Sewer=RegisterSewer(walls,layers,sewer);
             return;
         }
+        if(location.Name=="ManorHouse" && map.GetLayer("Front") is { } manorFront &&
+            map.TileSheets.FirstOrDefault(s=>s.SheetWidth==32 && GuildArt.Sheet(s.ImageSource)) is { } manor)
+            RegisterManorDining(walls,manorFront,layers,manor);
         if(location.Name=="Saloon")
         {
             if(map.GetLayer("Front") is { } saloonFront && map.TileSheets.FirstOrDefault(t=>
@@ -1065,6 +1068,29 @@ internal sealed partial class MapBuildings
             Model(Design.MapLeoTreehouse,13,1,7);
     }
 
+    void RegisterManorDining(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet)
+    {
+        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+        if(!ManorRoomArt.Native((x,y)=>Tile(walls,x,y),(x,y)=>Tile(front,x,y)))return;
+
+        RegisterPart(new(Design.MapManorDining,160,80,208,144),layers,sheet,ManorRoomArt.TableTile);
+        void Seat(Design shape,int x,int y,int back,int foot)
+        {
+            if(Tile(walls,x,y+(back>=0?1:0))!=foot || back>=0 && Tile(front,x,y)!=back)return;
+            int height=back>=0?2:1;
+            RegisterPart(new(shape,x*16,y*16,(x+1)*16,(y+height)*16),layers,sheet,
+                (_,row,id)=>id==(row==0 && back>=0?back:foot));
+        }
+        for(int y=6;y<=7;y++)
+        {
+            Seat(Design.MapManorSeatLeft,9,y,360,392);
+            Seat(Design.MapManorSeatRight,13,y,424,456);
+        }
+        Seat(Design.MapManorSeatNorth,11,4,489,521);
+        Seat(Design.MapManorSeatSouth,12,9,-1,553);
+    }
+
     void RegisterSaloon(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? panel)
     {
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
@@ -1698,7 +1724,7 @@ internal sealed partial class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
-        authored|=WizardRoomArt.Boundary(site.Design);
+        authored|=WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design);
         bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
@@ -1784,6 +1810,7 @@ internal sealed partial class MapBuildings
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
+        _ when ManorRoomArt.Model(site.Design)=>ink.A>=128,
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)
             =>!GuildArt.Matte(ink.R,ink.G,ink.B),
         _ when RailStationArt.Model(site.Design)=>RailStationArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),

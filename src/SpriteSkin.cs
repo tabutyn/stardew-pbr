@@ -44,7 +44,7 @@ internal static class SpriteSkin
             bool greenhouse=(GlassRoomArt.Model(sprite.Design) || HutchHardware.Model(sprite.Design));
             bool trades=TradesRoomArt.Model(sprite.Design);
             bool maze=MazeArt.Model(sprite.Design);
-            bool saloon=SaloonArt.Model(sprite.Design);
+            bool saloon=SaloonArt.Model(sprite.Design) || ManorRoomArt.Model(sprite.Design);
             bool summit=SummitArt.Model(sprite.Design) || sprite.Design==Design.MapSummitGateRock;
             bool center=CenterRoomArt.Model(sprite.Design);
             bool wizard=WizardRoomArt.Model(sprite.Design);
@@ -232,6 +232,12 @@ internal static class SpriteSkin
             {
                 var statue=Builder.FitSaloonBear(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
                 proxies[id]=proxy with {Mesh=statue,Depth=statue.RearDepth};
+                continue;
+            }
+            if(art!=null && ManorRoomArt.Model(sprite.Design) &&
+                Builder.FitManorDining(sprite,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y)) is { } manorFitting)
+            {
+                proxies[id]=proxy with {Mesh=manorFitting,Depth=manorFitting.RearDepth};
                 continue;
             }
             if(SaloonArt.Fixture(sprite.Design) && art!=null &&

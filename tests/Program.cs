@@ -53,6 +53,7 @@ RailStationChecks.Run(Check);
 MuseumChecks.Run(Check);
 RailBluffChecks.Run(Check);
 SaloonChecks.Run(Check);
+ManorRoomChecks.Run(Check);
 ShopRoomChecks.Run(Check);
 CenterRoomChecks.Run(Check);
 WizardRoomChecks.Run(Check);

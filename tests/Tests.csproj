@@ -143,6 +143,7 @@
     <Compile Include="../src/MuseumFittings.cs" />
     <Compile Include="../src/SaloonArt.cs" />
     <Compile Include="../src/SaloonFixtures.cs" />
+    <Compile Include="../src/ManorRoomArt.cs" />
     <Compile Include="../src/ShopRoomArt.cs" />
     <Compile Include="../src/ShopFittings.cs" />
     <Compile Include="../src/ClinicFittings.cs" />
