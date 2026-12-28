@@ -4,6 +4,10 @@ internal static class MeadowlandCliffs
 {
     internal const int Rise=24;
     internal const int East=1521,South=224;
+    internal const int CreekLeft=384,CreekTop=176,CreekRight=784,CreekBottom=336;
+
+    internal static bool CreekTile(int x,int y)=>x>=CreekLeft/16 && x<CreekRight/16 &&
+        y>=CreekTop/16 && y<CreekBottom/16;
     internal static readonly GroundRamp ShrineSteps=new(1127,1157,111,146,2*Rise,Rise,0,0){High=1.8f*Rise};
 
     internal static bool Native(Func<int,int,int> floor,Func<int,int,int> wall)=>

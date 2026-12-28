@@ -967,6 +967,8 @@ internal sealed partial class Survey
             }
             if(land.HasRiverlandCrownWall)DrawRiverlandCrown(land,area);
             DrawIslandOutletShell(land,area);
+            foreach(var seam in land.MeadowSeams)
+                Quad(seam.A,seam.B,seam.C,seam.D,seam.Normal,unpainted:true,rockSide:true);
             // A coastal jamb may occupy the foreground where the sea
             // mesh supplies the layer behind it.
             if(land.HasWetCliff && scene.Frame.Profiles is { } coastArt)
@@ -1086,31 +1088,7 @@ internal sealed partial class Survey
     void JoinGround(Scene scene,Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
     {
         // Use the same fractional rim as the diagonal strips above.
-        (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
-        {
-            float Y(int j)=>j/w+.5f+land.Bed(j)+side*land.Slope(j);
-            if(land.Bank(i) || land.CrossGrade(i) || land.GradedCourse(i))
-            {
-                var cell=land.Corners(i);
-                float topZ=side<0?cell.A:cell.B,bottomZ=side<0?cell.D:cell.C;
-                return (new(x,y+topZ,topZ),new(x,y+1+bottomZ,bottomZ));
-            }
-            if(land.Traced(i) || land.IsRamp(i))
-            {
-                var pair=land.Edges(i);
-                return (new(x,y+pair.Top+side*land.CrossSlope(i),pair.Top),
-                    new(x,y+1+pair.Bottom+side*land.CrossSlope(i+w),pair.Bottom));
-            }
-            if(land.IsFace(i))
-            {
-                float low=land.Level(i%w,y),row=Y(i);
-                return (new(x,row,low+1),new(x,row,low));
-            }
-            float z=land.Bed(i);
-            float a=y>0 && land.Slope(i-w)!=0?Y(i-w):y+z;
-            float b=y+1<h && land.Slope(i+w)!=0?Y(i+w):y+z+1;
-            return (new(x,a,z),new(x,b,z));
-        }
+        (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)=>land.GroundEdge(i,x,y,side);
         bool backdrop=land.HasOrbitBackdrop;
         bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
         var caps=scene.Frame.Profiles;
@@ -1132,27 +1110,18 @@ internal sealed partial class Survey
             int i=y*w+x;
             if(x>0 && Fitted(x,y)!=Fitted(x-1,y))
             {
-                var (a,b)=CreekEdge(i-1,x,y,.5f);
-                var (c,d)=CreekEdge(i,x,y,-.5f);
+                var (a,b)=land.CreekEdge(i-1,x,y,.5f);
+                var (c,d)=land.CreekEdge(i,x,y,-.5f);
                 if(a!=c || b!=d)Quad(a,c,d,b,a.Z+b.Z>c.Z+d.Z?Vector3.UnitX:-Vector3.UnitX);
             }
             if(y==0 || Fitted(x,y)==Fitted(x,y-1))continue;
-            var (_,left)=CreekEdge(i-w,x,y-1,-.5f);
-            var (_,right)=CreekEdge(i-w,x+1,y-1,.5f);
-            var (nearLeft,_)=CreekEdge(i,x,y,-.5f);
-            var (nearRight,_)=CreekEdge(i,x+1,y,.5f);
+            var (_,left)=land.CreekEdge(i-w,x,y-1,-.5f);
+            var (_,right)=land.CreekEdge(i-w,x+1,y-1,.5f);
+            var (nearLeft,_)=land.CreekEdge(i,x,y,-.5f);
+            var (nearRight,_)=land.CreekEdge(i,x+1,y,.5f);
             if(left==nearLeft && right==nearRight)continue;
             var normal=Vector3.Cross(nearRight-left,nearLeft-right);
             if(normal.LengthSquared()>0)Quad(left,right,nearRight,nearLeft,Vector3.Normalize(normal.Z<0?-normal:normal));
-
-            (Vector3,Vector3) CreekEdge(int j,int edgeX,int row,float side)
-            {
-                int col=j%w;
-                if(land.CoastAt(col,row) is not { } shore)return Edge(j,edgeX,row,side);
-                var cell=shore.Sample(col%16,row%16);
-                float head=side<0?cell.A:cell.B,foot=side<0?cell.D:cell.C;
-                return (new(edgeX,row+head,head),new(edgeX,row+1+foot,foot));
-            }
         }
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
