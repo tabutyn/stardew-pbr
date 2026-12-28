@@ -106,6 +106,11 @@ internal static class SpriteSkin
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
+            if(Builder.TownHardware(sprite.Design,sprite.Width,sprite.Height,mask) is { } hardware)
+            {
+                proxies[id]=proxy with {Mesh=hardware,Depth=hardware.RearDepth};
+                continue;
+            }
             if(art!=null && sprite.Width==80 && sprite.Height==80 &&
                 sprite.Design is Design.MapTownSlide or Design.MapTownSwings)
             {

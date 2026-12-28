@@ -64,6 +64,27 @@ internal static class TownStreetChecks
         check(survey.SurfaceAt(16,16) is { } front &&
             System.Numerics.Vector3.Distance(front,scene.Pick(16,16).Point)<.001f,
             "Town canopy at game pitch retains captured leaf ownership over a nearer prop");
+        byte[] HardwareMask(int width,int height,Func<int,int,bool> painted)=>
+            Enumerable.Range(0,width*height).Select(p=>painted(p%width,p/width)?(byte)1:(byte)0).ToArray();
+        var lampMask=HardwareMask(16,64,(x,y)=>y>=47 || (
+            y<2?x is 7 or 8:y<9?x is >=3 and <13:y<20?x is >=6 and <10:x is >=4 and <12));
+        var lamp=Builder.TownHardware(Design.MapTownLamp,16,64,lampMask)!;
+        check(lamp.NativeContacts && Enumerable.Range(0,lampMask.Length).All(p=>
+                lamp.Hit(p%16,p/16,out _,out _)==(lampMask[p]!=0)) &&
+            lamp.Hit(11,5,out _,out var curve) && curve.X>.25f &&
+            lamp.Column(2,lamp.RearDepth-2)>0 && lamp.WorldFaces.All(f=>f.CastsShadow),
+            "the bronze lamp keeps its pinched neck and rounded painted cap above the seated plinth");
+        var boardMask=HardwareMask(64,80,(x,y)=>y>=66 || y<48 && x is >=1 and <63 ||
+            y is >=48 and <66 && x%48 is >=5 and <10);
+        var board=Builder.TownHardware(Design.TownBillboard,64,80,boardMask)!;
+        int brace=board.RearDepth-7;
+        check(Enumerable.Range(0,boardMask.Length).All(p=>
+                board.Hit(p%64,p/64,out _,out _)==(boardMask[p]!=0)) &&
+            board.Hit(20,71,out float slab,out var slabNormal) && slabNormal.Z>.99f &&
+            board.Hit(16,71,out float seam,out _) && seam<slab &&
+            board.BlocksColumn(7,brace,16,17) && !board.BlocksColumn(32,brace,16,17) &&
+            board.WorldFaces.All(f=>f.CastsShadow),
+            "billboard panels have scored concrete, anchored posts, and open space below the sign");
         var swings=Builder.Make(Design.MapTownSwings,80,80,12);
         check(swings.Hit(3,32,out _,out _) && !swings.Hit(32,32,out _,out _) &&
             swings.Hit(32,10,out float beam,out _) && beam>62 && swings.Hit(17,40,out _,out _) &&
