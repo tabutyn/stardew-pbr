@@ -324,6 +324,15 @@ internal static class SpriteSkin
                 proxies[id]=proxy with { Mesh=paintedHall };
                 continue;
             }
+            if(sprite.Design==Design.MapMuseum && sprite.Width==144 && sprite.Height==128 && art!=null)
+            {
+                var museumPorch=Shape(template,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownNative.MuseumFacadeOffset(x,y,art.Pixel(sprite.X+x,sprite.Y+y)),
+                    keepForward:true);
+                museumPorch.UsePaintedContacts();
+                proxies[id]=proxy with { Mesh=museumPorch };
+                continue;
+            }
             if(sprite.Design==Design.MapBlacksmith && sprite.Width==80 && sprite.Height==127 && art!=null)
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);

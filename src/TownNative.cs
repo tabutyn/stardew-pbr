@@ -51,6 +51,21 @@ internal static class TownNative
         return window && r<75 && g<75 && b<75?-1.7f:0;
     }
 
+    internal static float MuseumFacadeOffset(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(x is >=30 and <=48 && y is >=79 and <=88 && r>188 && g>154 && b>102)
+            return .85f; // The two bright pages project from their timber plaque.
+        if((x is >=14 and <=23 && y is >=75 and <=86 ||
+            x is >=15 and <=22 && y is >=97 and <=112) && g>r+22 && b>g+10)
+            return -.62f;
+        if(x is >=31 and <=48 && y is >=98 and <=125)return -1.35f;
+        if(x is >=111 and <=125 && y is >=96 and <=109 &&
+            (g>r+18 && b>32 && b>r+7 || (ink&0xffffff) is 0x0f59e4 or 0x27a3f8))
+            return 1.15f;
+        return 0;
+    }
+
     internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or

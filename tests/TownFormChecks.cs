@@ -99,6 +99,16 @@ internal static class TownFormChecks
             museum.Hit(71,125,out float post,out _) && post<3 &&
             museum.Hit(88,110,out _,out _) && !museum.Hit(88,119,out _,out _),
             "museum foundations and log supports reach the grass around the open inset entrance");
+        var museumPaint=Enumerable.Range(0,144*128).Select(i=>
+            museum.Hit(i%144,i/144,out _,out _)?(byte)1:(byte)0).ToArray();
+        var museumPorch=SpriteSkin.Shape(museum,museumPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+            surfaceOffset:(x,y)=>TownNative.MuseumFacadeOffset(x,y,0xffd3ffffu),keepForward:true);
+        check(!museumPorch.Hit(88,119,out _,out _) &&
+            museumPorch.WorldFaces.Any(f=>f.CastsShadow && f.A.Y>2 && f.A.Z>42) &&
+            TownNative.MuseumFacadeOffset(35,83,0xffd3ffffu)>.75f &&
+            TownNative.MuseumFacadeOffset(116,101,0xff4dae10u)>1 &&
+            ReferenceEquals(museumPorch.Faces,museumPorch.WorldFaces),
+            "the native porch retains projecting timber, its printed book sign and a clear opening");
         check(museum.ForwardDepth==3 && museum.WorldFaces.Any(t=>t.A.Y>2.7f && t.A.Z>42) &&
             museum.Column(88,museum.RearDepth+1)>42 && museum.Underside(88,museum.RearDepth+1)>41,
             "the projecting log ends use the same solid above the unobstructed museum path");
