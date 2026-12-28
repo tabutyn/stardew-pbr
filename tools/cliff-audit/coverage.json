@@ -1671,12 +1671,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 46,
-    "typesInReview": 46,
+    "profileTypes": 47,
+    "typesInReview": 47,
     "distinctFrames": 83,
     "framesInReview": 83,
-    "matchedColumns": 3261,
-    "matchedColumnsInReview": 3261,
+    "matchedColumns": 3275,
+    "matchedColumnsInReview": 3275,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -2150,9 +2150,9 @@
         ],
         "inAssembly": true,
         "demo": false,
-        "review": "Maps/Island_W (13,3) \u00B7 Western island",
-        "distance": 4,
-        "placements": 6,
+        "review": "Maps/Farm_FourCorners (36,28) \u00B7 Four Corners center",
+        "distance": 3,
+        "placements": 10,
         "first": "Maps/Farm_Fishing (31,7)",
         "locations": [
           "Maps/Farm_Fishing",
@@ -2179,13 +2179,14 @@
         "demo": true,
         "review": "Maps/Farm (42,7) \u00B7 North bend and taper",
         "distance": 2,
-        "placements": 131,
+        "placements": 134,
         "first": "Maps/Backwoods_Staircase (40,22)",
         "locations": [
           "Maps/Backwoods_Staircase",
           "Maps/BusStop",
           "Maps/Farm",
           "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
           "Maps/Farm_Foraging",
           "Maps/Farm_FourCorners",
           "Maps/Farm_Island",
@@ -2969,7 +2970,7 @@
         "demo": true,
         "review": "Maps/Farm_Island (39,16) \u00B7 Beach Farm ridge",
         "distance": 1,
-        "placements": 238,
+        "placements": 241,
         "first": "Maps/Backwoods (15,14)",
         "locations": [
           "Maps/Backwoods",
@@ -3183,11 +3184,12 @@
         "demo": false,
         "review": "Maps/Farm (7,7) \u00B7 Grandpa\u0027s shrine",
         "distance": 3,
-        "placements": 7,
+        "placements": 8,
         "first": "Maps/Farm (7,7)",
         "locations": [
           "Maps/Farm",
           "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
           "Maps/Farm_Foraging",
           "Maps/Farm_FourCorners",
           "Maps/Farm_Island",
@@ -3212,15 +3214,39 @@
         "demo": false,
         "review": "Maps/Farm (8,7) \u00B7 Grandpa\u0027s shrine",
         "distance": 3,
-        "placements": 7,
+        "placements": 8,
         "first": "Maps/Farm (8,7)",
         "locations": [
           "Maps/Farm",
           "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
           "Maps/Farm_Foraging",
           "Maps/Farm_FourCorners",
           "Maps/Farm_Island",
           "Maps/Farm_Mining",
+          "Maps/Farm_Ranching"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          446,
+          1908,
+          1933,
+          1958
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Ranching (15,9) \u00B7 Meadowlands ridge",
+        "distance": 3,
+        "placements": 1,
+        "first": "Maps/Farm_Ranching (15,9)",
+        "locations": [
           "Maps/Farm_Ranching"
         ],
         "fittedColumns": [
@@ -3241,11 +3267,12 @@
         "demo": false,
         "review": "Maps/Farm (9,7) \u00B7 Grandpa\u0027s shrine",
         "distance": 3,
-        "placements": 6,
+        "placements": 7,
         "first": "Maps/Farm (9,7)",
         "locations": [
           "Maps/Farm",
           "Maps/Farm_Combat",
+          "Maps/Farm_Fishing",
           "Maps/Farm_Foraging",
           "Maps/Farm_FourCorners",
           "Maps/Farm_Island",
@@ -3632,72 +3659,6 @@
         ]
       },
       {
-        "stack": "16/491/516/541",
-        "context": "alternate cap",
-        "review": "Maps/Farm_FourCorners (36,28) \u00B7 Four Corners center",
-        "distance": 3,
-        "placements": 4,
-        "first": "Maps/Farm_FourCorners (36,28)",
-        "locations": [
-          "Maps/Farm_FourCorners"
-        ]
-      },
-      {
-        "stack": "259/1906/1931/1956",
-        "context": "shrine",
-        "review": "Maps/Farm_Fishing (7,7) \u00B7 Riverland shrine",
-        "distance": 3,
-        "placements": 1,
-        "first": "Maps/Farm_Fishing (7,7)",
-        "locations": [
-          "Maps/Farm_Fishing"
-        ]
-      },
-      {
-        "stack": "259/1907/1932/1957",
-        "context": "shrine",
-        "review": "Maps/Farm_Fishing (8,7) \u00B7 Riverland shrine",
-        "distance": 3,
-        "placements": 1,
-        "first": "Maps/Farm_Fishing (8,7)",
-        "locations": [
-          "Maps/Farm_Fishing"
-        ]
-      },
-      {
-        "stack": "259/1908/1933/1958",
-        "context": "shrine",
-        "review": "Maps/Farm_Fishing (9,7) \u00B7 Riverland shrine",
-        "distance": 3,
-        "placements": 1,
-        "first": "Maps/Farm_Fishing (9,7)",
-        "locations": [
-          "Maps/Farm_Fishing"
-        ]
-      },
-      {
-        "stack": "259/491/516/541",
-        "context": "alternate cap",
-        "review": "Maps/Farm_Fishing (6,7) \u00B7 Riverland shrine",
-        "distance": 3,
-        "placements": 1,
-        "first": "Maps/Farm_Fishing (6,7)",
-        "locations": [
-          "Maps/Farm_Fishing"
-        ]
-      },
-      {
-        "stack": "259/494/519/544",
-        "context": "alternate cap",
-        "review": "Maps/Farm_Fishing (10,7) \u00B7 Riverland shrine",
-        "distance": 3,
-        "placements": 1,
-        "first": "Maps/Farm_Fishing (10,7)",
-        "locations": [
-          "Maps/Farm_Fishing"
-        ]
-      },
-      {
         "stack": "290/489/514/539",
         "context": "diagonal join",
         "review": "Maps/Forest (116,89) \u00B7 Forest east bank",
@@ -3884,28 +3845,6 @@
         ]
       },
       {
-        "stack": "413/491/516/541",
-        "context": "alternate cap",
-        "review": "Maps/Island_Secret (39,32) \u00B7 Secret grove",
-        "distance": 3,
-        "placements": 2,
-        "first": "Maps/Island_Secret (39,32)",
-        "locations": [
-          "Maps/Island_Secret"
-        ]
-      },
-      {
-        "stack": "413/494/519/544",
-        "context": "alternate cap",
-        "review": "Maps/Island_Secret (45,32) \u00B7 Secret grove",
-        "distance": 3,
-        "placements": 2,
-        "first": "Maps/Island_Secret (45,32)",
-        "locations": [
-          "Maps/Island_Secret"
-        ]
-      },
-      {
         "stack": "419/319/344/369",
         "context": "side return",
         "review": "Maps/Mountain (89,22) \u00B7 Quarry approach",
@@ -3923,17 +3862,6 @@
         "distance": 3,
         "placements": 1,
         "first": "Maps/Farm_Ranching (87,55)",
-        "locations": [
-          "Maps/Farm_Ranching"
-        ]
-      },
-      {
-        "stack": "446/1908/1933/1958",
-        "context": "shrine",
-        "review": "Maps/Farm_Ranching (15,9) \u00B7 Meadowlands ridge",
-        "distance": 3,
-        "placements": 1,
-        "first": "Maps/Farm_Ranching (15,9)",
         "locations": [
           "Maps/Farm_Ranching"
         ]

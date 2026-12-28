@@ -143,10 +143,54 @@ internal sealed class SpriteInventory
         return entry.Status(open,hasComment && !open);
     }
 
+    // A mixed first walk gives each family a turn before the long runs of
+    // duplicate-looking atlas variants. Keys are registry IDs, never names
+    // translated by the current game language. Approvals leave no empty slots.
+    static readonly Dictionary<string,int> familiar=new[]{
+        "grass:1","(O)294","(O)295","(O)343","(O)450","(O)390","(O)0","(O)674",
+        "clump:600","clump:602","clump:622","tree:1:5","tree:2:5","tree:3:5",
+        "fence:322:False","fence:322:True","fence:323:False","fence:323:True",
+        "fence:324:False","fence:324:True","fence:298:False","fence:298:True",
+        "(BC)130","(BC)8","(O)93","(BC)278","(O)599","(O)621","(O)645","(BC)13",
+        "(BC)10","(BC)12","(BC)15","(BC)9","(BC)72","(BC)62","(BC)TextSign",
+        "crop:472","crop:473","crop:474","crop:475","crop:477","crop:745","crop:CarrotSeeds",
+        "crop:481","crop:487","crop:490","(O)16","(O)18","(O)20","(O)22","(O)388",
+        "(O)92","(O)771","(O)330","(O)382","(O)378","(O)535","(O)710",
+        "building:Coop","building:Barn","building:Silo","building:Fish Pond","building:Shed",
+        "(F)0","(F)1120","(F)2048","(F)1614","(F)1466","(F)1792","(F)1376"
+    }.Select((id,rank)=>(id,rank)).ToDictionary(p=>p.id,p=>p.rank,StringComparer.Ordinal);
+
+    static int FirstLook(string id,SpriteEntry? entry)
+    {
+        if(familiar.TryGetValue(id,out var rank))return rank;
+        return familiar.Count+(entry?.Category switch {
+            "Buildings" or "Fences and gates"=>0,
+            "Vegetation and resources" or "Fruit trees" or "Crops"=>1,
+            "Objects" when entry.Name is "Stone" or "Weeds" or "Twig"=>2,
+            "Craftables"=>3,
+            _=>4
+        });
+    }
+
     internal static IEnumerable<T> Queue<T>(IEnumerable<T> items,Func<T,string> id,
         IReadOnlyDictionary<string,SpriteEntry> entries,IReadOnlyDictionary<string,bool> comments)=>
         items.OrderBy(item=>Status(id(item),entries,comments))
-            .ThenByDescending(item=>entries.TryGetValue(id(item),out var entry)?entry.ReviewedUtc:null);
+            .ThenByDescending(item=>entries.GetValueOrDefault(id(item))?.ReviewedUtc)
+            .ThenBy(item=>Status(id(item),entries,comments)==SpriteReview.ReadyToReview
+                ?FirstLook(id(item),entries[id(item)]):0);
+
+    // Keep assemblies whole. Moving their individual tiles would invalidate
+    // the neighbour joins and the coordinates of notes on a particular bend.
+    internal static IEnumerable<T> Pages<T>(SpriteReview status,IEnumerable<T> aisles,
+        IEnumerable<T> landscapes,Func<T,string> key)
+    {
+        if(status!=SpriteReview.ReadyToReview)return aisles.Concat(landscapes);
+        static bool Early(string k)=>k is "shoreline-banks-forest" or "shoreline-banks-farm" or
+            "cliffs-map-Farm_Mining" or "cliffs-map-Farm" or "cliffs-map-Backwoods" or "cliffs-map-Forest";
+        var groups=landscapes.ToLookup(page=>Early(key(page)));
+        var rows=aisles.ToArray();
+        return rows.Take(3).Concat(groups[true]).Concat(rows.Skip(3)).Concat(groups[false]);
+    }
 
     internal static string Label(SpriteReview status)=>status switch
     {

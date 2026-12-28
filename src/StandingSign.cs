@@ -48,15 +48,20 @@ internal sealed partial class Builder
                 Box(.45f,13.55f,.72f,3.9f,6.85f,8.25f);
                 break;
             case Design.DarkSign:
-                Box(1.2f,4.25f,.18f,4.15f,0,6.8f);
-                Box(11.75f,14.8f,.18f,4.15f,0,6.8f);
-                Box(0,16,1.05f,4.80f,5f,25.85f);
-                Box(.05f,15.95f,.46f,4.7f,4.8f,7.6f);
-                Box(.12f,1.6f,.52f,4.75f,6.5f,25.3f);
-                Box(14.4f,15.88f,.52f,4.75f,6.5f,25.3f);
-                Roof(1.25f,4.6f,25.5f,(.1f,25.55f),(.55f,27.55f),(2.65f,28.0f),(4.5f,25.5f));
-                Roof(1.25f,4.6f,25.5f,(4.9f,25.55f),(6.3f,27.2f),(8.0f,28.4f),(9.7f,27.2f),(11.1f,25.55f));
-                Roof(1.25f,4.6f,25.5f,(11.5f,25.5f),(13.35f,28.0f),(15.45f,27.55f),(15.9f,25.55f));
+                // Two three-pixel feet, four rows clear below the rail.
+                Box(1,4,0,4,0,6);
+                Box(12,15,0,4,0,6);
+                Box(0,16,1,4,4,24);
+                Box(0,16,.25f,4,4,6);
+                Box(0,1,.5f,4,6,24);
+                Box(15,16,.5f,4,6,24);
+                // Three crenellations leave the two gaps in the crest.
+                Box(0,3,1,4,24,25);
+                Box(13,16,1,4,24,25);
+                Box(5,11,1,4,24,25);
+                Box(1,4,1,4,24,26);
+                Box(12,15,1,4,24,26);
+                Box(6,10,1,4,24,26);
                 break;
         }
     }

@@ -6,20 +6,20 @@ In Object Review, **L** opens Cliffs, **[** and **]** change pages, and **J** an
 
 Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. The queue sorts pages by review priority. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
 
-The 110 stops span 30 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The four compact stair and cliff demonstrations remain in the queue.
+The 110 stops span 30 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
 
 ## What the scan found
 
 The Stardew Valley 1.6.15 scan read 259 base layouts, including festival variants, and 116 textures under `Content/Maps`. All 919,629 frame references resolved. It skipped 188 localized copies. The scan stores IDs, map names, sample positions and counts. It ships no game artwork.
 
-| Outdoor Buildings combinations | Four demonstrations | Stock layout tour |
+| Outdoor cliff combinations | Four regression fixtures | Stock layout tour |
 | --- | ---: | ---: |
-| Distinct combinations from crest to base | 15 | 46 of 46 |
+| Distinct combinations from crest to base | 15 | 47 of 47 |
 | Different frames in those combinations | 51 | 83 of 83 |
 
-The 46 combinations occur 3,261 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits 11 to 16 columns per combination in each season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
+The 47 combinations occur 3,275 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits 11 to 16 columns per combination in each season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
 
-The 54 other vertical sequences occur 512 times. All are present with their neighbors. They include 12 overlapping courses, 10 side returns, seven cave jambs, six diagonal joins, six runs with a missing upper tile, five alternate caps, four shrine sections and four sewer sections. These retain their existing terrain rules. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
+The 45 other vertical sequences occur 498 times. All are present with their neighbors and retain their existing terrain rules. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
 | Sheet family | Selectable frames |
 | --- | ---: |

@@ -9,7 +9,7 @@ internal sealed partial class Builder
     static (int Width,int Depth) YardSculptureShell(Design design)=>design switch {
         Design.ChickenFigure or Design.StoneParrot or Design.StoneJunimo=>(16,10),
         Design.StoneCairn or Design.StardewTrophy or Design.GoldLewis=>(16,11),
-        Design.YardFlamingo or Design.GraveMarker or Design.ArmorDisplay=>(16,8),_=>default
+        Design.GraveMarker=>(14,8), Design.ArmorDisplay=>(13,8), Design.YardFlamingo=>(16,8),_=>default
     };
 
     void YardSculpture(Design design)
@@ -104,12 +104,24 @@ internal sealed partial class Builder
 
     void Gravestone()
     {
-        CornerBody(.65f,15.35f,.56f,7.55f,0,3.15f,1.55f,1.1f,3);
-        // The inscribed face belongs to a single thick slab with an arched crown.
-        Extrude(2.15f,6.8f,2.95f,2.95f,new[]{(.9f,15.3f),(2.5f,19.75f),(5.0f,21.45f),(11.05f,21.45f),
-            (13.45f,19.6f),(15.05f,15.25f)});
-        CornerBody(2.12f,13.9f,1.3f,2.45f,5.6f,16.0f,1.3f,.44f,3);
-        Turn(8,2.1f,4.43f,1.28f,14,(7.25f,.65f),(9.45f,.89f),(12.0f,1),(14.4f,.79f));
+        // Native occupied crop x1..14, rows 2..29. The cap wraps a
+        // broad stone tablet, with the carved face above a separate base.
+        Turn(7,4,7,4,40,(0,1),(2.5f,1),(3,.93f));
+        Box(3,11,3,6,2,9);
+        Box(1,13,2,6,4,8);
+        Box(0,14,2,5,3,7);
+        Extrude(2,7,6,0,new[]{(0f,18f),(2f,20f),(4f,21f),(10f,21f),(12f,20f),(14f,18f)});
+        // Recess the two central columns (atlas x7,8) on rows 11..18.
+        // The stepped branches open out to x4 and x11 on rows 13..14.
+        // Leave the underlying slab intact in the engraved channels.
+        void Face(int l,int r,int start,int end)=>Box(l,r,1,2,29-end,29-start);
+        Face(0,14,10,11);
+        Face(0,6,11,12);Face(8,14,11,12);
+        Face(0,5,12,13);Face(9,14,12,13);
+        Face(0,3,13,15);Face(11,14,13,15);
+        Face(0,6,15,18);Face(8,14,15,18);
+        Face(1,6,18,19);Face(8,13,18,19);
+        Face(2,12,19,20);Face(3,11,20,21);
     }
 
     void Trophy()
@@ -142,20 +154,31 @@ internal sealed partial class Builder
 
     void Armor()
     {
-        CornerBody(2.25f,13.75f,.45f,7.65f,0,1.5f,1.0f,.9f,3);
-        foreach(float x in new[]{5.35f,10.65f})
+        // The native armor is a 13-column cutout, centered at 6.5.
+        // Keep the pedestal, greaves, breastplate and pauldrons separate.
+        // The front of each gauntlet ends at atlas row 23.
+        Turn(6.5f,3,5.65f,3,32,(0,1),(2.4f,1));
+        foreach(float x in new[]{3.5f,9.5f})
         {
-            CornerBody(x-1.92f,x+1.92f,.7f,6.75f,1.1f,3.05f,.78f,.65f,3);
-            Turn(x,4.65f,1.75f,1.6f,10,(2.3f,.89f),(6.55f,1),(8.8f,.71f),(11.1f,.96f));
-            Turn(x,3.8f,1.86f,1.4f,10,(6.05f,.78f),(7.27f,1),(8.05f,.71f));
+            Turn(x,3.75f,2.15f,2.7f,16,(1.25f,1),(3.5f,1),(7.8f,.84f),(10,1));
+            CornerBody(x-2,x+2,1,6,2,4,.55f,.65f,3);
         }
-        Turn(8,4.9f,4.6f,2.95f,14,(9.45f,.76f),(12.05f,.86f),(14.8f,1),(17.2f,.69f));
-        Sweep(4.35f,(3.68f,15.95f,1.58f,1.44f),(2.72f,13.4f,1.22f,1.18f),(3.58f,10.55f,.93f,1.05f));
-        Sweep(4.35f,(12.32f,15.95f,1.58f,1.44f),(13.28f,13.4f,1.22f,1.18f),(12.42f,10.55f,.93f,1.05f));
-        Turn(8,4.65f,3.92f,2.95f,16,(16.65f,.62f),(18.65f,1),(20.5f,.94f),(22.5f,.64f));
-        CornerBody(5.05f,10.95f,1.1f,3.4f,18.6f,20.25f,.9f,.52f,3);
-        Sweep(5.2f,(7.66f,21.7f,.69f,.66f),(7.78f,24.15f,.81f,.81f),(9.3f,25.4f,.71f,.68f),
-            (10.8f,25.2f,.27f,.32f));
+        Turn(6.5f,3.85f,4.6f,3,20,(6,.94f),(9,1),(10,.84f),(14.5f,1),(16,.72f));
+        Turn(6.5f,3.65f,4.9f,3.55f,20,(8.4f,1),(9.6f,1));
+        Box(6,7,0,2.25f,0,11);
+        foreach(float x in new[]{2f,11f})
+        {
+            Turn(x,4.6f,2,2.56f,18,(5.4f,1),(11,1),(13,1),(14,.76f));
+            Turn(x,4.5f,2,3,18,(11,.95f),(13,1),(14.3f,.62f));
+        }
+        // Domed helm, distinct brow, short socket and a swept plume.
+        Turn(6.5f,4.65f,5.58f,3.35f,24,(14,.72f),(16,1),(18.6f,1),(20.6f,.7f),(21.4f,.43f));
+        Turn(6.5f,4.45f,5.63f,3.55f,24,(16.9f,1),(18,1));
+        Turn(6.5f,5,1.42f,1.26f,12,(20,1),(24,1));
+        CornerBody(4,8,4.5f,6,22,24,.4f,.45f,3);
+        Box(4,10,4.5f,6,23,24);
+        Box(5,10,4.5f,6,24,25);
+        Box(6,9,4.5f,6,25,26);
     }
 
     // Tapered oval cross-sections follow a limb, neck or metal handle

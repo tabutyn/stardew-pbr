@@ -66,6 +66,23 @@ internal sealed partial class LiveObjects
     public static bool Loose(ItemObject obj)=>!obj.bigCraftable.Value && obj is not Fence && !DrawnProp(obj) &&
         (obj.isSpawnedObject.Value || obj.QualifiedItemId=="(O)430") && !obj.IsBreakableStone();
 
+    readonly List<(StardewValley.Torch Fire,bool Lit)> campfires=new();
+    internal static bool Campfire(ItemObject obj)=>obj is StardewValley.Torch &&
+        obj.QualifiedItemId is "(BC)146" or "(BC)278";
+
+    bool FireChanged()
+    {
+        bool changed=false;
+        for(int i=0;i<campfires.Count;i++)
+        {
+            var (fire,lit)=campfires[i];
+            if(lit==fire.isOn.Value)continue;
+            campfires[i]=(fire,!lit);
+            changed=true;
+        }
+        return changed;
+    }
+
     public LiveObjects(GameLocation location,MapWindow window)
     {
         area=window;
@@ -80,6 +97,7 @@ internal sealed partial class LiveObjects
         {
             if(!Inside(tile))continue;
             placed[tile]=obj;
+            if(Campfire(obj))campfires.Add(((StardewValley.Torch)obj,obj.isOn.Value));
             if(obj is Fence fence)TrackFence(location,tile,fence);
             else Add(tile,obj);
         }
@@ -346,7 +364,7 @@ internal sealed partial class LiveObjects
     }
 
     // Always refresh every layer, even when one needs a new background.
-    public bool SyncWorld(GameLocation location)=>Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() |
+    public bool SyncWorld(GameLocation location)=>FireChanged() | Crops.Sync() | Pasture.Sync() | Resources.Sync() | Saplings.Sync() |
         SyncFences(location) | SyncPots() | SyncIrrigation();
 
     public bool TerrainChanged(GameLocation location,HashSet<Vector2> tiles)

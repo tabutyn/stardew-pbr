@@ -312,6 +312,13 @@ internal static class MapTerrain
                 int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
                 if(Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
                     y>=3 && (top.TileIndex is 371 or 396 or 443 or 539)?Above(3):-1))foot=top.TileIndex;
+                else if(y>=3 && top.TileIndex is >=1956 and <=1958 && top.TileSheet.SheetWidth==25 &&
+                    ShoreCatalog.Family(top.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+                {
+                    int frontCrest=Cell(front,x,y-3) is xTile.Tiles.StaticTile paintedCrest && paintedCrest.TileSheet==top.TileSheet
+                        ?paintedCrest.TileIndex:-1;
+                    if(CliffArt.Match(top.TileIndex,Above,frontCrest)!=null)foot=top.TileIndex;
+                }
                 else if(y>=4 && Terrain.SewerStack(top.TileIndex,Above(1),Above(2),Above(3),Above(4)))
                     foot=543;
                 else if(top.TileIndex==444 && y>=6 && front!=null && x<front.LayerWidth && y<front.LayerHeight &&

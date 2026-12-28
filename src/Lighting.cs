@@ -56,7 +56,21 @@ internal sealed class Lighting
     // Signed (pixel+1) stores the result without losing pixel 0. This
     // cache belongs to composition alone, separate from the terrain job.
     (int Pixel,float Height)[] sunHits=Array.Empty<(int,float)>();
-    sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse,Vector3 Tint,int EmittingPost);
+    sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse,Vector3 Tint,int EmittingPost,bool Pulsing);
+    // Illuminate the portal last. Only retain pixels reached by it,
+    // including metallic bounce, and never accumulate rounding errors.
+    readonly record struct PulsePixel(int I,Vector3 Base,Vector3 Shine,Vector3 Light,Vector3 Bounce);
+    PulsePixel[] pulse=Array.Empty<PulsePixel>();
+    Dictionary<int,(Vector3 Base,Vector3 Shine)>? recording;
+    void Remember(int i)=>recording?.TryAdd(i,(fixedLight[i],fixedBounce[i]));
+    void SetPower(float power)
+    {
+        foreach(var p in pulse)
+        {
+            fixedLight[p.I]=p.Base+p.Light*power;
+            fixedBounce[p.I]=p.Shine+p.Bounce*power;
+        }
+    }
     Vector3[]? fixtureShade;
     readonly List<Torch> torches=new();
     // A light's Z lifts both Y and Z by the same amount. Its centre in
@@ -174,6 +188,7 @@ internal sealed class Lighting
             int b=yy*w+xx;
             if(map.Height[b]>1 || map.Frame.Sprites[map.Frame.Owner[b]].Kind is not (Kind.Ground or Kind.Paving or Kind.Water))continue;
             float fall=Max(0,1-((xx-cx)*(xx-cx)+(yy-cy)*(yy-cy))*inv);
+            if(recording!=null)Remember(b);
             target[b]+=energy*(fall*fall*inv);
         }
     }
@@ -198,7 +213,7 @@ internal sealed class Lighting
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
             int t=Math.Clamp(top,0,bottom+1);
-            patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)],tint,emittingPost);
+            patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)],tint,emittingPost,recording!=null);
             torches.Add(patch);
         }
         if(o.Shadows)
@@ -243,6 +258,7 @@ internal sealed class Lighting
             if(!torch)halo*=Max(0,1-Abs(Sqrt(d2)-Contact.StandOff)/12);
             float diffuse=((cliff?0:.10f)+nl*(.94f-.45f*metal))*energy;
             float shine=128*spec*energy+halo*halo*(torch?36:live?18:44);
+            if(recording!=null)Remember(i);
             if(live)
             {
                 if(patch!=null && y>=patch.Top && map.Ground[i])
@@ -292,10 +308,29 @@ internal sealed class Lighting
     // Keep their altitude and tint through visibility and moving shadows.
     void IlluminateFixtures(Options options,bool moving)
     {
+        pulse=Array.Empty<PulsePixel>();
+        bool portals=false;
         for(int id=0;id<map.Proxies.Length;id++)
         {
+            var d=map.Proxies[id].Art.Design;
+            if(d==Design.PortalFigure)portals=true;
+            else if(ModelLights.Emits(d))Fixture(id);
+        }
+        if(!portals)return;
+        recording=new();
+        try
+        {
+            for(int id=0;id<map.Proxies.Length;id++)
+                if(map.Proxies[id].Art.Design==Design.PortalFigure)Fixture(id);
+            pulse=recording.Select(entry=>new PulsePixel(entry.Key,entry.Value.Base,entry.Value.Shine,
+                fixedLight[entry.Key]-entry.Value.Base,fixedBounce[entry.Key]-entry.Value.Shine)).ToArray();
+        }
+        finally {recording=null;}
+
+        void Fixture(int id)
+        {
             var proxy=map.Proxies[id];
-            if(proxy.Mesh==null || !ModelLights.Emits(proxy.Art.Design))continue;
+            if(proxy.Mesh==null)return;
             float z=map.Support(proxy)+proxy.Lift;
             foreach(var lamp in ModelLights.Lamps(proxy.Art.Design))
             {
@@ -314,7 +349,7 @@ internal sealed class Lighting
     // A walking animal can cross a torch beam without moving the lantern.
     // Subtract only the occluded torch's own direct contribution. Overlapping
     // actors share a coverage mask instead of subtracting the light twice.
-    void MovingShadows(View region,Cutout[] actors,float[] shade)
+    void MovingShadows(View region,Cutout[] actors,float[] shade,float power)
     {
         for(int y=region.Y;y<region.Y+region.Height;y++)
         {
@@ -347,7 +382,7 @@ internal sealed class Lighting
                 {
                     float amount=shade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
                     fixedShade[i]+=amount;
-                    if(fixtureShade!=null)fixtureShade[i]+=amount*t.Tint;
+                    if(fixtureShade!=null)fixtureShade[i]+=amount*(t.Pulsing?power:1)*t.Tint;
                 }
             }
         }
@@ -374,6 +409,10 @@ internal sealed class Lighting
             IlluminateFixtures(o,true);
             IndexTorches();
         }
+        window.PortalInView=pulse.Length!=0 && torches.Any(t=>t.Pulsing &&
+            t.Right>region.X && t.Left<region.X+region.Width && t.Bottom>region.Y && t.Top<region.Y+region.Height);
+        window.PortalPower=pulse.Length!=0?ModelLights.PortalPower(window.Seconds):1;
+        if(pulse.Length!=0)SetPower(window.PortalPower);
         int x=region.LampX,y=region.LampY;
         if(window.RequestedLantern.HasValue)
         {
@@ -565,7 +604,7 @@ internal sealed class Lighting
         else
         {
             coverage.Build(region,current);
-            MovingShadows(region,current,shade);
+            MovingShadows(region,current,shade,window.PortalPower);
             PrepareShadows(window,current);
             PrepareDaylight(window,current);
             PrepareMirrors(window,current);
@@ -583,7 +622,7 @@ internal sealed class Lighting
     {
         if(torches.Count!=0 && torchScratch.Length==0)torchScratch=new float[w*h];
         Parallel.Invoke(workers,
-            ()=>MovingShadows(window.View,current,torchScratch),
+            ()=>MovingShadows(window.View,current,torchScratch,window.PortalPower),
             ()=>PrepareShadows(window,current),
             ()=>PrepareDaylight(window,current),
             ()=>{coverage.Build(window.View,current);PrepareMirrors(window,current);});
@@ -818,7 +857,7 @@ internal sealed class Lighting
                     float facing=Max(0,Vector3.Dot(normal,physicalTorch)/Sqrt(Max(.001f,d)));
                     float power=(.14f+.92f*facing)*TorchEnergy(d);
                     if(power>0 && casters?.Blocked(point,tr,id)!=true)
-                        factor+=t.Tint*(power*ActorVisibility(i,col,row,z,t.Id,tr,3,t.EmittingPost));
+                        factor+=t.Tint*((t.Pulsing?window.PortalPower:1)*power*ActorVisibility(i,col,row,z,t.Id,tr,3,t.EmittingPost));
                 }
             }
             if(nearFruit)
@@ -887,9 +926,11 @@ internal sealed class Lighting
                 Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
                 if(o.Torches)foreach(var t in map.Frame.Torches)
                     Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade);
+                pulse=Array.Empty<PulsePixel>();
                 if(o.Torches)IlluminateFixtures(o,false);
                 cache=o;
             }
+            if(pulse.Length!=0)SetPower(ModelLights.PortalPower(seconds));
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);
             Illuminate(px,py,false,o,direct,reflected,shade);
         }
@@ -948,11 +989,13 @@ internal sealed class LightWindow
     internal Vector3? RequestedLantern;
     internal CursorRipples.Field Rings;
     public float Seconds,WaveSeconds;
+    internal bool PortalInView;
+    internal float PortalPower=1;
     public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)
     {
         if(View!=next || Fishing!=fishing)return LightUpdate.Full;
         if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
-        if(seconds-Seconds>=.25f || seconds<Seconds ||
+        if(seconds-Seconds>=(PortalInView ? .05f : .25f) || seconds<Seconds ||
             (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
         return Water.Count>0 && seconds-WaveSeconds>=.05f?LightUpdate.Ripples:LightUpdate.None;
     }

@@ -26,9 +26,9 @@ internal static class ReviewFixtureChecks
         var ice=Shape(Design.IceCrate,16,19);
         var sand=Shape(Design.SandCrate,16,19);
         var moss=Shape(Design.MineCrate,16,23);
-        check(ice.Hit(6,11,out var iceZ,out var iceN) && iceN==Vector3.UnitZ && iceZ==6 &&
-            ice.Hit(6,12,out _,out var lipN) && lipN==Vector3.UnitZ &&
-            ice.Hit(6,13,out _,out var frontN) && frontN==Vector3.UnitY &&
+        check(ice.Hit(6,10,out var iceZ,out var iceN) && iceN==Vector3.UnitZ && iceZ==8 &&
+            ice.Hit(6,11,out _,out var lipN) && lipN==Vector3.UnitY &&
+            ice.Hit(6,12,out _,out var frontN) && frontN==Vector3.UnitY &&
             sand.Column(9,10)==8 && sand.Hit(9,10,out _,out var sandN) && sandN==Vector3.UnitZ &&
             Enumerable.Range(0,11).All(row=>moss.Hit(7,12+row,out _,out var n) && n==Vector3.UnitY),
             "the ice and sand lids cover their last painted rows and the mossy box has one flat front");
@@ -283,6 +283,26 @@ internal static class ReviewFixtureChecks
             check(widths.Select((width,y)=>Enumerable.Range(0,w).Count(x=>m.Hit(x,y,out _,out _))==width).All(v=>v) &&
                 Area(m)==(w==12?228:358),$"{d} covers the measured shoulder and foot before alpha fitting");
         }
+        var upright=Body(Design.CavernBarrel,16,25);
+        var cut=Body(Design.SawnLog,16,18);
+        check(upright.Hit(8,12,out _,out var stave) && stave.Y>.95f && upright.Hit(8,0,out var rimZ,out var lid) && lid==Vector3.UnitZ && Math.Abs(rimZ-14)<.01f &&
+            cut.Hit(8,6,out var grain,out var grainNormal) && grain==4 && grainNormal==Vector3.UnitZ &&
+            cut.Hit(8,15,out _,out var bark) && bark.Y>.95f,
+            "the barrel stands above a shorter lid and the log exposes its cut grain upwards");
+        var hay=Body(Design.HayBale,16,22);
+        var board=Body(Design.DarkSign,16,30);
+        check(hay.Column(3,6)>=13 && hay.Hit(3,0,out _,out _) && hay.Hit(8,21,out _,out _) &&
+            board.Hit(7,0,out _,out _) && board.Hit(8,25,out _,out _) && !board.Hit(8,28,out _,out _),
+            "the straw reaches its tied base and the dark sign covers its crest and rail above open feet");
+        var stone=Body(Design.GraveMarker,14,28);
+        check(stone.Hit(7,14,out var groove,out _) && stone.Hit(8,14,out var slab,out _) &&
+            Math.Abs(slab-groove-1)<.01f && stone.Hit(4,11,out var arm,out _) &&
+            stone.Hit(2,11,out var rim,out _) && rim>arm,
+            "the grave marker cross is recessed in the slab on both axes");
+        var armor=Body(Design.ArmorDisplay,13,32);
+        check(Enumerable.Range(0,13).All(x=>armor.Hit(x,17,out _,out _)) &&
+            armor.Hit(6,0,out _,out _) && armor.Hit(12,23,out _,out _) &&
+            armor.Hit(6,31,out _,out _),"armor spans the plume, both gauntlets and the center stand");
         var jukebox=Body(Design.MiniJukebox,16,32);
         check(Enumerable.Range(6,24).All(y=>jukebox.Hit(7,y,out _,out var n) && n==Vector3.UnitY),
             "the selector, dial and grille share the jukebox face");
@@ -291,8 +311,8 @@ internal static class ReviewFixtureChecks
             phone.Hit(7,15,out _,out var drawer) && drawer==Vector3.UnitY && !phone.Hit(7,24,out _,out _),
             "the phone slopes forward above a vertical drawer and an open footwell");
         var mill=Body(Design.Mill,64,128);
-        check(Enumerable.Range(110,9).All(y=>mill.Hit(11,y,out float z,out var n) && n.Y>.99f &&
-            MathF.Abs(128-y-.5f-z-3.75f)<.01f),"the mill boards meet the foot without a false lower trim");
+        check(new[]{11,34}.All(x=>Enumerable.Range(110,12).All(y=>mill.Hit(x,y,out float z,out var n) && n.Y>.99f &&
+            MathF.Abs(128-y-.5f-z-3.75f)<.01f)) && mill.Hit(34,122,out _,out var cap) && cap==Vector3.UnitZ,"the mill boards meet the foot without a false lower trim");
         var sign=Body(Design.StoneSign,16,30);
         check(Enumerable.Range(1,14).All(x=>sign.Hit(x,10,out var z,out var n) &&
             n==Vector3.UnitY && Math.Abs(z-19)<.001f),"no part of the stone post projects through the inscription");
@@ -338,6 +358,12 @@ internal static class ReviewFixtureChecks
             check(grip && !wood && bin.MetalAt(7,32-row) && !bin.MetalAt(7,16),
                 $"mini bin frame {turn} keeps the metal on the hinged grip and off the lid");
         }
+        var crown=new byte[16*32];
+        crown[16+10]=crown[16*12+1]=crown[16*12+14]=1;
+        var leaf=Builder.FitLeafRuns(new Sprite(Kind.Box,0,0,16,32,Design:Design.PottedBroadleaf),crown);
+        check(leaf!=null && leaf.Hit(10,1,out _,out _) && leaf.Hit(1,12,out _,out _) &&
+            leaf.Hit(14,12,out _,out _) && !leaf.Hit(8,12,out _,out _),
+            "the broadleaf stencil retains outlying leaves and unpainted gaps");
         var glow=ModelLights.Lamps(Design.PortalFigure).Single();
         check(ModelLights.Emits(Design.PortalFigure) && glow.Position==new Vector3(8,-2.5f,16) &&
             glow.Tint.X>glow.Tint.Y*8,"both renderers receive a red light ahead of the portal membrane");
@@ -347,6 +373,24 @@ internal static class ReviewFixtureChecks
     {
         const int width=96,height=120;
         const int target=101*width+48;
+        var portal=new Scene(new Frame(width,height,Enumerable.Repeat((byte)100,3*width*height).ToArray(),
+            new int[width*height],new[]{new Sprite(Kind.Ground,0,0,width,height),
+            new Sprite(Kind.Box,40,35,16,29,Design:Design.PortalFigure)},Array.Empty<Vector2>()){Indoors=true});
+        var red=new Lighting(portal);
+        var window=new LightWindow(width,height){View=new View(0,0,width,height,1,1)};
+        float Sample(float seconds)
+        {
+            window.Seconds=seconds;
+            red.PrepareLive(window);
+            return window.Factor[target].X;
+        }
+        float peak=Sample(0),dim=Sample(.5f);
+        var camera=new OrbitLight(portal,default,new Vector3(-200));
+        var floor=new Vector3(48.5f,101.5f,0);
+        check(peak>dim && Sample(1)==peak && camera.Exposure(floor,Vector3.UnitZ,0).X>
+            camera.WithActors(Array.Empty<Cutout>(),.5f).Exposure(floor,Vector3.UnitZ,0).X &&
+            window.Next(portal,window.View,1.06f,false,Array.Empty<Cutout>())==LightUpdate.Full,
+            "a stationary portal pulses on the same cycle in live and orbit and returns to peak without drift");
         foreach(var d in new[]{Design.PrairieCabinet,Design.JunimoCabinet,Design.CursedCabinet,
             Design.TimberLantern,Design.IronLantern})
         {

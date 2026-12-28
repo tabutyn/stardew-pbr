@@ -24,7 +24,7 @@ internal sealed partial class Capture
         var sheets=new Dictionary<xTile.Tiles.TileSheet,Atlas>();
         int cols=(w+15)/16;
         bool guided=farmCourses || world.ForestBluffs || tileData.Any(t=>t.BackwoodsBand!=0);
-        var front=guided?location.Map.GetLayer("Front"):null;
+        var front=location.Map.GetLayer("Front");
         for(int i=0;i<tileData.Length;i++)
         {
             int foot=tileData[i].CliffFoot;
@@ -48,11 +48,14 @@ internal sealed partial class Capture
                     if(overlay && front!.Tiles[x,y-n] is { } f && f.TileSheet==tile.TileSheet)return f.TileIndex;
                     return layer.Tiles[x,y-n] is { } t && t.TileSheet==tile.TileSheet?t.TileIndex:-1;
                 }
-                return CliffArt.Match(id,Above) ??
+                int frontCrest=hasFront && y>=3 &&
+                    front!.Tiles[x,y-3] is xTile.Tiles.StaticTile crown && crown.TileSheet==tile.TileSheet
+                        ?crown.TileIndex:-1;
+                return CliffArt.Match(id,Above,frontCrest) ??
                     (world.ForestBluffs && y>=96?CliffArt.DoubleCourse(id,Above):null);
             }
             var match=Course(false);
-            if(!match.HasValue && hasFront && front!.Tiles[x,y] is { } overlay)
+            if(!match.HasValue && guided && hasFront && front!.Tiles[x,y] is { } overlay)
             {
                 tile=overlay;
                 match=Course(true);
@@ -60,7 +63,8 @@ internal sealed partial class Capture
             if(match is not { } art || tile==null)continue;
             if(!sheets.TryGetValue(tile.TileSheet,out var sheet))
                 sheets[tile.TileSheet]=sheet=read(Game1.content.Load<Texture2D>(tile.TileSheet.ImageSource));
-            if(sheet is { Width:400,Height:>=352,Art:not null } && (foot/25+1)*16<=sheet.Height)
+            int last=Math.Max(Math.Max(art.Crest,art.Cap),Math.Max(Math.Max(art.Foot,art.Lower),art.Upper));
+            if(sheet is { Width:400,Height:>=352,Art:not null } && (last/25+1)*16<=sheet.Height)
                 cliffArt.Add((i,sheet,art));
         }
     }

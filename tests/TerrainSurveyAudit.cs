@@ -16,10 +16,11 @@ internal static class TerrainSurveyAudit
         foreach(var name in resources)
         {
             string file=name[prefix.Length..];
-            bool seasonal=file.EndsWith(".json.gz",StringComparison.Ordinal);
+            const string suffix=".json.gz";
             int start=file.IndexOf("map-",StringComparison.Ordinal);
-            string? season=seasonal?file[..(start-1)]:null;
-            var key=new TerrainMapKey(Uri.UnescapeDataString(file[(start+4)..(seasonal?^8:^5)]));
+            if(start<0 || !file.EndsWith(suffix,StringComparison.Ordinal))throw new InvalidDataException(file);
+            string? season=start==0?null:file[..(start-1)];
+            var key=new TerrainMapKey(Uri.UnescapeDataString(file[(start+4)..^suffix.Length]));
             string label=season==null?key.Value:$"{key.Value} ({season})";
             var edits=ElevationFiles.Seed(key,season);
             var layout=CliffLayout.Fit(edits,Reconstruction.Game.ZScale);
