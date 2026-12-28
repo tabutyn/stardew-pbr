@@ -106,6 +106,13 @@ internal static class SpriteSkin
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
+            if(frame.World.TownFenceStamps.TryGetValue(id,out var stamps) && sprite.Width==16 &&
+                sprite.Height==stamps.Length*16)
+            {
+                template=Builder.TownFenceReturn(sprite.Design,sprite.Height,mask,stamps);
+                proxies[id]=proxy with {Mesh=template,Depth=template.RearDepth};
+                continue;
+            }
             if(groundPlant || townFence)
             {
                 var fitKey=(template,Convert.ToBase64String(mask));

@@ -396,7 +396,7 @@ internal sealed partial class Builder
     }
 
     int AppendPaintedVolume(int w,int h,Func<int,int,bool> ink,
-        Func<int,int,int,(float Front,float Rear)> profile,bool compact=false)
+        Func<int,int,int,(float Front,float Rear)> profile,bool compact=false,int origin=0)
     {
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && ink(x,y);
         int depth=1;
@@ -412,14 +412,14 @@ internal sealed partial class Builder
             int i=y*stride+x;
             frontDepth[i]=z;
             rearDepth[i]=baseZ;
-            depth=Math.Max(depth,(int)MathF.Ceiling(h-y-baseZ));
+            depth=Math.Max(depth,(int)MathF.Ceiling(h-y-origin-baseZ));
         }
         if(compact)
         {
-            MergeFenceFaces(w,h,Ink,frontDepth,rearDepth);
+            MergeFenceFaces(w,h,Ink,frontDepth,rearDepth,origin);
             return depth;
         }
-        Vector3 At(int x,int y,float[] profileZ)=>ArtCamera.Surface(x,y-h,profileZ[y*stride+x]);
+        Vector3 At(int x,int y,float[] profileZ)=>ArtCamera.Surface(x,y-h+origin,profileZ[y*stride+x]);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {

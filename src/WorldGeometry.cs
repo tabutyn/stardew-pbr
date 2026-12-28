@@ -29,6 +29,7 @@ internal sealed class WorldGeometry
     internal readonly List<(int Left,int Right,int Start,int Rise)> ShelfApproaches=new();
     internal GorgeSpan[] GorgeSpans=Array.Empty<GorgeSpan>();
     public readonly Dictionary<int,Cutout> Paint = new();
+    internal readonly Dictionary<int,int[]> TownFenceStamps=new();
     internal readonly Dictionary<int,PetBowlPaint> PetBowls=new();
     internal readonly Dictionary<int,BedArt> Beds=new();
     internal readonly Dictionary<int,BookcaseArt> Bookcases=new();

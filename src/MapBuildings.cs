@@ -1533,6 +1533,17 @@ internal sealed partial class MapBuildings
     internal bool GorgeWood(int tile,int x,int y)=>
         !gorgeInk.TryGetValue(tile,out var mask) || mask[y*16+x];
 
+    internal int[]? TownFenceTiles(Site site)
+    {
+        if(site.Design is not (Design.TownPost or Design.TownRight or Design.TownLeft) ||
+            !sitePaint.TryGetValue(site,out var paint))return null;
+        var stamps=new int[(site.Bottom-site.Top)/16];
+        Array.Fill(stamps,-1);
+        foreach(var (point,cell) in paint)
+            stamps[(point.Y*16-site.Top)/16]=cell.Index;
+        return stamps;
+    }
+
     internal (Cutout Art,Rectangle Bounds) Paint(Site site,MapWindow area,Color[] sheet,int textureWidth,Color[]? reference=null)
     {
         int left=site.Left-area.X,top=site.Top-area.Y;
@@ -1544,7 +1555,8 @@ internal sealed partial class MapBuildings
         bool theater=TheaterArt.Model(site.Design);
         bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=WizardRoomArt.Boundary(site.Design);
-        bool fixedBounds=authored || SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
+        bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
+            SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;
         bottom+=RailStationArt.Footing(site.Design);
@@ -1613,8 +1625,9 @@ internal sealed partial class MapBuildings
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),
         Design.TownTimberPost=>!TownNative.TimberShade(v%16,ink.R,ink.G,ink.B),
-        _ when TownFenceArt.Rail(site.Design) || TownFenceArt.Pickets(site.Design)
-            =>!TownFenceArt.Ground(site.Design,v%16,ink.R,ink.G,ink.B),
+        _ when TownFenceArt.Rail(site.Design) || TownFenceArt.Pickets(site.Design) ||
+            site.Design is Design.TownPost or Design.TownRight
+            =>!TownFenceArt.Ground(site.Design,u,v,ink.R,ink.G,ink.B),
         Design.TownPot or Design.TownTrough or Design.TownPlantedBox or Design.TownPicnicPot or Design.TownPots
             =>!TownNative.PotShade(site.Design,v%16,ink.R,ink.G,ink.B),
         Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),

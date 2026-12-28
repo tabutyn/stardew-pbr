@@ -45,15 +45,41 @@ internal static class TownDetailChecks
             nativePickets.Hit(8,7,out float crossRail,out _) && crossRail>24 &&
             !nativePickets.Hit(8,17,out _,out _) && nativePickets.WorldFaces.Any(f=>f.CastsShadow),
             "the two native pickets share painted rails and retain their open center gap");
-        check(TownFenceArt.Ground(Design.TownRail,9,50,133,48) &&
-            TownFenceArt.Ground(Design.TownRail,11,118,163,0) &&
-            TownFenceArt.Ground(Design.TownRail,12,135,61,66) &&
-            TownFenceArt.Ground(Design.TownRail,13,135,217,255) &&
-            !TownFenceArt.Ground(Design.TownRail,12,90,51,34) &&
-            TownFenceArt.Ground(Design.TownPanel,13,14,93,58) &&
-            TownFenceArt.Ground(Design.TownPanel,13,77,116,195) &&
-            !TownFenceArt.Ground(Design.TownPanel,13,132,80,37),
+        check(TownFenceArt.Ground(Design.TownRail,0,9,50,133,48) &&
+            TownFenceArt.Ground(Design.TownRail,0,11,118,163,0) &&
+            TownFenceArt.Ground(Design.TownRail,0,12,135,61,66) &&
+            TownFenceArt.Ground(Design.TownRail,0,13,135,217,255) &&
+            !TownFenceArt.Ground(Design.TownRail,0,12,90,51,34) &&
+            TownFenceArt.Ground(Design.TownPanel,0,13,14,93,58) &&
+            TownFenceArt.Ground(Design.TownPanel,0,13,77,116,195) &&
+            !TownFenceArt.Ground(Design.TownPanel,0,13,132,80,37),
             "seasonal grass and snow at the fence feet stay on the ground while the wood remains upright");
+        var endRun=new byte[16*64];
+        for(int y=0;y<64;y++)
+        for(int x=4;x<12;x++)endRun[y*16+x]=1;
+        var longRail=Builder.TownFenceReturn(Design.TownPost,64,endRun,new[]{361,386,411,436});
+        int RailColumn(int depth)=>longRail.RearDepth-depth-1;
+        check(new[]{34,15,3}.All(d=>longRail.Column(8,RailColumn(d))==22) &&
+            longRail.Column(8,RailColumn(24))==18 && longRail.ColumnGap(8,RailColumn(24)).Contains(12) &&
+            longRail.Underside(8,RailColumn(3))==0 &&
+            longRail.WorldFaces.All(f=>f.CastsShadow),
+            "the north–south rail seats posts at the three authored crown rows and leaves air between beams");
+        var returnArt=new byte[16*64];
+        for(int y=0;y<64;y++)
+        for(int x=0;x<16;x++)
+            if(x is >=8 and <12 || x is >=2 and <8 && y<32 && (x != 3 || y != 17))
+                returnArt[y*16+x]=1;
+        var nativeReturn=Builder.TownFenceReturn(Design.TownRight,64,returnArt,new[]{740,772,866,866});
+        check(nativeReturn.NativeContacts &&
+            Enumerable.Range(0,returnArt.Length).All(i=>
+                nativeReturn.Hit(i%16,i/16,out _,out _)==(returnArt[i]!=0)) &&
+            nativeReturn.Column(5,nativeReturn.RearDepth-34)>0 &&
+            nativeReturn.Column(5,nativeReturn.RearDepth-16)==0,
+            "the east fence mounts its front cap on the authored joint and keeps openings in the paint");
+        check(TownFenceArt.Ground(Design.TownPost,11*16,17*16+10,50,133,48) &&
+            !TownFenceArt.Ground(Design.TownPost,11*16,16*16+10,50,133,48) &&
+            TownFenceArt.Ground(Design.TownRight,4*16+5,24*16+13,14,93,58),
+            "the lower grass stamp is removed from the front cap and pole foot only");
         var tire=Build(Design.TownTire,16,16);
         check(tire.Column(8,6)==0 && tire.Column(2,6)==4 && tire.Column(13,6)==4,
             "the tire's horizontal ring casts no shadow in the center");

@@ -10,12 +10,15 @@ internal static class TownFenceArt
     internal static bool Pickets(Design d)=>d is Design.MapTownFence or Design.TownPanel or
         Design.TownEnd or Design.TownShort;
 
-    internal static bool Ground(Design d,int row,int r,int g,int b)
+    internal static bool Ground(Design d,int u,int v,int r,int g,int b)
     {
+        int row=v%16;
+        if(d==Design.TownPost && u/16+25*(v/16)!=436 ||
+            d==Design.TownRight && (u/16+32*(v/16)!=772 || u%16>=8))return false;
         int color=r<<16|g<<8|b;
         // Ground colors are part of the lower stamp even where wood is
         // completely absent. The two sheets use different seasonal inks.
-        if(Rail(d))return row>=8 && color is
+        if(Rail(d) || d==Design.TownPost)return row>=8 && color is
             0x328530 or 0x1a5318 or 0x002f37 or 0x44a318 or 0x70c725 or
             0x4d740b or 0x76a300 or 0x133f1b or 0x9fcb02 or 0xcdf507 or
             0x873d42 or 0xd06b41 or 0xf7a32c or 0xf2833a or 0xb94752 or
@@ -38,6 +41,89 @@ internal sealed partial class Builder
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),FenceWidth,FenceHeight,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    internal static Structure TownFenceReturn(Design d,int height,byte[] mask,int[] tiles)
+    {
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<FenceWidth && (uint)y<height && mask[y*FenceWidth+x]!=0;
+        int depth=d==Design.TownPost?builder.NorthSouthTownRail(height,tiles,Ink):
+            builder.EndTownPickets(height,tiles,Ink);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),FenceWidth,height,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    int NorthSouthTownRail(int height,int[] tiles,Func<int,int,bool> ink)
+    {
+        const float crown=22, radius=3.5f;
+        var posts=new List<(int Row,float Depth)>();
+        int depth=1;
+        for(int tile=0;tile<tiles.Length;tile++)
+        {
+            // The turnout post (411) begins three rows above the
+            // ordinary repeat (386). The painted foot (436) has no cap.
+            int cap=tiles[tile] switch {361 or 411=>4,386=>7,_=>-1};
+            if(cap<0)continue;
+            int row=tile*16+cap;
+            float center=Math.Max(radius,height-row-crown-radius);
+            posts.Add((row,center));
+            int toe=Math.Min(height, (int)MathF.Ceiling(height-center+radius));
+            // Project the rounded shaft and taper the crown and hoof to
+            // their actual paint. Part rows use the full site's datum.
+            depth=Math.Max(depth,AppendPaintedVolume(FenceWidth,toe-row,
+                (x,y)=>ink(x,y+row),(x,y,_)=>
+                {
+                    float u=(x-8)*.25f;
+                    float round=radius*MathF.Sqrt(Math.Max(0,1-u*u));
+                    float at=height-y-row-center;
+                    return (Math.Clamp(at+round,0,crown),Math.Clamp(at-round,0,crown));
+                },compact:true,origin:toe-height));
+        }
+
+        // The two boards share the posts but leave a real gap between
+        // their heights. A continuation stamp carries both to the join.
+        float near=posts.Count==0?0:posts[^1].Depth;
+        float far=posts.Count==0?height:posts[0].Depth;
+        if(tiles[0]!=361)far=Math.Max(far,height-7);
+        if(tiles[^1]!=436)near=Math.Min(near,0);
+        AddBoard(7,10);AddBoard(15,18);
+        return Math.Max(depth,(int)MathF.Ceiling(far));
+
+        void AddBoard(float low,float high)
+        {
+            int start=Math.Max(0,(int)Math.Floor(height-far-high));
+            int end=Math.Min(height,(int)Math.Ceiling(height-near-low));
+            if(end<=start)return;
+            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>ink(x,y+start),(x,y,_)=>
+                (Math.Clamp(height-y-start-near,low,high),
+                 Math.Clamp(height-y-start-far,low,high)),compact:true,origin:end-height);
+        }
+    }
+
+    int EndTownPickets(int height,int[] tiles,Func<int,int,bool> ink)
+    {
+        float rise=Math.Min(26,height-2);
+        bool Cap(int x,int row)=>x<7 && tiles[row/16] is 740 or 772;
+        int depth=AppendPaintedVolume(FenceWidth,height,(x,y)=>!Cap(x,y) && ink(x,y),(x,y,_)=>
+            (Math.Min(rise,height-y),Math.Max(0,rise-y)),compact:true);
+        for(int tile=0;tile<tiles.Length;tile++)
+        {
+            if(tiles[tile] is not (740 or 772))continue;
+            int start=tile*16;
+            // Normally two tiles share the upright. An exposed lower
+            // stamp can stand by itself where it meets another run.
+            if(tiles[tile]==740 && tile+1<tiles.Length && tiles[tile+1]==772)tile++;
+            int limit=(tile+1)*16;
+            bool End(int x,int y)=>x<7 && y>=start && y<limit && ink(x,y);
+            int toe=start;
+            for(int y=start;y<limit;y++)
+            for(int x=0;x<7;x++)
+                if(End(x,y))toe=y+1;
+            depth=Math.Max(depth,AppendPaintedVolume(FenceWidth,height,End,(x,y,_)=>
+                (Math.Max(0,toe-y),Math.Max(0,toe-y-3.1f)),compact:true));
+        }
+        return depth;
     }
 
     int HorizontalTownRail(Func<int,int,bool> ink)
@@ -112,12 +198,12 @@ internal sealed partial class Builder
         }
     }
 
-    void MergeFenceFaces(int w,int h,Func<int,int,bool> ink,float[] front,float[] rear)
+    void MergeFenceFaces(int w,int h,Func<int,int,bool> ink,float[] front,float[] rear,int origin)
     {
         int stride=w+1;
         const float epsilon=.00005f;
         float Read(float[] z,int x,int y)=>z[y*stride+x];
-        Vector3 Point(float[] z,int x,int y)=>ArtCamera.Surface(x,y-h,Read(z,x,y));
+        Vector3 Point(float[] z,int x,int y)=>ArtCamera.Surface(x,y-h+origin,Read(z,x,y));
         var used=new bool[w*h];
 
         // Keep exact depth at every grid corner. A rectangle may cover
