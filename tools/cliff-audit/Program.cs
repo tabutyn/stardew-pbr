@@ -164,6 +164,7 @@ foreach(var ((x,y),id) in p.Rock)
 var use=new Dictionary<(string family,int id),string>();
 var courses=new Dictionary<CliffArt,Uses>();
 var northEdges=new Dictionary<CliffArt,Uses>();
+var paintedReturns=new Dictionary<(int Crest,int Upper,int Lower,int Foot,bool NorthEdge,bool Covered),Uses>();
 var caveMouths=new List<object>();
 var missingMouthStops=new List<string>();
 var unknown=new Dictionary<string,Uses>();
@@ -202,6 +203,11 @@ foreach(var layer in map.Layers)
             front.Tiles[x,y-3] is StaticTile overlay && overlay.TileSheet==tile.TileSheet
                 ?overlay.TileIndex:-1;
         var match=CliffArt.Match(foot,Above,frontCrest);
+        if(layer.Id=="Buildings" && PaintedCliffReturn.Matches(foot,Above(2),Above(1)))
+            Record(paintedReturns,(Above(3),Above(2),Above(1),foot,y==2,false),location,x,y,y==2?3:4);
+        if(layer.Id=="Buildings" && y>=2 && y+1<layer.LayerHeight && layer.Tiles[x,y+1]==null &&
+            PaintedCliffReturn.CoveredFoot(foot,Above(2),Above(1)))
+            Record(paintedReturns,(Above(2),Above(1),foot,foot+25,false,true),location,x,y,3);
         if(layer.Id=="Buildings" && foot==1708 &&
             CliffMouthMap.Match(layer,front,map.GetLayer("AlwaysFront"),x+1,y)!=null)
         {
@@ -302,9 +308,18 @@ var outdoor=seasons.Select(s=>sheets["Maps/"+s+"_"+Main]).ToArray();
 int Fit(CliffArt art,Sheet sheet)
 {
     if(sheet.Width!=400)throw new InvalidDataException("Changed outdoor tile grid");
-    uint Ink(int id,int x,int y)=>BitConverter.ToUInt32(sheet.Bytes,4*((id/25*16+y)*sheet.Width+id%25*16+x));
+    uint Ink(int id,int x,int y)=>OutdoorInk(sheet,id,x,y);
     var profile=new CliffProfile(art,Ink,CliffProfile.TurfPalette(Ink));
     return profile.Columns.Count(c=>c.HasValue);
+}
+
+uint OutdoorInk(Sheet sheet,int id,int x,int y)=>BitConverter.ToUInt32(sheet.Bytes,
+    4*((id/25*16+y)*sheet.Width+id%25*16+x));
+
+float? ReturnWidth(Sheet sheet,int foot,bool clipped,bool covered)
+{
+    uint Ink(int id,int x,int y)=>OutdoorInk(sheet,id,x,y);
+    return PaintedCliffReturn.FindGrass(foot,clipped,Ink,CliffProfile.TurfPalette(Ink),covered);
 }
 
 var profiles=courses.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.Upper)
@@ -374,6 +389,10 @@ var report=new {
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
                 fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
+        paintedReturns=paintedReturns.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.NorthEdge)
+            .Select(p=>new {stack=new[]{p.Key.Crest,p.Key.Upper,p.Key.Lower,p.Key.Foot},northEdge=p.Key.NorthEdge,coveredToe=p.Key.Covered,
+                review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
+                turfWidths=outdoor.Select(s=>ReturnWidth(s,p.Key.Foot,p.Key.NorthEdge,p.Key.Covered)).ToArray()}),
         otherLayersOrPartialTapers=elsewhere.OrderBy(p=>p.Key,StringComparer.Ordinal)
             .Select(p=>new {stack=p.Key,context=p.Key.Split(' ')[0] switch {
                 "Paths"=>"non-rendered path", "Front"=>"foreground return", _=>"partial taper"},
@@ -390,6 +409,8 @@ return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
     missingMouthStops.Count==0 &&
+    paintedReturns.All(p=>(p.Key.Covered || p.Value.Review!=null) &&
+        outdoor.All(s=>ReturnWidth(s,p.Key.Foot,p.Key.NorthEdge,p.Key.Covered)>0)) &&
     northEdges.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
     profiles.All(p=>p.inAssembly) &&
     profiles.All(p=>p.fittedColumns.All(n=>n>0))?0:1;

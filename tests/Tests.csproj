@@ -284,6 +284,8 @@
     <Compile Include="../src/VineWalls.cs" />
     <Compile Include="../src/CliffAssembly.cs" />
     <Compile Include="../src/SideReturns.cs" />
+    <Compile Include="../src/PaintedCliffReturn.cs" />
+    <Compile Include="../src/PaintedCliffReturnFit.cs" />
 
     <Compile Include="../src/WaterSurface.cs" />
     <Compile Include="../src/Reflections.cs" />
