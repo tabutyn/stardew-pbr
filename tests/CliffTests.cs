@@ -356,6 +356,38 @@ internal static class CliffTests
         check(view.SurfaceAt(x,y) is Vector3 a && view.SurfaceAt(x+2,y) is Vector3 b &&
               Vector3.Distance(iron,a)<.002f && Vector3.Distance(gap,b)<.002f,
             "the model and original camera pick the same iron bar and recessed backing");
+
+        var relief=new CliffReliefField(SewerCliff.Right-SewerCliff.Left,SewerCliff.Bottom-SewerCliff.Top,
+            (u,v)=>((u%14 is >=3 and <10 && v%18>7?0xff86705cu:0xff453821u),false),new());
+        (Scene Scene,MapWindow Area) Build(int ax,int ay,int width,int height,bool protectedLanding=false)
+        {
+            var window=new MapWindow(ax,ay,width,height);
+            var plate=new SewerGrate(SewerCliff.GrateLeft-ax,SewerCliff.GrateTop-ay,Ink);
+            var ink=new SpriteProfiles(width,height){SewerCliff=new(plate,relief)};
+            ink.SewerGrates.Add(plate);
+            var data=new TileInfo[width*height/256];
+            if(protectedLanding)data[(1584-ay)/16*(width/16)+(1536-ax)/16]=new(false,SurfaceZ:7);
+            var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
+                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:data,Area:window)
+                {Profiles=ink,Reconstruction=Reconstruction.Game};
+            return (new Scene(frame),window);
+        }
+        var wide=Build(1456,1504,128,112);
+        var side=Build(1488,1568,16,32);
+        var right=Build(1520,1552,48,64);
+        var controlled=Build(1456,1504,128,112,true);
+        static (float Height,bool Wall) At((Scene Scene,MapWindow Area) frame,int x,int y)
+        {
+            var p=frame.Scene;
+            int i=(y-frame.Area.Y)*frame.Area.Width+x-frame.Area.X;
+            return (p.Terrain!.Height(i),p.Terrain.IsFace(i));
+        }
+        check(new[]{side,right}.All(crop=>Enumerable.Range(crop.Area.X,crop.Area.Width)
+              .All(u=>Enumerable.Range(crop.Area.Y,crop.Area.Height).All(v=>At(wide,u,v)==At(crop,u,v)))),
+              "the native sewer face and iron keep identical depths when the grate center and crest leave the crop");
+        check(At(wide,1500,1510)==(Reconstruction.Game.CliffRise,false) && At(wide,1488,1554).Wall &&
+              At(wide,1506,1603)==(0,false) && At(controlled,1538,1588)==(7,false),
+              "the sewer shoulder stays solid above its level apron and leaves authored surface heights in place");
     }
     static void CliffLighting(Action<bool,string> check)
     {

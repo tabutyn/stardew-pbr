@@ -3804,25 +3804,29 @@
         "map": "Maps/Forest",
         "x": 94,
         "y": 99,
-        "review": "Sewer mouth"
+        "review": "Sewer mouth",
+        "shoulder": true
       },
       {
         "map": "Maps/Forest-IceFestival",
         "x": 94,
         "y": 99,
-        "review": "Ice Festival sewer cliff"
+        "review": "Ice Festival sewer cliff",
+        "shoulder": true
       },
       {
         "map": "Maps/Forest-IceFestival2",
         "x": 94,
         "y": 99,
-        "review": "Ice Festival alternate sewer cliff"
+        "review": "Ice Festival alternate sewer cliff",
+        "shoulder": true
       },
       {
         "map": "Maps/Forest-SewerClean",
         "x": 11,
         "y": 2,
-        "review": "Clean sewer north rim"
+        "review": "Clean sewer north rim",
+        "shoulder": false
       }
     ],
     "missingGrateStops": [],

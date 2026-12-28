@@ -103,6 +103,7 @@ internal sealed partial class Capture
         ReadTownCliffs(layer,front,always,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
+        bool sewer=ReadSewerCliff(layer,front,Sheet);
         if(region.Y<WoodlandCliffEnd.Bottom && region.Y+h>48 &&
             string.Equals(location.mapPath.Value?.Replace('\\','/'),"Maps/Farm_Foraging",StringComparison.OrdinalIgnoreCase) &&
             WoodlandCliffEnd.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>Outdoor(location.Map.GetLayer("Back"),x,y)))
@@ -163,6 +164,7 @@ internal sealed partial class Capture
                 t.TileSheet==native?t.TileIndex:-1;
             if(foot.TileIndex==1394)
             {
+                if(sewer && x==94 && y==99)continue;
                 if(SewerGrate.Matches((u,v)=>TileAt(x-1+u,y-2+v)) &&
                     Sheet(native) is {Width:400,Height:>=896,Art:not null} grate)
                     profiles.SewerGrates.Add(new((x-1)*16-region.X,(y-2)*16-region.Y,
@@ -325,6 +327,57 @@ internal sealed partial class Capture
         }
     }
 
+    bool ReadSewerCliff(xTile.Layers.Layer walls,xTile.Layers.Layer? front,
+        Func<xTile.Tiles.TileSheet,Atlas> read)
+    {
+        if(region.X>=SewerCliff.Right || region.X+w<=SewerCliff.Left ||
+            region.Y>=SewerCliff.Bottom || region.Y+h<=SewerCliff.Top ||
+            walls.LayerWidth<=96 || walls.LayerHeight<=100 ||
+            walls.Tiles[94,99] is not xTile.Tiles.StaticTile {TileSheet:{SheetWidth:25} native} ||
+            !ShoreCatalog.Family(native.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
+            !SewerCliff.Native((x,y)=>Cell(walls,x,y)) ||
+            read(native) is not {Width:400,Height:>=896,Art:not null} atlas)return false;
+
+        int Cell(xTile.Layers.Layer? layer,int x,int y)=>layer!=null && (uint)x<layer.LayerWidth &&
+            (uint)y<layer.LayerHeight && layer.Tiles[x,y] is xTile.Tiles.StaticTile t && t.TileSheet==native
+                ?t.TileIndex:-1;
+
+        uint Ink(int frame,int u,int v)=>new CliffDraw(atlas,frame,false).Ink(u,v).Ink;
+        var grate=new SewerGrate(93*16-region.X,97*16-region.Y,Ink);
+        int cols=(SewerCliff.Right-SewerCliff.Left+15)/16,rows=(SewerCliff.Bottom-SewerCliff.Top)/16;
+        var stone=new (int Wall,int Front)[cols*rows];
+        for(int y=0;y<rows;y++)
+        for(int x=0;x<cols;x++)
+        {
+            int col=SewerCliff.Left/16+x,row=SewerCliff.Top/16+y;
+            int wall=Cell(walls,col,row),overlay=Cell(front,col,row);
+            stone[y*cols+x]=(wall>=0 && wall/25<atlas.Height/16?wall:-1,
+                SpriteProfiles.RockTile(overlay) && overlay/25<atlas.Height/16?overlay:-1);
+        }
+        sewerCliff=(grate,stone,cols,atlas);
+        return true;
+    }
+
+    (SewerGrate Grate,(int Wall,int Front)[] Stone,int Columns,Atlas Atlas)? sewerCliff;
+
+    void FitSewerCliffArt()
+    {
+        if(sewerCliff is not { } capture)return;
+        uint Ink(int frame,int x,int y)=>new CliffDraw(capture.Atlas,frame,false).Ink(x,y).Ink;
+        var turf=CliffProfile.TurfPalette(Ink);
+        var field=new CliffReliefField(SewerCliff.Right-SewerCliff.Left,SewerCliff.Bottom-SewerCliff.Top,(x,y)=>
+        {
+            if(capture.Grate.Offset(x+SewerCliff.Left-region.X-capture.Grate.Left,
+                y+SewerCliff.Top-region.Y-capture.Grate.Top).HasValue)return default;
+            var (wall,front)=capture.Stone[y/16*capture.Columns+x/16];
+            uint ink=front<0?0:Ink(front,x%16,y%16);
+            if(ink>>24<200 && wall>=0)ink=Ink(wall,x%16,y%16);
+            return (ink,false);
+        },turf);
+        profiles.SewerGrates.Add(capture.Grate);
+        profiles.SewerCliff=new(capture.Grate,field);
+    }
+
     bool VineWallPaint(int x,int y,Atlas tex,float u,float v)=>
         tex.Width==512 && IslandArt.IsSheet(tex.Name) &&
         vinePaint.TryGetValue((x,y),out int id) && u==id%32*16 && v==id/32*16;
@@ -335,6 +388,7 @@ internal sealed partial class Capture
         FitTownCliffArt();
         FitMountainTrailCliffArt();
         FitNativeCliffArt();
+        FitSewerCliffArt();
         if(flowerCove is { } cove)
         {
             const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;

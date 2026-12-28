@@ -255,12 +255,12 @@ internal sealed partial class Terrain
         }
     }
 
-    bool ProtectedSurface(int x,int y)
+    bool ProtectedSurface(int x,int y,bool preserveRamp=true)
     {
         var tile=Tile(x,y);
         int i=y*w+x;
         return tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
-            IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
+            preserveRamp && IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
     }
 
     void ApplyBand(CliffBand band,ILookup<int,int>? rearCrests,CliffRegions? regions,

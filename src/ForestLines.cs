@@ -8,6 +8,9 @@ namespace StardewPBR;
 internal static class ForestLines
 {
     internal const int Size=120*16,BluffStart=1200;
+    internal const int SewerStairTop=1513,SewerStairBottom=1584;
+    internal static readonly Point[] SewerCrest={(1473,1539),(1490,1522),(1535,1522),(1550,1537),(1564,1537)};
+    internal static readonly Point[] SewerToe={(1473,1591),(1504,1591),(1536,1594),(1564,1584)};
 
     // The ordinary four-row stone and stair fit owns the other faces.
     // Measure the whole course before clipping. A change to an endpoint
@@ -120,8 +123,7 @@ internal static class ForestLines
         pen.SurveyWall(new[]{(1148,1602),(1378,1602),(1410,1570),(1442,1570),(1473,1539)},
              new[]{(1148,1723),(1360,1723),(1392,1691),(1431,1691),(1473,1655)});
         pen.Edge((1473,1539),(1473,1655));
-        pen.SurveyWall(new[]{(1473,1539),(1490,1522),(1535,1522),(1550,1537),(1564,1537)},
-             new[]{(1473,1591),(1504,1591),(1536,1594),(1564,1584)});
+        pen.SurveyWall(SewerCrest,SewerToe);
         pen.Rim((1564,1537),(1564,1513));
         pen.Edge((1564,1537),(1564,1584));
         pen.Edge((1604,1513),(1604,1584));
@@ -135,7 +137,8 @@ internal static class ForestLines
 
         return pen.Finish(survey:true) with {Stairs=new[]{
             new StairGuide(true,76,480,116,480),new StairGuide(false,76,544,116,544),
-            new StairGuide(true,1564,1513,1604,1513),new StairGuide(false,1564,1584,1604,1584)
+            new StairGuide(true,1564,SewerStairTop,1604,SewerStairTop),
+            new StairGuide(false,1564,SewerStairBottom,1604,SewerStairBottom)
         }};
     }
 }
