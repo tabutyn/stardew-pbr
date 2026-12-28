@@ -222,7 +222,7 @@
         "map": "Maps/Island_Secret",
         "phase": 0,
         "through": null,
-        "stops": 1,
+        "stops": 6,
         "frames": 63,
         "stations": [
           544,
@@ -1261,10 +1261,16 @@
       },
       {
         "page": "Island_Secret",
+        "stop": "Grove lower vine wall",
+        "frames": [
+          "cliff:island_tilesheet_1:729"
+        ]
+      },
+      {
+        "page": "Island_Secret",
         "stop": "Secret grove",
         "frames": [
           "cliff:island_tilesheet_1:697",
-          "cliff:island_tilesheet_1:729",
           "cliff:outdoorsTileSheet:312",
           "cliff:outdoorsTileSheet:338"
         ]
@@ -1673,12 +1679,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 47,
-    "typesInReview": 47,
+    "profileTypes": 51,
+    "typesInReview": 51,
     "distinctFrames": 83,
     "framesInReview": 83,
-    "matchedColumns": 3275,
-    "matchedColumnsInReview": 3275,
+    "matchedColumns": 3281,
+    "matchedColumnsInReview": 3281,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -1881,6 +1887,52 @@
       {
         "stack": [
           368,
+          392,
+          417,
+          442
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Island (40,69) \u00B7 Beach Farm descent",
+        "distance": 2,
+        "placements": 1,
+        "first": "Maps/Farm_Island (40,69)",
+        "locations": [
+          "Maps/Farm_Island"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          296,
+          321,
+          346,
+          443
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Mining (3,8) \u00B7 Hill-top diagonal",
+        "distance": 2,
+        "placements": 1,
+        "first": "Maps/Farm_Mining (3,8)",
+        "locations": [
+          "Maps/Farm_Mining"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          368,
           393,
           418,
           443
@@ -1957,6 +2009,31 @@
       },
       {
         "stack": [
+          290,
+          489,
+          514,
+          539
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Forest (116,89) \u00B7 Forest east bank",
+        "distance": 3,
+        "placements": 3,
+        "first": "Maps/Forest (116,89)",
+        "locations": [
+          "Maps/Forest",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
           464,
           489,
           514,
@@ -2017,6 +2094,29 @@
         "first": "Maps/Forest (9,33)",
         "locations": [
           "Maps/Forest"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          465,
+          490,
+          515,
+          540
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Farm_Island (43,3) \u00B7 Beach Farm north bend",
+        "distance": 2,
+        "placements": 1,
+        "first": "Maps/Farm_Island (43,3)",
+        "locations": [
+          "Maps/Farm_Island"
         ],
         "fittedColumns": [
           16,
@@ -3288,6 +3388,13 @@
         ]
       }
     ],
+    "vinePlacements": 9,
+    "vineVisits": {
+      "fall": 9,
+      "spring": 9,
+      "summer": 9,
+      "winter": 9
+    },
     "otherLayersOrPartialTapers": [
       {
         "stack": "Buildings 102/102/232/548",
@@ -3661,19 +3768,6 @@
         ]
       },
       {
-        "stack": "290/489/514/539",
-        "context": "diagonal join",
-        "review": "Maps/Forest (116,89) \u00B7 Forest east bank",
-        "distance": 3,
-        "placements": 3,
-        "first": "Maps/Forest (116,89)",
-        "locations": [
-          "Maps/Forest",
-          "Maps/Forest-IceFestival",
-          "Maps/Forest-IceFestival2"
-        ]
-      },
-      {
         "stack": "291/316/341/366",
         "context": "side return",
         "review": "Maps/Farm_Mining (21,20) \u00B7 Hill-top path",
@@ -3746,17 +3840,6 @@
         ]
       },
       {
-        "stack": "296/321/346/443",
-        "context": "diagonal join",
-        "review": "Maps/Farm_Mining (3,8) \u00B7 Hill-top diagonal",
-        "distance": 2,
-        "placements": 1,
-        "first": "Maps/Farm_Mining (3,8)",
-        "locations": [
-          "Maps/Farm_Mining"
-        ]
-      },
-      {
         "stack": "320/493/518/543",
         "context": "overlapping courses",
         "review": "Maps/Forest-FlowerFestival (49,17) \u00B7 Flower Dance terraces",
@@ -3800,17 +3883,6 @@
         "first": "Maps/Railroad (53,35)",
         "locations": [
           "Maps/Railroad"
-        ]
-      },
-      {
-        "stack": "368/392/417/442",
-        "context": "diagonal join",
-        "review": "Maps/Farm_Island (40,69) \u00B7 Beach Farm descent",
-        "distance": 2,
-        "placements": 1,
-        "first": "Maps/Farm_Island (40,69)",
-        "locations": [
-          "Maps/Farm_Island"
         ]
       },
       {
@@ -3888,17 +3960,6 @@
         "first": "Maps/Railroad (14,37)",
         "locations": [
           "Maps/Railroad"
-        ]
-      },
-      {
-        "stack": "465/490/515/540",
-        "context": "diagonal join",
-        "review": "Maps/Farm_Island (43,3) \u00B7 Beach Farm north bend",
-        "distance": 2,
-        "placements": 1,
-        "first": "Maps/Farm_Island (43,3)",
-        "locations": [
-          "Maps/Farm_Island"
         ]
       },
       {

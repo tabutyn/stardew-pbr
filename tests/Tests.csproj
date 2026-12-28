@@ -278,6 +278,7 @@
     <Compile Include="../src/HilltopRim.cs" />
     <Compile Include="../src/CliffTaper.cs" />
     <Compile Include="../src/CliffLibrary.cs" />
+    <Compile Include="../src/VineWalls.cs" />
     <Compile Include="../src/CliffAssembly.cs" />
     <Compile Include="../src/SideReturns.cs" />
 

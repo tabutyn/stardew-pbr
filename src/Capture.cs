@@ -1463,6 +1463,8 @@ internal sealed partial class Capture
              coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
              (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
             kind=Kind.Ground;
+        bool vineWall=r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && VineWallPaint(tx,ty,tex,xy.X,xy.Y);
+        if(vineWall)kind=Kind.Ground;
         bool ShoreDraw(ShoreArt? stamp)=>stamp is { } bank && bank.Source==tex &&
             (int)xy.X==bank.Id%bank.Columns*16 && (int)xy.Y==bank.Id/bank.Columns*16;
         if(locationName=="Desert" && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
@@ -2124,7 +2126,7 @@ internal sealed partial class Capture
                     mineral.B*light.B/255).PackedValue;
             }
         }
-        bool rock=portalTile || trailStone || cavernStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+        bool rock=vineWall || portalTile || trailStone || cavernStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);

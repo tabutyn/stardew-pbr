@@ -30,6 +30,8 @@ var candidates=new HashSet<string>();
 var seenTiles=new Dictionary<(string Asset,string Layer,int X,int Y),int>();
 var routes=CliffVisit.Stops.Where(v=>v.Through==null && v.Phase==0).GroupBy(v=>v.Asset).ToDictionary(g=>g.Key,g=>g.ToArray());
 var checks=new List<object>();
+var vineVisits=new SortedDictionary<string,int>(StringComparer.Ordinal);
+int vinePlacements=0;
 var failures=new SortedSet<string>(StringComparer.Ordinal);
 foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
 {
@@ -74,6 +76,18 @@ foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
                 if(layer.Tiles[x,y] is StaticTile t && ShoreCatalog.Family(t.TileSheet.ImageSource)=="outdoorsTileSheet")
                     seenTiles[(visit.Asset,name,x,y)]=t.TileIndex;
         }
+        if(visit.Through==null && visit.Phase==0 && map.GetLayer("Buildings") is { } stone)
+            for(int y=3;y<stone.LayerHeight;y++)
+            for(int x=0;x<stone.LayerWidth;x++)
+            {
+                if(!ReviewCliffMap.VineWall(stone,x,y))continue;
+                if(season=="spring")vinePlacements++;
+                bool upper=copy.Stations.TryGetValue((x,y-2),out var a) && a.Contains(CliffVisit.Id("island_tilesheet_1",697));
+                bool lower=copy.Stations.TryGetValue((x,y-1),out var b) && b.Contains(CliffVisit.Id("island_tilesheet_1",729));
+                bool nearbyStop=tour.Any(s=>Math.Abs(s.X-x)<=10 && Math.Abs(s.Y-y+2)<=7 && Math.Abs(s.Y-y+1)<=7);
+                if(!upper || !lower || !nearbyStop)failures.Add($"{visit.Asset} vine wall ({x},{y}) {season}");
+                else vineVisits[season]=vineVisits.GetValueOrDefault(season)+1;
+            }
         foreach(var stop in tour)
         {
             if(map.GetLayer("Back").Tiles[stop.X,stop.Y]==null || map.GetLayer("Buildings").Tiles[stop.X,stop.Y]!=null ||
@@ -342,7 +356,7 @@ var report=new {
         seasons,profileTypes=profiles.Length,typesInReview=profiles.Count(p=>p.inAssembly),
         distinctFrames=stackFrames.Length,framesInReview=stackFrames.Length-absent.Length,
         matchedColumns=profiles.Sum(p=>p.placements),matchedColumnsInReview=profiles.Where(p=>p.inAssembly).Sum(p=>p.placements),
-        missingReviewFrames=absent,profiles,
+        missingReviewFrames=absent,profiles,vinePlacements,vineVisits,
         otherLayersOrPartialTapers=elsewhere.OrderBy(p=>p.Key,StringComparer.Ordinal)
             .Select(p=>new {stack=p.Key,context=p.Key.Split(' ')[0] switch {
                 "Paths"=>"non-rendered path", "Front"=>"foreground return", _=>"partial taper"},
@@ -357,6 +371,7 @@ Console.WriteLine(JsonSerializer.Serialize(report,new JsonSerializerOptions{Writ
 return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 && missingPaint.Length==0 && failures.Count==0 && absent.Length==0 &&
     outside.Values.All(ids=>ids.Length==0) && unknown.Values.All(v=>v.Review!=null) &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
+    vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
     profiles.All(p=>p.inAssembly) &&
     profiles.All(p=>p.fittedColumns.All(n=>n>0))?0:1;
 

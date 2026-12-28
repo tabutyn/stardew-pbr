@@ -41,10 +41,10 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         1956=>Crest==467 && Upper==1906 && Lower==1931,
         1958=>Crest is 446 or 467 && Upper==1908 && Lower==1933,
         1957=>Crest==468 && Upper==1907 && Lower==1932,
-        442=>Crest==367 && Upper==392 && Lower==417 && Cap==342,
-        443=>Crest==368 && Upper==393 && Lower is 418 or 448,
-        539=>Crest==464 && (Upper,Lower) is (489,514) or (493,518),
-        540=>Crest==465 && Upper==490 && Lower==515 && Cap==440,
+        442=>Upper==392 && Lower==417 && (Crest,Cap) is (367,342) or (368,-1),
+        443=>Crest==368 && Upper==393 && Lower is 418 or 448 || (Crest,Upper,Lower) is (296,321,346),
+        539=>(Crest,Upper,Lower) is (464,489,514) or (464,493,518) or (290,489,514),
+        540=>Crest==465 && Upper==490 && Lower==515 && Cap is 440 or -1,
         371 or 396=>Crest==296 && Upper==321 && Lower==346,
         365 or 370=>Crest==Foot-75 && Upper==Foot-50 && Lower==Foot-25,
         _=>false
@@ -68,6 +68,11 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         var layered=art with {Crest=frontCrest};
         return layered.Known?layered:null;
     }
+
+    // The island foliage atlas replaces the middle of these rock
+    // courses. It paints the leaves, while the adjacent stone sets depth.
+    internal static bool VineCourse(int crest,int upper,int lower,int foot)=>
+        (crest,upper,lower,foot) is (467,697,729,542) or (468,697,729,543);
 
     // Use the same measured edge for terrain and yard in projected pixels.
     internal static float Edge(int foot,int bottom,float u)=>bottom-4+(foot switch {
@@ -651,8 +656,19 @@ internal sealed partial class Terrain
                 int end=profile.Art.Foot is 371 or 396?(int)MathF.Floor(axis):(int)MathF.Round(axis);
                 int start=end-terraceRise;
                 int from=Math.Min(lip,start),to=Math.Max(end,toe);
-                if(from<1 || to>=h)continue;
-                int low=Level(x,to),high=Level(x,from-1);
+                if(to>=h)continue;
+                int low=Level(x,to);
+                int high;
+                if(from<1)
+                {
+                    // This complete stack reaches beyond the north edge.
+                    // Fit its visible stone only if the existing cliff
+                    // at row zero agrees with the measured foot below.
+                    if(start>0 || end<=0 || !IsFace(x) || Level(x,0)!=low+end-1)continue;
+                    high=low+terraceRise;
+                    from=0;
+                }
+                else high=Level(x,from-1);
                 if(high-low!=terraceRise)continue;
                 bool clear=true;
                 for(int y=from;y<to;y++)

@@ -62,6 +62,10 @@ internal sealed class SpriteProfiles
     internal int CliffCapToe(int i)=>cliffCaps.GetValueOrDefault(i,-1);
     internal void CliffCap(int i,int toe)=>cliffCaps[i]=toe;
 
+    readonly HashSet<int> vineWalls=new();
+    internal IReadOnlyCollection<int> VineWalls=>vineWalls;
+    internal void VineWall(int footCell)=>vineWalls.Add(footCell);
+
     // Separate turf on the upper cap from the stone underneath it. Only
     // the source tile participates, before shadows and foliage are drawn.
     readonly HashSet<int> turf=new();
