@@ -45,9 +45,11 @@ internal static class RailBluffChecks
         check(RailBluff.BoulderTile(0,0,40) && RailBluff.BoulderTile(1,1,57) &&
             !RailBluff.BoulderTile(0,0,41),
             "the summit barrier matches all four native stone tiles");
-        check(RailBluff.StairHeight(474)==60 && RailBluff.StairHeight(574)==0 &&
-            Math.Abs(RailBluff.StairHeight(524)-30)<.001f,
-            "the summit approach attaches to the upper terrace and clears the lower rail yard");
+        check(RailBluff.StairHeight(473)==48 && RailBluff.StairHeight(560)==0 &&
+            RailBluff.StairHeight(574)==0 &&
+            RailBluff.SeatStair(224,224,320,60,Reconstruction.Game)==108 &&
+            RailBluff.SeatStair(320,224,320,60,Reconstruction.Game)==60,
+            "both Railroad stair heads sit below their shelves and end at the painted lower landings");
 
         int EastStone(int x,int y)=>(x,y) switch {
             (35,2)=>466,(46,8)=>542,(62,10)=>541,(67,14)=>922,(57,37)=>541,(66,46)=>268,
