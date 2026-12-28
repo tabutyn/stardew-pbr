@@ -21,6 +21,27 @@ internal static class CliffTests
             RiverlandRims.LipZ(64,54)==54 && RiverlandRims.LipZ(80,54)==44 &&
             Enumerable.Range(64,16).All(y=>RiverlandRims.LipZ(y,54)-RiverlandRims.LipZ(y+1,54)<1),
             "the Riverland cave return joins its upper turf and lower face without folding or owning adjacent water");
+        var southeast=ElevationFiles.Seed(new("maps/island_se"),"fall");
+        check(IslandSoutheastCliffs.At(192)==(176,234) && IslandSoutheastCliffs.At(336).Crest==128 &&
+            IslandSoutheastCliffs.At(640).Crest==384 &&
+            IslandSoutheastCliffs.CoastalStone(39,26,1793) &&
+            !IslandSoutheastCliffs.CoastalStone(39,27,1697) &&
+            new[]{CliffLine.Crest,CliffLine.Toe}.All(role=>
+            {
+                var ink=southeast.Stencils.Where(p=>p.Line==role).OrderBy(p=>p.AX).ToArray();
+                return ink.Length>0 && ink[0].AX==0 && ink[^1].BX==IslandSoutheastCliffs.Width &&
+                    ink.Skip(1).Zip(ink).All(pair=>pair.First.A==pair.Second.B);
+            }),
+            "the Island Southeast cove uses one continuous measured front with its sea opening kept separate");
+        var coveArea=new MapWindow(512,288,176,192);
+        int covePixels=coveArea.Width*coveArea.Height;
+        var coveTiles=Enumerable.Repeat(new TileInfo(false,IslandSoutheastCliff:true),covePixels/256).ToArray();
+        var cove=new Scene(new Frame(coveArea.Width,coveArea.Height,new byte[covePixels*3],new int[covePixels],
+            new[]{new Sprite(Kind.Ground,0,0,coveArea.Width,coveArea.Height)},Array.Empty<Vector2>(),
+            Tiles:coveTiles,Area:coveArea){Reconstruction=Reconstruction.Game}).Terrain!;
+        int arch=(434-coveArea.Y)*coveArea.Width+640-coveArea.X;
+        check(!cove.BlocksFloor(arch,0) && cove.BlocksFloor(arch,40) && cove.BlocksFloor(arch-26,0),
+            "light clears the Island Southeast arch while the roof and adjacent rock block it");
         foreach(string season in new[]{"spring","summer","fall","winter"})
         {
             var river=ElevationFiles.Seed(new("maps/farm_fishing"),season);

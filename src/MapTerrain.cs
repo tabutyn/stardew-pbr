@@ -182,6 +182,9 @@ internal static class MapTerrain
         bool south=desert && DesertCliff.SouthSite(DesertTile);
         bool mesa=desert && DesertCliff.MesaSite(DesertTile);
         int IslandStone(int x,int y)=>Stone(Cell(buildings,x,y));
+        bool southeast=siteName=="IslandSouthEast" && back!=null &&
+            back.LayerWidth*16==IslandSoutheastCliffs.Width && back.LayerHeight*16==IslandSoutheastCliffs.Height &&
+            IslandSoutheastCliffs.Native(IslandStone,(x,y)=>IslandEastTile(always,x,y));
         bool secretGrove=siteName=="IslandSecret" && SecretGrove.Native(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
@@ -455,7 +458,8 @@ internal static class MapTerrain
                 IslandTreehouseArt.StairWall(x,y,top.TileIndex);
             bool sewerBackdrop=sewer && (SewerTile(front,x,y)==0 ||
                 SewerTile(back,x,y)==0 && SewerTile(buildings,x,y)<1 && SewerTile(front,x,y)<1);
-            bool orbitBackdrop=sewerBackdrop || islandEast && dry && (floor==null ||
+            bool orbitBackdrop=sewerBackdrop || southeast && dry && (floor==null || IslandEastTile(always,x,y)==17) ||
+                islandEast && dry && (floor==null ||
                 longStair && !walkable && IslandArt.IsSheet(floor.TileSheet.ImageSource) &&
                 IslandTreehouseArt.BackdropTile(x,y,floor.TileIndex));
             bool mineOpening=nativeCliff && mineWall && walkable && MinePortal.Opening(x,y);
@@ -561,6 +565,7 @@ internal static class MapTerrain
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),
+                IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,

@@ -2727,7 +2727,8 @@ internal sealed partial class Capture
             {
                 bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y);
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
-                if(falling || arch || profiles.RiverlandLipAt(i) || hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
+                if(falling || arch || profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
+                    hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
