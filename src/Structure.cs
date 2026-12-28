@@ -461,6 +461,7 @@ internal sealed partial class Builder
         // painted bounds. Keep these measured shells under their real eaves.
         if(TownStreet.Fixture(shape) || shape is Design.MapTownFountain or Design.MapMarketVan or Design.MapCommunityHall or Design.MapMayorHouse or Design.MapMuseum or Design.MapClinicShops or Design.MapMarket || shape is Design.FurnitureTubeTV or Design.MapFarmStump or Design.MapFarmFlowers || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The Town house dimensions include the exact painted roofline.
+        if(shape==Design.MapPamHouse && width==128 && height==144 && depth==61)zScale=1;
         if(shape==Design.MapHaleyHouse && width is 127 or 128 && height==159 && depth==80)zScale=Min(1,zScale);
         // The native Stable cuts the upper right roof edge at row zero.
         // Preserve its measured pitch up to the crop and the seated props below.
@@ -501,7 +502,7 @@ internal sealed partial class Builder
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf
-            or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
+            or Design.MapPamHouse or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
             or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
             or Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic
             or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen or Design.MapAnimalWood

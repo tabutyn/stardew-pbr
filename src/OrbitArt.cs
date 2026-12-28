@@ -31,7 +31,7 @@ internal static class OrbitArt
 
     internal static bool Building(Sprite sprite)=>sprite.Kind is Kind.Barn or Kind.Glasshouse or Kind.Silo or
         Kind.House or Kind.Stable or Kind.Windmill or Kind.Shed ||
-        Builder.MeasuredBuilding(sprite.Design) || sprite.Design==Design.MapIslandTent;
+        Builder.MeasuredBuilding(sprite.Design) || sprite.Design is Design.MapIslandTent or Design.MapPamHouse;
 
     internal static bool HasBuildingPaint(Scene scene,int owner,Vector3 point,Vector3 normal,float level)
     {

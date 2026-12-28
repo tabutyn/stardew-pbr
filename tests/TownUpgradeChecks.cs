@@ -20,6 +20,11 @@ internal static class TownUpgradeChecks
         check(pam.Column(62,26)>pam.Column(22,26)+15 &&
             pam.Column(108,19)>pam.Column(116,19)+8 && pam.Hit(54,141,out float step,out _) && step<6,
             "Pam's house has two real gable slopes, a centred stoop and a separate chimney");
+        check(!pam.Hit(64,10,out _,out _) && pam.Hit(64,11,out float ridge,out _) && ridge==82 &&
+            pam.Hit(4,142,out float baseHeight,out _) && baseHeight<1 &&
+            TownNative.PamFacadeOffset(61,74,0xfff4ab76)<0 &&
+            TownNative.PamFacadeOffset(53,72,0xff71448b)>0,
+            "Pam's native house meets row 11 at the ridge and row 142 at the siding, with recessed porthole glass");
         var market=Builder.Make(Design.MapRuinedMarket,192,160,79);
         check(market.Column(83,34)>market.Column(121,34)+2 &&
             market.Column(96,63)>10 && market.Underside(96,58)>20,

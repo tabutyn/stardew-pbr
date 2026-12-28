@@ -43,6 +43,7 @@ internal static class TownNative
         {Design:Design.MapSamHouse,Width:128,Height:164}=>true,
         {Design:Design.MapAlexHouse,Width:142,Height:159}=>true,
         {Design:Design.MapSaloon,Width:112,Height:144}=>true,
+        {Design:Design.MapPamHouse,Width:128,Height:144}=>true,
         _=>false
     };
 
@@ -53,8 +54,25 @@ internal static class TownNative
         Design.MapSamHouse=>SamHouseInset(x,y,ink),
         Design.MapAlexHouse=>AlexHouseOffset(x,y,ink),
         Design.MapSaloon=>SaloonFacadeOffset(x,y,ink),
+        Design.MapPamHouse=>PamFacadeOffset(x,y,ink),
         _=>0
     };
+
+    internal static float PamFacadeOffset(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        bool porthole=x is >=51 and <=74 && y is >=65 and <=89;
+        bool windows=x is >=81 and <=106 && y is >=106 and <=128;
+        if((porthole || windows) && g>r+16 && b>r+40)return -.9f;
+        if(porthole && b>g+16 && r>g+20)return .8f;
+        if(x is >=47 and <=61 && y is >=112 and <=141 && g>r+15 && b<g)return -.85f;
+        bool basket=x is >=19 and <=31 && y is >=96 and <=113;
+        bool pot=x is >=83 and <=94 && y is >=88 and <=102;
+        if((basket || pot) && (g>r+8 && g>b || g>50 && b>r && b>g ||
+            (ink&0xffffff) is 0x2d2a58 or 0x1f2437 or 0x0d1354))
+            return 1.7f;
+        return 0;
+    }
 
     internal static float SaloonFacadeOffset(int x,int y,uint ink)
     {

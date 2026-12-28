@@ -86,12 +86,14 @@ internal sealed partial class Builder
 {
     void MapPamHouse()
     {
-        // The native ridge has a short flat cap above the two long
-        // pitches. The chimney only occupies the right rear shoulder.
-        Gable(6,59,0,2,0,61,2,(0,45),(50,83),(73,83),(128,45));
-        Box(101,114,38,48,57,79);
-        Box(100,115,36,49,78,82);
-        Box(46,68,0,14,0,4);
+        // On the native 128 by 144 stamp the ridge starts at row 11,
+        // the two eaves run 48 pixels back, and the siding ends at 142.
+        Gable(1,49,0,2,3,51,2,(0,29),(53,82),(73,82),(128,28));
+        // The painted mouth is 14 pixels across at x99–112 with a
+        // recessed dark interior. The stone shaft seats into the slope.
+        Turn(106,41,7,5,16,(43,.78f),(68,.82f),(69,1),(73,1),
+            (73,.62f),(69,.60f),(68,0));
+        Box(46,64,0,2,0,2.5f);
     }
 
     void MapPamPlanter()
