@@ -108,6 +108,16 @@ internal static class TownDetailChecks
         check(ModelLights.JojaPanel(88,79) && !ModelLights.JojaPanel(88,90) &&
             ModelLights.Lamps(Design.MapMarket).All(l=>l.Tint.Z>l.Tint.Y && l.Tint.Y>1),
             "the bright cool Joja spill excludes the sign face and reaches the wall under it");
+        var patio=Build(Design.TownChair,16,32);
+        check(patio.Hit(7,5,out _,out _) && patio.Hit(6,12,out _,out _) &&
+            !patio.Hit(7,12,out _,out _) && patio.Hit(7,26,out _,out _) &&
+            !patio.Hit(7,29,out _,out _) && patio.Hit(2,30,out _,out _),
+            "the patio chair has a rounded crown, slotted back and separate legs below the painted front rail");
+        var table=Build(Design.TownTable,16,32);
+        check(table.Hit(7,8,out _,out _) && !table.Hit(7,6,out _,out _) &&
+            table.Hit(3,19,out float top,out var tabletop) && top==7.5f && tabletop.Z>.99f &&
+            table.Hit(3,30,out _,out _) && !table.Hit(7,27,out _,out _),
+            "the bottle rises from the amber tabletop and the opening between its legs stays clear");
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&

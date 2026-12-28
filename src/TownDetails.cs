@@ -161,15 +161,8 @@ internal sealed partial class Builder
                 Turn(8,z==7?12:6,1.4f,1,8,(z,1),(z+6,.5f));break;
             case Design.TownParapet:
                 Box(0,16,0,72,0,8);break;
-            case Design.TownChair:
-                Box(1,15,1,9,7,9);
-                foreach(int x in new[]{1,12})foreach(int a in new[]{1,7})Box(x,x+2,a,a+2,0,8);
-                Roof(8,10,9,(1,16),(4,20),(8,21),(12,20),(15,16));break;
-            case Design.TownTable:
-                Box(1,15,0,13,10,12);
-                foreach(int x in new[]{1,13})foreach(int a in new[]{1,11})Box(x,x+2,a,a+2,0,10);
-                Turn(8,6,4,3,12,(12,.8f),(16,1),(17,1));
-                Turn(8,6,5,4,8,(17,.3f),(20,1),(22,.55f));break;
+            case Design.TownChair: PatioChair();break;
+            case Design.TownTable: PatioTable();break;
             case Design.TownPicnic:
                 // The back and front planks project to 14..20 and 37..42.
                 // The top covers 20..35. Leave the leg openings empty.
@@ -412,6 +405,39 @@ internal sealed partial class Builder
             case Design.TownPanel: TownPickets(rails:false);break;
             case Design.TownShort: TownPickets(5);break;
         }
+    }
+
+    // Native 1141. The 16-by-32 stamp has a rounded crown on rows 5–10,
+    // a slotted back below it, two side arms and open space under the seat.
+    void PatioChair()
+    {
+        Eaves(8.5f,10.5f,2.5f,(3,13),(4,15.5f),(5.5f,16.5f),(9.5f,16.5f),(11,15.5f),(12.5f,13));
+        Box(2.5f,5,8.5f,10,6,14);
+        Box(10.5f,13,8.5f,10,6,14);
+        Box(6,7,9,10.25f,6,15);
+        Box(8,9,9,10.25f,6,15);
+        Box(2,14.5f,1,9,5,6.5f);
+        Box(2.5f,13.5f,1,2.5f,3.25f,5);
+        foreach(var (x,width) in new[]{(1f,2.75f),(12f,2.75f)})
+        {
+            Box(x,x+width,.75f,3,0.5f,10.5f);
+            Box(x,x+width,8,10.5f,0,9.5f);
+            Box(x-.75f,x+width,2,9,9,11);
+        }
+    }
+
+    // Native 1142. The separate amber top is at rows 15–24 and
+    // the bottle runs up to row 8. Its green shoulders taper to a narrow
+    // neck under a brown cap. Keep the native painted ground shade flat.
+    void PatioTable()
+    {
+        Box(1,15,1,9.5f,6,7.5f);
+        foreach(int x in new[]{2,11})
+        foreach(float depth in new[]{.75f,7.5f})
+            Box(x,x+3,depth,depth+1.75f,.5f,6);
+        Turn(7.5f,4.7f,3.75f,1.8f,16,
+            (7.5f,.65f),(9,1),(12.75f,1),(14,.76f),(15.5f,.34f),(17,.28f));
+        Turn(7.5f,4.7f,1.4f,.95f,12,(16.5f,1),(17.75f,.8f),(18.4f,.55f));
     }
 
     // The mirror tips, cab, windscreen, folded hood, bed and four wheels
