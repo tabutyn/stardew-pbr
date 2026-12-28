@@ -496,13 +496,16 @@ internal static class TownDetailChecks
             x is >=5 and <=13 && y is >=5 and <=14 ||
             x is >=7 and <=23 && y is >=14 and <=23 ||
             x is >=24 and <=29 && y is >=9 and <=21 ||
-            x is >=2 and <=8 && y is >=10 and <=14 ? 0xffb469adu : 0);
+            x is >=2 and <=8 && y is >=10 and <=14 ? 0xffb469adu :
+            x is >=12 and <=20 && y is >=24 and <=30?0xffdec9d0u:0);
         check(rider.Hit(9,8,out _,out _) && rider.Hit(27,13,out _,out _) && !rider.Hit(18,10,out _,out _) &&
-            rider.WorldFaces.All(f=>!f.CastsShadow) &&
+            rider.WorldFaces.All(f=>f.CastsShadow) && ReferenceEquals(rider.WorldFaces,rider.Faces) &&
+            !rider.BlocksColumn(16,rider.RearDepth-2,2.5f,4.5f) &&
+            rider.Hit(18,14,out _,out _) &&
             TownNative.RiderSand(34*16+12,194,120,64) && !TownNative.RiderSand(34*16+12,78,79,85) &&
             !TownNative.RiderSand(33*16+12,231,148,40) && TownNative.RiderSand(34*16+12,146,179,203) &&
             !TownNative.RiderSand(34*16+12,255,250,255),
-            "the molded rider follows its native head and tail while the ground paint stays separate");
+            "the painted toy casts from its molded body and real spring while the ground paint and spring hollow stay clear");
         var offcuts=TownNative.Attach(Build(Design.TownRound,16,16),Design.TownRound,(x,y)=>
             x is >=4 and <=10 && y is >=5 and <=10 && (x!=6 || y!=7) ? 0xff9b9694u :
             x is >=10 and <=14 && y is >=11 and <=14 ? 0xff4d3495u : 0);

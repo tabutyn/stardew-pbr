@@ -488,7 +488,7 @@ internal sealed partial class Builder
             if(cross.LengthSquared()<1e-10f)continue;
             var n=Vector3.Normalize(cross);
             if(Vector3.Dot(n,outside)<0)n=-n;
-            triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:shape is not (Design.MapTownSlide or Design.MapTownSwings or Design.TownBird) && b.transparentFaces?.Contains(i)!=true));
+            triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:shape is not (Design.MapTownSlide or Design.MapTownSwings) && b.transparentFaces?.Contains(i)!=true));
         }
         if(shape==Design.Pond)PondWater(triangles,scale);
         if(shape==Design.Well)WellPailWater(triangles,scale);

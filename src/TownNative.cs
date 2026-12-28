@@ -193,7 +193,7 @@ internal static class TownNative
         }
         else if(rider)
         {
-            added.TownRider(Ink);
+            added.TownRider(Ink,pixel);
         }
         else if(litter)
         {
@@ -376,7 +376,7 @@ internal static class TownNative
                 added.PaintedStrip(l,x,depth,back,h-y);
             }
         }
-        added.AppendTown(faces,d is not (Design.MapTownSlide or Design.TownBird));
+        added.AppendTown(faces,d!=Design.MapTownSlide);
         return faces.Count==0?shape:new Structure(faces.ToArray(),w,h,rear,true,separateShadowParts:true);
     }
 }
@@ -468,73 +468,76 @@ internal sealed partial class Builder
         Box(left,right,near,far,MathF.Max(0,row-1-near),row-near);
     }
 
-    internal void TownRider(Func<int,int,bool> ink)
+    internal void TownRider(Func<int,int,bool> ink,Func<int,int,uint> pixel)
     {
-        // Rightmost blue tail and the yellow beak are much thinner than
-        // the molded body. Their outlines are in the loaded stamp.
-        bool Tail(int x,int y)=>y<23 && (x>=24 || x>=21 && y<16);
-        bool Bill(int x,int y)=>x<9 && y is >=9 and <=14;
-        RiderSection((x,y)=>ink(x,y) && x>=6 && y<24 && (y>=14 || x>=13 && y>=12) && !Tail(x,y) && !Bill(x,y),4.4f,2.7f);
-        RiderSection((x,y)=>ink(x,y) && x<15 && y<19 && !Bill(x,y),4.1f,2.25f);
-        RiderSection((x,y)=>ink(x,y) && Bill(x,y),3.95f,1.3f);
+        const int size=32;
+        // The loaded palette separates the narrow blue tail and amber
+        // bill from the thick purple body, including the two tail tips
+        // that extend past the body in the last painted tail rows.
+        bool Tail(int x,int y)
+        {
+            if(x<18 || y>=23 || y<8)return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return b>r+35 && g>r+10 || x>=24 && b>r+24;
+        }
+        bool Bill(int x,int y)
+        {
+            if(x>=9 || y is <9 or >15)return false;
+            uint c=pixel(x,y);
+            return (c&255)>(c>>16&255)+28;
+        }
+        RiderSection((x,y)=>ink(x,y) && y<24 && !Tail(x,y) && !Bill(x,y),4.4f,2.7f);
+        RiderSection((x,y)=>ink(x,y) && Bill(x,y),3.9f,1.25f);
         RiderSection((x,y)=>ink(x,y) && Tail(x,y),4.15f,1.1f);
-        // The silver area in rows 24–30 is a spring on a foot plate.
-        // Keep an actual clear center between the two and a half coils.
-        Turn(16.5f,3.55f,3.2f,1.1f,16,(0,.95f),(1,1),(1.4f,.94f));
-        Vector3 Coil(float t)=>P(16.5f+3.25f*MathF.Cos(t*MathF.Tau*2.5f),
-            3.65f+1.3f*MathF.Sin(t*MathF.Tau*2.5f),1.55f+4.65f*t);
-        const int turns=36;
-        for(int j=0;j<turns;j++)TownRod(Coil(j/(float)turns),Coil((j+1f)/turns),.52f,.52f);
-        Turn(16.5f,3.85f,3.8f,1.25f,16,(6,1),(7.25f,.85f));
+
+        int left=size,right=0,top=size,bottom=0;
+        for(int y=24;y<size;y++)
+        for(int x=11;x<=21;x++)
+        {
+            if(!ink(x,y))continue;
+            left=Math.Min(left,x);
+            right=Math.Max(right,x+1);
+            top=Math.Min(top,y);
+            bottom=Math.Max(bottom,y+1);
+        }
+        if(right-left<2)return;
+        // Two repeated silver curves span the measured rows 24–30.
+        // Sweep a real spring around that axis and leave its center open.
+        float center=(left+right)*.5f,radius=(right-left)*.5f-.46f;
+        float lowest=Math.Max(.85f,size-bottom-1.65f);
+        float highest=Math.Max(lowest+.9f,size-top-1.75f);
+        Turn(center,2.1f,radius*.90f,1.24f,16,(0,.90f),(.64f,1),(1.15f,.88f));
+        Vector3 Coil(float t)=>P(center+radius*MathF.Cos(t*MathF.Tau*2),
+            2.15f+1.22f*MathF.Sin(t*MathF.Tau*2),lowest+(highest-lowest)*t);
+        const int segments=40;
+        for(int j=0;j<segments;j++)TownRod(Coil(j/(float)segments),Coil((j+1f)/segments),.52f,.52f);
+        Turn(center,3.55f,radius*.81f,1.22f,16,(highest-.65f,.93f),(highest+.15f,.82f));
     }
 
     void RiderSection(Func<int,int,bool> belongs,float centerDepth,float thickness)
     {
-        const int size=32,sides=16;
+        const int size=32;
         var columns=new (int First,int End)[size];
         for(int x=0;x<size;x++)
         {
             int first=size,end=0;
-            for(int y=0;y<size;y++)
+            for(int y=0;y<24;y++)
                 if(belongs(x,y)){first=Math.Min(first,y);end=y+1;}
             columns[x]=(first,end);
         }
-        (float First,float End) Rows(int x)
+        AppendPaintedVolume(size,size,belongs,(x,y,_)=>
         {
-            var left=x>0?columns[x-1]:(First:size,End:0);
-            var right=x<size?columns[x]:(First:size,End:0);
-            if(left.End==0 || right.End==0)
-            {
-                var v=left.End>0?left:right;
-                float middle=(v.First+v.End)*.5f;
-                return(middle-.25f,middle+.25f);
-            }
-            return((left.First+right.First)*.5f,(left.End+right.End)*.5f);
-        }
-        Vector3 End(int x,int i)
-        {
-            var (first,last)=Rows(x);
-            float a=i*MathF.Tau/sides,middle=(first+last)*.5f,span=(last-first)*.5f;
-            float row=middle+span*MathF.Sin(a);
-            float d=centerDepth+MathF.Min(thickness,span*.66f)*MathF.Cos(a);
-            return P(x,d,size-row-d);
-        }
-        for(int x=0;x<size;x++)
-        {
-            if(columns[x].End==0)continue;
-            var (first,last)=Rows(x);
-            var center=P(x,centerDepth,size-(first+last)*.5f-centerDepth);
-            var (nextFirst,nextLast)=Rows(x+1);
-            var nextCenter=P(x+1,centerDepth,size-(nextFirst+nextLast)*.5f-centerDepth);
-            for(int i=0;i<sides;i++)
-            {
-                var a=End(x,i);var b=End(x,i+1);
-                var c=End(x+1,i+1);var d=End(x+1,i);
-                Quad(a,b,c,d,(a+b)*.5f-center);
-                if(x==0 || columns[x-1].End==0)Tri(center,b,a,-Vector3.UnitX);
-                if(x+1==size || columns[x+1].End==0)Tri(nextCenter,d,c,Vector3.UnitX);
-            }
-        }
+            var left=columns[Math.Max(0,x-1)];
+            var right=columns[Math.Min(size-1,x)];
+            if(left.End==0)left=right;
+            if(right.End==0)right=left;
+            float start=(left.First+right.First)*.5f,end=(left.End+right.End)*.5f;
+            float t=Math.Clamp((2*y-start-end)/Math.Max(1,end-start),-1,1);
+            float curve=thickness*MathF.Sqrt(Math.Max(.035f,1-t*t));
+            float z=size-y-centerDepth;
+            return(Math.Max(0,z+curve),Math.Max(0,z-curve));
+        },compact:true);
     }
 
     internal static Structure TownGroundPlant(Design d,int w,int h,byte[] mask)
