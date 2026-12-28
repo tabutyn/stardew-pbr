@@ -38,7 +38,8 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         >=545 and <=548=>Crest==(Foot==545?470:-1) && Upper==(Foot<=546?Foot-50:-1) &&
             Lower==(Foot<=547?Foot-25:-1),
         1708 or 1710=>Crest==Foot-75 && Upper==Foot-50 && Lower==Foot-25,
-        1956 or 1958=>Crest==467 && Upper==Foot-50 && Lower==Foot-25,
+        1956=>Crest==467 && Upper==1906 && Lower==1931,
+        1958=>Crest is 446 or 467 && Upper==1908 && Lower==1933,
         1957=>Crest==468 && Upper==1907 && Lower==1932,
         442=>Crest==367 && Upper==392 && Lower==417 && Cap==342,
         443=>Crest==368 && Upper==393 && Lower is 418 or 448,
@@ -49,7 +50,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         _=>false
     };
 
-    internal static CliffArt? Match(int foot,Func<int,int> above)
+    internal static CliffArt? Match(int foot,Func<int,int> above,int frontCrest=-1)
     {
         if(foot==0)return null;
         if(foot is >=545 and <=548)
@@ -59,7 +60,13 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         }
         int cap=foot switch {442=>342,540=>440,541=>441,544=>444,_=>-1};
         var art=new CliffArt(above(3),above(2),above(1),foot,cap>=0 && above(4)==cap?cap:-1);
-        return art.Known?art:null;
+        if(art.Known)return art;
+        // These stock map cells put collision or water trim on Buildings
+        // and paint the actual crest on Front, at the same source row.
+        if(art.Crest is not (16 or 259 or 413) ||
+            foot is not (541 or 544 or 1956 or 1957 or 1958))return null;
+        var layered=art with {Crest=frontCrest};
+        return layered.Known?layered:null;
     }
 
     // Use the same measured edge for terrain and yard in projected pixels.

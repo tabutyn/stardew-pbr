@@ -150,6 +150,13 @@ internal static class CliffLibraryChecks
         var custom=frame with {NativeFarmCourses=false};
         check(!new Terrain(custom,tiles).HasElevationEdits && !StandardFarmLines.Native((x,y)=>543),
             "a custom Farm does not inherit stock terrace outlines from individual rock tiles");
+        check(CliffArt.Match(541,new CliffArt(16,491,516,541).At,466)==new CliffArt(466,491,516,541) &&
+            CliffArt.Match(544,new CliffArt(413,494,519,544).At,469)==new CliffArt(469,494,519,544) &&
+            CliffArt.Match(1957,new CliffArt(259,1907,1932,1957).At,468)==new CliffArt(468,1907,1932,1957) &&
+            CliffArt.Match(1958,new CliffArt(446,1908,1933,1958).At)==new CliffArt(446,1908,1933,1958) &&
+            CliffArt.Match(541,new CliffArt(16,491,516,541).At)==null &&
+            CliffArt.Match(541,new CliffArt(16,491,516,541).At,469)==null,
+            "layered farm and island courses use the matching painted crest without treating collision trim as stone");
         check(new CliffArt(446,492,346,544).Known && new CliffArt(467,492,518,542).Known &&
             new CliffArt(1633,1658,1683,1708).Known && new CliffArt(468,1907,1932,1957).Known &&
             new CliffArt(-1,496,521,546).Known && !new CliffArt(-1,496,520,546).Known &&

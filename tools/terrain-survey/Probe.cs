@@ -435,7 +435,8 @@ public sealed class Probe : Mod
         {
             var orbit=Activator.CreateInstance(T("Orbit"),yaw,angle);
             var survey=Activator.CreateInstance(T("Survey"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
-                null,new[]{width,height,orbit,false,pixels,null,camera,null,true,calibration,false},null)!;
+                null,new[]{width,height,orbit,false,pixels,null,camera,null,true,calibration,false,
+                    Enum.Parse(T("DisplayMode"),"Lit")},null)!;
             Method(survey,"Draw").Invoke(survey,new[]{scene,null,null});
             var bytes=new byte[pixels.Length*sizeof(uint)];
             Buffer.BlockCopy(pixels,0,bytes,0,bytes.Length);
