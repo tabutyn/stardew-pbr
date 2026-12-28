@@ -98,6 +98,33 @@ internal static class TownDetailChecks
             picnic.Hit(24,40,out float seat,out var frontFlat) && seat==5.5f && frontFlat.Z>.99f &&
             pot.Underside(8,6)==picnic.Column(24,21) && picnic.Underside(24,21)>4,
             "picnic seats share a level below the flat top and the separate pot rests on the top");
+        var snowPot=TownNative.Attach(pot,Design.TownPicnicPot,(x,y)=>
+            x is >=3 and <=12 && y is >=1 and <=6?0xfffbfbf9u:0);
+        var vinePot=TownNative.Attach(pot,Design.TownPicnicPot,(x,y)=>
+            x==3 && y is >=0 and <=6?0xff07672du:0);
+        check(pot.Hit(8,6,out float emptyBowl,out var potFloor) && emptyBowl<14 && potFloor.Z>.99f &&
+            snowPot.Hit(8,6,out float snowHeight,out _) && snowHeight>15 &&
+            snowPot.Underside(8,6)==8.75f && vinePot.Hit(3,1,out _,out _) && !pot.Hit(3,1,out _,out _) &&
+            TownNative.PotShade(Design.TownPicnicPot,12,31,27,15),
+            "the picnic pot stays hollow or gains its painted vine or snow above the same tabletop support");
+        var blueBox=Build(Design.TownPlantedBox,16,32);
+        var planted=TownNative.Attach(blueBox,Design.TownPlantedBox,(x,y)=>
+            x is >=7 and <=10 && y is >=8 and <=21?0xff229112u:0);
+        var snowBox=TownNative.Attach(blueBox,Design.TownPlantedBox,(x,y)=>
+            x is >=3 and <=12 && y is >=14 and <=20?0xfffbfbf9u:0);
+        check(blueBox.Column(8,4)==3.55f && !blueBox.Hit(8,11,out _,out _) &&
+            planted.Hit(8,11,out float growth,out _) && growth>9 && !planted.Hit(3,11,out _,out _) &&
+            snowBox.Hit(8,15,out float snowCap,out _) && snowCap>7 &&
+            TownNative.PotShade(Design.TownPlantedBox,11,19,14,11) &&
+            !TownNative.PotShade(Design.TownPlantedBox,11,38,56,84),
+            "the blue planter keeps open soil, exact growth, and a separate snow cap without raised ground shade");
+        var rosePot=Build(Design.TownPot,16,32);
+        var rose=TownNative.Attach(rosePot,Design.TownPot,(x,y)=>
+            x is 7 or 8 && y is >=3 and <=21?0xff178522u:0);
+        check(rose.Hit(7,6,out float roseCrown,out _) && roseCrown>16 && !rose.Hit(5,8,out _,out _) &&
+            rosePot.Hit(7,26,out float ceramic,out _) && ceramic<6 &&
+            TownNative.PotShade(Design.TownPot,12,19,14,11),
+            "the clay pot follows the painted plant and keeps the darker floor shade below the vessel");
         var curb=TownNative.Attach(Build(Design.TownCoping,48,16),Design.TownCoping,(x,y)=>
             (x is >=4 and <10 && y>=12 || x is >=10 and <39 && y>=4 ||
              x is >=39 and <45 && y>=10)?0xff997755u:0);

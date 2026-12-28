@@ -22,9 +22,13 @@ internal static class TownNative
         y>=3 && (r<<16|g<<8|b) is 0xb67a29 or 0x835532 or 0xa45500 or
             0x914419 or 0x70301c or 0xc16024 or 0x6ebcfb or 0x4667a7;
 
+    internal static bool PotShade(Design d,int row,int r,int g,int b)=>
+        row>=10 && ((r<<16|g<<8|b)==0x130e0b ||
+            d==Design.TownPicnicPot && (r<<16|g<<8|b)==0x1f1b0f);
+
     internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
 
-    internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownPlantedBox or
+    internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or
         Design.TownPots or Design.TownPicnicPot or
         Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownStump or
         Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon or
@@ -44,6 +48,7 @@ internal static class TownNative
         var faces=bridge || stump || pebble || bench || curb || rider || litter || post
             ?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
+        int rear=shape.RearDepth;
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && (pixel(x,y)>>24)>=128;
 
         if(post)
@@ -168,6 +173,56 @@ internal static class TownNative
                 }
                 if(displayPlant)added.DisplayPlant();
             }
+            if(d==Design.TownPot && w==16 && h==32)
+            {
+                bool Leaves(int x,int y)=>Ink(x,y) && y<28 &&
+                    (y<17 || (pixel(x,y)&0xffffff) is not
+                        (0x1f2437 or 0x1f2767 or 0x11358a or 0x0e58ad or 0x1f2657 or 0x152f6e));
+                rear=Math.Max(rear,added.AppendGrowth(w,h,Leaves,7.75f,22,5.55f));
+            }
+            if(d==Design.TownPlantedBox && w==16 && h==32)
+            {
+                if(SnowAbove(22))added.BluePotSnow();
+                else
+                {
+                    bool Growth(int x,int y)
+                    {
+                        if(y>=24 || !Ink(x,y))return false;
+                        uint c=pixel(x,y);
+                        int red=(int)(c&255),green=(int)(c>>8&255),blue=(int)(c>>16&255);
+                        // Ceramic starts near row 17 and carries the
+                        // blue-green tones absent from the planted stems.
+                        return y<17 || !(blue>=green && green>red+10) &&
+                            (c&0xffffff) is not (0x1f2437 or 0x263344 or 0x1e2f49);
+                    }
+                    rear=Math.Max(rear,added.AppendGrowth(w,h,Growth,8,23,4.75f));
+                }
+            }
+            if(d==Design.TownTrough && w==16 && h==16 && SnowAbove(8))added.BluePotSnow();
+            if(d==Design.TownPicnicPot && w==16 && h==32)
+            {
+                if(SnowAbove(10))added.PicnicSnow();
+                else
+                {
+                    // One stamp has a vine in warm weather and red
+                    // mushrooms in fall. The other is an empty vessel.
+                    bool Growth(int x,int y)=>y<15 && Ink(x,y) &&
+                        (pixel(x,y)&0xffffff) is not (0x072851 or 0x273169 or 0x234089 or
+                            0x2556aa or 0x0071cd or 0x0f1b1f or 0x0b0e13);
+                    rear=Math.Max(rear,added.AppendGrowth(w,h,Growth,8.05f,9,12.05f));
+                }
+            }
+            bool SnowAbove(int lastRow)
+            {
+                int white=0;
+                for(int y=0;y<lastRow;y++)
+                for(int x=3;x<13;x++)
+                {
+                    uint c=pixel(x,y);
+                    if((c>>24)>=128 && (c&255)>230 && (c>>8&255)>239 && (c>>16&255)>240)white++;
+                }
+                return white>=16;
+            }
             // Merge contiguous pixels along a row. A transparent gap
             // divides the actual geometry and the shadow-casting surface.
             float Depth(int x,int y)
@@ -183,12 +238,6 @@ internal static class TownNative
                         // green islands on the blue vertical panel.
                         return x is >=2 and <30 && y is >=34 and <79 &&
                             (r>g+15 || g>b+14 || r>70 && b>g+24)?1:-1;
-                    case Design.TownPlantedBox:
-                        return y<25 && (green || r>g && g>b*1.5f)?4:-1;
-                    case Design.TownPot:
-                        return y<16 || green?Math.Min(6,h-1-y):-1;
-                    case Design.TownPicnicPot:
-                        return y<15 && green?10.25f:-1;
                     case Design.TownPots:
                         if(y<22 || green || b>r+15 && b>g ||
                             x>=32 && y is >=30 and <=35 && r>g && g>100)
@@ -229,7 +278,7 @@ internal static class TownNative
             }
         }
         added.AppendTown(faces,d is not (Design.MapTownSlide or Design.TownBird));
-        return faces.Count==0?shape:new Structure(faces.ToArray(),w,h,shape.RearDepth,true,separateShadowParts:true);
+        return faces.Count==0?shape:new Structure(faces.ToArray(),w,h,rear,true,separateShadowParts:true);
     }
 }
 
@@ -327,6 +376,15 @@ internal sealed partial class Builder
         while(right>left && !Ink(right-1,toe-1))right--;
         float root=(left+right)*.5f;
         float soil=d==Design.TownFlowerCluster?7:0;
+        int depth=builder.AppendGrowth(w,h,Ink,root,toe,soil);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    internal int AppendGrowth(int w,int h,Func<int,int,bool> ink,float root,float toe,float soil)
+    {
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && ink(x,y);
         int depth=1;
         var leaf=new (Vector3 Top,Vector3 Back)[(w+1)*(h+1)];
         for(int y=0;y<=h;y++)
@@ -339,31 +397,29 @@ internal sealed partial class Builder
             float spread=Math.Clamp(MathF.Abs(x-root)/8f,0,1);
             // The low outer tips bend away from the root, while broad
             // areas have more body than a one-pixel blade or petal edge.
-            float rootZ=Math.Min(soil,h-y);
-            float z=Math.Min(h-y,rootZ+rise*(.88f-.23f*spread)+Math.Max(neighbors-1,0)*.19f*taper);
-            float baseZ=Math.Max(rootZ,z-(.23f+.10f*neighbors)*taper);
+            float rootZ=Math.Min(soil,h-y), floor=rise>=0?rootZ:0;
+            float z=Math.Clamp(rootZ+rise*(.88f-.23f*spread)+Math.Max(neighbors-1,0)*.19f*taper,floor,h-y);
+            float baseZ=Math.Max(floor,z-(.23f+.10f*neighbors)*Math.Max(.33f,taper));
             var upper=ArtCamera.Surface(x,y-h,z);
             var lower=ArtCamera.Surface(x,y-h,baseZ);
             leaf[y*(w+1)+x]=(upper,lower);
             depth=Math.Max(depth,(int)MathF.Ceiling(-lower.Y));
         }
-        for(int y=0;y<toe;y++)
+        for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
             if(!Ink(x,y))continue;
             int k=y*(w+1)+x;
             var a=leaf[k];var b=leaf[k+1];
             var c=leaf[k+w+2];var e=leaf[k+w+1];
-            builder.Quad(a.Top,b.Top,c.Top,e.Top,Vector3.UnitY+Vector3.UnitZ);
-            builder.Quad(a.Back,e.Back,c.Back,b.Back,-Vector3.UnitY-Vector3.UnitZ);
-            if(!Ink(x,y-1))builder.Quad(a.Back,b.Back,b.Top,a.Top,-Vector3.UnitY);
-            if(!Ink(x+1,y))builder.Quad(b.Back,c.Back,c.Top,b.Top,Vector3.UnitX);
-            if(!Ink(x,y+1))builder.Quad(c.Back,e.Back,e.Top,c.Top,Vector3.UnitY);
-            if(!Ink(x-1,y))builder.Quad(e.Back,a.Back,a.Top,e.Top,-Vector3.UnitX);
+            Quad(a.Top,b.Top,c.Top,e.Top,Vector3.UnitY+Vector3.UnitZ);
+            Quad(a.Back,e.Back,c.Back,b.Back,-Vector3.UnitY-Vector3.UnitZ);
+            if(!Ink(x,y-1))Quad(a.Back,b.Back,b.Top,a.Top,-Vector3.UnitY);
+            if(!Ink(x+1,y))Quad(b.Back,c.Back,c.Top,b.Top,Vector3.UnitX);
+            if(!Ink(x,y+1))Quad(c.Back,e.Back,e.Top,c.Top,Vector3.UnitY);
+            if(!Ink(x-1,y))Quad(e.Back,a.Back,a.Top,e.Top,-Vector3.UnitX);
         }
-        var faces=new List<Facet>();
-        builder.AppendTown(faces,true);
-        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+        return depth;
     }
 
     internal void TownDebris(Func<int,int,bool> ink,Func<int,int,uint> pixel)

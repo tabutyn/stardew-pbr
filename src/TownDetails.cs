@@ -145,10 +145,12 @@ internal sealed partial class Builder
                 break;
             case Design.TownTrough:
             case Design.TownPlantedBox:
-                // Blue ceramic, dark earth surrounded by a one-pixel lip.
-                Box(2,14,3,9,0,3);Box(1,15,2,10,2,5);
-                Box(1,15,2,3,5,6);Box(1,15,9,10,5,6);
-                Box(1,2,3,9,5,6);Box(14,15,3,9,5,6);break;
+                OpenTray(TrayRing(1.7f,14.3f,4.1f,9.4f,.76f,0),
+                    TrayRing(.15f,15.85f,1.65f,9.7f,.82f,6.1f),
+                    TrayRing(1.35f,14.65f,2.6f,8.5f,.65f,6.1f),
+                    TrayRing(2.1f,13.9f,3.25f,8,1.05f,3.55f),
+                    TrayRing(.1f,15.9f,2.75f,9.55f,.82f,2.95f));
+                break;
             case Design.TownSeed:
                 Turn(6.5f,4.42f,2.55f,1.88f,16,(0,.44f),(1.55f,.91f),(2.65f,1),(3.75f,.74f),(4.2f,.33f));
                 break;
@@ -179,7 +181,10 @@ internal sealed partial class Builder
                 break;
             case Design.TownPicnicPot:
                 // The pot and the table use the same world base row.
-                Turn(8,12.25f,7.8f,4.35f,24,(8.75f,.7f),(12.75f,1),(14.75f,1),(15.75f,.91f));
+                // The orange lip surrounds a recessed interior.
+                TurnRings(8.3f,11.95f,7.65f,4.38f,24,true,
+                    (8.75f,.81f),(9.8f,.85f),(12.4f,.95f),(14.6f,1),
+                    (15.07f,.97f),(15.07f,.78f),(12.05f,.68f));
                 break;
             case Design.TownCoping:
                 // Measured width of the 972/980/981 return without a seasonal stencil.
@@ -262,8 +267,9 @@ internal sealed partial class Builder
                 break;
             case Design.TownPickup: TownTruck(false);break;
             case Design.TownPot:
-                Turn(8,6,7,5,12,(0,.65f),(8,1),(10,1));
-                TownRod(P(8,6,9),P(8,6,19),.8f,.5f);break;
+                TurnRings(8,4.65f,7.98f,4,24,true,(0,.82f),(1.25f,.83f),
+                    (4,.94f),(5.85f,.96f),(6.6f,1),(6.8f,.94f),(6.8f,.76f),(5.55f,.72f));
+                break;
             case Design.TownBridge:
                 // Bottom rows 1004..1013: the two 36px openings are
                 // centered on 32 and 96 with wide, nearly level crowns.
@@ -474,6 +480,37 @@ internal sealed partial class Builder
         Quad(c,c+below,d+below,d,-Vector3.UnitY);
         Quad(d,d+below,a+below,a,-Vector3.UnitX);
         Quad(b,b+below,c+below,c,Vector3.UnitX);
+    }
+
+    internal void BluePotSnow()
+    {
+        Roof(2.3f,9.58f,5.3f,(.8f,6.7f),(2.35f,8.55f),(13.65f,8.55f),(15.2f,6.7f));
+    }
+
+    internal void PicnicSnow()
+    {
+        var profile=new (float Z,float Radius)[]{(14,.82f),(14.8f,.98f),(15.2f,1),
+            (15.7f,.96f),(16.2f,.82f),(16.2f,.62f)};
+        const int sides=32;
+        float Rounded(float t)=>MathF.CopySign(MathF.Sqrt(MathF.Abs(t)),t);
+        Vector3 At(int i,int row)
+        {
+            var (z,r)=profile[row];
+            float angle=i*MathF.Tau/sides;
+            return P(8+8*r*Rounded(MathF.Cos(angle)),12+4.35f*r*Rounded(MathF.Sin(angle)),z);
+        }
+        int last=profile.Length-1;
+        for(int i=0;i<sides;i++)
+        {
+            for(int row=0;row<last;row++)
+            {
+                var a=At(i,row);var b=At(i+1,row);
+                var normal=a.Z==profile[row+1].Z?Vector3.UnitZ:(a+b)*.5f-P(8,12,a.Z);
+                Quad(a,b,At(i+1,row+1),At(i,row+1),normal);
+            }
+            Tri(P(8,12,profile[0].Z),At(i,0),At(i+1,0),-Vector3.UnitZ);
+            Tri(P(8,12,profile[last].Z),At(i,last),At(i+1,last),Vector3.UnitZ);
+        }
     }
 
     void TownTimberEnclosure()

@@ -1613,6 +1613,8 @@ internal sealed partial class MapBuildings
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),
         Design.TownTimberPost=>!TownNative.TimberShade(v%16,ink.R,ink.G,ink.B),
+        Design.TownPot or Design.TownTrough or Design.TownPlantedBox or Design.TownPicnicPot
+            =>!TownNative.PotShade(site.Design,v%16,ink.R,ink.G,ink.B),
         Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
