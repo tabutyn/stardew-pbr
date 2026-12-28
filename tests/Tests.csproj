@@ -241,6 +241,7 @@
     <Compile Include="../src/MountainTrailSteps.cs" />
     <Compile Include="../src/WoodlandCliffEnd.cs" />
     <Compile Include="../src/MountainTrailCliffs.cs" />
+    <Compile Include="../src/MountainEastCliff.cs" />
     <Compile Include="../src/NativeCliffTurn.cs" />
     <Compile Include="../src/WildernessPerimeter.cs" />
     <Compile Include="../src/IslandOutletShell.cs" />
