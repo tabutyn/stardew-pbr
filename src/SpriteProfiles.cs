@@ -28,6 +28,9 @@ internal sealed class SpriteProfiles
     {
         if((uint)x<(uint)width && (uint)y<(uint)height)riverlandLip.Add(y*width+x);
     }
+    internal StreamArch? IslandSoutheastArch;
+    internal CliffReliefField? IslandSoutheastRelief;
+    internal SpriteProfiles? IslandSoutheastInk;
     internal bool IslandSoutheastStoneAt(int i)=>islandSoutheastStone.Contains(i);
     internal void IslandSoutheastStone(int x,int y)
     {

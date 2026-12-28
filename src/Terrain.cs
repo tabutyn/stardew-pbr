@@ -1660,6 +1660,12 @@ internal sealed partial class Terrain
                 (uint)row<SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop)
                 return apron.Turf(col,row)?normal:apron.RockNormal(col,row,normal,side);
         }
+        if(frame.Profiles?.IslandSoutheastInk is { } cove)
+        {
+            int col=x+frame.Area.X-IslandSoutheastCliffs.ReliefLeft,row=y+frame.Area.Y-IslandSoutheastCliffs.ReliefTop;
+            if((uint)col<IslandSoutheastCliffs.ReliefWidth && (uint)row<IslandSoutheastCliffs.ReliefHeight)
+                return cove.Turf(col,row)?normal:cove.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
+        }
         if(frame.Profiles?.MountainMineInk is { } mine)
         {
             int col=x+frame.Area.X-MountainMineCliff.Left,row=y+frame.Area.Y;

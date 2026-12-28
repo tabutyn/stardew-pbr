@@ -82,13 +82,13 @@ internal sealed partial class Capture
 
     void FitMountainTrailCliffArt()
     {
-        if(FitMountainCourse(mountainEastPaint,MountainEastCliff.Right-MountainEastCliff.Left,
+        if(FitSolidCourseInk(mountainEastPaint,MountainEastCliff.Right-MountainEastCliff.Left,
             MountainEastCliff.Bottom) is { } east)
         {
             profiles.MountainEastCourse=new(east.Relief);
             profiles.MountainEastInk=east.Ink;
         }
-        if(FitMountainCourse(mountainMinePaint,MountainMineCliff.Right-MountainMineCliff.Left,
+        if(FitSolidCourseInk(mountainMinePaint,MountainMineCliff.Right-MountainMineCliff.Left,
             MountainMineCliff.Bottom) is { } mine)
         {
             profiles.MountainMineCourse=new(mine.Relief);
@@ -104,7 +104,7 @@ internal sealed partial class Capture
             profiles.MountainTrailCliffs.Add(new(left,west,relief));
         }
     }
-    static (CliffReliefField Relief,SpriteProfiles Ink)? FitMountainCourse(
+    static (CliffReliefField Relief,SpriteProfiles Ink)? FitSolidCourseInk(
         List<(int X,int Y,CliffDraw Draw)> paint,int width,int height)
     {
         var palette=paint.FirstOrDefault(p=>p.Draw.Sheet?.Width==400).Draw.Sheet;
