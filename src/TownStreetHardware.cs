@@ -303,6 +303,53 @@ internal sealed partial class Builder
         },compact:true);
     }
 
+    internal static Structure FitTownParcelTier(byte[] mask,Func<int,int,uint> art)
+    {
+        const int w=16,h=48;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        // The overlapping 1937 ribbons travel across two different
+        // boxes. The separate lower carton keeps its folded lid.
+        foreach(var (start,end,lip) in new[]{(0,16,10.6f),(16,32,8.75f),(32,48,5.7f)})
+        {
+            builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=start && y<end,(x,y,n)=>
+            {
+                uint c=art(Math.Clamp(x,0,w-1),Math.Clamp(y,start,end-1))&0xffffff;
+                int row=y-start;
+                bool band=x is >=6 and <=9 && c is 0xe9c4b0 or 0xf3dccc or 0xffd574;
+                float z=row>=12?Math.Max(0,end-y-.55f):lip;
+                float edge=n<4?.3f:0;
+                z=Math.Max(0,z-edge)+(band?.16f:0);
+                float rear=Math.Clamp(h-y-(h-start-lip+1.15f),0,Math.Max(0,z-.55f));
+                return(z,rear);
+            },compact:true);
+        }
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new Structure(faces.ToArray(),w,h,44,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    internal static Structure FitTownParcelBin(byte[] mask,Func<int,int,uint> art)
+    {
+        const int w=16,h=32;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Interior(int x,int y)=>x is >=3 and <=12 && y is >=20 and <=26 &&
+            (art(x,y)&0xffffff) is 0x814109 or 0x703000;
+        // The painted upper rim and silver bar stand above the empty
+        // central well. The checker marks remain on its outer lip.
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Interior(x,y),(x,y,n)=>
+        {
+            float z=y>=27?Math.Max(0,h-y-.52f):y is 18 or 19?8.75f:8.4f;
+            if(n<4)z=Math.Max(0,z-.25f);
+            return(z,Math.Max(0,z-2.1f));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && Interior(x,y),(_,_,_)=>(2.8f,1.3f),compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new Structure(faces.ToArray(),w,h,19,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     int FitTownCrate(int h,Func<int,int,bool> ink)
     {
         const int w=16;

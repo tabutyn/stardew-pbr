@@ -6,7 +6,7 @@ internal static class TownDetails
 {
     internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or
         >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFeedBowl or
-        Design.TownDogSign or Design.TownYardPot;
+        Design.TownDogSign or Design.TownYardPot or Design.TownParcelTier;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
@@ -18,6 +18,7 @@ internal static class TownDetails
         Design.TownBrokenFence=>Design.MapTownFence,
         Design.TownClayPot=>Design.TownPot,
         Design.TownFeedBowl=>Design.TownKennel,
+        Design.TownParcelTier=>Design.TownPair,
         _=>d
     };
     internal static bool Return(Design d)=>d is Design.TownLeft or Design.TownRight or Design.TownPost;
@@ -349,6 +350,11 @@ internal sealed partial class Builder
                 break;
             case Design.TownBoiler: TownForge(streetWidth is 80 or 96?streetWidth:96);break;
             case Design.TownParcel: Box(0,16,0,11,0,5);break;
+            case Design.TownParcelTier:
+                Box(.45f,15.55f,.2f,12,0,5.75f);
+                Box(.32f,15.68f,10.8f,27,0,8.5f);
+                Box(.55f,15.45f,25.5f,37,0,10.5f);
+                break;
             case Design.TownPair:
                 Box(0,16,1,21,0,6);
                 Box(7,9,1,21,6,6.3f);break;

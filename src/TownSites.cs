@@ -15,6 +15,8 @@ internal sealed partial class MapBuildings
         {
             int stride=sheet.SheetWidth;
             bool Has(int x,int y,int id)=>source.Any(l=>Matches(l,sheet,id,x,y));
+            bool Tier(int x,int y)=>Has(x,y,1937) && Has(x,y,1961) &&
+                Has(x,y+1,1937) && Has(x,y+1,1969) && Has(x,y+2,1961);
             var taken=new HashSet<(int,int,int)>();
             void Place(Design d,int x,int y,int w,int h,Func<int,int,int,bool> accept)
             {
@@ -65,6 +67,9 @@ internal sealed partial class MapBuildings
                         case 358 or 359 or 360:
                             Rect(id==358?Design.TownRailStart:id==360?Design.TownRailEnd:Design.TownRail,1,2);break;
                         case 409 when Has(x,y+1,434):Rect(Design.TownRailFoot,1,2);break;
+                        case 409 when Has(x,y+1,384) && (Has(x-1,y+1,383) ||
+                            Has(x+1,y+1,384) || Has(x+1,y+1,385)):
+                            Place(Design.TownRailFoot,x,y,1,2,(_,v,k)=>k==(v==0?409:384));break;
                         case 110:Rect(Design.TownSeed,1,1);break;
                         case 386 or 411 or 436 or 361:
                             Run(Design.TownPost,k=>k is 361 or 386 or 411 or 436);break;
@@ -148,8 +153,14 @@ internal sealed partial class MapBuildings
                     case 62 when Has(x+1,y+2,127) && Has(x-3,y,158):
                         int pipe=Has(x-4,y,158)?4:3;
                         Place(Design.TownBoiler,x-pipe,y,pipe+2,3,(u,v,k)=>u<pipe?v==0 && k==158:k==62+u-pipe+32*v);break;
-                    case 1937: Rect(Design.TownPair,1,2);break;
-                    case 1961: Rect(Design.TownParcel,1,1);break;
+                    case 1937 when !Tier(x,y) && !Tier(x,y-1):
+                        Rect(Design.TownPair,1,2);break;
+                    case 1961 when Tier(x,y):
+                        Place(Design.TownParcelTier,x,y,1,3,(_,row,k)=>row switch
+                        {
+                            0=>k is 1937 or 1961,1=>k is 1937 or 1969,2=>k==1961,_=>false
+                        });break;
+                    case 1961 when !Tier(x,y-2): Rect(Design.TownParcel,1,1);break;
                     case 1938: Rect(Design.TownParcelBin,1,2);break;
                     case 1959 when Has(x+1,y,1960) && Has(x,y-1,1927):
                         Place(Design.TownJoin,x,y-1,2,2,(u,v,k)=>k==1927+u+32*v);break;

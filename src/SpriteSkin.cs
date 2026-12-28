@@ -360,6 +360,15 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=model,Depth=model.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is ({Design:Design.TownParcelTier,Width:16,Height:48} or
+                {Design:Design.TownParcelBin,Width:16,Height:32}))
+            {
+                uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
+                var cargo=sprite.Design==Design.TownParcelTier?Builder.FitTownParcelTier(mask,Pixel):
+                    Builder.FitTownParcelBin(mask,Pixel);
+                proxies[id]=proxy with {Mesh=cargo,Depth=cargo.RearDepth};
+                continue;
+            }
             if(art!=null && sprite is {Design:Design.TownTable or Design.TownKennel,Width:16,Height:32})
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);

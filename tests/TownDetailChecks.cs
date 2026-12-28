@@ -696,6 +696,22 @@ internal static class TownDetailChecks
             TownNative.TimberShade(3,182,122,41) && TownNative.TimberShade(9,110,188,251) &&
             TownNative.TimberShade(10,164,85,0) && TownNative.TimberShade(10,112,48,28) &&
             !TownNative.TimberShade(9,58,41,41), "the two native log stamps keep their one-pixel shift and seasonal shade stays flat");
+        byte[] parcelsInk=new byte[16*48];
+        for(int y=1;y<47;y++)Array.Fill(parcelsInk,(byte)1,y*16+1,14);
+        var tiers=Builder.FitTownParcelTier(parcelsInk,(_,_)=>0xffe9c4b0u);
+        check(tiers.Hit(7,8,out float backParcel,out _) && tiers.Hit(7,24,out float middleParcel,out _) &&
+            tiers.Hit(7,36,out float frontParcel,out _) && backParcel>middleParcel+1 &&
+            middleParcel>frontParcel+2 && ReferenceEquals(tiers.WorldFaces,tiers.Faces),
+            "the overlapping native parcels occupy three individually grounded depths instead of a single flat stripe");
+        byte[] binInk=new byte[16*32];
+        for(int y=14;y<30;y++)Array.Fill(binInk,(byte)1,y*16+1,14);
+        var parcelBin=Builder.FitTownParcelBin(binInk,(x,y)=>
+            x is >=3 and <=12 && y is >=20 and <=26?0xff814109u:0xffffd560u);
+        check(parcelBin.Hit(8,23,out float floorZ,out _) &&
+            parcelBin.Hit(2,23,out float rimZ,out _) && rimZ-floorZ>4 &&
+            parcelBin.Hit(8,19,out float barZ,out _) && barZ>rimZ &&
+            parcelBin.WorldFaces.All(f=>f.CastsShadow),
+            "the native blue bin keeps its silver bar above an open well with a lower floor");
         var supply=Build(Design.TownChest,16,32);
         check(supply.Hit(8,12,out float crateLip,out var crateTop) && crateLip==10 && crateTop.Z>.99f &&
             supply.Hit(8,20,out float crateInside,out _) && crateInside<4 && !supply.Hit(8,10,out _,out _),
