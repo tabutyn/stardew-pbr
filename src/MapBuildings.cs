@@ -480,6 +480,15 @@ internal sealed partial class MapBuildings
             if(design==Design.MapSaloon && map.GetLayer("Back") is { } pavement &&
                 Matches(pavement,sheet,628,x,y+1))
                 cells.TryAdd((x,y+1),new(site,sheet.ImageSource,columns,628));
+            if(townSheet && design==Design.MapMayorHouse && ((x,y) is (58,85) or (59,85)) &&
+                map.GetLayer("Back") is { } manorGround)
+            {
+                // The steps and the soil beneath the separate flower
+                // draws belong to Back. Match the actual native tiles.
+                foreach(var (tx,ty,tile) in new[]{(58,86,963),(59,86,964),(62,85,732),(61,86,763),(62,86,822),(63,86,822)})
+                    if(Matches(manorGround,sheet,tile,tx,ty))
+                        cells.TryAdd((tx,ty),new(site,sheet.ImageSource,columns,tile));
+            }
             if(design is Design.MapSpa or Design.MapCarpenter)
                 RegisterDetails(site,layers,sheet);
             if(siteName=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)

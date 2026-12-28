@@ -60,25 +60,57 @@ internal sealed partial class Builder
 
     void MapMayorHouse()
     {
-        // Native Manor: dormer return projects to x11..48 at row 49.
-        // The small front ridge runs through to the main roof and has
-        // no vertical step halfway up its west face.
-        Gable(55,95,0,3,54,103,4,(0,53),(70,120),(74,120),(144,52));
+        // The roof outline extends just past the boards. The lower
+        // facade reaches the art's foundation datum at row 175.
+        Gable(55,95,0,2,54,103,4,
+            (0,51.4f),(67,118.4f),(68.8f,118.4f),(70,119.7f),(74,119.7f),
+            (75.3f,118),(77.5f,118),(144,51.4f));
+        // Bring the exposed wings forward. The center stays behind
+        // the entrance roof so its pitch wins the native contact.
+        Roof(47.4f,55,0,(2,49.4f),(16,63.4f));
+        Roof(47.4f,55,0,(80,111.5f),(142,49.4f));
         Eaves(10,82,4,(15,57),(45,87),(51,87),(80,57));
-        Roof(26,56,0,(17,55),(47,85),(50,85),(78,55));
-        Box(11,49,65,77,94,97);
+        Box(11,12,65,77,94,97);
+        Box(12,49,65,77,94,98);
         Box(13,44,67,79,64,94);
-        foreach(int x in new[]{23,72})
+        // The painted pediment sits over a recessed doorway. Only the
+        // porch posts reach the grass at the sides of the entrance.
+        Extrude(23.8f,28,50.6f,0,new (float X,float Z)[]{
+            (25,53),(46.25f,73.4f),(49.5f,73.4f),(71.8f,53)});
+        Box(27.5f,67.5f,25.4f,48,7.3f,51);
+        Box(28,67,23.8f,28.5f,44,50.6f);
+        Box(16,19,32.2f,36,0,52);
+        Box(77,80,31.25f,36,0,53);
+        MayorPost(24,17.1f,25.7f,13.8f);
+        MayorPost(71.9f,15.1f,25.7f,14.1f);
+        Box(18,30,16.35f,25.7f,0,1.2f);
+        Box(66,78,14.35f,25.7f,0,1.2f);
+        // 963/964 are the two Back-layer halves of the same stair.
+        // The top tread meets the door and the bottom seats on dirt.
+        Box(32,64,15.4f,25.7f,0,2.35f);
+        Box(32,64,18.9f,25.7f,2.35f,4.65f);
+        Box(32,64,22.15f,25.7f,4.65f,7.3f);
+        Box(98.1f,113.95f,61.25f,71,66,137);
+        Box(98.1f,113.95f,61,71,137,139);
+
+        // The long planter wraps the right post at the front. Its soil
+        // carries the native flowers at Z7 and the lip is a separate rim.
+        Box(80,144,0,39.5f,0,7);
+        Box(64,80,0,6.7f,0,7);
+        Box(64,144,0,1.8f,7,8.65f);
+        Box(142.25f,144,1.8f,39.5f,7,8.65f);
+        Box(80,144,38.1f,39.5f,7,8.65f);
+        Box(80,81.65f,6.7f,38.1f,7,8.65f);
+        Box(64,80,5.2f,6.7f,7,8.65f);
+        Box(64,65.55f,1.8f,5.2f,7,8.65f);
+
+        void MayorPost(float x,float front,float back,float width)
         {
-            Box(x-6,x+6,14,25,0,6);
-            Turn(x,19,5,5,12,(5,1),(9,.78f),(50,.78f),(54,1),(58,1));
-            Box(x-6,x+6,14,25,52,58);
+            Box(x-width/2,x+width/2,front,back,0,2.9f);
+            float depth=(front+back)/2;
+            Turn(x,depth,width/2,(back-front)/2,16,(2.9f,1),(5.2f,.91f),
+                (8.4f,.7f),(49.4f,.7f),(52.2f,.87f),(55,1));
         }
-        Box(30,66,16,27,0,4);Box(30,66,21,28,4,7);
-        Box(98,114,62,72,66,138);Box(97,115,62,72,138,140);
-        // The four-tile soil patch stands above the boards at the foot.
-        Box(80,143,0,47,0,7);
-        Box(80,143,0,3,7,9);
     }
 
     void MapMuseum()

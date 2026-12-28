@@ -31,6 +31,15 @@ internal static class TownFormChecks
         check(mayor.Column(23,65)>50 && mayor.Column(72,65)>50 &&
               mayor.Column(45,62)>45 && mayor.Column(4,80)==0,
             "the Mayor's porch has an independent projection above the entry");
+        bool ManorTread(int row,float height)=>mayor.Hit(47,row,out float z,out var n) &&
+            MathF.Abs(z-height)<.0001f && n.Z>.99f;
+        check(ManorTread(192,7.3f) && ManorTread(197,4.65f) && ManorTread(203,2.35f) &&
+            !mayor.Hit(47,208,out _,out _),
+            "the Manor's three painted stair courses share a single grounded entry");
+        int ManorColumn(int depth)=>mayor.RearDepth-depth-1;
+        check(mayor.Column(70,ManorColumn(4))==7 && mayor.Column(70,ManorColumn(8))==0 &&
+            mayor.Column(110,ManorColumn(10))==7 && mayor.Column(143,ManorColumn(10))==8.65f,
+            "the Manor planter wraps the porch foot and keeps the soil below the raised rim");
         var blacksmith=Build(Design.MapBlacksmith,80,127);
         check(blacksmith.Hit(38,9,out _,out _) && !blacksmith.Hit(77,28,out _,out _) &&
               blacksmith.Hit(33,116,out _,out _) && blacksmith.Hit(66,16,out _,out var flue) && flue.Z>.99f,
