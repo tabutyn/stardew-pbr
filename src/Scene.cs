@@ -287,7 +287,28 @@ internal sealed class Scene
 
     internal Vector3 LanternTarget(Contact contact)
     {
-        if(!WallTop(contact))return contact.Light;
+        if(!WallTop(contact))
+        {
+            var light=contact.Light;
+            // A front-facing fixture can be closer to the cutaway than
+            // the usual standoff. Stop inside the rail even if the far
+            // end of the ray would be clear on its opposite side.
+            if(Frame.Indoors && contact.Normal.Y>.95f && Frame.World.RoomTrim.Count!=0)
+            {
+                Vector3 from=contact.Point;
+                for(int y=(int)from.Y+1;y<=light.Y+LanternMotion.Radius && y<H;y++)
+                {
+                    int i=y*W+(int)from.X;
+                    if((uint)i>=Blockers.Length || Blockers[i]<=from.Z ||
+                        !Frame.World.RoomTrim.ContainsKey(BlockerOwner[i]))continue;
+                    float reach=y-from.Y-LanternMotion.Radius-.25f;
+                    if(reach>0 && reach<light.Y-from.Y)
+                        return Vector3.Lerp(from,light,reach/(light.Y-from.Y));
+                    break;
+                }
+            }
+            return light;
+        }
         // The side cutaways are drawn in plan, the rear trim in elevation.
         // Both have the same *visible* top. Never restart from a tile's
         // front edge or switch to a floor target at a corner.

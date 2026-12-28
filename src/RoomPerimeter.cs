@@ -57,6 +57,12 @@ internal sealed class RoomPerimeter
         int rise=rows*16;
         int thickness=animal?7:stone?16:9;
         int frontDepth=animal?5:stone?16:8;
+        // A pile spans the Front 58 and Buildings 62 courses right
+        // up to the last floor edge. Carry this run and its two returns
+        // into the unused space before the recessed threshold together.
+        bool logs=animal && height>=3 && Enumerable.Range(0,width).Any(x=>
+            front(x,height-3)==58 && buildings(x,height-2)==62);
+        int serviceGap=logs?8:0;
 
         bool Rear(int x,int y)=>family switch {
             Family.Animal=>Tile(x,y) is 0 or 1 or 2 or 5 or 11,
@@ -111,12 +117,13 @@ internal sealed class RoomPerimeter
             bool south=!stone && !rear && !divider && y+1<height &&
                 (animal?id is 3 or 7 or 8 or 9 or 10:id is >=160 and <=167) &&
                 !(animal && id==8 && Tile(x,y+1)==0);
+            if(logs && y==height-1 && (left || right))top+=serviceGap;
             bool hidden=!rear && result.Behind.Contains((x,y));
             result.Caps[(x,y)]=(id,new(rise,rear || divider,hidden,side,
                 Strip:new(l,top,r,Face(x,y),
                     animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
                     animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0,
-                    South:south?frontDepth:0)));
+                    South:south?frontDepth+(y==height-2?serviceGap:0):0)));
             if(rear)
                 for(int dy=0;dy<=rows;dy++)result.Behind.Add((x,y+dy));
         }

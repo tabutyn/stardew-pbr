@@ -15,6 +15,7 @@ internal sealed class MachinePaint
     readonly WildTreeGeometry.CrownInk crown;
     readonly int crownHeight;
     readonly FaceDecal decal;
+    readonly Vector2 lidRotation;
     static readonly ConditionalWeakTable<Cutout,MachinePaint> stencils=new();
 
     internal readonly record struct LeafWrap(int Width,int Rear,int Front,int LeftOffset,int BottomOffset)
@@ -29,8 +30,8 @@ internal sealed class MachinePaint
             Foot+(int)MathF.Floor(local.Y-local.Z))??0;
     }
 
-    internal static MachinePaint From(Cutout art,Design design,LeafWrap leaves=default,FaceDecal decal=default)=>
-        stencils.GetValue(art,texture=>new(texture,design,leaves,decal));
+    internal static MachinePaint From(Cutout art,Design design,LeafWrap leaves=default,FaceDecal decal=default,int opening=0)=>
+        stencils.GetValue(art,texture=>new(texture,design,leaves,decal,opening));
 
     internal readonly record struct Handle(float Left,float Right,float Depth,float Lid,float Rise);
     internal static Handle Pull(Design design)=>design switch {
@@ -42,9 +43,24 @@ internal sealed class MachinePaint
     internal static bool Matte(Design d)=>d is Design.Textile or Design.OilMaker;
     internal static bool Gold(Design d)=>d is Design.GoldFireBowl or Design.GoldLewis;
 
-    internal static bool MetalTexel(Design design,int width,int x,int rise)
+    internal static bool MetalTexel(Design design,int width,int x,int rise,int opening=0)
     {
         if(Gold(design))return (uint)x<width && rise>0;
+        if(design==Design.HeartEffigy)return (uint)x<width && rise>0;
+        if(design==Design.ArmorDisplay)return (uint)x<width && rise is >=3 and <=27;
+        // The opening animation shortens the grip and finally hides
+        // both feet behind the lid. The hinge plates reappear below it.
+        if(design==Design.MiniShippingBin && width==16)
+        {
+            bool bar=x is >=6 and <=9, feet=x is 5 or 6 or 9 or 10;
+            bool hinges=x is >=3 and <=5 or >=10 and <=12;
+            return opening switch {
+                1=>rise==20 && bar || rise==19 && feet || rise==23 && hinges,
+                2=>rise==22 && bar || rise==21 && feet,
+                3=>rise==26 && bar || rise==21 && hinges || rise==20 && x is 4 or 11,
+                _=>rise==19 && bar || rise==18 && x is >=5 and <=10 || rise==17 && feet || rise==23 && hinges
+            };
+        }
         // Rise is measured from the cropped frame, including the
         // rounded two-pixel ends of the grip and the diagonal hammer.
         if(design==Design.SodaCabinet)
@@ -72,22 +88,27 @@ internal sealed class MachinePaint
         };
     }
 
-    MachinePaint(Cutout art,Design design,LeafWrap leaves,FaceDecal decal)
+    MachinePaint(Cutout art,Design design,LeafWrap leaves,FaceDecal decal,int opening)
     {
         this.design=design;
+        if(design==Design.MiniShippingBin)
+        {
+            float angle=NativeStorage.BinAngle(opening);
+            lidRotation=new(MathF.Cos(angle),MathF.Sin(angle));
+        }
         this.leaves=leaves;
         crown=art.Orchard.Authored?OrchardGeometry.Ink(art.Orchard):WildTreeGeometry.Ink(art.WildTree.Form);
         crownHeight=art.Orchard.Authored?OrchardGeometry.Height:WildTreeGeometry.Height;
         this.decal=decal;
         width=art.Width;height=art.Height;
         body=new uint[width*height];
-        metal=Pull(design).Rise>0?new uint[body.Length]:Array.Empty<uint>();
+        metal=Pull(design).Rise>0 || design==Design.MiniShippingBin?new uint[body.Length]:Array.Empty<uint>();
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
         {
             uint ink=art.Pixel(art.Left+x,art.Y-height+y);
             int i=y*width+x;
-            if(metal.Length>0 && MetalTexel(design,width,x,height-y))metal[i]=ink;
+            if(metal.Length>0 && MetalTexel(design,width,x,height-y,opening))metal[i]=ink;
             else body[i]=ink;
         }
         Extend(body);
@@ -117,15 +138,28 @@ internal sealed class MachinePaint
         }
     }
 
+    bool BinGrip(Vector3 local)
+    {
+        if(local.X is <5 or >11)return false;
+        // Undo the lid rotation before testing the two legs and bar.
+        Vector3 p=local-NativeStorage.BinHinge;
+        float depth=-NativeStorage.BinHinge.Y-p.Y*lidRotation.X-p.Z*lidRotation.Y;
+        float height=NativeStorage.BinHinge.Z+p.Z*lidRotation.X-p.Y*lidRotation.Y;
+        return depth is >=5.09f and <=6.11f && height is >11.16f and <=13.01f &&
+            (height>=12.24f || local.X<=7 || local.X>=9);
+    }
+
     internal uint Sample(Vector3 local,Vector3 normal,out bool shiny)
     {
         var pull=Pull(design);
         int x=(int)MathF.Floor(local.X),rise=-(int)MathF.Floor(local.Y-local.Z);
-        shiny=Gold(design) ||
+        shiny=Gold(design) || design==Design.HeartEffigy ||
+            design==Design.ArmorDisplay && MetalTexel(design,width,x,rise) ||
+            design==Design.MiniShippingBin && BinGrip(local) ||
             design==Design.SodaCabinet && local.Y>-.34f && MetalTexel(design,width,x,rise) ||
             design==Design.Workbench && local.Z>10.05f && -local.Y<6.2f && MetalTexel(design,width,x,rise) ||
             design==Design.MiniObelisk && local.Z>20.1f && local.X is >=4 and <=12 ||
-            design is Design.StardewTrophy or Design.FortuneCat || design==Design.DriedSunflowers && local.Z<12 || metal.Length>0 && local.Z>pull.Lid+.09f &&
+            design is Design.StardewTrophy or Design.FortuneCat || design==Design.DriedSunflowers && local.Z<12 || pull.Rise>0 && local.Z>pull.Lid+.09f &&
             local.X>=pull.Left-.05f && local.X<=pull.Right+.05f &&
             MathF.Abs(-local.Y-pull.Depth)<=(design==Design.Cask?.73f:.54f);
 
@@ -168,7 +202,7 @@ internal sealed class MachinePaint
         if((StandingSign.Model(design) || NativeStorage.Model(design) ||
             Builder.WorkshopModel(design)) && normal.Y<.42f && normal.Z<.55f && !shiny)
             x=local.X<width*.5f?1:width-2;
-        if(PortableArcades.Model(design) && normal.Y<.16f && MathF.Abs(normal.Z)<.58f)
+        if((PortableArcades.Model(design) || design==Design.MiniJukebox) && normal.Y<.16f && MathF.Abs(normal.Z)<.58f)
         {
             // Carry the native side paint around the cabinet at a fixed
             // height. Projecting through the case would skew the bands.

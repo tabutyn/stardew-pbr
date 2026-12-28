@@ -36,10 +36,12 @@ internal static class GlassRoomChecks
             Enumerable.Range(128,224).All(y=>Full(15,y) && Full(304,y) && !Full(16,y) && !Full(303,y)) &&
             !Full(15,127) && !Full(304,127),
             "greenhouse returns meet the sill at both ends without extending a second wall behind the windows");
-        check(Enumerable.Range(16,288).All(x=>Full(x,363)==(x<160 || x>=176)) &&
+        check(Enumerable.Range(16,288).All(x=>Full(x,379)==(x<160 || x>=176)) &&
             Enumerable.Range(360,24).All(y=>Full(159,y) && Full(176,y) && Enumerable.Range(160,16).All(x=>!Full(x,y))) &&
-            Full(12,355) && Full(307,355) && !Full(8,367) && !Full(311,367),
+            Full(12,371) && Full(307,371) && !Full(8,383) && !Full(311,383),
             "the continuous greenhouse perimeter turns at both corners and admits light through the entire door");
+        check(Enumerable.Range(352,24).All(y=>!Full(49,y)) && Full(49,376) && Full(49,383),
+            "the last greenhouse planter and its front light fit entirely inside the sill");
         var edging=Builder.Make(Design.MapGlassEdging,16,16,Designs.Depth(Design.MapGlassEdging,16,16,0));
         check(Enumerable.Range(0,256).All(i=>edging.Hit(i%16,i/16,out float z,out var n) && z==3 &&
               n==System.Numerics.Vector3.UnitZ && edging.Column(i%16,i/16+3)==3) &&

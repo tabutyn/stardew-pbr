@@ -12,7 +12,7 @@ internal static class IndoorWall
     internal readonly record struct Band(int Left,int Top,int Right,bool PaintedFace=false,int StraightOffset=0,int South=0);
     internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null)
     {
-        internal int PaintShift=>Rear?0:Height-(Strip?.South??0);
+        internal int PaintShift=>Rear?0:Height-(Strip?.South??GlassRoomArt.Setback(GlassTile));
     }
 
     internal static Dictionary<(string Room,int X,int Top),Span> Join(IEnumerable<Column> columns)

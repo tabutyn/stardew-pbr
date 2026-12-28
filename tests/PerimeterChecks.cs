@@ -81,6 +81,23 @@ internal static class PerimeterChecks
         }
         check(Sweep(24,10,1,0,152) && Sweep(11,8,0,1,144) && Sweep(w-10,8,0,1,144),
             "wall stamp and lamp glide through differently owned rear, corner, cutaway, side and divider tiles");
+        var withPile=Read(Family.Animal,cols,rows,(x,y)=>x==1 && y==9?58:Front(x,y),
+            (x,y)=>x==1 && y==10?62:Walls(x,y),(_,_)=>false);
+        var woodTrim=withPile.Caps[(1,10)].Trim;
+        var woodWorld=new WorldGeometry();
+        woodWorld.RoomTrim[2]=woodTrim;
+        var woodScene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new Sprite[]{new(Kind.Ground,0,0,w,h),new(Kind.Prop,16,144,16,32,Design:Design.MapAnimalWood),
+                new(Kind.Prop,16,160,16,16)},Array.Empty<Vector2>())
+            {Indoors=true,World=woodWorld,Reconstruction=Reconstruction.Game});
+        var end=new Contact(new(25.5f,175.75f,8.25f),Vector3.UnitY,Form.Box,1);
+        var light=woodScene.LanternTarget(end);
+        var renderer=new Lighting(woodScene);
+        check(woodScene.Blockers[184*w+25]==32 && light.Y>176 && light.Y<184 &&
+            woodScene.LanternFits(light,LanternMotion.Radius) &&
+            renderer.Visibility(1,25,175.25f,8.25f,light-end.Point,0)==1 &&
+            renderer.Visibility(1,25,175.25f,8.25f,end.Light-end.Point,0)==0,
+            "a last-row log pile has room for the cursor light and the outer wall still casts a shadow");
         var beam=Builder.Make(Design.MapAnimalBeam,16,48,Designs.Depth(Design.MapAnimalBeam,16,48,0));
         check(beam.Depth==16 && beam.Column(8,0)==32 && beam.Column(8,15)==32,
             "the livestock support beam meets the wall top without projecting above the enclosure");

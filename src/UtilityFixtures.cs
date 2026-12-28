@@ -35,14 +35,15 @@ internal sealed partial class Builder
                 DisplayRod(P(9.35f,1.65f,10.8f),P(12.35f,4.3f,10.8f),1.24f,1.07f);
                 break;
             case Design.HeavyTapper:
-                CornerBody(2.15f,12.85f,0,8.65f,0,2.6f,2.1f,1.3f,3);
-                Turn(7.5f,4.5f,6.5f,4.35f,24,(2.05f,.93f),(7.9f,1),
-                    (9.75f,.93f),(9.75f,.73f),(7.55f,.62f));
-                Box(.1f,2.45f,3.8f,6.2f,5.5f,7.65f);
-                Box(12.55f,14.9f,3.8f,6.2f,5.5f,7.65f);
-                Turn(7.5f,5.25f,1.03f,1.0f,12,(7.9f,1),(19.85f,1));
-                Eaves(4.6f,8.8f,1.15f,(.2f,17.65f),(2.15f,19.25f),(4.55f,17.9f),
-                    (6.2f,21.2f),(8.8f,21.2f),(10.45f,17.9f),(12.85f,19.25f),(14.8f,17.65f));
+                // 15 x 24 after cropping. The two lateral lugs only
+                // appear at rows 13..15, below a narrow winding stem.
+                Turn(7.5f,3.65f,5.5f,3.65f,32,(0,.95f),(2,.96f),(4,1),
+                    (7.9f,1),(7.9f,.72f),(5.8f,.65f));
+                Box(0,2.6f,3,4.6f,5,6.4f);
+                Box(12.4f,15,3,4.6f,5,6.4f);
+                Turn(7.5f,4.15f,1.5f,1.1f,16,(5.7f,1),(17,1));
+                Eaves(3.75f,5.6f,3.1f,(.15f,16.5f),(2.3f,17.85f),(4,17.25f),
+                    (5.6f,18.4f),(9.4f,18.4f),(11,17.25f),(12.7f,17.85f),(14.85f,16.5f));
                 break;
             case Design.SolarCollector:
                 foreach(float x in new[]{1f,12.25f})
@@ -55,18 +56,12 @@ internal sealed partial class Builder
                 CollectorPlate();
                 break;
             case Design.MiniJukebox:
-                // The bright arch ends at the side pilasters. The
-                // colorful raised selector overhangs the lower grille.
-                Box(0,16,.6f,10,0,3);
-                Box(0,2,.6f,10,3,19);
-                Box(14,16,.6f,10,3,19);
-                Box(2,14,1.7f,10,3,10.5f);
-                Box(3,13,1.25f,2,3,8.8f);
-                Box(2,14,3.6f,10,10,18);
-                Roof(.6f,10,16,(0,17),(1,19),(2,20.5f),(4,22),(12,22),(14,20.5f),(15,19),(16,17));
-                Box(2,14,.2f,4,10.8f,13);
-                Box(5,11,0,2,10,13.2f);
-                foreach(int x in new[]{2,11})Box(x,x+3,0,2,11.8f,13.9f);
+                // Only the first five rows of the arch turn over the crown.
+                // Keep the dial, selector and grille on the same upright
+                // fascia, with a deeper back below the shoulder.
+                foreach(int x in new[]{0,14})Box(x,x+2,0,5,0,2);
+                Roof(0,5,1,(0,23.75f),(1,25.25f),(2,26),(4,27),
+                    (12,27),(14,26),(15,25.25f),(16,23.75f));
                 break;
             case Design.PanelHeater:
                 Box(.15f,3.6f,0,7.75f,0,4.7f);
@@ -78,17 +73,25 @@ internal sealed partial class Builder
                     Turn(x,4.25f,.98f,3.15f,12,(3.9f,.89f),(5.2f,1),(16.8f,1),(18.05f,.84f));
                 break;
             case Design.SewingStation:
-                Box(.05f,4.55f,0,9.75f,0,8.9f);
-                Box(11.2f,15.95f,0,9.75f,0,8.9f);
-                Box(4.55f,11.2f,1.15f,9.8f,3.4f,8.9f);
-                Box(6,10,.25f,4.6f,0,3.65f);
-                CornerBody(.1f,15.9f,0,9.85f,7.85f,10.55f,1.15f,1.0f,2);
-                CornerBody(9.15f,15.3f,2.0f,8.65f,10.1f,17.4f,1.35f,1.2f,2);
-                Roof(2.75f,7.75f,15.3f,(1.05f,15.9f),(2.55f,17.35f),(7.3f,17.8f),
-                    (11.55f,18.8f),(14.7f,17.25f));
-                Box(1.05f,4.1f,3.2f,6.65f,12.9f,15.8f);
-                Box(2.35f,2.9f,4.55f,5.15f,11.6f,13.15f);
-                Turn(12.55f,6.15f,1.55f,1.45f,12,(16.65f,1),(19.05f,.78f));
+                // The last four rows split into two feet and the treadle.
+                // The apron runs right up to the nine-pixel work surface.
+                foreach(int side in new[]{0,11})
+                {
+                    Box(side,side+5,0,6,0,1.55f);
+                    Box(side+1,side+4,.25f,6,1,5);
+                }
+                Box(6,10,0,4,0,4);
+                Box(0,16,0,8.5f,3,9);
+                Box(0,16,0,10,8,9);
+                // The arm has a real opening. Its needle and the raised
+                // wheel sit directly over the painted columns, 2 and 12.
+                Box(9,15,3,7,9,16);
+                Turn(14.35f,5.5f,1.65f,1.6f,12,(9,1),(15.3f,1),(15.8f,.7f));
+                Roof(3.15f,6,14.5f,(1,16.5f),(3,18),(6,16),(9,17.25f),(14,17));
+                Box(1,4,3.4f,5.8f,12.2f,16.5f);
+                Box(0,1.25f,7.5f,10,9,10);
+                Turn(2.45f,4.5f,.52f,.5f,10,(9,.65f),(12.5f,1));
+                Turn(12,5,2.95f,1.35f,20,(14,1),(16.8f,1),(17.65f,.87f));
                 break;
         }
     }
