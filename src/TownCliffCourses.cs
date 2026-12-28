@@ -6,6 +6,7 @@ internal static class TownCliffCourses
 {
     internal readonly record struct Band(int Left,int Right,int Top,int Bottom,int Base,int Foot);
 
+    internal static readonly Band Ridge=new(64,1072,0,256,TownTerraces.Terrace,8);
     internal static readonly Band NorthUpper=new(40*16,58*16,0,48,TownTerraces.Terrace,2);
     internal static readonly Band NorthLower=new(40*16,58*16,48,144,0,8);
     internal static readonly Band South=new(56*16,60*16,748,850,0,50);
@@ -90,13 +91,15 @@ internal static class TownCliffCourses
 
     internal static float EastHeight(float x,float row)=>EastBase(x,row)+EastRise(x,row);
 
-    internal static bool IsEastLowerReturn(CliffBand band)=>
-        band.Left>=EastBank.Left && band.Right<=EastRidgeLeft &&
-        band.North>=128 && band.South<=448;
-
     internal static bool NorthSite(Func<int,int,int> rock)=>
         (rock(40,2),rock(42,2),rock(45,1),rock(45,2),rock(56,2),rock(57,2),rock(42,8),rock(57,8))==
         (541,543,448,542,543,442,396,542);
+
+    // Validate the turns at either end as well as the stepped central
+    // run. Its foot crosses several atlas rows on the way to the river.
+    internal static bool RidgeSite(Func<int,int,int> rock)=>
+        (rock(4,14),rock(5,14),rock(11,8),rock(18,7),rock(28,9),rock(58,8),rock(62,6),rock(66,4))==
+        (369,442,370,542,540,544,442,544);
 
     internal static bool SouthSite(Func<int,int,int> rock)=>
         (rock(55,48),rock(57,48),rock(57,49),rock(57,50),rock(58,50),rock(59,48))==
@@ -136,6 +139,11 @@ internal sealed partial class Terrain
             int left=Math.Max(band.Left,area.X),right=Math.Min(band.Right,area.X+w);
             int top=Math.Max(band.Top,area.Y),bottom=Math.Min(band.Bottom,area.Y+h);
             if(left>=right || top>=bottom)continue;
+            if(band==TownCliffCourses.Ridge)
+            {
+                FitTownRidge(frame,relief,feet,left,right,top,bottom);
+                continue;
+            }
             if(band==TownRailShelf.Band)
             {
                 FitTownRailShelf(frame,relief,left,right,top,bottom);
@@ -151,10 +159,11 @@ internal sealed partial class Terrain
                 int frame=Math.Clamp((int)(at-band.Left)/16,0,feet.Length-1);
                 return TownCliffCourses.Axis(band,feet[frame],at);
             }
-            int low=band.Base,high=low+TownTerraces.Terrace;
+            int lift=band==TownCliffCourses.NorthUpper && frame.Profiles.TownRidge!=null?TownTerraces.Terrace:0;
+            int low=band.Base+lift,high=low+TownTerraces.Terrace;
             var planes=new CliffPlane[right-left+1];
             for(int col=left;col<=right;col++)
-                planes[col-left]=new((Axis(col-1.5f)+2*Axis(col-.5f)+2*Axis(col+.5f)+Axis(col+1.5f))/6,low,high);
+                planes[col-left]=new(lift+(Axis(col-1.5f)+2*Axis(col-.5f)+2*Axis(col+.5f)+Axis(col+1.5f))/6,low,high);
             for(int row=top;row<bottom;row++)
             for(int col=left;col<right;col++)
             {
@@ -172,6 +181,58 @@ internal sealed partial class Terrain
                 var east=planes[col-left+1];
                 SetHilltopCell(x,y,new(Height(0,0),Height(1,0),Height(1,1),Height(0,1)),
                     west.Height(row)>west.Height(row+1) || east.Height(row)>east.Height(row+1));
+            }
+        }
+    }
+
+    // The Town plaza is already one step above the river. Anchor the
+    // entire northern run there, including the pieces with painted-over
+    // feet. Every vertex samples the same two sections in every crop.
+    void FitTownRidge(Frame frame,CliffReliefField relief,int[] feet,int left,int right,int top,int bottom)
+    {
+        var area=frame.Area;
+        var band=TownCliffCourses.Ridge;
+        var profiles=frame.Profiles!.TownRidge!;
+        int low=band.Base,high=low+TownTerraces.Terrace;
+        var sections=new CliffSection?[right-left+2];
+        var planes=new CliffPlane[sections.Length];
+        for(int col=left-1;col<=right;col++)
+        {
+            int u=Math.Clamp(col-band.Left,0,band.Right-band.Left-1);
+            int i=col-left+1,foot=(feet[u/16]+1)*16;
+            var profile=profiles[u/16];
+            float axis=CliffArt.Edge(profile?.Art.Foot??0,foot,u%16+.5f);
+            planes[i]=new(axis+low,low,high);
+            if(profile?.Columns[u%16] is not { } slice)continue;
+            sections[i]=new(foot-64+slice.Lip,foot-64+slice.Toe,high,low,axis,foot,profile,u%16,foot-64);
+        }
+
+        float Corner(int col,int row)
+        {
+            int i=col-left;
+            float Sample(int j)
+            {
+                if(sections[j] is { } model)return model.Z(row);
+                float z=planes[j].Height(row);
+                if(z<=low || z>=high)return z;
+                float rim=Math.Min(1,Math.Min(z-low,high-z)/6);
+                return z+relief.Depth(col-band.Left,row)*rim;
+            }
+            float z=(Sample(i)+Sample(i+1))*.5f;
+            return col<80 && frame.Profiles.TownWestReturn?Math.Max(z,TownTerraces.WestHeight(col,row)):z;
+        }
+        for(int col=left;col<right;col++)
+        {
+            float a=Corner(col,top),b=Corner(col+1,top);
+            for(int row=top;row<bottom;row++)
+            {
+                int x=col-area.X,y=row-area.Y,i=y*w+x;
+                var cell=new BankCell(a,b,Corner(col+1,row+1),Corner(col,row+1));
+                a=cell.D;b=cell.C;
+                if(!HilltopDry(Tile(x,y)) || Bank(i) || IsRamp(i) || CoastAt(x,y)!=null)continue;
+                returnDetail.Remove(i);
+                SetHilltopCell(x,y,cell,cell.Top-cell.Bottom>.15f ||
+                    Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.5f);
             }
         }
     }

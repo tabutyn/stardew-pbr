@@ -59,6 +59,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         var deadline=DateTime.UtcNow.AddSeconds(90);
         var (cliff,place)=view switch
         {
+            "town-east-orbit"=>(new Vector2(120,70),"east Town cliff"),
             "forest-steps-orbit"=>(new Vector2(98,99),"southern Forest steps"),
             "forest-orbit"=>(new Vector2(76,8),"Cindersap Forest"),
             "forest" or "forest-height"=>(new Vector2(69,2),"Cindersap Forest"),
@@ -69,10 +70,11 @@ internal sealed record ReviewStartup(string Mode,string Slot)
             "northwest"=>(new Vector2(7,10),"northwest corner"),
             _=>(new Vector2(39,10),"north cliff")
         };
-        bool orbit=view is "forest-orbit" or "forest-steps-orbit";
+        bool orbit=view is "forest-orbit" or "forest-steps-orbit" or "town-east-orbit";
         bool lit=orbit || view=="walkway";
         string destination=view switch
         {
+            "town-east-orbit"=>"Town",
             "forest" or "forest-height" or "forest-orbit" or "forest-steps-orbit"=>"Forest",
             "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
             _=>"Farm"
@@ -151,7 +153,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                     if(lit)
                     {
                         if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;
-                        if(orbit && !live.OpenForestOrbit())return;
+                        if(orbit && !live.OpenLaunchOrbit(view=="town-east-orbit"?new Point(2023,1224):null))return;
                         log.Log($"Terrain Review ready at the {place} in lit{(orbit?" orbit":"")} view.",LogLevel.Info);
                         Finish();
                         return;

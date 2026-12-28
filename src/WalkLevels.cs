@@ -86,7 +86,9 @@ internal static class WalkLevels
 
     public static short[]? Solve(TileInfo[] tiles,int width,int rise=Rise)
     {
-        if(!tiles.Any(t=>t.Walkable && t.Stair is 322 or 736 or 752))return null;
+        bool stairs=tiles.Any(t=>t.Walkable && t.Stair is 322 or 736 or 752);
+        bool models=tiles.Any(t=>t.Cliff!=null) && !tiles.Any(t=>t.NativeWalk.HasValue);
+        if(!stairs && !models)return null;
         int n=tiles.Length;
         var regions=new int[n];
         var links=new List<(int Upper,int Lower)>();
@@ -117,11 +119,42 @@ internal static class WalkLevels
             for(int j=0;j<length;j++)regions[i+j*width]=-1;
             links.Add((i+length*width,i-width));
         }
+        // A complete vertical stack joins the two dry components on
+        // its physical landings. Exclude side returns and tapered ends.
+        // A bridge, flight or explicit correction already owns its floor.
+        int flights=links.Count;
+        if(models)
+        for(int i=4*width;i+width<n;i++)
+        {
+            if(tiles[i].Cliff is not {Art:{Tall:false,NorthEdge:false,Short:false,Foot:542 or 543}} model ||
+                tiles[i].CliffFoot!=model.Art.Foot || model.Columns[8]==null)continue;
+            int upper=i-(model.Art.Cap<0?4:5)*width,lower=i+width;
+            if(upper<0 || regions[upper]!=0 || regions[lower]!=0)continue;
+            bool clear=true;
+            for(int j=upper+width;j<=i;j+=width)
+            {
+                var t=tiles[j];
+                if(t.Water || t.Deck || t.SurfaceZ.HasValue || t.CliffOpening || t.NativeGrade!=null ||
+                    t.Stair!=0 || t.Material is not (null or Kind.Ridge) || j!=i && t.CliffFoot!=0)
+                    {clear=false;break;}
+            }
+            if(!clear)continue;
+            links.Add((upper,lower));
+        }
         if(links.Count==0)return null;
-        return Resolve(regions,width,links,rise);
+        if(flights==links.Count)return Resolve(regions,width,links,rise);
+        var result=Resolve(flights==0?regions:(int[])regions.Clone(),width,links,rise,flights);
+        for(int i=0;i<flights;i++)
+        {
+            var (top,bottom)=links[i];
+            if(result[top]-result[bottom]!=rise)
+                return Resolve(regions,width,links.GetRange(0,flights),rise);
+        }
+        return result.Any(level=>level>=0)?result:null;
     }
 
-    internal static short[] Resolve(int[] regions,int width,IReadOnlyList<(int Upper,int Lower)> links,int rise)
+    internal static short[] Resolve(int[] regions,int width,IReadOnlyList<(int Upper,int Lower)> links,int rise,
+        int firstModel=int.MaxValue)
     {
         int n=regions.Length;
         int count=0;
@@ -143,10 +176,14 @@ internal static class WalkLevels
             }
         }
         var graph=new List<(int To,int Delta)>[count+1];
-        foreach(var (upper,lower) in links)
+        for(int i=0;i<links.Count;i++)
         {
+            var (upper,lower)=links[i];
             int a=regions[upper],b=regions[lower];
-            if(a<1 || b<1 || a==b)continue;
+            // A cropped flight can leave a dry path through both levels.
+            // Keep a contradictory model link in the graph so the entire
+            // affected group falls back to the physical column heights.
+            if(a<1 || b<1 || a==b && i<firstModel)continue;
             (graph[b]??=new()).Add((a,rise));
             (graph[a]??=new()).Add((b,-rise));
         }

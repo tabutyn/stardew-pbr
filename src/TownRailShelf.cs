@@ -32,42 +32,21 @@ internal static class TownRailShelf
     {
         readonly float[] north,sideLip,sideToe,southLip,southToe;
 
-        internal Surface(ElevationEdits? edits)
+        // The atlas registration owns the silhouette. Editor strokes
+        // can select this course without displacing its physical edge.
+        internal Surface()
         {
-            var lines=(edits?.Stencils??Array.Empty<GuideStencil>()).Where(s=>s.A!=s.B &&
-                s.AX>=Side-8 && s.BX>=Side-8 && Math.Min(s.AY,s.BY)>=1120 && Math.Max(s.AY,s.BY)<=1350).ToArray();
-            var crests=(edits?.CrestEdges??Array.Empty<CliffEdge>()).ToHashSet();
-            north=Trace(North,Band.Left,Band.Right,false,CliffLine.Crest,6);
-            sideLip=Trace(SideLip,Band.Top,Band.Bottom,true,CliffLine.Crest,6);
-            sideToe=Trace(SideToe,Band.Top,Band.Bottom,true,CliffLine.Single,5);
-            southLip=Trace(SouthLip,Band.Left,Band.Right,false,CliffLine.Crest,6);
-            southToe=Trace(SouthToe,Band.Left,Band.Right,false,CliffLine.Toe,6);
+            north=Trace(North,false);
+            sideLip=Trace(SideLip,true);
+            sideToe=Trace(SideToe,true);
+            southLip=Trace(SouthLip,false);
+            southToe=Trace(SouthToe,false);
 
-            float[] Trace(Vector2[] native,int start,int end,bool side,CliffLine role,float reach)
+            static float[] Trace(Vector2[] native,bool side)
             {
+                int start=side?Band.Top:Band.Left,end=side?Band.Bottom:Band.Right;
                 var values=new float[end-start+1];
-                var errors=Enumerable.Repeat(reach+.01f,values.Length).ToArray();
                 for(int i=0;i<values.Length;i++)values[i]=NativeAt(native,start+i,side);
-                foreach(var line in lines)
-                {
-                    var ink=line.Line==CliffLine.Single && crests.Contains(line.Edge)?CliffLine.Crest:line.Line;
-                    if(ink!=role)continue;
-                    Vector2 a=line.A,b=line.B;
-                    if(side){a=new(a.Y,a.X);b=new(b.Y,b.X);}
-                    if(a.X>b.X)(a,b)=(b,a);
-                    if(a.X==b.X)continue;
-                    int left=Math.Max(start,(int)a.X),right=Math.Min(end,(int)b.X);
-                    for(int x=left;x<=right;x++)
-                    {
-                        float guess=NativeAt(native,x,side);
-                        float at=a.Y+(b.Y-a.Y)*(x-a.X)/(b.X-a.X);
-                        int i=x-start;
-                        float error=MathF.Abs(guess-at);
-                        if(error>=errors[i])continue;
-                        errors[i]=error;
-                        values[i]=at;
-                    }
-                }
                 return values;
             }
         }
@@ -106,27 +85,14 @@ internal static class TownRailShelf
 
 internal sealed partial class Terrain
 {
-    bool townRailShelf;
-    MapWindow townRailArea;
-
-    bool TownRailSurface(int x,int y)
-    {
-        var span=TownRailShelf.Band;
-        return townRailShelf && x+townRailArea.X>=span.Left && x+townRailArea.X<span.Right &&
-            y+townRailArea.Y>=span.Top && y+townRailArea.Y<span.Bottom;
-    }
-
     void FitTownRailShelf(Frame frame,CliffReliefField relief,int left,int right,int top,int bottom)
     {
-        townRailShelf=true;
-        var area=townRailArea=frame.Area;
+        var area=frame.Area;
         var span=TownRailShelf.Band;
-        var surface=new TownRailShelf.Surface(frame.ElevationEdits);
+        var surface=new TownRailShelf.Surface();
         for(int col=left;col<right;col++)
         {
-            // Keep the game projection ordered where a rough Base or
-            // Crest crosses the face. One projected row can lose at most
-            // one unit of height across each of its two world edges.
+            // Never fold a projected wall back through its painted toe.
             var west=Profile(col);
             var east=Profile(col+1);
             for(int row=top;row<bottom;row++)
@@ -148,6 +114,12 @@ internal sealed partial class Terrain
             {
                 int i=row-span.Top;
                 float z=surface.Height(x,row);
+                int u=x-span.Left;
+                if(z>0 && z<TownTerraces.Terrace && relief.Stone(u,i))
+                {
+                    float rim=Math.Clamp(Math.Min(z,TownTerraces.Terrace-z)/6,0,1);
+                    z+=relief.Depth(u,i)*rim*.48f;
+                }
                 values[i]=i==0?z:Math.Max(z,values[i-1]-1);
             }
             return values;

@@ -456,6 +456,32 @@ internal static class CliffLibraryChecks
             wide.Corners(102*width+x).B==wide.Corners(102*width+x+1).A,
             "both Town walls remain joined and the lane stays at Z54 when the crest leaves the crop");
 
+        var ridge=TownCliffCourses.Ridge;
+        int spanWidth=ridge.Right-ridge.Left;
+        var model=new CliffProfile(new CliffArt(467,492,517,542),Quarry);
+        var relief=new CliffReliefField(spanWidth,ridge.Bottom,(_,_)=>default,new());
+        Terrain Ridge(int start,int h)
+        {
+            var art=new SpriteProfiles(width,h){TownRidge=Enumerable.Repeat(model,spanWidth/16).ToArray()};
+            art.TownCliffs.Add((ridge,relief,Enumerable.Repeat(8,spanWidth/16).ToArray()));
+            var cells=new TileInfo[width*h/256];
+            var frame=new Frame(width,h,Array.Empty<byte>(),new int[width*h],new[]{new Sprite(Kind.Ground,0,0,width,h)},
+                Array.Empty<Vector2>(),Tiles:cells,Area:new(left,start,width,h)){Profiles=art,Reconstruction=Reconstruction.Game};
+            return new Terrain(frame,cells);
+        }
+        var ridgeWide=Ridge(0,208);
+        var ridgeCut=Ridge(64,64);
+        check(ridgeWide.Height(24)==108 && ridgeWide.Height(147*width+24)==54 &&
+            ridgeWide.Height(142*width+25)>54 && ridgeWide.Height(142*width+22)==54 &&
+            Enumerable.Range(0,64*width).All(i=>ridgeWide.Height(64*width+i)==ridgeCut.Height(i)),
+            "Town's northern stones sit on the plaza even when the crop contains neither landing");
+        int Turn(int x,int y)=>x==5 && y==0?370:x!=4?-1:y switch {
+            0=>369,1=>419,2=>394,3=>444,4=>469,5=>494,6=>519,7=>544,_=>-1
+        };
+        check(TownTerraces.JoinedReturn(Turn,4,0) &&
+            !TownTerraces.JoinedReturn((x,y)=>y==5?-1:Turn(x,y),4,0),
+            "a continuous side strip and the lower corner identify a single Town terrace");
+
         int EastRock(int x,int y)=>(x,y) switch
         {
             (104,5)=>466,(104,8)=>541,(106,9)=>540,(107,9)=>366,(107,13)=>445,(107,16)=>541,
@@ -515,16 +541,22 @@ internal static class CliffLibraryChecks
         }
         var pen=new TerrainLineBuilder();
         pen.Rim((2054,1131),(2079,1130));
+        pen.Wall(new[]{(2032,1284),(2079,1313)},new[]{(2032,1331),(2079,1338)});
+        pen.Edge((2032,1284),(2032,1331));
+        pen.Edge((2079,1313),(2079,1338));
         var drawing=pen.Finish();
+        check(new CliffNetwork(drawing).Faces().Any(),"the rail test includes a closed outline");
         var wideRail=Rail(1984,960,96,416,drawing);
         var detailRail=Rail(2016,928,64,448,drawing);
+        var referenceRail=Rail(1984,960,96,416);
         float RailHeight(int x,int y)=>wideRail.Height((y-960)*96+x-1984);
-        check(RailHeight(2023,1008)==0 && RailHeight(2073,1128)==0 && RailHeight(2073,1160)==54 &&
+        check(RailHeight(2023,1008)==0 && RailHeight(2073,1128)==54 && RailHeight(2073,1160)==54 &&
             RailHeight(2008,1216)==0 && RailHeight(2064,1325)>0 && RailHeight(2064,1350)==0 &&
             detailRail.Height((934-928)*64+6)==0 &&
             Enumerable.Range(2016,64).All(col=>Enumerable.Range(960,416).All(y=>
-                RailHeight(col,y)==detailRail.Height((y-928)*64+col-2016))),
-            "the saved rail crest bounds one shelf, with a flat path and identical heights in clipped views");
+                RailHeight(col,y)==detailRail.Height((y-928)*64+col-2016) &&
+                RailHeight(col,y)==referenceRail.Height((y-960)*96+col-1984))),
+            "the rail model keeps the same ledge and flat path under a shifted guide and a clipped view");
 
         int Weir(int x,int y)=>(x,y) switch
         {
@@ -614,6 +646,45 @@ internal static class CliffLibraryChecks
         var bare=new Terrain(review with {ElevationEdits=ElevationEdits.Empty},tiles);
         var preview=bare.WithEdits(review);
         var yard=new Terrain(frame with {FarmCliffs=false,NativeFarmCourses=false},tiles);
+        ElevationEdits Shift(int up,int down)
+        {
+            var pen=new TerrainLineBuilder();
+            pen.Wall(new[]{(160,70+up),(192,70+up)},new[]{(160,124+down),(192,124+down)});
+            pen.Edge((160,70+up),(160,124+down));
+            pen.Edge((192,70+up),(192,124+down));
+            return pen.Finish();
+        }
+        var tight=Shift(6,-6);
+        var loose=Shift(-4,5);
+        check(new CliffNetwork(tight).Faces().Any() && new CliffNetwork(loose).Faces().Any(),
+            "both shifted test guides enclose a wall");
+        var stock=frame with {FarmCliffs=false,NativeFarmCourses=false};
+        var original=new Scene(stock);
+        var shifted=new Scene(stock with {ElevationEdits=tight});
+        var expanded=new Scene(stock with {ElevationEdits=loose});
+        bool SameModel(Scene a,Scene b)=>a.Height.SequenceEqual(b.Height) && a.Normal.SequenceEqual(b.Normal) &&
+            a.SurfaceNormal.SequenceEqual(b.SurfaceNormal) && a.Blockers.SequenceEqual(b.Blockers);
+        check(SameModel(original,shifted) && SameModel(original,expanded),
+            "rough Crests and Bases leave sprite geometry, material normals and shadow blockers unchanged");
+        var farmIn=new Scene(review with {ElevationEdits=tight});
+        var farmOut=new Scene(review with {ElevationEdits=loose});
+        check(farmIn.Terrain!.FittedRockColumns==32 && farmOut.Terrain!.FittedRockColumns==32 &&
+            Enumerable.Range(62,69).All(y=>Enumerable.Range(17,30).All(x=>{
+                int i=y*w+x;
+                return farmIn.Height[i]==farmOut.Height[i] && farmIn.SurfaceNormal[i]==farmOut.SurfaceNormal[i] &&
+                    farmIn.Normal[i]==farmOut.Normal[i] && farmIn.Blockers[i]==farmOut.Blockers[i];
+            })), "moving Farm guides across the turf and loose stones never clips the fitted rock or its lighting");
+        var stack=Enumerable.Repeat(new TileInfo(false,Walkable:true),3*12).ToArray();
+        for(int y=1;y<11;y++)
+        for(int x=0;x<3;x++)
+            if(y is not (5 or 6))stack[y*3+x]=y is 4 or 10?new(false,CliffFoot:542,Cliff:rock):new(false);
+        var terraces=WalkLevels.Solve(stack,3,rise);
+        check(terraces!=null && terraces[1]==2*rise && terraces[15]==rise && terraces[20]==rise && terraces[33]==0,
+            "two registered courses share a single level walking surface between their landings");
+        stack[7*3]=stack[7*3+1]=stack[7*3+2]=new(true);
+        terraces=WalkLevels.Solve(stack,3,rise);
+        check(terraces!=null && terraces[1]==rise && terraces[15]==0 && terraces[33]<0,
+            "a wet break prevents an unrelated rock face lifting the upper terrace");
         check(Enumerable.Range(0,w*h).All(i=>live.Height[i]==rebuilt.Height[i] && live.Height[i]==preview.Height(i)) &&
             !bare.HasElevationEdits && preview.Height(20)==rise && preview.Height(130*w+20)==0 &&
             preview.AuthoredRise(24,93)==rise,

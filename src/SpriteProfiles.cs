@@ -151,7 +151,8 @@ internal sealed class SpriteProfiles
     internal SpriteProfiles? RailroadCliffs,CaveEntryInk,CalderaCrownInk;
     internal SpriteProfiles? SewerApron;
     internal SpriteProfiles? TownEastInk,TownRiverInk;
-    internal bool NativeTownTerrain;
+    internal bool NativeTownTerrain,TownWestReturn;
+    internal CliffProfile?[]? TownRidge;
     internal MountainEastCliff? MountainEastCourse;
     internal MountainMineCliff? MountainMineCourse;
     internal SpriteProfiles? MountainEastInk,MountainMineInk;

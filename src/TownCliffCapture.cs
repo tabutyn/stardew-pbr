@@ -22,12 +22,14 @@ internal sealed partial class Capture
             Sheet(tile.TileSheet,25,"outdoorsTileSheet")?tile.TileIndex:-1;
         int Wall(int x,int y)=>Rock(walls,x,y);
         bool north=TownCliffCourses.NorthSite(Wall);
+        profiles.TownWestReturn=townMap && north && TownCliffCourses.RidgeSite(Wall) && TownTerraces.WestSite(Wall);
         townSouth=TownCliffCourses.SouthSite(Wall);
         townMaze=TownCliffCourses.MazeSite(Wall,(x,y)=>Rock(always,x,y));
         if(north)
         {
+            if(townMap && TownCliffCourses.RidgeSite(Wall))Course(TownCliffCourses.Ridge);
+            else Course(TownCliffCourses.NorthLower);
             Course(TownCliffCourses.NorthUpper);
-            Course(TownCliffCourses.NorthLower);
         }
         if(townSouth)Course(TownCliffCourses.South);
         if(!terrainOnly && townMap)ReadPlantings();
@@ -69,7 +71,8 @@ internal sealed partial class Capture
         {
             bool east=band==TownCliffCourses.EastBank;
             if(region.X>=band.Right || region.X+w<=band.Left || region.Y>=band.Bottom || region.Y+h<=band.Top ||
-                (east?At(walls,115,13):band==TownRailShelf.Band?At(walls,126,83):At(walls,band.Left/16,band.Foot)) is not StaticTile foot ||
+                (east?At(walls,115,13):band==TownRailShelf.Band?At(walls,126,83):
+                    band==TownCliffCourses.Ridge?At(walls,5,14):At(walls,band.Left/16,band.Foot)) is not StaticTile foot ||
                 read(foot.TileSheet) is not {Width:400,Height:>=352,Art:not null} atlas)return;
             int left=band.Left/16,top=band.Top/16,columns=(band.Right-band.Left)/16;
             int rows=(band.Bottom+15)/16-top;
@@ -84,6 +87,19 @@ internal sealed partial class Capture
                 frames[y*columns+x]=id>=0 && SpriteProfiles.RockTile(id)?id:-1;
             }
             var feet=Enumerable.Range(left,columns).Select(col=>Wall(col,band.Foot)).ToArray();
+            if(band==TownCliffCourses.Ridge)
+            {
+                // Use the actual lowest rock in each stack, even if the
+                // viewport clips off the stone at the foot of the wall.
+                for(int i=0;i<columns;i++)
+                {
+                    int y=rows-1;
+                    while(y>=4 && Wall(i+left,y) is not (369 or 370 or 371 or 396 or
+                        442 or 443 or 523 or >=539 and <=544))y--;
+                    if(y<4){Course(TownCliffCourses.NorthLower);return;}
+                    feet[i]=y;
+                }
+            }
             townCourses.Add((band,atlas,frames,feet));
         }
 
@@ -155,7 +171,21 @@ internal sealed partial class Capture
                 int id=frames[y/16*columns+x/16];
                 return (id>=0?Ink(id,x%16,y%16):0,false);
             }
-            var field=new CliffReliefField(width,band.Bottom-band.Top,Pixel,CliffProfile.TurfPalette(Ink));
+            var turf=CliffProfile.TurfPalette(Ink);
+            var field=new CliffReliefField(width,band.Bottom-band.Top,Pixel,turf);
+            if(band==TownCliffCourses.Ridge)
+            {
+                var cache=new Dictionary<CliffArt,CliffProfile>();
+                profiles.TownRidge=new CliffProfile?[columns];
+                for(int i=0;i<columns;i++)
+                {
+                    int Above(int n)=>frames[(feet[i]-n)*columns+i];
+                    if(CliffArt.Match(Above(0),Above) is not { } stamp)continue;
+                    if(!cache.TryGetValue(stamp,out var model))
+                        cache[stamp]=model=new(stamp,Ink,turf);
+                    profiles.TownRidge[i]=model;
+                }
+            }
             profiles.TownCliffs.Add((band,field,feet));
             if(band==TownCliffCourses.EastBank)
             {

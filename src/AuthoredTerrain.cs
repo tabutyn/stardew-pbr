@@ -61,6 +61,7 @@ internal sealed partial class Terrain
             raw.Stencils.Length!=0 && ApplyForestTerraces(frame,raw))return;
         if(!raw.Authored().HasEdits)return;
         var bands=new List<CliffBand>();
+        var used=new HashSet<CliffEdge>();
         bool nativeTown=frame.Profiles?.NativeTownTerrain==true;
         CliffRegions? regions=null;
         // A capture can contain the path or just the floor in front
@@ -94,6 +95,19 @@ internal sealed partial class Terrain
                     bands.Add(band);
                     continue;
                 }
+                // Match before consulting the drawn Base. A rough toe
+                // on the upper landing must never add a second storey.
+                if(!cove && BindCliffModels(frame,band,out var landing))
+                {
+                    used.UnionWith(band.Owners);
+                    if(landing.HasValue)
+                    {
+                        band.Floor=landing.Value;
+                        band.FitCourse(terraceRise);
+                        bands.Add(band);
+                    }
+                    continue;
+                }
                 var levels=new List<float>();
                 for(int x=Math.Max(band.Left,area.X);x<Math.Min(band.Right,area.X+w);x++)
                 {
@@ -109,14 +123,6 @@ internal sealed partial class Terrain
                 if(levels.Count==0)continue;
                 levels.Sort();
                 band.Floor=levels[levels.Count/2];
-                if(nativeTown && TownCliffCourses.IsEastLowerReturn(band))
-                {
-                    // The toe in this side view is alongside the high
-                    // meadow. Use the original river path as the lower
-                    // landing instead of stacking another course on it.
-                    band.Floor=0;
-                    band.FitCourse(TownTerraces.Terrace);
-                }
                 if(cove && band.Left==0 && band.Right==IslandSoutheastCliffs.Width &&
                     band.South<=IslandSoutheastCliffs.End)
                 {
@@ -134,7 +140,7 @@ internal sealed partial class Terrain
             if(frame.FarmCliffs && bands.Count>0)
                 regions=new(network,StandardFarmLines.Width,StandardFarmLines.Height);
         }
-        if(bands.Count==0)
+        if(bands.Count==0 && used.Count==0)
         {
             ApplyRemaining(raw);
             return;
@@ -143,7 +149,7 @@ internal sealed partial class Terrain
         // Grid cuts underneath a connected face are editing handles. They
         // must not make a second cliff, even when the old preview stored
         // the base on another row. Keep independent edits and survey data.
-        var used=bands.SelectMany(b=>b.Owners).ToHashSet();
+        used.UnionWith(bands.SelectMany(b=>b.Owners));
         var stencils=raw.Stencils.ToLookup(s=>s.Edge);
         var remaining=raw.Keep(raw.Pins,Enumerable.Range(0,raw.Edges.Length).Where(i=>
         {
@@ -154,6 +160,7 @@ internal sealed partial class Terrain
                 s.AY>=b.North && s.AY<=b.South+4));
         }).ToArray());
         ApplyRemaining(remaining);
+        if(bands.Count==0)return;
         editedArea=area;
         bandMask=new byte[w*h];
         var rear=frame.FarmCliffs?RearCrests(remaining):null;
@@ -184,6 +191,88 @@ internal sealed partial class Terrain
             // side cut into the open field or borrow a missing crop edge.
             if(nativeTown)drawing=drawing.Keep(drawing.Pins,Array.Empty<int>());
             if(drawing.Authored().HasEdits)ApplyPlanEdits(frame,drawing);
+        }
+    }
+
+    // Bind the guide to existing solid geometry before doing any writes.
+    // A fully covered run needs no overlay, even on a second preview. For
+    // a missing stamp between models, infill starts at their lower landing.
+    bool BindCliffModels(Frame frame,CliffBand band,out float? infill)
+    {
+        infill=null;
+        if(frame.Profiles is not { } art)return false;
+        var area=frame.Area;
+        int first=Math.Max(area.X,band.Left),end=Math.Min(area.X+w,band.Right);
+        var floors=new List<float>();
+        for(int col=first;col<end;col++)
+        {
+            int x=col-area.X;
+            float lip=band.Top(col),toe=band.Bottom(col);
+            if(TownLanding(col,x,lip,toe) is { } ground)
+            {
+                floors.Add(ground);
+                band.Bind(col);
+                continue;
+            }
+            int row=(band.BaseRow(col)-area.Y-1)/16;
+            for(int j=Math.Max(0,row-2);j<=row+2 && j*16<h;j++)
+            {
+                if(tiles[j*columns+x/16].Cliff is not { } model ||
+                    model.Columns[x%16] is not { } slice)continue;
+                int origin=(j-3)*16;
+                int a=origin+slice.Lip,b=origin+slice.Toe;
+                if(Abs(a+area.Y-lip)>24 || Abs(b+area.Y-toe)>24)continue;
+                int contact=Math.Clamp((a+b)/2,0,h-1)*w+x;
+                if(!IsFace(contact))continue;
+                // The toe can have loose stones. The landing begins at
+                // the end of the sprite, underneath those stones.
+                int y=(j+1)*16;
+                if(y>=h || IsFace(y*w+x) || ProtectedSurface(x,y))continue;
+                floors.Add(Height(y*w+x));
+                band.Bind(col);
+                break;
+            }
+        }
+        if(floors.Count==0)return false;
+        // A clipped end, a transparent nick or a few pixels of overdraw
+        // beside a registered stone must not become a second wall.
+        for(int x=first;x<end;)
+        {
+            if(band.Bound(x)){x++;continue;}
+            int a=x;
+            while(x<end && !band.Bound(x))x++;
+            if(x-a<=8)
+            {
+                for(int j=a;j<x;j++)band.Bind(j);
+            }
+            else if(!infill.HasValue)
+            {
+                floors.Sort();
+                infill=floors[floors.Count/2];
+            }
+        }
+        return true;
+
+        // The bent returns and the weir are multi-tile solids. Their
+        // cross sections can run sideways, with no floor under the toe.
+        float? TownLanding(int col,int x,float lip,float toe)
+        {
+            foreach(var (site,relief,_) in art.TownCliffs)
+            {
+                if(col<site.Left || col>=site.Right || lip>=site.Bottom || toe<=site.Top)continue;
+                // The course rectangle also contains ordinary dry land.
+                // Require contact with the rock, including a clipped stamp.
+                int from=Math.Max(site.Top,(int)lip-24),to=Math.Min(site.Bottom,(int)toe+24);
+                for(int row=from;row<to;row++)
+                    if(relief.Stone(col-site.Left,row-site.Top) ||
+                        (uint)(row-area.Y)<h && IsFace((row-area.Y)*w+x))return site.Base;
+            }
+            if(art.TownRiverInk!=null && col>=TownRiverCliff.Left && col<TownRiverCliff.Right &&
+                lip<TownRiverCliff.Bottom)return 0;
+            int y=Math.Clamp((int)((lip+toe)*.5f)-area.Y,0,h-1);
+            if(!Tile(x,y).TownTerrace)return null;
+            var course=TownTerraces.Course(col+.5f);
+            return Abs(course.Crest-lip)<=24 && Abs(course.Base-toe)<=24?0:null;
         }
     }
 
@@ -300,7 +389,7 @@ internal sealed partial class Terrain
     {
         var tile=Tile(x,y);
         int i=y*w+x;
-        return TownRailSurface(x,y) || tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
+        return tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
             preserveRamp && IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
     }
 
@@ -323,6 +412,7 @@ internal sealed partial class Terrain
         for(int x=first;x<last;x++)
         {
             int col=x+editedArea.X;
+            if(band.Bound(col))continue;
             float top=(band.Top(col)+band.Top(col+1))*.5f;
             float foot=(band.Bottom(col)+band.Bottom(col+1))*.5f;
             bool hasFace=false;

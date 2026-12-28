@@ -400,6 +400,7 @@ internal static class MapTerrain
                 (busRoad && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
             int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck || road || abutment?0:null);
             if(road)foot=0;
+            if(townTerrace && foot==369 && TownTerraces.JoinedReturn(WallTile,x,y))foot=0;
             byte tunnelSide=tunnel && material==null && surfaceZ==null?
                 TunnelArt.Wall(y,Stone(top),FrontTile(x,y)):(byte)0;
             bool nativeCliff=material==null && !water && !deck && surfaceZ==null;

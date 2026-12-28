@@ -876,7 +876,7 @@ internal sealed partial class Terrain
     internal Terrain WithEdits(Frame frame)
     {
         // Do not overlay a new drawing on already fitted terrain.
-        if(hasTurf || HasElevationEdits || HasSewerGrates || townRailShelf || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
+        if(hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();

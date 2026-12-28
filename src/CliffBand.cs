@@ -28,6 +28,11 @@ internal sealed class CliffBand
     internal readonly int Left,Right,North,South;
     internal readonly HashSet<CliffEdge> Owners;
     internal float Floor;
+    // A guide can run across several models with gaps in between.
+    // Only the gaps require a newly constructed face.
+    bool[]? registered;
+    internal void Bind(int col)=>(registered??=new bool[Right-Left])[col-Left]=true;
+    internal bool Bound(int col)=>registered?[col-Left]==true;
     internal bool GradeFoot {get;set;}
     internal float Top(int x)=>At(crest,x);
     internal float Bottom(int x)=>At(ground,x);

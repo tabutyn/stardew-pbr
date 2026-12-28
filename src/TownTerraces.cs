@@ -54,6 +54,33 @@ internal static class TownTerraces
         (floor(74,31),floor(75,31),floor(74,32),floor(75,32))==(339,338,338,339) &&
         (rock(73,31),rock(76,31),rock(73,35),rock(76,35),rock(47,47))==(444,441,544,541,544);
 
+    // This is the right cheek of the current shelf. Its vertical run
+    // continues to a lower corner in the same column, often off camera.
+    internal static bool JoinedReturn(Func<int,int,int> rock,int x,int y)
+    {
+        if(rock(x,y)!=369 || rock(x+1,y) is not (370 or 543 or 544))return false;
+        int row=y+1;
+        if(rock(x,row)==369)row++;
+        if(rock(x,row) is not (394 or 419))return false;
+        while(row<y+16 && rock(x,row) is 394 or 419)row++;
+        return rock(x,row)==444 && rock(x,row+1)==469 && rock(x,row+2)==494 &&
+            rock(x,row+3)==519 && rock(x,row+4)==544;
+    }
+
+    internal static bool WestSite(Func<int,int,int> rock)=>
+        (rock(4,14),rock(4,15),rock(4,26),rock(4,27),rock(6,28),rock(10,34),rock(10,38))==
+        (369,394,419,412,394,419,419);
+
+    // The same upper turf continues around the 369 corner and along
+    // the paired 394/419 strips. The last strip ends on the plaza.
+    internal static float WestHeight(float col,float row)
+    {
+        float edge=Interpolate(West,row);
+        float shelf=Math.Clamp((624-row)/(624-432),0,1);
+        float bevel=Math.Clamp((edge+1-col)/6,0,1);
+        return Terrace*(1+shelf*shelf*(3-2*shelf)*bevel);
+    }
+
     internal static bool NativeStoneFlights(Func<int,int,int> floor,Func<int,int,int> rock)=>
         (floor(20,43),floor(21,44),floor(48,44),floor(49,45))==(932,963,932,964) &&
         (rock(19,48),rock(22,47),rock(47,47),rock(50,48))==(544,541,544,441);
@@ -80,8 +107,8 @@ internal static class TownTerraces
         (462,1340),(518,1340),(545,1184),(566,1068),(850,1068)
     };
     static readonly (int Y,int X)[] West={
-        (0,78),(201,78),(428,78),(455,110),(486,125),(544,174),
-        (622,174),(646,142),(688,80),(735,0)
+        (0,78),(430,78),(438,79),(439,108),(445,110),(479,110),(486,139),
+        (502,141),(534,173),(544,174),(622,174),(646,142),(688,80),(735,0)
     };
 
     internal static (float Crest,float Base) Course(float x)
@@ -127,7 +154,16 @@ internal sealed partial class Terrain
             int col=x+area.X,row=y+area.Y,i=y*w+x;
             var tile=Tile(x,y);
             if(!tile.TownTerrace || !HilltopDry(tile) || Bank(i) || IsRamp(i) ||
-                CoastAt(x,y)!=null || !TownTerraces.Interior(col+.5f,row+.5f))continue;
+                CoastAt(x,y)!=null)continue;
+            if(frame.Profiles?.TownWestReturn==true && col<176 && row<736)
+            {
+                float Side(int u,int v)=>TownTerraces.WestHeight(col+u,row+v);
+                var side=new BankCell(Side(0,0),Side(1,0),Side(1,1),Side(0,1));
+                returnDetail.Remove(i);
+                SetHilltopCell(x,y,side,Math.Abs(side.A-side.B)>1 || Math.Abs(side.D-side.C)>1);
+                continue;
+            }
+            if(!TownTerraces.Interior(col+.5f,row+.5f))continue;
             var (lip,toe)=TownTerraces.Course(col+.5f);
             if(row+.5f<lip)
             {

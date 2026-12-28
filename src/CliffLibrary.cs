@@ -918,8 +918,11 @@ internal sealed partial class Terrain
                     if(start>=mid || end<=mid || Math.Abs(start-lip)>24 || Math.Abs(end-toe)>24 ||
                         profile.Art.Tall!=(band.Rise(col)>80))continue;
                     float axis=CliffArt.Edge(profile.Art.Foot,bottom,u+.5f);
+                    // A stroke selects a stamp. Its endpoints can enlarge
+                    // the strip to clear, but never trim the stone itself.
+                    int last=Math.Max(end,bottom);
                     sections[(bottom,x)]=new(lip,toe,band.Floor+band.Rise(col),band.Floor,
-                        axis,end,profile,u,bottom-64){DrawnTop=start};
+                        axis,last,profile,u,bottom-64){DrawnTop=Math.Min(start,lip)};
                     break;
                 }
             }
@@ -1080,10 +1083,16 @@ internal sealed partial class Terrain
                 {
                     // Do not fill a path through a wall or turn an edge
                     // between adjoining regions into additional rock.
-                    if(!Edited(i) || (bandMask![i]&(Passage|Walkway))!=0 || ProtectedSurface(x,y))continue;
+                    if((bandMask![i]&(Passage|Walkway|RiverCrossing))!=0 || ProtectedSurface(x,y) ||
+                        CoastAt(x,y)!=null || tile.Material is not (null or Kind.Ridge))continue;
                     if(bounded && (bandMask[i]&Projected)==0 &&
                         ((bandMask[i]&Shelf)==0 || Height(i)!=(y<current.Lip?current.High:current.Low)))continue;
                     if(!IsFace(i) && Height(i)!=current.Low && Height(i)!=current.High)continue;
+                    if(!Edited(i))
+                    {
+                        if(y<firstLip || y>=current.Toe && !current.Profile.HasChips)continue;
+                        editedGround![i]=true;
+                    }
                     SetHilltopCell(x,y,cell,y>=firstLip && cell.Center<current.High);
                     bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);
                     int v=(int)MathF.Floor(y+.5f+cell.Center);
