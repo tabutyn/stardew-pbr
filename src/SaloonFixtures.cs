@@ -165,6 +165,80 @@ internal sealed partial class Builder
         return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
     }
 
+    internal static Structure FitSaloonBear(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=32,h=64;
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        var rim=new int[w];
+        for(int x=0;x<w;x++)
+        {
+            rim[x]=-1;
+            for(int y=46;y<=55;y++)
+                if(Ink(x,y) && (pixel(x,y)&0xffffff)==0x1471d3){rim[x]=y;break;}
+        }
+        int RimAt(int x)
+        {
+            // Narrow shadow-colored runs in the rim are between the
+            // actual brass-colored highlights in the native carving.
+            for(int step=0;step<w;step++)
+            {
+                if(x-step>=0 && rim[x-step]>=0)return rim[x-step];
+                if(x+step<w && rim[x+step]>=0)return rim[x+step];
+            }
+            return 55;
+        }
+        var baseRows=Enumerable.Range(0,w).Select(x=>RimAt(x)-3).ToArray();
+        bool Base(int x,int y)=>Ink(x,y) && y>=baseRows[x];
+        bool Carving(int x,int y)=>Ink(x,y) && !Base(x,y);
+        var sections=new (float Center,float Radius)[h+1];
+        for(int y=0;y<=h;y++)
+        {
+            int left=w,right=0;
+            for(int x=0;x<w;x++)
+                if(Carving(x,Math.Min(y,h-1)))
+                {
+                    left=Math.Min(left,x);
+                    right=Math.Max(right,x+1);
+                }
+            sections[y]=left<right?((left+right)*.5f,(right-left)*.5f):(16,8);
+        }
+
+        var builder=new Builder();
+        int depth=builder.AppendPaintedVolume(w,h,Base,(x,y,n)=>
+        {
+            float edge=MathF.Abs(x-16f)/15;
+            float p=h-y;
+            float front=1.05f+2.65f*edge*edge;
+            float z=Math.Clamp(p-front,0,8.4f-.4f*edge);
+            return(z,Math.Clamp(p-15.1f,0,Math.Max(0,z-.15f)));
+        },compact:true);
+        depth=Math.Max(depth,builder.AppendPaintedVolume(w,h,Carving,(x,y,n)=>
+        {
+            var (center,radius)=sections[y];
+            float u=Math.Clamp((x-center)/radius,-1,1);
+            float cross=MathF.Sqrt(Math.Max(0,1-u*u));
+            float body=y<6?2.5f:y<19?5.1f:y<42?6.3f:4.4f;
+            float p=h-y;
+            float z=p-11.5f+body*cross;
+            uint c=pixel(Math.Min(x,w-1),Math.Min(y,h-1));
+            int red=(int)(c&255);
+            // Printed snout and paws sit proud of the carved mouth,
+            // forearm seams and the recess between the hind feet.
+            if(x is >=10 and <=21 && y is >=8 and <=16)
+                z+=red<112?-1.2f:1.05f;
+            if(y is >=20 and <41 && MathF.Abs(x-center)>radius*.55f)
+                z+=red<114?-.65f:.85f;
+            if(y>=43 && x is >=13 and <=18 && red<115)z-=2.1f;
+            z=Math.Clamp(z,Math.Min(p,7.9f),p);
+            float far=Math.Clamp(p-11.5f-body*.58f*cross,Math.Min(p,7.75f),p);
+            return(z,Math.Min(far,z));
+        },compact:true));
+
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     static bool PoolBody(int x,int d,int z,int row)
     {
         // The native dark pocket mouths sit at x 7, 40 and 73 at each

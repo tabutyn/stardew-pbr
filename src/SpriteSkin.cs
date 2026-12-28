@@ -228,6 +228,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=cabinetFitting,Depth=cabinetFitting.RearDepth};
                 continue;
             }
+            if(art!=null && sprite is {Design:Design.MapSaloonBear,Width:32,Height:64})
+            {
+                var statue=Builder.FitSaloonBear(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=statue,Depth=statue.RearDepth};
+                continue;
+            }
             if(SaloonArt.Fixture(sprite.Design) && art!=null &&
                 Builder.FitSaloonFixture(sprite,art,mask) is { } cabinet)
             {

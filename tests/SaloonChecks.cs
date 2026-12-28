@@ -110,6 +110,22 @@ internal static class SaloonChecks
               arcade.BlocksColumn(8,13,.5f,.5f) &&
               arcade.Comparison.Hit(8,31,out _,out _),
             "the fixed arcade lays a sloped screen behind its shelf and seats its painted base");
+        var bearInk=new byte[32*64];
+        for(int y=4;y<52;y++)Array.Fill(bearInk,(byte)1,y*32+5,22);
+        for(int y=0;y<4;y++)
+        {
+            Array.Fill(bearInk,(byte)1,y*32+6,6);
+            Array.Fill(bearInk,(byte)1,y*32+19,6);
+        }
+        for(int y=52;y<63;y++)Array.Fill(bearInk,(byte)1,y*32+3,26);
+        var bear=Builder.FitSaloonBear(bearInk,(x,y)=>y==54?0xff1471d3u:x<16?0xff2856afu:0xff340d4bu);
+        check(bear.Hit(8,1,out float ear,out _) && ear>48 && !bear.Hit(16,1,out _,out _) &&
+            bear.Hit(13,12,out float snout,out _) && bear.Hit(18,12,out float engraving,out _) &&
+            snout>engraving+1.3f && bear.Hit(16,53,out float plinth,out var plinthTop) &&
+            plinth is >7 and <9 && plinthTop.Z>.9f &&
+            bear.Hit(16,62,out float stoneFoot,out _) && stoneFoot<1 &&
+            ReferenceEquals(bear.Faces,bear.WorldFaces),
+            "the painted bear has separate ear edges, carved muzzle relief and a continuous grounded plinth");
         var fittedPool=Model(Design.MapSaloonPool,80,48);
         check(fittedPool.Column(40,13)==16 && fittedPool.Underside(40,13)>=12 &&
               fittedPool.Column(20,2)>fittedPool.Column(40,2) &&
