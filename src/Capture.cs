@@ -1640,7 +1640,7 @@ internal sealed partial class Capture
             k=Kind.Ground;
         if(k==Kind.Decor && mapBuildings.WaterPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))return;
-        var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy) ||
+        var landmark=(k is (Kind.Decor or Kind.Ground or Kind.Paving or Kind.Canopy or Kind.Fence) ||
             (Standard || mapBuildings.Sewer || mapBuildings.Tunnel || dungeonWalls) && k==Kind.Ridge) &&
             tex.Art!=null && sign<0 && placed<0 && !transient &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
@@ -2756,6 +2756,15 @@ internal sealed partial class Capture
         if(wallpaper?.Perimeter is { } room)RegisterPerimeter(room);
         foreach(var q in draws)Paint(q);
         draws.Clear();
+        // The recruitment board occupies the bottom half of two
+        // facade tiles and the row below. Leave the upper wall intact.
+        foreach(var (key,board) in restorations)
+        {
+            if(key.Design!=Design.TownJoin || !world.Paint.TryGetValue(board,out var signPaint))continue;
+            for(int y=Math.Max(0,key.Y+8);y<Math.Min(h,key.Y+16);y++)
+            for(int x=Math.Max(0,key.X);x<Math.Min(w,key.X+32);x++)
+                if(signPaint.Covers(x,y))owner[y*w+x]=board;
+        }
         if(mapBuildings.WizardRoom)SplitWizardTableFern();
         if(mapBuildings.ScienceRoom &&
             restorations.TryGetValue((Design.MapScienceCounter,96-region.X,288-region.Y),out int counter) &&

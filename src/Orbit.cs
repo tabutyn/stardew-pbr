@@ -1931,6 +1931,12 @@ internal sealed partial class Survey
                         }
                         if(owner>=0 && ArchitecturalRelief.HasPolish(scene.Frame.Sprites[owner].Design))
                             metal=ArchitecturalRelief.Polished(scene.Frame.Sprites[owner].Design,ink);
+                        if(owner>=0 && scene.Frame.Sprites[owner].Design==Design.MapHaleyHouse &&
+                            normal.Y>0 && !hiddenCooling)
+                        {
+                            var house=scene.Frame.Sprites[owner];
+                            metal=MachinePaint.MetalTexel(house.Design,house.Width,sx-house.X,house.Y+house.Height-sy);
+                        }
                         if(materialChannel)color=MaterialPixel(owner,sx,sy,ink,metal,underDeck || belowWetCliff);
                         else if(fragmentNormal!=null)
                         {

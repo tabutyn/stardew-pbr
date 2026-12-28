@@ -226,7 +226,7 @@ internal sealed class Structure
 
     public void Stamp(int id,int left,int front,float lift,int w,int h,byte[] heights,int[] owners,
         Dictionary<int,(int Owner,float Bottom)>? overhangs=null,
-        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null)
+        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null,Terrain? edited=null)
     {
         // Round only the footprint cell. Keep the ramp's fractional elevation
         // for the top of the shadow column, as for the visible surface.
@@ -236,7 +236,7 @@ internal sealed class Structure
         {
             int column=y*Width+x;
             float local=above[column];
-            if(local<=0)continue;
+            if(local<=0 || edited?.ReplacesBlocker(left+x,y+y0)==true)continue;
             int i=(y+y0)*w+left+x;
             float z=local+lift;
             if(z<=0)continue;
@@ -452,7 +452,7 @@ internal sealed partial class Builder
         }
         // Detached roof ornaments and foreground bushes can extend the
         // painted bounds. Keep these measured shells under their real eaves.
-        if(shape==Design.FurnitureTubeTV || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
+        if(TownDetails.Model(shape) || shape==Design.MapTownBin || shape==Design.FurnitureTubeTV || MeasuredCraftable(shape) || FarmObeliskModel(shape) || PetBowlModel(shape) || shape is Design.Silo or Design.House or Design.Shed or Design.BigShed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.Hutch or Design.StoneCabin or Design.GoldClock or Design.Hut or Design.ShippingBin or Design.Pond or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.MapWizardTower or Design.MapCarpenter || FieldOfficeArt.Model(shape) || RailStationArt.Model(shape) || MuseumArt.Model(shape) || ShopRoomArt.Model(shape) || SaloonArt.Model(shape) || AnimalRoomArt.Model(shape) || TradesRoomArt.Model(shape) || (GlassRoomArt.Model(shape) || HutchHardware.Model(shape)) || ScienceRoomArt.Model(shape) || CenterRoomArt.Model(shape) || MazeArt.Model(shape) || IceFestivalArt.Model(shape) || FlowerFestivalArt.Model(shape))zScale=Min(1,zScale);
         // The native Stable cuts the upper right roof edge at row zero.
         // Preserve its measured pitch up to the crop and the seated props below.
         if(shape==Design.Stable && width==64 && height==96 && depth==32)zScale=1;
@@ -487,8 +487,8 @@ internal sealed partial class Builder
             Design.MapGlassEdging=>BorderRise, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
             Design.Pond=>1, Design.DeluxeCoop=>3, Design.MiniFridge when turn>0=>5, _=>0
         };
-        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape),
-            forwardDepth:forwardDepth,separateShadowParts:HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+        return new(triangles.ToArray(),width,height,depth,RaisedParts(shape) || TownStreet.Fixture(shape) || TownStreet.Building(shape),
+            forwardDepth:forwardDepth,separateShadowParts:TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf

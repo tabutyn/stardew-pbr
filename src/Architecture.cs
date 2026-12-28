@@ -82,6 +82,36 @@ internal sealed partial class Builder
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
         Design.MapFarmStatue=>(16,12),
+        Design.TownPlanter=>(64,35),
+        Design.TownBench=>(32,14),
+        Design.TownSideBench=>(16,22),
+        Design.TownSewer=>(32,31),
+        Design.TownGrave=>(16,6),
+        Design.TownGraveSide=>(16,10),
+        Design.TownKennel=>(16,16),
+        Design.TownTire=>(16,12),
+        Design.TownPickup=>(64,84),
+        Design.TownPot=>(16,12),
+        Design.TownBridge=>(128,13),
+        Design.TownStump=>(16,10),
+        Design.TownBoiler=>(80,21),
+        Design.TownParcel=>(16,10),
+        Design.TownPair=>(16,12),
+        Design.TownJoin=>(32,4),
+        Design.TownBillboard=>(48,5),
+        Design.TownPebble=>(16,8),
+        Design.TownBloom=>(16,9),
+        Design.TownTimber=>(64,54),
+        Design.TownTimberPost=>(16,11),
+        Design.TownTimberBox=>(48,18),
+        Design.TownRail=>(16,4),
+        Design.TownPost=>(16,14),
+        Design.TownLeft=>(16,14),
+        Design.TownRight=>(16,14),
+        Design.TownEnd=>(16,4),
+        Design.TownPanel=>(16,4),
+        Design.TownShort=>(16,4),
+        Design.TownParcelBin=>(16,10),
         Design.MapTownLamp or Design.MapTownBin=>(16,14), Design.MapTownFence=>(16,4),
         Design.MapTownSwings=>(80,12), Design.MapTownSlide=>(80,18),
         Design.MapTownFountain=>(80,52), Design.MapWoodsShrine=>(32,18),
@@ -299,24 +329,40 @@ internal sealed partial class Builder
     // signs, trim and brick joints without turning them into raised blocks.
     void MapSaloon()
     {
-        Box(4,80,0,19,0,7);
-        Box(94,109,0,17,0,5);
-        Box(93,108,4,17,5,8);
-        Gable(13,60,3,2,5,64,5,(1,36),(48,76),(63,76),(111,36));
-        Box(101,110,16,61,2,35);
+        // Facade is flush across both signs. The recessed door is at
+        // the far right, above the three stair treads in the Back layer.
+        Eaves(6,64,5,(1,45),(48,80),(63,80),(111,45));
+        Roof(9,60,0,(4,42),(48,75),(63,75),(89,56));
+        Roof(16,60,0,(89,56),(109,42));
+        Box(89,109,9,16,34,40);Box(106,109,9,16,0,34);
+        Box(88,106,0,16,0,3);Box(88,106,5,16,3,6);Box(88,106,10,16,6,9);
     }
 
     void MapMarket()
     {
-        Box(10,182,17,75,0,6);
-        Box(14,178,17,75,6,53);
-        Box(2,190,5,79,53,57);
-        Box(2,190,5,10,57,61);
-        Box(2,190,74,79,57,63);
-        Box(2,8,10,74,57,61);
-        Box(184,190,10,74,57,61);
-        Box(2,14,0,18,0,54);
-        Box(178,190,0,18,0,54);
+        // The bay fronts turn through 45 degrees on each side of the
+        // recessed panels. A second shallow notch separates the ribs.
+        Box(16,176,23,75,0,74);
+        foreach(int x in new[]{16,144})
+        {
+            Extrude(14,25,6,0,new (float,float)[]{(x,74),(x+5,74),(x+14,74),
+                (x+16,74),(x+18,74),(x+27,74),(x+32,74)},
+                u=>14+MathF.Max(MathF.Max(0,5-MathF.Min(u-x,x+32-u)),2-MathF.Abs(u-x-16)));
+        }
+        Extrude(16,25,0,0,new (float,float)[]{(48,74),(51,74),(54,74),(74,74)},
+            u=>16+MathF.Max(0,3-MathF.Abs(u-51)));
+        Box(116,144,16,25,0,74);
+        Box(74,116,16,25,34,74);
+        Box(0,192,4,79,69,77);
+        Box(1,191,4,9,77,81);Box(1,191,74,79,77,81);
+        Box(1,6,9,74,77,81);Box(186,191,9,74,77,81);
+        Box(16,46,46,56,77,80);
+        foreach(int x in new[]{8,184})
+        {
+            Box(x-7,x+7,0,15,0,3);
+            Turn(x,7,5,6,14,(2,1),(70,1));
+        }
+        Box(67,133,3,6,71,85);
     }
 
     void MapFishShop()
@@ -399,6 +445,7 @@ internal sealed partial class Builder
 
     void Architecture(Design shape,int frameHeight,bool closedDoor)
     {
+        if(TownDetails.Model(shape)){StreetFurniture(shape,frameHeight);return;}
         if(MarketArt.IsBoat(shape)){MarketBoat(shape);return;}
         if(closedDoor)
         {
@@ -425,9 +472,10 @@ internal sealed partial class Builder
                 Turn(8,7,6,6,12,(5,1),(10,.5f),(35,.5f),(39,.7f),(42,.4f));
                 Turn(8,7,5,5,8,(41,.5f),(48,1),(51,1),(55,.2f));
                 break;
-            case Design.MapTownFence: Box(0,16,0,4,0,28);break;
+            case Design.MapTownFence: TownPickets();break;
             case Design.MapTownBin:
-                Turn(8,7,8,7,16,(0,.78f),(14,.94f),(15,1),(17,1),(18,.6f));
+                // The visible bin occupies rows 10–30. The lid is a flat disk.
+                Turn(8,7,7.6f,6,16,(1,.8f),(13,.91f),(14,1),(16,1));
                 break;
             case Design.MapTownSwings:
                 Box(2,6,4,9,0,62);

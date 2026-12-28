@@ -45,6 +45,24 @@ internal sealed class MachinePaint
 
     internal static bool MetalTexel(Design design,int width,int x,int rise,int opening=0)
     {
+        if(design==Design.MapHaleyHouse && width is 127 or 128)
+        {
+            // The sun occupies rows 55..70 above the base. Restrict
+            // the brass finish to the disk and eight projecting rays.
+            int dx=Math.Abs(x-24);
+            return rise switch
+            {
+                55 or 70=>dx==0,
+                56 or 68 or 69=>dx<=1,
+                57 or 67=>dx<=1 || dx is 4 or 5,
+                58 or 66=>dx<=5,
+                65=>dx<=4 || x==29,
+                61 or 63=>dx<=7,
+                62=>dx<=7 || x==16,
+                59 or 60 or 64=>dx<=4,
+                _=>false
+            };
+        }
         if(Gold(design))return (uint)x<width && rise>0;
         if(design==Design.HeartEffigy)return (uint)x<width && rise>0;
         if(design==Design.ArmorDisplay)return (uint)x<width && rise is >=3 and <=27;
