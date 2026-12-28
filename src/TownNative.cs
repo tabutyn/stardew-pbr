@@ -16,7 +16,8 @@ internal static class TownNative
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownPlantedBox or
         Design.TownFlowerCluster or Design.TownPots or Design.TownLeaves or Design.TownPicnicPot or
-        Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom or Design.TownStump or Design.TownPebble;
+        Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom or Design.TownStump or
+        Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping;
 
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
@@ -24,11 +25,45 @@ internal static class TownNative
         bool bridge=d==Design.TownBridge && w==128 && h==32;
         bool stump=d==Design.TownStump && w==16 && h==32;
         bool pebble=d==Design.TownPebble && w==16 && h==16;
-        var faces=bridge || stump || pebble?new List<Facet>():new List<Facet>(shape.WorldFaces);
+        bool bench=d==Design.TownBench && w>=32 && h==32;
+        bool curb=d==Design.TownCoping && w==48 && h==16;
+        var faces=bridge || stump || pebble || bench || curb?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && (pixel(x,y)>>24)>=128;
 
-        if(pebble)
+        if(bench)
+        {
+            var slats=new bool[w];
+            for(int x=0;x<w;x++)slats[x]=Ink(x,16);
+            added.ParkBench(w,slats);
+        }
+        else if(curb)
+        {
+            var outline=new (int Start,int End)[w];
+            for(int x=0;x<w;x++)
+            {
+                int first=0,last=h;
+                while(first<h && !Ink(x,first))first++;
+                while(last>first && !Ink(x,last-1))last--;
+                outline[x]=(first,last);
+            }
+            added.TownCurb(outline);
+        }
+        else if(d==Design.TownRight && w==16)
+        {
+            // A long thin side strip and a front cap can share the same
+            // sprite. The cap only exists where its left-hand ink shows.
+            var front=new (int Start,int End)[8];
+            for(int x=0;x<front.Length;x++)
+            {
+                int first=0,last=h;
+                while(first<h && !Ink(x,first))first++;
+                while(last>first && !Ink(x,last-1))last--;
+                front[x]=(first,last);
+            }
+            added.SideFenceCap(front,h,shape.RearDepth);
+        }
+        else if(pebble)
         {
             var silhouette=new (int Top,int End)[w];
             for(int x=0;x<w;x++)
@@ -92,7 +127,7 @@ internal static class TownNative
                     case Design.TownPot:
                         return y<16 || green?Math.Min(6,h-1-y):-1;
                     case Design.TownPicnicPot:
-                        return y<15 && green?6:-1;
+                        return y<15 && green?10.25f:-1;
                     case Design.TownPots:
                         if(y<22 || green || b>r+15 && b>g ||
                             x>=32 && y is >=30 and <=35 && r>g && g>100)
@@ -129,6 +164,44 @@ internal sealed partial class Builder
     {
         if(far<=near || row<=near)return;
         Box(left,right,near,far,MathF.Max(0,row-1-near),row-near);
+    }
+
+    internal void SideFenceCap((int Start,int End)[] columns,int height,int depth)
+    {
+        for(int x=0;x<columns.Length;x++)
+        {
+            var (start,end)=columns[x];
+            if(end-start<2)continue;
+            float front=Math.Clamp(height-end,0,Math.Max(0,depth-2.2f));
+            float rear=Math.Min(depth,front+3.1f);
+            float top=Math.Clamp(height-start-rear,.5f,height-front);
+            Box(x,x+1,front,rear,0,top);
+        }
+    }
+
+    internal void TownCurb((int Start,int End)[] columns)
+    {
+        (float Near,float Far,float Rise) Course((int Start,int End) painted)
+        {
+            float front=16-painted.End;
+            float rise=Math.Clamp((painted.End-painted.Start)*.54f,.6f,3.45f);
+            return(front,Math.Max(front+.25f,16-painted.Start-rise),rise);
+        }
+        for(int x=0;x<columns.Length;x++)
+        {
+            var cut=columns[x];
+            if(cut.End<=cut.Start)continue;
+            var (near,far,rise)=Course(cut);
+            var a=P(x,near,0);var b=P(x+1,near,0);
+            var c=P(x+1,far,0);var d=P(x,far,0);
+            var z=Vector3.UnitZ*rise;
+            Quad(a,b,b+z,a+z,Vector3.UnitY);
+            Quad(c,d,d+z,c+z,-Vector3.UnitY);
+            Quad(a+z,b+z,c+z,d+z,Vector3.UnitZ);
+            Quad(a,d,c,b,-Vector3.UnitZ);
+            Quad(a,a+z,d+z,d,-Vector3.UnitX);
+            Quad(b,c,c+z,b+z,Vector3.UnitX);
+        }
     }
 
     internal void ShapedTownPebble((int Top,int End)[] columns)

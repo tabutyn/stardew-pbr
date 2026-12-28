@@ -109,7 +109,7 @@ internal sealed partial class Builder
         Design.TownTuft=>(16,10),
         Design.TownBird=>(32,8),
         Design.TownRound=>(16,13),
-        Design.TownPicnicPot=>(16,16),
+        Design.TownPicnicPot=>(16,19),
         Design.TownSewer=>(32,31),
         Design.TownGrave=>(16,6),
         Design.TownGraveSide=>(16,10),

@@ -164,22 +164,16 @@ internal sealed partial class Builder
             case Design.TownChair: PatioChair();break;
             case Design.TownTable: PatioTable();break;
             case Design.TownPicnic:
-                // The back and front planks project to 14..20 and 37..42.
-                // The top covers 20..35. Leave the leg openings empty.
-                Box(1,47,1,6,5,7);Box(1,47,27,32,5,7);
-                Box(0,48,9,24,11,13);
-                foreach(int x in new[]{3,42})
-                {
-                    Box(x,x+3,1,33,3,5);
-                    foreach(int a in new[]{1,28})Box(x,x+3,a,a+4,0,5);
-                    foreach(int a in new[]{10,21})Box(x,x+3,a,a+3,5,11);
-                }
+                PicnicTable();
                 break;
             case Design.TownPicnicPot:
-                Turn(8,8,7.8f,5.3f,24,(13,.7f),(17,1),(19,1),(20,.91f));break;
+                // The pot and the table use the same world base row.
+                Turn(8,12.25f,7.8f,4.35f,24,(8.75f,.7f),(12.75f,1),(14.75f,1),(15.75f,.91f));
+                break;
             case Design.TownCoping:
-                // Single course of dressed blocks, front right corner turns inward.
-                Box(0,41,0,12,0,4);Box(41,45,4,12,0,4);Box(45,48,8,12,0,4);break;
+                // Measured width of the 972/980/981 return without a seasonal stencil.
+                Roof(0,8,0,(4,1.5f),(9,3.25f),(39,3.25f),(45,1.5f));
+                break;
             case Design.TownSpade:
                 TownSpade();
                 TownLooseBoard(true);
@@ -227,37 +221,10 @@ internal sealed partial class Builder
                 Box(0,64,33,35,0,13);
                 Box(0,2,4,35,0,13);Box(46,48,4,20,0,13);Box(62,64,20,35,0,13);
                 break;
-            case Design.TownBench:
-                // Native end stamps are 290/291, optional center stamps
-                // add 16 pixels each. Do not stretch the arms or legs.
-                int width=Math.Max(32,streetWidth);
-                Box(3,width-3,1,8,7,9);
-                Box(2,width-2,8,10,11,12);
-                Box(2,width-2,8,10,8,9);
-                for(int x=5;x<width-4;x+=5)Box(x,x+2,8,10,8,12);
-                foreach(int x in new[]{2,width-6})
-                {
-                    Box(x,x+3,1,9,0,7);
-                    Box(x,x+3,8,10,7,14);
-                    Box(x,x+3,1,3,7,10);
-                    Box(x-1,x+3,1,10,10,11);
-                }
-                break;
+            case Design.TownBench: ParkBench(Math.Max(32,streetWidth));break;
             case Design.TownRightBench:
             case Design.TownSideBench:
-                int edge=d==Design.TownRightBench?11:2;
-                int hand=d==Design.TownRightBench?2:12;
-                Box(2,15,3,21,8,12);
-                Box(edge,edge+3,3,22,15,18);
-                Box(edge,edge+3,3,22,11,13);
-                for(int a=3;a<21;a+=4)Box(edge,edge+2,a,a+2,12,17);
-                foreach(int a in new[]{1,17})
-                {
-                    foreach(int x in new[]{3,12})Box(x,x+3,a,a+3,0,9);
-                    Box(edge,edge+3,a,a+4,7,18);
-                    Box(hand,hand+2,a,a+3,8,14);
-                    Box(1,15,a,a+3,14,16);
-                }
+                SideParkBench(d==Design.TownRightBench);
                 break;
             case Design.TownSewer:
                 Box(1,31,0,31,0,1);break;
@@ -398,15 +365,117 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.TownLeft:
-                Box(5,9,0,14,0,TownDetails.Rise(d,h));
-                Box(3,11,0,3,0,TownDetails.Rise(d,h));break;
+                Box(5,9,0,14,0,TownDetails.Rise(d,h));break;
             case Design.TownRight:
-                Box(8,12,0,14,0,TownDetails.Rise(d,h));
-                Box(4,12,Math.Max(0,14-14f*8/Math.Max(1,h-26)),14,0,TownDetails.Rise(d,h));break;
+                Box(8,12,0,14,0,TownDetails.Rise(d,h));break;
             case Design.TownEnd: TownPickets(0,12);break;
             case Design.TownPanel: TownPickets(rails:false);break;
             case Design.TownShort: TownPickets(5);break;
         }
+    }
+
+    void PicnicTable()
+    {
+        // End tiles and middle 1052 stamp. Rear seat is on 14–16,
+        // the top follows boards 16–36, and the near one is on 39–43.
+        Eaves(4.5f,23.25f,3.3f,(0,8),(1,8.75f),(47,8.75f),(48,8));
+        Eaves(.35f,4.15f,1.6f,(0,4.8f),(1,5.5f),(47,5.5f),(48,4.8f));
+        Eaves(26f,28.25f,1.35f,(2,5),(4,5.5f),(44,5.5f),(46,5));
+        foreach(int x in new[]{3,42})
+        {
+            // Recessed crosspieces carry the seats. Both ends still let
+            // light through under the table in the rotated view.
+            Box(x,x+3,1.25f,28,2.5f,3.85f);
+            Box(x,x+3,1,3.5f,.8f,4);
+            Box(x,x+3,24,26.75f,0,3.85f);
+            LeaningSupport(x,x+3,4.2f,8.1f,6.3f,2.3f);
+            LeaningSupport(x,x+3,24,20.2f,6.3f,2.3f);
+        }
+    }
+
+    internal void ParkBench(int width,bool[]? slats=null)
+    {
+        Box(3,width-3,1.25f,7.2f,5.2f,6.75f);
+        Box(3,width-3,1.25f,2.5f,4.5f,5.4f);
+        Box(2,width-2,8,10.5f,10.6f,11.5f);
+        Box(2,width-2,7,8.6f,4.55f,5.6f);
+        // The end stamps are fixed width. Native center tiles will
+        // contribute their own slat runs in the live capture.
+        foreach(var (x,end) in new[]{(1,8),(width-8,width-1)})
+        {
+            Box(x,end,8,10,5.55f,10.6f);
+            int leg=x==1?3:width-7;
+            Box(leg,leg+3,1,2.75f,.6f,5.5f);
+            Box(leg,leg+3,8,10.25f,0,5.6f);
+            Box(x,x+3,1.25f,3.25f,4.8f,7.65f);
+            Box(x,x+2,7.75f,10,7,10.6f);
+            LeaningRail(x,x+4,1.5f,8,7.65f,8.25f,1.25f);
+        }
+        // Synthetic previews lack an atlas. Keep the correct family
+        // pitch and let TownNative substitute the actual slat runs.
+        if(slats==null)
+        {
+            for(int x=8;x<width-8;x+=4)Box(x,x+2,8.2f,10,5.55f,10.6f);
+            return;
+        }
+        for(int x=8;x<width-8;)
+        {
+            if(!slats[x]){x++;continue;}
+            int start=x++;
+            while(x<width-8 && slats[x])x++;
+            Box(start,x,8.2f,10,5.55f,10.6f);
+        }
+    }
+
+    void SideParkBench(bool mirror)
+    {
+        int first=faces.Count;
+        Box(4,14,1.75f,22,5.5f,7.5f);
+        Box(2,5,1.75f,23.5f,14,15.5f);
+        Box(2,5,1.75f,23.5f,8.75f,10.25f);
+        for(float d=3;d<21;d+=4)Box(2.4f,4.5f,d,d+2,10.1f,14.1f);
+        foreach(float d in new[]{.75f,20.25f})
+        {
+            Box(3,6,d,d+2.75f,.7f,6.4f);
+            Box(12,15,d,d+2.75f,.7f,6.4f);
+            Box(1.3f,4.65f,d,d+2.75f,6,15.5f);
+            Box(12.4f,14.75f,d,d+2.75f,6,10.75f);
+            Box(2,15,d,d+2,9.75f,11.15f);
+        }
+        if(!mirror)return;
+        for(int i=first;i<faces.Count;i++)
+        {
+            var f=faces[i];
+            static Vector3 Flip(Vector3 p)=>p with {X=16-p.X};
+            faces[i]=f with {A=Flip(f.A),B=Flip(f.B),C=Flip(f.C),Out=f.Out with {X=-f.Out.X}};
+        }
+    }
+
+    // A seat support leans from the foot toward the underside of the top.
+    void LeaningSupport(float left,float right,float foot,float head,float height,float thickness)
+    {
+        var a=P(left,foot,0);var b=P(right,foot,0);
+        var c=P(right,head,height);var d=P(left,head,height);
+        var delta=new Vector3(0,-thickness,0);
+        Quad(a,b,c,d,Vector3.UnitY);
+        Quad(a+delta,d+delta,c+delta,b+delta,-Vector3.UnitY);
+        Quad(a,d,d+delta,a+delta,-Vector3.UnitX);
+        Quad(b,b+delta,c+delta,c,Vector3.UnitX);
+        Quad(d,c,c+delta,d+delta,Vector3.UnitZ);
+        Quad(a,a+delta,b+delta,b,-Vector3.UnitZ);
+    }
+
+    void LeaningRail(float left,float right,float near,float far,float low,float high,float thickness)
+    {
+        var a=P(left,near,low);var b=P(right,near,low);
+        var c=P(right,far,high);var d=P(left,far,high);
+        var below=-Vector3.UnitZ*thickness;
+        Quad(a,b,c,d,Vector3.UnitZ);
+        Quad(a+below,d+below,c+below,b+below,-Vector3.UnitZ);
+        Quad(a,a+below,b+below,b,Vector3.UnitY);
+        Quad(c,c+below,d+below,d,-Vector3.UnitY);
+        Quad(d,d+below,a+below,a,-Vector3.UnitX);
+        Quad(b,b+below,c+below,c,Vector3.UnitX);
     }
 
     // Authored shaft and blade through 1046, 1078 and the top of 1110.

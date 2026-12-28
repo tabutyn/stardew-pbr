@@ -12,8 +12,9 @@ internal static class TownDetailChecks
             "the Town flower bed keeps one continuous contact until the shorter east end");
         var bench=Build(Design.TownBench,32,32);
         var side=Build(Design.TownSideBench,16,48);
-        check(bench.Underside(16,7)>6 && bench.Underside(2,7)==0 &&
-            side.Column(3,10)==18 && side.Column(10,10)==16 && side.Column(10,16)==12 && side.Underside(10,16)>7,
+        check(bench.Underside(16,7)==5.2f && bench.Underside(4,12)<1 &&
+            side.Column(3,10)==15.5f && side.Column(10,10)==7.5f &&
+            side.Underside(10,16)==5.5f && side.Underside(3,8)<1,
             "both orientations of park bench keep air below seats and legs on the path");
         var rail=Build(Design.TownPost,16,96);
         check(Enumerable.Range(0,5).All(i=>rail.Column(8,6+i*16)==19) &&
@@ -83,8 +84,32 @@ internal static class TownDetailChecks
             "the 46/78 can lid stays flat across its painted diameter and returns to vertical stripes");
         var wide=Build(Design.TownBench,64,32);
         check(wide.Column(2,7)==bench.Column(2,7) && wide.Column(4,7)==bench.Column(4,7) &&
-            wide.Underside(32,7)==7 && wide.Column(32,7)==9 && wide.Underside(59,7)==0,
+            wide.Underside(32,7)==5.2f && wide.Column(32,7)==6.75f && wide.Underside(59,12)<1,
             "the four-tile bench adds planks between the same measured armrests");
+        var fittedBench=TownNative.Attach(bench,Design.TownBench,(x,y)=>
+            y==16 && x is 9 or 10 or 13 or 14 ?0xff997755u:0);
+        check(fittedBench.Hit(9,16,out _,out _) && !fittedBench.Hit(11,16,out _,out _) &&
+            fittedBench.Hit(13,16,out _,out _) && !fittedBench.Hit(15,16,out _,out _),
+            "the Town bench keeps the true slat openings in the shadow mesh");
+        var picnic=Build(Design.TownPicnic,48,48);
+        var pot=Build(Design.TownPicnicPot,16,32);
+        check(picnic.Hit(24,15,out float rearSeat,out var rearFlat) && rearSeat==5.5f && rearFlat.Z>.99f &&
+            picnic.Hit(24,28,out float tableTop,out var horizontal) && tableTop==8.75f && horizontal.Z>.99f &&
+            picnic.Hit(24,40,out float seat,out var frontFlat) && seat==5.5f && frontFlat.Z>.99f &&
+            pot.Underside(8,6)==picnic.Column(24,21) && picnic.Underside(24,21)>4,
+            "picnic seats share a level below the flat top and the separate pot rests on the top");
+        var curb=TownNative.Attach(Build(Design.TownCoping,48,16),Design.TownCoping,(x,y)=>
+            (x is >=4 and <10 && y>=12 || x is >=10 and <39 && y>=4 ||
+             x is >=39 and <45 && y>=10)?0xff997755u:0);
+        check(curb.Hit(20,4,out _,out _) && curb.Hit(41,10,out _,out _) &&
+            !curb.Hit(41,8,out _,out _) && !curb.Hit(1,12,out _,out _),
+            "the raised stone course fits through the curved ends without spilling onto turf");
+        var returnOnly=Build(Design.TownRight,16,48);
+        var returnWithCap=TownNative.Attach(returnOnly,Design.TownRight,(x,y)=>
+            (x is >=2 and <8 && y<32 || x is >=8 and <12)?0xff997755u:0);
+        check(!returnOnly.Hit(4,14,out _,out _) && returnWithCap.Hit(4,14,out _,out _) &&
+            !returnWithCap.Hit(4,34,out _,out _) && returnWithCap.Hit(9,34,out _,out _),
+            "the end of a side fence is present only where the upright cap is actually painted");
         var arch=TownNative.Attach(span,Design.TownBridge,(x,y)=>
             y>=4 && (x is <14 or >=50 || y<23)?0xffbb8877u:0);
         check(arch.Underside(32,8)==9 && arch.Underside(64,8)==0 &&

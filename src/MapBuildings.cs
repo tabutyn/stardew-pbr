@@ -1593,7 +1593,8 @@ internal sealed partial class MapBuildings
         {
             // The patio stamps include semitransparent shade between
             // the legs. The captured original still draws those colors.
-            Design.TownChair or Design.TownTable or Design.TownSpade or Design.TownBoard => 255,
+            Design.TownChair or Design.TownTable or Design.TownSpade or Design.TownBoard or
+            Design.TownBench or Design.TownSideBench or Design.TownRightBench or Design.TownPicnic => 255,
             // The Town stump's wood is drawn with alpha 253 in spring.
             // Lower-opacity toe paint is the shadow near the roots.
             Design.TownStump => 240,
