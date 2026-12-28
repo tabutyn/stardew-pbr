@@ -5606,9 +5606,10 @@
     "ModelY": -3,
     "ModelZ": 7.5,
     "UpdatedUtc": "2026-12-28T15:02:29.147979Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The crate boards and fittings now have sprite-derived normals. The same relief pass covers the craftables sheet and live machine frames.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "fab96cfbd30a4a038f84f4e212559347",
@@ -5625,9 +5626,10 @@
     "ModelY": -7.7414856,
     "ModelZ": 62.758507,
     "UpdatedUtc": "2026-12-28T15:03:03.901449Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Mill siding now picks up the fine board grooves from the painted frame. The Mill uses a matte finish so its dark seams stay nonmetallic.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "de3621d0ba7d498aba100f4ed5bccdad",
@@ -5644,9 +5646,10 @@
     "ModelY": -8,
     "ModelZ": 9.500002,
     "UpdatedUtc": "2026-12-28T15:04:23.101326Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Rounded the back of the opening into the sill with a quarter-circle return and curved the overhead arch.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "79dd2d6678a24d839ad69119c904943f",
@@ -5663,9 +5666,10 @@
     "ModelY": -2.5,
     "ModelZ": 14,
     "UpdatedUtc": "2026-12-28T15:04:36.134702Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The barrel lid sits flush with the outer hoop, with a flat center and the existing beveled shoulders.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "4fa85c05078f41b2a9235bf574af8fd2",
@@ -5682,9 +5686,10 @@
     "ModelY": -5,
     "ModelZ": 4.5,
     "UpdatedUtc": "2026-12-28T15:05:10.668086Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The cooking fire now has a raised kettle with a rounded bowl, rim and curved handle. Lit campfires cast stronger light in play and preview.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "e36bacae63c649d18a5f29ca7beefe86",
@@ -5701,9 +5706,10 @@
     "ModelY": -1.300003,
     "ModelZ": 18.2,
     "UpdatedUtc": "2026-12-28T15:06:38.516607Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The fitted house plant now has separate folded leaves extending in front of and behind the stem, with low leaves hanging over the pot.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "2daccd57337b4331a76df49c12b43146",
@@ -5720,9 +5726,10 @@
     "ModelY": -3.5,
     "ModelZ": 12,
     "UpdatedUtc": "2026-12-28T15:07:06.851644Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The tied straw has nine pointed bundles in a three-by-three arrangement.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "da05aa19de5a41b0b768ba78f62907d3",
@@ -5739,9 +5746,10 @@
     "ModelY": -4,
     "ModelZ": 14.51128,
     "UpdatedUtc": "2026-12-28T15:09:25.96852Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The gravestone now has an arched tablet, straight sides and two lower edges that meet in a short rounded pedestal. The engraving follows the paint.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "c74f4bc3d21f4e47b7a3232f3a5a2974",
@@ -5758,9 +5766,10 @@
     "ModelY": -1.550003,
     "ModelZ": 12.950001,
     "UpdatedUtc": "2026-12-28T15:10:32.636153Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The dehydrator door, trim and vents use normals derived from the current craftable frame in both the static and moving models.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "770425fd8bda4b7e8ef392266c6476c9",
@@ -5777,9 +5786,10 @@
     "ModelY": -1,
     "ModelZ": 12.5,
     "UpdatedUtc": "2026-12-28T15:10:50.283459Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Added the left firebox door, hinges and a raised latch beside the central divider.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   },
   {
     "Id": "d339307b15e9461ab25b7f3cf26988b3",
@@ -5796,8 +5806,9 @@
     "ModelY": -3,
     "ModelZ": 6.5117216,
     "UpdatedUtc": "2026-12-28T15:12:02.485421Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the extra top piece from the basic sprinkler. Its head ends at the crossbars. PBR also suppresses the separate ground oval on all three sprinkler tiers.",
+    "ResolutionCommit": "7e2d87b34ffe232af858c1d9f1bd089bfe8b4649",
+    "ResolvedUtc": "2026-12-28T15:33:06Z"
   }
 ]
