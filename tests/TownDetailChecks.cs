@@ -552,6 +552,16 @@ internal static class TownDetailChecks
             saloon.Hit(0,46,out _,out var westPitch) && westPitch.X<-.6f &&
             !saloon.Hit(0,38,out _,out _) && saloon.Hit(50,143,out float foot,out _) && foot<1,
             "the Stardrop Saloon has a level stair at the inset door and a single front plane");
+        var saloonPaint=Enumerable.Range(0,112*144).Select(i=>
+            saloon.Hit(i%112,i/112,out _,out _)?(byte)1:(byte)0).ToArray();
+        var saloonFit=SpriteSkin.Shape(saloon,saloonPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+            surfaceOffset:(x,y)=>TownNative.SaloonFacadeOffset(x,y,0xff54bdffu),forwardPaint:2);
+        check(saloonFit.WorldFaces.Any(f=>f.CastsShadow && f.A.Y>.6f && f.A.X is >=48 and <=74) &&
+            saloonFit.Hit(89,131,out float nativeStep,out _) && MathF.Abs(nativeStep-stair)<.35f &&
+            TownNative.SaloonFacadeOffset(44,81,0xff54bdffu)==0 &&
+            TownNative.SaloonFacadeOffset(47,81,0xff54bdffu)>1 &&
+            ReferenceEquals(saloonFit.Faces,saloonFit.WorldFaces),
+            "the two Saloon signs have their painted bevels and the native stair stays grounded beside them");
         check(TownStreet.Stops.Length>=45 &&
             Enum.GetValues<Design>().Where(TownDetails.Model).All(d=>
                 TownStreet.Stops.Any(stop=>stop.Id=="town:"+TownDetails.ReviewKey(d))),

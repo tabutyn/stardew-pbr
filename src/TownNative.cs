@@ -38,6 +38,7 @@ internal static class TownNative
         {Design:Design.MapBlacksmith,Width:80,Height:127}=>true,
         {Design:Design.MapSamHouse,Width:128,Height:164}=>true,
         {Design:Design.MapAlexHouse,Width:142,Height:159}=>true,
+        {Design:Design.MapSaloon,Width:112,Height:144}=>true,
         _=>false
     };
 
@@ -47,8 +48,22 @@ internal static class TownNative
         Design.MapBlacksmith=>BlacksmithInset(x,y,ink),
         Design.MapSamHouse=>SamHouseInset(x,y,ink),
         Design.MapAlexHouse=>AlexHouseOffset(x,y,ink),
+        Design.MapSaloon=>SaloonFacadeOffset(x,y,ink),
         _=>0
     };
+
+    internal static float SaloonFacadeOffset(int x,int y,uint ink)
+    {
+        // The signs have short diagonal corners. Carry the painted
+        // lettering on the boards as part of each continuous surface.
+        int upperCorner=y is 81 or 111?3:y is 82 or 110?1:0;
+        int lowerCorner=y is 117 or 135?2:0;
+        if(y is >=81 and <=111 && x>=44+upperCorner && x<80-upperCorner)return 1.02f;
+        if(y is >=117 and <=135 && x>=48+lowerCorner && x<75-lowerCorner)return .80f;
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(x is >=58 and <=65 && y is >=76 and <=80 && r>95 && g>85)return 1.25f;
+        return x is >=17 and <=32 && y is >=97 and <=112 && g>r+18 && b>g+9?-.87f:0;
+    }
 
     internal static float AlexHouseOffset(int x,int y,uint ink)
     {

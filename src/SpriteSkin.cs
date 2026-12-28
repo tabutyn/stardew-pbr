@@ -325,7 +325,7 @@ internal static class SpriteSkin
                     Design.MapBlacksmith=>Builder.TownBlacksmithShell(Pixel),
                     _=>template
                 };
-                int forward=sprite.Design==Design.MapAlexHouse?2:hull.ForwardDepth;
+                int forward=sprite.Design is Design.MapAlexHouse or Design.MapSaloon?2:hull.ForwardDepth;
                 var shell=Shape(hull,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
                     surfaceOffset:sprite.Design==Design.MapCommunityHall?null:
                         (x,y)=>TownNative.FacadeOffset(sprite.Design,x,y,Pixel(x,y)),forwardPaint:forward);
