@@ -1620,7 +1620,7 @@ internal sealed partial class MapBuildings
         Design.MapBlacksmith=>v/16!=4 || u/16!=30,
         // Brown wear patches on the sand are flat marks beneath the
         // swings and slide. They cannot cast or catch elevated shadows.
-        Design.MapTownSwings or Design.MapTownSlide=>!TownNative.Sand(ink.R,ink.G,ink.B,v%16,v/16),
+        Design.MapTownSwings or Design.MapTownSlide=>!TownNative.PlaygroundSand(ink.R,ink.G,ink.B,v/16),
         Design.TownTuft=>TownDetails.Blade(u%16,v%16),
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),

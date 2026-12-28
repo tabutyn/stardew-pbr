@@ -106,6 +106,13 @@ internal static class SpriteSkin
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
+            if(art!=null && sprite.Width==80 && sprite.Height==80 &&
+                sprite.Design is Design.MapTownSlide or Design.MapTownSwings)
+            {
+                var fitted=Builder.FitTownPlayground(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=fitted,Depth=fitted.RearDepth};
+                continue;
+            }
             if(frame.World.TownFenceStamps.TryGetValue(id,out var stamps) && sprite.Width==16 &&
                 sprite.Height==stamps.Length*16)
             {

@@ -210,6 +210,39 @@ internal static class TownDetailChecks
         check(fitted.Hit(18,52,out float knob,out _) && fitted.Hit(19,52,out float panel,out _) &&
             knob>panel+1 && fitted.WorldFaces.All(t=>!t.CastsShadow),
             "colored climbing grip stands proud of the blue panel and shares its shadow policy");
+        const int play=80;
+        bool Chute(int x,int y)=>x>=32 && y>=Math.Min(68,x-9) && y<Math.Min(77,x+6);
+        uint SlidePaint(int x,int y)=>Chute(x,y)?0xff1bd9ffu:
+            x is >=2 and <31 && y>=17?0xffc3790cu:
+            x is >=33 and <=35 && y is >=44 and <76?0xff554f4eu:0;
+        byte[] Mask(Func<int,int,uint> art)=>Enumerable.Range(0,play*play)
+            .Select(i=>art(i%play,i/play)==0?(byte)0:(byte)1).ToArray();
+        var slideInk=Mask(SlidePaint);
+        var nativeSlide=Builder.FitTownPlayground(Design.MapTownSlide,slideInk,SlidePaint);
+        int underChute=nativeSlide.RearDepth-12;
+        check(Enumerable.Range(0,slideInk.Length).All(i=>
+                nativeSlide.Hit(i%play,i/play,out _,out _)==(slideInk[i]!=0)) &&
+            nativeSlide.Hit(45,36,out float chuteLip,out _) && nativeSlide.Hit(45,43,out float chuteFloor,out _) &&
+            chuteLip-chuteFloor>1 && nativeSlide.Hit(78,75,out float chuteExit,out _) && chuteExit<4 &&
+            nativeSlide.Underside(45,underChute)>20 && !nativeSlide.BlocksColumn(45,underChute,0,18) &&
+            nativeSlide.WorldFaces.All(t=>t.CastsShadow),
+            "the painted chute has both lips and a trough, an open underside, and a low curved exit");
+        uint SwingPaint(int x,int y)=>((x is >=2 and <=5 or >=75 and <=78) && y is >=4 and <75 ||
+            x is >=2 and <=78 && y is >=4 and <=8 ||
+            x is 17 or 30 or 49 or 62 && y is >=9 and <=57 ||
+            x is >=17 and <=30 or >=49 and <=62 && y is >=57 and <61)?0xff776c6fu:0;
+        var swingInk=Mask(SwingPaint);
+        var nativeSwing=Builder.FitTownPlayground(Design.MapTownSwings,swingInk,SwingPaint);
+        int crossbar=nativeSwing.RearDepth-7;
+        check(Enumerable.Range(0,swingInk.Length).All(i=>
+                nativeSwing.Hit(i%play,i/play,out _,out _)==(swingInk[i]!=0)) &&
+            nativeSwing.BlocksColumn(3,crossbar,0,1) && nativeSwing.Column(40,crossbar)>63 &&
+            !nativeSwing.BlocksColumn(40,crossbar,10,60) && nativeSwing.WorldFaces.All(t=>t.CastsShadow),
+            "the measured swing set casts from the rooted posts and bar while the spaces between the seats stay open");
+        check(TownNative.PlaygroundSand(146,179,203,39) &&
+            TownNative.PlaygroundSand(186,105,62,39) &&
+            !TownNative.PlaygroundSand(78,79,85,39) && !TownNative.PlaygroundSand(146,179,203,38),
+            "only the sand and snow in the lower playground stamps stay at ground level");
         var pots=Build(Design.TownPots,48,48);
         var plant=TownNative.Attach(pots,Design.TownPots,(x,y)=>x==10 && y==13?0xff118822u:0);
         check(MathF.Abs(pots.Column(14,20)-10.85f)<.001f &&

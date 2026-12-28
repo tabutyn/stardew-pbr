@@ -6,8 +6,10 @@ namespace StardewPBR;
 // are in that layer, never in the lit screenshot or the current viewport.
 internal static class TownNative
 {
-    internal static bool Sand(int r,int g,int b,int y,int tileRow)=>
-        tileRow==39 && y>=5 && (r<<16|g<<8|b) is 0xc27840 or 0xe79428 or 0xfcaf70;
+    internal static bool PlaygroundSand(int r,int g,int b,int tileRow)=>
+        tileRow==39 && (r<<16|g<<8|b) is
+            0xc27840 or 0xe79428 or 0xfcaf70 or 0xba693e or 0xdf8526 or 0xf5a16f or
+            0x92b3cb or 0xaad5d3 or 0xade3ff;
 
     // The four native 232 frames share a stone with a different edge
     // treatment in each season. Only winter snow belongs to the whole cap.
