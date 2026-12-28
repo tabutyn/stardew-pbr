@@ -669,6 +669,27 @@ internal static class RampChecks
             !FourCornersPassages.UpperPond((x,y)=>y==31?PondBack(x,y):-1,PondWall) &&
             FourCornersPassages.PondTile(73,32) && !FourCornersPassages.PondTile(74,61),
             "the Four Corners east pasture pond and the separate south pool retain their own shelf datums");
+
+        Terrain RaisedPond(int height)
+        {
+            const int width=16;
+            var tiles=new TileInfo[height/16];
+            tiles[0]=new(true,FourCornersPond:true);
+            var shore=new ShoreTile?[tiles.Length];
+            shore[0]=new((Dry)0,Terrain.DefaultWater,null);
+            var owner=new int[width*height];
+            Array.Fill(owner,1,0,width*16);
+            var frame=new Frame(width,height,new byte[3*width*height],owner,
+                new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Water,0,0,width,16)},
+                Array.Empty<Vector2>(),Tiles:tiles)
+                {World=new(){Coast=shore}};
+            return new Terrain(frame,tiles);
+        }
+        var tall=RaisedPond(96);
+        var crop=RaisedPond(64);
+        check(crop.FloorAt(52*16+8)==52 &&
+              Enumerable.Range(0,16*64).All(i=>crop.FloorAt(i)==tall.FloorAt(i)),
+              "the raised pond keeps its in-bounds shadow floor when the camera clips its end");
     }
 
     static void BeachFarmLandings(Action<bool,string> check)
