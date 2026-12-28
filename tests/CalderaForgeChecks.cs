@@ -29,6 +29,17 @@ internal static class CalderaForgeChecks
             !CalderaArt.MoltenTile("Maps/Mines/volcano_dungeon",3,20),
             "animated molten quads and their painted margins are distinct from forge supports");
         const int w=128,h=80;
+        check(CalderaArt.LavaFloor("Maps/Mines/volcano_dungeon",320,16) &&
+            CalderaArt.LavaFloor("Maps/Mines/volcano_dungeon",370,16) &&
+            !CalderaArt.LavaFloor("Maps/Mines/volcano_dungeon",4,16) &&
+            !CalderaArt.LavaFloor("Maps/Mines/volcano_dungeon",323,16) &&
+            !CalderaArt.LavaFloor("Maps/Mines/volcano_dungeon",320,9) &&
+            CalderaArt.CoolingRim("Maps/Mines/volcano_caldera",49) &&
+            !CalderaArt.CoolingRim("Maps/Mines/volcano_caldera",28) &&
+            ShoreFit.Classify("volcano_caldera",0xff1a37e9)==ShoreFit.Contact.Water &&
+            ShoreFit.Classify("volcano_caldera",0xff38588a)==ShoreFit.Contact.Bank &&
+            ShoreFit.Classify("volcano_caldera",0)==ShoreFit.Contact.Water,
+            "Caldera lava uses the native animated sheet and clear cooling margins while solid rock keeps the bank");
         var mesh=Builder.Make(Design.MapCalderaForge,w,h,57);
         float Z(int x,int row)=>mesh.Hit(x,row,out float z,out _)?z:-1;
         check(Z(64,73)>=0 && Z(64,73)<8 && Z(64,33)>12 &&

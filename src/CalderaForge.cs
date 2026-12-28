@@ -30,6 +30,22 @@ internal static class CalderaArt
         };
     }
 
+    internal static bool Native(Func<int,int,bool> lava,Func<int,int,int> forge)=>
+        lava(21,18) && lava(12,26) && lava(30,29) &&
+        (forge(21,20),forge(24,20),forge(21,21),forge(24,21))==(146,149,155,158);
+
+    internal static bool LavaFloor(string asset,int id,int columns)=>
+        id>=0 && columns==VolcanoArt.Columns && VolcanoArt.Sheet(asset) && MoltenTile(asset,id%columns,id/columns);
+
+    internal static bool LavaInk(uint ink)
+    {
+        uint red=ink&255,green=ink>>8&255,blue=ink>>16&255;
+        return red>=194 && red>green+22 && red>blue+40;
+    }
+
+    internal static bool CoolingRim(string asset,int id)=>
+        id>=0 && Sheet(asset) && MoltenTile(asset,id%9,id/9);
+
     // The animated lava runs under the rail elbows. Its sheet quads
     // and the dark cooling margin are the continuous ground surface.
     internal static bool MoltenTile(string asset,int col,int row)

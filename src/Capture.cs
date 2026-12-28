@@ -1034,7 +1034,7 @@ internal sealed partial class Capture
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
         ReadCliffs(farm,Pixels);
-        if(bed!=null)ReadCoast(farm,Pixels);
+        if(bed!=null || tileData.Any(t=>t.CalderaLava))ReadCoast(farm,Pixels);
         backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
         lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
@@ -2731,6 +2731,7 @@ internal sealed partial class Capture
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
+                else if(tile.CalderaLava)owner[i]=materials[Kind.Ground];
                 else if(world.Coast?[cell] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
                 else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)

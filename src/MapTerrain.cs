@@ -25,6 +25,16 @@ internal static class MapTerrain
     static xTile.Tiles.Tile? Cell(xTile.Layers.Layer? layer,int x,int y)=>
         layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
 
+    internal static xTile.Tiles.Tile? FirstFrame(xTile.Tiles.Tile? tile)=>
+        tile is xTile.Tiles.AnimatedTile animation && animation.TileFrames.Length>0?animation.TileFrames[0]:tile;
+
+    internal static bool CalderaFloor(xTile.Tiles.Tile? tile)=>FirstFrame(tile) is { } frame &&
+        CalderaArt.LavaFloor(frame.TileSheet.ImageSource,frame.TileIndex,frame.TileSheet.SheetWidth);
+
+    internal static bool AuthoredSurface(xTile.Tiles.Tile? tile)=>tile!=null &&
+        (tile.Properties.ContainsKey("StardewPBR.Material") || tile.Properties.ContainsKey("StardewPBR.Height") ||
+         tile.Properties.ContainsKey("StardewPBR.WaterZ") || tile.Properties.ContainsKey("StardewPBR.Deck"));
+
     internal static bool ForestBluffs(GameLocation location)
     {
         if(ReviewYard.CliffSource(location.Name)?.Source!="Forest" &&
@@ -158,6 +168,11 @@ internal static class MapTerrain
         }
         int invalid=0;
         bool desert=siteName=="Desert";
+        bool caldera=siteName=="Caldera" && back is {LayerWidth:48,LayerHeight:48} &&
+            TerrainMapKey.From(location.mapPath.Value,location.Name).Value=="maps/caldera" &&
+            CalderaArt.Native((x,y)=>CalderaFloor(Cell(back,x,y)),
+                (x,y)=>FirstFrame(Cell(buildings,x,y)) is {TileSheet:{SheetWidth:9} sheet} frame &&
+                    CalderaArt.Sheet(sheet.ImageSource)?frame.TileIndex:-1);
         bool volcano=location is StardewValley.Locations.VolcanoDungeon || visit?.Source=="Mines/VolcanoTemplate";
         int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
             BeachPierArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
@@ -326,7 +341,9 @@ internal static class MapTerrain
                 Property("StardewPBR.Deck")==null;
             bool molten=volcano && floor is {TileSheet:{SheetWidth:VolcanoArt.Columns} sheet} &&
                 VolcanoArt.LavaFloor(sheet.ImageSource,floor.TileIndex);
-            bool water=beachPier || sewerChannel || !coveredRanchFoot && !abutment && !molten && location.isWaterTile(x,y) ||
+            bool calderaLava=caldera && CalderaFloor(floor) && !AuthoredSurface(floor) && !AuthoredSurface(top);
+            bool water=beachPier || sewerChannel ||
+                !coveredRanchFoot && !abutment && !molten && !calderaLava && location.isWaterTile(x,y) ||
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
@@ -566,6 +583,7 @@ internal static class MapTerrain
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),
                 IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
+                CalderaLava:calderaLava,
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,

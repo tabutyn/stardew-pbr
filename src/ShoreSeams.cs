@@ -51,7 +51,9 @@ internal sealed partial class Terrain
         bool backdrop=HasOrbitBackdrop;
         for(int j=0;j<tiles.Length;j++)
         {
-            if(!tiles[j].MeadowCreek && !tiles[j].FourCornersPond)continue;
+            bool caldera=tiles[j].CalderaLava || j%columns>0 && tiles[j-1].CalderaLava ||
+                j>=columns && tiles[j-columns].CalderaLava;
+            if(!tiles[j].MeadowCreek && !tiles[j].FourCornersPond && !caldera)continue;
             int left=j%columns*16,top=j/columns*16;
             int right=Math.Min(w,left+16),bottom=Math.Min(h,top+16);
             for(int y=top;y<bottom;y++)
@@ -112,7 +114,7 @@ internal sealed partial class Terrain
                 // column. Preserve a real flat surface over the join.
                 bool gap=floor[i]==0 && z<0 && (CoastAt(x,y) is { } shore
                     ?shore.Floor(x%16,y%16)!=0
-                    :IsFace(i) || Height(i)!=0 || Tile(x,y).Water);
+                    :IsFace(i) || Height(i)!=0 || Tile(x,y) is {Water:true} or {CalderaLava:true});
                 if(gap || z>floor[i])floor[i]=z;
             }
         }

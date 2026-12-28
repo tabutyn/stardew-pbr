@@ -22,6 +22,7 @@ internal sealed partial class Capture
         var front=location.Map.GetLayer("Front");
         var canopy=location.Map.GetLayer("AlwaysFront");
         bool nativeForest=world.ForestBluffs && location.Name=="Forest";
+        bool caldera=tileData.Any(tile=>tile.CalderaLava);
         var art=new Dictionary<(TileSheet,int,bool),ShoreArt?>();
         var seaInk=new Dictionary<(TileSheet,int,bool),bool>();
         int columns=(w+15)/16,rows=(h+15)/16,ox=region.X/16,oy=region.Y/16;
@@ -31,7 +32,10 @@ internal sealed partial class Capture
         {
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight)return false;
             int tx=x-ox,ty=y-oy;
-            if((uint)tx<columns && (uint)ty<rows)return !tileData[ty*columns+tx].Water;
+            if((uint)tx<columns && (uint)ty<rows)
+                return tileData[ty*columns+tx] is {Water:false,CalderaLava:false};
+            if(caldera)return !MapTerrain.CalderaFloor(floor.Tiles[x,y]) ||
+                MapTerrain.AuthoredSurface(floor.Tiles[x,y]) || MapTerrain.AuthoredSurface(Upper(x,y));
             bool Pond(Tile? t)=>t!=null && DesertPond.Tile(t.TileSheet.ImageSource,t.TileIndex);
             return !location.isWaterTile(x,y) && !(location.Name=="Desert" &&
                 (Pond(floor.Tiles[x,y]) || Pond(Upper(x,y))));
@@ -40,14 +44,15 @@ internal sealed partial class Capture
         ShoreArt? Sprite(Tile? placed,bool pondRock=false)
         {
             if(placed==null)return null;
-            var t=placed is AnimatedTile animation && animation.TileFrames.Length>0?animation.TileFrames[0]:placed;
+            var t=MapTerrain.FirstFrame(placed)!;
             var sheet=t.TileSheet;
             int id=t.TileIndex;
             var key=(sheet,id,pondRock);
             if(art.TryGetValue(key,out var cached))return cached;
-            string family=ShoreCatalog.Family(sheet.ImageSource).ToLowerInvariant();
+            bool cooling=caldera && sheet.SheetWidth==9 && CalderaArt.CoolingRim(sheet.ImageSource,id);
+            string family=cooling?"volcano_caldera":ShoreCatalog.Family(sheet.ImageSource).ToLowerInvariant();
             if(sheet.SheetWidth<=0 || id<0 ||
-                !(pondRock?ShoreFit.PondRock(family,id):ShoreCatalog.Known(family,id)))return art[key]=null;
+                !(pondRock?ShoreFit.PondRock(family,id):cooling || ShoreCatalog.Known(family,id)))return art[key]=null;
             var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
             return art[key]=new ShoreArt(atlas,sheet.SheetWidth,id,family);
         }
@@ -73,8 +78,21 @@ internal sealed partial class Capture
             return seaInk[key]=true;
         }
 
+        if(caldera)
+        {
+            var sheet=location.Map.TileSheets.FirstOrDefault(t=>t.SheetWidth==9 && CalderaArt.Sheet(t.ImageSource));
+            if(sheet!=null && read(Game1.content.Load<Texture2D>(sheet.ImageSource)) is {Width:144,Height:>=64,Art:{ } stone})
+            {
+                // A straight native run beside the molten basin supplies
+                // the material for returned stone hidden by the art camera.
+                var returned=world.CalderaRock=new uint[16*32];
+                for(int row=0;row<32;row++)
+                for(int col=0;col<16;col++)
+                    returned[row*16+col]=stone[(2*16+row)*144+16+col].PackedValue|0xff000000u;
+            }
+        }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(nativeForest)
+        if(nativeForest || caldera)
         {
             // The contact test reaches at most nine texels into the
             // surrounding tiles. Keep these neighbours in the solve
@@ -103,18 +121,15 @@ internal sealed partial class Capture
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight || DryAt(x,y))return;
             var back=floor.Tiles[x,y];
             var top=Upper(x,y);
-            bool Custom(Tile? t)=>t!=null && (t.Properties.ContainsKey("StardewPBR.Material") ||
-                t.Properties.ContainsKey("StardewPBR.Height") || t.Properties.ContainsKey("StardewPBR.WaterZ") ||
-                t.Properties.ContainsKey("StardewPBR.Deck"));
-            if(Custom(back) || Custom(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
+            if(MapTerrain.AuthoredSurface(back) || MapTerrain.AuthoredSurface(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
                 ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 Terrain.BridgeTile(top.TileIndex))return;
-            Read(tx,ty,new(Water:true),false);
+            Read(tx,ty,new(Water:!caldera,CalderaLava:caldera),false);
         }
 
         void Read(int tx,int ty,TileInfo t,bool inside)
         {
-            if(!t.Water || t.Deck || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
+            if(!t.Water && !t.CalderaLava || t.Deck || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
                 t.Material is not (null or Kind.Water))return;
             int x=tx+ox,y=ty+oy;
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight ||
@@ -134,6 +149,16 @@ internal sealed partial class Capture
                 // The river interior carries a floor texture even when the
                 // seasonal water draw is clipped. It is still one plane.
                 if(inside)(forestWater??=new bool[tileData.Length])[ty*columns+tx]=true;
+                return;
+            }
+            if(t.CalderaLava)
+            {
+                // Native cooling rock draws over the animated molten sheet.
+                // Every exposed opening uses the same signed lava floor.
+                var rim=Sprite(above);
+                var lava=new Coast(edges,level,rim,null,null,rim==null);
+                if(inside)coast[ty*columns+tx]=lava;
+                else coastBorder[(tx,ty)]=lava;
                 return;
             }
             // The yard also shows isolated wetland plants. Their solid
