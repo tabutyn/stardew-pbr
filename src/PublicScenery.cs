@@ -166,7 +166,7 @@ internal sealed partial class Builder
         }
         courses.Add((lip,1));
         var builder=new Builder();
-        builder.TownFountain(outline,pixel,courses);
+        builder.TownFountain(outline,pixel,courses,Ink);
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         int depth=(int)MathF.Ceiling(outline.Max(x=>x.Y));
@@ -174,7 +174,7 @@ internal sealed partial class Builder
     }
 
     void TownFountain(Vector2[]? outline=null,Func<int,int,uint>? ink=null,
-        IReadOnlyList<(float Z,float Radius)>? courses=null)
+        IReadOnlyList<(float Z,float Radius)>? courses=null,Func<int,int,bool>? covered=null)
     {
         const int width=76;
         var rim=new List<Vector2>(2*(width+1));
@@ -218,15 +218,17 @@ internal sealed partial class Builder
         }
         var pedestal=new (float Z,float Scale)[]{(water,1),(17,1),(20,.74f),(24,.55f),(27,.84f),
             (29,.72f),(34,.42f),(39,.6f),(42,.45f),(45,.77f),(49,.62f),(52,.37f)};
+        // The captured urn replaces the top two generic rings. Keeping
+        // both would put a second lip across some of its empty texels.
         Turn(38,30,7.5f,7,24,ink==null?
-            pedestal.Concat(new[]{(54f,.42f),(55.7f,.18f)}).ToArray():pedestal);
+            pedestal.Concat(new[]{(54f,.42f),(55.7f,.18f)}).ToArray():pedestal[..^2]);
         if(ink!=null)
         {
             // The top urn has an uneven rim in the native atlas. The
             // bronze glyphs remain part of the stone, not the spray.
             bool Cap(int x,int y)
             {
-                if(x is <32 or >45 || y>11)return false;
+                if(x is <32 or >45 || y>12 || covered?.Invoke(x,y)==false)return false;
                 uint c=ink(x,y);
                 return c>>24>=128 && (c&255)>=(c>>16&255) && !PublicScenery.FountainJet(c);
             }
@@ -240,7 +242,7 @@ internal sealed partial class Builder
         {
             float dx=MathF.Cos(axis*MathF.PI/2),dy=MathF.Sin(axis*MathF.PI/2);
             var source=P(38+dx*4,30+dy*4,45);
-            TownRod(source,source+new Vector3(dx*3,-dy*3,0),1.9f,1.2f);
+            if(ink==null || axis!=1)TownRod(source,source+new Vector3(dx*3,-dy*3,0),1.9f,1.2f);
             if(ink!=null)continue;
             Vector3 Jet(float t)=>source+new Vector3(13*dx*t,-13*dy*t,21*t*(1-t)-(45-water)*t*t);
             int firstJet=faces.Count;
@@ -250,65 +252,65 @@ internal sealed partial class Builder
             transparentFaces??=new();
             for(int i=firstJet;i<faces.Count;i++)transparentFaces.Add(i);
         }
-        if(ink!=null)
+        if(ink!=null && covered!=null)
         {
-            FountainSpray(ink,17,36,27);
-            FountainSpray(ink,36,40,43);
-            FountainSpray(ink,40,59,27);
+            FountainSpray(ink,covered,17,36,27);
+            FountainSpray(ink,covered,36,40,43);
+            FountainSpray(ink,covered,40,59,27);
         }
     }
 
-    void FountainSpray(Func<int,int,uint> ink,int left,int right,int end)
+    void FountainSpray(Func<int,int,uint> ink,Func<int,int,bool> covered,int left,int right,int end)
     {
-        const int h=87;
-        var stream=new List<(float X,float Y,float Radius)>();
-        int side=right<=36?-1:left>=40?1:0;
+        const int w=76,h=87;
+        var spray=new bool[w*(end+1)];
+        var rows=new (int First,int Last)[end+1];
+        int start=-1,last=-1,runs=0;
+        float previous=0;
         for(int y=7;y<=end;y++)
         {
-            float sum=0,firstX=right,lastX=left;
+            int firstX=right,lastX=left;
+            float sum=0;
             int count=0;
             for(int x=left;x<right;x++)
             {
-                if(!PublicScenery.FountainJet(ink(x,y)))continue;
-                if(stream.Count>0 && y>12 && MathF.Abs(x+.5f-stream[^1].X)>3.5f)continue;
-                firstX=Math.Min(firstX,x+.5f);
-                lastX=x+.5f;
+                if(!covered(x,y))continue;
+                uint color=ink(x,y);
+                // The short white-cyan highlight belongs only to the crown
+                // of a falling stream. The same color can glint on the pool.
+                if(!PublicScenery.FountainJet(color) && !(y<=12 && (color&0xffffff)==0xffffc7))continue;
+                if(runs>0 && y>12 && MathF.Abs(x+.5f-previous)>3.5f)continue;
+                spray[y*w+x]=true;
+                firstX=Math.Min(firstX,x);
+                lastX=x+1;
                 sum+=x+.5f;
                 count++;
             }
             if(count==0)continue;
-            float center=sum/count;
-            float radius=Math.Clamp(count*.25f,.34f,.65f);
-            if(side!=0 && y<=11)
-            {
-                // The top of each side arc travels along the first
-                // painted row before dropping. Trace that short stroke.
-                float outside=side<0?firstX:lastX;
-                if(stream.Count==0 && count>=3)
-                    stream.Add((side<0?lastX:firstX,y+.5f,radius));
-                center=.75f*outside+.25f*center;
-            }
-            stream.Add((center,y+.5f,radius));
+            rows[y]=(firstX,lastX);
+            if(start<0)start=y;
+            last=y;
+            previous=sum/count;
+            runs++;
         }
-        // Winter contains ice instead of cyan spray. A few isolated
-        // droplets in the pool are not a connected stream.
-        if(stream.Count<8 || stream[0].Y>13)return;
-        float first=stream[0].Y,last=stream[^1].Y;
-        Vector3 At(int i)
+        // Winter ice and detached highlights in the pool do not form a
+        // falling run. A short painted gap within a stream stays open.
+        if(runs<8 || start>13)return;
+        bool Paint(int x,int y)=>(uint)x<w && y>=start && y<=last && spray[y*w+x];
+        int firstFace=faces.Count;
+        AppendPaintedVolume(w,h,Paint,(x,y,n)=>
         {
-            var (x,y,_)=stream[i];
-            float t=(y-first)/(last-first);
-            float z=46.5f-(46.5f-PublicScenery.FountainWater)*t*t;
-            return ArtCamera.Surface(x,y-h,z);
-        }
-        int start=faces.Count;
-        for(int i=0;i+1<stream.Count;)
-        {
-            int j=Math.Min(stream.Count-1,i+(i<5?1:2));
-            TownRod(At(i),At(j),stream[i].Radius,stream[j].Radius);
-            i=j;
-        }
-        (transparentFaces??=new()).UnionWith(Enumerable.Range(start,faces.Count-start));
+            var (a,b)=rows[Math.Min(y,last)];
+            if(a==b && y>start)(a,b)=rows[y-1];
+            float u=a==b?0:Math.Clamp((2f*x-a-b)/(b-a),-1,1);
+            float t=Math.Clamp((y-start)/(float)(last-start+1),0,1);
+            float height=46.5f-(46.5f-PublicScenery.FountainWater)*t*t;
+            float thickness=.22f+(.29f+.035f*n)*MathF.Sqrt(Math.Max(0,1-u*u));
+            return(Math.Min(h-y,height+thickness),Math.Max(0,height-thickness));
+        },compact:true);
+        // The same optically visible surfaces carry their transparency
+        // through orbit without throwing stone-shaped shadows.
+        (transparentFaces??=new()).UnionWith(Enumerable.Range(firstFace,faces.Count-firstFace));
     }
 
     void WoodsRuins(Design design)

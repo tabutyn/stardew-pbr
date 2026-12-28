@@ -44,6 +44,15 @@ internal static class PublicSceneryChecks
             frozen.WorldFaces.Any(f=>!f.CastsShadow && f.A.Z==PublicScenery.FountainWater && f.Normal.Z>.99f) &&
             frozen.WorldFaces.Any(f=>f.CastsShadow && f.A.Z>45),
             "native cyan jets clear the shadow caster and disappear when the stock fountain is frozen");
+        var streamPaint=(byte[])fountainPaint.Clone();
+        bool Stream(int x,int y)=>y is >=9 and <=23 && x==31-(y-9)/3;
+        for(int y=9;y<=23;y++)streamPaint[y*76+31-(y-9)/3]=1;
+        var curved=Builder.FitTownFountain(streamPaint,(x,y)=>
+            Stream(x,y)?y==9?0xffffffc7u:jet:fountainPaint[y*76+x]!=0?stone:0);
+        var optical=new Structure(curved.WorldFaces.Where(f=>!f.CastsShadow).ToArray(),76,87,61);
+        check(optical.Hit(31,9,out float highJet,out _) && optical.Hit(27,22,out float lowJet,out _) &&
+            highJet>lowJet+5 && !optical.Hit(27,10,out _,out _),
+            "a native bright fountain highlight remains part of its curved transparent jet");
         var basinSprite=new Sprite(Kind.Prop,0,0,76,87,87,61,Design.MapTownFountain);
         var basinArt=new Cutout(38,87,76,87);
         basinArt.Paint(37,40,jet);
