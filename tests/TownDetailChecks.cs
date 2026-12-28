@@ -130,6 +130,12 @@ internal static class TownDetailChecks
             !MachinePaint.MetalTexel(Design.MapHaleyHouse,127,27,67) &&
             MachinePaint.MetalTexel(Design.MapHaleyHouse,127,29,67),
             "the sun has a limited brass finish and the wide chimney has a top face");
+        int HaleyColumn(int depth)=>haley.RearDepth-depth-1;
+        check(!haley.BlocksColumn(24,HaleyColumn(9),0,4) &&
+            !haley.Hit(120,149,out _,out _) &&
+            haley.Hit(91,148,out float soil,out var soilNormal) && soilNormal.Z>.99f && MathF.Abs(soil-7)<.0001f &&
+            haley.Hit(111,148,out float planterLip,out var lip) && lip.Z>.99f && MathF.Abs(planterLip-8.3f)<.0001f,
+            "the flat doorstep is clear and the window planter has a recessed soil surface and raised rim");
         var clinic=Build(Design.MapClinicShops,239,163);
         check(clinic.Hit(13,98,out _,out var pitch) && pitch.X<-.6f && pitch.Z>.6f &&
             clinic.Hit(196,60,out _,out var flue) && flue.Y>.99f &&

@@ -18,30 +18,40 @@ internal sealed partial class Builder
 
     void MapHaleyHouse()
     {
-        // Recess the foundation with the facade. Only the two real door
-        // treads and the separate flower box project in front of it.
-        Gable(17,77,0,2,6,79,3,(0,53),(23,76),(26,76),(48,52));
-        Gable(4,66,0,2,4,75,3,(45,56),(72,83),(102,83),(128,52));
+        // Both foundations meet the same flagstones. The stair-shaped
+        // pattern on Back is paving, so it stays level outside the door.
+        Roof(16.2f,77,0,(2,52),(23,73),(26,73),(46,51));
+        Roof(16.2f,66,0,(47,54),(72,81),(101,81),(126,56));
+        // The ridge lines flatten over the two actual peaks, then
+        // fall as two independent roof courses to the shared valley.
+        Eaves(6,79,3,(0,53.15f),(2.02f,54.45f),(21.7f,73.92f),(22.65f,75.7f),
+            (23.65f,76.75f),(25.8f,76.75f),(26.8f,75.7f),(27.75f,73.8f),(48,53.75f));
+        Eaves(4,75,3,(45,55.05f),(71.02f,80.85f),(72.1f,82.85f),(73,83.9f),
+            (101.6f,83.9f),(102.25f,82.8f),(103.28f,81),(128,56.4f));
+        Box(45.6f,48,16.2f,18.5f,0,53);
         Box(108,122,44,60,49,91);
-        Box(106,124,43,61,89,94);
-        Box(109,121,46,58,94,95);
-        Box(16,34,6,19,0,3);Box(16,34,11,19,3,5);
-        Box(64,113,0,4,0,10);
+        Box(106.75f,122.75f,43,61,89,93);
+        Box(109,121,46,58,93,94);
 
-        // The brass sun is centered over the small door, not on the roof.
-        var center=P(24.5f,15,46);
-        for(int i=0;i<16;i++)
-        {
-            Vector3 Tip(int j)
+        // 292–294 are one shallow window planter, with the last painted
+        // orange band forming the front lip. The soil sits inside it.
+        Box(64.6f,112.75f,0,7.4f,0,7);
+        Box(64.6f,112.75f,0,1.35f,7,8.3f);
+        Box(64.6f,112.75f,6.35f,7.4f,7,8.3f);
+        Box(64.6f,65.55f,1.35f,6.35f,7,8.3f);
+        Box(111.8f,112.75f,1.35f,6.35f,7,8.3f);
+
+        // Use the same sixteen native rows as the brass material. The
+        // center is embossed and the eight painted rays stay thin.
+        const int height=159,start=89,end=105;
+        AppendPaintedVolume(128,end-start,(x,y)=>MachinePaint.MetalTexel(Design.MapHaleyHouse,128,x,height-start-y),
+            (x,y,_)=>
             {
-                float a=j*MathF.PI/8, r=j%2==0?8:5;
-                return P(24.5f+r*MathF.Cos(a),16,46+r*MathF.Sin(a));
-            }
-            var a=Tip(i);var b=Tip(i+1);
-            Tri(center,a,b,Vector3.UnitY);
-            var stem=Vector3.UnitY*2;
-            Quad(a,b,b-stem,a-stem,(a+b)/2-center);
-        }
+                float dx=(x-24.5f)*.24f,dy=(start+y-97)*.24f;
+                float emboss=.95f*Math.Max(0,1-dx*dx-dy*dy);
+                float z=height-start-y-15.65f;
+                return (z+emboss,z-1.05f);
+            },compact:true,origin:end-height);
     }
 
     void MapAlexHouse()
