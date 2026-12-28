@@ -4,9 +4,29 @@ namespace StardewPBR;
 
 internal static class TownFestivalArt
 {
-    internal static bool Buffet(Design model)=>model is Design.MapEggSaladBuffet or Design.MapEggPunchBuffet;
-    internal static bool Model(Design model)=>Buffet(model) ||
-        model is Design.MapFairTent or Design.MapFairCabinet;
+    internal static bool WinterFeast(Design model)=>model is Design.MapWinterFeastRoast or Design.MapWinterFeastPudding;
+    internal static bool Buffet(Design model)=>model is Design.MapEggSaladBuffet or Design.MapEggPunchBuffet || WinterFeast(model);
+    internal static int BuffetWidth(Design model)=>WinterFeast(model)?48:32;
+    internal static bool Gift(Design model)=>model is
+        Design.MapWinterGiftBlue or Design.MapWinterGiftRed or Design.MapWinterGiftGreen or Design.MapWinterSweets;
+    internal static Design GiftDesign(int tile)=>tile switch
+    {
+        728=>Design.MapWinterGiftBlue,
+        729=>Design.MapWinterGiftRed,
+        730=>Design.MapWinterGiftGreen,
+        731=>Design.MapWinterSweets,
+        _=>Design.None
+    };
+    internal static bool Model(Design model)=>Buffet(model) || Gift(model) ||
+        model is Design.MapFairTent or Design.MapFairCabinet or Design.MapWinterTree;
+
+    internal static bool DecoratedCrown(int x,int y,int tile)=>x is 1 or 2 &&
+        y is 0 or 1 && tile==584+y*32+x;
+    internal static bool DecoratedBough(int x,int y,int tile)
+    {
+        if(y==1)return x==3 && tile==889;
+        return y is >=2 and <=5 && (uint)x<4 && tile==919+(y-2)*32+(x==0?0:x==3?2:1);
+    }
 
     internal static bool TentTile(int x,int y,int tile)
     {
@@ -48,18 +68,22 @@ internal static class TownFestivalArt
 
     internal static bool BuffetTile(Design model,int x,int y,int tile)
     {
-        if((uint)x>=2 || (uint)y>=5 || !Buffet(model))return false;
-        int start=model==Design.MapEggSaladBuffet?72:0;
-        return tile==(y==4?128+x:start+y*32+x);
+        if(!Buffet(model) || (uint)x>=BuffetWidth(model)/16 || (uint)y>=5)return false;
+        int start=model switch
+        {
+            Design.MapEggSaladBuffet=>72,Design.MapWinterFeastRoast=>761,
+            Design.MapWinterFeastPudding=>758,_=>0
+        };
+        return tile==(y==4?(WinterFeast(model)?886:128)+x:start+y*32+x);
     }
 
     internal static bool Cloth(uint ink)=>(ink&0xffffff) is
-        0xd1ebba or 0x2b653a or 0x6ba46b or 0xf1fce8;
+        0xd1ebba or 0x2b653a or 0x6ba46b or 0xf1fce8 or 0x3700ff or 0x44009e or 0x001469;
 }
 
 internal sealed partial class Builder
 {
-    const int BuffetWidth=32,BuffetHeight=80;
+    const int BuffetHeight=80;
     const float Tabletop=16;
 
     enum Dish { Plate, Bowl, Bottle, Cup }
@@ -79,35 +103,63 @@ internal sealed partial class Builder
         new(3,56,10,62,1.35f,Dish.Plate)
     };
 
-    void PlainBuffet()
+    static readonly BuffetPiece[] RoastFeast={
+        new(30,47,45,61,3.25f,Dish.Bowl),new(9,22,22,34,2.6f,Dish.Bowl),
+        new(4,38,31,51,3.75f,Dish.Bowl),new(28,2,35,16,5.35f,Dish.Bottle),
+        new(37,2,44,16,5.35f,Dish.Bottle),new(34,37,43,42,1.05f,Dish.Plate),
+        new(25,21,38,31,2.6f,Dish.Bowl),new(13,12,22,17,1.05f,Dish.Plate),
+        new(7,55,16,60,1.05f,Dish.Plate)
+    };
+    static readonly BuffetPiece[] PuddingFeast={
+        new(16,9,43,22,3.85f,Dish.Bowl),new(4,25,25,41,4.2f,Dish.Bowl),
+        new(14,46,21,60,5.35f,Dish.Bottle),new(5,7,14,12,1.05f,Dish.Plate),
+        new(25,39,43,52,3.25f,Dish.Bowl),new(5,18,14,23,1.05f,Dish.Plate),
+        new(5,46,12,60,5.35f,Dish.Bottle),new(34,57,43,62,1.05f,Dish.Plate),
+        new(30,26,43,37,2.65f,Dish.Bowl)
+    };
+
+    static float BuffetLeg(int width,bool right)=>width==48?(right?43:4.5f):(right?28:3);
+    void PlainBuffet(int width)
     {
-        Box(.35f,31.65f,1,63.75f,14.45f,Tabletop);
-        Box(.35f,31.65f,.5f,2.15f,4.7f,Tabletop);
-        foreach(float x in new[]{3f,28f})
-        foreach(float depth in new[]{1f,60.9f})
+        Box(.35f,width-.35f,1,63.75f,14.45f,Tabletop);
+        Box(.35f,width-.35f,.5f,2.15f,4.7f,Tabletop);
+        foreach(bool right in new[]{false,true})
+        foreach(float depth in new[]{1f,width==48?55.6f:60.9f})
+        {
+            float x=BuffetLeg(width,right);
             Box(x-1.2f,x+1.2f,depth,depth+2.25f,0,14.45f);
+        }
     }
 
     internal static Structure FitTownBuffet(Design design,byte[] mask,Func<int,int,uint> pixel)
     {
         var builder=new Builder();
-        bool Ink(int x,int y)=>(uint)x<BuffetWidth && (uint)y<BuffetHeight &&
-            mask[y*BuffetWidth+x]!=0;
+        int width=TownFestivalArt.BuffetWidth(design);
+        bool Ink(int x,int y)=>(uint)x<width && (uint)y<BuffetHeight &&
+            mask[y*width+x]!=0;
         // The shared fifth row supplies the cloth overhang and the two
         // visible legs. The four upper rows are the horizontal table.
-        builder.AppendPaintedVolume(BuffetWidth,BuffetHeight,(x,y)=>Ink(x,y) && y<64,
+        builder.AppendPaintedVolume(width,BuffetHeight,(x,y)=>Ink(x,y) && y<64,
             (_,y,_)=>(Math.Min(Tabletop,BuffetHeight-y),14.45f),compact:true);
-        builder.AppendPaintedVolume(BuffetWidth,BuffetHeight,(x,y)=>Ink(x,y) && y>=64,
+        builder.AppendPaintedVolume(width,BuffetHeight,(x,y)=>Ink(x,y) && y>=64,
             (_,y,_)=>(Math.Max(0,BuffetHeight-y-.35f),Math.Max(0,BuffetHeight-y-2.1f)),compact:true);
-        foreach(float x in new[]{3f,28f})
-            builder.Box(x-1.17f,x+1.17f,60.9f,63.15f,0,14.45f);
+        float farLeg=width==48?55.6f:60.9f;
+        foreach(bool right in new[]{false,true})
+        {
+            float x=BuffetLeg(width,right);
+            builder.Box(x-1.17f,x+1.17f,farLeg,farLeg+2.25f,0,14.45f);
+        }
 
-        foreach(var dish in design==Design.MapEggSaladBuffet?SaladBuffet:PunchBuffet)
-            builder.BuffetDish(dish,Ink,pixel);
+        var dishes=design switch
+        {
+            Design.MapEggSaladBuffet=>SaladBuffet,Design.MapWinterFeastRoast=>RoastFeast,
+            Design.MapWinterFeastPudding=>PuddingFeast,_=>PunchBuffet
+        };
+        foreach(var dish in dishes)builder.BuffetDish(width,dish,Ink,pixel);
 
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
-        var table=new Structure(faces.ToArray(),BuffetWidth,BuffetHeight,66,true,separateShadowParts:true);
+        var table=new Structure(faces.ToArray(),width,BuffetHeight,66,true,separateShadowParts:true);
         table.UsePaintedContacts();
         return table;
     }
@@ -181,7 +233,136 @@ internal sealed partial class Builder
         return tent;
     }
 
-    void BuffetDish(BuffetPiece dish,Func<int,int,bool> ink,Func<int,int,uint> pixel)
+    void WinterTree()
+    {
+        Box(30.65f,33.4f,12.25f,15.1f,0,48);
+        Turn(32,14,30,12,12,(7,.97f),(24,1),(25,.65f),(49,.68f),(50,.33f),(71,.35f),(81,.025f));
+    }
+
+    internal static Structure FitWinterTree(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=64,h=96;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        // All four bough courses use their own painted tips. The rear
+        // canopy curls back around the trunk rather than following the
+        // width of the lowest branches up to the star.
+        var rows=new (float Center,float Radius)[h];
+        for(int y=0;y<h;y++)
+        {
+            int left=w,right=0;
+            for(int x=0;x<w;x++)
+                if(Ink(x,y)){left=Math.Min(left,x);right=Math.Max(right,x);}
+            rows[y]=left<=right?((left+right)*.5f,Math.Max(1,(right-left)*.5f)):(32,1);
+        }
+        float Bough(int x,int y,float sign)
+        {
+            var (center,radius)=rows[y];
+            float u=Math.Clamp((x-center)/radius,-1,1);
+            float taper=Math.Min(12,radius*.37f);
+            float depth=14+sign*MathF.Sqrt(Math.Max(0,1-u*u))*taper;
+            // Sway with each actual tier and retain the low needle tips.
+            return Math.Clamp(h-y-depth+.8f,.26f,h-y);
+        }
+        builder.Box(30.65f,33.4f,12.25f,15.1f,0,47);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=9,(x,y,_)=>
+        {
+            float z=Bough(x,y,-1);
+            return(z,Math.Max(0,z-1.25f));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=9 && y<86,(x,y,_)=>
+        {
+            float z=Bough(x,y,1);
+            return(z,Math.Max(0,z-1f));
+        },compact:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y<9,(x,y,_)=>
+        {
+            float z=h-y-13.1f;
+            return(z,Math.Max(0,z-2.45f));
+        },compact:true);
+        // The native gold, red and violet paint marks individual ornaments.
+        // White needle sparkles stay flush with the foliage.
+        bool Ornament(int x,int y)
+        {
+            if(!Ink(x,y) || y<10)return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return r>168 && (g is >=38 and <222 && b<91 || r>g+39 && b>g+21) ||
+                b>145 && r>54 && g+20<b;
+        }
+        builder.AppendPaintedVolume(w,h,Ornament,(x,y,adjacent)=>
+        {
+            float z=Bough(x,y,-1);
+            float raised=Math.Min(h-y,z+.25f+adjacent*.29f);
+            return(raised,Math.Max(0,z-.2f));
+        },compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var tree=new Structure(faces.ToArray(),w,h,36,true,separateShadowParts:true);
+        tree.UsePaintedContacts();
+        return tree;
+    }
+
+    void WinterGift(Design design)
+    {
+        if(design==Design.MapWinterSweets)
+        {
+            Turn(5,1.55f,3.18f,1.4f,8,(0,.73f),(6,1),(8.1f,.8f),(9.45f,.46f));
+            Turn(11,3.25f,3.18f,1.4f,8,(0,.73f),(6.2f,1),(8.35f,.8f),(9.7f,.46f));
+            return;
+        }
+        Box(1.45f,14.3f,.65f,6.8f,0,8.1f);
+        Box(5.45f,10.55f,2.25f,5.45f,8.1f,10.1f);
+    }
+
+    internal static Structure FitWinterGift(Design design,byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=16,h=16;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        if(design==Design.MapWinterSweets)
+        {
+            (float X,float Depth,float Radius) Parcel(int x,int y)=>
+                x<=7 || x==8 && y>=9?(5.1f,1.4f,3.8f):(11.15f,3.1f,3.7f);
+            builder.AppendPaintedVolume(w,h,Ink,(x,y,_)=>
+            {
+                var (center,depth,radius)=Parcel(x,y);
+                float u=Math.Clamp((x-center)/radius,-1,1);
+                float z=Math.Clamp(h-y-depth+MathF.Sqrt(1-u*u),.15f,h-y);
+                return(z,Math.Max(0,z-2.8f));
+            },compact:true);
+        }
+        else
+        {
+            // Front corners, lid line and ribbon sit at their painted
+            // coordinates. The three wrapped boxes share no colored art.
+            bool Ribbon(int x,int y)
+            {
+                if(!Ink(x,y) || y>=8 || x<2 || x>13)return false;
+                uint c=pixel(x,y);
+                int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+                return r>170 && g>110 && b<130 || design==Design.MapWinterGiftRed && b>178 && g>110;
+            }
+            builder.AppendPaintedVolume(w,h,Ink,(x,y,_)=>
+            {
+                float top=design==Design.MapWinterGiftBlue?8.3f:design==Design.MapWinterGiftRed?8.85f:8.15f;
+                float z=Math.Clamp(h-y-.85f,.2f,top);
+                return(z,Math.Max(0,z-3.3f));
+            },compact:true);
+            builder.AppendPaintedVolume(w,h,Ribbon,(_,y,_)=>
+            {
+                float z=Math.Min(h-y-.3f,9.15f)+(y<3?.6f:0);
+                return(z,Math.Max(0,z-1.15f));
+            },compact:true);
+        }
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        var gift=new Structure(faces.ToArray(),w,h,11,true,separateShadowParts:true);
+        gift.UsePaintedContacts();
+        return gift;
+    }
+
+    void BuffetDish(int width,BuffetPiece dish,Func<int,int,bool> ink,Func<int,int,uint> pixel)
     {
         var rowBounds=new (int Left,int Right)[dish.Bottom-dish.Top];
         for(int y=dish.Top;y<dish.Bottom;y++)
@@ -205,10 +386,10 @@ internal sealed partial class Builder
         // green cloth shadow on the tabletop and follow the bottle neck,
         // bowl rim, or shallow platter rather than extending the whole top.
         float cx=(dish.Left+dish.Right)*.5f,cy=(dish.Top+dish.Bottom)*.5f;
-        float width=(dish.Right-dish.Left)*.5f,height=(dish.Bottom-dish.Top)*.5f;
-        AppendPaintedVolume(BuffetWidth,BuffetHeight,Part,(x,y,neighbors)=>
+        float radiusX=(dish.Right-dish.Left)*.5f,radiusY=(dish.Bottom-dish.Top)*.5f;
+        AppendPaintedVolume(width,BuffetHeight,Part,(x,y,neighbors)=>
         {
-            float u=(x-cx)/width,v=(y-cy)/height;
+            float u=(x-cx)/radiusX,v=(y-cy)/radiusY;
             float radius=MathF.Sqrt(u*u+v*v);
             float relief=dish.Form switch
             {

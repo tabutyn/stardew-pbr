@@ -588,6 +588,42 @@ internal static class TownDetailChecks
             roofHeight>window+15 && fairTent.WorldFaces.All(f=>f.CastsShadow) &&
             TownFestivalArt.CabinetSurface(15,9,0xff2a2321)<0,
             "the fair canvas, its recessed stall opening, and cabinet vents follow their separate native surfaces");
+        var winterTableInk=new byte[48*80];
+        for(int y=5;y<72;y++)Array.Fill(winterTableInk,(byte)1,y*48+1,46);
+        var winterFeast=Builder.FitTownBuffet(Design.MapWinterFeastRoast,winterTableInk,(x,y)=>
+            x is >=8 and <=25 && y is >=40 and <=49?0xffb49983u:0xff3700ffu);
+        check(TownFestivalArt.BuffetTile(Design.MapWinterFeastRoast,2,2,827) &&
+            TownFestivalArt.BuffetTile(Design.MapWinterFeastPudding,0,3,854) &&
+            !TownFestivalArt.BuffetTile(Design.MapWinterFeastRoast,1,2,823) &&
+            winterFeast.Hit(14,45,out float roastZ,out _) &&
+            winterFeast.Hit(4,10,out float redTop,out var redNormal) &&
+            roastZ>redTop+1.3f && redNormal.Z>.99f && !winterFeast.BlocksColumn(24,33,0,12),
+            "each Winter Star menu follows its own native dishes with a flat table and a clear space underneath");
+        var firInk=new byte[64*96];
+        for(int y=1;y<95;y++)
+        {
+            int radius=y<9?4:Math.Min(30,3+y/3);
+            Array.Fill(firInk,(byte)1,y*64+32-radius,radius*2);
+        }
+        var fir=Builder.FitWinterTree(firInk,(x,y)=>
+            x is >=29 and <=31 && y is >=30 and <=33?0xff258bdfu:0xff355a08u);
+        check(TownFestivalArt.DecoratedCrown(1,0,585) && TownFestivalArt.DecoratedBough(2,4,984) &&
+            !TownFestivalArt.DecoratedBough(2,4,953) && fir.Hit(32,4,out float starZ,out _) &&
+            fir.Hit(32,50,out float boughZ,out _) && starZ>boughZ+38 &&
+            fir.BlocksColumn(32,13,0,9) && !fir.BlocksColumn(6,16,0,9) &&
+            ReferenceEquals(fir.WorldFaces,fir.Faces),
+            "the mixed-sheet native star and boughs cast from the same rooted tree with an open ground perimeter");
+        var sweetsInk=new byte[256];
+        for(int y=2;y<13;y++)
+        {
+            Array.Fill(sweetsInk,(byte)1,y*16+2,5);
+            Array.Fill(sweetsInk,(byte)1,y*16+9,5);
+        }
+        var sweets=Builder.FitWinterGift(Design.MapWinterSweets,sweetsInk,(_,_)=>0xffab58a1u);
+        check(TownFestivalArt.GiftDesign(731)==Design.MapWinterSweets &&
+            sweets.Hit(4,8,out float candyLeft,out _) && sweets.Hit(11,8,out float candyRight,out _) &&
+            candyLeft>candyRight+.8f && !sweets.Hit(8,8,out _,out _),
+            "the purple gift tile contains two rounded packages with their painted offset and gap");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&

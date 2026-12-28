@@ -307,10 +307,23 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
                 continue;
             }
-            if(art!=null && TownFestivalArt.Buffet(sprite.Design) && sprite.Width==32 && sprite.Height==80)
+            if(art!=null && TownFestivalArt.Buffet(sprite.Design) &&
+                sprite.Width==TownFestivalArt.BuffetWidth(sprite.Design) && sprite.Height==80)
             {
                 var table=Builder.FitTownBuffet(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
                 proxies[id]=proxy with {Mesh=table,Depth=table.RearDepth};
+                continue;
+            }
+            if(art!=null && sprite is {Design:Design.MapWinterTree,Width:64,Height:96})
+            {
+                var tree=Builder.FitWinterTree(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=tree,Depth=tree.RearDepth};
+                continue;
+            }
+            if(art!=null && TownFestivalArt.Gift(sprite.Design) && sprite.Width==16 && sprite.Height==16)
+            {
+                var gift=Builder.FitWinterGift(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=gift,Depth=gift.RearDepth};
                 continue;
             }
             if(art!=null && sprite is {Design:Design.MapFairTent,Width:96,Height:80})

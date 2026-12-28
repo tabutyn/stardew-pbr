@@ -287,6 +287,7 @@ internal sealed partial class MapBuildings
                 var fairLayers=map.GetLayer("AlwaysFront2") is { } highest
                     ? layers.Append(highest).ToArray():layers;
                 RegisterTownFair(walls,festivalFront,fairLayers,eventSheet);
+                RegisterWinterStar(walls,festivalFront,eventUpper,layers,eventSheet,map.TileSheets);
             }
         }
         if(festivalMap)return;
@@ -747,6 +748,43 @@ internal sealed partial class MapBuildings
                 !Matches(walls,sheet,128,x,y+4) || !Matches(walls,sheet,129,x+1,y+4))continue;
             RegisterPart(new(design,x*16,y*16,(x+2)*16,(y+5)*16),layers,sheet,
                 (u,v,id)=>TownFestivalArt.BuffetTile(design,u,v,id));
+        }
+    }
+
+    void RegisterWinterStar(MapLayer walls,MapLayer front,MapLayer upper,MapLayer[] layers,
+        TileSheet festival,IEnumerable<TileSheet> sheets)
+    {
+        var town=sheets.FirstOrDefault(s=>s.SheetWidth==32 &&
+            ShoreCatalog.Family(s.ImageSource).Equals("town",StringComparison.OrdinalIgnoreCase));
+        bool winterStar=false;
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(front.Tiles[x,y] is {TileIndex:758 or 761} table && table.TileSheet==festival &&
+                Matches(front,festival,table.TileIndex+2,x+2,y) &&
+                Matches(walls,festival,table.TileIndex+32,x,y+1) &&
+                Matches(walls,festival,886,x,y+4) && Matches(walls,festival,888,x+2,y+4))
+            {
+                var feast=table.TileIndex==761?Design.MapWinterFeastRoast:Design.MapWinterFeastPudding;
+                RegisterPart(new(feast,x*16,y*16,(x+3)*16,(y+5)*16),layers,festival,
+                    (u,v,id)=>TownFestivalArt.BuffetTile(feast,u,v,id));
+            }
+            if(town==null || !Matches(upper,festival,585,x,y) ||
+                !Matches(upper,festival,586,x+1,y) || !Matches(upper,festival,617,x,y+1) ||
+                !Matches(walls,town,983,x-1,y+4) || !Matches(walls,town,1017,x+2,y+5))continue;
+            var tree=new Site(Design.MapWinterTree,(x-1)*16,y*16,(x+3)*16,(y+6)*16);
+            RegisterPart(tree,layers,festival,TownFestivalArt.DecoratedCrown);
+            RegisterPart(tree,layers,town,TownFestivalArt.DecoratedBough);
+            winterStar=true;
+        }
+        if(!winterStar)return;
+        for(int y=0;y<walls.LayerHeight;y++)
+        for(int x=0;x<walls.LayerWidth;x++)
+        {
+            if(walls.Tiles[x,y] is not {TileIndex:>=728 and <=731} gift || gift.TileSheet!=festival)
+                continue;
+            RegisterPart(new(TownFestivalArt.GiftDesign(gift.TileIndex),x*16,y*16,
+                (x+1)*16,(y+1)*16),layers,festival,(_,_,index)=>index==gift.TileIndex);
         }
     }
 

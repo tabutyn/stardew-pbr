@@ -149,6 +149,8 @@ internal enum Design
     TownTrough, TownPlantedBox, TownCap, TownSeed, TownLeaves, TownRailStart, TownRailEnd,
     TownRailFoot, TownParapet, TownFlowerCluster, TownHallSteps, TownBridgeRail, TownBrokenFence, TownClayPot, TownFeedBowl,
     MapEggSaladBuffet, MapEggPunchBuffet, MapFairTent, MapFairCabinet,
+    MapWinterFeastRoast, MapWinterFeastPudding, MapWinterTree,
+    MapWinterGiftBlue, MapWinterGiftRed, MapWinterGiftGreen, MapWinterSweets,
 }
 
 internal static class Designs
