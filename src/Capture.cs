@@ -1592,7 +1592,7 @@ internal sealed partial class Capture
         var summitProp=landmark is { } summitSite && SummitArt.Model(summitSite.Design)?summitSite.Design:Design.None;
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
-        int desertIndex=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
+        int tile16=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
         int tileColumns=(w+15)/16;
         if(volcano && k==Kind.Water && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
             tileData[ty*tileColumns+tx].Molten)return;
@@ -1624,16 +1624,16 @@ internal sealed partial class Capture
             tileData[ty*tileColumns+tx].SewerChannel && floors[ty*tileColumns+tx] is {Columns:SewerArt.Columns} floorSewer &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0 &&
             Terrain.MatchesBack(tex.Name,floorSewer.Sheet,floorSewer.Columns,floorSewer.Tile,lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y);
-        bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(desertIndex) ||
-            desertTile.DesertNorth && (DesertCliff.NorthRock(desertIndex) ||
-                tx+region.X/16<10 && DesertCliff.WestRock(desertIndex)) ||
-            desertTile.DesertSouth && DesertCliff.SouthRock(desertIndex) ||
-            desertTile.DesertMesa && DesertCliff.MesaRock(desertIndex));
+        bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(tile16) ||
+            desertTile.DesertNorth && (DesertCliff.NorthRock(tile16) ||
+                tx+region.X/16<10 && DesertCliff.WestRock(tile16)) ||
+            desertTile.DesertSouth && DesertCliff.SouthRock(tile16) ||
+            desertTile.DesertMesa && DesertCliff.MesaRock(tile16));
         if(desertTile.DesertMesa && tex.Name=="maps/deserttiles_extended" &&
             DesertCliff.MesaCarving(tx+region.X/16,ty+region.Y/16,
                 (int)MathF.Round(xy.X/16)+3*(int)MathF.Round(xy.Y/16)))k=Kind.Ground;
         if(desertTile.DesertRim &&
-            DesertCliff.FossilRim(tx+region.X/16,ty+region.Y/16,desertIndex))k=Kind.Ground;
+            DesertCliff.FossilRim(tx+region.X/16,ty+region.Y/16,tile16))k=Kind.Ground;
         if(desertFace)
         {
             if(world.Rock==null && tex.Art is { } stoneArt && tex.Width==256 && tex.Height>=160)
@@ -2132,7 +2132,7 @@ internal sealed partial class Capture
         }
         bool meadowStone=tex.Art!=null && tex.Width==16*16 && tex.Name.EndsWith("outdoorstilesheet2") &&
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
-            tileData[ty*tileColumns+tx].MeadowCliff && MeadowlandCliffs.Rock(desertIndex);
+            tileData[ty*tileColumns+tx].MeadowCliff && MeadowlandCliffs.Rock(tile16);
         bool rock=vineWall || portalTile || trailStone || cavernStone || meadowStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
