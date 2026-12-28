@@ -368,33 +368,59 @@ internal sealed partial class Builder
     {
         // The bay fronts turn through 45 degrees on each side of the
         // recessed panels. A second shallow notch separates the ribs.
-        Box(16,176,23,75,0,74);
+        Box(16,112,23,75,0,74);
+        Box(112,144,24,75,0,74);
+        Box(144,176,23,75,0,74);
         foreach(int x in new[]{16,144})
         {
             Extrude(14,25,6,0,new (float,float)[]{(x,74),(x+5,74),(x+14,74),
                 (x+16,74),(x+18,74),(x+27,74),(x+32,74)},
                 u=>14+MathF.Max(MathF.Max(0,5-MathF.Min(u-x,x+32-u)),2-MathF.Abs(u-x-16)));
         }
-        Extrude(16,25,0,0,new (float,float)[]{(48,74),(51,74),(54,74),(74,74)},
+        Extrude(16,25,6.1f,0,new (float,float)[]{(48,74),(51,74),(54,74),(74,74)},
             u=>16+MathF.Max(0,3-MathF.Abs(u-51)));
-        Box(116,144,16,25,0,74);
-        Box(74,116,16,25,0,74);
+        Box(112,144,16,25,8.1f,74);
+        Box(74,112,16,25,0,74);
+        // Trace the lower bevels independently. The shorter inner
+        // wall has its footing behind the separate recruitment board.
+        MarketFoot((16,21.9f),(17.5f,19.4f),(18.5f,18.4f),(19.5f,17.35f),
+            (20.5f,17.35f),(21.5f,16.4f),(43.5f,16.4f),(46.5f,19.4f),(50.5f,19.4f),
+            (51.5f,18.4f),(52.5f,17.35f),(53.5f,16.4f),(74,16.4f));
+        MarketFoot((144,19.4f),(146.5f,19.4f),(149.5f,16.4f),(170.5f,16.4f),
+            (171.5f,17.35f),(172.5f,17.35f),(174.5f,19.4f),(176,21.9f));
         // The long horizontal fold on either side of the entry follows
         // the same turns as the two blue housings below it.
         foreach(int x in new[]{16,144})
             Extrude(12,19,20,0,new (float,float)[]{(x,24),(x+5,24),(x+27,24),(x+32,24)},
                 u=>12+MathF.Max(0,5-MathF.Min(u-x,x+32-u)));
         Box(48,74,13,18,20,24);Box(116,144,13,18,20,24);
-        Box(0,192,4,79,69,77);
-        Box(1,191,4,9,77,81);Box(1,191,74,79,77,81);
+        Box(0,192,4,79,73.05f,77);
+        Box(1,191,4,9,77,81);
+        Box(1,191,74,79,77,80.35f);
+        for(int tile=0;tile<12;tile++)
+            Box(tile==0?2:tile*16+1,tile==11?190:(tile+1)*16,74,79,80.35f,81);
+        Box(0,1,77.2f,79,77,79);
+        Box(191,192,77.2f,79,77,79);
         Box(1,6,9,74,77,81);Box(186,191,9,74,77,81);
-        Box(16,46,46,56,77,80);
+        // The native roof vent starts at row 30. Its seven dark
+        // slots are openings with metal ribs seated on the roof.
+        Box(15,47,37.85f,40.4f,77,80.65f);
+        Box(15,47,47.35f,49.25f,77,80.65f);
+        Box(15,18,40.4f,47.35f,77,80.65f);
+        Box(44,47,40.4f,47.35f,77,80.65f);
+        for(int x=20;x<=40;x+=4)Box(x,x+2,40.4f,47.35f,77,80.65f);
         foreach(int x in new[]{8,184})
         {
-            Box(x-7,x+7,0,15,0,3);
-            Turn(x,7,5,6,14,(2,1),(70,1));
+            Box(x-8,x+8,0,9.2f,0,3);
+            Turn(x,4.75f,5,4.35f,18,(2.8f,1),(73.25f,1));
         }
         Box(67,134,2,6,69,80);
+
+        void MarketFoot(params (float X,float Depth)[] edge)
+        {
+            var front=edge.ToDictionary(point=>point.X,point=>point.Depth);
+            Extrude(16,25,0,0,edge.Select(point=>(point.X,6.2f)).ToArray(),x=>front[x]);
+        }
     }
 
     void MapFishShop()

@@ -115,6 +115,13 @@ internal static class TownDetailChecks
             !TownDetails.MarketInk(14,935) && !TownDetails.MarketInk(177,935) &&
             TownDetails.MarketInk(8,935) && TownDetails.MarketInk(184,935),
             "diagonal shopfront panels and triangular notch retain the paving on both sides");
+        int ventDepth=market.RearDepth-45;
+        float roofPlane=market.Column(50,ventDepth);
+        check(Enumerable.Range(0,7).All(i=>MathF.Abs(market.Column(18+4*i,ventDepth)-roofPlane)<.0001f &&
+                market.Column(20+4*i,ventDepth)-roofPlane is >3.3f and <3.6f) &&
+            market.Hit(21,139,out _,out _) && !market.Hit(16,139,out _,out _) &&
+            !market.Hit(112,136,out _,out _) && market.Hit(7,155,out _,out _),
+            "Joja's seven vent slots open onto the roof and the façade footings leave the board separate");
         check(ModelLights.Emits(Design.MapMarket) && ModelLights.Lamps(Design.MapMarket).Count()==2 &&
             TownDetails.JoinBoard(116,969) && !TownDetails.JoinBoard(116,967) &&
             Build(Design.MapTownBin,16,32).Hit(11,13,out _,out var lid) && lid.Z>.99f,
