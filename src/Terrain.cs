@@ -838,6 +838,11 @@ internal sealed partial class Terrain
         next.RespectCoastEdits();
         if(next.HasElevationEdits)
         {
+            if(returnDetail.Count!=0)
+            {
+                next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
+                next.MatchReturnEdges();
+            }
             int first=next.editedLeft,end=next.editedRight;
             for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);
             next.BuildFloor(frame,first,end);
@@ -1343,7 +1348,7 @@ internal sealed partial class Terrain
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>GradedCourse(i)?CourseHeight(i):HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
@@ -1374,6 +1379,7 @@ internal sealed partial class Terrain
     float BareSupport(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
+        if(GradedCourse(i))return CourseEdges(i).Bottom;
         if(HasCorners(i))return Corners(i).Bottom;
         if(foot>0 && foot<h)
         {
@@ -1385,7 +1391,13 @@ internal sealed partial class Terrain
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};
     public Vector3 FaceNormal(int i)
     {
-        if(GradedCourse(i))return Corners(i).Normal;
+        if(GradedCourse(i))
+        {
+            if(ReturnDetail(i) is not { } parts)return Corners(i).Normal;
+            var n=parts[parts.Length/2].Normal;
+            if((parts.Length&1)==0)n+=parts[parts.Length/2-1].Normal;
+            return Vector3.Normalize(new Vector3(n.X*parts.Length,n.Y,n.Z));
+        }
         if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
         var (a,b)=Edges(i);
         float slope=(CrossSlope(i)+CrossSlope(i+w))*.5f;
@@ -1404,7 +1416,7 @@ internal sealed partial class Terrain
             {
                 if(Traced(i) || GradedCourse(i))
                 {
-                    var (a,b)=GradedCourse(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
+                    var (a,b)=GradedCourse(i)?CourseEdges(i):Edges(i);
                     float start=y+a,end=y+1+b;
                     int first=(int)MathF.Ceiling(MathF.Min(start,end)-.5f);
                     int last=(int)MathF.Ceiling(MathF.Max(start,end)-.5f)-1;
