@@ -324,6 +324,16 @@ internal static class SpriteSkin
                 proxies[id]=proxy with { Mesh=paintedHall };
                 continue;
             }
+            if(sprite.Design==Design.MapBlacksmith && sprite.Width==80 && sprite.Height==127 && art!=null)
+            {
+                uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
+                var shell=Builder.TownBlacksmithShell(Pixel);
+                var smith=Shape(shell,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TownNative.BlacksmithInset(x,y,Pixel(x,y)),keepForward:true);
+                smith.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=smith,Depth=smith.RearDepth};
+                continue;
+            }
             if(sprite.Design==Design.MapSamHouse && sprite.Width==128 && sprite.Height==164 && art!=null)
             {
                 var house=Shape(template,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
@@ -391,7 +401,7 @@ internal static class SpriteSkin
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
         bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false,
-        Func<int,int,float>? surfaceOffset=null)
+        Func<int,int,float>? surfaceOffset=null,bool keepForward=false)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -443,7 +453,8 @@ internal static class SpriteSkin
                 low+=far[seed]+shift;
                 n++;
             }
-            float z=n==0?0:Math.Clamp(high/n,Math.Min(minimumHeight,h-y),h-y);
+            float upper=h-y+(keepForward?template.ForwardDepth:0);
+            float z=n==0?0:Math.Clamp(high/n,Math.Min(minimumHeight,h-y),upper);
             float rear=n==0?0:Math.Clamp(low/n,0,Math.Max(0,z-.28f));
             if(roots!=null)
             {

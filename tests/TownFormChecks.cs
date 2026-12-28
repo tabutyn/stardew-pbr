@@ -79,6 +79,20 @@ internal static class TownFormChecks
         check(blacksmith.Hit(38,9,out _,out _) && !blacksmith.Hit(77,28,out _,out _) &&
               blacksmith.Hit(33,116,out _,out _) && blacksmith.Hit(66,16,out _,out var flue) && flue.Z>.99f,
             "forge keeps its own five tile gable and the chimney cap, separate from the pipe");
+        uint ForgePaint(int x,int y)=>x is >=59 and <=69 && y is >=76 and <=88?0xff175375u:
+            x is >=18 and <=28 && y is >=104 and <=116 ||
+            x is >=13 and <=21 && y is >=118 and <=126?0xff1c0f51u:
+            x is >=26 and <=35 && y is >=114 and <=126?0xff444749u:0xff0b0e13u;
+        var nativeForge=Builder.TownBlacksmithShell(ForgePaint);
+        var forgePaint=Enumerable.Range(0,80*127).Select(i=>
+            nativeForge.Hit(i%80,i/80,out _,out _)?(byte)1:(byte)0).ToArray();
+        var forgeFit=SpriteSkin.Shape(nativeForge,forgePaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+            surfaceOffset:(x,y)=>TownNative.BlacksmithInset(x,y,ForgePaint(x,y)),keepForward:true);
+        check(forgeFit.WorldFaces.Any(f=>f.CastsShadow && f.A.Y>.3f && f.A.X is >=59 and <=69) &&
+            forgeFit.Hit(23,108,out float highBarrel,out _) && forgeFit.Hit(30,120,out float lowBucket,out _) &&
+            highBarrel>lowBucket+5 && TownNative.BlacksmithInset(34,70,0xff0b0e13u)<0 &&
+            ReferenceEquals(forgeFit.Faces,forgeFit.WorldFaces),
+            "the smith has an overhanging painted sign, recessed iron window and independently seated shelf vessels");
         var museum=Build(Design.MapMuseum,144,128);
         check(museum.Hit(5,127,out float plinth,out var siding) && plinth<1 && siding.Y>.99f &&
             museum.Hit(133,127,out float wing,out _) && wing<1 &&

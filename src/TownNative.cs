@@ -43,6 +43,14 @@ internal static class TownNative
         return (ink>>24)>=128 && (g>r+18 && b>g+8 || (ink&0xffffff)==0xbdc9c1)?-1.15f:0;
     }
 
+    internal static float BlacksmithInset(int x,int y,uint ink)
+    {
+        if(x is >=48 and <=62 && y is >=96 and <=123)return -.85f;
+        bool window=x is >=30 and <=49 && y is >=61 and <=81;
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        return window && r<75 && g<75 && b<75?-1.7f:0;
+    }
+
     internal static bool GroundPlant(Design d)=>d is Design.TownBloom or Design.TownLeaves or Design.TownFlowerCluster;
 
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownTrough or Design.TownPlantedBox or

@@ -157,7 +157,7 @@ internal sealed partial class Builder
         Box(16,30,20,30,79,80);
     }
 
-    void MapBlacksmith()
+    void MapBlacksmith(bool previewShelf=true)
     {
         // The five-tile gable rises 38 rows above the painted eave.
         // Roof overhang, siding and recessed bays use distinct planes.
@@ -173,10 +173,68 @@ internal sealed partial class Builder
         Box(76.25f,79.4f,.5f,38,36,46);
         Box(60,73,27.5f,38.25f,48,77.5f);
         Box(60,73.25f,27.25f,38.25f,77.5f,78.75f);
+        if(!previewShelf)return;
         Turn(24,5,6,4,14,(0,.8f),(11,1),(19,.9f),(21,1));
         Turn(16,3,4,3,12,(0,.8f),(5,1),(9,.84f));
         Turn(30,3,5,3,12,(0,.65f),(6,1),(11,.8f),(13,.51f),(14,.75f));
         Box(5,10,3,7,0,23);
+    }
+
+    internal static Structure TownBlacksmithShell(Func<int,int,uint> ink)
+    {
+        const int w=80,h=127;
+        var builder=new Builder();
+        builder.MapBlacksmith(previewShelf:false);
+        bool Colored(int x,int y)=>ink(x,y)>>24>=128;
+        bool Warm(int x,int y)
+        {
+            uint c=ink(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return c>>24>=128 && r-g>=23 && r-b>=12;
+        }
+        bool Coal(int x,int y)
+        {
+            uint c=ink(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return c>>24>=128 && (r>=45 && Math.Abs(r-g)<=9 && Math.Abs(g-b)<=12 ||
+                x is >=27 and <=34 && y is >=116 and <=121);
+        }
+        // The stock paint has one tall stave barrel behind a small red
+        // vessel and a low charcoal bucket. Their widths and upper
+        // borders come from their source colors inside the two bays.
+        Vessel(18,30,104,119,17.2f,4.9f,9.6f,Warm);
+        Vessel(13,25,116,127,6.85f,1.1f,5.1f,Warm);
+        Vessel(24,37,114,127,8.7f,.9f,6.2f,Coal,open:true);
+        builder.AppendPaintedVolume(w,h,(x,y)=>x is >=58 and <70 && y is >=75 and <89 &&
+            Colored(x,y) && (Warm(x,y) || (ink(x,y)&0xffffff)==0x08090c),(x,y,_)=>
+        {
+            // The painted ring stands proud of the inset coal symbol.
+            float offset=x is >=61 and <=67 && y is >=80 and <=86?.30f:-.75f;
+            return (h-y-offset,h-y-1.2f);
+        },compact:true);
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,52,true,forwardDepth:1,separateShadowParts:true);
+
+        void Vessel(int left,int right,int top,int bottom,float height,float near,float far,Func<int,int,bool> material,bool open=false)
+        {
+            int min=right,max=left;
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+                if(material(x,y)){min=Math.Min(min,x);max=Math.Max(max,x+1);}
+            if(min>=max)return;
+            float center=(min+max)*.5f,radius=(max-min)*.5f;
+            builder.AppendPaintedVolume(w,h,
+                (x,y)=>x>=left && x<right && y>=top && y<bottom && material(x,y),(x,y,_)=>
+                {
+                    float t=Math.Clamp((x-center)/radius,-1,1);
+                    float edge=(1-MathF.Sqrt(1-t*t))*1.35f;
+                    float z=Math.Clamp(h-y-near-edge,0,height);
+                    if(open && x is >=27 and <=34 && y is >=116 and <=119)
+                        z=Math.Min(z,4.4f);
+                    return (z,Math.Clamp(h-y-far+edge,0,z));
+                },compact:true);
+        }
     }
 
     void MapTrailer()
