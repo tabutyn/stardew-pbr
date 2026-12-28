@@ -46,7 +46,7 @@ internal sealed class LiveLighting
     // The editor needs a bare map. In play the game draws every tree
     // and building again, so the lens and the lights need their owners too.
     internal bool LaunchBareMap { get; set; }
-    (OrbitDrag Press,Point Hit,int X,int Y,bool Fit)? awaitingEditor;
+    (OrbitDrag Press,Point Hit,int X,int Y)? awaitingEditor;
     bool BareMap(GameLocation location)=>TerrainReview(location) &&
         (LaunchBareMap || awaitingEditor.HasValue || TerrainEditorOpen);
     internal bool TerrainEditorOpen=>orbit?.ElevationReview==true;
@@ -181,7 +181,7 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false,bool fit=false)
+    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false)
     {
         if(!CanStartOrbit || shown is not View view || Renderer is not { } renderer)return false;
         try
@@ -189,7 +189,7 @@ internal sealed class LiveLighting
             var scene=renderer.Scene;
             if(elevation && TerrainReview(Game1.currentLocation) && !scene.Frame.TerrainReview)
             {
-                awaitingEditor=(drag,hit,x,y,fit);
+                awaitingEditor=(drag,hit,x,y);
                 delay=1;
                 return true;
             }
@@ -211,9 +211,8 @@ internal sealed class LiveLighting
                     if(farm==location && !saved.SameGeometry(before))delay=1;
                     return saved;
                 },lanternPosition,elevation,ReviewNote,dragging,
-                ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,map,season,
+                ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,
                 ReviewYard.IsObjectReviewMap(name)?ReviewApprove:null);
-            if(fit)orbit.QueueAutoFit();
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
@@ -361,9 +360,9 @@ internal sealed class LiveLighting
                         orbit.receiveKeyPress(noteKey);
                     }
                     else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.Z or SButton.R or SButton.H
-                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.I or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
-                        orbit.ElevationReview && e.Button is SButton.D1 or SButton.D2 or SButton.D3 or SButton.D4
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.G or SButton.V or SButton.Enter ||
+                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
+                        orbit.ElevationReview && e.Button is SButton.D2 or SButton.D3 or SButton.D4
+                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||
                         orbit.GuideEditing && e.Button is SButton.T or SButton.B or SButton.E ||
                         e.Button==SButton.P && orbit.CanApproveSprite) &&
                         e.Button.TryGetKeyboard(out var orbitKey))
@@ -375,12 +374,12 @@ internal sealed class LiveLighting
                     return;
                 }
             }
-            if(e.Button is SButton.H or SButton.I && Context.IsPlayerFree && CanStartOrbit)
+            if(e.Button==SButton.H && Context.IsPlayerFree && CanStartOrbit)
             {
                 helper.Input.Suppress(e.Button);
                 var (x,y)=OrbitPointer(e.Cursor);
                 var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
-                BeginOrbit(new(default,x,y),hit,x,y,elevation:true,fit:e.Button==SButton.I);
+                BeginOrbit(new(default,x,y),hit,x,y,elevation:true);
                 return;
             }
             if(e.Button==SButton.Q && enabled && Context.IsPlayerFree && Available())
@@ -620,7 +619,7 @@ internal sealed class LiveLighting
                 if(bare && awaitingEditor is { } request && CanStartOrbit)
                 {
                     awaitingEditor=null;
-                    BeginOrbit(request.Press,request.Hit,request.X,request.Y,elevation:true,fit:request.Fit);
+                    BeginOrbit(request.Press,request.Hit,request.X,request.Y,elevation:true);
                 }
                 if(bare!=BareMap(location) && delay<=0)delay=1;
             }

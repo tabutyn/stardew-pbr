@@ -197,44 +197,6 @@ internal static class CliffTracing
         static (int,int) Other(CliffEdge edge,(int,int) point)=>(edge.X,edge.Y)==point?edge.Next:(edge.X,edge.Y);
     }
 
-    internal static ElevationEdits Refit(ElevationEdits draft,CliffLayout layout,MapRegion view,
-        Func<int,int,bool> stone)
-    {
-        var source=draft.Fronts.ToDictionary(f=>f.Edge);
-        bool changed=false;
-        foreach(var role in new[]{CliffLine.Crest,CliffLine.Toe})
-        {
-            var visited=new HashSet<CliffEdge>();
-            foreach(var front in layout.Edits.Fronts.OrderBy(f=>f.Edge.X))
-            {
-                var course=new List<CliffFront>();
-                CliffFront? next=front;
-                while(next is CliffFront f && InView(f) && visited.Add(f.Edge))
-                {
-                    course.Add(f);
-                    next=layout.NextGuide(f.Edge,true);
-                }
-                if(course.Count==0)continue;
-                var rough=course.ToDictionary(f=>f.Edge.X,f=>f.Anchor(role)!.Value);
-                var result=Fit(rough,role,stone,true,8);
-                for(int i=0;i<result.Length;i++)
-                {
-                    var sample=result[i];
-                    if(!sample.Fitted)continue;
-                    var old=source[layout.Source(course[i].Edge)];
-                    var fitted=role==CliffLine.Crest?old with {Crest=sample.Row,CrestSnap=true}:
-                        old with {Toe=sample.Row,ToeSnap=true};
-                    if(fitted==old || old.Rise.HasValue && !fitted.Rise.HasValue)continue;
-                    source[old.Edge]=fitted;
-                    changed=true;
-                }
-            }
-            bool InView(CliffFront f)=>f.Anchor(role) is float row &&
-                view.Contains(f.Edge.X*Cell+Cell/2,(int)MathF.Round(row+f.Offset(role)));
-        }
-        return changed?draft with {Fronts=draft.Fronts.Select(f=>source[f.Edge]).ToArray()}:draft;
-    }
-
     readonly record struct Face(int Column,int Crest,int Toe,bool CrestVisible,bool ToeVisible);
 
     internal static ElevationEdits SurveyCapture(ElevationEdits draft,Scene scene,Terrain land)

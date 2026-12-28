@@ -4,6 +4,7 @@ namespace StardewPBR;
 
 internal static class CrestSketch
 {
+    const float RedrawReach=6;
     internal static Dictionary<CliffEdge,float> Trace(IReadOnlyList<Vector2> points,float height,
         TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing)
     {
@@ -112,7 +113,6 @@ internal static class CrestSketch
         TerrainGuideInk guides,IReadOnlySet<CliffEdge> existing,CliffLine role,Func<int,int,bool>? rock=null)
     {
         if(points.Count<2)return draft;
-        var original=draft;
         var axis=CliffContours.RunAxis(points);
         var nearby=guides.Segments.Where(path=>path.A!=path.B && TerrainGuideInk.SameLine(role,path.Part.Line))
             .ToLookup(path=>Bucket((path.A+path.B)*.5f));
@@ -124,6 +124,8 @@ internal static class CrestSketch
                 Candidates(i).Any(g=>g.Part.Line==CliffLine.Single && guides.Line(g.Part)!=role &&
                     TerrainGuideInk.DistanceSquared(points[i],g.A,g.B)<.01f &&
                     TerrainGuideInk.DistanceSquared(points[i+1],g.A,g.B)<.01f));
+        var original=draft;
+        var stroke=points;
         var (firstJoint,lastJoint)=retrace?default:Junctions(points,guides,role,axis);
         points=SnapEnds(points,axis,firstJoint,lastJoint);
         var owners=new TerrainGuideSegment?[points.Count-1];
@@ -249,7 +251,7 @@ internal static class CrestSketch
                     front with {Crest=row,CrestDrawn=true,CrestSnap=false,CrestNudge=0}:front;
             }
         }
-        var joined=AddJunctions(edited,guides,firstJoint,lastJoint);
+        var joined=FollowJunctions(original,AddJunctions(edited,guides,firstJoint,lastJoint),guides,stroke,role);
         return role==CliffLine.Single?joined.StepNewEdges(original,rock):joined;
 
         bool AtJunction(TerrainGuideSegment path)=>firstJoint?.Guide.Part==path.Part || lastJoint?.Guide.Part==path.Part;
@@ -295,7 +297,7 @@ internal static class CrestSketch
         TerrainGuideSegment? NearEnd(IEnumerable<TerrainGuideSegment> paths,Vector2 point)
         {
             TerrainGuideSegment? closest=null;
-            float distance=ElevationEdits.Cell*ElevationEdits.Cell;
+            float distance=RedrawReach*RedrawReach;
             foreach(var path in paths)
             {
                 if(guides.Line(path.Part)!=role || AtJunction(path) || path.A==path.B)continue;
@@ -312,7 +314,7 @@ internal static class CrestSketch
             var direction=Vector2.Normalize(b-a);
             var middle=(a+b)*.5f;
             TerrainGuideSegment? best=null;
-            float distance=ElevationEdits.Cell*ElevationEdits.Cell;
+            float distance=RedrawReach*RedrawReach;
             foreach(var candidate in paths)
             {
                 if(AtJunction(candidate))continue;
@@ -338,6 +340,7 @@ internal static class CrestSketch
     {
         if(points.Count<2)return original;
         points=ink.ExtendBase(points,stone);
+        var stroke=points;
         var axis=CliffContours.RunAxis(points);
         var (firstJoint,lastJoint)=Junctions(points,ink,CliffLine.Toe,axis);
         points=SnapEnds(points,axis,firstJoint,lastJoint);
@@ -384,7 +387,8 @@ internal static class CrestSketch
         var unused=edited.Where(e=>!old.Contains(e) && !exact.Contains(e))
             .Select(e=>new TerrainGuidePart(e,CliffLine.Toe)).ToHashSet();
         if(unused.Count!=0)drawn=drawn.EraseInk(unused,new HashSet<(int,int)>());
-        return BaseContacts.Resolve(AddJunctions(drawn,ink,firstJoint,lastJoint));
+        return BaseContacts.Resolve(FollowJunctions(original,AddJunctions(drawn,ink,firstJoint,lastJoint),
+            ink,stroke,CliffLine.Toe));
     }
 
     internal static ElevationEdits DrawBase(ElevationEdits draft,IReadOnlyList<Vector2> points,
@@ -566,11 +570,149 @@ internal static class CrestSketch
         }));
     }
 
+    static ElevationEdits FollowJunctions(ElevationEdits before,ElevationEdits after,TerrainGuideInk ink,
+        IReadOnlyList<Vector2> stroke,CliffLine role)
+    {
+        // Only an existing shared vertex can pull a neighboring line.
+        // A stroke near two unrelated guides should never weld them.
+        if(ink.Connections.Dots.Count==0)return after;
+        const float reach=RedrawReach*RedrawReach;
+        var trace=stroke.Zip(stroke.Skip(1)).Where(pair=>pair.First!=pair.Second).ToArray();
+        var min=stroke.Aggregate(Vector2.Min)-new Vector2(RedrawReach);
+        var max=stroke.Aggregate(Vector2.Max)+new Vector2(RedrawReach);
+        var joints=ink.Connections.Dots.Where(p=>p==Vector2.Clamp(p,min,max)).ToArray();
+        if(joints.Length==0)return after;
+
+        var old=ink.Segments.Where(s=>s.Exact && s.A!=s.B)
+            .SelectMany(s=>new[]{(s.A,s),(s.B,s)}).ToLookup(entry=>entry.Item1,entry=>entry.s);
+        var pieces=after.Stencils.ToList();
+        var ends=pieces.Select((part,i)=>(part,i)).Where(x=>x.part.A!=x.part.B)
+            .SelectMany(x=>new[]{(x.part.A,x.i),(x.part.B,x.i)}).ToLookup(x=>x.Item1,x=>x.i);
+        var crests=after.CrestEdges.ToHashSet();
+        var fresh=pieces.Except(before.Stencils).Where(s=>Role(s.Part)==role && s.A!=s.B).ToArray();
+        var targets=new HashSet<Vector2>();
+        var modified=new HashSet<int>();
+        foreach(var joint in joints)
+        {
+            var drawn=old[joint].Where(s=>ink.Line(s.Part)==role).ToArray();
+            if(drawn.Length==0 || !old[joint].Any(s=>ink.Line(s.Part)!=role))continue;
+
+            float best=reach;
+            Vector2? hand=null;
+            foreach(var (a,b) in trace)
+            {
+                if(!drawn.Any(s=>MathF.Abs(Vector2.Dot(Vector2.Normalize(b-a),Vector2.Normalize(s.B-s.A)))>=.82f))
+                    continue;
+                var at=TerrainGuideInk.ClosestPoint(joint,a,b);
+                float distance=Vector2.DistanceSquared(joint,at);
+                if(distance>=best)continue;
+                best=distance;
+                hand=at;
+            }
+            if(hand is not Vector2 point || best<.25f)continue;
+            var contact=fresh.Where(s=>TerrainGuideInk.DistanceSquared(point,s.A,s.B)<=2 &&
+                TerrainGuideInk.DistanceSquared(joint,s.A,s.B)<=reach)
+                .OrderBy(s=>TerrainGuideInk.DistanceSquared(point,s.A,s.B)).FirstOrDefault();
+            if(contact==default)continue;
+            var atContact=TerrainGuideInk.ClosestPoint(point,contact.A,contact.B);
+            var target=new Vector2(MathF.Round(atContact.X),MathF.Round(atContact.Y));
+            if(target==joint || !targets.Add(target) || ends.Contains(target) &&
+               target!=contact.A && target!=contact.B)continue;
+
+            // Ease the attachment into short, unbranched neighboring ink.
+            // Keep the next corner and the rest of each line fixed.
+            var moves=new Dictionary<Vector2,Vector2>{{joint,target}};
+            var trimmed=new Dictionary<int,GuideStencil>();
+            var shift=target-joint;
+            float blend=Math.Max(10,shift.Length()*3);
+            foreach(int index in ends[joint])
+            {
+                if(TrimToContact(index,joint,target,trimmed))continue;
+                var node=joint;
+                int current=index;
+                float run=0;
+                while(!modified.Contains(current))
+                {
+                    var part=pieces[current];
+                    var next=part.A==node?part.B:part.A;
+                    run+=Vector2.Distance(node,next);
+                    if(run>=blend || next==joint || ends[next].Count()!=2 ||
+                        ends[next].Any(i=>Role(pieces[i].Part)!=Role(part.Part)))break;
+                    var p=next+shift*MathF.Pow(1-run/blend,2);
+                    moves.TryAdd(next,new(MathF.Round(p.X),MathF.Round(p.Y)));
+                    current=ends[next].First(i=>i!=current);
+                    node=next;
+                }
+            }
+            var connected=moves.Keys.SelectMany(p=>ends[p]).Distinct().Where(i=>!trimmed.ContainsKey(i)).ToArray();
+            if(connected.Length==0 && trimmed.Count==0 || connected.Any(modified.Contains))continue;
+            int branch=pieces.IndexOf(contact);
+            if(branch<0 || modified.Contains(branch))continue;
+            GuideStencil Moved(GuideStencil s)=>GuideStencil.At(s.Part,moves.GetValueOrDefault(s.A,s.A),
+                moves.GetValueOrDefault(s.B,s.B));
+            if(connected.Any(i=>
+            {
+                var old=pieces[i];var next=Moved(old);
+                return Vector2.Dot(old.B-old.A,next.B-next.A)<0;
+            }))continue;
+            foreach(int i in connected)
+            {
+                pieces[i]=Moved(pieces[i]);
+                modified.Add(i);
+            }
+            foreach(var (index,part) in trimmed)
+            {
+                pieces[index]=part;
+                modified.Add(index);
+            }
+            var attached=pieces[branch];
+            if(target!=attached.A && target!=attached.B)
+            {
+                pieces[branch]=GuideStencil.At(attached.Part,attached.A,target);
+                pieces.Add(GuideStencil.At(attached.Part,target,attached.B));
+                modified.Add(branch);
+            }
+        }
+        return modified.Count==0?after:after with {Stencils=pieces.ToArray()};
+
+        bool TrimToContact(int current,Vector2 node,Vector2 target,Dictionary<int,GuideStencil> trimmed)
+        {
+            // The new contour may already cross its adjoining arm. Retire
+            // the short overshoot so it cannot become a second branch.
+            var old=new List<(int Index,GuideStencil Piece)>();
+            float distance=0;
+            while(!modified.Contains(current))
+            {
+                var part=pieces[current];
+                var next=part.A==node?part.B:part.A;
+                if(TerrainGuideInk.DistanceSquared(target,node,next)<.01f)
+                {
+                    old.Add((current,part.A==node?GuideStencil.At(part.Part,target,next):
+                        GuideStencil.At(part.Part,next,target)));
+                    foreach(var change in old)trimmed[change.Index]=change.Piece;
+                    return true;
+                }
+                distance+=Vector2.Distance(node,next);
+                if(distance>RedrawReach || ends[next].Count()!=2 ||
+                    Vector2.DistanceSquared(next,target)>=Vector2.DistanceSquared(node,target))return false;
+                int nextIndex=ends[next].First(i=>i!=current);
+                if(Role(part.Part)!=Role(pieces[nextIndex].Part))return false;
+                old.Add((current,GuideStencil.At(part.Part,target,target)));
+                node=next;
+                current=nextIndex;
+            }
+            return false;
+        }
+
+        CliffLine Role(TerrainGuidePart part)=>part.Line==CliffLine.Single && crests.Contains(part.Edge)
+            ?CliffLine.Crest:part.Line;
+    }
+
     static HashSet<TerrainGuidePart> Splice(List<GuideStencil> pieces,IEnumerable<TerrainGuideSegment> guides,
         Vector2? axis,TerrainGuideSegment[]? obsolete=null,Func<TerrainGuideSegment,bool>? junction=null,
         IEnumerable<TerrainGuideSegment>? hidden=null,IReadOnlyCollection<Vector2>? protectedTips=null)
     {
-        const float radius=ElevationEdits.Cell;
+        const float radius=RedrawReach;
         var start=pieces[0];
         var end=pieces[^1];
         bool closed=start.A==end.B;
@@ -593,7 +735,8 @@ internal static class CrestSketch
         {
             if(guide.A==guide.B)continue;
             bool covered=Bins(guide.A,guide.B,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
-                strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,radius,guide.A,guide.B)));
+                strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,
+                    piece.Part==guide.Part?radius:ElevationEdits.Cell,guide.A,guide.B)));
             if(!covered || !closed && (KeepOutside(guide,start.A,outwardStart,true) ||
                     KeepOutside(guide,end.B,outwardEnd,false)))untouched.Add(guide);
             else
@@ -716,11 +859,12 @@ internal static class CrestSketch
         }
         return removed;
 
-        bool Covered(TerrainGuideSegment guide)=>junction?.Invoke(guide)!=true && Near(guide.A) &&
-            Near(guide.B) && Near((guide.A+guide.B)*.5f);
+        bool Covered(TerrainGuideSegment guide)=>junction?.Invoke(guide)!=true &&
+            Near(guide.A,ElevationEdits.Cell) && Near(guide.B,ElevationEdits.Cell) &&
+            Near((guide.A+guide.B)*.5f,ElevationEdits.Cell);
 
-        bool Near(Vector2 point)=>Bins(point,point,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
-            strokes.Any(piece=>TerrainGuideInk.DistanceSquared(point,piece.A,piece.B)<=radius*radius));
+        bool Near(Vector2 point,float reach=radius)=>Bins(point,point,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
+            strokes.Any(piece=>TerrainGuideInk.DistanceSquared(point,piece.A,piece.B)<=reach*reach));
 
         bool KeepOutside(TerrainGuideSegment guide,Vector2 endpoint,Vector2 outward,bool atStart)
         {

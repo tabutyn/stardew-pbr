@@ -40,8 +40,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     Pose? submitted, beforeElevation;
     internal bool ElevationReview=>target.Elevation;
     readonly Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation;
-    readonly TerrainMapKey terrainMap;
-    readonly string? terrainSeason;
     Survey? visible;
     MapWindow visibleArea,submittedArea;
     float[]? spare;
@@ -59,7 +57,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
         Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
-        TerrainMapKey terrainMap=default,string? terrainSeason=null,Action<V3>? reviewApprove=null)
+        Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
@@ -70,8 +68,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;
-        this.terrainMap=terrainMap;
-        this.terrainSeason=terrainSeason;
         this.mapEdits=mapEdits;
         feet=Foot();
         var v=Game1.viewport;
@@ -270,18 +266,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(drag==null)Pivot(Game1.getMouseX(true),Game1.getMouseY(true));
         target=target with {Lens=target.Lens with {Zoom=zoom}};
     }
-    internal bool CanTravel=>!Editing && !editingStroke && autoPreview==null && !autoQueued;
+    internal bool CanTravel=>!Editing && !editingStroke;
 
     public override void receiveKeyPress(Keys key)
     {
         if(Editing){NoteKey(key);return;}
-        if(ElevationReview && key==Keys.Escape && CancelAutomaticGuides())return;
-        if(key==Keys.I && !returning && !ElevationReview)
-        {
-            ToggleElevation();
-            QueueAutoFit();
-            return;
-        }
         if(key is Keys.Escape or Keys.F9)
         {
             if(returning || visible==null){Closed=true;return;}

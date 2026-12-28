@@ -9,7 +9,7 @@ namespace StardewPBR;
 
 internal sealed partial class OrbitMenu
 {
-    enum TerrainTool { Height,Cliff,Erase,Stairs }
+    enum TerrainTool { Cliff,Erase,Stairs }
     readonly record struct ElevationImage(Scene Scene,Terrain? Land,ElevationEdits Edits,
         uint[] Art,uint[] Gray,TerrainHeightRange Range);
     readonly record struct TerrainRequest(Scene Source,ElevationEdits Edits,int Stroke);
@@ -28,11 +28,9 @@ internal sealed partial class OrbitMenu
     readonly Stack<(ElevationEdits Before,ElevationEdits After)> undoEdits=new();
     float? cliffGuideHeight;
     CliffLine cliffLine;
-    ElevationEdits? strokePreview,autoPreview;
-    bool autoQueued;
-    HashSet<CliffEdge>? autoPreviousEdges;
+    ElevationEdits? strokePreview;
     readonly List<V2> guidePoints=new();
-    readonly List<(Vector2 A,Vector2 B,Color Color,bool Highlight)> visibleInk=new();
+    readonly List<(Vector2 A,Vector2 B,Color Color)> visibleInk=new();
     ElevationEdits? guideDraft;
     (ElevationEdits Draft,TerrainGuideInk Ink,HashSet<CliffEdge> Edges)? guideInput;
     Vector2? previousGuide;
@@ -43,8 +41,6 @@ internal sealed partial class OrbitMenu
     bool stairTop=true,eraseStairs;
     V2? stairStart;
     static readonly Color TopColor=new(119,255,141),BaseColor=new(255,128,85);
-    HashSet<(int X,int Y)>? strokeCells;
-    (int X,int Y)? previousStroke;
     TerrainTool terrainTool;
     bool editingStroke;
     bool heightChosen;
@@ -71,7 +67,7 @@ internal sealed partial class OrbitMenu
     bool detachEdge;
     bool strokeSnap;
     Texture2D? elevationTexture,elevationGray,farmerTexture;
-    bool showTerrainTools=true,showGrayElevation=true,farmerGray;
+    bool showGrayElevation=true,farmerGray;
     Cutout? farmerDrawn;
     readonly uint[] farmerPixels=new uint[FarmerWidth*FarmerHeight];
 
@@ -112,7 +108,6 @@ internal sealed partial class OrbitMenu
         drag=null;
         pan=null;shiftPan=false;
         CancelTerrainStroke();
-        autoPreview=null;autoPreviousEdges=null;autoQueued=false;
         discard=render!=null;
         if(beforeElevation is Pose original)
         {
@@ -149,7 +144,7 @@ internal sealed partial class OrbitMenu
 
     Vector2 FarmerArt()=>new(feet.X+scene.Frame.Area.X,feet.Y-feet.Z+scene.Frame.Area.Y);
 
-    ElevationEdits DesiredTerrain=>strokePreview??autoPreview??mapEdits;
+    ElevationEdits DesiredTerrain=>strokePreview??mapEdits;
 
     Scene TerrainView=>orbitTerrainScene is { } view && orbitTerrainRequested is ElevationImage request &&
         request.Scene==scene && mapEdits.SameGeometry(request.Edits)?view:scene;
@@ -241,7 +236,6 @@ internal sealed partial class OrbitMenu
         }
         var shown=elevationImage?.Edits??ElevationEdits.Empty;
         mapRebuilding=elevationWork!=null || !desired.SameGeometry(shown);
-        if(autoQueued && elevationImage?.Scene==scene)InitializeTerrainView();
     }
 
     void MoveTerrainPointer(int x,int y)
@@ -283,13 +277,10 @@ internal sealed partial class OrbitMenu
             return;
         }
         if(scene.Terrain==null || elevationImage==null)return;
-        if(autoPreview!=null)return;
         editingStroke=true;
         strokeSnap=!keys.IsKeyDown(Keys.LeftAlt) && !keys.IsKeyDown(Keys.RightAlt);
         strokeHeight=brushHeight;
         elevationStroke++;
-        strokeCells=new();
-        previousStroke=null;
         previousTerrainPointer=null;
         ExtendTerrainStroke(x,y);
     }
@@ -337,7 +328,6 @@ internal sealed partial class OrbitMenu
             previousGuide=null;
             cliffGuideHeight=null;
         }
-        previousStroke=null;
         previousErase=null;
     }
 
@@ -357,39 +347,9 @@ internal sealed partial class OrbitMenu
             strokePreview=mark.HasValue?before.MarkStair(mark.Value):guideDraft;
             return;
         }
-        var area=image.Scene.Frame.Area;
-        if(terrainTool==TerrainTool.Cliff)
-        {
-            if(cliffLine is CliffLine.Toe or CliffLine.Single)
-                cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
-            ExtendGuide(image,art,map);
-            return;
-        }
-
-        if(At(image,art) is not V3 hit)return;
-        var tile=image.Scene.Terrain?.Tile((int)hit.X,
-            Math.Clamp((int)MathF.Floor(hit.Y-hit.Z),0,image.Scene.H-1));
-        if(terrainTool==TerrainTool.Height && (tile?.Water==true || tile?.Deck==true))
-        {
-            editStatus="Water and bridge levels use the map data.";
-            return;
-        }
-        var cell=(X:(int)MathF.Floor((hit.X+area.X)/ElevationEdits.Cell),
-            Y:(int)MathF.Floor((hit.Y+area.Y)/ElevationEdits.Cell));
-        var cells=strokeCells!;
-        if(previousStroke is { } last)
-        {
-            foreach(var edge in CliffEdge.Trace(last,cell))
-            {
-                cells.Add((edge.X,edge.Y));
-                cells.Add(edge.Next);
-            }
-        }
-        bool added=cells.Add(cell);
-        if(previousStroke!=cell || added)
-            strokePreview=mapEdits with {Pins=mapEdits.Pins.Where(p=>!cells.Contains((p.X,p.Y)))
-                .Concat(cells.Select(p=>new HeightPin(p.X,p.Y,strokeHeight))).ToArray()};
-        previousStroke=cell;
+        if(cliffLine is CliffLine.Toe or CliffLine.Single)
+            cliffGuideHeight??=At(image,art)?.Z??GuideHeightNear(art,image);
+        ExtendGuide(image,art,map);
     }
 
     void ExtendGuide(ElevationImage image,Vector2 art,TerrainStrokeBounds map)
@@ -539,10 +499,8 @@ internal sealed partial class OrbitMenu
         panStart=null;
         previousGuide=null;
         previousTerrainPointer=null;
-        previousStroke=null;
         guideDraft=null;guideInput=null;guidePoints.Clear();
         strokePreview=null;
-        strokeCells=null;
         cliffGuideHeight=null;
         previousErase=null;
     }
@@ -583,104 +541,10 @@ internal sealed partial class OrbitMenu
         }
     }
 
-    internal void QueueAutoFit()
-    {
-        CancelTerrainStroke();
-        autoQueued=true;
-        editStatus="Auto-fit scanning the visible terrain…";
-    }
-
-    void PreviewMapSurvey()
-    {
-        CancelTerrainStroke();
-        CancelAutomaticGuides();
-        var surveyed=ElevationFiles.Seed(terrainMap,terrainSeason);
-        bool hasSurvey=surveyed.HasEdits;
-        var draft=mapEdits.AddSurvey(surveyed);
-        if(!hasSurvey && elevationImage is ElevationImage image && image.Scene.Terrain is Terrain land)
-            draft=CliffTracing.SurveyCapture(mapEdits,image.Scene,land);
-        int added=draft.Edges.Length-mapEdits.Edges.Length;
-        if(added==0)
-        {
-            editStatus=hasSurvey?"No more surveyed lines for this map":"No cliff guides found in this map section";
-            return;
-        }
-        autoPreviousEdges=Layout(mapEdits).Edits.Edges.ToHashSet();
-        autoPreview=draft;
-        editStatus=hasSurvey?$"{added} surveyed sections across this map · Enter apply":
-            $"{added} surveyed sections in this capture · Enter apply";
-    }
-
-    void InitializeTerrainView()
-    {
-        autoQueued=false;
-        if(elevationImage is not ElevationImage image || image.Scene.Terrain is not Terrain land)
-        {
-            editStatus="Auto-fit needs a terrain map";
-            Game1.addHUDMessage(new HUDMessage(editStatus,2));
-            return;
-        }
-        var canvas=Canvas();
-        var first=canvas.World(0,0);
-        var last=canvas.World(Game1.uiViewport.Width,Game1.uiViewport.Height);
-        var area=image.Scene.Frame.Area;
-        int left=Math.Max(area.X,(int)MathF.Floor(first.X)),top=Math.Max(area.Y,(int)MathF.Floor(first.Y));
-        int right=Math.Min(area.X+image.Scene.W,(int)MathF.Ceiling(last.X));
-        int bottom=Math.Min(area.Y+image.Scene.H,(int)MathF.Ceiling(last.Y));
-        if(left>=right || top>=bottom)
-        {
-            editStatus="Auto-fit found no map in view. Pan to the cliff.";
-            Game1.addHUDMessage(new HUDMessage(editStatus,2));
-            return;
-        }
-        var bounds=new MapRegion(left,top,right-left,bottom-top);
-        var original=Layout(mapEdits);
-        autoPreviousEdges=original.Edits.Edges.ToHashSet();
-        var refitted=CliffTracing.Refit(mapEdits,original,bounds,(x,y)=>Stone(image,x,y));
-        var draft=CliffTracing.Initialize(refitted,bounds,(x,y)=>Stone(image,x,y),
-            (x,y)=>TerrainOverlay.Pick(image.Scene,x-area.X,y-area.Y,land)?.Z,
-            (x,y)=>CliffTracing.NativePlan(image.Scene,land,x,y));
-        autoPreview=draft;
-        int fronts=draft.Fronts.Length-mapEdits.Fronts.Length;
-        int edges=draft.SingleEdges.Length-mapEdits.SingleEdges.Length;
-        int adjusted=refitted.Fronts.Zip(mapEdits.Fronts).Count(pair=>pair.First!=pair.Second);
-        int open=Layout(draft).OpenEnds.Count;
-        editStatus=draft.SameGeometry(mapEdits)?"Auto-fit found no new guides or corrections":
-            $"{fronts} new pairs · {adjusted} refit · {edges} edges · Enter apply";
-        if(open>0)editStatus+=$" · {open} open tips to join";
-        log.Log(editStatus,StardewModdingAPI.LogLevel.Trace);
-    }
-
-    void ApplyAutomaticGuides()
-    {
-        if(autoPreview is not ElevationEdits draft)return;
-        autoPreview=null;autoPreviousEdges=null;
-        var before=mapEdits;
-        if(draft.SameGeometry(before)){editStatus="Auto-fit review closed";return;}
-        if(SaveTerrain(before,draft))undoEdits.Push((before,draft));
-    }
-
-    bool CancelAutomaticGuides()
-    {
-        if(autoPreview==null && !autoQueued)return false;
-        autoPreview=null;autoPreviousEdges=null;autoQueued=false;
-        editStatus="Auto-fit preview canceled";
-        return true;
-    }
-
     bool ElevationKey(Keys key)
     {
-        if(autoPreview!=null && key is not (Keys.I or Keys.Enter or Keys.V or Keys.G or Keys.Home or Keys.R))
-            return false;
         switch(key)
         {
-            case Keys.I:
-                var modifiers=Keyboard.GetState();
-                if(modifiers.IsKeyDown(Keys.LeftShift) || modifiers.IsKeyDown(Keys.RightShift))PreviewMapSurvey();
-                else QueueAutoFit();
-                break;
-            case Keys.Enter:ApplyAutomaticGuides();break;
-            case Keys.D1:terrainTool=TerrainTool.Height;break;
             case Keys.D2:terrainTool=TerrainTool.Cliff;break;
             case Keys.D3:terrainTool=TerrainTool.Erase;break;
             case Keys.D4:terrainTool=TerrainTool.Stairs;break;
@@ -703,7 +567,6 @@ internal sealed partial class OrbitMenu
                     undoEdits.Pop();
                 }
                 break;
-            case Keys.G:showTerrainTools=!showTerrainTools;break;
             case Keys.V:showGrayElevation=!showGrayElevation;break;
             case Keys.R:
             case Keys.Home:mapZoom=DefaultMapZoom;mapCenter=FarmerArt();panStart=null;break;
@@ -715,7 +578,7 @@ internal sealed partial class OrbitMenu
 
     internal void SampleElevation(int x,int y)
     {
-        if(!target.Elevation || !InElevationCanvas(x,y) || elevationImage is not ElevationImage image ||
+        if(!CliffEditing || cliffLine!=CliffLine.Crest || !InElevationCanvas(x,y) || elevationImage is not ElevationImage image ||
             At(image,Canvas().World(x,y)) is not V3 hit)return;
         brushHeight=Math.Clamp(MathF.Round(hit.Z*image.Scene.Frame.Reconstruction.ZScale,1),
             ElevationEdits.Lowest,ElevationEdits.Highest);
@@ -756,8 +619,8 @@ internal sealed partial class OrbitMenu
     }
 
     static readonly (Keys Key,string Text)[] TerrainButtons={
-        (Keys.D1,"1 Height"),(Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.D4,"4 Stairs"),(Keys.OemOpenBrackets,"−"),
-        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View"),(Keys.I,"I Auto-fit"),(Keys.G,"G Hide")
+        (Keys.D2,"2 Cliff"),(Keys.D3,"3 Erase"),(Keys.D4,"4 Stairs"),(Keys.OemOpenBrackets,"−"),
+        (Keys.OemCloseBrackets,"+"),(Keys.Z,"Z Undo"),(Keys.V,"V View")
     };
 
     static readonly (Keys Key,string Text)[] StairButtons={
@@ -775,7 +638,6 @@ internal sealed partial class OrbitMenu
 
     Rectangle ToolBounds()
     {
-        if(!showTerrainTools)return Rectangle.Empty;
         int width=4,height=(int)MathF.Ceiling(Game1.smallFont.LineSpacing)+6;
         for(int i=0;i<TerrainButtons.Length;i++)width+=ButtonWidth(i);
         return new(8,8,width,height);
@@ -783,7 +645,7 @@ internal sealed partial class OrbitMenu
 
     Rectangle CliffToolBounds()
     {
-        if(!showTerrainTools || !GuideEditing)return Rectangle.Empty;
+        if(!GuideEditing)return Rectangle.Empty;
         var tools=ToolBounds();
         int width=4;
         for(int i=0;i<GuideButtons.Length;i++)width+=ButtonWidth(i,true);
@@ -807,7 +669,7 @@ internal sealed partial class OrbitMenu
     {
         var pointer=LiveLighting.TerrainPointer();
         return Game1.game1.IsActive && terrainTool==TerrainTool.Erase && elevationImage!=null &&
-            panStart==null && autoPreview==null &&
+            panStart==null &&
             InElevationCanvas(pointer.X,pointer.Y);
     }
 
@@ -836,15 +698,10 @@ internal sealed partial class OrbitMenu
                 var b=cam.At(end.X,end.Y);
                 if(Math.Max(a.X,b.X)<-3 || Math.Min(a.X,b.X)>width+3 ||
                     Math.Max(a.Y,b.Y)<-3 || Math.Min(a.Y,b.Y)>height+3)continue;
-                bool proposed=autoPreviousEdges!=null && !autoPreviousEdges.Contains(path.Part.Edge);
                 Color color=GuideColor(ink.Line(path.Part));
-                visibleInk.Add((a,b,color,proposed));
+                visibleInk.Add((a,b,color));
             }
-            foreach(var path in visibleInk)
-            {
-                Line(batch,path.A,path.B,Color.Black,GuideOutlineWidth+(path.Highlight?2:0));
-                if(path.Highlight)Line(batch,path.A,path.B,Color.White,GuideOutlineWidth);
-            }
+            foreach(var path in visibleInk)Line(batch,path.A,path.B,Color.Black,GuideOutlineWidth);
             foreach(var path in visibleInk)Line(batch,path.A,path.B,path.Color,1.75f);
             foreach(var mark in displayed.Stairs)
             {
@@ -864,17 +721,6 @@ internal sealed partial class OrbitMenu
                 Dot(batch,at,5,Color.Black);
                 Dot(batch,at,3,Color.White);
             }
-            if(autoPreview!=null)
-            {
-                foreach(var anchor in ink.CrestAnchors)
-                {
-                    if(!layout.OpenEnds.Contains(anchor.Vertex))continue;
-                    var tip=cam.At(anchor.Point.X,anchor.Point.Y);
-                    if(tip.X<0 || tip.X>width || tip.Y<0 || tip.Y>height)continue;
-                    Square(batch,tip,6,Color.Black);
-                    Square(batch,tip,4,new Color(255,155,75));
-                }
-            }
             foreach(var pin in ink.Pins)
             {
                 var at=cam.At(pin.Point.X,pin.Point.Y);
@@ -884,12 +730,6 @@ internal sealed partial class OrbitMenu
                 if(mapZoom>=4)
                     batch.DrawString(Game1.smallFont,HeightLabel(pin.Height),at+new Vector2(6,-11),pinColor);
             }
-            if(terrainTool==TerrainTool.Height && strokeCells!=null)
-                foreach(var (x,y) in strokeCells)
-                {
-                    var mark=PinPoint(image,x,y);
-                    Square(batch,cam.At(mark.X,mark.Y),6,Color.White);
-                }
         }
         var farmer=FarmerArt();
         DrawLiveFarmer(batch,cam.At(farmer.X,farmer.Y));
@@ -917,14 +757,10 @@ internal sealed partial class OrbitMenu
 
     void DrawTerrainTools(SpriteBatch batch)
     {
-        if(!showTerrainTools && autoPreview==null && !autoQueued)return;
         var bounds=ToolBounds();
         var shade=showGrayElevation?new Color(18,18,18,202):new Color(12,18,24,202);
-        if(showTerrainTools)
-        {
-            DrawButtons(bounds,false);
-            if(GuideEditing)DrawButtons(CliffToolBounds(),true);
-        }
+        DrawButtons(bounds,false);
+        if(GuideEditing)DrawButtons(CliffToolBounds(),true);
         void DrawButtons(Rectangle bar,bool cliff)
         {
             batch.Draw(Game1.staminaRect,bar,shade);
@@ -946,15 +782,7 @@ internal sealed partial class OrbitMenu
             }
         }
         var mouse=Canvas().World(Game1.getMouseX(true),Game1.getMouseY(true));
-        string status=mapRebuilding && autoPreview==null && !autoQueued?"Updating elevation…":editStatus;
-        if(autoQueued || autoPreview!=null)
-        {
-            var message=Game1.smallFont.MeasureString(status);
-            int bannerTop=showTerrainTools?bounds.Bottom+(GuideEditing?CliffToolBounds().Height+8:6):8;
-            batch.Draw(Game1.staminaRect,new Rectangle(8,bannerTop,(int)MathF.Ceiling(message.X)+14,(int)message.Y+6),shade);
-            batch.DrawString(Game1.smallFont,status,new Vector2(15,bannerTop+2),Color.LightGreen);
-            return;
-        }
+        string status=mapRebuilding?"Updating elevation…":editStatus;
         if(elevationImage is ElevationImage map && At(map,mouse) is V3 hit)
         {
             float z=hit.Z*map.Scene.Frame.Reconstruction.ZScale;

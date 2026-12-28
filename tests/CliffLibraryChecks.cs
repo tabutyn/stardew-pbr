@@ -494,6 +494,38 @@ internal static class CliffLibraryChecks
             H(col,line)==detail.Height((line-224)*128+col-1824))) && H(1868,238)>54 && H(1868,277)==54,
             "the Town taper meets the same lower turf when its crest or upper landing is outside the camera");
 
+        int RailRock(int x,int y)=>(x,y) switch
+        {
+            (126,72)=>441,(126,73)=>466,(126,77)=>391,(126,79)=>441,
+            (126,83)=>541,(128,83)=>546,(129,83)=>547,_=>-1
+        };
+        check(TownRailShelf.Native(RailRock) &&
+            !TownRailShelf.Native((x,y)=>(x,y)==(126,77)?416:RailRock(x,y)),
+            "the Town rail shelf needs the native upper cheek and stone foot");
+        var rail=TownRailShelf.Band;
+        var railInk=new CliffReliefField(rail.Right-rail.Left,rail.Bottom-rail.Top,(_,_)=>default,new());
+        Terrain Rail(int x,int y,int w,int h,ElevationEdits? guides=null)
+        {
+            var art=new SpriteProfiles(w,h){NativeTownTerrain=true};
+            art.TownCliffs.Add((rail,railInk,Array.Empty<int>()));
+            var tiles=new TileInfo[w*h/256];
+            return new Terrain(new Frame(w,h,Array.Empty<byte>(),new int[w*h], new[]{new Sprite(Kind.Ground,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){
+                Profiles=art,Reconstruction=Reconstruction.Game,ElevationEdits=guides},tiles);
+        }
+        var pen=new TerrainLineBuilder();
+        pen.Rim((2054,1131),(2079,1130));
+        var drawing=pen.Finish();
+        var wideRail=Rail(1984,960,96,416,drawing);
+        var detailRail=Rail(2016,928,64,448,drawing);
+        float RailHeight(int x,int y)=>wideRail.Height((y-960)*96+x-1984);
+        check(RailHeight(2023,1008)==0 && RailHeight(2073,1128)==0 && RailHeight(2073,1160)==54 &&
+            RailHeight(2008,1216)==0 && RailHeight(2064,1325)>0 && RailHeight(2064,1350)==0 &&
+            detailRail.Height((934-928)*64+6)==0 &&
+            Enumerable.Range(2016,64).All(col=>Enumerable.Range(960,416).All(y=>
+                RailHeight(col,y)==detailRail.Height((y-928)*64+col-2016))),
+            "the saved rail crest bounds one shelf, with a flat path and identical heights in clipped views");
+
         int Weir(int x,int y)=>(x,y) switch
         {
             (87,1)=>469,(87,4)=>544,(91,3)=>516,(91,4)=>541,(92,1)=>467,(92,3)=>517,

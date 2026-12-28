@@ -90,6 +90,10 @@ internal static class TownCliffCourses
 
     internal static float EastHeight(float x,float row)=>EastBase(x,row)+EastRise(x,row);
 
+    internal static bool IsEastLowerReturn(CliffBand band)=>
+        band.Left>=EastBank.Left && band.Right<=EastRidgeLeft &&
+        band.North>=128 && band.South<=448;
+
     internal static bool NorthSite(Func<int,int,int> rock)=>
         (rock(40,2),rock(42,2),rock(45,1),rock(45,2),rock(56,2),rock(57,2),rock(42,8),rock(57,8))==
         (541,543,448,542,543,442,396,542);
@@ -132,6 +136,11 @@ internal sealed partial class Terrain
             int left=Math.Max(band.Left,area.X),right=Math.Min(band.Right,area.X+w);
             int top=Math.Max(band.Top,area.Y),bottom=Math.Min(band.Bottom,area.Y+h);
             if(left>=right || top>=bottom)continue;
+            if(band==TownRailShelf.Band)
+            {
+                FitTownRailShelf(frame,relief,left,right,top,bottom);
+                continue;
+            }
             if(band==TownCliffCourses.EastBank)
             {
                 FitTownEastBank(area,band,relief,left,right,top,bottom);
