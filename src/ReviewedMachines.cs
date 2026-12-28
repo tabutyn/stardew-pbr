@@ -152,10 +152,23 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.Deconstructor:
-                Box(1.1f,6.75f,0,7.85f,0,8);
-                Box(9.25f,14.9f,0,7.85f,0,8);
-                CornerBody(.25f,15.75f,.65f,10.2f,4.5f,14,1.5f,1.15f,2);
-                Inlet(8,6.2f,22.5f,7.95f,3.65f,-MathF.PI/3.5f);
+                // Feet, drive housing and tapered throat intersect.
+                // The hollow mouth starts at row 0 and rolls forward to
+                // row 12. A pitched detached disk left an open seam.
+                foreach(int x in new[]{2,9})Box(x,x+5,0,8,0,6);
+                CornerBody(0,16,0,9,5,14.5f,1,1,2);
+                int hopper=faces.Count;
+                Turn(8,5.5f,8,5.5f,40,(12,.59f),(15,.70f),(17,.90f),
+                    (20,1),(20,.77f),(15,.52f));
+                // Rounded square lip with a ten-pixel back edge.
+                float Widen(float t)=>MathF.CopySign(MathF.Pow(MathF.Abs(t),.74f),t);
+                Vector3 Mouth(Vector3 p)=>p.Z<20?p:new(8+8*Widen((p.X-8)/8),
+                    -5.5f+5.5f*Widen((p.Y+5.5f)/5.5f),p.Z);
+                for(int i=hopper;i<faces.Count;i++)
+                {
+                    var (a,b,c,n)=faces[i];
+                    faces[i]=(Mouth(a),Mouth(b),Mouth(c),n);
+                }
                 break;
             case Design.FeedHopper:
                 CornerBody(.25f,15.75f,.1f,9.7f,0,8,1.4f,1.15f,2);

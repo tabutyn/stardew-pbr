@@ -22,10 +22,8 @@ internal sealed partial class Builder
         Vector2[] foot={new(10,1),new(38,1),new(48,12),new(48,23),
             new(39,31),new(9,31),new(0,23),new(0,12)};
         MillCourses((foot,0),(foot,MillFootHeight));
-        var toe=MillOutline(24,2.75f,28,9,8,4);
-        var sill=MillOutline(23,3.75f,29,8,8,5);
-        MillCourses((toe,MillFootHeight),(toe,8.2f),(sill,10));
-
+        // From the arch down to the pale foot these are continuous
+        // vertical boards. Only the actual doorway has a threshold.
         MillWall();
 
         // The carved band has a lower front edge, then a short overhanging

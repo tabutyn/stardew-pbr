@@ -26,7 +26,9 @@ internal static class ReviewFixtureChecks
         var ice=Shape(Design.IceCrate,16,19);
         var sand=Shape(Design.SandCrate,16,19);
         var moss=Shape(Design.MineCrate,16,23);
-        check(ice.Hit(6,11,out var iceZ,out var iceN) && iceN==Vector3.UnitZ && iceZ==7 &&
+        check(ice.Hit(6,11,out var iceZ,out var iceN) && iceN==Vector3.UnitZ && iceZ==6 &&
+            ice.Hit(6,12,out _,out var lipN) && lipN==Vector3.UnitZ &&
+            ice.Hit(6,13,out _,out var frontN) && frontN==Vector3.UnitY &&
             sand.Column(9,10)==8 && sand.Hit(9,10,out _,out var sandN) && sandN==Vector3.UnitZ &&
             Enumerable.Range(0,11).All(row=>moss.Hit(7,12+row,out _,out var n) && n==Vector3.UnitY),
             "the ice and sand lids cover their last painted rows and the mossy box has one flat front");
@@ -238,6 +240,7 @@ internal static class ReviewFixtureChecks
         check(lit.Z>lit.Y && lit.Y>lit.X && lit.X>0 && ModelLights.Lamps(Design.Hutch).Count()==2,
             "the two tank emitters and the indoor sconces use the blue fixture pass");
         CheckSources(check);
+        CheckYardFixtures(check);
         var endBoard=Builder.BedEnd(Enumerable.Repeat((byte)1,256).ToArray());
         check(endBoard.Hit(8,12,out var bedZ,out var bedTop) && bedZ==3 && bedTop==Vector3.UnitZ &&
             endBoard.Hit(8,13,out _,out var bedFront) && bedFront==Vector3.UnitY &&
@@ -260,6 +263,84 @@ internal static class ReviewFixtureChecks
         check(Enumerable.Range(6,4).All(x=>cactus.Hit(x,10,out _,out _)) &&
             Enumerable.Range(12,10).All(row=>cactus.Hit(7,row,out var z,out _) && z>6),
             "the four-pixel crown and stalk belong to the cactus above its square planter");
+    }
+
+    static void CheckYardFixtures(Action<bool,string> check)
+    {
+        static Structure Body(Design d,int w,int h,int turn=0)=>
+            Builder.Make(d,w,h,Builder.Shell(d).Depth,turn:turn);
+        static int Area(Structure m)=>Enumerable.Range(0,m.Width*m.Height)
+            .Count(i=>m.Hit(i%m.Width,i/m.Width,out _,out _));
+        var blue=Body(Design.MineCrate,16,20);
+        check(Area(blue)==316 && blue.Hit(6,11,out var h,out var top) && h==8 && top==Vector3.UnitZ &&
+            blue.Hit(6,12,out _,out var face) && face==Vector3.UnitY,
+            "all three blue lid boards stay above the vertical rails");
+        foreach(var (d,w,height,widths) in new[]{
+            (Design.UprightTimber,12,20,new[]{8,10,12}),
+            (Design.CavernBarrel,16,25,new[]{8,12,14,16})})
+        {
+            var m=Body(d,w,height);
+            check(widths.Select((width,y)=>Enumerable.Range(0,w).Count(x=>m.Hit(x,y,out _,out _))==width).All(v=>v) &&
+                Area(m)==(w==12?228:358),$"{d} covers the measured shoulder and foot before alpha fitting");
+        }
+        var jukebox=Body(Design.MiniJukebox,16,32);
+        check(Enumerable.Range(6,24).All(y=>jukebox.Hit(7,y,out _,out var n) && n==Vector3.UnitY),
+            "the selector, dial and grille share the jukebox face");
+        var phone=Body(Design.Telephone,16,26);
+        check(phone.Hit(7,6,out _,out var keys) && keys.Z>.7f && keys.Y>.2f &&
+            phone.Hit(7,15,out _,out var drawer) && drawer==Vector3.UnitY && !phone.Hit(7,24,out _,out _),
+            "the phone slopes forward above a vertical drawer and an open footwell");
+        var mill=Body(Design.Mill,64,128);
+        check(Enumerable.Range(110,9).All(y=>mill.Hit(11,y,out float z,out var n) && n.Y>.99f &&
+            MathF.Abs(128-y-.5f-z-3.75f)<.01f),"the mill boards meet the foot without a false lower trim");
+        var sign=Body(Design.StoneSign,16,30);
+        check(Enumerable.Range(1,14).All(x=>sign.Hit(x,10,out var z,out var n) &&
+            n==Vector3.UnitY && Math.Abs(z-19)<.001f),"no part of the stone post projects through the inscription");
+        var chest=Body(Design.JunimoChest,16,32);
+        var open=Body(Design.JunimoChest,16,32,2);
+        check(chest.Column(7,6)>chest.Column(5,6) && chest.Column(2,6)>chest.Column(5,6) &&
+            !open.BlocksColumn(8,6,13,14) && chest.BlocksColumn(8,6,13,14),
+            "the Junimo crown has three raised straps and hinges clear of its mouth");
+        var leaves=new byte[16*32];
+        leaves[12*16+4]=leaves[12*16+7]=1;
+        var shoots=Builder.FitLeafRuns(new Sprite(Kind.Box,0,0,16,32,Design:Design.PottedSapling),leaves);
+        check(shoots!=null && shoots.Hit(4,12,out _,out _) && shoots.Hit(7,12,out _,out _) &&
+            !shoots.Hit(5,12,out _,out _) && !shoots.Hit(6,12,out _,out _),
+            "the sapling keeps the two columns of air between painted shoots");
+        var hopper=Body(Design.Deconstructor,16,31);
+        check(Enumerable.Range(5,10).All(z=>hopper.BlocksColumn(8,5,z+.5f,z+.5f)) &&
+            hopper.Column(8,5)<hopper.Column(1,5) && !hopper.BlocksColumn(8,5,17,19),
+            "the deconstructor throat joins the drive case below its hollow rim");
+        var tap=Body(Design.HeavyTapper,15,24);
+        check(tap.Hit(7,7,out _,out _) && !tap.Hit(4,7,out _,out _) && tap.Hit(0,14,out _,out _),
+            "the tapper stem clears the air under the handle and the low lugs project either side");
+        check(ArchitecturalRelief.Classify(new(Kind.Box,0,0,16,24,Design:Design.SewingStation),false)==
+            ArchitecturalRelief.Finish.Building,"the sewing head and apron receive the two-scale sprite normal pass");
+        check(MachinePaint.MetalTexel(Design.ArmorDisplay,13,7,17) &&
+            !MachinePaint.MetalTexel(Design.ArmorDisplay,13,7,31) &&
+            MachinePaint.MetalTexel(Design.HeartEffigy,16,10,16) &&
+            MachinePaint.MetalTexel(Design.MiniShippingBin,16,7,18) &&
+            !MachinePaint.MetalTexel(Design.MiniShippingBin,16,7,17) &&
+            !MachinePaint.MetalTexel(Design.MiniShippingBin,16,4,18),
+            "metal follows the plate armor, statue and bin grip, leaving the handle opening and plume matte");
+        var binPixels=Enumerable.Repeat(0xff685042u,512).ToArray();
+        foreach(int turn in Enumerable.Range(0,4))
+        {
+            int row=new[]{13,12,10,6}[turn];
+            binPixels[row*16+7]=0xffaabbafu;
+            var bin=NativeStorage.Fit(Design.MiniShippingBin,turn,binPixels)!;
+            var hinge=NativeStorage.BinHinge;
+            Vector3 Rotate(Vector3 p)=>hinge+Vector3.Transform(p-hinge,
+                Matrix4x4.CreateRotationX(NativeStorage.BinAngle(turn)));
+            var surface=bin.MachineTexture!;
+            surface.Sample(Rotate(new(7.5f,-5.6f,13)),Vector3.UnitZ,out bool grip);
+            surface.Sample(Rotate(new(7.5f,-5.6f,11.15f)),Vector3.UnitZ,out bool wood);
+            check(grip && !wood && bin.MetalAt(7,32-row) && !bin.MetalAt(7,16),
+                $"mini bin frame {turn} keeps the metal on the hinged grip and off the lid");
+        }
+        var glow=ModelLights.Lamps(Design.PortalFigure).Single();
+        check(ModelLights.Emits(Design.PortalFigure) && glow.Position==new Vector3(8,-2.5f,16) &&
+            glow.Tint.X>glow.Tint.Y*8,"both renderers receive a red light ahead of the portal membrane");
     }
 
     static void CheckSources(Action<bool,string> check)

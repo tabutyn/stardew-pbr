@@ -46,11 +46,21 @@ internal static class GlassRoomArt
     // The orange band is eight texels wide. Sweep it around the two
     // chamfered corners and turn the jambs south at the open door.
     // Native-view caps keep the painted top at its original projection.
+    internal static int Setback(int id)=>id is >=160 and <=167?16:0;
     internal static Structure Wall(Facet[] caps,int id)
     {
+        // The rail is painted over the last planting row. Seat its
+        // physical band on the outside course beside the threshold.
+        // Lengthen both returns so the corner still seals the room.
+        int shift=Setback(id);
         var faces=new List<Facet>(12);
         void Strip(float x0,float x1,float back0,float back1,float front0,float front1)
         {
+            if(shift!=0)
+            {
+                if(id is not (160 or 167)){back0+=shift;back1+=shift;}
+                front0+=shift;front1+=shift;
+            }
             var a=new Vector3(x0,back0-16,0);var b=new Vector3(x1,back1-16,0);
             var c=new Vector3(x1,front1-16,0);var d=new Vector3(x0,front0-16,0);
             var up=Vector3.UnitZ*RailHeight;
@@ -65,15 +75,21 @@ internal static class GlassRoomArt
         }
         switch(id)
         {
-            case 64: case 96: Strip(8,16,0,0,16,16);break;
-            case 68: case 130: Strip(0,8,0,0,16,16);break;
+            case 64: Strip(8,16,0,0,16,16);break;
+            case 68: Strip(0,8,0,0,16,16);break;
+            // The jambs bridge the two rows, each owning half of
+            // the corner so no coplanar wall sits inside another.
+            case 96: Strip(8,16,-8,-8,16,16);break;
+            case 130: Strip(0,8,-8,-8,16,16);break;
+            case 162: Strip(0,8,8,8,16,16);break;
+            case 163: Strip(8,16,8,8,16,16);break;
             case 160: Strip(8,16,0,0,8,16);break;
             case 167: Strip(0,8,0,0,16,8);break;
             case 161: Strip(0,8,0,8,16,16);Strip(8,16,8,8,16,16);break;
             case 166: Strip(0,8,8,8,16,16);Strip(8,16,8,0,16,16);break;
             default: Strip(0,16,8,8,16,16);break;
         }
-        return new(caps,16,16,16,physicalFaces:faces.ToArray());
+        return new(caps,16,16,id is 96 or 130?24:16,forwardDepth:shift,physicalFaces:faces.ToArray());
     }
 
     // Use the captured rail grain on the previously hidden faces.
@@ -82,7 +98,7 @@ internal static class GlassRoomArt
     {
         int strip=9+((int)Math.Max(0,point.Z-level)%32)/5;
         int u=((int)MathF.Floor(point.X)-art.Left)&15;
-        int v=((int)MathF.Floor(point.Y-level)-art.Y)&15;
+        int v=((int)MathF.Floor(point.Y-level)-art.Y-Setback(trim.GlassTile))&15;
         if(trim.Side==IndoorWall.Side.Left)u=strip;
         else if(trim.Side==IndoorWall.Side.Right)u=15-strip;
         else v=strip;

@@ -35,6 +35,13 @@ internal sealed partial class Builder
         _=>(16,13)
     };
 
+    float SaplingPot(float center)
+    {
+        Turn(8,center,6.3f,3.5f,24,(0,.85f),(1.5f,1),(4,1),
+            (4,.72f),(2.55f,.68f));
+        return 2.55f;
+    }
+
     void Planter(Design design)
     {
         int depth=PlanterShell(design).Depth;
@@ -81,7 +88,7 @@ internal sealed partial class Builder
                 soil=RoundPot(center,6.4f,4.85f,4.65f);
                 break;
             case Design.PottedSapling:
-                soil=RoundPot(center,5.75f,4.05f,4.95f);
+                soil=SaplingPot(center);
                 break;
             case Design.SeasonFern or Design.SeasonEmptyPot:
                 soil=RoundPot(center,5.58f,4.75f,7.75f);
@@ -132,14 +139,27 @@ internal sealed partial class Builder
                 Vines();
                 break;
             case Design.PottedSapling:
-                Stem(root,P(7.25f,center+.8f,19.05f),.83f,.38f);
-                for(int i=0;i<4;i++)
+                // A single asymmetric stem, with two opposing low
+                // shoots and staggered pairs in the split crown. The
+                // centerline is column 7 of the native 16 by 32 art.
+                Stem(root,P(7.5f,center,23.5f),1.2f,.95f);
+                void Shoot(float z,float x,float d,float tip,float width)
                 {
-                    float level=8.6f+i*3.25f,side=i%2==0?1:-1;
-                    Leaf(P(7.55f,center+.35f,level),P(7.55f+side*(4.7f-.65f*i),
-                        center+(i%2==0?-2.1f:2.45f),level+2.7f),1.3f,.86f);
+                    // A plump leaf with a turned tip. Keep its spread
+                    // in elevation as well as in the overhead shadow.
+                    var a=P(7.5f,center,z+1.8f);
+                    var b=P(x,d,32-d-tip);
+                    Stem(a,b,width*.74f,.32f);
+                    Bulb(Vector3.Lerp(a,b,.61f),width,1.23f,width*1.32f);
                 }
-                Bulb(P(8.1f,center+.65f,22.5f),1.85f,1.32f,1.8f);
+                Shoot(7.4f,1.15f,4.25f,13.25f,2);
+                Shoot(7.5f,13.85f,4.9f,14.35f,2);
+                Shoot(13.5f,3.4f,3.4f,9.15f,1.8f);
+                Shoot(13.7f,13.75f,4.05f,8.3f,2);
+                Shoot(17.75f,2.15f,5.35f,4.8f,1.9f);
+                Shoot(17.6f,11.85f,5.55f,2.15f,2);
+                Shoot(20.7f,6.35f,4.3f,1,1.65f);
+                Bulb(P(6.5f,4.4f,24.5f),1.85f,1.1f,1.6f);
                 break;
             case Design.PottedBroadleaf:
                 Fan(6.65f,2.12f,6,4.0f);

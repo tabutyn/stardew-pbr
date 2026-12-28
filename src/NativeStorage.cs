@@ -27,6 +27,9 @@ internal static class NativeStorage
     internal static int Opening(Design design,int startingLid,int lid)=>
         Math.Clamp(lid-startingLid,0,design switch {Design.MiniFridge=>1,Design.MiniShippingBin=>3,_=>2});
 
+    internal static readonly Vector3 BinHinge=new(8,-10.3f,9.25f);
+    internal static float BinAngle(int opening)=>opening switch {1=>.42f,2=>.89f,3=>1.37f,_=>0};
+
     internal static PropShape? Fit(Design design,int opening,ReadOnlySpan<uint> pixels)
     {
         if(!Model(design) || pixels.Length!=512)return null;
@@ -63,10 +66,14 @@ internal sealed partial class Builder
             return;
         }
 
+        if(design==Design.JunimoChest)
+        {
+            JunimoCase(opening);
+            return;
+        }
         bool large=design==Design.BigStoneChest;
-        bool junimo=design==Design.JunimoChest;
         float rear=large?11.45f:10.4f;
-        float rim=large?12.2f:junimo?10.8f:9.75f;
+        float rim=large?12.2f:9.75f;
         float floor=large?2.9f:2.6f;
         CornerBody(.4f,15.6f,.55f,rear,0,floor,1.45f,1.0f,3,.97f);
         Box(.62f,15.38f,.5f,2.5f,floor,rim);
@@ -74,34 +81,47 @@ internal sealed partial class Builder
         Box(13.55f,15.38f,2.5f,rear-.6f,floor,rim);
         Box(.7f,15.3f,rear-1.6f,rear,floor,rim);
         Box(6.5f,9.5f,.16f,1.2f,rim-2.6f,rim-.65f);
-        if(junimo)
-        {
-            // Narrow raised green ribs frame the wooden center.
-            Box(1.65f,3.15f,.27f,1.3f,2.35f,rim+.25f);
-            Box(12.85f,14.35f,.27f,1.3f,2.35f,rim+.25f);
-        }
-        else
-        {
-            Box(1.45f,3.3f,.25f,1.6f,1.2f,rim-.15f);
-            Box(12.7f,14.55f,.25f,1.6f,1.2f,rim-.15f);
-        }
+        Box(1.45f,3.3f,.25f,1.6f,1.2f,rim-.15f);
+        Box(12.7f,14.55f,.25f,1.6f,1.2f,rim-.15f);
 
         int panel=faces.Count;
-        CornerBody(.12f,15.88f,.25f,rear+.3f,rim-.05f,rim+(junimo?2.85f:2.35f),
+        CornerBody(.12f,15.88f,.25f,rear+.3f,rim-.05f,rim+2.35f,
             .86f,.72f,3,.99f);
-        if(junimo)
-        {
-            Box(1.55f,3.2f,.15f,rear+.02f,rim+1.25f,rim+2.65f);
-            Box(12.8f,14.45f,.15f,rear+.02f,rim+1.25f,rim+2.65f);
-        }
-        else Box(5.9f,10.1f,.22f,1.8f,rim+.25f,rim+1.55f);
+        Box(5.9f,10.1f,.22f,1.8f,rim+.25f,rim+1.55f);
         float angle=opening switch {1=>.68f,2=>1.08f,_=>0};
         RotatePart(panel,P(8,rear,rim),Matrix4x4.CreateRotationX(angle));
     }
 
+    void JunimoCase(int opening)
+    {
+        // Dark wood runs between the two green end straps. The
+        // latch belongs to the body and the crown hinges at the back.
+        const float rim=11,hinge=10;
+        Box(1,15,2,10.5f,0,3);
+        Box(.25f,15.75f,.35f,2,2,rim);
+        Box(.25f,15.75f,9,10.5f,2,rim);
+        foreach(int x in new[]{0,12})
+        {
+            Box(x,x+4,1,10,1,rim);
+            Box(x+1,x+4,0,1,2,rim);
+        }
+        Box(6.5f,9.5f,0,1.5f,8.5f,11.8f);
+        int panel=faces.Count;
+        Across(.25f,15.75f,rim,(.25f,12),(2,15.6f),(5,17),(8,16.5f),(10.5f,16.5f));
+        foreach(int x in new[]{1,6,12})
+        {
+            float end=x==6?10:x+3;
+            Across(x,end,rim,(0,12.6f),(2,16.3f),(5,17.6f),(8,17.2f),(10.5f,16.8f));
+        }
+        foreach(int side in new[]{-1,1})
+            Beam(P(8+side*5,8,16),P(8+side*6.78f,9.55f,19.5f),1.85f,1.29f);
+        Turn(8,9,2,1.15f,12,(16,1),(19.65f,.92f),(20.4f,.56f));
+        RotatePart(panel,P(8,hinge,rim),Matrix4x4.CreateRotationX(opening switch {1=>.68f,2=>1.08f,_=>0}));
+    }
+
     void ShippingCrate(int opening)
     {
-        const float rim=9.25f,hinge=10.3f;
+        float rim=NativeStorage.BinHinge.Z;
         CornerBody(.33f,15.67f,.4f,11.55f,0,2.65f,1.25f,.85f,3);
         Box(.56f,15.44f,.4f,2.35f,2.5f,rim);
         Box(.66f,2.4f,2.35f,10.75f,2.5f,rim);
@@ -113,9 +133,10 @@ internal sealed partial class Builder
 
         int lid=faces.Count;
         CornerBody(.22f,15.78f,.14f,11.25f,rim-.12f,rim+1.9f,.87f,.74f,3);
-        Box(6.45f,9.55f,.75f,1.85f,rim+1.72f,rim+2.75f);
-        float angle=opening switch {1=>.42f,2=>.89f,3=>1.37f,_=>0};
-        RotatePart(lid,P(8,hinge,rim),Matrix4x4.CreateRotationX(angle));
+        // Native rows 13..15, open below the crosspiece.
+        foreach(int x in new[]{5,9})Box(x,x+2,5.1f,6.1f,11.15f,12.8f);
+        Box(5,11,5.1f,6.1f,12.25f,13);
+        RotatePart(lid,NativeStorage.BinHinge,Matrix4x4.CreateRotationX(NativeStorage.BinAngle(opening)));
     }
 
     void Refrigerator(bool open)

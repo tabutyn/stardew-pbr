@@ -14,7 +14,7 @@ internal static class ModelLights
     // point must not project its own tiny frame across the ground.
     // Other emitters and the sun still see the complete ironwork.
     internal static bool GlowingPost(Design d)=>d is Design.TimberLantern or Design.IronLantern;
-    internal static bool Emits(Design d)=>d is Design.Hutch or Design.MapHutchLamp ||
+    internal static bool Emits(Design d)=>d is Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
         GlowingPost(d) || PortableArcades.Model(d);
 
     // Positions are in the fixture's own front-relative coordinates.
@@ -23,6 +23,9 @@ internal static class ModelLights
     // glass interval, above both metal bases and below both caps.
     internal static IEnumerable<FixtureEmitter> Lamps(Design d)
     {
+        // Just outside the rim on the red membrane's front axis.
+        if(d==Design.PortalFigure)
+            yield return new(new(8,-2.5f,16),new(1,.065f,.035f),Lighting.TorchReach);
         if(PortableArcades.Model(d))
         {
             bool kart=d==Design.JunimoCabinet;
@@ -162,6 +165,12 @@ internal sealed partial class Builder
         }
         switch(s.Design,s.Height)
         {
+            case (Design.PottedSapling,32):
+                // Preserve the cut leaf edges in both placed and moving
+                // versions, with a short stem bridging the soil to row 21.
+                float soil=b.SaplingPot(4.59f);
+                b.Turn(7.5f,4.5f,1,1.15f,12,(soil,1),(6.8f,1));
+                b.LeafRuns(mask,16,32,22,4.5f,3.2f);break;
             case (Design.PottedFlowerSprigs,32):
                 b.RoundPot(4.2f,4.1f,3.95f,7.15f);
                 b.LeafRuns(mask,16,32,22,4.2f,2.8f);break;

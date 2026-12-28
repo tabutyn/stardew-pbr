@@ -48,7 +48,7 @@ internal sealed class PropShape
     internal MachinePaint? MachineTexture { get; }
     internal ShippingLid.Material? LidPaint { get; }
     internal UpholsteryArt? Upholstery { get; }
-    internal bool MetalAt(int x,int rise)=>MachinePaint.MetalTexel(model.Art.Design,art.Width,x,rise);
+    internal bool MetalAt(int x,int rise)=>MachinePaint.MetalTexel(model.Art.Design,art.Width,x,rise,model.Art.Turn);
     public int Depth=>mesh.Depth;
     internal int RearDepth=>mesh.RearDepth;
     internal int ForwardDepth=>mesh.ForwardDepth;
@@ -62,10 +62,10 @@ internal sealed class PropShape
         this.model=model;
         mesh=model.Mesh!;
         if(model.Art.Kind is Kind.Furniture or Kind.Grass ||
-            Design is Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat)
+            Design is Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat)
             relief=SpriteRelief(art);
         if(ownPaint || Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
-            MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default);
+            MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default,opening:model.Art.Turn);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
         if(model.Art.Kind is Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
