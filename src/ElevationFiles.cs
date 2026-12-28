@@ -77,7 +77,7 @@ internal sealed class ElevationFiles
                 "maps/farm_island"=>Normalize(BeachFarmWalk.Guides(survey)),
                 "maps/farm_fishing"=>Normalize(RiverlandRims.Guides(survey)),
                 "maps/farm_foraging"=>Normalize(WoodlandCliffEnd.Guides(survey)),
-                "maps/farm_fourcorners"=>Normalize(FourCornersCenter.Guides(survey)),
+                "maps/farm_fourcorners"=>Normalize(FourCornersWestTerrace.Guides(FourCornersCenter.Guides(survey))),
                 "maps/island_w"=>Normalize(IslandTimber.Guides(survey)),
                 "maps/railroad"=>Normalize(RailApproach.WestGuides(survey)),
                 "maps/island_secret"=>Normalize(SecretGrove.Guides(survey)),

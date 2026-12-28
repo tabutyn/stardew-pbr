@@ -103,7 +103,9 @@ internal static class MapTerrain
         bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
             FourCornersPassages.Native(BackTile,WallTile);
         bool fourCornersCenter=fourCornersPassages && FourCornersCenter.Native(BackTile,WallTile);
-        bool fourCornersPond=fourCornersPassages && FourCornersPassages.UpperPond(BackTile,WallTile);
+        bool fourCornersWest=fourCornersPassages && FourCornersWestTerrace.Native(BackTile,WallTile);
+        bool eastPasturePond=fourCornersPassages && FourCornersPassages.EastPond.Native(BackTile,WallTile);
+        bool westPasturePond=fourCornersWest && FourCornersPassages.WestPond.Native(BackTile,WallTile);
         bool hilltop=(location is Farm && Game1.whichFarm==3 || visit?.Source=="Farm_Mining");
         bool hilltopShoulder=hilltop && WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool hilltopCreek=hilltop && Terrain.HilltopCreekSite(BackTile,WallTile);
@@ -532,8 +534,10 @@ internal static class MapTerrain
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
                 TunnelSide:tunnelSide,
                 FourCornersCenter:fourCornersCenter && FourCornersCenter.Covers(x,y),
-                FourCornersPond:fourCornersPond && surfaceZ==null && material==null && waterZ==null &&
-                    FourCornersPassages.PondTile(x,y),
+                FourCornersWest:fourCornersWest && dry && FourCornersWestTerrace.Covers(x,y),
+                FourCornersPond:surfaceZ==null && material==null && waterZ==null &&
+                    (eastPasturePond && FourCornersPassages.EastPond.Covers(x,y) ||
+                     westPasturePond && FourCornersPassages.WestPond.Covers(x,y)),
                 IslandOutlet:islandOutlet && IslandOutlet.Covers(x,y),
                 IslandOutletShell:islandOutletShell && x is >=28 and <=34 && y is >=51 and <=60,
                 IslandTrailReturn:islandTrailReturn && dry && IslandTrailReturn.Covers(x,y),
