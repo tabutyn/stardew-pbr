@@ -120,6 +120,7 @@ internal sealed partial class Builder
         Design.TownPot=>(16,12),
         Design.TownBridge=>(128,12),
         Design.TownBridgeRail=>(128,10),
+        Design.TownBrokenFence=>(48,15), Design.TownClayPot=>(16,10), Design.TownFeedBowl=>(16,9),
         Design.TownStump=>(16,14),
         Design.TownBoiler=>(96,21),
         Design.TownParcel=>(16,11),

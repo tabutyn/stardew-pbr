@@ -507,6 +507,17 @@ internal static class TownDetailChecks
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),
             "the spade handle, low blade tip and level orange board follow their distinct native regions");
+        byte[] clayInk=new byte[256];
+        for(int y=2;y<14;y++)Array.Fill(clayInk,(byte)1,y*16+2,12);
+        var clay=Builder.FitLooseTownFixtures(Design.TownClayPot,clayInk,(_,_)=>0xff1f2437u);
+        var snowClay=Builder.FitLooseTownFixtures(Design.TownClayPot,clayInk,(_,_)=>0xfffbfbf9u);
+        var feedBowl=Builder.FitLooseTownFixtures(Design.TownFeedBowl,clayInk,(x,y)=>
+            x is >=5 and <=10 && y is >=7 and <=10?0xff2c2e82u:0xfff2ffffu);
+        check(clay.Hit(2,5,out float clayRim,out _) && clay.Hit(8,5,out float clayMouth,out _) &&
+            clayRim>clayMouth+2 && snowClay.Hit(8,5,out float snow,out _) && snow>clayMouth+3 &&
+            feedBowl.Hit(3,8,out float bowlRim,out _) && feedBowl.Hit(8,8,out float food,out _) && bowlRim>food &&
+            feedBowl.WorldFaces.All(f=>f.CastsShadow),
+            "the native empty clay pot, winter cap and feed bowl have distinct tops and cast from their fitted shapes");
         var kennel=Build(Design.TownKennel,16,32);
         check(kennel.ColumnGap(8,8).Contains(7) && kennel.Hit(8,6,out float kennelRoof,out var roofNormal) &&
             kennelRoof==14.5f && roofNormal.Z>.99f && kennel.Hit(1,30,out float toe,out _) && toe<1.2f,

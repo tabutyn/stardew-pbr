@@ -1619,6 +1619,7 @@ internal sealed partial class MapBuildings
             // The Town stump's wood is drawn with alpha 253 in spring.
             // Lower-opacity toe paint is the shadow near the roots.
             Design.TownStump => 240,
+            Design.TownBrokenFence or Design.TownClayPot=>255,
             Design.MapSpa when mapY-site.Top<8*16 => 12,
             _ => 128
         };

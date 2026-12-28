@@ -834,6 +834,73 @@ internal sealed partial class Builder
         }
     }
 
+    internal static Structure FitLooseTownFixtures(Design design,byte[] mask,Func<int,int,uint> pixel)
+    {
+        int w=design==Design.TownBrokenFence?48:16,h=design==Design.TownBrokenFence?32:16;
+        var b=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        if(design==Design.TownBrokenFence)
+        {
+            // Split the upright, projecting crossbar, two diagonal
+            // braces and short loose boards at their actual paint breaks.
+            int Piece(int x,int y)
+            {
+                if(!Ink(x,y))return 0;
+                if(x<=24 && y is >=4 and <=12)return 1;
+                if(x is >=2 and <=9)return 2;
+                if(x>=21 && MathF.Abs(y-(8+.88f*(x-21)))<3.9f)return 3;
+                if(x<23 && y<24 || x>=36 && y<25)return 4;
+                return 5;
+            }
+            for(int part=1;part<=5;part++)
+            {
+                int current=part;
+                b.AppendPaintedVolume(w,h,(x,y)=>Piece(x,y)==current,(x,y,_)=>
+                {
+                    float z=current switch
+                    {
+                        1=>h-y-3.4f,
+                        2=>h-y-3.95f,
+                        3=>h-y-4.1f,
+                        4=>h-y-6.2f,
+                        _=>MathF.Min(y<26?2.35f:1.25f,h-y-.35f)
+                    };
+                    return(Math.Max(0,z),Math.Max(0,z-(current==2?3.5f:current==5?1:2.3f)));
+                },compact:true);
+            }
+        }
+        else if(design==Design.TownClayPot)
+        {
+            bool Snow(int x,int y)=>(pixel(Math.Clamp(x,0,15),Math.Clamp(y,0,15))&0xffffff) is
+                0xfbfbf9 or 0xffaa51 or 0xffd574;
+            bool Mouth(int x,int y)=>x is >=4 and <=11 && y is >=3 and <=7 && !Snow(x,y);
+            b.AppendPaintedVolume(w,h,Ink,(x,y,neighbors)=>
+            {
+                float z=y<=8?MathF.Min(h-y,Mouth(x,y)?3.1f:7.1f):MathF.Max(0,h-y-1);
+                if(Snow(x,y) && y<8)z+=.25f*neighbors;
+                return(z,Math.Max(0,z-(Mouth(x,y)?1:2.7f)));
+            },compact:true);
+        }
+        else
+        {
+            bool Food(int x,int y)
+            {
+                uint c=pixel(Math.Clamp(x,0,15),Math.Clamp(y,0,15));
+                return (c&255)>(c>>8&255)+28;
+            }
+            b.AppendPaintedVolume(w,h,Ink,(x,y,_)=>
+            {
+                float z=MathF.Min(h-y,Food(x,y)?1.65f:3.15f);
+                return(z,Math.Max(0,z-1.25f));
+            },compact:true);
+        }
+        var faces=new List<Facet>();
+        b.AppendTown(faces,true);
+        var fitted=new Structure(faces.ToArray(),w,h,design==Design.TownBrokenFence?15:10,true,separateShadowParts:true);
+        fitted.UsePaintedContacts();
+        return fitted;
+    }
+
     internal static Structure FitBridgeRail(byte[] mask,Func<int,int,uint> pixel)
     {
         const int w=128,h=16;

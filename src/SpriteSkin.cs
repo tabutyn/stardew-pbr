@@ -101,9 +101,11 @@ internal static class SpriteSkin
             bool townFence=sprite.Width==16 && sprite.Height==32 &&
                 (TownFenceArt.Rail(sprite.Design) || TownFenceArt.Pickets(sprite.Design));
             bool townHardware=Builder.TownHardwareModel(sprite.Design,sprite.Width,sprite.Height);
+            bool looseTown=sprite is {Design:Design.TownBrokenFence,Width:48,Height:32} or
+                {Design:Design.TownClayPot or Design.TownFeedBowl,Width:16,Height:16};
             if(ink==0)
             {
-                if(groundPlant || townFence || townHardware || sprite.Design is Design.TownCap or Design.TownSeed)
+                if(looseTown || groundPlant || townFence || townHardware || sprite.Design is Design.TownCap or Design.TownSeed)
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
@@ -303,6 +305,12 @@ internal static class SpriteSkin
             if(trades && art!=null && Builder.FitFishShopFixture(sprite,frame.Area,art,mask) is { } fishFitting)
             {
                 proxies[id]=proxy with {Mesh=fishFitting,Depth=fishFitting.RearDepth};
+                continue;
+            }
+            if(art!=null && looseTown)
+            {
+                var looseModel=Builder.FitLooseTownFixtures(sprite.Design,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                proxies[id]=proxy with {Mesh=looseModel,Depth=looseModel.RearDepth};
                 continue;
             }
             if(art!=null && sprite is {Design:Design.TownBridgeRail,Width:128,Height:16})

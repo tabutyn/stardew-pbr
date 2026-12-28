@@ -4,7 +4,7 @@ namespace StardewPBR;
 
 internal static class TownDetails
 {
-    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownBridgeRail;
+    internal static bool Model(Design d)=>d is >=Design.TownPlanter and <=Design.TownParcelBin or >=Design.TownMail and <=Design.TownPicnicPot or >=Design.TownTrough and <=Design.TownFeedBowl;
     internal static Design ReviewKey(Design d)=>d switch
     {
         Design.TownPanel or Design.TownLeft or Design.TownRight or Design.TownShort or Design.TownEnd=>Design.MapTownFence,
@@ -13,6 +13,9 @@ internal static class TownDetails
         Design.TownFlowerCluster=>Design.MapMayorHouse,
         Design.TownHallSteps=>Design.MapCommunityHall,
         Design.TownBridgeRail=>Design.TownBridge,
+        Design.TownBrokenFence=>Design.MapTownFence,
+        Design.TownClayPot=>Design.TownPot,
+        Design.TownFeedBowl=>Design.TownKennel,
         _=>d
     };
     internal static bool Return(Design d)=>d is Design.TownLeft or Design.TownRight or Design.TownPost;
@@ -318,6 +321,19 @@ internal sealed partial class Builder
             case Design.TownBridgeRail:
                 Box(0,128,0,7.5f,0,8.6f);
                 Box(.6f,127.4f,.15f,7.9f,8.6f,9.15f);
+                break;
+            case Design.TownBrokenFence:
+                Box(3.1f,8.85f,4,9,0,25.6f);
+                Box(1,23.5f,4,9,17.2f,23);
+                TownRod(P(23.5f,6.9f,18.5f),P(42.7f,5.55f,2),2.25f,1.8f);
+                break;
+            case Design.TownClayPot:
+                TurnRings(8,5.55f,7.1f,4.3f,24,true,(0,.62f),(2.2f,.7f),
+                    (5.55f,.93f),(6.75f,1),(7.85f,.92f),(7.85f,.74f),(3,.62f));
+                break;
+            case Design.TownFeedBowl:
+                Turn(8,3.8f,6,3.25f,20,(0,.72f),(1.3f,.98f),
+                    (2.9f,1),(3.15f,.93f),(3.15f,.74f),(1.65f,.66f));
                 break;
             case Design.TownStump:
                 CutTownStump(new[]{32,32,32,31,30,30,31,32,32,32,31,30,29,32,32,32});

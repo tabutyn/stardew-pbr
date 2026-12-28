@@ -129,6 +129,12 @@ internal sealed partial class MapBuildings
                     case 288: Rect(Design.TownGrave,1,2);break;
                     case 352: Rect(Design.TownGraveSide,1,2);break;
                     case 13: Rect(Design.TownKennel,1,2);break;
+                    case 14 when Has(x-1,y,45) && Has(x-1,y-1,13):
+                        Rect(Design.TownFeedBowl,1,1);break;
+                    case 87 when Has(x,y-1,78) && Has(x+1,y,759):
+                        Rect(Design.TownClayPot,1,1);break;
+                    case 2010 when Has(x+2,y,2012) && Has(x+2,y+1,2044):
+                        Rect(Design.TownBrokenFence,3,2);break;
                     case 15: Rect(Design.TownTire,1,1);break;
                     case 1047: Rect(Design.TownPickup,4,7);break;
                     case 56: Rect(Design.TownPot,1,2);break;
@@ -149,11 +155,15 @@ internal sealed partial class MapBuildings
                             3=>u is 0 or 3 && k==1936,4=>k==(u is 0 or 3?1968:1971),_=>k==1840+u+32*v});
                         break;
                     case 864: Run(Design.TownLeft,k=>k==864);break;
+                    case 772 when Has(x,y-1,802):
+                        Place(Design.TownPanel,x,y-1,1,2,(_,v,k)=>k==(v==0?802:772));break;
                     case 740 or 772 or 866: Run(Design.TownRight,k=>k is 740 or 772 or 866);break;
                     case 804: Rect(Design.TownPanel,1,2);break;
                     case 868: Rect(Design.TownPanel,1,2);break;
                     case 739 when Has(x,y+1,929):Place(Design.TownPanel,x,y,1,2,(_,v,k)=>k==(v==0?739:929));break;
                     case 739 when Has(x,y+1,836):Place(Design.TownPanel,x,y,1,2,(_,v,k)=>k==(v==0?739:836));break;
+                    case 739 when Has(x,y+1,833):
+                        Place(Design.TownPanel,x,y,1,2,(_,v,k)=>k==(v==0?739:833));break;
                 }
             }
         }
