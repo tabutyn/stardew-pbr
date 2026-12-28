@@ -1589,7 +1589,14 @@ internal sealed partial class MapBuildings
     // Framing and glazing share a texture. Low opacity in the actual
     // roof should not let the ground claim the corresponding world point.
     internal static byte AlphaFloor(Site site,int mapY) =>
-        site.Design==Design.MapSpa && mapY-site.Top<8*16?(byte)12:(byte)128;
+        site.Design switch
+        {
+            // The patio stamps include semitransparent shade between
+            // the legs. The captured original still draws those colors.
+            Design.TownChair or Design.TownTable => 255,
+            Design.MapSpa when mapY-site.Top<8*16 => 12,
+            _ => 128
+        };
 
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
