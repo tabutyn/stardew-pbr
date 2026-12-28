@@ -27,6 +27,18 @@ internal static class CliffTests
                 river.Stencils.Any(p=>p.Line==CliffLine.Single && p.BX==104 && p.BY==749),
                 $"the Riverland west cliff has one connected crest and base with a joined end in {season}");
         }
+        var mountainBoards=new int[,]{{338,339},{339,338},{338,339},{405,405},{276,278}};
+        int TrailTile(int x,int y)=>mountainBoards[y,x-9];
+        int TrailFoot(int x,int y)=>y==4?(x==8?544:541):-1;
+        check(MountainTrailSteps.Native(TrailTile,TrailFoot) &&
+            !MountainTrailSteps.Native((x,y)=>x==10 && y==2?338:TrailTile(x,y),TrailFoot),
+            "the Mountain border stair requires both painted board runs and stone feet");
+        var trail=MountainTrailSteps.Stair;
+        check(trail.Ramp.Shelf==60 && trail.Ramp.Z(0)==42 && trail.Ramp.Z(48)==0 &&
+            trail.CoversTile(9,0) && trail.CoversTile(10,2) && !trail.CoversTile(11,0) &&
+            Enumerable.Range(0,48).All(y=>y+trail.Ramp.Z(y)<y+1+trail.Ramp.Z(y+1)),
+            "the Mountain border stair seats below the full cliff and retains forward run");
+
         check(Terrain.CliffStack(539,518,493,464) && Terrain.CliffStack(443,448,393,368) &&
               !Terrain.CliffStack(539,518,493,465) && !Terrain.CliffStack(443,448,393,369),
             "only complete west Forest transition courses restore the missing diagonal columns");
