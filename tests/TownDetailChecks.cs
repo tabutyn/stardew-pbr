@@ -407,6 +407,22 @@ internal static class TownDetailChecks
             cratePair.Hit(7,16,out float lidJoin,out _) && lidJoin<leftLid-.2f &&
             cratePair.RearDepth<20 && singleCrate.RearDepth<13,
             "native crate lids retain the recessed middle join, flat panels and upright rear edge in shadow rays");
+        var mailArt=SmallArt(32,(x,y)=>x==2 && y<10 || x is >=3 and <=13 && y is >=1 and <=13 ||
+            x is >=6 and <=10 && y>=14 && y<31);
+        var mailbox=Builder.TownHardware(Design.TownMail,16,32,mailArt);
+        check(Exact(mailbox,mailArt) && mailbox.Hit(2,5,out _,out _) &&
+            mailbox.Hit(8,9,out float slot,out _) && mailbox.Hit(13,9,out float trim,out _) && trim-slot>1 &&
+            mailbox.Hit(8,30,out float postFoot,out _) && postFoot<.75f,
+            "the native mailbox has a separate flag, a recessed mouth and a planted post");
+        var tireArt=SmallArt(16,(x,y)=>
+            MathF.Pow((x-7.5f)/7.9f,2)+MathF.Pow((y-7.5f)/7.9f,2)<=1 &&
+            MathF.Pow((x-7.5f)/3f,2)+MathF.Pow((y-7.5f)/2.7f,2)>1);
+        var nativeTire=Builder.TownHardware(Design.TownTire,16,16,tireArt);
+        check(Exact(nativeTire,tireArt) && !nativeTire.Hit(8,7,out _,out _) &&
+            nativeTire.Hit(8,2,out float tread,out _) && tread>2 &&
+            TownNative.TireShade(0xff0b0e13u) && TownNative.TireShade(0xff08040du) &&
+            TownNative.TireShade(0xff01040au) && !TownNative.TireShade(0xff202a2eu),
+            "the tire follows both painted rubber edges and the seasonal dark stamp stays on the soil");
         var spade=Build(Design.TownSpade,16,48);
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),

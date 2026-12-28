@@ -28,6 +28,9 @@ internal static class TownNative
         row>=10 && ((r<<16|g<<8|b)==0x130e0b ||
             d==Design.TownPicnicPot && (r<<16|g<<8|b)==0x1f1b0f);
 
+    internal static bool TireShade(uint ink)=>
+        (ink&0xffffff) is 0x0b0e13 or 0x08040d or 0x01040a;
+
     internal static float SamHouseInset(int x,int y,uint ink)
     {
         if(x is >=49 and <=63 && y is >=133 and <=160)return -1.65f;

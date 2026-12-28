@@ -18,7 +18,8 @@ internal sealed partial class Builder
         d==Design.TownStump && w==16 && h==32 ||
         d==Design.TownPebble && w==16 && h==16 ||
         d==Design.TownPair && w==16 && h==32 ||
-        d==Design.TownParcel && w==16 && h==16;
+        (d is Design.TownParcel or Design.TownTire) && w==16 && h==16 ||
+        d==Design.TownMail && w==16 && h==32;
 
     internal static Structure TownHardware(Design design,int w,int h,byte[] mask)
     {
@@ -38,6 +39,8 @@ internal sealed partial class Builder
             case Design.TownPebble: depth=builder.FitTownPebble(Ink);break;
             case Design.TownPair:
             case Design.TownParcel: depth=builder.FitTownCrate(h,Ink);break;
+            case Design.TownTire: depth=builder.FitTownTire(Ink);break;
+            case Design.TownMail: depth=builder.FitTownMail(Ink);break;
             case Design.TownSideBench:
             case Design.TownRightBench:
                 builder.FitTownSideBench(design==Design.TownRightBench,Ink);depth=30;break;
@@ -94,6 +97,51 @@ internal sealed partial class Builder
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,14,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    int FitTownMail(Func<int,int,bool> ink)
+    {
+        const int w=16,h=32;
+        // The metal hood ends at row 14. Its dark mail opening sits
+        // inside the bright lip, and the red flag is a separate plate.
+        int hood=AppendPaintedVolume(w,h,(x,y)=>x>=3 && y<15 && ink(x,y),(x,y,_)=>
+        {
+            float curve=Math.Clamp(MathF.Abs(x-8.5f)/5.5f,0,1);
+            float mouth=x is >=5 and <=12 && y is >=8 and <=11?2.1f:0;
+            float z=Math.Min(25.4f-3.1f*curve*curve,h-y-1.15f-mouth);
+            return (z,Math.Clamp(h-y-9.2f,0,z));
+        },compact:true);
+        int flag=AppendPaintedVolume(w,h,(x,y)=>x<3 && y<10 && ink(x,y),(x,y,_)=>
+            (h-y-4.1f,h-y-4.9f),compact:true);
+        int post=AppendPaintedVolume(w,h,(x,y)=>y>=15 && ink(x,y),(x,y,_)=>
+        {
+            float z=Math.Max(0,h-y-1.15f-.20f*MathF.Abs(x-8.5f));
+            return (z,Math.Clamp(h-y-5.15f,0,z));
+        },compact:true);
+        return Math.Max(hood,Math.Max(flag,post));
+    }
+
+    int FitTownTire(Func<int,int,bool> ink)
+    {
+        const int size=16;
+        // Measure the rounded tread from both edges of the native rubber.
+        // The irregular hole and the baked ground shade are outside it.
+        return AppendPaintedVolume(size,size,ink,(x,y,_)=>
+        {
+            float nearest=16;
+            for(int v=y-3;v<=y+2;v++)
+            for(int u=x-3;u<=x+2;u++)
+            {
+                if(ink(u,v))continue;
+                float dx=Math.Max(0,Math.Max(u-x,x-u-1));
+                float dy=Math.Max(0,Math.Max(v-y,y-v-1));
+                nearest=Math.Min(nearest,dx*dx+dy*dy);
+            }
+            float width=Math.Min(1,MathF.Sqrt(nearest)/2.35f);
+            float round=MathF.Sqrt(width*(2-width));
+            float top=Math.Min(.42f+3.55f*round,size-y);
+            return (top,Math.Min(.32f*(1-round),top));
+        },compact:true);
     }
 
     int FitTownCrate(int h,Func<int,int,bool> ink)
