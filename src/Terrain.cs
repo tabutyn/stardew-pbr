@@ -1594,11 +1594,14 @@ internal sealed partial class Terrain
                 s.Normal[i]=BankNormal(s,i,x,y,n);
                 s.Materials[i]=new Material(0,.87f);
             }
-            else if(CrossGrade(i) && s.Ground[i])
+            else if(CrossGrade(i) && (s.Ground[i] || !s.Frame.FarmCliffs && kind==Kind.Ridge))
             {
+                // A painted ridge can be part of a fitted grass grade.
+                // Preserve its fractional surface when classifying it as ground.
+                var detail=s.Ground[i]?s.Normal[i]:Vector3.UnitZ;
+                s.Ground[i]=true;
                 s.Height[i]=Height(i);
                 var n=s.SurfaceNormal[i]=Corners(i).Normal;
-                var detail=s.Normal[i];
                 s.Normal[i]=Vector3.Normalize(n+(detail-Vector3.UnitZ)*.24f);
             }
             else if(IsFace(i) && (s.Ground[i] || kind==Kind.Ridge))

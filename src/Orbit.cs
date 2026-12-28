@@ -1235,6 +1235,7 @@ internal sealed partial class Survey
             var current=land.Tile(x,y);
             var above=land.Tile(x,y-1);
             bool paintedSeam=current.TownTerrace || above.TownTerrace ||
+                current.HilltopCreek || above.HilltopCreek ||
                 current.GroveTerrace || above.GroveTerrace ||
                 current.WildernessRim || above.WildernessRim || current.MeadowCliff || above.MeadowCliff ||
                 current.BeachEastReturn || above.BeachEastReturn ||

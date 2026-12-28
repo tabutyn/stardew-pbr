@@ -556,7 +556,8 @@ internal static class MapTerrain
                 GroveTerrace:secretGrove && SecretGrove.Covers(x,y) || groveEast && SecretGrove.CoversEast(x,y),
                 GroveEastShelf:groveEast && SecretGrove.CoversEast(x,y),
                 GroveSand:secretGrove && SecretGrove.Sand(x,y,IslandSand(x,y)),
-                HilltopCreek:hilltopCreek && x is >=10 and <=32 && y is >=28 and <=37,
+                HilltopCreek:hilltopCreek && (x is >=10 and <=32 && y is >=28 and <=37 ||
+                    x==31 && y==39 && WallTile(x,y)==444),
                 GorgeSpur:gorgeSpur && x is >=87 and <=94 && y is >=27 and <=40,
                 TownTerrace:townTerrace && x<88 && y<54,
                 TownStoneStairs:townStoneStairs && (x is 20 or 21 && y is >=40 and <=49 ||

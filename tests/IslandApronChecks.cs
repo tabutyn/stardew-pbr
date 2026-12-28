@@ -112,10 +112,15 @@ internal static class IslandApronChecks
                 int? custom = (u,v) == (57,61) ? 17 : null;
                 tiles[i] = new(false,SurfaceZ:custom,Walkable:true,EastApron:marker);
             }
-            var frame = new Frame(w,h,new byte[3*w*h],new int[w*h],
-                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,
-                Area:new MapWindow(ox,oy,w,h));
-            return new Scene(frame);
+            var owners = new int[w*h];
+            var frame = new Frame(w,h,new byte[3*w*h],owners,
+                new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Ridge,mid-ox,1008-oy,4,4)},
+                Array.Empty<Vector2>(),Tiles:tiles,Area:new MapWindow(ox,oy,w,h));
+            var terrain=new Terrain(frame,tiles);
+            for(int y=1008;y<1012;y++)
+            for(int x=mid;x<mid+4;x++)
+                owners[(y-oy)*w+x-ox]=1;
+            return new Scene(frame,terrain,null);
         }
         var full = View(864,848);
         var shifted = View(880,880);
@@ -123,6 +128,11 @@ internal static class IslandApronChecks
               shifted.Pick(mid-880,1008-880).Point.Z &&
               full.Pick(57*16+8-864,61*16+8-848).Point.Z == 17,
               "island grade samples keep their heights across capture origins and authored overrides");
+        int painted=(1008-848)*w+mid-864;
+        check(full.Terrain!.CrossGrade(painted) && full.Ground[painted] &&
+            full.Height[painted]==full.Terrain.Height(painted) &&
+            full.Height[painted]!=MathF.Floor(full.Height[painted]),
+            "painted ridge texels on sloped sand keep their fractional ground height");
         var survey = new Survey(w,h,new(0,45),false,new uint[w*h],null,
             OrbitLens.FromGame(w,h,Vector2.Zero,new(100,128,0)),Survey.Prepare(full));
         survey.Draw(full);
