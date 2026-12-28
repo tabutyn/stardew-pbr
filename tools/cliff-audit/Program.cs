@@ -170,6 +170,7 @@ var paintedReturns=new Dictionary<(int Crest,int Upper,int Lower,int Foot,bool N
 var caveMouths=new List<object>();
 var missingMouthStops=new List<string>();
 var sewerGrates=new List<object>();
+var sewerShoulderMaps=new HashSet<string>(StringComparer.Ordinal);
 var missingGrateStops=new List<string>();
 var wetCliffs=new List<object>();
 var missingWetCliffStops=new List<string>();
@@ -240,7 +241,11 @@ foreach(var layer in map.Layers)
         {
             var stop=routes.GetValueOrDefault(location)?.OrderBy(v=>Math.Max(Math.Abs(v.X-x),Math.Abs(v.Y-y))).FirstOrDefault();
             if(stop==null || Math.Abs(stop.X-x)>10 || Math.Abs(stop.Y-y)>7)missingGrateStops.Add($"{location} ({x},{y})");
-            sewerGrates.Add(new {map=location,x,y,review=stop?.Label});
+            int StaticAt(int u,int v)=>(uint)u<layer.LayerWidth && (uint)v<layer.LayerHeight &&
+                layer.Tiles[u,v] is StaticTile frame && frame.TileSheet==tile.TileSheet?frame.TileIndex:-1;
+            bool shoulder=x==94 && y==99 && SewerCliff.Native(StaticAt);
+            if(shoulder)sewerShoulderMaps.Add(location);
+            sewerGrates.Add(new {map=location,x,y,review=stop?.Label,shoulder});
         }
         if(layer.Id=="Buildings" && foot==541 && map.GetLayer("Back") is { } coast &&
             WetCliff.Matches((u,v)=>At(x+u,y-3+v),(u,v)=>
@@ -527,6 +532,7 @@ return nativeStair && gaps.Length==0 && candidates.SetEquals(sampled) && unresol
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
     missingMouthStops.Count==0 &&
+    sewerShoulderMaps.SetEquals(new[]{"Maps/Forest","Maps/Forest-IceFestival","Maps/Forest-IceFestival2"}) &&
     sewerGrates.Count>0 && missingGrateStops.Count==0 && gratePaint.All(p=>p.iron>0 && p.recess>0) &&
     wetCliffs.Count>0 && missingWetCliffStops.Count==0 &&
     coveredCourses.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&
