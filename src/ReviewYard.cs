@@ -477,6 +477,13 @@ internal sealed partial class ReviewYard
     List<Section> BuildSections(bool queue)
     {
         Reload();
+        if(reviewLoaded)
+        {
+            int approved=entries.Count(item=>Status(item.Key)==SpriteReview.Approved);
+            int changed=entries.Count(item=>item.Value.ReviewedRevision!=null &&
+                item.Value.ReviewedRevision!=item.Value.GeometryRevision);
+            log.Log($"Object Review loaded {entries.Count} sprites, {approved} approved, {changed} revised since approval. Inventory {inventory.FilePath}",LogLevel.Info);
+        }
         var catalog=Catalog(queue).ToArray();
         var pages=new List<Section>();
         if(queue)
@@ -764,6 +771,7 @@ internal sealed partial class ReviewYard
                 return;
             }
             Reload();
+            log.Log($"Object Review saved {(revoke?"removal":"approval")} for {id} at {revision} in {inventory.FilePath}.",LogLevel.Trace);
             Hint(revoke?$"Approval removed for {station.Exhibit.Name}":$"Approved {station.Exhibit.Name}");
         }
         catch(Exception error)

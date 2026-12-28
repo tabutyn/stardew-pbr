@@ -1,6 +1,14 @@
 using StardewPBR;
 using System.Numerics;
 
+if(args.Length>0 && args[0]=="--merge-approvals")
+{
+    if(args.Length!=3)throw new ArgumentException("Usage: --merge-approvals <source-inventory> <destination-inventory>");
+    int merged=SpriteInventory.MergeApprovals(args[1],args[2]);
+    Console.WriteLine($"Merged {merged} review decisions into {args[2]}.");
+    return;
+}
+
 if(args.Contains("--render-bench"))
 {
     RenderBench.Run();

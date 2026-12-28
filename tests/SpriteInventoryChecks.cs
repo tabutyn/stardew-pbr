@@ -50,15 +50,19 @@ internal static class SpriteInventoryChecks
         check(stock.Count>=1751 && stock["(O)388"].GeometryRevision!=null &&
               stock["(BC)13"].GeometryRevision!=null && stock.ContainsKey("(F)FreeCactus") &&
               stock.ContainsKey("tree:1:3") && stock.ContainsKey("tree:1:5") &&
-              !stock.ContainsKey("tree:1:4") && stock.Values.All(entry=>entry.ReviewedUtc==null && entry.ReviewedRevision==null),
-            "the packaged inventory includes stock registries and does not infer user approvals");
+              !stock.ContainsKey("tree:1:4") && stock.Values.All(entry=>
+                  entry.ReviewedRevision==null?entry.ReviewedUtc==null &&
+                  (entry.RevokedUtc==null || entry.RevokedUtc.Value.Kind==DateTimeKind.Utc):
+                  !string.IsNullOrWhiteSpace(entry.ReviewedRevision) && entry.ReviewedUtc?.Kind==DateTimeKind.Utc &&
+                  entry.RevokedUtc==null),
+            "the packaged inventory permits explicit dated approvals alongside the stock registries");
 
         string directory=Path.Combine(Path.GetTempPath(),"stardew-pbr-inventory-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
             string path=Path.Combine(directory,SpriteInventory.FileName);
-            var now=new DateTime(2026,12,27,12,0,0,DateTimeKind.Utc);
+            var now=DateTime.UtcNow.AddDays(-1);
             File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(new {schemaVersion=1,sprites=entries},
                 new System.Text.Json.JsonSerializerOptions {PropertyNamingPolicy=System.Text.Json.JsonNamingPolicy.CamelCase}));
             var store=new SpriteInventory(path,entries);
@@ -99,6 +103,61 @@ internal static class SpriteInventoryChecks
                       !tracked.ContainsKey("shipped") && Directory.GetFiles(directory).Length==1,
                     "a review saved to a checkout preserves that checkout's geometry metadata");
             }
+
+            string sharedPath=Path.Combine(directory,"shared",SpriteInventory.FileName);
+            var packaged=new Dictionary<string,SpriteEntry>{
+                ["item"]=new("Latest","Objects",GeometryRevision:"r2",ReviewedRevision:"r2",ReviewedUtc:now)
+            };
+            var stale=new Dictionary<string,SpriteEntry>{
+                ["item"]=new("Earlier","Objects",GeometryRevision:"r1")
+            };
+            var oldLauncher=new SpriteInventory(sharedPath,stale);
+            var shared=new SpriteInventory(sharedPath,packaged);
+            check(oldLauncher.Approve("item","r1",now.AddMinutes(-1)) &&
+                  shared.Load()["item"]==packaged["item"],
+                "an old checkout cannot hide a newer approval packaged with the game");
+            check(shared.Revoke("item","r2") && shared.Load()["item"] is
+                    {ReviewedRevision:null,ReviewedUtc:null,RevokedUtc:not null,GeometryRevision:"r2"} &&
+                  oldLauncher.Load()["item"] is {ReviewedRevision:null,GeometryRevision:"r1"},
+                "an explicit removal survives reopening a build that contains the original approval");
+            var undo=shared.Load()["item"];
+            var after=undo.RevokedUtc!.Value.AddSeconds(1);
+            check(shared.Approve("item","r2",after) &&
+                  oldLauncher.Load()["item"] is {ReviewedRevision:"r2",GeometryRevision:"r1",RevokedUtc:null} &&
+                  shared.Load()["item"].ReviewedUtc==after,
+                "a later approval wins without relabelling the other machine's geometry");
+            var unreviewed=stale["item"];
+            check(unreviewed.MergeReview(packaged["item"]).ReviewedRevision=="r2" &&
+                  packaged["item"].MergeReview(unreviewed)==packaged["item"] &&
+                  unreviewed.MergeReview(unreviewed).ReviewedRevision==null,
+                "a blank inventory entry neither erases an approval nor grants one");
+
+            var destination=Path.Combine(directory,"target",SpriteInventory.FileName);
+            var destStock=new Dictionary<string,SpriteEntry>{
+                ["item"]=new("Newest","Objects",GeometryRevision:"r3"),
+                ["untouched"]=new("Other","Objects",GeometryRevision:"r1")
+            };
+            var dest=new SpriteInventory(destination,destStock);
+            dest.Approve("item","r3",now.AddMinutes(-2));
+            dest.Approve("untouched","r1",now);
+            string source=Path.Combine(directory,"source",SpriteInventory.FileName);
+            var sender=new SpriteInventory(source,stale);
+            sender.Approve("item","r1",now.AddMinutes(-1));
+            check(SpriteInventory.MergeApprovals(source,destination)==1 &&
+                  SpriteInventory.MergeApprovals(source,destination)==0 &&
+                  dest.Load()["untouched"].ReviewedRevision=="r1",
+                "merging two inventories changes only the fresher review and is repeatable");
+            using(var data=File.OpenRead(destination))
+            {
+                var item=SpriteInventory.Read(data)["item"];
+                check(item is {Name:"Newest",GeometryRevision:"r3",ReviewedRevision:"r1"} &&
+                      item.Status(false,false)==SpriteReview.NewRevision,
+                    "an imported approval keeps the reviewed revision and the receiving checkout's newer geometry");
+            }
+            check(sender.Revoke("item","r1") &&
+                  SpriteInventory.MergeApprovals(source,destination)==1 &&
+                  dest.Load()["item"] is {ReviewedRevision:null,RevokedUtc:not null},
+                "a second handoff also carries an explicit approval removal");
 
             string firstRun=Path.Combine(directory,"new-install","sprite-inventory.json");
             var standalone=new SpriteInventory(firstRun,upgraded);

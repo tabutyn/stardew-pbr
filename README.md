@@ -97,7 +97,15 @@ Cliffs entries identify frames by sheet family and tile number. Seasonal paints 
 
 Shoreline entries identify the tilesheet and stationary frame. The nine `shoreJoin` values describe a map example in reading order. A dash marks land, a dot marks water without a bank sprite, and a frame number uses the same sheet unless prefixed by another sheet name. The mod fits the shoreline to the water neighbours on the current map. The yard keeps multi-tile turns and widening banks together. Where a tile has several alternatives, `shoreWidths` gives the number of dry pixels on the north, east, south and west edges in that order. The yard matches those widths across seams while keeping at least two copies of each variant available for review. This changes the assembly in Original and model preview without modifying the sprites. Where a sheet has no inner corner overlay, open water shows through between the adjoining banks. Beach and Island use seasonal beach sand and island sand respectively, including the walkways around the water. Beach keeps the pier trim on wood. In these two sets and in Marsh and Swamp, the review water is one source pixel below the surface. The other sets retain the eight-pixel drop. Each bank follows the stationary tile’s clear pixels, foam and material colors. Where a front bank has fewer painted rows than the drop, the vertical face starts inland just far enough to keep the water level and the mesh continuous. Seasons and foam animation share the same review ID.
 
-With an absolute `NotesFile`, the mod saves approvals to `sprite-inventory.json` beside the shared notes. Set `SpriteInventoryFile` to override that path. The queue uses the geometry revisions packaged with the running build. Standalone installations keep approval decisions in their installed mod folder. Commit the inventory and notes from the shared checkout to carry reviews across machines.
+With an absolute `NotesFile`, the mod saves approvals to `sprite-inventory.json` beside the shared notes. Set `SpriteInventoryFile` to override that path. The queue uses the geometry revisions packaged with the running build. Standalone installations keep approval decisions in their installed mod folder. The SMAPI log reports the inventory path and approval counts when the review queue opens. Pressing **P** saves locally. The other machines receive the decision once it reaches shared `main` and they launch the updated build.
+
+To bring decisions from a separate inventory into a current checkout, run the following from its root. Replace the first path with the inventory from the reviewing machine.
+
+```sh
+dotnet run --project tests/Tests.csproj -c Release -- --merge-approvals /path/to/saved/sprite-inventory.json sprite-inventory.json
+```
+
+The command copies the latest dated decisions for matching IDs and keeps the destination geometry. A previous revision stays in the review queue. Removing an approval records `revokedUtc` so an older approval cannot restore it. Check the inventory diff and commit the decisions with the review handoff. Resolving a comment leaves approval to the reviewer.
 
 Each fixed yard section has a stable map asset and its own terrain-model JSON. Press **H** to author its ground in the elevation editor. The same section reloads those corrections when it is rebuilt or opened from a different save.
 

@@ -12,3 +12,5 @@ Read `world-notes.json` on the latest branch before addressing viewer comments. 
 ## Sprite review inventory
 
 Use [sprite-inventory.json](sprite-inventory.json) to publish a model for review. Change the affected entry's `geometryRevision` to a stable revision identifier and preserve its `reviewedRevision` and `reviewedUtc` values. Use the same model ID in review notes. An open note flags work to do and an explicit approval applies to one geometry revision.
+
+When syncing Object Review, check the launcher's inventory for local decisions before updating the checkout. Carry those decisions into the shared inventory with their original timestamps, including `revokedUtc` for removals. The [approval merge command](README.md#walkable-proxy-review-yard) preserves the receiving checkout's geometry revisions. Never infer approvals from resolved comments.
