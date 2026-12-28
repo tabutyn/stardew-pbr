@@ -553,7 +553,10 @@ internal sealed partial class ReviewYard
         var smallObjects=new[]{("(O)599","Sprinkler"),("(O)621","Quality Sprinkler"),
             ("(O)645","Iridium Sprinkler"),("(O)93","Torch"),("(O)710","Crab Pot"),
             ("(O)463","Drum Block"),("(O)464","Flute Block"),("(O)390","Stone"),("(O)294","Twig")};
-        foreach(var (item,label) in smallObjects)yield return ObjectExhibit(item,label,"Small objects");
+        // The loose Stone is a pickup. Breakable rocks and placed tools
+        // keep the native world object path instead.
+        foreach(var (item,label) in smallObjects)
+            yield return ObjectExhibit(item,label,"Small objects",spawned:item=="(O)390");
         foreach(string id in new[]{"322","323","324","298"})
         foreach(bool gate in new[]{false,true})
             yield return new($"fence:{id}:{gate}",gate?"Gate":"Fence","Fences and gates",x=>{
