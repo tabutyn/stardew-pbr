@@ -68,6 +68,12 @@ internal static class GateChecks
             Rails(359)[0].Lo.X==post.X-5 && first[0].Lo.Y-first[0].Hi.Z==post.Y-21 &&
             last[0].Hi.Y==post.Y+5 && first[3].Hi.X==post.X+8 && last[1].Lo.X==post.X-8,
             "painted end posts follow opposite tile edges and rails meet at the grid seam");
+        var cap=new GateBody(post with {NativeWood=true,MapWood=true,MapFrame=360,Links=Links.None},false,false);
+        int top=(int)(last[0].Lo.Y-last[0].Hi.Z);
+        check(Enumerable.Range(0,8).All(row=>last[0].CapRow(last[0].Lo.Y+row+.5f)<top+5) &&
+            cap.Height(post.X+4,top+4,out var capNormal)==18 && capNormal.Z==1 &&
+            cap.Height(post.X+4,top+5,out var shaftNormal)<18 && shaftNormal.Z==0,
+            "the 360 end post keeps the first shaft pixels off its flat top");
         farmFence.Register(409,1,4);
         check(Rails(409)[0].Hi.Z==11 && farmFence.FarmFence(434,1,5)==farmFence.FarmFence(409,1,4) &&
             farmFence.PostFrame(1,4)==409,"broken upper rail and lower shaft share one shortened post");

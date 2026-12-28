@@ -77,7 +77,7 @@ internal sealed partial class OrbitMenu
             if(ReviewYard.IsQueueMap(Map))return;
             note=new WorldNote {Map=Map,Save=SaveId,X=point.X,Y=point.Y,Z=point.Z};
         }
-        noteEditor.Open(note,existing!=null);
+        noteEditor.Open(note,existing!=null,scene);
         drag=null;press=null;pan=null;
     }
 

@@ -110,6 +110,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 ## Recently merged
 
+- [Farm grass and side walls](https://github.com/tabutyn/stardew-pbr/commit/004fda0cb48df5f503c59628ef0e16143a15cc9d) and [ground sprite numbers in notes](https://github.com/tabutyn/stardew-pbr/commit/71d835f) address six Farm pins. Dirt, light grass and dark grass sit at 0, 2 and 4 source pixels. The four-season Farm replay found no folds in the new bevels. The game camera matched all 8,704 side samples and 426 grass samples. Six rotated views covered the tested corner without gaps. The macOS Release suite passed 2,680 checks.
+
 - [Town review and west Farm shadows](https://github.com/tabutyn/stardew-pbr/commit/b6f3de8) cover 45 Town marks and one shared Farm mark. Linux merged the new Farm tiers and kept the 212 deleted IDs. Object Review has 45 stops and 34 revised or new entries. The isolated SMAPI walk reached every stop, reopened a test note, and matched all 45 marked locations. In gameplay a live tree covers the cemetery fence. The marked shelf now clears superseded shadow heights under the canopy. The mod built cleanly and 2,671 Release checks passed.
 
 - [Farm ground tiers and 13 Farm review notes](https://github.com/tabutyn/stardew-pbr/commit/fe4cfe4) add one and two source pixels of beveled turf above dirt. The native tile replay kept both hidden walking strips low in four seasons and found no folds among the new bevels. The Mac Release build and 2,652 checks passed. The older west Farm shadow remains in the Linux task above. Check the Farm view in play and in Object Review after the next launch.

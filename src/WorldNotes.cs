@@ -2,6 +2,33 @@ using System.Text.Json;
 
 namespace StardewPBR;
 
+// Keep the native (zero-based) tile number and its source, independent
+// of inventory and approval IDs. A cell can have several painted layers.
+public sealed record GroundSprite(int Number,string Sheet,string Layer)
+{
+    internal static bool At(Scene? scene,float x,float y,float z)
+    {
+        if(scene==null)return false;
+        int u=(int)MathF.Floor(x)-scene.Frame.Area.X,v=(int)MathF.Floor(y-z)-scene.Frame.Area.Y;
+        if((uint)u>=scene.W || (uint)v>=scene.H)return false;
+        int i=v*scene.W+u;
+        int id=scene.Frame.Owner[i];
+        return (uint)id<scene.Frame.Sprites.Length &&
+            scene.Frame.Sprites[id].Kind is Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge &&
+            (Math.Abs(scene.Height[i]-z)<1.5f || scene.Terrain?.IsFace(i)==true);
+    }
+
+    internal static GroundSprite? Visible(float x,float y,float z,
+        Func<int,int,IEnumerable<GroundSprite>> layers,Func<GroundSprite,int,int,bool> painted)
+    {
+        int u=(int)MathF.Floor(x),v=(int)MathF.Floor(y-z);
+        if(u<0 || v<0)return null;
+        foreach(var sprite in layers(u/16,v/16))
+            if(sprite.Number>=0 && (sprite.Layer=="Back" || painted(sprite,u%16,v%16)))return sprite;
+        return null;
+    }
+}
+
 // Coordinates are source pixels in the game's world space, with Z as height.
 public sealed class WorldNote
 {
@@ -12,6 +39,18 @@ public sealed class WorldNote
     public float Y { get; set; }
     public float Z { get; set; }
     public string Text { get; set; } = "";
+    public GroundSprite? GroundSprite { get; set; }
+    internal string Header(float width,Func<string,float> measure)
+    {
+        string status=Resolved?"Fixed":"Open";
+        string position=$"({ModelX??X:F1}, {ModelY??Y:F1}, {ModelZ??Z:F1})";
+        if(GroundSprite is not { } tile)return $"{ModelName??"World note"} · {status}  {position}";
+        string number=$"Sprite #{tile.Number}";
+        string title=$"{number} · {tile.Layer} · {Path.GetFileNameWithoutExtension(tile.Sheet.Replace((char)92,'/'))} · {status}";
+        if(measure($"{title}  {position}")<=width)return $"{title}  {position}";
+        if(measure(title)<=width)return title;
+        return measure($"{number} · {status}")<=width?$"{number} · {status}":number;
+    }
     // Review stations can move when more objects are added to the yard.
     public string? ModelId { get; set; }
     public string? ModelName { get; set; }

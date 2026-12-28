@@ -25,11 +25,15 @@ internal static class FarmGroundChecks
             {Reconstruction=Reconstruction.Game,TurfHeights=field};
         var scene=new Scene(frame);
         var terrain=scene.Terrain!;
+        var offset=new Scene(frame with {Area=new(160,80,w,h)});
+        check(GroundSprite.At(offset,240.5f,100.5f+scene.Height[20*w+80],scene.Height[20*w+80]) &&
+            !GroundSprite.At(offset,240.5f,130.5f,30) && !GroundSprite.At(offset,140,101,1),
+            "ground notes respect the displayed window and reject an actor in front of the grass");
         int i=20*w;
-        check(scene.Height[i+12]==0 && scene.Height[i+38]==1 && scene.Height[i+80]==2 &&
-            terrain.FloorAt(i+80)==2 && scene.FootSupport(80,20)==2 &&
-            terrain.WithEdits(frame).Height(i+80)==2,
-            "dirt, light grass and dark grass seat feet and shadow floors once at zero, one and two pixels");
+        check(scene.Height[i+12]==0 && scene.Height[i+38]==2 && scene.Height[i+80]==4 &&
+            terrain.FloorAt(i+80)==4 && scene.FootSupport(80,20)==4 &&
+            terrain.WithEdits(frame).Height(i+80)==4,
+            "dirt, light grass and dark grass seat feet and shadow floors once at zero, two and four pixels");
         check(Enumerable.Range(28,8).All(x=>terrain.Height(i+x+1)>=terrain.Height(i+x) &&
             terrain.Height(i+x+1)-terrain.Height(i+x)<=.5f) && terrain.Height(i+31) is >0 and <1 &&
             scene.SurfaceNormal[i+31].X<0 && !terrain.IsFace(i+31) &&
@@ -52,7 +56,7 @@ internal static class FarmGroundChecks
             "interiors and a dirt-only map do not acquire turf");
 
         var overlay=GroundTiers.Fit(w,h,Enumerable.Repeat(351,48).ToArray(),Ink,new(){(18,175)});
-        check(overlay![24*(w+1)+24]==16 && overlay[24*(w+1)+8]==32 &&
+        check(overlay![24*(w+1)+24]==32 && overlay[24*(w+1)+8]==64 &&
             GroundTiers.GrassOverlay(326) && !GroundTiers.GrassOverlay(129),
             "an upper ground layer can lighten turf while painted roots remain separate");
 
@@ -89,9 +93,42 @@ internal static class FarmGroundChecks
         uint Tuft(int id,int u,int v)=>id is 446 or 447 or 448 && v is >=5 and <10 && u is >4 and <12?
             0xff228819:Stone(id,u,v);
         var sprigs=new CliffProfile(new(446,447,448,542),Stone,spring:Tuft);
-        check(new[]{7,23,39}.All(row=>sprigs.Relief(8,row)>sprigs.Relief(2,row)+1.5f) &&
-            sprigs.Columns[8]?.Lip==sprigs.Columns[2]?.Lip,
-            "three layers of grass project out of the stone without raising the cliff crest");
+        var bare=new CliffProfile(new(467,492,517,542),Stone);
+        check(new[]{7,23,39}.All(row=>sprigs.Blade(8,row) && !sprigs.Blade(2,row) &&
+            sprigs.Relief(8,row)==bare.Relief(8,row)) && sprigs.Columns[8]==bare.Columns[8],
+            "446, 447 and 448 keep the underlying stone profile intact");
+        var wallTiles=new TileInfo[w*160/256];
+        for(int j=1;j<=3;j++)wallTiles[7*6+j]=new(false,CliffFoot:542,Cliff:sprigs);
+        var planted=new Scene(new Frame(w,160,new byte[w*160*3],new int[w*160],
+            new[]{new Sprite(Kind.Ground,0,0,w,160)},Array.Empty<Vector2>(),Tiles:wallTiles,
+            Area:new(256,0,w,160),FarmCliffs:true){Profiles=new SpriteProfiles(w,160),
+            Reconstruction=Reconstruction.Game,NativeFarmCourses=true,
+            TurfHeights=Enumerable.Repeat((byte)32,(w+1)*161).ToArray()});
+        var land=planted.Terrain!;
+        var preview=new Survey(w,160,new(0,Reconstruction.Game.Pitch),false,new uint[w*160],null,
+            OrbitLens.FromGame(w,160,Vector2.Zero,new(40,120,32)),Survey.Prepare(planted),calibration:Reconstruction.Game);
+        preview.Draw(planted);
+        check(new[]{7,23,39}.All(row=>{
+            int y=64+row,k=y*w+40;
+            return land.CliffGrass.TryGetValue(k,out var grass) && grass.Center>land.Height(k)+2 &&
+                planted.Height[k]==grass.Center && preview.SurfaceAt(40,y) is { } p && Math.Abs(p.Z-grass.Center)<.01f;
+        }),"the three separate tuft meshes stand ahead of the wall in game picks and orbit");
+        check(land.Height(62*w+40)==56 && land.Height(71*w+40)<54,
+            "the upper lawn rises all the way to the cut without lifting the stone beneath");
+        var variant=FarmSideMesh.Trace(false,(u,v)=>u<(v<8?10:12)?0xff229911u:0xff2244bbu);
+        var sideRun=new FarmSideMesh(0,0,false,56,0,variant.Concat(variant).ToList());
+        check(variant.Distinct().Count()==2 && sideRun.Panels.All(p=>float.IsFinite(p.Normal.Z)) &&
+            sideRun.Panels.Where(p=>p.Normal.Z<.99f).All(p=>p.A.Y==p.B.Y && p.C.Y==p.D.Y) &&
+            sideRun.Height(3,3)<0 && sideRun.Height(3,12)==0 && sideRun.Height(7,12)==-56,
+            "a variable edge falls at fixed world Y and meets the second tile on the same contour");
+        var hiddenWall=sideRun.Panels.Skip(sideRun.VisiblePanels).Where(p=>p.Normal.Z<.99f).ToArray();
+        check(hiddenWall.Length==56 && hiddenWall.All(p=>p.B.Z==-56 && p.C.Z==-56 &&
+                p.A.Y-p.A.Z==sideRun.Length && p.D.Y-p.D.Z==sideRun.Length),
+            "the clipped end of the side course reaches the toe behind the last painted row");
+        var flowers=Builder.Make(Design.MapFarmFlowers,16,16,9);
+        check(flowers.WorldFaces.Length>120 && new[]{(10,2),(4,8),(13,10)}.All(p=>
+            flowers.Hit(p.Item1,p.Item2,out _,out _)),
+            "the three flower heads project onto the back and both side blooms");
         var shrine=new TileInfo[w*160/256];
         for(int part=0;part<3;part++)
         {

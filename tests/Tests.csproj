@@ -296,6 +296,7 @@
     <Compile Include="../src/Banks.cs" />
     <Compile Include="../src/ReviewRiver.cs" />
     <Compile Include="../src/ShoreMesh.cs" />
+    <Compile Include="../src/FarmSideMesh.cs" />
     <Compile Include="../src/ShoreFit.cs" />
     <Compile Include="../src/ShoreLayout.cs" />
     <Compile Include="../src/WalkLevels.cs" />

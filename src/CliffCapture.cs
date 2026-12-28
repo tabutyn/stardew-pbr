@@ -346,7 +346,14 @@ internal sealed partial class Capture
                 int u=x*16-region.X,v=y*16-region.Y;
                 if(Outdoor(front,x,y) is >=412 and <=415)profiles.FarmForeground.Add((u,v));
                 int side=Outdoor(layer,x,y);
-                if(side is 391 or 394 or 416 or 419)profiles.FarmSides.Add((u,v,side is 391 or 416));
+                if(side is 391 or 394 or 416 or 419)
+                {
+                    bool east=side is 391 or 416;
+                    profiles.FarmSides.Add((u,v,east));
+                    if(groundTiles is { } data)
+                        profiles.FarmSideInk[(u,v)]=FarmSideMesh.Trace(east,(a,b)=>
+                            data.Spring.Art![(side/25*16+b)*400+side%25*16+a].PackedValue);
+                }
             }
             var bank=TownCliffCourses.EastBank;
             // The complete Town course already owns these side tiles.

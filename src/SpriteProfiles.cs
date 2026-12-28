@@ -168,6 +168,7 @@ internal sealed class SpriteProfiles
     internal readonly List<NativeCliffTurn> NativeCliffTurns=new();
     internal readonly List<(int Left,int Bottom,CliffProfile Profile)> CliffsOutsideCrop=new();
     internal readonly List<(int X,int Y,bool GrassEast)> FarmSides=new();
+    internal readonly Dictionary<(int X,int Y),byte[]> FarmSideInk=new();
     internal readonly List<(int X,int Y)> FarmForeground=new();
     internal readonly List<PaintedCliffReturn> PaintedCliffReturns=new();
 

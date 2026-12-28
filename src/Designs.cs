@@ -127,7 +127,8 @@ internal enum Design
     TownJoin, TownBillboard, TownPebble, TownBloom, TownTimber,
     TownTimberPost, TownTimberBox, TownRail, TownPost, TownLeft,
     TownRight, TownEnd, TownPanel, TownShort,
-    TownParcelBin
+    TownParcelBin,
+    MapFarmFlowers
 }
 
 internal static class Designs

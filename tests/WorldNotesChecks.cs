@@ -11,11 +11,24 @@ internal static class WorldNotesChecks
             check(store.Load().Count == 0, "missing notes file starts empty");
             var first = new WorldNote { Save = "42", Map = "Farm", X = 12.5f, Y = 91, Z = 60, Text = "Raise this bank" };
             var second = new WorldNote { Save = "43", Map = "Farm", X = 12.5f, Y = 91, Z = -8, Text = "Check water" };
+            var grass=new GroundSprite(419,"Maps/spring_outdoorsTileSheet","Buildings");
+            var under=new GroundSprite(0,grass.Sheet,"Back");
+            GroundSprite? Pick(float x)=>GroundSprite.Visible(x,91,60,
+                (tx,ty)=>tx==0 && ty==1?new[]{grass,under}:Array.Empty<GroundSprite>(),
+                (t,u,v)=>u==12 && v==15);
+            first.GroundSprite=Pick(first.X);
+            check(first.GroundSprite==grass && Pick(15)==under && Pick(-.2f)==null &&
+                Pick(16)==null && first.ModelId==null,
+                "a raised pin resolves the visible layer at Y minus Z and keeps Back frame zero through transparent pixels");
+            check(first.Header(80,s=>s.Length).StartsWith("Sprite #419 · Buildings · spring_outdoorsTileSheet") &&
+                first.Header(12,s=>s.Length)=="Sprite #419" &&
+                second.Header(80,s=>s.Length).StartsWith("World note · Open"),
+                "note headers keep the sprite number first in narrow windows and support old notes");
             store.Save(first, false);
             store.Save(second, false);
             var restored = store.Load();
             check(restored.Count == 2 && restored.Any(n => n.Id == first.Id && n.X == 12.5f &&
-                n.Y == 91 && n.Z == 60 && n.Save == "42" && n.Text == first.Text),
+                n.Y == 91 && n.Z == 60 && n.Save == "42" && n.Text == first.Text && n.GroundSprite==grass),
                 "notes retain coordinates, save, map and text");
             first.Text = "Fix the cliff";
             store.Save(first, false);

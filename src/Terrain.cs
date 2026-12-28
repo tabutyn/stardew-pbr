@@ -857,6 +857,7 @@ internal sealed partial class Terrain
         FitShoreSeams();
         FitFarmEdges(f);
         FitGroundTiers(f);
+        FitCliffGrass(f);
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
         for(int pass=0;pass<2;pass++)
@@ -888,6 +889,7 @@ internal sealed partial class Terrain
         next.cliffGaps=new(cliffGaps);
         next.stairShoulderBacks=new(stairShoulderBacks);
         next.AuthoredWalls=new();
+        next.rockCaps=new(rockCaps);
         next.ApplyElevationEdits(frame);
         next.FitPortal(frame);
         next.RespectCoastEdits();
@@ -901,6 +903,7 @@ internal sealed partial class Terrain
             next.FitShoreSeams();
             next.FitFarmEdges(frame);
             next.FitGroundTiers(frame);
+            next.FitCliffGrass(frame);
             int first=frame.TurfHeights==null?next.editedLeft:0,end=frame.TurfHeights==null?next.editedRight:w;
             for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);
             next.BuildFloor(frame,first,end);
@@ -1040,6 +1043,7 @@ internal sealed partial class Terrain
 
         if(f.World.ForestBluffs && HasElevationEdits)
             FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
+        WriteSideFloor();
         WriteWetCliffFloor(first,end);
         WriteRiverlandCapFloor(first,end);
         WriteIslandOutletShell(f.Area,first,end);
@@ -1539,7 +1543,7 @@ internal sealed partial class Terrain
         {
             var kind=s.Frame.Sprites[s.Frame.Owner[i]].Kind;
             int x=i%w,y=i/w;
-            if(IsFace(i))
+            if(IsFace(i) && !SideCell(i))
             {
                 if(Traced(i) || GradedCourse(i))
                 {
@@ -1652,6 +1656,17 @@ internal sealed partial class Terrain
                 var proxy=s.Proxies[s.Frame.Owner[i]];
                 s.Height[i]+=s.TerrainSupport(proxy);
             }
+        }
+        foreach(var (i,tuft) in CliffGrass)
+        {
+            int x=i%w,y=i/w;
+            int root=(int)MathF.Floor(y+.5f+Height(i));
+            int tip=(int)MathF.Floor(y+.5f+tuft.Center);
+            for(int row=root;row<=tip;row++)StampFace(s,x,row,Height(i)+row-root);
+            if(s.Frame.Sprites[s.Frame.Owner[i]].Kind is not (Kind.Ground or Kind.Ridge))continue;
+            s.Height[i]=tuft.Center;
+            s.SurfaceNormal[i]=s.Normal[i]=tuft.Normal;
+            s.Materials[i]=new Material(0,.9f);
         }
     }
 
