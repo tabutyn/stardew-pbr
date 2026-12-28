@@ -39,6 +39,20 @@ internal static class TownFormChecks
             threshold.Hit(16,10,out float lower,out var lowerFace) && lower==2.05f && lowerFace.Z>.99f &&
             TownDetails.ReviewKey(Design.TownHallSteps)==Design.MapCommunityHall,
             "the Community Center owns the two painted steps once, at their original heights and review stop");
+        uint ClockPaint(int x,int y)
+        {
+            float u=(x-95.5f)/12,v=(y-87.5f)/11;
+            return u*u+v*v<1?0xfff5ffffu:0xff991144u;
+        }
+        var hallClock=TownNative.Attach(hall,Design.MapCommunityHall,ClockPaint);
+        var hallPaint=Enumerable.Range(0,192*160).Select(i=>
+            hall.Hit(i%192,i/192,out _,out _) && (i%192!=12 || i/192 is <100 or >103)?(byte)1:(byte)0).ToArray();
+        var fittedHall=SpriteSkin.Shape(hallClock,hallPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true);
+        check(hall.Hit(96,86,out float unlitWall,out _) &&
+            fittedHall.Hit(96,86,out float dial,out _) && dial-unlitWall>1 &&
+            !fittedHall.Hit(12,102,out _,out _) && !fittedHall.Hit(96,155,out _,out _) &&
+            ReferenceEquals(fittedHall.Faces,fittedHall.WorldFaces),
+            "the painted clock sits forward of the wall, and the facade and step gaps agree with the shadow mesh");
         var mayor=Build(Design.MapMayorHouse,144,223);
         check(mayor.Column(23,65)>50 && mayor.Column(72,65)>50 &&
               mayor.Column(45,62)>45 && mayor.Column(4,80)==0,

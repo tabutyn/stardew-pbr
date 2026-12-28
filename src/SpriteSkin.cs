@@ -290,7 +290,11 @@ internal static class SpriteSkin
                 template=TownNative.Attach(template,sprite.Design,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
             if(sprite.Design==Design.MapCommunityHall && sprite.Width==192 && sprite.Height==160 && art!=null)
             {
-                template=TownDetails.HallLeaves(template,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                var hall=TownDetails.HallLeaves(template,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
+                var paintedHall=Shape(hall,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true);
+                paintedHall.UsePaintedContacts();
+                proxies[id]=proxy with { Mesh=paintedHall };
+                continue;
             }
             if(measured && ClosedDoor(sprite,mask))
                 template=Builder.Make(sprite.Design,sprite.Width,sprite.Height,template.RearDepth,
@@ -350,7 +354,7 @@ internal static class SpriteSkin
     }
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
-        bool stenciledShadowGaps=false,RootFoot? roots=null)
+        bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -422,7 +426,7 @@ internal static class SpriteSkin
         // Power-of-two blocks share collinear edges with smaller patches.
         // A coarse edge therefore meets the original one-texel perimeter
         // without exposing a crack from an oblique camera angle.
-        for(int size=transport?16:4;size>=4;size/=2)
+        for(int size=transport?16:4;size>=(compactRuns?2:4);size/=2)
         for(int y=size;y+size<h;y+=size)
         for(int x=size;x+size<w;x+=size)
         {
@@ -471,16 +475,34 @@ internal static class SpriteSkin
             if(!Painted(x,y))continue;
             int block=coarse[y*w+x];
             if(block==byte.MaxValue)continue;
-            int step=Math.Max(block,1);
-            int a=y*stride+x,b=a+step,d=a+stride*step,c=d+step;
+            int step=Math.Max(block,1),run=step;
+            int a=y*stride+x,d=a+stride*step;
+            // Merge strips only where the adjoining edges stay coplanar.
+            // The painted border stays exact even next to a small facet.
+            bool Plane(Vector3[] data)=>
+                MathF.Abs((data[a+1].Z-data[a].Z)-(data[d+1].Z-data[d].Z))<.00005f;
+            if(compactRuns && step==1 && Plane(front) && Plane(back))
+            {
+                bool Follows(Vector3[] surface,int from,int offset)=>
+                    MathF.Abs(surface[from+offset].Z-surface[from].Z-
+                        (surface[from+1].Z-surface[from].Z)*offset)<.0001f;
+                while(x+run<w && Painted(x+run,y) && coarse[y*w+x+run]==0 &&
+                    Follows(front,a,run+1) && Follows(front,d,run+1) &&
+                    Follows(back,a,run+1) && Follows(back,d,run+1))run++;
+            }
+            int b=a+run,c=d+run;
             SpriteProfiles.Quad(faces,front[a],front[b],front[c],front[d]);
             SpriteProfiles.Quad(faces,back[a],back[d],back[c],back[b]);
             if(step>1)continue;
             void Rim(int u,int v)=>SpriteProfiles.Quad(faces,front[v],front[u],back[u],back[v]);
-            if(!Painted(x,y-1))Rim(a,b);
-            if(!Painted(x+1,y))Rim(b,c);
-            if(!Painted(x,y+1))Rim(c,d);
+            for(int i=0;i<run;i++)
+            {
+                if(!Painted(x+i,y-1))Rim(a+i,a+i+1);
+                if(!Painted(x+i,y+1))Rim(d+i+1,d+i);
+            }
+            if(!Painted(x+run,y))Rim(b,c);
             if(!Painted(x-1,y))Rim(d,a);
+            x+=run-1;
         }
         var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
             forwardDepth:template.ForwardDepth,physicalFaces:preserveSolid?template.WorldFaces:null,

@@ -137,6 +137,7 @@ internal static class TownNative
                     while(x<w-2 && ToeDepth(x)==front)x++;
                     added.TownHallPlinth(left,x,front);
                 }
+                added.TownHallClock(pixel);
             }
             // The fully snow-covered right board has no potted plant.
             bool displayPlant=false;
@@ -286,6 +287,49 @@ internal sealed partial class Builder
             float z=h-first-y-5.4f;
             return (Math.Max(53.55f,z+round),Math.Max(53.55f,z-round));
         },compact:true,origin:last-h);
+    }
+
+    internal void TownHallClock(Func<int,int,uint> pixel)
+    {
+        const int w=192,h=160,top=74,end=101,left=79,right=113;
+        var dial=new (int Left,int Right)[end-top];
+        for(int y=top;y<end;y++)
+        {
+            int start=right,stop=left;
+            for(int x=left;x<right;x++)
+                if(ClockFace(pixel(x,y)))
+                {
+                    start=Math.Min(start,x);
+                    stop=x+1;
+                }
+            dial[y-top]=(start,stop);
+        }
+        // The light face traces the painted dial. Include the dark and
+        // copper bezel in the immediately adjacent rows and columns,
+        // without pulling the broad wooden pediment off the siding.
+        bool Rim(int x,int y)
+        {
+            if(x<left || x>=right || y<top || y>=end)return false;
+            uint c=pixel(x,y);
+            if(c>>24<128)return false;
+            if(ClockFace(c))return true;
+            if((c&0xffffff) is not (0x1a3e99 or 0x0b1143))return false;
+            for(int row=Math.Max(top,y-2);row<=Math.Min(end-1,y+2);row++)
+            {
+                var (a,b)=dial[row-top];
+                if(a<b && x>=a-2 && x<b+2)return true;
+            }
+            return false;
+        }
+        AppendPaintedVolume(w,h,Rim,(x,y,neighbors)=>
+        {
+            bool inset=x is >=85 and <=106 && y is >=78 and <=97 && neighbors==4;
+            float z=h-y-(inset?9.4f:8.55f);
+            return (z,h-y-11.35f);
+        },compact:true);
+
+        static bool ClockFace(uint c)=>(c>>24)>=128 &&
+            (c&0xffffff) is 0xf5ffff or 0x96a5cd;
     }
 
     internal void TownHallPlinth(int left,int right,int front)
