@@ -11,7 +11,7 @@ internal static class SecretGrove
             stone(36,36),stone(47,36),floor(42,29),floor(43,29))==
         (541,543,542,442,544,413,413,338,312);
 
-    internal static bool Covers(int x,int y)=>x is >=33 and <=50 && y is >=25 and <=51;
+    internal static bool Covers(int x,int y)=>x is >=33 and <=50 && y is >=25 and <=52;
     internal static bool Sand(int x,int y,int tile)=>x is >=33 and <=50 && y is >=25 and <=31 &&
         tile is 39 or 67 or 72 or 96 or 97 or 99;
 
@@ -133,6 +133,10 @@ internal static class SecretGrove
         return plane.Height(row);
     }
 
+    internal static bool SouthLanding(float x,float y)=>
+        x>=LowerWidth[0].Lip && x<LowerFace[^1].X && y<846 &&
+        y>Contact(LowerFace,x).Foot && !(x>=LowLeft && x<LowRight && y<LowEnd);
+
     internal static float Board(float upper)=>upper-Rise*.2f;
 }
 
@@ -165,7 +169,7 @@ internal sealed partial class Terrain
             return SecretGrove.RockHeight(band,col,row);
         }
 
-        for(int row=Math.Max(0,400-area.Y);row<Math.Min(h,836-area.Y);row++)
+        for(int row=Math.Max(0,400-area.Y);row<Math.Min(h,846-area.Y);row++)
         for(int x=Math.Max(0,528-area.X);x<Math.Min(w,816-area.X);x++)
         {
             int i=row*w+x,worldX=x+area.X,worldY=row+area.Y;
@@ -174,7 +178,8 @@ internal sealed partial class Terrain
             var band=SecretGrove.At(worldX+.5f,worldY+.5f);
             if(band==SecretGrove.Band.None)
             {
-                if(tile.GroveSand && !IsFace(i) && !IsRamp(i))SetHilltopFlat(x,row,0);
+                if(tile.GroveSand || SecretGrove.SouthLanding(worldX+.5f,worldY+.5f))
+                    SetHilltopFlat(x,row,0);
                 continue;
             }
             if(band is SecretGrove.Band.UpperSteps or SecretGrove.Band.LowerSteps)

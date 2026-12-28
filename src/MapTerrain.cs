@@ -464,7 +464,7 @@ internal static class MapTerrain
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,GroveTerrace:secretGrove && SecretGrove.Covers(x,y),
-                GroveSand:secretGrove && SecretGrove.Sand(x,y,Stone(floor)),
+                GroveSand:secretGrove && SecretGrove.Sand(x,y,IslandSand(x,y)),
                 DrainLip:forest && dry && x==94 && y is >=100 and <=103 && FirstStone(94,99)==1394 &&
                     FirstStone(94,100)==1345 && FirstStone(94,101)==1345 && FirstStone(94,102)==1345 &&
                     FirstStone(94,103)==1370,
