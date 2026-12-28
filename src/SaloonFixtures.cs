@@ -84,6 +84,87 @@ internal sealed partial class Builder
         return model.SkinMeasuredFurniture(width,height,depth,mask);
     }
 
+    internal static Structure FitSaloonCounter(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=192,h=64;
+        // Tile 949 starts the painted apron exactly 14 pixels above
+        // the floor. The returns and main worktop share that level.
+        const float top=14;
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        var rear=new float[w];
+        for(int x=0;x<w;x++)
+        {
+            int y=0;
+            while(y<h && !Ink(x,y))y++;
+            rear[x]=Math.Max(1,h-y-top);
+        }
+
+        var builder=new Builder();
+        int depth=builder.AppendPaintedVolume(w,h,Ink,(x,y,n)=>
+        {
+            // The back edge of the open bartender area comes from the
+            // first painted top pixel in each column, not a wide box.
+            float back=(rear[Math.Clamp(x-1,0,w-1)]+rear[Math.Min(x,w-1)])*.5f;
+            float p=h-y;
+            float z=Math.Min(p,top);
+            int xx=Math.Min(x,w-1),yy=Math.Min(y,h-1);
+            uint color=pixel(xx,yy);
+            if(y>h-top+1 && y<h-1 && (color&0xffffff) is 0x271759 or 0x1b2b68)
+                z=Math.Max(0,z-.55f);
+            return(z,Math.Clamp(p-back,0,Math.Max(0,z-.22f)));
+        },compact:true);
+        bool Hardware(int x,int y,bool tap)
+        {
+            if(!Ink(x,y) || (tap?x<176 || y is <16 or >=32:x is <32 or >=48 || y is <32 or >=48))
+                return false;
+            uint c=pixel(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return b>=r-6 && Math.Abs(r-g)<28 || g>r+60 && b<r;
+        }
+        foreach(bool tap in new[]{false,true})
+            depth=Math.Max(depth,builder.AppendPaintedVolume(w,h,(x,y)=>Hardware(x,y,tap),(x,y,n)=>
+            {
+                float cap=top+(tap?1.6f:2.7f)+n*.14f;
+                return(Math.Min(h-y,cap),Math.Min(h-y,top-.18f));
+            },compact:true));
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
+    internal static Structure FitSaloonCooler(byte[] mask,Func<int,int,uint> pixel)
+    {
+        const int w=32,h=48;
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Metal(int x,int y)=>x<16 && Ink(x,y) && (pixel(x,y)&0xffffff) is
+            0x999d9d or 0x8c8484 or 0x786868 or 0xa8b9b9 or 0x4c3232 or 0xb4d1d1 or 0x594040;
+        int last=0;
+        for(int y=0;y<h;y++)
+        for(int x=0;x<16;x++)
+            if(Metal(x,y))last=y+1;
+        float toe=h-last;
+
+        var builder=new Builder();
+        int depth=builder.AppendPaintedVolume(w,h,Metal,(x,y,n)=>
+        {
+            float p=h-y;
+            float bevel=x is <2 or >13?.75f:.3f;
+            float join=y is 15 or 16?.62f:0;
+            float z=Math.Max(0,p-toe-bevel-join);
+            return(z,Math.Max(0,Math.Min(z-.3f,p-toe-7.2f)));
+        },compact:true);
+        depth=Math.Max(depth,builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Metal(x,y),(x,y,n)=>
+        {
+            // The companion tile's wood turns behind the door and
+            // continues onto the bar. It is not part of the metal case.
+            float z=Math.Min(h-y,14+.15f*n);
+            return(z,Math.Max(0,z-2.5f));
+        },compact:true));
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     static bool PoolBody(int x,int d,int z,int row)
     {
         // The native dark pocket mouths sit at x 7, 40 and 73 at each

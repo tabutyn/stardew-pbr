@@ -34,6 +34,32 @@ internal static class SaloonChecks
         var bar=Builder.Make(Design.MapSaloonCounter,192,48,24);
         check(bar.Column(4,8)==23 && bar.Column(182,8)==23,
             "the bar remains one contiguous waist-height shadow caster");
+        var barInk=new byte[192*64];
+        for(int y=39;y<64;y++)Array.Fill(barInk,(byte)1,y*192,192);
+        for(int y=22;y<39;y++)Array.Fill(barInk,(byte)1,y*192,16);
+        for(int y=10;y<39;y++)Array.Fill(barInk,(byte)1,y*192+176,16);
+        var fittedBar=Builder.FitSaloonCounter(barInk,(x,y)=>
+            x is >=36 and <=43 && y is >=40 and <=45?0xff696554u:0xff0555a5u);
+        check(SaloonArt.Tile(Design.MapSaloonCounter,829,false) &&
+            SaloonArt.Tile(Design.MapSaloonCounter,861,false) &&
+            fittedBar.Hit(70,42,out float counterTop,out var topNormal) && counterTop==14 && topNormal.Z>.99f &&
+            fittedBar.Hit(40,42,out float register,out _) && register>counterTop+2 &&
+            fittedBar.BlocksColumn(7,fittedBar.RearDepth-16,4,8) &&
+            fittedBar.BlocksColumn(182,fittedBar.RearDepth-26,4,8) &&
+            !fittedBar.BlocksColumn(96,fittedBar.RearDepth-16,4,8) &&
+            ReferenceEquals(fittedBar.Faces,fittedBar.WorldFaces),
+            "the native counter returns leave the bartender's central floor open and the register rises from its painted worktop");
+        var coolerInk=new byte[32*48];
+        for(int y=2;y<14;y++)Array.Fill(coolerInk,(byte)1,y*32,32);
+        for(int y=14;y<32;y++)Array.Fill(coolerInk,(byte)1,y*32,16);
+        var fittedCooler=Builder.FitSaloonCooler(coolerInk,
+            (x,y)=>x<16 && y>=5?0xff999d9du:0xff065a96u);
+        check(fittedCooler.Hit(8,31,out float coolerBase,out _) && coolerBase<1 &&
+            fittedCooler.Hit(20,10,out float surround,out var surroundTop) && surround>14 && surroundTop.Z>.95f &&
+            !fittedCooler.Hit(21,21,out _,out _) &&
+            !fittedCooler.BlocksColumn(21,fittedCooler.RearDepth-19,0,7) &&
+            ReferenceEquals(fittedCooler.Faces,fittedCooler.WorldFaces),
+            "the cooler seats its metal doors against the floor and keeps the wooden surround disconnected from the empty area below");
         var stool=Builder.Make(Design.MapSaloonStool,16,32,16);
         check(stool.Column(8,8)==11 && stool.Column(0,0)==0 && stool.SeparateShadowParts,
             "padded round stools retain a low profile and keep separate legs");

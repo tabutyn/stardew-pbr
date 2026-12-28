@@ -1076,7 +1076,8 @@ internal sealed partial class MapBuildings
         {
             var site=new Site(part.Model,part.X*16,part.Y*16,(part.X+part.W)*16,(part.Y+part.H)*16);
             var art=part.Model==Design.MapSaloonWall?wallArt:layers;
-            RegisterPart(site,art,sheet,(_,_,id)=>SaloonArt.Tile(part.Model,id,false));
+            RegisterPart(site,art,sheet,(u,v,id)=>SaloonArt.Tile(part.Model,id,false) &&
+                !(part.Model==Design.MapSaloonWall && id==829 && part.X+u==19 && part.Y+v==16));
             if(panel!=null)RegisterPart(site,art,panel,(_,_,id)=>SaloonArt.Tile(part.Model,id,true));
         }
         // These are the same cutaway trims used in the Guild. Join each

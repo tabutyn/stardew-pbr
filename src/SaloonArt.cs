@@ -18,7 +18,7 @@ internal static class SaloonArt
     };
     internal static readonly Site[] Furniture=
     {
-        new(Design.MapSaloonCounter,8,17,12,3),
+        new(Design.MapSaloonCounter,8,16,12,4),
         new(Design.MapSaloonShelves,10,13,8,4),
         new(Design.MapSaloonHearth,22,13,2,5),
         new(Design.MapSaloonCooler,18,15,2,3),
@@ -64,7 +64,7 @@ internal static class SaloonArt
         };
         return model switch
         {
-            Design.MapSaloonCounter=>tile is 885 or 893 or 917 or 918 or 919 or 949 or 950,
+            Design.MapSaloonCounter=>tile is 829 or 861 or 885 or 893 or 917 or 918 or 919 or 949 or 950,
             Design.MapSaloonShelves=>tile is >=845 and <=852 or >=877 and <=884 or >=909 and <=916 or >=941 and <=948,
             Design.MapSaloonHearth=>tile is 666 or 667 or 698 or 699 or 730 or 731 or 762 or 763 or 794 or 795,
             Design.MapSaloonJukebox=>tile is 664 or 665 or 696 or 697 or 728 or 729,
