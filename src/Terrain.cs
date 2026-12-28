@@ -839,6 +839,7 @@ internal sealed partial class Terrain
         FitMountainEastCliff(f);
         FitMountainMineCliff(f);
         FitBusStopNorthCliff(f);
+        FitCalderaCrown(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitBeachFarmEastReturn(f.Area);
@@ -1653,6 +1654,11 @@ internal sealed partial class Terrain
     {
         if(frame.Profiles?.CaveEntryInk is { } cave)
             return cave.RockNormal(x+frame.Area.X,y+frame.Area.Y,normal,side);
+        if(frame.Profiles?.CalderaCrownInk is { } crown)
+        {
+            int col=x+frame.Area.X-CalderaCrown.Left,row=y+frame.Area.Y-CalderaCrown.Top;
+            if(crown.Sample(col,row)!=0)return crown.RockNormal(col,row,normal,side);
+        }
         if(Tile(x,y).RailBluffBand!=0 && frame.Profiles?.RailroadCliffs is { } ink)
             return ink.RockNormal(x+1,y+frame.Area.Y,normal);
         if(frame.Profiles is {SewerCliff:{ } cliff,SewerApron:{ } apron})

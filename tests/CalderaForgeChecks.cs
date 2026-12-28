@@ -40,6 +40,14 @@ internal static class CalderaForgeChecks
             ShoreFit.Classify("volcano_caldera",0xff38588a)==ShoreFit.Contact.Bank &&
             ShoreFit.Classify("volcano_caldera",0)==ShoreFit.Contact.Water,
             "Caldera lava uses the native animated sheet and clear cooling margins while solid rock keeps the bank");
+        check(CalderaCrown.Native((x,y)=>(x,y) switch
+              {(22,11)=>111,(23,11)=>112,(19,14)=>135,(26,14)=>142,(23,15)=>22,_=>-1}) &&
+              !CalderaCrown.Native((_,_)=>22) &&
+              CalderaCrown.Tile(22,11,111) && !CalderaCrown.Tile(22,19,115) && !CalderaCrown.Tile(22,17,50) &&
+              CalderaCrown.Rise(352,256)==0 && CalderaCrown.Rise(464,256)==0 && CalderaCrown.Rise(352,240)>13 &&
+              CalderaCrown.Rise(480,240)>CalderaCrown.Rise(352,240) &&
+              Enumerable.Range(161,127).All(y=>CalderaCrown.Rise(352,y-1)-CalderaCrown.Rise(352,y)<1),
+            "the carved Caldera rim follows one steep face and returns without folding into lava");
         var mesh=Builder.Make(Design.MapCalderaForge,w,h,57);
         float Z(int x,int row)=>mesh.Hit(x,row,out float z,out _)?z:-1;
         check(Z(64,73)>=0 && Z(64,73)<8 && Z(64,33)>12 &&

@@ -170,6 +170,7 @@
     <Compile Include="../src/IslandTreehouse.cs" />
     <Compile Include="../src/DesertArchitecture.cs" />
     <Compile Include="../src/CalderaForge.cs" />
+    <Compile Include="../src/CalderaCrown.cs" />
     <Compile Include="../src/MarketArchitecture.cs" />
     <Compile Include="../src/ResortArchitecture.cs" />
     <Compile Include="../src/PublicScenery.cs" />

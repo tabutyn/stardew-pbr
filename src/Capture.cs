@@ -1531,6 +1531,10 @@ internal sealed partial class Capture
         }
         int tx=(int)MathF.Round(lo.X/16),ty=(int)MathF.Round(hi.Y/16)-1;
         var cellTile=new Vector2(tx+region.X/16,ty+region.Y/16);
+        bool calderaCrownTile=tex.Art!=null && tex.Width==144 && CalderaArt.Sheet(tex.Name) &&
+            r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            calderaCrown.TryGetValue(((int)cellTile.X,(int)cellTile.Y),out int crownFrame) &&
+            (int)MathF.Round(xy.X)==crownFrame%9*16 && (int)MathF.Round(xy.Y)==crownFrame/9*16;
         bool portalTile=tex.Art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             MinePortal.Tile(locationName,tex.Name,(int)cellTile.X,(int)cellTile.Y,
                 (int)MathF.Round(xy.X),(int)MathF.Round(xy.Y));
@@ -1581,7 +1585,7 @@ internal sealed partial class Capture
             return;
         }
         bool vineWall=r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && VineWallPaint(tx,ty,tex,xy.X,xy.Y);
-        if(vineWall)kind=Kind.Ground;
+        if(vineWall || calderaCrownTile)kind=Kind.Ground;
         bool ShoreDraw(ShoreArt? stamp)=>stamp is { } bank && bank.Source==tex &&
             (int)xy.X==bank.Id%bank.Columns*16 && (int)xy.Y==bank.Id/bank.Columns*16;
         if(locationName=="Desert" && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
