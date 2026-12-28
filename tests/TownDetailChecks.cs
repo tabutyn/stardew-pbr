@@ -423,6 +423,17 @@ internal static class TownDetailChecks
             TownNative.TireShade(0xff0b0e13u) && TownNative.TireShade(0xff08040du) &&
             TownNative.TireShade(0xff01040au) && !TownNative.TireShade(0xff202a2eu),
             "the tire follows both painted rubber edges and the seasonal dark stamp stays on the soil");
+        var planterPaint=Enumerable.Range(0,64*48).Select(i=>
+            i%64<48 || i/64<31?(byte)1:(byte)0).ToArray();
+        var nativeBed=Builder.FitTownPlanter(planterPaint,(x,y)=>
+            x is >=20 and <=27 && y is >=4 and <=12?0xff3df715u:0xff030347u);
+        var snowBed=Builder.FitTownPlanter(planterPaint,(_,_)=>0xfffffffd);
+        check(nativeBed.NativeContacts && nativeBed.WorldFaces.All(f=>f.CastsShadow) &&
+            Enumerable.Range(0,planterPaint.Length).All(i=>nativeBed.Hit(i%64,i/64,out _,out _)==(planterPaint[i]!=0)) &&
+            nativeBed.Hit(1,17,out float boxRim,out _) && nativeBed.Hit(24,17,out float boxSoil,out _) && boxRim-boxSoil>3 &&
+            nativeBed.Hit(23,8,out float flower,out _) && snowBed.Hit(23,8,out float frost,out _) && flower>frost+2 &&
+            !nativeBed.Hit(60,39,out _,out _),
+            "the stepped wood planter keeps both toes, recessed soil and separate rooted native leaves");
         var spade=Build(Design.TownSpade,16,48);
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),

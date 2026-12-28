@@ -99,6 +99,67 @@ internal sealed partial class Builder
         return new(faces.ToArray(),w,h,14,true,separateShadowParts:true){NativeContacts=true};
     }
 
+    internal static Structure FitTownPlanter(byte[] mask,Func<int,int,uint> art)
+    {
+        const int w=64,h=48;
+        var builder=new Builder();
+        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        var toes=new int[w+1];
+        for(int x=0;x<=w;x++)
+        for(int y=h-1;y>=0;y--)
+            if(Ink(x,y) || Ink(x-1,y)){toes[x]=y+1;break;}
+        bool snowy=(art(17,12)&0xffffff)==0xfffffd;
+        float soil=snowy?7.8f:7.05f;
+        // The toe drops by one tile at the short end of the box. Its
+        // coping is high all the way around the recessed dirt or snow.
+        bool Border(int x,int y)=>x<=2 || x>=62 || y<=4 ||
+            y>=toes[x]-10 && y<toes[x]-7 || x is >=46 and <=48 && y>=26;
+        int depth=builder.AppendPaintedVolume(w,h,Ink,(x,y,_)=>
+        {
+            float p=h-y;
+            float z=y>=toes[x]-7?Math.Max(0,toes[x]-y):Border(x,y)?11.3f:soil;
+            z=Math.Min(z,p);
+            return (z,Math.Clamp(p-38.5f,0,z));
+        },compact:true);
+
+        bool Foliage(int x,int y)
+        {
+            if(!Ink(x,y) || y>=toes[x]-8)return false;
+            uint c=art(x,y);
+            int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+            return g>=r+16 && g>=b-5 || b>g+25 && b>r+22 ||
+                (c&0xffffff) is 0x5568ff or 0x1a0c57 or 0x05237f or 0x0b42ae or
+                    0x0f59e4 or 0x27a3f8 or 0xffe6ff;
+        }
+        void Branches(int left,int right,int start,int end)
+        {
+            int bottom=0;
+            for(int y=start;y<end;y++)
+            for(int x=left;x<right;x++)
+                if(Foliage(x,y))bottom=Math.Max(bottom,y+1);
+            if(bottom==0)return;
+            int count=0;
+            float root=0;
+            for(int y=Math.Max(start,bottom-2);y<bottom;y++)
+            for(int x=left;x<right;x++)
+                if(Foliage(x,y)){root+=x+.5f;count++;}
+            depth=Math.Max(depth,builder.AppendGrowth(w,h,
+                (x,y)=>x>=left && x<right && y>=start && y<end && Foliage(x,y),
+                root/count,bottom,soil));
+        }
+        if(!snowy)
+        {
+            // Three separate native clumps. Their lowest actual colors
+            // determine the root of each set of leaves and flowers.
+            Branches(15,34,0,19);
+            Branches(0,19,15,38);
+            Branches(27,48,15,38);
+        }
+        var faces=new List<Facet>();
+        builder.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+    }
+
     int FitTownMail(Func<int,int,bool> ink)
     {
         const int w=16,h=32;
