@@ -98,18 +98,21 @@ internal static class SpriteSkin
             }
             bool groundPlant=TownNative.GroundPlant(sprite.Design) && sprite.Width==16 &&
                 sprite.Height==(sprite.Design==Design.TownFlowerCluster?32:16);
+            bool townFence=sprite.Width==16 && sprite.Height==32 &&
+                (TownFenceArt.Rail(sprite.Design) || TownFenceArt.Pickets(sprite.Design));
             if(ink==0)
             {
-                if(groundPlant || sprite.Design is Design.TownCap or Design.TownSeed)
+                if(groundPlant || townFence || sprite.Design is Design.TownCap or Design.TownSeed)
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
-            if(groundPlant)
+            if(groundPlant || townFence)
             {
-                var plantKey=(template,Convert.ToBase64String(mask));
-                if(!cache.TryGetValue(plantKey,out var growth))
-                    cache[plantKey]=growth=Builder.TownGroundPlant(sprite.Design,sprite.Width,sprite.Height,mask);
-                proxies[id]=proxy with {Mesh=growth,Depth=growth.RearDepth};
+                var fitKey=(template,Convert.ToBase64String(mask));
+                if(!cache.TryGetValue(fitKey,out var fittedMesh))
+                    cache[fitKey]=fittedMesh=townFence?Builder.TownFence(sprite.Design,mask):
+                        Builder.TownGroundPlant(sprite.Design,sprite.Width,sprite.Height,mask);
+                proxies[id]=proxy with {Mesh=fittedMesh,Depth=fittedMesh.RearDepth};
                 continue;
             }
             if(frame.World.IndoorPlants.TryGetValue(id,out var plant) && sprite.Width==plant.Width && sprite.Height==plant.Height)

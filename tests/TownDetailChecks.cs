@@ -27,6 +27,33 @@ internal static class TownDetailChecks
         check(Build(Design.TownSewer,32,32).Column(15,15)==1 &&
             Build(Design.TownGrave,16,32).Column(8,3)>22 && Build(Design.TownGraveSide,16,32).Column(8,4)>18,
             "the sewer lid lies flat while headstones stand on their narrow feet");
+        byte[] Wood(Func<int,int,bool> ink)=>
+            Enumerable.Range(0,16*32).Select(i=>ink(i%16,i/16)?(byte)1:(byte)0).ToArray();
+        var cornerArt=Wood((x,y)=>x is >=3 and <=10 && y is >=10 and <=27 ||
+            (x<3 || x>=13) && y is >=11 and <=14 || y is >=19 and <=23);
+        var corner=Builder.TownFence(Design.TownRailFoot,cornerArt);
+        int throughPost=corner.RearDepth-4;
+        check(corner.NativeContacts && corner.Hit(1,12,out _,out _) && corner.Hit(14,12,out _,out _) &&
+            !corner.Hit(12,12,out _,out _) && !corner.Hit(1,17,out _,out _) &&
+            corner.Hit(1,21,out _,out _) && corner.ColumnGap(1,throughPost).Contains(11.5f),
+            "the actual rail corner carries both cut beams and light can pass between them");
+        var picketArt=Wood((x,y)=>(x is >=1 and <=7 or >=9 and <=15) && y>=2 ||
+            y is >=6 and <=9 or >=23 and <=27);
+        var nativePickets=Builder.TownFence(Design.MapTownFence,picketArt);
+        check(Enumerable.Range(0,picketArt.Length).All(i=>
+                nativePickets.Hit(i%16,i/16,out _,out _)==(picketArt[i]!=0)) &&
+            nativePickets.Hit(8,7,out float crossRail,out _) && crossRail>24 &&
+            !nativePickets.Hit(8,17,out _,out _) && nativePickets.WorldFaces.Any(f=>f.CastsShadow),
+            "the two native pickets share painted rails and retain their open center gap");
+        check(TownFenceArt.Ground(Design.TownRail,9,50,133,48) &&
+            TownFenceArt.Ground(Design.TownRail,11,118,163,0) &&
+            TownFenceArt.Ground(Design.TownRail,12,135,61,66) &&
+            TownFenceArt.Ground(Design.TownRail,13,135,217,255) &&
+            !TownFenceArt.Ground(Design.TownRail,12,90,51,34) &&
+            TownFenceArt.Ground(Design.TownPanel,13,14,93,58) &&
+            TownFenceArt.Ground(Design.TownPanel,13,77,116,195) &&
+            !TownFenceArt.Ground(Design.TownPanel,13,132,80,37),
+            "seasonal grass and snow at the fence feet stay on the ground while the wood remains upright");
         var tire=Build(Design.TownTire,16,16);
         check(tire.Column(8,6)==0 && tire.Column(2,6)==4 && tire.Column(13,6)==4,
             "the tire's horizontal ring casts no shadow in the center");
