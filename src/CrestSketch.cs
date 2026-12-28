@@ -621,10 +621,12 @@ internal static class CrestSketch
             // Ease the attachment into short, unbranched neighboring ink.
             // Keep the next corner and the rest of each line fixed.
             var moves=new Dictionary<Vector2,Vector2>{{joint,target}};
+            var trimmed=new Dictionary<int,GuideStencil>();
             var shift=target-joint;
             float blend=Math.Max(10,shift.Length()*3);
             foreach(int index in ends[joint])
             {
+                if(TrimToContact(index,joint,target,trimmed))continue;
                 var node=joint;
                 int current=index;
                 float run=0;
@@ -641,8 +643,8 @@ internal static class CrestSketch
                     node=next;
                 }
             }
-            var connected=moves.Keys.SelectMany(p=>ends[p]).Distinct().ToArray();
-            if(connected.Length==0 || connected.Any(modified.Contains))continue;
+            var connected=moves.Keys.SelectMany(p=>ends[p]).Distinct().Where(i=>!trimmed.ContainsKey(i)).ToArray();
+            if(connected.Length==0 && trimmed.Count==0 || connected.Any(modified.Contains))continue;
             int branch=pieces.IndexOf(contact);
             if(branch<0 || modified.Contains(branch))continue;
             GuideStencil Moved(GuideStencil s)=>GuideStencil.At(s.Part,moves.GetValueOrDefault(s.A,s.A),
@@ -657,6 +659,11 @@ internal static class CrestSketch
                 pieces[i]=Moved(pieces[i]);
                 modified.Add(i);
             }
+            foreach(var (index,part) in trimmed)
+            {
+                pieces[index]=part;
+                modified.Add(index);
+            }
             var attached=pieces[branch];
             if(target!=attached.A && target!=attached.B)
             {
@@ -666,6 +673,35 @@ internal static class CrestSketch
             }
         }
         return modified.Count==0?after:after with {Stencils=pieces.ToArray()};
+
+        bool TrimToContact(int current,Vector2 node,Vector2 target,Dictionary<int,GuideStencil> trimmed)
+        {
+            // The new contour may already cross its adjoining arm. Retire
+            // the short overshoot so it cannot become a second branch.
+            var old=new List<(int Index,GuideStencil Piece)>();
+            float distance=0;
+            while(!modified.Contains(current))
+            {
+                var part=pieces[current];
+                var next=part.A==node?part.B:part.A;
+                if(TerrainGuideInk.DistanceSquared(target,node,next)<.01f)
+                {
+                    old.Add((current,part.A==node?GuideStencil.At(part.Part,target,next):
+                        GuideStencil.At(part.Part,next,target)));
+                    foreach(var change in old)trimmed[change.Index]=change.Piece;
+                    return true;
+                }
+                distance+=Vector2.Distance(node,next);
+                if(distance>RedrawReach || ends[next].Count()!=2 ||
+                    Vector2.DistanceSquared(next,target)>=Vector2.DistanceSquared(node,target))return false;
+                int nextIndex=ends[next].First(i=>i!=current);
+                if(Role(part.Part)!=Role(pieces[nextIndex].Part))return false;
+                old.Add((current,GuideStencil.At(part.Part,target,target)));
+                node=next;
+                current=nextIndex;
+            }
+            return false;
+        }
 
         CliffLine Role(TerrainGuidePart part)=>part.Line==CliffLine.Single && crests.Contains(part.Edge)
             ?CliffLine.Crest:part.Line;
@@ -698,7 +734,8 @@ internal static class CrestSketch
         {
             if(guide.A==guide.B)continue;
             bool covered=Bins(guide.A,guide.B,0).Any(bin=>sweep.TryGetValue(bin,out var strokes) &&
-                strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,radius,guide.A,guide.B)));
+                strokes.Any(piece=>TerrainGuideInk.Touches(piece.A,piece.B,
+                    piece.Part==guide.Part?radius:ElevationEdits.Cell,guide.A,guide.B)));
             if(!covered || !closed && (KeepOutside(guide,start.A,outwardStart,true) ||
                     KeepOutside(guide,end.B,outwardEnd,false)))untouched.Add(guide);
             else

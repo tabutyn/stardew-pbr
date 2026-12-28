@@ -34,7 +34,8 @@ internal sealed partial class Capture
         if(townMaze)Course(TownCliffCourses.Maze);
         townEast=TownCliffCourses.EastSite(Wall);
         if(townEast)Course(TownCliffCourses.EastBank);
-        if(townEast && TownRailShelf.Native(Wall))Course(TownRailShelf.Band);
+        profiles.NativeTownTerrain=townMap && TownRailShelf.Native(Wall);
+        if(profiles.NativeTownTerrain)Course(TownRailShelf.Band);
         if(region.X<TownRiverCliff.Right && region.X+w>TownRiverCliff.Left &&
             region.Y<TownRiverCliff.Bottom &&
             TownRiverCliff.Native(Wall,

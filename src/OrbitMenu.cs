@@ -266,7 +266,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(drag==null)Pivot(Game1.getMouseX(true),Game1.getMouseY(true));
         target=target with {Lens=target.Lens with {Zoom=zoom}};
     }
-    internal bool CanTravel=>!Editing && !editingStroke && autoPreview==null && !autoQueued;
+    internal bool CanTravel=>!Editing && !editingStroke;
 
     public override void receiveKeyPress(Keys key)
     {

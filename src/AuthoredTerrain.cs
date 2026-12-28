@@ -61,6 +61,7 @@ internal sealed partial class Terrain
             raw.Stencils.Length!=0 && ApplyForestTerraces(frame,raw))return;
         if(!raw.Authored().HasEdits)return;
         var bands=new List<CliffBand>();
+        bool nativeTown=frame.Profiles?.NativeTownTerrain==true;
         CliffRegions? regions=null;
         // A capture can contain the path or just the floor in front
         // of a wall whose painted face is outside the frame.
@@ -108,6 +109,14 @@ internal sealed partial class Terrain
                 if(levels.Count==0)continue;
                 levels.Sort();
                 band.Floor=levels[levels.Count/2];
+                if(nativeTown && TownCliffCourses.IsEastLowerReturn(band))
+                {
+                    // The toe in this side view is alongside the high
+                    // meadow. Use the original river path as the lower
+                    // landing instead of stacking another course on it.
+                    band.Floor=0;
+                    band.FitCourse(TownTerraces.Terrace);
+                }
                 if(cove && band.Left==0 && band.Right==IslandSoutheastCliffs.Width &&
                     band.South<=IslandSoutheastCliffs.End)
                 {
@@ -127,7 +136,7 @@ internal sealed partial class Terrain
         }
         if(bands.Count==0)
         {
-            ApplyPlanEdits(frame,raw);
+            ApplyRemaining(raw);
             return;
         }
 
@@ -144,7 +153,7 @@ internal sealed partial class Terrain
             return !stencils[e].Any(s=>bands.Any(b=>s.AX>=b.Left-4 && s.AX<=b.Right+4 &&
                 s.AY>=b.North && s.AY<=b.South+4));
         }).ToArray());
-        if(remaining.Authored().HasEdits)ApplyPlanEdits(frame,remaining);
+        ApplyRemaining(remaining);
         editedArea=area;
         bandMask=new byte[w*h];
         var rear=frame.FarmCliffs?RearCrests(remaining):null;
@@ -165,6 +174,16 @@ internal sealed partial class Terrain
         {
             LevelFarmGround(bands,raw,regions);
             FitDrawnRocks(bands,frame.Profiles);
+        }
+
+        void ApplyRemaining(ElevationEdits drawing)
+        {
+            // A partial outline on the native Town is a guide to the
+            // existing shelf. Only a complete face or a saved pin owns
+            // elevation. Plan-cell interpolation would extend a short
+            // side cut into the open field or borrow a missing crop edge.
+            if(nativeTown)drawing=drawing.Keep(drawing.Pins,Array.Empty<int>());
+            if(drawing.Authored().HasEdits)ApplyPlanEdits(frame,drawing);
         }
     }
 

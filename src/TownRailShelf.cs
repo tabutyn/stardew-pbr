@@ -4,7 +4,9 @@ namespace StardewPBR;
 
 internal static class TownRailShelf
 {
-    internal static readonly TownCliffCourses.Band Band=new(1968,2080,960,1376,0,83);
+    // Include the low field between the two native terraces. A clipped
+    // view can otherwise begin on a false continuation of the lower wall.
+    internal static readonly TownCliffCourses.Band Band=new(1968,2080,TownCliffCourses.EastBank.Bottom,1376,0,83);
     const int Side=2016;
     const float Shelf=TownTerraces.Terrace;
 
@@ -33,7 +35,7 @@ internal static class TownRailShelf
         internal Surface(ElevationEdits? edits)
         {
             var lines=(edits?.Stencils??Array.Empty<GuideStencil>()).Where(s=>s.A!=s.B &&
-                s.AX>=Side-8 && s.BX>=Side-8 && s.AY>=1120 && s.BY<=1350).ToArray();
+                s.AX>=Side-8 && s.BX>=Side-8 && Math.Min(s.AY,s.BY)>=1120 && Math.Max(s.AY,s.BY)<=1350).ToArray();
             var crests=(edits?.CrestEdges??Array.Empty<CliffEdge>()).ToHashSet();
             north=Trace(North,Band.Left,Band.Right,false,CliffLine.Crest,6);
             sideLip=Trace(SideLip,Band.Top,Band.Bottom,true,CliffLine.Crest,6);
@@ -134,6 +136,7 @@ internal sealed partial class Terrain
                 var cell=new BankCell(west[v],east[v],east[v+1],west[v+1]);
                 bool wall=(cell.A+cell.B-cell.C-cell.D)*.5f>.36f ||
                     relief.Stone(col-span.Left,v) && Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.C-cell.D))>.75f;
+                returnDetail.Remove(i);
                 SetHilltopCell(x,y,cell,wall);
             }
         }

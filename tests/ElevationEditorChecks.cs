@@ -2037,12 +2037,27 @@ internal static class ElevationEditorChecks
             CheckJoin(answer,network);
         }
 
+        var other=new TerrainLineBuilder();
+        other.Rim((20,40),(44,40),(68,40));
+        other.Edge((44,40),(44,36),(44,32),(44,20));
+        var north=other.Finish();
+        var oldLayout=CliffLayout.Fit(north);
+        var input=new TerrainGuideInk(oldLayout,(_,_)=>default,_=>default);
+        var moved=CrestSketch.DrawStencil(north,stroke,0,input,oldLayout.Edits.Edges.ToHashSet(),CliffLine.Crest);
+        var side=moved.Stencils.Where(s=>s.Line==CliffLine.Single && !moved.CrestEdges.Contains(s.Edge))
+            .SelectMany(s=>new[]{s.A,s.B}).ToArray();
+        check(new CliffNetwork(moved).Dots.Contains(new(44,45)) && side.Contains(new(44,20)) &&
+            side.Any(p=>p.X==44 && p.Y is >40 and <45),
+            "moving a shared endpoint away from its side blends the nearby side vertices and leaves its far end fixed");
+
         void CheckJoin(ElevationEdits answer,CliffNetwork network)
         {
             var knot=new Vector2(44,45);
             var edges=answer.Stencils.Where(s=>s.Line==CliffLine.Single && !answer.CrestEdges.Contains(s.Edge)).ToArray();
             check(network.Dots.Contains(knot) && !network.Dots.Contains(new(44,40)) &&
-                edges.Any(s=>s.A==knot || s.B==knot) && edges.Any(s=>s.A==new Vector2(44,60) || s.B==new Vector2(44,60)) &&
+                edges.Any(s=>s.A!=s.B && (s.A==knot || s.B==knot)) &&
+                edges.Where(s=>s.A!=s.B).All(s=>s.AY>=45 && s.BY>=45) &&
+                edges.Any(s=>s.A==new Vector2(44,60) || s.B==new Vector2(44,60)) &&
                 !edges.SequenceEqual(draft.Stencils.Where(s=>s.Line==CliffLine.Single && !draft.CrestEdges.Contains(s.Edge))),
                 "a wider crest redraw carries the joined edge and blends its nearby vertices while preserving the far end");
         }
