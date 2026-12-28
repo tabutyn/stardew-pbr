@@ -410,18 +410,10 @@ internal sealed partial class Terrain
                 ramp=original with {High=original.Low+lift};
             }
             Ramps[index]=ramp;
-            for(int x=ramp.Left;x<ramp.Right;x++)
+            for(int y=ramp.Top;y<ramp.Bottom;y++)
             {
-                int above=(ramp.Top-1)*w+x;
-                var lip=bowl && HasCorners(above)?Corners(above):
-                    new BankCell(ramp.Shelf,ramp.Shelf,ramp.Shelf,ramp.Shelf);
-                for(int y=ramp.Top;y<ramp.Bottom;y++)
-                {
-                    float a=ramp.Z(y),b=ramp.Z(y+1);
-                    if(bowl && y<ramp.Top+TreadBlend)
-                        SetBowlTread(y*w+x,y-ramp.Top,a,b,lip.D-ramp.High,lip.C-ramp.High);
-                    else SetIncline(y*w+x,a,b);
-                }
+                float a=ramp.Z(y),b=ramp.Z(y+1);
+                for(int x=ramp.Left;x<ramp.Right;x++)SetIncline(y*w+x,a,b);
             }
 
             if(bowl)continue;
@@ -955,6 +947,17 @@ internal sealed partial class Terrain
                 }
                 WriteGrade(x,y,cell.Top,cell.Bottom);
             }
+        // The lower ground runs under the projection of the rear cut.
+        // Give that hidden interval the same floor as the orbit mesh.
+        foreach(var (i,shelf) in stairShoulderBacks)
+        {
+            int x=i%w,y=i/w;
+            if(x<first || x>=end || !StairShoulderBack(i))continue;
+            float bottom=Corners(i-w).Bottom;
+            for(int row=y+(int)MathF.Ceiling(bottom-.5f);row<Math.Min(h,y+shelf);row++)
+                floor[row*w+x]=(short)MathF.Floor(bottom);
+        }
+
         if(f.World.ForestBluffs && HasElevationEdits)
             FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
         OpenPortal(f,first,end);
@@ -1328,11 +1331,9 @@ internal sealed partial class Terrain
         elevation[i]=(short)MathF.Floor((a+b)*.5f);
         face[i]=6;
     }
-    const byte BowlTread=18;
-    public bool IsRamp(int i)=>face[i] is 6 or BowlTread;
+    public bool IsRamp(int i)=>face[i]==6;
     public Vector3 RampNormal(int i)
     {
-        if(face[i]==BowlTread)return Corners(i).Normal;
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
