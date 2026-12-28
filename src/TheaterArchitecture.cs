@@ -11,6 +11,33 @@ internal static class TheaterArt
     internal static bool Model(Design design)=>design is
         Design.MapTheater or Design.MapTheaterSign or Design.MapLimousine or Design.MapTrafficCone;
 
+    internal static bool Fit(Sprite sprite)=>sprite is {Design:Design.MapTheater,Width:Width,Height:Height}
+        or {Design:Design.MapLimousine,Width:64,Height:112};
+
+    internal static float Relief(Design design,int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(design==Design.MapLimousine)
+        {
+            // The broad front windshield and the slim blue side
+            // windows are inset within their own native frame.
+            bool windshield=x is >=12 and <=51 && y is >=57 and <=72;
+            bool sideWindows=(x is >=8 and <=12 or >=52 and <=56) && y is >=26 and <=60;
+            return (windshield || sideWindows) && g>r+15 && b>r+35?-.85f:0;
+        }
+        // The curved blue lens sits inside the brown bands. Each of the
+        // purple reels has its own short axle and row of illuminated studs.
+        if(x is >=13 and <=65 && y is >=1 and <=66 && b>r+25 && b>g+14)return -.72f;
+        if((x is >=98 and <=133 or >=138 and <=173) && y is >=13 and <=47 &&
+            r>205 && g>136 && b<190)return .7f;
+        // The panes are recessed, while the trim and ticket board stay in
+        // front of the building. These bounds follow the native frames.
+        bool entry=x is >=79 and <=111 && y is >=112 and <=142;
+        bool ticketWindow=x is >=121 and <=153 && y is >=133 and <=148;
+        bool posters=(x is >=23 and <=36 or >=54 and <=67) && y is >=113 and <=131;
+        return (entry || ticketWindow || posters) && b>r+20 && g>r+14?-1.0f:0;
+    }
+
     internal static bool ClosedShell(Design design)=>design is Design.MapTheater or Design.MapLimousine;
 
     internal static bool Entrance(string asset,int columns,int index,string action) =>
@@ -78,11 +105,14 @@ internal sealed partial class Builder
         Box(91,181,5,10,64,103);
         TheaterArrow(4,10);
 
-        // The two reels stand above the roof. Their faces are circular
-        // in the game view and their rims have a much shallower depth.
-        Turn(40,33,29,17,20,(75,.31f),(81,.70f),(89,.93f),(97,1),
-            (104,.90f),(111,.62f),(119,.12f));
-        Box(29,52,17,48,72,83);
+        // The large left lens occupies columns 12–67. The rim meets
+        // the row-69 plinth, and the two separate purple reels start
+        // at row 12. Their short spindles are seated in the timber.
+        Turn(40,31,28,13,20,(62,.32f),(69,.76f),(78,.96f),(90,1),
+            (102,.92f),(119,.62f),(126,.23f));
+        Box(24,56,13,44,64,72);
+        Box(110,121,29,38,87,104);
+        Box(150,161,29,38,87,104);
         TheaterReel(115.5f,101,27,32);
         TheaterReel(155.5f,101,27,32);
 
@@ -103,11 +133,17 @@ internal sealed partial class Builder
 
     void MapLimousine()
     {
-        // The long axis points along the parking bay. Hood and trunk sit
-        // below the passenger cabin and share the same axle track.
-        LimousineSection(5,17,(1,9,55),(8,5,59),(77,5,59),(87,10,54));
-        LimousineSection(16,27,(17,12,52),(28,9,55),(66,9,55),(77,12,52));
-        LimousineSection(14,19,(0,13,51),(5,7,57),(22,7,57));
+        // Ground the bumper at native row 106, narrow the boot at
+        // rows 1–10, then widen at the two painted wheel shoulders.
+        LimousineSection(4.5f,13.5f,(.6f,20.5f,44.5f),(4.5f,8,57),(12,5,60),
+            (24,4,61),(43,6,59),(58,5,60),(73,4,61),(83,7,58),(88,14,51));
+        LimousineSection(12,19,(9,10,55),(15,7,58),(24,7,58),(27,9,56));
+        LimousineSection(12,32,(25,13,51),(29,11,54),(35,9,56),(59,9,56),(65,10,55),(69,13,52));
+        LimousineSection(12,28,(65,8,57),(71,7,58),(82,10,55),(88,14,51));
+        // The small silver mirrors span the native 62–66 rows on both
+        // sides and sit ahead of the windshield's bottom corners.
+        Box(.8f,7,29,34,14,16.5f);
+        Box(58,63.8f,29,34,14,16.5f);
         foreach(float x in new[]{6f,58f})
         foreach(float y in new[]{20f,72f})
         {

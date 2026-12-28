@@ -502,7 +502,7 @@ internal sealed partial class Builder
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf
-            or Design.MapPamHouse or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
+            or Design.MapPamHouse or Design.MapTheater or Design.MapLimousine or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
             or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
             or Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic
             or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen or Design.MapAnimalWood

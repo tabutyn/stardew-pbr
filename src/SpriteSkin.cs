@@ -331,6 +331,14 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=furnishing,Depth=furnishing.RearDepth};
                 continue;
             }
+            if(art!=null && TheaterArt.Fit(sprite))
+            {
+                var pictureHouse=Shape(template,mask,true,.5f,stenciledShadowGaps:true,compactRuns:true,
+                    surfaceOffset:(x,y)=>TheaterArt.Relief(sprite.Design,x,y,art.Pixel(sprite.X+x,sprite.Y+y)));
+                pictureHouse.UsePaintedContacts();
+                proxies[id]=proxy with {Mesh=pictureHouse,Depth=pictureHouse.RearDepth};
+                continue;
+            }
             if(art!=null && TownNative.FitFacade(sprite))
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);

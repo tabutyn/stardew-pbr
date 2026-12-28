@@ -53,6 +53,12 @@ internal static class TheaterChecks
             !sign.Hit(31,61,out _,out _),
             "freestanding ticket board keeps the view between its two supports");
         var car=Builder.Make(Design.MapLimousine,64,112,88);
+        check(car.Hit(3,65,out float mirror,out _) && mirror>13 &&
+            !car.Hit(3,59,out _,out _) && !car.Hit(3,69,out _,out _) &&
+            TheaterArt.Relief(Design.MapLimousine,28,63,0xffffda92)<0 &&
+            TheaterArt.Relief(Design.MapTheater,126,139,0xffd5b776)<0 &&
+            TheaterArt.Relief(Design.MapTheater,108,25,0xff9ac2ec)>0,
+            "native mirrors, window panes and reel lamps stay on their own surfaces");
         var cone=Builder.Make(Design.MapTrafficCone,16,32,11);
         check(car.Column(32,39)>car.Column(32,82) &&
             car.Underside(32,35)>3 && car.Underside(8,15)<1 &&
