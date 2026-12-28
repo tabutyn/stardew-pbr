@@ -39,6 +39,10 @@ internal static class RailBluffChecks
             RailBluff.UpperToe(50*16+16)==367 && RailBluff.UpperToe(32*16+16)==351 &&
             !RailBluff.NativeUpper((_,_)=>542),
             "the upper toe follows both turns with continuous interpolation and validates native stone");
+        check(RailBluff.HasNorthBend(432) && RailBluff.UpperToe(424)==231 &&
+            RailBluff.UpperToe(444)==266 &&
+            Enumerable.Range(408,47).All(x=>RailBluff.UpperToe(x+1)-RailBluff.UpperToe(x) is >=0 and <=3),
+            "the north Railroad bend follows the same monotone toe from any capture origin");
         check(RailBluff.FenceTile(359) && RailBluff.FenceTile(384) && RailBluff.FenceTile(409) &&
             !RailBluff.FenceTile(377) && !RailBluff.FenceTile(411),
             "railroad rails preserve native bars and gaps without claiming grass or bluff accents");
