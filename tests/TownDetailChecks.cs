@@ -304,6 +304,14 @@ internal static class TownDetailChecks
             farCoping==nearCoping && deckRail.Hit(50,15,out float deckToe,out _) &&
             deckToe<1 && deckRail.WorldFaces.All(f=>f.CastsShadow),
             "the native bridge rail has a level coping and a solid stone face down to the deck");
+        int BridgeFloor(int x,int y)=>x==3 && y is 53 or 54?909:-1;
+        int BridgeWall(int x,int y)=>x==3?(y==52?945:y==55?1009:-1):-1;
+        int BridgeFront(int x,int y)=>x==3 && y==54?977:-1;
+        check(TownDetails.BridgeDeckTile(3,53,BridgeFloor,BridgeWall,BridgeFront) &&
+            TownDetails.BridgeDeckTile(3,54,BridgeFloor,BridgeWall,BridgeFront) &&
+            !TownDetails.BridgeDeckTile(3,55,BridgeFloor,BridgeWall,BridgeFront) &&
+            !TownDetails.BridgeDeckTile(3,53,BridgeFloor,BridgeWall,(_,_)=>974),
+            "both pavement rows belong to a floating deck only when the stone rails and arch match");
         var slide=Build(Design.MapTownSlide,80,80);
         var fitted=TownNative.Attach(slide,Design.MapTownSlide,(x,y)=>
             x==18 && y==52?0xff2233bbu:0xffbb7711u);

@@ -30,6 +30,22 @@ internal static class TownDetails
 
     internal static bool BridgeCoping(uint color)=>(color&0xffffff) is 0x72bde1 or 0x71afda or 0xeaffff;
 
+    internal static bool BridgeDeckTile(int x,int y,Func<int,int,int> floor,Func<int,int,int> wall,Func<int,int,int> front)
+    {
+        int paving=floor(x,y);
+        if(paving is not (909 or 1007 or 1008))return false;
+        for(int row=y-2;row<y;row++)
+        {
+            int rail=wall(x,row);
+            int column=rail-(rail>=945?942:940);
+            if(!BridgeRailTile(column,rail))continue;
+            if(paving!=(column==0?1007:column==7?1008:909))continue;
+            if(BridgeTile(column,0,front(x,row+2)) && BridgeTile(column,1,wall(x,row+3)))return true;
+        }
+        return false;
+    }
+
+
     // Spring outdoor tile 304 has solid turf between the blades.
     internal static bool Blade(int x,int y)=>y>=2 && y<=13 && x>=2 && x<=13 &&
         (Math.Abs(x-8)<=1 && y>=7 || y>=5 && Math.Abs(x-8)<=8-y/3 && Math.Abs(x-8) >= (11-y)/2);

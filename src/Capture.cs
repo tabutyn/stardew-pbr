@@ -2898,7 +2898,8 @@ internal sealed partial class Capture
                 {
                     bool board=profiles.Plank(x,y)??(kinds[owner[i]]!=Kind.Water);
                     bool dryLip=tile.BeachPier && profiles.PierSand(x,y);
-                    owner[i]=board?materials[Kind.Wood]:dryLip?materials[Kind.Ground]:water;
+                    Kind deckMaterial=tile.TownStoneDeck?Kind.Paving:Kind.Wood;
+                    owner[i]=board?materials[deckMaterial]:dryLip?materials[Kind.Ground]:water;
                 }
                 else if(tile.SewerChannel)
                 {

@@ -110,8 +110,13 @@ internal static class MapTerrain
         bool busBluffs=busRoad && back is {LayerWidth:65,LayerHeight:30} &&
             BusStopBluffs.Native(WallTile,(x,y)=>SecondOutdoor(buildings,x,y));
         bool townTerrace=(siteName is "Town" or "Temp") && TownTerraces.Native(BackTile,WallTile);
-        bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(
-            (x,y)=>Cell(back,x,y) is { } tile && TownUpgradeArt.Sheet(tile.TileSheet.ImageSource)?tile.TileIndex:-1,WallTile);
+        int TownTile(xTile.Layers.Layer? layer,int x,int y)=>
+            Cell(layer,x,y) is {TileSheet:{SheetWidth:32} sheet} tile && TownUpgradeArt.Sheet(sheet.ImageSource)
+                ?tile.TileIndex:-1;
+        int TownFloor(int x,int y)=>TownTile(back,x,y);
+        int TownWall(int x,int y)=>TownTile(buildings,x,y);
+        int TownFront(int x,int y)=>TownTile(front,x,y);
+        bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(TownFloor,WallTile);
         bool tunnel=siteName=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
         string? farmMap=location is Farm?location.mapPath.Value?.Replace((char)92,'/'):visit?.Asset;
         bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
@@ -358,7 +363,9 @@ internal static class MapTerrain
             bool molten=volcano && floor is {TileSheet:{SheetWidth:VolcanoArt.Columns} sheet} &&
                 VolcanoArt.LavaFloor(sheet.ImageSource,floor.TileIndex);
             bool calderaLava=caldera && CalderaFloor(floor) && !AuthoredSurface(floor) && !AuthoredSurface(top);
-            bool water=beachPier || sewerChannel ||
+            bool townDeck=townTerrace && material==null && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
+                TownDetails.BridgeDeckTile(x,y,TownFloor,TownWall,TownFront);
+            bool water=beachPier || townDeck || sewerChannel ||
                 !coveredRanchFoot && !abutment && !molten && !calderaLava && location.isWaterTile(x,y) ||
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
@@ -367,7 +374,7 @@ internal static class MapTerrain
             // diagonal bank sprites on the second. Match the sheet too.
             bool meadowBridge=meadowWest && water && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
                 MeadowlandCliffs.CreekBridge(x,y,FirstStone);
-            bool deck=beachPier || water && (Terrain.BridgeTile(FirstStone(x,y)) || meadowBridge);
+            bool deck=beachPier || townDeck || water && (Terrain.BridgeTile(FirstStone(x,y)) || meadowBridge);
             if(Property("StardewPBR.Deck") is string value)
             {
                 if(bool.TryParse(value,out bool flag))deck=flag;
@@ -403,7 +410,7 @@ internal static class MapTerrain
             }
             bool road=material==null && !water && !deck && floor!=null &&
                 (busRoad && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
-            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck || road || abutment?0:null);
+            int? surfaceZ=Height("StardewPBR.Height")??((beachPier || townDeck) && deck || road || abutment?0:null);
             if(road)foot=0;
             if(townTerrace && foot==369 && TownTerraces.JoinedReturn(WallTile,x,y))foot=0;
             byte tunnelSide=tunnel && material==null && surfaceZ==null?
@@ -605,6 +612,7 @@ internal static class MapTerrain
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),MeadowBridge:meadowBridge && deck,
+                TownStoneDeck:townDeck && deck,
                 MeadowBridgeLanding:meadowWest && dry && x is >=24 and <=26 &&
                     y is 17 or 18 or 22 or 23 && MeadowlandCliffs.CreekBridge(25,20,FirstStone),
                 IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
