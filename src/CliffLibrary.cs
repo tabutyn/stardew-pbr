@@ -811,9 +811,10 @@ internal sealed partial class Terrain
             }
         }
         FittedRockColumns=sections.Keys.Count(key=>(uint)key.X<w);
-        if(FittedRockColumns==0)return;
-        BuildRockFaces(sections,bounded);
-        WeldDrawnRocks();
+        if(FittedRockColumns>0)BuildRockFaces(sections,bounded);
+        // The authored Forest courses also meet when a narrow crop
+        // contains only their guide surfaces, with no relief stamps.
+        if(bounded || FittedRockColumns>0)WeldDrawnRocks();
     }
 
     // At a missing or cropped stack (a cave jamb, for example), the

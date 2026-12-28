@@ -243,7 +243,14 @@ foreach(var layer in map.Layers)
             if(stop==null || Math.Abs(stop.X-x)>10 || Math.Abs(stop.Y-y)>7)missingGrateStops.Add($"{location} ({x},{y})");
             int StaticAt(int u,int v)=>(uint)u<layer.LayerWidth && (uint)v<layer.LayerHeight &&
                 layer.Tiles[u,v] is StaticTile frame && frame.TileSheet==tile.TileSheet?frame.TileIndex:-1;
-            bool shoulder=x==94 && y==99 && SewerCliff.Native(StaticAt);
+            bool compact=layer.LayerWidth==SewerCliff.CleanMapColumns && layer.LayerHeight==SewerCliff.CleanMapRows;
+            int dx=compact?SewerCliff.CleanMapX:0,dy=compact?SewerCliff.CleanMapY:0;
+            var floor=map.GetLayer("Back");
+            int FloorAt(int u,int v)=>floor!=null && (uint)(u-dx)<floor.LayerWidth &&
+                (uint)(v-dy)<floor.LayerHeight && floor.Tiles[u-dx,v-dy] is StaticTile ground &&
+                Family(ground.TileSheet.ImageSource)==Main?ground.TileIndex:-1;
+            bool shoulder=x+dx==94 && y+dy==99 && ((!compact && SewerCliff.Native(StaticAt)) ||
+                SewerCliff.Restored((u,v)=>StaticAt(u-dx,v-dy),FloorAt));
             if(shoulder)sewerShoulderMaps.Add(location);
             sewerGrates.Add(new {map=location,x,y,review=stop?.Label,shoulder});
         }
@@ -532,7 +539,7 @@ return nativeStair && gaps.Length==0 && candidates.SetEquals(sampled) && unresol
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&
     missingMouthStops.Count==0 &&
-    sewerShoulderMaps.SetEquals(new[]{"Maps/Forest","Maps/Forest-IceFestival","Maps/Forest-IceFestival2"}) &&
+    sewerShoulderMaps.SetEquals(new[]{"Maps/Forest","Maps/Forest-IceFestival","Maps/Forest-IceFestival2","Maps/Forest-SewerClean"}) &&
     sewerGrates.Count>0 && missingGrateStops.Count==0 && gratePaint.All(p=>p.iron>0 && p.recess>0) &&
     wetCliffs.Count>0 && missingWetCliffStops.Count==0 &&
     coveredCourses.All(p=>p.Value.Review!=null && outdoor.All(s=>Fit(p.Key,s)>0)) &&

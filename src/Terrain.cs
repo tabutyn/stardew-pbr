@@ -917,13 +917,15 @@ internal sealed partial class Terrain
                 if(y%16==0)
                 {
                     int offset=ShoreLevel(x,y);
-                    for(int v=Math.Max(mesh.Level,-y-offset);v<16;v++)
+                    int stop=Math.Min(16,h-y-offset);
+                    for(int v=Math.Max(mesh.Level,-y-offset);v<stop;v++)
                     {
                         short bed=mesh.Floor(x%16,v);
-                        if(bed==sbyte.MaxValue || Edited((y+v)*w+x))continue;
+                        int sourceRow=y+v;
+                        if(bed==sbyte.MaxValue || (uint)sourceRow<h && Edited(sourceRow*w+x))continue;
                         // Where a vertical join spans two tile rows the
                         // higher lip also owns the shared shadow column.
-                        if(v<0 && CoastAt(x,y-1) is { } north && ShoreLevel(x,y-1)==offset)
+                        if(v<0 && y>0 && CoastAt(x,y-1) is { } north && ShoreLevel(x,y-1)==offset)
                         {
                             short top=north.Floor(x%16,v+16);
                             if(top!=sbyte.MaxValue)bed=Math.Max(top,bed);

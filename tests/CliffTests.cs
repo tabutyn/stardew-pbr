@@ -339,6 +339,19 @@ internal static class CliffTests
         check(SewerGrate.Matches((u,v)=>frames[v*3+u]) &&
               !SewerGrate.Matches((u,v)=>u==2 && v==1?1367:frames[v*3+u]),
             "a grate needs all nine native atlas cells, including both rock jambs");
+        int CleanWall(int col,int row)=>col is >=93 and <=95 && row is >=97 and <=99
+            ?frames[(row-97)*3+col-93]:(col,row) switch
+            {
+                (92,98)=>518,(96,98)=>493,(96,99)=>523,_=>-1
+            };
+        int CleanGround(int col,int row)=>(col,row) switch
+        {
+            (93,100)=>704,(94,100)=>705,(95,100)=>706,(94,101)=>150,_=>-1
+        };
+        check(SewerCliff.Restored(CleanWall,CleanGround) &&
+              !SewerCliff.Restored((x,y)=>x==94 && y==100?1345:CleanWall(x,y),CleanGround) &&
+              !SewerCliff.Restored(CleanWall,(x,y)=>x==94 && y==100?175:CleanGround(x,y)),
+              "the restored grate needs its native cleanup floor and open sill below the iron");
         uint Ink(int tile,int x,int y)
         {
             int i=Array.IndexOf(frames,tile);
