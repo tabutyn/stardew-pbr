@@ -157,6 +157,36 @@ internal static class TownDetailChecks
         check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
             spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),
             "the spade handle, low blade tip and level orange board follow their distinct native regions");
+        var kennel=Build(Design.TownKennel,16,32);
+        check(kennel.ColumnGap(8,8).Contains(7) && kennel.Hit(8,6,out float kennelRoof,out var roofNormal) &&
+            kennelRoof==14.5f && roofNormal.Z>.99f && kennel.Hit(1,30,out float toe,out _) && toe<1.2f,
+            "the kennel keeps a hollow chamber beneath the painted roof and low grounded feet");
+        var rider=TownNative.Attach(Build(Design.TownBird,32,32),Design.TownBird,(x,y)=>
+            x is >=5 and <=13 && y is >=5 and <=14 ||
+            x is >=7 and <=23 && y is >=14 and <=23 ||
+            x is >=24 and <=29 && y is >=9 and <=21 ||
+            x is >=2 and <=8 && y is >=10 and <=14 ? 0xffb469adu : 0);
+        check(rider.Hit(9,8,out _,out _) && rider.Hit(27,13,out _,out _) && !rider.Hit(18,10,out _,out _) &&
+            rider.WorldFaces.All(f=>!f.CastsShadow) &&
+            TownNative.RiderSand(34*16+12,194,120,64) && !TownNative.RiderSand(34*16+12,78,79,85) &&
+            !TownNative.RiderSand(33*16+12,231,148,40) && TownNative.RiderSand(34*16+12,146,179,203) &&
+            !TownNative.RiderSand(34*16+12,255,250,255),
+            "the molded rider follows its native head and tail while the ground paint stays separate");
+        var offcuts=TownNative.Attach(Build(Design.TownRound,16,16),Design.TownRound,(x,y)=>
+            x is >=4 and <=10 && y is >=5 and <=10 && (x!=6 || y!=7) ? 0xff9b9694u :
+            x is >=10 and <=14 && y is >=11 and <=14 ? 0xff4d3495u : 0);
+        check(offcuts.Hit(5,7,out float hook,out _) && hook>2 && !offcuts.Hit(6,7,out _,out _) &&
+            offcuts.Hit(12,13,out float scrap,out _) && scrap<2 && offcuts.WorldFaces.Any(f=>f.CastsShadow),
+            "the native silver part retains its slot and the red scrap lies closer to the path");
+        var display=Build(Design.TownDesk,64,64);
+        check(display.Hit(12,18,out float boardTop,out var boardNormal) && boardTop==9.5f && boardNormal.Z>.99f &&
+            !display.Hit(40,30,out _,out _) && display.Column(35,31)==0 && display.Column(32,31)==4.5f,
+            "both display boards stay low around four hollow paving blocks");
+        var stockedDisplay=TownNative.Attach(display,Design.TownDesk,(x,y)=>x==54 && y==32?0xff197918u:0);
+        var snowyDisplay=TownNative.Attach(display,Design.TownDesk,(x,y)=>x==54 && y==32?0xffffdcaau:0);
+        check(stockedDisplay.Hit(54,40,out float potSide,out _) && potSide>boardTop &&
+            snowyDisplay.Hit(54,40,out float bareTop,out _) && bareTop==boardTop,
+            "the painted plant seats on the tabletop and winter snow adds no phantom pot");
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&

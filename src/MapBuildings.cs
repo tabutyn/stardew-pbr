@@ -1611,6 +1611,7 @@ internal sealed partial class MapBuildings
         Design.MapTownSwings or Design.MapTownSlide=>!TownNative.Sand(ink.R,ink.G,ink.B,v%16,v/16),
         Design.TownTuft=>TownDetails.Blade(u%16,v%16),
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
+        Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),
         Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),

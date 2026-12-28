@@ -14,10 +14,15 @@ internal static class TownNative
     internal static bool PebbleStone(int r,int g,int b)=>
         r>=g && r-g<=32 || b>=245 && b>=g && g>=r;
 
+    internal static bool RiderSand(int row,int r,int g,int b)=>
+        row/16==34 && row%16>=11 &&
+        (r>g+24 && g>b+8 || g>r+24 && b>=g-4);
+
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownPlantedBox or
         Design.TownFlowerCluster or Design.TownPots or Design.TownLeaves or Design.TownPicnicPot or
         Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom or Design.TownStump or
-        Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon;
+        Design.TownPebble or Design.TownBench or Design.TownRight or Design.TownCoping or Design.MapSaloon or
+        Design.TownBird or Design.TownRound or Design.TownDesk;
 
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
@@ -27,11 +32,22 @@ internal static class TownNative
         bool pebble=d==Design.TownPebble && w==16 && h==16;
         bool bench=d==Design.TownBench && w>=32 && h==32;
         bool curb=d==Design.TownCoping && w==48 && h==16;
-        var faces=bridge || stump || pebble || bench || curb?new List<Facet>():new List<Facet>(shape.WorldFaces);
+        bool rider=d==Design.TownBird && w==32 && h==32;
+        bool litter=d==Design.TownRound && w==16 && h==16;
+        var faces=bridge || stump || pebble || bench || curb || rider || litter
+            ?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && (pixel(x,y)>>24)>=128;
 
-        if(bench)
+        if(rider)
+        {
+            added.TownRider(Ink);
+        }
+        else if(litter)
+        {
+            added.TownDebris(Ink,pixel);
+        }
+        else if(bench)
         {
             var slats=new bool[w];
             for(int x=0;x<w;x++)slats[x]=Ink(x,16);
@@ -122,6 +138,19 @@ internal static class TownNative
                     added.TownHallPlinth(left,x,front);
                 }
             }
+            // The fully snow-covered right board has no potted plant.
+            bool displayPlant=false;
+            if(d==Design.TownDesk && w==64 && h==64)
+            {
+                for(int y=24;y<38 && !displayPlant;y++)
+                for(int x=48;x<62 && !displayPlant;x++)
+                {
+                    uint c=pixel(x,y);
+                    int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
+                    displayPlant=(c>>24)>=128 && g>r+18 && g>b+18;
+                }
+                if(displayPlant)added.DisplayPlant();
+            }
             // Merge contiguous pixels along a row. A transparent gap
             // divides the actual geometry and the shadow-casting surface.
             float Depth(int x,int y)
@@ -154,6 +183,11 @@ internal static class TownNative
                             x>=32 && y is >=30 and <=35 && r>g && g>100)
                             return x<27?6:y<26?16:4;
                         return -1;
+                    case Design.TownDesk:
+                        // Match the green leaves and blue flowers on the
+                        // right-hand counter. Their pot remains seated.
+                        return displayPlant && x>=48 && y is >=24 and <38 &&
+                            (green || b>r+17 && b>g+8)?14.25f:-1;
                     case Design.MapSaloon:
                         // The end trim and ivy extend past the wall
                         // at the left foot. Keep their painted edge.
@@ -178,7 +212,7 @@ internal static class TownNative
                 added.PaintedStrip(l,x,depth,back,h-y);
             }
         }
-        added.AppendTown(faces,d!=Design.MapTownSlide);
+        added.AppendTown(faces,d is not (Design.MapTownSlide or Design.TownBird));
         return faces.Count==0?shape:new Structure(faces.ToArray(),w,h,shape.RearDepth,true,separateShadowParts:true);
     }
 }
@@ -194,6 +228,112 @@ internal sealed partial class Builder
     {
         if(far<=near || row<=near)return;
         Box(left,right,near,far,MathF.Max(0,row-1-near),row-near);
+    }
+
+    internal void TownRider(Func<int,int,bool> ink)
+    {
+        // Rightmost blue tail and the yellow beak are much thinner than
+        // the molded body. Their outlines are in the loaded stamp.
+        bool Tail(int x,int y)=>y<23 && (x>=24 || x>=21 && y<16);
+        bool Bill(int x,int y)=>x<9 && y is >=9 and <=14;
+        RiderSection((x,y)=>ink(x,y) && x>=6 && y<24 && (y>=14 || x>=13 && y>=12) && !Tail(x,y) && !Bill(x,y),4.4f,2.7f);
+        RiderSection((x,y)=>ink(x,y) && x<15 && y<19 && !Bill(x,y),4.1f,2.25f);
+        RiderSection((x,y)=>ink(x,y) && Bill(x,y),3.95f,1.3f);
+        RiderSection((x,y)=>ink(x,y) && Tail(x,y),4.15f,1.1f);
+        // The silver area in rows 24–30 is a spring on a foot plate.
+        // Keep an actual clear center between the two and a half coils.
+        Turn(16.5f,3.55f,3.2f,1.1f,16,(0,.95f),(1,1),(1.4f,.94f));
+        Vector3 Coil(float t)=>P(16.5f+3.25f*MathF.Cos(t*MathF.Tau*2.5f),
+            3.65f+1.3f*MathF.Sin(t*MathF.Tau*2.5f),1.55f+4.65f*t);
+        const int turns=36;
+        for(int j=0;j<turns;j++)TownRod(Coil(j/(float)turns),Coil((j+1f)/turns),.52f,.52f);
+        Turn(16.5f,3.85f,3.8f,1.25f,16,(6,1),(7.25f,.85f));
+    }
+
+    void RiderSection(Func<int,int,bool> belongs,float centerDepth,float thickness)
+    {
+        const int size=32,sides=16;
+        var columns=new (int First,int End)[size];
+        for(int x=0;x<size;x++)
+        {
+            int first=size,end=0;
+            for(int y=0;y<size;y++)
+                if(belongs(x,y)){first=Math.Min(first,y);end=y+1;}
+            columns[x]=(first,end);
+        }
+        (float First,float End) Rows(int x)
+        {
+            var left=x>0?columns[x-1]:(First:size,End:0);
+            var right=x<size?columns[x]:(First:size,End:0);
+            if(left.End==0 || right.End==0)
+            {
+                var v=left.End>0?left:right;
+                float middle=(v.First+v.End)*.5f;
+                return(middle-.25f,middle+.25f);
+            }
+            return((left.First+right.First)*.5f,(left.End+right.End)*.5f);
+        }
+        Vector3 End(int x,int i)
+        {
+            var (first,last)=Rows(x);
+            float a=i*MathF.Tau/sides,middle=(first+last)*.5f,span=(last-first)*.5f;
+            float row=middle+span*MathF.Sin(a);
+            float d=centerDepth+MathF.Min(thickness,span*.66f)*MathF.Cos(a);
+            return P(x,d,size-row-d);
+        }
+        for(int x=0;x<size;x++)
+        {
+            if(columns[x].End==0)continue;
+            var (first,last)=Rows(x);
+            var center=P(x,centerDepth,size-(first+last)*.5f-centerDepth);
+            var (nextFirst,nextLast)=Rows(x+1);
+            var nextCenter=P(x+1,centerDepth,size-(nextFirst+nextLast)*.5f-centerDepth);
+            for(int i=0;i<sides;i++)
+            {
+                var a=End(x,i);var b=End(x,i+1);
+                var c=End(x+1,i+1);var d=End(x+1,i);
+                Quad(a,b,c,d,(a+b)*.5f-center);
+                if(x==0 || columns[x-1].End==0)Tri(center,b,a,-Vector3.UnitX);
+                if(x+1==size || columns[x+1].End==0)Tri(nextCenter,d,c,Vector3.UnitX);
+            }
+        }
+    }
+
+    internal void TownDebris(Func<int,int,bool> ink,Func<int,int,uint> pixel)
+    {
+        // Tile 47 contains a hollow silver part and a low red scrap.
+        // Both taper to the path in the native projection. A transparent
+        // slot in the silver edge stays open in the physical mesh.
+        int Part(int x,int y)
+        {
+            if(!ink(x,y))return 0;
+            uint color=pixel(x,y);
+            return (color&255)>(color>>8&255)+15?2:1;
+        }
+        Vector3 Surface(int x,int row,int part,bool back=false)
+        {
+            float z=part==1
+                ?Math.Clamp(5.8f-.49f*(row-3)-.09f*(x-7),.8f,6.3f)
+                :Math.Clamp(1.35f-.16f*(row-9)+.05f*(x-10),.38f,1.65f);
+            if(back)z=MathF.Max(0,z-(part==1?1.4f:.45f));
+            return ArtCamera.Surface(x,row-16,z);
+        }
+        for(int y=0;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            int part=Part(x,y);
+            if(part==0)continue;
+            var a=Surface(x,y,part);var b=Surface(x+1,y,part);
+            var c=Surface(x+1,y+1,part);var d=Surface(x,y+1,part);
+            var e=Surface(x,y,part,true);var f=Surface(x+1,y,part,true);
+            var g=Surface(x+1,y+1,part,true);var h=Surface(x,y+1,part,true);
+            Quad(a,b,c,d,Vector3.UnitY+Vector3.UnitZ);
+            Quad(e,h,g,f,-Vector3.UnitY-Vector3.UnitZ);
+            if(Part(x-1,y)!=part)Quad(a,d,h,e,-Vector3.UnitX);
+            if(Part(x+1,y)!=part)Quad(b,f,g,c,Vector3.UnitX);
+            if(Part(x,y-1)!=part)Quad(a,e,f,b,-Vector3.UnitY);
+            if(Part(x,y+1)!=part)Quad(d,c,g,h,Vector3.UnitY);
+        }
     }
 
     internal void SideFenceCap((int Start,int End)[] columns,int height,int depth)

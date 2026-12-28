@@ -75,7 +75,7 @@ internal static class TownStreet
             ("town:TownSeed","Tree seed",67,7),
             ("town:TownLeaves","Leaf rosette",53,6),
             ("town:TownParapet","Bridge side walls",55,105),
-            ("town:TownRound","Discarded wheel",57,72),
+            ("town:TownRound","Discarded metal and red scraps",57,72),
             ("town:MapMarketVan","Joja delivery van",103,54)
         }).ToArray();
 

@@ -186,12 +186,7 @@ internal sealed partial class Builder
                 TownLooseBoard(true);
                 break;
             case Design.TownBoard: TownLooseBoard(false);break;
-            case Design.TownDesk:
-                Box(0,23,2,22,0,11);Box(22,35,5,20,0,11);
-                Box(2,26,13,24,11,23);Box(2,28,23,28,0,30);
-                Box(36,52,2,22,0,11);Box(51,63,2,22,0,12);Box(52,62,17,23,12,24);
-                Turn(56,12,6,5,10,(12,.7f),(19,1));
-                Turn(56,12,6,5,8,(19,.3f),(24,1),(28,.5f));break;
+            case Design.TownDesk: VendorDisplay();break;
             case Design.TownBarrel:
                 Turn(8,6,8,6,16,(0,.82f),(9,1),(18,.85f),(20,.94f),(22,.9f));break;
             case Design.TownChest:
@@ -250,9 +245,15 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.TownKennel:
-                Box(2,14,0,14,0,2);Box(2,14,11,14,2,10);
-                Box(2,4,0,11,2,10);Box(12,14,0,11,2,10);
-                Box(1,15,0,14,10,12);break;
+                // The roof occupies the top 12 painted rows. The
+                // charcoal rows below belong to an open interior.
+                Box(.15f,15.85f,1.4f,12.9f,12.4f,14.5f);
+                Box(.15f,2.75f,1,12.9f,0,12.4f);
+                Box(13.25f,15.85f,1,12.9f,0,12.4f);
+                Box(2.75f,13.25f,11,12.9f,0,12.4f);
+                Box(2.6f,13.4f,1.0f,11.5f,0,1.15f);
+                Box(.4f,3,.3f,3.8f,0,1.1f);Box(13,15.65f,.3f,3.8f,0,1.1f);
+                break;
             case Design.TownTire:
                 // A horizontal tire has an actual hole, including in shadow.
                 for(int i=0;i<20;i++)
@@ -483,6 +484,45 @@ internal sealed partial class Builder
         Quad(c,c+below,d+below,d,-Vector3.UnitY);
         Quad(d,d+below,a+below,a,-Vector3.UnitX);
         Quad(b,b+below,c+below,c,Vector3.UnitX);
+    }
+
+    void VendorDisplay()
+    {
+        // The back edges at row 16 are flat tabletops, 36 pixels deep.
+        // The opening between them contains four cored masonry blocks.
+        Box(4,31.1f,2,38,0,9.5f);
+        Box(31.1f,32,2,18.25f,0,9.5f);
+        Box(48,60.8f,2,38,0,9.5f);
+        foreach(float x in new[]{32.1f,40.15f})
+        {
+            DisplayBlock(x,2.1f,11.4f);
+            DisplayBlock(x,11.5f,18.85f);
+        }
+        // Open slatted crate and two small packages on the left board.
+        Box(6,22.25f,4,17.25f,9.5f,10.7f);
+        Box(6,22.25f,4,5.6f,10.7f,13.5f);
+        Box(6,22.25f,15.8f,17.25f,10.7f,14.7f);
+        Box(6,7.6f,5.6f,15.8f,10.7f,13.7f);
+        Box(20.7f,22.25f,5.6f,15.8f,10.7f,13.7f);
+        for(float d=6;d<15;d+=2.5f)Box(7.6f,20.7f,d,d+1,10.7f,11.65f);
+        Box(23.4f,28.8f,14,19.6f,9.5f,15.25f);
+        Box(23.4f,29.25f,4.9f,9.3f,9.5f,11.2f);
+    }
+
+    internal void DisplayPlant()
+    {
+        Turn(54.5f,14.4f,4.8f,3.75f,20,(9.5f,.66f),(11.75f,.85f),(14.75f,1),(15.5f,.92f));
+        TownRod(P(54.5f,14.45f,14.75f),P(53.9f,14.15f,21),1f,.7f);
+    }
+
+    void DisplayBlock(float left,float front,float back)
+    {
+        float right=left+7.8f;
+        const float wall=1.35f,h=4.5f;
+        Box(left,right,front,front+wall,0,h);
+        Box(left,right,back-wall,back,0,h);
+        Box(left,left+1.4f,front+wall,back-wall,0,h);
+        Box(right-1.4f,right,front+wall,back-wall,0,h);
     }
 
     // Authored shaft and blade through 1046, 1078 and the top of 1110.
