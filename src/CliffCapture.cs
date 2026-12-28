@@ -27,12 +27,28 @@ internal sealed partial class Capture
         int cols=(w+15)/16;
         bool guided=farmCourses || world.ForestBluffs || tileData.Any(t=>t.BackwoodsBand!=0);
         var front=location.Map.GetLayer("Front");
+        var always=location.Map.GetLayer("AlwaysFront");
+        Atlas Sheet(xTile.Tiles.TileSheet native)
+        {
+            if(!sheets.TryGetValue(native,out var sheet))
+                sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
+            return sheet;
+        }
         for(int i=0;i<tileData.Length;i++)
         {
             int foot=tileData[i].CliffFoot;
             int x=region.X/16+i%cols,y=region.Y/16+i/cols;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
+            if(!farmCourses && tile is {TileIndex:1708} &&
+                CliffMouthMap.Match(layer,front,always,x+1,y) is { } mouthSheet)
+            {
+                var mouth=Sheet(mouthSheet);
+                if(mouth is {Width:400,Height:>=1104,Art:not null})
+                    profiles.CliffMouths.Add(new(i%cols*16,(i/cols+1)*16,
+                        (id,u,v)=>mouth.Art[(id/25*16+v)*400+id%25*16+u].PackedValue,
+                        isolated:layer.LayerWidth==3 && layer.LayerHeight==4));
+            }
             // Recognize the complete mixed-sheet stamp without adding a
             // new cliff foot to the map's walkable level graph.
             if(ReviewCliffMap.VineWall(layer,x,y))
@@ -71,8 +87,7 @@ internal sealed partial class Capture
                 match=Course(true);
             }
             if(match is not { } art || tile==null)continue;
-            if(!sheets.TryGetValue(tile.TileSheet,out var sheet))
-                sheets[tile.TileSheet]=sheet=read(Game1.content.Load<Texture2D>(tile.TileSheet.ImageSource));
+            var sheet=Sheet(tile.TileSheet);
             int last=Math.Max(Math.Max(art.Crest,art.Cap),Math.Max(Math.Max(art.Foot,art.Lower),art.Upper));
             if(sheet is not { Width:400,Height:>=352,Art:not null } || (last/25+1)*16>sheet.Height)continue;
             cliffArt.Add((i,sheet,art));

@@ -40,7 +40,7 @@
         "map": "Maps/Farm_Mining",
         "phase": 0,
         "through": null,
-        "stops": 6,
+        "stops": 7,
         "frames": 98,
         "stations": [
           1091,
@@ -53,7 +53,7 @@
         "map": "Maps/Farm_FourCorners",
         "phase": 0,
         "through": null,
-        "stops": 3,
+        "stops": 4,
         "frames": 73,
         "stations": [
           813,
@@ -66,7 +66,7 @@
         "map": "Maps/Farm_Island",
         "phase": 0,
         "through": null,
-        "stops": 6,
+        "stops": 7,
         "frames": 115,
         "stations": [
           744,
@@ -180,6 +180,19 @@
         ]
       },
       {
+        "map": "Maps/Farm_Combat",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 86,
+        "stations": [
+          514,
+          514,
+          514,
+          514
+        ]
+      },
+      {
         "map": "Maps/Farm_Ranching",
         "phase": 0,
         "through": null,
@@ -242,6 +255,19 @@
           1069,
           1069,
           1069
+        ]
+      },
+      {
+        "map": "Maps/Island_House_Cave",
+        "phase": 0,
+        "through": null,
+        "stops": 1,
+        "frames": 10,
+        "stations": [
+          10,
+          10,
+          10,
+          10
         ]
       },
       {
@@ -667,6 +693,15 @@
         ]
       },
       {
+        "page": "Farm_FourCorners",
+        "stop": "Four Corners cave",
+        "frames": [
+          "cliff:outdoorsTileSheet:444",
+          "cliff:outdoorsTileSheet:469",
+          "cliff:outdoorsTileSheet:494"
+        ]
+      },
+      {
         "page": "Farm_Island",
         "stop": "Beach Farm descent",
         "frames": [
@@ -1041,9 +1076,7 @@
           "cliff:outdoorsTileSheet2:68",
           "cliff:outdoorsTileSheet2:753",
           "cliff:outdoorsTileSheet2:96",
-          "cliff:outdoorsTileSheet:467",
-          "cliff:outdoorsTileSheet:469",
-          "cliff:outdoorsTileSheet:494"
+          "cliff:outdoorsTileSheet:467"
         ]
       },
       {
@@ -1149,6 +1182,14 @@
         ]
       },
       {
+        "page": "Island_House_Cave",
+        "stop": "Island farmhouse cave",
+        "frames": [
+          "cliff:outdoorsTileSheet:1708",
+          "cliff:outdoorsTileSheet:1710"
+        ]
+      },
+      {
         "page": "Island_N",
         "stop": "Eastern cavern wall",
         "frames": [
@@ -1189,8 +1230,6 @@
         "page": "Island_N",
         "stop": "Island tunnel",
         "frames": [
-          "cliff:outdoorsTileSheet:1708",
-          "cliff:outdoorsTileSheet:1710",
           "cliff:outdoorsTileSheet:340"
         ]
       },
@@ -1559,8 +1598,7 @@
         "stop": "South pass",
         "frames": [
           "cliff:outdoorsTileSheet:295",
-          "cliff:outdoorsTileSheet:320",
-          "cliff:outdoorsTileSheet:444"
+          "cliff:outdoorsTileSheet:320"
         ]
       },
       {
@@ -1876,7 +1914,7 @@
         ],
         "inAssembly": true,
         "demo": true,
-        "review": "Maps/Farm_Mining (4,8) \u00B7 Hill-top diagonal",
+        "review": "Maps/Farm_Island (36,17) \u00B7 Beach Farm cave",
         "distance": 2,
         "placements": 208,
         "first": "Maps/Backwoods (21,8)",
@@ -3253,8 +3291,8 @@
         ],
         "inAssembly": true,
         "demo": false,
-        "review": "Maps/Farm (33,7) \u00B7 Cave entrance",
-        "distance": 3,
+        "review": "Maps/Island_House_Cave (0,3) \u00B7 Island farmhouse cave",
+        "distance": 1,
         "placements": 9,
         "first": "Maps/Farm (33,7)",
         "locations": [
@@ -3284,8 +3322,8 @@
         ],
         "inAssembly": true,
         "demo": false,
-        "review": "Maps/Farm (35,7) \u00B7 Cave entrance",
-        "distance": 3,
+        "review": "Maps/Island_House_Cave (2,3) \u00B7 Island farmhouse cave",
+        "distance": 1,
         "placements": 10,
         "first": "Maps/Farm (35,7)",
         "locations": [
@@ -3427,6 +3465,86 @@
       "summer": 9,
       "winter": 9
     },
+    "caveMouths": [
+      {
+        "map": "Maps/Farm",
+        "x": 34,
+        "y": 7,
+        "review": "Cave entrance",
+        "existingFarmMesh": true
+      },
+      {
+        "map": "Maps/Farm_Combat",
+        "x": 34,
+        "y": 7,
+        "review": "Wilderness cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Farm_Fishing",
+        "x": 34,
+        "y": 7,
+        "review": "Riverland cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Farm_FourCorners",
+        "x": 30,
+        "y": 37,
+        "review": "Four Corners cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Farm_Island",
+        "x": 34,
+        "y": 17,
+        "review": "Beach Farm cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Farm_Mining",
+        "x": 34,
+        "y": 7,
+        "review": "Hill-top cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Farm_Ranching",
+        "x": 88,
+        "y": 55,
+        "review": "Meadowlands cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Island_House_Cave",
+        "x": 1,
+        "y": 3,
+        "review": "Island farmhouse cave",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Island_N",
+        "x": 12,
+        "y": 31,
+        "review": "Island tunnel",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Mountain",
+        "x": 103,
+        "y": 17,
+        "review": "Quarry mouth",
+        "existingFarmMesh": false
+      },
+      {
+        "map": "Maps/Railroad",
+        "x": 54,
+        "y": 35,
+        "review": "Tunnel jambs",
+        "existingFarmMesh": false
+      }
+    ],
+    "missingMouthStops": [],
     "northEdges": [
       {
         "stack": [
@@ -4004,7 +4122,7 @@
       {
         "stack": "294/319/344/369",
         "context": "side return",
-        "review": "Maps/Town (83,18) \u00B7 Town steps",
+        "review": "Maps/Farm_FourCorners (28,37) \u00B7 Four Corners cave",
         "distance": 2,
         "placements": 118,
         "first": "Maps/Backwoods (15,9)",

@@ -12,5 +12,6 @@
     </Reference>
     <Compile Include="../Sheet.cs" />
     <Compile Include="../../src/ReviewCliffMap.cs" />
+    <Compile Include="../../src/CliffMouthMap.cs" />
   </ItemGroup>
 </Project>

@@ -550,6 +550,38 @@ public sealed class Probe : Mod
         }
     }
 
+    void VerifyCaveMouths(Job job,object frame,object scene,object land)
+    {
+        var profiles=Value(frame,"Profiles")!;
+        var mouths=((System.Collections.IEnumerable)Value(profiles,"CliffMouths")!).Cast<object>();
+        var tunnels=(IEnumerable<(int X,int Back,int Front,float Floor,float Ceiling,short Shelf)>)
+            Value(land,"caveTunnels")!;
+        int w=I(scene,"W"),h=I(scene,"H");
+        var course=Method(land,"CaveCourse").CreateDelegate<Func<int,bool>>(land);
+        var floor=Method(land,"BlocksFloor").CreateDelegate<Func<int,float,bool>>(land);
+        var inside=Method(land,"UnderCliffLip").CreateDelegate<Func<int,float,bool>>(land);
+        var blocks=Method(scene,"Blocks").CreateDelegate<Func<int,float,int,bool,int,bool>>(scene);
+        var summary=mouths.Select(mouth=>{
+            int left=I(mouth,"Left"),bottom=I(mouth,"Bottom");
+            int fitted=0,slots=0,low=0,roof=0,blockedAtLow=0;
+            for(int y=Math.Max(0,bottom-64);y<Math.Min(h,bottom);y++)
+            for(int x=Math.Max(0,left);x<Math.Min(w,left+48);x++)
+                if(course(y*w+x))fitted++;
+            foreach(var span in tunnels.Where(s=>s.X>=left && s.X<left+48))
+            for(int y=Math.Max(0,span.Back+1);y<=span.Front && y<h;y++)
+            {
+                int i=y*w+span.X;
+                float probe=(span.Floor+span.Ceiling)*.5f;
+                slots++;
+                if(inside(i,probe) && !floor(i,probe))low++;
+                if(floor(i,span.Ceiling+.01f))roof++;
+                if(blocks(i,probe,-1,true,int.MinValue))blockedAtLow++;
+            }
+            return new {X=left+job.X,Y=bottom+job.Y,mouth=fitted,slots,clearFloor=low,solidRoof=roof,blockedAtLow};
+        }).ToArray();
+        File.WriteAllText(WindowPath(job)+".cave.json",JsonSerializer.Serialize(summary));
+    }
+
     void Capture(Job job)
     {
         var loc=job.Location;
@@ -600,6 +632,8 @@ public sealed class Probe : Mod
         var land=Value(scene,"Terrain")!;
         if(verifyFallback)VerifyFallback(job,scene,land);
         if(verifyCamera)VerifyCamera(job,frame!,scene,land);
+        if(Environment.GetEnvironmentVariable("PBR_SURVEY_CAVE_MOUTHS")=="1")
+            VerifyCaveMouths(job,frame!,scene,land);
         var art=(uint[])Value(frame!,"Underlay")!;
         var z=(float[])Value(scene,"Height")!;
         var normals=(V3[])Value(scene,"SurfaceNormal")!;

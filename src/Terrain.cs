@@ -798,7 +798,11 @@ internal sealed partial class Terrain
                     JoinStairCheek(f.Profiles,ramp,ramp.Right,1,ramp.RightFoot);
                 }
         }
-        if(f.Profiles!=null)FitVineWalls(f.Profiles);
+        if(f.Profiles!=null)
+        {
+            FitVineWalls(f.Profiles);
+            if(!f.FarmCliffs)FitCliffMouths(f.Profiles);
+        }
         ApplyElevationEdits(f);
         MatchReturnEdges();
         FitPortal(f);
@@ -973,6 +977,7 @@ internal sealed partial class Terrain
         if(f.World.ForestBluffs && HasElevationEdits)
             FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
         OpenPortal(f,first,end);
+        OpenCliffMouths(first,end);
         void WriteGrade(int x,int y,float a,float b)
         {
             float start=y+a,finish=y+1+b;
