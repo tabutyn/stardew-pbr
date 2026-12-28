@@ -155,7 +155,7 @@ internal enum Design
     MapFairPicnic, MapFairBanner, MapFairProduce, MapFairGrange, MapFairDairy, MapFairFish,
     MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
     MapManorDining, MapManorSeatLeft, MapManorSeatRight, MapManorSeatNorth, MapManorSeatSouth,
-    MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice,
+    MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, MapManorSettee,
 }
 
 internal static class Designs

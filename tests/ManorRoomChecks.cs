@@ -73,5 +73,32 @@ internal static class ManorRoomChecks
         check(ledger.Hit(6,10,out float book,out _) && ledger.Hit(16,10,out float counter,out _) &&
             book>counter+1.5f && counter>9,
             "the exact ledger page color is raised above the bright wooden worktop");
+        check(ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1156) &&
+            !ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1153) &&
+            ManorRoomArt.BedroomTile(Design.MapManorBed,1,1,359) &&
+            ManorRoomArt.BedroomTile(Design.MapManorSettee,0,2,618) &&
+            !ManorRoomArt.BedroomTile(Design.MapManorSettee,0,2,491),
+            "only the actual wall hearth, folded bed layers and rolled-arm settee art belong to the three bedroom models");
+        Structure Bedroom(Design shape,int height,Func<int,int,uint> pixel)
+        {
+            var ink=new byte[32*height];
+            for(int row=3;row<height;row++)Array.Fill(ink,(byte)1,row*32+1,30);
+            return Builder.FitManorFixture(new(Kind.Prop,0,0,32,height,Design:shape),ink,pixel)!;
+        }
+        var hearth=Bedroom(Design.MapManorHearth,80,(x,y)=>x is >=8 and <=24 && y is >=55 and <=68?0xff271f4fu:0xff323f9du);
+        var bed=Bedroom(Design.MapManorBed,64,(_,y)=>y is >=15 and <48?0xff6fa5c9u:0xff15257fu);
+        var bench=Bedroom(Design.MapManorSettee,48,(_,_)=>0xff454de8u);
+        check(hearth.Hit(16,61,out float firebox,out _) && hearth.Hit(6,61,out float brick,out _) &&
+            brick>firebox+3 && hearth.Hit(16,29,out float mantle,out _) && mantle>40 &&
+            ReferenceEquals(hearth.Faces,hearth.WorldFaces),
+            "the masonry surrounds a recessed native firebox beneath a projecting mantle");
+        check(bed.Hit(16,22,out float pillow,out _) && bed.Hit(16,40,out float quilt,out _) &&
+            pillow>quilt+2.5f && bed.Hit(3,62,out float bedFoot,out _) && bedFoot<1 &&
+            !bed.BlocksColumn(16,bed.RearDepth-10,0,4) && ReferenceEquals(bed.Faces,bed.WorldFaces),
+            "the quilt and pillow rest above the floor between the grounded bed supports");
+        check(bench.Hit(28,26,out float arm,out _) && bench.Hit(13,26,out float cushionDepth,out _) &&
+            arm>cushionDepth+4 && bench.Hit(13,10,out float backHeight,out _) && backHeight>arm+5 &&
+            ReferenceEquals(bench.Faces,bench.WorldFaces),
+            "the settee has a distinct rolled right arm and back above its cushion");
     }
 }

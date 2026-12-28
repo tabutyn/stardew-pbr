@@ -1108,7 +1108,20 @@ internal sealed partial class MapBuildings
                 Matches(walls,extra,111,1,5))Office(Design.MapManorPrize,extra,1,3,1,3);
             if(Matches(front,extra,110,4,3) && Matches(front,extra,77,4,4) &&
                 Matches(walls,extra,109,4,5))Office(Design.MapManorLost,extra,4,3,1,3);
+            if(Matches(front,extra,1056,17,0) && Matches(front,extra,1153,18,3) &&
+                Matches(walls,extra,1155,17,4) && Matches(walls,extra,1156,18,4))
+                Bedroom(Design.MapManorHearth,extra,17,0,5);
         }
+
+        void Bedroom(Design shape,TileSheet atlas,int x,int y,int h)=>
+            RegisterPart(new(shape,x*16,y*16,(x+2)*16,(y+h)*16),layers,atlas,
+                (u,v,id)=>ManorRoomArt.BedroomTile(shape,u,v,id));
+        if(Matches(front,sheet,324,21,2) && Matches(front,sheet,391,22,4) &&
+            Matches(walls,sheet,320,21,5) && Matches(walls,sheet,321,22,5))
+            Bedroom(Design.MapManorBed,sheet,21,2,4);
+        if(Matches(front,sheet,554,22,6) && Matches(walls,sheet,587,23,7) &&
+            Matches(walls,sheet,618,22,8) && Matches(walls,sheet,619,23,8))
+            Bedroom(Design.MapManorSettee,sheet,22,6,3);
     }
 
     void RegisterSaloon(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? panel)
