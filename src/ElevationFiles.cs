@@ -68,6 +68,7 @@ internal sealed class ElevationFiles
                 "maps/backwoods"=>Normalize(BackwoodsLines.Connect(survey)),
                 "maps/forest"=>Normalize(ForestLines.Connect(survey)),
                 "maps/railroad"=>Normalize(RailApproach.WestGuides(survey)),
+                "maps/island_secret"=>Normalize(SecretGrove.Guides(survey)),
                 _=>survey
             };
         });
