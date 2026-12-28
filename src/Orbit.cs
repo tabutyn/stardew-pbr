@@ -1039,6 +1039,7 @@ internal sealed partial class Survey
         var caps=scene.Frame.Profiles;
         bool raisedCliff=caps?.CliffCaps.Count>0;
         bool caves=land.HasCaveCourses;
+        bool returns=land.HasPaintedReturns;
         bool CliffCap(int i)=>raisedCliff && caps!.CliffCapToe(i)>=0 && !land.Edited(i);
         bool LowerSide(int low,int high)=>!land.IsFace(low) && land.Bed(low)+8<land.Bed(high);
         // The fitted bank and the raised field can meet along a source
@@ -1178,8 +1179,10 @@ internal sealed partial class Survey
                 bool side=land.Edited(i) && land.Edited(i-w) &&
                     (land.FittedRockColumns>0 || scene.Frame.NativeFarmCourses || land.Tile(x,y).BackwoodsBand!=0);
                 bool cave=caves && (land.CaveCourse(i) || land.CaveCourse(i-w));
+                bool fittedReturn=returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
+                    land.CoversPaintedReturn(x,y,d.Z-b.Z) || land.CoversPaintedReturn(x,y,e.Z-c.Z));
                 bool retainingCut=land.StairShoulderBack(i);
-                if(!retainingCut && (side || cavern || cave || townEdge || shapedStair ||
+                if(!retainingCut && (side || cavern || cave || fittedReturn || townEdge || shapedStair ||
                     land.OutletGrade(i) || land.OutletGrade(i-w) ||
                     land.CrossGrade(i) && land.Tile(x,y).IslandSandCrossing ||
                     land.CrossGrade(i-w) && land.Tile(x,y-1).IslandSandCrossing))
@@ -1188,7 +1191,7 @@ internal sealed partial class Survey
                     // A horizontal shelf here would cover upstream rock
                     // and open water in the original view.
                     Vector3 n=Vector3.Normalize(new Vector3(0,1,-1));
-                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n,unpainted:cave);
+                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n,unpainted:cave || fittedReturn);
                     continue;
                 }
                 var f=new Vector3(d.X,d.Y,b.Z);
@@ -1212,6 +1215,19 @@ internal sealed partial class Survey
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;
+            if(returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
+                land.CoversPaintedReturn(x,y,high-low)))
+            {
+                // A shelf generated across this seam would cover the
+                // painted side higher up. The hidden joint stays on
+                // the shared native projection of the two endpoints.
+                var a=new Vector3(x,y+low,low);
+                var b=new Vector3(x,y+high,high);
+                var dx=Vector3.UnitX;
+                var n=Vector3.Normalize(new Vector3(0,1,-1));
+                Quad(a,a+dx,b+dx,b,low>high?n:-n,unpainted:true);
+                continue;
+            }
             // A narrow part of the painted tent return meets the lower
             // sand on this very row. A forward cap would extend over it.
             bool sandTurn=land.Tile(x,y).IslandSandCrossing &&

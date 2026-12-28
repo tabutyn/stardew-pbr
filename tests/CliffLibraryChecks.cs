@@ -73,6 +73,8 @@ internal static class CliffLibraryChecks
             "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
 
         CheckCaveMouth(check);
+        CheckPaintedReturn(check);
+        CheckCliffCrop(check);
 
         check(CliffArt.VineCourse(467,697,729,542) && CliffArt.VineCourse(468,697,729,543) &&
             !CliffArt.VineCourse(468,697,729,542) && !CliffArt.VineCourse(467,729,697,542),
@@ -81,6 +83,13 @@ internal static class CliffLibraryChecks
             new CliffArt(368,392,417,442).Known && new CliffArt(465,490,515,540).Known &&
             !new CliffArt(296,321,417,443).Known && !new CliffArt(290,490,514,539).Known,
             "native diagonal faces accept their measured crest and foot combinations");
+        int IslandRock(int above)=>above switch {2=>315,1=>340,_=>-1};
+        int MountainTurn(int above)=>above switch {2=>320,1=>345,_=>-1};
+        check(CliffArt.Match(365,IslandRock,northEdge:true) is {NorthEdge:true} &&
+            CliffArt.Match(370,MountainTurn,northEdge:true) is {NorthEdge:true} &&
+            CliffArt.Match(365,j=>j==3?467:IslandRock(j)) is {NorthEdge:false} &&
+            CliffArt.Match(365,IslandRock)==null && CliffArt.Match(369,MountainTurn,northEdge:true)==null,
+            "the two clipped rock ends and Island grass cap match without treating the adjacent turf strip as a front");
         int TownEdge(int above)=>above switch {2=>392,1=>417,_=>-1};
         int BusStopEdge(int above)=>above switch {2=>490,1=>515,_=>-1};
         check(CliffArt.Match(442,TownEdge,northEdge:true) is {NorthEdge:true,Known:true,Crest:-1} &&
@@ -232,6 +241,59 @@ internal static class CliffLibraryChecks
             new CliffArt(-1,496,521,546).Known && !new CliffArt(-1,496,520,546).Known &&
             !new CliffArt(467,1907,1932,1957).Known,
             "Farm cave jambs, shrine, taper and Backwoods repairs require matching atlas sequences");
+    }
+
+    static void CheckCliffCrop(Action<bool,string> check)
+    {
+        const int w=32,h=112,bottom=64;
+        var profile=new CliffProfile(new CliffArt(466,491,516,541,441),Ink);
+        Terrain Fit(int origin)
+        {
+            var tiles=new TileInfo[w*h/256];
+            tiles[((bottom-origin)/16-1)*2]=new(false,CliffFoot:541,Cliff:profile);
+            var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+                Tiles:tiles,Area:new MapWindow(0,origin,w,h))
+                {Profiles=new SpriteProfiles(w,h),TerraceRise=54,Reconstruction=Reconstruction.Game};
+            return new Scene(frame).Terrain!;
+        }
+        var throughCap=Fit(0);
+        var throughRock=Fit(16);
+        check(throughCap.GradedCourse(20*w+4) && throughRock.GradedCourse(4*w+4) &&
+            Enumerable.Range(16,48).All(y=>Enumerable.Range(0,16).All(x=>
+                throughCap.Height(y*w+x)==throughRock.Height((y-16)*w+x))),
+            "cropping through a painted cap or its rock keeps the same wall depth in the overlap");
+    }
+
+    static void CheckPaintedReturn(Action<bool,string> check)
+    {
+        const int w=64,h=144,start=16,foot=96,rise=54;
+        uint Ink(int id,int x,int y)=>id<300 && y<3 || x>=8?0xff22cc33u:0xff686c6du;
+        var grass=new HashSet<uint>{0xff22cc33};
+        check(PaintedCliffReturn.Matches(366,316,341) && PaintedCliffReturn.Matches(369,319,344) &&
+            !PaintedCliffReturn.Matches(366,319,344) &&
+            PaintedCliffReturn.CoveredFoot(341,291,316) && !PaintedCliffReturn.CoveredFoot(341,294,316) &&
+            PaintedCliffReturn.FindGrass(366,true,Ink,grass)==8 &&
+            PaintedCliffReturn.FindGrass(369,true,Ink,grass)==null,
+            "the painted return determines the shelf side from the matching course and connected turf colors");
+
+        var tiles=new TileInfo[w*h/256];
+        int footRow=foot/16-1;
+        tiles[footRow*4]=new(false,CliffFoot:542);
+        tiles[footRow*4+1]=new(false,CliffFoot:366);
+        for(int y=0;y<h/16;y++)tiles[y*4+2]=new(false,NativeWalk:rise);
+        var profiles=new SpriteProfiles(w,h);
+        profiles.PaintedCliffReturns.Add(new(start,foot,true,8));
+        var frame=new Frame(w,h,new byte[3*w*h],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+            Array.Empty<Vector2>(),Tiles:tiles){Profiles=profiles,TerraceRise=rise,Reconstruction=Reconstruction.Game};
+        var land=new Scene(frame).Terrain!;
+        int i=(foot-30)*w+start;
+        check(land.PaintedReturnCell(i) && land.Corners(i).A<35 &&
+            land.Height(i+9)==rise && !land.IsFace(i+9) && land.Height(i+16)==rise &&
+            land.Corners(i).B==land.Corners(i+1).A &&
+            land.Corners(i).D==land.Corners(i+w).A &&
+            land.Height(foot*w+start-1)==0,
+            "the return welds the rock vertices and seats the painted turf on the neighboring shelf");
     }
 
     static void CheckCaveMouth(Action<bool,string> check)

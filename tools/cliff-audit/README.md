@@ -14,16 +14,18 @@ The Stardew Valley 1.6.15 scan read 259 base layouts, including festival variant
 
 | Outdoor cliff combinations | Four regression fixtures | Stock layout tour |
 | --- | ---: | ---: |
-| Distinct combinations from crest to base | 15 | 51 of 51 |
+| Distinct combinations from crest to base | 15 | 52 of 52 |
 | Different frames in those combinations | 51 | 83 of 83 |
 
-The 51 combinations occur 3,281 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits 11 to 16 columns per combination in each season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
+The 52 combinations occur 3,283 times across the scanned maps. Each has at least one complete example in a review copy. The profile test fits 11 to 16 columns per combination in each season. `outdoor.profiles` gives the nearest stop and foot coordinates, in addition to the first occurrence across all maps. The distance is the larger of the two tile offsets.
 
-Eight northern-edge profiles cover 178 placements where the map ends above the upper wall paint. Their contours use only the three visible rows, anchored to the existing wall and lower landing. See `outdoor.northEdges`. The clean sewer forest variant has its own review stop at the northern rim. Spirit’s Eve has a stop where those same diagonal frames appear away from the map edge.
+Ten northern-edge profiles cover 190 placements where the map ends above the upper wall paint. Their contours use only the three visible rows, anchored to the existing wall and lower landing. See `outdoor.northEdges`. The clean sewer forest variant has its own review stop at the northern rim. Spirit’s Eve has a stop where those same diagonal frames appear away from the map edge.
+
+The grass-edged returns appear in nine atlas contexts at 231 stock placements. The turf width is measured independently from the stone, and geometry is fitted only where the neighboring wall and landing confirm the turn. The western Island rim includes a native return with its foot hidden below the next shelf. The audit lists that case with the other `outdoor.paintedReturns`.
 
 The audit lists eleven paired three-tile cave mouths under `outdoor.caveMouths`. Each has a stop in its original layout. The shared fit follows the painted arch and neighboring landings, with a rounded recess and a light gap below its lintel. The Standard Farm entrance uses its existing authored cave geometry.
 
-The audit records 41 additional vertical sequences at 314 placements. It keeps the cave jamb variants in this list so their surrounding crest rows can be compared. All have stops in the native layouts. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
+The audit records 38 additional vertical sequences at 300 placements. It keeps the cave jamb variants in this list so their surrounding crest rows can be compared. All have stops in the native layouts. At Four Corners, Riverland Farm and Secret Grove, some wall courses use Buildings for collision trim and Front for the crest. Those exact same-sheet crests now count in the complete profiles. In `outdoor.otherStacks` a −1 means there is no tile on that sheet at that row. The separate `otherLayersOrPartialTapers` includes six incomplete Town and winter festival bends, a Mountain foreground return and three invisible path markers. Only the seven drawn cases belong on the review maps.
 
 | Sheet family | Selectable frames |
 | --- | ---: |

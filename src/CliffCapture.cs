@@ -24,6 +24,7 @@ internal sealed partial class Capture
                 ShoreCatalog.Family(t.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
                     ?t.TileIndex:-1);
         var sheets=new Dictionary<xTile.Tiles.TileSheet,Atlas>();
+        var returnWidths=new Dictionary<(Atlas Sheet,int Foot,bool North,bool Covered),float?>();
         int cols=(w+15)/16;
         bool guided=farmCourses || world.ForestBluffs || tileData.Any(t=>t.BackwoodsBand!=0);
         var front=location.Map.GetLayer("Front");
@@ -40,6 +41,31 @@ internal sealed partial class Capture
             int x=region.X/16+i%cols,y=region.Y/16+i/cols;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
+            if(!farmCourses && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
+                TileSheet:{SheetWidth:25} stripSheet} &&
+                ShoreCatalog.Family(stripSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+            {
+                int AboveStrip(int j)=>layer.Tiles[x,y-j] is xTile.Tiles.StaticTile t && t.TileSheet==stripSheet?t.TileIndex:-1;
+                bool covered=(tile.TileIndex is 341 or 344) && y+1<layer.LayerHeight && layer.Tiles[x,y+1]==null &&
+                    PaintedCliffReturn.CoveredFoot(tile.TileIndex,AboveStrip(2),AboveStrip(1));
+                int returnFoot=covered?tile.TileIndex+25:tile.TileIndex;
+                if(covered || PaintedCliffReturn.Matches(returnFoot,AboveStrip(2),AboveStrip(1)))
+                {
+                    var atlas=Sheet(stripSheet);
+                    if(atlas is {Width:400,Height:>=352,Art:not null})
+                    {
+                        bool north=y==2 && !covered;
+                        var key=(atlas,returnFoot,north,covered);
+                        if(!returnWidths.TryGetValue(key,out var width))
+                        {
+                            uint Ink(int id,int u,int v)=>atlas.Art[(id/25*16+v)*atlas.Width+id%25*16+u].PackedValue;
+                            returnWidths[key]=width=PaintedCliffReturn.FindGrass(returnFoot,north,Ink,CliffProfile.TurfPalette(Ink),covered);
+                        }
+                        if(width is >=4 and <=13)
+                            profiles.PaintedCliffReturns.Add(new(i%cols*16,(i/cols+1)*16,returnFoot==366,width.Value,covered,y==2));
+                    }
+                }
+            }
             if(!farmCourses && tile is {TileIndex:1708} &&
                 CliffMouthMap.Match(layer,front,always,x+1,y) is { } mouthSheet)
             {

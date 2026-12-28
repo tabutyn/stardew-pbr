@@ -1749,12 +1749,12 @@
       "fall",
       "winter"
     ],
-    "profileTypes": 51,
-    "typesInReview": 51,
+    "profileTypes": 52,
+    "typesInReview": 52,
     "distinctFrames": 83,
     "framesInReview": 83,
-    "matchedColumns": 3281,
-    "matchedColumnsInReview": 3281,
+    "matchedColumns": 3283,
+    "matchedColumnsInReview": 3283,
     "missingReviewFrames": [],
     "profiles": [
       {
@@ -1783,6 +1783,29 @@
           "Maps/Island_Secret",
           "Maps/Island_W",
           "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          467,
+          315,
+          340,
+          365
+        ],
+        "inAssembly": true,
+        "demo": false,
+        "review": "Maps/Island_W (14,3) \u00B7 Western island",
+        "distance": 3,
+        "placements": 2,
+        "first": "Maps/Island_W (14,3)",
+        "locations": [
+          "Maps/Island_W"
         ],
         "fittedColumns": [
           16,
@@ -3548,6 +3571,53 @@
     "northEdges": [
       {
         "stack": [
+          315,
+          340,
+          365
+        ],
+        "review": "Maps/Island_W (20,2) \u00B7 Western island",
+        "placements": 10,
+        "first": "Maps/Island_W (20,2)",
+        "locations": [
+          "Maps/Island_W",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
+          320,
+          345,
+          370
+        ],
+        "review": "Maps/Mountain (30,2) \u00B7 Mountain ridge",
+        "placements": 2,
+        "first": "Maps/Mountain (30,2)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "fittedColumns": [
+          16,
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "stack": [
           392,
           417,
           442
@@ -3751,6 +3821,266 @@
         ]
       }
     ],
+    "paintedReturns": [
+      {
+        "stack": [
+          -1,
+          316,
+          341,
+          366
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Mountain (104,23) \u00B7 Quarry mouth",
+        "placements": 1,
+        "first": "Maps/Mountain (104,23)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          11
+        ]
+      },
+      {
+        "stack": [
+          -1,
+          316,
+          341,
+          366
+        ],
+        "northEdge": true,
+        "coveredToe": false,
+        "review": "Maps/Island_W (21,2) \u00B7 Western island",
+        "placements": 10,
+        "first": "Maps/Island_W (21,2)",
+        "locations": [
+          "Maps/Island_W",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "turfWidths": [
+          10,
+          10,
+          10,
+          11
+        ]
+      },
+      {
+        "stack": [
+          291,
+          316,
+          341,
+          366
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Farm_Mining (21,20) \u00B7 Hill-top path",
+        "placements": 94,
+        "first": "Maps/Farm_FourCorners (36,50)",
+        "locations": [
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_Resort",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Railroad",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          11
+        ]
+      },
+      {
+        "stack": [
+          291,
+          316,
+          341,
+          366
+        ],
+        "northEdge": false,
+        "coveredToe": true,
+        "review": "Maps/Island_W (17,2) \u00B7 Western island",
+        "placements": 1,
+        "first": "Maps/Island_W (17,2)",
+        "locations": [
+          "Maps/Island_W"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      {
+        "stack": [
+          341,
+          316,
+          341,
+          366
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Railroad (69,46) \u00B7 Station return",
+        "placements": 1,
+        "first": "Maps/Railroad (69,46)",
+        "locations": [
+          "Maps/Railroad"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          11
+        ]
+      },
+      {
+        "stack": [
+          -1,
+          319,
+          344,
+          369
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Mountain (18,40) \u00B7 South pass",
+        "placements": 1,
+        "first": "Maps/Mountain (18,40)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          10
+        ]
+      },
+      {
+        "stack": [
+          294,
+          319,
+          344,
+          369
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Farm_FourCorners (28,37) \u00B7 Four Corners cave",
+        "placements": 118,
+        "first": "Maps/Backwoods (15,9)",
+        "locations": [
+          "Maps/Backwoods",
+          "Maps/Farm",
+          "Maps/Farm_Combat",
+          "Maps/Farm_Foraging",
+          "Maps/Farm_FourCorners",
+          "Maps/Farm_Island",
+          "Maps/Farm_Mining",
+          "Maps/Forest",
+          "Maps/Forest-FlowerFestival",
+          "Maps/Forest-FlowerFestival2",
+          "Maps/Forest-IceFestival",
+          "Maps/Forest-IceFestival2",
+          "Maps/Island_N",
+          "Maps/Island_S",
+          "Maps/Island_SE",
+          "Maps/Island_Secret",
+          "Maps/Island_W",
+          "Maps/Mountain",
+          "Maps/Town",
+          "Maps/Town-Christmas",
+          "Maps/Town-Christmas2",
+          "Maps/Town-EggFestival",
+          "Maps/Town-EggFestival2",
+          "Maps/Town-Fair",
+          "Maps/Town-Fair2",
+          "Maps/Town-Halloween",
+          "Maps/Town-Halloween2"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          10
+        ]
+      },
+      {
+        "stack": [
+          344,
+          319,
+          344,
+          369
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Railroad (0,46) \u00B7 West rail tunnel",
+        "placements": 4,
+        "first": "Maps/Mountain (3,4)",
+        "locations": [
+          "Maps/Mountain",
+          "Maps/Railroad"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          10
+        ]
+      },
+      {
+        "stack": [
+          419,
+          319,
+          344,
+          369
+        ],
+        "northEdge": false,
+        "coveredToe": false,
+        "review": "Maps/Mountain (89,22) \u00B7 Quarry approach",
+        "placements": 1,
+        "first": "Maps/Mountain (89,22)",
+        "locations": [
+          "Maps/Mountain"
+        ],
+        "turfWidths": [
+          11,
+          11,
+          10,
+          10
+        ]
+      }
+    ],
     "otherLayersOrPartialTapers": [
       {
         "stack": "Buildings 102/102/232/548",
@@ -3915,26 +4245,6 @@
         ]
       },
       {
-        "stack": "-1/315/340/365",
-        "context": "side return",
-        "review": "Maps/Island_W (20,2) \u00B7 Western island",
-        "distance": 4,
-        "placements": 10,
-        "first": "Maps/Island_W (20,2)",
-        "locations": [
-          "Maps/Island_W",
-          "Maps/Town",
-          "Maps/Town-Christmas",
-          "Maps/Town-Christmas2",
-          "Maps/Town-EggFestival",
-          "Maps/Town-EggFestival2",
-          "Maps/Town-Fair",
-          "Maps/Town-Fair2",
-          "Maps/Town-Halloween",
-          "Maps/Town-Halloween2"
-        ]
-      },
-      {
         "stack": "-1/316/341/366",
         "context": "side return",
         "review": "Maps/Island_W (21,2) \u00B7 Western island",
@@ -3962,17 +4272,6 @@
         "distance": 5,
         "placements": 1,
         "first": "Maps/Mountain (18,40)",
-        "locations": [
-          "Maps/Mountain"
-        ]
-      },
-      {
-        "stack": "-1/320/345/370",
-        "context": "side return",
-        "review": "Maps/Mountain (30,2) \u00B7 Mountain ridge",
-        "distance": 4,
-        "placements": 2,
-        "first": "Maps/Mountain (30,2)",
         "locations": [
           "Maps/Mountain"
         ]
@@ -4290,17 +4589,6 @@
           "Maps/Forest",
           "Maps/Forest-IceFestival",
           "Maps/Forest-IceFestival2"
-        ]
-      },
-      {
-        "stack": "467/315/340/365",
-        "context": "side return",
-        "review": "Maps/Island_W (14,3) \u00B7 Western island",
-        "distance": 3,
-        "placements": 2,
-        "first": "Maps/Island_W (14,3)",
-        "locations": [
-          "Maps/Island_W"
         ]
       },
       {

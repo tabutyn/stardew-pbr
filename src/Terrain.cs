@@ -814,7 +814,11 @@ internal sealed partial class Terrain
         if(f.Profiles!=null)
         {
             FitVineWalls(f.Profiles);
-            if(!f.FarmCliffs)FitCliffMouths(f.Profiles);
+            if(!f.FarmCliffs)
+            {
+                FitCliffMouths(f.Profiles);
+                FitPaintedCliffReturns(f.Profiles);
+            }
         }
         FitTownStoneSteps(f);
         ApplyElevationEdits(f);

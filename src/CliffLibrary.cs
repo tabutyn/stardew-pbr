@@ -30,7 +30,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     // Many maps replace one piece with a cracked or grass-covered variant.
     // Only the full, same-sheet silhouette qualifies for a shared profile.
     internal bool Known=>NorthEdge?Crest<0 && Cap<0 && (Foot,Upper,Lower) is
-        (442,392,417) or (540,490,515) or (541,491,516) or (542,447 or 492,517 or 448) or
+        (365,315,340) or (370,320,345) or (442,392,417) or (540,490,515) or (541,491,516) or (542,447 or 492,517 or 448) or
         (543,493,518) or (544,494,519):Foot switch {
         541=>Crest is 466 or 445 && Upper==491 && Lower==516,
         542 or 543 when Tall=>Crest is 446 or 467 or 468 && Upper is 447 or 492 or 493 && Lower==Foot-25,
@@ -49,7 +49,8 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         539=>(Crest,Upper,Lower) is (464,489,514) or (464,493,518) or (290,489,514),
         540=>Crest==465 && Upper==490 && Lower==515 && Cap is 440 or -1,
         371 or 396=>Crest==296 && Upper==321 && Lower==346,
-        365 or 370=>Crest==Foot-75 && Upper==Foot-50 && Lower==Foot-25,
+        365=>Crest is 290 or 467 && Upper==315 && Lower==340,
+        370=>Crest==295 && Upper==320 && Lower==345,
         _=>false
     };
 
@@ -686,11 +687,16 @@ internal sealed partial class Terrain
                 int high;
                 if(from<1)
                 {
-                    // This complete stack reaches beyond the north edge.
-                    // Fit its visible stone only if the existing cliff
-                    // at row zero agrees with the measured foot below.
-                    if(start>0 || end<=0 || !IsFace(x) || Level(x,0)!=low+end-1)continue;
+                    // The capture can cut through the rock or just
+                    // through its cap. Those are two views of the same
+                    // course if the first row agrees with its landing.
                     high=low+terraceRise;
+                    if(end<=0)continue;
+                    if(start>0)
+                    {
+                        if(IsFace(x) || Level(x,0)!=high)continue;
+                    }
+                    else if(!IsFace(x) || Level(x,0)!=low+end-1)continue;
                     from=0;
                 }
                 else high=Level(x,from-1);
