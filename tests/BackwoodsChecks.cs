@@ -7,6 +7,13 @@ internal static class BackwoodsChecks
     internal static void Run(Action<bool,string> check)
     {
         Terraces(check);
+        var pine=new MapTree(9,27,3,6,10,0);
+        check(Enumerable.Range(0,4).All(row=>Enumerable.Range(0,3).All(col=>
+            MapTree.FromTile(10+25*row+col,9+col,27+row)==pine)) &&
+            MapTree.FromTile(111,10,31)==pine && MapTree.FromTile(136,10,32)==pine &&
+            MapTree.FromTile(88,12,30)==MapTree.FromTile(114,13,31) &&
+            MapTree.FromTile(125,10,31)==null,
+            "Backwoods pines share one root from tip through trunk and keep adjacent ferns separate");
         int Back(int x,int y)=>(x,y) switch
         {
             (13,31)=>736,(14,31)=>769,(15,31)=>737,
@@ -109,6 +116,27 @@ internal static class BackwoodsChecks
             calibratedLand.Height(490*800+600)==0 && calibratedLand.AuthoredRise(550,100)==rise &&
             calibratedLand.AuthoredRise(550,334)==rise,
             "the north trail infills two matching rock courses even when the painted faces differ in length");
+        var portal=Window(320,368,128,192,seed) with {Reconstruction=Reconstruction.Game,
+            World=new(){PortalStone=new uint[256]}};
+        var stone=new Terrain(portal,portal.Tiles!);
+        int At(int x,int y)=>(y-368)*128+x-320;
+        check(BackwoodsPortal.Keystone(23,30,1677) && !BackwoodsPortal.Keystone(23,29,1677) &&
+            stone.Height(At(371,470))==rise && stone.Height(At(371,520)) is >7 and <8 &&
+            stone.Height(At(390,470))==0 && stone.FloorAt(At(371,488))==rise,
+            "the Backwoods road arch has a raised stone cap, vertical front and clear approach in a shifted crop");
+        check(Enumerable.Range(328,56).All(x=>!stone.BlocksFloor(At(x,488),40) &&
+            stone.BlocksFloor(At(x,488),46) && stone.BlocksFloor(At(x,460),28)) &&
+            !stone.UnderCliffLip(At(371,518),1),
+            "the road tunnel clears the center of the arch while blocking rays through its rim and piers");
+
+        var bark=new Cutout(48,72,32,48,57){TerrainRoot=true,ProxyOwner=1};
+        var patch=Window(352,208,96,96,seed) with {Reconstruction=Reconstruction.Game,
+            Sprites=new[]{new Sprite(Kind.Ground,0,0,96,96),new Sprite(Kind.Canopy,32,24,32,48,129)},
+            Trees=new[]{bark}};
+        var seated=new Scene(patch);
+        check(seated.SheetSupport(bark)==rise && seated.Support(seated.Proxies[1])==rise &&
+            seated.Proxies[1].Front==72 && seated.SheetSupport(new Cutout(48,72,16,16,8))==rise+8,
+            "a surveyed shelf replaces the inferred tree seat exactly once without cancelling intentional actor lift");
         int head=BackwoodsTrail.Top*800+232;
         check(Math.Abs(calibratedLand.Corners(head).A-.8f*rise)<.001f &&
             Math.Abs(calibratedLand.Corners(head-800).Bottom-calibratedLand.Edges(head).Top)<.001f &&

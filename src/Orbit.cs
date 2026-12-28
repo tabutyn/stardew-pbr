@@ -396,6 +396,7 @@ internal sealed partial class Survey
                 }
             }
         }
+        if(!artAngle && scene.Frame.World.PortalStone!=null)DrawPortal();
         for(int id=0;id<scene.Proxies.Length;id++)
         {
             var p=scene.Proxies[id];
@@ -918,7 +919,8 @@ internal sealed partial class Survey
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
-            if(!loft)JoinGround(land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null);
+            if(!loft)JoinGround(land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
+                scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
         }
         else if(scene.Shore.Spans.Count==0)
             Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
@@ -968,7 +970,7 @@ internal sealed partial class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
-    void JoinGround(Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin)
+    void JoinGround(Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
     {
         // Use the same fractional rim as the diagonal strips above.
         (Vector3 top,Vector3 bottom) Edge(int i,int x,int y,float side)
@@ -1017,7 +1019,9 @@ internal sealed partial class Survey
                 Quad(new(x,y,bottom),new(x,y+1,bottom),new(x,y+1,0),new(x,y,0),
                     land.OpenWater(i)?Vector3.UnitX:-Vector3.UnitX);
             }
-            else if(x>0 && !Fitted(x-1,y) && !land.SharedEdit(i,i-1) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
+            else if(x>0 && !(x==portalEdge &&
+                y+area.Y is >=BackwoodsPortal.Top and <BackwoodsPortal.Foot) &&
+                !Fitted(x-1,y) && !land.SharedEdit(i,i-1) && !(bank && land.Bank(i-1) && !land.NativeRiser(i) && !land.NativeRiser(i-1)) && (!backdrop || !land.OrbitBackdropAt(x-1,y)))
             {
                 float other=land.Bed(i-1);
                 bool oldShelf=land.ExistingShelf(i)||land.ExistingShelf(i-1);
@@ -1335,13 +1339,14 @@ internal sealed partial class Survey
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
         bool glassRim=roomTrim && trim.GlassTile>=0;
         if(roomTrim && !glassRim && normal.Z<.8f)spriteInk=0xff808080u;
-        if(owner>=0 && (IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
+        bool glassFrame=owner>=0 && GlassRoomArt.Frame(scene.Proxies[owner].Art.Design);
+        if(owner>=0 && (!glassFrame && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
         var min=Vector3.Min(a,Vector3.Min(b,c));
         var max=Vector3.Max(a,Vector3.Max(b,c));
         if(max.X<0 || min.X>=rw || max.Y<firstRow || min.Y>=endRow)return;
-        bool wall=paint && owner>=0 && scene.Proxies[owner].Art.Design!=Design.None &&
+        bool wall=paint && owner>=0 && !glassFrame && scene.Proxies[owner].Art.Design!=Design.None &&
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
@@ -1522,6 +1527,8 @@ internal sealed partial class Survey
                         uv=MuseumArt.HiddenPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
+                    if(glassFrame && !artAngle && normal.Z>.5f && height>=GlassRoomArt.RailHeight-1)
+                        sy=GlassRoomArt.CapRow(scene.Proxies[owner].Art,sx,sy);
                     var lightNormal=normal;
                     bool metal=false;
                     if(rockLight && (uint)sx<w && (uint)sy<h)
@@ -1638,7 +1645,8 @@ internal sealed partial class Survey
                             var proxy=scene.Proxies[owner];
                             shelfInk=hearth.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
-                        uint ink=buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
+                        uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
+                            buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
                             shoreInk!=0?shoreInk:obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:

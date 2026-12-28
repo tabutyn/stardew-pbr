@@ -800,6 +800,7 @@ internal sealed partial class Terrain
         }
         ApplyElevationEdits(f);
         MatchReturnEdges();
+        FitPortal(f);
         RespectCoastEdits();
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
@@ -832,6 +833,7 @@ internal sealed partial class Terrain
         next.cliffGaps=new(cliffGaps);
         next.AuthoredWalls=new();
         next.ApplyElevationEdits(frame);
+        next.FitPortal(frame);
         next.RespectCoastEdits();
         if(next.HasElevationEdits)
         {
@@ -845,6 +847,7 @@ internal sealed partial class Terrain
     void BuildFloor(Frame f,int first,int end)
     {
         FillLowerBeds(first,end);
+        List<int>? lowerFaces=null;
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
         for(int y=0;y<h;y++)
@@ -856,8 +859,7 @@ internal sealed partial class Terrain
             // Store their signed floor, even on rock spanning a wet tile.
             if(f.World.ForestBluffs && GradedCourse(i) && Corners(i).Bottom<0)
             {
-                var cell=Corners(i);
-                WriteGrade(x,y,cell.Top,cell.Bottom);
+                (lowerFaces??=new()).Add(i);
                 continue;
             }
             if(CoastAt(x,y) is { } mesh)
@@ -933,6 +935,24 @@ internal sealed partial class Terrain
                 }
             }
         }
+        // A steep crossing projects onto fewer rows than the water depth.
+        // Stamp actual rock last so the downstream bed cannot bury the face.
+        if(lowerFaces!=null)
+            foreach(int i in lowerFaces)
+            {
+                var cell=Corners(i);
+                int x=i%w,y=i/w;
+                // The upper plane is behind the first eight rows of
+                // rock in the art. Extend it up to the world-space lip.
+                if(Tile(x,y).Water && (y==0 || !GradedCourse(i-w)))
+                {
+                    int lip=(int)MathF.Round(y+cell.Top);
+                    for(int row=Math.Max(0,lip+DefaultWater);row<Math.Min(lip,h);row++)
+                        floor[row*w+x]=(short)(cell.Top+DefaultWater);
+                }
+                WriteGrade(x,y,cell.Top,cell.Bottom);
+            }
+        OpenPortal(f,first,end);
         void WriteGrade(int x,int y,float a,float b)
         {
             float start=y+a,finish=y+1+b;
