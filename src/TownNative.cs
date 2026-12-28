@@ -44,6 +44,9 @@ internal static class TownNative
         {Design:Design.MapAlexHouse,Width:142,Height:159}=>true,
         {Design:Design.MapSaloon,Width:112,Height:144}=>true,
         {Design:Design.MapPamHouse,Width:128,Height:144}=>true,
+        {Design:Design.MapMayorHouse,Width:144,Height:223}=>true,
+        {Design:Design.MapHaleyHouse,Width:127 or 128,Height:159}=>true,
+        {Design:Design.MapClinicShops,Width:239,Height:163}=>true,
         _=>false
     };
 
@@ -55,8 +58,64 @@ internal static class TownNative
         Design.MapAlexHouse=>AlexHouseOffset(x,y,ink),
         Design.MapSaloon=>SaloonFacadeOffset(x,y,ink),
         Design.MapPamHouse=>PamFacadeOffset(x,y,ink),
+        Design.MapMayorHouse=>ManorTrim(x,y,ink),
+        Design.MapHaleyHouse=>HaleyTrim(x,y,ink),
+        Design.MapClinicShops=>ClinicTrim(x,y,ink),
         _=>0
     };
+
+    internal static bool ClinicPane(int x,int y,uint ink)
+    {
+        if(y is <101 or >108 || x is not (>=138 and <=142 or >=146 and <=151 or
+            >=155 and <=159 or >=163 and <=168 or >=172 and <=177))return false;
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        return (ink>>24)>=128 && b>95 && b>=g && (g>=r+12 || r>=209 && g>=238);
+    }
+
+    internal static float ClinicTrim(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(ClinicPane(x,y,ink))return -.55f;
+        // The white medical plaque stands away from the blue wall. Its
+        // bright cross and four corners belong to the same mount.
+        int corner=y is 91 or 109?2:0;
+        if(y is >=91 and <=109 && x>=46+corner && x<=65-corner &&
+            (r>190 && g>205 || g>r+48 && b>r+35))return 1.15f;
+        if(x is >=123 and <=157 && y is >=115 and <=132 && r>g+27 && g>b+10)return .85f;
+        if(x is >=210 and <=224 && y is >=112 and <=132 &&
+            (g>r+13 || r>g+24 && b>g+12 || (ink&0xffffff)==0x11022d))return 1.35f;
+        bool panes=(x is >=17 and <=33 && y is >=113 and <=136) ||
+            (x is >=48 and <=59 && y is >=37 and <=58) ||
+            (x is >=159 and <=192 && y is >=132 and <=162) ||
+            (x is >=126 and <=139 && y is >=68 and <=79);
+        return panes && g>r+16 && b>r+35?-.86f:0;
+    }
+
+    internal static float ManorTrim(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        if(x is >=63 and <=81 && y is >=69 and <=89)
+        {
+            // The dark circular sash and recessed center sit within the
+            // original painted rim. The light mullion stays forward.
+            if((ink&0xffffff)==0x010320)return -1.1f;
+            if((ink&0xffffff) is 0xaab7cc or 0xc1ecff)return .55f;
+        }
+        bool panes=x is >=111 and <=132 && y is >=143 and <=160 ||
+            x is >=30 and <=66 && y is >=158 and <=181;
+        return panes && g>r+20 && b>r+44?-.94f:0;
+    }
+
+    internal static float HaleyTrim(int x,int y,uint ink)
+    {
+        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
+        bool glass=x is >=77 and <=93 && y is >=72 and <=89 ||
+            x is >=74 and <=97 && y is >=100 and <=130 ||
+            x is >=15 and <=34 && y is >=109 and <=142;
+        if(glass && g>r+18 && b>r+34)return -.94f;
+        if(x is >=65 and <=111 && y is >=144 and <=151 && (ink&0xffffff)==0x030347)return -.85f;
+        return 0;
+    }
 
     internal static float PamFacadeOffset(int x,int y,uint ink)
     {

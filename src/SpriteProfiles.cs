@@ -651,12 +651,12 @@ internal sealed class SpriteProfiles
         return radius;
     }
 
-    internal static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+    internal static void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool castsShadow=true)
     {
         void Tri(Vector3 p,Vector3 q,Vector3 r)
         {
             var n=Vector3.Cross(q-p,r-p);
-            if(n.LengthSquared()>1e-9f)faces.Add(new(p,q,r,Vector3.Normalize(n)));
+            if(n.LengthSquared()>1e-9f)faces.Add(new(p,q,r,Vector3.Normalize(n),CastsShadow:castsShadow));
         }
         Tri(a,b,c);Tri(a,c,d);
     }

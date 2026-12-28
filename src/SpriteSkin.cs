@@ -370,7 +370,8 @@ internal static class SpriteSkin
                 int forward=sprite.Design is Design.MapAlexHouse or Design.MapSaloon?2:hull.ForwardDepth;
                 var shell=Shape(hull,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
                     surfaceOffset:sprite.Design==Design.MapCommunityHall?null:
-                        (x,y)=>TownNative.FacadeOffset(sprite.Design,x,y,Pixel(x,y)),forwardPaint:forward);
+                        (x,y)=>TownNative.FacadeOffset(sprite.Design,x,y,Pixel(x,y)),forwardPaint:forward,
+                    transmitsLight:sprite.Design==Design.MapClinicShops?(x,y)=>TownNative.ClinicPane(x,y,Pixel(x,y)):null);
                 shell.UsePaintedContacts();
                 proxies[id]=proxy with {Mesh=shell,Depth=shell.RearDepth};
                 continue;
@@ -434,7 +435,7 @@ internal static class SpriteSkin
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
         bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false,
-        Func<int,int,float>? surfaceOffset=null,int forwardPaint=0)
+        Func<int,int,float>? surfaceOffset=null,int forwardPaint=0,Func<int,int,bool>? transmitsLight=null)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -468,6 +469,7 @@ internal static class SpriteSkin
         }
 
         bool Painted(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
+        bool Casts(int x,int y)=>transmitsLight?.Invoke(x,y)!=true;
         var front=new Vector3[stride*(h+1)];
         var back=new Vector3[front.Length];
         for(int y=0;y<=h;y++)
@@ -513,10 +515,10 @@ internal static class SpriteSkin
         {
             int texel=y*w+x,first=y*stride+x;
             if(coarse[texel]!=0)continue;
-            bool okay=true;
+            bool okay=true,casts=Casts(x,y);
             for(int dy=-1;dy<=size && okay;dy++)
             for(int dx=-1;dx<=size && okay;dx++)
-                okay=Painted(x+dx,y+dy);
+                okay=Painted(x+dx,y+dy) && (transmitsLight==null || Casts(x+dx,y+dy)==casts);
             if(!okay || !Planar(front,first,size) || !Planar(back,first,size))continue;
             for(int dy=0;dy<size;dy++)Array.Fill(coarse,byte.MaxValue,texel+dy*w,size);
             coarse[texel]=(byte)size;
@@ -557,6 +559,7 @@ internal static class SpriteSkin
             int block=coarse[y*w+x];
             if(block==byte.MaxValue)continue;
             int step=Math.Max(block,1),run=step;
+            bool casts=Casts(x,y);
             int a=y*stride+x,d=a+stride*step;
             // Merge strips only where the adjoining edges stay coplanar.
             // The painted border stays exact even next to a small facet.
@@ -567,15 +570,15 @@ internal static class SpriteSkin
                 bool Follows(Vector3[] surface,int from,int offset)=>
                     MathF.Abs(surface[from+offset].Z-surface[from].Z-
                         (surface[from+1].Z-surface[from].Z)*offset)<.0001f;
-                while(x+run<w && Painted(x+run,y) && coarse[y*w+x+run]==0 &&
+                while(x+run<w && Painted(x+run,y) && coarse[y*w+x+run]==0 && Casts(x+run,y)==casts &&
                     Follows(front,a,run+1) && Follows(front,d,run+1) &&
                     Follows(back,a,run+1) && Follows(back,d,run+1))run++;
             }
             int b=a+run,c=d+run;
-            SpriteProfiles.Quad(faces,front[a],front[b],front[c],front[d]);
-            SpriteProfiles.Quad(faces,back[a],back[d],back[c],back[b]);
+            SpriteProfiles.Quad(faces,front[a],front[b],front[c],front[d],casts);
+            SpriteProfiles.Quad(faces,back[a],back[d],back[c],back[b],casts);
             if(step>1)continue;
-            void Rim(int u,int v)=>SpriteProfiles.Quad(faces,front[v],front[u],back[u],back[v]);
+            void Rim(int u,int v)=>SpriteProfiles.Quad(faces,front[v],front[u],back[u],back[v],casts);
             for(int i=0;i<run;i++)
             {
                 if(!Painted(x+i,y-1))Rim(a+i,a+i+1);

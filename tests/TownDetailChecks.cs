@@ -527,6 +527,18 @@ internal static class TownDetailChecks
             TownNative.FurnishingOffset(Design.TownChair,5,12,0xff363636)<0 &&
             TownNative.FurnishingOffset(Design.TownChair,6,12,0xff999999)==0,
             "native pale slats, block cores and cyan snow have distinct depths");
+        check(TownNative.ClinicPane(140,105,0xffd5b769) && !TownNative.ClinicPane(144,105,0xffd5b769) &&
+            !TownNative.ClinicPane(175,105,0xff258e31) &&
+            TownNative.ClinicTrim(52,97,0xffc2c52f)>0 &&
+            TownNative.ManorTrim(71,80,0xff010320)<0 && TownNative.HaleyTrim(86,82,0xffe4d494)<0,
+            "Town trim, mullions and transmitting balcony glass follow the actual storefront palettes");
+        var paneMask=new byte[16*32];
+        for(int y=11;y<24;y++)Array.Fill(paneMask,(byte)1,y*16+3,10);
+        var glazed=SpriteSkin.Shape(Build(Design.TownChair,16,32),paneMask,false,
+            stenciledShadowGaps:true,compactRuns:true,transmitsLight:(x,y)=>x is >=6 and <10 && y is >=14 and <21);
+        check(glazed.Hit(8,17,out _,out _) && ReferenceEquals(glazed.Faces,glazed.WorldFaces) &&
+            glazed.WorldFaces.Any(f=>!f.CastsShadow) && glazed.WorldFaces.Any(f=>f.CastsShadow),
+            "a fitted transparent panel remains visible while only its solid frame casts the shadow");
         var timber=Build(Design.TownTimber,64,64);
         check(timber.Hit(32,10,out float rearBoard,out _) && rearBoard>13 &&
             timber.Hit(32,23,out float rearToe,out _) && rearToe<1 &&
