@@ -269,6 +269,9 @@ internal sealed partial class Terrain
             for(int u=0;u<16;u++)
             {
                 int i=(y+v)*w+x+u;
+                // The middle Meadowlands plank shares a tile with the
+                // bank beneath it. Build both without lowering the deck.
+                if(Plank(i))continue;
                 if(WaterfallRock(i))
                 {
                     distance[i]=0;
@@ -360,6 +363,14 @@ internal sealed partial class Terrain
                 var cell=new BankCell(vertices.GetValueOrDefault(k),vertices.GetValueOrDefault(k+1),
                     vertices.GetValueOrDefault(k+stride+1),vertices.GetValueOrDefault(k+stride));
                 if(cell==default)continue;
+                if(Tile(a,b).MeadowBridgeLanding)
+                {
+                    // Blend out the bank under the end grain of the plank.
+                    // The neighbouring dry edge keeps its riverward slope.
+                    float Seat(int x,int y,float z)=>z*(1-MeadowlandCliffs.BridgeLandingWeight(x+f.Area.X,y+f.Area.Y));
+                    cell=new(Seat(a,b,cell.A),Seat(a+1,b,cell.B),Seat(a+1,b+1,cell.C),Seat(a,b+1,cell.D));
+                    if(cell==default)continue;
+                }
                 face[i]=14;
                 banks.Add(i,cell);
                 elevation[i]=(short)MathF.Floor(cell.Center);

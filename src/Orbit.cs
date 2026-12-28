@@ -1602,6 +1602,8 @@ internal sealed partial class Survey
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
         var stonePaint=scene.Frame.World.RockPaint??rock;
+        bool meadowBankFace=!artAngle && owner<0 && sheet==null && rock!=null && height<0 &&
+            Abs(normal.Z)<.93f && scene.Terrain?.HasMeadowCreek==true;
         // Only invent rock paint where the original game camera
         // cannot see the slope. Preserve the visible bank's own texels.
         bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<0 &&
@@ -1792,10 +1794,13 @@ internal sealed partial class Survey
                         Abs(normal.Z)<.75f && scene.Terrain is { } cliff &&
                         (cliff.CliffReturn(sx,sy) || cliff.ReturnDetail(sample)!=null ||
                          cliff.Tile(sx,sy).IslandSoutheastCliff && cliff.IsFace(sample));
+                    bool creekSide=meadowBankFace && terrainSample &&
+                        scene.Terrain?.Tile(sx,sy) is {MeadowCreek:true,Water:true} &&
+                        (normal.Y+normal.Z<=.03f || WaterSurface.PaintedWater(OrbitArt.Rgb(scene.Frame,sample)));
                     bool groveSide=rock!=null && !artAngle && terrainSample && Abs(normal.Z)<.75f &&
                         (Abs(normal.X)>.5f || normal.Y+normal.Z<.04f) &&
                         scene.Terrain?.Tile(sx,sy).GroveTerrace==true;
-                    bool exposedStone=sideRock || returnSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool exposedStone=sideRock || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     var coolingRock=scene.Frame.World.CalderaRock;
                     bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&
