@@ -996,14 +996,28 @@ internal sealed partial class Builder
             float left=i==0?foot[i]:(foot[i]+foot[i-1])*.5f;
             float right=i+1==foot.Length?foot[i]:(foot[i]+foot[i+1])*.5f;
             left=Math.Clamp(left,0,top);right=Math.Clamp(right,0,top);
-            var a=P(x,0,left);var b=P(r,0,right);
-            var c=P(r,back,right);var e=P(x,back,left);
-            var u=P(x,0,top);var v=P(r,0,top);
-            var s=P(r,back,top);var t=P(x,back,top);
-            Quad(a,b,c,e,-Vector3.UnitZ);Quad(u,v,s,t,Vector3.UnitZ);
-            Quad(a,b,v,u,Vector3.UnitY);Quad(e,c,s,t,-Vector3.UnitY);
-            if(i==0 || cap[i-1]<cap[i])Quad(a,e,t,u,-Vector3.UnitX);
-            if(i+1==foot.Length || cap[i+1]<cap[i])Quad(b,c,s,v,Vector3.UnitX);
+            void Course(float l,float r,float lowLeft,float lowRight,bool leftEnd,bool rightEnd)
+            {
+                var a=P(l,0,lowLeft);var b=P(r,0,lowRight);
+                var c=P(r,back,lowRight);var e=P(l,back,lowLeft);
+                var u=P(l,0,top);var v=P(r,0,top);
+                var s=P(r,back,top);var t=P(l,back,top);
+                Quad(a,b,c,e,-Vector3.UnitZ);Quad(u,v,s,t,Vector3.UnitZ);
+                Quad(a,b,v,u,Vector3.UnitY);Quad(e,c,s,t,-Vector3.UnitY);
+                if(leftEnd)Quad(a,e,t,u,-Vector3.UnitX);
+                if(rightEnd)Quad(b,c,s,v,Vector3.UnitX);
+            }
+            bool closesLeft=i==0 || cap[i-1]<cap[i],closesRight=i+1==foot.Length || cap[i+1]<cap[i];
+            float measured=Math.Clamp(foot[i],0,top);
+            // An arch toe can have one last painted ground pixel before
+            // the opening rises. Retain its measured center while still
+            // joining the two adjacent courses at their shared edge.
+            if(MathF.Abs((left+right)*.5f-measured)>=.5f)
+            {
+                Course(x,x+.5f,left,measured,closesLeft,false);
+                Course(x+.5f,r,measured,right,false,closesRight);
+            }
+            else Course(x,r,left,right,closesLeft,closesRight);
             float lip=Math.Min(4,Math.Min(edge,back-1));
             if(lip>0)Box(x,r,0,back-lip,top,top+lip);
         }

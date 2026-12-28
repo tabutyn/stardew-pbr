@@ -291,8 +291,10 @@ internal static class TownDetailChecks
         var arch=TownNative.Attach(span,Design.TownBridge,(x,y)=>
             y>=4 && (x is <14 or >=50 || y<23)?0xffbb8877u:0);
         check(arch.Underside(32,8)==9 && arch.Underside(64,8)==0 &&
-            arch.Hit(32,4,out _,out _) && !arch.Hit(32,23,out _,out _) && arch.Hit(64,31,out _,out _),
-            "the native arch ends at the last painted row and leaves the center pile intact");
+            arch.Hit(32,4,out _,out _) && !arch.Hit(32,23,out _,out _) && arch.Hit(64,31,out _,out _) &&
+            arch.Hit(13,31,out _,out _) && !arch.Hit(14,31,out _,out _) &&
+            arch.Hit(50,31,out _,out _) && !arch.Hit(49,31,out _,out _),
+            "the native arch keeps the last ground pixel at each toe and leaves the span open");
         byte[] railPaint=new byte[128*16];
         for(int y=1;y<16;y++)Array.Fill(railPaint,(byte)1,y*128+5,118);
         var deckRail=Builder.FitBridgeRail(railPaint,(_,y)=>y==6?0xff72bde1u:0xff6c8eabu);
