@@ -181,9 +181,10 @@ internal sealed partial class Builder
                 // Single course of dressed blocks, front right corner turns inward.
                 Box(0,41,0,12,0,4);Box(41,45,4,12,0,4);Box(45,48,8,12,0,4);break;
             case Design.TownSpade:
-                Roof(0,4,0,(2,5),(4,9),(12,9),(14,5));
-                Turn(8,2.5f,1.2f,1.2f,12,(6,1),(37,1),(39,2),(41,1));break;
-            case Design.TownBoard: Box(0,16,0,6,0,2);break;
+                TownSpade();
+                TownLooseBoard(true);
+                break;
+            case Design.TownBoard: TownLooseBoard(false);break;
             case Design.TownDesk:
                 Box(0,23,2,22,0,11);Box(22,35,5,20,0,11);
                 Box(2,26,13,24,11,23);Box(2,28,23,28,0,30);
@@ -309,9 +310,7 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.TownStump:
-                Turn(8,6,4.6f,4,12,(0,1),(4,.72f),(12,.72f),(14,.65f));
-                foreach(int x in new[]{1,4,12,15})
-                    TownRod(P(8,6,4),P(x,x is 1 or 15?5:1,1),2.1f,.92f);
+                CutTownStump(new[]{32,32,32,31,30,30,31,32,32,32,31,30,29,32,32,32});
                 break;
             case Design.TownBoiler:
                 Turn(80,11,15,10,20,(0,.8f),(5,1),(29,1),(32,.92f),(34,.7f));
@@ -361,8 +360,11 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.TownPebble:
-                // Asymmetric, low cap over a 12 by 10 footprint.
-                Turn(8,5,6,5,16,(0,.9f),(.75f,1),(1.5f,.82f),(1.8f,.61f));break;
+                // Generic previews have no atlas. Use the spring stone
+                // boundaries until the live seasonal stencil is available.
+                ShapedTownPebble(new (int,int)[]{(16,0),(16,0),(16,0),(6,8),(5,9),(4,10),
+                    (4,11),(3,10),(2,11),(2,12),(3,9),(3,10),(4,9),(5,8),(16,0),(16,0)});
+                break;
             case Design.TownBloom:
                 TownRod(P(8,4,0),P(8,4,7),.8f,.55f);break;
             case Design.TownTimber:
@@ -405,6 +407,39 @@ internal sealed partial class Builder
             case Design.TownPanel: TownPickets(rails:false);break;
             case Design.TownShort: TownPickets(5);break;
         }
+    }
+
+    // Authored shaft and blade through 1046, 1078 and the top of 1110.
+    // The gray tip seats at the ground. The grip leans toward the fence.
+    void TownSpade()
+    {
+        Vector3 Blade(float x,float row)
+        {
+            float depth=8.8f-(row-32)*.2f;
+            return P(x,depth,MathF.Max(0,48-row-depth));
+        }
+        var rim=new[]{Blade(4,32),Blade(13,32),Blade(13,36),Blade(11,39),
+            Blade(9,41),Blade(7,40.5f),Blade(4,37)};
+        var center=Blade(8.5f,35.5f);
+        var offset=new Vector3(0,-.7f,0);
+        for(int i=0;i<rim.Length;i++)
+        {
+            var a=rim[i];var b=rim[(i+1)%rim.Length];
+            Tri(center,a,b,Vector3.UnitY);
+            Tri(center+offset,b+offset,a+offset,-Vector3.UnitY);
+            Quad(a,b,b+offset,a+offset,(a+b)*.5f-center);
+        }
+        TownRod(Blade(8.5f,33),P(8.5f,10.5f,22.5f),1.15f,1.2f);
+        Box(5,12,9.5f,11.75f,21.5f,24);
+        Box(6,11,9.75f,11.5f,24,24.5f);
+    }
+
+    // The orange board continues across 1109 and the bottom of 1110.
+    // Both ends sit on the ground, with the grain slanting by three rows.
+    void TownLooseBoard(bool continuation)
+    {
+        float Near(float x)=>continuation?1.95f-x*.106f:3.2f-x*.078f;
+        Extrude(0,11,0,0,new (float X,float Z)[]{(0,1.6f),(16,1.6f)},Near,x=>Near(x)+3.95f);
     }
 
     // Native 1141. The 16-by-32 stamp has a rounded crown on rows 5–10,

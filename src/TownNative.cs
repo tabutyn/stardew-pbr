@@ -9,19 +9,47 @@ internal static class TownNative
     internal static bool Sand(int r,int g,int b,int y,int tileRow)=>
         tileRow==39 && y>=5 && (r<<16|g<<8|b) is 0xc27840 or 0xe79428 or 0xfcaf70;
 
+    // The four native 232 frames share a stone with a different edge
+    // treatment in each season. Only winter snow belongs to the whole cap.
+    internal static bool PebbleStone(int r,int g,int b)=>
+        r>=g && r-g<=32 || b>=245 && b>=g && g>=r;
+
     internal static bool Fitted(Design d)=>d is Design.MapTownSlide or Design.TownPlantedBox or
         Design.TownFlowerCluster or Design.TownPots or Design.TownLeaves or Design.TownPicnicPot or
-        Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom;
+        Design.TownBridge or Design.MapCommunityHall or Design.TownPot or Design.TownBloom or Design.TownStump or Design.TownPebble;
 
     internal static Structure Attach(Structure shape,Design d,Func<int,int,uint> pixel)
     {
         int w=shape.Width,h=shape.Height;
         bool bridge=d==Design.TownBridge && w==128 && h==32;
-        var faces=bridge?new List<Facet>():new List<Facet>(shape.WorldFaces);
+        bool stump=d==Design.TownStump && w==16 && h==32;
+        bool pebble=d==Design.TownPebble && w==16 && h==16;
+        var faces=bridge || stump || pebble?new List<Facet>():new List<Facet>(shape.WorldFaces);
         var added=new Builder();
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && (pixel(x,y)>>24)>=128;
 
-        if(bridge)
+        if(pebble)
+        {
+            var silhouette=new (int Top,int End)[w];
+            for(int x=0;x<w;x++)
+            {
+                int first=h,last=0;
+                for(int y=0;y<h;y++)
+                    if(Ink(x,y)){first=Math.Min(first,y);last=y+1;}
+                silhouette[x]=(first,last);
+            }
+            added.ShapedTownPebble(silhouette);
+        }
+        else if(stump)
+        {
+            var toes=new int[w];
+            for(int x=0;x<w;x++)
+                for(int y=h-1;y>=h-7;y--)
+                    if(Ink(x,y)){toes[x]=y+1;break;}
+            if(toes.Count(y=>y>0)<8)return shape;
+            added.CutTownStump(toes);
+        }
+        else if(bridge)
         {
             // Read both contours of the assembled native course, including
             // the missing two atlas columns between 974 and 977. The rise
@@ -101,6 +129,88 @@ internal sealed partial class Builder
     {
         if(far<=near || row<=near)return;
         Box(left,right,near,far,MathF.Max(0,row-1-near),row-near);
+    }
+
+    internal void ShapedTownPebble((int Top,int End)[] columns)
+    {
+        // Extract the two visible edges. From the toe to the crown,
+        // raise the profile by the measured column length. The cap is
+        // consequently low at the skinny ends and high in the center.
+        (float Top,float Toe,float Rise) Slice(int x)
+        {
+            var a=x>0?columns[x-1]:(Top:16,End:0);
+            var b=x<columns.Length?columns[x]:(Top:16,End:0);
+            float top,edge;
+            if(a.End==0 || b.End==0)
+            {
+                var near=a.End>0?a:b;
+                top=edge=(near.Top+near.End)*.5f;
+            }
+            else
+            {
+                top=(a.Top+b.Top)*.5f;
+                edge=(a.End+b.End)*.5f;
+            }
+            return(top,edge,MathF.Min(3.5f,(edge-top)*.44f));
+        }
+        (Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 E) Section(int x)
+        {
+            var (top,toe,rise)=Slice(x);
+            float ridge=(top+toe)*.5f;
+            return(P(x,16-toe,0),P(x,16-ridge-rise,rise),
+                P(x,16-top-rise*.32f,rise*.32f),P(x,16-top-rise*.32f,0),P(x,16-ridge-rise,0));
+        }
+        for(int x=0;x<columns.Length;x++)
+        {
+            if(columns[x].End==0)continue;
+            var (a,b,c,d,e)=Section(x);
+            var (r,s,t,u,v)=Section(x+1);
+            Quad(a,r,s,b,Vector3.UnitZ);
+            Quad(b,s,t,c,Vector3.UnitZ);
+            Quad(c,t,u,d,-Vector3.UnitY);
+            Quad(a,e,v,r,-Vector3.UnitZ);
+            Quad(e,d,u,v,-Vector3.UnitZ);
+        }
+    }
+
+    internal void CutTownStump(int[] toes)
+    {
+        const float trunkX=8.65f,trunkDepth=5.75f;
+        Turn(trunkX,trunkDepth,3.95f,2.65f,24,
+            (0,.97f),(3.5f,1.08f),(7,.91f),(15.75f,1.02f),(16.25f,.98f));
+        var shoulder=P(trunkX,trunkDepth,5.5f);
+        var foot=P(trunkX,trunkDepth,0);
+        float Edge(int column)
+        {
+            int a=column>0?toes[column-1]:0,b=column<toes.Length?toes[column]:0;
+            return 32-(a==0?b:b==0?a:Math.Min(a,b));
+        }
+        for(int x=0;x<toes.Length;x++)
+        {
+            if(toes[x]==0)continue;
+            var a=P(x,Edge(x),0);var b=P(x+1,Edge(x+1),0);
+            Tri(shoulder,a,b,Vector3.UnitZ);
+            Tri(foot,b,a,-Vector3.UnitZ);
+            if(x==0 || toes[x-1]==0)Tri(foot,a,shoulder,-Vector3.UnitX);
+            if(x+1==toes.Length || toes[x+1]==0)Tri(foot,shoulder,b,Vector3.UnitX);
+        }
+        // The two higher lobes in tile 129 are rear root toes, not
+        // branches suspended at the elevation of the cut surface.
+        RootLobe(P(7,6,9.2f),2.9f,11.9f,3.4f);
+        RootLobe(P(10,5.7f,9),13.55f,11.6f,4.2f);
+        RootLobe(P(7.4f,5.75f,7.75f),2f,7.7f,3.3f);
+        RootLobe(P(9.8f,5.6f,7.65f),14.1f,6.7f,3.3f);
+
+        void RootLobe(Vector3 crest,float x,float depth,float width)
+        {
+            var a=P(x-width*.55f,depth,0);
+            var b=P(x+width*.55f,depth+1.45f,0);
+            var c=P(x+width*.48f,depth-1.9f,0);
+            Tri(crest,a,b,Vector3.UnitZ);
+            Tri(crest,b,c,Vector3.UnitZ);
+            Tri(crest,c,a,Vector3.UnitZ);
+            Tri(a,c,b,-Vector3.UnitZ);
+        }
     }
 
     internal void ArchStones(int[] foot,int[] cap)

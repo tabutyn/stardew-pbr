@@ -1593,7 +1593,10 @@ internal sealed partial class MapBuildings
         {
             // The patio stamps include semitransparent shade between
             // the legs. The captured original still draws those colors.
-            Design.TownChair or Design.TownTable => 255,
+            Design.TownChair or Design.TownTable or Design.TownSpade or Design.TownBoard => 255,
+            // The Town stump's wood is drawn with alpha 253 in spring.
+            // Lower-opacity toe paint is the shadow near the roots.
+            Design.TownStump => 240,
             Design.MapSpa when mapY-site.Top<8*16 => 12,
             _ => 128
         };
@@ -1606,6 +1609,7 @@ internal sealed partial class MapBuildings
         // swings and slide. They cannot cast or catch elevated shadows.
         Design.MapTownSwings or Design.MapTownSlide=>!TownNative.Sand(ink.R,ink.G,ink.B,v%16,v/16),
         Design.TownTuft=>TownDetails.Blade(u%16,v%16),
+        Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownJoin=>v/16==61 || TownDetails.JoinBoard(u,v),
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),

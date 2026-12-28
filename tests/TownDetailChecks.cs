@@ -118,6 +118,20 @@ internal static class TownDetailChecks
             table.Hit(3,19,out float top,out var tabletop) && top==7.5f && tabletop.Z>.99f &&
             table.Hit(3,30,out _,out _) && !table.Hit(7,27,out _,out _),
             "the bottle rises from the amber tabletop and the opening between its legs stays clear");
+        var stump=Build(Design.TownStump,16,32);
+        check(stump.Hit(8,9,out float cut,out var cutNormal) && cut>15 && cutNormal.Z>.99f &&
+            new[]{1,8,14}.All(x=>stump.Hit(x,31,out float toe,out _) && toe<.8f),
+            "the Town stump's cut is level and its three lowest toes meet the ground independently");
+        var stone=Build(Design.TownPebble,16,16);
+        check(stone.Hit(7,6,out float pebble,out var crown) && pebble is >1 and <4 && crown.Z>.6f &&
+            !stone.Hit(2,7,out _,out _) && !stone.Hit(8,12,out _,out _) &&
+            TownNative.PebbleStone(135,217,255) && TownNative.PebbleStone(97,79,73) &&
+            !TownNative.PebbleStone(242,131,58) && !TownNative.PebbleStone(68,163,24),
+            "the tiny rock has a rounded cap while fall leaves and summer grass belong to the ground");
+        var spade=Build(Design.TownSpade,16,48);
+        check(spade.Hit(8,12,out float handle,out _) && handle>23 && spade.Hit(8,39,out float tip,out _) && tip<2 &&
+            spade.Hit(8,42,out float wood,out var board) && wood<2 && board.Z>.99f && !spade.Hit(1,36,out _,out _),
+            "the spade handle, low blade tip and level orange board follow their distinct native regions");
         var saloon=Build(Design.MapSaloon,112,144);
         check(saloon.Hit(89,131,out float stair,out var step) && MathF.Abs(stair-6)<.001f && step.Z>.99f &&
             saloon.Hit(50,116,out var near,out _) && saloon.Hit(76,116,out var far,out _) && MathF.Abs(near-far)<.001f &&
