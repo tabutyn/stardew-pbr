@@ -405,8 +405,9 @@ internal sealed partial class Terrain
         }
     }
 
-    readonly Dictionary<int,int> stairShoulderBacks=new();
-    internal bool StairShoulderBack(int i)=>!Edited(i) && !Edited(i-w) && stairShoulderBacks.ContainsKey(i);
+    Dictionary<int,int> stairShoulderBacks=new();
+    internal bool StairShoulderBack(int i)=>stairShoulderBacks.ContainsKey(i) &&
+        (!Edited(i) && !Edited(i-w) || bandMask!=null && (bandMask[i-w]&Shelf)!=0 && !IsFace(i));
 
     bool FitStairApproach(GroundRamp ramp)
     {

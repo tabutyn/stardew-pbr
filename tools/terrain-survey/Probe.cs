@@ -21,7 +21,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
-    bool verifySurface,verifyFallback,verifyCamera,restoredTerrain,compareMaps;
+    bool verifySurface,verifyFallback,verifyCamera,allCameraWindows,applyGuides,restoredTerrain,compareMaps;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -47,7 +47,10 @@ public sealed class Probe : Mod
         saveSlot=slot;
         verifySurface=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_SURFACE")=="1";
         verifyFallback=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_FALLBACK")=="1";
-        verifyCamera=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_CAMERA")=="1";
+        var cameraWindows=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_CAMERA");
+        verifyCamera=cameraWindows is "1" or "all";
+        allCameraWindows=cameraWindows=="all";
+        applyGuides=Environment.GetEnvironmentVariable("PBR_SURVEY_APPLY_GUIDES")=="1";
         restoredTerrain=Environment.GetEnvironmentVariable("PBR_SURVEY_RESTORED_MAPS")=="1";
         compareMaps=restoredTerrain && Environment.GetEnvironmentVariable("PBR_SURVEY_COMPARE_MAPS")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
@@ -206,11 +209,13 @@ public sealed class Probe : Mod
                 int w=loc.Map.DisplayWidth/4,h=loc.Map.DisplayHeight/4;
                 catalog.Add(new(loc.Name,key,w,h,loc.IsOutdoors));
                 if(!targets.Add(key))continue;
-                var width=Math.Min(w,1536);
-                var height=Math.Min(h,1280);
+                // Use the same window dimensions as terrain-only capture.
+                // The Forest editor captures its entire map in one frame.
+                var captureWindow=HarmonyLib.AccessTools.Method(T("Capture"),"Window").Invoke(null,new object[]{loc,true})!;
+                int width=I(captureWindow,"Width"),height=I(captureWindow,"Height");
                 var rowStarts=Windows(h,height);
                 var colStarts=Windows(w,width);
-                bool firstWindow=verifySurface || verifyFallback || verifyCamera;
+                bool firstWindow=verifySurface || verifyFallback || verifyCamera && !allCameraWindows;
                 foreach(int y in firstWindow?rowStarts.Take(1):rowStarts)
                 foreach(int x in firstWindow?colStarts.Take(1):colStarts)
                     {
@@ -430,13 +435,14 @@ public sealed class Probe : Mod
         var lens=HarmonyLib.AccessTools.Method(T("OrbitLens"),"FromGame")
             .Invoke(null,new object[]{width,height,V2.Zero,V3.Zero});
         var pixels=new uint[width*height];
+        var display=Enum.Parse(T("DisplayMode"),"Lit");
+        var mesh=HarmonyLib.AccessTools.Method(T("Survey"),"Prepare").Invoke(null,new[]{scene});
 
-        object Render(float yaw,float angle,object? camera,string label,uint[] target,bool paint,object? mesh=null)
+        object Render(float yaw,float angle,object? camera,string label,uint[] target,bool paint)
         {
             var orbit=Activator.CreateInstance(T("Orbit"),yaw,angle);
             var survey=Activator.CreateInstance(T("Survey"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
-                null,new[]{width,height,orbit,false,target,null,camera,mesh,paint,calibration,false,
-                    Enum.Parse(T("DisplayMode"),"Lit")},null)!;
+                null,new[]{width,height,orbit,false,target,null,camera,mesh,paint,calibration,false,display},null)!;
             Method(survey,"Draw").Invoke(survey,new[]{scene,null,null});
             var bytes=new byte[target.Length*sizeof(uint)];
             Buffer.BlockCopy(target,0,bytes,0,bytes.Length);
@@ -446,6 +452,7 @@ public sealed class Probe : Mod
 
         var atGame=Render(0,pitch,lens,"0",pixels,true);
         Render(36,55,null,"36",pixels,true);
+        if(allCameraWindows)Render(324,55,null,"324",pixels,true);
         var pick=Method(atGame,"SurfaceAt").CreateDelegate<Func<int,int,V3?>>(atGame);
         var matte=Method(land,"OrbitBackdropAt").CreateDelegate<Func<int,int,bool>>(land);
         var face=Method(scene,"CliffFace").CreateDelegate<Func<int,bool>>(scene);
@@ -454,6 +461,7 @@ public sealed class Probe : Mod
         var heights=(float[])Value(scene,"Height")!;
         var expected=new int[4];var matched=new int[4];
         var wallMisses=new Dictionary<(int X,int Y),int>();
+        var mismatches=new List<(int X,int Y,int Kind,float Expected,float? Picked)>();
         for(int y=1;y<height;y+=2)
         for(int x=1;x<width;x+=2)
         {
@@ -463,10 +471,14 @@ public sealed class Probe : Mod
             expected[kind]++;
             var hit=pick(x,y);
             if(kind==0?hit==null:hit is V3 point && MathF.Abs(point.Z-heights[i])<.05f)matched[kind]++;
-            else if(kind==1)
+            else
             {
-                var tile=((x+job.X)/16,(y+job.Y)/16);
-                wallMisses[tile]=wallMisses.GetValueOrDefault(tile)+1;
+                if(kind==1)
+                {
+                    var tile=((x+job.X)/16,(y+job.Y)/16);
+                    wallMisses[tile]=wallMisses.GetValueOrDefault(tile)+1;
+                }
+                if(allCameraWindows)mismatches.Add((job.X+x,job.Y+y,kind,heights[i],hit?.Z));
             }
         }
         var result=new {Map=job.Key,job.X,job.Y,Width=width,Height=height,
@@ -475,10 +487,12 @@ public sealed class Probe : Mod
             wallMisses=wallMisses.OrderByDescending(p=>p.Value)
                 .Select(p=>new {p.Key.X,p.Key.Y,Count=p.Value})};
         File.WriteAllText(WindowPath(job)+".camera.json",JsonSerializer.Serialize(result));
+        if(allCameraWindows)
+            File.WriteAllText(WindowPath(job)+".camera-errors.json",JsonSerializer.Serialize(
+                mismatches.Select(p=>new {p.X,p.Y,p.Kind,p.Expected,p.Picked})));
 
         var settings=Environment.GetEnvironmentVariable("PBR_SURVEY_CLOSEUPS");
         if(string.IsNullOrWhiteSpace(settings))return;
-        object? groundMesh=null;
         int stop=0;
         foreach(string line in File.ReadLines(settings))
         {
@@ -489,7 +503,6 @@ public sealed class Probe : Mod
             var values=parts.Skip(1).Select(s=>float.Parse(s,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             float x=values[0]-job.X,y=values[1]-job.Y,z=values[2];
             if(x<0 || y<0 || x>=width || y>=height)continue;
-            groundMesh??=HarmonyLib.AccessTools.Method(T("Survey"),"Prepare").Invoke(null,new[]{scene});
             const int viewWidth=640,viewHeight=480;
             var focus=new V3(x,y+z,z);
             var close=Activator.CreateInstance(T("OrbitLens"),viewWidth,viewHeight,focus,
@@ -498,8 +511,8 @@ public sealed class Probe : Mod
             stop++;
             foreach(float angle in new[]{36f,90f,164f})
             {
-                Render(angle,35,close,$"detail-{stop}-{angle:0}",image,true,groundMesh);
-                Render(angle,35,close,$"shape-{stop}-{angle:0}",image,false,groundMesh);
+                Render(angle,35,close,$"detail-{stop}-{angle:0}",image,true);
+                Render(angle,35,close,$"shape-{stop}-{angle:0}",image,false);
             }
         }
     }
@@ -522,7 +535,14 @@ public sealed class Probe : Mod
             var warn=(Action<string>)(msg=>Monitor.Log(msg,LogLevel.Warn));
             var record=HarmonyLib.AccessTools.Method(T("Capture"),"RecordMap")
                 .Invoke(null,new object?[]{loc,false,warn,true})!;
-            frame=Method(record,"Finish").Invoke(record,new object?[]{null})!;
+            object? guides=null;
+            if(applyGuides)
+            {
+                var key=Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
+                string? requestedSeason=(season??Game1.season).ToString().ToLowerInvariant();
+                guides=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key,requestedSeason});
+            }
+            frame=Method(record,"Finish").Invoke(record,new[]{guides})!;
         }
         finally
         {
@@ -532,13 +552,13 @@ public sealed class Probe : Mod
         }
         var scene=Activator.CreateInstance(T("Scene"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,
             null,new[]{frame},null)!;
+        var area=Value(frame!,"Area")!;
+        int w=I(scene,"W"),h=I(scene,"H"),ox=I(area,"X"),oy=I(area,"Y");
+        if((w,h,ox,oy)!=(job.W,job.H,job.X,job.Y))throw new InvalidDataException($"Unexpected window: {ox},{oy} {w}x{h}.");
         if(verifySurface)VerifySurface(job,frame!,scene);
         var land=Value(scene,"Terrain")!;
         if(verifyFallback)VerifyFallback(job,scene,land);
         if(verifyCamera)VerifyCamera(job,frame!,scene,land);
-        var area=Value(frame!,"Area")!;
-        int w=I(scene,"W"),h=I(scene,"H"),ox=I(area,"X"),oy=I(area,"Y");
-        if((w,h,ox,oy)!=(job.W,job.H,job.X,job.Y))throw new InvalidDataException($"Unexpected window: {ox},{oy} {w}x{h}.");
         var art=(uint[])Value(frame!,"Underlay")!;
         var z=(float[])Value(scene,"Height")!;
         var normals=(V3[])Value(scene,"SurfaceNormal")!;

@@ -254,7 +254,7 @@ internal sealed partial class Terrain
             bandMask[i]|=Shelf;
         }
         foreach(var (band,span) in courses)ApplyBand(band,null,regions,span,forest:true,solid:frame.Reconstruction.Calibrated);
-        FitForestSteps(net.Drawing,regions,area,step);
+        FitForestSteps(net.Drawing,regions,area,step,frame.Reconstruction);
         FinishTerraces(frame,raw,courses);
         FitDrainLip(step);
         return true;
@@ -288,7 +288,7 @@ internal sealed partial class Terrain
         }
     }
 
-    void FitForestSteps(ElevationEdits drawing,CliffRegions regions,MapWindow area,int step)
+    void FitForestSteps(ElevationEdits drawing,CliffRegions regions,MapWindow area,int step,Reconstruction calibration)
     {
         foreach(var top in drawing.Stairs.Where(s=>s.Top))
         {
@@ -301,6 +301,9 @@ internal sealed partial class Terrain
             int low=center>ForestLines.Size/2?-step:0;
             float Row(StairGuide bar,int col)=>bar.AY+(bar.BY-bar.AY)*Math.Clamp((col+.5f-bar.AX)/(bar.BX-bar.AX),0,1);
             if(a.BX<=a.AX || b.BX<=b.AX || Math.Min(b.AY,b.BY)<=Math.Max(a.AY,a.BY))continue;
+            float shelf=low+step;
+            float board=low+step*(calibration.Calibrated?.8f:1);
+            if(calibration.Calibrated)FitForestStairApproach(a,area,new StairBowl(shelf,board,40));
             foreach(var (row,left,right) in regions.Treads(a,b))
             {
                 if((uint)(row-area.Y)>=h)continue;
@@ -311,10 +314,44 @@ internal sealed partial class Terrain
                     editedGround![i]=true;
                     bandMask![i]|=Shelf;
                     float start=Row(a,col),end=Row(b,col);
-                    float Z(int v)=>low+GroundRamp.Grade(v-start,end-start,step,0);
+                    float Z(int v)=>low+GroundRamp.Grade(v-start,end-start,board-low,
+                        calibration.Calibrated?GroundRamp.ApproachEase(end-start,board-low,calibration):0);
                     SetIncline(i,Z(row),Z(row+1));
                 }
             }
+        }
+    }
+
+    // The upper tread joins the low point of the approach. The dip
+    // opens out behind the cheek walls and stops at the opening on both
+    // sides, leaving the crown of the surrounding cliff at shelf height.
+    void FitForestStairApproach(StairGuide top,MapWindow area,StairBowl bowl)
+    {
+        const int cheekDepth=24;
+        float mid=(top.AX+top.BX)*.5f;
+        float Row(float col)=>top.AY+(top.BY-top.AY)*Math.Clamp((col-top.AX)/(top.BX-top.AX),0,1);
+        float Z(int col,int row)=>bowl.Height(col-mid,row-Row(col));
+        int left=Math.Max(area.X,(int)Floor(mid-bowl.Radius));
+        int right=Math.Min(area.X+w,(int)Ceiling(mid+bowl.Radius));
+        int first=Math.Max(area.Y,Math.Min(top.AY,top.BY)-(int)Ceiling(bowl.Radius+bowl.Shelf-bowl.Board));
+        int end=Math.Min(area.Y+h,Math.Max(top.AY,top.BY));
+        for(int row=first;row<end;row++)
+        for(int col=left;col<right;col++)
+        {
+            float lip=Row(col+.5f);
+            if(row+.5f>=lip)continue;
+            bool shoulder=col<top.AX || col>=top.BX;
+            int rear=(int)Ceiling(lip-cheekDepth);
+            if(shoulder && row>=rear)continue;
+            int x=col-area.X,y=row-area.Y,i=y*w+x;
+            if(IsFace(i) || Height(i)!=bowl.Shelf || ProtectedSurface(x,y))continue;
+            var cell=new BankCell(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1));
+            if(cell.A==bowl.Shelf && cell.B==bowl.Shelf && cell.C==bowl.Shelf && cell.D==bowl.Shelf)continue;
+            SetHilltopCell(x,y,cell,false);
+            editedGround![i]=true;
+            bandMask![i]|=Shelf;
+            if(shoulder && row+1==rear && y+1<h && Height(i+w)==bowl.Shelf && !IsFace(i+w))
+                stairShoulderBacks[i+w]=(int)bowl.Shelf;
         }
     }
 }
