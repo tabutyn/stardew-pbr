@@ -165,6 +165,7 @@ internal sealed partial class Terrain
     void FitNativeWalk(Frame frame)
     {
         var area=frame.Area;
+        var islandStair=IslandSouthSteps.Flight(frame.Reconstruction);
         for(int i=0;i<tiles.Length;i++)
         {
             var tile=tiles[i];
@@ -186,6 +187,11 @@ internal sealed partial class Terrain
                     float next=z+step;
                     if(grade.Shape==WalkLevels.GradeShape.FarmPassageCheek && frame.Reconstruction.Calibrated)
                         (z,next)=FourCornersPassages.CheekHeights(area.X+x,area.Y+y,frame.Reconstruction);
+                    else if(grade.Shape==WalkLevels.GradeShape.IslandSouth && frame.Reconstruction.Calibrated)
+                    {
+                        z=islandStair.Z(area.Y+y);
+                        next=islandStair.Z(area.Y+y+1);
+                    }
                     else if(grade.Shape==WalkLevels.GradeShape.WizardTower)
                     {
                         z=WizardRoomArt.StairHeight(area.Y+y);
