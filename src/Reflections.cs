@@ -8,7 +8,14 @@ namespace StardewPBR;
 internal sealed class Reflections
 {
     internal readonly CursorRipples Cursor=new();
-    internal volatile Swimmer[] Fish=Array.Empty<Swimmer>();
+    // All views, including shadow receivers, see the same switch. Retain
+    // the school so enabling it within a game tick restores the same fish.
+    volatile Swimmer[] school=Array.Empty<Swimmer>();
+    internal Swimmer[] Fish
+    {
+        get=>RenderSettings.Current.VisibleFish?school:Array.Empty<Swimmer>();
+        set=>school=value;
+    }
     internal int FishTime=-1,FishAssets;
     internal float SwimTime;
     internal int Clearance(int i)=>waterDistance[i];

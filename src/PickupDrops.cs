@@ -146,11 +146,11 @@ internal sealed class PickupDrops
         if(!atlas.TryGetValue(source,out var art))
         {
             var colors=new Color[256];
-            texture.GetData(0,source.Frame,colors,0,colors.Length);
+            ShadowTextures.Crop(texture,source.Frame,colors);
             var ink=Array.ConvertAll(colors,color=>color.PackedValue);
             if(source.Overlay is { } layer)
             {
-                texture.GetData(0,layer,colors,0,colors.Length);
+                ShadowTextures.Crop(texture,layer,colors);
                 TabletopPlacement.Tint(ink,Array.ConvertAll(colors,c=>c.PackedValue),source.Tint);
             }
             else if(source.Tint!=uint.MaxValue)TabletopPlacement.Tint(ink,ReadOnlySpan<uint>.Empty,source.Tint);

@@ -36,6 +36,27 @@ internal static class ShadowTextures
     }
 
     internal static Color[]? Art(Texture2D texture)=>Read(texture)?.Art;
+    internal static Color[] Pixels(Texture2D texture)
+    {
+        if(Art(texture) is { } clean)return clean;
+        var data=new Color[texture.Width*texture.Height];
+        texture.GetData(data);
+        return data;
+    }
+
+    // Moving objects often request only a single source rectangle. Read
+    // exactly the same cleaned pixels as the world draw and static capture.
+    internal static void Crop(Texture2D texture,Rectangle frame,Color[] pixels)
+    {
+        if(Art(texture) is not { } atlas)
+        {
+            texture.GetData(0,frame,pixels,0,pixels.Length);
+            return;
+        }
+        for(int row=0;row<frame.Height;row++)
+            Array.Copy(atlas,(frame.Y+row)*texture.Width+frame.X,pixels,row*frame.Width,frame.Width);
+    }
+
     internal static Texture2D? Filtered(Texture2D texture)=>Read(texture)?.Filtered;
 
     internal static ShadowSheet Identify(Texture2D texture)=>Identify(texture,out _);
@@ -43,9 +64,15 @@ internal static class ShadowTextures
     {
         name=texture.Name??"";
         if(texture==Game1.bigCraftableSpriteSheet)name="TileSheets/Craftables";
+        else if(texture==Game1.objectSpriteSheet)name="Maps/springobjects";
+        else if(texture==Game1.objectSpriteSheet_2)name="TileSheets/Objects_2";
         else if(string.IsNullOrEmpty(name) && painted.TryGetValue(texture,out var original))name=original.Name;
         if(!name.StartsWith("Buildings",StringComparison.OrdinalIgnoreCase) &&
-            !name.StartsWith("TileSheets",StringComparison.OrdinalIgnoreCase))return ShadowSheet.None;
+            !name.StartsWith("TileSheets",StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("LooseSprites",StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("TerrainFeatures",StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("Maps/springobjects",StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith(@"Maps\springobjects",StringComparison.OrdinalIgnoreCase))return ShadowSheet.None;
         return NativeShadowInk.Sheet(name,texture.Width,texture.Height);
     }
 

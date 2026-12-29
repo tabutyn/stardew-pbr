@@ -13,13 +13,12 @@ internal sealed class NativeFish
     uint[]? atlas;
     int width,height;
     bool disabled;
-    public NativeFish(bool enabled)=>disabled=!enabled;
     int generation;
     public void Refresh(){generation++;meshes.Clear();atlas=null;}
 
     internal void Update(Scene scene,GameLocation location,IModHelper helper,IMonitor log,float seconds)
     {
-        if(disabled || scene.Water is not { } water)return;
+        if(disabled || !RenderSettings.Current.VisibleFish || scene.Water is not { } water)return;
         water.SwimTime=seconds;
         if(water.FishTime==Game1.timeOfDay && water.FishAssets==generation)return;
         try

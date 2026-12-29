@@ -29,7 +29,8 @@ internal static class ChestArt
             var frame=AccessTools.FieldRefAccess<Chest,int>("currentLidFrame");
             Harmony.ReversePatch(native,new HarmonyMethod(typeof(ChestArt),nameof(Inspect)),
                 AccessTools.Method(typeof(ChestArt),nameof(ReadLayers)));
-            harmony.Patch(native,prefix:new HarmonyMethod(typeof(Capture),"KeepPlaced"));
+            harmony.Patch(native,prefix:new HarmonyMethod(typeof(Capture),"KeepPlaced"),
+                transpiler:new HarmonyMethod(typeof(Capture),nameof(Capture.RouteContacts)));
             log=monitor;
             lid=frame;
         }
@@ -122,7 +123,7 @@ internal static class ChestArt
                     int k=(v+y)*16+x+u;
                     uint pixel=atlas[(r.Y+v)*stride+r.X+u].PackedValue;
                     // Only the opaque base and lid define the volume. The
-                    // translucent contact shadow belongs to the 2D draw.
+                    // native shadow must never become an extra part of the body.
                     if(pixel>>24==255 || storage && NativeStorage.SolidColor(pixel) || ink[k]!=0)
                         ink[k]=WorldGeometry.IconInk(ink[k],pixel,layer.Tint.PackedValue);
                 }

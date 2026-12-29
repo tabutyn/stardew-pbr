@@ -137,8 +137,7 @@ internal sealed class LiveSaplings
         if(!atlases.TryGetValue(tex,out var atlas))
         {
             if(atlases.Count>=64)atlases.Clear();
-            atlas=new Color[tex.Width*tex.Height];
-            tex.GetData(atlas);
+            atlas=ShadowTextures.Pixels(tex);
             atlases.Add(tex,atlas);
             Art.Track(tex.Name);
         }

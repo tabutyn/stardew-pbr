@@ -156,12 +156,7 @@ internal sealed partial class LiveCrops
         if(!atlases.TryGetValue(tex,out var atlas))
         {
             if(atlases.Count>=4 || (long)tex.Width*tex.Height>1_048_576)return null;
-            if(ShadowTextures.Art(tex) is { } clean)atlas=clean;
-            else
-            {
-                atlas=new Color[tex.Width*tex.Height];
-                tex.GetData(atlas);
-            }
+            atlas=ShadowTextures.Pixels(tex);
             Art.Track(tex.Name);
             atlases.Add(tex,atlas);
         }

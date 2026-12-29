@@ -82,15 +82,26 @@ internal sealed partial class Capture
         batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
+    // The stock oval is also used by UI and effects. Intercept only the
+    // placement draws, including held tabletop items and chest animations.
+    internal static IEnumerable<CodeInstruction> RouteContacts(IEnumerable<CodeInstruction> instructions)=>
+        RouteLayers(instructions,nameof(ContactLayer));
+
+    static void ContactLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,Color tint,
+        float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
+    {
+        if(texture==Game1.shadowTexture && FilterShadows)return;
+        batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
+    }
+
     static IEnumerable<CodeInstruction> RouteGroundMarkers(IEnumerable<CodeInstruction> instructions)=>
-        RouteLayers(instructions,nameof(GroundMarkerLayer),includeObject:true);
+        RouteLayers(instructions,nameof(GroundMarkerLayer));
 
     static void GroundMarkerLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,Color tint,
-        float angle,Vector2 origin,float scale,SpriteEffects effects,float depth,StardewValley.Object item)
+        float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
     {
         // The oval is a separate draw shared with unrelated objects.
-        if(texture==Game1.shadowTexture && FilterShadows &&
-            (actorPass?.Objects?.Hovering(item)==true || IrrigationArt.Style(item.QualifiedItemId,null).Native))return;
+        if(texture==Game1.shadowTexture && FilterShadows)return;
         if((texture==Game1.mouseCursors || texture==Game1.mouseCursors_1_6) && texture.Format==SurfaceFormat.Color &&
             tint==Color.White && scale==4 && angle==0 && origin==new Vector2(8,8) &&
             effects is SpriteEffects.None or SpriteEffects.FlipHorizontally && source is { } frame && texture.Bounds.Contains(frame))

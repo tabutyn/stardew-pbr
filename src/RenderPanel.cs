@@ -12,19 +12,29 @@ namespace StardewPBR;
 // one button by moving the exit hit box and its own art together.
 internal sealed class RenderPanel
 {
-    const string Key="render-settings";
+    const string Key="render-flags";
+    internal static bool IsOpen=>Game1.activeClickableMenu is Panel ||
+        Game1.activeClickableMenu is GameMenu menu && menu.GetChildMenu() is Panel;
     readonly IModHelper helper;
     readonly IMonitor log;
     ClickableComponent? exit;
     Rectangle tab;
-    internal RenderPanel(IModHelper helper,IMonitor log)
+    internal RenderPanel(IModHelper helper,IMonitor log,bool legacyFish)
     {
         this.helper=helper;this.log=log;
-        try{RenderSettings.Current=(helper.Data.ReadGlobalData<RenderSettings>(Key)??new()).Limit();}
+        // Migrate the original fish preference only until the first flag save.
+        RenderSettings.Current=new(){VisibleFish=legacyFish};
+        try{RenderSettings.Current=helper.Data.ReadGlobalData<RenderSettings>(Key)??RenderSettings.Current;}
         catch(Exception ex){log.Log($"Using default 3D settings. {ex.Message}",LogLevel.Warn);}
         helper.Events.Display.RenderingActiveMenu+=Position;
         helper.Events.Display.RenderedActiveMenu+=Draw;
         helper.Events.Input.ButtonPressed+=Press;
+    }
+    internal void ToggleAperture()
+    {
+        var settings=RenderSettings.Current;
+        RenderSettings.Current=settings.Set(RenderFeature.Aperture,!settings.ApertureCamera);
+        Save();
     }
     void Save()
     {
@@ -81,10 +91,13 @@ internal sealed class RenderPanel
     }
     sealed class Panel : IClickableMenu
     {
-        static readonly string[] Names={"Aperture radius","Camera count","Light ball radius","Point light count"};
-        static readonly int[] Max={40,16,32,16};
+        static readonly (RenderFeature Feature,string Label)[] rows={
+            (RenderFeature.Aperture,"Aperture camera"),
+            (RenderFeature.Geometry,"3D geometry"),
+            (RenderFeature.SoftShadows,"Soft shadows"),
+            (RenderFeature.Fish,"Visible fish")};
         readonly Action save;
-        int row,drag=-1;
+        int row;
         bool changed;
         internal Panel(Action save)
         {
@@ -100,52 +113,40 @@ internal sealed class RenderPanel
         }
         int Left=>xPositionOnScreen;
         int Top=>yPositionOnScreen;
-        int Step=>(height-134)/4;
+        int Step=>(height-134)/rows.Length;
         int Y(int i)=>Top+72+Step*i+Step/2;
-        Rectangle Slider(int i)=>new(Left+width/2,Y(i)-20,width/2-138,40);
+        Rectangle Row(int i)=>new(Left+24,Y(i)-Step/2,width-48,Step);
         Rectangle Done=>new(Left+width/2-72,Top+height-66,144,50);
-        static int Minimum(int i)=>i==1 || i==3?1:0;
-        static int Value(int i)
+        void Set(bool? value=null)
         {
             var s=RenderSettings.Current;
-            return i switch {0=>(int)MathF.Round(s.ApertureRadius*20),1=>s.CameraCount,
-                2=>(int)MathF.Round(s.LightRadius*2),_=>s.PointCount};
-        }
-        void Set(int i,int value)
-        {
-            value=Math.Clamp(value,Minimum(i),Max[i]);
-            if(value==Value(i))return;
-            var s=RenderSettings.Current;
-            RenderSettings.Current=i switch {
-                0=>s with {ApertureRadius=value/20f},1=>s with {CameraCount=value},
-                2=>s with {LightRadius=value/2f},_=>s with {PointCount=value}};
+            var feature=rows[row].Feature;
+            var next=s.Set(feature,value??!s.On(feature));
+            if(next==s)return;
+            RenderSettings.Current=next;
             changed=true;
         }
         public override void receiveLeftClick(int x,int y,bool playSound=true)
         {
             if(Done.Contains(x,y)){exitThisMenu();return;}
-            for(int i=0;i<4;i++)
+            for(int i=0;i<rows.Length;i++)
             {
-                if(Math.Abs(y-Y(i))>Step/2 || x<Left || x>Left+width)continue;
+                if(!Row(i).Contains(x,y) || !RenderSettings.Current.Available(rows[i].Feature))continue;
                 row=i;
-                var bar=Slider(i);
-                if(x>=bar.Left-6 && x<=bar.Right+6){drag=i;leftClickHeld(x,y);}
-                else if(x>=bar.Left-48 && x<=bar.Right+48)Set(i,Value(i)+(x<bar.Left?-1:1));
+                Set();
                 return;
             }
         }
-        public override void leftClickHeld(int x,int y)
-        {
-            if(drag<0)return;
-            var bar=Slider(drag);
-            Set(drag,Minimum(drag)+(int)MathF.Round((x-bar.X)*(Max[drag]-Minimum(drag))/(float)Math.Max(1,bar.Width)));
-        }
-        public override void releaseLeftClick(int x,int y)=>drag=-1;
         public override void receiveKeyPress(Keys key)
         {
-            if(key==Keys.Up)row=(row+3)%4;
-            else if(key==Keys.Down)row=(row+1)%4;
-            else if(key is Keys.Left or Keys.Right)Set(row,Value(row)+(key==Keys.Left?-1:1));
+            if(key is Keys.Up or Keys.Down)
+            {
+                int move=key==Keys.Up?-1:1;
+                do {row=(row+move+rows.Length)%rows.Length;}
+                while(!RenderSettings.Current.Available(rows[row].Feature));
+            }
+            else if(key is Keys.Left or Keys.Right)Set(key==Keys.Right);
+            else if(key==Keys.Space)Set();
             else if(key is Keys.Enter or Keys.Escape)exitThisMenu();
             else base.receiveKeyPress(key);
         }
@@ -160,19 +161,25 @@ internal sealed class RenderPanel
             b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.45f);
             drawTextureBox(b,Left,Top,width,height,Color.White);
             Label(b,"3D",Left+width/2,Top+44,1.25f);
-            for(int i=0;i<4;i++)
+            var settings=RenderSettings.Current;
+            var font=Game1.smallFont;
+            for(int i=0;i<rows.Length;i++)
             {
-                var bar=Slider(i);
-                int y=Y(i),v=Value(i);
-                if(row==i)b.Draw(Game1.staminaRect,new Rectangle(Left+22,y-22,width-44,44),Color.SaddleBrown*.12f);
-                b.DrawString(Game1.smallFont,Names[i],new Vector2(Left+34,y-13),Game1.textColor);
-                Label(b,"-",bar.Left-24,y,1.4f);Label(b,"+",bar.Right+24,y,1.2f);
-                int split=bar.Width*(v-Minimum(i))/(Max[i]-Minimum(i));
-                b.Draw(Game1.staminaRect,new Rectangle(bar.X,y-4,bar.Width,8),Color.SaddleBrown);
-                b.Draw(Game1.staminaRect,new Rectangle(bar.X,y-4,split,8),Color.SeaGreen);
-                b.Draw(Game1.staminaRect,new Rectangle(bar.X+split-6,y-13,12,26),Game1.textColor);
-                string value=i switch {0=>$"{v/20f:0.00}°",2=>$"{v/2f:0.#} px",_=>v.ToString()};
-                Label(b,value,Left+width-60,y,.93f);
+                var (feature,name)=rows[i];
+                var bounds=Row(i);
+                int y=Y(i);
+                bool active=settings.Available(feature),on=settings.On(feature);
+                bool hover=bounds.Contains(Game1.getMouseX(true),Game1.getMouseY(true));
+                if(active && (row==i || hover))b.Draw(Game1.staminaRect,bounds,Color.SaddleBrown*(hover?.18f:.10f));
+                Color ink=active?Game1.textColor:Color.DimGray;
+                string value=on?"On":"Off";
+                if(!active && width>490)value="Off (requires 3D)";
+                var size=font.MeasureString(value);
+                b.DrawString(font,name,new Vector2(bounds.Left+12,y-font.MeasureString(name).Y/2),ink);
+                b.DrawString(font,value,new Vector2(bounds.Right-size.X-66,y-size.Y/2),ink);
+                var track=new Rectangle(bounds.Right-56,y-12,44,24);
+                b.Draw(Game1.staminaRect,track,!active?Color.Gray:on?Color.SeaGreen:Color.SaddleBrown);
+                b.Draw(Game1.staminaRect,new Rectangle(track.X+(on?23:3),y-9,18,18),active?Color.White:Color.LightGray);
             }
             drawTextureBox(b,Done.X,Done.Y,Done.Width,Done.Height,Color.White);
             Label(b,"Done",Done.Center.X,Done.Center.Y,1);

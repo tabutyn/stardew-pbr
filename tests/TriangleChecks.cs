@@ -45,6 +45,33 @@ internal static class TriangleChecks
         const int size=96;
         var scene=new Scene(new Frame(size,size,new byte[size*size*3],new int[size*size],
             new[]{new Sprite(Kind.Ground,0,0,size,size)},Array.Empty<Vector2>()){Reconstruction=Reconstruction.Game});
+        // Test the real world light maps. The older projected sprite mask
+        // cannot detect an absent mesh or self-shadowing on flat ground.
+        var dawn=Sky.At(360,1140,1200,0,0);
+        var evening=Sky.At(1080,1140,1200,0,0);
+        var farLamp=new Vector3(-300,0,24);
+        var floor=scene.World.Fixed(dawn,farLamp);
+        int falseHits=0;
+        for(int y=4;y<size-4;y++)
+        for(int x=4;x<size-4;x++)
+            if(floor.Sun(new(x+.5f,y+.5f,0)))falseHits++;
+        check(floor.SunMap!=null && falseHits==0,"a clear floor never shadows itself in grazing morning sun");
+        var drop=new DropGeometry.Art(PropChecks.Pixels(),ForageForm.Wood).Fit(1,0,0,false)!;
+        var pickup=drop.PlacePickup(40,32);
+        var subjects=new[]{pickup};
+        var morning=scene.World.Moving(dawn,farLamp,subjects);
+        var afternoon=scene.World.Moving(evening,farLamp,subjects);
+        var goneDrop=scene.World.Moving(evening,farLamp,Array.Empty<Cutout>());
+        int Count(LightMaps maps,int side)
+        {
+            int hits=0;
+            for(int y=32;y<70;y++)
+            for(int x=18;x<78;x++)
+                if((side==0 || (x-48)*side>0) && maps.Sun(new(x+.5f,y+.5f,0)))hits++;
+            return hits;
+        }
+        check(Count(morning,-1)>Count(morning,1) && Count(afternoon,1)>Count(afternoon,-1) && Count(goneDrop,0)==0,
+            "a hovering pickup casts away from the sun, reverses during the day and clears when collected");
         var ink=new uint[16*32];
         for(int y=4;y<32;y++)for(int x=0;x<16;x++)
             if(x is 7 or 8 || y is 5 or 6 || x is 1 or 14 && y<19)ink[y*16+x]=0xff659523;

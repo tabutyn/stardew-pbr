@@ -8,24 +8,33 @@ internal static unsafe class CompositeChecks
 {
     internal static void Controls(Action<bool,string> check)
     {
-        var original=RenderSettings.Current;
-        try
+        var set=new RenderSettings();
+        check(Enum.GetValues<RenderFeature>().All(f=>set.Available(f) && set.On(f)),
+            "all four rendering switches start on");
+        var center=new Vector3(3,5,7);
+        var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
+        check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&
+            Vector3.Distance(center,points.Aggregate(Vector3.Zero,(a,b)=>a+b)/16)<.00001f,
+            "16 equal-weight sources sit one source pixel from the cursor");
+        var hard=set.Set(RenderFeature.SoftShadows,false);
+        check(hard.Point(center,0)==center && hard.Samples==1 && hard.Geometry3D,
+            "hard shadows use one full-strength source at the center");
+        foreach(var choice in new[]{set,hard})
         {
-            var set=new RenderSettings();
-            var center=new Vector3(3,5,7);
-            var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
-            check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-4)<.00001f && p.Z==center.Z) &&
-                Vector3.Distance(center,points.Aggregate(Vector3.Zero,(a,b)=>a+b)/16)<.00001f,"16 equal-weight sources are centered on the cursor");
-            check((set with {PointCount=1}).Point(center,0)==center && (set with {LightRadius=0}).Samples==1,
-                "one light or a zero radius gives one source at the center");
-            check(new RenderSettings(-1,18,22,0).Limit()==new RenderSettings(0,16,16,1),"bound all four panel values");
-            RenderSettings.Current=new(.9f,5);
-            var sum=Enumerable.Range(0,5).Select(i=>CameraFocus.Slope(i)).Aggregate(Vector2.Zero,(a,b)=>a+b);
-            check(sum.Length()<1e-6f && CameraFocus.Coverage(45)>0,"five aperture views balance around the same focal plane");
-            RenderSettings.Current=new(0);
-            check(CameraFocus.Coverage(45)==0 && CameraFocus.Slope(0)==default,"zero aperture preserves the center view");
+            var flat=choice.Set(RenderFeature.Geometry,false);
+            check(!flat.Available(RenderFeature.SoftShadows) && !flat.On(RenderFeature.SoftShadows) &&
+                flat.Samples==1 && flat.Set(RenderFeature.SoftShadows,!choice.SoftShadows)==flat &&
+                flat.ApertureCamera && flat.VisibleFish && flat.Set(RenderFeature.Geometry,true)==choice,
+                $"flat mode blocks shadow edits and restores soft shadows {choice.SoftShadows}");
         }
-        finally{RenderSettings.Current=original;}
+        var saved=hard.Set(RenderFeature.Geometry,false).Set(RenderFeature.Aperture,false).Set(RenderFeature.Fish,false);
+        var json=System.Text.Json.JsonSerializer.Serialize(saved);
+        check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(json)==saved &&
+            !saved.ApertureCamera && !saved.VisibleFish && !json.Contains("Radius") && !json.Contains("Count"),
+            "the four flags persist without saving lens or light tuning");
+        check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+            """{"CameraCount":1,"ApertureRadius":0,"LightRadius":0,"PointCount":1}""")==set,
+            "legacy sliders cannot alter the fixed renderer defaults");
     }
 
     internal static void Hardware(Action<bool,string> check,bool bench)
@@ -68,7 +77,7 @@ internal static unsafe class CompositeChecks
                 Source=new(160,50,24),Ambient=new(.15f),Landscape=new[]{new ModelInstance(mesh,new(154,70,0))}};
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
                 frame.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),new(Vector3.One,-1),default,default);
-            frame.Settings=new(PointCount:1);
+            frame.Settings=new(){SoftShadows=false};
             gpu.Composite(frame,dest);
             var hard=Read(dest.Color);
             check(hard[90*w+160]!=hard[90*w+135] && (hard[90*w+160]>>24)>200,"a blocker darkens the center receiver");
@@ -80,6 +89,13 @@ internal static unsafe class CompositeChecks
                 (soft[90*w+x]>>24)>(hard[90*w+x]>>24)+5 && (soft[90*w+x]>>24)<205),
                 "partly occluded hexadecagon produces a penumbra beside the dark core");
             check((glow[50*w+160]&255)>0 && (glow[0]>>24)==255,"second GPU output carries highlights and coverage");
+            frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,false);
+            gpu.Composite(frame,dest);
+            bool restored=Read(dest.Color).SequenceEqual(hard);
+            frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,true);
+            gpu.Composite(frame,dest);
+            check(restored && Read(dest.Color).SequenceEqual(soft),
+                "changing shadow mode on a stationary frame refreshes the light atlas both ways");
             int before=gpu.DepthPasses;
             long transferred=gpu.TransferBytes;
             frame.Edit(false);
@@ -138,6 +154,34 @@ internal static unsafe class CompositeChecks
                 check(Read(dest.Color).Distinct().Count()>10,"free camera renders lit RGB through the shared shader");
                 actual.Composite(engine.Snapshot(125,55,Sky.Interior,0,Options.Default),new(dest.Color));
                 check(Read(dest.Color).Distinct().Count()>10,"the F9 lit camera shares the compositor");
+                // Keep the camera, receiver and distant lantern fixed. Only
+                // the moving mesh and the game's time of day may change.
+                var ground=new GpuFrame();
+                uint[] Daylight(float minute,Cutout[] items)
+                {
+                    var sky=Sky.At(minute,1140,1200,0,0);
+                    ground.Begin(scene,items,w,h,new(-300,0,24),sky,sky.Ambient,Vector3.UnitZ,true);
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                        ground.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),
+                            new(160,160,160,-1),default,default);
+                    actual.Composite(ground,new(dest.Color));
+                    return Read(dest.Color);
+                }
+                var none=Array.Empty<Cutout>();
+                var bare=Daylight(360,none);
+                check(bare.Distinct().Count()==1,"low sun keeps a flat GPU receiver free of self-shadow speckles");
+                var wood=new DropGeometry.Art(PropChecks.Pixels(),ForageForm.Wood).Fit(1,0,0,false)!;
+                var item=new[]{wood.PlacePickup(152,72)};
+                int ShadowSide(uint[] rgb)
+                {
+                    int balance=0;
+                    for(int i=0;i<rgb.Length;i++)
+                        if((rgb[i]&255)+15<(rgb[0]&255))balance+=Math.Sign(i%w-160);
+                    return balance;
+                }
+                check(ShadowSide(Daylight(360,item))<0 && ShadowSide(Daylight(1080,item))>0 &&
+                    Daylight(360,none).SequenceEqual(bare),
+                    "GPU pickup shadow follows the sun and clears on collection without a lamp");
                 if(bench)
                 {
                     Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{
@@ -172,9 +216,9 @@ internal static unsafe class CompositeChecks
             var placements=Enumerable.Range(0,150).Select(i=>new ModelInstance(mesh,new(i%15*16,i/15*16,0))).ToArray();
             frame.Landscape=placements;
             var finish=(delegate* unmanaged<void>)host.Get("Finish");
-            foreach(int count in new[]{1,4,8,16})
+            foreach(bool softShadows in new[]{false,true})
             {
-                frame.Settings=new(PointCount:count);
+                frame.Settings=new(){SoftShadows=softShadows};
                 foreach(bool motion in new[]{false,true})
                 {
                     var ms=new double[30];
@@ -191,7 +235,7 @@ internal static unsafe class CompositeChecks
                         bytes+=GC.GetAllocatedBytesForCurrentThread()-alloc;
                     }
                     Array.Sort(ms);
-                    Console.WriteLine($"Points {count}, moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
+                    Console.WriteLine($"Points {frame.Settings.Samples}, moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
                 }
             }
         }

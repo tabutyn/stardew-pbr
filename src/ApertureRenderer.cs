@@ -34,7 +34,6 @@ internal sealed class ApertureRenderer : IDisposable
     readonly VertexPositionTexture[] tiles = new VertexPositionTexture[CameraFocus.Views*6];
     readonly Matrix projection;
     readonly int width, height;
-    readonly RenderSettings settings=RenderSettings.Current;
     DynamicVertexBuffer? vertices;
     IndexBuffer? indices;
 
@@ -86,7 +85,7 @@ internal sealed class ApertureRenderer : IDisposable
     }
 
     public bool Matches(RenderTarget2D world) =>
-        settings==RenderSettings.Current && world.GraphicsDevice == device && world.Width == width && world.Height == height
+        world.GraphicsDevice == device && world.Width == width && world.Height == height
         && !source.IsContentLost && !atlas.IsContentLost && !mean.IsContentLost && !source.IsDisposed && !atlas.IsDisposed && !mean.IsDisposed;
 
     // Called on a CPU worker after the current pose has been rasterized.
@@ -124,6 +123,12 @@ internal sealed class ApertureRenderer : IDisposable
         Apply(world,scene.Frame.Reconstruction,square,strength);
     }
 
+    internal void ApplyPlane(RenderTarget2D world,float focus)
+    {
+        needsUpload|=map.UpdatePlane(focus);
+        Apply(world,Reconstruction.Game,false,1);
+    }
+
     internal void ApplyMenu(RenderTarget2D screen,MenuRelief menu,float focus)
     {
         needsUpload|=map.UpdateMenu(menu,focus);
@@ -132,7 +137,6 @@ internal sealed class ApertureRenderer : IDisposable
 
     void Apply(RenderTarget2D world,Reconstruction reconstruction,bool square,float strength)
     {
-        if(settings.ApertureRadius==0 || settings.CameraCount==1)return;
         var viewport = device.Viewport;
         var scissor = device.ScissorRectangle;
         var blend = device.BlendState;
@@ -166,7 +170,7 @@ internal sealed class ApertureRenderer : IDisposable
             device.Indices = indices;
             effect.Texture = source;
             int w=atlas.Width/CameraFocus.Side,h=atlas.Height/CameraFocus.Side;
-            for (int i=0; i<settings.CameraCount; i++)
+            for (int i=0; i<CameraFocus.Views; i++)
             {
                 var slope = CameraFocus.Slope(i,square,reconstruction);
                 var shear = Matrix.Identity;
@@ -182,7 +186,7 @@ internal sealed class ApertureRenderer : IDisposable
             // can partially obscure the sharp image on the focal plane.
             device.SetRenderTarget(mean);
             device.Clear(Color.Transparent);
-            Combine(atlas,1f / settings.CameraCount,add);
+            Combine(atlas,1f / CameraFocus.Views,add);
             device.SetRenderTarget(world);
             Combine(mean,strength,average);
         }
@@ -213,7 +217,7 @@ internal sealed class ApertureRenderer : IDisposable
         effect.Alpha = weight;
         effect.CurrentTechnique.Passes[0].Apply();
         if (source == atlas)
-            device.DrawUserPrimitives(PrimitiveType.TriangleList,tiles,0,settings.CameraCount*2);
+            device.DrawUserPrimitives(PrimitiveType.TriangleList,tiles,0,CameraFocus.Views*2);
         else device.DrawUserPrimitives(PrimitiveType.TriangleStrip,source==mean ? resolve : screen,0,2);
     }
 

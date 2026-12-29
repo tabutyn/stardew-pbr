@@ -12,8 +12,6 @@ internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
     readonly bool review;
-    internal bool Hovering(ItemObject item)=>review && pickups.TryGetValue(item.TileLocation,out var pose) &&
-        pose.AnchorY-pose.Y==DropGeometry.Clearance && pose.Prop?.Kind==Kind.Prop;
     readonly TerrainDelta terrain;
     public LiveFurniture Furniture {get;private set;}
     public LiveCrops Crops {get;private set;}
@@ -141,12 +139,7 @@ internal sealed partial class LiveObjects
             texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
             (long)texture.Width*texture.Height>4_194_304)return null;
         if(atlases.TryGetValue(texture,out var data))return data;
-        if(ShadowTextures.Art(texture) is { } clean)data=clean;
-        else
-        {
-            data=new Color[texture.Width*texture.Height];
-            texture.GetData(data);
-        }
+        data=ShadowTextures.Pixels(texture);
         atlases.Add(texture,data);
         return data;
     }
@@ -172,7 +165,7 @@ internal sealed partial class LiveObjects
                 for(int j=0;j<h;j++)
                     Array.Copy(source,(rect.Y+j)*texture.Width+rect.X,pixels,j*w,w);
             }
-            else texture.GetData(0,rect,pixels,0,pixels.Length);
+            else ShadowTextures.Crop(texture,rect,pixels);
             itemArt.Track(texture.Name);
             art[(id,offset,index)]=pixels;
         }

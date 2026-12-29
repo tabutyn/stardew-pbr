@@ -9,8 +9,10 @@ internal static class CameraFocus
 {
     public const int Side = 4;
     public const int Views = Side * Side;
-    public const float RadiusDegrees = .45f;
-    static float Radius => RenderSettings.Current.Slope;
+    public const float RadiusDegrees = .35f;
+    static readonly float Radius = MathF.Tan(RadiusDegrees*MathF.PI/180);
+    internal static readonly float FullCoverage = 2/Radius;
+    internal static readonly float MaxPlaneShift = Radius*MathF.Sqrt(2);
     static readonly Vector2[] ring = MakeSamples(false), grid = MakeSamples(true);
 
     static Vector2[] MakeSamples(bool square)
@@ -33,15 +35,7 @@ internal static class CameraFocus
 
     public static Vector2 Slope(int index, bool square = false, Reconstruction calibration=default)
     {
-        int count=RenderSettings.Current.CameraCount;
-        if(count==1)return Vector2.Zero;
-        var slope=(square?grid:ring)[index];
-        if(count!=Views)
-        {
-            float angle=MathF.Tau*(index+.25f)/count;
-            slope=new(MathF.Cos(angle)/MathF.Sqrt(2),MathF.Sin(angle));
-        }
-        slope*=Radius;
+        var slope=(square?grid:ring)[index]*Radius;
         if(calibration.Calibrated)slope.Y*=MathF.Sqrt(2);
         return slope;
     }
@@ -70,7 +64,7 @@ internal static class CameraFocus
         if(diff<3.5f)return true;
         if(diff>=28)return false;
         float near=MathF.Min(MathF.Abs(a),MathF.Abs(b));
-        return near>=256 || (near>=16 && diff<14);
+        return near>=FullCoverage || (near>=16 && diff<14);
     }
 }
 
@@ -153,6 +147,7 @@ internal sealed class ApertureMap
     MenuRelief? lastMenu;
     int menuVersion;
     float menuFocus;
+    float? planeFocus;
     // A four-pixel sprite texel can split a terrain texel as the farmer
     // walks. Rasterize just the active row in game pixels. Preserve draw
     // order on ties, then compare to terrain as in FocusView.Sample.
@@ -310,6 +305,44 @@ internal sealed class ApertureMap
         return true;
     }
 
+    // One continuous Z=0 surface carries the native world image. The lens
+    // depth varies linearly with screen Y at game pitch. Split only where
+    // the interpolated blur weight reaches zero or saturates. Extend the
+    // edges beyond the viewport for the outer cameras (clamped sampling).
+    internal bool UpdatePlane(float focus)
+    {
+        if(planeFocus==focus)return false;
+        BeginMesh();
+        planeFocus=focus;
+        lastScene=null;
+        lastActors=null;
+        lastMenu=null;
+        float slope=CameraFocus.SourceDepth(.25f,0,Reconstruction.Game);
+        float reach=MathF.Max(MathF.Abs(focus),MathF.Abs(height*slope-focus));
+        // Allow for the shear of the extended border itself.
+        float shift=CameraFocus.MaxPlaneShift;
+        float pad=1+MathF.Ceiling(reach*shift/(1-slope*shift));
+        float top=-pad;
+        void Strip(float bottom)
+        {
+            bottom=MathF.Min(bottom,height+pad);
+            if(bottom<=top)return;
+            float a=top*slope-focus,b=bottom*slope-focus;
+            Range=MathF.Max(Range,MathF.Max(MathF.Abs(a),MathF.Abs(b)));
+            uint lo=CameraFocus.Coverage(a),hi=CameraFocus.Coverage(b);
+            vertices[Count++]=new(new(-pad,top,a),new(-pad*u,top*v),lo);
+            vertices[Count++]=new(new(width+pad,top,a),new(1+pad*u,top*v),lo);
+            vertices[Count++]=new(new(-pad,bottom,b),new(-pad*u,bottom*v),hi);
+            vertices[Count++]=new(new(width+pad,bottom,b),new(1+pad*u,bottom*v),hi);
+            top=bottom;
+        }
+        Strip((focus-CameraFocus.FullCoverage)/slope);
+        Strip(focus/slope);
+        Strip((focus+CameraFocus.FullCoverage)/slope);
+        Strip(height+pad);
+        return true;
+    }
+
     internal bool UpdateMenu(MenuRelief menu,float focus)
     {
         if(lastMenu==menu && menuVersion==menu.Version && menuFocus==focus)return false;
@@ -336,6 +369,7 @@ internal sealed class ApertureMap
 
     void BeginMesh()
     {
+        planeFocus=null;
         Count=0;
         Range=1;
         previous[0]=new(width,0);

@@ -61,7 +61,7 @@ internal sealed unsafe partial class ShadowDevice
     long menuRevision;
     readonly LayerCache sunLand=new(),sunPose=new(),lampLand=new(),lampPose=new(),fixedLamps=new();
     readonly Dictionary<string,int> uniforms=new();
-    readonly Vector3[] ring=new Vector3[16];
+    readonly Vector3[] ring=new Vector3[RenderSettings.PointCount];
     readonly Vector4[] sources=new Vector4[64],powers=new Vector4[64];
     uint composite,fbo;
     internal int Compositions {get;private set;}
@@ -192,7 +192,7 @@ internal sealed unsafe partial class ShadowDevice
     static ModelInstance[] Local(GpuFrame data,LayerCache layer,ModelInstance[] models)
     {
         if(models.Length==0)return models;
-        float reach=144+data.Settings.LightRadius;
+        float reach=144+RenderSettings.LightRadius;
         bool Nearby(ModelInstance m)
         {
             var v=data.Source-m.Offset;
@@ -275,7 +275,7 @@ internal sealed unsafe partial class ShadowDevice
         transform(U("sunlightA"),1,0,(float*)&a);transform(U("sunlightB"),1,0,(float*)&b);
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
-        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+data.Settings.LightRadius,FaceSize);
+        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
         four(U("localGrid"),8,localRows,FixtureSize,0);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);Vec("center",data.Source);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);

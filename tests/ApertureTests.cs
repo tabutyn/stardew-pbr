@@ -5,9 +5,9 @@ internal static class ApertureTests
 {
     // Trace one pixel through the same projected triangles as the GPU,
     // including the depth test and the newly revealed sides of a sprite.
-    static (float depth,Vector2 uv,uint tint) Hit(ApertureMap map, int camera, Vector2 pixel)
+    static (float depth,Vector2 uv,uint tint) Hit(ApertureMap map, int camera, Vector2 pixel, Reconstruction calibration=default)
     {
-        Vector2 slope=camera<0 ? Vector2.Zero : CameraFocus.Slope(camera);
+        Vector2 slope=camera<0 ? Vector2.Zero : CameraFocus.Slope(camera,calibration:calibration);
         Vector2 Project(Vector3 p)=>new Vector2(p.X,p.Y)+slope*p.Z;
         static float Cross(Vector2 a,Vector2 b)=>a.X*b.Y-a.Y*b.X;
         (float depth,Vector2 uv,uint tint) result=(float.NegativeInfinity,default,0);
@@ -63,8 +63,8 @@ internal static class ApertureTests
         float Degrees(float slope)=>MathF.Atan(slope)*180/MathF.PI;
         check(slopes.Length==16 && slopes.Distinct().Count()==16 && !slopes.Contains(Vector2.Zero),
             "sixteen distinct ring projections with no extra centre tap");
-        check(slopes.All(p=>Math.Abs(Degrees(Lens(p).Length())-.45f)<.00001f),
-            "all views sit on the narrower 0.45 degree circle before the art stretch");
+        check(slopes.All(p=>Math.Abs(Degrees(Lens(p).Length())-.35f)<.00001f),
+            "all views sit on the narrower 0.35 degree circle before the art stretch");
         check(cameras.All(i=>Vector2.Distance(slopes[i],-slopes[(i+8)%16])<.000001f),
             "opposite cameras cancel translation");
         check(cameras.All(i=>{
@@ -83,12 +83,12 @@ internal static class ApertureTests
         check(CameraFocus.Depth(subject)==CameraFocus.Depth(subject+new Vector3(19,-12,12)),
             "an entire plane through the cursor remains registered regardless of lateral distance");
         check(CameraFocus.Coverage(0)==0 && CameraFocus.Coverage(1)>0 &&
-            CameraFocus.Coverage(64)==CameraFocus.Coverage(-64) && CameraFocus.Coverage(300)==uint.MaxValue,
+            CameraFocus.Coverage(64)==CameraFocus.Coverage(-64) && CameraFocus.Coverage(300)<uint.MaxValue && CameraFocus.Coverage(328)==uint.MaxValue,
             "subpixel shifts blend continuously and preserve the full resolution centre");
 
         bool bounded=true;
         float slope=cameras.Max(i=>Math.Max(CameraFocus.Slope(i).Length(),CameraFocus.Slope(i,true).Length()));
-        for(int i=-310;i<=310;i++)
+        for(int i=-360;i<=360;i++)
         for(int delta=-32;delta<=32;delta++)
         {
             float d=i+delta;
@@ -96,7 +96,7 @@ internal static class ApertureTests
             bounded&=i*d>0 && Math.Abs(delta)*slope<.25f &&
                 Math.Abs((int)(CameraFocus.Coverage(i)&255)-(int)(CameraFocus.Coverage(d)&255))<=14;
         }
-        check(bounded && CameraFocus.SameRun(310,331) && !CameraFocus.SameRun(3,8),
+        check(bounded && CameraFocus.SameRun(330,351) && !CameraFocus.SameRun(3,8),
             "lens run simplification bounds all camera offsets below a quarter pixel and protects focus");
         const int w=32,h=32;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
@@ -112,6 +112,15 @@ internal static class ApertureTests
         check(Front(map,16,40)<0 && Front(map,16,80)>0,"near and far surfaces shift in opposite directions");
         check(map.Count<4*w*h/2,"the flat stretches share geometry across pixels");
         check(!map.Update(scene,empty,view),"stationary projection geometry stays on the GPU");
+        float flatFocus=CameraFocus.SourceDepth(64.5f/4,0,Reconstruction.Game);
+        check(map.UpdatePlane(flatFocus) && map.Count<=16 && !map.UpdatePlane(flatFocus) &&
+            new[]{16,44,114}.All(x=>MathF.Abs(Front(map,x,64))<.0001f) &&
+            MathF.Abs(Front(map,16,80)-CameraFocus.SourceDepth(4,0,Reconstruction.Game))<.0001f &&
+            Front(map,114,16)<0,"native 2D art projects onto one ground plane through the cursor without cliff or lake depth");
+        check(map.UpdatePlane(0) && cameras.All(i=>new[]{0,127}.All(x=>new[]{0,127}.All(y=>
+            float.IsFinite(Hit(map,i,new(x+.5f,y+.5f),Reconstruction.Game).depth)))) &&
+            map.UpdatePlane(flatFocus) && map.Update(scene,empty,view) && Front(map,44,64)==384,
+            "flat camera edges stay filled and returning to geometry restores the real scene depth");
         var pulling=view with {Distance=view.Depth(default)+8};
         check(map.Update(scene,empty,pulling) && Front(map,16,64)==-8 &&
             !map.Update(scene,empty,pulling) && map.Update(scene,empty,view),
@@ -121,9 +130,11 @@ internal static class ApertureTests
             var hit=Hit(map,i,new(x+.5f,y+.5f));
             return hit.uv.X>=.25f && hit.uv.X<.5f && hit.uv.Y>=9f/h && hit.uv.Y<23f/h;
         }
-        check(cameras.Count(i=>Foreground(i,65,65))==4 && cameras.Count(i=>Foreground(i,62,65))==12,
+        // At 0.35 degrees the 384-deep edge moves up to 1.66 pixels
+        // horizontally. Two of the 16 views cross the 1.5 pixel threshold.
+        check(cameras.Count(i=>Foreground(i,65,65))==2 && cameras.Count(i=>Foreground(i,62,65))==14,
             "an out-of-focus silhouette spreads across both sides of an in-focus background edge");
-        check(cameras.Count(i=>Foreground(i,48,93))==6 && cameras.Count(i=>Foreground(i,48,90))==10,
+        check(cameras.Count(i=>Foreground(i,48,93))==5 && cameras.Count(i=>Foreground(i,48,90))==11,
             "vertical projections spread the lower edge across the background");
         check(Hit(map,0,new(65.5f,65.5f)).depth>370 && Hit(map,8,new(62.5f,65.5f)).uv.X>.5f,
             "the nearer surface wins overlaps and revealed gaps borrow the far colour");

@@ -212,8 +212,7 @@ internal sealed class LiveGrass
         if(!textures.TryGetValue(tex,out var atlas))
         {
             if(textures.Count>=4 || tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>1048576)return null;
-            atlas=new Color[tex.Width*tex.Height];
-            tex.GetData(atlas);
+            atlas=ShadowTextures.Pixels(tex);
             Art.Track(tex.Name);
             textures.Add(tex,atlas);
         }

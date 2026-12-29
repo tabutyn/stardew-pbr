@@ -103,14 +103,14 @@ internal sealed class MenuLighting : IDisposable
             if(e.NewMenu==null)DisposeTargets();
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(!world.Enabled || disabled || !Active || e.Button!=SButton.Q ||
+            if(!world.GeometryEnabled || disabled || !Active || e.Button!=SButton.Q ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
             helper.Input.Suppress(e.Button);
             mode=ReviewLayers.Next(mode);
         };
     }
 
-    internal static bool Active=>!Context.IsSplitScreen && !Game1.game1.takingMapScreenshot &&
+    internal static bool Active=>!RenderPanel.IsOpen && !Context.IsSplitScreen && !Game1.game1.takingMapScreenshot &&
         Game1.activeClickableMenu is not (null or PreviewMenu or OrbitMenu);
 
     static void UseScreenBuffer(Game1 __instance,ref bool __result)
@@ -120,7 +120,7 @@ internal sealed class MenuLighting : IDisposable
         // title menu and first world frame can both feed the lens.
         if(!__result && instance is { } pass && pass.world.Enabled &&
             !__instance.takingMapScreenshot && __instance.screen is {IsDisposed:false} &&
-            (Active && !pass.disabled || pass.aperture.Enabled && LiveLighting.Available()))
+            (Active && pass.world.GeometryEnabled && !pass.disabled || pass.aperture.Enabled && LiveLighting.Available()))
             __result=true;
     }
 
@@ -133,7 +133,7 @@ internal sealed class MenuLighting : IDisposable
     {
         recording=null;
         capturedMenu=null;
-        if(disabled || !world.Enabled || mode==DisplayMode.Original || !Active)return;
+        if(disabled || !world.GeometryEnabled || mode==DisplayMode.Original || !Active)return;
         capturedMenu=Game1.activeClickableMenu;
         current.Clear();
         recording=this;

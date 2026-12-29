@@ -189,6 +189,7 @@ internal sealed partial class ReviewYard
         {
             helper.Input.Suppress(e.Button);
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
+            if(!RenderSettings.Current.Geometry3D){Hint("Enable 3D geometry to approve a model.");return;}
             if(live.ReviewPick(pixel,InRoom || AssemblyHit(pixel.X,pixel.Y)) is V3 hit)Approve(hit);
             else Hint("Point at a model to approve it.");
         }
@@ -200,6 +201,7 @@ internal sealed partial class ReviewYard
             var existing=markers.LastOrDefault(n=>TryScreen(n,out var point) && Vector2.DistanceSquared(point,mouse)<144);
             if(existing!=null){editor.Open(existing,true,live.ReviewScene);return;}
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
+            if(!RenderSettings.Current.Geometry3D){Hint("Enable 3D geometry to place a note.");return;}
             if(live.ReviewPick(pixel,includeFloor:true) is not V3 contact)
             {
                 Hint("Point at the ground or a model and press Z once the scene loads.");
