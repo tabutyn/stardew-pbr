@@ -51,6 +51,7 @@ internal sealed class TerrainSpriteMap
     readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible);
     readonly Node[] entries;
 
+    internal readonly bool Forest;
     readonly Lazy<SpriteLandscape>? assembly;
     internal SpriteLandscape? Landscape=>assembly?.Value;
     internal bool UsesAssets=>assembly!=null;
@@ -61,11 +62,12 @@ internal sealed class TerrainSpriteMap
             yield return (i%Width,i/Width,entries[k-1].Sprite);
     }
 
-    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,bool assemble)
+    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,bool assemble,bool forest)
     {
         Width=width;Height=height;
         this.heads=heads;
         this.entries=entries;
+        Forest=forest;
         if(assemble)assembly=new(()=>new SpriteLandscape(this));
         else ResolveCourses();
     }
@@ -77,10 +79,10 @@ internal sealed class TerrainSpriteMap
         readonly List<Node> entries=new();
         readonly Dictionary<(int Sheet,int Frame),uint[]> frames=new();
 
-        readonly bool assemble;
-        internal Builder(int width,int height,bool assemble=false)
+        readonly bool assemble,forest;
+        internal Builder(int width,int height,bool assemble=false,bool forest=false)
         {
-            this.width=width;this.height=height;this.assemble=assemble;
+            this.width=width;this.height=height;this.assemble=assemble;this.forest=forest;
             heads=new int[checked(width*height)];
         }
 
@@ -103,7 +105,7 @@ internal sealed class TerrainSpriteMap
             heads[index]=entries.Count;
         }
 
-        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),assemble);
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),assemble,forest);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;

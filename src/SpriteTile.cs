@@ -22,6 +22,15 @@ internal sealed class SpriteTile
     internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
     internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
     internal bool Toe=>Row==3 && Front;
+    internal int ShelfDirection=>Key.Family!="outdoorsTileSheet"?0:Key.Id switch {
+        291 or 316 or 341 or 366=>1,
+        294 or 319 or 344 or 369=>-1,
+        _=>0
+    };
+    internal bool Side=>ShelfDirection!=0;
+    internal readonly float Minimum,Maximum;
+    internal float Top=>Cell(8,0).A;
+    internal float Bottom=>Cell(8,15).D;
 
     // Survey and the indexed GPU buffer both use the NW-SE diagonal.
     // Keep the exact plane breaks at the lip and toe, never fit a new
@@ -36,6 +45,13 @@ internal sealed class SpriteTile
     {
         int id=key.Id;
         if(key.Family=="outdoorsTileSheet2")return id switch {
+            // Alternate stone, vine-covered mid-wall and landing returns.
+            83=>(ReliefKind.SouthHigh,0),
+            0 or 1 or 2 or 6 or 7 or 8 or 16 or 17 or 22 or 23 or
+                32 or 33 or 34 or 38 or 39 or >=48 and <=55 or 64 or >=66 and <=71 or 80 or 82 or 96 or 98=>(ReliefKind.Face,1),
+            173 or 174 or 175 or 387 or 374 or 375 or 371 or 381=>(ReliefKind.Face,1),
+            189 or 190 or 191 or 390 or 391 or 397 or 401 or 403 or 480 or 481=>(ReliefKind.Face,2),
+            205 or 206 or 207 or 496=>(ReliefKind.Face,3),
             >=448 and <=451=>(ReliefKind.Face,0),
             >=464 and <=467=>(ReliefKind.Face,1),
             482 or 483=>(ReliefKind.Face,2),
@@ -48,15 +64,19 @@ internal sealed class SpriteTile
         if(key.Family!="outdoorsTileSheet")return default;
         return id switch {
             338 or 339=>(ReliefKind.Flight,0),
-            922=>(ReliefKind.Cap,4),
+            922=>(ReliefKind.Face,3),
             391 or 416 or 415=>(ReliefKind.EastHigh,0),
             394 or 419 or 412 or 364=>(ReliefKind.WestHigh,0),
-            389 or 390 or 413 or 414 or 438 or 439=>(ReliefKind.SouthHigh,0),
-            342 or 440 or 441 or 444=>(ReliefKind.Cap,-1),
-            290 or 291 or 294 or 295 or 296 or 367 or 368 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
-            299 or 315 or 316 or 319 or 320 or 321 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),
-            324 or 340 or 341 or 344 or 345 or 346 or 498 or 417 or 418 or 448 or >=514 and <=522=>(ReliefKind.Face,2),
-            349 or 365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548=>(ReliefKind.Face,3),
+            317 or 389 or 390 or 413 or 414 or 437 or 438 or 439=>(ReliefKind.SouthHigh,0),
+            450 or 497 or 822 or >=1633 and <=1635=>(ReliefKind.Face,0),
+            475 or 847 or 1341 or 1343 or 1344=>(ReliefKind.Face,1),
+            500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),
+            575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
+            342 or 441 or 444=>(ReliefKind.Cap,-1),
+            290 or 291 or 294 or 295 or 296 or 299 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
+            315 or 316 or 319 or 320 or 321 or 324 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),
+            349 or 340 or 341 or 344 or 345 or 346 or 498 or 417 or 418 or 448 or >=514 and <=522=>(ReliefKind.Face,2),
+            365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548=>(ReliefKind.Face,3),
             _=>default
         };
     }
@@ -73,7 +93,6 @@ internal sealed class SpriteTile
         (Kind,Row)=Profile(key);
         Role=Kind switch {
             ReliefKind.Floor or ReliefKind.Flight=>TerrainRole.Ground,
-            ReliefKind.Cap when Row==4=>TerrainRole.Base,
             ReliefKind.SouthHigh or ReliefKind.Cap=>TerrainRole.Crest,
             ReliefKind.Face when Row==0=>TerrainRole.Crest,
             ReliefKind.Face when Row==3=>TerrainRole.Base,
@@ -91,19 +110,15 @@ internal sealed class SpriteTile
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)
         {
-            float z=Kind switch {
-                ReliefKind.EastHigh when u>=2=>Rise,
-                ReliefKind.WestHigh when u<14=>Rise,
-                ReliefKind.SouthHigh when v>=(key.Id switch {389=>u,390=>15-u,_=>6})=>Rise,
-                _=>0
-            };
+            float z=Kind==ReliefKind.SouthHigh && v>=(key.Id switch {
+                389 or 317=>u,390 or 437=>15-u,_=>6})?Rise:0;
             if(Kind==ReliefKind.Flight)
             {
                 float a=Reconstruction.Game.StairRise(16-v),b=Reconstruction.Game.StairRise(15-v);
                 cells[v*16+u]=new(a,a,b,b);
                 continue;
             }
-            cells[v*16+u]=Front?new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1)):new(z,z,z,z);
+            cells[v*16+u]=Front || Kind is ReliefKind.EastHigh or ReliefKind.WestHigh?new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1)):new(z,z,z,z);
         }
         // Only merge affine cells. The same samples are retained for picking.
         Span<bool> covered=stackalloc bool[256];
@@ -135,6 +150,8 @@ internal sealed class SpriteTile
                 return next.A==a && next.B==a+(c.B-c.A) && next.D==a+(c.D-c.A) && next.C==next.B+(c.D-c.A);
             }
         }
+        Minimum=cells.Min(c=>Math.Min(Math.Min(c.A,c.B),Math.Min(c.C,c.D)));
+        Maximum=cells.Max(c=>Math.Max(Math.Max(c.A,c.B),Math.Max(c.C,c.D)));
         panels=faces.ToArray();
         Model=builder.Finish();
         static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
@@ -145,11 +162,15 @@ internal sealed class SpriteTile
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
+        // The two outer texels of a grass return are the exposed
+        // edge. The rest of these frames is walkable shelf.
+        if(Kind==ReliefKind.EastHigh)return Math.Min(1,u*.5f)*Rise;
+        if(Kind==ReliefKind.WestHigh)return Math.Min(1,(16-u)*.5f)*Rise;
         float shift=id switch {
             342 or 367 or 392 or 417 or 442=>-u*.5f,
             368 or 393 or 418 or 443=>8-u*.5f,
-            464 or 489 or 514 or 539=>u*.5f,
-            440 or 465 or 490 or 515 or 540=>u*.5f-8,
+            299 or 324 or 349 or 922 or 440 or 464 or 489 or 514 or 539=>u*.5f,
+            465 or 490 or 515 or 540=>u*.5f-8,
             296 or 321 or 346 or 371=>8-u,
             _=>0
         };
@@ -162,8 +183,67 @@ internal sealed class SpriteTile
             _=>Rise
         };
         float remaining=56+shift-(Row*16+v);
+        // 440 is the rock lip above either the diagonal block 324 or
+        // the shorter shoulder 465. Both share its lower edge. 465
+        // turns back onto the half-tile socket of 490.
+        if(id==465)remaining-=8-v*.5f;
         if(id is 470 or 495 or 496 or 520 or 521 or 522 or >=545 and <=548)
             return Math.Clamp((64-Row*16-v)*Rise/64f,0,height);
-        return Math.Clamp(remaining*Rise/56f,0,height);
+        // Fixed binary fractions make adjoining sockets exactly equal.
+        // Leave the turf and base planar. Shape the pictured stones
+        // inside their frame, with zero displacement on all four joins.
+        float t=Math.Clamp(remaining,0,56);
+        float z=t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
+        float bevel=Stone(id,u,v);
+        float rock=Math.Clamp((z+bevel/32)*Rise/54f,0,height);
+        // Half of a turn is drawn on a turf sprite. Match its outer
+        // stone rim to the full face next door, and carry the flat
+        // shelf all the way through the opposite edge of the tile.
+        return id switch {
+            291 or 316 or 341 or 366=>rock+(Rise-rock)*Math.Min(1,u*.5f),
+            294 or 319 or 344 or 369=>rock+(Rise-rock)*Math.Min(1,(16-u)*.5f),
+            441 or 445 or 466 or 491 or 516 or 541=>rock*Math.Min(1,u*.5f),
+            444 or 469 or 494 or 519 or 544=>rock*Math.Min(1,(16-u)*.5f),
+            _=>rock
+        };
+    }
+
+    // Interior relief knots at 4, 8 and 12 pixels, in 1/32 units.
+    // Trace the broad stones and clefts of the outdoor frames once.
+    // Keep the perimeter at zero and limit the change between rows to
+    // four units so the steepest panel cannot fold in the game camera.
+    static float Stone(int id,int u,int v)
+    {
+        if(u==0 || v==0 || u==16 || v==16)return 0;
+        return id switch {
+            324=>Patch( 1,-1, 1,  3, 1, 0,  2,-1,-2),
+            489=>Patch( 0,-1, 2,  0, 3,-1,  0, 2,-2),
+            490=>Patch( 0, 1,-1, -1, 3, 1, -2,-1,-1),
+            491=>Patch( 0, 0, 3,  0,-1, 2,  0,-2,-1),
+            492=>Patch( 1,-2, 1,  1, 2,-1,  0, 2,-3),
+            493=>Patch(-1, 1, 1, -2,-1, 0,  2, 1, 1),
+            494=>Patch( 3, 0, 0,  2,-1, 0, -1,-2, 0),
+            514=>Patch(-1, 3, 0,  0,-1, 0,  2,-2, 0),
+            515=>Patch(-1, 0, 1,  3, 2,-1, -1, 0, 0),
+            516=>Patch( 0, 3, 2, -1, 0,-1, -1, 0,-1),
+            517=>Patch(-1, 3, 0,  1, 0, 0,  2,-2, 0),
+            518=>Patch(-1, 2, 3, -2,-1, 0,  2,-1,-2),
+            519=>Patch( 2, 3, 1,  0, 0,-1, -1, 0,-2),
+            _=>0
+        };
+
+        float Patch(int a,int b,int c,int d,int e,int f,int g,int h,int i)
+        {
+            int Knot(int x,int y)=>(x,y) switch {
+                (1,1)=>a,(2,1)=>b,(3,1)=>c,
+                (1,2)=>d,(2,2)=>e,(3,2)=>f,
+                (1,3)=>g,(2,3)=>h,(3,3)=>i,
+                _=>0
+            };
+            int x=u/4,y=v/4,dx=u%4,dy=v%4;
+            // Match the two triangles of the indexed patch.
+            return ((4-Math.Max(dx,dy))*Knot(x,y)+Math.Min(dx,dy)*Knot(x+1,y+1)+
+                (dx>=dy?(dx-dy)*Knot(x+1,y):(dy-dx)*Knot(x,y+1)))*.25f;
+        }
     }
 }

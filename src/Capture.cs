@@ -2335,7 +2335,12 @@ internal sealed partial class Capture
         bool meadowStone=tex.Art!=null && tex.Width==16*16 && tex.Name.EndsWith("outdoorstilesheet2") &&
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
             tileData[ty*tileColumns+tx].MeadowCliff && MeadowlandCliffs.Rock(tile16);
-        bool rock=vineWall || portalTile || trailStone || cavernStone || meadowStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
+        // Read the rock normal detail from the native stamp even when
+        // this frame has no entry in the older multi-tile cliff fitter.
+        bool spriteRock=terrainSprites.UsesAssets && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            (tex.Width==400 && tex.Name.EndsWith("outdoorstilesheet") && SpriteTile.Get(new("outdoorsTileSheet",tile)).Front ||
+             tex.Width==256 && tex.Name.EndsWith("outdoorstilesheet2") && SpriteTile.Get(new("outdoorsTileSheet2",tile16)).Front);
+        bool rock=spriteRock || vineWall || portalTile || trailStone || cavernStone || meadowStone || tex.Name.EndsWith("outdoorstilesheet") && Math.Abs(r.X)==16 &&
             Math.Abs(s.Y)==16 && SpriteProfiles.RockTile(tile);
         bool bridge=tex.Art!=null && tex.Name.EndsWith("outdoorstilesheet") &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);

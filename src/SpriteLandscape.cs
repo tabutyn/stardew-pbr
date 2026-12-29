@@ -44,6 +44,7 @@ internal sealed class SpriteLandscape
     internal ReadOnlySpan<Stair> Flights=>flights;
     internal ReadOnlySpan<Use> Inventory=>uses;
     internal readonly int Width,Height,RegionCount;
+    readonly bool seaBelowField;
     internal Placement At(int x,int y)=>(uint)x<Width && (uint)y<Height?grid[y*Width+x]:default;
     internal string Describe(int x,int y)
     {
@@ -59,6 +60,7 @@ internal sealed class SpriteLandscape
     internal SpriteLandscape(TerrainSpriteMap map)
     {
         Width=map.Width;Height=map.Height;
+        seaBelowField=map.Forest;
         int n=Width*Height;
         grid=new Placement[n];
         surfaces=new SpriteTile?[n];
@@ -102,8 +104,8 @@ internal sealed class SpriteLandscape
             var edge=(high,low,courses);
             edges[edge]=edges.GetValueOrDefault(edge)+weight;
         }
-        foreach(var (x,y,_) in stairs)
-            Connect(Region(x,y-1),Region(x,y+5),1,n);
+        foreach(var flight in stairs)
+            Connect(Region(flight.X,flight.Y-1),Region(flight.X,flight.Y+flight.Rows),1,n);
         var stacks=new List<(int X,int Start,int End,int Courses)>();
         for(int x=0;x<Width;x++)
         for(int y=0;y<Height;y++)
@@ -120,21 +122,43 @@ internal sealed class SpriteLandscape
             int first=y,courses=0;
             do
             {
-                if(At(x,y).Asset!.Toe && At(x,y+1).Asset is not ({Toe:true} or {Row:4}))courses++;
+                if(At(x,y).Asset!.Toe && At(x,y+1).Asset is not {Toe:true})courses++;
                 y++;
             }while(At(x,y).Asset?.Front==true);
-            courses=Math.Max(1,courses);
+            // A tall bluff can contain four infill tiles in place of a
+            // second turf cap. Its two outer contacts span two rises.
+            courses=seaBelowField?Math.Clamp((y-first+1)/4,1,2):Math.Max(1,courses);
             stacks.Add((x,first,y,courses));
             Connect(Region(x,first-1),Region(x,y),courses,y-first>=4?4:1);
             y--;
         }
 
-        var datums=SolveLevels(areas,edges);
+        var datums=SolveLevels(areas,edges,seaBelowField);
         int Level(int r)=>r<0?0:datums[r];
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
 
         PlaceCourses(stacks,region,datums);
+        // A grass return carries its field on its own upper surface.
+        // A second wall below it must never lift it an extra storey.
+        // Read the horizontal contact after all the shelves are seated.
+        foreach(var (x,start,end,_) in stacks)
+        for(int y=start;y<end;y++)
+        {
+            int i=y*Width+x;
+            var stone=grid[i].Asset!;
+            if(!stone.Side)continue;
+            int field=x+stone.ShelfDirection;
+            if(Region(field,y)<0)continue;
+            int high=At(field,y).Level;
+            grid[i]=new(stone,high-1);
+            if(y!=start)continue;
+            // Carry the same flat shelf past the head of the return,
+            // stopping at another boundary or a landing.
+            for(int row=y-1;row>=0 && Region(x,row)>=0 && Region(field,row)==Region(x,row) &&
+                At(field,row).Level==high && !grades.ContainsKey(row*Width+x);row--)
+                grid[row*Width+x]=new(null,high);
+        }
         for(int i=0;i<n;i++)
         {
             if(grid[i].Asset is not {Front:false} tile)continue;
@@ -160,15 +184,23 @@ internal sealed class SpriteLandscape
             }
             if(dx!=0 && low>=0 && high>=0 && Grade(x+dx,y,out var approach) &&
                 approach.Z(8,y*16+8)<=z*SpriteTile.Rise)flush=true;
+            if(seaBelowField && low<0 && high<0 && dx==0)
+            {
+                // A rear lip between two stacks opens onto the
+                // adjoining landing, not a separate upper terrace.
+                int adjacent=Region(x+1,y);
+                if(adjacent<0)adjacent=Region(x-1,y);
+                if(adjacent>=0){z=Level(adjacent);flush=true;}
+            }
             if(flush)
             {
-                grid[i]=new(null,Math.Max(0,z));
+                grid[i]=new(null,seaBelowField?z:Math.Max(0,z));
                 owners[i]=null;
             }
-            else grid[i]=grid[i] with {Level=Math.Max(0,z)};
+            else grid[i]=grid[i] with {Level=seaBelowField?z:Math.Max(0,z)};
         }
-        flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+(s.Timber?9:12),
-            (s.Y+5)*16+(s.Timber?0:4),At(s.X,s.Y+5).Z)).ToArray();
+        flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+(s.Rows==4?0:s.Timber?9:12),
+            (s.Y+s.Rows)*16+(s.Timber?0:4),At(s.X,s.Y+s.Rows).Z)).ToArray();
         foreach(var flight in flights)
             for(int y=flight.Top/16;y<flight.Bottom/16;y++)
             for(int x=flight.X/16;x<flight.X/16+2;x++)
@@ -177,16 +209,30 @@ internal sealed class SpriteLandscape
         uses=InventoryCounts(map,region,owners);
     }
 
-    List<(int X,int Y,bool Timber)> RegisterStairs(TerrainSpriteMap map,int[] region)
+    readonly record struct Flight(int X,int Y,bool Timber,int Rows);
+    List<Flight> RegisterStairs(TerrainSpriteMap map,int[] region)
     {
-        var stairs=new List<(int X,int Y,bool Timber)>();
-        for(int y=0;y+5<Height;y++)
+        var stairs=new List<Flight>();
+        for(int y=0;y+4<Height;y++)
         for(int x=0;x+1<Width;x++)
         {
             int Back(int dx,int dy,string atlas)=>map.Tile(x+dx,y+dy,"Back",atlas);
             const string wood="outdoorsTileSheet2",stone="town";
             int start=Back(0,0,wood);
-            if(start is not (736 or 790))continue;
+            if(start is not (736 or 790))
+            {
+                // Open head with paired stone cheeks. Check the whole
+                // tread run and both toe caps before reserving the cut.
+                if(Back(0,3,wood)!=752 || Back(1,3,wood)!=753 ||
+                    map.Tile(x-1,y+3,"Buildings")!=544 || map.Tile(x+2,y+3,"Buildings")!=541)continue;
+                bool open=true;
+                for(int j=0;j<2;j++)
+                for(int k=0;k<4;k++)
+                    open&=region[(y+k)*Width+x+j]==-1 && (k==3 || Back(j,k,"outdoorsTileSheet") is 338 or 339);
+                if(open)Register(new(x,y,true,4));
+                continue;
+            }
+            if(y+5>=Height)continue;
             bool timber=start==736;
             if(Back(1,0,wood)!=(timber?737:790))continue;
             bool match=true;
@@ -202,11 +248,16 @@ internal sealed class SpriteLandscape
                 for(int k=0;k<5;k++)match&=region[(y+k)*Width+x+j]==-1;
             }
             if(!match)continue;
-            stairs.Add((x,y,timber));
-            for(int k=0;k<5;k++)
-            for(int j=0;j<2;j++)region[(y+k)*Width+x+j]=-3;
+            Register(new(x,y,timber,5));
         }
         return stairs;
+
+        void Register(Flight f)
+        {
+            stairs.Add(f);
+            for(int k=0;k<f.Rows;k++)
+            for(int j=0;j<2;j++)region[(f.Y+k)*Width+f.X+j]=-3;
+        }
     }
 
     List<int> FindFields(int[] region)
@@ -241,7 +292,7 @@ internal sealed class SpriteLandscape
         return areas;
     }
 
-    static int[] SolveLevels(List<int> areas,Dictionary<(int High,int Low,int Courses),int> edges)
+    static int[] SolveLevels(List<int> areas,Dictionary<(int High,int Low,int Courses),int> edges,bool seaBelowField)
     {
         // Anchor the largest open region. Prefer joined flights and long
         // runs of agreeing profiles to a single partly hidden corner.
@@ -263,7 +314,7 @@ internal sealed class SpriteLandscape
             }
             if(!assigned)levels[unresolved]=0;
         }
-        int lowest=levels.Length==0?0:levels.Min()!.Value;
+        int lowest=seaBelowField || levels.Length==0?0:levels.Min()!.Value;
         return Array.ConvertAll(levels,level=>level!.Value-lowest);
     }
 
@@ -286,14 +337,9 @@ internal sealed class SpriteLandscape
                     break;
                 }
             }
-            low=Math.Max(0,low);
-            int baseLevel=low;
-            for(int y=end-1;y>=start;y--)
-            {
-                int i=y*Width+x;
-                if(y<end-1 && grid[i].Asset!.Toe && grid[i+Width].Asset is {Toe:false,Row:not 4})baseLevel++;
-                grid[i]=grid[i] with {Level=baseLevel};
-            }
+            if(!seaBelowField)low=Math.Max(0,low);
+            int span=north>=0 && south>=0 && Level(north)>low?Level(north)-low:courses;
+            SeatStack(x,start,end,low,span);
             // The native taper sometimes repeats its starter cap halfway
             // down the turn. Mount the same asset at the next socket.
             int index=start*Width+x;
@@ -305,11 +351,28 @@ internal sealed class SpriteLandscape
             int rail=grid[index].Z,plateau=Level(north)*SpriteTile.Rise;
             float left=rail+head.Cell(0,0).A,right=rail+head.Cell(15,0).B;
             bool taper=At(x,end-1).Asset?.Key is {Family:"outdoorsTileSheet",Id:>=545 and <=548};
-            if(taper || north==south)
+            if(taper || north==south && !seaBelowField)
             {
+                // The staggered sprites share one crest row in plan.
+                // Where the approach is already on the upper field,
+                // ease back to it before crossing the next return. A
+                // taper standing on the lower field carries on uphill.
+                int crest=(end-4)*16,begin=crest;
+                if(taper && Level(north)==low+1)
+                {
+                    int column=At(x,end-1).Asset!.Key.Id-545;
+                    int width=Math.Min(4,Width-x+column);
+                    // Max smoothstep derivative is 1.5. Allow the whole
+                    // drop in each column, including a clipped last turn.
+                    begin-=1+(int)Math.Ceiling(1.5f*SpriteTile.Rise*width/4);
+                }
                 for(int y=start-1;y>=0 && Region(x,y)==north;y--)
                 {
-                    if(taper)grades[y*Width+x]=new(left,right,plateau,0,0);
+                    if(taper)
+                    {
+                        if(begin!=crest && (y+1)*16<=begin)break;
+                        grades[y*Width+x]=new(left,right,plateau,crest,begin);
+                    }
                     else grid[y*Width+x]=new(null,low+courses);
                 }
             }
@@ -332,6 +395,57 @@ internal sealed class SpriteLandscape
         }
     }
 
+    // Every face keeps its own shape. A pile of identical infill
+    // sprites cannot all sit at the default height for a single row.
+    // Seat them in order by their actual upper and lower contacts.
+    // Spread any slack in a tall pile between the interior joints.
+    void SeatStack(int x,int start,int end,int low,int courses)
+    {
+        int count=end-start;
+        var head=At(x,start).Asset!;
+        var last=At(x,end-1).Asset!;
+        bool taper=last.Key is {Family:"outdoorsTileSheet",Id:>=545 and <=548};
+        bool stack=!taper && !head.Side && !last.Side && count>=4;
+        if(stack && count<6 && courses==1)
+        {
+            stack=false;
+            if(head.Row<=0 && last.Toe)
+                for(int y=start+1;y<end && !stack;y++)
+                    stack=At(x,y).Asset!.Row<=At(x,y-1).Asset!.Row;
+        }
+        int baseLevel=low;
+        if(!stack)
+        {
+            for(int y=end-1;y>=start;y--)
+            {
+                int i=y*Width+x;
+                if(y<end-1 && grid[i].Asset!.Toe && grid[i+Width].Asset is {Toe:false})baseLevel++;
+                grid[i]=grid[i] with {Level=baseLevel};
+            }
+            return;
+        }
+
+        float target=courses*SpriteTile.Rise;
+        float drop=0;
+        for(int y=start;y<end;y++)
+        {
+            var tile=At(x,y).Asset!;
+            drop+=tile.Top-tile.Bottom;
+        }
+        float joint=(target-drop)/(count-1);
+        for(int y=start;y<end;y++)
+        {
+            int i=y*Width+x;
+            var tile=grid[i].Asset!;
+            // A fixed stone cannot be sunk below its foot or raised
+            // through the walkable field by a neighbouring transition.
+            int offset=Math.Clamp((int)Math.Round(target-tile.Top),
+                -(int)tile.Minimum,courses*SpriteTile.Rise-(int)Math.Ceiling(tile.Maximum));
+            grid[i]=grid[i] with {Level=low,Seat=offset};
+            target-=tile.Top-tile.Bottom+joint;
+        }
+    }
+
     Use[] InventoryCounts(TerrainSpriteMap map,int[] region,TerrainSprite?[] owners)
     {
         var counts=new Dictionary<(TerrainSprite,string),int>();
@@ -342,6 +456,7 @@ internal sealed class SpriteLandscape
                 region[i]==-3 && s.Layer=="Back"?"flight":
                 SpriteTile.Get(new(s.Family,s.Id)).Barrier?"covered":
                 s.Layer=="Back" && region[i]==-2?"underlay":
+                s.Family=="outdoorsTileSheet" && s.Id is 269 or 270 or 343?"paint":
                 s.Role!=TerrainRole.Ground?"unassigned":
                 s.Layer=="Back"?(grades.ContainsKey(i)?"landing":"floor"):"paint";
             var k=(s,function);

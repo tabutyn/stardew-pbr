@@ -50,6 +50,15 @@ internal sealed partial class Terrain
                 bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y);
                 if(LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0))
                 {
+                    if(placement.Level<0 && !Plank(i) && Tile(x,y).WaterZ==null)
+                    {
+                        shoreLevels??=new short[tiles.Length];
+                        // A shore follows its field. A stone's local
+                        // seating adjustment cannot tilt the water.
+                        short level=(short)(placement.Level*SpriteTile.Rise);
+                        shoreLevels[y/16*columns+x/16]=level;
+                        elevation[i]+=level;
+                    }
                     whole=false;
                     continue;
                 }

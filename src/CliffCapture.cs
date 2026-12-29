@@ -211,7 +211,7 @@ internal sealed partial class Capture
         }
         if(terrainSprites.UsesAssets)
         {
-            ReadTownPaint(layer,front,always,Sheet);
+            if(!terrainSprites.Forest)ReadTownPaint(layer,front,always,Sheet);
             return;
         }
         ReadCalderaCrown(layer,Sheet);
@@ -691,7 +691,7 @@ internal sealed partial class Capture
     {
         if(terrainSprites.UsesAssets)
         {
-            FitTownPaint();
+            if(!terrainSprites.Forest)FitTownPaint();
             return;
         }
         FitGroveCliffs();

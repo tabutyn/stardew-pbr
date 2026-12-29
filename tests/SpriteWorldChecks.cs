@@ -84,6 +84,7 @@ internal static class SpriteWorldChecks
         Projection(scene,check);
         Returns(check);
         WholeLibrary(check);
+        TrailBend(check);
     }
 
     static void Returns(Action<bool,string> check)
@@ -129,6 +130,80 @@ internal static class SpriteWorldChecks
             "town keeps the same exposed bed under temporary waves in play and review");
     }
 
+    static void TrailBend(Action<bool,string> check)
+    {
+        var b=new TerrainSpriteMap.Builder(4,10,true,true);
+        // The marked Forest bend and the Town turn share a rock but
+        // have different art directly above and below it.
+        int[][] columns={new[]{440,324,514,539},new[]{299,324,349,922}};
+        for(int x=0;x<4;x++)
+        {
+            for(int y=0;y<10;y++)b.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+            for(int y=0;y<4;y++)b.Add(x,2+y,new(Rock,"Buildings",columns[x%2][y],TerrainRole.Wall));
+        }
+        var map=b.Finish();
+        var frame=Slice(map,0,0,4,10);
+        var scene=new Scene(frame);
+        var asset=SpriteTile.Get(new(Rock,324));
+        var pieces=scene.World.Landscape.Value.Where(m=>ReferenceEquals(m.Model,asset.Model)).ToArray();
+        check(pieces.Length==4 && pieces.Select(p=>p.Offset.X).Distinct().Count()==4 &&
+            pieces.All(p=>p.Offset.Y==48+p.Offset.Z) && asset.Panels.Length>2,
+            "Forest and Town turns instance one sculpted 324 mesh with translation alone");
+        bool same=true;
+        foreach(var p in pieces)
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+        {
+            int x=(int)p.Offset.X+u,y=48+v;
+            same&=scene.Terrain!.Height(y*frame.Width+x)==p.Offset.Z+asset.Cell(u,v).Center;
+        }
+        check(same,"rock 324 heights retain the original mesh at every sample under both caps");
+        Projection(scene,check);
+
+        bool shelf=true;
+        for(int j=0;j<4;j++)
+        {
+            var left=SpriteTile.Get(new(Rock,294+25*j));
+            var right=SpriteTile.Get(new(Rock,291+25*j));
+            var east=SpriteTile.Get(new(Rock,469+25*j));
+            var west=SpriteTile.Get(new(Rock,(j==0?445:466+25*j)));
+            for(int v=0;v<16;v++)
+            {
+                for(int u=0;u<14;u++)
+                    shelf&=left.Cell(u,v).Center==SpriteTile.Rise && right.Cell(u+2,v).Center==SpriteTile.Rise;
+                shelf&=left.Cell(15,v).B==east.Cell(0,v).A && left.Cell(15,v).C==east.Cell(0,v).D &&
+                    right.Cell(0,v).A==west.Cell(15,v).B && right.Cell(0,v).D==west.Cell(15,v).C;
+            }
+        }
+        check(shelf,"both turf returns keep fourteen flat texels and meet the exposed rock exactly");
+
+        // The toe at the end of a return can touch the next cap
+        // directly. This must not add a storey to the grass beside it.
+        var turns=new TerrainSpriteMap.Builder(6,13,true);
+        for(int x=0;x<6;x++)
+        for(int j=0;j<4;j++)
+        {
+            if(x<=2)turns.Add(x,2+j,new(Rock,"Buildings",x==2?291+25*j:467+25*j,TerrainRole.Wall));
+            if(x>=2)turns.Add(x,7+j,new(Rock,"Buildings",467+25*j,TerrainRole.Wall));
+        }
+        turns.Add(2,6,new(Rock,"Buildings",441,TerrainRole.Crest));
+        var join=turns.Finish().Landscape!;
+        check(Enumerable.Range(2,4).All(y=>join.At(2,y).Z+SpriteTile.Rise==join.At(3,y).Z),
+            "a second cap under a return cannot raise a strip of turf above its neighboring field");
+
+        var river=new TerrainSpriteMap.Builder(4,12,true,true);
+        for(int x=0;x<4;x++)
+        for(int j=0;j<4;j++)river.Add(x,6+j,new(Rock,"Buildings",467+25*j,TerrainRole.Wall));
+        var wet=Slice(river.Finish(),0,10,4,2);
+        wet=wet with {Sprites=new[]{new Sprite(Kind.Water,0,0,64,32)},
+            Tiles=Enumerable.Repeat(new TileInfo(Water:true),8).ToArray(),
+            ShoreReference=Enumerable.Repeat(WaterSurface.Bed.Lake,2048).ToArray()};
+        var water=new Terrain(wet,wet.Tiles!);
+        check(water.WaterPixels.Count==2048 && water.WaterPixels.All(i=>
+            water.Height(i)==Terrain.DefaultWater-SpriteTile.Rise && water.WaterLevel(i%64,i/64)==water.Height(i)),
+            "the lower Forest basin keeps the entire water plane at its local depth");
+    }
+
     static void WholeLibrary(Action<bool,string> check)
     {
         var paints=new[]{"spring","summer","fall","winter"};
@@ -136,7 +211,7 @@ internal static class SpriteWorldChecks
             .Distinct().Count()==1,"Town all seasonal sheet names resolve to one structural mesh");
         int assets=0;
         bool indexed=true,monotone=true;
-        foreach(var (family,limit) in new[]{(Rock,923),(Wood,791)})
+        foreach(var (family,limit) in new[]{(Rock,1636),(Wood,791)})
         for(int id=0;id<limit;id++)
         {
             var model=SpriteTile.Get(new(family,id));
@@ -160,7 +235,8 @@ internal static class SpriteWorldChecks
         check(monotone,"no Town sprite triangle folds back along the ground plane");
         bool joined=true;
         foreach(var stack in new[]{new[]{467,492,517,542},new[]{342,367,392,417,442},
-            new[]{368,393,418,443},new[]{440,465,490,515,540},new[]{464,489,514,539}})
+            new[]{368,393,418,443},new[]{440,465,490,515,540},new[]{464,489,514,539},
+            new[]{440,324,514,539},new[]{299,324,349,922}})
         for(int x=0;x<16;x++)
         {
             float last=SpriteTile.Rise;
@@ -192,14 +268,15 @@ internal static class SpriteWorldChecks
     static void Projection(Scene scene,Action<bool,string> check)
     {
         int misses=ProjectionErrors(scene);
-        check(misses==0,$"town sprite art projection agrees with picks ({misses} mismatches in {scene.W*scene.H})");
+        check(misses==0,$"sprite art projection agrees with picks ({misses} mismatches in {scene.W*scene.H})");
     }
 
     // Developer-only replay. Input is a local xTile dump with layer, tile
     // column, row, sheet, frame, sheet width and animation flag per line.
-    internal static void SurveyMap(string path,Action<bool,string> check)
+    internal static void SurveyMap(string path,Action<bool,string> check,bool forest)
     {
-        var b=new TerrainSpriteMap.Builder(130,110,true);
+        string name=forest?"Forest":"Town";
+        var b=new TerrainSpriteMap.Builder(forest?120:130,forest?120:110,true,forest);
         int count=0;
         foreach(string line in File.ReadLines(Path.Combine(path,"tiles.txt")))
         {
@@ -207,7 +284,7 @@ internal static class SpriteWorldChecks
             if(f[0]=="Paths")continue;
             int x=int.Parse(f[1]),y=int.Parse(f[2]),id=int.Parse(f[4]);
             string family=ShoreCatalog.Family(f[3]);
-            b.Add(x,y,new(family,f[0],id,TerrainSprite.Classify("Town",family,int.Parse(f[5]),f[0],x,y,id)),animated:f[6]=="1");
+            b.Add(x,y,new(family,f[0],id,TerrainSprite.Classify(name,family,int.Parse(f[5]),f[0],x,y,id)),animated:f[6]=="1");
             count++;
         }
         var map=b.Finish();
@@ -216,6 +293,11 @@ internal static class SpriteWorldChecks
         Console.WriteLine(string.Join(" ",report.GroupBy(r=>r.Function).Select(g=>$"{g.Key}={g.Sum(r=>r.Count)}")));
         Console.WriteLine($"{land.RegionCount} fields, {land.Flights.Length} flights");
         File.WriteAllLines(Path.Combine(path,"usage.tsv"),report.Select(r=>$"{r.Sprite.Family}\t{r.Sprite.Id}\t{r.Sprite.Layer}\t{r.Sprite.Role}\t{r.Function}\t{r.Count}"));
+        File.WriteAllLines(Path.Combine(path,"seats.tsv"),Enumerable.Range(0,land.Width*land.Height).Select(i=> {
+            int x=i%land.Width,y=i/land.Width;
+            var p=land.At(x,y);
+            return $"{x}\t{y}\t{p.Asset?.Key.Family}\t{p.Asset?.Key.Id}\t{p.Z}";
+        }));
         check(report.All(r=>r.Function!="unassigned") && report.Sum(r=>r.Count)==count,"all terrain layers accounted for");
         int countPixels=0,bad=0,overlap=0,errors=0;
         const int size=22;
@@ -243,14 +325,64 @@ internal static class SpriteWorldChecks
                 touched[dest]=true;
             }
         }
-        File.WriteAllBytes(Path.Combine(path,"world.raw"),heights.Select(z=>(byte)Math.Clamp(32+z,0,255)).ToArray());
-        check(countPixels==heights.Length && bad==0,$"Town full projection, {bad} mismatches across {countPixels} distinct samples");
-        check(overlap>0 && errors==0,$"Town {errors} height disagreements at {overlap} overlapping crop samples");
-        check(heights.All(z=>z>=0 && float.IsFinite(z)),"Town dry fields have no invalid or subgrade pixels");
-        check(land.At(0,0).Z==2*SpriteTile.Rise && land.At(67,0).Z==SpriteTile.Rise && land.At(88,0).Z==0 &&
-            land.At(92,0).Z==SpriteTile.Rise && land.At(0,59).Z==SpriteTile.Rise &&
-            land.At(129,71).Z==SpriteTile.Rise && land.At(125,98).Z==SpriteTile.Rise,
-            "Town seven terrace anchors retain the river path, west entrance and raised east shelves");
+        File.WriteAllBytes(Path.Combine(path,"world.raw"),heights.Select(z=>(byte)Math.Clamp((forest?123:32)+z,0,255)).ToArray());
+        check(countPixels==heights.Length && bad==0,$"{name} full projection, {bad} mismatches across {countPixels} distinct samples");
+        check(overlap>0 && errors==0,$"{name} {errors} height disagreements at {overlap} overlapping crop samples");
+        int rise=SpriteTile.Rise;
+        if(forest)
+        {
+            check(land.Flights.Length==2 && land.At(74,2).Asset==SpriteTile.Get(new(Rock,324)),
+                "Forest pairs the west and sewer stairs and locates the marked 324");
+            check(land.At(111,0).Z==rise && land.At(1,25).Z==rise && land.At(9,56).Z==rise &&
+                land.At(1,51).Z==2*rise && land.At(100,63).Z==rise && land.At(117,60).Z==2*rise &&
+                land.At(55,105).Z==-rise && land.At(96,100).Z==-rise && land.At(0,119).Z==-2*rise &&
+                land.At(42,70).Z==0 && heights.All(z=>float.IsFinite(z)),
+                "Forest five levels include both high headlands, level island and the two low shelves");
+        }
+        else
+        {
+            check(heights.All(z=>z>=0 && float.IsFinite(z)),"Town dry fields have no invalid or subgrade pixels");
+            check(land.At(0,0).Z==2*rise && land.At(67,0).Z==rise && land.At(88,0).Z==0 &&
+                land.At(92,0).Z==rise && land.At(0,59).Z==rise &&
+                land.At(129,71).Z==rise && land.At(125,98).Z==rise,
+                "Town seven terrace anchors retain the river path, west entrance and raised east shelves");
+            check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
+        }
+        int returns=0,steps=0;
+        for(int y=0;y<land.Height;y++)
+        for(int x=0;x<land.Width;x++)
+        {
+            var p=land.At(x,y);
+            if(p.Asset is not {Side:true} side)continue;
+            int field=x+side.ShelfDirection;
+            if((uint)field>=land.Width || land.At(field,y).Asset!=null)continue;
+            returns++;
+            int edge=16*x+(side.ShelfDirection==1?15:0);
+            for(int row=y*16;row<y*16+16;row++)
+            {
+                int i=row*land.Width*16+edge;
+                if(heights[i]!=heights[i+side.ShelfDirection])steps++;
+            }
+        }
+        check(returns>0 && steps==0,$"{name} {steps} turf height discontinuities at {returns} side contacts");
+        int mx=forest?74:59,my=forest?2:49;
+        var bend=land.At(mx,my);
+        float Gap(int x)
+        {
+            var a=land.At(x,my);
+            var b=land.At(x+1,my);
+            float gap=0;
+            for(int v=0;v<16;v++)
+            {
+                var p=a.Asset!.Cell(15,v);
+                var q=b.Asset!.Cell(0,v);
+                gap=Math.Max(gap,Math.Max(Math.Abs(p.B+a.Z-q.A-b.Z),Math.Abs(p.C+a.Z-q.D-b.Z)));
+            }
+            return gap;
+        }
+        float west=Gap(mx-1),east=Gap(mx);
+        check(bend.Asset!.Key==new SpriteKey(Rock,324) && west<=(forest?0:16) && east<=8,
+            $"{name} 324 maximum border steps west {west}, east {east} across all 17 vertices per side");
         foreach(var f in land.Flights)
         {
             var pitch=Reconstruction.Game.ZScale*f.Rise;
@@ -265,8 +397,7 @@ internal static class SpriteWorldChecks
                     fit&=Math.Abs(z-(f.Profile(y)+f.Profile(y+1))*.5f)<.001f;
                 }
             }
-            check(fit,$"Town flight at {f.X},{f.Top} reaches its lower landing at physical 45 degrees");
+            check(fit,$"{name} flight at {f.X},{f.Top} reaches its lower landing at physical 45 degrees");
         }
-        check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
     }
 }

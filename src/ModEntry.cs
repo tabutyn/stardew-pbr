@@ -56,11 +56,11 @@ public sealed class ModEntry : Mod
             config.ReviewYardStartSection=null;
         }
         live=new LiveLighting(helper,Monitor,config);
-        helper.ConsoleCommands.Add("pbr_terrain_inventory","List Town terrain sprites and how the assembly uses each layer.",(_,_)=>
+        helper.ConsoleCommands.Add("pbr_terrain_inventory","List Town or Forest terrain sprites and how the assembly uses each layer.",(_,_)=>
         {
             if(live.ReviewScene?.Terrain?.Landscape is not { } world)
             {
-                Monitor.Log("Open Town with PBR active to inspect the terrain inventory.",LogLevel.Info);
+                Monitor.Log("Open Town or Forest with PBR active to inspect the terrain inventory.",LogLevel.Info);
                 return;
             }
             Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways",LogLevel.Info);
