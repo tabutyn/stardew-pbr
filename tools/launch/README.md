@@ -52,7 +52,7 @@ dotnet='/absolute/path/to/dotnet'
 # latest_save="$terrain_save"
 ```
 
-With `latest_save` set, Latest opens that Standard Farm for ordinary play and reads the same terrain drafts as Terrain Review. The launcher fast-forwards the checkout when on `main`. Git preserves compatible local edits and the launcher reports a conflict if an incoming change overlaps them.
+With `latest_save` set, Latest opens that Standard Farm for ordinary play and reads the same terrain drafts as Terrain Review. The Mac and Linux shortcuts fetch shared `main` on each launch. When local `main` already includes the fetched commit, they build the local tip so committed review fixes are available before publication. Otherwise they fast-forward when safe. If that would disturb local edits or the branches have diverged, they build the fetched archive and leave the checkout, notes and terrain drawings in place.
 
 ```bash
 bash tools/launch/launch.sh install

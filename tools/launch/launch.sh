@@ -81,11 +81,17 @@ trap 'exit 1' HUP INT TERM
 printf 'Checking the latest shared version...\n'
 git -C "$repo" fetch --no-tags origin main
 revision=$(git -C "$repo" rev-parse origin/main)
-# The mod archive is immutable, but the editor reads drafts in the
-# checkout. Bring tracked terrain forward while preserving local edits.
-if [[ $(git -C "$repo" symbolic-ref --quiet --short HEAD || true) == main ]] &&
-    ! git -C "$repo" merge --ff-only "$revision"; then
-    die "Shared main overlaps local work in $repo. Resolve the checkout before launching with the latest terrain."
+# Use a committed local review build when it contains all of shared
+# main. Never mix newer review decisions with older geometry on launch.
+if [[ $(git -C "$repo" symbolic-ref --quiet --short HEAD || true) == main ]]; then
+    if git -C "$repo" merge-base --is-ancestor "$revision" HEAD; then
+        revision=$(git -C "$repo" rev-parse HEAD)
+    elif git -C "$repo" merge-base --is-ancestor HEAD "$revision" &&
+        git -C "$repo" read-tree --dry-run -m -u HEAD "$revision" 2>/dev/null; then
+        git -C "$repo" merge --ff-only --no-autostash "$revision"
+    else
+        printf 'Keeping this checkout and local drafts unchanged. Using shared build %s with local notes and terrain.\n' "$revision"
+    fi
 fi
 build="$cache/builds/$revision"
 mods="$build/Mods"
