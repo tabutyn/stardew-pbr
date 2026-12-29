@@ -10593,5 +10593,27 @@
     "Resolution": "Removed the native oval in PBR and raised the loose stone mesh three pixels for picking, light and cast shadows.",
     "ResolutionCommit": "1eaf7d65dc7754e18180330034db931b791235e9",
     "ResolvedUtc": "2026-12-29T15:32:55Z"
+  },
+  {
+    "Id": "41c5fb1044eb4f6a81b0c13b0a84b694",
+    "Save": "330393898",
+    "Map": "Forest",
+    "X": 1198.719,
+    "Y": 76.58758,
+    "Z": 34.064445,
+    "Text": "this doesnt seem build out of the geoemetry?",
+    "GroundSprite": {
+      "Number": 324,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-29T15:55:45.3748471Z",
+    "Resolved": true,
+    "Resolution": "Forest now places the same outdoor rock 324 mesh as Town. The upper and lower contacts agree exactly at the farm trail bend. An 8-unit step remains on the east side.",
+    "ResolutionCommit": "3b9d23ffe50f6efbac65154ac39615721d418041",
+    "ModelId": "cliff:outdoorsTileSheet:324",
+    "ModelName": "Diagonal rock · 324",
+    "ModelRevision": "f91c45ad9264",
+    "ResolvedUtc": "2026-12-29T16:37:00.033Z"
   }
 ]
