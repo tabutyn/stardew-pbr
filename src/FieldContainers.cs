@@ -17,7 +17,7 @@ internal sealed partial class Builder
         switch(shape)
         {
             case Design.GardenPlanter:
-                CornerBody(.1f,15.9f,0,11.7f,0,7.3f,2.7f,1.75f,3,.94f);
+                Turn(8,5.9f,7.95f,5.85f,32,(0,.68f),(.85f,.72f),(6.45f,.97f),(7.3f,1));
                 Box(1.65f,14.35f,1.05f,10.55f,6.95f,7.65f);
                 Box(.25f,1.65f,.65f,11.55f,6.45f,8.7f);
                 Box(14.35f,15.75f,.65f,11.55f,6.45f,8.7f);

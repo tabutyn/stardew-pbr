@@ -26,7 +26,7 @@ internal sealed partial class Builder
         Design.Stable or Design.Mill=>(64,32),
         Design.Hutch=>(112,64),
         Design.Silo=>(48,25),
-        Design.Sprinkler=>(14,6),
+        Design.Sprinkler=>(14,7),
         Design.QualitySprinkler or Design.IridiumSprinkler=>(16,11),
         _ when IrrigationArt.Model(shape)=>(16,11),
         Design.FarmScarecrow=>(16,8),
@@ -326,10 +326,10 @@ internal sealed partial class Builder
         Box(6,8,0,6,0,2);
         Box(5,9,1,5,.4f,4);
         Box(4,10,2,4,2.5f,4);
-        Box(6,8,2,4,3,6);
         Box(0,14,2.5f,3.5f,4.5f,5.5f);
         Box(1,13,2,4,4,6);
-        Box(5,9,0,6,4.5f,6);
+        // One through pipe with equal ends, flush with the cross arm.
+        Box(5,9,-1,7,4.5f,6);
     }
 
     // The measured silver heads are centered at x1.5/14.5 and x8.

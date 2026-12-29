@@ -42,10 +42,8 @@ internal sealed partial class Builder
                     x=>x is 0 or 16?2:.5f);
                 break;
             case Design.TextSign:
-                Box(4.5f,9.50f,.45f,3.60f,0,18.25f);
-                Box(.10f,13.90f,1.20f,3.80f,7.4f,16.28f);
-                Box(.55f,13.45f,.64f,3.95f,15.75f,17.2f);
-                Box(.45f,13.55f,.72f,3.9f,6.85f,8.25f);
+                Box(4.5f,9.5f,1,3.6f,0,7.2f);
+                Box(.1f,13.9f,.64f,3.8f,6.85f,17.2f);
                 break;
             case Design.DarkSign:
                 // Two three-pixel feet, four rows clear below the rail.

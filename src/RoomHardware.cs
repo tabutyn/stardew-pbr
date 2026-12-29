@@ -216,6 +216,6 @@ internal sealed partial class Builder
                 b.RoomHardware(s.Design);b.LeafRuns(mask,16,16,9,4,2.5f);break;
             default:return null;
         }
-        return b.SkinMeasuredFurniture(s.Width,s.Height,Shell(s.Design).Depth,mask);
+        return b.SkinMeasuredFurniture(s.Width,s.Height,Shell(s.Design).Depth,mask,stencil:s.Design==Design.PottedBroadleaf && art!=null);
     }
 }

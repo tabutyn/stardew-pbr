@@ -163,7 +163,7 @@ internal static class PlaceableChecks
                 if(owners[i]==1 && camera.SurfaceAt(x,y) is { } p &&
                     Vector3.Distance(scene.Pick(x,y).Point,p)<.01f)aligned++;
                 if(scene.BlockerOwner[i]!=1)continue;
-                if(x<item.X || x>=item.X+width || y<38-mesh.Depth || y>=38)
+                if(x<item.X || x>=item.X+width || y<38-mesh.RearDepth || y>=38+mesh.ForwardDepth)
                     throw new Exception($"Shadow outside {name} footprint");
                 if(scene.Blockers[i]>0)shadow++;
             }
@@ -488,9 +488,11 @@ internal static class PlaceableChecks
         foreach(var (design,rows) in new[]{(Design.QualitySprinkler,14),(Design.IridiumSprinkler,15)})
         {
             var mesh=Builder.Make(design,16,rows,11);
-            check(mesh.Column(1,5)>3 && mesh.Column(14,5)>3 &&
-                mesh.Column(8,9)>3 && mesh.Column(8,2)>3 &&
-                mesh.Column(1,2)==0 && mesh.Column(14,8)==0,
+            check(mesh.Column(1,7)>5 && mesh.Column(14,7)>5 &&
+                mesh.Column(8,11)>5 && mesh.Column(8,4)>5 &&
+                mesh.Column(1,4)==0 && mesh.Column(14,10)==0 &&
+                mesh.WorldFaces.All(f=>Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z))>=2) &&
+                !mesh.BlocksColumn(8,11,0,1.99f),
                 $"{design} has four short nozzles in a cross with open diagonal corners");
         }
         var sprinkler=Builder.Make(Design.Sprinkler,14,13,6);
@@ -638,7 +640,7 @@ internal static class PlaceableChecks
         check(Front(dehydrator,7,17,.55f) && Front(dehydrator,7,9,.6f) &&
               dehydrator.Column(3,5)>dehydrator.Column(7,5)+1 &&
               Front(smoker,7,19,0) && Front(smoker,7,10,.23f) &&
-              Front(smoker,3,19,.35f) && Front(smoker,6,22,0) && Front(smoker,10,19,0),
+              Front(smoker,3,19,.35f) && Front(smoker,6,22,0) && !Front(smoker,10,19,0) && smoker.ColumnGap(10,6).Exists,
             "the smoker has a left door, proud latch and divider, and the dehydrator retains its uneven crown");
 
         var loom=Model(Design.Textile,16,24,8);

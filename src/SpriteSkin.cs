@@ -564,10 +564,10 @@ internal static class SpriteSkin
             var key=(template,Convert.ToBase64String(mask));
             if(!cache.TryGetValue(key,out var skin))
             {
-                cache[key]=skin=Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
+                cache[key]=skin=FitReviewSolid(sprite.Design,template,mask) ?? Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
                     wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || sprite.Design==Design.MapTownFountain || streetFixture && sprite.Design is not
                         (Design.TownTuft or Design.TownBloom) || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
-                    minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
+                    forwardPaint:IrrigationArt.BaseModel(sprite.Design)?template.ForwardDepth:0,minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:street || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
                         sprite.Design is Design.MapAnimalBarrel or Design.MapAnimalPen or Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
@@ -600,6 +600,39 @@ internal static class SpriteSkin
         for(int x=left;x<right;x++)
             opaque+=paint[y*sprite.Width+x];
         return opaque*4>=(right-left)*(bottom-top)*3;
+    }
+
+    // Both the live object and the static scene need the same cut along
+    // the painted outline. Keep the broad faces truly planar between cuts.
+    internal static Structure? FitReviewSolid(Design design,Structure template,byte[] mask)
+    {
+        if(design is not (Design.CavernBarrel or Design.GraveMarker))return null;
+        int w=template.Width,h=template.Height;
+        bool barrel=design==Design.CavernBarrel;
+        return Shape(template,mask,false,compactRuns:true,stenciledShadowGaps:true,contour:Profile);
+
+        (float,float) Profile(int x,int y,float front,float back)
+        {
+            float rise=h-y;
+            if(barrel)
+            {
+                float u=2f*x/w-1;
+                float spread=MathF.Sqrt(MathF.Max(0,1-u*u));
+                float lid=h*14f/25;
+                float radius=(h-lid)/2;
+                front=Math.Clamp(rise-radius*(1-spread),0,lid);
+                back=Math.Clamp(rise-radius*(1+spread),0,front);
+            }
+            else if(rise>=12)
+            {
+                // Preserve the arched shoulders and bevels of the cap.
+                float dx=2f*x/w-1;
+                float top=(16+5*MathF.Sqrt(MathF.Max(0,1-dx*dx)))*h/28;
+                front=Math.Clamp(rise-1,0,top);
+                back=Math.Clamp(rise-7,0,front);
+            }
+            return (front,back);
+        }
     }
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,

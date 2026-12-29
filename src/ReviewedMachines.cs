@@ -120,12 +120,18 @@ internal sealed partial class Builder
                     (10.5f,19.8f),(11.3f,21.5f),(14.2f,21.5f),(15.75f,19));
                 break;
             case Design.Smoker:
-                Box(.75f,14.25f,1,11.5f,0,17.8f);
-                Box(7.35f,14.25f,0,1,0,17.8f);
+                // Hollow smoking chamber, with a recessed firebox behind
+                // the hinged door. Leave air between floor and ceiling.
+                Box(.75f,14.25f,1,11.5f,0,1.25f);
+                Box(.75f,14.25f,10.5f,11.5f,1.25f,17.8f);
+                foreach(float x in new[]{.75f,7.35f,13.25f})Box(x,x+1,0,10.5f,1.25f,17.8f);
+                Box(7.35f,14.25f,0,1,0,3);
+                Box(7.35f,14.25f,0,1,16.6f,17.8f);
                 Box(.75f,7.6f,.5f,1,0,3);
                 Box(.75f,7.6f,.5f,1,16.9f,17.8f);
                 // Left firebox door, hinge leaves and latch.
                 Box(1,7.15f,.35f,1,3.45f,16.45f);
+                Box(7.35f,8.35f,0,1,0,17.8f);
                 Box(5.8f,6.8f,0,.35f,8,11);
                 foreach(float z in new[]{5f,13.5f})Box(.75f,2.25f,0,.35f,z,z+1.35f);
                 Roof(.23f,7.45f,16.6f,(.75f,17.8f),(1.5f,22.1f),(4.6f,24.5f),

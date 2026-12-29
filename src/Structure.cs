@@ -493,15 +493,28 @@ internal sealed partial class Builder
             if(Vector3.Dot(n,outside)<0)n=-n;
             triangles.Add(new(a*scale,c*scale,d*scale,n,CastsShadow:shape is not (Design.MapTownSlide or Design.MapTownSwings) && b.transparentFaces?.Contains(i)!=true));
         }
+        // Lift both axes along the viewing ray so the four nozzle
+        // contacts stay on the original paint while light passes below.
+        if(shape is Design.QualitySprinkler or Design.IridiumSprinkler)
+        {
+            var lift=new Vector3(0,2,2);
+            for(int i=0;i<triangles.Count;i++)
+            {
+                var f=triangles[i];
+                triangles[i]=f with {A=f.A+lift,B=f.B+lift,C=f.C+lift};
+            }
+        }
         if(shape==Design.Pond)PondWater(triangles,scale);
         if(shape==Design.Well)WellPailWater(triangles,scale);
         if(shape==Design.Stable)StablePailWater(triangles,scale);
         int forwardDepth=shape switch {
+            Design.Sprinkler or Design.EnrichedSprinkler or Design.NozzleSprinkler=>1,
+            Design.QualitySprinkler or Design.IridiumSprinkler=>2,
             Design.MapGlassEdging=>BorderRise, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,
             Design.Pond=>1, Design.DeluxeCoop or Design.MapMuseum=>3, Design.MiniFridge when turn>0=>5, _=>0
         };
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape) || TownStreet.Fixture(shape) || TownStreet.Building(shape),
-            forwardDepth:forwardDepth,separateShadowParts:TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+            forwardDepth:forwardDepth,separateShadowParts:shape is Design.Smoker or Design.CookoutFire || TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf

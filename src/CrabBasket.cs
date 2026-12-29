@@ -35,7 +35,7 @@ internal sealed partial class Builder
         const float x=8,depth=5;
         const int segments=20,staves=12;
         Turn(x,depth,6.18f,3.99f,24,(0,.92f),(.30f,1),(1.17f,1),(1.59f,.91f));
-        Annulus(6.56f,1,7.34f,1.07f,.62f,.75f);
+        Annulus(5.75f,1,7.34f,1.07f,.6f,.44f);
         Annulus(4.82f,.92f,5.81f,1.03f,.71f,.76f);
         Annulus(.84f,.91f,1.83f,1.02f,.74f,.69f);
 
@@ -55,7 +55,7 @@ internal sealed partial class Builder
 
         // Thin sloping entrance funnel ends before the centre. The
         // interior has an open throat over the submerged basket floor.
-        Annulus(3.48f,.49f,6.81f,.76f,.41f,.61f);
+        Annulus(3.48f,.39f,6.75f,.59f,.31f,.4f);
 
         Vector3 Edge(float angle,float radius,float z)=>
             P(x+6.78f*radius*Cos(angle),depth+4.44f*radius*Sin(angle),z);

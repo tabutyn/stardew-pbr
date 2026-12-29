@@ -95,11 +95,16 @@ internal sealed partial class Builder
                 Firewood(8,5.65f,-.75f);
                 if(design==Design.CookoutFire)
                 {
-                    // Rest the kettle on the logs with a flared lip and an open bail.
-                    Turn(8,5.65f,4.1f,3.35f,20,(4.1f,.55f),(5,.85f),(6.5f,1),
-                        (8.3f,.9f),(8.55f,.99f),(9,.99f),(9,.8f),(8,.75f));
-                    Vector3 Handle(int i)=>P(8+4*MathF.Cos(i*MathF.PI/12),5.65f,
-                        8+4.4f*MathF.Sin(i*MathF.PI/12));
+                    // Suspend the pot clear of the burning logs. Moving the bail
+                    // forward keeps the support and rim inside the native frame.
+                    const float d=3.45f;
+                    foreach(float post in new[]{1.6f,14.4f})
+                        Turn(post,d,.54f,.54f,12,(0,1),(12,1));
+                    Beam(P(1,d,12),P(15,d,12),.4f,.4f);
+                    Turn(8,d,4.1f,2.62f,24,(6.65f,.55f),(7.1f,.85f),(8.35f,1),
+                        (9.2f,.9f),(9.35f,.99f),(9.75f,.99f),(9.75f,.8f),(8.55f,.75f));
+                    Vector3 Handle(int i)=>P(8+3.82f*MathF.Cos(i*MathF.PI/12),d,
+                        9+3*MathF.Sin(i*MathF.PI/12));
                     for(int i=0;i<12;i++)Beam(Handle(i),Handle(i+1),.42f,.42f);
                 }
                 break;

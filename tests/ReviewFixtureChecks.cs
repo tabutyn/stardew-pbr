@@ -307,13 +307,29 @@ internal static class ReviewFixtureChecks
             "the barrel stands above a shorter lid and the log exposes its cut grain upwards");
         check(Enumerable.Range(4,8).All(x=>Math.Abs(upright.Column(x,5)-14)<.01f),
             "the barrel lid is level with the hoop across the center");
+        foreach(var item in new[]{upright,Body(Design.GraveMarker,14,28)})
+        {
+            var ink=Enumerable.Range(0,item.Width*item.Height).Select(i=>(byte)(item.Hit(i%item.Width,i/item.Width,out _,out _)?1:0)).ToArray();
+            ink[7*item.Width+2]=0;
+            var fitted=SpriteSkin.FitReviewSolid(item.Width==16?Design.CavernBarrel:Design.GraveMarker,item,ink)!;
+            var physical=new Structure(fitted.WorldFaces,item.Width,item.Height,fitted.RearDepth);
+            check(ink.Select((v,i)=>physical.Hit(i%item.Width,i/item.Width,out _,out _)==(v!=0)).All(x=>x) &&
+                (item.Width!=16 || physical.Hit(8,4,out var z,out var n) && z==14 && n.Z>.999f),
+                $"the {item.Width}px barrel or tablet follows the painted cut in the rotated solid and retains its flat face");
+        }
+        var panel=Body(Design.TextSign,14,21);
+        check(Enumerable.Range(4,9).All(y=>panel.Hit(7,y,out var z,out var n) && Math.Abs(20.5f-y-z-.64f)<.01f && n.Y>.99f),
+            "the text sign face is one uninterrupted plane");
+        var basket=Body(Design.CrabPot,16,15);
+        check(Enumerable.Range(2,3).All(x=>Math.Abs(basket.Column(x,5)-basket.Column(2,5))<.01f),
+            "a broad level ring surrounds the open crab pot entrance");
         var hay=Body(Design.HayBale,16,22);
         var tips=hay.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C}).Where(p=>p.Z>14).Distinct().ToArray();
         check(tips.Length==9 && tips.Select(p=>p.X).Distinct().Count()==3 && tips.Select(p=>p.Y).Distinct().Count()==3,
             "nine pointed straw bundles sit in three rows and three columns");
         var kettle=Body(Design.CookoutFire,16,16);
         check(Designs.Craft(278,"Campfire")==Design.CookoutFire && Designs.Craft(146,"Campfire")==Design.Campfire &&
-            kettle.Column(8,6)>9 && Body(Design.Campfire,16,17).Column(8,6)<6 && Lighting.CampfireGain>1.5f,
+            kettle.Column(8,8)>9 && kettle.ColumnGap(8,8).Exists && Body(Design.Campfire,16,17).Column(8,6)<6 && Lighting.CampfireGain>2.5f,
             "the cooking fire has a raised kettle and bail while the plain fire keeps the open logs");
         var board=Body(Design.DarkSign,16,30);
         check(hay.Column(3,6)>=13 && hay.Hit(3,0,out _,out _) && hay.Hit(8,21,out _,out _) &&

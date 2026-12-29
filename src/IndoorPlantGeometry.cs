@@ -149,7 +149,7 @@ internal static class IndoorPlantGeometry
                 faces[i]=f with {A=f.A-shift,B=f.B-shift,C=f.C-shift};
             }
         }
-        return PlantGeometry.Stencil(faces,w,h,mask,.125f,separateShadowParts:true);
+        return PlantGeometry.Stencil(faces,w,h,mask,.125f,separateShadowParts:true,physicalStencil:layout.Slot==1376);
 
         // Follow the painted row from the soil's real vertical axis.
         // Vary shoot depth around that axis without changing projection.

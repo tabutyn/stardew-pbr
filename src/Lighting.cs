@@ -77,7 +77,7 @@ internal sealed class Lighting
     // artwork stays (X,Y-TorchAltitude), with a wider projected radius in Y.
     const int LightCell=32;
     internal const int TorchReach=96,TorchAltitude=8;
-    internal const float CampfireGain=1.85f;
+    internal const float CampfireGain=2.6f;
     Vector3? FireTint(Vector2 t)=>map.Frame.World.Campfires.Contains(t)?
         new Vector3(1,.57f,.24f)*CampfireGain:null;
     internal static float TorchEnergy(float distanceSquared)
